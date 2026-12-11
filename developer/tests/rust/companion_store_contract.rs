@@ -337,6 +337,130 @@ mod tests {
     }
 
     #[test]
+    fn forgetting_memory_scrubs_frozen_profiles_and_filters_an_old_copy() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let deleted = "mem-forget";
+        let retained = "mem-keep";
+        let original_text = "已经永久遗忘的偏好";
+        for (id, content) in [(deleted, original_text), (retained, "仍然保留的偏好")] {
+            conn.execute(
+                "INSERT INTO memory_items(id,namespace,scope,canonical_key,normalized_label,
+                 content,source_class,created_by,content_hash,created_at,updated_at)
+                 VALUES(?1,'preference','global',?1,?2,?2,'user_explicit','local',?1,'2026-12-10','2026-12-10')",
+                params![id, content],
+            )
+            .unwrap();
+        }
+        let turn = start_turn(&conn, None, "开始复习", None).unwrap();
+        let id = &turn.thread.id;
+        let raw_profile = || {
+            conn.query_row(
+                "SELECT learner_profile_json FROM coach_threads WHERE id=?1",
+                [id],
+                |row| row.get::<_, String>(0),
+            )
+            .unwrap()
+        };
+        let old = raw_profile();
+        assert!(old.contains(original_text));
+
+        crate::memory::forget_memory(
+            &conn,
+            &ielts_domain::MemoryForgetCommand {
+                memory_id: deleted.into(),
+                expected_version: 1,
+                actor_type: "user".into(),
+                actor_id: Some("local".into()),
+                reason: "test forget".into(),
+            },
+        )
+        .unwrap();
+
+        let remaining = json!([{"id":retained,"statement":"仍然保留的偏好"}]);
+        let scrubbed: Value = serde_json::from_str(&raw_profile()).unwrap();
+        assert_eq!(scrubbed["global_memories"], remaining);
+        assert!(!raw_profile().contains(original_text));
+
+        conn.execute(
+            "UPDATE coach_threads SET learner_profile_json=?2 WHERE id=?1",
+            params![id, old],
+        )
+        .unwrap();
+        let filtered = load_frozen_profile(&conn, id).unwrap();
+        assert_eq!(filtered["global_memories"], remaining);
+        assert!(!filtered.to_string().contains(original_text));
+    }
+
+    #[test]
+    fn frozen_profile_preserves_text_and_order_for_active_unexpired_memories() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        for (id, statement) in [
+            ("mem-active-a", "先讲例子"),
+            ("mem-active-z", "再讲规则"),
+            ("mem-archive", "由学习者归档"),
+            ("mem-dependent", "失去支持后归档"),
+            ("mem-expired", "已过期"),
+            ("mem-superseded", "已被替换"),
+        ] {
+            conn.execute(
+                "INSERT INTO memory_items(id,namespace,scope,canonical_key,normalized_label,
+                 content,source_class,created_by,content_hash,created_at,updated_at)
+                 VALUES(?1,'preference','global',?1,?2,?2,'user_explicit','local',?1,'2026-12-10','2026-12-10')",
+                params![id, statement],
+            )
+            .unwrap();
+        }
+        conn.execute(
+            "INSERT INTO memory_relations(id,source_memory_id,target_memory_id,relation_kind,created_at)
+             VALUES('mrel-fixture','mem-archive','mem-dependent','supports_consolidation','2026-12-10')",
+            [],
+        )
+        .unwrap();
+        let turn = start_turn(&conn, None, "开始复习", None).unwrap();
+        let id = &turn.thread.id;
+        let frozen = load_frozen_profile(&conn, id).unwrap();
+        assert_eq!(frozen["global_memories"].as_array().unwrap().len(), 6);
+
+        crate::memory::archive_memory(
+            &conn,
+            &ielts_domain::MemoryArchiveCommand {
+                memory_id: "mem-archive".into(),
+                expected_version: 1,
+                actor_type: "user".into(),
+                actor_id: Some("local".into()),
+                reason: "Archive this preference".into(),
+            },
+        )
+        .unwrap();
+        conn.execute_batch(
+            "UPDATE memory_items SET valid_to='2000-01-01T00:00:00+00:00' WHERE id='mem-expired';
+             UPDATE memory_items SET status='superseded' WHERE id='mem-superseded';
+             UPDATE memory_items SET content='更新后的文案', confidence=0.99,
+                 valid_to='2999-01-01T00:00:00+00:00' WHERE id='mem-active-z';",
+        )
+        .unwrap();
+
+        let filtered = load_frozen_profile(&conn, id).unwrap();
+        assert_eq!(
+            filtered["global_memories"],
+            json!([
+                {"id":"mem-active-a","statement":"先讲例子"},
+                {"id":"mem-active-z","statement":"再讲规则"}
+            ])
+        );
+        let raw: String = conn
+            .query_row(
+                "SELECT learner_profile_json FROM coach_threads WHERE id=?1",
+                [id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&raw).unwrap(), frozen);
+    }
+
+    #[test]
     fn weekly_pack_reads_only_student_companion_words() {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();

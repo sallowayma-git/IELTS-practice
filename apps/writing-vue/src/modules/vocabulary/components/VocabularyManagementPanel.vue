@@ -521,7 +521,8 @@ function statusLabel(item) {
 }
 
 function wordSource(item) {
-  return scopedMetadata.value.get(item.id)?.source || item.sourceAssetId
+  const metadata = scopedMetadata.value.get(item.id)
+  return metadata?.sourceAssetId || metadata?.source || item.sourceAssetId
 }
 
 const reviewDateFormat = (value) => formatUiDate(value, { dateStyle: 'medium', timeStyle: 'short' })
@@ -633,9 +634,13 @@ async function copyPicked() {
   }
   if (!startMutation('copy-picked')) return
   try {
-    const words = scopedItems.value.filter(item => picked.value.has(item.id))
-      .map(({ term, definition, example, phonetic, freq, importance, pronunciationRisk, spellingRisk, topic, synonymGroup }) =>
-        ({ term, definition, example, phonetic, freq, importance, pronunciationRisk, spellingRisk, topic, synonymGroup }))
+    const content = listContent.value.find(row => row.key === studyListId.value)?.value
+    const words = scopedItems.value.filter(item => picked.value.has(item.id)).map(item => {
+      const { id, term, definition, example, phonetic, freq, importance, pronunciationRisk, spellingRisk, topic, synonymGroup } = item
+      const clearFields = ['definition', 'example', 'phonetic', 'topic', 'synonymGroup']
+        .filter(field => content?.[id]?.[field] === null)
+      return { term, definition, example, phonetic, freq, importance, pronunciationRisk, spellingRisk, topic, synonymGroup, clearFields }
+    })
     if (!words.length) return
     const id = target || `list:${crypto.randomUUID()}`
     const counts = await mergeVocabularyWordList(id, words, target ? undefined : title)

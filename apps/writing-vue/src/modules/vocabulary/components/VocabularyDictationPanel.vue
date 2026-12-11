@@ -13,7 +13,7 @@
       @start="startFromSetup" @resume="setupOpen = false" @discard="discardRound" @open-settings="settingsOpen = true" />
     <DictationStage
       v-else :key="round.sessionId" :round="round" :item-of="itemOf" :library="libraryItems" :player="player"
-      :blocked="wordListOpen || settingsOpen || tip" :tip="tip"
+      :active="active" :suspended="wordListOpen || settingsOpen" :tip="tip"
       @back="leaveStage" @commit="commit" @flush="flush" @loop-tip="onLoopTip" @dismiss-tip="tip = false"
       @open-settings="settingsOpen = true" @toggle-word-list="wordListOpen = !wordListOpen"
       @mark-known="markCurrentKnown" @toggle-favorite="toggleFavorite" @retry-wrong="retryWrong" @next-batch="nextBatch" />
@@ -31,17 +31,16 @@
 import { t, formatUiError } from '../../../i18n/index.js'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { listBooks } from '@/api/vocabulary-books.js'
-import { listSettings } from '@/api/settings-repository.js'
 import {
   listVocabDictationKnownIds, listVocabDictationMistakes, recordVocabDictationAnswer, setVocabDictationKnown
 } from '@/api/vocab-dictation-repository.js'
 import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
-import { loadCustomVocabLists, loadStudyVocabulary, VOCAB_CUSTOM_LISTS_KEY, withStudyReviews } from '@/modules/vocabulary/vocabStudyLists.js'
+import { loadCustomVocabLists, VOCAB_CUSTOM_LISTS_KEY } from '@/modules/vocabulary/vocabStudyLists.js'
 import { DICTATION_FAVORITES_ID, changeDictationFavorite } from '@/modules/vocabulary/vocabDictationCore.js'
-import { ackAnswer, createRound, currentEntry, DICTATION_SNAPSHOT_KEY, failAnswer, isFinished, markKnown, restoreRound, selectBatch, serializeRound, summarize } from '../dictation/dictationQueue.js'
+import { ackAnswer, createRound, currentEntry, DICTATION_SNAPSHOT_KEY, failAnswer, hasNextBatch, isFinished, markKnown, restoreRound, selectBatch, serializeRound, summarize } from '../dictation/dictationQueue.js'
 import { flushOutbox } from '../dictation/answerOutbox.js'
 import { createWordPlayer } from '../dictation/dictationAudio.js'
-import { loadPool } from '../dictation/dictationPools.js'
+import { loadPool, restorePoolItems } from '../dictation/dictationPools.js'
 import { useDictationSettings } from '../dictation/dictationSettings.js'
 import DictationSettingsDialog from '../dictation/DictationSettingsDialog.vue'
 import DictationSetup from '../dictation/DictationSetup.vue'
@@ -53,6 +52,7 @@ const KNOWN_CONFIRMED_KEY = 'vocabulary-dictation-known-confirmed'
 const RETRY_SAVE_MS = 5000
 
 const props = defineProps({
+  active: { type: Boolean, default: true },
   items: { type: Array, required: true },
   studyLists: { type: Array, required: true },
   activeListId: { type: String, required: true },
@@ -81,8 +81,7 @@ const settingsOpen = ref(false)
 const tip = ref(false)
 const tipSeen = ref(true)
 const knownConfirmed = ref(false)
-const extraItems = new Map()
-const focusedItems = new Map()
+const focusedItems = shallowRef(new Map())
 let alive = true
 let writeChain = Promise.resolve()
 let writeQueued = false
@@ -91,9 +90,9 @@ let queuedRequest = null
 const rejections = new Map()
 
 const byId = computed(() => new Map(props.items.map(item => [item.id, item])))
-const itemOf = id => focusedItems.get(id) || byId.value.get(id) || extraItems.get(id)
-const libraryItems = () => props.items
-const resumable = computed(() => Boolean(round.value) && !isFinished(round.value))
+const itemOf = id => focusedItems.value.get(id) || byId.value.get(id)
+const libraryItems = () => props.items.map(item => itemOf(item.id))
+const resumable = computed(() => Boolean(round.value) && (!isFinished(round.value) || hasNextBatch(round.value)))
 const currentId = computed(() => (round.value ? currentEntry(round.value)?.itemId || '' : ''))
 
 // Settings may unmount this panel. Block the change only while a write is in flight.
@@ -101,7 +100,7 @@ defineExpose({ hasPendingSaves: computed(() => busy.value || flushing.value || p
 
 function snapshot() {
   const current = round.value
-  if (!current || (isFinished(current) && !current.outbox.length)) return null
+  if (!resumable.value && !current?.outbox.length) return null
   return serializeRound(current)
 }
 
@@ -172,17 +171,10 @@ async function initialize() {
     if (!alive) return
     favorites.value = lists.find(list => list.id === DICTATION_FAVORITES_ID)?.members || []
     books.value = availableBooks
-    const scope = saved?.pool?.kind === 'scoped' && saved.pool.listIds?.[0]
-    if (scope) {
-      const [selection, { items: content }] = await Promise.all([
-        loadStudyVocabulary(scope, props.items), listSettings('vocabulary-list-content')
-      ])
-      if (!alive) return
-      if (selection.listId === scope) {
-        for (const item of withStudyReviews(selection.items, scope, [], content)) focusedItems.set(item.id, item)
-      }
-    }
-    round.value = restoreRound(saved, [...byId.value.keys(), ...focusedItems.keys()])
+    const poolItems = await restorePoolItems(saved?.pool, { items: props.items, favorites: favorites.value })
+    if (!alive) return
+    focusedItems.value = new Map(poolItems?.map(item => [item.id, item]))
+    round.value = restoreRound(saved, poolItems ? focusedItems.value.keys() : byId.value.keys())
     setupOpen.value = true
     ready.value = true
   } catch (failure) {
@@ -194,12 +186,13 @@ async function initialize() {
   if (ready.value && props.requestedRound) await startRequestedRound(props.requestedRound)
 }
 
-function launch({ itemIds, listId, label, pool, restIds = [], modeOverride = null }) {
+function launch({ itemIds, listId, label, pool, projection, restIds = [], modeOverride = null }) {
   const next = createRound({
     sessionId: crypto.randomUUID(), listId, poolLabel: label, pool, itemIds, restIds, modeOverride, loop: settings.value.wrongWordLoop
   })
   if (!next) throw new Error(t('vocabulary.this-pool-has-no-words-available-for'))
   const carried = round.value
+  if (projection) focusedItems.value = projection
   commit({ ...next, outbox: carried?.outbox || [], failed: carried?.failed || [] })
   setupOpen.value = false
 }
@@ -228,10 +221,11 @@ function pickBatch(items) {
 
 async function launchPool(spec) {
   const pool = await loadPool(spec, { items: props.items, favorites: favorites.value })
-  pool.items.forEach(item => extraItems.set(item.id, item))
   const picked = pickBatch(pool.items)
-  launch({ itemIds: picked.itemIds, restIds: picked.restIds, listId: pool.listId, label: pool.label, pool: spec })
-  focusedItems.clear()
+  launch({
+    itemIds: picked.itemIds, restIds: picked.restIds, listId: pool.listId, label: pool.label, pool: spec,
+    projection: new Map(pool.items.map(item => [item.id, item]))
+  })
 }
 
 function startFromSetup({ spec, mode, batchSize }) {
@@ -242,17 +236,19 @@ function startFromSetup({ spec, mode, batchSize }) {
 }
 
 function nextBatch() {
-  const { pool, restIds, listId, poolLabel } = round.value
+  const { pool, restIds, listId, poolLabel, modeOverride } = round.value
   return guarded(async () => {
     const picked = pickBatch(restIds.map(itemOf).filter(Boolean))
-    launch({ itemIds: picked.itemIds, restIds: picked.restIds, listId, label: poolLabel, pool })
+    launch({ itemIds: picked.itemIds, restIds: picked.restIds, listId, label: poolLabel, pool, modeOverride })
   })
 }
 
 function retryWrong() {
-  const wrong = summarize(round.value).wrong.map(entry => entry.itemId)
+  const previous = round.value
+  const wrong = summarize(previous).wrong.map(entry => entry.itemId)
   return guarded(async () => launch({
-    itemIds: wrong, listId: round.value.listId, label: t('vocabulary.retry-missed-words'), pool: { kind: 'retry', listIds: [] }
+    itemIds: wrong, listId: previous.listId, label: t('vocabulary.retry-missed-words'),
+    pool: previous.pool, modeOverride: previous.modeOverride
   }))
 }
 
@@ -263,21 +259,19 @@ function startRequestedRound(request) {
   }
   return guarded(async () => {
     const selection = new Map(request.items?.map(item => [item.id, item]))
-    const itemIds = request.itemIds.filter(id => (selection.has(id) || byId.value.has(id) || extraItems.has(id))
+    const itemIds = request.itemIds.filter(id => (selection.has(id) || byId.value.has(id))
       && (request.includeKnown || !knownIds.value.has(id)))
     emit('round-request-consumed', request)
     launch({
       itemIds, listId: request.listId ?? null, label: request.title,
       pool: request.items ? { kind: 'scoped', listIds: [request.listId || 'all'] } : { kind: 'retry', listIds: [] },
-      modeOverride: request.mode || null
+      modeOverride: request.mode || null, projection: selection
     })
-    focusedItems.clear()
-    for (const [id, item] of selection) focusedItems.set(id, item)
   })
 }
 
 function discardRound() {
-  commit(round.value ? { ...round.value, queue: [], index: 0 } : null)
+  commit(round.value ? { ...round.value, queue: [], restIds: [], index: 0 } : null)
 }
 
 function leaveStage() {

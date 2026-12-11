@@ -46,6 +46,7 @@ BASE_URL_ENV_NAMES = (
     "READING_HISTORY_VISUAL_BASE_URL",
     "READING_UNIFIED_VISUAL_BASE_URL",
     "EXAM_FREEZE_VISUAL_BASE_URL",
+    "VOCABULARY_DICTATION_BASE_URL",
 )
 
 SCRIPT_GROUPS = (
@@ -93,6 +94,10 @@ SCRIPT_GROUPS = (
             "reading_history_record_visual_check.py",
             "reading_unified_review_check.py",
         ),
+    ),
+    (
+        "vocabulary",
+        ("vocabulary_dictation_flow.py",),
     ),
     (
         "exam-freeze",

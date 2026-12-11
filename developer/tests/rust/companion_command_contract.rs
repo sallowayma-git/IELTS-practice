@@ -231,18 +231,23 @@ mod model_tests {
         let emit = |event: Event<'_>| events.lock().unwrap().push(json!(event));
         let tools = tools::CompanionTools::new(&db, prompt, "assistant1", &emit);
         let mut draft = String::new();
-        run_model(
+        let cancel = AgentCancelToken::new();
+        let reply = run_model(
             &db,
             &model,
             &tools,
             command("fixture-tool", prompt),
-            &AgentCancelToken::new(),
+            &cancel,
             vec![],
             &mut draft,
             &emit,
         )
-        .await
-        .unwrap_or_else(|error| panic!("{error:?}"));
+        .await;
+        assert!(draft.starts_with("我先查一下。"));
+        let (text, status, error) = turn_reply(reply, draft, &cancel);
+        assert_eq!(text, "这是证据支持的建议。");
+        assert_eq!(status, "completed");
+        assert!(error.is_none());
         let trace = tools.into_trace();
         assert_eq!(trace.citations.len(), 1);
         let reference = &trace.citations[0];

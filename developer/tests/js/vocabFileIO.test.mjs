@@ -49,12 +49,15 @@ test('importance and difficulty flags survive word-list import and progress expo
 })
 
 test('shareable wordlists round-trip scoped content and omit review progress and notes', () => {
-  const word = { term: 'arc', normalizedTerm: 'arc', definition: '曲线', phonetic: '/ɑːk/', freq: 0, example: 'An arc.', review: { correctCount: 1 }, note: 'private' }
+  const word = { term: 'arc', normalizedTerm: 'arc', definition: '曲线', phonetic: '/ɑːk/', freq: 0, example: 'An arc.',
+    pronunciationRisk: true, spellingRisk: false, review: { correctCount: 1 }, note: 'private' }
   const exported = buildShareableWordList([word], 'custom', '我的词表')
   assert.equal(exported.type, 'wordlist')
   assert.equal(exported.name, '我的词表')
   assert.equal(exported.category, 'external')
-  assert.deepEqual(exported.entries, [{ word: 'arc', meaning: '曲线', example: 'An arc.', phonetic: 'ɑːk', freq: 0 }])
+  assert.deepEqual(exported.entries, [{
+    word: 'arc', meaning: '曲线', example: 'An arc.', phonetic: 'ɑːk', freq: 0, pronunciationRisk: true, spellingRisk: false
+  }])
   const [row] = stageVocabularyImport(parseVocabularyFile('share.json', JSON.stringify(exported)), [word], [{ ...word, phonetic: 'ɑːk' }])
   assert.equal(row.status, 'unchanged')
 })
@@ -121,6 +124,17 @@ test('CSV uses original positional columns for unfamiliar headers and keeps opti
     term: 'waterproof', definition: '防水', example: 'waterproof jacket', phonetic: 'ˈwɔːtəpruːf', freq: 0.6
   })
   assert.equal(parseVocabularyFile('words.csv', 'waterproof,防水\ncotton,棉花').size, 2)
+})
+
+test('a new optional column name can be the first word in a headerless file', () => {
+  const cases = [
+    ['words.csv', 'importance,重要性\norchard,果园', 'importance'],
+    ['words.tsv', 'topic\t主题\norchard\t果园', 'topic'],
+    ['words.txt', 'synonymGroup\t同替组\norchard\t果园', 'synonymgroup']
+  ]
+  for (const [filename, source, first] of cases) {
+    assert.deepEqual([...parseVocabularyFile(filename, source).keys()], [first, 'orchard'])
+  }
 })
 
 test('legacy and reversed bilingual vocabulary columns import under either UI language', () => {

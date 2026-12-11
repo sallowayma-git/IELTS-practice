@@ -119,6 +119,7 @@ export function withStudyReviews(items, listId, reviews, contentRows = [], notes
         if (Object.hasOwn(patch, field)) selected[field] = patch[field]
       }
     }
+    if (patch && Object.hasOwn(patch, 'phonetic')) return selected
     return projectLegacyReadingPhonetic(selected, listId, vocabNoteFor(notes, listId, item.id))
   })
 }

@@ -329,15 +329,7 @@ async fn send(
         .await
     };
     let trace = tools.into_trace();
-    let (text, status, error) = match reply {
-        Ok(answer) => (
-            if draft.is_empty() { answer } else { draft },
-            "completed",
-            None,
-        ),
-        Err(_) if running.token().is_cancelled() => (draft, "cancelled", Some(cancelled_error())),
-        Err(error) => (draft, "failed", Some(error)),
-    };
+    let (text, status, error) = turn_reply(reply, draft, running.token());
     let mut payload = if status == "completed" {
         trace
             .preference
@@ -360,6 +352,18 @@ async fn send(
         });
     }
     replay(result)
+}
+
+fn turn_reply(
+    reply: Result<String>,
+    draft: String,
+    cancel: &AgentCancelToken,
+) -> (String, &'static str, Option<ErrorEnvelope>) {
+    match reply {
+        Ok(answer) => (answer, "completed", None),
+        Err(_) if cancel.is_cancelled() => (draft, "cancelled", Some(cancelled_error())),
+        Err(error) => (draft, "failed", Some(error)),
+    }
 }
 
 fn replay(saved: SendResult) -> Result<SendResult> {

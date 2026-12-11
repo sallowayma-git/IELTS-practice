@@ -91,7 +91,7 @@
           <div v-show="dictationTab === 'practice'" id="vocabulary-dictation-panel-practice" role="tabpanel"
             aria-labelledby="vocabulary-dictation-tab-practice">
             <VocabularyDictationPanel
-              ref="dictationPanel" :items="libraryItems" :study-lists="studyLists"
+              ref="dictationPanel" :active="dictationTab === 'practice'" :items="libraryItems" :study-lists="studyLists"
               :active-list-id="studyListId" :requested-list="dictationListRequest"
               :requested-round="dictationRoundRequest"
               @round-request-consumed="consumeDictationRequest"

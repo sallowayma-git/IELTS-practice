@@ -19,7 +19,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { t } from '../../../i18n/index.js'
 import { distinctIds, setWalkIndex } from './dictationQueue.js'
 import { createKeyRouter, isFormControl } from './practiceKeys.js'
@@ -31,6 +31,7 @@ const props = defineProps({
   round: { type: Object, required: true },
   itemOf: { type: Function, required: true },
   player: { type: Object, required: true },
+  active: { type: Boolean, default: true },
   blocked: { type: Boolean, default: false }
 })
 const emit = defineEmits(['commit'])
@@ -40,7 +41,7 @@ const hovered = ref('')
 const index = computed(() => props.round.walkIndex)
 const items = computed(() => distinctIds(props.round).map(props.itemOf).filter(Boolean))
 const walkman = reactive(useWalkman({
-  queueItems: () => items.value, settings, player: props.player, index,
+  queueItems: () => items.value, settings, player: props.player, index, active: () => props.active,
   setIndex: value => emit('commit', setWalkIndex(props.round, value))
 }))
 const total = computed(() => items.value.length)
@@ -78,14 +79,14 @@ function route(action, event) {
 }
 
 function onKeyDown(event) {
-  if (props.blocked || event.target?.closest?.('[role="dialog"]')) return
+  if (!props.active || props.blocked || event.target?.closest?.('[role="dialog"]')) return
   if (event.key === ' ' && !isFormControl(event.target)) { holding.value = true; event.preventDefault(); return }
   route(router.onKeyDown(event), event)
 }
 
 function onKeyUp(event) {
   if (event.key === ' ') holding.value = false
-  if (props.blocked) return
+  if (!props.active || props.blocked) return
   route(router.onKeyUp(event), event)
 }
 
@@ -94,11 +95,12 @@ function onBlur() {
   router.reset()
 }
 
+watch(() => props.active, (active) => { if (!active) onBlur() })
+
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
   window.addEventListener('blur', onBlur)
-  walkman.begin()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown)

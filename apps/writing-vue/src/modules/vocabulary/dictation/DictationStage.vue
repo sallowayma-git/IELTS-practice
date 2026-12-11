@@ -16,7 +16,7 @@
 
     <div v-else class="stage__body" :class="{ 'stage__body--rhythm': rhythmActive }">
       <DictationPrevCard v-if="engine.previousCard && baseMode !== 'walkman'" :card="engine.previousCard" />
-      <DictationWalkman v-if="baseMode === 'walkman'" :round="round" :item-of="itemOf" :player="player" :blocked="blocked" @commit="$emit('commit', $event)" />
+      <DictationWalkman v-if="baseMode === 'walkman'" :round="round" :item-of="itemOf" :player="player" :active="playbackActive" :blocked="tip" @commit="$emit('commit', $event)" />
       <template v-else>
         <div v-if="rhythmActive" class="stage__rhythm">
           <p>{{ t('vocabulary.dictation-points', { score }) }}</p>
@@ -66,7 +66,8 @@ const props = defineProps({
   itemOf: { type: Function, required: true },
   library: { type: Function, required: true },
   player: { type: Object, required: true },
-  blocked: { type: Boolean, default: false },
+  active: { type: Boolean, default: true },
+  suspended: { type: Boolean, default: false },
   tip: { type: Boolean, default: false }
 })
 const emit = defineEmits([
@@ -79,11 +80,14 @@ const tipButton = ref(null)
 const rhythm = ref(false)
 const score = ref(0)
 const baseMode = computed(() => props.round.modeOverride || settings.value.mode)
+const playbackActive = computed(() => props.active && !props.suspended)
+const inputBlocked = computed(() => !playbackActive.value || props.tip)
 
 const engine = reactive(useDictationPractice({
   round: toRef(props, 'round'), settings, baseMode: () => baseMode.value, player: props.player, itemOf: props.itemOf, library: props.library,
+  active: () => playbackActive.value,
   commit: next => emit('commit', next), flush: () => emit('flush'), onLoopTip: () => emit('loop-tip'),
-  focusInput: () => nextTick(() => typeBody.value?.focus())
+  focusInput: () => nextTick(() => { if (!inputBlocked.value) typeBody.value?.focus() })
 }))
 const stats = computed(() => progress(props.round))
 const rhythmActive = computed(() => rhythm.value && engine.mode === 'dictation')
@@ -116,8 +120,8 @@ function dispatch(action, event) {
 }
 
 function onKeyDown(event) {
+  if (inputBlocked.value || baseMode.value === 'walkman' || engine.finished || ignoresKey(event)) return
   unlockDictationAudio()
-  if (props.blocked || baseMode.value === 'walkman' || engine.finished || ignoresKey(event)) return
   if (event.key === 'Enter' && engine.phase === 'prompt' && engine.spec.input === 'type' && !event.isComposing) {
     event.preventDefault()
     return engine.submitTyped()
@@ -128,23 +132,24 @@ function onKeyDown(event) {
 }
 
 function onKeyUp(event) {
-  if (props.blocked || baseMode.value === 'walkman' || engine.finished) return
+  if (inputBlocked.value || baseMode.value === 'walkman' || engine.finished) return
   const action = router.onKeyUp(event)
   if (action) dispatch(action, event)
 }
 
-watch(() => props.blocked, (blocked) => {
-  if (!blocked) engine.refocus()
+watch(inputBlocked, (blocked) => {
+  if (blocked) router.reset()
+  else engine.refocus()
 })
 
 watch(() => props.tip, async (open) => {
   if (!open) return
   await nextTick()
-  tipButton.value?.focus()
+  if (props.active) tipButton.value?.focus()
 })
 
 watch(() => engine.finished, (done) => {
-  if (done) playDictationSound('complete', settings.value)
+  if (done && playbackActive.value) playDictationSound('complete', settings.value)
 })
 
 watch(() => props.round.history.length, (count, previous) => {

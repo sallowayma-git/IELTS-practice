@@ -16,6 +16,34 @@ const compiled = ts.transpileModule(readApp('modules/practice-reading/useReading
 
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 const failure = (code, message = code) => Object.assign(new Error(message), { code })
+test('the next coach action sees a new passage selection before focus clears it', () => {
+  const selectionModule = ts.transpileModule(readApp('modules/practice-reading/selectionContext.js'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText
+  const doc = new EventTarget()
+  const passage = { closest: selector => selector === '.passage-panel, .question-panel' ? passage : null }
+  let text = ''
+  const browser = { getSelection: () => ({ anchorNode: passage, toString: () => text }) }
+  const api = {}
+  new Function('require', 'exports', 'document', 'window', selectionModule)(
+    () => ({ normalizeQuestionId: value => value }), api, doc, browser
+  )
+  let captured
+  const stop = api.watchSelectionContext(value => value, context => { captured = context.text })
+  const select = value => {
+    text = value
+    doc.dispatchEvent(new Event('selectionchange'))
+  }
+
+  select('First selection')
+  select('Second selection')
+  select('')
+  assert.equal(captured, 'Second selection')
+  stop()
+  select('After cleanup')
+  assert.equal(captured, 'Second selection')
+})
+
 const userRow = (id, content) => ({ id, role: 'user', status: 'completed', content })
 const answerRow = (id, content = 'answer') => ({ id, role: 'assistant', status: 'completed', content })
 

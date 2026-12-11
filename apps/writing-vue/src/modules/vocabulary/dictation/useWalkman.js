@@ -1,25 +1,35 @@
 // Walkman: loop through the round's words, speaking each; records no answers.
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '../../../i18n/index.js'
 import { hasSystemVoice } from './speechFallback.js'
 import { repetitionClips } from './walkmanText.js'
 
-export function useWalkman({ queueItems, settings, player, index, setIndex }) {
+export function useWalkman({ queueItems, settings, player, index, setIndex, active }) {
   const paused = ref(false)
   const blocked = ref(false)
   const notice = ref('')
   let epoch = 0
+  let cancelWait = null
   let warnedAboutVoice = false
   const items = computed(() => queueItems())
   const item = computed(() => items.value[index.value] || null)
 
-  const sleep = (ms) => {
-    const mine = epoch
-    return new Promise(resolve => setTimeout(() => resolve(mine === epoch), ms))
+  function sleep(ms) {
+    return new Promise(resolve => {
+      const timer = setTimeout(() => {
+        cancelWait = null
+        resolve(true)
+      }, ms)
+      cancelWait = () => {
+        clearTimeout(timer)
+        cancelWait = null
+        resolve(false)
+      }
+    })
   }
 
   async function playClip(clip, rate, mine) {
-    if (mine !== epoch) return
+    if (mine !== epoch || !active()) return
     try {
       if (clip.kind === 'word') await player.playOnce(clip.text)
       else await player.speakText(clip.text, clip.kind === 'meaning' ? 'zh-CN' : 'en-US', rate)
@@ -60,24 +70,28 @@ export function useWalkman({ queueItems, settings, player, index, setIndex }) {
   }
 
   async function run(mine) {
-    while (mine === epoch && item.value) {
+    while (mine === epoch && active() && item.value) {
       if (warnIfSilent(item.value)) return pause()
       if (!(await playWord(item.value, mine))) return
       if (!(await sleep(settings.value.intervalSeconds * 1000))) return
       setIndex((index.value + 1) % items.value.length)
+      await nextTick()
     }
   }
 
   function start() {
-    epoch++
+    if (!active()) return
+    stop()
     paused.value = false
     blocked.value = false
     notice.value = notice.value === 'dictation.no-zh-voice' ? notice.value : ''
-    void run(epoch)
+    const mine = epoch
+    void nextTick(() => run(mine))
   }
 
   function stop() {
     epoch++
+    cancelWait?.()
     player.stop()
   }
 
@@ -87,6 +101,7 @@ export function useWalkman({ queueItems, settings, player, index, setIndex }) {
   }
 
   function move(delta) {
+    if (!active()) return
     const total = items.value.length
     if (!total) return
     setIndex((index.value + delta + total) % total)
@@ -98,6 +113,7 @@ export function useWalkman({ queueItems, settings, player, index, setIndex }) {
   const toggle = () => (paused.value ? start() : pause())
 
   function begin() {
+    if (!active()) return
     const needsGesture = typeof navigator !== 'undefined' && navigator.userActivation && !navigator.userActivation.hasBeenActive
     if (needsGesture) { blocked.value = true; paused.value = true; return }
     start()
@@ -106,7 +122,7 @@ export function useWalkman({ queueItems, settings, player, index, setIndex }) {
   function bindMediaSession() {
     const session = typeof navigator !== 'undefined' ? navigator.mediaSession : null
     if (!session) return
-    const handlers = { play: start, pause, nexttrack: next, previoustrack: previous }
+    const handlers = { play: start, pause: () => { if (active()) pause() }, nexttrack: next, previoustrack: previous }
     for (const [name, handler] of Object.entries(handlers)) {
       try { session.setActionHandler(name, handler) } catch { /* unsupported action */ }
     }
@@ -119,6 +135,11 @@ export function useWalkman({ queueItems, settings, player, index, setIndex }) {
   }
 
   watch(item, describeTrack, { immediate: true })
+  watch(active, (visible) => {
+    if (!visible) stop()
+    else if (!paused.value) begin()
+  }, { flush: 'post' })
+  onMounted(begin)
   bindMediaSession()
   onBeforeUnmount(() => {
     stop()

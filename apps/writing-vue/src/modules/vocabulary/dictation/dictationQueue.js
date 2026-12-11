@@ -158,20 +158,22 @@ export function restoreRound(saved, availableIds) {
   const available = new Set(availableIds)
   const { queue, index } = restoreQueue(saved, available)
   const outbox = (Array.isArray(saved.outbox) ? saved.outbox : []).filter(command => validCommand(command))
-  if (!queue.length && !outbox.length) return null
+  const restIds = Array.isArray(saved.restIds) ? saved.restIds.filter(id => available.has(id)) : []
+  if (!queue.length && !restIds.length && !outbox.length) return null
   return {
     version: ROUND_VERSION, sessionId: saved.sessionId, listId: saved.listId ?? null,
     poolLabel: typeof saved.poolLabel === 'string' ? saved.poolLabel : '',
     pool: saved.pool && typeof saved.pool === 'object' ? saved.pool : { kind: 'retry', listIds: [] },
     loop: saved.loop !== false,
-    restIds: Array.isArray(saved.restIds) ? saved.restIds.filter(isId) : [],
+    restIds,
     modeOverride: typeof saved.modeOverride === 'string' ? saved.modeOverride : null,
     failed: (Array.isArray(saved.failed) ? saved.failed : []).filter(command => validCommand(command)),
     queue, index, outbox,
     cleared: new Set((saved.cleared || []).filter(id => available.has(id))),
     history: (saved.history || []).filter(entry => isId(entry?.itemId)),
     streak: Number.isSafeInteger(saved.streak) ? saved.streak : 0,
-    walkIndex: Number.isSafeInteger(saved.walkIndex) && saved.walkIndex >= 0 ? saved.walkIndex : 0
+    walkIndex: Number.isSafeInteger(saved.walkIndex) && saved.walkIndex >= 0
+      ? Math.min(saved.walkIndex, Math.max(0, distinctIds({ queue }).length - 1)) : 0
   }
 }
 

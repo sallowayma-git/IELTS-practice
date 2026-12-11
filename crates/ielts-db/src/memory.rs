@@ -748,6 +748,7 @@ pub fn forget_memory(conn: &Connection, command: &MemoryForgetCommand) -> DbResu
         "DELETE FROM memory_evidence WHERE memory_id=?1",
         [&command.memory_id],
     )?;
+    crate::coach::companion::forget_frozen_memory(&tx, &command.memory_id)?;
     let tombstone = hash_only_tombstone_json(&tx, &command.memory_id)?;
     tx.execute(
         "UPDATE memory_mutations

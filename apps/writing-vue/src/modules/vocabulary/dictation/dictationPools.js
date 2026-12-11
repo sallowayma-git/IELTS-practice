@@ -1,7 +1,9 @@
 // Word pools: where a round's words come from.
 import { t } from '../../../i18n/index.js'
 import { listVocabDictationMistakes } from '@/api/vocab-dictation-repository.js'
-import { loadStudyVocabulary } from '../vocabStudyLists.js'
+import { listSettings } from '@/api/settings-repository.js'
+import { loadStudyVocabulary, withStudyReviews } from '../vocabStudyLists.js'
+import { readVocabNotes } from '../vocabNotes.js'
 import { DICTATION_FAVORITES_ID, DICTATION_SPELLING_LIST_ID, dictationMistakeItems } from '../vocabDictationCore.js'
 
 export const POOL_KINDS = Object.freeze(['listeningMistakes', 'dictationMistakes', 'favorites', 'lists'])
@@ -23,11 +25,29 @@ function singleListId(spec) {
   return spec.kind === 'lists' && spec.listIds.length === 1 ? spec.listIds[0] : null
 }
 
-async function listItems(spec, ctx) {
+async function listItems(spec, items, restoring = false) {
   const ids = spec.kind === 'listeningMistakes' ? [DICTATION_SPELLING_LIST_ID] : spec.listIds
-  const lists = await Promise.all(ids.map(id => loadStudyVocabulary(id, ctx.items)))
-  if (lists.some((list, index) => list.listId !== ids[index])) throw new Error(t('vocabulary.selected-lists-are-unavailable-choose-them-again'))
-  return { items: lists.flatMap(list => list.items), label: lists.map(list => list.title).join(' + ') }
+  const [lists, { items: content }, notes] = await Promise.all([
+    Promise.all(ids.map(id => loadStudyVocabulary(id, items))),
+    listSettings('vocabulary-list-content'),
+    readVocabNotes()
+  ])
+  const available = lists.filter((list, index) => list.listId === ids[index])
+  if (!restoring && available.length !== ids.length) throw new Error(t('vocabulary.selected-lists-are-unavailable-choose-them-again'))
+  const projected = new Map()
+  for (const list of available) {
+    for (const item of withStudyReviews(list.items, list.listId, [], content, notes)) {
+      if (!projected.has(item.id)) projected.set(item.id, item)
+    }
+  }
+  return { items: [...projected.values()], label: available.map(list => list.title).join(' + ') }
+}
+
+export async function restorePoolItems(spec, ctx) {
+  if (spec?.kind === 'favorites') return (await loadPool(spec, ctx)).items
+  if (!['lists', 'listeningMistakes', 'scoped'].includes(spec?.kind)) return null
+  const listIds = Array.isArray(spec.listIds) ? spec.listIds : []
+  return (await listItems({ ...spec, listIds }, ctx.items, true)).items
 }
 
 /** spec = { kind, minimum, listIds }; ctx = { items (library), favorites (ids) } -> { items, listId, label } */
@@ -41,7 +61,7 @@ export async function loadPool(spec, ctx) {
     const byId = new Map(ctx.items.map(item => [item.id, item]))
     return { items: ctx.favorites.map(id => byId.get(id)).filter(Boolean), listId, label: t(POOL_LABEL_KEYS[spec.kind]) }
   }
-  const loaded = await listItems(spec, ctx)
+  const loaded = await listItems(spec, ctx.items)
   const label = spec.kind === 'lists' && loaded.label ? loaded.label : t(POOL_LABEL_KEYS[spec.kind])
   return { items: loaded.items, listId, label }
 }

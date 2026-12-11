@@ -13,7 +13,7 @@ const CHOICE_UNKNOWN = -1
 
 /**
  * ctx: { round (shallowRef), baseMode() (settings mode or the round's override), commit(round), itemOf(id), library(), settings (ref),
- *        player, flush(), onLoopTip(), focusInput() }
+ *        active(), player, flush(), onLoopTip(), focusInput() }
  * `hold` keeps the word that was just answered on screen (retype or choice reveal) while the round has already moved on.
  */
 export function useDictationPractice(ctx) {
@@ -34,10 +34,12 @@ export function useDictationPractice(ctx) {
   const lastOrders = new Map()
   let retryTimer = null
   let epoch = 0
+  let autoTimer = null
 
   const entry = computed(() => currentEntry(round.value))
   const current = computed(() => itemOf(entry.value?.itemId))
-  const mode = computed(() => resolveMode(ctx.baseMode(), current.value, round.value.pool))
+  const promptMode = computed(() => resolveMode(ctx.baseMode(), current.value, round.value.pool))
+  const mode = computed(() => hold.value?.mode ?? promptMode.value)
   const spec = computed(() => modeSpec(mode.value))
   const shown = computed(() => (hold.value ? itemOf(hold.value.itemId) : current.value))
   const finished = computed(() => isFinished(round.value) && !hold.value)
@@ -90,9 +92,15 @@ export function useDictationPractice(ctx) {
     answerVisible.value = false
     if (spec.value.input === 'none' || !current.value) return player.stop()
     if (spec.value.input === 'choice') prepareChoices()
-    if (spec.value.audioOnLoad) void player.play(current.value.term)
-    else startCountdown()
-    if (spec.value.audioOnLoad) preloadNext()
+    if (ctx.active()) playPrompt()
+  }
+
+  function playPrompt() {
+    if (!current.value || spec.value.input === 'none') return
+    if (spec.value.audioOnLoad) {
+      void player.play(current.value.term)
+      preloadNext()
+    } else startCountdown()
     ctx.focusInput()
   }
 
@@ -109,11 +117,12 @@ export function useDictationPractice(ctx) {
 
   function startCountdown() {
     const { continuous, intervalSeconds } = settings.value
-    if (!continuous || phase.value !== 'prompt' || !current.value) return
+    if (!ctx.active() || !continuous || phase.value !== 'prompt' || !current.value) return
     clearTimers()
     let left = intervalSeconds
     countdown.value = left
     const tick = () => {
+      if (!ctx.active()) return
       left -= 1
       countdown.value = left
       if (left > 0) return later(tick, 1000)
@@ -155,7 +164,7 @@ export function useDictationPractice(ctx) {
   }
 
   function beginHold(item, kind, text) {
-    hold.value = { itemId: item.id, kind, typed: text }
+    hold.value = { itemId: item.id, kind, typed: text, mode: promptMode.value }
     phase.value = kind
     typed.value = ''
     answerVisible.value = true
@@ -167,7 +176,7 @@ export function useDictationPractice(ctx) {
   }
 
   function scheduleRetryReset() {
-    if (settings.value.keepAnswerUntilEnter) return
+    if (!ctx.active() || settings.value.keepAnswerUntilEnter) return
     const letters = (shown.value?.term || '').length
     if (retryTimer) { clearTimeout(retryTimer); timers.delete(retryTimer) }
     retryTimer = later(hideAnswer, Math.max(2000, letters * 100))
@@ -214,15 +223,18 @@ export function useDictationPractice(ctx) {
     picked.value = { index, correct, revealCorrect: correct === true }
     beginHold(item, 'reveal', answerText)
     record(correct, answerText)
-    void revealChoice(item, option, correct, epoch)
+    void revealChoice(epoch)
   }
 
-  async function revealChoice(item, option, correct, mine) {
-    if (correct === false && option) await player.playOnce(option.term)
-    if (mine !== epoch) return
+  async function revealChoice(mine) {
+    const item = shown.value
+    if (!item) return endHold()
+    const option = choices.value[picked.value.index]
+    if (!picked.value.revealCorrect && picked.value.correct === false && option) await player.playOnce(option.term)
+    if (mine !== epoch || !ctx.active()) return
     picked.value = { ...picked.value, revealCorrect: true }
     await player.playOnce(item.term)
-    if (mine !== epoch) return
+    if (mine !== epoch || !ctx.active()) return
     later(endHold, Math.max(600, item.term.length * 300))
   }
 
@@ -257,21 +269,40 @@ export function useDictationPractice(ctx) {
   }
 
   // ---- wiring ----
-  watch(() => `${round.value.sessionId}:${round.value.index}:${entry.value?.itemId}:${entry.value?.copy}:${mode.value}`, () => {
+  watch(() => `${round.value.sessionId}:${round.value.index}:${entry.value?.itemId}:${entry.value?.copy}:${promptMode.value}`, () => {
     if (!hold.value) enterPrompt()
   }, { immediate: true, flush: 'post' })
 
-  let autoTimer = null
-  watch(typed, (text) => {
+  function queueAutoSubmit(text) {
     clearTimeout(autoTimer)
-    if (phase.value === 'retype' && answerVisible.value && text && !settings.value.keepAnswerUntilEnter) scheduleRetryReset()
     const target = shown.value
-    const live = phase.value === 'prompt' || phase.value === 'retype'
-    if (!settings.value.autoSubmitWhenCorrect || !live || !target || spec.value.input !== 'type' || !text) return
+    if (!ctx.active() || !settings.value.autoSubmitWhenCorrect || !target || spec.value.input !== 'type' || !text) return
     autoTimer = setTimeout(() => {
-      if (!composing.value && spellingMatches(target.term, typed.value)) submitTyped()
+      if (ctx.active() && !composing.value && spellingMatches(target.term, typed.value)) submitTyped()
     }, AUTO_SUBMIT_MS)
+  }
+
+  watch(typed, (text) => {
+    if (phase.value === 'retype' && answerVisible.value && text) scheduleRetryReset()
+    queueAutoSubmit(text)
   })
+
+  watch(ctx.active, (active) => {
+    if (!active) {
+      clearTimeout(autoTimer)
+      clearTimers()
+      epoch++
+      player.stop()
+      return
+    }
+    if (ctx.baseMode() === 'walkman') return
+    if (phase.value === 'reveal') return void revealChoice(epoch)
+    if (phase.value === 'retype') {
+      if (answerVisible.value) scheduleRetryReset()
+      ctx.focusInput()
+    } else playPrompt()
+    queueAutoSubmit(typed.value)
+  }, { flush: 'post' })
 
   player.onFinished = startCountdown
   player.onUnavailable = () => { notice.value = 'dictation.audio-unavailable' }

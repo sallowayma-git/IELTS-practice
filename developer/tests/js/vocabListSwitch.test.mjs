@@ -3,6 +3,18 @@ import { register } from 'node:module'
 import { test } from 'node:test'
 import { createVocabularyListSwitch } from '../../../apps/writing-vue/src/modules/vocabulary/vocabListSwitch.js'
 
+// Resolve the production module's Vite alias when running it directly in Node.
+const src = new URL('../../../apps/writing-vue/src/', import.meta.url)
+register('data:text/javascript,' + encodeURIComponent(`
+  export function resolve(specifier, context, nextResolve) {
+    const resolved = specifier.startsWith('@/')
+      ? new URL(specifier.slice(2), ${JSON.stringify(src.href)}).href
+      : specifier
+    return nextResolve(resolved, context)
+  }
+`))
+const { withStudyReviews } = await import(new URL('modules/vocabulary/vocabStudyLists.js', src))
+
 test('the latest list wins even when a previous durable switch is still pending', async () => {
   const activations = []
   let persisted = 'default'
@@ -41,18 +53,6 @@ test('an unknown or failed target leaves the durable choice intact and the queue
 })
 
 test('a named list displays its own review state for a shared word', async () => {
-  // Resolve the production module's Vite alias when running it directly in Node.
-  const src = new URL('../../../apps/writing-vue/src/', import.meta.url)
-  register('data:text/javascript,' + encodeURIComponent(`
-    export function resolve(specifier, context, nextResolve) {
-      const resolved = specifier.startsWith('@/')
-        ? new URL(specifier.slice(2), ${JSON.stringify(src.href)}).href
-        : specifier
-      return nextResolve(resolved, context)
-    }
-  `))
-  const { withStudyReviews } = await import(new URL('modules/vocabulary/vocabStudyLists.js', src))
-
   const listId = 'reading-highlights'
   const scoped = { lapses: 3 }
   const items = [{ id: 'shared', review: { lapses: 0 } }, { id: 'new', review: { lapses: 1 } }]
@@ -62,4 +62,13 @@ test('a named list displays its own review state for a shared word', async () =>
   ]
 
   assert.deepEqual(withStudyReviews(items, listId, reviews).map(item => item.review), [scoped, null])
+})
+
+test('a scoped phonetic clear prevails over an older reading note', () => {
+  const listId = 'reading-highlights'
+  const notes = { [listId]: { inherited: '音标：ɑː；来源：文章', cleared: '音标：ɑː', edited: '音标：ɑː' } }
+  const items = [{ id: 'inherited', phonetic: null }, { id: 'cleared', phonetic: 'ɑː' }, { id: 'edited' }]
+  const content = [{ key: listId, value: { inherited: { example: 'note fallback' }, cleared: { phonetic: null }, edited: { phonetic: 'ə' } } }]
+  const selected = withStudyReviews(items, listId, [], content, notes)
+  assert.deepEqual(selected.map(item => item.phonetic), ['ɑː', null, 'ə'])
 })

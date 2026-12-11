@@ -93,7 +93,7 @@ function wordListRows(rows) {
   const importanceIndex = header.findIndex(value => ['importance', '重要度'].includes(value))
   const topicIndex = header.findIndex(value => ['topic', '主题'].includes(value))
   const synonymIndex = header.findIndex(value => ['synonymgroup', '同替组'].includes(value))
-  const recognised = [wordIndex, meaningIndex, exampleIndex, phoneticIndex, freqIndex, importanceIndex, topicIndex, synonymIndex]
+  const recognised = [wordIndex, meaningIndex, exampleIndex, phoneticIndex, freqIndex]
   if (recognised.every(index => index < 0)) {
     return rows.map(([word, meaning]) => ({ word, meaning }))
   }
@@ -194,6 +194,8 @@ export function buildShareableWordList(items, listId, name) {
         word: item.term.trim(), meaning: item.definition?.trim() || '', example: item.example?.trim() || '',
         ...(phonetic && { phonetic }), ...(Number.isFinite(item.freq) && { freq: item.freq }),
         ...(Number.isInteger(item.importance) && { importance: item.importance }),
+        ...(typeof item.pronunciationRisk === 'boolean' && { pronunciationRisk: item.pronunciationRisk }),
+        ...(typeof item.spellingRisk === 'boolean' && { spellingRisk: item.spellingRisk }),
         ...(item.topic && { topic: item.topic }),
         ...(item.synonymGroup && { synonymGroup: item.synonymGroup })
       }

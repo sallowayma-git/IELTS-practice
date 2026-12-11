@@ -22,6 +22,30 @@ pub struct Entry {
     pub synonym_group: Option<String>,
     pub source_asset_id: Option<String>,
     pub source_attempt_id: Option<String>,
+    #[serde(default)]
+    clear_fields: Vec<ClearableField>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum ClearableField {
+    Definition,
+    Example,
+    Phonetic,
+    Topic,
+    SynonymGroup,
+}
+
+impl ClearableField {
+    fn key(&self) -> &'static str {
+        match self {
+            Self::Definition => "definition",
+            Self::Example => "example",
+            Self::Phonetic => "phonetic",
+            Self::Topic => "topic",
+            Self::SynonymGroup => "synonymGroup",
+        }
+    }
 }
 
 #[derive(Default, Serialize)]
@@ -148,7 +172,7 @@ pub fn merge_into(
             order.push(json!(item.id));
         }
         let original = content.get(&item.id).and_then(Value::as_object);
-        let patch: Map<String, Value> = [
+        let mut patch: Map<String, Value> = [
             (
                 "definition",
                 entry.definition.as_deref(),
@@ -191,8 +215,26 @@ pub fn merge_into(
             (original.and_then(|row| row.get(key)) != Some(&value)).then(|| (key.into(), value))
         }))
         .collect();
-        let updated = !patch.is_empty();
-        if updated {
+        for field in entry.clear_fields {
+            let key = field.key();
+            if original.and_then(|row| row.get(key)) == Some(&Value::Null) {
+                patch.remove(key);
+            } else {
+                patch.insert(key.into(), Value::Null);
+            }
+        }
+        let source_updated = if list_id == "listening" {
+            save_listening_source(
+                &tx,
+                &item.id,
+                entry.source_asset_id,
+                entry.source_attempt_id,
+            )?
+        } else {
+            false
+        };
+        let updated = source_updated || !patch.is_empty();
+        if !patch.is_empty() {
             let mut fields = original.cloned().unwrap_or_default();
             fields.extend(patch);
             content.insert(item.id, Value::Object(fields));
@@ -217,6 +259,33 @@ pub fn merge_into(
     }
     tx.commit()?;
     Ok(counts)
+}
+
+fn save_listening_source(
+    conn: &Connection,
+    item_id: &str,
+    asset_id: Option<String>,
+    attempt_id: Option<String>,
+) -> DbResult<bool> {
+    let Some(asset_id) = asset_id.filter(|id| !id.trim().is_empty()) else {
+        return Ok(false);
+    };
+    let mut metadata = super::list_metadata::load(conn, "listening", item_id)?
+        .and_then(|value| value.as_object().cloned())
+        .unwrap_or_default();
+    if metadata
+        .get("sourceAssetId")
+        .and_then(Value::as_str)
+        .is_some_and(|id| !id.trim().is_empty())
+    {
+        return Ok(false);
+    }
+    metadata.insert("sourceAssetId".into(), json!(asset_id));
+    if let Some(attempt_id) = attempt_id.filter(|id| !id.trim().is_empty()) {
+        metadata.insert("sourceAttemptId".into(), json!(attempt_id));
+    }
+    super::list_metadata::save(conn, "listening", item_id, &Value::Object(metadata))?;
+    Ok(true)
 }
 
 fn built_in_order(conn: &Connection, list_id: &str, tag: &str) -> DbResult<Vec<Value>> {
@@ -280,6 +349,74 @@ mod tests {
         assert!(get_setting(&conn, CONTENT, "list:duplicate").unwrap().is_none());
         assert!(merge_into(&conn, "list:invalid", entries(json!([{"term":"plum","importance":4}])), Some("Invalid")).is_err());
         assert_eq!(crate::list_vocab(&conn, 10, 0).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn copying_keeps_explicit_clears_while_a_blank_import_leaves_them_alone() {
+        let conn = database();
+        let initial = json!([{"term": "orchard", "definition": "fruit garden", "phonetic": "ɑː"}]);
+        merge(&conn, "custom", entries(initial)).unwrap();
+        let item = crate::list_vocab(&conn, 10, 0).unwrap().pop().unwrap();
+        let set = entries(json!([{"term": "orchard", "topic": "gardening"}]));
+        merge_into(&conn, "list:focus", set, Some("Focus")).unwrap();
+
+        let clear = json!([{"term": "orchard", "clearFields": ["definition", "phonetic", "topic"]}]);
+        let copied = merge(&conn, "list:focus", entries(clear.clone())).unwrap();
+        let replayed = merge(&conn, "list:focus", entries(clear)).unwrap();
+        let blank = json!([{"term": "orchard", "definition": null, "phonetic": " ", "topic": null}]);
+        let imported = merge(&conn, "list:focus", entries(blank)).unwrap();
+
+        assert_eq!(copied.updated, 1);
+        assert_eq!(replayed.unchanged, 1);
+        assert_eq!(imported.unchanged, 1);
+        let content = get_setting(&conn, CONTENT, "list:focus").unwrap().unwrap().value;
+        assert_eq!(
+            content[&item.id],
+            json!({"definition":null, "phonetic":null, "topic":null})
+        );
+        assert_eq!(get_vocab(&conn, &item.id).unwrap(), item);
+    }
+
+    #[test]
+    fn listening_source_is_list_scoped_and_keeps_the_first_capture_on_retry() {
+        let conn = database();
+        let reading = json!([{"term": "orchard", "sourceAssetId": "reading-asset"}]);
+        merge(&conn, "reading-highlights", entries(reading)).unwrap();
+        let item = crate::list_vocab(&conn, 10, 0).unwrap().pop().unwrap();
+        let first = json!([{
+            "term": "orchard", "sourceAssetId": "first-listening", "sourceAttemptId": "first-attempt"
+        }]);
+        let later = json!([{
+            "term": "orchard", "sourceAssetId": "later-listening", "sourceAttemptId": "later-attempt"
+        }]);
+        let saved = merge(&conn, "listening", entries(first.clone())).unwrap();
+        let replayed = merge(&conn, "listening", entries(first)).unwrap();
+        let recaptured = merge(&conn, "listening", entries(later)).unwrap();
+
+        assert_eq!(saved.added, 1);
+        assert_eq!(replayed.unchanged, 1);
+        assert_eq!(recaptured.unchanged, 1);
+        let metadata = super::super::list_metadata::load(&conn, "listening", &item.id).unwrap();
+        assert_eq!(
+            metadata,
+            Some(json!({"sourceAssetId":"first-listening", "sourceAttemptId":"first-attempt"}))
+        );
+        let canonical = get_vocab(&conn, &item.id).unwrap();
+        assert_eq!(canonical.source_asset_id.as_deref(), Some("reading-asset"));
+        assert_eq!(canonical.source_attempt_id, None);
+
+        let mut backup_word = metadata.unwrap();
+        backup_word["word"] = json!("orchard");
+        backup_word["meaning"] = json!("fruit garden");
+        let restored = super::super::progress::restore_payload(
+            &conn,
+            json!({"type":"progress", "version":"2", "listId":"listening", "config":{}, "words":[backup_word]}),
+        ).unwrap();
+        assert_eq!(restored, "listening");
+        assert_eq!(
+            super::super::list_metadata::load(&conn, "listening", &item.id).unwrap(),
+            Some(json!({"sourceAssetId":"first-listening", "sourceAttemptId":"first-attempt"}))
+        );
     }
 
     #[test]

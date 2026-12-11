@@ -598,6 +598,8 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
         let metadata: Map<String, Value> = [
             "freq",
             "source",
+            "sourceAssetId",
+            "sourceAttemptId",
             "createdAt",
             "examId",
             "questionId",

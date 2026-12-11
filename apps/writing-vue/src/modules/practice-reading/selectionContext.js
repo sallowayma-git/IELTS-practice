@@ -9,29 +9,18 @@ const COACH_PANEL_SELECTOR = '.reading-coach-panel'
 const SELECTION_AREA_SELECTOR = '.passage-panel, .question-panel'
 
 /**
- * Keeps the coach context in step with the learner's selection: after the
- * selection settles, a non-empty selection inside the passage/question area is
- * handed to `onCapture`. Empty or foreign selections are ignored, so the last
- * capture survives clicks on the coach panel. Returns the cleanup function.
+ * Capture reading selections before a coach action can move focus. Empty or
+ * foreign selections leave the last capture available to the coach.
  */
-export function watchSelectionContext(getDisplayLabel, onCapture, delay = 200) {
-  if (typeof document === 'undefined') {
-    return () => {}
-  }
-  let timer = 0
-  const capture = () => {
-    const context = readSelectedContext(getDisplayLabel)
-    if (context && selectionInsideArea()) onCapture(context)
-  }
+export function watchSelectionContext(getDisplayLabel, onCapture) {
+  if (typeof document === 'undefined') return () => {}
   const onChange = () => {
-    window.clearTimeout(timer)
-    timer = window.setTimeout(capture, delay)
+    if (!selectionInsideArea()) return
+    const context = readSelectedContext(getDisplayLabel)
+    if (context) onCapture(context)
   }
   document.addEventListener('selectionchange', onChange)
-  return () => {
-    window.clearTimeout(timer)
-    document.removeEventListener('selectionchange', onChange)
-  }
+  return () => document.removeEventListener('selectionchange', onChange)
 }
 
 function selectionInsideArea() {

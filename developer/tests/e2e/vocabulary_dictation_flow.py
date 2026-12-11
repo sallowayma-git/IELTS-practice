@@ -1,16 +1,22 @@
 """Exercise local dictation practice, answer recovery and review recovery against deterministic IPC."""
 import argparse
+import os
 
 from playwright.sync_api import expect, sync_playwright
 
-SCENARIOS = ('typed-flow', 'lost-reply', 'choice-flow', 'chapter-pool', 'management-entry', 'book-practice', 'book-tools')
+SCENARIOS = (
+    'typed-flow', 'lost-reply', 'choice-flow', 'mixed-retype', 'hidden-practice', 'hidden-walkman',
+    'chapter-pool', 'management-entry', 'scoped-retry', 'scope-removed', 'favorite-removed', 'book-practice', 'book-tools',
+)
 
 DICTATION_MOCK = '''
     const scenario = new URLSearchParams(location.search).get('scenario');
     const snapKey = 'vocabulary-dictation-session';
-    const settings = {mode: scenario === 'choice-flow' ? 'listen_choice' : 'dictation', shuffle: false,
+    const modes = {'choice-flow':'listen_choice', 'mixed-retype':'smart', 'hidden-practice':'word_choice', 'hidden-walkman':'walkman', 'scoped-retry':'word_choice'};
+    const settings = {mode: modes[scenario] || 'dictation', shuffle: false,
         batchSize: 0, autoSubmitWhenCorrect: false, repetitions: 1, feedbackSound: false,
-        completionSound: false, keySound: false};
+        completionSound: false, keySound: false, retypeOnWrong:scenario === 'mixed-retype',
+        keepAnswerUntilEnter:true, continuous:scenario === 'hidden-practice', intervalSeconds:2};
     const store = new Map([
         ['vocabulary-study-plan', {defaultMode:'dictation'}],
         ['vocabulary-active-list', 'all'],
@@ -18,18 +24,28 @@ DICTATION_MOCK = '''
         ['vocabulary-dictation-loop-tip-seen', true],
         ['vocabulary-custom-lists', [
             {id:'list:test', title:'专用词表', members:['second']},
-            {id:'list:dictation-favorites', title:'听写收藏', members:['first']},
+            {id:'list:dictation-favorites', title:'听写收藏', members:[scenario === 'favorite-removed' ? 'second' : 'first']},
         ]],
     ]);
     const word = (id, term, definition) => ({id, term, normalizedTerm:term, definition,
         phonetic:'secret IPA', example:`I saw a ${term} today`, tags:['listening-spelling']});
     const first = word('first', 'blueberry', 'n. 蓝莓');
     const second = word('second', 'cedar', 'n. 雪松');
+    if (scenario === 'mixed-retype') second.tags = ['reading'];
     const items = [first, second];
-    const content = new Map();
+    const content = new Map([['list:test', {second: {definition:'词表专属释义'}}]]);
     if (scenario === 'book-tools') content.set('all', {
         first: {topic:'场景词', synonymGroup:'training-fixture'},
         second: {topic:'场景词', synonymGroup:'training-fixture'}
+    });
+    const favoritesRemoved = scenario === 'favorite-removed';
+    if (scenario === 'scope-removed' || favoritesRemoved) store.set(snapKey, {
+        version:2, sessionId:'saved-membership', poolLabel:'专用词表',
+        listId:favoritesRemoved ? 'list:dictation-favorites' : 'list:test',
+        pool:favoritesRemoved ? {kind:'favorites', listIds:[]} : {kind:'lists', listIds:['list:test']}, queue:[{itemId:'first', copy:0}, {itemId:'second', copy:0}],
+        index:0, restIds:['first'], outbox:[{requestId:'old-answer', itemId:'first',
+            sessionId:'saved-membership', listId:'list:test', practiceMode:'dictation',
+            answeredAt:'2000-01-02T12:00:00Z', spellingAnswer:'blueberry', skipped:false}]
     });
     const ok = data => ({ok:true, data});
     window.dictationTest = {requests:[], speaks:[], ratings:[], snapshot:() => store.get(snapKey), preference:key => store.get(key)};
@@ -151,6 +167,62 @@ def check_choice_flow(page, panel, prompt):
     assert page.evaluate('dictationTest.requests[1].skipped') is True
 
 
+def check_mixed_retype(page, panel, prompt):
+    panel.get_by_label('听写词池').select_option('lists')
+    start_round(panel)
+    type_answer(prompt, 'wrong')
+    expect(prompt.get_by_role('textbox')).to_be_visible()
+    expect(prompt.locator('.type-body__term')).to_have_text('blueberry')
+    type_answer(prompt, 'blueberry')
+    expect(prompt.get_by_role('button', name='雪松')).to_be_visible()
+    prompt.get_by_role('button', name='雪松').click()
+    expect(prompt.get_by_role('button', name='雪松')).to_be_visible()
+    assert page.evaluate('dictationTest.requests.map(row => row.practiceMode)') == ['dictation', 'word_choice']
+
+
+def check_hidden_practice(page, panel, prompt):
+    start_round(panel)
+    stats = page.get_by_role('tab', name='统计', exact=True)
+    stats.click()
+    expect(prompt).to_be_hidden()
+    page.keyboard.press('1')
+    # Wait past the configured countdown to catch both shortcut and timer submissions.
+    page.wait_for_timeout(2200)
+    assert page.evaluate('dictationTest.requests.length') == 0
+    page.get_by_role('tab', name='练习', exact=True).click()
+    expect(prompt.get_by_role('button', name='蓝莓')).to_be_visible()
+    for action in ('听写设置', '词表'):
+        panel.get_by_role('button', name=action, exact=True).click()
+        dialog = panel.get_by_role('dialog')
+        expect(dialog).to_be_visible()
+        page.wait_for_timeout(2200)
+        assert page.evaluate('dictationTest.requests.length') == 0
+        dialog.get_by_role('button', name='关闭', exact=True).click()
+    prompt.get_by_role('button', name='蓝莓').click()
+    page.wait_for_function('dictationTest.requests[0]?.itemId === "first"')
+
+
+def check_hidden_walkman(page, panel, prompt):
+    start_round(panel)
+    page.wait_for_function('dictationTest.speaks.length > 0')
+    page.get_by_role('tab', name='统计', exact=True).click()
+    expect(prompt).to_be_hidden()
+    speech_count = page.evaluate('dictationTest.speaks.length')
+    page.keyboard.press('ArrowDown')
+    # Give the original playback loop time to advance if it was left running.
+    page.wait_for_timeout(2200)
+    assert page.evaluate('dictationTest.speaks.length') == speech_count
+    assert page.evaluate('dictationTest.snapshot().walkIndex') == 0
+    page.get_by_role('tab', name='练习', exact=True).click()
+    expect(prompt).to_be_visible()
+    page.wait_for_function('(count) => dictationTest.speaks.length > count', arg=speech_count)
+    prompt.get_by_role('button', name='下一个', exact=True).click()
+    expect(prompt).to_contain_text('2 / 2')
+    page.wait_for_function("dictationTest.speaks.at(-1) === 'cedar'")
+    expect(prompt).to_contain_text('1 / 2', timeout=5000)
+    page.wait_for_function("dictationTest.speaks.at(-1) === 'blueberry'")
+
+
 def check_chapter_pool(page, panel, prompt):
     panel.get_by_label('听写词池').select_option('lists')
     panel.get_by_label('全部生词').uncheck()
@@ -186,6 +258,44 @@ def check_management_entry(page, panel, prompt):
     expect(panel.get_by_label('专用词表')).to_be_checked()
     start_round(panel)
     assert queue_ids(page) == ['second']
+    expect(prompt).to_contain_text('词表专属释义')
+
+
+def check_scoped_retry(page, panel, prompt):
+    page.get_by_role('button', name='设置', exact=True).click()
+    page.get_by_role('button', name='查看词表', exact=True).click()
+    page.get_by_label('选择词书').select_option('list:test')
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_role('button', name='听写所选范围').click()
+    expect(prompt).to_contain_text('词表专属释义')
+    type_answer(prompt, 'wrong')
+    type_answer(prompt, 'cedar')
+    type_answer(prompt, 'cedar')
+    panel.get_by_role('button', name='再练错词（1）').click()
+    expect(prompt.get_by_role('textbox')).to_be_visible()
+    page.wait_for_function("dictationTest.snapshot()?.pool?.kind === 'scoped' && dictationTest.snapshot()?.index === 0")
+    page.get_by_role('button', name='复习', exact=True).click()
+    page.get_by_role('button', name='听写', exact=True).click()
+    panel.get_by_role('button', name='继续', exact=True).click()
+    expect(prompt.get_by_role('textbox')).to_be_visible()
+    expect(prompt).to_contain_text('词表专属释义')
+
+
+def check_scope_removed(page, panel, prompt, definition='词表专属释义'):
+    page.wait_for_function('dictationTest.snapshot()?.outbox.length === 0')
+    assert page.evaluate('dictationTest.requests.map(row => row.requestId)') == ['old-answer']
+    panel.get_by_role('button', name='继续', exact=True).click()
+    expect(prompt).to_contain_text(definition)
+    assert queue_ids(page) == ['second']
+    assert page.evaluate('dictationTest.snapshot().restIds') == []
+    type_answer(prompt, 'cedar')
+    summary = panel.locator('[data-dictation-summary]')
+    expect(summary).to_be_visible()
+    expect(summary.get_by_role('button', name='下一批')).to_have_count(0)
+
+
+def check_favorite_removed(page, panel, prompt):
+    check_scope_removed(page, panel, prompt, definition='雪松')
 
 
 def check_book_practice(page, panel, prompt):
@@ -248,7 +358,9 @@ def check_book_tools(page, panel, prompt):
 
 CHECKS = {
     'typed-flow': check_typed_flow, 'lost-reply': check_lost_reply, 'choice-flow': check_choice_flow,
-    'chapter-pool': check_chapter_pool, 'management-entry': check_management_entry,
+    'mixed-retype': check_mixed_retype, 'hidden-practice': check_hidden_practice, 'hidden-walkman': check_hidden_walkman,
+    'chapter-pool': check_chapter_pool, 'management-entry': check_management_entry, 'scoped-retry': check_scoped_retry,
+    'scope-removed': check_scope_removed, 'favorite-removed': check_favorite_removed,
     'book-practice': check_book_practice,
     'book-tools': check_book_tools,
 }
@@ -391,5 +503,8 @@ def verify_review_resume(browser, base_url, scenario):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('base_url')
-    verify(parser.parse_args().base_url)
+    parser.add_argument('base_url', nargs='?', default=os.environ.get('VOCABULARY_DICTATION_BASE_URL'))
+    args = parser.parse_args()
+    if not args.base_url:
+        parser.error('provide a base URL or set VOCABULARY_DICTATION_BASE_URL')
+    verify(args.base_url)
