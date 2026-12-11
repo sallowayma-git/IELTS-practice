@@ -369,7 +369,7 @@ impl CodexPlugin {
         } else {
             ("400 Bad Request", "登录未完成。请返回应用查看状态。")
         };
-        let html = format!("<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\"><title>IELTS Atlas</title><p>{message}</p></html>");
+        let html = format!("<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\"><title>IELTS EVO</title><p>{message}</p></html>");
         let reply = format!("HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{html}", html.len());
         let _ = stream.write_all(reply.as_bytes()).await;
         session.control.lock().await.claimed

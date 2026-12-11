@@ -35,10 +35,10 @@ def install_tauri_mock(page):
           ] } };
           if (command === 'prompt_profile_item_get') return { ok: true, data: { body: 'Visual fixture prompt.' } };
           if (command === 'writing_topic_statistics') return { ok: true, data: { total: 0, byTaskType: [] } };
-          if (command === 'get_app_info') return { name: 'ielts-practice', version: '0.1.0', tauriVersion: '2', productName: 'IELTS Practice', host: 'tauri' };
+          if (command === 'get_app_info') return { name: 'ielts-evo-tauri', version: '0.1.0', tauriVersion: '2', productName: 'IELTS EVO', host: 'tauri' };
           if (command === 'get_app_data_paths') return { appData: 'C:/atlas/data', logs: 'C:/atlas/logs', backups: 'C:/atlas/backups', imports: 'C:/atlas/imports', exports: 'C:/atlas/exports', diagnostics: 'C:/atlas/diagnostics', dbDir: 'C:/atlas/data/db' };
           if (command === 'list_backups') return { ok: true, data: [
-            { name: 'ielts-backup-1.json', grantId: 'grant-1', displayPath: 'C:/atlas/backups/ielts-backup-1.json', createdAt: '2026-01-01T09:30:00Z', modifiedAt: '2026-01-01T09:30:00Z', sizeBytes: 2048 },
+            { name: 'ielts-evo-backup-1.json', grantId: 'grant-1', displayPath: 'C:/atlas/backups/ielts-evo-backup-1.json', createdAt: '2026-01-01T09:30:00Z', modifiedAt: '2026-01-01T09:30:00Z', sizeBytes: 2048 },
           ] };
           if (command === 'ota_check') return { configured: false, currentVersion: '0.1.0', app: null, notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。' };
           return { ok: true, data: null };
@@ -108,12 +108,17 @@ def read_about_geometry(page):
         () => {
           const about = document.querySelector('#settings-info');
           const modal = document.querySelector('.settings-detail-modal');
+          const signature = about?.querySelector('a.about-signature');
           return {
             present: Boolean(about && about.offsetParent !== null),
             infoRows: about ? about.querySelectorAll('.about-info .info-row').length : 0,
             featureRows: about ? about.querySelectorAll('.about-features li').length : 0,
             productName: about?.querySelector('.about-identity__name')?.textContent.trim() || '',
             version: about?.querySelector('.version')?.textContent.trim() || '',
+            updateControls: Boolean(about?.querySelector('#check-updates-btn') && about.querySelector('#ota-auto-check')),
+            signature: Boolean(signature?.querySelector('img[alt="Salloway"]')?.naturalWidth && signature.querySelector('.about-signature__horse')?.naturalWidth),
+            profile: signature?.href || '',
+            github: about?.querySelector('.about-github')?.href || '',
             insideModal: Boolean(about && modal && modal.contains(about)),
             aboutTrigger: document.querySelectorAll('[data-settings-open="about"]').length,
           };
@@ -129,10 +134,16 @@ def assert_about_inline(name, geometry):
         raise AssertionError(f'{name}: about content still lives inside the settings dialog')
     if geometry['aboutTrigger']:
         raise AssertionError(f'{name}: about still exposes a dialog trigger')
-    if geometry['infoRows'] < 5 or geometry['featureRows'] < 4:
-        raise AssertionError(f'{name}: inline about lost its facts or capabilities: {geometry}')
-    if geometry['productName'] != 'IELTS Atlas' or not geometry['version']:
+    if geometry['infoRows'] or geometry['featureRows']:
+        raise AssertionError(f'{name}: about still lists runtime or feature details: {geometry}')
+    if geometry['productName'] != 'IELTS EVO' or not geometry['version']:
         raise AssertionError(f'{name}: inline about lost its identity block: {geometry}')
+    if not geometry['updateControls'] or not geometry['signature']:
+        raise AssertionError(f'{name}: about is missing its update controls or signature: {geometry}')
+    if geometry['profile'] != 'https://github.com/sallowayma-git':
+        raise AssertionError(f'{name}: the signature points to the wrong profile: {geometry}')
+    if geometry['github'] != 'https://github.com/sallowayma-git/IELTS-practice':
+        raise AssertionError(f'{name}: about points to the wrong repository: {geometry}')
 
 
 def assert_detail_surfaces(name, geometry):

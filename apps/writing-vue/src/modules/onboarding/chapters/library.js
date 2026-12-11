@@ -30,8 +30,8 @@ export default {
       target: '[data-tour="library-accuracy"]',
       title: ['卡片上的小圆点', 'The dot on each card'],
       body: [
-        '圆点颜色是你自己的平均正确率，从红到绿越来越高；空心的说明还没练过。',
-        'The dot shows your own average accuracy, from red to green. A hollow dot means you have not practised it yet.'
+        '点击空心圆点即可标为已做，圆点会变绿。交卷后，圆点颜色会显示你的平均正确率。',
+        'Click a hollow dot to mark it as done and turn it green. After submission, the colour shows your average accuracy.'
       ],
       placement: 'right'
     },

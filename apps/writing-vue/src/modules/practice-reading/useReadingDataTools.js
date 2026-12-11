@@ -1,4 +1,5 @@
 import { t, formatUiDate } from '../../i18n/index.js'
+import { APP_SLUG } from '../../config/branding.js'
 import { computed, ref } from 'vue'
 import { hasReadingPracticePayload } from './readingAssetCore'
 import { libraryFailureMessage } from './libraryFailure'
@@ -57,7 +58,7 @@ export function useReadingDataTools() {
     busy.value = true
     try {
       const archive = requireReadingArchiveExport(await exportReadingHistoryArchive())
-      downloadJsonFile(`ielts-reading-practice-export-${new Date().toISOString().slice(0, 10)}.json`, archive)
+      downloadJsonFile(`${APP_SLUG}-reading-practice-export-${new Date().toISOString().slice(0, 10)}.json`, archive)
       report('success', t('reading.exported-reading-records', { p0: (archive.count) }))
     } catch (error) {
       console.error('导出阅读记录失败:', error)

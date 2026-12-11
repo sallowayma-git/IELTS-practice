@@ -1,13 +1,13 @@
 [package]
-name = "ielts-practice-tauri"
+name = "ielts-evo-tauri"
 version = "0.1.0"
-description = "IELTS Practice Tauri 2 shell"
-authors = ["IELTS Practice"]
+description = "IELTS EVO Tauri 2 shell"
+authors = ["IELTS EVO"]
 edition = "2021"
 publish = false
 
 [lib]
-name = "ielts_practice_tauri_lib"
+name = "ielts_evo_tauri_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

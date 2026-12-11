@@ -1,6 +1,6 @@
-# IELTS Atlas
+# IELTS EVO
 
-IELTS Atlas 是基于 **Tauri 2 + Rust + Vue + SQLite** 的本地优先 IELTS 学习桌面应用。当前 shipping 产品入口是 `apps/writing-vue`，由 `src-tauri` 承载，业务数据由 `crates/ielts-db` 持久化。
+IELTS EVO 是基于 **Tauri 2 + Rust + Vue + SQLite** 的本地优先 IELTS 学习桌面应用。当前 shipping 产品入口是 `apps/writing-vue`，由 `src-tauri` 承载，业务数据由 `crates/ielts-db` 持久化。
 
 ## 开发前置
 
@@ -93,7 +93,7 @@ tauri dev
 tauri build --ci --no-bundle
 ```
 
-Tauri CLI 会运行 Vue 的 `beforeBuildCommand`。默认产物位于 `target/release/`，Windows 主程序为 `ielts-practice-tauri.exe`。需要本地安装包时执行 `tauri build --ci`，产物位于 `target/release/bundle/`；正式签名、updater 和发布流程见[发布运行手册](developer/docs/phase10-release-runbook.md)。
+Tauri CLI 会运行 Vue 的 `beforeBuildCommand`。默认产物位于 `target/release/`，Windows 主程序为 `ielts-evo-tauri.exe`。需要本地安装包时执行 `tauri build --ci`，产物位于 `target/release/bundle/`；正式签名、updater 和发布流程见[发布运行手册](developer/docs/phase10-release-runbook.md)。
 
 直接运行 Cargo workspace 检查和测试时，还需先生成 Vue `frontendDist`：
 
@@ -116,7 +116,7 @@ cargo install tauri-driver --version 2.0.6 --locked
 ./developer/tests/ci/install_edge_webdriver.ps1 -Destination .tmp/edgedriver
 $env:TAURI_DRIVER = (Get-Command tauri-driver).Source
 $env:TAURI_NATIVE_DRIVER = (Resolve-Path .tmp/edgedriver/msedgedriver.exe).Path
-$env:TAURI_APP_BINARY = (Resolve-Path target/release/ielts-practice-tauri.exe).Path
+$env:TAURI_APP_BINARY = (Resolve-Path target/release/ielts-evo-tauri.exe).Path
 python developer/tests/ci/run_static_suite.py
 python developer/tests/e2e/suite_practice_flow.py
 ```

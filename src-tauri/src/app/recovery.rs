@@ -176,7 +176,7 @@ pub(crate) async fn db_recovery_verify_backup(
         let picker = app
             .dialog()
             .file()
-            .add_filter("IELTS Atlas", &["json", "db", "sqlite", "sqlite3"]);
+            .add_filter("IELTS EVO", &["json", "db", "sqlite", "sqlite3"]);
         let picker = if paths.backups.is_dir() {
             picker.set_directory(&paths.backups)
         } else {

@@ -1,4 +1,4 @@
-# IELTS Practice Repository Guide
+# IELTS EVO Repository Guide
 
 ## Component map
 - **`src-tauri/`** – Tauri 2 host (commands, capabilities, app shell).
@@ -12,7 +12,7 @@
     - **`developer/tests/e2e/`** – packaged Tauri and Vue flow checks.
 
 ## Development-stage data compatibility
-- IELTS Atlas is still in development and has not been distributed to users. Changes to local data structures and formats may invalidate data from earlier development builds.
+- IELTS EVO is still in development and has not been distributed to users. Changes to local data structures and formats may invalidate data from earlier development builds.
 - Work against the current schema and formats. Do not add upgrade migrations for old SQLite schemas, legacy backup imports, or old session and progress snapshots unless distribution begins and the project explicitly adopts a compatibility requirement.
 - Keep current-build data paths correct, including save and resume, import and export, and backup and restore where those features already exist. Exercise them with current-format data. Reset incompatible development data only with the developer's authorization.
 

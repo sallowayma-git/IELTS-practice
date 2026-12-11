@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2/capability",
   "identifier": "main",
-  "description": "Main IELTS Practice window. No arbitrary filesystem or shell access; app commands are allowed one by one, only those the shipped frontend calls.",
+  "description": "Main IELTS EVO window. No arbitrary filesystem or shell access; app commands are allowed one by one, only those the shipped frontend calls.",
   "windows": [
     "main"
   ],
@@ -98,8 +98,9 @@
     "allow-endless-save-passage-draft",
     "allow-endless-submit",
     "allow-export-history",
-    "allow-get-app-data-paths",
     "allow-get-app-info",
+    "allow-open-author-profile",
+    "allow-open-project-repository",
     "allow-get-history-detail",
     "allow-history-activity-days",
     "allow-history-issue-clear-token",

@@ -100,31 +100,33 @@ onMounted(async () => {
     </div>
 
     <div v-else class="dictation-stats__body" :class="{ 'is-busy': loading }" :aria-busy="loading">
-      <ul class="dictation-stats__kpis">
-        <li>
-          <span>{{ t('dictation-stats.kpi-today-words') }}</span>
-          <strong>{{ formatUiNumber(kpis.todayWords) }}<small>{{ t('dictation-stats.unit-words') }}</small></strong>
-        </li>
-        <li>
-          <span>{{ t('dictation-stats.kpi-today-minutes') }}</span>
-          <strong>{{ formatUiNumber(kpis.todayMinutes) }}<small>{{ t('dictation-stats.unit-minutes') }}</small></strong>
-        </li>
-        <li>
-          <span>{{ t('dictation-stats.kpi-total-words') }}</span>
-          <strong>{{ formatUiNumber(kpis.totalWords) }}<small>{{ t('dictation-stats.unit-words') }}</small></strong>
-        </li>
-        <li>
-          <span>{{ t('dictation-stats.kpi-total-minutes') }}</span>
-          <strong>{{ formatUiNumber(kpis.totalMinutes) }}<small>{{ t('dictation-stats.unit-minutes') }}</small></strong>
-        </li>
-      </ul>
-      <p class="dictation-stats__sub">
-        <span>{{ kpis.todayAnswers ? t('dictation-stats.today-accuracy', { percent: kpis.todayAccuracy }) : t('dictation-stats.today-accuracy-none') }}</span>
-        <button type="button" class="dictation-stats__link" @click="emit('open-mistakes')">
-          {{ t('dictation-stats.open-mistakes', { count: kpis.openMistakes }) }}
-        </button>
-        <span>{{ t('dictation-stats.known', { count: kpis.known }) }}</span>
-      </p>
+      <div class="dictation-stats__card dictation-stats__summary">
+        <ul class="dictation-stats__kpis">
+          <li>
+            <span>{{ t('dictation-stats.kpi-today-words') }}</span>
+            <strong>{{ formatUiNumber(kpis.todayWords) }}<small>{{ t('dictation-stats.unit-words') }}</small></strong>
+          </li>
+          <li>
+            <span>{{ t('dictation-stats.kpi-today-minutes') }}</span>
+            <strong>{{ formatUiNumber(kpis.todayMinutes) }}<small>{{ t('dictation-stats.unit-minutes') }}</small></strong>
+          </li>
+          <li>
+            <span>{{ t('dictation-stats.kpi-total-words') }}</span>
+            <strong>{{ formatUiNumber(kpis.totalWords) }}<small>{{ t('dictation-stats.unit-words') }}</small></strong>
+          </li>
+          <li>
+            <span>{{ t('dictation-stats.kpi-total-minutes') }}</span>
+            <strong>{{ formatUiNumber(kpis.totalMinutes) }}<small>{{ t('dictation-stats.unit-minutes') }}</small></strong>
+          </li>
+        </ul>
+        <div class="dictation-stats__sub">
+          <span>{{ kpis.todayAnswers ? t('dictation-stats.today-accuracy', { percent: kpis.todayAccuracy }) : t('dictation-stats.today-accuracy-none') }}</span>
+          <button type="button" class="dictation-stats__link" @click="emit('open-mistakes')">
+            {{ t('dictation-stats.open-mistakes', { count: kpis.openMistakes }) }}
+          </button>
+          <span>{{ t('dictation-stats.known', { count: kpis.known }) }}</span>
+        </div>
+      </div>
 
       <article class="dictation-stats__card">
         <h3>{{ t('dictation-stats.chart-learning') }}</h3>
@@ -134,7 +136,7 @@ onMounted(async () => {
         <h3>{{ t('dictation-stats.chart-minutes') }}</h3>
         <DictationStatsBarChart :title="t('dictation-stats.chart-minutes')" :bars="minuteBars" :stacks="minuteStacks" :tooltip="minutesTip" />
       </article>
-      <article class="dictation-stats__card">
+      <article class="dictation-stats__card dictation-stats__mode-card">
         <h3>{{ t('dictation-stats.chart-modes') }}</h3>
         <ul class="dictation-stats__modes">
           <li v-for="row in modes" :key="row.mode">
@@ -152,7 +154,14 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.dictation-stats { position: relative; display: grid; gap: var(--anth-space-4); }
+.dictation-stats {
+  position: relative;
+  container-type: inline-size;
+  display: grid;
+  gap: var(--anth-space-3);
+  width: min(100%, 68rem);
+  margin-inline: auto;
+}
 .dictation-stats__head { display: flex; align-items: center; justify-content: flex-end; gap: var(--anth-space-3); }
 .dictation-stats__head h2 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .dictation-stats__tools { display: flex; align-items: center; gap: var(--anth-space-2); }
@@ -164,7 +173,12 @@ onMounted(async () => {
   padding: var(--anth-space-1) var(--anth-space-2); border: 1px solid var(--anth-rule-strong);
   border-radius: var(--anth-radius-chip); background: var(--anth-surface-raised); color: var(--anth-ink);
 }
-.dictation-stats__body { display: grid; gap: var(--anth-space-4); transition: opacity 0.15s; }
+.dictation-stats__body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--anth-space-3);
+  transition: opacity 0.15s;
+}
 .dictation-stats__body.is-busy { opacity: 0.55; }
 .dictation-stats__state {
   display: grid; justify-items: center; gap: var(--anth-space-2); padding: var(--anth-space-5);
@@ -172,21 +186,49 @@ onMounted(async () => {
 }
 .dictation-stats__state strong { color: var(--anth-ink); font-family: var(--anth-font-serif); }
 .dictation-stats__state button { cursor: pointer; }
-.dictation-stats__kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--anth-space-3); margin: 0; padding: 0; list-style: none; }
-.dictation-stats__kpis li {
-  display: grid; gap: var(--anth-space-1); padding: var(--anth-space-3); border: 1px solid var(--anth-rule);
-  border-radius: var(--anth-radius-card); background: var(--anth-surface-raised);
+.dictation-stats__summary, .dictation-stats__mode-card { grid-column: 1 / -1; }
+.dictation-stats__kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--anth-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
+.dictation-stats__kpis li {
+  display: grid;
+  gap: var(--anth-space-1);
+  padding-inline: var(--anth-space-2);
+}
+.dictation-stats__kpis li + li { border-inline-start: 1px solid var(--anth-rule); }
 .dictation-stats__kpis span { color: var(--anth-ink-muted); font-size: 13px; }
-.dictation-stats__kpis strong { font-family: var(--anth-font-serif); font-size: var(--anth-text-xl); color: var(--anth-ink); }
+.dictation-stats__kpis strong { font-family: var(--anth-font-serif); font-size: var(--anth-text-lg); color: var(--anth-ink); }
 .dictation-stats__kpis small { margin-left: 2px; font-size: 12px; color: var(--anth-ink-muted); font-weight: normal; }
-.dictation-stats__sub { display: flex; flex-wrap: wrap; gap: var(--anth-space-4); margin: 0; color: var(--anth-ink-muted); font-size: 13px; }
-.dictation-stats__link { padding: 0; border: 0; background: none; color: var(--anth-accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.dictation-stats__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--anth-space-1) var(--anth-space-4);
+  margin-top: var(--anth-space-3);
+  padding: var(--anth-space-1) var(--anth-space-2) 0;
+  border-top: 1px solid var(--anth-rule);
+  color: var(--anth-ink-muted);
+  font-size: 13px;
+}
+.dictation-stats__link { min-height: 28px; padding: 0; border: 0; background: none; color: var(--anth-accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .dictation-stats__card { padding: var(--anth-space-3); border: 1px solid var(--anth-rule); border-radius: var(--anth-radius-card); background: var(--anth-surface-raised); }
-.dictation-stats__card h3 { margin: 0 0 var(--anth-space-2); font-family: var(--anth-font-serif); font-size: var(--anth-text-lg); color: var(--anth-ink); }
+.dictation-stats__card h3 { margin: 0 0 var(--anth-space-2); font-family: var(--anth-font-serif); font-size: var(--anth-text-small-size); color: var(--anth-ink); }
 .dictation-stats__modes { display: grid; gap: var(--anth-space-2); margin: 0; padding: 0; list-style: none; }
-.dictation-stats__modes li { display: grid; grid-template-columns: 5.5em 1fr 8.5em; align-items: center; gap: var(--anth-space-3); font-size: 13px; color: var(--anth-ink); }
+.dictation-stats__modes li { display: grid; grid-template-columns: 8em minmax(0, 1fr) 8.5em; align-items: center; gap: var(--anth-space-2); font-size: 13px; color: var(--anth-ink); }
 .dictation-stats__track { height: 10px; border-radius: 5px; background: var(--anth-rule); overflow: hidden; }
 .dictation-stats__track i { display: block; height: 100%; background: var(--anth-success); border-radius: 5px; }
 .dictation-stats__mode-val { text-align: right; color: var(--anth-ink-muted); }
+@container (max-width: 700px) {
+  .dictation-stats__body { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 420px) {
+  .dictation-stats__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dictation-stats__kpis li:nth-child(odd) { border-inline-start: 0; }
+  .dictation-stats__modes li { grid-template-columns: 5.5em minmax(0, 1fr) 7em; }
+}
 </style>

@@ -305,7 +305,7 @@ def main() -> int:
             "Rust cognitive runtime contract",
             # Includes fixed workspace fallback/junction/grant boundaries as
             # well as runtime authority. Do not leave host security un-gated.
-            ["cargo", "test", "-p", "ielts-practice-tauri", "--lib"],
+            ["cargo", "test", "-p", "ielts-evo-tauri", "--lib"],
         ),
         run_command(
             "Rust Windows updater launch contract",
@@ -313,7 +313,7 @@ def main() -> int:
         ),
         run_command(
             "Rust developer-tools build (memory generation)",
-            ["cargo", "check", "-p", "ielts-practice-tauri", "--features", "developer-tools", "--tests", "--locked"],
+            ["cargo", "check", "-p", "ielts-evo-tauri", "--features", "developer-tools", "--tests", "--locked"],
         ),
         run_command(
             "E2E harness: packaged receipts and WebDriver/WebView2 matching",
@@ -423,7 +423,7 @@ def main() -> int:
         ),
         run_command(
             "Rust weekly dream host path (pack, gate, retry predicate)",
-            ["cargo", "test", "-p", "ielts-practice-tauri", "--lib", "commands::journal", "--locked", "--offline"],
+            ["cargo", "test", "-p", "ielts-evo-tauri", "--lib", "commands::journal", "--locked", "--offline"],
         ),
         run_command(
             "Rust production Coach trace and daily job receipts",
@@ -431,7 +431,7 @@ def main() -> int:
         ),
         run_command(
             "Rust automatic Daily worker",
-            ["cargo", "test", "-p", "ielts-practice-tauri", "--lib", "app::daily_worker", "--locked", "--offline"],
+            ["cargo", "test", "-p", "ielts-evo-tauri", "--lib", "app::daily_worker", "--locked", "--offline"],
         ),
         run_command(
             "Rust data isolation and delete safety",

@@ -1,7 +1,7 @@
 {
-  "name": "ielts-practice",
+  "name": "ielts-evo",
   "version": "0.0.1-beta",
-  "description": "IELTS Practice Application (Tauri 2 + Rust)",
+  "description": "IELTS EVO Application (Tauri 2 + Rust)",
   "private": true,
   "scripts": {
     "dev": "cargo tauri dev",

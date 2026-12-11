@@ -103,9 +103,9 @@ export const shellPageMessages = {
     "选最新的 pre-daily-*.db",
     "Choose the most recent pre-daily-*.db file."
   ],
-  "settings.copy-it-over-ielts-practice-v2-db": [
-    "复制并覆盖 db 目录下的 ielts-practice-v2.db",
-    "Copy it over ielts-practice-v2.db in the db folder."
+  "settings.replace-the-app-database-file": [
+    "复制并覆盖 db 目录下的 ielts-evo-v2.db",
+    "Copy it over ielts-evo-v2.db in the db folder."
   ],
   "settings.delete-the-wal-and-shm-files-from": [
     "删除同目录的 -wal 和 -shm 文件",
@@ -127,9 +127,9 @@ export const shellPageMessages = {
     "停用",
     "Disable"
   ],
-  "settings.question-bank-accounts-onboarding-and-app-updates": [
-    "题源账号、新手引导与应用更新。",
-    "Question-bank accounts, onboarding, and app updates."
+  "settings.question-bank-accounts-and-onboarding": [
+    "题源账号与新手引导。",
+    "Question-bank accounts and onboarding."
   ],
   "settings.getting-started": [
     "新手引导",
@@ -159,9 +159,25 @@ export const shellPageMessages = {
     "自动检查更新",
     "Check for updates automatically"
   ],
-  "settings.when-enabled-atlas-checks-at-startup-at": [
+  "settings.auto-check-updates-help": [
     "开启后，启动应用时在后台检查一次（最多每 6 小时一次），有更新才提示；不会自动下载或安装。关闭后只在你点「检查更新」时联网检查。",
-    "When enabled, Atlas checks at startup at most once every six hours and notifies you when updates are available. Downloads and installations require your action. When disabled, Atlas only checks when you select Check for updates."
+    "When enabled, IELTS EVO checks at startup at most once every six hours and notifies you when updates are available. Downloads and installations require your action. When disabled, IELTS EVO only checks when you select Check for updates."
+  ],
+  "settings.author-on-github": [
+    "在 GitHub 上查看 Salloway 的个人主页",
+    "View Salloway’s GitHub profile"
+  ],
+  "settings.author-on-github-error": [
+    "无法打开 Salloway 的 GitHub 个人主页。",
+    "Could not open Salloway’s GitHub profile."
+  ],
+  "settings.project-on-github": [
+    "在 GitHub 上查看项目",
+    "View the project on GitHub"
+  ],
+  "settings.project-on-github-error": [
+    "无法打开项目的 GitHub 页面。",
+    "Could not open the project's GitHub page."
   ],
   "settings.app-version-runtime-and-feedback": [
     "应用版本、运行环境与反馈入口。",
@@ -441,7 +457,7 @@ export const shellPageMessages = {
   ],
   "settings.atlas-uses-a-local-rust-and-sqlite": [
     "题库由桌面应用的 Rust/SQLite 本地索引提供；重新读取只会读取本机索引。",
-    "Atlas uses a local Rust and SQLite index. Reloading reads the local index."
+    "IELTS EVO uses a local Rust and SQLite index. Reloading reads the local index."
   ],
   "settings.question-bank-status": [
     "题库状态",
@@ -1193,7 +1209,7 @@ export const shellPageMessages = {
   ],
   "settings.add-ai-instructions-for-individual-features-atlas": [
     "按功能调整 AI 的额外指引，原始系统提示词不会显示",
-    "Add AI instructions for individual features. Atlas keeps the built-in system prompts private."
+    "Add AI instructions for individual features. IELTS EVO keeps the built-in system prompts private."
   ],
   "settings.active-snapshot": [
     "当前快照",
@@ -1205,7 +1221,7 @@ export const shellPageMessages = {
   ],
   "settings.the-default-configuration-must-be-enabled-with": [
     "默认配置必须启用且本机可读取 API Key。导入数据只恢复引用：同一设备且本机凭据记录仍在时可复用，换设备必须重新填写 Key。",
-    "The default configuration must be enabled with an API key available on this device. A data import restores only key references. On this device Atlas can reuse a key still in the keychain. Enter the key again on a different device."
+    "The default configuration must be enabled with an API key available on this device. A data import restores only key references. On this device IELTS EVO can reuse a key still in the keychain. Enter the key again on a different device."
   ],
   "settings.this-configuration-was-imported-and-its-api": [
     "该配置来自导入的数据，但此设备无法读取 API Key；请重新填写后保存。",
@@ -1273,7 +1289,7 @@ export const shellPageMessages = {
   ],
   "settings.export-the-records-to-a-json-file": [
     "导出为 JSON 文件，保存在你选择的位置；导入会先完整校验，失败时不会写入任何记录",
-    "Export the records to a JSON file at a location you choose. Atlas verifies imports before writing any records."
+    "Export the records to a JSON file at a location you choose. IELTS EVO verifies imports before writing any records."
   ],
   "settings.export-records": [
     "导出记录",
@@ -1309,7 +1325,7 @@ export const shellPageMessages = {
   ],
   "settings.add-ai-instructions-for-individual-features-atlas-2": [
     "按功能调整 AI 的额外指引，原始系统提示词不会显示。",
-    "Add AI instructions for individual features. Atlas keeps the built-in system prompts private."
+    "Add AI instructions for individual features. IELTS EVO keeps the built-in system prompts private."
   ],
   "settings.close-custom-instructions": [
     "关闭自定义提示词",
@@ -1345,7 +1361,7 @@ export const shellPageMessages = {
   ],
   "settings.changes-go-into-the-active-snapshot-if": [
     "修改任意提示词会保存到当前快照；未创建快照时会自动生成一个未命名快照。",
-    "Changes go into the active snapshot. If there is no active snapshot, Atlas creates an untitled one."
+    "Changes go into the active snapshot. If there is no active snapshot, IELTS EVO creates an untitled one."
   ],
   "settings.customized": [
     "已自定义",
@@ -1361,7 +1377,7 @@ export const shellPageMessages = {
   ],
   "settings.restore-your-data-to-an-earlier-point": [
     "回到之前某个时间点。恢复会用那一刻的数据替换当前全部数据，替换前会先自动保存当前状态。",
-    "Restore your data to an earlier point in time. Atlas saves the current state before replacing it with the selected data."
+    "Restore your data to an earlier point in time. IELTS EVO saves the current state before replacing it with the selected data."
   ],
   "settings.close-time-machine": [
     "关闭时光机",
@@ -1441,7 +1457,7 @@ export const shellPageMessages = {
   ],
   "settings.atlas-saves-your-current-data-before-replacing": [
     "替换前会先自动保存当前数据，可在时光机里找回。文件不含明文 API Key。",
-    "Atlas saves your current data before replacing it. You can restore it from Time Machine. The file contains no API keys."
+    "IELTS EVO saves your current data before replacing it. You can restore it from Time Machine. The file contains no API keys."
   ],
   "settings.confirm-import": [
     "确认导入",
@@ -1493,7 +1509,7 @@ export const shellPageMessages = {
   ],
   "backup.the-database-appears-damaged-atlas-opened-it-2": [
     "数据库检测到损坏，已以只读方式打开以保护你的数据。请到 设置 → 数据 按步骤手动恢复。",
-    "The database appears damaged. Atlas opened it in read-only mode to protect your data. Follow the recovery instructions under Settings → Data."
+    "The database appears damaged. IELTS EVO opened it in read-only mode to protect your data. Follow the recovery instructions under Settings → Data."
   ],
   "settings.snapshot-folder-3": [
     "保存点目录",
@@ -1561,7 +1577,7 @@ export const shellPageMessages = {
   ],
   "settings.atlas-creates-daily-and-weekly-database-snapshots": [
     "应用每天、每周会自动保存数据库保存点，用于数据库损坏时的手动恢复。保存点不会出现在上面的时间点里。",
-    "Atlas creates daily and weekly database auto-save points for manual recovery. These are separate from the restore points above."
+    "IELTS EVO creates daily and weekly database auto-save points for manual recovery. These are separate from the restore points above."
   ],
   "settings.latest-daily-snapshot-3": [
     "最近每日自动保存点",
@@ -1571,9 +1587,9 @@ export const shellPageMessages = {
     "最近每周自动保存点",
     "Latest weekly auto-save point"
   ],
-  "settings.to-restore-manually-close-atlas-and-open-2": [
-    "手动恢复：关闭应用，打开保存点目录，选最新的 pre-daily-*.db，复制并覆盖 db 目录下的 ielts-practice-v2.db，删除同目录的 -wal 和 -shm 文件，再重新打开应用。",
-    "To restore manually, close Atlas and open the auto-save folder. Copy the newest pre-daily-*.db over ielts-practice-v2.db in the db folder. Delete the matching -wal and -shm files there, then reopen Atlas."
+  "settings.restore-the-app-database-manually": [
+    "手动恢复：关闭应用，打开保存点目录，选最新的 pre-daily-*.db，复制并覆盖 db 目录下的 ielts-evo-v2.db，删除同目录的 -wal 和 -shm 文件，再重新打开应用。",
+    "To restore manually, close IELTS EVO and open the auto-save folder. Copy the newest pre-daily-*.db over ielts-evo-v2.db in the db folder. Delete the matching -wal and -shm files there, then reopen IELTS EVO."
   ],
   "settings.close-named": [
     "关闭{label}",

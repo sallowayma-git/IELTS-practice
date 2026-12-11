@@ -1,5 +1,7 @@
 /** Browser-side file download + export filenames for the History page. */
 
+import { APP_SLUG } from '../../config/branding.js'
+
 export function downloadTextFile(filename, content, type) {
   const blob = new Blob([content], { type })
   const url = URL.createObjectURL(blob)
@@ -10,7 +12,7 @@ export function downloadTextFile(filename, content, type) {
   URL.revokeObjectURL(url)
 }
 
-/** ielts-history-2026-10-05-writing-task1-date-filtered.csv */
+/** ielts-evo-history-2026-10-05-writing-task1-date-filtered.csv */
 export function csvFilename(view, now = new Date()) {
   const scored = view.minScore !== null || view.maxScore !== null
   const suffix = [
@@ -20,5 +22,5 @@ export function csvFilename(view, now = new Date()) {
     scored && 'score-filtered'
   ].filter(Boolean)
   const date = now.toISOString().slice(0, 10)
-  return `ielts-history-${date}${suffix.length > 0 ? `-${suffix.join('-')}` : ''}.csv`
+  return `${APP_SLUG}-history-${date}${suffix.length > 0 ? `-${suffix.join('-')}` : ''}.csv`
 }

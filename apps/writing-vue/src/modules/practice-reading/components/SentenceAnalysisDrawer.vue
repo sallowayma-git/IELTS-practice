@@ -19,8 +19,7 @@
         <template v-else>{{ text }}</template>
       </p>
       <section v-if="analysis">
-        <h3>{{ t('reading.syntax-tree') }}</h3>
-        <SentenceTree :text="text" :gist="analysis.gist" :children="children"
+        <SentenceTree :key="selected" :text="text" :gist="analysis.gist" :children="children"
           :active-node-id="activeNodeId" @activate="activeNodeId = $event"
         />
       </section>

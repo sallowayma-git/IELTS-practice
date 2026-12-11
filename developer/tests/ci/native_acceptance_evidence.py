@@ -46,7 +46,7 @@ def verify_deb() -> dict[str, object]:
     package = exactly_one(list((ROOT / "target").glob("*/release/bundle/deb/*.deb")), "Debian package")
     with tempfile.TemporaryDirectory(prefix="ielts-deb-acceptance-") as temporary:
         subprocess.run(["dpkg-deb", "--extract", str(package), temporary], check=True, timeout=180)
-        host = exactly_one(list(Path(temporary).rglob("ielts-practice-tauri")), "packaged host")
+        host = exactly_one(list(Path(temporary).rglob("ielts-evo-tauri")), "packaged host")
         sidecar = host.with_name("ielts-agent-runtime")
         digest = sha256(sidecar)
         subprocess.run([str(host), "--verify-sidecar"], check=True, timeout=30)

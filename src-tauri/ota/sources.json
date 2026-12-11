@@ -1,12 +1,12 @@
 {
-  "canonical": "https://github.com/sallowayma-git/IELTS-practice/releases/download/ota-stable/{file}",
+  "canonical": "https://github.com/sallowayma-git/IELTS-practice/releases/download/ielts-evo-ota-stable/{file}",
   "manifestFile": "ota.json",
   "updaterFile": "latest.json",
   "sources": [
     {
       "id": "github",
       "label": "GitHub",
-      "template": "https://github.com/sallowayma-git/IELTS-practice/releases/download/ota-stable/{file}"
+      "template": "https://github.com/sallowayma-git/IELTS-practice/releases/download/ielts-evo-ota-stable/{file}"
     },
     {
       "id": "ghfast",

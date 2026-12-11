@@ -252,6 +252,19 @@ pub(crate) mod tests {
             )
     }
 
+    #[test]
+    fn valid_signature_cannot_authorize_a_different_channel() {
+        let signed = SignedManifest {
+            body: TEST_MANIFEST.to_vec(),
+            signature: TEST_MANIFEST_SIG.to_owned(),
+        };
+        assert!(signed.verify(TEST_PUBKEY, "stable").is_ok());
+        assert!(matches!(
+            signed.verify(TEST_PUBKEY, "ielts-evo-ota-stable"),
+            Err(OtaError::Manifest(message)) if message.contains("unexpected signed OTA channel")
+        ));
+    }
+
     #[tokio::test(flavor = "current_thread", start_paused = true)]
     async fn fastest_valid_source_leads_and_dead_sources_are_skipped() {
         let transport = signed(

@@ -6,7 +6,7 @@
 //! happened". [`snapshot_daily`] adds the periodic net: one `daily` snapshot
 //! per local day (newest 7 kept). [`sync_backups`] needs no connection: it makes
 //! one `weekly` copy of the newest daily (newest 4 kept) and mirrors the newest
-//! daily and weekly into `<mirror>/IELTS Atlas Snapshots/<computer>/`, a
+//! daily and weekly into `<mirror>/IELTS EVO Snapshots/<computer>/`, a
 //! user-chosen directory (another disk, a synced folder). Only that subfolder is
 //! ever rotated; the user's own files next to it are never touched.
 //!
@@ -293,7 +293,7 @@ fn weekly_copy_if_due(dir: &Path, now_ms: i64) -> DbResult<()> {
     Ok(())
 }
 
-const MIRROR_FOLDER: &str = "IELTS Atlas Snapshots";
+const MIRROR_FOLDER: &str = "IELTS EVO Snapshots";
 
 /// This computer's name for the mirror subfolder: `COMPUTERNAME` or `HOSTNAME`,
 /// reduced to `[A-Za-z0-9._-]`, so two PCs sharing one mirror never rotate each
@@ -318,7 +318,7 @@ fn sanitize_computer_name(raw: &str) -> String {
     }
 }
 
-/// `<root>/IELTS Atlas Snapshots/<this computer>`: the only place this install
+/// `<root>/IELTS EVO Snapshots/<this computer>`: the only place this install
 /// writes to or deletes from inside the user's mirror folder.
 pub fn mirror_subdir(root: &Path) -> PathBuf {
     mirror_subdir_for(root, &computer_name())
@@ -392,7 +392,7 @@ mod tests {
         assert_eq!(stamp("pre-restore-1760000000123.db"), Some(1760000000123));
         assert_eq!(stamp("pre-clear-history-5.db"), Some(5));
         for other in [
-            "ielts-backup-20261005-101010.json",
+            "ielts-evo-backup-20261005-101010.json",
             "pre-restore-1760000000123.db.tmp",
             "pre-restore.db",
             "restore-1.db",
@@ -597,7 +597,7 @@ mod tests {
     #[test]
     fn rotation_never_touches_other_files() {
         let dir = tempfile::tempdir().unwrap();
-        let others = ["ielts-backup-20261005-101010.json", "notes.txt", "pre-daily.db", "restore-1.db"];
+        let others = ["ielts-evo-backup-20261005-101010.json", "notes.txt", "pre-daily.db", "restore-1.db"];
         for name in others {
             fs::write(dir.path().join(name), b"keep").unwrap();
         }

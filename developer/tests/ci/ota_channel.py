@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 SCHEMA_VERSION = 1
+OTA_CHANNEL = "ielts-evo-ota-stable"
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 MARKER_FILE = "ota-pack.json"
@@ -191,7 +192,6 @@ def compose_manifest(
     policy: dict | None = None,
     repository: str = RELEASE_REPOSITORY,
     packs: list[dict] = (),
-    channel: str = "stable",
     now: str | None = None,
     publication_id: str | None = None,
     updater_bytes: bytes | None = None,
@@ -200,6 +200,8 @@ def compose_manifest(
     """Merge into the previous manifest: packs replace same-id packs, an app
     release replaces the app section. Nothing ever moves backwards."""
     previous = previous or {}
+    if previous and previous.get("channel") != OTA_CHANNEL:
+        raise ValueError("cannot compose from a different OTA channel")
     app = dict(previous.get("app") or {})
     if app_version:
         version = require_semver(app_version, "app version")
@@ -251,7 +253,7 @@ def compose_manifest(
         content[pack["id"]] = pack
     result = {
         "schemaVersion": SCHEMA_VERSION,
-        "channel": channel,
+        "channel": OTA_CHANNEL,
         "publishedAt": now or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "app": app,
         "content": [content[key] for key in sorted(content)],

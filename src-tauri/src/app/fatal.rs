@@ -7,10 +7,10 @@ use std::path::Path;
 
 /// Last-resort diagnostic when the recovery window itself cannot start.
 pub fn report_startup_failure(logs_dir: &Path, error: &str) {
-    let body = format!("IELTS Atlas 无法打开恢复窗口。\n\n错误：{error}");
+    let body = format!("IELTS EVO 无法打开恢复窗口。\n\n错误：{error}");
     tracing::error!(%error, "recovery window did not start");
     append_log(logs_dir, &body);
-    show_error_dialog("IELTS Atlas 无法启动", &body);
+    show_error_dialog("IELTS EVO 无法启动", &body);
 }
 
 fn append_log(logs_dir: &Path, body: &str) {

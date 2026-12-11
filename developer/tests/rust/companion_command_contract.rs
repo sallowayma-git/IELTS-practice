@@ -133,7 +133,7 @@ mod tests {
             })
             .unwrap();
         assert_eq!(prompt.lines().next(), Some("# 小林"));
-        assert!(prompt.contains("你是 小林，IELTS Atlas"));
+        assert!(prompt.contains("你是 小林，IELTS EVO"));
     }
 }
 mod model_tests {

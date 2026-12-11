@@ -2,7 +2,7 @@
 
 fn main() {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--verify-sidecar")) {
-        std::process::exit(match ielts_practice_tauri_lib::verify_bundled_sidecar() {
+        std::process::exit(match ielts_evo_tauri_lib::verify_bundled_sidecar() {
             Ok(()) => 0,
             Err(error) => {
                 eprintln!("{error}");
@@ -10,5 +10,5 @@ fn main() {
             }
         });
     }
-    ielts_practice_tauri_lib::run();
+    ielts_evo_tauri_lib::run();
 }

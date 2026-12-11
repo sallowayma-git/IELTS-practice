@@ -1,4 +1,4 @@
-//! Atlas reading suites assembled from individual local and Jiufen passages.
+//! IELTS EVO reading suites assembled from individual local and Jiufen passages.
 
 use crate::app::state::AppDb;
 use crate::jiufen::{practice, service::Account};

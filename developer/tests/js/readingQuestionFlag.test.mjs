@@ -321,7 +321,7 @@ test('the page owns marks through useMarkedQuestions and wires them to the nav a
   assert.match(page, /:flags-read-only="readOnlyMode"/)
   assert.match(page, /@toggle-marked-question="toggleMarkedQuestion"/)
   assert.doesNotMatch(page, /markedQuestions\.value\s*=[^=]/, 'all writes go through restore / clear / toggle')
-  assert.match(page, /hydrateFromDraftAnswers\(attempt.answers\)/, 'draft timeline restores flags')
+  assert.match(page, /hydrateFromDraftAnswers\(answers\)/, 'draft timeline restores flags from the same rows used for answers')
   assert.match(page, /hydrateFromSubmission\(loadedSubmission\)/, 'submission hydration')
   assert.match(page, /resetQuestionTimeline\(\)/, 'reset')
   const saves = (page.match(/markedQuestions: markedQuestions\.value\.slice\(\)/g) || []).length

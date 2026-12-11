@@ -1,4 +1,4 @@
-//! Tiered OTA updates for the IELTS Practice desktop client.
+//! Tiered OTA updates for the IELTS EVO desktop client.
 //!
 //! - **Content** (question banks, writing topics): signed `.tar.gz` packs
 //!   installed into app data and re-indexed live, no restart.

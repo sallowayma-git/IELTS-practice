@@ -57,7 +57,7 @@ jobs:
         run: ./developer/tests/ci/install_edge_webdriver.ps1
       - name: Required native practice flow
         env:
-          TAURI_APP_BINARY: ${{ github.workspace }}/target/release/ielts-practice-tauri.exe
+          TAURI_APP_BINARY: ${{ github.workspace }}/target/release/ielts-evo-tauri.exe
           TAURI_NATIVE_DRIVER: ${{ steps.edge-driver.outputs.driver-path }}
         run: |
           $env:TAURI_DRIVER = (Get-Command tauri-driver).Source
@@ -73,7 +73,7 @@ jobs:
             developer/tests/e2e/reports/tauri-driver.log
             developer/tests/e2e/reports/native-diagnostics/**
             developer/tests/e2e/reports/*-current.png
-            target/release/ielts-practice-tauri.exe
+            target/release/ielts-evo-tauri.exe
             src-tauri/binaries/ielts-agent-runtime-x86_64-pc-windows-msvc*
           if-no-files-found: error
 

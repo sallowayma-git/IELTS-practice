@@ -403,7 +403,7 @@
 
 <script setup>
 import { t } from '../i18n/index.js'
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DraftSaveNotice from '@/components/DraftSaveNotice.vue'
 import { useDraftSaveQueue } from '@/modules/reading-unified/composables/useDraftSaveQueue.js'
@@ -440,7 +440,7 @@ import UnifiedPracticeNav from '@/modules/reading-unified/components/UnifiedPrac
 import { useMarkedQuestions } from '@/modules/reading-unified/composables/useMarkedQuestions.js'
 import { useUnifiedDisplay } from '@/modules/reading-unified/composables/useUnifiedDisplay.js'
 import { useUnifiedDivider } from '@/modules/reading-unified/composables/useUnifiedDivider.js'
-import { useNativeAnswerControls } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
+import { clearDraftFillIns, useNativeAnswerControls } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
 import { applyResultsToQuestionArea } from '@/modules/reading-unified/reviewMarks.js'
 import { advancePracticeLibraryQueue, nextPracticeLibraryEntry, practiceLibraryQueueQuery } from '@/modules/practice-library/practiceLibraryQueue.js'
 import { openNativeUnit } from '../../../../plug/jiufen/library.js'
@@ -470,7 +470,7 @@ import {
   resolveAnswerAliases as resolveAnswerAliasesFromIds
 } from '@/modules/practice-reading/readingQuestionIds'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
-import { getOpenReadingDraft, listReadingAssets } from '@/api/reading-repository.js'
+import { getOpenReadingDraft, getReadingAssetPayload, listReadingAssets } from '@/api/reading-repository.js'
 import { hasReadingPracticePayload } from '@/modules/practice-reading/readingAssetCore.js'
 import {
   saveEndlessPassageDraft,
@@ -519,6 +519,7 @@ const props = defineProps({
 
 const route = useRoute()
 const router = useRouter()
+const savedSuitePassages = inject('savedSuitePassages', new Set())
 const {
   asset,
   payload,
@@ -1878,16 +1879,14 @@ async function hydrateOpenDraft(assetId, suiteId = null, endlessSessionId = null
       return
     }
     tauriAttemptId = String(attempt.id)
-    const answers = {}
-    for (const entry of attempt.answers || []) {
+    const answers = suiteId && savedSuitePassages.has(assetId)
+      ? attempt.answers || []
+      : clearDraftFillIns(payload.value, attempt.answers)
+    hydrateFromDraftAnswers(answers)
+    for (const entry of answers) {
       const questionId = String(entry.questionId || entry.question_id || '').trim()
-      if (!questionId) continue
-      if (entry.answer != null) answers[questionId] = entry.answer
+      if (questionId && entry.answer != null) assignAnswer(questionId, entry.answer)
     }
-    hydrateFromDraftAnswers(attempt.answers)
-    Object.entries(answers).forEach(([questionId, value]) => {
-      assignAnswer(questionId, value)
-    })
     showSnapshotMessage(t('listening.unsubmitted-draft-restored'))
     return timer
   } catch (draftError) {
@@ -2099,6 +2098,7 @@ async function writeTauriDraft() {
     })
     suiteSession.value = result?.suiteSession || suiteSession.value
     tauriAttemptId = String(result?.attempt?.id || tauriAttemptId || '')
+    savedSuitePassages.add(asset.value.id)
     if (suiteSession.value?.workflow) {
       suiteSession.value = await suiteWorkflow.progress({ suiteId: activeSuiteSessionId.value, assetId: asset.value.id, timerSnapshot: getPracticeTimerSnapshot(), position: suitePosition() })
     }
@@ -2133,6 +2133,29 @@ async function writeTauriDraft() {
   })
 }
 
+async function clearUnvisitedSuiteFillIns() {
+  const suite = suiteSession.value
+  for (const entry of suite.sequence) {
+    if (savedSuitePassages.has(entry.assetId) || entry.status === 'submitted' || !entry.attemptId) continue
+    const { attempt } = await getOpenReadingDraft(entry.assetId, suite.sessionId)
+    if (!attempt?.answers?.length) continue
+    const { asset: source, payload: questionPayload } = await getReadingAssetPayload(entry.assetId)
+    const answers = clearDraftFillIns(questionPayload, attempt.answers)
+    if (!answers.some((row, index) => row.answer !== attempt.answers[index].answer)) continue
+    await saveSuitePassageDraft({
+      suiteId: suite.sessionId,
+      assetId: entry.assetId,
+      assetRevision: source?.schemaVersion,
+      assetFingerprint: source?.fingerprint,
+      answers: Object.fromEntries(answers.map(row => [row.questionId, row.answer])),
+      markedQuestions: answers.filter(row => row.marked).map(row => row.questionId),
+      questionTimeline: answers.map(({ questionId, changeCount, visitCount, elapsedMs, answeredAt }) =>
+        ({ questionId, changeCount, visitCount, elapsedMs, answeredAt })),
+      titleSnapshot: attempt.titleSnapshot
+    })
+  }
+}
+
 function toggleTimer() {
   if (materialMode.value || pendingSingleReview.value || pendingCompletedSuiteReview.value || !examReady.value) return
   if (suiteSession.value?.workflow && timerExpired.value) return
@@ -2141,6 +2164,7 @@ function toggleTimer() {
 }
 
 const modeFlow = useReadingModeFlow({
+  beforeSubmitSimulation: clearUnvisitedSuiteFillIns,
   flushDraft: async () => {
     if (!await flushReadingNotes()) {
       submitError.value = notesError.value

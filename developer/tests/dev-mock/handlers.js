@@ -1330,7 +1330,7 @@ export function createHandlers(state, host) {
     },
     create_backup: ({ appVersion }) => {
       const createdAt = new Date().toISOString()
-      const name = `ielts-backup-${createdAt.slice(0, 10)}.zip`
+      const name = `ielts-evo-backup-${createdAt.slice(0, 10)}.zip`
       const manifest = {
         schemaVersion: 1,
         databaseSchemaVersion: 2,

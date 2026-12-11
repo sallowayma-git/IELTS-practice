@@ -5,71 +5,75 @@
       <p class="field-help">{{ t('appearance.navHelp') }}</p>
     </div>
 
-    <div class="setting-row">
-      <div class="setting-row__copy">
-        <strong id="appearance-theme-label">{{ t('appearance.theme') }}</strong>
-      </div>
-      <div class="setting-row__control">
-        <div class="segmented" role="group" aria-labelledby="appearance-theme-label">
-          <button v-for="option in THEMES" :key="option.value" type="button" class="segmented-item"
-            :aria-pressed="uiTheme === option.value ? 'true' : 'false'" :data-appearance-theme="option.value"
-            @click="change('theme', option.value)">
-            {{ t(option.label) }}
-          </button>
+    <div class="appearance-layout">
+      <div class="appearance-row">
+        <div class="appearance-row__head">
+          <h3 id="appearance-nav-title">{{ t('appearance.nav') }}</h3>
+          <span class="appearance-status" role="status" aria-live="polite">{{ statusText }}</span>
+        </div>
+
+        <ul ref="navList" class="list appearance-nav" aria-labelledby="appearance-nav-title">
+          <li v-for="(row, index) in rows" :key="row.key" class="list-row appearance-nav__row" :data-nav-key="row.key"
+            :class="{ 'is-hidden': row.hidden }">
+            <span class="list-row-lead">
+              <DoodleIcon :name="row.key" :tone="row.key === 'settings' ? 'pink' : 'plain'" />
+            </span>
+            <span class="list-row-main appearance-nav__label">
+              <span class="appearance-nav__name">{{ row.label }}</span>
+              <span v-if="row.pinned" class="tag tag-neutral">{{ t('appearance.pinned') }}</span>
+            </span>
+            <span class="list-row-trail appearance-nav__actions">
+              <button type="button" class="btn btn-ghost btn-sm btn-icon" data-nav-move="-1"
+                :aria-label="t('appearance.moveUp', { label: row.label })" :disabled="busy || index === 0" @click="move(index, -1)">
+                <DoodleIcon name="up" tone="sky" />
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm btn-icon" data-nav-move="1"
+                :aria-label="t('appearance.moveDown', { label: row.label })" :disabled="busy || index === rows.length - 1" @click="move(index, 1)">
+                <DoodleIcon name="down" />
+              </button>
+              <SettingSwitch class="appearance-nav__switch" :model-value="!row.hidden" :aria-label="t('appearance.show', { label: row.label })"
+                :disabled="busy || row.pinned" @update:model-value="toggle(index)" />
+            </span>
+          </li>
+        </ul>
+
+        <div class="appearance-row__foot">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="busy || isDefault" @click="restore">{{ t('appearance.resetNav') }}</button>
         </div>
       </div>
-    </div>
 
-    <div class="setting-row">
-      <div class="setting-row__copy">
-        <strong id="appearance-language-label">{{ t('appearance.language') }}</strong>
-      </div>
-      <div class="setting-row__control">
-        <div class="segmented" role="group" aria-labelledby="appearance-language-label">
-          <button v-for="option in LOCALES" :key="option.value" type="button" class="segmented-item"
-            :lang="option.value" :aria-pressed="uiLocale === option.value ? 'true' : 'false'"
-            :data-appearance-locale="option.value" @click="change('locale', option.value)">
-            {{ option.label }}
-          </button>
+      <div class="appearance-options">
+        <div class="setting-row">
+          <div class="setting-row__copy">
+            <strong id="appearance-language-label">{{ t('appearance.language') }}</strong>
+          </div>
+          <div class="setting-row__control">
+            <div class="segmented" role="group" aria-labelledby="appearance-language-label">
+              <button v-for="option in LOCALES" :key="option.value" type="button" class="segmented-item"
+                :lang="option.value" :aria-pressed="uiLocale === option.value ? 'true' : 'false'"
+                :data-appearance-locale="option.value" @click="change('locale', option.value)">
+                {{ option.label }}
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
 
-    <p v-if="appearanceError" class="field-help appearance-error" role="alert">{{ appearanceError }}</p>
+        <div class="setting-row">
+          <div class="setting-row__copy">
+            <strong id="appearance-theme-label">{{ t('appearance.theme') }}</strong>
+          </div>
+          <div class="setting-row__control">
+            <div class="segmented" role="group" aria-labelledby="appearance-theme-label">
+              <button v-for="option in THEMES" :key="option.value" type="button" class="segmented-item"
+                :aria-pressed="uiTheme === option.value ? 'true' : 'false'" :data-appearance-theme="option.value"
+                @click="change('theme', option.value)">
+                {{ t(option.label) }}
+              </button>
+            </div>
+          </div>
+        </div>
 
-    <div class="setting-row appearance-row">
-      <div class="appearance-row__head">
-        <h3 id="appearance-nav-title">{{ t('appearance.nav') }}</h3>
-        <span class="appearance-status" role="status" aria-live="polite">{{ statusText }}</span>
-      </div>
-
-      <ul ref="navList" class="list appearance-nav" aria-labelledby="appearance-nav-title">
-        <li v-for="(row, index) in rows" :key="row.key" class="list-row appearance-nav__row" :data-nav-key="row.key"
-          :class="{ 'is-hidden': row.hidden }">
-          <span class="list-row-lead">
-            <DoodleIcon :name="row.key" :tone="row.key === 'settings' ? 'pink' : 'plain'" />
-          </span>
-          <span class="list-row-main appearance-nav__label">
-            <span class="appearance-nav__name">{{ row.label }}</span>
-            <span v-if="row.pinned" class="tag tag-neutral">{{ t('appearance.pinned') }}</span>
-          </span>
-          <span class="list-row-trail appearance-nav__actions">
-            <button type="button" class="btn btn-ghost btn-sm btn-icon" data-nav-move="-1"
-              :aria-label="t('appearance.moveUp', { label: row.label })" :disabled="busy || index === 0" @click="move(index, -1)">
-              <DoodleIcon name="up" tone="sky" />
-            </button>
-            <button type="button" class="btn btn-ghost btn-sm btn-icon" data-nav-move="1"
-              :aria-label="t('appearance.moveDown', { label: row.label })" :disabled="busy || index === rows.length - 1" @click="move(index, 1)">
-              <DoodleIcon name="down" />
-            </button>
-            <SettingSwitch class="appearance-nav__switch" :model-value="!row.hidden" :aria-label="t('appearance.show', { label: row.label })"
-              :disabled="busy || row.pinned" @update:model-value="toggle(index)" />
-          </span>
-        </li>
-      </ul>
-
-      <div class="appearance-row__foot">
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="busy || isDefault" @click="restore">{{ t('appearance.resetNav') }}</button>
+        <p v-if="appearanceError" class="field-help appearance-error" role="alert">{{ appearanceError }}</p>
       </div>
     </div>
   </section>
@@ -108,6 +112,8 @@ async function change(key, value) {
 
 const nav = useNavLayout()
 const rows = nav.rows
+const isDefault = computed(() => rows.value.every((row, index) =>
+  row.key === NAV_ITEMS[index].key && !row.hidden))
 const status = ref('idle') // idle | saving | saved | error
 const busy = computed(() => status.value === 'saving')
 
@@ -117,9 +123,6 @@ const statusText = computed(() => ({
   saved: t('appearance.saved'),
   error: t('appearance.saveError')
 })[status.value])
-
-const isDefault = computed(() => rows.value.every((row, index) =>
-  row.key === NAV_ITEMS[index].key && !row.hidden))
 
 // "Saved" is a confirmation, not a state: it fades back to idle.
 let idleTimer = 0
@@ -173,11 +176,38 @@ function restore() {
 </script>
 
 <style scoped>
+#settings-appearance {
+  container-type: inline-size;
+}
+
+.appearance-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 220px);
+  align-items: start;
+  gap: var(--anth-space-6);
+}
+
 .appearance-row {
   display: grid;
-  /* A flex row elsewhere; the nav editor takes the card width, not its content width. */
-  flex: 1 1 100%;
   gap: var(--anth-space-2);
+  max-inline-size: 360px;
+}
+
+.appearance-options .setting-row {
+  display: grid;
+  justify-content: start;
+  gap: var(--anth-space-2);
+}
+
+.appearance-options .setting-row:first-child {
+  padding-block-start: 0;
+}
+
+@container (max-width: 560px) {
+  .appearance-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--anth-space-4);
+  }
 }
 
 .appearance-error {
@@ -205,7 +235,6 @@ function restore() {
 
 .appearance-nav {
   inline-size: 100%;
-  max-inline-size: 520px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -221,8 +250,9 @@ function restore() {
   text-decoration: line-through;
 }
 
-.appearance-nav__label {
+.appearance-nav__label.list-row-main {
   display: inline-flex;
+  flex-direction: row;
   align-items: center;
   gap: var(--anth-space-2);
   min-width: 0;

@@ -99,7 +99,7 @@ def extract_windows(artifact: Path, kind: str, destination: Path) -> None:
 
 def find_pair(directory: Path, platform: str) -> tuple[Path, Path]:
     suffix = ".exe" if platform == "windows" else ""
-    hosts = sorted(path for path in directory.rglob(f"ielts-practice-tauri{suffix}") if path.is_file())
+    hosts = sorted(path for path in directory.rglob(f"ielts-evo-tauri{suffix}") if path.is_file())
     host = exactly_one(hosts, "packaged host executable")
     sidecars = sorted(path for path in directory.rglob(f"ielts-agent-runtime{suffix}") if path.is_file())
     sidecar = exactly_one(sidecars, "packaged sidecar executable")

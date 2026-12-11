@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "IELTS Practice",
+  "productName": "IELTS EVO",
   "version": "0.1.0",
-  "identifier": "com.sallowayma.ieltspractice",
+  "identifier": "com.sallowayma.ieltsevo",
   "build": {
     "beforeDevCommand": "npm --prefix apps/writing-vue run dev -- --host 127.0.0.1 --port 5173",
     "devUrl": "http://127.0.0.1:5173",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "IELTS Practice",
+        "title": "IELTS EVO",
         "width": 1440,
         "height": 960,
         "minWidth": 1024,
@@ -60,7 +60,7 @@
     ],
     "category": "Education",
     "shortDescription": "IELTS Reading + Writing practice",
-    "longDescription": "Native IELTS Practice desktop client powered by Tauri 2 and Rust domain services."
+    "longDescription": "Native IELTS EVO desktop client powered by Tauri 2 and Rust domain services."
   },
   "plugins": {
     "updater": {

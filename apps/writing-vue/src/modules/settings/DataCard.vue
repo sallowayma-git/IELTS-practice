@@ -54,7 +54,7 @@
           <li>{{ t('settings.close-the-app') }}</li>
           <li>{{ t('settings.open-the-snapshot-folder-above-2') }}</li>
           <li>{{ t('settings.choose-the-most-recent-pre-daily-db') }}</li>
-          <li>{{ t('settings.copy-it-over-ielts-practice-v2-db') }}</li>
+          <li>{{ t('settings.replace-the-app-database-file') }}</li>
           <li>{{ t('settings.delete-the-wal-and-shm-files-from') }}</li>
           <li>{{ t('settings.reopen-the-app') }}</li>
         </ol>

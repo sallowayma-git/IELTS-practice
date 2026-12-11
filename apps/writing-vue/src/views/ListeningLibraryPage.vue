@@ -1,22 +1,59 @@
 <template>
   <section class="listening-library workspace" data-listening-library>
-    <header class="page-header listening-library__header" data-tour="library-listening-header">
-      <p class="page-header-kicker">{{ t('listening.listening') }}</p>
-      <h1 class="heading-serif listening-library__title">{{ t('listening.listening-library') }}</h1>
-    </header>
+    <LibrarySearchCard data-tour="library-listening-header" :search-label="t('listening.search-listening-sets')">
+      <template #heading>
+        <p class="page-header-kicker">{{ t('listening.listening') }}</p>
+        <h1>{{ t('listening.listening-library') }}</h1>
+      </template>
+      <template #search>
+        <input
+          id="listening-search"
+          v-model="searchKeyword"
+          type="search"
+          class="input"
+          :placeholder="t('listening.search-listening-sets')"
+          :aria-label="t('listening.search-listening-sets')"
+        >
+      </template>
 
-    <div class="listening-library__body scroll-region">
-      <JiufenDrafts channel="listening" />
-      <LibraryFilters v-model:source="sourceFilter" v-model:part="partFilter" :parts="listeningParts"
-        :extra-sources="[{ value: 'idictation', label: t('listening.idictation-intensive-listening') }, { value: 'idictation-exam', label: t('listening.idictation-past-papers') }, { value: 'idictation-jijing', label: t('listening.idictation-recalled-questions') }]" />
+      <div class="listening-library__controls">
+        <LibraryFilters v-model:source="sourceFilter" v-model:part="partFilter" :parts="listeningParts"
+          :extra-sources="[{ value: 'idictation', label: t('listening.idictation-intensive-listening') }, { value: 'idictation-exam', label: t('listening.idictation-past-papers') }, { value: 'idictation-jijing', label: t('listening.idictation-recalled-questions') }]" />
+        <div v-if="!loading && !error && allAssets.length && !sourceFilter.startsWith('idictation')" class="listening-library__toolbar" role="group" :aria-label="t('listening.listening-filters')">
+          <label class="listening-library__filter">
+            <span>{{ t('listening.scenario') }}</span>
+            <select v-model="categoryFilter" class="input">
+              <option value="all">{{ t('listening.all-scenarios') }}</option>
+              <option v-for="category in categories" :key="category" :value="category">{{ category }}</option>
+            </select>
+          </label>
+          <label class="listening-library__filter">
+            <span>{{ t('listening.frequency') }}</span>
+            <select v-model="frequencyFilter" class="input">
+              <option value="all">{{ t('listening.all-frequencies') }}</option>
+              <option v-for="frequency in frequencies" :key="frequency" :value="frequency">
+                {{ frequencyLabel(frequency) }}
+              </option>
+            </select>
+          </label>
+          <div class="segmented listening-library__toggles" role="group" :aria-label="t('listening.library-filters')">
+            <button type="button" class="segmented-item" :class="{ active: hotlistOnly }"
+              :aria-pressed="hotlistOnly" data-hotlist-filter @click="hotlistOnly = !hotlistOnly">{{ t('listening.trending') }}</button>
+            <button type="button" class="segmented-item" :aria-pressed="favoritesOnly" :disabled="!flagsReady"
+              data-listening-favorites-filter @click="favoritesOnly = !favoritesOnly">{{ t('listening.favourites-only') }}</button>
+          </div>
+          <p class="listening-library__count" role="status">{{ filteredAssets.length }} {{ t('listening.sets') }}</p>
+        </div>
+      </div>
+
       <ArticleFilters v-if="sourceFilter==='idictation'" />
-      <template v-if="sourceFilter==='idictation-exam'">
+      <div v-if="sourceFilter==='idictation-exam'" class="listening-library__provider-controls">
         <button class="btn btn-secondary" type="button" :disabled="listeningBusy" @click="loadListeningCatalog()">
           {{ listeningBusy ? t('listening.loading-cambridge-ielts-listening') : t('listening.load-cambridge-ielts-academic-listening') }}
         </button>
         <p v-if="listeningError" class="inline-message inline-message-error" role="alert">{{ listeningError }}</p>
-      </template>
-      <template v-if="sourceFilter==='idictation-jijing'">
+      </div>
+      <div v-if="sourceFilter==='idictation-jijing'" class="listening-library__provider-controls">
         <button class="btn btn-secondary" type="button" :disabled="listeningBusy" @click="loadListeningCatalog('jijing')">
           {{ listeningBusy ? t('listening.loading-recalled-listening-questions') : t('listening.load-recalled-listening-questions') }}
         </button>
@@ -27,7 +64,11 @@
           </select>
         </label>
         <p v-if="listeningError" class="inline-message inline-message-error" role="alert">{{ listeningError }}</p>
-      </template>
+      </div>
+    </LibrarySearchCard>
+
+    <div class="listening-library__body scroll-region">
+      <JiufenDrafts channel="listening" />
 
     <p v-if="openError" class="inline-message inline-message-error" role="alert">{{ openError }}</p>
     <p v-if="flagLoadError" class="inline-message inline-message-error" role="alert">
@@ -55,32 +96,6 @@
     />
 
     <template v-else>
-      <div v-if="!sourceFilter.startsWith('idictation')" class="listening-library__toolbar" role="search" :aria-label="t('listening.listening-filters')">
-        <label class="listening-library__filter">
-          <span>{{ t('listening.scenario') }}</span>
-          <select v-model="categoryFilter" class="input">
-            <option value="all">{{ t('listening.all-scenarios') }}</option>
-            <option v-for="category in categories" :key="category" :value="category">{{ category }}</option>
-          </select>
-        </label>
-        <label class="listening-library__filter">
-          <span>{{ t('listening.frequency') }}</span>
-          <select v-model="frequencyFilter" class="input">
-            <option value="all">{{ t('listening.all-frequencies') }}</option>
-            <option v-for="frequency in frequencies" :key="frequency" :value="frequency">
-              {{ frequencyLabel(frequency) }}
-            </option>
-          </select>
-        </label>
-        <div class="segmented" role="group" :aria-label="t('listening.library-filters')">
-          <button type="button" class="segmented-item" :class="{ active: hotlistOnly }"
-            :aria-pressed="hotlistOnly" data-hotlist-filter @click="hotlistOnly = !hotlistOnly">{{ t('listening.trending') }}</button>
-          <button type="button" class="segmented-item" :aria-pressed="favoritesOnly" :disabled="!flagsReady"
-            data-listening-favorites-filter @click="favoritesOnly = !favoritesOnly">{{ t('listening.favourites-only') }}</button>
-        </div>
-        <p class="listening-library__count" role="status">{{ filteredAssets.length }} {{ t('listening.sets') }}</p>
-      </div>
-
       <p v-if="!filteredAssets.length" class="listening-library__status" role="status">
         {{ t('listening.no-listening-sets-match-these-filters') }}
       </p>
@@ -95,6 +110,16 @@
           <div class="listening-card__main">
             <h2 class="heading-serif listening-card__title">{{ item.title || t('listening.untitled-listening-set') }}</h2>
             <p class="listening-card__meta">
+              <LibraryAccuracyDot
+                v-if="supportsFlags(item)"
+                data-listening-manually-done
+                :accuracy="flags.get(item.id)?.averageAccuracy ?? null"
+                :attempts="flags.get(item.id)?.attemptCount ?? 0"
+                :pressed="Boolean(flags.get(item.id)?.isManuallyDone)"
+                :disabled="!flagsReady || pendingFlags.has(item.id)"
+                :item-title="item.title || t('listening.untitled-listening-set')"
+                @toggle="toggleFlag(item.id, 'isManuallyDone')"
+              />
               <span v-if="item.provider">{{ item.provider.startsWith('idictation') ? t('listening.idictation') : t('listening.jiufen') }}</span>
               <span v-if="item.category">{{ item.category }}</span>
               <span v-if="item.difficulty">{{ difficultyLabel(item.difficulty) }}</span>
@@ -120,10 +145,6 @@
             @toggle="toggleFlag(item.id, 'isFavorite')"
           />
           <div class="listening-card__actions">
-            <template v-if="supportsFlags(item)">
-              <button type="button" class="btn btn-secondary btn-sm" :aria-pressed="Boolean(flags.get(item.id)?.isManuallyDone)"
-                :disabled="!flagsReady || pendingFlags.has(item.id)" data-listening-manually-done @click="toggleFlag(item.id, 'isManuallyDone')">{{ t('listening.done-manual') }}</button>
-            </template>
             <span v-if="item.available === false">{{ t('listening.access-unavailable') }}</span>
             <button v-else-if="item.provider" class="btn btn-primary listening-card__start" type="button" :disabled="openingRemote" @click="openRemote(item)">
               {{ item.practiceKind === 'material' ? t('listening.open-intensive-listening') : item.provider.startsWith('idictation') ? t('listening.open-test') : t('listening.start-practice') }}
@@ -144,7 +165,9 @@
 import { t } from '../i18n/index.js'
 import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, ref } from 'vue'
+import LibraryAccuracyDot from '@/components/library/LibraryAccuracyDot.vue'
 import LibraryFavoriteStar from '@/components/library/LibraryFavoriteStar.vue'
+import LibrarySearchCard from '@/components/library/LibrarySearchCard.vue'
 import { useIncrementalList } from '@/composables/useInfiniteScroll.js'
 import { listListeningAssets as listeningListAssets } from '@/api/listening-repository.js'
 import { getPracticeLibraryProgress, updatePracticeLibraryFlags } from '@/api/practice-library-progress.js'
@@ -165,6 +188,8 @@ import {
 const loading = ref(true)
 const error = ref('')
 const assets = ref([])
+const searchKeyword = ref('')
+const titleQuery = computed(() => searchKeyword.value.trim().toLowerCase())
 const categoryFilter = ref('all')
 const frequencyFilter = ref('all')
 const hotlistOnly = ref(false)
@@ -185,6 +210,7 @@ const frequencies = computed(() => uniqueValues(
   allAssets.value.map((asset) => String(asset.frequency || '').trim().toLowerCase())
 ))
 const filteredAssets = computed(() => allAssets.value.filter((asset) => {
+  if (titleQuery.value && !String(asset.title || '').toLowerCase().includes(titleQuery.value)) return false
   if (sourceFilter.value !== 'all' && sourceFilter.value !== (asset.provider || 'local')) return false
   if (favoritesOnly.value && !sourceFilter.value.startsWith('idictation') && !flags.value.get(asset.id)?.isFavorite) return false
   if (sourceFilter.value === 'idictation-jijing' && Boolean(asset.paperId) !== (jijingScope.value === 'part')) return false
@@ -201,7 +227,7 @@ const filteredAssets = computed(() => allAssets.value.filter((asset) => {
   return true
 }))
 const { visibleItems: visibleAssets, hasMore: hasMoreAssets, sentinel } = useIncrementalList(filteredAssets, {
-  resetOn: () => [sourceFilter.value, partFilter.value, categoryFilter.value, frequencyFilter.value, hotlistOnly.value, favoritesOnly.value, jijingScope.value].join('|')
+  resetOn: () => [titleQuery.value, sourceFilter.value, partFilter.value, categoryFilter.value, frequencyFilter.value, hotlistOnly.value, favoritesOnly.value, jijingScope.value].join('|')
 })
 const practiceQueueEntries = computed(() => filteredAssets.value.filter(item => supportsFlags(item) && item.available !== false)
   .map(item => ({ id: item.id, assetId: item.provider ? undefined : item.id, activity: 'listening', provider: item.provider, unitId: item.unitId })))

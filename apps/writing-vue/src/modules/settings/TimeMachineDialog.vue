@@ -63,7 +63,7 @@
             <span class="settings-path" :title="status.backupsDir">{{ status.backupsDir }}</span>
           </div>
         </div>
-        <p class="settings-panel__hint">{{ t('settings.to-restore-manually-close-atlas-and-open-2') }}</p>
+        <p class="settings-panel__hint">{{ t('settings.restore-the-app-database-manually') }}</p>
       </section>
     </section>
   </div>

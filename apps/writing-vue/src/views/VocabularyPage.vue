@@ -94,6 +94,7 @@
               ref="dictationPanel" :active="dictationTab === 'practice'" :items="libraryItems" :study-lists="studyLists"
               :active-list-id="studyListId" :requested-list="dictationListRequest"
               :requested-round="dictationRoundRequest"
+              @list-request-consumed="consumeDictationListRequest"
               @round-request-consumed="consumeDictationRequest"
               @favorites-changed="customLists = $event"
             />
@@ -459,6 +460,10 @@ function startMistakeRound({ itemIds, mode, title }) {
 
 function consumeDictationRequest(request) {
   if (dictationRoundRequest.value === request) dictationRoundRequest.value = null
+}
+
+function consumeDictationListRequest(request) {
+  if (dictationListRequest.value === request) dictationListRequest.value = null
 }
 
 async function startReviewFromStats() {

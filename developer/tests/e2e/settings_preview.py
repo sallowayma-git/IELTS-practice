@@ -33,7 +33,7 @@ CAPTURES = (
 
 MOCK_SCRIPT = r"""
 (() => {
-  const backupsPath = 'C:/Users/fixture/AppData/Roaming/IELTS Atlas/backups/atlas-full-backup-2026-10-08-093012.zip';
+  const backupsPath = 'C:/Users/fixture/AppData/Roaming/IELTS EVO/backups/ielts-evo-full-backup-2026-10-08-093012.zip';
   const configs = [
     { id: 'cfg-openai', configName: 'OpenAI 主通道', provider: 'openai', baseUrl: 'https://api.openai.com/v1',
       defaultModel: 'gpt-4o-mini', isEnabled: true, isDefault: true, hasSecret: true },
@@ -52,10 +52,10 @@ MOCK_SCRIPT = r"""
     { id: 'profile-1', name: null, isActive: true, updatedAt: '2026-09-02T08:00:00Z', customizedPoints: ['writing.task2_scoring'] },
   ] };
   const backups = [
-    { grantId: 'grant-1', name: 'atlas-full-backup-2026-10-08-093012.zip', displayPath: backupsPath,
+    { grantId: 'grant-1', name: 'ielts-evo-full-backup-2026-10-08-093012.zip', displayPath: backupsPath,
       sizeBytes: 4823019, modifiedAt: '2026-10-08T09:30:12Z' },
-    { grantId: 'grant-2', name: 'atlas-full-backup-2026-09-30-201544.zip',
-      displayPath: 'C:/Users/fixture/AppData/Roaming/IELTS Atlas/backups/atlas-full-backup-2026-09-30-201544.zip',
+    { grantId: 'grant-2', name: 'ielts-evo-full-backup-2026-09-30-201544.zip',
+      displayPath: 'C:/Users/fixture/AppData/Roaming/IELTS EVO/backups/ielts-evo-full-backup-2026-09-30-201544.zip',
       sizeBytes: 4610442, modifiedAt: '2026-09-30T20:15:44Z' },
   ];
   const invoke = async (command) => {
@@ -67,10 +67,10 @@ MOCK_SCRIPT = r"""
       case 'prompt_profile_item_get': return { ok: true, data: { body: '' } };
       case 'writing_topic_statistics': return { ok: true, data: {
         total: 232, byTaskType: [{ taskType: 'task1', count: 118 }, { taskType: 'task2', count: 114 }] } };
-      case 'get_app_info': return { name: 'ielts-practice', version: '0.9.4', tauriVersion: '2', productName: 'IELTS Atlas', host: 'tauri' };
-      case 'get_app_data_paths': return { appData: 'C:/Users/fixture/AppData/Roaming/IELTS Atlas', logs: 'C:/atlas/logs',
-        backups: 'C:/Users/fixture/AppData/Roaming/IELTS Atlas/backups', imports: 'C:/atlas/imports',
-        exports: 'C:/atlas/exports', diagnostics: 'C:/atlas/diagnostics', dbDir: 'C:/Users/fixture/AppData/Roaming/IELTS Atlas/db' };
+      case 'get_app_info': return { name: 'ielts-evo-tauri', version: '0.9.4', tauriVersion: '2', productName: 'IELTS EVO', host: 'tauri' };
+      case 'get_app_data_paths': return { appData: 'C:/Users/fixture/AppData/Roaming/IELTS EVO', logs: 'C:/atlas/logs',
+        backups: 'C:/Users/fixture/AppData/Roaming/IELTS EVO/backups', imports: 'C:/atlas/imports',
+        exports: 'C:/atlas/exports', diagnostics: 'C:/atlas/diagnostics', dbDir: 'C:/Users/fixture/AppData/Roaming/IELTS EVO/db' };
       case 'list_backups': return { ok: true, data: backups };
       default: return { ok: true, data: null };
     }

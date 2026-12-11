@@ -1,4 +1,4 @@
-//! Authenticated Academic reading, with Atlas-owned history and review.
+//! Authenticated Academic reading, with local history and review in IELTS EVO.
 use super::{
     exam::{self, Exam, Subject},
     service::{verify, Account, Session},

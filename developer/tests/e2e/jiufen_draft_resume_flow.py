@@ -134,7 +134,7 @@ def main() -> None:
         with wave.open(str(pack / "audio/exam.wav"), "wb") as audio:
             audio.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
             audio.writeframes(bytes(2 * 8000 * 6))
-        staged, binary, _ = stage_test_runtime(ROOT / "target/release/ielts-practice-tauri.exe", {"listening": pack})
+        staged, binary, _ = stage_test_runtime(ROOT / "target/release/ielts-evo-tauri.exe", {"listening": pack})
     with staged, tempfile.TemporaryDirectory(prefix="ielts-draft-resume-", ignore_cleanup_errors=True) as appdata:
         ports = pick_ports(None)
         driver = Driver(f"http://127.0.0.1:{ports[0]}")

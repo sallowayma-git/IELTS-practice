@@ -189,7 +189,7 @@ TAURI_AGENT_MOCK = """
     if (command === 'agent_get_workspace') {
       return { ok: true, data: {
         grantId: 'grant-m0',
-        displayPath: 'C:\\\\IELTS Atlas\\\\agent-workspace',
+        displayPath: 'C:\\\\IELTS EVO\\\\agent-workspace',
         expiresAt: '2026-08-11T08:15:00Z'
       }, error: null };
     }

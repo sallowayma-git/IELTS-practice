@@ -1659,6 +1659,18 @@
           "markdownDescription": "Enables the online_suite_submit command without any pre-configured scope."
         },
         {
+          "description": "Enables the open_author_profile command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-author-profile",
+          "markdownDescription": "Enables the open_author_profile command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_project_repository command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-project-repository",
+          "markdownDescription": "Enables the open_project_repository command without any pre-configured scope."
+        },
+        {
           "description": "Enables the ota_check command without any pre-configured scope.",
           "type": "string",
           "const": "allow-ota-check",
@@ -3403,6 +3415,18 @@
           "type": "string",
           "const": "deny-online-suite-submit",
           "markdownDescription": "Denies the online_suite_submit command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_author_profile command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-author-profile",
+          "markdownDescription": "Denies the open_author_profile command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_project_repository command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-project-repository",
+          "markdownDescription": "Denies the open_project_repository command without any pre-configured scope."
         },
         {
           "description": "Denies the ota_check command without any pre-configured scope.",

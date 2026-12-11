@@ -14,6 +14,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from ota_channel import OTA_CHANNEL
+
 
 def decoded(data: str | bytes) -> bytes:
     return base64.b64decode(data.strip(), validate=True)
@@ -41,7 +43,7 @@ class Fingerprint:
 class Mirror:
     def __init__(self, bucket: str, prefix: str, endpoint: str, template: str):
         self.bucket = bucket
-        self.prefix = prefix.strip("/") or "stable"
+        self.prefix = prefix.strip("/") or OTA_CHANNEL
         self.endpoint = ["--endpoint-url", endpoint] if endpoint else []
         self.template = template
         if template:

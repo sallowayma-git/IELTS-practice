@@ -18,6 +18,7 @@ use crate::app::state::{AppDb, AppPaths, AppVault};
 
 const BACKUP_GRANT_TTL: Duration = Duration::from_secs(15 * 60);
 const MAX_BACKUP_BYTES: u64 = 512 * 1024 * 1024;
+const BACKUP_FILE_PREFIX: &str = "ielts-evo-backup-";
 
 fn map_db_err(err: ielts_db::DbError) -> ErrorEnvelope {
     ErrorEnvelope {
@@ -168,6 +169,7 @@ fn backup_path_error(message: impl Into<String>) -> ErrorEnvelope {
 
 #[tauri::command]
 pub fn create_backup(
+    app: tauri::AppHandle,
     db: State<'_, AppDb>,
     app_version: Option<String>,
 ) -> CommandResponse<CreateBackupResult> {
@@ -175,14 +177,14 @@ pub fn create_backup(
         Ok(path) => path,
         Err(error) => return CommandResponse::failure(backup_path_error(error.to_string())),
     };
-    let version = app_version.unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
+    let version = app_version.unwrap_or_else(|| app.package_info().version.to_string());
     match db.with_conn(|conn| ielts_db::create_backup_package(conn, &version)) {
         Ok(package) => {
             let stamp = chrono::DateTime::parse_from_rfc3339(&package.manifest.created_at)
                 .map(|date| date.timestamp_millis())
                 .unwrap_or_else(|_| chrono::Utc::now().timestamp_millis());
             let id = uuid::Uuid::new_v4();
-            let path = directory.join(format!("ielts-backup-{stamp}-{id}.json"));
+            let path = directory.join(format!("{BACKUP_FILE_PREFIX}{stamp}-{id}.json"));
             if let Err(error) = ielts_db::write_backup_file(&package, &path) {
                 return CommandResponse::failure(backup_path_error(format!(
                     "cannot write backup to {}: {error}",
@@ -249,7 +251,7 @@ fn backup_entries(dir: &Path, grants: &BackupImportGrants) -> io::Result<Vec<Bac
             }
         };
         let name = item.file_name().to_string_lossy().into_owned();
-        let created_at = name.strip_prefix("ielts-backup-")
+        let created_at = name.strip_prefix(BACKUP_FILE_PREFIX)
             .and_then(|name| name.strip_suffix(".json"))
             .and_then(|stem| match stem.split_once('-') {
                 Some((stamp, suffix)) if uuid::Uuid::parse_str(suffix).is_ok() => Some(stamp),
@@ -452,7 +454,7 @@ mod tests {
     #[test]
     fn backup_grants_expire_and_are_consumed() {
         let path =
-            std::env::temp_dir().join(format!("ielts-backup-grant-{}.json", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("ielts-evo-backup-grant-{}.json", uuid::Uuid::new_v4()));
         fs::write(&path, b"{}").unwrap();
         let grants = BackupImportGrants::default();
 

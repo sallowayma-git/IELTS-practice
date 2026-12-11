@@ -270,9 +270,9 @@ fn format_18_backup_writes_attempts_once_and_writes_atomically() {
     assert!(package.attempts.is_empty());
     assert_eq!(package.manifest.attempt_count, 1);
 
-    let path = dir.path().join("ielts-backup-1.json");
+    let path = dir.path().join("ielts-evo-backup-1.json");
     write_backup_file(&package, &path).unwrap();
-    assert!(!dir.path().join("ielts-backup-1.json.tmp").exists());
+    assert!(!dir.path().join("ielts-evo-backup-1.json.tmp").exists());
     let json = std::fs::read_to_string(&path).unwrap();
     let top: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert!(top.get("attempts").is_none(), "the attempts summary array must not be written");

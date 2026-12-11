@@ -282,7 +282,7 @@ class ReleaseConfigTests(unittest.TestCase):
         self.assertIs(overlay["bundle"]["createUpdaterArtifacts"], True)
         updater = overlay["plugins"]["updater"]
         self.assertEqual(updater["endpoints"], [prepare_tauri_release.DEFAULT_ENDPOINT])
-        self.assertTrue(prepare_tauri_release.DEFAULT_ENDPOINT.endswith("/releases/download/ota-stable/latest.json"))
+        self.assertTrue(prepare_tauri_release.DEFAULT_ENDPOINT.endswith("/releases/download/ielts-evo-ota-stable/latest.json"))
         self.assertEqual(updater["pubkey"], "A" * 64)
 
     def test_release_inputs_fail_closed(self) -> None:
@@ -342,8 +342,8 @@ class BundleVerificationTests(unittest.TestCase):
     def test_linux_staging_placeholder_does_not_fail_bundle(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            installer = root / "IELTS Practice_0.1.0_amd64.AppImage"
-            placeholder = root / "rpm" / "IELTS Practice-0.1.0-1.x86_64" / "empty"
+            installer = root / "IELTS EVO_0.1.0_amd64.AppImage"
+            placeholder = root / "rpm" / "IELTS EVO-0.1.0-1.x86_64" / "empty"
             placeholder.parent.mkdir(parents=True)
             installer.write_bytes(b"artifact")
             placeholder.write_bytes(b"")
@@ -357,7 +357,7 @@ class BundleVerificationTests(unittest.TestCase):
 
     def test_zero_byte_installable_fails(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            installer = Path(directory) / "IELTS Practice_0.1.0_amd64.AppImage"
+            installer = Path(directory) / "IELTS EVO_0.1.0_amd64.AppImage"
             installer.write_bytes(b"")
             result = verify_tauri_bundle.verify_artifacts(
                 [installer],
@@ -371,8 +371,8 @@ class BundleVerificationTests(unittest.TestCase):
     def test_windows_signed_updater_bundle_passes(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            installer = root / "IELTS Practice_0.1.0_x64-setup.exe"
-            msi = root / "IELTS Practice_0.1.0_x64.msi"
+            installer = root / "IELTS EVO_0.1.0_x64-setup.exe"
+            msi = root / "IELTS EVO_0.1.0_x64.msi"
             files = [installer, msi, Path(f"{installer}.sig"), Path(f"{msi}.sig")]
             for path in files:
                 path.write_bytes(b"artifact")
@@ -389,7 +389,7 @@ class BundleVerificationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             packages = [
-                root / f"IELTS-Practice_0.1.0_amd64{suffix}"
+                root / f"IELTS-EVO_0.1.0_amd64{suffix}"
                 for suffix in (".AppImage", ".deb", ".rpm")
             ]
             files = packages + [Path(f"{package}.sig") for package in packages]
@@ -402,8 +402,8 @@ class BundleVerificationTests(unittest.TestCase):
     def test_macos_still_requires_the_signed_app_archive(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            dmg = root / "IELTS Practice_0.1.0_aarch64.dmg"
-            archive = root / "IELTS Practice.app.tar.gz"
+            dmg = root / "IELTS EVO_0.1.0_aarch64.dmg"
+            archive = root / "IELTS EVO.app.tar.gz"
             signature = Path(f"{archive}.sig")
             files = [dmg, archive, signature]
             for path in files:
@@ -452,7 +452,7 @@ class BundleVerificationTests(unittest.TestCase):
     def test_missing_signature_fails(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            installer = root / "IELTS Practice_0.1.0_amd64.AppImage"
+            installer = root / "IELTS EVO_0.1.0_amd64.AppImage"
             installer.write_bytes(b"artifact")
             result = verify_tauri_bundle.verify_artifacts(
                 [installer],
@@ -536,7 +536,7 @@ class StagedReleaseTests(unittest.TestCase):
         self.signatures = {}
         for package in stage_release_assets.PACKAGES:
             payload = (self.artifacts / f"tauri-downloads-{package.platform}" / "target/release/bundle"
-                       / package.bundle / package.glob.replace("*", "IELTS Practice"))
+                       / package.bundle / package.glob.replace("*", "IELTS EVO"))
             payload.parent.mkdir(parents=True, exist_ok=True)
             payload.write_bytes(package.suffix.encode())
             if package.target:
@@ -563,15 +563,15 @@ class StagedReleaseTests(unittest.TestCase):
 
         public_names = sorted(path.name for path in (self.output / "installers").iterdir())
         self.assertEqual(public_names, [
-            "IELTS-Practice-0.2.0-Linux-x64.AppImage",
-            "IELTS-Practice-0.2.0-Windows-x64-Setup.exe",
-            "IELTS-Practice-0.2.0-macOS-Apple-Silicon.dmg",
+            "IELTS-EVO-0.2.0-Linux-x64.AppImage",
+            "IELTS-EVO-0.2.0-Windows-x64-Setup.exe",
+            "IELTS-EVO-0.2.0-macOS-Apple-Silicon.dmg",
         ])
         self.assertEqual({path.name for path in (self.output / "machine").iterdir()}, set(self.layout.machine_names))
         self.assertEqual(verified, self.signatures)
 
         notes = (self.output / stage_release_assets.PUBLIC_NOTES).read_text(encoding="utf-8")
-        self.assertIn("chmod +x IELTS-Practice-0.2.0-Linux-x64.AppImage", notes)
+        self.assertIn("chmod +x IELTS-EVO-0.2.0-Linux-x64.AppImage", notes)
         for text in ("系统类型", "关于本机", "`uname -m`", "`x86_64`", "Windows ARM64", "Intel Mac", "Linux ARM"):
             self.assertIn(text, notes)
         self.assertIn(f"## 本版更新\n\n{changes}", notes)
@@ -655,13 +655,13 @@ class CodeSignatureEvidenceTests(unittest.TestCase):
             windows = verify_code_signature.find_candidates(root, "windows")
             self.assertEqual([path.name for path in windows], ["setup.exe"])
 
-            app = bundle / "macos" / "IELTS Practice.app"
+            app = bundle / "macos" / "IELTS EVO.app"
             app.mkdir(parents=True)
-            dmg = bundle / "dmg" / "IELTS Practice.dmg"
+            dmg = bundle / "dmg" / "IELTS EVO.dmg"
             dmg.parent.mkdir(parents=True)
             dmg.write_bytes(b"dmg")
             macos = verify_code_signature.find_candidates(root, "macos")
-            self.assertEqual({path.name for path in macos}, {"IELTS Practice.app", "IELTS Practice.dmg"})
+            self.assertEqual({path.name for path in macos}, {"IELTS EVO.app", "IELTS EVO.dmg"})
 
 
 if __name__ == "__main__":

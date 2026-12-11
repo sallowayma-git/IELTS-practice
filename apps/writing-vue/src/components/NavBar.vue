@@ -3,7 +3,7 @@
     <div class="nav-inner">
       <router-link to="/" class="brand-block">
         <DoodleIcon name="spark" tone="vermilion" />
-        <span class="brand-title">IELTS Atlas</span>
+        <span class="brand-title">{{ APP_NAME }}</span>
       </router-link>
 
       <div class="nav-links" data-tour="start-nav">
@@ -45,6 +45,7 @@ import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import DoodleIcon from './DoodleIcon.vue'
 import { useNavLayout } from '../composables/useNavLayout.js'
+import { APP_NAME } from '../config/branding.js'
 import { NAV_ITEMS } from '../config/nav-items.js'
 import { historyReturnPath } from '../modules/history/return.js'
 import { loadCompanionProfile } from '../modules/companion/composables/useCompanionProfile.js'

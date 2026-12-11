@@ -2,7 +2,7 @@
 name = "ielts-domain"
 version = "0.1.0"
 edition = "2021"
-description = "IELTS Practice domain contracts, DTOs, and legacy adapters for the Rust + Tauri rewrite"
+description = "IELTS EVO domain contracts, DTOs, and legacy adapters for the Rust + Tauri rewrite"
 license = "UNLICENSED"
 publish = false
 

@@ -1,4 +1,4 @@
-//! Account-scoped plans, immutable source snapshots and per-passage receipts for Atlas suites.
+//! Account-scoped plans, immutable source snapshots and per-passage receipts for IELTS EVO suites.
 
 use chrono::Utc;
 use ielts_domain::dto::PracticeAssetV2;

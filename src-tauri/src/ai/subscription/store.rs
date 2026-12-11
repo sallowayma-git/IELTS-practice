@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use super::{failure, AccountInfo, PluginManifest, Result};
 
-const SERVICE: &str = "com.ieltsatlas.practice";
+const SERVICE: &str = "com.sallowayma.ieltsevo";
 const MAX_PERSISTENT_ACCESS_BYTES: usize = 2500;
 const ACCOUNT_PREFIX: &str = "account:";
 

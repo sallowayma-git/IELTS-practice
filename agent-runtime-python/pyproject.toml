@@ -1,7 +1,7 @@
 [project]
 name = "ielts-agent-runtime"
 version = "0.1.0"
-description = "Thin framed JSON-RPC cognitive runtime bootstrap for IELTS Atlas"
+description = "Thin framed JSON-RPC cognitive runtime bootstrap for IELTS EVO"
 requires-python = ">=3.11"
 dependencies = ["pydantic>=2.11,<3"]
 

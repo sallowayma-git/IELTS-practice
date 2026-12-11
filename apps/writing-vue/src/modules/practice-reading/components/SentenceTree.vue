@@ -1,4 +1,14 @@
 <template>
+  <div class="tree-heading">
+    <h3>{{ t('reading.syntax-tree') }}</h3>
+    <div
+      class="pan-handle" :class="{ 'is-panning': pan }" tabindex="0" role="group"
+      :aria-label="t('reading.pan-syntax-tree')" :title="t('reading.pan-syntax-tree')"
+      aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"
+      @pointerdown="startPan" @pointermove="movePan" @pointerup="stopPan"
+      @pointercancel="stopPan" @lostpointercapture="stopPan" @keydown="panByKey"
+    />
+  </div>
   <div ref="viewport" class="viewport">
     <div ref="canvas" class="canvas">
       <SentenceDiagramItem
@@ -20,7 +30,8 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { t } from '@/i18n/index.js'
 import SentenceDiagramItem from './SentenceDiagramItem.vue'
 import { buildDiagram } from '../sentenceAnalysis'
 
@@ -32,11 +43,52 @@ const props = defineProps({
 })
 defineEmits(['activate'])
 
+const viewport = ref(null)
 const canvas = ref(null)
+const pan = shallowRef(null)
 const edges = ref([])
 const size = reactive({ width: 0, height: 0 })
 const diagram = computed(() => buildDiagram(props.children))
 let observer = null
+
+function startPan(event) {
+  if (!event.isPrimary || event.button !== 0 || pan.value) return
+  event.currentTarget.setPointerCapture(event.pointerId)
+  pan.value = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    left: viewport.value.scrollLeft,
+    top: viewport.value.scrollTop
+  }
+}
+
+function movePan(event) {
+  const start = pan.value
+  if (start?.id !== event.pointerId) return
+  viewport.value.scrollTo(start.left + start.x - event.clientX, start.top + start.y - event.clientY)
+}
+
+function stopPan(event) {
+  if (pan.value?.id === event.pointerId) pan.value = null
+}
+
+const PAN_STEP = 48
+const PAN_KEYS = {
+  ArrowLeft: [-PAN_STEP, 0],
+  ArrowRight: [PAN_STEP, 0],
+  ArrowUp: [0, -PAN_STEP],
+  ArrowDown: [0, PAN_STEP]
+}
+
+function panByKey(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const delta = PAN_KEYS[event.key]
+  if (!delta && event.key !== 'Home') return
+  event.preventDefault()
+  if (delta) viewport.value.scrollBy(...delta)
+  else viewport.value.scrollTo(0, 0)
+}
 
 function relativeRect(element, origin) {
   const rect = element.getBoundingClientRect()
@@ -58,8 +110,8 @@ function measure() {
   const root = canvas.value
   if (!root) return
   const origin = root.getBoundingClientRect()
-  size.width = root.scrollWidth
-  size.height = root.scrollHeight
+  size.width = Math.ceil(origin.width)
+  size.height = Math.ceil(origin.height)
   edges.value = [...root.querySelectorAll('[data-edge-from]')].flatMap(target => {
     const source = root.querySelector(`[data-node-id="${CSS.escape(target.dataset.edgeFrom)}"]`)
     if (!source) return []
@@ -82,8 +134,39 @@ watch(diagram, () => nextTick(measure))
 </script>
 
 <style scoped>
-.viewport { overflow-x: auto; padding-bottom: .5rem; }
-.canvas { position: relative; display: inline-block; min-width: 100%; padding: .4rem .2rem 1rem; box-sizing: border-box; }
+.tree-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin: .75rem 0 .3rem;
+}
+.tree-heading h3 { margin: 0; font-family: var(--anth-font-serif); }
+.pan-handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.pan-handle::before, .pan-handle::after { content: ''; grid-area: 1 / 1; border-radius: 50%; }
+.pan-handle::before {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--anth-ink-faint);
+  background: var(--anth-ink-soft);
+  box-shadow: inset 0 0 0 3px var(--anth-surface-raised);
+}
+.pan-handle::after { width: 8px; height: 8px; background: #fff; }
+.pan-handle:focus-visible { outline: 2px solid var(--anth-accent); outline-offset: -2px; }
+.pan-handle.is-panning { cursor: grabbing; }
+.pan-handle.is-panning::before { background: var(--anth-accent-strong); }
+.viewport { max-height: min(55vh, 28rem); overflow: auto; padding-bottom: .5rem; }
+.canvas { position: relative; width: max-content; min-width: 100%; padding: .4rem .2rem 1rem; box-sizing: border-box; }
 .edges { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .edges path { fill: none; stroke: var(--anth-ink-faint); stroke-width: 1.4; }
 .edges .head { fill: var(--anth-ink-faint); }

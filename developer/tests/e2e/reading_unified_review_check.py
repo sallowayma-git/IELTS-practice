@@ -246,6 +246,22 @@ def check_highlight_replay(browser, base):
 def run(browser, base):
     check_dictionary_by_phase(browser, base)
     check_highlight_replay(browser, base)
+    draft = {'id': 'mixed-draft', 'assetId': 'p1-medium-57', 'answers': [
+        {'questionId': 'q5', 'answer': 'old fill-in'},
+        {'questionId': 'q6', 'answer': 'another old fill-in'},
+        {'questionId': 'q11', 'answer': ['C', 'E', 'G']},
+    ]}
+    with practice(browser, base, 'p1-medium-57', draft) as page:
+        fill_in = page.locator('#question-groups input[name=q5]')
+        expect(fill_in).to_have_value('')
+        expect(fill_in).to_have_attribute('autocomplete', 'off')
+        assert selected(page, 'q11') == ['C', 'E', 'G']
+        fill_in.fill('new fill-in')
+        page.locator('#submit-btn').click()
+        expect(page.locator('#results')).to_be_visible()
+        submitted = calls(page, 'reading_submit_attempt')[-1]['cmd']['answers']
+        assert submitted['q5'] == 'new fill-in' and submitted['q6'] == ''
+
     with practice(browser, base, 'p3-low-219') as page:
         page.locator('.header #timer').click()
         expect(page.locator('.header #timer')).to_have_class('paused')

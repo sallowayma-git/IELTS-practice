@@ -21,7 +21,7 @@
       <p v-else-if="message" role="status">{{ message }}</p>
     </div>
 
-    <OnlineSuitePassage v-if="selected?.payload" :key="selected.part" :payload="selected.payload"
+    <OnlineSuitePassage v-if="selected?.payload" :key="`${selected.part}:${selected.status}`" :payload="selected.payload"
       :initial-answers="answersFor(selected)" :review="selected.review" :read-only="busy || isLocked(selected)"
       :question-offset="questionOffset" :review-question="reviewQuestion"
       @edit="edit(selected.part, $event)" />
@@ -55,6 +55,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { onlineReadingSuite as api } from '@/api/online-reading-suite.js'
 import OnlineSuitePassage from '@/modules/practice-reading/components/OnlineSuitePassage.vue'
 import { suiteDisplayQuestionCount } from '@/modules/practice-reading/suiteNumbering.js'
+import { getFillInQuestionIds } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
 import '@/modules/reading-unified/styles/unified.css'
 
 const props = defineProps({ suiteId: { type: String, required: true } })
@@ -91,7 +92,15 @@ let startClock = null
 let restartKey
 
 const isLocked = slot => ['submitting', 'completed'].includes(slot.status)
-const answersFor = slot => drafts.get(slot.part)?.answers || savedDrafts.get(slot.part)?.answers || slot.answers || {}
+function answersFor(slot) {
+  if (isLocked(slot)) return slot.answers || {}
+  const current = drafts.get(slot.part) || savedDrafts.get(slot.part)
+  if (current) return current.answers
+  const saved = Object.entries(slot.answers || {})
+  if (!saved.length) return {}
+  const fillIns = getFillInQuestionIds(slot.payload)
+  return Object.fromEntries(saved.filter(([id]) => !fillIns.has(id)))
+}
 
 function slotLabel(slot) {
   if (slot.status === 'completed') return t('reading.graded')
@@ -200,6 +209,14 @@ async function submit(part) {
   ++requestVersion
   try {
     captureSelected()
+    if (!part) {
+      for (const slot of suite.value.slots) {
+        if (isLocked(slot) || drafts.has(slot.part) || savedDrafts.has(slot.part)) continue
+        const answers = answersFor(slot)
+        if (Object.keys(answers).length === Object.keys(slot.answers || {}).length) continue
+        drafts.set(slot.part, { answers, durationMs: slot.durationMs ?? 0 })
+      }
+    }
     if (!await flush()) return
     const slot = suite.value.slots.find(item => item.part === part)
     const next = await api.submit(props.suiteId, part, slot ? answersFor(slot) : null,

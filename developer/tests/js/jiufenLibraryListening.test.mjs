@@ -325,7 +325,9 @@ test('matching selects restore saved answers and become read-only in review', ()
   const source = read('apps/writing-vue/src/modules/reading-unified/composables/useNativeAnswerControls.js')
     .replace(/import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"]/g, '').replace(/export /g, '')
   const select = { value: '', disabled: false, setAttribute() {} }
-  const document = { querySelectorAll: selector => selector.includes('select[name="q1"]') ? [select] : [] }
+  const document = {
+    querySelectorAll: selector => /\bselect\)?\[name="q1"\]/.test(selector) ? [select] : []
+  }
   const dependencies = { ...ids.exports, document }
   const create = new Function(...Object.keys(dependencies), `${source}; return useNativeAnswerControls`)(...Object.values(dependencies))
   let readOnly = false

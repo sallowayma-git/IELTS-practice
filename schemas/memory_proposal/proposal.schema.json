@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ielts-atlas.local/schemas/memory_proposal/proposal.v1.json",
-  "title": "IELTS Atlas Memory Mutation Proposal Batch v1",
+  "$id": "https://ielts-evo.local/schemas/memory_proposal/proposal.v1.json",
+  "title": "IELTS EVO Memory Mutation Proposal Batch v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "proposals"],

@@ -201,7 +201,7 @@ def run_case(browser, name, width, height, report):
     with page.expect_download() as download_info:
         export_as(page, "markdown")
     download = download_info.value
-    if not re.match(r"ielts-history-reading-\d{4}-\d{2}-\d{2}\.md$", download.suggested_filename):
+    if not re.match(r"ielts-evo-history-reading-\d{4}-\d{2}-\d{2}\.md$", download.suggested_filename):
         raise AssertionError(f"{name}: markdown filename: {download.suggested_filename}")
     body = Path(download.path()).read_text(encoding="utf-8")
     if not body.startswith("# 练习记录（阅读）") or "Urban transport networks" not in body \

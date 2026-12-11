@@ -9,7 +9,9 @@
     <button v-else-if="!ready" class="btn btn-secondary" type="button" @click="initialize">{{ t('vocabulary.retry-loading') }}</button>
     <DictationSetup
       v-else-if="setupOpen || !round" :study-lists="studyLists" :active-list-id="activeListId" :requested-list="requestedList"
-      :books="books" :mistake-count="mistakeCount" :resumable="resumable" :busy="busy"
+      :books="books" :mistake-count="mistakeCount" :resumable="resumable" :busy="busy" :start-error="error"
+      @configure="error = ''"
+      @list-request-consumed="$emit('list-request-consumed', $event)"
       @start="startFromSetup" @resume="setupOpen = false" @discard="discardRound" @open-settings="settingsOpen = true" />
     <DictationStage
       v-else :key="round.sessionId" :round="round" :item-of="itemOf" :library="libraryItems" :player="player"
@@ -59,7 +61,7 @@ const props = defineProps({
   requestedList: { type: Object, default: null },
   requestedRound: { type: Object, default: null }
 })
-const emit = defineEmits(['favorites-changed', 'round-request-consumed'])
+const emit = defineEmits(['favorites-changed', 'round-request-consumed', 'list-request-consumed'])
 const preferences = useTauriPreferences()
 const { settings, update, ready: settingsReady } = useDictationSettings()
 const player = createWordPlayer(() => settings.value)

@@ -23,7 +23,7 @@ use tauri::{ipc::Channel, AppHandle, Manager, State};
 
 use crate::app::state::{AppDb, AppPaths};
 
-const OTA_CHANNEL: &str = "stable";
+const OTA_CHANNEL: &str = "ielts-evo-ota-stable";
 const BUNDLED_SOURCES: &str = include_str!("../../ota/sources.json");
 const PROBE_TIMEOUT: Duration = Duration::from_secs(12);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
@@ -140,7 +140,7 @@ pub struct HttpTransport {
 impl HttpTransport {
     pub fn new(timeout: Duration) -> Result<Self, String> {
         let client = reqwest::Client::builder()
-            .user_agent(concat!("IELTS-Practice-OTA/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("IELTS-EVO-OTA/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(8))
             .timeout(timeout)
             .build()
@@ -683,7 +683,9 @@ mod tests {
     #[test]
     fn legacy_channel_still_offers_the_signed_version_for_manual_installation() {
         let manifest: OtaManifest = ielts_ota::manifest::parse_manifest(
-            br#"{"schemaVersion":1,"channel":"stable","app":{"version":"1.2.0","minSupportedVersion":"1.1.0"}}"#,
+            format!(
+                r#"{{"schemaVersion":1,"channel":"{OTA_CHANNEL}","app":{{"version":"1.2.0","minSupportedVersion":"1.1.0"}}}}"#
+            ).as_bytes(),
         )
         .unwrap();
         let decision = channel_app_decision(&Version::new(1, 0, 0), &manifest);
@@ -702,7 +704,7 @@ mod tests {
         use ielts_ota::manifest::DownloadPage;
         let mut manifest: OtaManifest = serde_json::from_value(serde_json::json!({
             "schemaVersion": 1,
-            "channel": "stable",
+            "channel": OTA_CHANNEL,
             "app": { "version": "0.2.0+desktop" },
         }))
         .unwrap();

@@ -1,7 +1,7 @@
 {
-  "name": "ielts-practice-developer",
+  "name": "ielts-evo-developer",
   "version": "1.0.0",
-  "description": "Development and testing dependencies for IELTS Practice",
+  "description": "Development and testing dependencies for IELTS EVO",
   "private": true,
   "type": "module",
   "devDependencies": {

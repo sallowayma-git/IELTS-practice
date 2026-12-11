@@ -67,13 +67,13 @@ ${read('apps/writing-vue/src/config/nav-items.js')}`
   lacks(app, "'PracticeLibrary'", 'Library must remain inside the shared App shell')
   has(nav, '<router-link to="/" class="brand-block">', 'product brand route')
   const browse = NAV_ITEMS.find(item => item.key === 'browse')
-  const primary = ['overview', 'browse', 'notebook', 'history', 'more', 'settings']
+  const primary = ['overview', 'coach', 'browse', 'vocabulary', 'notebook', 'history', 'more', 'settings']
     .map(key => NAV_ITEMS.find(item => item.key === key))
   const entries = [...primary, ...browse.sub]
-  assert.deepEqual(entries.map(item => item.label), ['总览', '题库', '札记', '历史', '更多', '设置', '阅读', '写作', '听力'])
+  assert.deepEqual(entries.map(item => item.label), ['总览', 'Nina', '题库', '生词', '札记', '历史', '更多', '设置', '阅读', '写作', '听力'])
   try {
     applyUiLocale('en-US')
-    assert.deepEqual(entries.map(item => item.label), ['Overview', 'Question bank', 'Notebook', 'History', 'More', 'Settings', 'Reading', 'Writing', 'Listening'])
+    assert.deepEqual(entries.map(item => item.label), ['Overview', 'Nina', 'Question bank', 'Vocabulary', 'Notebook', 'History', 'More', 'Settings', 'Reading', 'Writing', 'Listening'])
     assert.equal(t('shell.question-bank-sections'), 'Question bank sections')
   } finally {
     applyUiLocale('zh-CN')
@@ -110,6 +110,7 @@ ${read('apps/writing-vue/src/config/nav-items.js')}`
 
 function testLibraryHasOneProductShell() {
   const library = read('apps/writing-vue/src/views/PracticeLibraryPage.vue')
+  const readingBrowse = read('apps/writing-vue/src/modules/practice-reading/components/ReadingBrowsePanel.vue')
   const librarySettings = read('apps/writing-vue/src/modules/practice-reading/useReadingDataTools.js')
   const navBar = read('apps/writing-vue/src/config/nav-items.js')
   const client = read('apps/writing-vue/src/api/client.js')
@@ -117,8 +118,9 @@ function testLibraryHasOneProductShell() {
 
   has(library, 'data-practice-reading-home data-library-ready', 'stable Library ready marker')
   has(library, '<h1 class="library-workspace-header__title">{{ headerTitle }}</h1>', 'local workspace title is per view')
-  assert.match(library, /browse: Object\.freeze\(\{[^\n]*reading\.library-reading[^\n]*reading\.reading-library/, 'browse header is the reading library')
-  assert.match(library, /more: Object\.freeze\(\{ kicker: '',[^\n]*reading\.more-tools/, 'more header covers tools across activities')
+  has(library, 'v-if="activeView !== \'browse\'" class="library-chrome"', 'browse owns its own single page heading')
+  assert.match(readingBrowse, /<LibrarySearchCard[\s\S]*<h1 id="browse-title">[^<]*reading\.reading-library/, 'browse header is the reading library')
+  assert.match(library, /headerTitle = computed\([^\n]*reading\.overview[^\n]*reading\.more-tools/, 'more header covers tools across activities')
   bilingual('reading.library-reading', '题库 · 阅读', 'Library · Reading')
   bilingual('reading.reading-library', '阅读题库', 'Reading library')
   bilingual('reading.more-tools', '更多工具', 'More tools')
@@ -160,7 +162,8 @@ function testWritingTopicCards() {
   bilingual('writing.question-bank-writing', '题库 · 写作', 'QUESTION BANK · WRITING')
   bilingual('writing.writing-question-bank', '写作题库', 'Writing question bank')
   has(topics, 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', 'practice card grid')
-  has(topics, '<div class="topic-filter-bar" role="search"', 'filters live in one horizontal bar')
+  has(topics, '<LibrarySearchCard :search-label=', 'writing uses the shared search card')
+  assert.match(topics, /#search[\s\S]*topic-filter-bar[\s\S]*data-tour="library-topic-actions"/, 'filters and actions follow the search')
   has(topics, 'id="topic-search"', 'search keeps its id')
   has(topics, 'id="topic-filter-type" class="segmented', 'type filter is a segmented control')
   has(topics, 'id="topic-filter-category"', 'category filter keeps its id')
@@ -266,9 +269,14 @@ function testSettingsNativeBackupOwnership() {
   bilingual('settings.restore-to-this-point', '恢复到此时间点', 'Restore to this point')
   has(timeMachine, 'latestDaily', 'automatic snapshot times are read-only in the time machine')
 
-  has(about, "t('settings.native-tauri-2-desktop-client')", 'current Tauri product identity')
-  bilingual('settings.native-tauri-2-desktop-client', 'Tauri 2 原生桌面客户端', 'Native Tauri 2 desktop client')
-  has(about, 'Rust + SQLite', 'current Rust data identity')
+  const general = read(dir + 'GeneralCard.vue')
+  has(about, 'class="about-identity__name">{{ APP_NAME }}', 'shared product name in About')
+  has(about, "t('settings.version') }} {{ appVersion }}", 'app version in About')
+  for (const control of ['check-updates-btn', 'ota-auto-check']) {
+    has(about, `id="${control}"`, 'update control lives in About')
+    assert.ok(!general.includes(`id="${control}"`), `General repeats ${control}`)
+  }
+  has(about, 'https://github.com/sallowayma-git/IELTS-practice', 'GitHub points to the project')
   // Library data (reading, writing, clear-history) lives in its own dialog, split by domain.
   for (const dialogPart of ['CLEAR_SCOPES', "confirmClearHistory(scope.key)", 'ZyzReadingImport', 'openWritingTopicLibrary']) {
     has(library, dialogPart, 'library data dialog contract')

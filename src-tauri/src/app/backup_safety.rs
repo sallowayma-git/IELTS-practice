@@ -1,6 +1,6 @@
 //! Automatic snapshot policy and its status: the daily/weekly local copies, the
 //! optional mirror directory (another disk, a synced folder; copies go to its
-//! `IELTS Atlas Snapshots/<computer>` subfolder), and the startup integrity verdict.
+//! `IELTS EVO Snapshots/<computer>` subfolder), and the startup integrity verdict.
 //! The snapshot mechanics live in `ielts_db::safety`.
 
 use std::path::{Path, PathBuf};

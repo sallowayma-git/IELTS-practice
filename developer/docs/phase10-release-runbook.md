@@ -18,8 +18,10 @@ The shipping product is the Tauri 2 application. Electron, Fastify, and the root
 
 Repository variables
 
-- `TAURI_UPDATE_ENDPOINT`: HTTPS URL for `latest.json`. When unset, releases use
-  `https://github.com/sallowayma-git/IELTS-practice/releases/download/ota-stable/latest.json`.
+- `IELTS_EVO_TAURI_UPDATE_ENDPOINT`: optional HTTPS URL for the IELTS EVO
+  `latest.json`. When unset, releases use
+  `https://github.com/sallowayma-git/IELTS-practice/releases/download/ielts-evo-ota-stable/latest.json`.
+  Local release preparation also accepts `TAURI_UPDATE_ENDPOINT` or `--endpoint`.
 - `WINDOWS_TIMESTAMP_URL`: HTTPS Authenticode timestamp service. This variable is
   required for Windows releases.
 
@@ -133,7 +135,7 @@ their actual release evidence.
 
    The npm command updates `apps/writing-vue/package.json` and
    `apps/writing-vue/package-lock.json`. The Cargo command synchronizes the
-   `ielts-practice-tauri` package version in `Cargo.lock` for the locked gates.
+   `ielts-evo-tauri` package version in `Cargo.lock` for the locked gates.
    Review and commit the matching version files and lockfiles together.
 
    Write the user-facing changes for that tag in
@@ -165,9 +167,9 @@ their actual release evidence.
 
    | Platform | Download |
    | --- | --- |
-   | Windows x64 | `IELTS-Practice-X.Y.Z-Windows-x64-Setup.exe` |
-   | macOS Apple Silicon | `IELTS-Practice-X.Y.Z-macOS-Apple-Silicon.dmg` |
-   | Linux x64 | `IELTS-Practice-X.Y.Z-Linux-x64.AppImage` |
+   | Windows x64 | `IELTS-EVO-X.Y.Z-Windows-x64-Setup.exe` |
+   | macOS Apple Silicon | `IELTS-EVO-X.Y.Z-macOS-Apple-Silicon.dmg` |
+   | Linux x64 | `IELTS-EVO-X.Y.Z-Linux-x64.AppImage` |
 
    The release body explains how to identify the three supported architectures,
    lists common unsupported combinations, and shows how to run the AppImage.
@@ -181,7 +183,7 @@ their actual release evidence.
 8. CI verifies both draft inventories and finishes mirroring before attaching
    `latest.json` to the prerelease. If publication stops after that upload,
    rerunning the workflow verifies and reuses the staged assets. Once the two
-   releases are downloadable, CI updates `ota-stable` and marks `vX.Y.Z` the
+   releases are downloadable, CI updates `ielts-evo-ota-stable` and marks `vX.Y.Z` the
    latest desktop release. The signed reinstall link points to `vX.Y.Z` as
    soon as the channel is published, even if the latest marker still needs
    to be promoted. Existing historical releases keep their downloads.

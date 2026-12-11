@@ -1,4 +1,4 @@
-//! Product-owned requests in an isolated WebView. Remote pages receive no Atlas IPC.
+//! Product-owned requests in an isolated WebView. Remote pages receive no IELTS EVO IPC.
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,7 +17,7 @@ fn ensure_window(app: &AppHandle) -> Result<WebviewWindow, String> {
     let paths = app.state::<crate::app::state::AppPaths>();
     WebviewWindowBuilder::new(app, WINDOW,
         WebviewUrl::External(format!("{ORIGIN}/main/book").parse().unwrap()))
-        .title("爱听写 · 登录并连接 IELTS Atlas")
+        .title("爱听写 · 登录并连接 IELTS EVO")
         .inner_size(1100.0, 780.0)
         .visible(false)
         .focused(false)

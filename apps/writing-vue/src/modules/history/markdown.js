@@ -1,4 +1,5 @@
 import { t, formatUiDate } from '../../i18n/index.js'
+import { APP_SLUG } from '../../config/branding.js'
 import { formatDuration, formatOccurredAt } from './records.js'
 
 /**
@@ -31,5 +32,5 @@ export function buildHistoryMarkdown(records, { scopeLabel = t('history.all'), n
 }
 
 export function markdownFilename(scopeKey, now = new Date()) {
-  return `ielts-history-${scopeKey || 'all'}-${now.toISOString().slice(0, 10)}.md`
+  return `${APP_SLUG}-history-${scopeKey || 'all'}-${now.toISOString().slice(0, 10)}.md`
 }

@@ -1,4 +1,4 @@
-//! Tauri 2 shell for IELTS Practice.
+//! Tauri 2 shell for IELTS EVO.
 //!
 //! Phase 2: boot Vue UI; diagnostics / paths.
 //! Phase 4: unified history, settings, backup, secret-ref commands.
@@ -145,6 +145,8 @@ fn run_with_database(
             commands::agent_thread::study_plan_get_latest,
             commands::agent_thread::study_plan_mark_done,
             commands::diagnostics::get_app_info,
+            commands::diagnostics::open_author_profile,
+            commands::diagnostics::open_project_repository,
             commands::diagnostics::install_update,
             commands::diagnostics::restart_after_update,
             commands::ota::ota_check,
@@ -439,14 +441,14 @@ fn run_with_database(
             tracing::info!(
                 app_data = %paths.app_data.display(),
                 db = %db.path.display(),
-                "IELTS Practice Tauri shell ready"
+                "IELTS EVO Tauri shell ready"
             );
             Ok(())
         });
 
     let app = builder
         .build(context)
-        .expect("error while building IELTS Practice Tauri application");
+        .expect("error while building IELTS EVO Tauri application");
     let mut daily_worker: Option<tauri::async_runtime::JoinHandle<()>> = None;
     app.run(move |app, event| {
         // Tauri runs setup at Ready, not at build. Starting earlier races

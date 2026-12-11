@@ -30,7 +30,7 @@ class Package:
     public: bool = False
 
     def name(self, version: str) -> str:
-        return f"IELTS-Practice-{version.replace('+', '_')}-{self.suffix}"
+        return f"IELTS-EVO-{version.replace('+', '_')}-{self.suffix}"
 
 
 PACKAGES = (

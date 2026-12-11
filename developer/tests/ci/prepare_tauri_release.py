@@ -10,10 +10,10 @@ import tomllib
 from pathlib import Path
 from urllib.parse import urlparse
 
+from ota_channel import OTA_CHANNEL, RELEASE_REPOSITORY
 
 DEFAULT_ENDPOINT = (
-    "https://github.com/sallowayma-git/IELTS-practice/"
-    "releases/download/ota-stable/latest.json"
+    f"https://github.com/{RELEASE_REPOSITORY}/releases/download/{OTA_CHANNEL}/latest.json"
 )
 
 
