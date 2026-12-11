@@ -846,27 +846,6 @@ function normalizePracticeModeQueryValue(value) {
   return String(value || '').trim().toLowerCase()
 }
 
-function shouldNormalizeLegacyMemorizeQuery() {
-  return !materialMode.value && !String(props.sessionId || route.params.sessionId || '').trim()
-    && !activeSuiteSessionId.value
-    && normalizePracticeModeQueryValue(readRouteQueryValue('mode')) === 'review'
-    && !normalizePracticeModeQueryValue(readRouteQueryValue('practiceMode'))
-}
-
-function normalizeLegacyMemorizeQuery() {
-  if (!shouldNormalizeLegacyMemorizeQuery()) return false
-  router.replace({
-    name: route.name || 'PracticeReading',
-    params: route.params,
-    query: {
-      ...route.query,
-      mode: 'memorize',
-      practiceMode: 'memorize'
-    }
-  })
-  return true
-}
-
 const isEndlessMode = computed(() => {
   if (materialMode.value || idictationExam.value) return false
   const mode = normalizePracticeModeQueryValue(readRouteQueryValue('mode'))
@@ -1057,7 +1036,6 @@ const {
   getDisplayLabel,
   formatReviewAnswer,
   flushActiveQuestionVisit,
-  snapshotSubmission,
   onSubmissionHydrated: (loadedSubmission) => {
     restoreSubmittedMetadata(loadedSubmission)
     if (loadedSubmission?.answers) {
@@ -1556,10 +1534,6 @@ async function loadAsset() {
     error.value = t('reading.the-reading-material-id-is-missing')
     return
   }
-  if (normalizeLegacyMemorizeQuery()) {
-    return
-  }
-
   clearReadingAssetError()
   submitError.value = ''
   clearSnapshotMessage()
@@ -2228,8 +2202,6 @@ function submitAnswers() { return modeFlow.submitAnswers() }
 let suiteCheckpointTimer
 onMounted(() => { suiteCheckpointTimer = window.setInterval(() => { if (suiteSession.value?.workflow && timerRunning.value && canWriteDraft() && !submitting.value && !suiteSwitchAssetId.value) void draftQueue.save() }, 10000) })
 onBeforeUnmount(() => window.clearInterval(suiteCheckpointTimer))
-function snapshotSubmission() { return modeFlow.snapshotSubmission() }
-function clearSubmissionSnapshot() { return modeFlow.clearSubmissionSnapshot() }
 function clearEndlessTimer() { return modeFlow.clearEndlessTimer() }
 function navigateSuitePassage(direction) {
   if (!(direction === 'prev' ? canNavigateSuitePassagePrev.value : canNavigateSuitePassageNext.value)) return

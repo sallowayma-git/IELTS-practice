@@ -107,7 +107,7 @@ def read_counts(app_data):
     with closing(database_connection(app_data)) as conn:
         counts.update(conn.execute("SELECT activity, COUNT(*) FROM practice_assets GROUP BY activity"))
         writing = dict(conn.execute("SELECT task_type, COUNT(*) FROM writing_topics GROUP BY task_type"))
-    require(counts == {"reading": 242, "listening": 0, "writing": 232}, f"unexpected DB asset count: {counts}")
+    require(counts == {"reading": 239, "listening": 0, "writing": 232}, f"unexpected DB asset count: {counts}")
     require(writing == {"task2": 232}, f"unexpected writer topic count: {writing}")
     return counts
 

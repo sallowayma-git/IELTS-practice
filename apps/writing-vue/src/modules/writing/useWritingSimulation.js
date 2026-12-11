@@ -71,7 +71,7 @@ export function useWritingSimulation(readId) {
     remainingMs.value = sampledRemaining
     if (sampledRemaining > 0) timeoutChecked = false
     if (next.submittedAt) {
-      clearTimeout(saveTimer)
+      clearSaveTimer()
       writeError.value = ''
     }
   }
@@ -104,14 +104,20 @@ export function useWritingSimulation(readId) {
     remainingMs.value = Math.max(0, sampledRemaining - (performance.now() - sampledAt))
     if (remainingMs.value === 0 && !timeoutChecked) {
       timeoutChecked = true
-      clearTimeout(saveTimer)
+      clearSaveTimer()
       void refresh()
     }
   }
 
   function scheduleSave() {
+    if (saveTimer == null && canEdit.value && tasks.some(canSave)) {
+      saveTimer = setTimeout(() => { void flushDrafts() }, 300)
+    }
+  }
+
+  function clearSaveTimer() {
     clearTimeout(saveTimer)
-    if (canEdit.value && tasks.some(canSave)) saveTimer = setTimeout(() => { void flushDrafts() }, 300)
+    saveTimer = undefined
   }
 
   async function reconcileConflict(id, current, failure, action) {
@@ -133,7 +139,7 @@ export function useWritingSimulation(readId) {
   }
 
   function flushDrafts() {
-    clearTimeout(saveTimer)
+    clearSaveTimer()
     return enqueue(async (id, current) => {
       if (!canEdit.value || !tasks.some(canSave)) return !hasChanges.value
       saving.value = true
@@ -175,7 +181,7 @@ export function useWritingSimulation(readId) {
   function finish() {
     if (!canSubmit.value) return
     submitting.value = true
-    clearTimeout(saveTimer)
+    clearSaveTimer()
     return enqueue(async (id, current) => {
       writeError.value = ''
       try {
@@ -217,7 +223,7 @@ export function useWritingSimulation(readId) {
   watch(readId, () => {
     generation += 1
     tail = Promise.resolve()
-    clearTimeout(saveTimer)
+    clearSaveTimer()
     session.value = null
     for (const task of tasks) adoptBaseline(task, null)
     loading.value = true
@@ -237,7 +243,7 @@ export function useWritingSimulation(readId) {
   })
   onBeforeUnmount(() => {
     alive = false
-    clearTimeout(saveTimer)
+    clearSaveTimer()
     clearInterval(clockTimer)
     document.removeEventListener('visibilitychange', onFocus)
     window.removeEventListener('focus', onFocus)

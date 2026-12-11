@@ -630,16 +630,6 @@ function buildSettings(now) {
 
 export const APP_INFO = { name: 'ielts-evo-tauri', version: '0.1.0', tauriVersion: '2', productName: 'IELTS EVO', host: 'tauri' }
 
-export const APP_DATA_PATHS = {
-  appData: 'C:/atlas/data',
-  logs: 'C:/atlas/logs',
-  backups: 'C:/atlas/backups',
-  imports: 'C:/atlas/imports',
-  exports: 'C:/atlas/exports',
-  diagnostics: 'C:/atlas/diagnostics',
-  dbDir: 'C:/atlas/data/db',
-}
-
 // ----------------------------------------------------- notebook / learner ---
 
 function buildNotebookSeed(now) {

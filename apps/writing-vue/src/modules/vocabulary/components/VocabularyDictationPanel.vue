@@ -87,6 +87,7 @@ const focusedItems = shallowRef(new Map())
 let alive = true
 let writeChain = Promise.resolve()
 let writeQueued = false
+let snapshotFailed = false
 let retryTimer = null
 let queuedRequest = null
 const rejections = new Map()
@@ -98,7 +99,10 @@ const resumable = computed(() => Boolean(round.value) && (!isFinished(round.valu
 const currentId = computed(() => (round.value ? currentEntry(round.value)?.itemId || '' : ''))
 
 // Settings may unmount this panel. Block the change only while a write is in flight.
-defineExpose({ hasPendingSaves: computed(() => busy.value || flushing.value || persisting.value) })
+defineExpose({
+  hasPendingSaves: computed(() => busy.value || flushing.value || persisting.value),
+  flushSnapshot
+})
 
 function snapshot() {
   const current = round.value
@@ -114,12 +118,24 @@ function schedulePersist() {
     writeQueued = false
     try {
       await preferences.setDurable(DICTATION_SNAPSHOT_KEY, snapshot())
+      snapshotFailed = false
     } catch (failure) {
+      snapshotFailed = true
       if (alive) error.value = formatUiError(failure, 'vocabulary.could-not-save-dictation-progress')
     } finally {
       persisting.value = writeQueued
     }
   })
+}
+
+async function flushSnapshot() {
+  if (snapshotFailed && !persisting.value) schedulePersist()
+  let pending
+  do {
+    pending = writeChain
+    await pending
+  } while (pending !== writeChain)
+  return !snapshotFailed
 }
 
 function commit(next) {

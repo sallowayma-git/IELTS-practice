@@ -71,12 +71,8 @@ export const subscriptions = {
 
 export async function createBackup(appVersion) {
   const response = await invokeCommand('create_backup', { appVersion: appVersion || null })
-  const data = unwrapCommandResponse(response, 'create_backup')
-  // Backward compatible: either CreateBackupResult or bare manifest.
-  if (data && data.manifest) {
-    return { source: 'tauri', manifest: data.manifest, path: data.path || null }
-  }
-  return { source: 'tauri', manifest: data, path: null }
+  const { manifest, path } = unwrapCommandResponse(response, 'create_backup')
+  return { source: 'tauri', manifest, path }
 }
 
 export async function listBackups() {

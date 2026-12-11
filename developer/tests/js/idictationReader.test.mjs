@@ -52,9 +52,9 @@ test('disabled material timer does not call IPC or submit a late exam tick', asy
   assert.equal(pending.length,0)
   enabled.value=true
   timer.startPracticeTimer()
-  assert.equal(pending.length,2)
+  assert.equal(pending.length,1)
   enabled.value=false
-  pending[0](100);pending[1](true)
+  pending[0]({ elapsedSeconds: 100, shouldAutoSubmit: true })
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(timer.timerRunning.value,false)
   assert.equal(timer.elapsedSeconds.value,0)
@@ -78,7 +78,7 @@ test('material reading takes the early branch before exam initialization', async
     materialError:ref(''),reviewLoadError:ref(''),reviewLoading:ref(false),localRecord:ref(null),localRecordLoading:ref(false),isJiufenAsset:()=>false,locatedSentences:ref([]),suiteSession:ref(null),endlessNextAssetId:ref(''),materialMode:ref(true),vocabularySourceMode:ref(false),
     readerProgressError:ref(''),readerProgressMessage:ref(''),readerState:ref({position}),
     nextTick:async()=>{},readingPassagePane:ref({restoreReadingPosition:value=>restored.push(value)}),
-    flushReadingEdits:async()=>true,detachHighlightDocumentListeners:noop,normalizeLegacyMemorizeQuery:()=>false,clearReadingAssetError:noop,
+    flushReadingEdits:async()=>true,detachHighlightDocumentListeners:noop,clearReadingAssetError:noop,
     clearSnapshotMessage:noop,resetAttemptReviewState:noop,resetAttemptMetadata:noop,resetReadingCoachState:noop,
     closeFloatingPanels:noop,resetHighlightUiStateFromComposable:noop,clearReadingNotesDraft:noop,clearEndlessTimer:noop,
     resetPracticeTimerClock:noop,loadReadingAsset:async()=>({payload:{practiceKind:'material'}}),

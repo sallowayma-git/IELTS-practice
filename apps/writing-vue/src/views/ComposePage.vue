@@ -15,6 +15,10 @@
       </div>
     </header>
 
+    <p v-if="draftLoadError" class="inline-message inline-message-error" role="alert">
+      {{ draftLoadError }}
+      <button type="button" class="btn btn-secondary btn-sm" @click="hydrateEntryState()">{{ t('writing.retry-loading') }}</button>
+    </p>
     <section v-if="showDraftNotification" class="card draft-banner draft-notification">
       <div class="draft-banner__copy">
         <span class="page-header-kicker">{{ t('writing.recover-draft') }}</span>
@@ -22,16 +26,16 @@
         <p>{{ t('writing.resume-writing-or-discard-the-draft-and') }}</p>
       </div>
       <div class="draft-banner__actions">
-        <button class="btn btn-ghost" @click="handleDiscardDraft">
+        <button class="btn btn-ghost" :disabled="draftBusy" @click="handleDiscardDraft">
           {{ t('writing.discard') }}
         </button>
-        <button class="btn btn-secondary" @click="handleRecoverDraft">
+        <button class="btn btn-secondary" :disabled="draftBusy" @click="handleRecoverDraft">
           {{ t('writing.recover-draft-2') }}
         </button>
       </div>
     </section>
 
-    <div class="practice-shell">
+    <div class="practice-shell" :inert="!draftReady || showDraftNotification">
       <aside class="practice-left">
         <div class="config-toolbar" data-tour="writing-config">
           <div class="config-section">
@@ -215,11 +219,12 @@
 </template>
 
 <script setup>
-import { t } from '../i18n/index.js'
+import { t, formatUiError } from '../i18n/index.js'
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { evaluate, resolveApiErrorMessage, topics as topicsApi } from '@/api/client.js'
 import { useDraft } from '@/composables/useDraft.js'
+import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
 import { writingTopicModeToAttemptMode } from '@/api/writing-mode.js'
 import { createRequestGate } from '@/utils/request-gate.js'
 import TopicPickerDialog from '@/modules/writing/components/TopicPickerDialog.vue'
@@ -253,6 +258,9 @@ const acknowledgedChartTopics = new Set()
 const showTopicPicker = ref(false)
 const showDraftNotification = ref(false)
 const isRestoringDraft = ref(false)
+const draftReady = ref(false)
+const draftBusy = ref(false)
+const draftLoadError = ref('')
 const topicsRequestGate = createRequestGate()
 
 function getResumeAttemptId() {
@@ -273,6 +281,8 @@ function invalidateTopicRequests() {
 
 const {
   scheduleSave,
+  flushScheduled,
+  saveError,
   loadDraft,
   clearDraft,
   discardDraft,
@@ -288,6 +298,13 @@ const {
   content: content.value,
   word_count: wordCount.value
 }), { attemptId: resumeAttemptId })
+
+useDraftLeaveGuard(async (to) => {
+  if (isSubmitting.value && !to) return false
+  const saved = await flushScheduled()
+  if (!saved) error.value = saveError.value || t('writing.the-draft-was-not-saved-try-again')
+  return saved
+}, (to, from) => to.query.topicId !== from.query.topicId || to.query.taskType !== from.query.taskType)
 
 const categoryOptions = computed(() => getWritingCategoryOptions(taskType.value))
 
@@ -432,15 +449,19 @@ async function selectTopicMode(nextMode) {
 }
 
 async function hydrateEntryState(options = {}) {
-  const hasExistingDraft = await hasDraft()
-  if (getRouteTopicId()) {
-    await hydrateFromPracticeAssetQuery({ preserveExistingDraft: hasExistingDraft })
-  } else if (options.resetDefault && !hasExistingDraft) {
-    resetComposeWorkspace()
-  }
-
-  if (hasExistingDraft) {
-    showDraftNotification.value = true
+  draftReady.value = false
+  draftLoadError.value = ''
+  try {
+    const hasExistingDraft = await hasDraft()
+    if (getRouteTopicId()) {
+      await hydrateFromPracticeAssetQuery({ preserveExistingDraft: hasExistingDraft })
+    } else if (options.resetDefault && !hasExistingDraft) {
+      resetComposeWorkspace()
+    }
+    showDraftNotification.value = hasExistingDraft
+    draftReady.value = true
+  } catch (failure) {
+    draftLoadError.value = formatUiError(failure, 'writing.the-draft-was-not-saved-try-again')
   }
 }
 
@@ -573,7 +594,24 @@ async function hydrateFromPracticeAssetQuery(options = {}) {
   }
 }
 
-async function handleRecoverDraft() {
+async function resolveDraftChoice(action) {
+  if (draftBusy.value) return
+  draftBusy.value = true
+  draftLoadError.value = ''
+  try {
+    await action()
+  } catch (failure) {
+    draftLoadError.value = formatUiError(failure, 'writing.the-draft-was-not-saved-try-again')
+  } finally {
+    draftBusy.value = false
+  }
+}
+
+function handleRecoverDraft() {
+  return resolveDraftChoice(recoverDraft)
+}
+
+async function recoverDraft() {
   const draft = await loadDraft()
   if (!draft) {
     showDraftNotification.value = false
@@ -611,9 +649,11 @@ async function handleRecoverDraft() {
 }
 
 async function handleDiscardDraft() {
-  await clearDraft()
-  showDraftNotification.value = false
-  restoreNotice.value = ''
+  await resolveDraftChoice(async () => {
+    await clearDraft()
+    showDraftNotification.value = false
+    restoreNotice.value = ''
+  })
 }
 
 function handlePickTopic(topic) {

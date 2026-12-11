@@ -51,11 +51,12 @@
 import { t } from '../i18n/index.js'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { onlineReadingSuite as api } from '@/api/online-reading-suite.js'
 import OnlineSuitePassage from '@/modules/practice-reading/components/OnlineSuitePassage.vue'
 import { suiteDisplayQuestionCount } from '@/modules/practice-reading/suiteNumbering.js'
 import { getFillInQuestionIds } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
+import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
 import '@/modules/reading-unified/styles/unified.css'
 
 const props = defineProps({ suiteId: { type: String, required: true } })
@@ -154,18 +155,20 @@ function edit(part, answers) {
   if (slot?.part !== part || isLocked(slot)) return
   rememberDraft(slot, answers)
   message.value = t('reading.saving-answers')
-  clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => void flush(), 450)
+  saveTimer ??= setTimeout(() => void flush(), 450)
 }
 
 function flush() {
   clearTimeout(saveTimer)
+  saveTimer = undefined
   writeChain = writeChain.then(async () => {
     try {
-      for (const [part, draft] of drafts) {
-        await api.save(props.suiteId, part, draft.answers, draft.durationMs)
-        savedDrafts.set(part, draft)
-        if (drafts.get(part) === draft) drafts.delete(part)
+      while (drafts.size) {
+        for (const [part, draft] of drafts) {
+          await api.save(props.suiteId, part, draft.answers, draft.durationMs)
+          savedDrafts.set(part, draft)
+          if (drafts.get(part) === draft) drafts.delete(part)
+        }
       }
       message.value = t('reading.answers-saved-on-this-device')
       return true
@@ -248,12 +251,12 @@ async function restart() {
 }
 
 onMounted(() => void reload({ resume: true }))
-onBeforeRouteLeave(async () => {
-  if (restarting) return true
+useDraftLeaveGuard(async (to) => {
+  if (restarting && to) return true
   if (busy.value) return false
   captureSelected()
   return flush()
-})
+}, (to, from) => to.params.suiteId !== from.params.suiteId)
 onBeforeUnmount(() => {
   disposed = true
   clearTimeout(saveTimer)

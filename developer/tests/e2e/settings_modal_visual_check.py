@@ -36,7 +36,6 @@ def install_tauri_mock(page):
           if (command === 'prompt_profile_item_get') return { ok: true, data: { body: 'Visual fixture prompt.' } };
           if (command === 'writing_topic_statistics') return { ok: true, data: { total: 0, byTaskType: [] } };
           if (command === 'get_app_info') return { name: 'ielts-evo-tauri', version: '0.1.0', tauriVersion: '2', productName: 'IELTS EVO', host: 'tauri' };
-          if (command === 'get_app_data_paths') return { appData: 'C:/atlas/data', logs: 'C:/atlas/logs', backups: 'C:/atlas/backups', imports: 'C:/atlas/imports', exports: 'C:/atlas/exports', diagnostics: 'C:/atlas/diagnostics', dbDir: 'C:/atlas/data/db' };
           if (command === 'list_backups') return { ok: true, data: [
             { name: 'ielts-evo-backup-1.json', grantId: 'grant-1', displayPath: 'C:/atlas/backups/ielts-evo-backup-1.json', createdAt: '2026-01-01T09:30:00Z', modifiedAt: '2026-01-01T09:30:00Z', sizeBytes: 2048 },
           ] };

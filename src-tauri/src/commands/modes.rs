@@ -203,15 +203,20 @@ pub fn memorize_finish(
     }
 }
 
-/// Pure timer helpers for frontend (no DB).
-#[tauri::command]
-pub fn timer_elapsed_seconds(timer: TimerState, now_ms: i64) -> CommandResponse<u64> {
-    CommandResponse::success(timer.elapsed_seconds(now_ms))
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimerReading {
+    elapsed_seconds: u64,
+    should_auto_submit: bool,
 }
 
 #[tauri::command]
-pub fn timer_should_auto_submit(timer: TimerState, now_ms: i64) -> CommandResponse<bool> {
-    CommandResponse::success(timer.should_auto_submit(now_ms))
+pub fn timer_read(timer: TimerState, now_ms: i64) -> CommandResponse<TimerReading> {
+    let elapsed_seconds = timer.elapsed_seconds(now_ms);
+    CommandResponse::success(TimerReading {
+        elapsed_seconds,
+        should_auto_submit: timer.countdown_expired(elapsed_seconds),
+    })
 }
 
 #[tauri::command]

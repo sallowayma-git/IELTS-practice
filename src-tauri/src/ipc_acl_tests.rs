@@ -39,7 +39,7 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
         .manage(crate::agent::AgentCancelRegistry::default())
         .manage(commands::writing::WritingLexicalWork::default())
         .invoke_handler(tauri::generate_handler![
-            commands::modes::timer_elapsed_seconds,
+            commands::modes::timer_read,
             #[cfg(feature = "developer-tools")]
             commands::learning::learning_events_verify,
             commands::settings::upsert_setting,
@@ -115,7 +115,7 @@ fn scoped_vocabulary_reviews_are_local_only() {
 #[test]
 fn allowed_command_reaches_its_handler() {
     // Missing arguments are rejected by the handler, i.e. after the ACL let it through.
-    let error = invoke("timer_elapsed_seconds", InvokeBody::default()).unwrap_err();
+    let error = invoke("timer_read", InvokeBody::default()).unwrap_err();
     assert!(error.contains("missing required key"), "{error}");
 }
 

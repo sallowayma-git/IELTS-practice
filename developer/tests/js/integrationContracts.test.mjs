@@ -151,7 +151,9 @@ assert.equal(handlers.suite_get_review({ suiteId: simulation.sessionId }).passag
 assert.equal(handlers.suite_run_ai_review({ suiteId: simulation.sessionId }).messages.length, 1)
 assert.equal(handlers.suite_compare({ suiteId: simulation.sessionId }).attempts.length, 1)
 assert.equal(handlers.list_history({ query: { limit: 200 } }).items.filter(item => item.suiteId === simulation.sessionId).length, 1)
-assert.equal(handlers.timer_should_auto_submit({ timer: simulation.timer, nowMs: simulation.timer.anchorMs + 3_600_000 }), true)
+assert.deepEqual(handlers.timer_read({ timer: simulation.timer, nowMs: simulation.timer.anchorMs + 3_600_000 }), {
+  elapsedSeconds: 3600, shouldAutoSubmit: true
+})
 for (const mode of ['classic', 'stationary']) {
   const suite = startSuite(mode)
   for (const passage of suite.sequence) {

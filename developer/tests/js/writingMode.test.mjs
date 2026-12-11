@@ -48,32 +48,34 @@ console.log('writing mode: ok')
 const draftSource = fs.readFileSync(path.join(repoRoot, 'apps/writing-vue/src/composables/useDraft.js'), 'utf8')
 assert.doesNotMatch(composeSource, /@click="scheduleSave"/)
 assert.match(draftSource, /function isDraftOverride\(value\)/)
-// Hydration gate: autosave (timer and unmount flush) must not write before the
-// stored draft was read successfully, or a failed load lets an empty editor
-// overwrite the saved draft.
-assert.match(draftSource, /let hydrated = false/)
-assert.match(draftSource, /generation !== saveGeneration \|\| !hydrated/)
-assert.match(draftSource, /await getDraft\(attemptId\)\s+hydrated = true/)
-assert.match(draftSource, /if \(hydrated && lastSnapshot && signature\(lastSnapshot\)/)
+assert.match(composeSource, /:inert="!draftReady \|\| showDraftNotification"/)
 assert.match(draftSource, /if \(isDraftOverride\(override\)\) return normalizeDraft\(override\)/)
 const submitSource = composeSource.slice(composeSource.indexOf('async function submitEssay()'))
 assert.match(submitSource, /await discardDraft\(\)\.catch\(/)
 
+const dataModule = source => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
+const queueModuleSource = fs.readFileSync(
+  path.join(repoRoot, 'apps/writing-vue/src/modules/reading-unified/composables/useDraftSaveQueue.js'), 'utf8'
+)
+  .replace(/import \{ t \} from '[^']+'/, 'const t = key => key')
+  .replace("import { ref } from 'vue'", 'const ref = value => ({ value })')
 const draftModuleSource = draftSource
   .replace("import { onBeforeUnmount } from 'vue'", 'const onBeforeUnmount = () => {}')
   .replace(
     /import \{ getDraft, newIdempotencyKey, saveDraft as persistDraft \} from '[^']+'/,
     `let draft
+    export const writes = []
     export function setDraft(value) { draft = value }
     const getDraft = async () => ({ draft })
     const newIdempotencyKey = () => 'draft-test'
-    const persistDraft = async (payload) => ({ draft: payload })`
+    const persistDraft = async (payload) => { writes.push(payload); return { draft: payload } }`
   )
   .replace(
     '@/api/writing-mode.js',
     pathToFileURL(path.join(repoRoot, 'apps/writing-vue/src/api/writing-mode.js')).href
   )
-const { useDraft, setDraft } = await import(`data:text/javascript;base64,${Buffer.from(draftModuleSource).toString('base64')}`)
+  .replace('@/modules/reading-unified/composables/useDraftSaveQueue.js', dataModule(queueModuleSource))
+const { useDraft, setDraft, writes } = await import(dataModule(draftModuleSource))
 const resumed = useDraft('compose-essay', null, { attemptId: 'attempt-clone-example' })
 const chartFacts = 'Train usage: 20% in 2000.'
 setDraft({
@@ -115,3 +117,14 @@ assert.equal(autosave.task_type, 'task1')
 assert.equal(autosave.topic_mode, 'bank')
 assert.equal(autosave.topic_id, 'topic-autosave')
 assert.equal(autosave.topic_text, 'Summarise the graph.')
+
+setDraft(null)
+const closingDraft = useDraft('close-test', () => ({ content: 'latest edit' }))
+closingDraft.scheduleSave()
+assert.equal(await closingDraft.flushScheduled(), false)
+assert.equal(writes.length, 0)
+await closingDraft.loadDraft()
+assert.equal(await closingDraft.flushScheduled(), true)
+assert.deepEqual(writes.map(write => write.contentText), ['latest edit'])
+assert.equal(await closingDraft.flushScheduled(), true)
+assert.equal(writes.length, 1)

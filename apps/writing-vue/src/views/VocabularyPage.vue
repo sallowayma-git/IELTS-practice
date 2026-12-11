@@ -195,6 +195,7 @@ import VocabularyDictationPanel from '@/modules/vocabulary/components/Vocabulary
 import DictationMistakeBook from '@/modules/vocabulary/dictation-mistakes/DictationMistakeBook.vue'
 import DictationStatsPanel from '@/modules/vocabulary/dictation-stats/DictationStatsPanel.vue'
 import { listVocabDictationMistakes } from '@/api/vocab-dictation-repository.js'
+import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
 
 const dailyStudy = () => t('vocabulary.today-s-study')
 const ACTIVE_LIST_KEY = 'vocabulary-active-list'
@@ -300,6 +301,7 @@ let loadGeneration = 0
 let refreshOnClose = false
 let pendingListSwitches = 0
 let snapshotWrites = Promise.resolve()
+const failedSnapshots = new Map()
 
 const counts = computed(() => vocabCounts(studyItems.value, Date.now()))
 const masteredCount = computed(() => studyItems.value.filter(item =>
@@ -318,9 +320,29 @@ async function refreshItems() {
 function writeSnapshot(value, listId = studyListId.value) {
   const key = SESSION_KEY_PREFIX + listId
   snapshotWrites = snapshotWrites
-    .then(() => preferences.setDurable(key, value))
-    .catch(writeError => console.error(t('vocabulary.could-not-save-review-progress'), writeError))
+    .then(async () => {
+      try {
+        await preferences.setDurable(key, value)
+        failedSnapshots.delete(listId)
+      } catch (failure) {
+        failedSnapshots.set(listId, value)
+        actionError.value = t('vocabulary.could-not-save-review-progress')
+        console.error(actionError.value, failure)
+      }
+    })
 }
+
+useDraftLeaveGuard(async () => {
+  const dictationSaved = await dictationPanel.value?.flushSnapshot()
+  let pending
+  do {
+    pending = snapshotWrites
+    await pending
+  } while (pending !== snapshotWrites)
+  for (const [listId, value] of failedSnapshots) writeSnapshot(value, listId)
+  await snapshotWrites
+  return dictationSaved !== false && failedSnapshots.size === 0
+}, () => false)
 
 function saveSnapshot(payload) {
   writeSnapshot({ ...payload, preferNew: preferNew.value })
@@ -471,8 +493,9 @@ async function startReviewFromStats() {
   if (await selectStudyList('all', false)) changeLearningMode('review')
 }
 
-function changeLearningMode(mode) {
+async function changeLearningMode(mode) {
   if (modeChangeDisabled.value || learningMode.value === mode) return
+  if (dictationPanel.value && !await dictationPanel.value.flushSnapshot()) return
   dictationListRequest.value = null
   learningMode.value = mode
   if (mode === 'dictation') void refreshMistakeCount()
@@ -560,7 +583,8 @@ function resetPlanDraft() {
   planDraft.value = { ...planBaseline, shortcuts: { ...planBaseline.shortcuts } }
 }
 
-function openManagement() {
+async function openManagement() {
+  if (dictationPanel.value && !await dictationPanel.value.flushSnapshot()) return
   settingsDialog.value?.close()
   initialImportFile.value = null
   resetPlanDraft()

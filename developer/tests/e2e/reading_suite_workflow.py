@@ -268,10 +268,38 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     return results
 
 
+def edit_before_forced_exit(driver, invoke, wait, receipts):
+    receipt = next(item for item in receipts if item['mode'] == 'restart')
+    driver.script("location.hash=arguments[0]", [
+        f"#/reading/{receipt['assetId']}?suiteSessionId={receipt['suiteId']}&suiteContinue=1"
+    ])
+    latest = 'AUTOSAVED-BEFORE-FORCED-EXIT'
+    wait(driver, """
+        const text = document.querySelector('#question-groups input[type=text][name=q5]');
+        if (!text || text.disabled || text.closest('[inert]')) return false;
+        text.value = arguments[0];
+        text.dispatchEvent(new Event('input', {bubbles: true}));
+        return true;
+    """, args=[latest], label='editing the unfinished suite before forced exit')
+    wait(driver, """
+        return window.__TAURI_INTERNALS__.invoke('reading_get_open_draft', {
+            assetId: arguments[0], suiteId: arguments[1]
+        }).then(reply => reply.ok && reply.data.attempt?.answers.some(answer =>
+            answer.questionId === 'q5' && answer.answer === arguments[2]));
+    """, args=[receipt['assetId'], receipt['suiteId'], latest], label='active suite autosave acknowledged by Rust')
+    session = invoke(driver, 'suite_get', {'suiteId': receipt['suiteId']})
+    receipt['elapsedMs'] = session['workflow']['elapsedMs']
+    receipt['autosavedFillIn'] = latest
+
+
 def check_suite_restart(driver, invoke, wait, require, receipts):
     receipt = next(item for item in receipts if item['mode']=='restart')
     session = invoke(driver,'suite_get',{'suiteId':receipt['suiteId']})
     require(session['status']=='active' and not session['timer']['running'] and session['workflow']['elapsedMs']==receipt['elapsedMs'], 'native restart changed suite checkpoint')
+    if 'autosavedFillIn' in receipt:
+        draft = invoke(driver, 'reading_get_open_draft', {'assetId': receipt['assetId'], 'suiteId': receipt['suiteId']})
+        answers = {row['questionId']: row['answer'] for row in draft['attempt']['answers']}
+        require(answers.get('q5') == receipt['autosavedFillIn'], 'forced exit lost an acknowledged fill-in')
     driver.script("location.hash=arguments[0];return true",[f"#/reading/{receipt['assetId']}?suiteSessionId={receipt['suiteId']}"])
     wait(driver,"return !!document.querySelector('.suite-pause-cover')",label='restart remains paused')
     wait(driver, """

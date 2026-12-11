@@ -18,7 +18,6 @@ pub mod memory_card;
 pub mod modes;
 pub mod online_suite;
 pub mod ota;
-pub mod paths;
 pub mod practice_library;
 pub mod prompt_profiles;
 pub mod reading;

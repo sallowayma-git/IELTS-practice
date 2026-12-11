@@ -9,7 +9,6 @@
  */
 import { createCompanionHandlers } from './companion-mock.js'
 import {
-  APP_DATA_PATHS,
   APP_INFO,
   EVAL_EVENT_TEMPLATE,
   buildWritingEvaluation,
@@ -1364,7 +1363,6 @@ export function createHandlers(state, host) {
       warnings: []
     }),
     get_app_info: () => clone(APP_INFO),
-    get_app_data_paths: () => clone(APP_DATA_PATHS),
     install_update: () => null,
     restart_after_update: () => null,
     ota_check: () => ({ configured: false, currentVersion: APP_INFO.version, app: null, notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。' }),
@@ -1374,9 +1372,13 @@ export function createHandlers(state, host) {
     cognitive_runtime_health: () => ({ status: 'stopped', healthy: false }),
     cognitive_runtime_cancel: () => null,
     cognitive_runtime_restart: () => null,
-    timer_elapsed_seconds: ({ timer, nowMs }) => Math.floor(mockTimerElapsedMs(timer, nowMs) / 1000),
-    timer_should_auto_submit: ({ timer, nowMs }) => timer.mode === 'countdown' && timer.limitSeconds != null
-      && Math.floor(mockTimerElapsedMs(timer, nowMs) / 1000) >= timer.limitSeconds,
+    timer_read: ({ timer, nowMs }) => {
+      const elapsedSeconds = Math.floor(mockTimerElapsedMs(timer, nowMs) / 1000)
+      return {
+        elapsedSeconds,
+        shouldAutoSubmit: timer.mode === 'countdown' && timer.limitSeconds != null && elapsedSeconds >= timer.limitSeconds
+      }
+    },
     agent_get_workspace: () => ({ threads: [], runs: [], approvals: [], studyPlanId: notebook.plan.plan.id }),
     agent_run: ({ request }) => ({ runId: request?.runId || idFrom('run'), status: 'completed' }),
     agent_run_attempt_review: ({ request }) => ({ runId: idFrom('run'), attemptId: request?.attemptId, status: 'completed' }),

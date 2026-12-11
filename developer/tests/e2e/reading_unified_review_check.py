@@ -64,11 +64,11 @@ MOCK = r"""
       write('annotations', read('annotations', []).filter(item => item.id !== args.id)); data = true;
     }
     if (command === 'dictionary_lookup') data = {term: args.term, meaning: '茶'};
-    if (command === 'timer_elapsed_seconds') {
+    if (command === 'timer_read') {
       const t = args.timer;
-      data = Math.max(0, Math.floor(((t.running ? args.nowMs : t.pausedAtMs) - t.anchorMs - t.pausedOffsetMs) / 1000));
+      const elapsedSeconds = Math.max(0, Math.floor(((t.running ? args.nowMs : t.pausedAtMs) - t.anchorMs - t.pausedOffsetMs) / 1000));
+      data = {elapsedSeconds, shouldAutoSubmit: t.mode === 'countdown' && t.limitSeconds != null && elapsedSeconds >= t.limitSeconds};
     }
-    if (command === 'timer_should_auto_submit') data = false;
     if (command === 'list_history') data = {items: [], total: 0};
     return {ok: true, data};
   };

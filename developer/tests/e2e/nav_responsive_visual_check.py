@@ -74,9 +74,6 @@ def install_tauri_mock(page):
           if (command === 'get_app_info') {
             return { name: 'ielts-evo-tauri', version: '0.1.0', tauriVersion: '2', productName: 'IELTS EVO', host: 'tauri' };
           }
-          if (command === 'get_app_data_paths') {
-            return { appData: 'C:/atlas/data', logs: 'C:/atlas/logs', backups: 'C:/atlas/backups', imports: 'C:/atlas/imports', exports: 'C:/atlas/exports', diagnostics: 'C:/atlas/diagnostics', dbDir: 'C:/atlas/data/db' };
-          }
           if (command === 'list_backups') return { ok: true, data: [] };
           return { ok: true, data: null };
         }

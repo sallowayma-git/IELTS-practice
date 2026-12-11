@@ -233,6 +233,7 @@ FLOW_CHECKS = (
     "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
     "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
     "vocabularyDictation", "writingStreamingEvaluation", "databaseStartupRecovery",
+    "writingDraftNativeClose",
 )
 
 
@@ -1528,7 +1529,7 @@ def check_writing_streaming_evaluation(driver: Driver) -> dict:
             wait_for_value(driver, """
                 const input = document.querySelector('#custom-topic-text');
                 const essay = document.querySelector('textarea.essay-input');
-                if (!input || !essay) return false;
+                if (!input || !essay || essay.closest('[inert]')) return false;
                 for (const [field, value] of [[input, arguments[0]], [essay, arguments[1]]]) {
                     field.value = value;
                     field.dispatchEvent(new Event('input', {bubbles: true}));
@@ -1668,16 +1669,68 @@ def native_app_pids(app: Path) -> list[int]:
     return [int(pid) for pid in result.stdout.splitlines()]
 
 
-def close_native_app(driver: Driver, app: Path):
-    require(bool(native_app_pids(app)), "staged native application process could not be identified")
-    driver.close()
-    driver.sid = None
+def close_native_app(driver: Driver, app: Path, *, force: bool = False):
+    pids = native_app_pids(app)
+    require(bool(pids), "staged native application process could not be identified")
+    if force:
+        require(len(pids) == 1, f"expected one staged process for abrupt exit: {pids}")
+        path = str(app.resolve()).replace("'", "''")
+        command = (
+            f"$process = [System.Diagnostics.Process]::GetProcessById({pids[0]}); "
+            f"if ($process.MainModule.FileName -ne '{path}') {{ exit 1 }}; "
+            "$process.Kill()"
+        )
+        subprocess.run(["powershell", "-NoProfile", "-Command", command], check=True, timeout=5)
+    else:
+        driver.close()
+        driver.sid = None
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
         if not native_app_pids(app):
+            if force:
+                driver.close()
+                driver.sid = None
             return
         time.sleep(0.25)
     raise RuntimeError("staged native application did not exit before fixture/restart")
+
+
+WRITING_CLOSE_DRAFT = "Native window close must save the last edit before the autosave timer fires."
+
+
+def check_writing_draft_native_close(driver: Driver, app: Path, app_data: Path) -> dict:
+    driver.script("location.hash = '#/writing'")
+    wait_for_value(driver, """
+        return !!document.querySelector('.practice-shell:not([inert]) textarea.essay-input');
+    """, label="writing editor ready")
+    # Keep the autosave from masking a missing close handler.
+    driver.script("""
+        const original = window.setTimeout.bind(window);
+        window.setTimeout = (handler, delay, ...args) =>
+            original(handler, delay === 500 ? 30000 : delay, ...args);
+        const editor = document.querySelector('textarea.essay-input');
+        editor.value = arguments[0];
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+    """, [WRITING_CLOSE_DRAFT])
+    with closing(database_connection(app_data)) as conn:
+        require(conn.execute("SELECT 1 FROM writing_drafts WHERE content_text=?", (WRITING_CLOSE_DRAFT,)).fetchone() is None,
+                "draft was already autosaved before the native close")
+
+    pids = native_app_pids(app)
+    require(len(pids) == 1, f"expected one staged native process before close: {pids}")
+    command = f"if (-not [System.Diagnostics.Process]::GetProcessById({pids[0]}).CloseMainWindow()) {{ exit 1 }}"
+    started = time.monotonic()
+    subprocess.run(["powershell", "-NoProfile", "-Command", command], check=True, timeout=5)
+    while native_app_pids(app):
+        require(time.monotonic() - started < 8, "native close did not finish within eight seconds")
+        time.sleep(0.1)
+    elapsed_ms = round((time.monotonic() - started) * 1000)
+    driver.close()
+    driver.sid = None
+    with closing(database_connection(app_data)) as conn:
+        require(conn.execute("SELECT 1 FROM writing_drafts WHERE content_text=?", (WRITING_CLOSE_DRAFT,)).fetchone() is not None,
+                "closing the native window did not save the latest writing edit")
+    return {"closeToProcessExitMs": elapsed_ms, "draftSavedBeforeRestart": True}
 
 
 def check_database_startup_recovery(driver: Driver, app: Path, app_data: Path) -> dict:
@@ -3259,10 +3312,10 @@ def main() -> int:
         if not isinstance(created_backup, dict) or not created_backup.get("ok"):
             raise RuntimeError(f"create_backup failed: {created_backup}")
         created_file = Path(created_backup["data"]["path"])
-        if created_file.parent != runtime_app.parent / "backups" or not created_file.is_file():
-            raise RuntimeError(f"backup was not created inside the installation: {created_file}")
-        app_data_backup = Path(isolated_app_data.name) / "IELTS EVO" / "backups" / "ielts-evo-backup-1700000000000.json"
-        app_data_backup.parent.mkdir(parents=True, exist_ok=True)
+        backup_dir = Path(isolated_app_data.name) / "IELTS EVO" / "backups"
+        if created_file.parent != backup_dir or not created_file.is_file():
+            raise RuntimeError(f"backup was not created in the app data directory: {created_file}")
+        app_data_backup = backup_dir / "ielts-evo-backup-1700000000000.json"
         shutil.copy2(created_file, app_data_backup)
         backups = driver.script("return window.__TAURI_INTERNALS__.invoke('list_backups')")
         backup_items = (backups or {}).get("data", []) if isinstance(backups, dict) else []
@@ -3318,10 +3371,11 @@ def main() -> int:
                 f"invalid history widget layout accepted: {invalid_widgets}")
         saved_widgets = driver.script(widget_command, [widget_layout])
         require(saved_widgets.get("ok"), f"could not save history widgets: {saved_widgets}")
-        close_native_app(driver, runtime_app)
+        from reading_suite_workflow import check_suite_restart, edit_before_forced_exit
+        edit_before_forced_exit(driver, invoke_data, wait_for_value, metadata["readingSuiteWorkflow"])
+        close_native_app(driver, runtime_app, force=True)
         local_day = date.today()
         yesterday, today = (local_day - timedelta(days=1)).isoformat(), local_day.isoformat()
-        seed_closed_daily_attempt(Path(isolated_app_data.name), yesterday)
         provider_counts = (model_calls(fake_agent_provider), model_calls(fake_coach_provider))
         driver.create(str(runtime_app))
         wait_for_vue(driver)
@@ -3338,8 +3392,12 @@ def main() -> int:
                 && cards[0].classList.contains('history-widget--wide');
         """, label="restored history widget order and width")
         checks["historyWidgets"] = "passed"
-        from reading_suite_workflow import check_suite_restart
         check_suite_restart(driver, invoke_data, wait_for_value, require, metadata["readingSuiteWorkflow"])
+        metadata["readingSuiteRecoveredAfterForcedExit"] = True
+        close_native_app(driver, runtime_app)
+        seed_closed_daily_attempt(Path(isolated_app_data.name), yesterday)
+        driver.create(str(runtime_app))
+        wait_for_vue(driver)
         daily = wait_daily_receipts(Path(isolated_app_data.name), yesterday, today)
         require(provider_counts == (model_calls(fake_agent_provider), model_calls(fake_coach_provider)),
                 f"Daily called a model provider: {provider_counts} -> {(model_calls(fake_agent_provider), model_calls(fake_coach_provider))}")
@@ -3393,6 +3451,13 @@ def main() -> int:
         checks["vocabularyDictation"] = "passed"
         metadata["writingStreamingEvaluation"] = check_writing_streaming_evaluation(driver)
         checks["writingStreamingEvaluation"] = "passed"
+        metadata["writingDraftNativeClose"] = check_writing_draft_native_close(driver, runtime_app, app_data)
+        driver.create(str(runtime_app))
+        wait_for_vue(driver)
+        writing_draft = invoke_data(driver, "writing_get_draft", {"attemptId": "compose-compose-essay"})
+        require(writing_draft["contentText"] == WRITING_CLOSE_DRAFT, "latest writing draft did not survive restart")
+        metadata["writingDraftNativeClose"]["draftRestoredAfterRestart"] = True
+        checks["writingDraftNativeClose"] = "passed"
         metadata["databaseStartupRecovery"] = check_database_startup_recovery(driver, runtime_app, app_data)
         checks["databaseStartupRecovery"] = "passed"
         status = "passed" if all(v == "passed" for v in checks.values()) else "failed"

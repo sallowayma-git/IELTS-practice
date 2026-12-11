@@ -51,6 +51,7 @@ class PackagedReceiptTests(unittest.TestCase):
             "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
             "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
             "vocabularyDictation", "writingStreamingEvaluation", "databaseStartupRecovery",
+            "writingDraftNativeClose",
         ]
         self.assertEqual(list(flow.FLOW_CHECKS), expected)
         self.assertEqual(len(set(flow.FLOW_CHECKS)), len(expected))

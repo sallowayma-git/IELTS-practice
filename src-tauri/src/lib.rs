@@ -152,7 +152,6 @@ fn run_with_database(
             commands::ota::ota_check,
             commands::ota::ota_install_content,
             commands::ota::ota_open_download_page,
-            commands::paths::get_app_data_paths,
             commands::history::list_history,
             commands::history::list_history_attempts,
             commands::history::history_activity_days,
@@ -364,8 +363,7 @@ fn run_with_database(
             commands::modes::endless_submit,
             commands::modes::memorize_create,
             commands::modes::memorize_finish,
-            commands::modes::timer_elapsed_seconds,
-            commands::modes::timer_should_auto_submit,
+            commands::modes::timer_read,
             commands::enrichment::annotation_upsert,
             commands::enrichment::annotation_list,
             commands::enrichment::annotation_delete,
@@ -464,7 +462,7 @@ fn run_with_database(
                 worker.abort();
             }
             let runtime = app.state::<cognitive_runtime::RuntimeManager>();
-            if let Err(error) = tauri::async_runtime::block_on(runtime.shutdown()) {
+            if let Err(error) = tauri::async_runtime::block_on(runtime.shutdown_at_exit()) {
                 tracing::warn!(%error, "failed to shut down Python cognitive runtime cleanly");
             }
         }

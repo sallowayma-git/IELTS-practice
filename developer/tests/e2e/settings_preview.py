@@ -68,9 +68,6 @@ MOCK_SCRIPT = r"""
       case 'writing_topic_statistics': return { ok: true, data: {
         total: 232, byTaskType: [{ taskType: 'task1', count: 118 }, { taskType: 'task2', count: 114 }] } };
       case 'get_app_info': return { name: 'ielts-evo-tauri', version: '0.9.4', tauriVersion: '2', productName: 'IELTS EVO', host: 'tauri' };
-      case 'get_app_data_paths': return { appData: 'C:/Users/fixture/AppData/Roaming/IELTS EVO', logs: 'C:/atlas/logs',
-        backups: 'C:/Users/fixture/AppData/Roaming/IELTS EVO/backups', imports: 'C:/atlas/imports',
-        exports: 'C:/atlas/exports', diagnostics: 'C:/atlas/diagnostics', dbDir: 'C:/Users/fixture/AppData/Roaming/IELTS EVO/db' };
       case 'list_backups': return { ok: true, data: backups };
       default: return { ok: true, data: null };
     }

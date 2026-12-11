@@ -315,14 +315,6 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     })
   }
 
-  function snapshotSubmission() {
-    // Submission truth lives in SQLite via reading session APIs; no Web Storage mirror.
-  }
-
-  function clearSubmissionSnapshot() {
-    // No-op: sessionStorage submission cache removed.
-  }
-
   async function recoverSuiteSubmission() {
     if (!activeSuiteSessionId() || !isTauriRuntime()) return false
     const { session } = await tauriGetSuite(activeSuiteSessionId())
@@ -517,7 +509,6 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       )
       const completedDuration = Number(options.submission.value?.duration ?? durationSec)
       options.setPracticeTimerElapsedSeconds(Number.isFinite(completedDuration) ? Math.max(0, completedDuration) : durationSec)
-      snapshotSubmission()
       await maybeAdvanceSuitePassage()
       await scheduleEndlessNext(result?.nextEndlessAssetId || null)
     } catch (submitFailure: any) {
@@ -617,8 +608,6 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     stopEndlessMode,
     handleLeave,
     reconcileEndlessRoute,
-    snapshotSubmission,
-    clearSubmissionSnapshot,
     submitAnswers,
     openCompletedSuiteReview,
     openSubmittedReview,
