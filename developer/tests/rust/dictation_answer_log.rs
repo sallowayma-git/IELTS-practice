@@ -287,6 +287,31 @@ fn a_new_dictation_miss_restores_a_removed_global_review() {
 }
 
 #[test]
+fn final_review_and_recognition_answers_restore_a_removed_global_review() {
+    let writers: [fn(&Connection, &RecordVocabAnswerCommand) -> DbResult<RecordVocabAnswerResult>; 2] =
+        [record_vocab_answer, record_recognition_answer];
+    for write in writers {
+        let conn = db();
+        word(&conn);
+        let item = "well-being-id".to_owned();
+        dismiss_vocab_dictation_mistakes(&conn, std::slice::from_ref(&item), true).unwrap();
+        assert!(get_vocab(&conn, &item).unwrap().review.is_none());
+
+        let mut cmd = review(Uuid::new_v4().to_string(), None);
+        cmd.session_id = Some(Uuid::new_v4().to_string());
+        cmd.spelling_misses = 0;
+        cmd.is_final = true;
+        cmd.intra_grades = Some(vec![]);
+        let result = write(&conn, &cmd).unwrap();
+        assert_eq!(result.answer_id, cmd.request_id);
+        assert!(last_reviewed(&conn).is_some());
+        assert_eq!(review_events(&conn), 1);
+        write(&conn, &cmd).unwrap();
+        assert_eq!(review_events(&conn), 1);
+    }
+}
+
+#[test]
 fn correct_first_answer_does_not_schedule_and_the_first_miss_of_the_session_does() {
     let conn = db();
     word(&conn);

@@ -203,17 +203,13 @@ pub fn upsert_vocab(conn: &Connection, cmd: &UpsertVocabCommand) -> DbResult<Voc
         ],
     )?;
 
-    ensure_global_review_state(conn, &id)?;
-    get_vocab(conn, &id)
-}
-
-fn ensure_global_review_state(conn: &Connection, item_id: &str) -> DbResult<()> {
+    // ensure review row
     conn.execute(
-        "INSERT INTO vocabulary_review_state (item_id) VALUES (?1)
-         ON CONFLICT (item_id, list_id) DO NOTHING",
-        [item_id],
+        "INSERT OR IGNORE INTO vocabulary_review_state (item_id) VALUES (?1)",
+        params![id],
     )?;
-    Ok(())
+
+    get_vocab(conn, &id)
 }
 
 pub fn get_vocab(conn: &Connection, id: &str) -> DbResult<VocabularyItem> {
@@ -583,9 +579,7 @@ pub(crate) fn apply_vocab_review_in(
             })
         });
     }
-    if list.is_empty() && item.review.is_none() {
-        return Err(DbError::Validation(format!("vocabulary review state missing: {}", cmd.item_id)));
-    }
+    // Removing a word from review drops its schedule. An explicit answer can start it again.
     let old = item.review.as_ref().map(StoredReview::from).unwrap_or_else(|| StoredReview {
         state: Sm2State::default(),
         correct_count: 0,

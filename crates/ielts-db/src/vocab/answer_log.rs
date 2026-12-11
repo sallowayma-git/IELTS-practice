@@ -14,7 +14,7 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBe
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::{apply_vocab_review_in, ensure_global_review_state, get_vocab, ReviewVocabCommand, VocabularyItem};
+use super::{apply_vocab_review_in, get_vocab, ReviewVocabCommand, VocabularyItem};
 use crate::sqlite::{DbError, DbResult};
 
 const MAX_HISTORY: u32 = 50;
@@ -309,7 +309,6 @@ fn first_in_session(conn: &Connection, cmd: &RecordVocabDictationAnswerCommand) 
 
 /// A missed or skipped word comes back in review: grade 0, global scope.
 fn schedule_miss(conn: &Connection, item_id: &str) -> DbResult<()> {
-    ensure_global_review_state(conn, item_id)?;
     let review = ReviewVocabCommand { item_id: item_id.to_owned(), grade: 0 };
     apply_vocab_review_in(conn, &review, None, None, None, None)?;
     Ok(())

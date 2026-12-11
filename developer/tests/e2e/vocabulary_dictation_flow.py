@@ -189,6 +189,7 @@ def check_mixed_retype(page, panel, prompt):
     expect(prompt.get_by_role('button', name='雪松')).to_be_visible()
     prompt.get_by_role('button', name='雪松').click()
     expect(prompt.get_by_role('button', name='雪松')).to_be_visible()
+    page.wait_for_function('dictationTest.requests.length >= 2')
     assert page.evaluate('dictationTest.requests.map(row => row.practiceMode)') == ['dictation', 'word_choice']
 
 

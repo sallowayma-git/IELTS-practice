@@ -190,6 +190,7 @@ async function initialize() {
 }
 
 function launch({ itemIds, listId, label, pool, projection, restIds = [], modeOverride = null }) {
+  if (!alive) return
   const next = createRound({
     sessionId: crypto.randomUUID(), listId, poolLabel: label, pool, itemIds, restIds, modeOverride, loop: settings.value.wrongWordLoop
   })
