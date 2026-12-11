@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "appVersion": "0.6.3.2",
-  "buildId": "sha256:4445f54fd4bccc4d6c77aabe2578917b7f7ac7094761955363402ffbaaf0fc78",
+  "appVersion": "0.6.4",
+  "buildId": "sha256:54561b85cf3f97d5ec4eb2cd419b2afdda6c5f8ba00e00c310439a04c155818a",
   "mappingPath": "assets/generated/diagnostics/build-manifest.json",
   "readingResources": [
     "assets/generated/reading-exams/p1-high-01.js",
@@ -646,7 +646,7 @@
     },
     {
       "path": "developer/package.json",
-      "sha256": "dcb01d2c056ccf4604d7cf7b584814acfcae047743214098f56525c28bafa985"
+      "sha256": "9210926a8fb888d32bbbb6f60b276fca0f52d58f5a000b62c3fb37435b365543"
     },
     {
       "path": "index.html",
