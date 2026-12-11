@@ -6,7 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 
 SCENARIOS = (
     'typed-flow', 'lost-reply', 'choice-flow', 'mixed-retype', 'hidden-practice', 'hidden-walkman',
-    'known-from-mistake-book', 'favorites-from-mistake-book', 'loop-tip-pauses', 'chapter-pool', 'management-entry', 'scoped-retry', 'scope-removed', 'favorite-removed', 'book-practice', 'book-tools',
+    'known-from-mistake-book', 'favorites-from-mistake-book', 'loop-tip-pauses', 'replay-countdown', 'chapter-pool', 'management-entry', 'scoped-retry', 'scope-removed', 'favorite-removed', 'book-practice', 'book-tools',
 )
 
 DICTATION_MOCK = '''
@@ -16,7 +16,7 @@ DICTATION_MOCK = '''
     const settings = {mode: modes[scenario] || 'dictation', shuffle: false,
         batchSize: 0, autoSubmitWhenCorrect: false, repetitions: 1, feedbackSound: false,
         completionSound: false, keySound: false, retypeOnWrong:scenario === 'mixed-retype',
-        keepAnswerUntilEnter:true, continuous:['hidden-practice','loop-tip-pauses'].includes(scenario), intervalSeconds:2};
+        keepAnswerUntilEnter:true, continuous:['hidden-practice','loop-tip-pauses','replay-countdown'].includes(scenario), intervalSeconds:2};
     const store = new Map([
         ['vocabulary-study-plan', {defaultMode:'dictation'}],
         ['vocabulary-active-list', 'all'],
@@ -58,7 +58,11 @@ DICTATION_MOCK = '''
     };
     Object.defineProperty(window, 'speechSynthesis', {value:{
         getVoices:() => [{lang:'en-US', localService:true}],
-        speak:utterance => { fixture.speaks.push(utterance.text); setTimeout(() => utterance.onend && utterance.onend(), 5); },
+        speak:utterance => {
+            fixture.speaks.push(utterance.text);
+            if (scenario === 'replay-countdown' && fixture.speaks.length === 1) return;
+            setTimeout(() => utterance.onend && utterance.onend(), 5);
+        },
         cancel:() => {},
     }});
     window.SpeechSynthesisUtterance = function(text){ this.text = text; };
@@ -402,7 +406,18 @@ def check_loop_tip_pauses(page, panel, prompt):
     assert page.evaluate('dictationTest.requests[1].skipped') is False
 
 
+def check_replay_countdown(page, panel, prompt):
+    start_round(panel)
+    page.wait_for_function("dictationTest.speaks.length === 1")
+    prompt.get_by_role('button', name='播放词音').click()
+    page.wait_for_function("dictationTest.speaks.length >= 2")
+    page.wait_for_function("dictationTest.requests.length >= 1")
+    first = page.evaluate('dictationTest.requests[0]')
+    assert first['itemId'] == 'first' and first['skipped'] is True
+
+
 CHECKS = {
+    'replay-countdown': check_replay_countdown,
     'favorites-from-mistake-book': check_favorites_from_mistake_book,
     'loop-tip-pauses': check_loop_tip_pauses,
     'known-from-mistake-book': check_known_from_mistake_book,

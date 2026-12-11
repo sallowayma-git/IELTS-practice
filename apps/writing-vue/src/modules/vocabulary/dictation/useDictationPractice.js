@@ -244,8 +244,14 @@ export function useDictationPractice(ctx) {
     commit(previous(round.value))
   }
 
-  function replay() {
-    if (shown.value) void player.playOnce(shown.value.term)
+  async function replay() {
+    const item = shown.value
+    if (!item || !ctx.active()) return
+    const prompt = phase.value === 'prompt'
+    const mine = epoch
+    if (prompt) clearTimers()
+    const completed = await player.playOnce(item.term)
+    if (completed && prompt && mine === epoch) startCountdown()
   }
 
   const actions = {
