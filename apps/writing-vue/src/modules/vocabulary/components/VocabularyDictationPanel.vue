@@ -230,6 +230,11 @@ function pickBatch(items) {
 }
 
 async function launchPool(spec) {
+  if (spec.kind === 'favorites') {
+    const lists = await loadCustomVocabLists()
+    if (!alive) return
+    favorites.value = lists.find(list => list.id === DICTATION_FAVORITES_ID)?.members || []
+  }
   const pool = await loadPool(spec, { items: props.items, favorites: favorites.value })
   const picked = pickBatch(pool.items)
   launch({

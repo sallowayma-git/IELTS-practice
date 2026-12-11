@@ -14,7 +14,7 @@
       v-if="engine.finished" :round="round" :item-of="itemOf" :pending="round.outbox.length" :failed="round.failed.length"
       @retry-wrong="$emit('retry-wrong')" @next-batch="$emit('next-batch')" @back="$emit('back')" @retry-save="$emit('flush')" />
 
-    <div v-else class="stage__body" :class="{ 'stage__body--rhythm': rhythmActive }">
+    <div v-else class="stage__body" :class="{ 'stage__body--rhythm': rhythmActive }" :inert="inputBlocked">
       <DictationPrevCard v-if="engine.previousCard && baseMode !== 'walkman'" :card="engine.previousCard" />
       <DictationWalkman v-if="baseMode === 'walkman'" :round="round" :item-of="itemOf" :player="player" :active="playbackActive" :blocked="tip" @commit="$emit('commit', $event)" />
       <template v-else>
@@ -80,8 +80,8 @@ const tipButton = ref(null)
 const rhythm = ref(false)
 const score = ref(0)
 const baseMode = computed(() => props.round.modeOverride || settings.value.mode)
-const playbackActive = computed(() => props.active && !props.suspended)
-const inputBlocked = computed(() => !playbackActive.value || props.tip)
+const playbackActive = computed(() => props.active && !props.suspended && !props.tip)
+const inputBlocked = computed(() => !playbackActive.value)
 
 const engine = reactive(useDictationPractice({
   round: toRef(props, 'round'), settings, baseMode: () => baseMode.value, player: props.player, itemOf: props.itemOf, library: props.library,

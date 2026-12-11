@@ -6,7 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 
 SCENARIOS = (
     'typed-flow', 'lost-reply', 'choice-flow', 'mixed-retype', 'hidden-practice', 'hidden-walkman',
-    'known-from-mistake-book', 'chapter-pool', 'management-entry', 'scoped-retry', 'scope-removed', 'favorite-removed', 'book-practice', 'book-tools',
+    'known-from-mistake-book', 'favorites-from-mistake-book', 'loop-tip-pauses', 'chapter-pool', 'management-entry', 'scoped-retry', 'scope-removed', 'favorite-removed', 'book-practice', 'book-tools',
 )
 
 DICTATION_MOCK = '''
@@ -16,12 +16,12 @@ DICTATION_MOCK = '''
     const settings = {mode: modes[scenario] || 'dictation', shuffle: false,
         batchSize: 0, autoSubmitWhenCorrect: false, repetitions: 1, feedbackSound: false,
         completionSound: false, keySound: false, retypeOnWrong:scenario === 'mixed-retype',
-        keepAnswerUntilEnter:true, continuous:scenario === 'hidden-practice', intervalSeconds:2};
+        keepAnswerUntilEnter:true, continuous:['hidden-practice','loop-tip-pauses'].includes(scenario), intervalSeconds:2};
     const store = new Map([
         ['vocabulary-study-plan', {defaultMode:'dictation'}],
         ['vocabulary-active-list', 'all'],
         ['vocabulary-dictation-settings', settings],
-        ['vocabulary-dictation-loop-tip-seen', true],
+        ['vocabulary-dictation-loop-tip-seen', scenario !== 'loop-tip-pauses'],
         ['vocabulary-custom-lists', [
             {id:'list:test', title:'专用词表', members:['second']},
             {id:'list:dictation-favorites', title:'听写收藏', members:[scenario === 'favorite-removed' ? 'second' : 'first']},
@@ -375,7 +375,36 @@ def check_known_from_mistake_book(page, panel, prompt):
     assert queue_ids(page) == ['second']
 
 
+def check_favorites_from_mistake_book(page, panel, prompt):
+    expect(panel.get_by_role('button', name='开始听写')).to_be_enabled()
+    page.locator('#vocabulary-dictation-tab-mistakes').click()
+    page.locator('.mcard[data-item-id="second"]').get_by_role('checkbox').check()
+    page.get_by_role('button', name='收藏', exact=True).click()
+    page.wait_for_function("""dictationTest.preference('vocabulary-custom-lists')
+        .find(list => list.id === 'list:dictation-favorites').members.includes('second')""")
+    page.get_by_role('tab', name='练习', exact=True).click()
+    panel.get_by_label('听写词池').select_option('favorites')
+    start_round(panel)
+    assert queue_ids(page) == ['first', 'second']
+
+
+def check_loop_tip_pauses(page, panel, prompt):
+    start_round(panel)
+    type_answer(prompt, 'wrong')
+    tip = panel.locator('.stage__tip')
+    expect(tip).to_be_visible()
+    page.wait_for_function('dictationTest.requests.length === 1')
+    page.wait_for_timeout(2400)
+    assert page.evaluate('dictationTest.requests.length') == 1
+    tip.get_by_role('button').click()
+    type_answer(prompt, 'cedar')
+    page.wait_for_function('dictationTest.requests.length === 2')
+    assert page.evaluate('dictationTest.requests[1].skipped') is False
+
+
 CHECKS = {
+    'favorites-from-mistake-book': check_favorites_from_mistake_book,
+    'loop-tip-pauses': check_loop_tip_pauses,
     'known-from-mistake-book': check_known_from_mistake_book,
     'typed-flow': check_typed_flow, 'lost-reply': check_lost_reply, 'choice-flow': check_choice_flow,
     'mixed-retype': check_mixed_retype, 'hidden-practice': check_hidden_practice, 'hidden-walkman': check_hidden_walkman,
