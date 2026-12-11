@@ -107,6 +107,22 @@ test('without the loop a wrong answer still finishes the word', () => {
   assert.equal(queue.progress(r).cleared, 1)
 })
 
+test('markKnown keeps the current word in the deduplicated Walkman queue', () => {
+  const r = queue.setWalkIndex(round(['a', 'a', 'b', 'c']), 2)
+  const withoutEarlierWord = queue.markKnown(r, 'a')
+  assert.equal(withoutEarlierWord.walkIndex, 1)
+  assert.equal(queue.distinctIds(withoutEarlierWord)[withoutEarlierWord.walkIndex], 'c')
+
+  const withoutCurrentWord = queue.markKnown(withoutEarlierWord, 'c')
+  assert.equal(withoutCurrentWord.walkIndex, 0)
+  assert.equal(queue.distinctIds(withoutCurrentWord)[withoutCurrentWord.walkIndex], 'b')
+  assert.equal(queue.markKnown(withoutCurrentWord, 'b').walkIndex, 0)
+
+  const playingMiddle = queue.setWalkIndex(round(['a', 'b', 'c']), 1)
+  const withoutMiddle = queue.markKnown(playingMiddle, 'b')
+  assert.equal(queue.distinctIds(withoutMiddle)[withoutMiddle.walkIndex], 'c')
+})
+
 test('markKnown removes every copy, previous steps back, streak and summary', () => {
   let r = round(['a', 'b', 'c'])
   r = queue.answer(r, true)

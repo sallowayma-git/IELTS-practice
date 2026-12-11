@@ -82,10 +82,14 @@ export function markKnown(round, itemId) {
   const removedBefore = round.queue.filter((entry, position) => entry.itemId === itemId && position < round.index).length
   const cleared = new Set(round.cleared)
   cleared.delete(itemId)
+  const queue = round.queue.filter(entry => entry.itemId !== itemId)
+  const playingId = distinctIds(round)[round.walkIndex]
+  const remainingIds = distinctIds({ queue })
+  const playingIndex = remainingIds.indexOf(playingId)
   return {
-    ...round, cleared,
-    queue: round.queue.filter(entry => entry.itemId !== itemId),
-    index: round.index - removedBefore
+    ...round, cleared, queue,
+    index: round.index - removedBefore,
+    walkIndex: playingIndex >= 0 ? playingIndex : Math.min(round.walkIndex, Math.max(0, remainingIds.length - 1))
   }
 }
 
