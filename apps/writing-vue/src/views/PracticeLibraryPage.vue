@@ -88,6 +88,7 @@
     />
 
     <ReadingBrowsePanel
+      ref="browsePanel"
       :active-view="activeView"
       :browse-preference-panel-open="browsePreferencePanelOpen"
       v-model:browse-remember-position="browseRememberPosition"
@@ -154,7 +155,7 @@
           class="btn btn-ghost btn-sm" :to="{ name: 'Settings' }">{{ t('reading.connect-jiufen') }}</router-link>
         <button v-for="part in ['all', ...customSuiteCategories]" :key="part" class="btn btn-ghost btn-sm" :aria-pressed="selectedCategory === part" @click="selectedCategory = part">{{ part === 'all' ? t('history.all') : part }}</button>
       </div>
-      <button v-if="!customSuiteDraft" class="btn btn-secondary btn-sm" @click="openSuiteModeSelector">{{ t('reading.build-a-set-2') }}</button>
+      <button v-if="!customSuiteDraft" class="btn btn-secondary btn-sm" data-tour="library-suite" @click="openSuiteModeSelector">{{ t('reading.build-a-set-2') }}</button>
       <ReaderFilters v-if="!customSuiteDraft && sourceFilter === 'idictation'" />
       <div v-if="!customSuiteDraft && sourceFilter === 'idictation-exam'">
         <button type="button" class="btn btn-secondary" :disabled="readingBusy" @click="loadReadingCatalog">
@@ -254,6 +255,7 @@ import { cancelEndless, createEndless, createMemorize, listActiveEndless } from 
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { getReadingPdfDataUrl, pickReadingPracticeAsset, searchReadingLibrary } from '@/api/reading-repository.js'
 import { getPracticeLibraryProgress, updatePracticeLibraryFlags } from '@/api/practice-library-progress.js'
+import { mergeLibraryProgress } from '@/modules/practice-library/libraryProgress.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -351,6 +353,7 @@ const favoriteOnly = ref(false)
 let libraryProgressRequest = null
 // Counts are only real once the index has been read; until then they are unknown, not zero.
 const libraryLoaded = ref(false)
+const browsePanel = ref(null)
 const loading = ref(false)
 const creatingSuite = ref(false)
 const error = ref('')
@@ -383,14 +386,7 @@ const libraryProgress = computed(() => {
     if (!verifiedJiufenUnitId) continue
     const online = progress.get(`jiufen:reading:${verifiedJiufenUnitId}`)
     if (!online?.attemptCount) continue
-    const local = progress.get(id)
-    const timedAttemptCount = (local?.timedAttemptCount ?? 0) + online.timedAttemptCount
-    const totalDurationMs = (local?.totalDurationMs ?? 0) + online.totalDurationMs
-    progress.set(id, {
-      ...local,
-      attemptCount: (local?.attemptCount ?? 0) + online.attemptCount,
-      averageDurationMs: timedAttemptCount > 0 ? totalDurationMs / timedAttemptCount : null
-    })
+    progress.set(id, mergeLibraryProgress(progress.get(id), online))
   }
   return progress
 })
@@ -704,7 +700,9 @@ function restoreBrowsePosition() {
   if (sortMode.value !== normalizedSort) sortMode.value = normalizedSort
   if (keyword.value !== String(prefs.lastKeyword || '')) keyword.value = String(prefs.lastKeyword || '')
 
-  nextTick(() => {
+  nextTick(async () => {
+    browsePanel.value?.revealAsset(assetId)
+    await nextTick()
     const escapedAssetId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
       ? CSS.escape(assetId)
       : assetId.replace(/["\\]/g, '\\$&')

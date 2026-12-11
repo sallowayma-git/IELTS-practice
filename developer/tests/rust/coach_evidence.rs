@@ -229,3 +229,117 @@ fn a_chat_about_two_questions_still_seeds_from_the_first_section_only() {
     let seed = small.evidence["source"]["initialEvidence"]["chunks"].to_string();
     assert!(seed.contains("education") && !seed.contains("volcano"), "chat seeding is unchanged: {seed}");
 }
+
+fn suite_answer(id: &str) -> Value {
+    json!({"questionId":id,"questionKind":"true_false_not_given","answer":"FALSE","isCorrect":false,
+        "correctAnswer":"NOT GIVEN","elapsedMs":10000,"changeCount":1,"visitCount":1,"marked":false})
+}
+
+/// Three parts, each with `q1`/`q2` (part-local IDs repeat) and whole-suite labels 1..6.
+fn suite_context() -> ResolvedCoachContext {
+    let label = |part: u32, n: u32| (part * 2 + n).to_string();
+    let passages: Vec<Value> = (0..3).map(|i| json!({"identity":{"index":i},
+        "displayMap":{"q1":label(i,1),"q2":label(i,2)},
+        "result":{"attemptId":format!("child-{i}"),"correctCount":0,"questionCount":2,"durationMs":1000,
+            "answers":[suite_answer("q1"),suite_answer("q2")]},"resourceAvailable":true})).collect();
+    let sources: Vec<Value> = (0..3).map(|i| json!({
+        "passage":{"blocks":[{"blockId":"b1","html":format!("<p>Sentence marker{i} about lighthouses.</p>")}]},
+        "questionGroups":[{"groupId":"g1","section":1,"kind":"true_false_not_given","questionIds":["q1","q2"],
+            "leadHtml":"Choose TRUE, FALSE or NOT GIVEN",
+            "bodyHtml":format!("<p>1 <input name='q1'> Statement one{i} marker{i}.</p><p>2 <input name='q2'> Statement two{i} marker{i}.</p>")}],
+        "questionDisplayMap":{"q1":label(i,1),"q2":label(i,2)}})).collect();
+    ResolvedCoachContext {
+        activity: Activity::Reading,
+        evidence: json!({"identity":{"suiteId":"suite-1","mode":"suite"},"result":{"correctCount":0},
+            "passages":passages,"comparison":{"attempts":[]},"toolSources":sources}),
+        request: json!({"controls":{"action":"review_set"}}),
+        message_metadata: json!({"action":"review_set","suiteId":"suite-1"}),
+        task_instructions: String::new(),
+        isolated: true,
+    }
+}
+
+fn suite_call(name: &str, args: Value) -> AgentToolCall {
+    AgentToolCall { id: "c".into(), name: name.into(), arguments_json: args.to_string() }
+}
+
+#[tokio::test]
+async fn suite_tools_route_by_part_and_accept_whole_suite_labels_or_local_ids() {
+    let context = suite_context();
+    let tools = EvidenceTools::new(&context);
+    assert!(tools.is_suite());
+    assert!(tools.definitions().iter().all(|d| d.parameters["required"].as_array().unwrap().contains(&json!("part"))));
+    // "Q5" is part 3's q1; the whole-suite label resolves inside the named part.
+    tools.begin_round();
+    let by_label = tools.execute(&suite_call("get_question_evidence", json!({"part":3,"questionIds":["Q5"]}))).await;
+    assert_eq!(by_label.status, crate::AgentToolStatus::Succeeded);
+    assert!(by_label.model_content.contains("Statement one2") && !by_label.model_content.contains("Statement one0"));
+    tools.begin_round();
+    let local = tools.execute(&suite_call("get_question_evidence", json!({"part":2,"questionIds":["q2"]}))).await;
+    assert!(local.model_content.contains("Statement two1"));
+    tools.begin_round();
+    let found = tools.execute(&suite_call("search_passage_evidence", json!({"part":1,"query":"marker0"}))).await;
+    assert!(found.model_content.contains("Sentence marker0"));
+    tools.begin_round();
+    let other = tools.execute(&suite_call("search_passage_evidence", json!({"part":2,"query":"marker0"}))).await;
+    assert!(!other.model_content.contains("marker0 about"), "a search never leaves its part");
+}
+
+#[tokio::test]
+async fn suite_tools_reject_missing_unknown_and_foreign_parts_and_keep_one_call_per_round() {
+    let context = suite_context();
+    let tools = EvidenceTools::new(&context);
+    let rejected = |status: crate::AgentToolStatus| status == crate::AgentToolStatus::Rejected;
+    for args in [
+        json!({"questionIds":["q1"]}),
+        json!({"part":0,"questionIds":["q1"]}),
+        json!({"part":4,"questionIds":["q1"]}),
+        json!({"part":"1","questionIds":["q1"]}),
+        json!({"part":1,"questionIds":["Q5"]}),
+        json!({"part":1,"questionIds":["q9"]}),
+    ] {
+        tools.begin_round();
+        assert!(rejected(tools.execute(&suite_call("get_question_evidence", args)).await.status));
+    }
+    tools.begin_round();
+    let first = suite_call("get_question_evidence", json!({"part":1,"questionIds":["q1"]}));
+    assert_eq!(tools.execute(&first).await.status, crate::AgentToolStatus::Succeeded);
+    assert!(rejected(tools.execute(&first).await.status), "a second call in one round is refused");
+    tools.begin_round();
+    assert_eq!(tools.execute(&first).await.status, crate::AgentToolStatus::Succeeded, "the part's own gate reopens with the round");
+}
+
+#[test]
+fn a_suite_review_projection_is_compact_seeded_per_part_and_carries_the_suite_contract() {
+    let context = suite_context();
+    let small = EvidenceTools::new(&context).project(&context, "review").unwrap();
+    let text = small.evidence.to_string();
+    assert!(small.evidence.get("toolSources").is_none() && small.evidence.get("passages").is_none());
+    assert!(!text.contains("Statement one"), "statements are fetched with tools, not pasted");
+    let signals = &small.evidence["suiteSignals"];
+    assert_eq!(signals["byKind"]["true_false_not_given"]["confusions"]["FALSE→NOT GIVEN"], 6);
+    let seeded = small.evidence["source"]["initialEvidence"].as_array().unwrap();
+    assert_eq!(seeded.len(), 3, "one representative question per part");
+    assert!(seeded.iter().all(|s| s["chunks"].to_string().contains("Sentence marker")));
+    assert!(small.request["reviewContract"].as_str().unwrap().contains("HABITS"));
+    assert_eq!(small.evidence["parts"][2]["questionIndex"][0][1], "5", "labels are whole-suite numbers");
+}
+
+#[tokio::test]
+async fn a_suite_part_without_a_verified_source_keeps_answers_and_labels() {
+    let mut context = suite_context();
+    context.evidence["toolSources"][0] = Value::Null;
+    let tools = EvidenceTools::new(&context);
+    tools.begin_round();
+    let out = tools.execute(&suite_call("get_question_evidence", json!({"part":1,"questionIds":["Q2"]}))).await;
+    assert_eq!(out.status, crate::AgentToolStatus::Succeeded);
+    assert!(out.model_content.contains("NOT GIVEN"));
+}
+
+#[test]
+fn a_suite_review_gets_a_larger_run_budget_than_a_single_attempt() {
+    let suite = EvidenceTools::new(&suite_context()).budget();
+    let single = EvidenceTools::new(&context()).budget();
+    assert_eq!(single.tool_rounds, 3);
+    assert!(suite.tool_rounds > single.tool_rounds && suite.total_input > single.total_input);
+}

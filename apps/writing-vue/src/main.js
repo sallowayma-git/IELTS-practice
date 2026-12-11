@@ -3,12 +3,15 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
 import { initializeAppearance } from './composables/appearance.js'
 import { useAppUpdates } from './composables/useAppUpdates.js'
-import { installHistoryReturn } from './modules/history/return.js'
+import { historyPosition, installHistoryReturn } from './modules/history/return.js'
+import { installPageTransitions } from './composables/usePageTransition.js'
+import { installRoutePrefetch } from './composables/useRoutePrefetch.js'
 import { featureFlags } from './config/feature-flags.js'
 import './styles/design-system/fonts.css'
 import './styles/main.css'
 import './styles/design-system/appearance-dark.css'
 import './styles/a11y-performance.css'
+import './styles/route-motion.css'
 
 const SESSION_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,127}$/i
 
@@ -19,6 +22,13 @@ function isValidSessionId(sessionId) {
 // Hash history is the Tauri WebView navigation boundary.
 const router = createRouter({
     history: createWebHashHistory(),
+    // A new page starts at the top. Back/forward, in-page section switches,
+    // hash jumps and a history page with its own saved position keep theirs.
+    scrollBehavior(to, from, savedPosition) {
+        if (savedPosition || to.hash || to.path === from.path) return false
+        if (to.name === 'History' && historyPosition(to.fullPath)) return false
+        return { top: 0, left: 0, behavior: 'instant' }
+    },
     routes: [
         {
             path: '/',
@@ -216,6 +226,8 @@ router.beforeResolve((to, from) => {
 })
 
 installHistoryReturn(router)
+installPageTransitions(router)
+installRoutePrefetch(router)
 
 const app = createApp(App)
 app.use(router)

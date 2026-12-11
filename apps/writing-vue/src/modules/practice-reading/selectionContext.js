@@ -5,6 +5,40 @@
  */
 import { normalizeQuestionId } from './readingQuestionIds'
 
+const COACH_PANEL_SELECTOR = '.reading-coach-panel'
+const SELECTION_AREA_SELECTOR = '.passage-panel, .question-panel'
+
+/**
+ * Keeps the coach context in step with the learner's selection: after the
+ * selection settles, a non-empty selection inside the passage/question area is
+ * handed to `onCapture`. Empty or foreign selections are ignored, so the last
+ * capture survives clicks on the coach panel. Returns the cleanup function.
+ */
+export function watchSelectionContext(getDisplayLabel, onCapture, delay = 200) {
+  if (typeof document === 'undefined') {
+    return () => {}
+  }
+  let timer = 0
+  const capture = () => {
+    const context = readSelectedContext(getDisplayLabel)
+    if (context && selectionInsideArea()) onCapture(context)
+  }
+  const onChange = () => {
+    window.clearTimeout(timer)
+    timer = window.setTimeout(capture, delay)
+  }
+  document.addEventListener('selectionchange', onChange)
+  return () => {
+    window.clearTimeout(timer)
+    document.removeEventListener('selectionchange', onChange)
+  }
+}
+
+function selectionInsideArea() {
+  const element = resolveSelectionElement(window.getSelection())
+  return Boolean(element?.closest?.(SELECTION_AREA_SELECTOR))
+}
+
 export function readSelectedContext(getDisplayLabel) {
   if (typeof window === 'undefined' || typeof window.getSelection !== 'function') {
     return null
@@ -17,6 +51,9 @@ export function readSelectedContext(getDisplayLabel) {
     return null
   }
   const element = resolveSelectionElement(selection)
+  if (element?.closest?.(COACH_PANEL_SELECTOR)) {
+    return null
+  }
   const questionNumbers = collectSelectedQuestionNumbers(element, getDisplayLabel)
   const paragraphLabels = collectSelectedParagraphLabels(element)
   const scope = element?.closest?.('.question-panel, .question-group, [data-answer-question-id], [data-review-question-id]')

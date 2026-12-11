@@ -71,6 +71,54 @@ fn totals_ignore_drafts_and_unknown_elapsed_time_and_flags_are_independent(
 }
 
 #[test]
+fn average_accuracy_counts_single_and_suite_attempts_and_skips_unscored(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut db = Connection::open_in_memory()?;
+    ielts_db::migrate(&mut db)?;
+    for id in ["p-practised", "p-untouched"] {
+        ielts_db::reading::import_asset_payload(
+            &db,
+            &json!({"examId": id, "meta": {"title": id}, "questionOrder": ["q1"], "answerKey": {"q1":"a"}}),
+            None,
+        )?;
+    }
+    for (id, mode, correct, total) in [
+        ("single-half", "single", Some(5.0), Some(10)),
+        ("reading-suite1-p1", "suite", Some(8.0), Some(8)),
+        ("unscored", "single", None, None),
+    ] {
+        db.execute(
+            "INSERT INTO attempts
+             (id,activity,asset_id,mode,status,started_at,duration_ms,correct_count,question_count,schema_version,created_at,updated_at)
+             VALUES (?1,'reading','p-practised',?2,'completed',datetime('now'),1000,?3,?4,2,datetime('now'),datetime('now'))",
+            params![id, mode, correct, total],
+        )?;
+    }
+    let progress = get_progress(&db, Activity::Reading, None, None)?;
+    assert_eq!(progress.len(), 1, "unpractised passages have no row");
+    assert_eq!(progress[0].attempt_count, 3);
+    assert_eq!(progress[0].average_accuracy, Some(0.75));
+    assert_eq!(serde_json::to_value(&progress[0])?["averageAccuracy"], 0.75);
+
+    update_flags(
+        &db,
+        UpdateLibraryFlags {
+            activity: Activity::Reading,
+            asset_id: "p-untouched".into(),
+            is_favorite: Some(true),
+            is_manually_done: None,
+        },
+    )?;
+    let progress = get_progress(&db, Activity::Reading, None, None)?;
+    let untouched = progress
+        .iter()
+        .find(|row| row.asset_id == "p-untouched")
+        .ok_or_else(|| io::Error::other("flag-only row missing"))?;
+    assert_eq!(untouched.average_accuracy, None);
+    Ok(())
+}
+
+#[test]
 fn online_library_cards_only_alias_attempts_for_the_active_account(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut db = Connection::open_in_memory()?;
@@ -103,6 +151,7 @@ fn online_library_cards_only_alias_attempts_for_the_active_account(
     assert_eq!(online[0].asset_id, "jiufen:reading:unit-1");
     assert_eq!(online[0].attempt_count, 2);
     assert_eq!(online[0].average_duration_ms, Some(40_000));
+    assert_eq!(online[0].average_accuracy, Some(0.0));
     let other_account = get_progress(&db, Activity::Reading, None, Some("other-owner"))?;
     assert_eq!(other_account[0].asset_id, "jiufen-native-test");
     Ok(())

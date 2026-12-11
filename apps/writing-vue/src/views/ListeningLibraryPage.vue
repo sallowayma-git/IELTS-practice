@@ -1,9 +1,11 @@
 <template>
-  <section class="listening-library" data-listening-library>
-    <header class="page-header listening-library__header">
+  <section class="listening-library workspace" data-listening-library>
+    <header class="page-header listening-library__header" data-tour="library-listening-header">
       <p class="page-header-kicker">{{ t('listening.listening') }}</p>
       <h1 class="heading-serif listening-library__title">{{ t('listening.listening-library') }}</h1>
-      <p class="page-header-desc">{{ t('listening.choose-a-listening-set-by-scenario') }}</p>
+    </header>
+
+    <div class="listening-library__body scroll-region">
       <JiufenDrafts channel="listening" />
       <LibraryFilters v-model:source="sourceFilter" v-model:part="partFilter" :parts="listeningParts"
         :extra-sources="[{ value: 'idictation', label: t('listening.idictation-intensive-listening') }, { value: 'idictation-exam', label: t('listening.idictation-past-papers') }, { value: 'idictation-jijing', label: t('listening.idictation-recalled-questions') }]" />
@@ -26,7 +28,6 @@
         </label>
         <p v-if="listeningError" class="inline-message inline-message-error" role="alert">{{ listeningError }}</p>
       </template>
-    </header>
 
     <p v-if="openError" class="inline-message inline-message-error" role="alert">{{ openError }}</p>
     <p v-if="flagLoadError" class="inline-message inline-message-error" role="alert">
@@ -86,7 +87,7 @@
 
       <div v-else class="listening-library__list">
         <article
-          v-for="item in filteredAssets"
+          v-for="item in visibleAssets"
           :key="item.id"
           class="listening-card"
           data-listening-asset-id
@@ -109,10 +110,17 @@
               </span>
             </div>
           </div>
+          <LibraryFavoriteStar
+            v-if="supportsFlags(item)"
+            class="listening-card__star"
+            data-listening-favorite
+            :pressed="Boolean(flags.get(item.id)?.isFavorite)"
+            :disabled="!flagsReady || pendingFlags.has(item.id)"
+            :label="item.title || ''"
+            @toggle="toggleFlag(item.id, 'isFavorite')"
+          />
           <div class="listening-card__actions">
             <template v-if="supportsFlags(item)">
-              <button type="button" class="btn btn-secondary btn-sm" :aria-pressed="Boolean(flags.get(item.id)?.isFavorite)"
-                :disabled="!flagsReady || pendingFlags.has(item.id)" data-listening-favorite @click="toggleFlag(item.id, 'isFavorite')">{{ t('listening.favourite') }}</button>
               <button type="button" class="btn btn-secondary btn-sm" :aria-pressed="Boolean(flags.get(item.id)?.isManuallyDone)"
                 :disabled="!flagsReady || pendingFlags.has(item.id)" data-listening-manually-done @click="toggleFlag(item.id, 'isManuallyDone')">{{ t('listening.done-manual') }}</button>
             </template>
@@ -126,7 +134,9 @@
           </div>
         </article>
       </div>
+      <div v-if="hasMoreAssets" ref="sentinel" class="listening-library__sentinel" aria-hidden="true"></div>
     </template>
+    </div>
   </section>
 </template>
 
@@ -134,6 +144,8 @@
 import { t } from '../i18n/index.js'
 import { useRoute, useRouter } from 'vue-router'
 import { computed, onMounted, ref } from 'vue'
+import LibraryFavoriteStar from '@/components/library/LibraryFavoriteStar.vue'
+import { useIncrementalList } from '@/composables/useInfiniteScroll.js'
 import { listListeningAssets as listeningListAssets } from '@/api/listening-repository.js'
 import { getPracticeLibraryProgress, updatePracticeLibraryFlags } from '@/api/practice-library-progress.js'
 import { beginPracticeLibraryQueue } from '@/modules/practice-library/practiceLibraryQueue.js'
@@ -188,6 +200,9 @@ const filteredAssets = computed(() => allAssets.value.filter((asset) => {
   if (hotlistOnly.value && !asset.hotlist?.some(entry => partFilter.value === 'all' || entry.part === partFilter.value)) return false
   return true
 }))
+const { visibleItems: visibleAssets, hasMore: hasMoreAssets, sentinel } = useIncrementalList(filteredAssets, {
+  resetOn: () => [sourceFilter.value, partFilter.value, categoryFilter.value, frequencyFilter.value, hotlistOnly.value, favoritesOnly.value, jijingScope.value].join('|')
+})
 const practiceQueueEntries = computed(() => filteredAssets.value.filter(item => supportsFlags(item) && item.available !== false)
   .map(item => ({ id: item.id, assetId: item.provider ? undefined : item.id, activity: 'listening', provider: item.provider, unitId: item.unitId })))
 
@@ -289,6 +304,8 @@ onMounted(() => {
 <style src="../modules/practice-listening/styles/listening.css"></style>
 
 <style scoped>
+.listening-card { position: relative; }
+.listening-card__star { position: absolute; top: var(--anth-space-2); right: var(--anth-space-2); }
 .listening-card__actions {
   display: flex;
   align-items: center;

@@ -6,12 +6,13 @@
         <span class="brand-title">IELTS Atlas</span>
       </router-link>
 
-      <div class="nav-links">
+      <div class="nav-links" data-tour="start-nav">
         <router-link
           v-for="item in navItems"
           :key="item.key"
           :to="item.to"
           class="nav-item"
+          :data-tour="`start-nav-${item.key}`"
           :class="{ 'is-active': isNavActive(item), 'nav-item--settings': item.key === 'settings' }"
           :aria-current="isNavActive(item) ? 'page' : undefined"
         >

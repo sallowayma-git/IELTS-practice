@@ -23,6 +23,7 @@ mod evidence_agent;
 mod library;
 mod practice_scope;
 mod review;
+mod suite_review;
 mod vocabulary;
 
 /// How many recent coach turns are loaded as candidate history. The store
@@ -233,7 +234,7 @@ impl CoachService {
         // questions, replayed that way forever. The same gate makes the review
         // idempotency check below race-free (a double click pays once).
         let _turn = THREAD_GATES.lock(&command.thread_id).await;
-        let context =
+        let mut context =
             store.resolve_context(&command.thread_id, command.question_context.as_ref())?;
         // The automatic review is a pure function of the attempt: once a
         // completed one exists, every later request (replay open, retry click)
@@ -257,10 +258,15 @@ impl CoachService {
         } else {
             store.load_history(&command.thread_id, COACH_HISTORY_MESSAGE_LIMIT)?
         };
-        // Passage tools index one asset's question IDs. A suite carries three
-        // separately scoped answer sets in its already bounded host evidence.
-        let tools = (context.activity == Activity::Reading && store.supports_evidence_tools()
-            && context.evidence["identity"]["suiteId"].is_null())
+        // A suite routes the same tools to one per-part source, selected by `part`.
+        // Without tools the prompt must never carry those heavy sources.
+        let wants_tools = context.activity == Activity::Reading && store.supports_evidence_tools();
+        if !wants_tools {
+            if let Some(evidence) = context.evidence.as_object_mut() {
+                evidence.remove("toolSources");
+            }
+        }
+        let tools = wants_tools
             .then(|| {
                 let mut tools = evidence::EvidenceTools::new(&context);
                 tools.library = library::Library::for_context(store, &context, &command.content);
@@ -269,7 +275,7 @@ impl CoachService {
         let compact = tools.as_ref().map(|tools| tools.project(&context, &command.content)).transpose()?;
         let recent = tools.as_ref().map(|_| evidence::recent_history(&history));
         let effective = compact.as_ref().unwrap_or(&context);
-        let mut vocabulary = tools.as_ref().and_then(|tools| vocabulary::lookup_block(store, &tools.passage_text()));
+        let mut vocabulary = tools.as_ref().filter(|tools| !tools.is_suite()).and_then(|tools| vocabulary::lookup_block(store, &tools.passage_text()));
         let mut instructions = effective.task_instructions.clone();
         // The turn's own copy of the context: the official explanations are shed
         // from it (they are the newest, most optional evidence), never from the

@@ -52,14 +52,16 @@ export function mapTauriSubmissionToUi(rawSub, options = {}) {
   }
 }
 
-export function findNextActiveSuitePassage(sequence, currentAssetId) {
+export function findNextActiveSuitePassage(sequence, currentAssetId, preferredIndex = -1) {
   const list = Array.isArray(sequence) ? sequence : []
   const current = String(currentAssetId || '').trim()
-  return list.find((entry) => (
+  const isOpen = (entry) => (
     entry?.status === 'active'
     && String(entry.assetId || '').trim()
     && String(entry.assetId || '').trim() !== current
-  )) || null
+  )
+  // Classic submits out of order: the server's current_index is where the learner was.
+  return (isOpen(list[preferredIndex]) ? list[preferredIndex] : list.find(isOpen)) || null
 }
 
 export function buildSuiteReviewNavigationTarget(options = {}) {

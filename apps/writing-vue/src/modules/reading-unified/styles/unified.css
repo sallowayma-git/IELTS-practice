@@ -65,7 +65,7 @@
 .runified .shell { --reading-left-pane-width: clamp(320px, 50%, calc(100% - 320px)); --reading-divider-width: var(--splitter-width); position: relative; z-index: 1; grid-row: 3; display: grid; grid-template-columns: minmax(280px, var(--reading-left-pane-width)) var(--reading-divider-width) minmax(300px, 1fr); min-width: 0; min-height: 0; padding-bottom: 17px; overflow: hidden; background: #fff; }
 .runified .pane { position: relative; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; -ms-overflow-style: none; background: #fff; padding: 27px 16px 110px; }
 .runified .pane::-webkit-scrollbar { width: 0; height: 0; display: none; }
-.runified #right { background: #fff; padding-left: 17px; padding-right: 31px; }
+.runified #right { background: #fff; padding-left: calc(17px + 1em); padding-right: 31px; }
 .runified #left > :first-child, .runified #right > :first-child, .runified #question-groups > :first-child { margin-top: 0; }
 .runified #left p, .runified #right p { line-height: 1.55; margin: 0 0 13px; }
 .runified #left h2, .runified #left h3, .runified #left h4 { margin: 20px 0 8px; font-size: 17px; line-height: 1.4; }
@@ -203,8 +203,8 @@
 .runified[data-suite-mode="true"] #floating-passage-nav { display: flex !important; }
 .runified[data-suite-mode="true"] #right { padding-bottom: 220px; }
 .runified #selbar { position: fixed; z-index: 3600; max-width: calc(100vw - 16px); display: none; gap: 0; overflow: visible; padding: 0; border: 1px solid #737373; border-radius: 4px; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); }
-.runified #selbar::before { position: absolute; top: -5px; right: 0; left: 0; width: 7px; height: 7px; margin: 0 auto; border-right: 1px solid #737373; border-bottom: 1px solid #737373; background: #fff; content: ""; transform: rotate(-135deg); transform-origin: 4px 4px; pointer-events: none; }
-.runified #selbar.is-above::before { top: auto; bottom: -5px; transform: rotate(45deg); transform-origin: 4px 4px; }
+.runified #selbar::before { position: absolute; top: -5px; left: var(--selbar-arrow-x, 50%); width: 7px; height: 7px; border-right: 1px solid #737373; border-bottom: 1px solid #737373; background: #fff; content: ""; transform: translateX(-50%) rotate(-135deg); pointer-events: none; }
+.runified #selbar.is-above::before { top: auto; bottom: -5px; transform: translateX(-50%) rotate(45deg); }
 .runified #selbar button { display: flex; height: 53px; min-width: 58px; flex: 0 0 auto; align-items: center; justify-content: center; padding: 10px 12px 7px; border: 0; border-radius: 0; background: transparent; color: #737373; font-size: 12px; line-height: 12px; text-align: center; white-space: nowrap; }
 .runified #selbar button:hover { background: var(--control-hover); }
 .runified .hl { background-color: #ffe45c; color: #171717; }
@@ -255,6 +255,7 @@
   .runified .part-nav-section.active { flex: 1 1 auto; gap: 10px; }
   .runified .part-nav-section.active .part-nav-questions { overflow-x: auto; scrollbar-width: none; }
   .runified .part-nav-section.active .part-nav-questions::-webkit-scrollbar { display: none; }
+  /* Stacked layout: the frame is the viewport (practice-nav is fixed too). */
   .runified .floating-nav-box { position: fixed; right: 16px; bottom: calc(var(--footer-height) + 16px); }
 }
 @media (max-width: 480px) {

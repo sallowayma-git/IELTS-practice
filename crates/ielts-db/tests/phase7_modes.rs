@@ -277,7 +277,7 @@ fn suite_create_submit_and_recover() {
     let session = create_suite_session(
         &conn,
         &CreateSuiteCommand {
-            flow_mode: Some("simulation".into()),
+            flow_mode: Some("stationary".into()),
             frequency_scope: Some("all".into()),
             seed: Some("s1".into()),
             sequence: suite_sequence(),
@@ -287,13 +287,13 @@ fn suite_create_submit_and_recover() {
     )
     .unwrap();
     assert_eq!(session.status, SuiteStatus::Active);
-    assert_eq!(session.flow_mode, SuiteFlowMode::Simulation);
+    assert_eq!(session.flow_mode, SuiteFlowMode::Stationary);
     assert_eq!(session.current_index, 0);
 
     let replay = create_suite_session(
         &conn,
         &CreateSuiteCommand {
-            flow_mode: Some("simulation".into()),
+            flow_mode: Some("stationary".into()),
             frequency_scope: None,
             seed: None,
             sequence: suite_sequence(),
@@ -476,6 +476,122 @@ fn suite_create_submit_and_recover() {
         )
         .unwrap();
     assert_eq!(survivors, 2);
+}
+
+fn start_workflow_suite(
+    conn: &rusqlite::Connection,
+    mode: &str,
+    key: &str,
+) -> ielts_db::ReadingSuiteSession {
+    let prepared = ielts_db::prepare_suite(
+        conn,
+        &ielts_db::PrepareSuiteCommand {
+            frequency_scope: "all".into(),
+            source_scope: "imported".into(),
+            seed: Some("fixed".into()),
+            sequence: vec![],
+        },
+    )
+    .unwrap();
+    let fingerprints = prepared
+        .passages
+        .iter()
+        .map(|p| (p.asset_id.clone(), p.fingerprint.clone()))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    let mut session = ielts_db::start_suite(
+        conn,
+        &serde_json::from_value::<ielts_db::StartSuiteCommand>(json!({
+            "flowMode": mode, "frequencyScope": "all", "selectionMode": "random",
+            "sourceScope": "imported", "sequence": prepared.sequence,
+            "fingerprints": fingerprints, "idempotencyKey": key
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    // Snapshots below are fixed offsets; keep the anchor in the past of the real clock.
+    session.timer.anchor_ms -= 60_000;
+    session.timer.effective_start_time_ms = session.timer.anchor_ms;
+    conn.execute(
+        "UPDATE reading_timer_states SET state_json = ?1 WHERE suite_id = ?2",
+        rusqlite::params![
+            serde_json::to_string(&session.timer).unwrap(),
+            session.session_id
+        ],
+    )
+    .unwrap();
+    session
+}
+
+fn leave_passage(
+    conn: &rusqlite::Connection,
+    session: &ielts_db::ReadingSuiteSession,
+    asset_id: &str,
+    seconds: i64,
+    next_index: u32,
+) -> Result<ielts_db::ReadingSuiteSession, ielts_db::DbError> {
+    let mut timer = session.timer.clone();
+    timer.running = false;
+    timer.paused_at_ms = Some(timer.anchor_ms + seconds * 1000);
+    ielts_db::save_suite_progress(
+        conn,
+        &ielts_db::SuiteProgressCommand {
+            suite_id: session.session_id.clone(),
+            asset_id: asset_id.into(),
+            timer_snapshot: timer,
+            next_index: Some(next_index),
+            position: json!({}),
+        },
+    )
+}
+
+#[test]
+fn classic_suite_navigates_and_submits_out_of_order_with_exact_time() {
+    let (dir, conn) = open_db();
+    seed_assets(&conn, &dir, &["p1", "p2", "p3"]);
+    let session = start_workflow_suite(&conn, "classic", "classic-free");
+
+    let session = leave_passage(&conn, &session, "p1", 10, 2).unwrap();
+    assert_eq!(session.current_index, 2);
+    let session = leave_passage(&conn, &session, "p3", 25, 0).unwrap();
+    assert_eq!(session.current_index, 0);
+    let session = leave_passage(&conn, &session, "p1", 30, 0).unwrap();
+    let workflow = session.workflow.as_ref().unwrap();
+    assert_eq!(workflow.passages[0].duration_ms, 15_000);
+    assert_eq!(workflow.passages[1].duration_ms, 0);
+    assert_eq!(workflow.passages[2].duration_ms, 15_000);
+    assert_eq!(workflow.elapsed_ms, 30_000);
+
+    let r3 = submit_suite_passage(&conn, &suite_submit_command(&session.session_id, "p3", "c-3"))
+        .unwrap();
+    assert_eq!(r3.suite_session.status, SuiteStatus::Active);
+    assert_eq!(r3.suite_session.current_index, 0);
+    assert!(
+        submit_suite_passage(&conn, &suite_submit_command(&session.session_id, "p3", "c-3b"))
+            .is_err(),
+        "a submitted passage cannot be submitted again"
+    );
+    let r1 = submit_suite_passage(&conn, &suite_submit_command(&session.session_id, "p1", "c-1"))
+        .unwrap();
+    assert_eq!(r1.suite_session.current_index, 1);
+    let r2 = submit_suite_passage(&conn, &suite_submit_command(&session.session_id, "p2", "c-2"))
+        .unwrap();
+    assert_eq!(r2.suite_session.status, SuiteStatus::Completed);
+    assert_eq!(r2.suite_session.aggregate.submitted_passages, 3);
+}
+
+#[test]
+fn stationary_suite_rejects_jumping_to_another_passage() {
+    let (dir, conn) = open_db();
+    seed_assets(&conn, &dir, &["p1", "p2", "p3"]);
+    let session = start_workflow_suite(&conn, "stationary", "stationary-locked");
+
+    assert!(leave_passage(&conn, &session, "p1", 10, 2).is_err());
+    assert!(
+        submit_suite_passage(&conn, &suite_submit_command(&session.session_id, "p3", "s-3"))
+            .is_err()
+    );
+    let moved = leave_passage(&conn, &session, "p1", 10, 0).unwrap();
+    assert_eq!(moved.current_index, 0);
 }
 
 #[test]

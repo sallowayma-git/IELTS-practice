@@ -92,3 +92,12 @@ fn a_sub_second_median_is_not_recorded_behaviour() {
     let review = analyse(&answers, &display(), answered);
     assert_eq!(review.signals["behaviorRecorded"], false);
 }
+
+#[test]
+fn contract_keeps_internal_signals_and_confidence_labels_out_of_the_reply() {
+    assert!(!CONTRACT.contains("Confidence 高"));
+    assert!(!CONTRACT.contains("cites its evidence"));
+    assert!(CONTRACT.contains("private inputs"));
+    assert!(CONTRACT.contains("Output no confidence label"));
+    assert!(CONTRACT.contains("never mention missing material"));
+}

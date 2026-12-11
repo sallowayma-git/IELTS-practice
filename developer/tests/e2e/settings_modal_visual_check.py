@@ -247,11 +247,20 @@ def main():
                 assert_about_inline(name, about)
 
                 page.locator("#show-onboarding-btn").click()
-                page.wait_for_selector(".settings-page > .dialog-overlay")
-                onboarding = read_geometry(page)
-                assert_geometry(f"{name}: onboarding", onboarding)
-                page.locator(".settings-page > .dialog-overlay").click(position={"x": 4, "y": 4})
-                page.wait_for_selector(".settings-page > .dialog-overlay", state="detached")
+                page.wait_for_selector("[data-tour-card][role=dialog]")
+                onboarding = page.evaluate(
+                    """
+                    () => {
+                      const card = document.querySelector('[data-tour-card]').getBoundingClientRect();
+                      return { inViewport: card.left >= 0 && card.top >= 0 && card.right <= innerWidth && card.bottom <= innerHeight,
+                               progress: document.querySelector('[data-tour-progress]')?.textContent.trim() };
+                    }
+                    """
+                )
+                if not onboarding["inViewport"] or not onboarding["progress"].startswith("1 /"):
+                    raise AssertionError(f"{name}: guided tour card is wrong: {onboarding}")
+                page.keyboard.press("Escape")
+                page.wait_for_selector("[data-guided-tour]", state="detached")
                 assert_document_unlocked(page, name)
 
                 page.locator("#check-updates-btn").click()

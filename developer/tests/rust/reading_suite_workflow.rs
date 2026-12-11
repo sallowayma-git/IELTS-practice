@@ -118,12 +118,14 @@ fn whole_submit_rolls_back_and_retains_every_draft() {
 }
 
 #[test]
-fn training_is_sequential_and_timer_is_not_cumulative_per_passage() {
+fn training_timer_is_not_cumulative_per_passage_and_stationary_is_sequential() {
     for mode in ["classic", "stationary"] {
         let (dir, conn) = open_db(); seed_assets(&conn, &dir, &["p1","p2","p3"]);
         let mut session = start(&conn, mode, mode);
         assert_eq!(session.timer.mode, TimerMode::Elapsed);
-        assert!(submit_suite_passage(&conn, &suite_submit_command(&session.session_id,"p3","early")).is_err());
+        if mode == "stationary" {
+            assert!(submit_suite_passage(&conn, &suite_submit_command(&session.session_id,"p3","early")).is_err());
+        }
         for (i,id) in ["p1","p2","p3"].iter().enumerate() {
             session = save(&conn, &session, id, (i as i64+1)*10);
             session = submit_suite_passage(&conn, &suite_submit_command(&session.session_id,id,&format!("{mode}-{id}"))).unwrap().suite_session;
@@ -233,7 +235,12 @@ fn suite_ai_context_contains_three_bound_attempts_and_canonical_question_ids() {
     assert_eq!(context.evidence["passages"].as_array().unwrap().len(),3);
     assert_eq!(context.evidence["passages"][1]["result"]["answers"][0]["questionId"],"q1");
     assert_eq!(context.evidence["passages"][1]["displayMap"]["q1"],"3");
-    assert!(!context.evidence.to_string().contains("annotations"));
+    assert!(!context.evidence["passages"].to_string().contains("annotations"));
+    // The tools' per-part sources ride beside the prompt evidence, in part order, with whole-suite labels.
+    let sources=context.evidence["toolSources"].as_array().unwrap();
+    assert_eq!(sources.len(),3);
+    assert_eq!(sources[1]["questionDisplayMap"]["q1"],"3");
+    assert!(sources[1]["questionGroups"].is_array(), "the fixture asset has no passage; real ones share the single-attempt source shape");
     assert!(ielts_db::resolve_reading_coach_context(&conn,thread,Some(&json!({"sessionId":"foreign-suite"}))).is_err());
     let duplicate=ielts_db::suite_ai_review(&conn,&s.session_id).unwrap();assert_eq!(duplicate["thread"]["id"],state["thread"]["id"]);
 }

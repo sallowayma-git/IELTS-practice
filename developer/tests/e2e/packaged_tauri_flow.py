@@ -1215,16 +1215,16 @@ def assert_sentence_analysis_review(driver: Driver, resource_root: Path, exam_id
     assert selection_kept, "click after dragging over a highlight must preserve the selection toolbar"
     driver.script("window.getSelection().removeAllRanges(); return true")
     driver.script("document.querySelector('#e2e-sentence').click(); return true")
-    wait_for_value(driver, "return Boolean(document.querySelector('.sentence-drawer[open] .tree-card'))",
+    wait_for_value(driver, "return Boolean(document.querySelector('.sentence-drawer[open] .diagram-node'))",
                    label="sentence highlight opens local analysis")
     linked = driver.script("""
         const inline = document.querySelector('.sentence-inline-node[data-node-id="0"]');
-        const tree = document.querySelector('.tree-card[data-node-id="0"]');
+        const tree = document.querySelector('.diagram-node[data-node-id="0"]');
         inline.dispatchEvent(new PointerEvent('pointerenter'));
         return new Promise(resolve => setTimeout(() => resolve(
           inline.textContent.trim() === '[Researchers]' && tree.classList.contains('active')), 0));
     """)
-    require(linked, "inline annotation did not activate its tree card")
+    require(linked, "inline annotation did not activate its diagram node")
     driver.script("""
         document.querySelector('.sentence-drawer').close();
         return true;
@@ -2755,15 +2755,16 @@ def capture_route_visual(driver: Driver, route: str, selector: str, screenshot: 
     driver.script("location.hash = arguments[0]; return location.hash", [route])
     wait_for_value(driver, f"""
         const root = document.querySelector({selector!r});
-        const transitioning = document.querySelector('.page-enter-active, .page-enter-to, .page-leave-active, .page-leave-to');
+        const transitioning = document.documentElement.hasAttribute('data-route-motion')
+          || document.querySelector('.page-enter-active, .page-enter-to, .page-leave-active, .page-leave-to');
         return location.hash === {route!r}
           && root
           && root.getBoundingClientRect().width > 0
           && root.getBoundingClientRect().height > 0
           && !transitioning;
     """)
-    # Vue out-in transitions can remove their classes one frame before the
-    # outgoing page is actually painted. Capture stable route pixels only.
+    # Route transitions (View Transitions, or Vue classes as fallback) can
+    # end one frame before the outgoing page is actually gone. Capture stable route pixels only.
     time.sleep(0.45)
     metrics = driver.script(f"""
         const root = document.querySelector({selector!r});

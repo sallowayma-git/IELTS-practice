@@ -305,7 +305,7 @@ const writeNew = () => router.push({ name: 'Compose' })
       <button class="btn btn-secondary" type="button" @click="loadResult">{{ t('writing.retry-loading-2') }}</button>
     </section>
     <div v-else-if="detail" class="result-grid">
-      <section class="card score-panel" aria-labelledby="writing-score-heading" data-writing-score>
+      <section class="card score-panel" aria-labelledby="writing-score-heading" data-writing-score data-tour="writing-score">
         <div class="score-heading">
           <h2 id="writing-score-heading">{{ t('writing.overall-band-2') }}</h2>
           <strong class="t-display t-num score-total">{{ view.score.total_score ?? '—' }}</strong>
@@ -374,7 +374,7 @@ const writeNew = () => router.push({ name: 'Compose' })
         <WritingPersonalFeedback :key="sessionId" :attempt-id="sessionId" :essay="rawEssay" :selection="essaySelection" />
       </section>
 
-      <section class="insights-panel" :aria-label="t('writing.writing-feedback')">
+      <section class="insights-panel" data-tour="writing-insights" :aria-label="t('writing.writing-feedback')">
         <WritingInsightTabs v-model="activeTab" :counts="counts">
           <template #annotations>
             <div class="card-list">
@@ -425,7 +425,7 @@ const writeNew = () => router.push({ name: 'Compose' })
         <p v-if="actionMessage" class="section-meta" role="status">{{ actionMessage }}</p>
       </section>
 
-      <aside class="result-extras" :aria-label="t('writing.writing-coach-and-detailed-feedback')">
+      <aside class="result-extras" data-tour="writing-coach" :aria-label="t('writing.writing-coach-and-detailed-feedback')">
         <WritingCoachPanel :key="sessionId" :attempt-id="sessionId" :asset-id="detail.assetId ?? detail.asset_id ?? null" />
         <section v-if="view.reviewBlocks.length" class="card">
           <h2>{{ t('writing.paragraph-feedback') }}</h2>

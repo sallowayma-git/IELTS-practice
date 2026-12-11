@@ -27,7 +27,7 @@ test('suite display numbers never replace canonical AI question identity', async
     readActiveQuestionId:()=> 'q2',
     getDisplayLabel:id=>id==='q2'?'15':'14'
   })
-  await coach.runCoachQuickAction('explain')
+  await coach.runCoachQuickAction('hint')
   assert.deepEqual(sent.focusQuestionNumbers,['15'])
   assert.deepEqual(sent.focusQuestionIds,['q2'])
 })
@@ -61,6 +61,7 @@ function harness({ query, listMessages, selected = null, activeQuestion = '' } =
     readSelectedContext: () => selected,
     readActiveQuestionId: () => state.activeQuestion
   })
+  coach.refreshSelectedContext() // the live selection watcher's capture
   return { coach, state, exports }
 }
 
@@ -71,15 +72,15 @@ test('current-question actions follow review navigation instead of the first wro
     query: async payload => { payloads.push(payload); return { answer: 'explanation' } }
   })
   state.submission.coachContext = { wrongQuestions: ['10', '11', '12'] }
-  await coach.runCoachQuickAction('explain')
+  await coach.runCoachQuickAction('hint')
   assert.deepEqual(payloads[0].focusQuestionNumbers, ['2'])
-  assert.equal(payloads[0].content, '请你讲解这道题（Q2）', 'the learner sees the short display text')
+  assert.equal(payloads[0].content, '给我一点提示（Q2）', 'the learner sees the short display text')
   assert.match(payloads[0].taskInstructions, /重点看 Q2/, 'the template travels hidden')
   state.activeQuestion = 'q27'
-  await coach.runCoachQuickAction('hint')
+  await coach.runCoachQuickAction('similar')
   assert.deepEqual(payloads[1].focusQuestionNumbers, ['27'])
   state.activeQuestion = ''
-  await coach.runCoachQuickAction('explain')
+  await coach.runCoachQuickAction('hint')
   assert.deepEqual(payloads[2].focusQuestionNumbers, ['10', '11', '12'])
 })
 
@@ -90,7 +91,7 @@ test('an explicit text selection takes precedence over the review navigation foc
     selected: { scope: 'question', text: 'Selected question', questionNumbers: ['7'] },
     query: async payload => { sent = payload; return { answer: 'explanation' } }
   })
-  await coach.runCoachQuickAction('explain')
+  await coach.runCoachQuickAction('hint')
   assert.deepEqual(sent.focusQuestionNumbers, ['7'])
 })
 
@@ -441,17 +442,12 @@ test('a selection action shows a short display text and hides the template', asy
   assert.equal(sent.selectedText, SELECTED.text, 'the selection still travels as context')
 })
 
-test('explain, hint and explain_selection ask for a tutor walk-through, not a report', async () => {
+test('hint and explain_selection ask for a tutor walk-through, not a report', async () => {
   const payloads = []
   const { coach } = harness({ activeQuestion: 'q2', selected: SELECTED, query: async (payload) => { payloads.push(payload); return { answer: 'ok' } } })
-  await coach.runCoachQuickAction('explain')
   await coach.runCoachQuickAction('hint')
   await coach.runCoachSelectionAction('explain_selection')
-  const [explain, hint, selection] = payloads.map((payload) => payload.taskInstructions)
-  for (const step of ['推测原因', '这题在考什么', '定位句', '逐字引用', '大白话', '同义替换', '干扰项', '可复用', '没拿到原文', '不编', '不要开头报答案', '不要逐词翻译', '“答案：”行', '300–450 字', 'focusExplanations / officialExplanations', 'initialEvidence', '答对了就简短说明', '虚构']) {
-    assert.ok(explain.includes(step), `explain: ${step}`)
-  }
-  assert.ok(explain.startsWith('请像老师在书桌旁一样带我走一遍这道题') && explain.split(/\r?\n/)[0].includes('不要开头报答案'), 'the invariant leads the template')
+  const [hint, selection] = payloads.map((payload) => payload.taskInstructions)
   for (const rule of ['不要揭示答案', '不要说出答案', '“答案：”行', '小问题', '120 字']) {
     assert.ok(hint.includes(rule), `hint: ${rule}`)
   }
@@ -569,6 +565,7 @@ test('hydration reads the last structured turn back from the stored rows', async
   assert.equal(payloads[0].isolated, false)
   assert.match(payloads[0].taskInstructions, /^沿用上一轮/)
   coach.resetReadingCoachState()
+  coach.refreshSelectedContext()
   await coach.runCoachSelectionAction('explain_selection')
   assert.equal(payloads[1].isolated, true, 'a reset forgets the last structured turn')
 })

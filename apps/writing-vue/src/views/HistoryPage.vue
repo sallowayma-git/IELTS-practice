@@ -11,7 +11,7 @@
             <p class="page-header-kicker">{{ t('history.history') }}</p>
             <h1>{{ mistakeBookOpen ? t('history.mistake-book') : t('history.practice-records') }}</h1>
           </div>
-          <nav class="segmented" :aria-label="t('history.history-2')">
+          <nav class="segmented" data-tour="history-sections" :aria-label="t('history.history-2')">
             <RouterLink v-slot="{ href, navigate }" :to="recordsLocation" custom>
               <a class="segmented-item" data-history-section="records" :href="href" :aria-current="!mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.practice-records') }}</a>
             </RouterLink>
@@ -62,7 +62,7 @@
       </details>
 
       <!-- Floating sticky bar: activity tabs, search, filters, selection -->
-      <div class="history-toolbar-bar">
+      <div class="history-toolbar-bar" data-tour="history-toolbar">
         <div class="history-bar-row">
           <nav :aria-label="t('history.practice-type')">
             <div class="segmented toggle-group history-tabs" role="tablist">

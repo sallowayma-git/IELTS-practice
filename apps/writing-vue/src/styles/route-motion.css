@@ -1,0 +1,74 @@
+/* Route motion. The page root cross-fades (new page rises a few px); the shell
+   nav gets its own group so it stays put. Only opacity/transform animate.
+   Pseudo-elements and [data-route-motion] exist only while a transition runs
+   (composables/usePageTransition.js), so none of this costs anything at rest. */
+
+:root {
+  --route-enter-duration: var(--anth-duration-slow);
+  --route-leave-duration: var(--anth-duration-fast);
+  --route-enter-delay: 40ms;
+  --route-rise: 8px;
+}
+
+html[data-route-motion] .nav-shell {
+  view-transition-name: shell-nav;
+}
+
+/* The old frame must not swallow clicks while the new page fades in. */
+html[data-route-motion]::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(root),
+::view-transition-group(shell-nav) {
+  animation: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation-fill-mode: both;
+}
+
+::view-transition-old(root) {
+  animation: route-fade-out var(--route-leave-duration) var(--anth-ease) both;
+}
+
+::view-transition-new(root) {
+  animation: route-rise-in var(--route-enter-duration) var(--anth-ease-out) var(--route-enter-delay) both;
+}
+
+/* Nav: only its changes (active item, sub row) fade; the bar never moves. */
+::view-transition-old(shell-nav),
+::view-transition-new(shell-nav) {
+  animation-duration: var(--anth-duration-fast);
+}
+
+/* Same-section switches (library tabs, history sections): fade only. */
+html[data-route-motion="light"]::view-transition-new(root) {
+  animation: route-fade-in var(--anth-duration-fast) var(--anth-ease-out) both;
+}
+
+html[data-route-motion="light"]::view-transition-old(root) {
+  animation: route-fade-out var(--anth-duration-fast) var(--anth-ease) both;
+}
+
+@keyframes route-fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes route-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes route-rise-in {
+  from { opacity: 0; transform: translateY(var(--route-rise)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

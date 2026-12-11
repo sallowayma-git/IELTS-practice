@@ -95,6 +95,7 @@ def verify(base_url):
         expect(detail.get_by_text("7", exact=True)).to_be_visible()
         expect(detail.get_by_text("An unlinked transcript sentence")).to_have_count(0)
         expect(detail.get_by_text("Ignore dictionary example")).to_have_count(0)
+        expect(page.locator("dialog.mistake-book__modal")).to_have_attribute("open", "")
         assert page.evaluate("fillTest.calls.filter(x => x[0] === 'dictionary_lookup').map(x => x[1].term)") == ["maple"]
         page.go_back()
         expect(detail).to_have_count(0)
@@ -122,6 +123,8 @@ def verify(base_url):
         expect(detail.get_by_text("题库版本已变化", exact=False)).to_be_visible()
         expect(note).to_have_value("尚未保存的修改")
 
+        page.keyboard.press("Escape")
+        expect(detail).to_have_count(0)
         listing.get_by_role("button", name=re.compile("retained answer")).click()
         expect(detail.get_by_text("retained answer", exact=True)).to_be_visible()
         expect(detail.get_by_text("题面或解析暂不可用", exact=False)).to_be_visible()
@@ -130,11 +133,15 @@ def verify(base_url):
         expect(detail.get_by_text("The question or explanation is unavailable", exact=False)).to_be_visible()
         assert page.evaluate("fillTest.calls.length") == evidence_calls
         switch_locale(page, "zh-CN")
+        page.keyboard.press("Escape")
+        expect(detail).to_have_count(0)
         listing.get_by_role("button", name=re.compile("essay papers")).click()
         expect(detail.get_by_text("Bring the exam papers to the office.")).to_be_visible()
         expect(detail.get_by_text("exam papers", exact=True)).to_be_visible()
         expect(detail.get_by_text("exam papers with notes", exact=True)).to_be_visible()
 
+        page.keyboard.press("Escape")
+        expect(detail).to_have_count(0)
         page.get_by_role("button", name="下一页").click()
         expect(listing.get_by_role("listitem")).to_have_count(2)
         listing.get_by_role("button", name=re.compile("本人答案 · maple ")).click()
@@ -146,6 +153,8 @@ def verify(base_url):
         page.go_back()
         expect(detail.get_by_text("maple", exact=True).first).to_be_visible()
         expect(page.get_by_text("2 / 2", exact=True)).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(detail).to_have_count(0)
 
         page.get_by_label("起始日期").fill("2026-11-27")
         expect(listing.get_by_role("listitem")).to_have_count(1)

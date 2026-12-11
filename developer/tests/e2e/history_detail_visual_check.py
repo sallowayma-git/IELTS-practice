@@ -99,9 +99,10 @@ def open_history(page, query=""):
 
 
 def settle(page):
-    # Route transitions are out-in; let them finish before the next interaction.
+    # Let route transitions finish before the next interaction.
     page.wait_for_function(
-        "() => !document.querySelector('.page-enter-active, .page-leave-active')"
+        "() => !document.documentElement.hasAttribute('data-route-motion')"
+        " && !document.querySelector('.page-enter-active, .page-leave-active')"
         " && document.querySelectorAll('.history-page').length <= 1"
     )
 

@@ -259,6 +259,7 @@
       <div
         v-if="!materialMode"
         id="divider"
+        data-tour="reading-divider"
         ref="dividerRef"
         :class="{ 'is-dragging': dividerDragging }"
         role="separator"
@@ -320,13 +321,14 @@
           @run-attempt-review="runAttemptReview"
           @jump="scrollToQuestion"
         />
-        <SuitePassageNav
-          v-if="activeSuiteSessionId"
-          :can-prev="canNavigateSuitePassagePrev"
-          :can-next="canNavigateSuitePassageNext"
-          @navigate="navigateSuitePassage"
-        />
       </ReadingQuestionPane>
+
+      <SuitePassageNav
+        v-if="activeSuiteSessionId"
+        :can-prev="canNavigateSuitePassagePrev"
+        :can-next="canNavigateSuitePassageNext"
+        @navigate="navigateSuitePassage"
+      />
     </div>
 
     <ReadingCoachPanel
@@ -452,7 +454,7 @@ import { normalizeComparableText } from '@/modules/practice-reading/readingHighl
 import { focusReadingSearchMatch } from '@/modules/practice-reading/readingSearchFocus.js'
 import { useReadingModeFlow } from '@/modules/practice-reading/useReadingModeFlow'
 import { applyMemorizeLocatorHighlights, clearMemorizeLocatorHighlights } from '@/modules/practice-reading/memorizeLocators.js'
-import { readSelectedContext } from '@/modules/practice-reading/selectionContext.js'
+import { readSelectedContext, watchSelectionContext } from '@/modules/practice-reading/selectionContext.js'
 import { readingDraftOwnerMatches } from '@/modules/practice-reading/readingModeFlowCore.js'
 import { useReadingTimer } from '@/modules/practice-reading/useReadingTimer'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
@@ -484,7 +486,6 @@ const EXPLANATION_SPLIT_KINDS = new Set([
 const RESTORED_ANNOTATION_KINDS = ['highlight', 'note']
 const coachQuickActions = [
   { id: 'hint', label: '给我提示' },
-  { id: 'explain', label: '解释这题' },
   { id: 'review', label: '复盘错题' },
   { id: 'similar', label: '推荐同类题' }
 ]
@@ -1278,7 +1279,7 @@ const currentSuitePassageIndex = computed(() => {
   ))
 })
 const canSwitchSuiteParts = computed(() => props.embeddedSuiteReview
-  || suiteSession.value?.status === 'completed' || suiteSession.value?.flowMode === 'simulation')
+  || suiteSession.value?.status === 'completed' || ['simulation', 'classic'].includes(suiteSession.value?.flowMode))
 const canNavigateSuitePassagePrev = computed(() => canSwitchSuiteParts.value
   && canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value - 1], currentSuitePassageIndex.value - 1))
 const canNavigateSuitePassageNext = computed(() => canOpenSuiteEntry(suiteSequence.value[currentSuitePassageIndex.value + 1], currentSuitePassageIndex.value + 1))
@@ -1442,7 +1443,16 @@ onMounted(async () => {
   await loadAsset()
 })
 
+// The coach context follows the learner's selection live; chips never re-read the DOM.
+let stopSelectionWatch = () => {}
+onMounted(() => {
+  stopSelectionWatch = watchSelectionContext(getDisplayLabel, (captured) => {
+    selectedContext.value = captured
+  })
+})
+
 onBeforeUnmount(() => {
+  stopSelectionWatch()
   clearReadingSearchFocus?.()
   pageAlive.value = false
   assetLoadGeneration++
@@ -2222,7 +2232,9 @@ function canOpenSuiteEntry(entry, index) {
   if (!suiteSession.value || !entry) return false
   if (props.embeddedSuiteReview) return entry.status === 'submitted'
   if (entry.status === 'submitted') return suiteSession.value.flowMode !== 'simulation' || suiteSession.value.status === 'completed'
-  return !unavailableVersion.value && suiteSession.value.status === 'active' && (suiteSession.value.workflow && suiteSession.value.flowMode === 'simulation' || index === suiteSession.value.currentIndex)
+  if (unavailableVersion.value || suiteSession.value.status !== 'active') return false
+  const { flowMode, workflow, currentIndex } = suiteSession.value
+  return flowMode === 'classic' || (flowMode === 'simulation' && !!workflow) || index === currentIndex
 }
 
 async function openSuitePart(link) {

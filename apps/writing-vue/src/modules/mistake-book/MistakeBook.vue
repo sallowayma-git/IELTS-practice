@@ -1,17 +1,18 @@
 <template>
   <section class="mistake-book" :aria-label="t('history.mistake-book')" data-mistake-book>
-    <nav class="segmented mistake-book__views" :aria-label="t('history.mistake-book-view')">
-      <RouterLink v-slot="{ href, navigate }" :to="viewLocation('overview')" custom>
-        <a class="segmented-item" :class="{ 'is-active': !listeningFills }" data-mistake-view="overview"
-          :href="href" :aria-current="!listeningFills ? 'page' : undefined" @click="navigate">{{ t('history.overview') }}</a>
-      </RouterLink>
-      <RouterLink v-slot="{ href, navigate }" :to="viewLocation('listening-fills')" custom>
-        <a class="segmented-item" :class="{ 'is-active': listeningFills }" data-mistake-view="listening-fills"
-          :href="href" :aria-current="listeningFills ? 'page' : undefined" @click="navigate">{{ t('history.listening-fill-in-mistakes') }}</a>
-      </RouterLink>
-    </nav>
-    <div class="mistake-book__browse" :class="{ 'mistake-book__browse--selected': selected }">
-      <div class="card mistake-book__filter">
+    <div ref="sentinel" class="mistake-book__sentinel" aria-hidden="true"></div>
+    <div class="mistake-book__bar" data-tour="history-mistake-bar" :class="{ 'is-stuck': stuck }">
+      <div class="mistake-book__bar-row">
+        <nav class="segmented mistake-book__views" :aria-label="t('history.mistake-book-view')">
+          <RouterLink v-slot="{ href, navigate }" :to="viewLocation('overview')" custom>
+            <a class="segmented-item" :class="{ 'is-active': !listeningFills }" data-mistake-view="overview"
+              :href="href" :aria-current="!listeningFills ? 'page' : undefined" @click="navigate">{{ t('history.overview') }}</a>
+          </RouterLink>
+          <RouterLink v-slot="{ href, navigate }" :to="viewLocation('listening-fills')" custom>
+            <a class="segmented-item" :class="{ 'is-active': listeningFills }" data-mistake-view="listening-fills"
+              :href="href" :aria-current="listeningFills ? 'page' : undefined" @click="navigate">{{ t('history.listening-fill-in-mistakes') }}</a>
+          </RouterLink>
+        </nav>
         <div class="mistake-book__fields">
           <label class="field"><span class="field-label">{{ t('history.from-date') }}</span>
             <input class="input" type="date" :value="filters.start" :max="filters.end || undefined" @change="setFilter('start', $event.target.value)" />
@@ -33,73 +34,78 @@
             </select>
           </label>
         </div>
-        <div class="mistake-book__summary">
-          <p v-if="listeningFills" class="section-meta" role="status">{{ t(scope.total === 1 ? 'history.fills-count-one' : 'history.fills-counts', { total: scope.total }) }}<span v-if="filters.reason">{{ t('history.matched-fills', { count: scope.rows.length }) }}</span></p>
-          <p v-else class="section-meta" role="status">{{ t(scope.total === 1 ? 'history.incorrect-question-one' : 'history.incorrect-question-count', { count: scope.total }) }} · {{ t(scope.attempts === 1 ? 'history.wrong-answer-one' : 'history.wrong-answer-count', { count: scope.attempts }) }}<span v-if="filters.reason">{{ t('history.matched-counts', { count: scope.rows.length }) }}</span></p>
-          <div class="mistake-book__actions">
-            <button v-if="Object.values(routeFilters).some(Boolean)" class="btn btn-ghost btn-sm" type="button" @click="clearFilters">{{ t('history.clear-filters') }}</button>
-            <button v-if="!listeningFills" class="btn btn-secondary btn-sm" type="button" :disabled="!scope.rows.length || copying || loading" @click="copyAll">{{ t('history.copy-filtered-results') }}</button>
-          </div>
-        </div>
+      </div>
+      <div class="mistake-book__bar-row">
+        <p v-if="listeningFills" class="section-meta mistake-book__count" role="status">{{ t(scope.total === 1 ? 'history.fills-count-one' : 'history.fills-counts', { total: scope.total }) }}<span v-if="filters.reason">{{ t('history.matched-fills', { count: scope.rows.length }) }}</span></p>
+        <p v-else class="section-meta mistake-book__count" role="status">{{ t(scope.total === 1 ? 'history.incorrect-question-one' : 'history.incorrect-question-count', { count: scope.total }) }} · {{ t(scope.attempts === 1 ? 'history.wrong-answer-one' : 'history.wrong-answer-count', { count: scope.attempts }) }}<span v-if="filters.reason">{{ t('history.matched-counts', { count: scope.rows.length }) }}</span></p>
         <div class="mistake-book__categories" role="group" :aria-label="t('history.filter-by-primary-reason')">
           <button class="btn btn-secondary btn-sm" type="button" :aria-pressed="!filters.reason" @click="setFilter('reason', '')">{{ t('history.all') }}</button>
           <button v-for="category in scope.categories" :key="category.id" class="btn btn-secondary btn-sm" type="button"
             :aria-pressed="filters.reason === category.id" @click="setFilter('reason', filters.reason === category.id ? '' : category.id)">
             {{ category.label }} · {{ category.count }} {{ listeningFills ? t('reading.attempts-2') : t('history.questions') }}（{{ percent(category.ratio) }}）
           </button>
-          <button class="btn btn-ghost btn-sm" type="button" :disabled="loading || Boolean(error)" @click="openReasons">{{ t('history.manage-reasons') }}</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-tour="history-manage-reasons" :disabled="loading || Boolean(error)" @click="openReasons">{{ t('history.manage-reasons') }}</button>
+        </div>
+        <div class="mistake-book__actions">
+          <button v-if="Object.values(routeFilters).some(Boolean)" class="btn btn-ghost btn-sm" type="button" @click="clearFilters">{{ t('history.clear-filters') }}</button>
+          <button v-if="!listeningFills" data-tour="history-copy-results" class="btn btn-secondary btn-sm" type="button" :disabled="!scope.rows.length || copying || loading" @click="copyAll">{{ t('history.copy-filtered-results') }}</button>
         </div>
       </div>
-
-      <p v-if="loading" class="section-meta" role="status">{{ t('history.loading-mistakes') }}</p>
-      <div v-else-if="error" class="inline-message inline-message-error" role="alert">
-        {{ error }} <button class="btn btn-secondary btn-sm" type="button" @click="fetchBook">{{ t('history.retry') }}</button>
-      </div>
-      <p v-else-if="!scope.rows.length" class="card" role="status">
-        {{ listeningFills ? (occurrences.length ? t('history.no-listening-fill-in-mistakes-match') : t('history.incorrect-fill-in-answers-from-submitted'))
-          : (occurrences.length ? t('history.no-mistakes-match-these-filters') : t('history.incorrect-answers-from-submitted-practice-appear')) }}
-      </p>
-      <template v-else>
-        <ul class="mistake-book__list" :aria-label="listeningFills ? t('history.filtered-listening-fill-in-mistakes') : t('history.filtered-mistakes')">
-          <li v-for="row in visibleRows" :key="row.key">
-            <button :ref="node => registerRow(row.key, node)" class="card mistake-book__row" type="button"
-              :aria-pressed="selectedRow?.key === row.key" @click="selectOccurrence(row.current, true)">
-              <span class="mistake-book__row-title">{{ row.current.title || t('history.unknown-passage') }} · {{ questionLabel(row.current, materials.get(occurrenceKey(row.current))) }}</span>
-              <template v-if="listeningFills">
-                <span class="mistake-book__excerpt" data-listening-fill-answer>{{ t('history.your-answer-2') }} {{ answerText(row.current.answer) }}</span>
-                <span class="section-meta">{{ formatMistakeTime(row.current.completedAt) }} · {{ kindLabel(row.current) }}</span>
-              </template>
-              <template v-else>
-                <span v-if="materials.get(occurrenceKey(row.current))?.stem" class="mistake-book__excerpt">{{ materials.get(occurrenceKey(row.current)).stem }}</span>
-                <span class="section-meta">{{ reasonLabel(row.current.reasonId) }} · {{ row.attempts.length }} {{ t('history.wrong-answers-2') }} {{ kindLabel(row.current) }}</span>
-              </template>
-              <span v-if="row.current.note" class="mistake-book__excerpt">{{ row.current.note }}</span>
-            </button>
-          </li>
-        </ul>
-        <nav v-if="totalPages > 1" class="mistake-book__pager" :aria-label="t('history.mistake-book-pagination')">
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="page <= 1" @click="setPage(page - 1)">{{ t('history.previous-page') }}</button>
-          <span>{{ page }} / {{ totalPages }}</span>
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="page >= totalPages" @click="setPage(page + 1)">{{ t('history.next-page') }}</button>
-        </nav>
-      </template>
     </div>
 
-    <div v-if="notice || copying" class="mistake-book__notice inline-message" :class="`inline-message-${notice?.type || 'info'}`" role="status">
+    <div v-if="!detailOpen && (notice || copying)" class="mistake-book__notice inline-message" :class="`inline-message-${notice?.type || 'info'}`" role="status">
       {{ copying ? t('history.gathering-question-material') : notice.text }}
       <textarea v-if="copyFallback && !copying" class="input" rows="4" readonly :value="copyFallback" :aria-label="t('history.markdown-to-copy-manually')" @focus="$event.target.select()" />
       <button v-if="notice && !copying" class="btn btn-ghost btn-sm" type="button" @click="clearNotice">{{ t('history.dismiss-message') }}</button>
     </div>
 
-    <div class="mistake-book__detail" :class="{ 'mistake-book__detail--selected': selected }">
-      <MistakeDetail v-if="selected && draft" :occurrence="selected" :attempts="selectedRow.attempts" :reasons="reasons" :draft="draft" :listening-fill="listeningFills"
-        :detail="materials.get(occurrenceKey(selected)) || null" :detail-loading="!materials.has(occurrenceKey(selected))" :review-to="reviewTo"
-        :dirty="dirty" :busy="busy" :copying="copying" @back="closeDetail" @attempt="switchAttempt" @retry="retryDetail"
-        @reason="draft.reasonId = $event" @note="draft.note = $event" @save="saveEntry(selected, draft)" @copy="copySelected" />
-      <p v-else-if="scope.rows.length" class="card section-meta">{{ t('history.select-a-mistake-to-see-the') }}</p>
+    <p v-if="loading" class="section-meta" role="status">{{ t('history.loading-mistakes') }}</p>
+    <div v-else-if="error" class="inline-message inline-message-error" role="alert">
+      {{ error }} <button class="btn btn-secondary btn-sm" type="button" @click="fetchBook">{{ t('history.retry') }}</button>
     </div>
+    <p v-else-if="!scope.rows.length" class="card" role="status">
+      {{ listeningFills ? (occurrences.length ? t('history.no-listening-fill-in-mistakes-match') : t('history.incorrect-fill-in-answers-from-submitted'))
+        : (occurrences.length ? t('history.no-mistakes-match-these-filters') : t('history.incorrect-answers-from-submitted-practice-appear')) }}
+    </p>
+    <template v-else>
+      <ul class="mistake-book__list" :aria-label="listeningFills ? t('history.filtered-listening-fill-in-mistakes') : t('history.filtered-mistakes')">
+        <li v-for="row in visibleRows" :key="row.key">
+          <button :ref="node => registerRow(row.key, node)" class="card mistake-book__row" type="button"
+            :aria-pressed="selectedRow?.key === row.key" aria-haspopup="dialog" @click="selectOccurrence(row.current)">
+            <span class="mistake-book__row-title">{{ row.current.title || t('history.unknown-passage') }} · {{ questionLabel(row.current, materials.get(occurrenceKey(row.current))) }}</span>
+            <template v-if="listeningFills">
+              <span class="mistake-book__excerpt" data-listening-fill-answer>{{ t('history.your-answer-2') }} {{ answerText(row.current.answer) }}</span>
+              <span class="section-meta">{{ formatMistakeTime(row.current.completedAt) }} · {{ kindLabel(row.current) }}</span>
+            </template>
+            <template v-else>
+              <span v-if="materials.get(occurrenceKey(row.current))?.stem" class="mistake-book__excerpt">{{ materials.get(occurrenceKey(row.current)).stem }}</span>
+              <span class="section-meta">{{ reasonLabel(row.current.reasonId) }} · {{ row.attempts.length }} {{ t('history.wrong-answers-2') }} {{ kindLabel(row.current) }}</span>
+            </template>
+            <span v-if="row.current.note" class="mistake-book__excerpt">{{ row.current.note }}</span>
+          </button>
+        </li>
+      </ul>
+      <nav v-if="totalPages > 1" class="mistake-book__pager" :aria-label="t('history.mistake-book-pagination')">
+        <button class="btn btn-secondary btn-sm" type="button" :disabled="page <= 1" @click="setPage(page - 1)">{{ t('history.previous-page') }}</button>
+        <span>{{ page }} / {{ totalPages }}</span>
+        <button class="btn btn-secondary btn-sm" type="button" :disabled="page >= totalPages" @click="setPage(page + 1)">{{ t('history.next-page') }}</button>
+      </nav>
+    </template>
 
-    <dialog ref="reasonDialog" class="atlas-paper dialog dialog-sm" aria-labelledby="mistake-reason-title" @close="resetReasonEditor">
+    <dialog ref="detailDialog" class="mistake-book__modal" aria-labelledby="mistake-detail-heading"
+      @close="onDetailClose" @mousedown="modalPress = $event.target === $event.currentTarget" @click="onModalClick">
+      <div v-if="detailOpen && (notice || copying)" class="mistake-book__notice inline-message" :class="`inline-message-${notice?.type || 'info'}`" role="status">
+        {{ copying ? t('history.gathering-question-material') : notice.text }}
+        <textarea v-if="copyFallback && !copying" class="input" rows="4" readonly :value="copyFallback" :aria-label="t('history.markdown-to-copy-manually')" @focus="$event.target.select()" />
+        <button v-if="notice && !copying" class="btn btn-ghost btn-sm" type="button" @click="clearNotice">{{ t('history.dismiss-message') }}</button>
+      </div>
+      <MistakeDetail v-if="detailOpen" :occurrence="selected" :attempts="selectedRow.attempts" :reasons="reasons" :draft="draft" :listening-fill="listeningFills"
+        :detail="materials.get(occurrenceKey(selected)) || null" :detail-loading="!materials.has(occurrenceKey(selected))" :review-to="reviewTo"
+        :dirty="dirty" :busy="busy" :copying="copying" @close="detailDialog.close()" @attempt="switchAttempt" @retry="retryDetail"
+        @reason="draft.reasonId = $event" @note="draft.note = $event" @save="saveEntry(selected, draft)" @copy="copySelected" />
+    </dialog>
+
+    <dialog ref="reasonDialog" class="atlas-paper dialog dialog-sm mistake-book__reasons" aria-labelledby="mistake-reason-title" @close="resetReasonEditor">
       <h2 id="mistake-reason-title">{{ t('history.manage-reasons') }}</h2>
       <ul v-if="reasons.length" class="mistake-book__reason-list">
         <li v-for="reason in reasons" :key="reason.id">
@@ -169,6 +175,11 @@ let active = true
 const rowButtons = new Map()
 const drafts = reactive(new Map())
 const reasonDialog = ref(null)
+const detailDialog = ref(null)
+const sentinel = ref(null)
+const stuck = ref(false)
+let modalPress = false
+let stickyObserver = null
 const reasonInput = ref(null)
 const editingReasonId = ref(null)
 const reasonText = ref('')
@@ -196,6 +207,7 @@ const selectedRow = computed(() => {
 const selected = computed(() => selectedRow.value?.attempts.find(item => item.attemptId === routeValue(SELECTION.attempt) && item.questionId === routeValue(SELECTION.question)))
 const draft = computed(() => selected.value ? drafts.get(occurrenceKey(selected.value)) : null)
 const dirty = computed(() => draft.value && (draft.value.note !== selected.value.note || draft.value.reasonId !== selected.value.reasonId))
+const detailOpen = computed(() => Boolean(selected.value && draft.value))
 const reviewTo = computed(() => selected.value ? props.reviewLocation(selected.value) : null)
 
 watch(selected, occurrence => {
@@ -204,6 +216,15 @@ watch(selected, occurrence => {
   if (!drafts.has(key)) drafts.set(key, { note: occurrence.note || '', reasonId: occurrence.reasonId ?? null })
   void fetchDetail(occurrence)
 })
+
+// The native dialog mirrors the route selection, so deep links and Back both work.
+watch(detailOpen, async open => {
+  await nextTick()
+  const dialog = detailDialog.value
+  if (!dialog) return
+  if (open && !dialog.open) dialog.showModal()
+  else if (!open && dialog.open) dialog.close()
+}, { immediate: true, flush: 'post' })
 
 watch(visibleRows, rows => {
   if (!props.listeningFills) void fetchDetails(rows.map(row => row.current).filter(isLocal))
@@ -304,14 +325,10 @@ function setPage(number) {
   return replaceQuery({ mistakePage: number > 1 ? String(number) : undefined, [SELECTION.attempt]: undefined, [SELECTION.question]: undefined })
 }
 
-async function selectOccurrence(occurrence, focus) {
+async function selectOccurrence(occurrence) {
   const selection = { [SELECTION.attempt]: occurrence.attemptId, [SELECTION.question]: occurrence.questionId }
   if (props.listeningFills && !selected.value) await router.push({ query: { ...route.query, ...selection } })
   else await replaceQuery(selection)
-  if (focus && window.matchMedia('(max-width: 900px)').matches) {
-    await nextTick()
-    document.getElementById('mistake-detail-heading')?.focus()
-  }
 }
 
 function registerRow(key, element) {
@@ -324,11 +341,19 @@ function switchAttempt(key) {
   if (occurrence) return selectOccurrence(occurrence)
 }
 
-async function closeDetail() {
+// Esc, the close button and a backdrop click all end here via the dialog's close event.
+async function onDetailClose() {
   const key = selectedRow.value?.key
+  if (!key) return
   await replaceQuery({ [SELECTION.attempt]: undefined, [SELECTION.question]: undefined })
   await nextTick()
   rowButtons.get(key)?.focus()
+}
+
+// Only a press that started and ended on the backdrop closes; text selection drags must not.
+function onModalClick(event) {
+  if (modalPress && event.target === event.currentTarget) detailDialog.value.close()
+  modalPress = false
 }
 
 function clearNotice() {
@@ -450,48 +475,81 @@ function copySelected() {
   if (selected.value) return copyEntries([{ occurrence: selected.value, count: selectedRow.value.attempts.length }])
 }
 
-onMounted(fetchBook)
+onMounted(() => {
+  void fetchBook()
+  if (sentinel.value && typeof IntersectionObserver === 'function') {
+    stickyObserver = new IntersectionObserver(([entry]) => { stuck.value = !entry.isIntersecting }, { threshold: 0 })
+    stickyObserver.observe(sentinel.value)
+  }
+})
 onBeforeUnmount(() => {
   active = false
+  stickyObserver?.disconnect()
   for (const job of detailQueue.splice(0)) job.resolve(unavailable())
 })
 </script>
 
 <style scoped>
-.mistake-book {
+.mistake-book { display: grid; gap: var(--anth-space-4); min-width: 0; }
+.mistake-book__sentinel { height: 1px; margin-bottom: -1px; pointer-events: none; }
+/* .history-page is the scroll container; sticky pins the bar to its top edge. */
+.mistake-book__bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--anth-z-sticky);
   display: grid;
-  grid-template-columns: minmax(300px, 0.92fr) minmax(0, 1.08fr);
-  align-items: start;
-  gap: var(--anth-space-4);
+  gap: var(--anth-space-2);
+  padding: var(--anth-space-3) 0;
+  background: var(--anth-canvas);
+  transition: box-shadow var(--anth-duration-fast, 120ms) ease;
 }
-.mistake-book__browse, .mistake-book__filter, .mistake-book__reason-form { display: grid; gap: var(--anth-space-3); min-width: 0; }
-.mistake-book__views { grid-column: 1 / -1; grid-row: 1; justify-self: start; }
-.mistake-book__browse { grid-column: 1; grid-row: 3; }
-.mistake-book__detail { grid-column: 2; grid-row: 3; min-width: 0; position: sticky; top: var(--anth-space-3); }
-.mistake-book__detail--selected { max-height: calc(100dvh - 160px); overflow-y: auto; }
-.mistake-book__notice { grid-column: 1 / -1; grid-row: 2; }
-.mistake-book__notice textarea { display: block; width: 100%; margin-block: var(--anth-space-2); }
-.mistake-book__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--anth-space-2); }
+.mistake-book__bar.is-stuck { box-shadow: 0 6px 10px -8px rgba(34, 32, 28, 0.28); }
+.mistake-book__bar-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--anth-space-2) var(--anth-space-3); min-width: 0; }
+.mistake-book__views { flex: none; }
+.mistake-book__fields { display: flex; flex: 1 1 360px; flex-wrap: wrap; gap: var(--anth-space-2); min-width: 0; }
+.mistake-book__fields .field { flex: 1 1 140px; min-width: 0; }
 .mistake-book__fields .input, .mistake-book__fields .select { width: 100%; min-width: 0; }
-.mistake-book__summary, .mistake-book__categories, .mistake-book__actions, .mistake-book__pager { display: flex; align-items: center; flex-wrap: wrap; gap: var(--anth-space-2); }
-.mistake-book__summary { justify-content: space-between; }
-.mistake-book__summary p { margin: 0; }
+.mistake-book__bar-row:last-child { align-items: center; }
+.mistake-book__count { margin: 0; }
+.mistake-book__categories, .mistake-book__actions, .mistake-book__pager { display: flex; align-items: center; flex-wrap: wrap; gap: var(--anth-space-2); }
+.mistake-book__categories { flex: 1 1 280px; min-width: 0; }
+.mistake-book__bar .mistake-book__actions { margin-inline-start: auto; }
 .mistake-book__categories .btn[aria-pressed='true'] { border-color: var(--anth-accent-ink); color: var(--anth-accent-ink); background: var(--anth-accent-soft); }
-.mistake-book__list, .mistake-book__reason-list { display: grid; gap: var(--anth-space-2); list-style: none; padding: 0; margin: 0; }
-.mistake-book__row { display: grid; gap: var(--anth-space-1); width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.mistake-book__notice { min-width: 0; }
+.mistake-book__notice textarea { display: block; width: 100%; margin-block: var(--anth-space-2); }
+.mistake-book__list, .mistake-book__reason-list { display: grid; gap: var(--anth-space-3); list-style: none; padding: 0; margin: 0; }
+.mistake-book__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mistake-book__list > li { display: grid; min-width: 0; }
+.mistake-book__row { display: grid; align-content: start; gap: var(--anth-space-1); width: 100%; height: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .mistake-book__row:hover, .mistake-book__row[aria-pressed='true'] { border-color: var(--anth-accent-ink); }
 .mistake-book__row-title { font-weight: var(--anth-weight-semibold); overflow-wrap: anywhere; }
-.mistake-book__excerpt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mistake-book__excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .mistake-book__pager { justify-content: center; }
-.mistake-book dialog { max-width: min(480px, calc(100vw - 32px)); }
-.mistake-book dialog:not([open]) { display: none; }
-.mistake-book dialog[open] { display: grid; gap: var(--anth-space-3); }
+.mistake-book__modal {
+  box-sizing: border-box;
+  width: min(880px, calc(100vw - 32px));
+  max-width: none;
+  max-height: 88dvh;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--anth-rule);
+  border-radius: var(--anth-radius-dialog);
+  background: var(--anth-surface-raised);
+  color: var(--anth-ink);
+  box-shadow: var(--anth-shadow-2);
+}
+.mistake-book__modal::backdrop { background: var(--anth-scrim); }
+.mistake-book__modal .mistake-book__notice { margin: var(--anth-space-4) var(--anth-space-6) 0; }
+.mistake-book__modal:not([open]) { display: none; }
+.mistake-book__reasons { max-width: min(480px, calc(100vw - 32px)); }
+.mistake-book__reasons:not([open]) { display: none; }
+.mistake-book__reasons[open] { display: grid; gap: var(--anth-space-3); }
+.mistake-book__reason-form { display: grid; gap: var(--anth-space-3); min-width: 0; }
 .mistake-book__reason-list li { display: flex; align-items: center; gap: var(--anth-space-2); }
 .mistake-book__reason-list li > span { flex: 1; overflow-wrap: anywhere; }
-@media (max-width: 900px) {
-  .mistake-book { grid-template-columns: minmax(0, 1fr); }
-  .mistake-book__detail { display: none; grid-column: 1; position: static; max-height: none; overflow: visible; }
-  .mistake-book__detail--selected { display: block; }
-  .mistake-book__browse--selected { display: none; }
+@media (max-width: 760px) {
+  .mistake-book__list { grid-template-columns: minmax(0, 1fr); }
+  .mistake-book__bar .mistake-book__actions { margin-inline-start: 0; }
 }
 </style>

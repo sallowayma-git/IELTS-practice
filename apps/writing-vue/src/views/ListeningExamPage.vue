@@ -131,7 +131,7 @@
             :aria-valuenow="valueNow" aria-valuemin="0" aria-valuemax="100" :class="{ 'is-dragging': dragging }"
             @pointerdown="startDrag" @keydown="handleKeydown"></div>
           <section id="right" class="listening-exam__pane" :aria-label="t('listening.listening-questions-and-explanations')">
-            <div v-if="reviewMode" class="listening-exam__pane-header listening-exam__view-switch" role="group" :aria-label="t('listening.review-sections')">
+            <div v-if="reviewMode" data-tour="listening-review-switch" class="listening-exam__pane-header listening-exam__view-switch" role="group" :aria-label="t('listening.review-sections')">
               <button type="button" data-listening-review-view="questions" :aria-pressed="reviewView === 'questions'" :aria-controls="blindReview ? 'listening-question-content' : undefined"
                 @click="setReviewView('questions')">{{ t('listening.questions-2') }}</button>
               <button type="button" data-listening-review-view="answers" :aria-pressed="reviewView === 'answers'" :aria-controls="!blindReview ? 'listening-answer-content' : undefined"

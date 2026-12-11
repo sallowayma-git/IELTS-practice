@@ -40,7 +40,7 @@
       </button>
     </div>
 
-    <div class="search-box">
+    <div class="search-box" data-tour="library-search">
       <div class="search-row">
         <div class="search-input-wrap">
           <svg class="search-leading-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -156,7 +156,7 @@
       </MascotState>
       <div v-else class="exam-list reading-card-grid">
         <article
-          v-for="asset in filteredReadingAssets"
+          v-for="asset in visibleAssets"
           :key="asset.id"
           class="reading-card exam-item"
           :data-exam-id="asset.id"
@@ -164,6 +164,12 @@
         >
           <div class="reading-card__body">
             <div class="reading-card__tags">
+              <LibraryAccuracyDot
+                v-if="showLibraryMarks(asset)"
+                data-tour="library-accuracy"
+                :accuracy="libraryProgress.get(asset.id)?.averageAccuracy ?? null"
+                :attempts="libraryProgress.get(asset.id)?.attemptCount ?? 0"
+              />
               <span class="tag tag-neutral">{{ categoryOf(asset) }}</span>
               <span v-if="asset.provider" class="tag tag-info">{{ asset.source || t('reading.online-source') }}</span>
               <span v-if="asset.hotlist?.length" class="tag tag-accent" :title="t('listening.jiufen-trending-over-7-days')" data-hotlist-tag>{{ t('listening.trending') }}</span>
@@ -204,6 +210,16 @@
               >{{ kind.label }}</span>
             </div>
           </div>
+          <LibraryFavoriteStar
+            v-if="showLibraryMarks(asset)"
+            class="reading-card__star"
+            data-reading-favorite
+            data-tour="library-favorite"
+            :pressed="Boolean(libraryProgress.get(asset.id)?.isFavorite)"
+            :disabled="flagWrites.has(asset.id)"
+            :label="asset.title"
+            @toggle="$emit('set-library-flag', asset.id, { isFavorite: !libraryProgress.get(asset.id)?.isFavorite })"
+          />
           <footer class="reading-card__footer">
             <div class="reading-card__stats"
                 v-if="accuracies.get(asset.id) || (!customSuiteDraft && libraryProgress && supportsReadingLibraryProgress(asset))">
@@ -219,10 +235,6 @@
               </template>
             </div>
             <template v-if="!customSuiteDraft && libraryProgress && supportsReadingLibraryProgress(asset)">
-              <button class="btn btn-ghost btn-sm reading-card__flag" type="button" data-reading-favorite
-                :disabled="flagWrites.has(asset.id)" :aria-pressed="Boolean(libraryProgress.get(asset.id)?.isFavorite)"
-                :aria-label="`${libraryProgress.get(asset.id)?.isFavorite ? t('reading.remove-from-favourites') : t('listening.favourite')} ${asset.title}`"
-                @click="$emit('set-library-flag', asset.id, { isFavorite: !libraryProgress.get(asset.id)?.isFavorite })">{{ t('listening.favourite') }}</button>
               <button class="btn btn-ghost btn-sm reading-card__flag" type="button" data-reading-manually-done
                 :disabled="flagWrites.has(asset.id)" :aria-pressed="Boolean(libraryProgress.get(asset.id)?.isManuallyDone)"
                 :aria-label="`${libraryProgress.get(asset.id)?.isManuallyDone ? t('reading.remove-completion-mark') : t('reading.mark-as-completed')} ${asset.title}`"
@@ -266,6 +278,7 @@
           </footer>
         </article>
       </div>
+      <div v-if="hasMoreAssets" ref="sentinel" class="reading-card-sentinel" aria-hidden="true"></div>
       <div
         v-if="customSuiteDraft"
         id="custom-suite-selection-bar"
@@ -320,12 +333,15 @@
 import { t } from '../../../i18n/index.js'
 import { computed, ref } from 'vue'
 import MascotState from '@/components/mascot/MascotState.vue'
+import { useIncrementalList } from '@/composables/useInfiniteScroll.js'
 import { normalizeCategory, normalizeFrequency } from '../browseFilters.js'
 import { questionKindTags } from '../readingTags.js'
 import { readingAverageAccuracy } from '../../../../../../plug/jiufen/readingCatalog.js'
 import { searchParts } from '../readingSearchFocus.js'
 import { formatLibraryPracticeDuration } from '@/modules/practice-library/practiceLibraryQueue.js'
 import { supportsReadingLibraryProgress } from '../readingLibraryQueue.js'
+import LibraryAccuracyDot from '@/components/library/LibraryAccuracyDot.vue'
+import LibraryFavoriteStar from '@/components/library/LibraryFavoriteStar.vue'
 
 const selectionCollapsed = ref(false)
 
@@ -359,6 +375,17 @@ const props = defineProps({
   icons: { type: Object, required: true }
 })
 
+// Cards render in batches; search results and the custom-set picker render
+// everything so a specific card is always reachable.
+const filteredAssetsRef = computed(() => props.filteredReadingAssets)
+const { visibleItems: visibleAssets, hasMore: hasMoreAssets, sentinel, revealWhere } = useIncrementalList(filteredAssetsRef, {
+  resetOn: () => [props.keyword, props.frequencyFilter, props.hotlistOnly, props.sortMode, props.selectedCategory, props.questionKindLabel].join('|'),
+  showAll: () => Boolean(props.keyword) || Boolean(props.customSuiteDraft)
+})
+
+// Lets the page scroll to a remembered card that sits past the first batch.
+defineExpose({ revealAsset: (id) => revealWhere((asset) => asset.id === id) })
+
 const accuracies = computed(() => new Map(props.customSuiteDraft ? [] : props.filteredReadingAssets.map(
   asset => [asset.id, readingAverageAccuracy(asset, props.selectedCategory)]
 )))
@@ -367,6 +394,10 @@ const FREQUENCY_TAGS = {
   high: { label: t('reading.high-frequency'), cls: 'tag-accent' },
   medium: { label: t('reading.next-highest-frequency'), cls: 'tag-neutral' },
   low: { label: t('reading.low-frequency'), cls: 'tag-neutral' }
+}
+
+function showLibraryMarks(asset) {
+  return !props.customSuiteDraft && Boolean(props.libraryProgress) && supportsReadingLibraryProgress(asset)
 }
 
 function categoryOf(asset) {
@@ -439,7 +470,13 @@ function handleBrowseRememberPositionChange(event) {
   gap: var(--anth-space-4);
 }
 
+.reading-card-sentinel { flex: 0 0 auto; height: var(--anth-space-6); }
+
 .reading-card {
+  position: relative;
+  /* Off-screen cards skip layout and paint; 190px is a typical card height. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 190px;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -464,7 +501,9 @@ function handleBrowseRememberPositionChange(event) {
   padding: var(--anth-space-4) var(--anth-space-4) var(--anth-space-3);
 }
 
-.reading-card__tags { display: flex; flex-wrap: wrap; gap: var(--anth-space-1); min-width: 0; }
+.reading-card__tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-1); min-width: 0; padding-inline-end: 28px; }
+.reading-card__tags > .accuracy-dot { margin-inline-end: var(--anth-space-1); }
+.reading-card__star { position: absolute; top: var(--anth-space-3); right: var(--anth-space-3); }
 .reading-card__source { max-width: 100%; min-height: 20px; height: auto; padding: 2px 8px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
 
 /* Serif prose, two lines at most; the title is the only thing that grows. */

@@ -15,6 +15,7 @@
           :disabled="reviewMode"
           :title="timerLabel || t('reading.start-or-pause-timer')"
           data-reading-timer
+          data-tour="reading-timer"
           @click="$emit('toggle-timer')"
         >{{ timerText }}</button>
         </slot>
@@ -39,6 +40,7 @@
       </button>
       <button
         id="notes-drawer-btn"
+        data-tour="reading-notes"
         class="header-btn reading-notes-btn"
         type="button"
         title="Notes"

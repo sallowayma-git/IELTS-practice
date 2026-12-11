@@ -136,8 +136,8 @@ export const shellPageMessages = {
     "Getting started"
   ],
   "settings.review-the-quick-guide": [
-    "重新查看快速引导",
-    "Review the quick guide"
+    "重新观看功能导览",
+    "Replay the feature tour"
   ],
   "settings.show-guide": [
     "显示引导",
@@ -495,10 +495,6 @@ export const shellPageMessages = {
     "清空写作历史",
     "Clear writing history"
   ],
-  "settings.quick-guide": [
-    "快速引导",
-    "Quick guide"
-  ],
   "settings.back": [
     "上一步",
     "Back"
@@ -642,30 +638,6 @@ export const shellPageMessages = {
   "settings.could-not-update-preferences-try-again": [
     "暂时无法更新偏好设置，请重试。",
     "Could not update preferences. Try again."
-  ],
-  "settings.choose-a-practice": [
-    "选择练习",
-    "Choose a practice"
-  ],
-  "settings.start-in-the-reading-or-writing-bank": [
-    "从阅读或写作题库开始练习，进度统一保存在本机 SQLite。",
-    "Start in the reading or writing bank. SQLite saves your progress locally."
-  ],
-  "settings.configure-ai": [
-    "配置 AI",
-    "Configure AI"
-  ],
-  "settings.add-your-provider-key-in-api-configuration": [
-    "在 API 配置中添加供应商密钥；密钥由系统安全存储保管。",
-    "Add your provider key in API configuration. Secure system storage keeps the key."
-  ],
-  "settings.view-your-results": [
-    "查看结果",
-    "View your results"
-  ],
-  "settings.after-submitting-open-history-to-see-scores": [
-    "提交后在历史记录中查看评分、反馈和练习恢复状态。",
-    "After submitting, open History to see scores, feedback, and practice recovery options."
   ],
   "settings.loading": [
     "加载中...",

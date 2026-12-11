@@ -1,7 +1,7 @@
 <template>
   <!-- Suite passage arrows: mirrors #floating-passage-nav, shown by the skin
        only under [data-suite-mode="true"]. -->
-  <div id="floating-passage-nav" class="floating-nav-box">
+  <div id="floating-passage-nav" class="floating-nav-box" data-tour="reading-suite-nav">
     <button
       id="float-prev-btn"
       class="float-nav-btn"

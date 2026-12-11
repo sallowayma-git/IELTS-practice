@@ -1,0 +1,58 @@
+export default {
+  id: 'writing',
+  title: ['写作', 'Writing'],
+  steps: [
+    {
+      id: 'writing-config',
+      route: { name: 'Compose' },
+      target: '[data-tour="writing-config"]',
+      title: ['先选任务类型', 'Pick your task'],
+      body: ['Task 1 或 Task 2，自由写作或从题库选题，都在这里切换。', 'Switch between Task 1 and Task 2, and between free writing and a bank question, right here.'],
+      placement: 'right',
+    },
+    {
+      id: 'writing-editor',
+      route: { name: 'Compose' },
+      target: '[data-tour="writing-editor"]',
+      title: ['在这里写作文', 'Write your essay'],
+      body: ['下方会实时显示字数，草稿会自动保存，关掉页面也能找回。', 'A live word count sits below, and drafts are saved so you can recover them later.'],
+      placement: 'left',
+    },
+    {
+      id: 'writing-submit',
+      route: { name: 'Compose' },
+      target: '[data-tour="writing-submit"]',
+      title: ['提交 AI 评分', 'Submit for assessment'],
+      body: ['写完点这里，AI 会按四项标准打分，并逐句给出批改。', 'AI scores your essay on the four criteria and marks it up line by line.'],
+      placement: 'top',
+    },
+    {
+      id: 'writing-result',
+      title: ['看懂评分结果', 'Reading your result'],
+      body: ['结果页有分项分数、原文批注、同义替换和词汇升级，还有针对你这篇作文的个人反馈。', 'The result page shows band scores, annotations, synonyms, vocabulary upgrades and personal feedback.'],
+      placement: 'center',
+    },
+    {
+      id: 'writing-coach',
+      title: ['写作教练', 'Writing coach'],
+      body: ['看完批改后，可以在结果页右侧向写作教练追问，一起把问题想明白。', 'After the feedback, ask the writing coach on the right of the result page to work through your weak spots.'],
+      placement: 'center',
+    },
+    {
+      id: 'writing-simulation-link',
+      route: { name: 'Compose' },
+      target: '[data-tour="writing-simulation-link"]',
+      title: ['完整写作模拟', 'Full writing simulation'],
+      body: ['想练考试节奏？这里可以在 60 分钟内连续完成 Task 1 和 Task 2。', 'Want exam pacing? Do Task 1 and Task 2 back to back within 60 minutes.'],
+      placement: 'bottom',
+    },
+    {
+      id: 'writing-simulation-setup',
+      route: { name: 'WritingSimulationLibrary' },
+      target: '[data-tour="writing-simulation-setup"]',
+      title: ['选题后开始计时', 'Choose, then start the clock'],
+      body: ['为两个任务各选一道题，点开始后会出现倒计时，结束时一起提交评分。', 'Pick a question for each task and start; a countdown runs and both are submitted together.'],
+      placement: 'bottom',
+    },
+  ],
+}

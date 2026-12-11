@@ -984,9 +984,8 @@
 
 .runified .analysis-list li {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
-  gap: 8px;
-  align-items: start;
+  gap: 2px;
+  overflow-wrap: anywhere;
 }
 
 .runified .analysis-list strong,

@@ -1307,10 +1307,6 @@ export const writingMessages = {
     "新建题目",
     "New question"
   ],
-  "writing.organise-questions-by-task-category-and-difficulty": [
-    "按任务类型、分类与难度整理写作题目。删除题目不会影响已有的历史记录。",
-    "Organise questions by task, category and difficulty. Historical attempts are kept when a question is deleted."
-  ],
   "writing.search-questions-or-keywords": [
     "搜索题目或关键词…",
     "Search questions or keywords…"
@@ -1351,9 +1347,13 @@ export const writingMessages = {
     "重置",
     "Reset"
   ],
-  "writing.pagination": [
-    "分页",
-    "Pagination"
+  "writing.loading-more": [
+    "加载中…",
+    "Loading…"
+  ],
+  "writing.all-questions-loaded": [
+    "已显示全部题目",
+    "All questions shown"
   ],
   "writing.previous": [
     "上一页",
