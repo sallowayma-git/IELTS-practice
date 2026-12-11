@@ -6,7 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 
 SCENARIOS = (
     'typed-flow', 'lost-reply', 'choice-flow', 'mixed-retype', 'hidden-practice', 'hidden-walkman',
-    'known-from-mistake-book', 'favorites-from-mistake-book', 'loop-tip-pauses', 'replay-countdown', 'chapter-pool', 'management-entry', 'scoped-retry', 'scope-removed', 'favorite-removed', 'book-practice', 'book-tools',
+    'known-from-mistake-book', 'favorites-from-mistake-book', 'loop-tip-pauses', 'replay-countdown', 'stats-global-review', 'chapter-pool', 'management-entry', 'scoped-retry', 'scope-removed', 'favorite-removed', 'book-practice', 'book-tools',
 )
 
 DICTATION_MOCK = '''
@@ -19,7 +19,7 @@ DICTATION_MOCK = '''
         keepAnswerUntilEnter:true, continuous:['hidden-practice','loop-tip-pauses','replay-countdown'].includes(scenario), intervalSeconds:2};
     const store = new Map([
         ['vocabulary-study-plan', {defaultMode:'dictation'}],
-        ['vocabulary-active-list', 'all'],
+        ['vocabulary-active-list', scenario === 'stats-global-review' ? 'list:test' : 'all'],
         ['vocabulary-dictation-settings', settings],
         ['vocabulary-dictation-loop-tip-seen', scenario !== 'loop-tip-pauses'],
         ['vocabulary-custom-lists', [
@@ -32,6 +32,7 @@ DICTATION_MOCK = '''
     const first = word('first', 'blueberry', 'n. 蓝莓');
     const second = word('second', 'cedar', 'n. 雪松');
     if (scenario === 'mixed-retype') second.tags = ['reading'];
+    if (scenario === 'stats-global-review') first.review = {dueAt:'2000-01-02T00:00:00Z', lastReviewedAt:'2000-01-01T00:00:00Z'};
     const items = [first, second];
     const content = new Map([['list:test', {second: {definition:'词表专属释义'}}]]);
     if (scenario === 'book-tools') content.set('all', {
@@ -82,6 +83,7 @@ DICTATION_MOCK = '''
         case 'vocab_dictation_mistakes':
             return ok([{itemId:'first', wrongCount:1}, {itemId:'second', wrongCount:2}]
                 .filter(row => !known.has(row.itemId)).map(row => ({...row, lastWrongAt:'2026-12-01T12:00:00Z'})));
+        case 'vocab_dictation_stats': return ok({due:[{date:'2000-01-02', count:1}]});
         case 'vocab_dictation_known_ids': return ok([...known]);
         case 'vocab_dictation_set_known':
             for (const id of args.itemIds) args.known ? known.add(id) : known.delete(id);
@@ -416,7 +418,17 @@ def check_replay_countdown(page, panel, prompt):
     assert first['itemId'] == 'first' and first['skipped'] is True
 
 
+def check_stats_global_review(page, panel, prompt):
+    expect(panel.get_by_role('button', name='开始听写')).to_be_visible()
+    assert page.evaluate("dictationTest.preference('vocabulary-active-list')") == 'list:test'
+    page.get_by_role('tab', name='统计', exact=True).click()
+    page.get_by_role('button', name='去复习 (1词)', exact=True).click()
+    expect(page.locator('.vocab-session__term')).to_have_text('blueberry')
+    assert page.evaluate("dictationTest.preference('vocabulary-active-list')") == 'all'
+
+
 CHECKS = {
+    'stats-global-review': check_stats_global_review,
     'replay-countdown': check_replay_countdown,
     'favorites-from-mistake-book': check_favorites_from_mistake_book,
     'loop-tip-pauses': check_loop_tip_pauses,

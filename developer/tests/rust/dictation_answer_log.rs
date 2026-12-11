@@ -1,6 +1,6 @@
 
 use super::super::{upsert_vocab, UpsertVocabCommand};
-use super::super::{list_vocab_dictation_known_ids, set_vocab_dictation_known};
+use super::super::{dismiss_vocab_dictation_mistakes, list_vocab_dictation_known_ids, set_vocab_dictation_known};
 use super::*;
 
 fn db() -> Connection {
@@ -268,6 +268,22 @@ fn first_miss_in_a_session_schedules_once_and_replay_does_not_repeat_it() {
     assert_eq!(review_events(&conn), 1);
     receipt(&conn, &in_session("s2", None, true));
     assert_eq!(review_events(&conn), 2);
+}
+
+#[test]
+fn a_new_dictation_miss_restores_a_removed_global_review() {
+    let conn = db();
+    word(&conn);
+    let item = "well-being-id".to_owned();
+    dismiss_vocab_dictation_mistakes(&conn, std::slice::from_ref(&item), true).unwrap();
+    assert!(get_vocab(&conn, &item).unwrap().review.is_none());
+
+    let miss = in_session("after-dismissal", Some("wrong"), false);
+    assert_eq!(receipt(&conn, &miss).correct, Some(false));
+    assert!(last_reviewed(&conn).is_some());
+    assert_eq!(review_events(&conn), 1);
+    receipt(&conn, &miss);
+    assert_eq!(review_events(&conn), 1);
 }
 
 #[test]

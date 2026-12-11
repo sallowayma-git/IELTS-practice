@@ -461,8 +461,9 @@ function consumeDictationRequest(request) {
   if (dictationRoundRequest.value === request) dictationRoundRequest.value = null
 }
 
-function startReviewFromStats() {
-  changeLearningMode('review')
+async function startReviewFromStats() {
+  if (modeChangeDisabled.value) return
+  if (await selectStudyList('all', false)) changeLearningMode('review')
 }
 
 function changeLearningMode(mode) {
@@ -502,7 +503,7 @@ async function selectStudyList(listId, newOnly) {
     studyListId.value = selection.listId
     customLists.value = selection.lists
     actionError.value = ''
-    if (newOnly === undefined) {
+    if (newOnly === undefined || selection.snapshot?.pending?.length) {
       beginSession(selection, selection.snapshot)
     } else {
       writeSnapshot(null, selection.listId)

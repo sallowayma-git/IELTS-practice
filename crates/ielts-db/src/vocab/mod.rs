@@ -203,13 +203,17 @@ pub fn upsert_vocab(conn: &Connection, cmd: &UpsertVocabCommand) -> DbResult<Voc
         ],
     )?;
 
-    // ensure review row
-    conn.execute(
-        "INSERT OR IGNORE INTO vocabulary_review_state (item_id) VALUES (?1)",
-        params![id],
-    )?;
-
+    ensure_global_review_state(conn, &id)?;
     get_vocab(conn, &id)
+}
+
+fn ensure_global_review_state(conn: &Connection, item_id: &str) -> DbResult<()> {
+    conn.execute(
+        "INSERT INTO vocabulary_review_state (item_id) VALUES (?1)
+         ON CONFLICT (item_id, list_id) DO NOTHING",
+        [item_id],
+    )?;
+    Ok(())
 }
 
 pub fn get_vocab(conn: &Connection, id: &str) -> DbResult<VocabularyItem> {
