@@ -1,6 +1,6 @@
 {
   "name": "ielts-practice-developer",
-  "version": "0.6.3.2",
+  "version": "0.6.4",
   "description": "Development and testing dependencies for IELTS Practice",
   "private": true,
   "type": "module",
