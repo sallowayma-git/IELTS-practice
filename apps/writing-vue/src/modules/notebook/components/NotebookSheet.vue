@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="#atlas-overlays" defer>
+  <Teleport to="#app > .app-shell" defer>
     <div v-if="open" class="atlas-paper notebook-sheet-backdrop" @mousedown.self="close">
       <div
         ref="sheetRef"

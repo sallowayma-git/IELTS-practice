@@ -1,5 +1,5 @@
 <template>
-  <Teleport to="#atlas-overlays" defer>
+  <Teleport to="#app > .app-shell" defer>
     <div v-if="tour.open" class="guided-tour" data-guided-tour @keydown.tab="trapTab">
       <div v-if="rect" class="guided-tour__spot" :style="spotStyle" aria-hidden="true"></div>
       <div v-else class="guided-tour__dim" aria-hidden="true"></div>

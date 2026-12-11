@@ -70,7 +70,7 @@
     </div>
     <p v-else class="history-trends__empty">{{ t('history.use-the-settings-button-to-add') }}</p>
 
-    <Teleport to="#atlas-overlays" defer>
+    <Teleport to="#app > .app-shell" defer>
       <dialog ref="dialog" class="atlas-paper history-widget-settings" aria-labelledby="history-widget-settings-title" @cancel="cancelDialog">
         <form class="history-widget-settings__form" @submit.prevent="save">
           <header class="history-widget-settings__head">
