@@ -2,9 +2,9 @@
 
 [English](README.md) | **简体中文**
 
-[v0.6.3.2 更新说明](RELEASE_NOTE-0.6.3.2.md)
+[v0.6.4 更新说明](RELEASE_NOTE-0.6.4.md)
 
-[下载 v0.6.3.2 运行 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.3.2/ielts-practice-0.6.3.2.zip) · [Release 与验证报告](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.3.2)
+[下载 v0.6.4 运行 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip) · [Release 与验证报告](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4)
 
 [![Ask DeepWiki](https://img.shields.io/badge/Ask_DeepWiki-blue)](https://deepwiki.com/sallowayma-git/IELTS-practice)
 
@@ -59,7 +59,7 @@ Firefox、Safari 和移动浏览器可以使用，但对 `file://`、PDF、音�
 4. 进入“题库浏览”确认题库列表是否正常显示。
 5. 点击任意练习项时，如浏览器提示弹窗拦截，请允许该页面打开新窗口。
 
-运行 ZIP 包含 527 个文件，使用时无需 Node.js 或构建工具。单独的 543 文件标签树还保留已批准的文档、README 演示和旧阅读文件。本文的开发文档及构建命令适用于[已验收源码检出](https://github.com/sallowayma-git/IELTS-practice/tree/eb233ac75a38779ed1e01b6116aeb24837ab24cc)；运行 ZIP 和标签树均不包含 `developer/`、`scripts/`。完整文件范围与发布证据见更新说明。
+运行 ZIP 包含 564 个文件，使用时无需 Node.js 或构建工具。单独的 580 文件标签树还保留许可证与 Git 元数据、两份 README、v0.6.4 双语更新说明、OneDrive 指南、三个 README 演示和六个旧阅读文件。本文的开发文档及构建命令适用于[v0.6.4 运行源码](https://github.com/sallowayma-git/IELTS-practice/tree/b92f936608ffa45acf4551a9661f1d4767c56afd)；运行 ZIP 和标签树均不包含 `developer/`、`scripts/`。冻结的文档／源码版本、文件清单和验证结果见[双语更新说明](RELEASE_NOTE-0.6.4.md)及[验证报告](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/release-verification-v0.6.4.json)。GitHub 自动生成的源码归档对应标签树，日常使用请选择单独上传的运行 ZIP。
 
 当前入口只有 `index.html`。旧文档中出现过的 `improved-working-system.html` 不再是有效入口。
 
@@ -84,6 +84,15 @@ http://localhost:8000/
 可以将运行时文件部署到静态网页空间，但应仅用于个人或小范围自用场景。部署时必须保留目录层级，避免 bundle、题库、字体、图片、PDF、音频或生成资产出现 404。
 
 公开部署前请重新阅读顶部使用声明。部署可行不等于适合公开传播，尤其不要将包含题源的网页用于商业化、宣传或大规模分发。
+
+## v0.6.4 主要变化
+
+- 可选的 OneDrive 文件夹同步，覆盖已完成练习和学习进度，包含词汇复习更新与更可靠的备份恢复写入顺序。
+- 听力复盘工作台与历史听力回放；使用时仍需具备对应的本地听力资源。
+- 改善阅读提交和中断套题恢复，统一历史统计口径，补齐 Markdown 导出中的题组作答结果与套题时长。
+- 十二月阅读题库更新、文章高亮改进、词汇发音／评级快捷操作，以及导航和热力图布局修复。
+
+[更新说明](RELEASE_NOTE-0.6.4.md)在同一文件中提供英文和简体中文的变更、分发范围及升级指引。
 
 ## 功能说明
 
@@ -151,6 +160,8 @@ assets/generated/listening-exams/listening-index.compat.js
 
 这些路径只表示扩展资源的约定位置。若公开包中不存在上述文件，这是预期行为，不代表仓库缺失。需要随个人自用发布包包含 `ListeningPractice/P1-P4` 时，应先在本地准备资源并使用 `INCLUDE_LOCAL_LISTENING=1` 进行打包。
 
+听力复盘工作台支持对已保存的听力记录回放、对照答案及使用可用的本地音频。请保留匹配的题源与音频路径；标准下载提供应用界面，不附带听力媒体。
+
 ### 套题练习模式
 
 套题模式用于连续完成多个练习单元，并将结果聚合为套题记录。该模式适合模拟完整练习流程，减少单篇练习之间的手动跳转。
@@ -178,12 +189,12 @@ assets/generated/listening-exams/listening-index.compat.js
 - 练习热力图：按日期展示练习频率。
 - 中高频进度：展示重点题库或优先级题目的练习进度。
 - 阅读错题雷达：根据最近阅读记录统计错题题型分布。
-- 阅读专项统计：按总得分 / 总分展示题型与 P1/P2/P3 加权正确率，区分篇章提交次数和已识别的不同篇章数；支持全部历史及近 7/30/90 天，遵循记录类型和历史搜索范围。重复提交均计入，套题按子篇去重，缺失分母、题型、分类或来源时显示数据覆盖情况。详细口径见 [Reading Analytics contract](developer/doc/Reading-Analytics-Contract.md)。
+- 阅读专项统计：按总得分 / 总分展示题型与 P1/P2/P3 加权正确率，区分篇章提交次数和已识别的不同篇章数；支持全部历史及近 7/30/90 天，遵循记录类型和历史搜索范围。重复提交均计入，套题按子篇去重，缺失分母、题型、分类或来源时显示数据覆盖情况。详细口径见 [Reading Analytics contract](https://github.com/sallowayma-git/IELTS-practice/blob/b92f936608ffa45acf4551a9661f1d4767c56afd/developer/doc/Reading-Analytics-Contract.md)。
 - 历史列表：按全部、阅读、听力等维度筛选记录。
 - 批量管理：支持选择多条记录并批量删除。
 - Markdown 导出：支持将练习历史导出为 Markdown 报告。
 - 详情查看：支持打开单条练习记录，查看分数、耗时、答案对比和原始结果信息。
-- 阅读前台关联时长：按当前选择的题目或源题组累计可见且有焦点的练习时间，未选择时单独记为未分配。暂停、后台和复盘不计入；共享题组不拆成精确分题时间。草稿恢复保留已保存累计值并提示覆盖限制，旧记录显示不可用。口径与恢复边界见 [Reading Timing contract](developer/doc/Reading-Timing-Contract.md)。
+- 阅读前台关联时长：按当前选择的题目或源题组累计可见且有焦点的练习时间，未选择时单独记为未分配。暂停、后台和复盘不计入；共享题组不拆成精确分题时间。草稿恢复保留已保存累计值并提示覆盖限制，旧记录显示不可用。口径与恢复边界见 [Reading Timing contract](https://github.com/sallowayma-git/IELTS-practice/blob/b92f936608ffa45acf4551a9661f1d4767c56afd/developer/doc/Reading-Timing-Contract.md)。
 
 “未完成 / 中断”区域单独显示已保存的中断记录，可展开查看该条记录实际保存的作答或单独删除。此类记录不参与正式练习总数、正确率、趋势、成就和题库完成度，也不参与正式记录的批量选择。清空练习记录会同时清除正式记录和中断记录，保留阅读草稿、活动会话及其他恢复数据；若部分操作失败，页面会回读当前记录并提示失败范围。
 
@@ -215,6 +226,12 @@ assets/generated/listening-exams/listening-index.compat.js
 
 核心持久化数据使用 IndexedDB；IndexedDB 不可用时应用会明确报错，不会将练习记录静默降级到弱一致性存储。localStorage 仅用于旧数据迁移与少量兼容状态，sessionStorage 用于会话级草稿。不同浏览器、不同协议和不同域名下的数据互相隔离。
 
+### OneDrive 文件夹同步
+
+在桌面 Chrome 或 Edge 中打开「设置 → 数据管理 → OneDrive 自动同步」，选择由 OneDrive 桌面客户端管理的专用文件夹；其他电脑使用相同应用版本连接同一空间。同步通过 JSON 日志传递已完成练习、复习进度、词汇及支持的学习设置。浏览器目录授权、本地资源路径、练习草稿和活动计时仍保留在各设备。
+
+连接前请阅读 [OneDrive 设置与恢复指南](ONEDRIVE_SYNC.md)。该指南随 release／标签文档分发，也可在线阅读，不放入运行 ZIP。同步数据应置于公开站点和 Git 工作区之外，并保留独立备份；仅复制项目目录不会复制浏览器数据。
+
 ### 错误与诊断
 
 在“设置 → 错误与诊断”中可按事件编号查看故障、导出本地 JSON 报告或复制摘要。
@@ -226,13 +243,13 @@ assets/generated/listening-exams/listening-index.compat.js
 可单独清除诊断、关闭持久化、重试诊断存储，或开启 15 分钟的详细诊断。
 关闭持久化后，当前页面的短期上下文仍可用于即时提示和导出；清除全部站点数据会同时清除学习数据。
 JavaScript 被禁用、页面未打开、浏览器崩溃、主线程完全阻塞及不可访问的跨域错误无法保证被捕获。
-运行模式、已验证场景与发布验收方法见 [诊断验收说明](developer/docs/diagnostic-acceptance.md)。
+运行模式、已验证场景与发布验收方法见 [诊断验收说明](https://github.com/sallowayma-git/IELTS-practice/blob/b92f936608ffa45acf4551a9661f1d4767c56afd/developer/docs/diagnostic-acceptance.md)。
 
 ### 更多工具
 
 “更多工具”页面提供练习以外的辅助能力：
 
-- 词汇练习：使用内置词表和记忆调度能力辅助复习。
+- 词汇练习：使用内置词表和记忆调度能力辅助复习，支持发音控制与评级快捷操作。
 - 阅读背题：复用统一阅读页，直接查看答案、解析和定位高亮。
 - 成就系统：根据练习和使用行为展示已解锁徽章。
 
@@ -304,7 +321,7 @@ js/bundles/
 assets/
 ```
 
-`ReadingPractice/` 是可选本地资源目录，已发布的 v0.6.3.2 运行 ZIP 不包含该目录。包内包含生成的 HTML 阅读练习；打开 PDF 仍需要相应本地文件，已知缺失的 PDF 不提供可点击入口。
+`ReadingPractice/` 是可选本地资源目录，已发布的 v0.6.4 运行 ZIP 不包含该目录。包内包含生成的 HTML 阅读练习；打开 PDF 仍需要相应本地文件，已知缺失的 PDF 不提供可点击入口。
 
 主要源码目录：
 
@@ -329,7 +346,7 @@ scripts/             构建脚本
 
 ## 构建与发布
 
-以下命令须在包含 `developer/`、`scripts/` 的源码检出中执行，并安装 Node.js；Bash 打包还需要 `zip` 和 `zipinfo`。构建 v0.6.3.2 时使用上方链接的已验收源码：版本参数只决定输出压缩包名称，不会修改应用内嵌版本。
+以下命令须在包含 `developer/`、`scripts/` 的源码检出中执行，并安装 Node.js；Bash 打包还需要 `zip` 和 `zipinfo`。构建 v0.6.4 时使用上方链接的 v0.6.4 运行源码：版本参数只决定输出压缩包名称，不会修改应用内嵌版本。
 
 ### 生成 bundle
 
@@ -346,14 +363,14 @@ node scripts/build-bundles.mjs
 Linux / Git Bash：
 
 ```bash
-INCLUDE_LOCAL_LISTENING=0 bash developer/release.sh 0.6.3.2
+INCLUDE_LOCAL_LISTENING=0 bash developer/release.sh 0.6.4
 ```
 
 Windows PowerShell：
 
 ```powershell
 $env:INCLUDE_LOCAL_LISTENING = "0"
-powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.3.2
+powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.4
 ```
 
 输出位置：
@@ -369,14 +386,14 @@ dist/ielts-practice-{version}.zip
 普通发布包保留应用听力包装页，默认排除本地听力索引、媒体和完整 `ListeningPractice/` 目录。如果需要将自备本地听力资源打入个人自用发布包，使用：
 
 ```bash
-INCLUDE_LOCAL_LISTENING=1 bash developer/release.sh 0.6.3.2
+INCLUDE_LOCAL_LISTENING=1 bash developer/release.sh 0.6.4
 ```
 
 PowerShell：
 
 ```powershell
 $env:INCLUDE_LOCAL_LISTENING = "1"
-powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.3.2
+powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.4
 ```
 
 该模式要求存在：
