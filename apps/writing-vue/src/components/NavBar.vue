@@ -41,15 +41,19 @@
 
 <script setup>
 import { t } from '@/i18n/index.js'
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import DoodleIcon from './DoodleIcon.vue'
 import { useNavLayout } from '../composables/useNavLayout.js'
 import { NAV_ITEMS } from '../config/nav-items.js'
 import { historyReturnPath } from '../modules/history/return.js'
+import { loadCompanionProfile } from '../modules/companion/composables/useCompanionProfile.js'
 
 const route = useRoute()
 const { items: navItems } = useNavLayout()
+
+// The 教练 tab carries the coach's configured name.
+onMounted(() => { loadCompanionProfile() })
 
 function matchesEntry(entry) {
   if (entry.view && entry.view !== (route.query.view || 'overview')) return false

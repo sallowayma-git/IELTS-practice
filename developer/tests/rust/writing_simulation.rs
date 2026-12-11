@@ -306,7 +306,7 @@ fn backup_restores_same_active_deadline() {
     )
     .unwrap();
     let simulation_package = crate::create_backup_package(&conn, "fixture").unwrap();
-    assert_eq!(simulation_package.manifest.database_schema_version, 8);
+    assert_eq!(simulation_package.manifest.database_schema_version, u32::try_from(crate::latest_version()).unwrap());
     let restored = database();
     let report = crate::import_backup(&restored, &simulation_package, false).unwrap();
     assert!(report.ok, "{:?}", report.errors);

@@ -141,7 +141,7 @@ pub fn set_memory_card_state(conn: &Connection, message_id: &str, state: &str) -
         return Err(DbError::Validation("coach message has no payload to record the decision in".into()));
     }
     tx.execute(
-        "UPDATE coach_threads SET learner_profile_json = NULL WHERE id =
+        "UPDATE coach_threads SET learner_profile_json = NULL WHERE kind!='companion' AND id =
          (SELECT thread_id FROM coach_messages WHERE id = ?1)",
         [message_id],
     )?;

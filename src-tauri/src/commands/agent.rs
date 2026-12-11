@@ -77,14 +77,14 @@ fn resolve_run_id(requested: Option<&String>) -> String {
 }
 
 /// Register a cancellation token and unregister it when the run settles.
-struct CancellableRun<'a> {
+pub(super) struct CancellableRun<'a> {
     registry: &'a AgentCancelRegistry,
     run_id: String,
     token: ielts_application::AgentCancelToken,
 }
 
 impl<'a> CancellableRun<'a> {
-    fn new(registry: &'a AgentCancelRegistry, run_id: String) -> Option<Self> {
+    pub(super) fn new(registry: &'a AgentCancelRegistry, run_id: String) -> Option<Self> {
         let token = registry.register(&run_id)?;
         Some(Self {
             registry,
@@ -93,7 +93,7 @@ impl<'a> CancellableRun<'a> {
         })
     }
 
-    fn token(&self) -> &ielts_application::AgentCancelToken {
+    pub(super) fn token(&self) -> &ielts_application::AgentCancelToken {
         &self.token
     }
 }

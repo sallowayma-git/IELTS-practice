@@ -1,13 +1,15 @@
 // Portions adapted from yetone/magpie (MIT), commit fc8eb2d2
 
-use ielts_application::{AgentToolCall, TokenUsage};
+use ielts_application::{AgentToolCall, ReasoningEcho, TokenUsage};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
 use super::chat::{output_floor, read_string, stream_failure};
 use super::ir::{CanonicalEvent, CanonicalRequest, Message};
 use super::{is_direct_https, StreamDecoder, WireAdapter};
 
 pub(in crate::ai) struct ResponsesAdapter;
+const ENCRYPTED_ITEMS: &str = "responses_encrypted_items";
 
 impl WireAdapter for ResponsesAdapter {
     fn endpoint(&self, base_url: &str) -> String {
@@ -89,17 +91,24 @@ impl WireAdapter for ResponsesAdapter {
                 _ => {}
             }
         }
+        events.extend(reasoning_echo(items.iter().filter_map(encrypted_item).collect()));
         events.push(CanonicalEvent::Finish(reason.into()));
         events.push(CanonicalEvent::Done);
         Ok(events)
     }
 
     fn decoder(&self) -> Box<dyn StreamDecoder> {
-        Box::new(Self)
+        Box::new(ResponsesDecoder::default())
     }
 }
 
-impl StreamDecoder for ResponsesAdapter {
+#[derive(Default)]
+struct ResponsesDecoder {
+    arguments: HashMap<String, String>,
+    encrypted: Vec<Value>,
+}
+
+impl StreamDecoder for ResponsesDecoder {
     fn decode_sse(
         &mut self,
         event: Option<&str>,
@@ -119,8 +128,35 @@ impl StreamDecoder for ResponsesAdapter {
                 .map(CanonicalEvent::TextDelta)
                 .into_iter()
                 .collect()),
+            Some("response.function_call_arguments.delta") => {
+                let id = value["item_id"].as_str().ok_or("AI Responses argument fragment has no item ID")?;
+                let fragment = value["delta"].as_str().ok_or("AI Responses argument fragment is invalid")?;
+                if !self.arguments.contains_key(id) && self.arguments.len() >= 128 {
+                    return Err("AI Responses returned too many tool calls".into());
+                }
+                let arguments = self.arguments.entry(id.to_owned()).or_default();
+                if arguments.len()+fragment.len()>65536 {
+                    return Err("AI Responses tool arguments are too large".into());
+                }
+                arguments.push_str(fragment);
+                Ok(Vec::new())
+            }
             Some("response.output_item.done") if value["item"]["type"] == "function_call" => {
-                Ok(vec![tool_call(&value["item"])?])
+                let mut item = value["item"].clone();
+                let buffered = item["id"].as_str().and_then(|id|self.arguments.remove(id));
+                if item["arguments"].as_str().is_none_or(str::is_empty) {
+                    if let Some(arguments) = buffered {
+                        item["arguments"] = json!(arguments);
+                    }
+                }
+                Ok(vec![tool_call(&item)?])
+            }
+            Some("response.output_item.done") if value["item"]["type"] == "reasoning" => {
+                if let Some(item) = encrypted_item(&value["item"]) {
+                    if self.encrypted.len() >= 32 { return Err("AI Responses sent too many reasoning items".into()); }
+                    self.encrypted.push(item);
+                }
+                Ok(Vec::new())
             }
             Some("response.completed" | "response.incomplete" | "response.failed" | "response.cancelled") => {
                 let response = &value["response"];
@@ -131,6 +167,11 @@ impl StreamDecoder for ResponsesAdapter {
                 events.extend(read_usage(response).map(CanonicalEvent::Usage));
                 match finish_reason(response, kind.and_then(|kind| kind.strip_prefix("response."))) {
                     Ok(reason) => {
+                        let mut encrypted = std::mem::take(&mut self.encrypted);
+                        if encrypted.is_empty() {
+                            encrypted.extend(response["output"].as_array().into_iter().flatten().filter_map(encrypted_item));
+                        }
+                        events.extend(reasoning_echo(encrypted));
                         events.push(CanonicalEvent::Finish(reason.into()));
                         events.push(CanonicalEvent::Done);
                     }
@@ -144,6 +185,17 @@ impl StreamDecoder for ResponsesAdapter {
     }
 }
 
+fn encrypted_item(item: &Value) -> Option<Value> {
+    (item["type"]=="reasoning" && item["encrypted_content"].as_str().is_some())
+        .then(||item.clone())
+}
+
+fn reasoning_echo(items: Vec<Value>) -> Option<CanonicalEvent> {
+    (!items.is_empty()).then(||CanonicalEvent::ReasoningEcho(ReasoningEcho(
+        [(ENCRYPTED_ITEMS.to_owned(),Value::Array(items))].into_iter().collect()
+    )))
+}
+
 fn input_messages(messages: &[Message]) -> Vec<Value> {
     let mut items = Vec::new();
     for message in messages {
@@ -154,8 +206,10 @@ fn input_messages(messages: &[Message]) -> Vec<Value> {
             Message::Assistant {
                 content,
                 tool_calls,
-                ..
+                reasoning,
             } => {
+                items.extend(reasoning.as_ref().and_then(|echo|echo.0.get(ENCRYPTED_ITEMS))
+                    .and_then(Value::as_array).into_iter().flatten().cloned());
                 items.extend(content.as_ref().map(|text| text_message("assistant", text)));
                 items.extend(tool_calls.iter().map(|call| {
                     json!({
@@ -328,7 +382,7 @@ mod tests {
 
     #[test]
     fn responses_sse_decodes_text_tool_usage_and_error() {
-        let mut decoder = ResponsesAdapter;
+        let mut decoder = ResponsesAdapter.decoder();
         let text = decoder
             .decode_sse(
                 None,
@@ -379,3 +433,6 @@ mod tests {
         ] if text == "answer" && reason == "length"));
     }
 }
+
+#[cfg(test)]
+include!("../../../../developer/tests/rust/companion_responses_wire.rs");

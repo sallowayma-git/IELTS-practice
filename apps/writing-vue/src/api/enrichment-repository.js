@@ -44,8 +44,8 @@ export async function deleteVocab(id) {
   return Boolean(unwrapCommandResponse(response, 'vocab_delete'))
 }
 
-export async function recordVocabAnswer(answer) {
-  const response = await invokeCommand('vocab_record_answer', { cmd: answer })
+export async function recordVocabAnswer(answer, { recognitionOnly } = {}) {
+  const response = await invokeCommand('vocab_record_answer', { cmd: answer, recognitionOnly })
   const result = unwrapCommandResponse(response, 'vocab_record_answer')
   return { answerId: result.answerId, item: result.item ?? null }
 }

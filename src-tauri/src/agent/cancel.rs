@@ -7,12 +7,14 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use ielts_application::AgentCancelToken;
 
 #[derive(Default)]
 pub(crate) struct AgentCancelRegistry {
     tokens: Mutex<HashMap<String, AgentCancelToken>>,
+    early_cancel: Mutex<HashMap<String, Instant>>,
 }
 
 impl AgentCancelRegistry {
@@ -25,6 +27,11 @@ impl AgentCancelRegistry {
             return None;
         }
         let token = AgentCancelToken::new();
+        if self.early_cancel.lock().expect("cancel registry poisoned")
+            .remove(run_id).is_some_and(|at| at.elapsed() < Duration::from_secs(30))
+        {
+            token.cancel();
+        }
         tokens.insert(run_id.to_owned(), token.clone());
         Some(token)
     }
@@ -49,5 +56,18 @@ impl AgentCancelRegistry {
             }
             None => false,
         }
+    }
+
+    pub(crate) fn cancel_early(&self, run_id: &str) -> bool {
+        let tokens = self.tokens.lock().expect("cancel registry poisoned");
+        if let Some(token) = tokens.get(run_id) {
+            token.cancel();
+            return true;
+        }
+        let mut early = self.early_cancel.lock().expect("cancel registry poisoned");
+        early.retain(|_, at| at.elapsed() < Duration::from_secs(30));
+        if early.len() >= 128 { return false; }
+        early.insert(run_id.to_owned(), Instant::now());
+        true
     }
 }

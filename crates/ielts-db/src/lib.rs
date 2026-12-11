@@ -9,6 +9,7 @@ pub mod attempts;
 pub mod background_jobs;
 pub mod backup;
 pub mod coach;
+pub mod recall;
 pub mod coach_feedback;
 pub mod coach_signal_digest;
 pub mod cognitive_read;

@@ -5,6 +5,8 @@ pub mod list_membership;
 pub mod core_lexicon;
 pub mod list_metadata;
 mod answer_log;
+mod dictation_known;
+mod dictation_stats;
 mod list_review;
 pub mod listening_spelling;
 pub mod progress;
@@ -13,8 +15,13 @@ pub mod wordlist;
 
 pub use answer_log::{
     list_vocab_answers, list_vocab_dictation_mistakes, record_vocab_answer,
-    record_vocab_dictation_answer, DictationWrite, RecordVocabAnswerResult,
+    record_vocab_dictation_answer, record_recognition_answer, wordbook_answer_summary,
+    DictationWrite, RecordVocabAnswerResult, WordbookAnswerSummary,
 };
+pub use dictation_known::{
+    dismiss_vocab_dictation_mistakes, list_vocab_dictation_known_ids, set_vocab_dictation_known,
+};
+pub use dictation_stats::{load_vocab_dictation_mistake_facets, load_vocab_dictation_stats};
 pub use projection::*;
 
 use ielts_domain::{
@@ -572,9 +579,18 @@ pub(crate) fn apply_vocab_review_in(
             })
         });
     }
-    if list.is_empty() && item.review.is_none() {
-        return Err(DbError::Validation(format!("vocabulary review state missing: {}", cmd.item_id)));
-    }
+    let dismissed_at = if list_id.is_none() && item.review.is_none() {
+        let dismissed_at = tx.query_row(
+            "SELECT dismissed_at FROM vocabulary_dictation_dismissals WHERE item_id = ?1",
+            [&cmd.item_id],
+            |row| row.get::<_, String>(0),
+        ).optional()?;
+        Some(dismissed_at.ok_or_else(|| {
+            DbError::Validation(format!("vocabulary review state missing: {}", cmd.item_id))
+        })?)
+    } else {
+        None
+    };
     let old = item.review.as_ref().map(StoredReview::from).unwrap_or_else(|| StoredReview {
         state: Sm2State::default(),
         correct_count: 0,
@@ -583,6 +599,7 @@ pub(crate) fn apply_vocab_review_in(
     let previous_ms = old
         .last_reviewed_at
         .as_deref()
+        .or(dismissed_at.as_deref())
         .map(rfc3339_to_ms)
         .transpose()?;
     // Rapid successive reviews and a clock moving backwards must still have distinct event IDs.

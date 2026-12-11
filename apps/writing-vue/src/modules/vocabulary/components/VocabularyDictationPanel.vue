@@ -1,191 +1,165 @@
 <template>
   <section class="card dictation-panel" aria-labelledby="dictation-heading" data-vocab-dictation>
     <div class="dictation-panel__header">
-      <div>
-        <h2 id="dictation-heading">{{ t('vocabulary.local-dictation') }}</h2>
-        <p v-if="round && !configuring" class="section-meta">{{ roundTitle }} · {{ answered }} / {{ total }}</p>
-      </div>
-      <button v-if="round && !configuring && !round.pending" class="btn btn-secondary btn-sm" type="button" :disabled="busy" @click="configuring = true">{{ t('vocabulary.change-word-pool') }}</button>
+      <h2 id="dictation-heading">{{ t('vocabulary.local-dictation') }}</h2>
     </div>
 
     <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</p>
     <p v-if="loading" class="section-meta" role="status">{{ t('vocabulary.loading-dictation-progress') }}</p>
     <button v-else-if="!ready" class="btn btn-secondary" type="button" @click="initialize">{{ t('vocabulary.retry-loading') }}</button>
-    <form v-else-if="configuring" class="dictation-panel__form" @submit.prevent="startFromPool">
-      <label class="field">
-        <span class="field-label">{{ t('vocabulary.dictation-word-pool') }}</span>
-        <select v-model="pool" class="select" :disabled="busy">
-          <option v-for="(label, value) in pools" :key="value" :value="value">{{ label }}</option>
-        </select>
-      </label>
-      <fieldset v-if="pool === 'lists'" class="dictation-panel__lists" :disabled="busy">
-        <legend>{{ t('vocabulary.choose-word-lists') }}</legend>
-        <label v-for="list in listOptions" :key="list.id">
-          <input v-model="chosenLists" type="checkbox" :value="list.id"> {{ dictationListTitle(list) }}
-        </label>
-      </fieldset>
-      <div v-if="pool === 'lists' && books.length" class="dictation-panel__chapters">
-        <label class="field">
-          <span class="field-label">{{ t('vocabulary.view-book-chapters') }}</span>
-          <select class="select" :value="chapterBookId" :disabled="busy" @change="showChapters($event.target.value)">
-            <option value="">{{ t('vocabulary.choose-a-vocabulary-book') }}</option>
-            <option v-for="book in books" :key="book.id" :value="book.id">{{ book.title }}</option>
-          </select>
-        </label>
-        <fieldset v-if="chapterBookId && loadedChapters[chapterBookId]?.length" class="dictation-panel__lists" :disabled="busy">
-          <legend>{{ t('vocabulary.choose-chapters') }}</legend>
-          <label v-for="chapter in loadedChapters[chapterBookId]" :key="chapter.id">
-            <input v-model="chosenLists" type="checkbox" :value="chapter.id"> {{ chapter.title }}
-          </label>
-        </fieldset>
-        <p v-else-if="chapterBookId && loadedChapters[chapterBookId]" class="section-meta">{{ t('vocabulary.this-vocabulary-book-has-no-separate-chapters') }}</p>
-      </div>
-      <label v-if="pool === 'dictationMistakes'" class="field">
-        <span class="field-label">{{ t('vocabulary.misspelled-at-least') }}</span>
-        <select v-model.number="minimumMisses" class="select" :disabled="busy">
-          <option v-for="count in [1, 2, 3]" :key="count" :value="count">{{ count }} {{ t('vocabulary.times') }}</option>
-        </select>
-      </label>
-      <div class="dictation-panel__actions">
-        <button class="btn btn-primary" type="submit" :disabled="busy || (pool === 'lists' && !chosenLists.length)">{{ t('vocabulary.start-dictation') }}</button>
-        <button v-if="round" class="btn btn-secondary" type="button" :disabled="busy" @click="configuring = false">{{ t('vocabulary.resume-last-round') }}</button>
-      </div>
-    </form>
+    <DictationSetup
+      v-else-if="setupOpen || !round" :study-lists="studyLists" :active-list-id="activeListId" :requested-list="requestedList"
+      :books="books" :mistake-count="mistakeCount" :resumable="resumable" :busy="busy"
+      @start="startFromSetup" @resume="setupOpen = false" @discard="discardRound" @open-settings="settingsOpen = true" />
+    <DictationStage
+      v-else :key="round.sessionId" :round="round" :item-of="itemOf" :library="libraryItems" :player="player"
+      :active="active" :suspended="wordListOpen || settingsOpen" :tip="tip"
+      @back="leaveStage" @commit="commit" @flush="flush" @loop-tip="onLoopTip" @dismiss-tip="tip = false"
+      @open-settings="settingsOpen = true" @toggle-word-list="wordListOpen = !wordListOpen"
+      @mark-known="markCurrentKnown" @toggle-favorite="toggleFavorite" @retry-wrong="retryWrong" @next-batch="nextBatch" />
 
-    <div v-else-if="round.pending" class="dictation-panel__feedback">
-      <p role="status">{{ busy ? t('vocabulary.saving-answer') : t('vocabulary.this-answer-is-waiting-to-be-saved') }}</p>
-      <button v-if="!busy" class="btn btn-secondary" type="button" @click="finishPending">{{ t('vocabulary.retry-save') }}</button>
-    </div>
-
-    <div v-else-if="feedbackItem" class="dictation-panel__feedback" data-dictation-feedback>
-      <p class="section-meta" role="status">{{ verdict }}</p>
-      <div class="dictation-panel__actions">
-        <strong lang="en" class="dictation-panel__term">{{ feedbackItem.term }}</strong>
-        <WordPronunciation :term="feedbackItem.term" />
-        <button type="button" class="btn btn-secondary btn-sm" :disabled="busy" :aria-pressed="isFavorite"
-          @click="toggleFavorite">{{ isFavorite ? t('vocabulary.saved') : t('vocabulary.save-word') }}</button>
-      </div>
-      <p v-if="feedbackItem.phonetic" lang="en">{{ feedbackItem.phonetic }}</p>
-      <p v-if="round.feedback.spellingAnswer && round.feedback.correct === false">{{ t('vocabulary.your-spelling') }}<span lang="en">{{ round.feedback.spellingAnswer }}</span></p>
-      <p v-if="feedbackItem.definition">{{ feedbackItem.definition }}</p>
-      <p v-if="feedbackItem.example" lang="en">{{ feedbackItem.example }}</p>
-      <button ref="nextButton" class="btn btn-primary" type="button" :disabled="busy" @click="advance">{{ round.remaining.length ? t('vocabulary.next-word') : t('vocabulary.round-results') }}</button>
-    </div>
-
-    <form v-else-if="current" class="dictation-panel__form" data-dictation-prompt @submit.prevent="submitAnswer(false)">
-      <div class="dictation-panel__actions">
-        <WordPronunciation :key="current.id" :term="current.term" blind />
-      </div>
-      <label class="field">
-        <span class="field-label">{{ t('vocabulary.type-the-word-you-heard') }}</span>
-        <input ref="answerInput" v-model="typed" class="input" :maxlength="DICTATION_ANSWER_MAX_BYTES" autocomplete="off"
-          autocapitalize="off" spellcheck="false" :disabled="busy" lang="en">
-      </label>
-      <div class="dictation-panel__actions">
-        <button class="btn btn-primary" type="submit" :disabled="busy || !typed.trim()">{{ t('vocabulary.submit-spelling') }}</button>
-        <button class="btn btn-secondary" type="button" :disabled="busy" @click="submitAnswer(true)">{{ t('vocabulary.skip') }}</button>
-      </div>
-    </form>
-
-    <div v-else class="dictation-panel__feedback" data-dictation-summary>
-      <h3>{{ t('vocabulary.round-complete') }}</h3>
-      <p>{{ t('vocabulary.correct') }} {{ round.counts.correct }} {{ t('vocabulary.incorrect') }} {{ round.counts.wrong }} {{ t('vocabulary.skipped') }} {{ round.counts.skipped }}</p>
-      <button v-if="retryItems.length" class="btn btn-primary" type="button" :disabled="busy" @click="retryMissed">{{ t('vocabulary.retry-this-round-s-missed-words') }}{{ retryItems.length }}）</button>
-    </div>
+    <DictationWordList
+      v-if="wordListOpen && round" :round="round" :item-of="itemOf" :current-id="currentId" :favorites="favorites"
+      :known-ids="knownIds" :known-confirmed="knownConfirmed"
+      @close="wordListOpen = false" @toggle-favorite="toggleFavorite" @set-known="setKnown"
+      @confirmed="rememberKnownConfirmed" @play="word => player.playOnce(word)" />
+    <DictationSettingsDialog v-if="settingsOpen" :open="settingsOpen" :mode="settings.mode" @close="settingsOpen = false" />
   </section>
 </template>
 
-<script>
-let snapshotWrite = Promise.resolve()
-</script>
-
 <script setup>
 import { t, formatUiError } from '../../../i18n/index.js'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import { listBooks, listBookUnits } from '@/api/vocabulary-books.js'
-import { listVocabDictationMistakes, recordVocabDictationAnswer } from '@/api/vocab-dictation-repository.js'
-import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
-import { bookStudyListId, loadCustomVocabLists, loadStudyVocabulary, VOCAB_CUSTOM_LISTS_KEY } from '@/modules/vocabulary/vocabStudyLists.js'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { listBooks } from '@/api/vocabulary-books.js'
 import {
-  DICTATION_ANSWER_MAX_BYTES, DICTATION_FAVORITES_ID, DICTATION_SNAPSHOT_KEY, DICTATION_SPELLING_LIST_ID,
-  dictationListTitle, changeDictationFavorite, dictationMistakeItems, discardMissingDictationItem, finishDictationAnswer,
-  newDictationRound, prepareDictationAnswer, restoreDictationRound
-} from '@/modules/vocabulary/vocabDictationCore.js'
-import WordPronunciation from './WordPronunciation.vue'
+  listVocabDictationKnownIds, listVocabDictationMistakes, recordVocabDictationAnswer, setVocabDictationKnown
+} from '@/api/vocab-dictation-repository.js'
+import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
+import { loadCustomVocabLists, VOCAB_CUSTOM_LISTS_KEY } from '@/modules/vocabulary/vocabStudyLists.js'
+import { DICTATION_FAVORITES_ID, changeDictationFavorite } from '@/modules/vocabulary/vocabDictationCore.js'
+import { ackAnswer, createRound, currentEntry, DICTATION_SNAPSHOT_KEY, failAnswer, hasNextBatch, isFinished, markKnown, restoreRound, selectBatch, serializeRound, summarize } from '../dictation/dictationQueue.js'
+import { flushOutbox } from '../dictation/answerOutbox.js'
+import { createWordPlayer } from '../dictation/dictationAudio.js'
+import { loadPool, restorePoolItems } from '../dictation/dictationPools.js'
+import { useDictationSettings } from '../dictation/dictationSettings.js'
+import DictationSettingsDialog from '../dictation/DictationSettingsDialog.vue'
+import DictationSetup from '../dictation/DictationSetup.vue'
+import DictationStage from '../dictation/DictationStage.vue'
+import DictationWordList from '../dictation/DictationWordList.vue'
+
+const TIP_SEEN_KEY = 'vocabulary-dictation-loop-tip-seen'
+const KNOWN_CONFIRMED_KEY = 'vocabulary-dictation-known-confirmed'
+const RETRY_SAVE_MS = 5000
 
 const props = defineProps({
+  active: { type: Boolean, default: true },
   items: { type: Array, required: true },
   studyLists: { type: Array, required: true },
   activeListId: { type: String, required: true },
-  requestedList: { type: Object, default: null }
+  requestedList: { type: Object, default: null },
+  requestedRound: { type: Object, default: null }
 })
-const emit = defineEmits(['favorites-changed'])
+const emit = defineEmits(['favorites-changed', 'round-request-consumed'])
 const preferences = useTauriPreferences()
-const pools = { get listeningMistakes() { return t('vocabulary.all-listening-mistakes') }, get dictationMistakes() { return t('vocabulary.words-missed-in-dictation') }, get favorites() { return t('vocabulary.dictation-favourites') }, get lists() { return t('vocabulary.selected-word-lists') } }
-// Version-one snapshots store the original titles. Keep those values stable.
-const roundTitles = {
-  listeningMistakes: '听力综合错词',
-  dictationMistakes: '已听写错词',
-  favorites: '听写收藏',
-  lists: '指定词表',
-  retry: '本轮错词重试'
-}
-const pool = ref(props.requestedList ? 'lists' : 'listeningMistakes')
-const minimumMisses = ref(1)
-const chosenLists = ref([props.requestedList?.id || props.activeListId])
-const books = ref([])
-const chapterBookId = ref('')
-const loadedChapters = ref({})
-const favorites = ref([])
+const { settings, update, ready: settingsReady } = useDictationSettings()
+const player = createWordPlayer(() => settings.value)
+
 const round = shallowRef(null)
+const books = ref([])
+const favorites = ref([])
+const knownIds = ref(new Set())
+const mistakeCount = ref(0)
 const loading = ref(true)
 const ready = ref(false)
 const busy = ref(false)
+const flushing = ref(false)
+const persisting = ref(false)
 const error = ref('')
-const configuring = ref(true)
-const typed = ref('')
-const answerInput = ref(null)
-const nextButton = ref(null)
+const setupOpen = ref(true)
+const wordListOpen = ref(false)
+const settingsOpen = ref(false)
+const tip = ref(false)
+const tipSeen = ref(true)
+const knownConfirmed = ref(false)
+const focusedItems = shallowRef(new Map())
 let alive = true
+let writeChain = Promise.resolve()
+let writeQueued = false
+let retryTimer = null
+let queuedRequest = null
+const rejections = new Map()
 
 const byId = computed(() => new Map(props.items.map(item => [item.id, item])))
-const current = computed(() => byId.value.get(round.value?.remaining[0]))
-const feedbackItem = computed(() => byId.value.get(round.value?.feedback?.itemId))
-const isFavorite = computed(() => favorites.value.includes(feedbackItem.value?.id))
-const answered = computed(() => Object.values(round.value?.counts || {}).reduce((sum, count) => sum + count, 0))
-const total = computed(() => answered.value + (round.value?.remaining.length || 0))
-const roundTitle = computed(() => {
-  const title = round.value?.title || '听写'
-  const pick = Object.keys(roundTitles).find((name) => roundTitles[name] === title)
-  if (pick === 'retry') return t('vocabulary.retry-missed-words')
-  return pools[pick] || (title === '听写' ? t('vocabulary.dictation') : title)
-})
-const retryItems = computed(() => (round.value?.missed || []).map(id => byId.value.get(id)).filter(Boolean))
-const verdict = computed(() => round.value?.feedback?.correct === null ? t('vocabulary.skipped-2') : round.value?.feedback?.correct ? t('vocabulary.correct-spelling') : t('vocabulary.incorrect-spelling'))
-const listOptions = computed(() => [...new Map([
-  ...props.studyLists,
-  ...books.value.map(book => ({ id: bookStudyListId(book.id), title: book.title })),
-  ...[props.requestedList].filter(Boolean)
-].map(list => [list.id, list])).values()])
+const itemOf = id => focusedItems.value.get(id) || byId.value.get(id)
+const libraryItems = () => props.items.map(item => itemOf(item.id))
+const resumable = computed(() => Boolean(round.value) && (!isFinished(round.value) || hasNextBatch(round.value)))
+const currentId = computed(() => (round.value ? currentEntry(round.value)?.itemId || '' : ''))
 
 // Settings may unmount this panel. Block the change only while a write is in flight.
-defineExpose({ hasPendingSaves: busy })
+defineExpose({ hasPendingSaves: computed(() => busy.value || flushing.value || persisting.value) })
 
-async function persist(next) {
-  if (!alive) return
-  const saving = snapshotWrite.then(async () => {
-    if (!alive) return
-    await preferences.setDurable(DICTATION_SNAPSHOT_KEY, next)
-    if (alive) round.value = next
-  })
-  snapshotWrite = saving.catch(() => {})
-  await saving
+function snapshot() {
+  const current = round.value
+  if (!resumable.value && !current?.outbox.length) return null
+  return serializeRound(current)
 }
 
-async function focusPrompt() {
-  await nextTick()
-  if (feedbackItem.value) nextButton.value?.focus()
-  else answerInput.value?.focus()
+function schedulePersist() {
+  if (writeQueued) return
+  writeQueued = true
+  persisting.value = true
+  writeChain = writeChain.then(async () => {
+    writeQueued = false
+    try {
+      await preferences.setDurable(DICTATION_SNAPSHOT_KEY, snapshot())
+    } catch (failure) {
+      if (alive) error.value = formatUiError(failure, 'vocabulary.could-not-save-dictation-progress')
+    } finally {
+      persisting.value = writeQueued
+    }
+  })
+}
+
+function commit(next) {
+  round.value = next
+  schedulePersist()
+}
+
+async function flush() {
+  if (flushing.value || !round.value?.outbox.length) return
+  flushing.value = true
+  const { failure } = await flushOutbox({
+    read: () => round.value?.outbox[0],
+    ack: requestId => commit(ackAnswer(round.value, requestId)),
+    send: recordVocabDictationAnswer,
+    deadLetter: requestId => commit(failAnswer(round.value, requestId)),
+    failures: rejections,
+    alive: () => alive
+  })
+  flushing.value = false
+  if (failure && alive) {
+    error.value = formatUiError(failure, 'vocabulary.could-not-save-dictation-progress')
+    retryTimer = setTimeout(flush, RETRY_SAVE_MS)
+  } else if (alive) {
+    error.value = ''
+  }
+}
+
+async function readFlags() {
+  const [seen, confirmed] = await Promise.all([
+    readPreferenceStrict(TIP_SEEN_KEY, false), readPreferenceStrict(KNOWN_CONFIRMED_KEY, false)
+  ])
+  tipSeen.value = seen === true
+  knownConfirmed.value = confirmed === true
+}
+
+async function refreshKnownIds() {
+  knownIds.value = new Set(await listVocabDictationKnownIds())
+}
+
+async function refreshKnownAndMistakes() {
+  const [, mistakes] = await Promise.all([refreshKnownIds(), listVocabDictationMistakes()])
+  mistakeCount.value = (mistakes || []).length
 }
 
 async function initialize() {
@@ -193,51 +167,41 @@ async function initialize() {
   ready.value = false
   error.value = ''
   try {
-    await snapshotWrite
     const [saved, lists, availableBooks] = await Promise.all([
-      readPreferenceStrict(DICTATION_SNAPSHOT_KEY, null), loadCustomVocabLists(), listBooks().catch(() => [])
+      readPreferenceStrict(DICTATION_SNAPSHOT_KEY, null), loadCustomVocabLists(), listBooks().catch(() => []),
+      readFlags(), refreshKnownAndMistakes(), settingsReady
     ])
     if (!alive) return
     favorites.value = lists.find(list => list.id === DICTATION_FAVORITES_ID)?.members || []
     books.value = availableBooks
-    round.value = restoreDictationRound(saved, props.items)
-    configuring.value = !round.value || Boolean(props.requestedList && !round.value.pending)
+    const poolItems = await restorePoolItems(saved?.pool, { items: props.items, favorites: favorites.value })
+    if (!alive) return
+    focusedItems.value = new Map(poolItems?.map(item => [item.id, item]))
+    round.value = restoreRound(saved, poolItems ? focusedItems.value.keys() : byId.value.keys())
+    setupOpen.value = true
     ready.value = true
   } catch (failure) {
     error.value = formatUiError(failure, 'vocabulary.could-not-load-dictation-progress')
   } finally {
     loading.value = false
   }
-  if (round.value?.pending) await finishPending()
+  void flush()
+  if (ready.value && props.requestedRound) await startRequestedRound(props.requestedRound)
 }
 
-function showChapters(bookId) {
-  chapterBookId.value = bookId
-  if (!bookId || loadedChapters.value[bookId]) return
-  return run(async () => {
-    const units = await listBookUnits(bookId)
-    loadedChapters.value[bookId] = units.map(unit => ({ id: bookStudyListId(bookId, unit.id), title: unit.title }))
+function launch({ itemIds, listId, label, pool, projection, restIds = [], modeOverride = null }) {
+  if (!alive) return
+  const next = createRound({
+    sessionId: crypto.randomUUID(), listId, poolLabel: label, pool, itemIds, restIds, modeOverride, loop: settings.value.wrongWordLoop
   })
-}
-
-async function poolItems() {
-  if (pool.value === 'dictationMistakes') return dictationMistakeItems(props.items, await listVocabDictationMistakes(), minimumMisses.value)
-  if (pool.value === 'favorites') return favorites.value.map(id => byId.value.get(id)).filter(Boolean)
-  const ids = pool.value === 'listeningMistakes' ? [DICTATION_SPELLING_LIST_ID] : chosenLists.value
-  const lists = await Promise.all(ids.map(id => loadStudyVocabulary(id, props.items)))
-  if (lists.some((list, index) => list.listId !== ids[index])) throw new Error(t('vocabulary.selected-lists-are-unavailable-choose-them-again'))
-  return lists.flatMap(list => list.items)
-}
-
-async function startRound(items, title) {
-  const next = newDictationRound(items, { sessionId: crypto.randomUUID(), title })
   if (!next) throw new Error(t('vocabulary.this-pool-has-no-words-available-for'))
-  await persist(next)
-  typed.value = ''
-  configuring.value = false
+  const carried = round.value
+  if (projection) focusedItems.value = projection
+  commit({ ...next, outbox: carried?.outbox || [], failed: carried?.failed || [] })
+  setupOpen.value = false
 }
 
-async function run(action) {
+async function guarded(action) {
   if (!alive || busy.value) return
   busy.value = true
   error.value = ''
@@ -248,64 +212,126 @@ async function run(action) {
   } finally {
     busy.value = false
   }
-  await focusPrompt()
-}
-
-function startFromPool() {
-  return run(async () => startRound(await poolItems(), roundTitles[pool.value]))
-}
-
-async function sendPending() {
-  if (!alive) return
-  const pendingRound = round.value
-  let result
-  try {
-    result = await recordVocabDictationAnswer(pendingRound.pending)
-  } catch (failure) {
-    if (failure?.code === 'vocab.dictation_item_missing') {
-      await persist(discardMissingDictationItem(pendingRound))
-      error.value = t('vocabulary.the-word-was-removed-dictation-has-continued')
-      typed.value = ''
-    } else if (failure?.code === 'vocab.dictation_invalid_spelling') {
-      await persist({ ...pendingRound, pending: null })
-      error.value = t('vocabulary.this-spelling-was-not-saved-edit-it')
-      typed.value = pendingRound.pending.spellingAnswer || ''
-    } else {
-      throw failure
-    }
-    return
+  if (queuedRequest) {
+    const request = queuedRequest
+    queuedRequest = null
+    void startRequestedRound(request)
   }
-  await persist(finishDictationAnswer(pendingRound, result))
-  typed.value = ''
 }
 
-function finishPending() {
-  if (round.value?.pending) return run(sendPending)
-}
-
-function submitAnswer(skipped) {
-  return run(async () => {
-    const command = prepareDictationAnswer(round.value, {
-      requestId: crypto.randomUUID(), spellingAnswer: typed.value, skipped, answeredAt: new Date().toISOString()
-    })
-    if (!command) return
-    await persist({ ...round.value, pending: command })
-    await sendPending()
+function guardedRound(action) {
+  return guarded(async () => {
+    await refreshKnownIds()
+    if (alive) await action()
   })
 }
 
-function advance() {
-  return run(() => persist({ ...round.value, feedback: null }))
+function pickBatch(items) {
+  return selectBatch(items, { knownIds: [...knownIds.value], batchSize: settings.value.batchSize, shuffle: settings.value.shuffle })
 }
 
-function retryMissed() {
-  return run(() => startRound(retryItems.value, roundTitles.retry))
+async function launchPool(spec) {
+  if (spec.kind === 'favorites') {
+    const lists = await loadCustomVocabLists()
+    if (!alive) return
+    favorites.value = lists.find(list => list.id === DICTATION_FAVORITES_ID)?.members || []
+  }
+  const pool = await loadPool(spec, { items: props.items, favorites: favorites.value })
+  const picked = pickBatch(pool.items)
+  launch({
+    itemIds: picked.itemIds, restIds: picked.restIds, listId: pool.listId, label: pool.label, pool: spec,
+    projection: new Map(pool.items.map(item => [item.id, item]))
+  })
 }
 
-function toggleFavorite() {
-  const itemId = feedbackItem.value?.id
+function startFromSetup({ spec, mode, batchSize }) {
+  return guardedRound(async () => {
+    await update({ mode, batchSize })
+    await launchPool(spec)
+  })
+}
+
+function nextBatch() {
+  const { pool, restIds, listId, poolLabel, modeOverride } = round.value
+  return guardedRound(() => {
+    const picked = pickBatch(restIds.map(itemOf).filter(Boolean))
+    launch({ itemIds: picked.itemIds, restIds: picked.restIds, listId, label: poolLabel, pool, modeOverride })
+  })
+}
+
+function retryWrong() {
+  const previous = round.value
+  const wrong = summarize(previous).wrong.map(entry => entry.itemId)
+  return guardedRound(() => launch({
+    itemIds: wrong.filter(id => !knownIds.value.has(id)), listId: previous.listId, label: t('vocabulary.retry-missed-words'),
+    pool: previous.pool, modeOverride: previous.modeOverride
+  }))
+}
+
+function startRequestedRound(request) {
+  if (busy.value) {
+    queuedRequest = request
+    return
+  }
+  return guardedRound(() => {
+    const selection = new Map(request.items?.map(item => [item.id, item]))
+    const itemIds = request.itemIds.filter(id => (selection.has(id) || byId.value.has(id))
+      && (request.includeKnown || !knownIds.value.has(id)))
+    emit('round-request-consumed', request)
+    launch({
+      itemIds, listId: request.listId ?? null, label: request.title,
+      pool: request.items ? { kind: 'scoped', listIds: [request.listId || 'all'] } : { kind: 'retry', listIds: [] },
+      modeOverride: request.mode || null, projection: selection
+    })
+  })
+}
+
+function discardRound() {
+  commit(round.value ? { ...round.value, queue: [], restIds: [], index: 0 } : null)
+}
+
+function leaveStage() {
+  setupOpen.value = true
+  wordListOpen.value = false
+}
+
+function onLoopTip() {
+  if (tipSeen.value) return
+  tipSeen.value = true
+  tip.value = true
+  void preferences.setDurable(TIP_SEEN_KEY, true).catch(() => {})
+}
+
+function rememberKnownConfirmed() {
+  knownConfirmed.value = true
+  void preferences.setDurable(KNOWN_CONFIRMED_KEY, true).catch(() => {})
+}
+
+async function setKnown(itemId, known) {
   if (!itemId) return
-  return run(async () => {
+  await guarded(async () => {
+    await setVocabDictationKnown([itemId], known)
+    const next = new Set(knownIds.value)
+    if (known) next.add(itemId)
+    else next.delete(itemId)
+    knownIds.value = next
+    if (known && round.value) commit(markKnown(round.value, itemId))
+    await refreshKnownAndMistakes()
+  })
+}
+
+function markCurrentKnown(itemId) {
+  if (!itemId || knownIds.value.has(itemId)) return
+  if (!knownConfirmed.value) {
+    if (!window.confirm(t('dictation.known-confirm'))) return
+    rememberKnownConfirmed()
+  }
+  return setKnown(itemId, true)
+}
+
+function toggleFavorite(itemId) {
+  if (!itemId) return
+  return guarded(async () => {
     const lists = await loadCustomVocabLists()
     if (!alive) return
     const members = lists.find(list => list.id === DICTATION_FAVORITES_ID)?.members || []
@@ -316,18 +342,20 @@ function toggleFavorite() {
   })
 }
 
+watch(() => props.requestedRound, (request) => {
+  if (request && ready.value) void startRequestedRound(request)
+})
+
 onMounted(initialize)
-onBeforeUnmount(() => { alive = false })
+onBeforeUnmount(() => {
+  alive = false
+  clearTimeout(retryTimer)
+  player.stop()
+})
 </script>
 
 <style scoped>
-.dictation-panel { display: grid; gap: var(--anth-space-4); width: min(100%, 52rem); margin-inline: auto; }
+.dictation-panel { position: relative; display: grid; gap: var(--anth-space-4); width: min(100%, 52rem); margin-inline: auto; }
 .dictation-panel :is(h2, h3, p) { margin: 0; }
-.dictation-panel__header, .dictation-panel__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-2); }
-.dictation-panel__header { justify-content: space-between; }
-.dictation-panel__form, .dictation-panel__feedback { display: grid; justify-items: start; gap: var(--anth-space-3); }
-.dictation-panel__form .field { width: min(100%, 28rem); }
-.dictation-panel__chapters { display: grid; gap: var(--anth-space-2); width: min(100%, 28rem); }
-.dictation-panel__lists { display: grid; gap: var(--anth-space-2); max-height: 14rem; overflow: auto; width: min(100%, 28rem); }
-.dictation-panel__term { font-size: var(--anth-text-xl); overflow-wrap: anywhere; }
+.dictation-panel__header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-2); }
 </style>

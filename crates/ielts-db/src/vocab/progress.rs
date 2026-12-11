@@ -578,11 +578,28 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
         if let Some(freq) = word.source_fields.get("freq").and_then(Value::as_f64) {
             text.insert("freq".into(), json!(freq.clamp(0.0, 1.0)));
         }
+        if let Some(level) = word.source_fields.get("importance").and_then(Value::as_u64).filter(|&level| level <= 3) {
+            text.insert("importance".into(), json!(level));
+        }
+        for flag in ["pronunciationRisk", "spellingRisk"] {
+            if let Some(value) = word.source_fields.get(flag).and_then(Value::as_bool) {
+                text.insert(flag.into(), json!(value));
+            }
+        }
+        for field in ["topic", "synonymGroup"] {
+            if let Some(value) = word.source_fields.get(field).and_then(Value::as_str)
+                .map(str::trim).filter(|value| !value.is_empty() && value.chars().count() <= 80)
+            {
+                text.insert(field.into(), json!(value));
+            }
+        }
         content.insert(item_id.clone(), Value::Object(text));
         store_review(tx, &item_id, id, &word_review(word)?)?;
         let metadata: Map<String, Value> = [
             "freq",
             "source",
+            "sourceAssetId",
+            "sourceAttemptId",
             "createdAt",
             "examId",
             "questionId",

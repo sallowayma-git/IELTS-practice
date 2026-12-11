@@ -849,6 +849,60 @@
           "markdownDescription": "Enables the cognitive_runtime_status command without any pre-configured scope."
         },
         {
+          "description": "Enables the companion_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-cancel",
+          "markdownDescription": "Enables the companion_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_profile_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-profile-get",
+          "markdownDescription": "Enables the companion_profile_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_profile_set_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-profile-set-name",
+          "markdownDescription": "Enables the companion_profile_set_name command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_send command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-send",
+          "markdownDescription": "Enables the companion_send command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_thread_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-thread-delete",
+          "markdownDescription": "Enables the companion_thread_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_thread_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-thread-get",
+          "markdownDescription": "Enables the companion_thread_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_thread_pin command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-thread-pin",
+          "markdownDescription": "Enables the companion_thread_pin command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_thread_rename command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-thread-rename",
+          "markdownDescription": "Enables the companion_thread_rename command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_threads_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-threads-list",
+          "markdownDescription": "Enables the companion_threads_list command without any pre-configured scope."
+        },
+        {
           "description": "Enables the create_backup command without any pre-configured scope.",
           "type": "string",
           "const": "allow-create-backup",
@@ -1977,16 +2031,52 @@
           "markdownDescription": "Enables the vocab_delete command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_dictation_dismiss_mistakes command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-dismiss-mistakes",
+          "markdownDescription": "Enables the vocab_dictation_dismiss_mistakes command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_dictation_known_ids command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-known-ids",
+          "markdownDescription": "Enables the vocab_dictation_known_ids command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_dictation_mistake_facets command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-mistake-facets",
+          "markdownDescription": "Enables the vocab_dictation_mistake_facets command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_dictation_mistakes command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-dictation-mistakes",
           "markdownDescription": "Enables the vocab_dictation_mistakes command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_dictation_set_known command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-set-known",
+          "markdownDescription": "Enables the vocab_dictation_set_known command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_dictation_stats command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-dictation-stats",
+          "markdownDescription": "Enables the vocab_dictation_stats command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_dictation_word_audio command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-dictation-word-audio",
           "markdownDescription": "Enables the vocab_dictation_word_audio command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_generate_story command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-generate-story",
+          "markdownDescription": "Enables the vocab_generate_story command without any pre-configured scope."
         },
         {
           "description": "Enables the vocab_initialize_core command without any pre-configured scope.",
@@ -2053,6 +2143,12 @@
           "type": "string",
           "const": "allow-vocab-upsert",
           "markdownDescription": "Enables the vocab_upsert command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_wordbook_answer_summary command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-wordbook-answer-summary",
+          "markdownDescription": "Enables the vocab_wordbook_answer_summary command without any pre-configured scope."
         },
         {
           "description": "Enables the weekly_report_current command without any pre-configured scope.",
@@ -2497,6 +2593,60 @@
           "type": "string",
           "const": "deny-cognitive-runtime-status",
           "markdownDescription": "Denies the cognitive_runtime_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-cancel",
+          "markdownDescription": "Denies the companion_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_profile_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-profile-get",
+          "markdownDescription": "Denies the companion_profile_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_profile_set_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-profile-set-name",
+          "markdownDescription": "Denies the companion_profile_set_name command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_send command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-send",
+          "markdownDescription": "Denies the companion_send command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_thread_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-thread-delete",
+          "markdownDescription": "Denies the companion_thread_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_thread_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-thread-get",
+          "markdownDescription": "Denies the companion_thread_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_thread_pin command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-thread-pin",
+          "markdownDescription": "Denies the companion_thread_pin command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_thread_rename command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-thread-rename",
+          "markdownDescription": "Denies the companion_thread_rename command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_threads_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-threads-list",
+          "markdownDescription": "Denies the companion_threads_list command without any pre-configured scope."
         },
         {
           "description": "Denies the create_backup command without any pre-configured scope.",
@@ -3627,16 +3777,52 @@
           "markdownDescription": "Denies the vocab_delete command without any pre-configured scope."
         },
         {
+          "description": "Denies the vocab_dictation_dismiss_mistakes command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-dismiss-mistakes",
+          "markdownDescription": "Denies the vocab_dictation_dismiss_mistakes command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_dictation_known_ids command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-known-ids",
+          "markdownDescription": "Denies the vocab_dictation_known_ids command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_dictation_mistake_facets command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-mistake-facets",
+          "markdownDescription": "Denies the vocab_dictation_mistake_facets command without any pre-configured scope."
+        },
+        {
           "description": "Denies the vocab_dictation_mistakes command without any pre-configured scope.",
           "type": "string",
           "const": "deny-vocab-dictation-mistakes",
           "markdownDescription": "Denies the vocab_dictation_mistakes command without any pre-configured scope."
         },
         {
+          "description": "Denies the vocab_dictation_set_known command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-set-known",
+          "markdownDescription": "Denies the vocab_dictation_set_known command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_dictation_stats command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-dictation-stats",
+          "markdownDescription": "Denies the vocab_dictation_stats command without any pre-configured scope."
+        },
+        {
           "description": "Denies the vocab_dictation_word_audio command without any pre-configured scope.",
           "type": "string",
           "const": "deny-vocab-dictation-word-audio",
           "markdownDescription": "Denies the vocab_dictation_word_audio command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_generate_story command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-generate-story",
+          "markdownDescription": "Denies the vocab_generate_story command without any pre-configured scope."
         },
         {
           "description": "Denies the vocab_initialize_core command without any pre-configured scope.",
@@ -3703,6 +3889,12 @@
           "type": "string",
           "const": "deny-vocab-upsert",
           "markdownDescription": "Denies the vocab_upsert command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_wordbook_answer_summary command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-wordbook-answer-summary",
+          "markdownDescription": "Denies the vocab_wordbook_answer_summary command without any pre-configured scope."
         },
         {
           "description": "Denies the weekly_report_current command without any pre-configured scope.",

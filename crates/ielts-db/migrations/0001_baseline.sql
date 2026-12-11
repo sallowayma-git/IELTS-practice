@@ -63,7 +63,9 @@ CREATE TABLE coach_threads (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 , kind TEXT NOT NULL DEFAULT 'chat', last_error_json TEXT, learner_profile_json TEXT
-  CHECK (learner_profile_json IS NULL OR json_valid(learner_profile_json)));
+  CHECK (learner_profile_json IS NULL OR json_valid(learner_profile_json)),
+  title TEXT, title_source TEXT CHECK(title_source IN ('auto','user')),
+  pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1)), last_message_at TEXT);
 
 CREATE TABLE coach_messages (
   id TEXT PRIMARY KEY NOT NULL,
@@ -963,7 +965,22 @@ CREATE TABLE vocabulary_answer_log (
   intra_cycles INTEGER NOT NULL DEFAULT 0,
   final INTEGER NOT NULL DEFAULT 0 CHECK (final IN (0, 1)),
   answer_mode TEXT NOT NULL DEFAULT 'review' CHECK (answer_mode IN ('review', 'dictation')),
+  -- dictation rows only; NULL for review rows.
+  practice_mode TEXT CHECK (practice_mode IS NULL OR practice_mode IN ('dictation', 'recall', 'listen_choice', 'word_choice')),
   FOREIGN KEY (item_id) REFERENCES vocabulary_items(id) ON DELETE CASCADE
+);
+
+-- Words the learner marked as known; they leave the dictation mistake book.
+CREATE TABLE vocabulary_dictation_known (
+  item_id TEXT PRIMARY KEY NOT NULL REFERENCES vocabulary_items(id) ON DELETE CASCADE,
+  marked_at TEXT NOT NULL
+);
+
+-- Deleted from the dictation mistake book: misses at or before dismissed_at no
+-- longer count; a later miss reopens the word.
+CREATE TABLE vocabulary_dictation_dismissals (
+  item_id TEXT PRIMARY KEY NOT NULL REFERENCES vocabulary_items(id) ON DELETE CASCADE,
+  dismissed_at TEXT NOT NULL
 );
 
 CREATE TABLE writing_feedback_entries (
@@ -1150,8 +1167,12 @@ CREATE INDEX idx_vocabulary_answer_log_item
   ON vocabulary_answer_log(item_id, list_id, answered_at);
 
 CREATE INDEX idx_vocabulary_dictation_mistakes
-  ON vocabulary_answer_log(item_id)
-  WHERE answer_mode = 'dictation' AND skipped = 0 AND spelling_misses = 1;
+  ON vocabulary_answer_log(item_id, answered_at)
+  WHERE answer_mode = 'dictation';
+
+CREATE INDEX idx_vocabulary_dictation_session
+  ON vocabulary_answer_log(item_id, session_id)
+  WHERE answer_mode = 'dictation';
 
 -- Mistake notes use the existing backup-compatible settings store.
 CREATE INDEX idx_mistake_entries_attempt
@@ -1594,4 +1615,179 @@ AFTER UPDATE OF task1_attempt_id, task2_attempt_id ON writing_simulations
 WHEN NEW.task1_attempt_id IS NULL AND NEW.task2_attempt_id IS NULL
 BEGIN
   DELETE FROM writing_simulations WHERE id = NEW.id;
+END;
+
+-- The recall index is a projection of canonical learner records.
+CREATE INDEX idx_coach_threads_companion_page
+  ON coach_threads(pinned DESC,last_message_at DESC,id DESC);
+CREATE INDEX idx_coach_threads_kind_page
+  ON coach_threads(kind,pinned DESC,last_message_at DESC,id DESC);
+CREATE VIRTUAL TABLE recall_fts USING fts5(
+  source UNINDEXED, ref_id UNINDEXED, thread_id UNINDEXED, occurred_at UNINDEXED,
+  title, body, tokenize='trigram'
+);
+CREATE VIEW recall_sources(source,ref_id,thread_id,occurred_at,title,body) AS
+  SELECT 'thread',t.id,NULL,t.last_message_at,coalesce(t.title,a.title_snapshot,p.title),
+    coalesce(t.title,a.title_snapshot,p.title) FROM coach_threads t
+  LEFT JOIN attempts a ON a.id=t.attempt_id
+  LEFT JOIN practice_assets p ON p.id=coalesce(a.asset_id,t.asset_id)
+  WHERE coalesce(t.title,a.title_snapshot,p.title) IS NOT NULL
+  UNION ALL
+  SELECT 'message',id,thread_id,created_at,'',coalesce(content,'') FROM coach_messages
+  WHERE status='completed' AND role IN ('user','assistant')
+  UNION ALL
+  SELECT 'memory',id,NULL,updated_at,normalized_label,coalesce(content,'') FROM memory_items
+  WHERE status='active' AND user_id='local'
+  UNION ALL
+  SELECT 'journal',id,NULL,updated_at,journal_date,coalesce(rendered_markdown,'') FROM daily_journals
+  WHERE user_id='local' AND rendered_markdown IS NOT NULL
+  UNION ALL
+  SELECT 'weekly',run_id,NULL,updated_at,'周记',coalesce(digest_json,'') FROM weekly_digests
+  WHERE 1
+  UNION ALL
+  SELECT 'writing',id,NULL,updated_at,'写作反馈',coalesce(body,'') FROM writing_feedback_entries
+  WHERE 1
+  UNION ALL
+  SELECT 'mistake',key,NULL,updated_at,'错题本',coalesce(coalesce(value_json->>'$.note','') || ' ' || coalesce((SELECT r.value_json->>'$' FROM settings r WHERE r.namespace='mistake_reasons' AND r.key=settings.value_json->>'$.reasonId'),''),'') FROM settings
+  WHERE namespace='mistake_entries';
+
+CREATE TRIGGER recall_thread_insert AFTER INSERT ON coach_threads
+BEGIN
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='thread' AND ref_id=new.id;
+END;
+
+CREATE TRIGGER recall_thread_update AFTER UPDATE OF title,last_message_at ON coach_threads
+BEGIN
+  DELETE FROM recall_fts WHERE source='thread' AND ref_id=old.id;
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='thread' AND ref_id=new.id;
+END;
+
+CREATE TRIGGER recall_thread_delete AFTER DELETE ON coach_threads
+BEGIN
+  DELETE FROM recall_fts WHERE source='thread' AND ref_id=old.id;
+END;
+
+CREATE TRIGGER recall_message_insert AFTER INSERT ON coach_messages
+BEGIN
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='message' AND ref_id=new.id;
+END;
+
+CREATE TRIGGER recall_message_update AFTER UPDATE OF status,role,content,created_at,thread_id ON coach_messages
+BEGIN
+  DELETE FROM recall_fts WHERE source='message' AND ref_id=old.id;
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='message' AND ref_id=new.id;
+END;
+
+CREATE TRIGGER recall_message_delete AFTER DELETE ON coach_messages
+BEGIN
+  DELETE FROM recall_fts WHERE source='message' AND ref_id=old.id;
+END;
+
+CREATE TRIGGER recall_memory_insert AFTER INSERT ON memory_items
+BEGIN
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='memory' AND ref_id=new.id;
+END;
+
+CREATE TRIGGER recall_memory_update AFTER UPDATE OF status,content,normalized_label,updated_at ON memory_items
+BEGIN
+  DELETE FROM recall_fts WHERE source='memory' AND ref_id=old.id;
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='memory' AND ref_id=new.id;
+END;
+
+CREATE TRIGGER recall_memory_delete AFTER DELETE ON memory_items
+BEGIN
+  DELETE FROM recall_fts WHERE source='memory' AND ref_id=old.id;
+END;
+
+CREATE TRIGGER recall_journal_insert AFTER INSERT ON daily_journals
+BEGIN
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='journal' AND ref_id=new.id;
+END;
+
+CREATE TRIGGER recall_journal_update AFTER UPDATE OF status,rendered_markdown,updated_at ON daily_journals
+BEGIN
+  DELETE FROM recall_fts WHERE source='journal' AND ref_id=old.id;
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='journal' AND ref_id=new.id;
+END;
+
+CREATE TRIGGER recall_journal_delete AFTER DELETE ON daily_journals
+BEGIN
+  DELETE FROM recall_fts WHERE source='journal' AND ref_id=old.id;
+END;
+
+CREATE TRIGGER recall_weekly_insert AFTER INSERT ON weekly_digests
+BEGIN
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='weekly' AND ref_id=new.run_id;
+END;
+
+CREATE TRIGGER recall_weekly_update AFTER UPDATE OF digest_json,updated_at ON weekly_digests
+BEGIN
+  DELETE FROM recall_fts WHERE source='weekly' AND ref_id=old.run_id;
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='weekly' AND ref_id=new.run_id;
+END;
+
+CREATE TRIGGER recall_weekly_delete AFTER DELETE ON weekly_digests
+BEGIN
+  DELETE FROM recall_fts WHERE source='weekly' AND ref_id=old.run_id;
+END;
+
+CREATE TRIGGER recall_writing_insert AFTER INSERT ON writing_feedback_entries
+BEGIN
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='writing' AND ref_id=new.id;
+END;
+
+CREATE TRIGGER recall_writing_update AFTER UPDATE OF body,updated_at ON writing_feedback_entries
+BEGIN
+  DELETE FROM recall_fts WHERE source='writing' AND ref_id=old.id;
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='writing' AND ref_id=new.id;
+END;
+
+CREATE TRIGGER recall_writing_delete AFTER DELETE ON writing_feedback_entries
+BEGIN
+  DELETE FROM recall_fts WHERE source='writing' AND ref_id=old.id;
+END;
+
+CREATE TRIGGER recall_mistake_insert AFTER INSERT ON settings WHEN new.namespace='mistake_entries'
+BEGIN
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='mistake' AND ref_id=new.key;
+END;
+
+CREATE TRIGGER recall_mistake_update AFTER UPDATE OF namespace,key,value_json,updated_at ON settings WHEN old.namespace='mistake_entries' OR new.namespace='mistake_entries'
+BEGIN
+  DELETE FROM recall_fts WHERE source='mistake' AND ref_id=old.key;
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='mistake' AND ref_id=new.key;
+END;
+
+CREATE TRIGGER recall_mistake_delete AFTER DELETE ON settings WHEN old.namespace='mistake_entries'
+BEGIN
+  DELETE FROM recall_fts WHERE source='mistake' AND ref_id=old.key;
+END;
+
+-- The timestamp is owned by the turn/message rows even for practice writers.
+CREATE TRIGGER coach_threads_last_message_insert AFTER INSERT ON coach_messages
+WHEN new.role IN ('user','assistant')
+BEGIN
+  UPDATE coach_threads
+  SET last_message_at=(SELECT created_at FROM coach_messages
+                       WHERE thread_id=new.thread_id AND role IN ('user','assistant')
+                       ORDER BY sequence DESC LIMIT 1)
+  WHERE id=new.thread_id;
+END;
+CREATE TRIGGER coach_threads_last_message_delete AFTER DELETE ON coach_messages
+WHEN old.role IN ('user','assistant')
+BEGIN
+  UPDATE coach_threads
+  SET last_message_at=(SELECT created_at FROM coach_messages
+                       WHERE thread_id=old.thread_id AND role IN ('user','assistant')
+                       ORDER BY sequence DESC LIMIT 1)
+  WHERE id=old.thread_id;
+END;
+
+CREATE TRIGGER recall_mistake_reason_update AFTER UPDATE OF value_json ON settings
+WHEN new.namespace='mistake_reasons'
+BEGIN
+  DELETE FROM recall_fts WHERE source='mistake' AND ref_id IN
+    (SELECT key FROM settings WHERE namespace='mistake_entries' AND value_json->>'$.reasonId'=new.key);
+  INSERT INTO recall_fts SELECT * FROM recall_sources WHERE source='mistake' AND ref_id IN
+    (SELECT key FROM settings WHERE namespace='mistake_entries' AND value_json->>'$.reasonId'=new.key);
 END;

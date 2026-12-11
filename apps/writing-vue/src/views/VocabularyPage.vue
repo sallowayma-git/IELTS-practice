@@ -66,7 +66,7 @@
               {{ adding ? t('vocabulary.preparing-new-words') : t('vocabulary.continue-with-new-words') }}
             </button>
             <label v-else-if="!studyItems.length" class="btn btn-primary">
-              <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv" :aria-label="t('vocabulary.import-vocabulary-file-2')" @change="importFromEmptyList">
+              <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv,.xlsx" :aria-label="t('vocabulary.import-vocabulary-file-2')" @change="importFromEmptyList">
               {{ t('vocabulary.import-vocabulary-file') }}
             </label>
           </section>
@@ -79,12 +79,36 @@
             </button>
           </div>
         </div>
-        <VocabularyDictationPanel
-          v-if="!loading && !error && !managing && learningMode === 'dictation'"
-          ref="dictationPanel" :items="libraryItems" :study-lists="studyLists"
-          :active-list-id="studyListId" :requested-list="dictationListRequest"
-          @favorites-changed="customLists = $event"
-        />
+        <section v-if="!loading && !error && !managing && learningMode === 'dictation'" class="vocabulary-dictation">
+          <div role="tablist" :aria-label="t('dictation.tabs-label')" class="vocabulary-dictation__tabs" @keydown="onTabKeydown">
+            <button v-for="[tab, label] in dictationTabs" :key="tab" :id="`vocabulary-dictation-tab-${tab}`"
+              :class="['btn', 'btn-secondary', 'vocabulary-dictation__tab', { 'is-active': dictationTab === tab }]" type="button" role="tab"
+              :aria-selected="dictationTab === tab" :aria-controls="`vocabulary-dictation-panel-${tab}`"
+              :tabindex="dictationTab === tab ? 0 : -1" @click="selectDictationTab(tab)">
+              {{ label }}<span v-if="tab === 'mistakes' && openMistakeCount > 0" class="vocabulary-dictation__badge">{{ openMistakeCount }}</span>
+            </button>
+          </div>
+          <div v-show="dictationTab === 'practice'" id="vocabulary-dictation-panel-practice" role="tabpanel"
+            aria-labelledby="vocabulary-dictation-tab-practice">
+            <VocabularyDictationPanel
+              ref="dictationPanel" :active="dictationTab === 'practice'" :items="libraryItems" :study-lists="studyLists"
+              :active-list-id="studyListId" :requested-list="dictationListRequest"
+              :requested-round="dictationRoundRequest"
+              @round-request-consumed="consumeDictationRequest"
+              @favorites-changed="customLists = $event"
+            />
+          </div>
+          <div v-if="dictationTab === 'mistakes'" id="vocabulary-dictation-panel-mistakes" role="tabpanel"
+            aria-labelledby="vocabulary-dictation-tab-mistakes">
+            <DictationMistakeBook :items="libraryItems" :study-lists="studyLists" :items-loaded="!loading"
+              @start-round="startMistakeRound" @favorites-changed="customLists = $event"
+              @go-practice="selectDictationTab('practice')" />
+          </div>
+          <div v-else-if="dictationTab === 'stats'" id="vocabulary-dictation-panel-stats" role="tabpanel"
+            aria-labelledby="vocabulary-dictation-tab-stats">
+            <DictationStatsPanel @open-mistakes="selectDictationTab('mistakes')" @start-review="startReviewFromStats" />
+          </div>
+        </section>
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
       </div>
     </section>
@@ -167,10 +191,14 @@ import { createVocabularyListSwitch } from '@/modules/vocabulary/vocabListSwitch
 import VocabularyManagementPanel from '@/modules/vocabulary/components/VocabularyManagementPanel.vue'
 import VocabularySessionPanel from '@/modules/vocabulary/components/VocabularySessionPanel.vue'
 import VocabularyDictationPanel from '@/modules/vocabulary/components/VocabularyDictationPanel.vue'
+import DictationMistakeBook from '@/modules/vocabulary/dictation-mistakes/DictationMistakeBook.vue'
+import DictationStatsPanel from '@/modules/vocabulary/dictation-stats/DictationStatsPanel.vue'
+import { listVocabDictationMistakes } from '@/api/vocab-dictation-repository.js'
 
 const dailyStudy = () => t('vocabulary.today-s-study')
 const ACTIVE_LIST_KEY = 'vocabulary-active-list'
 const PLAN_KEY = 'vocabulary-study-plan'
+const DICTATION_TAB_KEY = 'vocabulary-dictation-tab'
 const SESSION_KEY_PREFIX = 'vocabulary-session:'
 const preferences = useTauriPreferences()
 const route = useRoute()
@@ -181,6 +209,14 @@ const learningModes = computed(() => [['review', t('vocabulary.review')], ['dict
 const learningMode = ref('review')
 const dictationPanel = ref(null)
 const dictationListRequest = shallowRef(null)
+const dictationRoundRequest = shallowRef(null)
+const DICTATION_TABS = ['practice', 'mistakes', 'stats']
+const dictationTabs = computed(() => [
+  ['practice', t('dictation.tab-practice')], ['mistakes', t('dictation.tab-mistakes')], ['stats', t('dictation.tab-stats')]
+])
+const savedTab = preferences.get(DICTATION_TAB_KEY, 'practice')
+const dictationTab = ref(DICTATION_TABS.includes(savedTab) ? savedTab : 'practice')
+const openMistakeCount = ref(0)
 const modeChangeDisabled = computed(() => loading.value || adding.value
   || Boolean(sessionPanel.value?.hasPendingSaves || dictationPanel.value?.hasPendingSaves))
 const savedStudyPlan = ref(defaultPlan)
@@ -389,15 +425,65 @@ async function studySelection(_rows, _title, listId) {
   }
 }
 
+async function refreshMistakeCount() {
+  try {
+    const rows = await listVocabDictationMistakes()
+    if (alive) openMistakeCount.value = rows.length
+  } catch {
+    // The badge is a hint; the mistake book itself reports load failures.
+  }
+}
+
+function selectDictationTab(tab) {
+  if (!DICTATION_TABS.includes(tab) || dictationTab.value === tab) return
+  dictationTab.value = tab
+  preferences.set(DICTATION_TAB_KEY, tab)
+  void refreshMistakeCount()
+}
+
+function onTabKeydown(event) {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+  const edge = { Home: 0, End: DICTATION_TABS.length - 1 }[event.key]
+  if (!step && edge === undefined) return
+  event.preventDefault()
+  const at = DICTATION_TABS.indexOf(dictationTab.value)
+  const next = DICTATION_TABS[edge ?? (at + step + DICTATION_TABS.length) % DICTATION_TABS.length]
+  selectDictationTab(next)
+  void nextTick(() => document.getElementById(`vocabulary-dictation-tab-${next}`)?.focus())
+}
+
+function startMistakeRound({ itemIds, mode, title }) {
+  dictationRoundRequest.value = { itemIds, mode, title }
+  selectDictationTab('practice')
+}
+
+function consumeDictationRequest(request) {
+  if (dictationRoundRequest.value === request) dictationRoundRequest.value = null
+}
+
+async function startReviewFromStats() {
+  if (modeChangeDisabled.value) return
+  if (await selectStudyList('all', false)) changeLearningMode('review')
+}
+
 function changeLearningMode(mode) {
   if (modeChangeDisabled.value || learningMode.value === mode) return
   dictationListRequest.value = null
   learningMode.value = mode
+  if (mode === 'dictation') void refreshMistakeCount()
 }
 
 async function startDictationFromManagement(list) {
   if (!list?.id) return
-  dictationListRequest.value = list
+  if (list.words?.length) {
+    dictationListRequest.value = null
+    dictationRoundRequest.value = { items: list.words, itemIds: list.words.map(item => item.id),
+      listId: list.id === 'all' ? null : list.id, title: list.title, mode: 'dictation', includeKnown: list.includeKnown }
+  } else {
+    dictationRoundRequest.value = null
+    dictationListRequest.value = list
+  }
+  dictationTab.value = 'practice'
   learningMode.value = 'dictation'
   await returnToStudy()
 }
@@ -417,7 +503,7 @@ async function selectStudyList(listId, newOnly) {
     studyListId.value = selection.listId
     customLists.value = selection.lists
     actionError.value = ''
-    if (newOnly === undefined) {
+    if (newOnly === undefined || selection.snapshot?.pending?.length) {
       beginSession(selection, selection.snapshot)
     } else {
       writeSnapshot(null, selection.listId)
@@ -563,7 +649,7 @@ function finishStudy() {
   if (route.query.from === 'more') void router.push({ path: '/', query: { view: 'more' } })
 }
 
-onMounted(initialize)
+onMounted(() => { void initialize(); void refreshMistakeCount() })
 onBeforeUnmount(() => { alive = false; loadGeneration++ })
 </script>
 
@@ -583,6 +669,27 @@ onBeforeUnmount(() => { alive = false; loadGeneration++ })
 .vocabulary-study > :is(.vocabulary-state, p),
 .vocabulary-study__review > .vocabulary-state { width: min(100%, 52rem); margin-inline: auto; }
 .vocabulary-mode { display: flex; gap: var(--anth-space-2); }
+.vocabulary-dictation { display: grid; gap: var(--anth-space-5, 1.25rem); }
+.vocabulary-dictation__tabs { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); }
+.vocabulary-dictation__tab.is-active,
+.vocabulary-dictation__tab.is-active:hover {
+  border-color: var(--anth-accent);
+  background: var(--anth-accent);
+  color: #fff;
+}
+.vocabulary-dictation__badge {
+  display: inline-block;
+  min-width: 1.25rem;
+  margin-inline-start: var(--anth-space-2);
+  padding: 0 var(--anth-space-1);
+  border-radius: 999px;
+  background: var(--anth-rule);
+  color: var(--anth-ink);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  text-align: center;
+}
+.vocabulary-dictation__tab.is-active .vocabulary-dictation__badge { background: #fff; color: var(--anth-accent); }
 .vocabulary-state { display: grid; justify-items: center; text-align: center; gap: var(--anth-space-3); }
 .vocabulary-state :is(h2, p) { margin: 0; }
 .vocabulary-settings-menu { display: grid; gap: var(--anth-space-3); }

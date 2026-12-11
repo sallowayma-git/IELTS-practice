@@ -492,6 +492,8 @@ mod tests {
         assert_eq!(serde_json::to_value(&first).unwrap(), json!({"memoryId": first.memory_id}));
     }
 
+    include!("../../../developer/tests/rust/companion_memory_card_contract.rs");
+
     #[test]
     fn dismiss_records_only_the_decision_and_cannot_undo_a_confirmed_card() {
         let (_dir, db, answer) = fixture();

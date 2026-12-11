@@ -1,292 +1,456 @@
-"""Exercise local dictation and review recovery against deterministic IPC."""
+"""Exercise local dictation practice, answer recovery and review recovery against deterministic IPC."""
 import argparse
+import os
 
 from playwright.sync_api import expect, sync_playwright
+
+SCENARIOS = (
+    'typed-flow', 'lost-reply', 'choice-flow', 'mixed-retype', 'hidden-practice', 'hidden-walkman',
+    'known-from-mistake-book', 'favorites-from-mistake-book', 'loop-tip-pauses', 'replay-countdown', 'stats-global-review', 'chapter-pool', 'management-entry', 'scoped-retry', 'scope-removed', 'favorite-removed', 'book-practice', 'book-tools',
+)
+
+DICTATION_MOCK = '''
+    const scenario = new URLSearchParams(location.search).get('scenario');
+    const snapKey = 'vocabulary-dictation-session';
+    const modes = {'choice-flow':'listen_choice', 'mixed-retype':'smart', 'hidden-practice':'word_choice', 'hidden-walkman':'walkman', 'scoped-retry':'word_choice'};
+    const settings = {mode: modes[scenario] || 'dictation', shuffle: false,
+        batchSize: 0, autoSubmitWhenCorrect: false, repetitions: 1, feedbackSound: false,
+        completionSound: false, keySound: false, retypeOnWrong:scenario === 'mixed-retype',
+        keepAnswerUntilEnter:true, continuous:['hidden-practice','loop-tip-pauses','replay-countdown'].includes(scenario), intervalSeconds:2};
+    const store = new Map([
+        ['vocabulary-study-plan', {defaultMode:'dictation'}],
+        ['vocabulary-active-list', scenario === 'stats-global-review' ? 'list:test' : 'all'],
+        ['vocabulary-dictation-settings', settings],
+        ['vocabulary-dictation-loop-tip-seen', scenario !== 'loop-tip-pauses'],
+        ['vocabulary-custom-lists', [
+            {id:'list:test', title:'专用词表', members:['second']},
+            {id:'list:dictation-favorites', title:'听写收藏', members:[scenario === 'favorite-removed' ? 'second' : 'first']},
+        ]],
+    ]);
+    const word = (id, term, definition) => ({id, term, normalizedTerm:term, definition,
+        phonetic:'secret IPA', example:`I saw a ${term} today`, tags:['listening-spelling']});
+    const first = word('first', 'blueberry', 'n. 蓝莓');
+    const second = word('second', 'cedar', 'n. 雪松');
+    if (scenario === 'mixed-retype') second.tags = ['reading'];
+    if (scenario === 'stats-global-review') first.review = {dueAt:'2000-01-02T00:00:00Z', lastReviewedAt:'2000-01-01T00:00:00Z'};
+    const items = [first, second];
+    const content = new Map([['list:test', {second: {definition:'词表专属释义'}}]]);
+    if (scenario === 'book-tools') content.set('all', {
+        first: {topic:'场景词', synonymGroup:'training-fixture'},
+        second: {topic:'场景词', synonymGroup:'training-fixture'}
+    });
+    const favoritesRemoved = scenario === 'favorite-removed';
+    if (scenario === 'scope-removed' || favoritesRemoved) store.set(snapKey, {
+        version:2, sessionId:'saved-membership', poolLabel:'专用词表',
+        listId:favoritesRemoved ? 'list:dictation-favorites' : 'list:test',
+        pool:favoritesRemoved ? {kind:'favorites', listIds:[]} : {kind:'lists', listIds:['list:test']}, queue:[{itemId:'first', copy:0}, {itemId:'second', copy:0}],
+        index:0, restIds:['first'], outbox:[{requestId:'old-answer', itemId:'first',
+            sessionId:'saved-membership', listId:'list:test', practiceMode:'dictation',
+            answeredAt:'2000-01-02T12:00:00Z', spellingAnswer:'blueberry', skipped:false}]
+    });
+    const known = new Set();
+    const ok = data => ({ok:true, data});
+    window.dictationTest = {requests:[], speaks:[], ratings:[], snapshot:() => store.get(snapKey), preference:key => store.get(key)};
+    const fixture = window.dictationTest;
+    window.Audio = class {
+        play() { queueMicrotask(() => this.onerror && this.onerror()); return Promise.resolve(); }
+        pause() {}
+        load() {}
+    };
+    Object.defineProperty(window, 'speechSynthesis', {value:{
+        getVoices:() => [{lang:'en-US', localService:true}],
+        speak:utterance => {
+            fixture.speaks.push(utterance.text);
+            if (scenario === 'replay-countdown' && fixture.speaks.length === 1) return;
+            setTimeout(() => utterance.onend && utterance.onend(), 5);
+        },
+        cancel:() => {},
+    }});
+    window.SpeechSynthesisUtterance = function(text){ this.text = text; };
+    const invoke = async (command, args) => {
+        switch (command) {
+        case 'list_settings':
+            return ok([...(args.namespace === 'frontend-preferences' ? store
+                : args.namespace === 'vocabulary-list-content' ? content : new Map())].map(([key,value]) => ({key,value})));
+        case 'upsert_setting':
+            if (args.cmd.namespace === 'frontend-preferences') store.set(args.cmd.key, args.cmd.value);
+            if (args.cmd.namespace === 'vocabulary-list-content') content.set(args.cmd.key, args.cmd.value);
+            return ok(args.cmd);
+        case 'vocab_list': return ok(items.slice(args.offset, args.offset + args.limit));
+        case 'vocab_books': return [{id:'plot', title:'听写课本'}];
+        case 'vocab_book_units': return [{id:'a', title:'A 章'}, {id:'b', title:'B 章'}];
+        case 'vocab_book_words': return args.offset ? [] : args.unitId === 'a' ? [first] : [first, second];
+        case 'vocab_dictation_mistakes':
+            return ok([{itemId:'first', wrongCount:1}, {itemId:'second', wrongCount:2}]
+                .filter(row => !known.has(row.itemId)).map(row => ({...row, lastWrongAt:'2026-12-01T12:00:00Z'})));
+        case 'vocab_dictation_stats': return ok({due:[{date:'2000-01-02', count:1}]});
+        case 'vocab_dictation_known_ids': return ok([...known]);
+        case 'vocab_dictation_set_known':
+            for (const id of args.itemIds) args.known ? known.add(id) : known.delete(id);
+            return ok(null);
+        case 'vocab_record_dictation_answer': {
+            const cmd = args.cmd;
+            fixture.requests.push(cmd);
+            const target = items.find(item => item.id === cmd.itemId).term;
+            const result = ok({answerId:cmd.requestId, correct:cmd.skipped ? null : cmd.spellingAnswer === target});
+            if (scenario === 'lost-reply' && fixture.requests.length === 1)
+                return new Promise(resolve => { fixture.release = () => resolve(result); });
+            return result;
+        }
+        case 'vocab_record_answer':
+            fixture.ratings.push(args.cmd);
+            return ok({answerId:args.cmd.requestId, item:items.find(item => item.id === args.cmd.itemId)});
+        case 'vocab_wordbook_answer_summary':
+            return fixture.ratings.filter(row => row.listId === args.listId).map(row => ({
+                itemId:row.itemId, mode:'recognition', attempts:1, correct:Number(row.grade > 0)
+            }));
+        case 'vocab_generate_story':
+            fixture.storyTerms = args.terms;
+            return 'A blueberry grew next to a cedar.';
+        case 'vocab_list_reviews': case 'vocab_list_metadata': case 'vocab_initialize_core': return [];
+        default: return ok([]);
+        }
+    };
+    window.__TAURI_INTERNALS__ = {invoke};
+    window.__TAURI__ = {core:{invoke}};
+'''
+
+
+def type_answer(prompt, text):
+    prompt.get_by_role('textbox').fill(text)
+    prompt.get_by_role('textbox').press('Enter')
+
+
+def queue_ids(page):
+    """The snapshot is written after the round renders; wait for it."""
+    page.wait_for_function('dictationTest.snapshot()?.queue?.length > 0')
+    return page.evaluate("dictationTest.snapshot().queue.map(entry => entry.itemId)")
+
+
+def start_round(panel):
+    panel.get_by_role('button', name='开始听写').click()
+    expect(panel.locator('[data-dictation-prompt]')).to_be_visible()
+
+
+def check_typed_flow(page, panel, prompt):
+    start_round(panel)
+    html = prompt.inner_html()
+    assert not any(secret in html for secret in ('blueberry', 'secret IPA')), 'the prompt leaked the answer'
+    expect(prompt).to_contain_text('___')
+    expect(panel).to_contain_text('0 / 2')
+    type_answer(prompt, 'wrong')
+    expect(panel.locator('[data-dictation-feedback]')).to_contain_text('blueberry')
+    first = page.evaluate('dictationTest.requests[0]')
+    assert (first['itemId'], first['practiceMode'], first['spellingAnswer'], first['skipped']) == ('first', 'dictation', 'wrong', False)
+    type_answer(prompt, 'cedar')
+    expect(panel).to_contain_text('1 / 2')
+    type_answer(prompt, 'blueberry')
+    type_answer(prompt, 'blueberry')
+    summary = panel.locator('[data-dictation-summary]')
+    expect(summary).to_contain_text('50%')
+    assert page.evaluate('dictationTest.requests.length') == 4
+    summary.get_by_role('button', name='再练错词（1）').click()
+    expect(prompt).to_be_visible()
+    assert queue_ids(page) == ['first']
+
+
+def check_lost_reply(page, panel, prompt):
+    start_round(panel)
+    type_answer(prompt, 'blueberry')
+    page.wait_for_function('!!dictationTest.release')
+    expect(panel).to_contain_text('1 / 2')
+    assert page.evaluate('dictationTest.snapshot().outbox.length') == 1
+    page.evaluate('dictationTest.release()')
+    page.wait_for_function('dictationTest.snapshot().outbox.length === 0')
+    type_answer(prompt, 'cedar')
+    expect(panel.locator('[data-dictation-summary]')).to_be_visible()
+
+
+def check_choice_flow(page, panel, prompt):
+    start_round(panel)
+    expect(prompt.get_by_role('button', name='播放词音')).to_be_visible()
+    prompt.get_by_role('button', name='雪松').click()
+    request = page.evaluate('dictationTest.requests[0]')
+    assert (request['practiceMode'], request['spellingAnswer'], request['skipped']) == ('listen_choice', 'cedar', False)
+    expect(prompt.get_by_role('button', name='雪松')).to_be_visible()
+    expect(prompt.locator('.choice-body__option:not([disabled])').first).to_be_enabled(timeout=8000)
+    page.keyboard.press('5')
+    page.wait_for_function('dictationTest.requests.length === 2')
+    assert page.evaluate('dictationTest.requests[1].skipped') is True
+
+
+def check_mixed_retype(page, panel, prompt):
+    panel.get_by_label('听写词池').select_option('lists')
+    start_round(panel)
+    type_answer(prompt, 'wrong')
+    expect(prompt.get_by_role('textbox')).to_be_visible()
+    expect(prompt.locator('.type-body__term')).to_have_text('blueberry')
+    type_answer(prompt, 'blueberry')
+    expect(prompt.get_by_role('button', name='雪松')).to_be_visible()
+    prompt.get_by_role('button', name='雪松').click()
+    expect(prompt.get_by_role('button', name='雪松')).to_be_visible()
+    page.wait_for_function('dictationTest.requests.length >= 2')
+    assert page.evaluate('dictationTest.requests.map(row => row.practiceMode)') == ['dictation', 'word_choice']
+
+
+def check_hidden_practice(page, panel, prompt):
+    start_round(panel)
+    stats = page.get_by_role('tab', name='统计', exact=True)
+    stats.click()
+    expect(prompt).to_be_hidden()
+    page.keyboard.press('1')
+    # Wait past the configured countdown to catch both shortcut and timer submissions.
+    page.wait_for_timeout(2200)
+    assert page.evaluate('dictationTest.requests.length') == 0
+    page.get_by_role('tab', name='练习', exact=True).click()
+    expect(prompt.get_by_role('button', name='蓝莓')).to_be_visible()
+    for action in ('听写设置', '词表'):
+        panel.get_by_role('button', name=action, exact=True).click()
+        dialog = panel.get_by_role('dialog')
+        expect(dialog).to_be_visible()
+        page.wait_for_timeout(2200)
+        assert page.evaluate('dictationTest.requests.length') == 0
+        dialog.get_by_role('button', name='关闭', exact=True).click()
+    prompt.get_by_role('button', name='蓝莓').click()
+    page.wait_for_function('dictationTest.requests[0]?.itemId === "first"')
+
+
+def check_hidden_walkman(page, panel, prompt):
+    start_round(panel)
+    page.wait_for_function('dictationTest.speaks.length > 0')
+    page.get_by_role('tab', name='统计', exact=True).click()
+    expect(prompt).to_be_hidden()
+    speech_count = page.evaluate('dictationTest.speaks.length')
+    page.keyboard.press('ArrowDown')
+    # Give the original playback loop time to advance if it was left running.
+    page.wait_for_timeout(2200)
+    assert page.evaluate('dictationTest.speaks.length') == speech_count
+    assert page.evaluate('dictationTest.snapshot().walkIndex') == 0
+    page.get_by_role('tab', name='练习', exact=True).click()
+    expect(prompt).to_be_visible()
+    page.wait_for_function('(count) => dictationTest.speaks.length > count', arg=speech_count)
+    prompt.get_by_role('button', name='下一个', exact=True).click()
+    expect(prompt).to_contain_text('2 / 2')
+    page.wait_for_function("dictationTest.speaks.at(-1) === 'cedar'")
+    expect(prompt).to_contain_text('1 / 2', timeout=5000)
+    page.wait_for_function("dictationTest.speaks.at(-1) === 'blueberry'")
+
+
+def check_chapter_pool(page, panel, prompt):
+    panel.get_by_label('听写词池').select_option('lists')
+    panel.get_by_label('全部生词').uncheck()
+    panel.get_by_label('查看词书章节').select_option('plot')
+    panel.get_by_label('A 章').check()
+    panel.get_by_label('B 章').check()
+    start_round(panel)
+    expect(panel).to_contain_text('0 / 2')
+    assert queue_ids(page) == ['first', 'second']
+    for pool, minimum, expected in (('dictationMistakes', '2', ['second']), ('favorites', None, ['first'])):
+        panel.get_by_role('button', name='返回', exact=True).click()
+        panel.get_by_role('button', name='重新开始').click()
+        panel.get_by_label('听写词池').select_option(pool)
+        if minimum:
+            panel.get_by_label('至少写错').select_option(minimum)
+        start_round(panel)
+        assert queue_ids(page) == expected
+
+
+def check_management_entry(page, panel, prompt):
+    page.get_by_role('button', name='设置', exact=True).click()
+    page.get_by_role('button', name='学习设置').click()
+    page.get_by_label('打开生词本时进入').select_option('review')
+    page.get_by_role('button', name='保存学习计划').click()
+    expect(page.get_by_role('status').filter(has_text='下次打开生词本')).to_be_visible()
+    assert page.evaluate("dictationTest.preference('vocabulary-study-plan').defaultMode") == 'review'
+    expect(panel).to_be_visible()
+    page.get_by_role('button', name='返回设置', exact=True).click()
+    page.get_by_role('button', name='查看词表', exact=True).click()
+    page.get_by_label('选择词书').select_option('list:test')
+    page.get_by_role('button', name='听写当前词表').click()
+    expect(panel.get_by_label('听写词池')).to_have_value('lists')
+    expect(panel.get_by_label('专用词表')).to_be_checked()
+    start_round(panel)
+    assert queue_ids(page) == ['second']
+    expect(prompt).to_contain_text('词表专属释义')
+
+
+def check_scoped_retry(page, panel, prompt):
+    page.get_by_role('button', name='设置', exact=True).click()
+    page.get_by_role('button', name='查看词表', exact=True).click()
+    page.get_by_label('选择词书').select_option('list:test')
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_role('button', name='听写所选范围').click()
+    expect(prompt).to_contain_text('词表专属释义')
+    type_answer(prompt, 'wrong')
+    type_answer(prompt, 'cedar')
+    type_answer(prompt, 'cedar')
+    panel.get_by_role('button', name='再练错词（1）').click()
+    expect(prompt.get_by_role('textbox')).to_be_visible()
+    page.wait_for_function("dictationTest.snapshot()?.pool?.kind === 'scoped' && dictationTest.snapshot()?.index === 0")
+    page.get_by_role('button', name='复习', exact=True).click()
+    page.get_by_role('button', name='听写', exact=True).click()
+    panel.get_by_role('button', name='继续', exact=True).click()
+    expect(prompt.get_by_role('textbox')).to_be_visible()
+    expect(prompt).to_contain_text('词表专属释义')
+
+
+def check_scope_removed(page, panel, prompt, definition='词表专属释义'):
+    page.wait_for_function('dictationTest.snapshot()?.outbox.length === 0')
+    assert page.evaluate('dictationTest.requests.map(row => row.requestId)') == ['old-answer']
+    panel.get_by_role('button', name='继续', exact=True).click()
+    expect(prompt).to_contain_text(definition)
+    assert queue_ids(page) == ['second']
+    assert page.evaluate('dictationTest.snapshot().restIds') == []
+    type_answer(prompt, 'cedar')
+    summary = panel.locator('[data-dictation-summary]')
+    expect(summary).to_be_visible()
+    expect(summary.get_by_role('button', name='下一批')).to_have_count(0)
+
+
+def check_favorite_removed(page, panel, prompt):
+    check_scope_removed(page, panel, prompt, definition='雪松')
+
+
+def check_book_practice(page, panel, prompt):
+    page.get_by_role('button', name='设置', exact=True).click()
+    page.get_by_role('button', name='查看词表', exact=True).click()
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    first = page.locator('[data-vocab-row]').filter(has_text='blueberry')
+    first.get_by_label('blueberry 的重要度').select_option('3')
+    expect(first.get_by_label('blueberry 的重要度')).to_be_enabled()
+    first.get_by_role('button', name='拼写易错', exact=True).click()
+    expect(first.get_by_role('button', name='拼写易错', exact=True)).to_have_attribute('aria-pressed', 'true')
+    page.get_by_label('重要度', exact=True).select_option(label='3')
+    expect(page.locator('[data-vocab-row]')).to_have_count(1)
+    page.get_by_role('button', name='英译汉划卡').click()
+    cards = page.get_by_role('region', name='英译汉划卡')
+    expect(cards.get_by_text('blueberry', exact=True)).to_be_visible()
+    expect(cards.get_by_text('n. 蓝莓', exact=True)).to_have_count(0)
+    cards.get_by_role('button', name='显示释义').click()
+    expect(cards.get_by_text('n. 蓝莓', exact=True)).to_be_visible()
+    cards.get_by_role('button', name='不认识').click()
+    expect(cards).to_contain_text('本轮错词 1 个')
+    assert page.evaluate('dictationTest.ratings.map(r => [r.itemId, r.grade, r.final])') == [['first', 0, True]]
+    cards.get_by_role('button', name='关闭', exact=True).click()
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_role('button', name='词表错题本').click()
+    mistakes = page.get_by_role('region', name='词表错题本')
+    mistakes.get_by_role('combobox').select_option('recognition')
+    expect(mistakes).to_contain_text('错误 1 次')
+    expect(mistakes).to_contain_text('答对 0 / 1')
+    mistakes.get_by_role('button', name='关闭', exact=True).click()
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_role('button', name='听写所选范围').click()
+    expect(prompt).to_be_visible()
+    assert queue_ids(page) == ['first']
+    panel.get_by_role('button', name='节奏听写').click()
+    expect(panel.get_by_text('节奏得分 0')).to_be_visible()
+
+
+def check_book_tools(page, panel, prompt):
+    page.get_by_role('button', name='设置', exact=True).click()
+    page.get_by_role('button', name='查看词表', exact=True).click()
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_label('主题', exact=True).select_option(label='场景词')
+    page.get_by_role('button', name='单词地图').click()
+    expect(page.locator('.word-map')).to_contain_text('场景词')
+    page.get_by_role('button', name='同替配对').click()
+    match = page.get_by_role('region', name='同替配对')
+    match.get_by_role('button', name='blueberry').click()
+    match.get_by_role('button', name='cedar').click()
+    expect(match).to_contain_text('本组完成')
+    match.get_by_role('button', name='关闭', exact=True).click()
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_role('button', name='单词编故事').click()
+    story = page.get_by_role('region', name='单词编故事')
+    expect(story.get_by_role('list')).to_contain_text('blueberry')
+    story.get_by_role('button', name='生成故事').click()
+    expect(story).to_contain_text('A blueberry grew next to a cedar.')
+    assert sorted(page.evaluate('dictationTest.storyTerms')) == ['blueberry', 'cedar']
+
+
+def check_known_from_mistake_book(page, panel, prompt):
+    expect(panel.get_by_role('button', name='开始听写')).to_be_enabled()
+    page.locator('#vocabulary-dictation-tab-mistakes').click()
+    card = page.locator('.mcard[data-item-id="first"]')
+    card.get_by_role('checkbox').check()
+    page.get_by_role('button', name='标熟', exact=True).click()
+    page.get_by_role('dialog', name='标熟').get_by_role('button', name='确定', exact=True).click()
+    expect(card).to_have_count(0)
+    page.get_by_role('tab', name='练习', exact=True).click()
+    start_round(panel)
+    assert queue_ids(page) == ['second']
+
+
+def check_favorites_from_mistake_book(page, panel, prompt):
+    expect(panel.get_by_role('button', name='开始听写')).to_be_enabled()
+    page.locator('#vocabulary-dictation-tab-mistakes').click()
+    page.locator('.mcard[data-item-id="second"]').get_by_role('checkbox').check()
+    page.get_by_role('button', name='收藏', exact=True).click()
+    page.wait_for_function("""dictationTest.preference('vocabulary-custom-lists')
+        .find(list => list.id === 'list:dictation-favorites').members.includes('second')""")
+    page.get_by_role('tab', name='练习', exact=True).click()
+    panel.get_by_label('听写词池').select_option('favorites')
+    start_round(panel)
+    assert queue_ids(page) == ['first', 'second']
+
+
+def check_loop_tip_pauses(page, panel, prompt):
+    start_round(panel)
+    type_answer(prompt, 'wrong')
+    tip = panel.locator('.stage__tip')
+    expect(tip).to_be_visible()
+    page.wait_for_function('dictationTest.requests.length === 1')
+    page.wait_for_timeout(2400)
+    assert page.evaluate('dictationTest.requests.length') == 1
+    tip.get_by_role('button').click()
+    type_answer(prompt, 'cedar')
+    page.wait_for_function('dictationTest.requests.length === 2')
+    assert page.evaluate('dictationTest.requests[1].skipped') is False
+
+
+def check_replay_countdown(page, panel, prompt):
+    start_round(panel)
+    page.wait_for_function("dictationTest.speaks.length === 1")
+    prompt.get_by_role('button', name='播放词音').click()
+    page.wait_for_function("dictationTest.speaks.length >= 2")
+    page.wait_for_function("dictationTest.requests.length >= 1")
+    first = page.evaluate('dictationTest.requests[0]')
+    assert first['itemId'] == 'first' and first['skipped'] is True
+
+
+def check_stats_global_review(page, panel, prompt):
+    expect(panel.get_by_role('button', name='开始听写')).to_be_visible()
+    assert page.evaluate("dictationTest.preference('vocabulary-active-list')") == 'list:test'
+    page.get_by_role('tab', name='统计', exact=True).click()
+    page.get_by_role('button', name='去复习 (1词)', exact=True).click()
+    expect(page.locator('.vocab-session__term')).to_have_text('blueberry')
+    assert page.evaluate("dictationTest.preference('vocabulary-active-list')") == 'all'
+
+
+CHECKS = {
+    'stats-global-review': check_stats_global_review,
+    'replay-countdown': check_replay_countdown,
+    'favorites-from-mistake-book': check_favorites_from_mistake_book,
+    'loop-tip-pauses': check_loop_tip_pauses,
+    'known-from-mistake-book': check_known_from_mistake_book,
+    'typed-flow': check_typed_flow, 'lost-reply': check_lost_reply, 'choice-flow': check_choice_flow,
+    'mixed-retype': check_mixed_retype, 'hidden-practice': check_hidden_practice, 'hidden-walkman': check_hidden_walkman,
+    'chapter-pool': check_chapter_pool, 'management-entry': check_management_entry, 'scoped-retry': check_scoped_retry,
+    'scope-removed': check_scope_removed, 'favorite-removed': check_favorite_removed,
+    'book-practice': check_book_practice,
+    'book-tools': check_book_tools,
+}
 
 
 def verify(base_url):
     with sync_playwright() as playwright, playwright.chromium.launch() as browser:
-        for scenario in ('lost-reply', 'deleted-receipt', 'deleted-missing', 'invalid-spelling',
-                         'chapter-pool', 'management-entry', 'native-audio', 'native-audio-only'):
+        for scenario in SCENARIOS:
             page = browser.new_page(reduced_motion='reduce')
-            page.add_init_script('''
-                const scenario = new URLSearchParams(location.search).get('scenario');
-                const snapKey = 'vocabulary-dictation-session';
-                const store = new Map([
-                    ['vocabulary-study-plan', {defaultMode:'dictation'}],
-                    ['vocabulary-active-list', 'all'],
-                    ['vocabulary-custom-lists', [{id:'list:test', title:'专用词表', members:['second']}]],
-                ]);
-                const word = (id, term) => ({id,term,normalizedTerm:term,definition:'secret definition',
-                    phonetic:'secret IPA',example:'secret example',tags:['listening-spelling']});
-                const first = word('first', 'blueberry');
-                const second = word('second', 'cedar');
-                const deleted = scenario.startsWith('deleted-');
-                const invalid = scenario === 'invalid-spelling';
-                const nativeAudio = scenario.startsWith('native-audio');
-                const items = deleted ? [second] : [first, second];
-                const outcome = correct => ({ok:true,data:{answerId:'old-request',correct}});
-                const ok = data => ({ok:true,data});
-                if (deleted || invalid) store.set(snapKey, {version:1,sessionId:'old-session',title:'词池',
-                    remaining:['first','second'],counts:{correct:0,wrong:0,skipped:0},missed:[],
-                    feedback:null,pending:{itemId:'first',sessionId:'old-session',requestId:'old-request',
-                    spellingAnswer:invalid ? '汉'.repeat(171) : 'blueberry',skipped:false,answeredAt:'2026-12-01T00:00:00Z'}});
-                Math.random = () => 0.9999;
-                window.dictationTest = {requests:[], speaks:[], voices:[], localVoice:true, cancels:0, srs:[], snapshot:() => store.get(snapKey),
-                    preference:key => store.get(key)};
-                const fixture = window.dictationTest;
-                fixture.utterances = [];
-                fixture.audioEvents = [];
-                fixture.audioRequests = [];
-                fixture.enumerations = 0;
-                fixture.localVoice = !nativeAudio;
-                Object.defineProperty(window, 'speechSynthesis', {value:{
-                    getVoices:() => {
-                        fixture.enumerations++;
-                        return [{lang:'en-US',localService:false},
-                            ...(fixture.localVoice ? [{lang:'en-GB',localService:true}] : [])];
-                    },
-                    speak:utterance => {
-                        fixture.utterances.push(utterance);
-                        fixture.speaks.push(utterance.text);
-                        fixture.voices.push(utterance.voice?.lang);
-                    },
-                    cancel:() => fixture.cancels++,
-                }});
-                window.SpeechSynthesisUtterance = scenario === 'native-audio-only' ? undefined
-                    : function(text){ this.text = text; };
-                let audioSequence = 0;
-                window.AudioContext = class {
-                    id = ++audioSequence;
-                    state = 'suspended';
-                    destination = {};
-                    async resume() {
-                        this.state = 'running';
-                        fixture.audioEvents.push(['resume', this.id, navigator.userActivation.isActive]);
-                    }
-                    async decodeAudioData(wav) {
-                        fixture.audioEvents.push(['decode', this.id]);
-                        if (new TextDecoder().decode(wav) !== 'RIFF-fake-WAV') throw new Error('Expected a WAV');
-                        return {};
-                    }
-                    createBufferSource() {
-                        const id = this.id;
-                        return {
-                            start:() => fixture.audioEvents.push(['start',id]),
-                            stop:() => fixture.audioEvents.push(['stop',id]),
-                            connect:() => {},
-                            disconnect:() => fixture.audioEvents.push(['disconnect',id])
-                        };
-                    }
-                    async close() {
-                        this.state = 'closed';
-                        fixture.audioEvents.push(['close',this.id]);
-                    }
-                };
-                const invoke = async (command, args) => {
-                    switch (command) {
-                    case 'list_settings':
-                        return ok(args.namespace === 'frontend-preferences'
-                            ? [...store].map(([key,value]) => ({key,value})) : []);
-                    case 'upsert_setting':
-                        if (args.cmd.namespace === 'frontend-preferences') store.set(args.cmd.key, args.cmd.value);
-                        return ok(args.cmd);
-                    case 'vocab_list': return ok(items.slice(args.offset, args.offset + args.limit));
-                    case 'vocab_books':
-                        return [{id:'plot',title:'听写课本'}];
-                    case 'vocab_book_units':
-                        return [{id:'a',title:'A 章'},{id:'b',title:'B 章'}];
-                    case 'vocab_book_words':
-                        return args.offset ? [] : args.unitId === 'a' ? [first] : [first, second];
-                    case 'vocab_dictation_mistakes':
-                        return ok([{itemId:'first',wrongCount:1},{itemId:'second',wrongCount:2}]);
-                    case 'vocab_dictation_word_audio':
-                        if (!nativeAudio) return ok(null);
-                        fixture.audioRequests.push(args.term);
-                        if (fixture.audioRequests.length === 1)
-                            return new Promise(resolve => { fixture.releaseAudio = () => resolve(ok(btoa('RIFF-fake-WAV'))); });
-                        return ok(btoa('RIFF-fake-WAV'));
-                    case 'vocab_record_answer':
-                        fixture.srs.push(args.cmd);
-                        return ok(null);
-                    case 'vocab_record_dictation_answer': {
-                        const cmd = args.cmd;
-                        fixture.requests.push(cmd);
-                        if (scenario === 'deleted-receipt') return outcome(true);
-                        if (scenario === 'deleted-missing') return {ok:false,error:{code:'vocab.dictation_item_missing'}};
-                        if (invalid && cmd.requestId === 'old-request')
-                            return {ok:false,error:{code:'vocab.dictation_invalid_spelling'}};
-                        const result = ok({answerId:cmd.requestId,correct:cmd.skipped ? null : cmd.spellingAnswer === 'blueberry'});
-                        if (scenario === 'lost-reply' && fixture.requests.length === 1)
-                            return new Promise(resolve => { fixture.release = () => resolve(result); });
-                        return result;
-                    }
-                    case 'vocab_list_reviews': case 'vocab_list_metadata': case 'vocab_initialize_core': return [];
-                    default: return ok([]);
-                    }
-                };
-                window.__TAURI_INTERNALS__ = {invoke};
-                window.__TAURI__ = {core:{invoke}};
-            ''')
+            page.add_init_script(DICTATION_MOCK)
             page.goto(f'{base_url.rstrip("/")}/?scenario={scenario}#/vocabulary')
             panel = page.locator('[data-vocab-dictation]')
-            prompt = panel.locator('[data-dictation-prompt]')
-            feedback = panel.locator('[data-dictation-feedback]')
-            if scenario.startswith('deleted-'):
-                expect(prompt).to_be_visible()
-                assert page.evaluate('dictationTest.requests[0].requestId') == 'old-request'
-                expect(panel).to_contain_text('1 / 2' if scenario == 'deleted-receipt' else '0 / 1')
-                expect(panel).not_to_contain_text('blueberry')
-                assert page.evaluate('dictationTest.snapshot().pending') is None
-                page.close()
-                print(f'{scenario}: passed')
-                continue
-
-            if scenario == 'invalid-spelling':
-                expect(prompt).to_be_visible()
-                expect(prompt.get_by_role('textbox')).to_have_value('汉' * 171)
-                assert page.evaluate('dictationTest.snapshot().pending') is None
-                assert page.evaluate('dictationTest.snapshot().remaining') == ['first','second']
-                prompt.get_by_role('button', name='提交拼写').click()
-                expect(panel.get_by_role('alert')).to_contain_text('拼写太长')
-                assert page.evaluate('dictationTest.requests.length') == 1
-                assert page.evaluate('dictationTest.snapshot().pending') is None
-                prompt.get_by_role('textbox').fill('blueberry')
-                prompt.get_by_role('button', name='提交拼写').click()
-                expect(feedback).to_contain_text('拼写正确')
-                assert page.evaluate('dictationTest.requests.length') == 2
-                page.close()
-                print(f'{scenario}: passed')
-                continue
-
-            if scenario == 'management-entry':
-                page.get_by_role('button', name='设置', exact=True).click()
-                page.get_by_role('button', name='学习设置').click()
-                page.get_by_label('打开生词本时进入').select_option('review')
-                page.get_by_role('button', name='保存学习计划').click()
-                expect(page.get_by_role('status').filter(has_text='下次打开生词本')).to_be_visible()
-                assert page.evaluate("dictationTest.preference('vocabulary-study-plan').defaultMode") == 'review'
-                expect(panel).to_be_visible()
-                page.get_by_role('button', name='返回设置', exact=True).click()
-                page.get_by_role('button', name='查看词表', exact=True).click()
-                page.get_by_role('button', name='听写收藏 blueberry').click()
-                expect(page.get_by_role('button', name='听写收藏 blueberry')).to_have_attribute('aria-pressed', 'true')
-                page.get_by_label('选择词书').select_option('list:test')
-                page.get_by_role('button', name='听写当前词表').click()
-                expect(panel.get_by_label('听写词池')).to_have_value('lists')
-                expect(panel.get_by_label('专用词表')).to_be_checked()
-                panel.get_by_role('button', name='开始听写').click()
-                expect(prompt).to_be_visible()
-                assert page.evaluate('dictationTest.snapshot().remaining') == ['second']
-                page.close()
-                print(f'{scenario}: passed')
-                continue
-
-            if scenario == 'chapter-pool':
-                review = page.locator('.vocab-session')
-                page.get_by_role('button', name='复习', exact=True).click()
-                expect(review).to_be_visible()
-                review.get_by_role('button', name='朗读 blueberry').click()
-                cancels_before_dictation = page.evaluate('dictationTest.cancels')
-                page.get_by_role('button', name='听写', exact=True).click()
-                expect(review).to_have_count(0)
-                assert page.evaluate('dictationTest.cancels') == cancels_before_dictation + 1
-                panel.get_by_label('听写词池').select_option('lists')
-                panel.get_by_label('全部生词').uncheck()
-                panel.get_by_label('查看词书章节').select_option('plot')
-                panel.get_by_label('A 章').check()
-                panel.get_by_label('B 章').check()
-            panel.get_by_role('button', name='开始听写').click()
-            expect(prompt).to_be_visible()
-            expect(panel).to_contain_text('0 / 2')
-            assert page.evaluate('dictationTest.snapshot().remaining') == ['first','second']
-            assert not any(secret in prompt.inner_html() for secret in ('blueberry', 'secret example', 'secret IPA'))
-            if scenario.startswith('native-audio'):
-                assert page.evaluate('dictationTest.enumerations') == (0 if scenario == 'native-audio-only' else 1)
-                if scenario == 'native-audio':
-                    page.evaluate('dictationTest.localVoice = true')
-                    prompt.get_by_role('button', name='播放词音').click()
-                    page.evaluate("dictationTest.utterances.at(-1).onerror({error:'audio-hardware'})")
-                    expect(prompt.get_by_role('status')).to_contain_text('系统英语语音暂不可用')
-                    prompt.get_by_role('button', name='播放词音').click()
-                    page.evaluate('dictationTest.localVoice = false')
-                prompt.get_by_role('button', name='播放词音').click()
-                page.wait_for_function('!!dictationTest.releaseAudio')
-                assert page.evaluate('dictationTest.audioEvents[0]') == ['resume', 1, True]
-                if scenario == 'native-audio':
-                    page.evaluate('dictationTest.releaseAudio()')
-                    page.wait_for_function("dictationTest.audioEvents.some(([what,id]) => what === 'start' && id === 1)")
-                    page.evaluate("dictationTest.utterances.at(-1).onerror({error:'audio-hardware'})")
-                    expect(prompt.get_by_role('status')).to_have_count(0)
-                prompt.get_by_role('button', name='跳过').click()
-                feedback.get_by_role('button', name='下一词').click()
-                expect(prompt).to_be_visible()
-                prompt.get_by_role('button', name='播放词音').click()
-                page.wait_for_function("dictationTest.audioEvents.some(([what,id]) => what === 'start' && id === 2)")
-                if scenario == 'native-audio-only':
-                    page.evaluate('dictationTest.releaseAudio()')
-                assert page.evaluate('dictationTest.audioRequests') == ['blueberry', 'cedar']
-                starts = [2] if scenario == 'native-audio-only' else [1, 2]
-                assert page.evaluate("dictationTest.audioEvents.filter(([what])=>what === 'start')") == [['start', id] for id in starts]
-                assert page.evaluate("dictationTest.audioEvents.some(([what,id])=>what === 'close' && id === 1)")
-                assert page.evaluate('dictationTest.speaks') == ([] if scenario == 'native-audio-only' else ['blueberry'] * 2)
-                page.get_by_role('button', name='复习', exact=True).click()
-                expect(prompt).to_have_count(0)
-                assert page.evaluate("dictationTest.audioEvents.filter(([what,id])=>id === 2 && ['stop','disconnect','close'].includes(what))") == [
-                    ['stop', 2], ['disconnect', 2], ['close', 2]]
-                page.close()
-                print(f'{scenario}: passed')
-                continue
-            page.evaluate('dictationTest.localVoice = false')
-            prior_spoken = page.evaluate('dictationTest.speaks.length')
-            prompt.get_by_role('button', name='播放词音').click()
-            expect(prompt.get_by_role('status')).to_contain_text('本地英语语音暂不可用')
-            assert page.evaluate('dictationTest.speaks.length') == prior_spoken
-            page.evaluate('dictationTest.localVoice = true')
-            prompt.get_by_role('button', name='播放词音').click()
-            assert page.evaluate('dictationTest.speaks.at(-1)') == 'blueberry'
-            assert page.evaluate('dictationTest.voices.at(-1)') == 'en-GB'
-            prompt.get_by_role('textbox').fill('wrong')
-            prompt.get_by_role('button', name='提交拼写').click()
-            if scenario == 'lost-reply':
-                page.wait_for_function('!!dictationTest.release')
-                page.get_by_role('link', name='历史', exact=True).click()
-                expect(panel).to_have_count(0)
-                page.get_by_role('link', name='生词', exact=True).click()
-            expect(feedback).to_contain_text('blueberry')
-            expect(feedback).to_contain_text('secret IPA')
-            expect(feedback).to_contain_text('secret example')
-            feedback.get_by_role('button', name='收藏词').click()
-            expect(feedback.get_by_role('button', name='已收藏')).to_have_attribute('aria-pressed', 'true')
-            feedback.get_by_role('button', name='下一词').click()
-            expect(prompt).to_be_visible()
-            prompt.get_by_role('button', name='播放词音').click()
-            if scenario == 'lost-reply':
-                counters = page.evaluate('[dictationTest.speaks.at(-1), dictationTest.cancels]')
-                assert counters[0] == 'cedar'
-                page.evaluate('dictationTest.release()')
-                page.wait_for_function('dictationTest.requests.length === 2')
-                assert page.evaluate('dictationTest.requests[0].requestId === dictationTest.requests[1].requestId')
-                assert page.evaluate('dictationTest.snapshot().feedback') is None
-                assert page.evaluate('dictationTest.cancels') == counters[1]
-            prompt.get_by_role('button', name='跳过').click()
-            feedback.get_by_role('button', name='查看本轮结果').click()
-            expect(panel.locator('[data-dictation-summary]')).to_contain_text('答对 0 · 错误 1 · 跳过 1')
-            panel.get_by_role('button', name='重试本轮错词（1）').click()
-            expect(prompt).to_be_visible()
-            assert page.evaluate('dictationTest.snapshot().remaining') == ['first']
-            assert page.evaluate('dictationTest.srs.length') == 0
-            panel.get_by_role('button', name='换词池').click()
-            panel.get_by_label('听写词池').select_option('dictationMistakes')
-            panel.get_by_label('至少写错').select_option('2')
-            panel.get_by_role('button', name='开始听写').click()
-            expect(prompt).to_be_visible()
-            assert page.evaluate('dictationTest.snapshot().remaining') == ['second']
-            panel.get_by_role('button', name='换词池').click()
-            panel.get_by_label('听写词池').select_option('favorites')
-            panel.get_by_role('button', name='开始听写').click()
-            expect(prompt).to_be_visible()
-            assert page.evaluate('dictationTest.snapshot().remaining') == ['first']
+            CHECKS[scenario](page, panel, panel.locator('[data-dictation-prompt]'))
             page.close()
             print(f'{scenario}: passed')
         for scenario in ('list-switch', 'terminal-replay'):
@@ -416,5 +580,8 @@ def verify_review_resume(browser, base_url, scenario):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('base_url')
-    verify(parser.parse_args().base_url)
+    parser.add_argument('base_url', nargs='?', default=os.environ.get('VOCABULARY_DICTATION_BASE_URL'))
+    args = parser.parse_args()
+    if not args.base_url:
+        parser.error('provide a base URL or set VOCABULARY_DICTATION_BASE_URL')
+    verify(args.base_url)

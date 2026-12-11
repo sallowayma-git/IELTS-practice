@@ -21,6 +21,7 @@ pub const WRITING_LEXICAL: &str = "writing.lexical";
 pub const COACH_READING: &str = "coach.reading";
 pub const COACH_LISTENING: &str = "coach.listening";
 pub const COACH_WRITING: &str = "coach.writing";
+pub const COACH_COMPANION: &str = "coach.companion";
 pub const AGENT_READING_REVIEW: &str = "agent.reading_review";
 pub const AGENT_WORKSPACE: &str = "agent.workspace";
 
@@ -73,6 +74,7 @@ pub const PROMPT_POINTS: &[PromptPoint] = &[
     point(COACH_READING, "coach"),
     point(COACH_LISTENING, "coach"),
     point(COACH_WRITING, "coach"),
+    point(COACH_COMPANION, "coach"),
     point(AGENT_READING_REVIEW, "agent"),
     point(AGENT_WORKSPACE, "agent"),
 ];

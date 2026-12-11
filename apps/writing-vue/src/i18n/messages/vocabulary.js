@@ -1,4 +1,92 @@
 export const vocabularyMessages = {
+  'vocabulary.book-practice': ['词库练习与筛选', 'Word list practice and filters'],
+  'vocabulary.importance': ['重要度', 'Importance'],
+  'vocabulary.all-importance': ['全部重要度', 'All importance levels'],
+  'vocabulary.term-importance': ['{term} 的重要度', 'Importance of {term}'],
+  'vocabulary.risk-filter': ['易错筛选', 'Mistake filters'],
+  'vocabulary.all-risk': ['全部易错状态', 'All mistake flags'],
+  'vocabulary.pronunciation-risk': ['发音易错', 'Tricky pronunciation'],
+  'vocabulary.spelling-risk': ['拼写易错', 'Tricky spelling'],
+  'vocabulary.only-dictation-mistakes': ['听写错词', 'Dictation mistakes'],
+  'vocabulary.minimum-mistakes': ['最少听写错次', 'Minimum dictation mistakes'],
+  'vocabulary.book-sort': ['词条排序', 'Word order'],
+  'vocabulary.default-order': ['默认顺序', 'Default order'],
+  'vocabulary.alphabetical': ['按字母', 'Alphabetical'],
+  'vocabulary.order-by-dictation-mistakes': ['按听写错次', 'Order by dictation mistakes'],
+  'vocabulary.practice-scope': ['练习范围', 'Practice range'],
+  'vocabulary.filtered-words': ['全部筛选结果', 'All matching words'],
+  'vocabulary.from-current-page': ['从当前页开始', 'From the current page'],
+  'vocabulary.current-page': ['仅当前页', 'Current page only'],
+  'vocabulary.picked-words': ['已选词条（{count}）', 'Picked words ({count})'],
+  'vocabulary.shuffle-words': ['打乱顺序', 'Shuffle words'],
+  'vocabulary.browse-cards': ['卡片浏览', 'Browse cards'],
+  'vocabulary.recognition-cards': ['英译汉划卡', 'Recognition cards'],
+  'vocabulary.copy-spelling': ['看词跟写', 'Copy the word'],
+  'vocabulary.type-displayed-word': ['跟写上方词条', 'Type the displayed word'],
+  'vocabulary.copy-spelling-retry': ['请按上方词条再写一遍。', 'Try typing the displayed word again.'],
+  'vocabulary.dictate-selection': ['听写所选范围', 'Dictate this range'],
+  'vocabulary.word-map': ['单词地图', 'Word map'],
+  'vocabulary.pick-words': ['批量选词', 'Pick multiple words'],
+  'vocabulary.pick-term': ['选择 {term}', 'Pick {term}'],
+  'vocabulary.copy-picked': ['转入 {count} 条', 'Copy {count} words'],
+  'vocabulary.clear-picked': ['取消全选', 'Clear selection'],
+  'vocabulary.copied-count': ['已新增 {count} 条词条。', 'Added {count} words.'],
+  'vocabulary.jump-to-page': ['跳转页码', 'Jump to page'],
+  'vocabulary.uncategorized': ['未分类', 'Uncategorized'],
+  'vocabulary.read-term': ['朗读单词', 'Play pronunciation'],
+  'vocabulary.autoplay-cards': ['自动播放', 'Autoplay'],
+  'vocabulary.pause-cards': ['暂停播放', 'Pause'],
+  'vocabulary.read-translation': ['朗读释义', 'Read the meaning'],
+  'vocabulary.spell-letters': ['拼读字母', 'Spell the letters'],
+  'vocabulary.show-card-meaning': ['显示释义', 'Show meaning'],
+  'vocabulary.card-forgot': ['不认识 ←', 'Forgot ←'],
+  'vocabulary.card-recognized': ['认识 →', 'Recognized →'],
+  'vocabulary.card-round-complete': ['已完成 {count} 张卡片。', 'Completed {count} cards.'],
+  'vocabulary.card-miss-count': ['本轮错词 {count} 个', '{count} missed this round'],
+  'vocabulary.export-card-misses': ['导出划卡错词', 'Export missed cards'],
+  'vocabulary.word-story': ['单词编故事', 'Vocabulary story'],
+  'vocabulary.word-story-terms': ['使用练习范围中的最多 20 条词汇。生成时会把这些词汇发送到你配置的 AI 服务。', 'Use up to 20 terms from the practice range. Generate sends these terms to your configured AI provider.'],
+  'vocabulary.generate-story': ['生成故事', 'Generate story'],
+  'vocabulary.writing-story': ['正在写故事…', 'Writing the story…'],
+  'vocabulary.export-story': ['导出故事', 'Export story'],
+  'vocabulary.could-not-generate-story': ['无法生成故事，请检查 AI 服务设置。', 'Could not generate the story. Check the AI provider settings.'],
+  'vocabulary.story-too-few-words': ['至少需要两个词条，每条最多 120 个字符。', 'Select at least two terms, up to 120 characters each.'],
+  'vocabulary.synonym-match': ['同替配对', 'Synonym match'],
+  'vocabulary.synonym-wave': ['第 {page} / {total} 组 · 错配 {mistakes} 次', 'Group {page} of {total} · {mistakes} mismatches'],
+  'vocabulary.synonym-review-wave': ['本组完成，回顾同义表达。', 'Group complete. Review the matching expressions.'],
+  'vocabulary.synonym-try-again': ['这两条不匹配，请再试。', 'These expressions do not match. Try again.'],
+  'vocabulary.export-synonym-misses': ['导出配对错词', 'Export mismatched words'],
+  'vocabulary.rhythm-dictation': ['节奏听写', 'Rhythm dictation'],
+  'vocabulary.dictation-points': ['节奏得分 {score}', 'Rhythm score {score}'],
+  'vocabulary.pronunciation-practice': ['发音跟读', 'Pronunciation practice'],
+  'vocabulary.start-recording': ['开始录音', 'Start recording'],
+  'vocabulary.stop-recording': ['结束录音', 'Stop recording'],
+  'vocabulary.recording-playback': ['播放我的录音', 'Play my recording'],
+  'vocabulary.compare-pronunciation': ['先听示范，再录音回放对照。录音仅在当前练习中保存在本机。', 'Listen to the example, then record and compare. Recordings stay on this device during the current exercise.'],
+  'vocabulary.recording-unavailable': ['当前运行环境不支持录音。', 'Recording is unavailable in this environment.'],
+  'vocabulary.recording-failed': ['无法录音，请检查麦克风权限。', 'Could not record. Check the microphone permission.'],
+  'vocabulary.paste-wordlist': ['粘贴词条', 'Paste a word list'],
+  'vocabulary.paste-wordlist-help': ['每行一条，英文与可选释义用 Tab 分隔。', 'One word per line. Use Tab before an optional definition.'],
+  'vocabulary.preview-pasted-words': ['预览导入', 'Preview import'],
+  'vocabulary.wordbook-mistakes': ['词表错题本', 'Word list mistake book'],
+  'vocabulary.export-wordbook-mistakes': ['导出错词', 'Export missed words'],
+  'vocabulary.wordbook-accuracy': ['答对 {correct} / {attempts}', '{correct} correct out of {attempts} attempts'],
+  'vocabulary.wordbook-word-results': ['错误 {wrong} 次 · 正确率 {rate}', '{wrong} wrong · {rate} accuracy'],
+  'vocabulary.no-wordbook-mistakes': ['没有符合条件的答题记录。', 'No matching answers.'],
+  'vocabulary.review-mistakes-with-cards': ['用划卡复练', 'Retry with recognition cards'],
+  'vocabulary.word-topic': ['主题', 'Topic'],
+  'vocabulary.all-topics': ['所有主题', 'All topics'],
+  'vocabulary.synonym-group': ['同替组', 'Synonym group'],
+  'vocabulary.synonym-group-hint': ['为意思相同的词条填写同一个组名，至少两条词才能配对。', 'Give equivalent expressions the same group name. A group needs at least two words to match.'],
+  'vocabulary.grade-by-frequency': ['按核心词频补充分级', 'Grade by core vocabulary frequency'],
+  'vocabulary.graded-by-frequency': ['已为 {count} 条待分级词汇设置重要度。', 'Graded {count} previously ungraded words.'],
+  'vocabulary.find-core-passage-words': ['找出本篇核心词', 'Find core words in this passage'],
+  'vocabulary.save-core-passage-words': ['保存选中的 {count} 条', 'Save {count} selected words'],
+  'vocabulary.no-core-passage-words': ['未找到尚未保存的核心词。', 'No unsaved core words found.'],
+  'vocabulary.core-passage-words-saved': ['已保存 {count} 条原文词汇。', 'Saved {count} words from the passage.'],
+  'vocabulary.could-not-find-core-passage-words': ['无法匹配原文核心词。', 'Could not find core words in the passage.'],
+  'vocabulary.could-not-save-passage-words': ['无法保存原文词汇，请重试。', 'Could not save the passage vocabulary. Try again.'],
+  'vocabulary.transcript-vocabulary': ['听力原文词汇', 'Transcript vocabulary'],
   "vocabulary.core-ielts-vocabulary": [
     "IELTS 核心词库",
     "Core IELTS vocabulary"
@@ -331,10 +419,6 @@ export const vocabularyMessages = {
     "本地听写",
     "Local dictation"
   ],
-  "vocabulary.change-word-pool": [
-    "换词池",
-    "Change word pool"
-  ],
   "vocabulary.loading-dictation-progress": [
     "正在读取听写进度…",
     "Loading dictation progress…"
@@ -379,29 +463,9 @@ export const vocabularyMessages = {
     "开始听写",
     "Start dictation"
   ],
-  "vocabulary.resume-last-round": [
-    "继续上轮",
-    "Resume last round"
-  ],
-  "vocabulary.saving-answer": [
-    "正在保存作答…",
-    "Saving answer…"
-  ],
-  "vocabulary.this-answer-is-waiting-to-be-saved": [
-    "这次作答等待保存。",
-    "This answer is waiting to be saved."
-  ],
   "vocabulary.retry-save": [
     "重试保存",
     "Retry save"
-  ],
-  "vocabulary.saved": [
-    "已收藏",
-    "Saved"
-  ],
-  "vocabulary.save-word": [
-    "收藏词",
-    "Save word"
   ],
   "vocabulary.your-spelling": [
     "你的拼写：",
@@ -410,42 +474,6 @@ export const vocabularyMessages = {
   "vocabulary.next-word": [
     "下一词",
     "Next word"
-  ],
-  "vocabulary.round-results": [
-    "查看本轮结果",
-    "Round results"
-  ],
-  "vocabulary.type-the-word-you-heard": [
-    "输入听到的单词",
-    "Type the word you heard"
-  ],
-  "vocabulary.submit-spelling": [
-    "提交拼写",
-    "Submit spelling"
-  ],
-  "vocabulary.skip": [
-    "跳过",
-    "Skip"
-  ],
-  "vocabulary.round-complete": [
-    "本轮已完成",
-    "Round complete"
-  ],
-  "vocabulary.correct": [
-    "答对",
-    "Correct"
-  ],
-  "vocabulary.incorrect": [
-    "· 错误",
-    "· Incorrect"
-  ],
-  "vocabulary.skipped": [
-    "· 跳过",
-    "· Skipped"
-  ],
-  "vocabulary.retry-this-round-s-missed-words": [
-    "重试本轮错词（",
-    "Retry this round's missed words ("
   ],
   "vocabulary.all-listening-mistakes": [
     "听力综合错词",
@@ -462,10 +490,6 @@ export const vocabularyMessages = {
   "vocabulary.selected-word-lists": [
     "指定词表",
     "Selected word lists"
-  ],
-  "vocabulary.skipped-2": [
-    "已跳过",
-    "Skipped"
   ],
   "vocabulary.correct-spelling": [
     "拼写正确",
@@ -490,14 +514,6 @@ export const vocabularyMessages = {
   "vocabulary.could-not-save-dictation-progress": [
     "听写进度暂时无法保存。",
     "Could not save dictation progress."
-  ],
-  "vocabulary.the-word-was-removed-dictation-has-continued": [
-    "该词已移除，听写已继续。",
-    "The word was removed. Dictation has continued."
-  ],
-  "vocabulary.this-spelling-was-not-saved-edit-it": [
-    "这次拼写未保存，请修改后再提交。",
-    "This spelling was not saved. Edit it and submit again."
   ],
   "vocabulary.retry-missed-words": [
     "本轮错词重试",
@@ -1398,14 +1414,6 @@ export const vocabularyMessages = {
   "vocabulary.last-review-2": [
     "上次：{p0} · {p1}",
     "Last review: {p0} · {p1}"
-  ],
-  "vocabulary.the-spelling-is-too-long-shorten-it": [
-    "拼写太长，请缩短后重试。",
-    "The spelling is too long. Shorten it and try again."
-  ],
-  "vocabulary.the-dictation-result-does-not-match-the": [
-    "听写结果与当前词条不一致，请重试保存。",
-    "The dictation result does not match the current word. Retry saving."
   ],
   "vocabulary.the-word-list-has-an-unclosed-quotation": [
     "词表包含未闭合的引号。",

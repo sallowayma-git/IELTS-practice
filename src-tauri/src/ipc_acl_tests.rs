@@ -10,6 +10,7 @@ use crate::app::state::test_support::test_db;
 use crate::commands;
 
 include!("../../developer/tests/rust/writing_lexical_ipc.rs");
+include!("../../developer/tests/rust/companion_ipc_contract.rs");
 
 /// The origin Tauri serves the bundled frontend from; anything else is remote.
 const LOCAL_ORIGIN: &str = if cfg!(windows) {
@@ -30,9 +31,12 @@ fn invoke_at(cmd: &str, body: InvokeBody, label: &str, origin: &str) -> Result<s
 }
 
 fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: crate::app::state::AppDb) -> Result<serde_json::Value, String> {
+    let paths = crate::app::state::test_support::test_paths(db.path.parent().unwrap());
     let app = mock_builder()
-        .manage(crate::app::state::test_support::test_paths(db.path.parent().unwrap()))
+        .manage(crate::app::state::AppVault::open(&paths).unwrap())
+        .manage(paths)
         .manage(db)
+        .manage(crate::agent::AgentCancelRegistry::default())
         .manage(commands::writing::WritingLexicalWork::default())
         .invoke_handler(tauri::generate_handler![
             commands::modes::timer_elapsed_seconds,
@@ -54,6 +58,15 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
             commands::prompt_profiles::prompt_profile_activate,
             commands::prompt_profiles::prompt_profile_rename,
             commands::prompt_profiles::prompt_profile_delete,
+            commands::companion::companion_profile_get,
+            commands::companion::companion_profile_set_name,
+            commands::companion::companion_threads_list,
+            commands::companion::companion_thread_get,
+            commands::companion::companion_thread_rename,
+            commands::companion::companion_thread_pin,
+            commands::companion::companion_thread_delete,
+            commands::companion::companion_send,
+            commands::companion::companion_cancel,
         ])
         .build(tauri::generate_context!())
         .expect("mock app builds with the real context");
@@ -184,7 +197,9 @@ fn prompt_profile_commands_round_trip_through_the_local_ipc() {
     };
 
     let points = call("prompt_points_list", json!({}));
-    assert_eq!(points["data"].as_array().unwrap().len(), 9);
+    let catalog = points["data"].as_array().unwrap();
+    assert_eq!(catalog.len(), ielts_domain::PROMPT_POINTS.len());
+    assert!(catalog.iter().any(|point| point["pointId"] == "coach.companion"));
     assert_eq!(points["data"][0]["pointId"], "writing.task1_scoring");
     assert_eq!(points["data"][0]["group"], "writing");
     let text = points.to_string();

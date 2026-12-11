@@ -1,0 +1,287 @@
+use crate::{Activity, ErrorEnvelope};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct Reference {
+    #[cfg_attr(
+        feature = "ts-export",
+        ts(type = "'attempt' | 'writing' | 'vocab' | 'thread' | 'memory' | 'journal' | 'suite'")
+    )]
+    pub kind: String,
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional, type = "'reading' | 'listening' | 'writing' | 'vocabulary'"))]
+    pub activity: Option<Activity>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub asset_id: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct ThreadSource {
+    #[cfg_attr(feature = "ts-export", ts(type = "'reading' | 'listening' | 'writing' | 'vocabulary'"))]
+    pub activity: Activity,
+    pub label: String,
+    #[serde(rename = "ref")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub reference: Option<Reference>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct ThreadSummary {
+    pub id: String,
+    pub title: String,
+    #[cfg_attr(feature = "ts-export", ts(type = "'companion' | 'practice'"))]
+    pub kind: &'static str,
+    pub pinned: bool,
+    pub preview: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub match_snippet: Option<String>,
+    pub message_count: u32,
+    pub last_message_at: String,
+    pub created_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub source: Option<ThreadSource>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct ToolStep {
+    pub call_id: String,
+    pub tool: String,
+    pub label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub summary: Option<String>,
+    pub ok: bool,
+}
+
+#[derive(Clone, Serialize)]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct MemoryCard {
+    pub id: String,
+    pub text: String,
+    #[cfg_attr(
+        feature = "ts-export",
+        ts(type = "'pending' | 'confirmed' | 'dismissed'")
+    )]
+    pub state: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct ConversationMessage {
+    pub id: String,
+    pub thread_id: String,
+    #[cfg_attr(feature = "ts-export", ts(type = "'user' | 'assistant'"))]
+    pub role: String,
+    pub content: String,
+    #[cfg_attr(
+        feature = "ts-export",
+        ts(type = "'completed' | 'failed' | 'cancelled'")
+    )]
+    pub status: String,
+    pub sequence: u32,
+    pub created_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub tool_trail: Option<Vec<ToolStep>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub citations: Option<Vec<Reference>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub memory_card: Option<MemoryCard>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(
+        feature = "ts-export",
+        ts(optional, type = "'thumbs_up' | 'thumbs_down'")
+    )]
+    pub feedback: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional, type = "{ code: string; message: string; retryable: boolean; context?: unknown; causeId?: string }"))]
+    pub error: Option<ErrorEnvelope>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct ThreadQuery {
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub query: Option<String>,
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub filter: Option<ThreadFilter>,
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub cursor: Option<String>,
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub limit: Option<usize>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct ThreadPage {
+    pub items: Vec<ThreadSummary>,
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct ThreadDetail {
+    pub thread: ThreadSummary,
+    pub messages: Vec<ConversationMessage>,
+    pub has_more: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct SendResult {
+    pub thread: ThreadSummary,
+    pub user_message: ConversationMessage,
+    pub assistant_message: ConversationMessage,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct CompanionProfile {
+    pub name: String,
+    pub greeting: String,
+    pub suggestions: Vec<String>,
+    pub ai_configured: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct CompanionSendRequest {
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub thread_id: Option<String>,
+    pub content: String,
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub retry_user_message_id: Option<String>,
+    pub client_request_id: String,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "event", content = "data", rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub enum CompanionEvent<'a> {
+    Thread {
+        thread: &'a ThreadSummary,
+    },
+    Delta {
+        text: String,
+    },
+    ToolStart {
+        #[serde(rename = "callId")]
+        call_id: &'a str,
+        tool: &'a str,
+        label: &'static str,
+    },
+    ToolEnd {
+        #[serde(rename = "callId")]
+        call_id: &'a str,
+        ok: bool,
+        summary: &'a str,
+    },
+    Title {
+        #[serde(rename = "threadId")]
+        thread_id: &'a str,
+        title: &'a str,
+    },
+    MemoryProposal {
+        card: &'a MemoryCard,
+    },
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub enum ThreadFilter {
+    All,
+    Companion,
+    Practice,
+}
+
+impl ThreadFilter {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Companion => "companion",
+            Self::Practice => "practice",
+        }
+    }
+}

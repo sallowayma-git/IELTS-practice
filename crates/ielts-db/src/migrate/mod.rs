@@ -4,7 +4,7 @@ use rusqlite::{Connection, TransactionBehavior};
 
 use crate::sqlite::{DbError, DbResult};
 
-const BASELINE_VERSION: i64 = 8;
+const BASELINE_VERSION: i64 = 9;
 const BASELINE_SQL: &str = include_str!("../../migrations/0001_baseline.sql");
 
 pub fn current_version(conn: &Connection) -> DbResult<i64> {
@@ -66,6 +66,7 @@ fn check_current_tables(conn: &Connection) -> DbResult<()> {
         "delete_gate",
         "skill_catalog",
         "learning_ledger_epoch",
+        "recall_fts",
     ]);
     if let Some(missing) = required.into_iter().find(|name| !names.contains(*name)) {
         return Err(DbError::Validation(format!(

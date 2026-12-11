@@ -182,6 +182,7 @@ pub(crate) fn read_coach_notes_for_activity(conn: &Connection, range: NoteRange<
            LEFT JOIN attempts a ON a.id = t.attempt_id
            LEFT JOIN practice_assets p ON p.id=COALESCE(t.asset_id,a.asset_id)
           WHERE m.role = 'assistant' AND m.status = 'completed'
+            AND COALESCE(t.kind,'chat')!='companion'
             AND COALESCE(a.activity,p.activity,'reading')=?3
             AND CASE WHEN json_valid(m.structured_payload) THEN json_extract(m.structured_payload, '$.teachingNotes') END IS NOT NULL
             AND julianday(m.created_at) {from_op} julianday(?1)

@@ -63,6 +63,11 @@ const router = createRouter({
             component: () => import('./views/LearnerModelPage.vue')
         }] : []),
         {
+            path: '/coach',
+            name: 'Coach',
+            component: () => import('./modules/companion/CompanionPage.vue')
+        },
+        {
             path: '/notebook',
             name: 'Notebook',
             meta: { allowUpdatePrompt: true },

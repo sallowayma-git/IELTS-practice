@@ -1293,7 +1293,6 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
                 "SELECT * FROM vocabulary_review_state WHERE item_id = ? ORDER BY list_id", (item_id,)
             )]
 
-    before = review_state()
     commands = [
         {"spellingAnswer": "vernaculer", "skipped": False},
         {"spellingAnswer": " Vernacular ", "skipped": False},
@@ -1301,20 +1300,27 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
     ]
     answer_ids = []
     for raw, expected in zip(commands, (False, True, None)):
+        previous_review = review_state()
         args = {"cmd": {"itemId": item_id, "requestId": str(uuid.uuid4()),
                         "sessionId": str(uuid.uuid4()), **raw}}
         result = invoke_data(driver, "vocab_record_dictation_answer", args)
         require(result["correct"] is expected and result["answerId"] == args["cmd"]["requestId"],
                 "dictation receipt returned an incorrect grade or ID")
+        recorded_review = review_state()
+        require((recorded_review == previous_review) == (expected is True),
+                "only a miss or skip should schedule global review")
         require(invoke_data(driver, "vocab_record_dictation_answer", args) == result,
                 "replaying a dictation request returned a different receipt")
+        require(review_state() == recorded_review, "a replay scheduled the same dictation miss twice")
         answer_ids.append(result["answerId"])
 
     wrong = invoke_data(driver, "vocab_dictation_mistakes", {})
-    require([row for row in wrong if row["itemId"] == item_id] == [{"itemId": item_id, "wrongCount": 1}],
-            "only the single incorrect dictation should contribute to wrong counts")
-    require(not invoke_data(driver, "vocab_answer_history", {"itemId": item_id}) and review_state() == before,
-            "dictation changed vocabulary review answer history or the SRS schedule")
+    own_mistakes = [row for row in wrong if row["itemId"] == item_id]
+    require(len(own_mistakes) == 1 and own_mistakes[0]["wrongCount"] == 2
+            and own_mistakes[0]["lastWrongAnswer"] is None,
+            "one misspelling and one skip should count as two misses, with no spelling stored for the skip")
+    require(not invoke_data(driver, "vocab_answer_history", {"itemId": item_id}),
+            "dictation leaked into the spaced-review answer history")
     with database_connection(app_data) as conn:
         rows = {row["id"]: (row["spelling_misses"], row["skipped"], row["answer_mode"]) for row in conn.execute(
             "SELECT id, spelling_misses, skipped, answer_mode FROM vocabulary_answer_log WHERE item_id = ?",
@@ -1330,7 +1336,12 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
             require(audio.getsampwidth() == 2 and native_audio_frames >= audio.getframerate() / 10
                     and any(audio.readframes(native_audio_frames)),
                     "the Windows dictation voice did not produce audible-length, nonempty PCM")
-    driver.script("location.hash = '#/vocabulary'")
+    invoke_data(driver, "upsert_setting", {"cmd": {
+        "namespace": "frontend-preferences", "key": "vocabulary-dictation-settings",
+        "value": {"retypeOnWrong": True, "keepAnswerUntilEnter": True},
+    }})
+    driver.script("location.hash = '#/vocabulary'; location.reload()")
+    wait_for_vue(driver)
     driver.script("""
         const events = window.__packagedVoiceEvents = [];
         if (window.AudioBufferSourceNode) {
@@ -1390,7 +1401,7 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
         })
         element_id = element.get("value", element)["element-6066-11e4-a52e-4f735466cecf"]
         driver.call("POST", f"/session/{driver.sid}/element/{element_id}/click", {})
-        deadline = time.monotonic() + 4
+        deadline = time.monotonic() + 9  # the online voice may take its 4s load timeout before the local fallback
         while time.monotonic() < deadline and not driver.script("""
                 return window.__packagedVoiceEvents.some(event => event !== 'requested' && event !== 'cancel')
                     || Boolean(document.querySelector('[data-dictation-prompt] [role=status]'));
@@ -1400,17 +1411,42 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
     if native_audio_frames:
         require("wave-playing" in voice_events or "start" in voice_events,
                 f"a usable local voice was available but did not play in the packaged UI: {voice_events}")
+    before_skip = review_state()
     driver.script("""
         [...document.querySelectorAll('[data-dictation-prompt] button')]
             .find(button => button.textContent.trim() === '跳过').click();
     """)
     wait_for_value(driver, """
-        const feedback = document.querySelector('[data-dictation-feedback]');
-        return feedback && feedback.textContent.includes('vernacular');
+        return [...document.querySelectorAll('[data-dictation-prompt] [role="status"]')]
+            .some(feedback => feedback.textContent.includes('vernacular'));
     """, label="dictation feedback and revealed spelling")
-    require(review_state() == before, "the Vue dictation path changed the SRS schedule")
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and review_state() == before_skip:
+        time.sleep(0.1)
+    require(review_state() != before_skip, "skipping in the Vue dictation path did not schedule global review")
+    global_review = review_state()
+    list_id = f"list:{uuid.uuid4()}"
+    send = "return window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1])"
+    merged = driver.script(send, ["vocab_merge_wordlist", {
+        "listId": list_id, "newListTitle": "Packaged recognition",
+        "entries": [{"term": word["term"], "importance": 3, "pronunciationRisk": True}],
+    }])
+    require(merged["added"] == 1, "creating a word list and assigning its first word was not atomic")
+    answer_args = {"recognitionOnly": True, "cmd": {
+        "itemId": item_id, "requestId": str(uuid.uuid4()), "sessionId": str(uuid.uuid4()),
+        "listId": list_id, "recognition": 0, "grade": 0, "spellingMisses": 0,
+        "skipped": False, "intraCycles": 0, "final": True, "intraGrades": [],
+    }}
+    invoke_data(driver, "vocab_record_answer", answer_args)
+    invoke_data(driver, "vocab_record_answer", answer_args)
+    summary = driver.script(send, ["vocab_wordbook_answer_summary", {"listId": list_id}])
+    require(summary == [{"itemId": item_id, "mode": "recognition", "attempts": 1, "correct": 0}],
+            "recognition history did not persist exactly once within its own word list")
+    require([row for row in review_state() if row["list_id"] != list_id] == global_review,
+            "word-list recognition changed global review progress")
     voice_events = driver.script("return window.__packagedVoiceEvents || []")
-    return {"recorded": len(answer_ids), "wrongCount": 1, "srsUnchanged": True,
+    return {"recorded": len(answer_ids), "wrongCount": own_mistakes[0]["wrongCount"], "missSchedulesReview": True,
+            "scopedRecognition": summary[0],
             "nativeVoiceEvents": voice_events, "nativeAudioFrames": native_audio_frames}
 
 

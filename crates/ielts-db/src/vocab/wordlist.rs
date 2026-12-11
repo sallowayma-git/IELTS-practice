@@ -15,6 +15,37 @@ pub struct Entry {
     pub example: Option<String>,
     pub phonetic: Option<String>,
     pub freq: Option<f64>,
+    pub importance: Option<u8>,
+    pub pronunciation_risk: Option<bool>,
+    pub spelling_risk: Option<bool>,
+    pub topic: Option<String>,
+    pub synonym_group: Option<String>,
+    pub source_asset_id: Option<String>,
+    pub source_attempt_id: Option<String>,
+    #[serde(default)]
+    clear_fields: Vec<ClearableField>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum ClearableField {
+    Definition,
+    Example,
+    Phonetic,
+    Topic,
+    SynonymGroup,
+}
+
+impl ClearableField {
+    fn key(&self) -> &'static str {
+        match self {
+            Self::Definition => "definition",
+            Self::Example => "example",
+            Self::Phonetic => "phonetic",
+            Self::Topic => "topic",
+            Self::SynonymGroup => "synonymGroup",
+        }
+    }
 }
 
 #[derive(Default, Serialize)]
@@ -34,6 +65,15 @@ fn validation(message: &str) -> DbError {
 }
 
 pub fn merge(conn: &Connection, list_id: &str, entries: Vec<Entry>) -> DbResult<MergeCounts> {
+    merge_into(conn, list_id, entries, None)
+}
+
+pub fn merge_into(
+    conn: &Connection,
+    list_id: &str,
+    entries: Vec<Entry>,
+    new_list_title: Option<&str>,
+) -> DbResult<MergeCounts> {
     let mut unique = HashSet::new();
     if entries.is_empty()
         || entries.len() > 5000
@@ -42,6 +82,11 @@ pub fn merge(conn: &Connection, list_id: &str, entries: Vec<Entry>) -> DbResult<
             term.is_empty()
                 || entry.term.chars().count() > 200
                 || !unique.insert(term)
+                || entry.importance.is_some_and(|level| level > 3)
+                || [&entry.topic, &entry.synonym_group].into_iter()
+                    .flatten().any(|value| value.chars().count() > 80)
+                || [&entry.source_asset_id, &entry.source_attempt_id].into_iter()
+                    .flatten().any(|value| value.len() > 512)
                 || entry
                     .freq
                     .is_some_and(|value| !value.is_finite() || !(0.0..=1.0).contains(&value))
@@ -53,6 +98,23 @@ pub fn merge(conn: &Connection, list_id: &str, entries: Vec<Entry>) -> DbResult<
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let tag = super::progress::list_tag(list_id);
     let mut collections = get_setting(&tx, PREFERENCES, LISTS)?.map_or(json!([]), |row| row.value);
+    if let Some(title) = new_list_title.map(str::trim) {
+        let lists = collections
+            .as_array_mut()
+            .ok_or_else(|| validation("词表数据不可用"))?;
+        if !list_id.starts_with("list:") || title.is_empty() || title.chars().count() > 40 {
+            return Err(validation("无效的自定义词表名称"));
+        }
+        let duplicate = lists.iter().any(|list| {
+            list.get("id").and_then(Value::as_str) == Some(list_id)
+                || list.get("title").and_then(Value::as_str)
+                    .is_some_and(|saved| saved.to_lowercase() == title.to_lowercase())
+        });
+        if duplicate {
+            return Err(validation("词表已存在"));
+        }
+        lists.push(json!({ "id": list_id, "title": title, "members": [] }));
+    }
     let named = collections.as_array_mut().and_then(|lists| {
         lists
             .iter_mut()
@@ -92,8 +154,8 @@ pub fn merge(conn: &Connection, list_id: &str, entries: Vec<Entry>) -> DbResult<
                     phonetic: entry.phonetic.clone(),
                     example: entry.example.clone(),
                     part_of_speech: None,
-                    source_asset_id: None,
-                    source_attempt_id: None,
+                    source_asset_id: entry.source_asset_id.clone(),
+                    source_attempt_id: entry.source_attempt_id.clone(),
                     tags: Vec::new(),
                 },
             )?
@@ -110,7 +172,7 @@ pub fn merge(conn: &Connection, list_id: &str, entries: Vec<Entry>) -> DbResult<
             order.push(json!(item.id));
         }
         let original = content.get(&item.id).and_then(Value::as_object);
-        let patch: Map<String, Value> = [
+        let mut patch: Map<String, Value> = [
             (
                 "definition",
                 entry.definition.as_deref(),
@@ -142,9 +204,37 @@ pub fn merge(conn: &Connection, list_id: &str, entries: Vec<Entry>) -> DbResult<
                 })
                 .map(|value| ("freq".into(), json!(value))),
         )
+        .chain([
+            ("importance", entry.importance.map(|value| json!(value))),
+            ("pronunciationRisk", entry.pronunciation_risk.map(|value| json!(value))),
+            ("spellingRisk", entry.spelling_risk.map(|value| json!(value))),
+            ("topic", entry.topic.as_deref().map(str::trim).filter(|value| !value.is_empty()).map(|value| json!(value))),
+            ("synonymGroup", entry.synonym_group.as_deref().map(str::trim).filter(|value| !value.is_empty()).map(|value| json!(value))),
+        ].into_iter().filter_map(|(key, value)| {
+            let value = value?;
+            (original.and_then(|row| row.get(key)) != Some(&value)).then(|| (key.into(), value))
+        }))
         .collect();
-        let updated = !patch.is_empty();
-        if updated {
+        for field in entry.clear_fields {
+            let key = field.key();
+            if original.and_then(|row| row.get(key)) == Some(&Value::Null) {
+                patch.remove(key);
+            } else {
+                patch.insert(key.into(), Value::Null);
+            }
+        }
+        let source_updated = if list_id == "listening" {
+            save_listening_source(
+                &tx,
+                &item.id,
+                entry.source_asset_id,
+                entry.source_attempt_id,
+            )?
+        } else {
+            false
+        };
+        let updated = source_updated || !patch.is_empty();
+        if !patch.is_empty() {
             let mut fields = original.cloned().unwrap_or_default();
             fields.extend(patch);
             content.insert(item.id, Value::Object(fields));
@@ -169,6 +259,33 @@ pub fn merge(conn: &Connection, list_id: &str, entries: Vec<Entry>) -> DbResult<
     }
     tx.commit()?;
     Ok(counts)
+}
+
+fn save_listening_source(
+    conn: &Connection,
+    item_id: &str,
+    asset_id: Option<String>,
+    attempt_id: Option<String>,
+) -> DbResult<bool> {
+    let Some(asset_id) = asset_id.filter(|id| !id.trim().is_empty()) else {
+        return Ok(false);
+    };
+    let mut metadata = super::list_metadata::load(conn, "listening", item_id)?
+        .and_then(|value| value.as_object().cloned())
+        .unwrap_or_default();
+    if metadata
+        .get("sourceAssetId")
+        .and_then(Value::as_str)
+        .is_some_and(|id| !id.trim().is_empty())
+    {
+        return Ok(false);
+    }
+    metadata.insert("sourceAssetId".into(), json!(asset_id));
+    if let Some(attempt_id) = attempt_id.filter(|id| !id.trim().is_empty()) {
+        metadata.insert("sourceAttemptId".into(), json!(attempt_id));
+    }
+    super::list_metadata::save(conn, "listening", item_id, &Value::Object(metadata))?;
+    Ok(true)
 }
 
 fn built_in_order(conn: &Connection, list_id: &str, tag: &str) -> DbResult<Vec<Value>> {
@@ -213,6 +330,93 @@ mod tests {
 
     fn entries(rows: Value) -> Vec<Entry> {
         serde_json::from_value(rows).unwrap()
+    }
+
+    #[test]
+    fn creates_a_named_list_and_copies_scoped_fields_in_the_same_transaction() {
+        let conn = database();
+        merge(&conn, "custom", entries(json!([{"term":"orchard", "importance":1}]))).unwrap();
+        let item = crate::list_vocab(&conn, 10, 0).unwrap().pop().unwrap();
+        let words = json!([{"term":"orchard", "importance":3, "pronunciationRisk":true, "spellingRisk":false}]);
+        let result = merge_into(&conn, "list:focus", entries(words.clone()), Some("Focus")).unwrap();
+        assert_eq!(result.added, 1);
+        assert_eq!(get_setting(&conn, PREFERENCES, LISTS).unwrap().unwrap().value,
+            json!([{"id":"list:focus", "title":"Focus", "members":[item.id]}]));
+        assert_eq!(get_setting(&conn, CONTENT, "list:focus").unwrap().unwrap().value[&item.id],
+            json!({"importance":3, "pronunciationRisk":true, "spellingRisk":false}));
+        assert_eq!(get_setting(&conn, CONTENT, "custom").unwrap().unwrap().value[&item.id], json!({"importance":1}));
+        assert!(merge_into(&conn, "list:duplicate", entries(words), Some("focus")).is_err());
+        assert!(get_setting(&conn, CONTENT, "list:duplicate").unwrap().is_none());
+        assert!(merge_into(&conn, "list:invalid", entries(json!([{"term":"plum","importance":4}])), Some("Invalid")).is_err());
+        assert_eq!(crate::list_vocab(&conn, 10, 0).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn copying_keeps_explicit_clears_while_a_blank_import_leaves_them_alone() {
+        let conn = database();
+        let initial = json!([{"term": "orchard", "definition": "fruit garden", "phonetic": "ɑː"}]);
+        merge(&conn, "custom", entries(initial)).unwrap();
+        let item = crate::list_vocab(&conn, 10, 0).unwrap().pop().unwrap();
+        let set = entries(json!([{"term": "orchard", "topic": "gardening"}]));
+        merge_into(&conn, "list:focus", set, Some("Focus")).unwrap();
+
+        let clear = json!([{"term": "orchard", "clearFields": ["definition", "phonetic", "topic"]}]);
+        let copied = merge(&conn, "list:focus", entries(clear.clone())).unwrap();
+        let replayed = merge(&conn, "list:focus", entries(clear)).unwrap();
+        let blank = json!([{"term": "orchard", "definition": null, "phonetic": " ", "topic": null}]);
+        let imported = merge(&conn, "list:focus", entries(blank)).unwrap();
+
+        assert_eq!(copied.updated, 1);
+        assert_eq!(replayed.unchanged, 1);
+        assert_eq!(imported.unchanged, 1);
+        let content = get_setting(&conn, CONTENT, "list:focus").unwrap().unwrap().value;
+        assert_eq!(
+            content[&item.id],
+            json!({"definition":null, "phonetic":null, "topic":null})
+        );
+        assert_eq!(get_vocab(&conn, &item.id).unwrap(), item);
+    }
+
+    #[test]
+    fn listening_source_is_list_scoped_and_keeps_the_first_capture_on_retry() {
+        let conn = database();
+        let reading = json!([{"term": "orchard", "sourceAssetId": "reading-asset"}]);
+        merge(&conn, "reading-highlights", entries(reading)).unwrap();
+        let item = crate::list_vocab(&conn, 10, 0).unwrap().pop().unwrap();
+        let first = json!([{
+            "term": "orchard", "sourceAssetId": "first-listening", "sourceAttemptId": "first-attempt"
+        }]);
+        let later = json!([{
+            "term": "orchard", "sourceAssetId": "later-listening", "sourceAttemptId": "later-attempt"
+        }]);
+        let saved = merge(&conn, "listening", entries(first.clone())).unwrap();
+        let replayed = merge(&conn, "listening", entries(first)).unwrap();
+        let recaptured = merge(&conn, "listening", entries(later)).unwrap();
+
+        assert_eq!(saved.added, 1);
+        assert_eq!(replayed.unchanged, 1);
+        assert_eq!(recaptured.unchanged, 1);
+        let metadata = super::super::list_metadata::load(&conn, "listening", &item.id).unwrap();
+        assert_eq!(
+            metadata,
+            Some(json!({"sourceAssetId":"first-listening", "sourceAttemptId":"first-attempt"}))
+        );
+        let canonical = get_vocab(&conn, &item.id).unwrap();
+        assert_eq!(canonical.source_asset_id.as_deref(), Some("reading-asset"));
+        assert_eq!(canonical.source_attempt_id, None);
+
+        let mut backup_word = metadata.unwrap();
+        backup_word["word"] = json!("orchard");
+        backup_word["meaning"] = json!("fruit garden");
+        let restored = super::super::progress::restore_payload(
+            &conn,
+            json!({"type":"progress", "version":"2", "listId":"listening", "config":{}, "words":[backup_word]}),
+        ).unwrap();
+        assert_eq!(restored, "listening");
+        assert_eq!(
+            super::super::list_metadata::load(&conn, "listening", &item.id).unwrap(),
+            Some(json!({"sourceAssetId":"first-listening", "sourceAttemptId":"first-attempt"}))
+        );
     }
 
     #[test]

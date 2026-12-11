@@ -458,6 +458,21 @@ impl LanguageModel for AiRuntime {
 
 #[async_trait]
 impl AgentModel for AiRuntime {
+    async fn respond_streaming(
+        &self,
+        mut request: AgentModelRequest,
+        delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+    ) -> Result<AgentModelResponse, AgentModelFailure> {
+        let admission = self.admit_agent(&mut request);
+        let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request));
+        let (admission, result) = match admission {
+            Ok(admission) => (admission, self.send_ledgered(self.send_agent_streaming(&body, delta)).await),
+            Err(error) => (Admission::default(), Err(AgentModelFailure::new(error))),
+        };
+        self.record_agent(&body, &result, admission);
+        result.and_then(AgentReply::into_result).map(|reply| reply.response)
+    }
+
     async fn respond_traced(&self, request: AgentModelRequest) -> Result<AgentModelResponse, AgentModelFailure> {
         // Refuse instead of silently changing the traced output budget.
         let admission = budget_for_window(&self.config.model, agent_input_tokens(&request.messages, &request.tools), request.max_tokens, self.context_window)
@@ -623,10 +638,10 @@ impl AiRuntime {
             Ok(admission) => {
                 let reply = self.send_ledgered(async {
                     match on_activity {
-                        Some(on_activity) => self.send_completion_streaming(
-                            &body, timeout, &mut |_: &str| {}, Some(on_activity),
-                        ).await,
                         None => self.send_completion(&body, timeout).await,
+                        Some(activity) => self.send_completion_streaming(
+                            &body, timeout, &mut |_: &str| {}, Some(activity),
+                        ).await,
                     }
                 }).await;
                 (admission, reply)
@@ -1530,6 +1545,38 @@ impl AiRuntime {
 }
 
 impl AiRuntime {
+    async fn send_agent_streaming(
+        &self, body: &Value, delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+    ) -> Result<AgentReply, AgentModelFailure> {
+        if !self.uses_subscription() && self.stream_refused_recently(true) {
+            return self.agent_as_one_delta(body, delta).await;
+        }
+        let mut streamed = body.clone();
+        adapter(self.config.protocol).enable_stream(&mut streamed);
+        let started = Instant::now();
+        match self.post_streaming(&streamed, self.config.timeout, true).await {
+            Ok(Some(open)) => self.fold_wire(open, started, delta, None, true).await
+                .and_then(|wire| wire.into_agent(&self.config.model))
+                .map_err(|error| self.safe_wire_failure(error)),
+            Ok(None) => {
+                STREAM_REFUSALS.lock().unwrap_or_else(PoisonError::into_inner)
+                    .insert(self.stream_refusal_key(true), Instant::now());
+                self.agent_as_one_delta(body, delta).await
+            }
+            Err(error) => Err(error.into_trace()),
+        }
+    }
+
+    async fn agent_as_one_delta(
+        &self, body: &Value, delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+    ) -> Result<AgentReply, AgentModelFailure> {
+        let reply = self.send_agent(body).await?;
+        if !is_truncated(reply.finish_reason.as_deref()) {
+            if let Some(content) = reply.response.content.as_deref() { delta(content); }
+        }
+        Ok(reply)
+    }
+
     async fn post_wire(&self, body: &Value, timeout: Duration) -> Result<WireReply, AgentModelFailure> {
         let started = Instant::now();
         let opened = self.send_with_retries(body, started, timeout).await
@@ -1544,7 +1591,7 @@ impl AiRuntime {
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
         on_activity: Option<&mut (dyn FnMut() + Send)>,
     ) -> Result<WireReply, AgentModelFailure> {
-        self.fold_wire(opened, started, on_delta, on_activity).await
+        self.fold_wire(opened, started, on_delta, on_activity, false).await
             .map_err(|failure| self.safe_wire_failure(failure))
     }
 
@@ -1554,6 +1601,7 @@ impl AiRuntime {
         started: Instant,
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
         on_activity: Option<&mut (dyn FnMut() + Send)>,
+        agent: bool,
     ) -> Result<WireReply, AgentModelFailure> {
         let OpenedResponse { response, retry_count, endpoint, streamed } = opened;
         let adapter = adapter(self.config.protocol);
@@ -1568,9 +1616,15 @@ impl AiRuntime {
         let fold = if body.event_stream {
             let fold = StreamFold {
                 decoder: Some(adapter.decoder()),
-                requires_terminal_event: true,
+                requires_terminal_event: self.config.protocol != WireProtocol::OpenAiChat,
                 strip_upstream_metadata: self.uses_subscription(),
-                ..StreamFold::for_wire_endpoint(adapter, &endpoint, body.response.url(), &self.config.model)
+                allow_plain_text: agent,
+                ..if agent && self.config.protocol == WireProtocol::OpenAiChat {
+                    let direct = reqwest::Url::parse(&endpoint).is_ok_and(|initial| &initial == body.response.url());
+                    StreamFold::for_trust(direct && separates_reasoning(body.response.url()), &self.config.model)
+                } else {
+                    StreamFold::for_wire_endpoint(adapter, &endpoint, body.response.url(), &self.config.model)
+                }
             };
             read_sse(body, fold, on_delta, on_activity, started, retry_count, &header_id).await?
         } else {
@@ -1645,7 +1699,7 @@ impl WireReply {
             usage: fold.usage,
             provider_request_id: prefer_provider_request_id(self.header_id, fold.id),
             retry_count: self.retry_count,
-            reasoning: None,
+            reasoning: fold.reasoning,
         };
         Ok(AgentReply { response, finish_reason: fold.finish_reason })
     }
@@ -1756,6 +1810,8 @@ const MAX_REASONING_TAG_LEN: usize = 10;
 /// are never read. Lines end in LF, CRLF or a bare CR.
 #[derive(Default)]
 struct StreamFold {
+    allow_plain_text: bool,
+    reasoning: Option<ielts_application::ReasoningEcho>,
     decoder: Option<Box<dyn StreamDecoder>>,
     requires_terminal_event: bool,
     strip_upstream_metadata: bool,
@@ -2019,6 +2075,7 @@ impl StreamFold {
             }
             CanonicalEvent::TextDelta(text) => self.append_content(&text, on_delta)?,
             CanonicalEvent::ToolCall(call) => self.tool_calls.push(call),
+            CanonicalEvent::ReasoningEcho(reasoning) => self.reasoning = Some(reasoning),
             CanonicalEvent::Usage(usage) => self.usage = Some(usage),
             CanonicalEvent::Finish(reason) => self.finish_reason = Some(reason),
             CanonicalEvent::Rejected(message) => return Err(message),
@@ -2048,7 +2105,7 @@ impl StreamFold {
                 None => return Ok(()),
                 Some(first) => {
                     self.opened = true;
-                    if first != '{' {
+                    if first != '{' && !self.allow_plain_text {
                         self.streaming = false;
                         return Ok(());
                     }

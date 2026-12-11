@@ -108,14 +108,20 @@ export async function restoreReadingVocabOccurrence(activity, assetId, record, t
 }
 
 export async function addReadingVocabSourceWord(assetId, sourceTitle, itemId) {
+  return addReadingVocabSourceWords(assetId, sourceTitle, [itemId])
+}
+
+export async function addReadingVocabSourceWords(assetId, sourceTitle, itemIds) {
+  const added = new Set(itemIds)
   await mutate('reading', assetId, current => {
     const manual = current.manual || []
-    if (manual.includes(itemId)) return current
+    const excluded = current.excluded || []
+    if ([...added].every(id => manual.includes(id)) && !excluded.some(id => added.has(id))) return current
     return {
       ...current,
       sourceTitle: sourceTitle || current.sourceTitle,
-      manual: [...manual, itemId],
-      excluded: (current.excluded || []).filter(id => id !== itemId)
+      manual: [...new Set([...manual, ...added])],
+      excluded: excluded.filter(id => !added.has(id))
     }
   })
 }

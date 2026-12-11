@@ -73,6 +73,8 @@
               <h2 id="listening-transcript-heading">{{ t('listening.transcript') }}</h2>
               <button v-if="transcriptVisible" type="button" class="btn btn-secondary btn-sm" :disabled="!transcriptWord"
                 :title="t('listening.select-an-english-word-in-the')" @mousedown.prevent @click="lookupTranscriptWord">{{ t('listening.look-up-words') }}</button>
+              <button v-if="transcriptVisible && visibleParagraphs.length" class="btn btn-secondary btn-sm" type="button"
+                aria-haspopup="dialog" @click="coreWordDialog?.showModal()">{{ t('vocabulary.transcript-vocabulary') }}</button>
               <label v-if="transcriptVisible && hasTranslation" class="listening-transcript__toggle"><input v-model="showTranslation" type="checkbox"> {{ t('listening.sentence-translations') }}</label>
             </header>
             <div class="listening-exam__pane-body" tabindex="0" :aria-label="blindReview ? t('listening.listening-evidence-and-incorrect-answers') : t('listening.transcript-and-sentence-translations')"
@@ -159,6 +161,15 @@
     </main>
     <ReadingDictionaryBubble v-if="transcriptVisible && dictionaryBubble.visible" :bubble="dictionaryBubble"
       @close="closeDictionaryBubble" @save="saveDictionaryBubbleWord" />
+    <dialog v-if="transcriptVisible && visibleParagraphs.length" ref="coreWordDialog"
+      class="atlas-paper listening-core-words" aria-labelledby="listening-core-words-title">
+      <header>
+        <h2 id="listening-core-words-title">{{ t('vocabulary.transcript-vocabulary') }}</h2>
+        <button class="btn btn-secondary btn-sm" type="button" @click="coreWordDialog?.close()">{{ t('vocabulary.close') }}</button>
+      </header>
+      <PassageVocabularyPicker :key="transcriptWordScope" :get-texts="transcriptTexts"
+        :excluded="savedTranscriptTerms" :save-words="saveTranscriptTerms" />
+    </dialog>
     <ReadingCoachPanel
       v-if="reviewMode && !blindReview && review && !reviewVersionMismatch && isJiufenAsset(props.assetId)"
       :submission="coachSubmission"
@@ -216,6 +227,8 @@ import '@/modules/reading-unified/styles/unified.css'
 import '@/modules/practice-reading/styles/host-extras.css'
 import ReadingCoachPanel from '@/modules/practice-reading/components/ReadingCoachPanel.vue'
 import ReadingDictionaryBubble from '@/modules/practice-reading/components/ReadingDictionaryBubble.vue'
+import PassageVocabularyPicker from '@/modules/vocabulary/components/PassageVocabularyPicker.vue'
+import { mergeVocabularyWordList } from '@/api/vocabulary-books.js'
 import { useReadingHighlights } from '@/modules/practice-reading/useReadingHighlights'
 import { vocabularyTerm } from '@/modules/vocabulary/vocabularyTerm.js'
 import { useReadingCoach } from '@/modules/practice-reading/useReadingCoach'
@@ -319,6 +332,9 @@ const submitError = ref('')
 const draftRestored = ref(false)
 const activeSection = ref(1)
 const transcriptWord = ref(null)
+const coreWordDialog = ref(null)
+const savedTranscriptTerms = ref(new Set())
+const transcriptWordScope = computed(() => JSON.stringify([props.assetId, props.attemptId, activeSection.value]))
 const { dictionaryBubble, closeDictionaryBubble, lookupVocabularyAt, saveDictionaryBubbleWord } = useReadingHighlights({
   assetIdSource: () => props.assetId,
   getAttemptId: () => props.attemptId,
@@ -327,8 +343,24 @@ const { dictionaryBubble, closeDictionaryBubble, lookupVocabularyAt, saveDiction
 
 watch([activeSection, () => props.assetId, () => props.attemptId], () => {
   transcriptWord.value = null
+  savedTranscriptTerms.value = new Set()
+  coreWordDialog.value?.close()
   closeDictionaryBubble()
 })
+
+function transcriptTexts() {
+  return visibleParagraphs.value.flatMap(paragraph => paragraph.sentences.map(sentence => sentence.text))
+}
+
+async function saveTranscriptTerms(entries) {
+  const sourceScope = transcriptWordScope.value
+  const sourceAssetId = props.assetId
+  const sourceAttemptId = props.attemptId || attemptId.value || null
+  await mergeVocabularyWordList('listening', entries.map(entry => ({ ...entry, sourceAssetId, sourceAttemptId })))
+  if (sourceScope === transcriptWordScope.value) {
+    savedTranscriptTerms.value = new Set([...savedTranscriptTerms.value, ...entries.map(entry => entry.term.toLowerCase())])
+  }
+}
 
 function captureTranscriptWord(event) {
   if (!transcriptVisible.value) return
@@ -1072,3 +1104,9 @@ onBeforeUnmount(() => draftQueue.reset())
 </script>
 
 <style src="../modules/practice-listening/styles/listening.css"></style>
+
+<style scoped>
+.listening-core-words { width: min(38rem, calc(100% - 2rem)); max-height: min(42rem, 85dvh); overflow: auto; padding: var(--anth-space-4); }
+.listening-core-words header { display: flex; align-items: center; justify-content: space-between; gap: var(--anth-space-2); }
+.listening-core-words h2 { margin: 0; }
+</style>

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-companion-profile-set-name"
+description = "Enables the companion_profile_set_name command without any pre-configured scope."
+commands.allow = ["companion_profile_set_name"]
+
+[[permission]]
+identifier = "deny-companion-profile-set-name"
+description = "Denies the companion_profile_set_name command without any pre-configured scope."
+commands.deny = ["companion_profile_set_name"]

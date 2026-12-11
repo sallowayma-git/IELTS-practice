@@ -1,5 +1,6 @@
 import { t } from '../i18n/index.js'
 import { featureFlags } from './feature-flags.js'
+import { coachDisplayName } from '../modules/companion/coach-name.js'
 
 // Top-nav catalog. Array order is the default order; users may reorder and
 // hide entries via useNavLayout. `pinned` entries can be reordered but never hidden.
@@ -11,6 +12,7 @@ const libraryView = (view) => ({ path: '/', query: view === 'overview' ? {} : { 
 
 export const NAV_ITEMS = [
   { key: 'overview', to: libraryView('overview'), get label() { return t('shell.overview') }, match: ['/'], view: 'overview', pinned: true },
+  { key: 'coach', to: '/coach', get label() { return coachDisplayName() }, match: ['/coach'] },
   {
     key: 'browse',
     to: libraryView('browse'),

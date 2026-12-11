@@ -209,6 +209,10 @@ impl CoachStore for ApplicationStore<'_> {
             .map_err(enrichment_error)
     }
 
+    fn coach_name(&self) -> Result<Option<String>, ApplicationError> {
+        self.db.with_conn(ielts_db::coach::companion::name).map(Some).map_err(enrichment_error)
+    }
+
     fn prompt_override(&self, point_id: &str) -> Result<Option<String>, ApplicationError> {
         self.db
             .with_conn(|conn| ielts_db::active_prompt_override(conn, point_id))

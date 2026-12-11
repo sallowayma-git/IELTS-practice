@@ -1,0 +1,314 @@
+export const companionMessages = {
+  "companion.default-name": [
+    "Nina",
+    "Nina"
+  ],
+  "companion.default-greeting": [
+    "嗨，我是 {name}。想聊聊最近的练习、卡住的题型，或者接下来怎么安排，都可以直接问我。",
+    "Hi, I'm {name}. Ask me about recent practice, a question type you keep missing, or what to work on next."
+  ],
+  "companion.welcome-title": [
+    "我是 {name}，你的雅思教练",
+    "I'm {name}, your IELTS coach"
+  ],
+  "companion.subtitle": [
+    "{name} 可以翻看你的阅读、听力、写作、词汇和错题记录",
+    "{name} can look through your reading, listening, writing, vocabulary and mistake records"
+  ],
+  "companion.new-thread-title": [
+    "和 {name} 的新对话",
+    "New chat with {name}"
+  ],
+  "companion.untitled": [
+    "未命名对话",
+    "Untitled chat"
+  ],
+  "companion.suggestions": [
+    "可以这样开始",
+    "Ways to start"
+  ],
+  "companion.history": [
+    "对话记录",
+    "Conversations"
+  ],
+  "companion.new-thread": [
+    "新对话",
+    "New chat"
+  ],
+  "companion.search": [
+    "搜索对话",
+    "Search conversations"
+  ],
+  "companion.search-placeholder": [
+    "搜索对话（Ctrl+K）",
+    "Search chats (Ctrl+K)"
+  ],
+  "companion.filter": [
+    "筛选对话",
+    "Filter conversations"
+  ],
+  "companion.filter-all": [
+    "全部",
+    "All"
+  ],
+  "companion.filter-companion": [
+    "和 {name} 的对话",
+    "Chats with {name}"
+  ],
+  "companion.filter-practice": [
+    "练习中的提问",
+    "Practice questions"
+  ],
+  "companion.group-pinned": [
+    "置顶",
+    "Pinned"
+  ],
+  "companion.group-today": [
+    "今天",
+    "Today"
+  ],
+  "companion.group-yesterday": [
+    "昨天",
+    "Yesterday"
+  ],
+  "companion.group-week": [
+    "本周",
+    "This week"
+  ],
+  "companion.group-older": [
+    "更早",
+    "Earlier"
+  ],
+  "companion.no-threads": [
+    "还没有对话。",
+    "No conversations yet."
+  ],
+  "companion.no-matches": [
+    "没有找到匹配的对话。",
+    "No matching conversations."
+  ],
+  "companion.loading": [
+    "加载中…",
+    "Loading…"
+  ],
+  "companion.thread-menu": [
+    "对话操作",
+    "Conversation actions"
+  ],
+  "companion.rename": [
+    "重命名",
+    "Rename"
+  ],
+  "companion.pin": [
+    "置顶",
+    "Pin"
+  ],
+  "companion.unpin": [
+    "取消置顶",
+    "Unpin"
+  ],
+  "companion.delete": [
+    "删除",
+    "Delete"
+  ],
+  "companion.cancel": [
+    "取消",
+    "Cancel"
+  ],
+  "companion.delete-title": [
+    "删除这段对话",
+    "Delete this conversation"
+  ],
+  "companion.delete-body": [
+    "删除后无法恢复。确定删除这段对话吗？",
+    "This cannot be undone. Delete this conversation?"
+  ],
+  "companion.practice-banner": [
+    "这是练习中的提问记录，只能查看。",
+    "This is a question asked during practice. It is read-only."
+  ],
+  "companion.back-to-practice": [
+    "回到练习",
+    "Back to practice"
+  ],
+  "companion.conversation": [
+    "对话内容",
+    "Conversation"
+  ],
+  "companion.load-older": [
+    "加载更早的消息",
+    "Load earlier messages"
+  ],
+  "companion.back-to-latest": [
+    "回到最新",
+    "Back to latest"
+  ],
+  "companion.thinking": [
+    "正在整理思路",
+    "Thinking it over"
+  ],
+  "companion.tool-failed": [
+    "没能完成：{label}",
+    "Could not finish: {label}"
+  ],
+  "companion.consulted": [
+    "查阅了 {count} 处记录",
+    "Looked at {count} records"
+  ],
+  "companion.citations": [
+    "引用的记录",
+    "Referenced records"
+  ],
+  "companion.ref-attempt": [
+    "一次练习记录",
+    "A practice record"
+  ],
+  "companion.ref-writing": [
+    "一篇写作",
+    "A writing piece"
+  ],
+  "companion.ref-vocab": [
+    "生词本",
+    "Vocabulary"
+  ],
+  "companion.ref-thread": [
+    "另一段对话",
+    "Another chat"
+  ],
+  "companion.ref-memory": [
+    "一条记忆",
+    "A memory"
+  ],
+  "companion.ref-journal": [
+    "札记",
+    "Notebook entry"
+  ],
+  "companion.ref-suite": [
+    "一套整卷",
+    "A full set"
+  ],
+  "companion.copy": [
+    "复制",
+    "Copy"
+  ],
+  "companion.copied": [
+    "已复制",
+    "Copied"
+  ],
+  "companion.helpful": [
+    "有帮助",
+    "Helpful"
+  ],
+  "companion.not-helpful": [
+    "没帮助",
+    "Not helpful"
+  ],
+  "companion.cancelled": [
+    "已停止生成。",
+    "Stopped."
+  ],
+  "companion.retry": [
+    "重试",
+    "Retry"
+  ],
+  "companion.send-failed": [
+    "这次没有成功，请稍后重试。",
+    "That did not go through. Please try again."
+  ],
+  "companion.memory-lead": [
+    "{name} 想记住：",
+    "{name} wants to remember: "
+  ],
+  "companion.memory-confirm": [
+    "记住",
+    "Remember"
+  ],
+  "companion.memory-dismiss": [
+    "不用",
+    "No thanks"
+  ],
+  "companion.memory-confirmed": [
+    "已记住。",
+    "Remembered."
+  ],
+  "companion.memory-dismissed": [
+    "已忽略。",
+    "Skipped."
+  ],
+  "companion.memory-failed": [
+    "没能保存这条记忆，请重试。",
+    "Could not save that memory. Try again."
+  ],
+  "companion.feedback-failed": [
+    "反馈没有保存，请重试。",
+    "Feedback was not saved. Try again."
+  ],
+  "companion.placeholder": [
+    "问 {name} 点什么…",
+    "Ask {name} something…"
+  ],
+  "companion.message-label": [
+    "给教练的消息",
+    "Message to your coach"
+  ],
+  "companion.send": [
+    "发送",
+    "Send"
+  ],
+  "companion.stop": [
+    "停止",
+    "Stop"
+  ],
+  "companion.send-hint": [
+    "Enter 发送 · Shift+Enter 换行",
+    "Enter to send · Shift+Enter for a new line"
+  ],
+  "companion.ai-missing": [
+    "还没有配置 AI，教练暂时无法回答。",
+    "AI is not set up yet, so your coach cannot answer."
+  ],
+  "companion.ai-settings": [
+    "去设置 AI",
+    "Set up AI"
+  ],
+  "companion.action-failed": [
+    "操作没有成功，请重试。",
+    "That did not work. Please try again."
+  ],
+  "companion.open-failed": [
+    "没能打开这条记录。",
+    "Could not open that record."
+  ],
+  "companion.profile-failed": [
+    "没能读取教练信息。",
+    "Could not load your coach."
+  ],
+  "companion.threads-failed": [
+    "没能读取对话列表。",
+    "Could not load conversations."
+  ],
+  "companion.thread-failed": [
+    "没能打开这段对话。",
+    "Could not open this conversation."
+  ],
+  "companion.settings-name": [
+    "教练名字",
+    "Coach name"
+  ],
+  "companion.settings-name-help": [
+    "给你的 AI 教练起个名字（1–16 个字），它会显示在导航和对话里。",
+    "Name your AI coach (1–16 characters). It shows in the navigation and in chats."
+  ],
+  "companion.settings-save": [
+    "保存",
+    "Save"
+  ],
+  "companion.settings-saved": [
+    "已保存",
+    "Saved"
+  ],
+  "companion.settings-failed": [
+    "名字没有保存，请重试。",
+    "The name was not saved. Try again."
+  ]
+}

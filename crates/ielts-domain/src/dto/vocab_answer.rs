@@ -73,18 +73,29 @@ pub struct VocabAnswerRecord {
     pub is_final: bool,
 }
 
-/// One optional-grade dictation answer, independent from SM-2 review.
+/// One practice answer outside the SM-2 review flow. `practice_mode` is one of
+/// `dictation`, `recall`, `listen_choice`, `word_choice`; the choice modes send
+/// the chosen option's term as `spelling_answer` (or skip for "don't know").
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordVocabDictationAnswerCommand {
     pub request_id: String,
     pub item_id: String,
     pub session_id: String,
+    /// Study list or book unit; `None` is no list.
+    #[serde(default)]
+    pub list_id: Option<String>,
+    #[serde(default = "default_practice_mode")]
+    pub practice_mode: String,
     #[serde(default)]
     pub spelling_answer: Option<String>,
     pub skipped: bool,
     #[serde(default)]
     pub answered_at: Option<String>,
+}
+
+fn default_practice_mode() -> String {
+    "dictation".into()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -94,9 +105,17 @@ pub struct RecordVocabDictationAnswerResult {
     pub correct: Option<bool>,
 }
 
+/// An open dictation mistake; see `list_vocab_dictation_mistakes`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VocabDictationMistake {
     pub item_id: String,
+    /// All-time misses.
     pub wrong_count: u32,
+    /// The misspelling of the latest miss.
+    pub last_wrong_answer: Option<String>,
+    /// RFC3339 time of the latest miss.
+    pub last_wrong_at: String,
+    pub list_id: Option<String>,
+    pub practice_mode: Option<String>,
 }

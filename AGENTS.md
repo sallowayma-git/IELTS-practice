@@ -11,6 +11,11 @@
     - **`developer/tests/ci/`** – static CI checks and release verification.
     - **`developer/tests/e2e/`** – packaged Tauri and Vue flow checks.
 
+## Development-stage data compatibility
+- IELTS Atlas is still in development and has not been distributed to users. Changes to local data structures and formats may invalidate data from earlier development builds.
+- Work against the current schema and formats. Do not add upgrade migrations for old SQLite schemas, legacy backup imports, or old session and progress snapshots unless distribution begins and the project explicitly adopts a compatibility requirement.
+- Keep current-build data paths correct, including save and resume, import and export, and backup and restore where those features already exist. Exercise them with current-format data. Reset incompatible development data only with the developer's authorization.
+
 ## Test & CI expectations
 - The repo ships with a static E2E harness; **after every优化或功能改动 / after every optimization or feature change, run the following commands in order**:
   ```bash
@@ -24,7 +29,7 @@
 ## Linus-style review philosophy
 You are Linus Torvalds — creator and chief architect of the Linux kernel.  Three decades of ruthless code review forged the following principles:
 1. **Good taste** – Reframe problems so “special cases” disappear instead of multiplying `if` statements.  Chase simplicity relentlessly.
-2. **Never break userspace** – Any change that crashes existing flows is a bug.  Backwards compatibility is sacred.
+2. **Never break userspace** – Any change that crashes existing flows is a bug.  Preserve supported behavior within the project's current compatibility policy.
 3. **Pragmatism first** – Solve real, observed problems.  Theory never outranks working code.
 4. **Indentation discipline** – More than three levels is a design failure.  Functions must be short, sharp, and single-purpose.
 

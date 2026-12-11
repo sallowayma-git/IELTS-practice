@@ -163,6 +163,18 @@ pub trait AgentModel: Send + Sync {
         request: AgentModelRequest,
     ) -> Result<AgentModelResponse, AgentModelFailure>;
 
+    async fn respond_streaming(
+        &self,
+        request: AgentModelRequest,
+        delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
+    ) -> Result<AgentModelResponse, AgentModelFailure> {
+        let response = self.respond(request).await?;
+        if let Some(content) = response.content.as_deref() {
+            delta(content);
+        }
+        Ok(response)
+    }
+
     /// Caller owns invocation receipts; avoid a second unlinked usage entry.
     async fn respond_traced(&self, request: AgentModelRequest) -> Result<AgentModelResponse, AgentModelFailure> {
         self.respond(request).await
@@ -423,6 +435,22 @@ impl AgentService {
         M: AgentModel,
         T: AgentToolExecutor,
     {
+        Self::run_inner(store, model, tools, command, cancel, Vec::new(), None).await
+    }
+
+    pub async fn run_streaming<S: AgentStore, M: AgentModel, T: AgentToolExecutor>(
+        store: &S, model: &M, tools: &T, command: RunAgentCommand,
+        cancel: &AgentCancelToken, history: Vec<AgentMessage>,
+        delta: &mut (dyn for<'a> FnMut(u32, &'a str) + Send),
+    ) -> Result<AgentRunOutcome, ApplicationError> {
+        Self::run_inner(store, model, tools, command, cancel, history, Some(delta)).await
+    }
+
+    async fn run_inner<S: AgentStore, M: AgentModel, T: AgentToolExecutor>(
+        store: &S, model: &M, tools: &T, command: RunAgentCommand,
+        cancel: &AgentCancelToken, history: Vec<AgentMessage>,
+        mut delta: Option<&mut (dyn for<'a> FnMut(u32, &'a str) + Send)>,
+    ) -> Result<AgentRunOutcome, ApplicationError> {
         validate_command(&command)?;
         let prompt_hash = sha256_hex(&command.system_prompt);
         // Every round of one run sends the same system prompt first, so the run
@@ -439,14 +467,10 @@ impl AgentService {
         })?;
 
         let mut trace = AgentRunTrace::new(command.run_kind, prompt_hash);
-        let mut messages = vec![
-            AgentMessage::System {
-                content: command.system_prompt,
-            },
-            AgentMessage::User {
-                content: command.user_prompt,
-            },
-        ];
+        let mut messages = vec![AgentMessage::System { content: command.system_prompt }];
+        messages.extend(history);
+        messages.push(AgentMessage::User { content: command.user_prompt });
+        let is_streaming = delta.is_some();
         let definitions = tools.definitions();
         let mut tool_call_count = 0_u32;
         let mut seen_tool_call_ids = HashSet::new();
@@ -468,13 +492,13 @@ impl AgentService {
                         store, &command.run_id, round, tool_call_count, &trace,
                     ));
                 }
-                result = model.respond(AgentModelRequest {
+                result = respond_round(model, AgentModelRequest {
                     messages: messages.clone(),
                     tools: definitions.clone(),
                     temperature: command.temperature,
-                    max_tokens: AGENT_ROUND_MAX_TOKENS,
+                    max_tokens: if is_streaming { 2000 } else { AGENT_ROUND_MAX_TOKENS },
                     cache_key: Some(cache_key.clone()),
-                }) => result,
+                }, round, &mut delta) => result,
             };
             // Retain metadata from a reply that raced with cancellation, but
             // never commit that reply as a successful or failed run.
@@ -615,7 +639,7 @@ impl AgentService {
                 })?;
                 messages.push(AgentMessage::ToolResult {
                     tool_call_id: call.id,
-                    content: execution.model_content,
+                    content: if is_streaming { bound_tool_output(execution.model_content) } else { execution.model_content },
                     is_error: execution.status != AgentToolStatus::Succeeded,
                 });
                 if cancel.is_cancelled() {
@@ -645,6 +669,28 @@ impl AgentService {
         );
         Err(error)
     }
+}
+
+async fn respond_round<M: AgentModel>(
+    model: &M, request: AgentModelRequest, round: u32,
+    delta: &mut Option<&mut (dyn for<'a> FnMut(u32, &'a str) + Send)>,
+) -> Result<AgentModelResponse, AgentModelFailure> {
+    match delta {
+        Some(delta) => model.respond_streaming(request, &mut |text| delta(round, text)).await,
+        None => model.respond(request).await,
+    }
+}
+
+const TOOL_OUTPUT_BYTES: usize = 8 * 1024;
+
+fn bound_tool_output(content: String) -> String {
+    if content.len() <= TOOL_OUTPUT_BYTES {
+        return content;
+    }
+    // JSON escaping can expand one byte to six. Preserve complete characters and
+    // always deliver valid JSON even when the original tool returned plain text.
+    let end = content.floor_char_boundary((TOOL_OUTPUT_BYTES - 64) / 6);
+    json!({"truncated":true,"preview":&content[..end]}).to_string()
 }
 
 /// Land a cancelled run as `Interrupted` (best-effort) and surface a

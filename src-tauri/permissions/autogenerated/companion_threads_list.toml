@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-companion-threads-list"
+description = "Enables the companion_threads_list command without any pre-configured scope."
+commands.allow = ["companion_threads_list"]
+
+[[permission]]
+identifier = "deny-companion-threads-list"
+description = "Denies the companion_threads_list command without any pre-configured scope."
+commands.deny = ["companion_threads_list"]

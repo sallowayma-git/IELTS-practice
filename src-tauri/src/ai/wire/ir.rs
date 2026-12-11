@@ -40,6 +40,7 @@ pub(in crate::ai) enum CanonicalEvent {
     },
     TextDelta(String),
     ToolCall(AgentToolCall),
+    ReasoningEcho(ReasoningEcho),
     Usage(TokenUsage),
     Finish(String),
     Rejected(String),

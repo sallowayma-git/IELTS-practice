@@ -23,6 +23,9 @@
     <p v-else-if="bookId && !categories.some(category => category.chapters.length)" class="section-meta" role="status">{{ t('providers.idictation.this-book-has-no-available-chapters') }}</p>
     <p v-else-if="chapterId && !groups.some(group => group.pairs.length)" class="section-meta" role="status">{{ t('providers.idictation.this-chapter-has-no-word-pairs') }}</p>
 
+    <button v-if="pairs.length && !matching" class="btn btn-primary" @click="matching = true">{{ t('vocabulary.synonym-match') }}</button>
+    <SynonymMatch v-if="matching" :pairs="pairs" @close="matching = false" />
+    <template v-else>
     <p v-if="groups.some(group => group.pairs.length)" class="section-meta">{{ t('providers.idictation.try-to-recall-the-synonym-first-then') }}</p>
     <template v-for="(group, index) in groups" :key="group.id + ':' + group.version">
       <section v-if="group.pairs.length">
@@ -35,18 +38,23 @@
         </div>
       </section>
     </template>
+    </template>
   </section>
 </template>
 
 <script setup>
 import { t } from '../../apps/writing-vue/src/i18n/index.js'
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { idictation } from '@/api/idictation.js'
+import SynonymMatch from '@/modules/vocabulary/components/SynonymMatch.vue'
 
 defineEmits(['close'])
 const books = ref([])
 const categories = ref([])
 const groups = ref([])
+const matching = ref(false)
+const pairs = computed(() => groups.value.flatMap(group => group.pairs).filter(pair =>
+  pair.left.trim().toLowerCase() !== pair.right.trim().toLowerCase()))
 const bookId = ref('')
 const chapterId = ref('')
 const busy = ref(false)
@@ -74,6 +82,7 @@ function loadBooks() {
 }
 
 function loadChapters() {
+  matching.value = false
   const selected = bookId.value
   chapterId.value = ''
   categories.value = []
@@ -84,6 +93,7 @@ function loadChapters() {
 }
 
 function loadChapter() {
+  matching.value = false
   const selected = chapterId.value
   groups.value = []
   error.value = ''

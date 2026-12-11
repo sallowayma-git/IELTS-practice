@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-companion-thread-delete"
+description = "Enables the companion_thread_delete command without any pre-configured scope."
+commands.allow = ["companion_thread_delete"]
+
+[[permission]]
+identifier = "deny-companion-thread-delete"
+description = "Denies the companion_thread_delete command without any pre-configured scope."
+commands.deny = ["companion_thread_delete"]

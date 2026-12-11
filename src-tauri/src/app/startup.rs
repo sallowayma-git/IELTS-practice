@@ -66,6 +66,11 @@ fn seed_listening_pack(pack: &std::path::Path, db: &AppDb) {
 }
 
 fn recover_interrupted_work(db: &AppDb) {
+    match db.with_conn(ielts_db::coach::companion::recover_interrupted) {
+        Ok(count) if count > 0 => tracing::warn!(count, "marked interrupted Companion turns"),
+        Ok(_) => {}
+        Err(error) => tracing::error!(%error, "failed to recover Companion turns"),
+    }
     match db.with_conn(|conn| ielts_db::recover_interrupted_sessions(conn)) {
         Ok(n) if n > 0 => tracing::warn!(count = n, "marked interrupted evaluation sessions"),
         Ok(_) => {}
