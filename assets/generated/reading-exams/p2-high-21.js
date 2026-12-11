@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/117. P2 - Stress Less 工作压力【高】/",
     "legacyFilename": "117. P2 - Stress Less 工作压力【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/117. P2 - Stress Less 工作压力【高】/117. P2 - Stress Less 工作压力【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/117. P2 - Stress Less 工作压力【高】/117. P2 - Stress Less 工作压力【高】.pdf",
-    "ieltsHtml": "IELTS/P2/Stress Less.html"
+    "ieltsHtml": "IELTS/P2/Stress Less.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p2-061.stress-less",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p2-061.stress-less.v2.wave4",
+        "contentVersion": "1.0.1-b007.wave4.t48r1.t74r1.t76r1.instructions-20261007-r1.552895b0e9239103e40a6a6ede1187ded96649da7410752ab19a7d2bba97fed1.official-instructions-20261007-r2.fe0ea273ab6e3125864d58c676fd8df4024cebb3452f24471dff73b4846673a5",
+        "partId": "part.b007.p2-061",
+        "sourcePackageSha256": "957b0dadf6e365fb4f6ed1991316324683bb66279c6f396efe5c39f4707be3c5"
+      },
+      "semanticSha256": "65d888b54243eff228a6c8fe4d563b7dff2ebb77258c5681ac55ed9119a5d721"
+    }
   },
   "audit": {
     "matchStatus": "matched",

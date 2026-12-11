@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/140. P1 - The Burgess Shale fossils 伯吉斯页岩/",
     "legacyFilename": "140. P1 - The Burgess Shale fossils 伯吉斯页岩.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/140. P1 - The Burgess Shale fossils 伯吉斯页岩/140. P1 - The Burgess Shale fossils 伯吉斯页岩.html",
     "pdf": "ReadingPractice/PDF/140. P1 - The Burgess Shale fossils 伯吉斯页岩.pdf",
-    "ieltsHtml": "IELTS/P1/The Burgess Shale fossils.html"
+    "ieltsHtml": "IELTS/P1/The Burgess Shale fossils.html",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-013.burgess-shale",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-013.burgess-shale.v2.wave2c",
+        "contentVersion": "1.0.0-b002.wave2c.t76r1.instructions-20261007-r1.3efbe17c48101391f8283f2645c407fb1ad1b49f247af872f5680966b61769a7.official-instructions-20261007-r2.865402abaed1d9aad25225d62a6ec913bf69924adb4f0548753bac3237ec9734",
+        "partId": "part.b002.p1-013",
+        "sourcePackageSha256": "196fe056db8946295b2f5b6ac87b616631ab08b9297f71ebdb818f2eb66a52e0"
+      },
+      "semanticSha256": "787af527900193aae710403e307af82e49ab67165c5728d0b9941f88d8964a8b"
+    }
   },
   "audit": {
     "matchStatus": "matched",

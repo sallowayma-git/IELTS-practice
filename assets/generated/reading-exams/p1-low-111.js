@@ -9,12 +9,12 @@
   "meta": {
     "title": "The Rise and Fall of Detective Stories 侦探小说的兴衰",
     "category": "P1",
-    "frequency": "medium",
+    "frequency": "low",
     "pdfFilename": "25. P1 - The Rise and Fall of Detective Stories 侦探小说的兴衰.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/25. P1 - The Rise and Fall of Detective Stories 侦探小说的兴衰/",
     "legacyFilename": "25. P1 - The Rise and Fall of Detective Stories 侦探小说的兴衰.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/25. P1 - The Rise and Fall of Detective Stories 侦探小说的兴衰/25. P1 - The Rise and Fall of Detective Stories 侦探小说的兴衰.html",
     "pdf": "ReadingPractice/PDF/25. P1 - The Rise and Fall of Detective Stories 侦探小说的兴衰.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b008.p1-064.rise-fall-detective-stories",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p1-064.rise-fall-detective-stories.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.v0215.review-v039.t76r1.instructions-20261007-r1.885d27c477df5741923d8245334864dc99f14982f989702c4b594b15acea9596.official-instructions-20261007-r2.2989c0a1b10de767aac17776a65180d3b4b4f40f7d0b149da16979e760982c45.catalog-20261201-r1",
+        "partId": "part.b008.p1-064",
+        "sourcePackageSha256": "99720ab071a7c71049ab81d205ad2727ecc9d273cc68cd843aab4d445914fc07"
+      },
+      "semanticSha256": "7af922b5eaa19ec8488faf879f9357ca1a8356da4ec763a5d5b46ed6c8e01fe7"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

@@ -14,7 +14,7 @@
     "legacyPath": "",
     "legacyFilename": "",
     "questionIntroHtml": "<h3>Questions 1–13</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -45,7 +45,8 @@
         "q6",
         "q7"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"5-6-7-anchor\">\n                <h4>Questions 5–7</h4>\n                <p>Choose <strong>THREE</strong> correct answers.</p>\n                <div class=\"question-item\">\n                    <p>Which <strong>THREE</strong> reasons are mentioned by the writer of the text to explain why the castle takes longer to build?</p>\n                    <div class=\"options\">\n                        <div class=\"choice-item\"><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"A\"> A. the reluctance of workers to commit themselves to the project</label></div>\n                        <div class=\"choice-item\"><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"B\"> B. the lengthy training programmes the workers have to do</label></div>\n                        <div class=\"choice-item\"><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"C\"> C. having to abide by modern employment regulations</label></div>\n                        <div class=\"choice-item\"><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"D\"> D. the inability of committee members to reach any decisions</label></div>\n                        <div class=\"choice-item\"><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"E\"> E. tourists who come and visit the site</label></div>\n                        <div class=\"choice-item\"><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"F\"> F. the number of unskilled workers employed</label></div>\n                        <div class=\"choice-item\"><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"G\"> G. having to do everything by hand</label></div>\n                        <div class=\"choice-item\"><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"H\"> H. the difficulty of finding authentic raw materials</label></div>\n                    </div>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 5–7</h4><p>Choose THREE correct answers.</p><p>The list below gives reasons why the castle may be taking a long time to build.</p><p>Which THREE reasons are mentioned by the writer of the text?</p><div class=\"checkbox-options\"><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"A\">A. the reluctance of workers to commit themselves to the project</label><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"B\">B. the lengthy training programmes the workers have to do</label><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"C\">C. having to abide by modern employment regulations</label><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"D\">D. the inability of committee members to reach any decisions</label><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"E\">E. tourists who come and visit the site</label><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"F\">F. the number of unskilled workers employed</label><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"G\">G. having to do everything by hand</label><label><input type=\"checkbox\" name=\"q5-q6-q7\" value=\"H\">H. the difficulty of finding authentic raw materials</label></div></div>",
+      "allowOptionReuse": false
     },
     {
       "groupId": "group-3",
@@ -77,7 +78,19 @@
     "q13": "heating"
   },
   "sourceRefs": {
-    "pdf": ""
+    "pdf": "",
+    "passageRelease": {
+      "passageId": "passage.castle",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b001.building-castle.p1.v2.wave2",
+        "contentVersion": "1.0.0-b001.wave2.v0215.v0216.t76r1.instructions-20261007-r1.4be30bd0517133407a61e1063c111696fc4127cc6ba9a32809eeb2788f2001af.official-instructions-20261007-r2.9ac2c45971ab5060c0b95b9405ecb8adfcfff33c287d75927a0053b4cfc079b2",
+        "partId": "part.castle",
+        "sourcePackageSha256": "bf343016929c19ffdc6fd9b476fdb06a8b096a2843503fd01bc7343488f47d7c"
+      },
+      "semanticSha256": "822ce5893438a6a4dbd07da8f77cb97d7254f566cb060f524d10ed8c7a16e264"
+    }
   },
   "audit": {
     "matchStatus": "matched",

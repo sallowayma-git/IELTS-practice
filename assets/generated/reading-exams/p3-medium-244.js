@@ -14,7 +14,7 @@
     "legacyPath": "",
     "legacyFilename": "",
     "questionIntroHtml": "<h3>Questions 27–32</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -37,7 +37,7 @@
         "q5",
         "q6"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q1-2-3-4-5-6-anchor\">\n<h4>Questions 27–32</h4>\n<p>Look at the following statements (Questions 27–32) and the list of people below.</p>\n<p>Match each statement with the correct person, <strong>A</strong>, <strong>B</strong>, or <strong>C</strong>.</p>\n<p>Write the correct letter, <strong>A</strong>, <strong>B</strong>, or <strong>C</strong>, in boxes 27–32 on your answer sheet.</p>\n<p><strong>NB</strong> You may use any letter more than once.</p>\n<p>List of People</p>\n<ul><li><strong>A</strong> Chomsky</li><li><strong>B</strong> Condillac</li><li><strong>C</strong> neither Chomsky nor Condillac</li></ul>\n<div style=\"overflow-x: auto;\">\n<table class=\"matching-table\">\n<thead>\n<tr><th style=\"min-width: 260px;\"></th><th>A</th><th>B</th><th>C</th></tr>\n</thead>\n<tbody>\n<tr>\n<td><strong>27</strong> The development of human speech can be traced back to apes.</td><td><input type=\"radio\" name=\"q1\" value=\"A\"></td><td><input type=\"radio\" name=\"q1\" value=\"B\"></td><td><input type=\"radio\" name=\"q1\" value=\"C\"></td>\n</tr>\n<tr>\n<td><strong>28</strong> Animal research is essential for understanding the development of human speech.</td><td><input type=\"radio\" name=\"q2\" value=\"A\"></td><td><input type=\"radio\" name=\"q2\" value=\"B\"></td><td><input type=\"radio\" name=\"q2\" value=\"C\"></td>\n</tr>\n<tr>\n<td><strong>29</strong> Language emerged relatively late in human evolution.</td><td><input type=\"radio\" name=\"q3\" value=\"A\"></td><td><input type=\"radio\" name=\"q3\" value=\"B\"></td><td><input type=\"radio\" name=\"q3\" value=\"C\"></td>\n</tr>\n<tr>\n<td><strong>30</strong> Non-verbal language was essential in the development of verbal language.</td><td><input type=\"radio\" name=\"q4\" value=\"A\"></td><td><input type=\"radio\" name=\"q4\" value=\"B\"></td><td><input type=\"radio\" name=\"q4\" value=\"C\"></td>\n</tr>\n<tr>\n<td><strong>31</strong> The development of different languages is related more to environmental than biological factors.</td><td><input type=\"radio\" name=\"q5\" value=\"A\"></td><td><input type=\"radio\" name=\"q5\" value=\"B\"></td><td><input type=\"radio\" name=\"q5\" value=\"C\"></td>\n</tr>\n<tr>\n<td><strong>32</strong> The ability to think rationally is linked to the ability to speak.</td><td><input type=\"radio\" name=\"q6\" value=\"A\"></td><td><input type=\"radio\" name=\"q6\" value=\"B\"></td><td><input type=\"radio\" name=\"q6\" value=\"C\"></td>\n</tr>\n</tbody>\n</table>\n</div>\n</div>",
+      "bodyHtml": "<div class=\"group\"><h4>Questions 27–32</h4><p>Look at the following statements and the list of people. Match each statement with the correct person, A–C. You may use any letter more than once.</p><h5>People</h5><p>The development of human speech can be traced back to apes. <strong>27</strong> <select name=\"q1\" id=\"q1\" aria-label=\"Question 27\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option></select></p><p>Animal research is essential for understanding the development of human speech. <strong>28</strong> <select name=\"q2\" id=\"q2\" aria-label=\"Question 28\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option></select></p><p>Language emerged relatively late in human evolution. <strong>29</strong> <select name=\"q3\" id=\"q3\" aria-label=\"Question 29\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option></select></p><p>Non-verbal language was essential in the development of verbal language. <strong>30</strong> <select name=\"q4\" id=\"q4\" aria-label=\"Question 30\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option></select></p><p>The development of different languages is related more to environmental than biological factors. <strong>31</strong> <select name=\"q5\" id=\"q5\" aria-label=\"Question 31\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option></select></p><p>The ability to think rationally is linked to the ability to speak. <strong>32</strong> <select name=\"q6\" id=\"q6\" aria-label=\"Question 32\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option></select></p><div class=\"options-pool\"><p>A. Noam Chomsky</p><p>B. Etienne Bonnot de Condillac</p><p>C. Neither Chomsky nor Condillac</p></div></div>",
       "allowOptionReuse": true
     },
     {
@@ -81,7 +81,19 @@
     "q14": "A"
   },
   "sourceRefs": {
-    "pdf": ""
+    "pdf": "",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-053.look-who-was-talking",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-053.look-who-was-talking.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.instructions-20261007-r1.42761b77a41da959267fe8c530722052cbbd97112ab58a9e5b73277479181b73.official-instructions-20261007-r2.482506e46f4a2a57e458a62ae643c127b5c369538d90e68866afc322ffed87e5",
+        "partId": "part.b006.p3-053",
+        "sourcePackageSha256": "7566f0ba6262437c23c3a716e70017d751cf326352c525191b4f71e274314cae"
+      },
+      "semanticSha256": "e924af76582392bf7e4bd70d2a93eb83c76e32b5259e444f98d258c3c39ca9ad"
+    }
   },
   "audit": {
     "matchStatus": "matched",

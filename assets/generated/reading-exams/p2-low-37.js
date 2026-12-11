@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/131. P2 - Keeping the water away 洪水防控/",
     "legacyFilename": "131. P2 - Keeping the water away 洪水防控.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/131. P2 - Keeping the water away 洪水防控/131. P2 - Keeping the water away 洪水防控.html",
     "pdf": "ReadingPractice/PDF/131. P2 - Keeping the water away 洪水防控.pdf",
-    "ieltsHtml": "IELTS/P2/Keeping the water away.html"
+    "ieltsHtml": "IELTS/P2/Keeping the water away.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p2-012.keeping-the-water-away",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p2-012.keeping-the-water-away.v2.wave3",
+        "contentVersion": "1.0.0-b007.wave3.review-v0310.t76r1.instructions-20261007-r1.b693d5078ca3ce9c93cf2447d88527767c625bbc86f6b7f70681e6f54c487faa.official-instructions-20261007-r2.423cc52e64bf38ac3a359b5c8172c241afa21e4c50487814c31341674fe323ec",
+        "partId": "part.b007.p2-012",
+        "sourcePackageSha256": "0cbb449ad2caf89ba360d128b253f5dbdcbe59e648601ca0518747c12a060029"
+      },
+      "semanticSha256": "9979c4c05bbf22cc8e9e071f78829aa91bc43e1d4e8e207e8fef575d8011f927"
+    }
   },
   "audit": {
     "matchStatus": "matched",

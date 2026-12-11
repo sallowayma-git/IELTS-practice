@@ -46,7 +46,9 @@
                 ...correlationInput(field(input, 'correlation')), resource: field(input, 'resource'),
                 cancelled: field(input, 'cancelled'),
                 persistence: { operation }, notification: { kind },
-                retry: { available: !expected && operation === 'unconfirmed' && typeof retry === 'function',
+                retry: { available: !expected && typeof retry === 'function'
+                    && (operation === 'unconfirmed' || (operation === 'not-committed'
+                        && field(input, 'retryWhenNotCommitted') === true)),
                     action: field(input, 'retryAction') || action },
                 collection: { source: 'business', coverage: 'partial', aggregation: 'local' } }) || null;
             if (!id || expected) return id;
@@ -68,9 +70,11 @@
 (function initShuiThreeBackground(global) {
     'use strict';
 
-    const THREE = global.THREE;
     let themeIntentGeneration = 0;
     let pendingInitialBackground = null;
+    let selectedTheme = 'floral-bloom';
+    let manualSelectionMade = false;
+    let seasonalSuspended = false;
 
     function cancelInitialBackground() {
         if (!pendingInitialBackground) return;
@@ -81,7 +85,7 @@
     }
 
     function startInitialBackgroundAfterPaint(themeName, generation) {
-        if (themeName === 'newjeans' || themeName === 'ascii-flower'
+        if (!Object.hasOwn(shaders, themeName)
             || typeof global.requestAnimationFrame !== 'function' || typeof global.setTimeout !== 'function') {
             start(themeName);
             return;
@@ -294,141 +298,11 @@
                 gl_FragColor = vec4(clamp(finalColor, 0.0, 1.0), 1.0);
             }
         `,
-        'floral-bloom': `
-            precision mediump float;
-            varying vec2 vUv;
-            uniform vec2 uResolution;
 
-            float random(vec2 st) { return fract(sin(dot(st.xy, vec2(12.9898,78.233))) * 43758.5453123); }
-
-            mat2 rot(float a) {
-                float s = sin(a), c = cos(a);
-                return mat2(c, -s, s, c);
-            }
-
-            // Photographic lens-like soft falloff
-            float soft(float dist, float radius, float feather) {
-                return smoothstep(radius + feather, radius - feather, dist);
-            }
-
-            void main() {
-                float aspect = uResolution.x / max(uResolution.y, 1.0);
-                vec2 p = vec2((vUv.x - 0.5) * aspect, vUv.y - 0.5);
-
-                // 1. Precise Background Gradient
-                vec3 cBot = vec3(0.40, 0.60, 0.90);
-                vec3 cTop = vec3(0.98, 0.86, 0.76);
-                float bgMix = smoothstep(-0.4, 0.4, p.y + p.x * 0.1);
-                vec3 color = mix(cBot, cTop, bgMix);
-
-                // Pinkish haze in upper left & warmth on right
-                float hazeL = soft(length(p - vec2(-0.3, 0.2)), 0.4, 0.4);
-                color = mix(color, vec3(0.98, 0.65, 0.75), hazeL * 0.4);
-                float hazeR = soft(length(p - vec2(0.4, 0.0)), 0.5, 0.5);
-                color = mix(color, vec3(0.98, 0.8, 0.6), hazeR * 0.5);
-
-                // Pink/Magenta glow strictly behind top blue flower
-                float topGlow = soft(length(p - vec2(-0.02, 0.25)), 0.12, 0.25);
-                color = mix(color, vec3(0.95, 0.5, 0.8), topGlow * 0.65);
-
-                // 2. Base Dark Cluster and Stems
-                // Moved root up to shorten stems
-                vec2 bp = p - vec2(-0.02, -0.28);
-                float baseDark = soft(length(vec2(bp.x * 1.5, bp.y)), 0.12, 0.3);
-                color = mix(color, vec3(0.04, 0.25, 0.50), baseDark * 0.9);
-
-                float stemBottomFold = smoothstep(-0.35, -0.2, p.y); // Fades stems exactly at new root
-
-                // Main central stem (MUST FADE OUT before the flower bulb)
-                float mainStem = soft(abs(p.x + 0.01 + p.y * 0.05), 0.005, 0.04) * smoothstep(0.12, 0.0, p.y) * stemBottomFold;
-                color = mix(color, vec3(0.1, 0.4, 0.45), mainStem * 0.6);
-
-                // Stem to left flower & small right leaf
-                // Re-routed to the new left position (-0.35, -0.16)
-                float stemLeft = soft(abs(p.x + p.y * 1.17 + 0.55), 0.003, 0.03) * smoothstep(-0.05, -0.15, p.y) * stemBottomFold;
-                color = mix(color, vec3(0.12, 0.35, 0.4), stemLeft * 0.5);
-
-                // Stem to right cloned flower (Flower 4)
-                // Adjusted path for new position (0.45, -0.20)
-                float stemRight = soft(abs(p.x - p.y * 0.4 - 0.37), 0.003, 0.03) * smoothstep(-0.05, -0.18, p.y) * stemBottomFold;
-                color = mix(color, vec3(0.12, 0.35, 0.4), stemRight * 0.4);
-
-                vec2 pLeaf = p - vec2(0.04, -0.1); pLeaf *= rot(0.5);
-                float leaf = soft(length(vec2(pLeaf.x * 2.5, pLeaf.y)), 0.01, 0.06);
-                color = mix(color, vec3(0.1, 0.3, 0.45), leaf * 0.7);
-
-                // 3. Flower 3: Right Peach Flower (furthest back)
-                // Moved back down to (0.35, 0.02)
-                vec2 pF3 = p - vec2(0.35, 0.02);
-                pF3 *= rot(-0.4);
-                float a3 = atan(pF3.y, pF3.x); float r3 = length(pF3);
-                float rLimit3 = 0.26 * (0.9 + 0.1 * sin(a3 * 4.0));
-                float f3 = soft(r3, rLimit3 - 0.08, 0.18);
-                float core3 = soft(r3, 0.02, 0.1);
-                vec3 cF3 = mix(vec3(0.98, 0.5, 0.3), vec3(0.99, 0.75, 0.55), r3 * 3.0);
-                color = mix(color, cF3, f3 * 0.85);
-                color = mix(color, vec3(0.98, 0.3, 0.15), core3 * 0.5);
-
-                // 4. Top Blue Flower (Middle layer)
-                vec2 pBulb = p - vec2(-0.03, 0.13); // Greenish calyx/bulb
-                float bulb = soft(length(vec2(pBulb.x * 1.5, pBulb.y)), 0.03, 0.04);
-                color = mix(color, vec3(0.15, 0.5, 0.45), bulb * 0.95);
-
-                vec2 pF2 = p - vec2(-0.03, 0.25);
-                pF2 *= rot(-0.1);
-                float a2 = atan(pF2.y, pF2.x); float r2 = length(pF2);
-                float inner2 = smoothstep(-0.05, 0.1, pF2.y);
-                vec3 cF2 = mix(vec3(0.2, 0.35, 0.75), vec3(0.65, 0.8, 0.98), inner2);
-
-                float lobe2 = 0.16 * (0.65 + 0.35 * pow(abs(sin(a2 * 2.5)), 1.2)); // 5 distinct petals
-                float f2 = soft(r2, lobe2 - 0.02, 0.04);
-                color = mix(color, cF2, f2 * 0.92);
-                // Center shadow core
-                float core2 = soft(length(pF2 - vec2(0.01, -0.06)), 0.02, 0.05);
-                color = mix(color, vec3(0.1, 0.25, 0.45), core2 * 0.85);
-
-                // 5. Flower 1: Left Orange Flower (Foreground)
-                // Leftmost placement, bisected by card edge at x=-0.35
-                vec2 pF1 = p - vec2(-0.35, -0.16);
-                pF1 *= rot(0.25);
-                float a1 = atan(pF1.y, pF1.x); float r1 = length(pF1);
-                float lobe1 = 0.18 * (0.8 + 0.2 * abs(sin(a1 * 3.5)));
-                float f1 = soft(r1, lobe1 - 0.03, 0.07);
-
-                vec3 cF1 = mix(vec3(0.98, 0.35, 0.1), vec3(0.98, 0.65, 0.4), r1 * 4.0);
-                color = mix(color, cF1, f1 * 0.95);
-
-                // Hot red core
-                float core1 = soft(length(pF1 - vec2(0.005, 0.0)), 0.01, 0.07);
-                color = mix(color, vec3(0.98, 0.12, 0.02), core1 * 0.9);
-
-                // 6. Flower 4: Right Orange Flower (Clone of Flower 1)
-                // Moved Right by +0.2 -> New Pos: (0.45, -0.20)
-                vec2 pF4 = p - vec2(0.45, -0.20);
-                pF4 *= rot(-0.6);
-                float a4 = atan(pF4.y, pF4.x); float r4 = length(pF4);
-                float lobe4 = 0.16 * (0.8 + 0.2 * abs(sin(a4 * 3.5)));
-                float f4 = soft(r4, lobe4 - 0.03, 0.07);
-                vec3 cF4 = mix(vec3(0.98, 0.35, 0.1), vec3(0.98, 0.65, 0.4), r4 * 4.0);
-                color = mix(color, cF4, f4 * 0.9);
-                float core4 = soft(length(pF4 - vec2(-0.005, 0.0)), 0.01, 0.07);
-                color = mix(color, vec3(0.98, 0.12, 0.02), core4 * 0.85);
-
-                // 7. Photographic Texture & Vignette
-                float n1 = random(vUv * 123.456 + fract(random(vUv)));
-                float n2 = random(vUv * 345.678 - fract(random(vUv*2.0)));
-                float noise = (n1 + n2 - 1.0) * 0.04;
-
-                float vig = length(p);
-                color *= 1.0 - vig * 0.18;
-                color += noise;
-
-                gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
-            }
-        `
     };
 
     function createBackground(theme = 'misty-mountain') {
+        const THREE = global.THREE;
         if (!THREE) {
             document.body.classList.add('three-bg-fallback');
             return null;
@@ -441,7 +315,8 @@
         const renderer = new THREE.WebGLRenderer({
             antialias: false,
             alpha: false,
-            preserveDrawingBuffer: true,
+            depth: false,
+            stencil: false,
             powerPreference: 'low-power'
         });
         renderer.domElement.id = 'shui-three-bg';
@@ -460,7 +335,7 @@
             uResolution: { value: new THREE.Vector2(1, 1) }
         };
 
-        const fragmentShader = shaders[theme] || shaders['misty-mountain'];
+        const fragmentShader = shaders[theme];
 
         const material = new THREE.ShaderMaterial({
             uniforms,
@@ -477,14 +352,11 @@
         let destroyed = false;
         const motionQuery = typeof global.matchMedia === 'function'
             ? global.matchMedia('(prefers-reduced-motion: reduce)') : null;
-        // Floral bloom has no time uniform in its shader: redraw only on resize
-        // or refresh rather than spending GPU time on identical frames.
-        const animated = /uniform\s+float\s+uTime\s*;/.test(fragmentShader);
         const startedAt = performance.now();
         const frameInterval = 1000 / 24;
 
         function canAnimate() {
-            return !destroyed && animated && !document.hidden && !(motionQuery && motionQuery.matches);
+            return !destroyed && !document.hidden && !(motionQuery && motionQuery.matches);
         }
 
         function scheduleFrame() {
@@ -494,10 +366,12 @@
         function resize() {
             const width = Math.max(1, global.innerWidth || 1);
             const height = Math.max(1, global.innerHeight || 1);
-            const ratio = Math.min(global.devicePixelRatio || 1, 1.5);
-            renderer.setPixelRatio(ratio);
-            renderer.setSize(width, height, false);
-            uniforms.uResolution.value.set(width * ratio, height * ratio);
+            // This soft, decorative shader shares the GPU with the glass UI.
+            const scale = Math.min(1, Math.sqrt(1_250_000 / (width * height)));
+            const renderWidth = Math.max(1, Math.floor(width * scale));
+            const renderHeight = Math.max(1, Math.floor(height * scale));
+            renderer.setSize(renderWidth, renderHeight, false);
+            uniforms.uResolution.value.set(renderWidth, renderHeight);
             render(performance.now(), true);
         }
 
@@ -675,62 +549,81 @@
         container.appendChild(wrapper);
     }
 
-    function start(themeName = null) {
+    function start(themeName) {
+        if (seasonalSuspended) return;
         cancelInitialBackground();
-        if (!themeName) {
+        if (!Object.hasOwn(shaders, themeName) && themeName !== 'newjeans' && themeName !== 'ascii-flower') {
             themeName = 'floral-bloom';
         }
-
-        try {
-            document.body.setAttribute('data-bg-theme', themeName);
-        } catch (e) {}
-
+        document.body.setAttribute('data-bg-theme', themeName);
+        document.body.classList.remove('three-bg-active', 'three-bg-fallback');
         const asciiContainer = document.querySelector('.ascii-bg-container');
-        if (asciiContainer) {
-            asciiContainer.innerHTML = '';
-        }
+        if (asciiContainer) asciiContainer.replaceChildren();
 
-        if (themeName === 'newjeans' || themeName === 'ascii-flower') {
-            try {
-                if (global.SHUIThreeBackground) {
-                    global.SHUIThreeBackground.destroy();
-                    global.SHUIThreeBackground = null;
-                }
-                const existing = document.getElementById('shui-three-bg');
-                if (existing) existing.remove();
-                document.body.classList.remove('three-bg-active');
-            } catch (error) {
-                console.warn('[SHUI Three Background] failed to stop WebGL for ' + themeName + ' theme:', error);
-            }
+        global.SHUIThreeBackground?.destroy();
+        global.SHUIThreeBackground = null;
+        if (themeName === 'ascii-flower') renderAsciiFlower();
+        if (!Object.hasOwn(shaders, themeName) || !global.WebGLRenderingContext) return;
 
-            if (themeName === 'ascii-flower') {
-                renderAsciiFlower();
+        const generation = themeIntentGeneration;
+        const applyRenderer = () => {
+            if (themeIntentGeneration === generation) {
+                global.SHUIThreeBackground = createBackground(themeName);
             }
-            return;
-        }
-
-        try {
-            if (global.SHUIThreeBackground) {
-                global.SHUIThreeBackground.destroy();
-            }
-            global.SHUIThreeBackground = createBackground(themeName);
-        } catch (error) {
+        };
+        const showFallback = error => {
+            if (themeIntentGeneration !== generation) return;
             console.warn('[SHUI Three Background] fallback applied:', error);
             document.body.classList.add('three-bg-fallback');
+        };
+        try {
+            if (global.THREE) {
+                applyRenderer();
+            } else {
+                return global.AppLazyLoader.ensureGroup('theme-background').then(applyRenderer).catch(showFallback);
+            }
+        } catch (error) {
+            showFallback(error);
         }
     }
 
     global.switchBgTheme = function(themeName) {
         themeIntentGeneration += 1;
+        selectedTheme = themeName;
+        manualSelectionMade = true;
         if (global.AppData && global.AppData.preferences) {
             global.AppData.preferences.setThreeBackground(themeName).catch((error) => console.warn('[SHUI Three Background] preference save failed:', error));
         }
-        start(themeName);
+        const wasSuspended = seasonalSuspended;
+        const choseOrdinary = global.AtlasSeasonalEvent?.useOrdinaryTheme();
+        // Resuming an active override already starts the newly selected background.
+        if (wasSuspended && choseOrdinary) return;
+        return start(themeName);
     };
+
+    // A presentation-only override. Never persist activity IDs as user themes.
+    global.SHUIBackgroundPresentation = Object.freeze({
+        suspend() {
+            if (seasonalSuspended) return;
+            seasonalSuspended = true;
+            themeIntentGeneration += 1;
+            cancelInitialBackground();
+            global.SHUIThreeBackground?.destroy();
+            global.SHUIThreeBackground = null;
+            document.querySelector('.ascii-bg-container')?.replaceChildren();
+            document.body.classList.remove('three-bg-active', 'three-bg-fallback');
+            document.body.setAttribute('data-bg-theme', 'seasonal');
+        },
+        resume() {
+            if (!seasonalSuspended) return;
+            seasonalSuspended = false;
+            themeIntentGeneration += 1;
+            return start(selectedTheme);
+        }
+    });
 
     async function init() {
         if (themeIntentGeneration > 0) return;
-        const generation = themeIntentGeneration;
         let saved = 'floral-bloom';
         try {
             await global.AppData.ready;
@@ -738,7 +631,12 @@
         } catch (_) { }
         // A theme selected while preferences load is newer than this startup
         // read, including when that read fails and falls back to the default.
-        if (generation === themeIntentGeneration) startInitialBackgroundAfterPaint(saved, generation);
+        // Seasonal suspension is allowed during the read. A manual selection
+        // still wins, including one made before the preference read finishes.
+        if (!manualSelectionMade) selectedTheme = saved;
+        if (!manualSelectionMade && !seasonalSuspended) {
+            startInitialBackgroundAfterPaint(selectedTheme, themeIntentGeneration);
+        }
     }
 
     if (document.readyState === 'complete' || document.readyState === 'interactive') {
@@ -930,6 +828,8 @@
         manifest['theme-tools'] = [
             'js/bundles/theme.bundle.js'
         ];
+        manifest['theme-background'] = ['assets/vendor/three.min.js'];
+        manifest['christmas-visual'] = ['assets/christmas-2026/christmas-visual.bundle.js'];
 
         manifest['settings-tools'] = [];
         manifest['reading-tools'] = ['js/bundles/reading-tools.bundle.js'];
@@ -1219,6 +1119,9 @@
         if (groupName === 'exam-data') {
             return sequentialLoad(list).then(ensureOptionalListeningExamData);
         }
+        if (groupName === 'theme-background' || groupName === 'christmas-visual') {
+            return loadScript(list[0], { optional: true });
+        }
 
         if ((groupName === 'browse-runtime' || groupName === 'browse-view') && list.indexOf('js/bundles/browse.bundle.js') === -1) {
             var mainIndex = list.indexOf('js/main.js');
@@ -1329,6 +1232,278 @@
     global.AppLazyLoader.markProvided = markProvided;
     global.AppLazyLoader.getStatus = getStatus;
 })(typeof window !== 'undefined' ? window : this);
+
+
+/* ===== js/runtime/seasonalEvent.js ===== */
+(function installSeasonalEvent(global) {
+    'use strict';
+    if (global.AtlasSeasonalEvent) return;
+
+    const config = Object.freeze({
+        id: 'christmas-2026', enabled: true,
+        group: 'christmas-visual', style: 'assets/christmas-2026/christmas-visual.css'
+    });
+    let running = false;
+    let timer = null;
+    let session = null;
+    let eligible = false;
+    let showOrdinaryTheme = false;
+    let status = 'inactive';
+    let lastError = null;
+    let themeControls = null;
+    const motion = global.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+    function isPreview() {
+        const location = global.location;
+        const local = location && (location.protocol === 'file:'
+            || (/^https?:$/.test(location.protocol)
+                && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname)));
+        return !!local && new URLSearchParams(location.search).get('christmasPreview') === '1';
+    }
+
+    function isEligible() {
+        const now = new Date();
+        return config.enabled && (isPreview()
+            || (now >= new Date(2026, 11, 22) && now < new Date(2026, 11, 29)));
+    }
+
+    function notify() {
+        // This text is also available when theme tools have not been lazy-loaded.
+        const parent = document.querySelector('#theme-switcher-modal .theme-modal-body');
+        if ((status === 'active' || status === 'ordinary' || (status === 'loading' && themeControls)) && parent) {
+            if (!themeControls) {
+                const notice = document.createElement('div');
+                notice.id = 'seasonal-theme-notice';
+                const label = document.createElement('p');
+                label.setAttribute('role', 'status');
+                const action = document.createElement('button');
+                action.id = 'seasonal-theme-toggle';
+                action.type = 'button';
+                action.className = 'btn';
+                notice.replaceChildren(label, action);
+                parent.prepend(notice);
+                themeControls = { notice, label, action };
+            }
+            const { label, action } = themeControls;
+            const ordinary = status === 'ordinary';
+            label.textContent = ordinary ? '圣诞活动仍在进行，当前使用普通主题。'
+                : status === 'loading' ? '正在加载圣诞皮肤。' : '正在使用圣诞皮肤。选择任意普通主题可立即切换。';
+            action.textContent = ordinary ? '使用圣诞皮肤' : '恢复我的主题';
+            action.onclick = () => {
+                if (!ordinary) useOrdinaryTheme();
+                else {
+                    showOrdinaryTheme = false;
+                    check({ retry: true });
+                }
+            };
+        } else {
+            themeControls?.notice.remove();
+            themeControls = null;
+        }
+    }
+
+    function cleanup() {
+        const previous = session;
+        session = null; // Invalidate every outstanding asynchronous continuation first.
+        if (!previous) return;
+        previous.abort.abort();
+        try { previous.controller?.destroy(); } catch (error) {
+            console.warn('[SeasonalEvent] visual cleanup failed:', error);
+        }
+        previous.host?.remove();
+        previous.link?.remove();
+        document.body.removeAttribute('data-seasonal-event');
+        if (previous.suspended) global.SHUIBackgroundPresentation.resume();
+    }
+
+    function fallback(current, error) {
+        if (session !== current) return;
+        lastError = String(error?.message || error);
+        status = 'fallback';
+        cleanup();
+        notify();
+        console.warn('[SeasonalEvent] normal theme retained:', error);
+    }
+
+    function loadStyle(current) {
+        return new Promise((resolve, reject) => {
+            const link = document.createElement('link');
+            current.link = link;
+            link.rel = 'stylesheet';
+            // Match the application's optional script cache-busting convention.
+            const url = new URL(config.style, document.baseURI);
+            const version = new URLSearchParams(global.location?.search || '').get('v');
+            if (version) url.searchParams.set('v', version);
+            global.AppDiagnostics?.declareResource(link, { url: config.style, optional: true });
+            link.href = url.href;
+            let settled = false;
+            let timeout;
+            function finish(error) {
+                if (settled) return;
+                settled = true;
+                global.clearTimeout(timeout);
+                link.onload = link.onerror = null;
+                current.abort.signal.removeEventListener('abort', aborted);
+                if (error) reject(error); else resolve();
+            }
+            function aborted() { finish(new Error('Seasonal style load cancelled')); }
+            current.abort.signal.addEventListener('abort', aborted, { once: true });
+            link.onload = () => finish();
+            link.onerror = () => finish(new Error('Optional seasonal stylesheet unavailable'));
+            timeout = global.setTimeout(link.onerror, 15000);
+            document.head.appendChild(link);
+        });
+    }
+
+    function updateMotion() {
+        if (status !== 'active' || !session) return;
+        const current = session;
+        try { current.controller.setMotionEnabled(!document.hidden && !motion?.matches); }
+        catch (error) { fallback(current, error); }
+    }
+
+    async function activate() {
+        const current = { abort: new global.AbortController(), suspended: false };
+        session = current;
+        status = 'loading';
+        lastError = null;
+        notify();
+        try {
+            await Promise.all([
+                global.AppLazyLoader.ensureGroup(config.group),
+                loadStyle(current)
+            ]);
+            if (session !== current || !running) return;
+            // A timer may have been throttled while assets were loading.
+            if (!isEligible()) { check(); return; }
+            const plugin = global.AtlasSeasonalVisuals?.christmas2026;
+            if (typeof plugin?.mount !== 'function') throw new Error('Christmas visual has not been supplied');
+            const host = document.createElement('div');
+            current.host = host;
+            host.id = 'atlas-seasonal-visual';
+            host.hidden = true;
+            host.setAttribute('aria-hidden', 'true');
+            host.style.cssText = 'position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;';
+            document.body.prepend(host);
+            current.controller = plugin.mount({ host, signal: current.abort.signal, reducedMotion: !!motion?.matches });
+            if (typeof current.controller?.destroy !== 'function'
+                || typeof current.controller?.setMotionEnabled !== 'function') {
+                throw new Error('Seasonal mount must return destroy and setMotionEnabled');
+            }
+            current.controller.setMotionEnabled(!document.hidden && !motion?.matches);
+            // Do not remove the ordinary background until visual setup succeeds.
+            current.suspended = true;
+            global.SHUIBackgroundPresentation.suspend();
+            document.body.setAttribute('data-seasonal-event', config.id);
+            host.hidden = false;
+            status = 'active';
+            notify();
+        } catch (error) { fallback(current, error); }
+    }
+
+    function check(options) {
+        if (!running) return;
+        const next = isEligible();
+        const entered = next && !eligible;
+        eligible = next;
+        if (!next) {
+            showOrdinaryTheme = false;
+            status = 'inactive';
+            cleanup();
+            notify();
+        } else if (showOrdinaryTheme) {
+            if (status !== 'ordinary') {
+                status = 'ordinary';
+                cleanup();
+                notify();
+            }
+        } else if (!session && (entered || options?.retry === true)) {
+            // Missing art should not generate repeated requests/warnings every minute.
+            void activate();
+        }
+        updateMotion();
+        global.clearTimeout(timer);
+        const now = new Date();
+        const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        timer = global.setTimeout(check, Math.min(60000, Math.max(1, midnight - now)));
+    }
+
+    function useOrdinaryTheme() {
+        if (!running) return false;
+        if (!isEligible()) {
+            const resumed = session?.suspended === true;
+            if (eligible) check();
+            return resumed;
+        }
+        showOrdinaryTheme = true;
+        check();
+        return true;
+    }
+
+    function start() {
+        if (running || !document.body) return;
+        running = true;
+        eligible = false;
+        document.addEventListener('visibilitychange', check);
+        global.addEventListener('focus', check);
+        motion?.addEventListener('change', updateMotion);
+        check();
+    }
+
+    function stop() {
+        running = false;
+        eligible = false;
+        global.clearTimeout(timer);
+        timer = null;
+        document.removeEventListener('visibilitychange', check);
+        global.removeEventListener('focus', check);
+        motion?.removeEventListener('change', updateMotion);
+        status = 'inactive';
+        cleanup();
+        notify();
+    }
+
+    global.AtlasSeasonalEvent = Object.freeze({
+        getState: () => ({ id: config.id, eligible, status, preview: isPreview(), error: lastError }),
+        useOrdinaryTheme,
+        refresh: () => check({ retry: true }),
+        destroy() {
+            stop();
+            document.removeEventListener('DOMContentLoaded', start);
+            global.removeEventListener('pagehide', stop);
+            global.removeEventListener('pageshow', start);
+        }
+    });
+    global.addEventListener('pagehide', stop);
+    global.addEventListener('pageshow', start);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+    else start();
+})(typeof window !== 'undefined' ? window : this);
+
+
+/* ===== js/utils/wordPronunciation.js ===== */
+(function (global) {
+    'use strict';
+
+    function isAvailable() {
+        return !!global.speechSynthesis && typeof global.SpeechSynthesisUtterance === 'function';
+    }
+
+    function speak(word) {
+        if (!word || !isAvailable()) return;
+        try {
+            const utterance = new global.SpeechSynthesisUtterance(word);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.9;
+            global.speechSynthesis.cancel();
+            global.speechSynthesis.speak(utterance);
+        } catch (error) {
+            console.warn('[WordPronunciation] 朗读失败:', error);
+        }
+    }
+
+    global.WordPronunciation = { isAvailable, speak };
+})(window);
 
 
 /* ===== js/utils/suitePreference.js ===== */
@@ -1685,7 +1860,7 @@
         var practiceButton = document.querySelector('.main-nav [data-view="practice"]');
         if (practiceButton) {
             ['pointerenter', 'focus'].forEach(function bind(eventName) {
-                practiceButton.addEventListener(eventName, hintGroup('practice-suite'), { once: true });
+                practiceButton.addEventListener(eventName, hintGroup('browse-runtime'), { once: true });
             });
         }
 
@@ -1814,27 +1989,27 @@
                 host.id = 'suite-mode-selector-modal';
                 host.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;z-index:9999;';
                 host.innerHTML = [
-                    '<div role="dialog" aria-modal="true" style="width:min(420px,92vw);background:var(--color-white, #fff);border:1px solid var(--color-gray-200, #e2e8f0);border-radius:16px;padding:24px;box-shadow:var(--shadow-xl, 0 20px 25px -5px rgba(0,0,0,0.1));font-family:var(--font-family-primary, sans-serif);">',
-                    '<h3 style="margin:0 0 8px;font-size:20px;font-weight:700;color:var(--color-gray-900, #0f172a);letter-spacing:-0.02em;">选择套题流程</h3>',
-                    '<p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:var(--color-gray-600, #475569);">本次会话将锁定所选流程，答题中不再切换。</p>',
+                    '<div role="dialog" aria-modal="true" class="suite-flow-dialog">',
+                    '<h3 style="margin:0 0 8px;font-size:20px;font-weight:700;color:var(--shui-text-strong);letter-spacing:-0.02em;">选择套题流程</h3>',
+                    '<p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:var(--shui-text-muted);">本次会话将锁定所选流程，答题中不再切换。</p>',
                     '<div style="display:flex;flex-direction:column;gap:10px;">',
-                    '<button type="button" data-suite-flow-mode="simulation" style="padding:14px 16px;border:2px solid transparent;border-radius:12px;background:var(--color-gray-50, #f8fafc);color:var(--color-gray-800, #1e293b);font-weight:600;cursor:pointer;text-align:left;transition:all 0.2s ease;display:flex;flex-direction:column;gap:4px;">',
+                    '<button type="button" data-suite-flow-mode="simulation" class="suite-flow-option">',
                     '<span style="font-size:15px;">模拟模式</span>',
-                    '<span style="font-size:12px;font-weight:400;color:var(--color-gray-500, #64748b);">贴近官方机考</span>',
+                    '<span style="font-size:12px;font-weight:400;color:var(--shui-text-muted);">贴近官方机考</span>',
                     '</button>',
-                    '<button type="button" data-suite-flow-mode="classic" style="padding:14px 16px;border:2px solid transparent;border-radius:12px;background:var(--color-gray-50, #f8fafc);color:var(--color-gray-800, #1e293b);font-weight:600;cursor:pointer;text-align:left;transition:all 0.2s ease;display:flex;flex-direction:column;gap:4px;">',
+                    '<button type="button" data-suite-flow-mode="classic" class="suite-flow-option">',
                     '<span style="font-size:15px;">经典模式</span>',
-                    '<span style="font-size:12px;font-weight:400;color:var(--color-gray-500, #64748b);">自动跳转</span>',
+                    '<span style="font-size:12px;font-weight:400;color:var(--shui-text-muted);">自动跳转</span>',
                     '</button>',
-                    '<button type="button" data-suite-flow-mode="stationary" style="padding:14px 16px;border:2px solid transparent;border-radius:12px;background:var(--color-gray-50, #f8fafc);color:var(--color-gray-800, #1e293b);font-weight:600;cursor:pointer;text-align:left;transition:all 0.2s ease;display:flex;flex-direction:column;gap:4px;">',
+                    '<button type="button" data-suite-flow-mode="stationary" class="suite-flow-option">',
                     '<span style="font-size:15px;">驻足模式</span>',
-                    '<span style="font-size:12px;font-weight:400;color:var(--color-gray-500, #64748b);">提交后停留回看</span>',
+                    '<span style="font-size:12px;font-weight:400;color:var(--shui-text-muted);">提交后停留回看</span>',
                     '</button>',
                     '</div>',
                     '<div style="margin-top:20px;">',
-                    '<label for="suite-frequency-scope" style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--color-gray-700, #334155);">抽题范围</label>',
+                    '<label for="suite-frequency-scope" style="display:block;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--shui-text-strong);">抽题范围</label>',
                     '<div style="position:relative;">',
-                    '<select id="suite-frequency-scope" style="width:100%;appearance:none;background:var(--color-white, #fff);padding:12px 36px 12px 14px;border:1px solid var(--color-gray-300, #cbd5e1);border-radius:10px;font-size:14px;color:var(--color-gray-900, #0f172a);cursor:pointer;outline:none;transition:border-color 0.2s ease;box-shadow:0 1px 2px rgba(0,0,0,0.05);">',
+                    '<select id="suite-frequency-scope" class="suite-flow-scope">',
                     '<option value="high_medium">高频 + 次高频</option>',
                     '<option value="high">仅高频</option>',
                     '<option value="all">全部频率（默认）</option>',
@@ -1846,24 +2021,14 @@
                     '</div>',
                     '</div>',
                     '<div style="margin-top:24px;display:flex;justify-content:flex-end;gap:12px;">',
-                    '<button type="button" data-suite-flow-cancel="1" style="padding:10px 16px;border:1px solid var(--color-gray-200, #e2e8f0);border-radius:8px;background:var(--color-white, #fff);color:var(--color-gray-600, #475569);font-weight:500;font-size:14px;cursor:pointer;transition:all 0.2s ease;">取消</button>',
+                    '<button type="button" data-suite-flow-cancel="1" class="btn btn-secondary">取消</button>',
                     '</div>',
                     '</div>'
                 ].join('');
                 var markSelected = function markSelected(mode) {
                     Array.prototype.slice.call(host.querySelectorAll('button[data-suite-flow-mode]')).forEach(function each(btn) {
                         var isSelected = btn.getAttribute('data-suite-flow-mode') === mode;
-                        if (isSelected) {
-                            btn.style.borderColor = 'var(--color-brand-primary, #667eea)';
-                            btn.style.background = 'rgba(102, 126, 234, 0.08)';
-                            btn.style.boxShadow = '0 0 0 1px var(--color-brand-primary, #667eea)';
-                            btn.style.outline = 'none';
-                        } else {
-                            btn.style.borderColor = 'transparent';
-                            btn.style.background = 'var(--color-gray-50, #f8fafc)';
-                            btn.style.boxShadow = 'none';
-                            btn.style.outline = 'none';
-                        }
+                        btn.setAttribute('aria-pressed', String(isSelected));
                     });
                 };
                 markSelected(preselected);
@@ -1926,7 +2091,7 @@
                     '<div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;">',
                     '<button type="button" data-suite-recovery-choice="cancel" style="padding:10px 14px;border:1px solid var(--color-gray-300, #cbd5e1);border-radius:8px;background:var(--color-white, #fff);color:var(--color-gray-700, #334155);font-weight:600;cursor:pointer;">取消</button>',
                     '<button type="button" data-suite-recovery-choice="discard" style="padding:10px 14px;border:1px solid #dc2626;border-radius:8px;background:var(--color-white, #fff);color:#b91c1c;font-weight:600;cursor:pointer;">放弃并新建</button>',
-                    '<button type="button" data-suite-recovery-choice="continue" style="padding:10px 14px;border:1px solid var(--color-brand-primary, #4f46e5);border-radius:8px;background:var(--color-brand-primary, #4f46e5);color:#fff;font-weight:600;cursor:pointer;">继续上次套题</button>',
+                    '<button type="button" data-suite-recovery-choice="continue" style="padding:10px 14px;border:1px solid var(--color-brand-primary, #4f46e5);border-radius:8px;background:var(--color-brand-primary, #4f46e5);color:#fff;font-weight:600;cursor:pointer;">' + (candidate.status === 'finalizing' ? '恢复并确认提交' : '继续上次套题') + '</button>',
                     '</div>',
                     '</div>'
                 ].join('');
@@ -2787,6 +2952,8 @@
     "js/presentation/threeBackground.js",
     "js/runtime/bootScreen.js",
     "js/runtime/lazyLoader.js",
+    "js/runtime/seasonalEvent.js",
+    "js/utils/wordPronunciation.js",
     "js/utils/suitePreference.js",
     "js/presentation/app-actions.js"
 ]);

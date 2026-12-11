@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/17. P1 - The Development of The Silk Industry 丝绸产业发展【高】/",
     "legacyFilename": "17. P1 - The Development of The Silk Industry 丝绸产业发展【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/17. P1 - The Development of The Silk Industry 丝绸产业发展【高】/17. P1 - The Development of The Silk Industry 丝绸产业发展【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/17. P1 - The Development of The Silk Industry 丝绸产业发展【高】/17. P1 - The Development of The Silk Industry 丝绸产业发展【高】.pdf",
-    "ieltsHtml": "IELTS/P1/The Development of The Silk Industry.html"
+    "ieltsHtml": "IELTS/P1/The Development of The Silk Industry.html",
+    "passageRelease": {
+      "passageId": "passage.b003.p1-038.silk-industry",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b003.p1-038.silk-industry.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.1453d1e1ef0ec68b50a4d6f653ce37d352d13b90344e311153ff5e21a2462304.official-instructions-20261007-r2.3a799cf7af3e7b90cdb978cb7b957fcb3b68d0ff1f635877d417f312db3eb111",
+        "partId": "part.b003.p1-038",
+        "sourcePackageSha256": "63bcc3819bf3c312d30a75ae1ff1a2715e1560da60d0663cf1d65990803e711b"
+      },
+      "semanticSha256": "a2e1b08e5bdb78dd65c650013b7533c5e67fe7c247d51be87786c8a24f04a67d"
+    }
   },
   "audit": {
     "matchStatus": "matched",

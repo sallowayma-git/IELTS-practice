@@ -9,12 +9,12 @@
   "meta": {
     "title": "The fascinating world of attine ants 切叶蚁",
     "category": "P2",
-    "frequency": "medium",
+    "frequency": "low",
     "pdfFilename": "52. P2 - The fascinating world of attine ants 切叶蚁【高】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/52. P2 - The fascinating world of attine ants 切叶蚁【高】/",
     "legacyFilename": "52. P2 - The fascinating world of attine ants 切叶蚁【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/52. P2 - The fascinating world of attine ants 切叶蚁【高】/52. P2 - The fascinating world of attine ants 切叶蚁【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/52. P2 - The fascinating world of attine ants 切叶蚁【高】/52. P2 - The fascinating world of attine ants 切叶蚁【高】.pdf",
-    "ieltsHtml": "IELTS/P2/The fascinating world of attine ants.html"
+    "ieltsHtml": "IELTS/P2/The fascinating world of attine ants.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-009.attine-ants",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-009.attine-ants.v2.wave1",
+        "contentVersion": "1.0.0-b004.wave1.instructions-20261007-r1.3609b7a9534a1d143f49081c81b71b6fdc2c2cccb4fafe39f74b91df50b48fec.official-instructions-20261007-r2.043a225aa1750f1cbfcbb11b8bf6ed89b770d5999b5949198565a88ed84116b8.catalog-20261201-r1",
+        "partId": "part.b004.p2-009",
+        "sourcePackageSha256": "1581e93af6833636c8a9f3c4d87269e43ce064b3ed46570a56618966d79a1399"
+      },
+      "semanticSha256": "d9980080dce4a533c3f5790a2605d3044ab115528bb4d15e38149138bd29b3e9"
+    }
   },
   "audit": {
     "matchStatus": "matched",

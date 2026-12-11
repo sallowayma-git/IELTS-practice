@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/67. P3 - Flower Power 鲜花的力量(花之力)【高】/",
     "legacyFilename": "67. P3 - Flower Power 鲜花的力量(花之力)【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -83,7 +83,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/67. P3 - Flower Power 鲜花的力量(花之力)【高】/67. P3 - Flower Power 鲜花的力量(花之力)【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/67. P3 - Flower Power 鲜花的力量(花之力)【高】/67. P3 - Flower Power 鲜花的力量(花之力)【高】.pdf",
-    "ieltsHtml": "IELTS/P3/Flower Power.html"
+    "ieltsHtml": "IELTS/P3/Flower Power.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-021.flower-power",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-021.flower-power.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.review-v039.t76r1.instructions-20261007-r1.d9739a4a9e10d6a5eaee23e6d9409acb4ea3704ab26123b7ab31c5110913f454.official-instructions-20261007-r2.5427620fb786450666a28f48cea7b51b07aa5696410bec0c48d8046f99229f2d",
+        "partId": "part.b006.p3-021",
+        "sourcePackageSha256": "f688580a5058696c073261ced9fd6e142df8ea7708e0950cffb8eb7cfc46b1c3"
+      },
+      "semanticSha256": "fbee3efe3bd6d529902f0c0b51cfce631a328edd5c1e484eeec1e7b15521d220"
+    }
   },
   "audit": {
     "matchStatus": "matched",

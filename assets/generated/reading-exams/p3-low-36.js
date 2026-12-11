@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/130. P3 - Tasmania’s Museum of Old and New Art 塔斯马尼亚古今艺术博物馆 MONA/",
     "legacyFilename": "130. P3 - Tasmania’s Museum of Old and New Art 塔斯马尼亚古今艺术博物馆 MONA.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/130. P3 - Tasmania’s Museum of Old and New Art 塔斯马尼亚古今艺术博物馆 MONA/130. P3 - Tasmania’s Museum of Old and New Art 塔斯马尼亚古今艺术博物馆 MONA.html",
     "pdf": "ReadingPractice/PDF/130. P3 - Tasmania’s Museum of Old and New Art 塔斯马尼亚古今艺术博物馆 MONA.pdf",
-    "ieltsHtml": "IELTS/P3/Tasmania’s Museum of Old and New Art.html"
+    "ieltsHtml": "IELTS/P3/Tasmania’s Museum of Old and New Art.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-007.mona",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-007.mona.v2.wave4",
+        "contentVersion": "1.0.0-b006.wave4.instructions-20261007-r1.fffaa7158c0efbfc598c5b3cb96b8fc00fd8d781cd7dc78d459b8d5a51e0eb98.official-instructions-20261007-r2.ecf76b30304e33bd8362acab742ce7be883b97bd17c9764a8b6638b16dabd79d",
+        "partId": "part.b006.p3-007",
+        "sourcePackageSha256": "87744c341216f8256e7bc7dfcd4941506b94ccb26fd556f51e79bca35a19e1d4"
+      },
+      "semanticSha256": "448f0380fd4bfa267b461c4a48d49cb788ae6c6b8c3c60c8b1acd6f70ed03fe5"
+    }
   },
   "audit": {
     "matchStatus": "matched",

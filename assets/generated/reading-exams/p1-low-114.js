@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/28. P1 - Triumph of the City 城市的胜利/",
     "legacyFilename": "28. P1 - Triumph of the City 城市的胜利.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/28. P1 - Triumph of the City 城市的胜利/28. P1 - Triumph of the City 城市的胜利.html",
     "pdf": "ReadingPractice/PDF/28. P1 - Triumph of the City 城市的胜利.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b007.p1-052.triumph-of-the-city",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p1-052.triumph-of-the-city.v2.wave2",
+        "contentVersion": "1.0.0-b007.wave2.t76r1.instructions-20261007-r1.1c87401170f10cf5fd86d09286b81b018b1a7c6ca9369f01953cf2ced0475e2e.official-instructions-20261007-r2.f63cc4d4d7e56be15d2dbfcba2b960e64557b4c9f522ecb3d00ad1dd2fd4e13d",
+        "partId": "part.b007.p1-052",
+        "sourcePackageSha256": "a035c7f9b1d678f0fd1e3ecdf6344bc78754c1a9e454c84316ebd5c8be4a7f32"
+      },
+      "semanticSha256": "05108e722fd9bef19da194fb2a903a4e6d9d3dcc7d05b9aaca053268d87d3ca4"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

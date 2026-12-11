@@ -12,7 +12,13 @@
     "category": "P1",
     "sourceDoc": "155. P1 - A Brief History of Humans and Food 人类食物的历史.pdf",
     "noteType": "总结",
-    "matchedTitle": "A Brief History of Humans and Food 人类食物的历史"
+    "matchedTitle": "A Brief History of Humans and Food 人类食物的历史",
+    "passageReleaseSource": {
+      "packageId": "package.b002.p1-021.humans-food.v2.wave1c",
+      "contentVersion": "1.0.0-b002.wave1c.t76r1.instructions-20261007-r1.b7b8352d29cbf047db01c8064a1c9de923efd1be6379951489a24fd6c6115517.official-instructions-20261007-r2.4828431f2fb9a6805d95e41dab7b83f4024b42ccf9f068f081fce217e8ac43ab",
+      "partId": "part.b002.p1-021",
+      "sourcePackageSha256": "32ee45d74d18dfcdb355dbc87d98350fb0b500638f35248945b1c872fecaa260"
+    }
   },
   "passageNotes": [
     {
@@ -46,8 +52,11 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "Questions 1–5 判断题",
-      "mode": "per_question",
+      "sectionTitle": "Questions 1–5",
+      "questionRange": {
+        "start": 1,
+        "end": 5
+      },
       "items": [
         {
           "questionNumber": 1,
@@ -75,60 +84,57 @@
           "text": "题目翻译：Birdseye 与因纽特人的旅行证实了他已有的关于快速冷冻的想法。\n答案：FALSE\n解析：定位第 7 段 \"a discovery he had not expected.\" 题干说 confirmed what he already believed（证实了已有想法），但原文明确说 a discovery he had not expected（一个意外的发现），所以是意外发现，不是确认已有想法。"
         }
       ],
-      "questionRange": {
-        "start": 1,
-        "end": 5
-      }
+      "text": "题目翻译：根据达尔文的观点，烹饪是人类历史上最重要的发展。\n答案：FALSE\n解析：定位第 2 段 \"Charles Darwin thought that cooking, after language, was the greatest discovery made by man.\" 题干说烹饪是最重要的发现，但原文说 after language（仅次于语言），所以语言更重要，烹饪排第二。\n\n题目翻译：烹饪过程可以去除一些植物毒素。\n答案：TRUE\n解析：定位第 2 段 \"Cooking can turn plants that are inedible into edible food by destroying toxic chemicals.\" 原文说烹饪可以通过破坏有毒化学物质将不可食用的植物变成可食用的食物，与题干意思一致。\n\n题目翻译：吃熟食比吃生食更节能。\n答案：TRUE\n解析：定位第 3 段 \"the ratio of energy gained to energy expended by the body is greater when food is cooked.\" 原文说熟食的能量获得与消耗之比更大，即更高效。\n\n题目翻译：Clarence Birdseye 之前在澳大利亚食品行业工作过。\n答案：NOT GIVEN\n解析：定位第 7 段。原文先说 \"frozen fish and other goods were transported by ship from Australia to England\"，后面又说 \"the modern frozen food industry was started in the 1920s by an American, Clarence Birdseye\"。文章分别提到澳大利亚冷冻运输和 Birdseye 的加拿大北极经历，但没有说明 Birdseye 曾在澳大利亚食品行业工作，因此是 NOT GIVEN。\n\n题目翻译：Birdseye 与因纽特人的旅行证实了他已有的关于快速冷冻的想法。\n答案：FALSE\n解析：定位第 7 段 \"a discovery he had not expected.\" 题干说 confirmed what he already believed（证实了已有想法），但原文明确说 a discovery he had not expected（一个意外的发现），所以是意外发现，不是确认已有想法。"
     },
     {
-      "sectionTitle": "Questions 6–13 填空题",
-      "mode": "per_question",
-      "items": [
-        {
-          "questionNumber": 6,
-          "questionId": "q6",
-          "text": "题目翻译：设备的发展和更大的____\n答案：populations\n解析：定位第 4 段 \"populations increased in size.\" 农业带来人口增长。"
-        },
-        {
-          "questionNumber": 7,
-          "questionId": "q7",
-          "text": "题目翻译：随着文字的发展，保存____的能力\n答案：records\n解析：定位第 4 段 \"writing became more sophisticated and allowed people to maintain records.\" 文字发展使人们能保存记录。"
-        },
-        {
-          "questionNumber": 8,
-          "questionId": "q8",
-          "text": "题目翻译：熏制、干燥以及将食物与酸或____混合\n答案：salt\n解析：定位第 5 段 \"smoking, drying, adding acid by fermentation, or adding salt.\" 四种保存方法之一是加盐。"
-        },
-        {
-          "questionNumber": 9,
-          "questionId": "q9",
-          "text": "题目翻译：Nicolas Appert 把食物放入由____制成的容器中\n答案：glass\n解析：定位第 6 段 \"He sealed food in bottles fabricated from glass.\" Appert 用玻璃瓶装食物。"
-        },
-        {
-          "questionNumber": 10,
-          "questionId": "q10",
-          "text": "题目翻译：保存的食物具有与新鲜食物相同的味道和____\n答案：texture\n解析：定位第 6 段 \"the flavor and texture were similar to freshly cooked products.\" 原文说 flavor and texture（风味和质地），题目已给 taste（味道），填 texture。"
-        },
-        {
-          "questionNumber": 11,
-          "questionId": "q11",
-          "text": "题目翻译：罐头具有____和不易破碎的优点\n答案：lightweight\n解析：定位第 6 段 \"Durand produced the first ones which were lightweight and resistant to damage.\" 原文说 lightweight and resistant to damage（轻便且抗损坏），题目中 hard to break 对应 resistant to damage，填 lightweight。"
-        },
-        {
-          "questionNumber": 12,
-          "questionId": "q12",
-          "text": "题目翻译：金属开罐器取代了与锤子一起使用的____\n答案：chisel\n解析：定位第 6 段 \"Until then, cans were opened with a chisel and hammer.\" 开罐器发明前用凿子和锤子开罐。"
-        },
-        {
-          "questionNumber": 13,
-          "questionId": "q13",
-          "text": "题目翻译：一罐旧的____\n答案：meat\n解析：定位第 6 段 \"one can containing meat, dating back to 1824, was opened in 1939, and the contents were still in good condition.\" 1824 年的肉罐头在 1939 年打开仍然完好。"
-        }
-      ],
+      "sectionTitle": "Questions 6–13",
       "questionRange": {
         "start": 6,
         "end": 13
-      }
+      },
+      "items": [
+        {
+          "questionId": "q6",
+          "questionNumber": 6,
+          "text": "第6题\n答案：populations\n对应内容：populations\n定位：正文第4段，第3句\n原文：People began to create a variety of new tools to aid survival, and in turn, populations increased in size.\n译文：人们开始制造各种有助于生存的新工具，人口规模也随之扩大。\n解析：题干 equipment 对应 new tools，larger 对应 increased in size；被扩大的是 populations。"
+        },
+        {
+          "questionId": "q7",
+          "questionNumber": 7,
+          "text": "第7题\n答案：records\n对应内容：records\n定位：正文第4段，第5句\n原文：writing became more sophisticated and allowed people to maintain records of the harvest and taxes\n译文：文字变得更复杂，使人们能够保存收成和税收记录。\n解析：keep 对应 maintain，宾语是 records；harvest 和 taxes 是记录的内容，不是 keep 后面的中心名词，因此填 records。"
+        },
+        {
+          "questionId": "q8",
+          "questionNumber": 8,
+          "text": "第8题\n答案：salt\n对应内容：salt\n定位：正文第5段，第2句\n原文：smoking, drying, adding acid by fermentation, or adding salt\n译文：熏制、干燥、通过发酵加酸，或加盐。\n解析：or 后与 acid 并列的另一种添加物是 salt；fermentation 只是加酸的方式，因此填 salt。"
+        },
+        {
+          "questionId": "q9",
+          "questionNumber": 9,
+          "text": "第9题\n答案：glass\n对应内容：glass\n定位：正文第6段，第3句\n原文：He sealed food in bottles fabricated from glass\n译文：他把食物密封在玻璃制成的瓶子里。\n解析：made of 对应 fabricated from，所问材料是 glass；bottles 是容器本身，不是材料，因此填 glass。"
+        },
+        {
+          "questionId": "q10",
+          "questionNumber": 10,
+          "text": "第10题\n答案：texture\n对应内容：texture\n定位：正文第6段，第4句\n原文：the flavor and texture were similar to freshly cooked products\n译文：食物的风味和口感与新鲜烹制的产品相似。\n解析：题干的 taste 已改写原文 flavor，与之并列的另一属性是 texture，因此填 texture。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 11,
+          "text": "第11题\n答案：lightweight\n对应内容：lightweight\n定位：正文第6段，第6句\n原文：Durand produced the first ones which were lightweight and resistant to damage.\n译文：Durand 制造了第一批轻便且不易损坏的容器。\n解析：hard to break 已改写 resistant to damage，空格对应另一个并列优点 lightweight，因此填 lightweight。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 12,
+          "text": "第12题\n答案：chisel\n对应内容：chisel\n定位：正文第6段，第8句\n原文：Until then, cans were opened with a chisel and hammer.\n译文：在此之前，人们用凿子和锤子开罐。\n解析：原文工具组合为 a chisel and hammer；题干已经给出 hammer，因此空格填另一件工具 chisel。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 13,
+          "text": "第13题\n答案：meat\n对应内容：meat\n定位：正文第6段，末句\n原文：one can containing meat, dating back to 1824, was opened in 1939, and the contents were still in good condition\n译文：一罐可追溯至1824年的肉在1939年被打开，里面的食物仍状况良好。\n解析：题干问 old can of 后的具体食物，原文明确是 meat；contents 只回指罐内物，不是所要求的食品名称。"
+        }
+      ],
+      "text": "第6题\n答案：populations\n对应内容：populations\n定位：正文第4段，第3句\n原文：People began to create a variety of new tools to aid survival, and in turn, populations increased in size.\n译文：人们开始制造各种有助于生存的新工具，人口规模也随之扩大。\n解析：题干 equipment 对应 new tools，larger 对应 increased in size；被扩大的是 populations。\n\n第7题\n答案：records\n对应内容：records\n定位：正文第4段，第5句\n原文：writing became more sophisticated and allowed people to maintain records of the harvest and taxes\n译文：文字变得更复杂，使人们能够保存收成和税收记录。\n解析：keep 对应 maintain，宾语是 records；harvest 和 taxes 是记录的内容，不是 keep 后面的中心名词，因此填 records。\n\n第8题\n答案：salt\n对应内容：salt\n定位：正文第5段，第2句\n原文：smoking, drying, adding acid by fermentation, or adding salt\n译文：熏制、干燥、通过发酵加酸，或加盐。\n解析：or 后与 acid 并列的另一种添加物是 salt；fermentation 只是加酸的方式，因此填 salt。\n\n第9题\n答案：glass\n对应内容：glass\n定位：正文第6段，第3句\n原文：He sealed food in bottles fabricated from glass\n译文：他把食物密封在玻璃制成的瓶子里。\n解析：made of 对应 fabricated from，所问材料是 glass；bottles 是容器本身，不是材料，因此填 glass。\n\n第10题\n答案：texture\n对应内容：texture\n定位：正文第6段，第4句\n原文：the flavor and texture were similar to freshly cooked products\n译文：食物的风味和口感与新鲜烹制的产品相似。\n解析：题干的 taste 已改写原文 flavor，与之并列的另一属性是 texture，因此填 texture。\n\n第11题\n答案：lightweight\n对应内容：lightweight\n定位：正文第6段，第6句\n原文：Durand produced the first ones which were lightweight and resistant to damage.\n译文：Durand 制造了第一批轻便且不易损坏的容器。\n解析：hard to break 已改写 resistant to damage，空格对应另一个并列优点 lightweight，因此填 lightweight。\n\n第12题\n答案：chisel\n对应内容：chisel\n定位：正文第6段，第8句\n原文：Until then, cans were opened with a chisel and hammer.\n译文：在此之前，人们用凿子和锤子开罐。\n解析：原文工具组合为 a chisel and hammer；题干已经给出 hammer，因此空格填另一件工具 chisel。\n\n第13题\n答案：meat\n对应内容：meat\n定位：正文第6段，末句\n原文：one can containing meat, dating back to 1824, was opened in 1939, and the contents were still in good condition\n译文：一罐可追溯至1824年的肉在1939年被打开，里面的食物仍状况良好。\n解析：题干问 old can of 后的具体食物，原文明确是 meat；contents 只回指罐内物，不是所要求的食品名称。"
     }
   ]
 }

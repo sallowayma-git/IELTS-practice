@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/155. P1 - A Brief History of Humans and Food 人类食物的历史【次】/",
     "legacyFilename": "155. P1 - A Brief History of Humans and Food 人类食物的历史【次】.html",
     "questionIntroHtml": "<h3>Questions 1–5</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -41,7 +41,7 @@
     },
     {
       "groupId": "group-2",
-      "kind": "sentence_completion",
+      "kind": "summary_completion",
       "questionIds": [
         "q6",
         "q7",
@@ -52,7 +52,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q6-7-8-9-10-11-12-13-anchor\">\n                <h4>Complete the notes below.</h4>\n                <p>Choose <strong>ONE WORD ONLY</strong> from the passage for each answer.</p>\n                \n                <div class=\"notes-completion\">\n                    <h4>The Development of Agriculture and Food Preservation</h4>\n                    <p><strong>The changes agriculture brought about were:</strong></p>\n                    <ul>\n                        <li>the development of equipment and larger <strong>6</strong> <input type=\"text\" id=\"q6_input\" maxlength=\"20\" name=\"q6\"></li>\n                        <li>the ability to keep <strong>7</strong> <input type=\"text\" id=\"q7_input\" maxlength=\"20\" name=\"q7\"> as writing developed</li>\n                        <li>the setting up of organised government</li>\n                    </ul>\n                    <p><strong>Food preservation</strong></p>\n                    <ul>\n                         <li>early methods of food preservation included: smoking, drying and combining food with acid or <strong>8</strong> <input type=\"text\" id=\"q8_input\" maxlength=\"20\" name=\"q8\"></li>\n                         <li>canning\n                            <ul>\n                                <li>Nicolas Appert put food into containers made of <strong>9</strong> <input type=\"text\" id=\"q9_input\" maxlength=\"20\" name=\"q9\"></li>\n                                <li>Appert's method resulted in preserved food that had the same taste and <strong>10</strong> <input type=\"text\" id=\"q10_input\" maxlength=\"20\" name=\"q10\"> as fresh food</li>\n                                <li>Peter Durand introduced cans which had the advantage of being <strong>11</strong> <input type=\"text\" id=\"q11_input\" maxlength=\"20\" name=\"q11\"> and hard to break</li>\n                                <li>In 1855, the metal can opener replaced the <strong>12</strong> <input type=\"text\" id=\"q12_input\" maxlength=\"20\" name=\"q12\"> which had been used with a hammer to open cans</li>\n                                <li>some food was still found to be edible after more than a hundred years, e.g. an old can of <strong>13</strong> <input type=\"text\" id=\"q13_input\" maxlength=\"20\" name=\"q13\"></li>\n                            </ul>\n                         </li>\n                         <li>freezing</li>\n                    </ul>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 6–13</h4><p>Complete the notes. Write ONE WORD ONLY from the text for each answer.</p><h5>The Development of Agriculture and Food Preservation</h5><h5>The changes agriculture brought about were:</h5><p>The development of equipment and larger <strong>6</strong> <input type=\"text\" name=\"q6\" id=\"q6\" aria-label=\"Question 6\" autocomplete=\"off\">.</p><p>The ability to keep <strong>7</strong> <input type=\"text\" name=\"q7\" id=\"q7\" aria-label=\"Question 7\" autocomplete=\"off\"> as writing developed.</p><p>The setting up of organised government.</p><h5>Food preservation</h5><p>Early methods included smoking, drying and combining food with acid or <strong>8</strong> <input type=\"text\" name=\"q8\" id=\"q8\" aria-label=\"Question 8\" autocomplete=\"off\">.</p><p>canning</p><p>Nicolas Appert put food into containers made of <strong>9</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 9\" autocomplete=\"off\">.</p><p>Appert’s method produced food with the same taste and <strong>10</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 10\" autocomplete=\"off\"> as fresh food.</p><p>Peter Durand introduced cans which were <strong>11</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 11\" autocomplete=\"off\"> and hard to break.</p><p>The metal can opener replaced the <strong>12</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 12\" autocomplete=\"off\"> which had been used with a hammer.</p><p>An old can of <strong>13</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 13\" autocomplete=\"off\"> was still edible after more than a hundred years.</p><p>freezing</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -73,7 +74,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/155. P1 - A Brief History of Humans and Food 人类食物的历史【次】/155. P1 - A Brief History of Humans and Food 人类食物的历史【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/155. P1 - A Brief History of Humans and Food 人类食物的历史【次】/155. P1 - A Brief History of Humans and Food 人类食物的历史【次】.pdf",
-    "ieltsHtml": "IELTS/P1/A Brief History of Humans and Food.html"
+    "ieltsHtml": "IELTS/P1/A Brief History of Humans and Food.html",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-021.humans-food",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-021.humans-food.v2.wave1c",
+        "contentVersion": "1.0.0-b002.wave1c.t76r1.instructions-20261007-r1.b7b8352d29cbf047db01c8064a1c9de923efd1be6379951489a24fd6c6115517.official-instructions-20261007-r2.4828431f2fb9a6805d95e41dab7b83f4024b42ccf9f068f081fce217e8ac43ab",
+        "partId": "part.b002.p1-021",
+        "sourcePackageSha256": "32ee45d74d18dfcdb355dbc87d98350fb0b500638f35248945b1c872fecaa260"
+      },
+      "semanticSha256": "331e8ce64429f73ba61a3f25fa6a58c073993a33a1f72dc4e2585cfe02645480"
+    }
   },
   "audit": {
     "matchStatus": "matched",

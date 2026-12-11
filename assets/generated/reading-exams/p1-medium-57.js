@@ -9,12 +9,12 @@
   "meta": {
     "title": "The Blockbuster Phenomenon 博物馆爆款现象",
     "category": "P1",
-    "frequency": "low",
+    "frequency": "medium",
     "pdfFilename": "15. P1 - The Blockbuster Phenomenon 博物馆爆款现象【次】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/15. P1 - The Blockbuster Phenomenon 博物馆爆款现象【次】/",
     "legacyFilename": "15. P1 - The Blockbuster Phenomenon 博物馆爆款现象【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -87,7 +87,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/15. P1 - The Blockbuster Phenomenon 博物馆爆款现象【次】/15. P1 - The Blockbuster Phenomenon 博物馆爆款现象【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/15. P1 - The Blockbuster Phenomenon 博物馆爆款现象【次】/15. P1 - The Blockbuster Phenomenon 博物馆爆款现象【次】.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b008.p1-031.blockbuster-phenomenon",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p1-031.blockbuster-phenomenon.v2",
+        "contentVersion": "1.0.1-b008.user-reviewed.review-v039.t72r1.t74r1.t76r1.instructions-20261007-r1.20df53c55577d9f0da3b68e3fbc6d1d4e4a6744d26bf9c34805c264e28035576.official-instructions-20261007-r2.13288be5795862aa963d15f859cb5b977fb29bbfc2f400d47c0c24fa88105fef.catalog-20261201-r1",
+        "partId": "part.b008.p1-031",
+        "sourcePackageSha256": "921dcf4be66748ca949a3adf3bdc9c9204449528af718b6b359ac975029d1a61"
+      },
+      "semanticSha256": "3bc5e3466885cbc4b918ff4301fb37096235f0b4f663aad2f461e77c21a76dc6"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

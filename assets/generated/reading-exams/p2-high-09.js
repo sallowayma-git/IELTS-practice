@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/106. P2 - Early Approaches to Organisational Design 组织设计【高】/",
     "legacyFilename": "106. P2 - Early Approaches to Organisational Design 组织设计【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -95,7 +95,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/106. P2 - Early Approaches to Organisational Design 组织设计【高】/106. P2 - Early Approaches to Organisational Design 组织设计【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/106. P2 - Early Approaches to Organisational Design 组织设计【高】/106. P2 - Early Approaches to Organisational Design 组织设计【高】.pdf",
-    "ieltsHtml": "IELTS/P2/Early Approaches to Organisational Design.html"
+    "ieltsHtml": "IELTS/P2/Early Approaches to Organisational Design.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-029.organisational-design",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-029.organisational-design.v2.wave2",
+        "contentVersion": "1.0.0-b004.wave2",
+        "partId": "part.b004.p2-029",
+        "sourcePackageSha256": "ed62838cb500bee76ae55601d51eda48c3a988cfebbf6d53d85013f07176bc4b"
+      },
+      "semanticSha256": "acc381e2f42a156afe2b1846cd2b7c171a2e387c47529f1bea16a5639b618564"
+    }
   },
   "audit": {
     "matchStatus": "matched",

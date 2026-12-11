@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/93. P3 - The Robbers Cave Study (山洞)群体行为实验/",
     "legacyFilename": "93. P3 - The Robbers Cave Study (山洞)群体行为实验.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -47,7 +47,8 @@
         "q7",
         "q8"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q3-4-5-6-7-8-anchor\">\n                <h4>Questions 29–34</h4>\n                <p>Complete the summary below.</p>\n                <p>Choose <strong>NO MORE THAN TWO WORDS</strong> from the passage for each answer.</p>\n                <div class=\"summary-completion\">\n                    <h4>The Grand Tournament</h4>\n                    <p>\n                        The Grand Tournament marked the second part of Sherif's experiment. It included a range of <strong>29</strong> <input type=\"text\" id=\"q29_input\" name=\"q3\"> that each team would compete in, and the allocation of extra points for things like cleaning cabins.\n                    </p>\n                    <p>\n                        To increase the competitive element of the tournament, the organisers used <strong>30</strong> <input type=\"text\" id=\"q30_input\" name=\"q4\"> in the dining hall. They also made sure that the boys were under the impression that their scores were nearly <strong>31</strong> <input type=\"text\" id=\"q31_input\" name=\"q5\"> as the tournament neared its end.\n                    </p>\n                     <p>\n                        The <strong>32</strong> <input type=\"text\" id=\"q32_input\" name=\"q6\">, who were thought to be the tougher group, won the first ball game and lost the second. In other games there were accusations of <strong>33</strong> <input type=\"text\" id=\"q33_input\" name=\"q7\">. During the next day, various instances of conflict occurred within the boys' cabins. Eventually, the tournament was won by the group that was considered to be <strong>34</strong> <input type=\"text\" id=\"q34_input\" name=\"q8\"> – the Eagles.\n                    </p>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 29–34</h4><p>Complete the summary. Write NO MORE THAN TWO WORDS from the text for each answer.</p><h5>The Grand Tournament</h5><p>The Grand Tournament marked the second part of Sherif’s experiment. It included a range of <strong>29</strong> <input type=\"text\" name=\"q3\" id=\"q3\" aria-label=\"Question 29\" autocomplete=\"off\"> that each team would compete in, and the allocation of extra points for things like cleaning cabins.</p><p>To increase the competitive element of the tournament, the organisers used <strong>30</strong> <input type=\"text\" name=\"q4\" id=\"q4\" aria-label=\"Question 30\" autocomplete=\"off\"> in the dining hall. They also made sure that the boys were under the impression that their scores were nearly <strong>31</strong> <input type=\"text\" name=\"q5\" id=\"q5\" aria-label=\"Question 31\" autocomplete=\"off\"> as the tournament neared its end.</p><p>The <strong>32</strong> <input type=\"text\" name=\"q6\" id=\"q6\" aria-label=\"Question 32\" autocomplete=\"off\">, who were thought to be the tougher group, won the first ball game and lost the second. In other games there were accusations of <strong>33</strong> <input type=\"text\" name=\"q7\" id=\"q7\" aria-label=\"Question 33\" autocomplete=\"off\">. During the next day, various instances of conflict occurred within the boys’ cabins. Eventually, the tournament was won by the group that was considered to be <strong>34</strong> <input type=\"text\" name=\"q8\" id=\"q8\" aria-label=\"Question 34\" autocomplete=\"off\"> – the Eagles.</p></div>",
+      "allowOptionReuse": false
     },
     {
       "groupId": "group-3",
@@ -75,7 +76,7 @@
     "q2": "E",
     "q3": "sporting events",
     "q4": "scoreboards",
-    "q5": "equal scores",
+    "q5": "equal",
     "q6": "Rattlers",
     "q7": "cheating",
     "q8": "less tough",
@@ -89,7 +90,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/93. P3 - The Robbers Cave Study (山洞)群体行为实验/93. P3 - The Robbers Cave Study (山洞)群体行为实验.html",
     "pdf": "ReadingPractice/PDF/93. P3 - The Robbers Cave Study (山洞)群体行为实验.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b007.p3-046.the-robbers-cave-study",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p3-046.the-robbers-cave-study.v2.wave5",
+        "contentVersion": "1.0.0-b007.wave5.review-v039.t76r1.instructions-20261007-r1.4d11da5d6be565bb4d145c76086d9ca470f87825415847d24d36ab1bc58efe79.official-instructions-20261007-r2.8e4f33d781cf354b5685ff7ba77f9372a104a57f6421d4ee040a05aae4579b39.difficulty-20261201-r2",
+        "partId": "part.b007.p3-046",
+        "sourcePackageSha256": "7b4ccf7a373e629de5b6dacabb182034151051215ab02dad59a92ec96201ff1b"
+      },
+      "semanticSha256": "ec247d22776952905eb38db40505f32f12389c2c51daa704564c9ead955cf872"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

@@ -9,12 +9,12 @@
   "meta": {
     "title": "Herbal Medicines 新西兰草药",
     "category": "P2",
-    "frequency": "high",
+    "frequency": "medium",
     "pdfFilename": "113. P2 - Herbal Medicines 新西兰草药【高】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/113. P2 - Herbal Medicines 新西兰草药【高】/",
     "legacyFilename": "113. P2 - Herbal Medicines 新西兰草药【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/113. P2 - Herbal Medicines 新西兰草药【高】/113. P2 - Herbal Medicines 新西兰草药【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/113. P2 - Herbal Medicines 新西兰草药【高】/113. P2 - Herbal Medicines 新西兰草药【高】.pdf",
-    "ieltsHtml": "IELTS/P2/Herbal Medicines.html"
+    "ieltsHtml": "IELTS/P2/Herbal Medicines.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-039.herbal-medicines",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-039.herbal-medicines.v2.wave1",
+        "contentVersion": "1.0.0-b005.wave1.review-v0310.t76r1.instructions-20261007-r1.83f76ef184122c8974e38686bd11198d86143ede06f349915139b8568f28deee.official-instructions-20261007-r2.296ea2e7d40639a90ee7e7380a173fbc56169ac18c72b542b66fd10fa0826661.catalog-20261201-r1",
+        "partId": "part.b005.p2-039",
+        "sourcePackageSha256": "1e885a14970317f74925ec1b84a24dbcf9fff27d275eb25e0c72eab6a04e4679"
+      },
+      "semanticSha256": "b00e7ad38ac8e70e819ff72dc55235b0da580996397a9a1f5b8b73a2a8672781"
+    }
   },
   "audit": {
     "matchStatus": "matched",

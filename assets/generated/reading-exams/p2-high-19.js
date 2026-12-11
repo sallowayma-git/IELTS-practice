@@ -9,12 +9,12 @@
   "meta": {
     "title": "Mind Music 脑海中的音乐(心灵音乐)",
     "category": "P2",
-    "frequency": "medium",
+    "frequency": "high",
     "pdfFilename": "115. P2 - Mind Music 脑海中的音乐(心灵音乐)【高】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/115. P2 - Mind Music 脑海中的音乐(心灵音乐)【高】/",
     "legacyFilename": "115. P2 - Mind Music 脑海中的音乐(心灵音乐)【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/115. P2 - Mind Music 脑海中的音乐(心灵音乐)【高】/115. P2 - Mind Music 脑海中的音乐(心灵音乐)【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/115. P2 - Mind Music 脑海中的音乐(心灵音乐)【高】/115. P2 - Mind Music 脑海中的音乐(心灵音乐)【高】.pdf",
-    "ieltsHtml": "IELTS/P2/Mind Music.html"
+    "ieltsHtml": "IELTS/P2/Mind Music.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-021.mind-music",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-021.mind-music.v2.wave4",
+        "contentVersion": "1.0.0-b004.wave4.t76r1.instructions-20261007-r1.7cf9fb09610d566b4a4a51e7e69f94eedde74be5465d0b5d6f9576212745013e.official-instructions-20261007-r2.c92a3c728550f9c9d2b5291674af57375ac306770ddb31b1d2d2679caf861f81.catalog-20261201-r1",
+        "partId": "part.b004.p2-021",
+        "sourcePackageSha256": "e2b9098db353da5fdda9d9046a2f7a22cfa677ed23a963f3db0d1494baed14bc"
+      },
+      "semanticSha256": "291cd3820aaa30981c614a69338f855f79a5cb5867e5c2894e3827679606b750"
+    }
   },
   "audit": {
     "matchStatus": "matched",

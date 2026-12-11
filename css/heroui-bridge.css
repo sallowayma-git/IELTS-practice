@@ -1,36 +1,16 @@
 :root {
     --shui-shell-max-width: 1400px;
-    --shui-panel-bg: rgba(255, 255, 255, 0.25);
-    --shui-panel-border: rgba(255, 255, 255, 0.4);
-    --shui-panel-shadow: 0 20px 40px rgba(0, 0, 0, 0.1), inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -1px 1px rgba(255, 255, 255, 0.1);
-    --shui-surface-bg: rgba(255, 255, 255, 0.65);
-    --shui-surface-border: rgba(148, 163, 184, 0.35);
-    --shui-text-strong: var(--color-gray-900);
-    --shui-text-muted: rgba(51, 65, 85, 0.7);
     --shui-accent: var(--color-brand-primary);
     --shui-accent-alt: var(--color-brand-secondary);
     --shui-info: var(--color-info);
     --shui-success: var(--color-success);
     --shui-warning: var(--color-warning);
-    --shui-gradient-start: #ffd89b;
-    --shui-gradient-end: #6accc7;
     --shui-radius-xl: 28px;
     --shui-radius-lg: 20px;
     --shui-radius-md: 16px;
     --shui-radius-sm: 12px;
     --shui-blur: 32px;
 
-    /* Bauhaus Theme Variables for Settings View */
-    --bauhaus-text-main: #0f172a;
-    --bauhaus-text-muted: #64748b;
-    --bauhaus-accent-red: #dc2626;
-    /* WCAG AA Compliant on white */
-    --bauhaus-accent-blue: #2563eb;
-    /* WCAG AA Compliant on white */
-    --bauhaus-accent-dark: #334155;
-    /* WCAG AAA Compliant on white */
-    --bauhaus-glass-border: rgba(255, 255, 255, 0.6);
-    --bauhaus-glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
 }
 
 body.hero-body {
@@ -40,6 +20,10 @@ body.hero-body {
     isolation: isolate;
     background: #fbfffd;
     animation: none;
+}
+
+body.hero-body[data-bg-theme="floral-bloom"] {
+    background: #efdfdf url("../assets/images/floral-bloom.webp") center / cover no-repeat fixed;
 }
 
 #shui-three-bg {
@@ -54,7 +38,7 @@ body.hero-body {
     will-change: transform;
 }
 
-:root:not([data-theme="blue"]) body.hero-body::before {
+body.hero-body::before {
     display: none;
 }
 
@@ -179,43 +163,19 @@ body.hero-body {
 .hero-nav {
     position: relative;
     display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: var(--space-2xl);
     gap: 4px;
     padding: 6px;
-    background: rgba(245, 245, 247, 0.55);
+    background: var(--shui-nav-bg);
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.7);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04),
-                inset 0 -1px 1px rgba(255, 255, 255, 0.8);
+    border: 1px solid var(--shui-control-border);
+    box-shadow: var(--shui-control-shadow);
     backdrop-filter: blur(24px) saturate(160%);
     -webkit-backdrop-filter: blur(24px) saturate(160%);
     overflow: hidden;
     isolation: isolate;
-}
-
-.hero-nav::before {
-    display: none;
-}
-
-.hero-nav__liquid-indicator {
-    position: absolute;
-    left: 0;
-    top: 0;
-    z-index: 1;
-    pointer-events: none;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.6);
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.05));
-    box-shadow: 
-        inset 0 2px 3px rgba(255, 255, 255, 0.9), 
-        inset 0 -2px 5px rgba(255, 255, 255, 0.2),
-        inset 0 0 10px rgba(255, 255, 255, 0.4),
-        0 4px 12px rgba(0, 0, 0, 0.06);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    opacity: 0;
-    transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.15),
-                opacity 0.22s ease;
-    will-change: transform;
 }
 
 .hero-nav__btn {
@@ -224,7 +184,7 @@ body.hero-body {
     z-index: 2;
     border: 1px solid transparent;
     background: transparent;
-    color: rgba(60, 60, 67, 0.7);
+    color: var(--shui-text-muted);
     padding: 10px 14px;
     border-radius: 999px;
     font-size: 0.95rem;
@@ -233,38 +193,29 @@ body.hero-body {
     justify-content: center;
     align-items: center;
     gap: 6px;
-    transition: color 260ms ease, background 260ms ease, box-shadow 260ms ease;
-}
-
-.hero-nav__btn::before {
-    display: none;
+    cursor: pointer;
+    text-decoration: none;
+    transition: color 120ms ease-out, background-color 120ms ease-out;
 }
 
 .hero-nav__btn:hover {
-    color: rgba(0, 0, 0, 0.85);
-    background: rgba(255, 255, 255, 0.45);
-    box-shadow: 0 2px 10px rgba(0,0,0,0.03), inset 0 1px 1px rgba(255,255,255,0.7);
+    color: var(--shui-text-strong);
 }
 
 .hero-nav__btn.active {
-    color: #1d1d1f;
-    background: transparent;
-    box-shadow: none;
-    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
+    color: var(--shui-text-strong);
+    background: var(--shui-control-active);
+    border-color: var(--shui-control-active-border);
+    box-shadow: var(--shui-control-shadow);
 }
 
-.hero-nav__btn.active::before {
-    display: none;
-}
-
-.hero-nav.hero-nav--liquid-ready .hero-nav__liquid-indicator {
-    opacity: 1;
+.hero-nav__btn:focus-visible {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: -3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .hero-nav__btn,
-    .hero-nav__btn::before,
-    .hero-nav__liquid-indicator,
     .practice-trend-card__rotor,
     .practice-custom-card__rotor,
     .practice-trend-option,
@@ -299,7 +250,6 @@ body.hero-body {
 }
 
 .tool-card-icon .ui-emoji-icon,
-.theme-name .ui-emoji-icon,
 .hero-panel__title .ui-emoji-icon {
     width: 1.15em;
     height: 1.15em;
@@ -338,7 +288,6 @@ body.hero-body {
 }
 
 .practice-accuracy-card {
-    perspective: 1200px;
     cursor: pointer;
     outline: none;
 }
@@ -351,12 +300,6 @@ body.hero-body {
     position: relative;
     min-height: 150px;
     height: 100%;
-    transform-style: preserve-3d;
-    transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.practice-accuracy-card.is-flipped .practice-accuracy-card__rotor {
-    transform: rotateY(180deg);
 }
 
 .practice-accuracy-card__face {
@@ -369,8 +312,6 @@ body.hero-body {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
 }
 
 /* Match the other dashboard stat cards: the live accuracy value follows the
@@ -387,7 +328,6 @@ body.hero-body {
 }
 
 .practice-accuracy-card__back {
-    transform: rotateY(180deg);
     gap: 12px;
 }
 
@@ -598,7 +538,7 @@ body.hero-body {
 .practice-custom-card {
     --practice-trend-radius: var(--shui-radius-lg);
     --practice-trend-line-start: var(--shui-accent);
-    --practice-trend-line-mid: var(--shui-gradient-end);
+    --practice-trend-line-mid: var(--shui-accent-alt);
     --practice-trend-line-end: var(--shui-accent-alt);
     --practice-trend-point: var(--practice-trend-line-start);
     min-height: 330px;
@@ -608,7 +548,6 @@ body.hero-body {
 .practice-trend-card {
     grid-column: span 2;
     position: relative;
-    perspective: 1600px;
     cursor: pointer;
     outline: none;
 }
@@ -616,7 +555,6 @@ body.hero-body {
 .practice-custom-card {
     grid-column: span 2;
     position: relative;
-    perspective: 1600px;
     outline: none;
 }
 
@@ -630,16 +568,6 @@ body.hero-body {
     position: relative;
     min-height: 330px;
     border-radius: inherit;
-    transform-style: preserve-3d;
-    transition: transform 780ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.practice-trend-card.is-flipped .practice-trend-card__rotor {
-    transform: rotateY(180deg);
-}
-
-.practice-custom-card.is-flipped .practice-custom-card__rotor {
-    transform: rotateY(180deg);
 }
 
 .practice-trend-card__face {
@@ -652,8 +580,6 @@ body.hero-body {
         0 24px 56px rgba(15, 23, 42, 0.1),
         inset 0 1px 1px rgba(255, 255, 255, 0.78),
         inset 0 -1px 1px rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(var(--shui-blur)) saturate(178%);
-    -webkit-backdrop-filter: blur(var(--shui-blur)) saturate(178%);
 }
 
 .practice-trend-card__face {
@@ -665,8 +591,6 @@ body.hero-body {
     padding: clamp(22px, 3vw, 30px);
     border-radius: var(--practice-trend-radius);
     overflow: hidden;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
 }
 
 .practice-trend-card__face::before {
@@ -683,8 +607,15 @@ body.hero-body {
     z-index: 1;
 }
 
-.practice-trend-card__back {
-    transform: rotateY(180deg);
+/* Keep inactive settings out of layout and the accessibility tree. The
+   existing card controls switch panels directly, without a 3D transition. */
+.practice-accuracy-card:not(.is-flipped) .practice-accuracy-card__back,
+.practice-accuracy-card.is-flipped .practice-accuracy-card__front,
+.practice-trend-card:not(.is-flipped) .practice-trend-card__back,
+.practice-trend-card.is-flipped .practice-trend-card__front,
+.practice-custom-card:not(.is-flipped) .practice-trend-card__back,
+.practice-custom-card.is-flipped .practice-custom-card__front {
+    display: none;
 }
 
 .practice-trend-card__header {
@@ -1229,14 +1160,14 @@ body.hero-body {
 }
 
 .priority-progress--high .priority-progress__fill {
-    background: linear-gradient(90deg, var(--shui-accent), var(--shui-gradient-end));
+    background: var(--shui-accent);
     box-shadow:
         0 0 14px color-mix(in srgb, var(--shui-accent) 25%, transparent),
         inset 0 1px 1px rgba(255, 255, 255, 0.4);
 }
 
 .priority-progress--medium .priority-progress__fill {
-    background: linear-gradient(90deg, var(--shui-accent-alt), var(--shui-gradient-start));
+    background: var(--shui-accent-alt);
     box-shadow:
         0 0 14px color-mix(in srgb, var(--shui-accent-alt) 25%, transparent),
         inset 0 1px 1px rgba(255, 255, 255, 0.4);
@@ -1320,25 +1251,46 @@ body.hero-body {
     white-space: nowrap;
 }
 
+.practice-custom-card__back {
+    container-type: inline-size;
+}
+
+.practice-custom-card__back .practice-trend-card__header {
+    flex: 0 0 auto;
+}
+
 .practice-custom-options {
     display: grid;
-    grid-template-columns: 1fr;
-    flex: 1 1 auto;
-    align-content: center;
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 1 0;
+    align-content: start;
+    gap: 8px;
     min-height: 0;
-    padding: 4px 0;
+    padding: 4px 2px;
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+}
+
+.practice-custom-options::-webkit-scrollbar {
+    display: none;
+}
+
+@container (width < 16rem) {
+    .practice-custom-options {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .practice-custom-option {
     position: relative;
     display: grid;
-    grid-template-columns: 38px minmax(0, 1fr) 18px;
+    grid-template-columns: 30px minmax(0, 1fr) 12px;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     width: 100%;
-    min-height: 54px;
-    padding: 8px 12px;
+    min-height: 48px;
+    padding: 6px 9px;
     border-radius: 14px;
     border: 1px solid rgba(255, 255, 255, 0.48);
     background: rgba(255, 255, 255, 0.18);
@@ -1374,13 +1326,18 @@ body.hero-body {
         inset 0 -1px 1px rgba(255, 255, 255, 0.18);
 }
 
+.practice-custom-option:focus-visible {
+    outline: 2px solid var(--shui-accent);
+    outline-offset: -2px;
+}
+
 .practice-custom-option__icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 12px;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
     background: rgba(255, 255, 255, 0.22);
     border: 1px solid rgba(255, 255, 255, 0.4);
     color: var(--shui-text-muted);
@@ -1403,14 +1360,12 @@ body.hero-body {
 
 .practice-custom-option__body strong {
     display: block;
-    overflow: hidden;
     color: var(--shui-text-strong);
     font-size: 0.94rem;
     font-weight: 850;
     line-height: 1.2;
     letter-spacing: 0;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .practice-custom-option__check {
@@ -1432,7 +1387,7 @@ body.hero-body {
 .practice-custom-option.active::after {
     content: '';
     position: absolute;
-    inset: 8px auto 8px 6px;
+    inset: 8px auto 8px 3px;
     width: 3px;
     border-radius: 999px;
     background: var(--shui-accent);
@@ -1457,6 +1412,22 @@ body.hero-body {
     margin-bottom: 18px;
 }
 
+/* Large navigation panels use a stable surface instead of filtering the
+   full background again whenever a view first becomes visible. */
+#browse-view.hero-panel,
+#more-view.hero-panel {
+    contain: layout style;
+    min-width: 0;
+    background: var(--shui-surface-bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+body.bloom-dark-mode #browse-view .exam-item {
+    background: var(--exam-item-bg);
+    color: #e7f0ea;
+}
+
 .hero-panel__title {
     font-size: 1.45rem;
     font-weight: 600;
@@ -1476,12 +1447,6 @@ body.hero-body {
     gap: 8px;
 }
 
-.btn,
-.hero-panel .btn,
-.exam-item-action-btn {
-    color: #0f172a !important;
-}
-
 .hero-panel__muted {
     color: var(--shui-text-muted);
     margin-top: 6px;
@@ -1491,90 +1456,39 @@ body.hero-body {
     margin-bottom: 32px;
 }
 
-.hero-panel .btn {
-    border-radius: var(--shui-radius-sm);
-    border: none;
-    background-image: linear-gradient(135deg, var(--shui-gradient-start), var(--shui-gradient-end));
-    color: var(--color-white);
-    padding: 10px 18px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    transition: transform var(--transition-normal), box-shadow var(--transition-normal), background-image var(--transition-normal);
-    box-shadow: 0 18px 35px rgba(0, 0, 0, 0.15);
-}
-
-.hero-panel .btn:hover,
-.hero-panel .btn:focus-visible {
-    transform: translateY(-1px);
-    box-shadow: 0 22px 45px rgba(0, 0, 0, 0.22);
-}
-
-.hero-panel .btn.btn-secondary {
-    background-image: none;
-    background: rgba(255, 255, 255, 0.35);
-    border: 1px solid rgba(255, 255, 255, 0.5);
-    color: var(--shui-text-strong);
-    box-shadow: none;
-}
-
-.hero-panel .btn.btn-warning {
-    background-image: linear-gradient(135deg, rgba(255, 216, 155, 0.85), rgba(255, 216, 155, 1));
-    color: #3b1f00;
-}
-
 /* Premium Apple Liquid Glass Button */
 .shui-glass-btn {
     position: relative;
     overflow: hidden;
-    background: rgba(255, 255, 255, 0.15) !important;
-    border: 1px solid rgba(255, 255, 255, 0.4) !important;
+    background: var(--shui-control-bg);
+    border: 1px solid var(--shui-control-border);
     border-radius: 999px !important;
-    color: var(--shui-text-strong) !important;
+    color: var(--shui-text-strong);
     font-weight: 600 !important;
     padding: 8px 20px !important;
-    box-shadow: 
-        0 4px 12px rgba(0, 0, 0, 0.05),
-        inset 0 1px 1px rgba(255, 255, 255, 0.8),
-        inset 0 -1px 1px rgba(255, 255, 255, 0.2) !important;
-    backdrop-filter: blur(24px) saturate(180%) !important;
-    -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1) !important;
+    box-shadow: var(--shui-control-shadow);
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    background-image: none !important;
-    text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);
 }
 
 .shui-glass-btn:hover,
 .shui-glass-btn:focus-visible {
-    background: rgba(255, 255, 255, 0.35) !important;
-    box-shadow: 
-        0 8px 24px rgba(0, 0, 0, 0.1),
-        inset 0 1px 2px rgba(255, 255, 255, 1),
-        inset 0 -1px 1px rgba(255, 255, 255, 0.3) !important;
-    transform: translateY(-2px) scale(1.02) !important;
-    border-color: rgba(255, 255, 255, 0.65) !important;
+    background: var(--shui-control-hover);
+    border-color: var(--shui-control-active-border);
 }
 
 .shui-glass-btn:active {
-    transform: translateY(1px) scale(0.98) !important;
-    background: rgba(255, 255, 255, 0.1) !important;
-    box-shadow: 
-        0 2px 4px rgba(0, 0, 0, 0.05),
-        inset 0 1px 1px rgba(255, 255, 255, 0.4) !important;
+    background: var(--shui-control-active);
 }
 
 .shui-glass-btn.active,
 .shui-glass-btn[aria-pressed="true"] {
-    background: rgba(255, 255, 255, 0.55) !important;
-    color: #0f172a !important;
-    box-shadow: 
-        0 8px 24px rgba(0, 0, 0, 0.12),
-        inset 0 1px 2px rgba(255, 255, 255, 1),
-        inset 0 -1px 1px rgba(255, 255, 255, 0.5) !important;
-    border-color: rgba(255, 255, 255, 0.85) !important;
+    background: var(--shui-control-active);
+    color: var(--shui-text-strong);
+    border-color: var(--shui-control-active-border);
 }
 
 #overview-view .shui-glass-btn[data-action="start-endless-mode"] .ui-emoji-icon {
@@ -1587,8 +1501,8 @@ body.hero-body {
 /* Segmented Control (Apple style toggle) */
 .shui-segmented-control {
     display: inline-flex;
-    background: rgba(255, 255, 255, 0.15);
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: var(--shui-control-bg);
+    border: 1px solid var(--shui-control-border);
     border-radius: 999px;
     padding: 4px;
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.05);
@@ -1597,23 +1511,6 @@ body.hero-body {
     gap: 2px;
     position: relative;
     isolation: isolate;
-}
-
-.shui-segmented-indicator {
-    position: absolute;
-    top: 4px;
-    left: 0;
-    height: calc(100% - 8px);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.65);
-    box-shadow: 
-        0 2px 8px rgba(0, 0, 0, 0.12),
-        inset 0 1px 1px rgba(255, 255, 255, 1),
-        inset 0 -1px 1px rgba(255, 255, 255, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.8);
-    transition: transform 0.4s cubic-bezier(0.25, 1, 0.3, 1), width 0.4s cubic-bezier(0.25, 1, 0.3, 1), opacity 0.2s ease;
-    z-index: 0;
-    pointer-events: none;
 }
 
 .shui-segmented-btn {
@@ -1625,9 +1522,8 @@ body.hero-body {
     font-weight: 600;
     padding: 6px 16px;
     font-size: 0.9rem;
-    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    transition: color 120ms ease-out, background-color 120ms ease-out;
     cursor: pointer;
-    text-shadow: 0 1px 1px rgba(255, 255, 255, 0.5);
     z-index: 1;
 }
 
@@ -1638,14 +1534,9 @@ body.hero-body {
 .shui-segmented-btn.active,
 .shui-segmented-btn[aria-pressed="true"] {
     color: var(--shui-text-strong);
-}
-
-.hero-panel .btn.btn-info {
-    background-image: linear-gradient(135deg, rgba(106, 204, 199, 0.85), rgba(106, 204, 199, 1));
-}
-
-.hero-panel .btn.btn-secondary {
-    color: var(--shui-text-strong);
+    background: var(--shui-control-active);
+    border-color: var(--shui-control-active-border);
+    box-shadow: var(--shui-control-shadow);
 }
 
 .hero-settings-group {
@@ -1660,63 +1551,32 @@ body.hero-body {
     gap: 12px;
 }
 
-/* Specific Button Colors & Exquisite Overrides */
-
-/* Apple Liquid Glassmorphism for Exam Item Action Buttons */
+/* Browse actions share the glass controls without per-card backdrop work. */
 #browse-view .exam-item-action-btn {
-    background: rgba(255, 255, 255, 0.35) !important;
-    background-image: none !important;
-    backdrop-filter: blur(20px) saturate(160%) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.5) !important;
-    box-shadow:
-        0 2px 8px rgba(0, 0, 0, 0.05),
-        inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
-    border-radius: var(--shui-radius-sm) !important;
-    /* 圆角矩形，与卡片、筛选按钮统一 */
-    color: #1d1d1f !important;
-    font-weight: 600 !important;
-    padding: 8px 16px !important;
-    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1) !important;
-    transform: translateY(0) scale(1) !important;
+    backdrop-filter: none;
+    border-radius: var(--shui-radius-sm);
+    font-weight: 600;
+    padding: 8px 16px;
 }
 
-#browse-view .exam-item-action-btn:hover,
 #browse-view .exam-item-action-btn:focus-visible {
-    background: rgba(255, 255, 255, 0.58) !important;
-    box-shadow:
-        0 8px 20px rgba(0, 0, 0, 0.07),
-        inset 0 1px 0 rgba(255, 255, 255, 1) !important;
-    transform: translateY(-1px) scale(1.01) !important;
-    border-color: rgba(255, 255, 255, 0.75) !important;
-}
-
-/* Give the "Start" action a warm brand-tinted liquid glass */
-#browse-view .exam-item-action-btn[data-action="start"] {
-    background: rgba(255, 255, 255, 0.38) !important;
-    background-image: none !important;
-    border-color: rgba(255, 255, 255, 0.58) !important;
-    color: #1d1d1f !important;
-}
-
-#browse-view .exam-item-action-btn[data-action="start"]:hover {
-    background: rgba(255, 255, 255, 0.62) !important;
-    background-image: none !important;
-    border-color: rgba(255, 255, 255, 0.82) !important;
-    box-shadow:
-        0 8px 20px rgba(15, 23, 42, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+    background: var(--shui-control-hover);
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: 2px;
 }
 
 #browse-view .exam-item {
+    /* Skip layout and paint inside cards outside the scroll viewport. */
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 160px;
     background: rgba(255, 255, 255, 0.86);
     background-image: none;
     border: 1px solid rgba(255, 255, 255, 0.48);
     box-shadow:
         0 14px 30px rgba(15, 23, 42, 0.06),
         inset 0 1px 1px rgba(255, 255, 255, 0.76);
-    backdrop-filter: blur(18px) saturate(118%);
-    -webkit-backdrop-filter: blur(18px) saturate(118%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 
 #browse-view .exam-item:hover {
@@ -1749,16 +1609,16 @@ body.hero-body {
 #browse-view .browse-frequency-filter {
     min-height: 52px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.58);
-    background: rgba(255, 255, 255, 0.28);
+    border: 1px solid var(--shui-control-border);
+    background: var(--shui-control-bg);
     background-image: none;
-    color: #1d1d1f;
+    color: var(--shui-text-strong);
     box-shadow:
         0 14px 28px rgba(15, 23, 42, 0.06),
         inset 0 1px 1px rgba(255, 255, 255, 0.82),
         inset 0 -1px 1px rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(22px) saturate(155%);
-    -webkit-backdrop-filter: blur(22px) saturate(155%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     transition:
         background 260ms ease,
         border-color 260ms ease,
@@ -1774,12 +1634,12 @@ body.hero-body {
 
 #browse-view .search-input:hover,
 #browse-view .browse-frequency-filter:hover {
-    background: rgba(255, 255, 255, 0.36);
-    border-color: rgba(255, 255, 255, 0.76);
+    background: var(--shui-control-hover);
+    border-color: var(--shui-control-active-border);
 }
 
 #browse-view .search-input:focus {
-    background: rgba(255, 255, 255, 0.44);
+    background: var(--shui-control-active);
     border-color: rgba(255, 255, 255, 0.9);
     box-shadow:
         0 18px 34px rgba(15, 23, 42, 0.08),
@@ -1789,7 +1649,7 @@ body.hero-body {
 }
 
 #browse-view .search-input::placeholder {
-    color: rgba(51, 65, 85, 0.48);
+    color: var(--shui-text-muted);
     font-weight: 650;
 }
 
@@ -1826,7 +1686,7 @@ body.hero-body {
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: rgba(51, 65, 85, 0.68);
+    color: var(--shui-text-muted);
     font-size: 0.88rem;
     font-weight: 800;
     cursor: pointer;
@@ -1839,71 +1699,19 @@ body.hero-body {
 
 #browse-view .browse-frequency-chip:hover,
 #browse-view .browse-frequency-chip:focus-visible {
-    background: rgba(255, 255, 255, 0.36);
-    color: rgba(15, 23, 42, 0.82);
-    outline: none;
+    background: var(--shui-control-hover);
+    color: var(--shui-text-strong);
 }
 
 #browse-view .browse-frequency-chip.active,
 #browse-view .browse-frequency-chip[aria-pressed="true"] {
-    background: rgba(255, 255, 255, 0.62);
-    color: #0f172a;
-    box-shadow:
-        0 8px 18px rgba(15, 23, 42, 0.07),
-        inset 0 1px 1px rgba(255, 255, 255, 0.9),
-        inset 0 -1px 1px rgba(255, 255, 255, 0.18);
+    background: var(--shui-control-active);
+    color: var(--shui-text-strong);
+    box-shadow: var(--shui-control-shadow);
 }
 
 /* data-mgmt-btn 静止态已并入 main.css .shui-capsule-btn 共享规则；
    语义色 hover 见下方 #settings-view .data-mgmt-btn:hover */
-
-.category-card .btn[data-action="browse-category"],
-.category-card .btn[data-action="start-random-practice"] {
-    background-image: none;
-    background: rgba(255, 255, 255, 0.35);
-    border: 1px solid rgba(255, 255, 255, 0.55);
-    color: #0f172a !important;
-    box-shadow: 0 18px 35px rgba(15, 23, 42, 0.12);
-    backdrop-filter: blur(18px);
-}
-
-.category-card .btn[data-action="browse-category"]:hover,
-.category-card .btn[data-action="browse-category"]:focus-visible,
-.category-card .btn[data-action="start-random-practice"]:hover,
-.category-card .btn[data-action="start-random-practice"]:focus-visible {
-    background: rgba(255, 255, 255, 0.5);
-    transform: translateY(-1px);
-    box-shadow: 0 22px 45px rgba(15, 23, 42, 0.18);
-}
-
-.category-grid .category-card,
-.category-grid .category-card::before {
-    background: rgba(255, 255, 255, 0.3);
-}
-
-.category-grid .category-card {
-    border-radius: var(--shui-radius-lg);
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    box-shadow: 0 24px 50px rgba(15, 23, 42, 0.18);
-    backdrop-filter: blur(24px);
-    position: relative;
-    overflow: hidden;
-    transition: transform var(--transition-normal), box-shadow var(--transition-normal);
-}
-
-.category-grid .category-card::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(145deg, rgba(255, 216, 155, 0.08), rgba(106, 204, 199, 0.08));
-    pointer-events: none;
-    mix-blend-mode: screen;
-}
-
-.category-grid .category-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 35px 60px rgba(15, 23, 42, 0.25);
-}
 
 
 .hero-surface {
@@ -1917,23 +1725,6 @@ body.hero-body {
 #more-view .more-tools-grid {
     display: grid;
     gap: 18px;
-}
-
-#more-view .tool-card {
-    border-radius: var(--shui-radius-lg);
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    background: rgba(255, 255, 255, 0.28);
-    backdrop-filter: blur(18px);
-    box-shadow: 0 22px 44px rgba(0, 0, 0, 0.18);
-    transition: transform var(--transition-normal), box-shadow var(--transition-normal), background var(--transition-normal);
-    color: var(--shui-text-strong);
-}
-
-#more-view .tool-card:hover,
-#more-view .tool-card:focus-visible {
-    transform: translateY(-2px);
-    box-shadow: 0 28px 52px rgba(0, 0, 0, 0.22);
-    background: rgba(255, 255, 255, 0.38);
 }
 
 #boot-overlay {
@@ -2126,7 +1917,7 @@ body.hero-body {
     font-size: 1.25rem;
     font-weight: 700;
     margin-bottom: 0.5rem;
-    color: var(--bauhaus-text-main);
+    color: var(--shui-text-strong);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -2134,90 +1925,19 @@ body.hero-body {
 
 #settings-view .hero-panel__muted {
     font-size: 0.9rem;
-    color: var(--bauhaus-text-muted);
+    color: var(--shui-text-muted);
     margin-bottom: 24px;
 }
 
 /* Button Styles - Liquid Glass Controls */
 #settings-view .btn {
-    border-radius: 999px;
-    font-weight: 600;
     padding: 10px 24px;
-    border: 1px solid rgba(255, 255, 255, 0.52);
-    background: rgba(255, 255, 255, 0.24);
-    background-image: none;
-    color: var(--shui-text-strong) !important;
-    backdrop-filter: blur(18px) saturate(165%);
-    -webkit-backdrop-filter: blur(18px) saturate(165%);
-    transition:
-        transform 360ms cubic-bezier(0.16, 1, 0.3, 1),
-        background 260ms ease,
-        border-color 260ms ease,
-        box-shadow 260ms ease,
-        color 260ms ease;
-    box-shadow:
-        0 10px 22px rgba(15, 23, 42, 0.05),
-        inset 0 1px 1px rgba(255, 255, 255, 0.76),
-        inset 0 -1px 1px rgba(255, 255, 255, 0.16);
     font-size: 0.9rem;
-    position: relative;
-    overflow: hidden;
-    z-index: 1;
-}
-
-#settings-view .btn::after {
-    content: none;
-}
-
-#settings-view .btn:hover {
-    transform: translateY(-3px) scale(1.02);
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
-}
-
-#settings-view .btn:active {
-    transform: translateY(-1px) scale(0.98);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
 
 #settings-view #clear-cache-btn {
-    color: var(--bauhaus-accent-red) !important;
+    color: var(--color-error);
     border-color: rgba(220, 38, 38, 0.22);
-}
-
-#settings-view #clear-cache-btn:hover {
-    background: var(--bauhaus-accent-red);
-    color: white !important;
-    box-shadow: 0 12px 24px rgba(220, 38, 38, 0.3);
-    border-color: transparent;
-}
-
-#settings-view #library-manager-btn,
-#settings-view #theme-switcher-btn-entry,
-#settings-view #show-onboarding-btn {
-    color: var(--bauhaus-text-main) !important;
-    border-color: rgba(255, 255, 255, 0.52);
-}
-
-#settings-view #library-manager-btn:hover,
-#settings-view #theme-switcher-btn-entry:hover,
-#settings-view #show-onboarding-btn:hover {
-    background: var(--bauhaus-accent-blue);
-    color: white !important;
-    box-shadow: 0 12px 24px rgba(37, 99, 235, 0.3);
-    border-color: transparent;
-}
-
-/* data-mgmt 静止态玻璃胶囊由 main.css .shui-capsule-btn 提供；
-   此处只保留深色语义文字 + 深色 hover */
-#settings-view .data-mgmt-btn {
-    color: var(--bauhaus-accent-dark) !important;
-}
-
-#settings-view .data-mgmt-btn:hover {
-    background: var(--bauhaus-accent-dark);
-    color: white !important;
-    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.25);
-    border-color: transparent;
 }
 
 #settings-view .hero-settings-actions {
@@ -2386,17 +2106,13 @@ body.hero-body {
     font-weight: 750;
 }
 
-body.bloom-dark-mode .shui-secondary-modal .shui-secondary-modal__eyebrow,
-body.blue-dark-mode .shui-secondary-modal .shui-secondary-modal__eyebrow {
+body.bloom-dark-mode .shui-secondary-modal .shui-secondary-modal__eyebrow {
     color: rgba(147, 197, 253, 0.9);
 }
 
 body.bloom-dark-mode .shui-secondary-modal .data-mgmt-btn,
-body.blue-dark-mode .shui-secondary-modal .data-mgmt-btn,
 body.bloom-dark-mode .shui-secondary-modal .practice-timer-save,
-body.blue-dark-mode .shui-secondary-modal .practice-timer-save,
-body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__action-row .btn,
-body.blue-dark-mode .shui-secondary-modal .library-manager-modal__action-row .btn {
+body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__action-row .btn {
     background: rgba(255, 255, 255, 0.08) !important;
     border-color: rgba(148, 163, 184, 0.28) !important;
     color: #e2e8f0 !important;
@@ -2405,36 +2121,26 @@ body.blue-dark-mode .shui-secondary-modal .library-manager-modal__action-row .bt
 
 body.bloom-dark-mode .shui-secondary-modal #external-backup-bind-btn,
 body.bloom-dark-mode .shui-secondary-modal #external-backup-write-btn,
-body.bloom-dark-mode .shui-secondary-modal #load-library-btn,
-body.blue-dark-mode .shui-secondary-modal #external-backup-bind-btn,
-body.blue-dark-mode .shui-secondary-modal #external-backup-write-btn,
-body.blue-dark-mode .shui-secondary-modal #load-library-btn {
+body.bloom-dark-mode .shui-secondary-modal #load-library-btn {
     background: linear-gradient(135deg, rgba(59, 130, 246, 0.28), rgba(255, 255, 255, 0.08)) !important;
     border-color: rgba(96, 165, 250, 0.4) !important;
     color: #dbeafe !important;
 }
 
 body.bloom-dark-mode .shui-secondary-modal .practice-settings-block,
-body.blue-dark-mode .shui-secondary-modal .practice-settings-block,
-body.bloom-dark-mode .shui-secondary-modal .practice-settings-cards > .practice-timer-card,
-body.blue-dark-mode .shui-secondary-modal .practice-settings-cards > .practice-timer-card {
+body.bloom-dark-mode .shui-secondary-modal .practice-settings-cards > .practice-timer-card {
     background: rgba(15, 23, 42, 0.4);
     border-color: rgba(148, 163, 184, 0.22);
 }
 
 body.bloom-dark-mode .shui-secondary-modal .practice-settings-block__head h4,
-body.blue-dark-mode .shui-secondary-modal .practice-settings-block__head h4,
 body.bloom-dark-mode .shui-secondary-modal .practice-settings-cards > .practice-timer-card .practice-timer-card__header h4,
-body.blue-dark-mode .shui-secondary-modal .practice-settings-cards > .practice-timer-card .practice-timer-card__header h4,
-body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__section-head h4,
-body.blue-dark-mode .shui-secondary-modal .library-manager-modal__section-head h4 {
+body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__section-head h4 {
     color: #f1f5f9;
 }
 
 body.bloom-dark-mode .shui-secondary-modal .hero-panel__muted,
-body.blue-dark-mode .shui-secondary-modal .hero-panel__muted,
-body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__hint,
-body.blue-dark-mode .shui-secondary-modal .library-manager-modal__hint {
+body.bloom-dark-mode .shui-secondary-modal .library-manager-modal__hint {
     color: rgba(203, 213, 225, 0.82) !important;
 }
 
@@ -2697,25 +2403,20 @@ body.blue-dark-mode .shui-secondary-modal .library-manager-modal__hint {
 }
 
 body.bloom-dark-mode .external-backup-panel__desc,
-body.blue-dark-mode .external-backup-panel__desc,
-body.bloom-dark-mode .external-backup-panel__tips,
-body.blue-dark-mode .external-backup-panel__tips {
+body.bloom-dark-mode .external-backup-panel__tips {
     color: rgba(203, 213, 225, 0.82);
 }
 
-body.bloom-dark-mode .external-backup-status-card,
-body.blue-dark-mode .external-backup-status-card {
+body.bloom-dark-mode .external-backup-status-card {
     background: rgba(15, 23, 42, 0.45);
     border-color: rgba(148, 163, 184, 0.28);
 }
 
-body.bloom-dark-mode .external-backup-panel__status,
-body.blue-dark-mode .external-backup-panel__status {
+body.bloom-dark-mode .external-backup-panel__status {
     color: #e2e8f0;
 }
 
-body.bloom-dark-mode .external-backup-banner__glass,
-body.blue-dark-mode .external-backup-banner__glass {
+body.bloom-dark-mode .external-backup-banner__glass {
     background:
         linear-gradient(145deg, rgba(30, 41, 59, 0.78), rgba(15, 23, 42, 0.55)),
         rgba(15, 23, 42, 0.5);
@@ -2723,13 +2424,11 @@ body.blue-dark-mode .external-backup-banner__glass {
     color: #f8fafc;
 }
 
-body.bloom-dark-mode .external-backup-banner__text span,
-body.blue-dark-mode .external-backup-banner__text span {
+body.bloom-dark-mode .external-backup-banner__text span {
     color: rgba(203, 213, 225, 0.88);
 }
 
-body.bloom-dark-mode .external-backup-banner__dismiss,
-body.blue-dark-mode .external-backup-banner__dismiss {
+body.bloom-dark-mode .external-backup-banner__dismiss {
     color: #cbd5e1;
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(148, 163, 184, 0.25);
@@ -2865,6 +2564,8 @@ body.blue-dark-mode .external-backup-banner__dismiss {
     font: inherit;
     font-size: 0.85rem;
     cursor: pointer;
+    /* Theme and filter state change together; do not fade through a light fill. */
+    transition: none;
 }
 
 #browse-view .browse-learning-trigger.active {

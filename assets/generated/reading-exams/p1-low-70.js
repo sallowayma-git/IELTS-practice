@@ -9,12 +9,12 @@
   "meta": {
     "title": "Fluorescence Deep sea discovery深海发光生物研究",
     "category": "P1",
-    "frequency": "low",
+    "frequency": "medium",
     "pdfFilename": "161. P1 - Fluorescence Deep sea discovery深海发光生物研究.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/161. P1 - Fluorescence Deep sea discovery深海发光生物研究/",
     "legacyFilename": "161. P1 - Fluorescence Deep sea discovery深海发光生物研究.html",
     "questionIntroHtml": "<h3>Questions 1–6</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/161. P1 - Fluorescence Deep sea discovery深海发光生物研究/161. P1 - Fluorescence Deep sea discovery深海发光生物研究.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/161. P1 - Fluorescence Deep sea discovery深海发光生物研究/161. P1 - Fluorescence Deep sea discovery深海发光生物研究.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b007.p1-058.deep-sea-discovery",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p1-058.deep-sea-discovery.v2.wave2",
+        "contentVersion": "1.0.0-b007.wave2.t76r1.instructions-20261007-r1.6332a302d549500010e376aade3ff4749c986c7b7ed360f3c03da4f22a872ad3.official-instructions-20261007-r2.9f77a6f705f449197e77d5f8e95e89b3518168001cefa2d84403d9659e6499a2.catalog-20261201-r1",
+        "partId": "part.b007.p1-058",
+        "sourcePackageSha256": "c520889b338379808e42241a9cab5d1ab702b323c290ceeba91fb2affe38deff"
+      },
+      "semanticSha256": "a29ffcd6a213f4ced5ed64496110420bcfd54ddc1bd4f62eccbb1ec9994a34ed"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

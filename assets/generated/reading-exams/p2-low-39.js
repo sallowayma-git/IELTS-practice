@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/133. P2 - How to be Happy 如何获得幸福/",
     "legacyFilename": "133. P2 - How to be Happy 如何获得幸福.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/133. P2 - How to be Happy 如何获得幸福/133. P2 - How to be Happy 如何获得幸福.html",
     "pdf": "ReadingPractice/PDF/133. P2 - How to be Happy 如何获得幸福.pdf",
-    "ieltsHtml": "IELTS/P2/How to be Happy.html"
+    "ieltsHtml": "IELTS/P2/How to be Happy.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-042.how-to-be-happy",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-042.how-to-be-happy.v2.wave3",
+        "contentVersion": "1.0.0-b005.wave3.t76r1.instructions-20261007-r1.3511948c41a6ffb8fd77d357128e93d71b75df97a4d24a7c13031d0cbf4f70ca.official-instructions-20261007-r2.e292085165f4720b7a3dcdc3a6208216edda92ce9356c8e9b1b3730beb1be6f7",
+        "partId": "part.b005.p2-042",
+        "sourcePackageSha256": "0552b87627bce40081ea818b2d57ce3ca830cecfdb8b4a63f2d04c130e4ccebb"
+      },
+      "semanticSha256": "e3e5b5259ef17974616fbe82b3f7a58730a44cee2bd87cce17552cd62b656a28"
+    }
   },
   "audit": {
     "matchStatus": "matched",

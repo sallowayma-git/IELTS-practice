@@ -1049,6 +1049,7 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
             this.attempts = new Map();
             this.queue = [];
             this.overflow = 0;
+            this.noticesDismissed = false;
             this.root = null;
             this.cardNodes = new Map();
             this.renderTask = null;
@@ -1102,6 +1103,7 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
                     regrouped = true;
                 }
                 if (item) {
+                    if (!item.dismissed) this.noticesDismissed = false;
                     if (item.event.eventId === event.eventId) {
                         if (item.key !== key) { item.operation = undefined; item.actionStatus = ''; }
                         item.event = event;
@@ -1294,6 +1296,14 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
                 this.root.appendChild(this.cards);
                 this.historyButton = button('查看诊断历史', () => this.openHistory());
                 this.root.appendChild(this.historyButton);
+                this.root.appendChild(button('关闭提示', () => {
+                    for (const item of this.groups.values()) {
+                        if (item.kind === 'persistent') item.dismissed = true;
+                    }
+                    this.overflow = 0;
+                    this.noticesDismissed = true;
+                    this.render();
+                }));
             }
             const focused = global.document.activeElement;
             const focusId = this.cards.contains(focused) ? focused?.getAttribute('data-incident') : null;
@@ -1327,6 +1337,7 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
             const hidden = Math.max(0, active.length - LIMITS.notices) + this.overflow;
             const text = active.length || this.overflow ? '有操作异常需要查看。' + (hidden ? '另有 ' + hidden + ' 项，请查看诊断历史。' : '') : '提示已关闭，诊断历史仍可查看。';
             if (this.announcement.textContent !== text) this.announcement.textContent = text;
+            this.root.hidden = this.noticesDismissed && active.length === 0 && this.overflow === 0;
             this.refreshDialog();
         }
 
@@ -2142,13 +2153,62 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
 })(typeof window !== 'undefined' ? window : globalThis);
 
 
+/* ===== js/utils/vocabShortcutPreferences.js ===== */
+(function (global) {
+    'use strict';
+
+    const ratings = Object.freeze({
+        easy: '简单',
+        good: '一般',
+        hard: '困难'
+    });
+    const defaults = Object.freeze({ easy: '1', good: '2', hard: '3' });
+    // F is already the shortcut for revealing the definition.
+    const keys = Object.freeze(Array.from('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ').filter((key) => key !== 'F'));
+    let bindings = defaults;
+    let preferenceTail = Promise.resolve();
+
+    function isValid(value) {
+        if (!value) return false;
+        const assigned = Object.keys(ratings).map((rating) => value[rating]);
+        return assigned.every((key) => keys.includes(key)) && new Set(assigned).size === assigned.length;
+    }
+
+    function enqueue(task) {
+        const result = preferenceTail.then(task);
+        preferenceTail = result.catch(() => undefined);
+        return result;
+    }
+
+    function load() {
+        return enqueue(async () => {
+            try {
+                const stored = await global.AppData.preferences.getVocabShortcuts();
+                bindings = isValid(stored) ? Object.freeze(stored) : defaults;
+            } catch (error) {
+                console.warn('[VocabShortcutPreferences] 加载失败:', error);
+            }
+            return bindings;
+        });
+    }
+
+    function save(next) {
+        return enqueue(async () => {
+            if (!isValid(next)) throw new Error('Invalid vocabulary shortcuts');
+            await global.AppData.preferences.setVocabShortcuts(next);
+            bindings = Object.freeze({ ...next });
+        });
+    }
+
+    global.VocabShortcutPreferences = { ratings, keys, isValid, load, save, read: () => bindings };
+})(window);
+
+
 /* ===== js/components/practiceSettingsPanel.js ===== */
 /**
  * Practice settings panel component.
  *
- * Stacks the practice header-code card and the reading/listening timer cards
- * as expanded siblings (no nested sub-card grouping). Opened from an entry
- * button on the settings page.
+ * Shows header codes, timers, and vocabulary shortcuts in the practice settings.
  *
  * All element ids / classes / data-attributes on the form controls are preserved
  * so setup logic in js/app/main-entry.js keeps working once the modal is in the DOM.
@@ -2159,6 +2219,62 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
     var MODAL_ID = 'practice-settings-modal';
     var ENTRY_ID = 'practice-settings-entry-btn';
     var modal = null;
+    var shortcutPreferences = global.VocabShortcutPreferences;
+
+    function buildShortcutCard() {
+        var options = shortcutPreferences.keys.map((key) => `<option value="${key}">${key}</option>`).join('');
+        var fields = Object.entries(shortcutPreferences.ratings).map(([rating, label]) => `
+            <label class="practice-timer-field">
+                <span>${label}</span><select name="${rating}" disabled>${options}</select>
+            </label>`).join('');
+        return `
+            <form class="practice-timer-card" data-vocab-shortcut-settings>
+                <div class="practice-timer-card__header">
+                    <h4>刷词评分快捷键</h4>
+                    <span class="practice-timer-status" role="status"></span>
+                </div>
+                <div class="practice-timer-grid">${fields}</div>
+                <button class="btn data-mgmt-btn practice-timer-save" type="submit" disabled>保存刷词快捷键</button>
+            </form>`;
+    }
+
+    function setShortcutFormDisabled(form, disabled) {
+        for (const control of form.elements) control.disabled = disabled;
+    }
+
+    async function loadShortcutForm(form) {
+        setShortcutFormDisabled(form, true);
+        const bindings = await shortcutPreferences.load();
+        for (const rating of Object.keys(shortcutPreferences.ratings)) {
+            form.elements.namedItem(rating).value = bindings[rating];
+        }
+        setShortcutFormDisabled(form, false);
+    }
+
+    async function saveShortcutForm(event) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const status = form.querySelector('[role="status"]');
+        const bindings = Object.fromEntries(new FormData(form));
+        if (!shortcutPreferences.isValid(bindings)) {
+            status.dataset.state = 'error';
+            status.textContent = '请为三个评分选择不同的按键';
+            return;
+        }
+        setShortcutFormDisabled(form, true);
+        status.textContent = '';
+        try {
+            await shortcutPreferences.save(bindings);
+            status.dataset.state = 'success';
+            status.textContent = '已保存';
+        } catch (error) {
+            status.dataset.state = 'error';
+            status.textContent = '保存失败，请重试';
+            console.warn('[PracticeSettingsPanel] 保存刷词快捷键失败:', error);
+        } finally {
+            setShortcutFormDisabled(form, false);
+        }
+    }
 
     function buildTimerCard(scope, title, statusId, saveLabel) {
         return [
@@ -2218,6 +2334,7 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
 
             buildTimerCard('reading', '阅读计时', 'reading-timer-status', '保存阅读设置'),
             buildTimerCard('listening', '听力计时', 'listening-timer-status', '保存听力设置'),
+            buildShortcutCard(),
 
             '            </div>',
             '        </div>',
@@ -2227,8 +2344,9 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
     }
 
     function openModal() {
-        if (modal) {
+        if (modal && !modal.classList.contains('show')) {
             modal.classList.add('show');
+            loadShortcutForm(modal.querySelector('[data-vocab-shortcut-settings]'));
         }
     }
 
@@ -2246,6 +2364,7 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
         if (!modal) {
             return;
         }
+        modal.querySelector('[data-vocab-shortcut-settings]').addEventListener('submit', saveShortcutForm);
         var closeBtn = modal.querySelector('.theme-modal-close');
         if (closeBtn) {
             closeBtn.addEventListener('click', closeModal);
@@ -4499,50 +4618,14 @@ console.log('[DOM] DOM工具库已加载，统一事件委托、DOM创建和样�
 (function initIndexInteractions(global) {
     'use strict';
 
-    var browsePrefetched = false;
-    var morePrefetched = false;
     var settingsPrefetched = false;
-    var browsePrefetchPromise = null;
-    var morePrefetchPromise = null;
     var settingsPrefetchPromise = null;
     var indexInteractionsInitialized = false;
     var licenseModalInitialized = false;
     var licenseModalInitializationPromise = null;
     var licenseModalRenderToken = 0;
 
-    function ensureBrowse() {
-        if (browsePrefetched) {
-            return browsePrefetchPromise || Promise.resolve();
-        }
-        browsePrefetched = true;
-        var loader = global.AppEntry && typeof global.AppEntry.ensureBrowseGroup === 'function'
-            ? global.AppEntry.ensureBrowseGroup
-            : function fallback() { return Promise.resolve(); };
-        browsePrefetchPromise = loader().catch(function swallow(error) {
-            browsePrefetched = false;
-            browsePrefetchPromise = null;
-            console.warn('[IndexInteractions] 预加载 browse-view 失败:', error);
-        });
-        return browsePrefetchPromise;
-    }
-
-    function ensureMore() {
-        if (morePrefetched) {
-            return morePrefetchPromise || Promise.resolve();
-        }
-        morePrefetched = true;
-        var loader = global.AppEntry && typeof global.AppEntry.ensureMoreToolsGroup === 'function'
-            ? global.AppEntry.ensureMoreToolsGroup
-            : function fallback() { return Promise.resolve(); };
-        morePrefetchPromise = loader().catch(function swallow(error) {
-            morePrefetched = false;
-            morePrefetchPromise = null;
-            console.warn('[IndexInteractions] 预加载 more-tools 失败:', error);
-        });
-        return morePrefetchPromise;
-    }
-
-function ensureSettings() {
+    function ensureSettings() {
     if (settingsPrefetched) {
         return settingsPrefetchPromise || Promise.resolve();
         }
@@ -4905,274 +4988,6 @@ function ensureSettings() {
         global.__indexDeclarativeActionsInitialized = true;
     }
 
-    function attachNavPrefetch() {
-        var browseBtn = document.querySelector('.main-nav [data-view=\"browse\"]');
-        var moreBtn = document.querySelector('.main-nav [data-view=\"more\"]');
-        var settingsBtn = document.querySelector('.main-nav [data-view=\"settings\"]');
-
-        if (browseBtn) {
-            ['pointerenter', 'focus'].forEach(function (eventName) {
-                browseBtn.addEventListener(eventName, ensureBrowse, { once: true });
-            });
-            browseBtn.addEventListener('click', ensureBrowse);
-        }
-
-        if (moreBtn) {
-            ['pointerenter', 'focus'].forEach(function (eventName) {
-                moreBtn.addEventListener(eventName, ensureMore, { once: true });
-            });
-            moreBtn.addEventListener('click', ensureMore);
-        }
-
-        if (settingsBtn) {
-            ['pointerenter', 'focus'].forEach(function (eventName) {
-                settingsBtn.addEventListener(eventName, ensureSettings, { once: true });
-            });
-            settingsBtn.addEventListener('click', ensureSettings);
-        }
-    }
-
-    function getActiveHeroNavButton(nav) {
-        if (!nav) {
-            return null;
-        }
-        var active = nav.querySelector('.hero-nav__btn.active');
-        if (active) {
-            return active;
-        }
-        return nav.querySelector('.hero-nav__btn');
-    }
-
-    function getHeroNavIndicatorRect(nav, btn) {
-        if (!nav || !btn || !btn.getBoundingClientRect) {
-            return null;
-        }
-
-        var navRect = nav.getBoundingClientRect();
-        var btnRect = btn.getBoundingClientRect();
-        if (!btnRect || btnRect.width <= 0 || btnRect.height <= 0) {
-            return null;
-        }
-
-        var inset = 3;
-        return {
-            left: Math.max(0, btnRect.left - navRect.left + inset),
-            top: Math.max(0, btnRect.top - navRect.top + inset),
-            width: Math.max(16, btnRect.width - inset * 2),
-            height: Math.max(16, btnRect.height - inset * 2)
-        };
-    }
-
-    function applyHeroNavIndicatorRect(indicator, rect) {
-        if (!indicator || !rect) {
-            return;
-        }
-        indicator.style.transform = 'translate3d(' + rect.left + 'px, ' + rect.top + 'px, 0)';
-        indicator.style.width = rect.width + 'px';
-        indicator.style.height = rect.height + 'px';
-    }
-
-    function animateHeroNavIndicator(state, targetRect, immediate) {
-        if (!state || !state.indicator || !targetRect) {
-            return;
-        }
-
-        var indicator = state.indicator;
-
-        // 如果需要瞬间完成（例如窗口 Resize），则临时关闭过渡动画
-        var shouldReduceMotion = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (immediate || shouldReduceMotion) {
-            indicator.style.transition = 'none';
-        } else {
-            indicator.style.transition = ''; // 恢复 CSS 文件中定义的弹簧过渡动画
-        }
-
-        applyHeroNavIndicatorRect(indicator, targetRect);
-
-        // The next animated update restores the CSS transition. Keeping it
-        // disabled here avoids a forced layout during initialization/resize.
-        state.lastRect = targetRect;
-        state.ready = true;
-    }
-
-    function setupHeroNavLiquidIndicator() {
-        if (global.__heroNavLiquidInitialized) {
-            return;
-        }
-
-        var nav = document.querySelector('.hero-nav');
-        if (!nav) {
-            return;
-        }
-
-        var indicator = nav.querySelector('.hero-nav__liquid-indicator');
-        if (!indicator) {
-            indicator = document.createElement('span');
-            indicator.className = 'hero-nav__liquid-indicator';
-            nav.insertBefore(indicator, nav.firstChild);
-        }
-
-        var state = {
-            nav: nav,
-            indicator: indicator,
-            lastRect: null,
-            ready: false,
-            animation: null
-        };
-
-        var sync = function (immediate) {
-            var activeBtn = getActiveHeroNavButton(nav);
-            var targetRect = getHeroNavIndicatorRect(nav, activeBtn);
-            if (!targetRect) {
-                return;
-            }
-            animateHeroNavIndicator(state, targetRect, !!immediate);
-            if (!nav.classList.contains('hero-nav--liquid-ready')) {
-                nav.classList.add('hero-nav--liquid-ready');
-            }
-        };
-
-        var resizeToken = 0;
-        var scheduleSync = function (immediate) {
-            if (resizeToken) {
-                global.cancelAnimationFrame(resizeToken);
-            }
-            resizeToken = global.requestAnimationFrame(function () {
-                resizeToken = 0;
-                sync(immediate);
-            });
-        };
-
-        nav.addEventListener('click', function (event) {
-            if (!event.target || !event.target.closest('.hero-nav__btn')) {
-                return;
-            }
-            scheduleSync(false);
-        });
-
-        var observer = new MutationObserver(function (mutations) {
-            var shouldSync = false;
-            for (var i = 0; i < mutations.length; i += 1) {
-                var mutation = mutations[i];
-                if (mutation.type === 'attributes' && mutation.attributeName === 'class'
-                    && mutation.target && mutation.target.classList
-                    && mutation.target.classList.contains('hero-nav__btn')) {
-                    shouldSync = true;
-                    break;
-                }
-            }
-            if (shouldSync) {
-                scheduleSync(false);
-            }
-        });
-        observer.observe(nav, {
-            subtree: true,
-            attributes: true,
-            attributeFilter: ['class']
-        });
-
-        global.addEventListener('resize', function () {
-            scheduleSync(true);
-        });
-
-        if (document.fonts && typeof document.fonts.ready === 'object' && typeof document.fonts.ready.then === 'function') {
-            document.fonts.ready.then(function () {
-                scheduleSync(true);
-            });
-        }
-
-        scheduleSync(true);
-        global.__heroNavLiquidInitialized = true;
-    }
-
-    function setupSegmentedControls() {
-        if (global.__segmentedControlsInitialized) return;
-
-        function syncIndicator(control) {
-            // indicator 可能在 innerHTML='' 后被销毁，必须每次检查重建
-            var indicator = control.querySelector('.shui-segmented-indicator');
-            if (!indicator) {
-                indicator = document.createElement('div');
-                indicator.className = 'shui-segmented-indicator';
-                control.insertBefore(indicator, control.firstChild);
-            }
-
-            var activeBtn = control.querySelector('.shui-segmented-btn.active') || control.querySelector('.shui-segmented-btn[aria-pressed="true"]');
-            if (activeBtn && activeBtn.offsetWidth > 0) {
-                indicator.style.width = activeBtn.offsetWidth + 'px';
-                indicator.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
-                indicator.style.opacity = '1';
-            } else {
-                indicator.style.opacity = '0';
-            }
-        }
-
-        function syncAll() {
-            var controls = document.querySelectorAll('.shui-segmented-control');
-            for (var i = 0; i < controls.length; i++) {
-                syncIndicator(controls[i]);
-            }
-        }
-
-        // 点击任何 segmented btn 时立即同步
-        document.addEventListener('click', function(e) {
-            if (e.target && e.target.closest && e.target.closest('.shui-segmented-btn')) {
-                setTimeout(syncAll, 10);
-                setTimeout(syncAll, 60);
-            }
-        });
-
-        // 监听 DOM 变更：browseController 重建按钮时 childList 会变更
-        var observer = new MutationObserver(function(mutations) {
-            var needsSync = false;
-            for (var i = 0; i < mutations.length; i++) {
-                var mutation = mutations[i];
-                var target = mutation.target;
-                // childList 变更直接在 segmented-control 容器上
-                if (mutation.type === 'childList' && target.classList && target.classList.contains('shui-segmented-control')) {
-                    needsSync = true;
-                    break;
-                }
-                // class 属性变更在 segmented-btn 上（active 切换）
-                if (mutation.type === 'attributes' && target.classList && target.classList.contains('shui-segmented-btn')) {
-                    needsSync = true;
-                    break;
-                }
-                // 向上查找（safety net）
-                if (target.closest && target.closest('.shui-segmented-control')) {
-                    needsSync = true;
-                    break;
-                }
-            }
-            if (needsSync) {
-                setTimeout(syncAll, 15);
-            }
-        });
-
-        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-        global.addEventListener('resize', syncAll);
-
-        // 视图切换时重新同步（view 从 display:none 变为可见后 offsetLeft 才有效）
-        document.addEventListener('click', function(e) {
-            var navBtn = e.target && e.target.closest && e.target.closest('.hero-nav__btn');
-            if (navBtn) {
-                // 视图切换动画完成后同步
-                setTimeout(syncAll, 50);
-                setTimeout(syncAll, 200);
-                setTimeout(syncAll, 500);
-            }
-        });
-
-        if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
-            document.fonts.ready.then(syncAll);
-        }
-
-        setTimeout(syncAll, 50);
-        setTimeout(syncAll, 300);
-        global.__segmentedControlsInitialized = true;
-        global.updateSegmentedIndicators = syncAll;
-    }
-
     function getLicenseModal() {
         return global.document ? global.document.getElementById('license-modal') : null;
     }
@@ -5264,7 +5079,6 @@ function ensureSettings() {
         setupIndexSettingsButtons();
         setupQuickLaneInteractions();
         setupDeclarativeActions();
-        setupSegmentedControls();
     }
 
     function init() {
@@ -5272,8 +5086,6 @@ function ensureSettings() {
             return;
         }
         indexInteractionsInitialized = true;
-        attachNavPrefetch();
-        setupHeroNavLiquidIndicator();
         initializeIndexInteractions();
         initLicenseModal();
     }
@@ -5686,6 +5498,7 @@ function ensureSettings() {
     "js/presentation/message-center.js",
     "js/components/diagnosticSettingsPanel.js",
     "js/utils/practiceTimerPreferences.js",
+    "js/utils/vocabShortcutPreferences.js",
     "js/components/practiceSettingsPanel.js",
     "js/components/libraryManagerPanel.js",
     "js/app/main-entry.js",

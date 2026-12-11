@@ -9,12 +9,12 @@
   "meta": {
     "title": "Carnivorous plants 食虫植物",
     "category": "P1",
-    "frequency": "medium",
+    "frequency": "high",
     "pdfFilename": "153. P1 - Carnivorous plants 食虫植物.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/153. P1 - Carnivorous plants 食虫植物/",
     "legacyFilename": "153. P1 - Carnivorous plants 食虫植物.html",
     "questionIntroHtml": "<h3>Questions 1–5</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/153. P1 - Carnivorous plants 食虫植物/153. P1 - Carnivorous plants 食虫植物.html",
     "pdf": "ReadingPractice/PDF/153. P1 - Carnivorous plants 食虫植物.pdf",
-    "ieltsHtml": "IELTS/P1/Carnivorous plants.html"
+    "ieltsHtml": "IELTS/P1/Carnivorous plants.html",
+    "passageRelease": {
+      "passageId": "passage.b003.p1-041.carnivorous-plants",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b003.p1-041.carnivorous-plants.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.041c45c967c4744cde6d42d942fd200b8a39f765faad5c984b39bb5ea895901c.official-instructions-20261007-r2.e99975c93d80d1393e1ef3c2be5a7525b8e2c31f0173631ef83aee3fff011952.catalog-20261201-r1",
+        "partId": "part.b003.p1-041",
+        "sourcePackageSha256": "32e762146792c95aad9dc922cbb1b5de6611b1ad16f886c27593cc3d1b1975cd"
+      },
+      "semanticSha256": "55bac83d8862af5ec644a3afb02d4c198fcfe6489dcda33de2a8e6b8e7786ec7"
+    }
   },
   "audit": {
     "matchStatus": "matched",

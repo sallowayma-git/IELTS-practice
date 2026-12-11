@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/20. P1 - The Importance of Business Cards 名片的重要性/",
     "legacyFilename": "20. P1 - The Importance of Business Cards 名片的重要性.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/20. P1 - The Importance of Business Cards 名片的重要性/20. P1 - The Importance of Business Cards 名片的重要性.html",
     "pdf": "ReadingPractice/PDF/20. P1 - The Importance of Business Cards 名片的重要性.pdf",
-    "ieltsHtml": "IELTS/P1/The Importance of Business Cards.html"
+    "ieltsHtml": "IELTS/P1/The Importance of Business Cards.html",
+    "passageRelease": {
+      "passageId": "passage.b003.p1-036.business-cards",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b003.p1-036.business-cards.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.d70bbf0e1c4e29534449fc09645bc60c0dc290a8c448afd5446c0a24afc87267.official-instructions-20261007-r2.8c94d0a89e8165e3d783a38e38e367a98a1fb7f83fd0b0ce3905df2d60dcf964",
+        "partId": "part.b003.p1-036",
+        "sourcePackageSha256": "1ce4c16292a025e64e42cdd0e225eb3af26c00314a2a962f30a7be0b64a5869e"
+      },
+      "semanticSha256": "9d9ad21af3a1e74dbc8b5b7be4db674ec9810166cd49617065554034b412fb44"
+    }
   },
   "audit": {
     "matchStatus": "matched",

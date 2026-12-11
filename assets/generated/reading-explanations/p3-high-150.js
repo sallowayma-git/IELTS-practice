@@ -12,129 +12,115 @@
     "category": "P3",
     "sourceDoc": "P3 解析+1202高频_副本.md",
     "noteType": "总结",
-    "matchedTitle": "A closer examination of a study on verbal and non-verbal messages 语言表达研究"
-  },
-  "passageNotes": [
-    {
-      "label": "Paragraph 1（Description of the Study）",
-      "text": "1967 年阿尔伯特・梅拉比安（Albert Mehrabian）及其加州大学洛杉矶分校团队关于语言与非语言信息的研究，因频繁引用被视为 “不言自明的真理”。两项实验中，受试者需识别录音中 “maybe” 的语调情绪（喜爱、中立、厌恶）和照片中的面部情绪（实验一），及 9 个不同语调单词的情绪（实验二，含积极、中性、消极词）。结果显示：照片识别准确率高于语调；语调比单词本身传递更多含义。研究者据此得出结论：对说话者的感受中，7% 来自词汇，38% 来自语调，55% 来自肢体语言（如面部表情）。"
-    },
-    {
-      "label": "Paragraph 2-3（Methodological Issues）",
-      "text": "该研究存在明显局限：样本量仅 62 人（25 人用于筛选实验一词汇，37 人用于核心对比，且均为女性本科生，年龄和学历单一，结果可能受样本性质影响）；7-38-55 公式源于两项独立实验（均未同时包含语言、语调、面部表情三渠道），实验一仅用 “maybe” 这一中性词，无法评估语言输入变化的影响，方法论缺乏有效性；现实中人们在特定语境下用完整句子交流，语言功能复杂，与实验场景差异巨大。此外，该公式被广泛用于公共演讲、人际沟通等教学领域，但其局限性未被充分重视。"
-    },
-    {
-      "label": "Paragraph 4-6（Lessons to consider）",
-      "text": "梅拉比安研究的吸引力在于 “数值精确性”—— 复杂的沟通现象因三个数字变得简单，且数字的确定性比语言歧义更易被接受。这种流行使公式获得极高可信度，强化了 “非语言信息远比语言重要” 的误解，但实际中 “一句不当的话可能破坏沟通”，语言至关重要。布拉德利（Bradley，1991）批评该研究时指出：“若 93% 信息可通过语调与面部线索传递，学习语言便无必要”。梅拉比安本人也强调：其研究仅针对 “情感与态度沟通”，将所有沟通中语言占比归为 7% 是荒谬的，如传递抽象关系（如数学公式）时，100% 信息依赖语言。部分教材作者会注明研究语境（如斯图尔特与迪安杰洛（1988）指出 “仅当不确定对方感受时，7% 依赖词汇”），或弱化具体百分比，但仍有作者不加限定地使用该公式。"
-    },
-    {
-      "label": "Paragraph 7（Conclusion）",
-      "text": "这项小规模研究的影响力远超预期，需客观看待其价值，从社会科学研究、沟通教学及 “沟通误解成因” 中吸取教训。"
+    "matchedTitle": "A closer examination of a study on verbal and non-verbal messages 语言表达研究",
+    "passageReleaseSource": {
+      "packageId": "package.b006.p3-005.verbal-messages.v2.wave3",
+      "contentVersion": "1.0.0-b006.wave3.instructions-20261007-r1.cd56f65fb59a7a667a645a09809bdfc9254b9b2e528bc07d9fd575d618e80f08.official-instructions-20261007-r2.9cf83e4c5ca2a806c98820b8b0b1846c0d4ad2a9d9ab020938fab12f7240e1c1",
+      "partId": "part.b006.p3-005",
+      "sourcePackageSha256": "bbb774f860fbdac6e1a90fbeb0a37726da9d3d27dce3db8af83946ed828fe42d"
     }
-  ],
+  },
+  "passageNotes": [],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 摘要选词填空（Questions 27–30：Choose A–H）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 27,
-          "text": "（1）题目 27：Albert Mehrabian and his colleagues carried out an influential study comparing the \\___\\___ of verbal and non-verbal communication.\n题目翻译：阿尔伯特・梅拉比安及其同事开展了一项有影响力的研究，比较语言与非语言沟通的_\\___\\__。\n答案：D（effects，影响）\n解析：定位 Paragraph 1 中 “a study of verbal and non-verbal messages in communication... comparing verbal and non-verbal communication”，研究核心是比较两者对沟通的 “影响”（而非特征、目的等），因此选 D。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 28,
-          "text": "（2）题目 28：In both experiments, subjects had to identify the \\___\\___ being communicated by other people.\n题目翻译：两项实验中，受试者均需识别他人传递的_\\___\\__。\n答案：G（feelings，感受）\n解析：定位 Paragraph 1 中 “guess the emotions in the recorded voice and the photos”“guess the speaker’s emotions”，“emotions” 对应 “feelings”，因此选 G。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 29,
-          "text": "（3）题目 29：The two main areas focused on in the first experiment were voice tones and \\___\\___.\n题目翻译：实验一聚焦的两个主要领域是语调和_\\___\\__。\n答案：A（facial expressions，面部表情）\n解析：定位 Paragraph 1 中 “listen to a recording... in three tones of voice... shown photos of female faces expressing the same three emotions”，明确提到 “语调” 和 “面部表情”，因此选 A。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 30,
-          "text": "（4）题目 30：while the second focused mainly on voice tones and \\___\\___.\n题目翻译：而实验二主要聚焦语调和_\\___\\__。\n答案：E（word meanings，词汇含义）\n解析：定位 Paragraph 1 中 “nine recorded words... three had positive meanings... three were neutral... three were negative”，明确提到 “语调” 和 “词汇含义”，因此选 E。",
-          "questionId": "q4"
-        }
-      ],
+      "sectionTitle": "Questions 27–30",
       "questionRange": {
         "start": 27,
         "end": 30
       },
-      "text": "题目翻译：阿尔伯特・梅拉比安及其同事开展了一项有影响力的研究，比较语言与非语言沟通的_\\___\\__。\n答案：D（effects，影响）\n解析：定位 Paragraph 1 中 “a study of verbal and non-verbal messages in communication... comparing verbal and non-verbal communication”，研究核心是比较两者对沟通的 “影响”（而非特征、目的等），因此选 D。\n题目翻译：两项实验中，受试者均需识别他人传递的_\\___\\__。\n答案：G（feelings，感受）\n解析：定位 Paragraph 1 中 “guess the emotions in the recorded voice and the photos”“guess the speaker’s emotions”，“emotions” 对应 “feelings”，因此选 G。\n题目翻译：实验一聚焦的两个主要领域是语调和_\\___\\__。\n答案：A（facial expressions，面部表情）\n解析：定位 Paragraph 1 中 “listen to a recording... in three tones of voice... shown photos of female faces expressing the same three emotions”，明确提到 “语调” 和 “面部表情”，因此选 A。\n题目翻译：而实验二主要聚焦语调和_\\___\\__。\n答案：E（word meanings，词汇含义）\n解析：定位 Paragraph 1 中 “nine recorded words... three had positive meanings... three were neutral... three were negative”，明确提到 “语调” 和 “词汇含义”，因此选 E。"
-    },
-    {
-      "sectionTitle": "2. 判断题（Questions 31–35：YES/NO/NOT GIVEN）",
-      "mode": "per_question",
       "items": [
         {
-          "questionNumber": 31,
-          "text": "（1）题目 31：One limitation of the study was that there were too few subjects involved.（该研究的局限之一是样本量过少）\n答案：YES（正确）\n解析：定位 Paragraph 2 中 “the entire study involved only 62 subjects... the key issue... was determined by only the 37 remaining subjects”，明确提到样本量少是局限，与题干描述一致，因此判定为 YES。",
-          "questionId": "q5"
+          "questionId": "q1",
+          "questionNumber": 27,
+          "text": "第27题\n答案：D（effects）\n对应内容：effects\n定位：“Description of the Study”第2段，末句\n原文：the researchers concluded that 7% of our feeling towards a speaker is based on the actual words they use, 38% on their tone of voice, and 55% on their body language\n译文：研究者得出结论：我们对说话者的感受中，7% 基于其实际用词，38% 基于语调，55% 基于肢体语言。\n解析：题干的 comparing the ... of verbal and non-verbal communication 概括了研究对不同交流渠道相对影响的比较；百分比正是对这些 effects 的量化，因此选 effects。"
         },
         {
-          "questionNumber": 32,
-          "text": "（2）题目 32：The fact that the subjects in the study came from a similar background was an advantage.（受试者背景相似是优势）\n答案：NO（错误）\n解析：定位 Paragraph 2 中 “All were female undergraduates... their ages and academic qualifications seem remarkably uniform. Thus, the findings may simply be a product of the nature of the sample”，明确提到背景相似 “可能导致结果偏差，是劣势”，与题干 “优势” 描述矛盾，因此判定为 NO。",
-          "questionId": "q6"
+          "questionId": "q2",
+          "questionNumber": 28,
+          "text": "第28题\n答案：G（feelings）\n对应内容：feelings\n定位：“Description of the Study”第2段，两个实验描述\n原文：were asked to guess the emotions in the recorded voice and the photos. It was found that the photos got more accurate responses than the voices. In the second experiment, subjects listened to nine recorded words spoken in different tones of voice.\n译文：他们被要求猜测录音声音和照片中的情感；第二个实验中，受试者听了以不同语调说出的九个录音词。\n解析：题干 identify 改写原文 guess，而emotions 与选项 feelings 同义；两个实验都要求受试者判断所传达的情感，因此选 feelings。"
         },
         {
-          "questionNumber": 33,
-          "text": "（3）题目 33：The two experiments should have been carried out in a different order.（两项实验应调整进行顺序）\n答案：NOT GIVEN（未提及）\n解析：全文未讨论 “实验顺序” 的合理性，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q7"
+          "questionId": "q3",
+          "questionNumber": 29,
+          "text": "第29题\n答案：A（facial expressions）\n对应内容：facial expressions\n定位：“Description of the Study”第2段，第一个实验\n原文：The subjects were then shown photos of female faces expressing the same three emotions\n译文：随后，受试者看到了表达同样三种情绪的女性面部照片。\n解析：题干将 photos of female faces expressing ... 概括为 facial expressions；该实验比较语调和面部表情，因此选 facial expressions。"
         },
         {
-          "questionNumber": 34,
-          "text": "（4）题目 34：The researchers’ choice of a neutral word was helpful in the context of the study.（研究者选择中性词对研究有帮助）\n答案：NO（错误）\n解析：定位 Paragraph 3 中 “The researchers intentionally used a ‘neutral’ word so naturally the subjects found little meaning there. Clearly, such a methodology lacks validity”，明确提到 “选择中性词导致方法论无效，无帮助”，与题干 “有帮助” 描述矛盾，因此判定为 NO。",
-          "questionId": "q8"
-        },
-        {
-          "questionNumber": 35,
-          "text": "（5）题目 35：The study would have been more valid if it had included a range of languages.（若包含多种语言，研究有效性会更高）\n答案：NOT GIVEN（未提及）\n解析：全文未讨论 “语言种类” 对研究有效性的影响，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q9"
+          "questionId": "q4",
+          "questionNumber": 30,
+          "text": "第30题\n答案：E（word meanings）\n对应内容：word meanings\n定位：“Description of the Study”第2段，第二个实验\n原文：Three words had positive meanings (e.g. honey), three were neutral (e.g. oh) and three were negative (e.g. terrible).\n译文：三个词具有积极含义（如 honey），三个是中性词（如 oh），三个是消极词（如 terrible）。\n解析：第二个实验有意更换了词的积极、中性和消极含义，同时考察语调，因此选 word meanings。"
         }
       ],
+      "text": "第27题\n答案：D（effects）\n对应内容：effects\n定位：“Description of the Study”第2段，末句\n原文：the researchers concluded that 7% of our feeling towards a speaker is based on the actual words they use, 38% on their tone of voice, and 55% on their body language\n译文：研究者得出结论：我们对说话者的感受中，7% 基于其实际用词，38% 基于语调，55% 基于肢体语言。\n解析：题干的 comparing the ... of verbal and non-verbal communication 概括了研究对不同交流渠道相对影响的比较；百分比正是对这些 effects 的量化，因此选 effects。\n\n第28题\n答案：G（feelings）\n对应内容：feelings\n定位：“Description of the Study”第2段，两个实验描述\n原文：were asked to guess the emotions in the recorded voice and the photos. It was found that the photos got more accurate responses than the voices. In the second experiment, subjects listened to nine recorded words spoken in different tones of voice.\n译文：他们被要求猜测录音声音和照片中的情感；第二个实验中，受试者听了以不同语调说出的九个录音词。\n解析：题干 identify 改写原文 guess，而emotions 与选项 feelings 同义；两个实验都要求受试者判断所传达的情感，因此选 feelings。\n\n第29题\n答案：A（facial expressions）\n对应内容：facial expressions\n定位：“Description of the Study”第2段，第一个实验\n原文：The subjects were then shown photos of female faces expressing the same three emotions\n译文：随后，受试者看到了表达同样三种情绪的女性面部照片。\n解析：题干将 photos of female faces expressing ... 概括为 facial expressions；该实验比较语调和面部表情，因此选 facial expressions。\n\n第30题\n答案：E（word meanings）\n对应内容：word meanings\n定位：“Description of the Study”第2段，第二个实验\n原文：Three words had positive meanings (e.g. honey), three were neutral (e.g. oh) and three were negative (e.g. terrible).\n译文：三个词具有积极含义（如 honey），三个是中性词（如 oh），三个是消极词（如 terrible）。\n解析：第二个实验有意更换了词的积极、中性和消极含义，同时考察语调，因此选 word meanings。"
+    },
+    {
+      "sectionTitle": "Questions 31–35",
       "questionRange": {
         "start": 31,
         "end": 35
       },
-      "text": "答案：YES（正确）\n解析：定位 Paragraph 2 中 “the entire study involved only 62 subjects... the key issue... was determined by only the 37 remaining subjects”，明确提到样本量少是局限，与题干描述一致，因此判定为 YES。\n答案：NO（错误）\n解析：定位 Paragraph 2 中 “All were female undergraduates... their ages and academic qualifications seem remarkably uniform. Thus, the findings may simply be a product of the nature of the sample”，明确提到背景相似 “可能导致结果偏差，是劣势”，与题干 “优势” 描述矛盾，因此判定为 NO。\n答案：NOT GIVEN（未提及）\n解析：全文未讨论 “实验顺序” 的合理性，无相关信息，因此判定为 NOT GIVEN。\n答案：NO（错误）\n解析：定位 Paragraph 3 中 “The researchers intentionally used a ‘neutral’ word so naturally the subjects found little meaning there. Clearly, such a methodology lacks validity”，明确提到 “选择中性词导致方法论无效，无帮助”，与题干 “有帮助” 描述矛盾，因此判定为 NO。\n答案：NOT GIVEN（未提及）\n解析：全文未讨论 “语言种类” 对研究有效性的影响，无相关信息，因此判定为 NOT GIVEN。"
-    },
-    {
-      "sectionTitle": "3. 单选题（Questions 36–40：Choose A–D）",
-      "mode": "per_question",
       "items": [
         {
-          "questionNumber": 36,
-          "text": "（1）题目 36：What does the writer say about the “numerical precision” of Mehrabian’s study?（作者如何评价梅拉比安研究的 “数值精确性”？）\n答案：A（It makes the claims more attractive. 数值精确性使研究结论更具吸引力）\n解析：定位 Paragraph 4 中 “one appealing aspect of the Mehrabian study is its numerical precision... Communication is a complex phenomenon, but it seems less so when we can rely on these three magical numbers”，明确提到 “数值精确性是研究的吸引力所在”，因此选 A。",
-          "questionId": "q10"
+          "questionId": "q5",
+          "questionNumber": 31,
+          "text": "第31题\n答案：YES\n对应内容：YES\n定位：“Methodological Issues”第1段，第1至2句\n原文：a closer look at the study reveals several limitations. The first is that the entire study involved only 62 subjects.\n译文：仔细审视这项研究会发现若干局限。首先，整项研究只有 62 名受试者。\n解析：原文明确把“只有 62 名受试者”列为 first limitation，与题干一致，因此选 YES。"
         },
         {
-          "questionNumber": 37,
-          "text": "（2）题目 37：What does the writer say about the popularity of the 7–38–55 formula?（作者如何评价 7-38-55 公式的流行？）\n答案：B（It is leading to an undervaluing of words. 其流行导致人们低估词汇的重要性）\n解析：定位 Paragraph 4 中 “the continued references to this research sustain it, encouraging people to believe in the overwhelming importance of the non-verbal message compared with the verbal one. Yet we know that even one ill-chosen word... can make or break a communicative effort. Words do matter”，明确提到 “公式流行强化了‘非语言更重要’的误解，导致词汇被低估”，因此选 B。",
-          "questionId": "q11"
+          "questionId": "q6",
+          "questionNumber": 32,
+          "text": "第32题\n答案：NO\n对应内容：NO\n定位：“Methodological Issues”第1段，末2句\n原文：their ages and academic qualifications seem remarkably uniform. Thus, the findings may simply be a product of the nature of the sample.\n译文：她们的年龄和学历似乎异常一致。因此，研究结果可能只是这一样本性质的产物。\n解析：题干说背景相似是 advantage，作者却把样本过于一致视为可能扭曲结果的局限，意思相反，因此选 NO。"
         },
         {
-          "questionNumber": 38,
-          "text": "（3）题目 38：What point is Bradley making about language learning?（布拉德利关于语言学习的观点是什么？）\n答案：D（Language must be important since we make an effort to acquire it. 语言必然重要，因为我们会努力学习它）\n解析：定位 Paragraph 4 中 “Bradley (1991)... ‘If we could communicate 93% of information and attitudes with vocal and facial cues, it would be wasteful to spend time learning a language’”，布拉德利用反语指出 “若语言不重要，人们便不会花时间学习”，即 “努力学习证明语言重要”，因此选 D。",
-          "questionId": "q12"
+          "questionId": "q7",
+          "questionNumber": 33,
+          "text": "第33题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：“Methodological Issues”第2段，开头\n原文：the 7-38-55 formula is flawed since it was pieced together from two different experiments, neither of which involved all three channels\n译文：7-38-55 公式有缺陷，因为它是由两个不同实验拼接而成，而两个实验都没有同时涉及三种渠道。\n解析：原文批评的是“用两个实验拼出一个公式”且每个实验都未同时覆盖三种渠道，并未评论实验先后顺序。无法判断作者是否主张调换顺序，因此选 NOT GIVEN。"
         },
         {
-          "questionNumber": 39,
-          "text": "（4）题目 39：What does Mehrabian himself say about his findings?（梅拉比安本人如何评价自己的研究结果？）\n答案：A（They are relevant to only one area of communication. 结果仅适用于沟通的一个领域）\n解析：定位 Paragraph 5 中 “Mehrabian... ‘all my findings… dealt with communications of feelings and attitudes… it is absurd to imply or suggest that the verbal portion of all communication constitutes only 7% of the message’”，明确提到 “研究仅针对情感与态度沟通，不适用于所有沟通场景”，因此选 A。",
-          "questionId": "q13"
+          "questionId": "q8",
+          "questionNumber": 34,
+          "text": "第34题\n答案：NO\n对应内容：NO\n定位：“Methodological Issues”第2段，中部\n原文：The researchers intentionally used a ‘neutral’ word so naturally the subjects found little meaning there. Clearly, such a methodology lacks validity.\n译文：研究者有意使用了一个“中性”词，因此受试者自然很少从中读出意义。显然，这种方法缺乏效度。\n解析：题干说使用中性词有帮助，原文却说这使受试者难以从词中获取意义，并直接批评方法 lacks validity，意思相反，因此选 NO。"
         },
         {
-          "questionNumber": 40,
-          "text": "（5）题目 40：What is the writer’s purpose in the paragraph beginning “To be fair…”?（作者在以 “客观而言……” 开头的段落中，目的是什么？）\n答案：C（To present varying interpretations of Mehrabian’s study. 呈现对梅拉比安研究的不同解读）\n解析：定位 Paragraph 6 中 “many textbook writers attempt to be faithful to the context... Others try to play down the specific percentages... Nonetheless, other textbook authors simply use the numbers without placing any limits on their meaning”，明确列举 “忠实语境、弱化百分比、不加限定使用” 三种不同解读，因此选 C。",
-          "questionId": "q14"
+          "questionId": "q9",
+          "questionNumber": 35,
+          "text": "第35题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：“Methodological Issues”第2段，末句\n原文：people communicate in a particular context and speak in phrases and full-blown sentences, making extensive use of the multi-faceted vehicle of language.\n译文：人们在特定语境中交流，使用短语和完整句子，广泛运用语言这一多层面的载体。\n解析：作者批评实验缺少真实语境、短语和完整句子，但没有讨论“多种语言”是否能提高效度。题干的多语种条件无法由原文得出，因此选 NOT GIVEN。"
         }
       ],
+      "text": "第31题\n答案：YES\n对应内容：YES\n定位：“Methodological Issues”第1段，第1至2句\n原文：a closer look at the study reveals several limitations. The first is that the entire study involved only 62 subjects.\n译文：仔细审视这项研究会发现若干局限。首先，整项研究只有 62 名受试者。\n解析：原文明确把“只有 62 名受试者”列为 first limitation，与题干一致，因此选 YES。\n\n第32题\n答案：NO\n对应内容：NO\n定位：“Methodological Issues”第1段，末2句\n原文：their ages and academic qualifications seem remarkably uniform. Thus, the findings may simply be a product of the nature of the sample.\n译文：她们的年龄和学历似乎异常一致。因此，研究结果可能只是这一样本性质的产物。\n解析：题干说背景相似是 advantage，作者却把样本过于一致视为可能扭曲结果的局限，意思相反，因此选 NO。\n\n第33题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：“Methodological Issues”第2段，开头\n原文：the 7-38-55 formula is flawed since it was pieced together from two different experiments, neither of which involved all three channels\n译文：7-38-55 公式有缺陷，因为它是由两个不同实验拼接而成，而两个实验都没有同时涉及三种渠道。\n解析：原文批评的是“用两个实验拼出一个公式”且每个实验都未同时覆盖三种渠道，并未评论实验先后顺序。无法判断作者是否主张调换顺序，因此选 NOT GIVEN。\n\n第34题\n答案：NO\n对应内容：NO\n定位：“Methodological Issues”第2段，中部\n原文：The researchers intentionally used a ‘neutral’ word so naturally the subjects found little meaning there. Clearly, such a methodology lacks validity.\n译文：研究者有意使用了一个“中性”词，因此受试者自然很少从中读出意义。显然，这种方法缺乏效度。\n解析：题干说使用中性词有帮助，原文却说这使受试者难以从词中获取意义，并直接批评方法 lacks validity，意思相反，因此选 NO。\n\n第35题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：“Methodological Issues”第2段，末句\n原文：people communicate in a particular context and speak in phrases and full-blown sentences, making extensive use of the multi-faceted vehicle of language.\n译文：人们在特定语境中交流，使用短语和完整句子，广泛运用语言这一多层面的载体。\n解析：作者批评实验缺少真实语境、短语和完整句子，但没有讨论“多种语言”是否能提高效度。题干的多语种条件无法由原文得出，因此选 NOT GIVEN。"
+    },
+    {
+      "sectionTitle": "Questions 36–40",
       "questionRange": {
         "start": 36,
         "end": 40
       },
-      "text": "答案：A（It makes the claims more attractive. 数值精确性使研究结论更具吸引力）\n解析：定位 Paragraph 4 中 “one appealing aspect of the Mehrabian study is its numerical precision... Communication is a complex phenomenon, but it seems less so when we can rely on these three magical numbers”，明确提到 “数值精确性是研究的吸引力所在”，因此选 A。\n答案：B（It is leading to an undervaluing of words. 其流行导致人们低估词汇的重要性）\n解析：定位 Paragraph 4 中 “the continued references to this research sustain it, encouraging people to believe in the overwhelming importance of the non-verbal message compared with the verbal one. Yet we know that even one ill-chosen word... can make or break a communicative effort. Words do matter”，明确提到 “公式流行强化了‘非语言更重要’的误解，导致词汇被低估”，因此选 B。\n答案：D（Language must be important since we make an effort to acquire it. 语言必然重要，因为我们会努力学习它）\n解析：定位 Paragraph 4 中 “Bradley (1991)... ‘If we could communicate 93% of information and attitudes with vocal and facial cues, it would be wasteful to spend time learning a language’”，布拉德利用反语指出 “若语言不重要，人们便不会花时间学习”，即 “努力学习证明语言重要”，因此选 D。\n答案：A（They are relevant to only one area of communication. 结果仅适用于沟通的一个领域）\n解析：定位 Paragraph 5 中 “Mehrabian... ‘all my findings… dealt with communications of feelings and attitudes… it is absurd to imply or suggest that the verbal portion of all communication constitutes only 7% of the message’”，明确提到 “研究仅针对情感与态度沟通，不适用于所有沟通场景”，因此选 A。\n答案：C（To present varying interpretations of Mehrabian’s study. 呈现对梅拉比安研究的不同解读）\n解析：定位 Paragraph 6 中 “many textbook writers attempt to be faithful to the context... Others try to play down the specific percentages... Nonetheless, other textbook authors simply use the numbers without placing any limits on their meaning”，明确列举 “忠实语境、弱化百分比、不加限定使用” 三种不同解读，因此选 C。"
+      "items": [
+        {
+          "questionId": "q10",
+          "questionNumber": 36,
+          "text": "第36题\n答案：A（It makes the claims more attractive.）\n对应内容：It makes the claims more attractive.\n定位：“Lessons to consider”第1段，开头至中部\n原文：one appealing aspect of the Mehrabian study is its numerical precision. Communication is a complex phenomenon, but it seems less so when we can rely on these three magical numbers.\n译文：Mehrabian 研究的一个吸引人之处在于其数字上的精确性。交流本是复杂现象，但当我们能依赖这三个“神奇数字”时，它似乎没那么复杂。\n解析：appealing aspect 直接说明这种数字精确性使研究更具吸引力；它把复杂问题简化为三个看似精确的数字，因此选 A。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 37,
+          "text": "第37题\n答案：B（It is leading to an undervaluing of language.）\n对应内容：It is leading to an undervaluing of language.\n定位：“Lessons to consider”第1段，中部至末尾\n原文：encouraging people to believe in the overwhelming importance of the non-verbal message compared with the verbal one. Yet we know that even one ill-chosen word to a colleague or friend can make or break a communicative effort. Words do matter.\n译文：这鼓励人们相信，非言语信息相较言语信息占压倒性地位。但我们知道，即使只对同事或朋友说错一个词，也可能使一次交流成功或失败。词语确实重要。\n解析：公式的流行使人过度强调非言语信息，而作者立即强调 Words do matter，说明这种流行正在贬低语言的价值，因此选 B。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 38,
+          "text": "第38题\n答案：D（Language must be important since we make an effort to acquire it.）\n对应内容：Language must be important since we make an effort to acquire it.\n定位：“Lessons to consider”第1段，末句引语\n原文：If we could communicate 93% of information and attitudes with vocal and facial cues, it would be wasteful to spend time learning a language\n译文：如果我们可以靠声音和面部线索传达 93% 的信息和态度，那么花时间学习一门语言就是浪费。\n解析：Bradley 用反证法：人们明明会投入时间学语言，说明语言必然承担重要信息；否则学习语言就没有意义。因此选 D。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 39,
+          "text": "第39题\n答案：A（They are relevant to only one area of communication.）\n对应内容：They are relevant to only one area of communication.\n定位：“Lessons to consider”中 Mehrabian 1995 引语\n原文：all my findings… dealt with communications of feelings and attitudes… it is absurd to imply or suggest that the verbal portion of all communication constitutes only 7% of the message\n译文：我的所有研究结果都是关于情感和态度的交流；如果暗示或声称所有交流中的言语部分只占信息的 7%，那是荒谬的。\n解析：Mehrabian 明确限定研究只针对 feelings and attitudes 这一类交流，不能推广到所有交流，因此选 A。"
+        },
+        {
+          "questionId": "q14",
+          "questionNumber": 40,
+          "text": "第40题\n答案：C（to present varying interpretations of Mehrabian’s study）\n对应内容：to present varying interpretations of Mehrabian’s study\n定位：“Lessons to consider”第4段，全段\n原文：many textbook writers attempt to be faithful to the context of Mehrabian’s research. For example, Stewart and D’Angelo (1988) write: ‘Mehrabian argues that when we’re uncertain about what someone’s feeling, or about how much we like him or her, we rely… only 7% on the words that are spoken’. Others try to play down the specific percentages\n译文：许多教科书作者试图忠实于 Mehrabian 研究的语境；有人准确限定这些百分比的适用情形，另一些人则试图淡化具体百分比。\n解析：该段依次列出忠实于研究语境的写法、淡化具体百分比的写法，以及不加限制地使用数字的写法，目的是展示对该研究的不同解读，因此选 C。"
+        }
+      ],
+      "text": "第36题\n答案：A（It makes the claims more attractive.）\n对应内容：It makes the claims more attractive.\n定位：“Lessons to consider”第1段，开头至中部\n原文：one appealing aspect of the Mehrabian study is its numerical precision. Communication is a complex phenomenon, but it seems less so when we can rely on these three magical numbers.\n译文：Mehrabian 研究的一个吸引人之处在于其数字上的精确性。交流本是复杂现象，但当我们能依赖这三个“神奇数字”时，它似乎没那么复杂。\n解析：appealing aspect 直接说明这种数字精确性使研究更具吸引力；它把复杂问题简化为三个看似精确的数字，因此选 A。\n\n第37题\n答案：B（It is leading to an undervaluing of language.）\n对应内容：It is leading to an undervaluing of language.\n定位：“Lessons to consider”第1段，中部至末尾\n原文：encouraging people to believe in the overwhelming importance of the non-verbal message compared with the verbal one. Yet we know that even one ill-chosen word to a colleague or friend can make or break a communicative effort. Words do matter.\n译文：这鼓励人们相信，非言语信息相较言语信息占压倒性地位。但我们知道，即使只对同事或朋友说错一个词，也可能使一次交流成功或失败。词语确实重要。\n解析：公式的流行使人过度强调非言语信息，而作者立即强调 Words do matter，说明这种流行正在贬低语言的价值，因此选 B。\n\n第38题\n答案：D（Language must be important since we make an effort to acquire it.）\n对应内容：Language must be important since we make an effort to acquire it.\n定位：“Lessons to consider”第1段，末句引语\n原文：If we could communicate 93% of information and attitudes with vocal and facial cues, it would be wasteful to spend time learning a language\n译文：如果我们可以靠声音和面部线索传达 93% 的信息和态度，那么花时间学习一门语言就是浪费。\n解析：Bradley 用反证法：人们明明会投入时间学语言，说明语言必然承担重要信息；否则学习语言就没有意义。因此选 D。\n\n第39题\n答案：A（They are relevant to only one area of communication.）\n对应内容：They are relevant to only one area of communication.\n定位：“Lessons to consider”中 Mehrabian 1995 引语\n原文：all my findings… dealt with communications of feelings and attitudes… it is absurd to imply or suggest that the verbal portion of all communication constitutes only 7% of the message\n译文：我的所有研究结果都是关于情感和态度的交流；如果暗示或声称所有交流中的言语部分只占信息的 7%，那是荒谬的。\n解析：Mehrabian 明确限定研究只针对 feelings and attitudes 这一类交流，不能推广到所有交流，因此选 A。\n\n第40题\n答案：C（to present varying interpretations of Mehrabian’s study）\n对应内容：to present varying interpretations of Mehrabian’s study\n定位：“Lessons to consider”第4段，全段\n原文：many textbook writers attempt to be faithful to the context of Mehrabian’s research. For example, Stewart and D’Angelo (1988) write: ‘Mehrabian argues that when we’re uncertain about what someone’s feeling, or about how much we like him or her, we rely… only 7% on the words that are spoken’. Others try to play down the specific percentages\n译文：许多教科书作者试图忠实于 Mehrabian 研究的语境；有人准确限定这些百分比的适用情形，另一些人则试图淡化具体百分比。\n解析：该段依次列出忠实于研究语境的写法、淡化具体百分比的写法，以及不加限制地使用数字的写法，目的是展示对该研究的不同解读，因此选 C。"
     }
   ]
 }

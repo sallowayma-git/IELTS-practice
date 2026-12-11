@@ -9,12 +9,12 @@
   "meta": {
     "title": "Petrol power an eco-revolution 交通的革命",
     "category": "P3",
-    "frequency": "high",
+    "frequency": "medium",
     "pdfFilename": "187. P3 - Petrol power an eco-revolution 交通的革命.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/187. P3 - Petrol power an eco-revolution 交通的革命/",
     "legacyFilename": "187. P3 - Petrol power an eco-revolution 交通的革命.html",
     "questionIntroHtml": "<h3>Questions 27–40</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/187. P3 - Petrol power an eco-revolution 交通的革命/187. P3 - Petrol power an eco-revolution 交通的革命.html",
     "pdf": "ReadingPractice/PDF/187. P3 - Petrol power an eco-revolution 交通的革命.pdf",
-    "ieltsHtml": "IELTS/P3/Petrol power an eco-revolution.html"
+    "ieltsHtml": "IELTS/P3/Petrol power an eco-revolution.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-023.petrol-power",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-023.petrol-power.v2.wave4",
+        "contentVersion": "1.0.0-b006.wave4.instructions-20261007-r1.fa49185118cebe59a8d897c0836af9263d4e9d01a61e9c3b3570a159ea6ed59f.official-instructions-20261007-r2.4e6817397ea0e612675448df2e6885a4bd2c76cdb9cf1f274ecf3c8b8bcbf898.catalog-20261201-r1",
+        "partId": "part.b006.p3-023",
+        "sourcePackageSha256": "45247ebb71b178973bbaac2a975ff017ab015652b135ca506017d469bd95f35f"
+      },
+      "semanticSha256": "31392eefdfce36e6847036dde4270d7a83c7436b78255162944f3a8ad0f5b9c2"
+    }
   },
   "audit": {
     "matchStatus": "matched",

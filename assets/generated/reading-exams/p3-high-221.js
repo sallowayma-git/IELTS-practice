@@ -14,7 +14,7 @@
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "221. P3 - The Animal Connection 动物联结.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": null,
     "pdf": "ReadingPractice/PDF/221. P3 - The Animal Connection 动物联结.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b006.p3-055.animal-connection",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-055.animal-connection.v2.wave3",
+        "contentVersion": "1.0.0-b006.wave3.instructions-20261007-r1.adb4be39b8204876ccc24150f64a03b526b8600a87b3a8421afe2e98f73f38a0.official-instructions-20261007-r2.9962e8535f4626286d185ddd96d02e0ed0d9c15e1e76cd644b94733db73d02f7",
+        "partId": "part.b006.p3-055",
+        "sourcePackageSha256": "dfd1962ae84da607201f8cb2f0616f375f9ea2e7233655b4636aeda0296b343c"
+      },
+      "semanticSha256": "31526767fe5396e7faaafaea5754acf50614af92cfdad9b80ba1a39a61d55a71"
+    }
   },
   "audit": {
     "matchStatus": "pdf_visual_answer_verified",

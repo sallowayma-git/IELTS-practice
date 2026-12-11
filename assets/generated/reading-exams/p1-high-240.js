@@ -9,12 +9,12 @@
   "meta": {
     "title": "The Origins of Weather Forecasting 天气预报",
     "category": "P1",
-    "frequency": "high",
+    "frequency": "medium",
     "pdfFilename": "240. P1 - The Origins of Weather Forecasting 天气预报.pdf",
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "240. P1 - The Origins of Weather Forecasting 天气预报.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -71,7 +71,19 @@
     "q13": "book"
   },
   "sourceRefs": {
-    "pdf": "ReadingPractice/PDF/240. P1 - The Origins of Weather Forecasting 天气预报.pdf"
+    "pdf": "ReadingPractice/PDF/240. P1 - The Origins of Weather Forecasting 天气预报.pdf",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-026.weather-forecasting",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-026.weather-forecasting.v2.wave3b",
+        "contentVersion": "1.0.0-b002.wave3b.t76r1.instructions-20261007-r1.9e91ff53c6d9a481b8e039e3d6c5af36eb025de7fc98aebfff05f0698fd4a095.official-instructions-20261007-r2.86f67c9ace7123b45d3587f749f6154cdc2ee9168d058e801364f36bc859088a.catalog-20261201-r1",
+        "partId": "part.b002.p1-026",
+        "sourcePackageSha256": "e5ef7130b9a629abdb091d3cb032365e9c31e125512b179484003b19c15e5259"
+      },
+      "semanticSha256": "ba975ea38a6056a69d4de38f7f86d497941078c3fbbff6972e7a307befe11c08"
+    }
   },
   "audit": {
     "matchStatus": "manual",

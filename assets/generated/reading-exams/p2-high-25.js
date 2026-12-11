@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/120. P2 - Will Eating Less Make You Live Longer 节食与长寿【高】/",
     "legacyFilename": "120. P2 - Will Eating Less Make You Live Longer 节食与长寿【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/120. P2 - Will Eating Less Make You Live Longer 节食与长寿【高】/120. P2 - Will Eating Less Make You Live Longer 节食与长寿【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/120. P2 - Will Eating Less Make You Live Longer 节食与长寿【高】/120. P2 - Will Eating Less Make You Live Longer 节食与长寿【高】.pdf",
-    "ieltsHtml": "IELTS/P2/Will Eating Less Make You Live Longer.html"
+    "ieltsHtml": "IELTS/P2/Will Eating Less Make You Live Longer.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-004.eating-less",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-004.eating-less.v2.wave5",
+        "contentVersion": "1.0.0-b004.wave5.review-v0310.t76r1.instructions-20261007-r1.25ee28f38ff1276022269c2280054af4b899649bdf74074afa0b1b6dc8241827.official-instructions-20261007-r2.de06f031fc3297104c57b32d30990396a137977323a37f362f2eda4cb299e393",
+        "partId": "part.b004.p2-004",
+        "sourcePackageSha256": "05ef27b6f9e51926ec2a3976b14beb90212f697683e6659b002a431bac5e9504"
+      },
+      "semanticSha256": "a30421bf9d2f6e51d22614219e0e1799b4b5538c37e1023b7f8eeac378a1eae5"
+    }
   },
   "audit": {
     "matchStatus": "matched",

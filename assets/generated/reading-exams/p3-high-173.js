@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/81. P3 - Robert Louis Stevenson 苏格兰作家【高】/",
     "legacyFilename": "81. P3 - Robert Louis Stevenson 苏格兰作家【高】.html",
     "questionIntroHtml": "<h3>Questions 27–31</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/81. P3 - Robert Louis Stevenson 苏格兰作家【高】/81. P3 - Robert Louis Stevenson 苏格兰作家【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/81. P3 - Robert Louis Stevenson 苏格兰作家【高】/81. P3 - Robert Louis Stevenson 苏格兰作家【高】.pdf",
-    "ieltsHtml": "IELTS/P3/Robert Louis Stevenson.html"
+    "ieltsHtml": "IELTS/P3/Robert Louis Stevenson.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-008.robert-louis-stevenson",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-008.robert-louis-stevenson.v2.wave4",
+        "contentVersion": "1.0.0-b006.wave4.instructions-20261007-r1.56c0b0a0e3a95ad4f0c895d4a8317700cb7ee9518a6d241d259d888042d07456.official-instructions-20261007-r2.1aa49734e91124026055e9f0646ffadf07ac072bb2d6d4f7a69f892c61602468",
+        "partId": "part.b006.p3-008",
+        "sourcePackageSha256": "c7580cd39f5dd3848f98d46615c41ea8b0632431908f0e7b7d84b2bb38936eca"
+      },
+      "semanticSha256": "4cc2fb622cd550a1949c7be2b2a121f7851d7d6f25d83f57590ead9078313b8c"
+    }
   },
   "audit": {
     "matchStatus": "matched",

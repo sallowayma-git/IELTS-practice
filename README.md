@@ -2,9 +2,9 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-[v0.6.3.2 Release Notes](RELEASE_NOTE-0.6.3.2.md)
+[v0.6.4 Release Notes](RELEASE_NOTE-0.6.4.md)
 
-[Download v0.6.3.2 runtime ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.3.2/ielts-practice-0.6.3.2.zip) · [Release and verification report](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.3.2)
+[Download v0.6.4 runtime ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip) · [Release and verification report](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4)
 
 [![Ask DeepWiki](https://img.shields.io/badge/Ask_DeepWiki-blue)](https://deepwiki.com/sallowayma-git/IELTS-practice)
 
@@ -24,8 +24,8 @@ This project currently maintains three main branches, each targeting different u
 
 | Branch | Description | Status | Maturity | Tech |
 |------|------|--------|----------|------|
-| [main](https://github.com/sallowayma-git/IELTS-practice/tree/main) | Static web edition (this branch), pure frontend, runs on almost any device | ![Status](https://img.shields.io/badge/status-stable-success) | ![Maturity](https://img.shields.io/badge/maturity-95%25-brightgreen) | ![Tech](https://img.shields.io/badge/tech-pure_frontend-blue) |
-| [feature/multi-device-easy-deploy](https://github.com/sallowayma-git/IELTS-practice/tree/feature/multi-device-easy-deploy) | Self-hosted server edition with multi-device data sync, for users with some technical background | ![Status](https://img.shields.io/badge/status-stable-success) | ![Maturity](https://img.shields.io/badge/maturity-100%25-brightgreen) | ![Tech](https://img.shields.io/badge/tech-Node.js-blue) |
+| [main](https://github.com/sallowayma-git/IELTS-practice/tree/main) | Static web edition, pure frontend, runs on almost any device | ![Status](https://img.shields.io/badge/status-stable-success) | ![Maturity](https://img.shields.io/badge/maturity-95%25-brightgreen) | ![Tech](https://img.shields.io/badge/tech-pure_frontend-blue) |
+| [product/multi-device](https://github.com/sallowayma-git/IELTS-practice/tree/product/multi-device) | IELTS Multi-Device: self-hosted accounts and practice-record sync across phones, tablets, and computers | ![Status](https://img.shields.io/badge/status-stable-success) | ![Maturity](https://img.shields.io/badge/maturity-100%25-brightgreen) | ![Tech](https://img.shields.io/badge/tech-Node.js-blue) |
 | [IELTS-WRITING-FEAT](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-WRITING-FEAT) | AI-native collaboration client with AI-powered writing scoring, reading coaching, self-evolution, and more | ![Status](https://img.shields.io/badge/status-in_development-orange) | ![Maturity](https://img.shields.io/badge/maturity-80%25-orange) | ![Tech](https://img.shields.io/badge/tech-AI_Agent-blue) |
 
 | Related Repository | Description | Status | Tech |
@@ -51,7 +51,7 @@ The system provides question-bank browsing, reading practice, optional listening
 3. Go to **Library (题库浏览)** and confirm the question list loads.
 4. If the browser blocks a pop-up when you start a practice, allow it and try again.
 
-The runtime ZIP contains 527 files and runs without Node.js or build tools. The separate 543-file tagged tree also retains approved documentation, README demos, and legacy reading files. This README's development guides and build commands refer to the [qualified source checkout](https://github.com/sallowayma-git/IELTS-practice/tree/eb233ac75a38779ed1e01b6116aeb24837ab24cc); `developer/` and `scripts/` are absent from both the runtime ZIP and the tagged tree. See the release notes for the complete distinction and publication evidence.
+The runtime ZIP contains 564 files and runs without Node.js or build tools. The separate 580-file tagged tree also retains the license and Git metadata, both READMEs, the bilingual v0.6.4 release note, the OneDrive guide, three README demos, and six legacy reading files. This README's development guides and build commands refer to the [v0.6.4 runtime source](https://github.com/sallowayma-git/IELTS-practice/tree/b92f936608ffa45acf4551a9661f1d4767c56afd); `developer/` and `scripts/` are absent from both the runtime ZIP and the tagged tree. See the [bilingual release notes](RELEASE_NOTE-0.6.4.md) and [verification report](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/release-verification-v0.6.4.json) for the frozen documentation/source revisions, file manifests, and validation results. The GitHub-generated source archives contain the tagged tree; use the separately uploaded runtime ZIP for normal use.
 
 `index.html` is the only entry point; older entry pages mentioned in legacy docs are no longer valid. If your browser restricts `file://` resources, serve the project root instead:
 
@@ -60,6 +60,15 @@ python -m http.server 8000   # then open http://localhost:8000/
 ```
 
 **Static hosting:** the runtime files can be deployed to static web hosting for personal or small-scale use. Keep the full directory hierarchy to avoid 404s for bundles, question banks, fonts, images, PDFs, audio, and generated assets. Re-read the usage notice above before any public deployment — a page that can be deployed is not a license to distribute it.
+
+## What is new in v0.6.4
+
+- Optional OneDrive folder sync for completed practice and learning progress, including vocabulary review updates and safer backup recovery ordering.
+- Listening Review Studio and replay of saved listening history when the corresponding local resources are available.
+- More reliable reading submission and interrupted test-set recovery, consistent history statistics, and fuller Markdown exports with grouped-answer outcomes and test-set durations.
+- The December reading-bank update, improved passage highlighting, vocabulary pronunciation/rating shortcuts, and navigation and heatmap layout fixes.
+
+The [release notes](RELEASE_NOTE-0.6.4.md) describe the changes, distribution scope, and upgrade guidance in English and Simplified Chinese.
 
 ## Features
 
@@ -106,6 +115,8 @@ assets/generated/listening-exams/listening-index.compat.js
 
 It supports importing self-prepared listening resources, the P1–P4 structure, and unifying listening results into the same record and statistics pipeline as reading via `listening-record-bridge`. Missing files in a public package are expected, not a defect. To include your own `ListeningPractice/P1–P4` in a personal-use package, build with `INCLUDE_LOCAL_LISTENING=1` (see Build & Release).
 
+Listening Review Studio can replay saved listening records with answer review and the available local audio. Keep the matching resources accessible; the standard download supplies the application interface, not the listening media.
+
 ### Test-Set Mode
 
 Test-set mode chains several practice units into one session and aggregates the results — useful for simulating a full run without manual jumps between items.
@@ -134,17 +145,23 @@ Settings centralizes system, question-bank, and data management:
 
 Core data persists in IndexedDB; if it is unavailable the app reports an error explicitly rather than silently degrading records. localStorage only handles legacy migration and a few compatibility states, and sessionStorage holds session drafts. Data is isolated per browser, protocol, and origin.
 
+### OneDrive Folder Sync
+
+Open **Settings → Data management → OneDrive automatic sync** in desktop Chrome or Edge and choose a dedicated folder managed by the OneDrive desktop client. Connect your other computers to the same space using the same app version. Completed practice, review progress, vocabulary, and supported learning settings synchronize through JSON logs; browser permissions, local resource paths, drafts, and active timers stay on each device.
+
+Read the [OneDrive setup and recovery guide (Simplified Chinese)](ONEDRIVE_SYNC.md) before connecting a space. The guide is included in the release/tag documentation and is available online; it is not part of the runtime ZIP. Keep sync data outside public hosting and source control, and retain separate backups. Copying the application folder alone does not copy browser data.
+
 ### Errors & Diagnostics
 
 Open **Settings → Errors and diagnostics (错误与诊断)** to look up failures by incident ID, export a local JSON report, or copy a summary. Reports are sanitized and exclude answers; they do not replace learning-data backups. Exporting a report does not resubmit practice or run active diagnostics. If clipboard access or downloads are unavailable, select the diagnostic text on the page. If a practice window disconnects from the main page, export from that window; the report identifies incomplete cross-window coverage.
 
 Diagnostic history retains at most 7 days, 2,000 events, or about 2 MiB, whichever limit is reached first. You can clear diagnostics separately, disable persistence, retry diagnostic storage, or enable detailed diagnostics for 15 minutes. With persistence disabled, short-lived page context remains available for immediate notifications and exports. Clearing all site data also clears learning data.
 
-Capture cannot be guaranteed when JavaScript is disabled, the page is closed, the browser crashes, the main thread is fully blocked, or cross-origin error details are inaccessible. See the [diagnostic acceptance guide](developer/docs/diagnostic-acceptance.md) for hosting modes, verified scenarios, and release qualification.
+Capture cannot be guaranteed when JavaScript is disabled, the page is closed, the browser crashes, the main thread is fully blocked, or cross-origin error details are inaccessible. See the [diagnostic acceptance guide](https://github.com/sallowayma-git/IELTS-practice/blob/b92f936608ffa45acf4551a9661f1d4767c56afd/developer/docs/diagnostic-acceptance.md) for hosting modes, verified scenarios, and release qualification.
 
 ### More Tools & Themes
 
-- **Vocabulary practice** with built-in word lists and spaced review.
+- **Vocabulary practice** with built-in word lists, spaced review, pronunciation controls, and rating shortcuts.
 - **Reading review** to study answers, explanations, and highlights in the unified page.
 - **Achievements** unlocked by practice and usage behavior.
 - The main UI is HeroUI-styled with dynamic backgrounds and dedicated panels for library, records, settings, and tools. Themes change visuals only — never records, indexes, or storage formats. Theme logic lives in `js/plugins/themes/` and `js/presentation/`.
@@ -201,7 +218,7 @@ js/bundles/
 assets/
 ```
 
-`ReadingPractice/` is an optional local resource directory and is absent from the published v0.6.3.2 runtime ZIP. Generated HTML reading exercises are included; opening a PDF requires the corresponding local file, and known missing PDFs have no active PDF action.
+`ReadingPractice/` is an optional local resource directory and is absent from the published v0.6.4 runtime ZIP. Generated HTML reading exercises are included; opening a PDF requires the corresponding local file, and known missing PDFs have no active PDF action.
 
 Key source directories:
 
@@ -223,7 +240,7 @@ Release packages should contain only the files users need at runtime — no sour
 
 ## Build & Release
 
-Run these commands from a source checkout containing `developer/` and `scripts/`, with Node.js installed. The Bash packaging script also requires `zip` and `zipinfo`. For v0.6.3.2, use the qualified source linked above: the version argument names the output archive and does not update the embedded application version.
+Run these commands from a source checkout containing `developer/` and `scripts/`, with Node.js installed. The Bash packaging script also requires `zip` and `zipinfo`. For v0.6.4, use the v0.6.4 runtime source linked above: the version argument names the output archive and does not update the embedded application version.
 
 `index.html` loads prebuilt `js/bundles/*.bundle.js`. After editing any source file, rebuild the bundles — never edit them by hand:
 
@@ -235,13 +252,13 @@ Create a release package (the script rebuilds bundles first, then packs the runt
 
 ```bash
 # Linux / Git Bash
-INCLUDE_LOCAL_LISTENING=0 bash developer/release.sh 0.6.3.2
+INCLUDE_LOCAL_LISTENING=0 bash developer/release.sh 0.6.4
 ```
 
 ```powershell
 # Windows PowerShell
 $env:INCLUDE_LOCAL_LISTENING = "0"
-powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.3.2
+powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.4
 ```
 
 Output: `dist/ielts-practice-{version}.zip`.
@@ -249,7 +266,7 @@ Output: `dist/ielts-practice-{version}.zip`.
 Standard packages retain the application listening wrapper and exclude local listening indexes, media, and your `ListeningPractice/` directory. To bundle self-prepared listening resources into a personal-use package, first make sure `assets/generated/listening-exams/manifest.js` and `listening-index.compat.js` exist, then build with:
 
 ```bash
-INCLUDE_LOCAL_LISTENING=1 bash developer/release.sh 0.6.3.2
+INCLUDE_LOCAL_LISTENING=1 bash developer/release.sh 0.6.4
 # PowerShell: set $env:INCLUDE_LOCAL_LISTENING = "1" before running release.ps1
 ```
 

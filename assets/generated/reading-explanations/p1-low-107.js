@@ -12,125 +12,100 @@
     "category": "P1",
     "sourceDoc": "P1 1-32之_副本.md",
     "noteType": "总结",
-    "matchedTitle": "The life of Beatrix Potter 彼得兔作家"
-  },
-  "passageNotes": [
-    {
-      "label": "Paragraph 1",
-      "text": "比阿特丽克斯・波特（Beatrix Potter）是史上最畅销的儿童作家之一，其代表作《彼得兔的故事》系列百余年前首次出版，至今从未绝版。她的故事与插画通过动物冒险，展现英国生活方式与乡村风光，深受多代儿童喜爱。"
-    },
-    {
-      "label": "Paragraph 2",
-      "text": "波特 1866 年出生于伦敦中产家庭，早年多独处：由家庭教师在家授课，弟弟伯特伦（Bertram）被送寄宿学校，她极少与其见面。因缺乏同龄社交，波特沉浸于个人写作世界，15 岁开始用自创密码写日记，晚年连她自己都难以解读，直到她去世 15 年后密码才被破解。对外波特显得腼腆内向，但日记中她畅所欲言，还会批评当时几位艺术家的作品。"
-    },
-    {
-      "label": "Paragraph 3",
-      "text": "波特天生具备艺术天赋，经美术课学习掌握绘画技巧。童年时期她饲养兔子、青蛙甚至蝙蝠等多种动物，不断写生；还常去博物馆临摹展品提升画技，同时对自然史感兴趣，花大量时间绘制真菌、花卉等生物，曾立志深耕这一科学领域。她的叔叔试图帮她申请进入伦敦皇家植物园邱园学习，却因性别遭拒，但她的插画及对真菌学（mycology）的贡献仍获科学界认可。"
-    },
-    {
-      "label": "Paragraph 4",
-      "text": "波特二十出头时，父母试图为她安排婚事，介绍了多位合适对象，均被她拒绝。波特性格独立，厌恶当时已婚女性 “居家育儿” 的生活模式，因此在那个年代的英国女性中实属罕见 —— 她始终单身，与父母同住。"
-    },
-    {
-      "label": "Paragraph 5",
-      "text": "数年间，波特多次尝试出版首部儿童读物《彼得兔的故事》，初期屡屡碰壁，但她坚持不懈，最终被弗雷德里克・沃恩公司（Frederick Warne & Co.）接纳。1902 年，36 岁的波特终于出版该书，出版商起初不看好销量，将项目交给公司最年轻的弟弟诺曼・沃恩（Norman Warne）作为首项任务（实则为考验）。幸运的是，诺曼不仅喜爱这本书，也欣赏作者，为确保成功，他与波特密切合作，逐一审校细节：诺曼坚持所有插画用彩色，波特则要求书籍尺寸小巧，方便儿童手持。年底时，该书已印刷 2.8 万册。"
-    },
-    {
-      "label": "Paragraph 6",
-      "text": "沃恩与波特的关系逐渐升温，最终订婚，但波特父母因沃恩的职业反对这门婚事，仅同意两人分居六个月让波特重新考虑。悲剧的是，婚礼前诺曼患上恶性贫血（一种血液病）去世，波特悲痛欲绝，在给其姐姐米莉（Millie）的信中写道：“他生命短暂，却活得有价值、快乐。明年我必须重新开始。”"
-    },
-    {
-      "label": "Paragraph 7",
-      "text": "沃恩去世后，波特迁居英格兰北部的湖区，1905 年购置一处小农场。此后八年，她忙于创作更多书籍（部分以湖区为背景），并在此度过余生。后期因视力衰退，她被迫停止创作儿童读物，转而专注于养羊，同时助力湖区农场保护。凭借畅销书收益及后来的遗产，波特买下多座经营性农场，去世时将 4000 多英亩土地捐赠给英国国民信托（National Trust，致力于保护历史建筑与乡村的机构），如今她钟爱的湖区风光得以向无数游客开放。"
+    "matchedTitle": "The life of Beatrix Potter 彼得兔作家",
+    "passageReleaseSource": {
+      "packageId": "package.b010.p1-079.the-life-of-beatrix-potter.student-202609-r1",
+      "contentVersion": "1.0.0-owner-overnight-n115-93160e603c0b.instructions-20261007-r1.9c63d2e31a9d7690b92082347b0dcef3f7eb3899b23035673437d40b6b5d6e6e.official-instructions-20261007-r2.baff5dad5055b1d7825afa551f2ef529e9a8ce385b0d331c6315493ee5c81840",
+      "partId": "part.b010.p1-079",
+      "sourcePackageSha256": "93160e603c0b8f6e727d6dbe698dcc7bea807b105af4c3ef57f683e5ab588a87"
     }
-  ],
+  },
+  "passageNotes": [],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 笔记填空题（Questions 1–6：ONE WORD ONLY）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 1,
-          "text": "（1）题目 1：Childhood - She received lessons at home from a \\___\\___\n题目翻译：童年 - 她在家由_\\___\\__授课\n答案：governess（家庭教师）\n解析：定位 Paragraph 2 中 “She was educated at home by a governess”，明确提到波特由家庭教师在家授课，因此答案为 “governess”。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 2,
-          "text": "（2）题目 2：Childhood - She wrote in her \\___\\___ in code.\n题目翻译：童年 - 她用密码写_\\___\\__\n答案：diary（日记）\n解析：定位 Paragraph 2 中 “when she was 15, she began to keep a diary written in a secret code of her own invention”，明确提到她用密码写日记，因此答案为 “diary”。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 3,
-          "text": "（3）题目 3：Childhood - She disliked the work of some \\___\\___ of the time.\n题目翻译：童年 - 她不喜欢当时一些_\\___\\__的作品\n答案：artists（艺术家）\n解析：定位 Paragraph 2 中 “in her diary she expressed herself freely and was critical of the work of several contemporary artists”，“contemporary” 对应 “of the time”，明确提到她批评当时几位艺术家的作品，因此答案为 “artists”。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 4,
-          "text": "（4）题目 4：Childhood - She practised drawing things she saw when she visited \\___\\___\n题目翻译：童年 - 她参观_\\___\\__时，会临摹所见事物以练习绘画\n答案：museums（博物馆）\n解析：定位 Paragraph 3 中 “gradually improving her work by sketching in museums”，明确提到她通过在博物馆写生提升画技，因此答案为 “museums”。",
-          "questionId": "q4"
-        },
-        {
-          "questionNumber": 5,
-          "text": "（5）题目 5：Life as a young adult - Her \\___\\___ to have a career in natural history was not realised.\n题目翻译：青年时期 - 她从事自然史工作的_\\___\\__未能实现\n答案：ambition（志向）\n解析：定位 Paragraph 3 中 “at one time she had an ambition to develop this scientific interest. An uncle tried to help her enrol at the Royal Botanic Gardens at Kew... but she was rejected because of her gender”，明确提到她 “立志” 从事自然史相关工作却遭拒绝，因此答案为 “ambition”。",
-          "questionId": "q5"
-        },
-        {
-          "questionNumber": 6,
-          "text": "（6）题目 6：Life as a young adult - Her illustrations were recognised as assisting research into \\___\\___\n题目翻译：青年时期 - 她的插画被认可对_\\___\\__研究有帮助\n答案：mycology（真菌学）\n解析：定位 Paragraph 3 中 “she won respect from the scientific establishment for her illustrations and her contribution to mycology, the study of fungi”，明确提到她的插画对真菌学研究有贡献，因此答案为 “mycology”。",
-          "questionId": "q6"
-        }
-      ],
+      "sectionTitle": "Questions 1–6",
       "questionRange": {
         "start": 1,
         "end": 6
       },
-      "text": "题目翻译：童年 - 她在家由_\\___\\__授课\n答案：governess（家庭教师）\n解析：定位 Paragraph 2 中 “She was educated at home by a governess”，明确提到波特由家庭教师在家授课，因此答案为 “governess”。\n题目翻译：童年 - 她用密码写_\\___\\__\n答案：diary（日记）\n解析：定位 Paragraph 2 中 “when she was 15, she began to keep a diary written in a secret code of her own invention”，明确提到她用密码写日记，因此答案为 “diary”。\n题目翻译：童年 - 她不喜欢当时一些_\\___\\__的作品\n答案：artists（艺术家）\n解析：定位 Paragraph 2 中 “in her diary she expressed herself freely and was critical of the work of several contemporary artists”，“contemporary” 对应 “of the time”，明确提到她批评当时几位艺术家的作品，因此答案为 “artists”。\n题目翻译：童年 - 她参观_\\___\\__时，会临摹所见事物以练习绘画\n答案：museums（博物馆）\n解析：定位 Paragraph 3 中 “gradually improving her work by sketching in museums”，明确提到她通过在博物馆写生提升画技，因此答案为 “museums”。\n题目翻译：青年时期 - 她从事自然史工作的_\\___\\__未能实现\n答案：ambition（志向）\n解析：定位 Paragraph 3 中 “at one time she had an ambition to develop this scientific interest. An uncle tried to help her enrol at the Royal Botanic Gardens at Kew... but she was rejected because of her gender”，明确提到她 “立志” 从事自然史相关工作却遭拒绝，因此答案为 “ambition”。\n题目翻译：青年时期 - 她的插画被认可对_\\___\\__研究有帮助\n答案：mycology（真菌学）\n解析：定位 Paragraph 3 中 “she won respect from the scientific establishment for her illustrations and her contribution to mycology, the study of fungi”，明确提到她的插画对真菌学研究有贡献，因此答案为 “mycology”。"
-    },
-    {
-      "sectionTitle": "2. 判断题（Questions 7–13：TRUE/FALSE/NOT GIVEN）",
-      "mode": "per_question",
       "items": [
         {
-          "questionNumber": 7,
-          "text": "（1）题目 7：The life of a typical married woman at that time appealed to Potter.\n题目翻译：当时普通已婚女性的生活对波特有吸引力。\n答案：FALSE（错误）\n解析：定位 Paragraph 4 中 “Fiercely independent, she disliked the idea of being tied to a domestic life that, at that time, consisted mostly of staying at home and raising children”，明确提到波特 “厌恶” 当时已婚女性的居家生活，与题干 “有吸引力” 描述矛盾，因此判定为 FALSE。",
-          "questionId": "q7"
+          "questionId": "q1",
+          "questionNumber": 1,
+          "text": "第1题\n答案：governess\n对应内容：governess\n定位：正文第2段（童年）\n原文：She was educated in her parents’ house by a governess\n译文：她在父母家中由一名家庭女教师教育。\n解析：at home 对应 in her parents’ house；授课者直接是 governess。"
         },
         {
-          "questionNumber": 8,
-          "text": "（2）题目 8：Potter’s publishers insisted on changing the title of her first book.\n题目翻译：波特的出版商坚持更改她首部作品的标题。\n答案：NOT GIVEN（未提及）\n解析：文章仅提到出版商对《彼得兔的故事》的 “销量预期、插画颜色、书籍尺寸” 有讨论，未提及 “更改标题”，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q8"
+          "questionId": "q2",
+          "questionNumber": 2,
+          "text": "第2题\n答案：diary\n对应内容：diary\n定位：正文第2段（童年）\n原文：she began to keep a diary written in a secret code\n译文：她开始写一本用秘密密码记录的日记。\n解析：wrote in her ... in code 对应 keep a diary written in a secret code，中心名词为 diary。"
         },
         {
-          "questionNumber": 9,
-          "text": "（3）题目 9：The publishers doubted whether Potter’s first book would be successful.\n题目翻译：出版商怀疑波特首部作品能否成功。\n答案：TRUE（正确）\n解析：定位 Paragraph 5 中 “the publishers did not expect it to sell many copies. The project was given to the youngest brother in the firm, Norman Warne, as his first assignment-essentially a test”，“did not expect it to sell many copies” 对应 “doubted whether... would be successful”，明确提到出版商不看好销量，因此判定为 TRUE。",
-          "questionId": "q9"
+          "questionId": "q3",
+          "questionNumber": 3,
+          "text": "第3题\n答案：artists\n对应内容：artists\n定位：正文第2段（童年）\n原文：she was critical of the paintings of a number of artists of the day\n译文：她批评了当时一些艺术家的画作。\n解析：disliked the work 对应 was critical of the paintings；作品的创作者是 artists。"
         },
         {
-          "questionNumber": 10,
-          "text": "（4）题目 10：Norman Warne suggested Potter include black-and-white illustrations in her first book.\n题目翻译：诺曼・沃恩建议波特在首部作品中加入黑白插画。\n答案：FALSE（错误）\n解析：定位 Paragraph 5 中 “It was Norman who insisted that each illustration should be in colour”，明确提到诺曼坚持 “彩色插画”，与题干 “黑白插画” 描述矛盾，因此判定为 FALSE。",
-          "questionId": "q10"
+          "questionId": "q4",
+          "questionNumber": 4,
+          "text": "第4题\n答案：museums\n对应内容：museums\n定位：正文第3段（绘画与自然史）\n原文：improving the standard of her work by sketching in museums\n译文：她通过在博物馆里写生来提高作品水平。\n解析：practised drawing 对应 sketching；地点直接是 museums。"
         },
         {
-          "questionNumber": 11,
-          "text": "（5）题目 11：At first, Potter’s parents disapproved of Norman Warne as a potential husband.\n题目翻译：起初，波特的父母不认可诺曼・沃恩作为潜在女婿。\n答案：TRUE（正确）\n解析：定位 Paragraph 6 中 “Potter’s parents disapproved because of his occupation”，明确提到父母因诺曼的职业 “反对” 两人婚事，与题干描述一致，因此判定为 TRUE。",
-          "questionId": "q11"
+          "questionId": "q5",
+          "questionNumber": 5,
+          "text": "第5题\n答案：ambition\n对应内容：ambition\n定位：正文第3段（绘画与自然史）\n原文：at one time she had an ambition to develop this scientific interest\n译文：她一度有志于发展这项科学兴趣。\n解析：题干的 was not realised 结合她因性别被拒绝；需要填她原本拥有的 ambition。"
         },
         {
-          "questionNumber": 12,
-          "text": "（6）题目 12：Potter continued writing children’s books until her death.\n题目翻译：波特一直创作儿童读物直至去世。\n答案：FALSE（错误）\n解析：定位 Paragraph 7 中 “failing eyesight eventually forced her to stop writing children’s books. Instead, she devoted herself to breeding sheep and helping to conserve farms in the district”，明确提到波特因视力衰退 “停止创作儿童读物”，与题干描述矛盾，因此判定为 FALSE。",
-          "questionId": "q12"
-        },
-        {
-          "questionNumber": 13,
-          "text": "（7）题目 13：Potter’s gift to the National Trust was the largest in recent times.\n题目翻译：波特捐赠给国民信托的财产是近年最大规模的捐赠。\n答案：NOT GIVEN（未提及）\n解析：Paragraph 7 仅提到波特捐赠 “4000 多英亩土地”，未与 “近年其他捐赠” 比较 “规模大小”，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q13"
+          "questionId": "q6",
+          "questionNumber": 6,
+          "text": "第6题\n答案：mycology\n对应内容：mycology / fungi\n定位：正文第3段（绘画与自然史）\n原文：Nevertheless, she achieved a measure of respect from the scientific establishment for her illustrations and contribution to mycology, the study of fungi.\n译文：尽管如此，她的插图以及对真菌学，也就是研究真菌的学科所作的贡献，仍为她赢得了科学界一定程度的认可。\n解析：原文说她对 mycology 有所贡献，并解释这是 the study of fungi。题干 research into 后既可接学科 mycology（真菌学），也可接研究对象 fungi（真菌）；两种填法均可。两词的关系是学科与研究对象，不是词义完全相同。"
         }
       ],
+      "text": "第1题\n答案：governess\n对应内容：governess\n定位：正文第2段（童年）\n原文：She was educated in her parents’ house by a governess\n译文：她在父母家中由一名家庭女教师教育。\n解析：at home 对应 in her parents’ house；授课者直接是 governess。\n\n第2题\n答案：diary\n对应内容：diary\n定位：正文第2段（童年）\n原文：she began to keep a diary written in a secret code\n译文：她开始写一本用秘密密码记录的日记。\n解析：wrote in her ... in code 对应 keep a diary written in a secret code，中心名词为 diary。\n\n第3题\n答案：artists\n对应内容：artists\n定位：正文第2段（童年）\n原文：she was critical of the paintings of a number of artists of the day\n译文：她批评了当时一些艺术家的画作。\n解析：disliked the work 对应 was critical of the paintings；作品的创作者是 artists。\n\n第4题\n答案：museums\n对应内容：museums\n定位：正文第3段（绘画与自然史）\n原文：improving the standard of her work by sketching in museums\n译文：她通过在博物馆里写生来提高作品水平。\n解析：practised drawing 对应 sketching；地点直接是 museums。\n\n第5题\n答案：ambition\n对应内容：ambition\n定位：正文第3段（绘画与自然史）\n原文：at one time she had an ambition to develop this scientific interest\n译文：她一度有志于发展这项科学兴趣。\n解析：题干的 was not realised 结合她因性别被拒绝；需要填她原本拥有的 ambition。\n\n第6题\n答案：mycology\n对应内容：mycology / fungi\n定位：正文第3段（绘画与自然史）\n原文：Nevertheless, she achieved a measure of respect from the scientific establishment for her illustrations and contribution to mycology, the study of fungi.\n译文：尽管如此，她的插图以及对真菌学，也就是研究真菌的学科所作的贡献，仍为她赢得了科学界一定程度的认可。\n解析：原文说她对 mycology 有所贡献，并解释这是 the study of fungi。题干 research into 后既可接学科 mycology（真菌学），也可接研究对象 fungi（真菌）；两种填法均可。两词的关系是学科与研究对象，不是词义完全相同。"
+    },
+    {
+      "sectionTitle": "Questions 7–13",
       "questionRange": {
         "start": 7,
         "end": 13
       },
-      "text": "题目翻译：当时普通已婚女性的生活对波特有吸引力。\n答案：FALSE（错误）\n解析：定位 Paragraph 4 中 “Fiercely independent, she disliked the idea of being tied to a domestic life that, at that time, consisted mostly of staying at home and raising children”，明确提到波特 “厌恶” 当时已婚女性的居家生活，与题干 “有吸引力” 描述矛盾，因此判定为 FALSE。\n题目翻译：波特的出版商坚持更改她首部作品的标题。\n答案：NOT GIVEN（未提及）\n解析：文章仅提到出版商对《彼得兔的故事》的 “销量预期、插画颜色、书籍尺寸” 有讨论，未提及 “更改标题”，无相关信息，因此判定为 NOT GIVEN。\n题目翻译：出版商怀疑波特首部作品能否成功。\n答案：TRUE（正确）\n解析：定位 Paragraph 5 中 “the publishers did not expect it to sell many copies. The project was given to the youngest brother in the firm, Norman Warne, as his first assignment-essentially a test”，“did not expect it to sell many copies” 对应 “doubted whether... would be successful”，明确提到出版商不看好销量，因此判定为 TRUE。\n题目翻译：诺曼・沃恩建议波特在首部作品中加入黑白插画。\n答案：FALSE（错误）\n解析：定位 Paragraph 5 中 “It was Norman who insisted that each illustration should be in colour”，明确提到诺曼坚持 “彩色插画”，与题干 “黑白插画” 描述矛盾，因此判定为 FALSE。\n题目翻译：起初，波特的父母不认可诺曼・沃恩作为潜在女婿。\n答案：TRUE（正确）\n解析：定位 Paragraph 6 中 “Potter’s parents disapproved because of his occupation”，明确提到父母因诺曼的职业 “反对” 两人婚事，与题干描述一致，因此判定为 TRUE。\n题目翻译：波特一直创作儿童读物直至去世。\n答案：FALSE（错误）\n解析：定位 Paragraph 7 中 “failing eyesight eventually forced her to stop writing children’s books. Instead, she devoted herself to breeding sheep and helping to conserve farms in the district”，明确提到波特因视力衰退 “停止创作儿童读物”，与题干描述矛盾，因此判定为 FALSE。\n题目翻译：波特捐赠给国民信托的财产是近年最大规模的捐赠。\n答案：NOT GIVEN（未提及）\n解析：Paragraph 7 仅提到波特捐赠 “4000 多英亩土地”，未与 “近年其他捐赠” 比较 “规模大小”，无相关信息，因此判定为 NOT GIVEN。"
+      "items": [
+        {
+          "questionId": "q7",
+          "questionNumber": 7,
+          "text": "第7题\n答案：FALSE\n对应内容：FALSE — 她不喜欢被束缚在当时的家庭生活中。\n定位：正文第4段（婚姻态度）\n原文：she disliked the idea of being tied down to a domestic life\n译文：她不喜欢被束缚在家庭生活中的想法。\n解析：appealed to 表示吸引；原文明确说 disliked，构成直接反义。"
+        },
+        {
+          "questionId": "q8",
+          "questionNumber": 8,
+          "text": "第8题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — 原文没有提到修改书名。\n定位：正文第5段（The Tale of Peter Rabbit 出版）\n原文：It was Norman who insisted that each drawing would be in colour.\n译文：是Norman坚持要求每幅插图都采用彩色。\n解析：原文提到出版商对彩色插图的要求，也提到Potter坚持书本尺寸要小，但没有任何书名变更信息。"
+        },
+        {
+          "questionId": "q9",
+          "questionNumber": 9,
+          "text": "第9题\n答案：TRUE\n对应内容：TRUE — 出版商原本预计这本书卖不了多少。\n定位：正文第5段（The Tale of Peter Rabbit 出版）\n原文：the publishers did not expect it would sell many copies\n译文：出版商并不认为它会卖出很多册。\n解析：doubted whether it would be successful 对应 did not expect it would sell many copies，信息一致。"
+        },
+        {
+          "questionId": "q10",
+          "questionNumber": 10,
+          "text": "第10题\n答案：FALSE\n对应内容：FALSE — 他坚持每幅插图都应采用彩色。\n定位：正文第5段（The Tale of Peter Rabbit 出版）\n原文：It was Norman who insisted that each drawing would be in colour.\n译文：是Norman坚持要求每幅插图都采用彩色。\n解析：black and white 与原文 in colour 直接相反。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 11,
+          "text": "第11题\n答案：TRUE\n对应内容：TRUE — 她的父母起初因他的职业而不赞成这桩婚事。\n定位：正文第6段（订婚）\n原文：Potter’s parents were unhappy about this because of his occupation. They eventually relented\n译文：Potter的父母因他的职业对此感到不满，后来才终于让步。\n解析：were unhappy 与 disapproved 对应；eventually relented 说明这是起初的态度。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 12,
+          "text": "第12题\n答案：FALSE\n对应内容：FALSE — 她因视力衰退而在去世前停止了儿童读物写作。\n定位：正文第7段（晚年）\n原文：due to failing eyesight she was forced to stop writing children’s books\n译文：由于视力衰退，她被迫停止创作儿童读物。\n解析：continued ... until her death 与 forced to stop 直接矛盾。她之后转向养羊和农场保护工作。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 13,
+          "text": "第13题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — 原文没有把这笔捐赠与其他捐赠进行规模排名。\n定位：正文第7段（晚年）\n原文：On her death, she left over 4,000 acres to the National Trust\n译文：她去世时给 National Trust 留下了超过 4,000 英亩土地。\n解析：原文只给出面积和受赠机构，没有 largest、recent times 或任何比较对象，因此不能判断排名。"
+        }
+      ],
+      "text": "第7题\n答案：FALSE\n对应内容：FALSE — 她不喜欢被束缚在当时的家庭生活中。\n定位：正文第4段（婚姻态度）\n原文：she disliked the idea of being tied down to a domestic life\n译文：她不喜欢被束缚在家庭生活中的想法。\n解析：appealed to 表示吸引；原文明确说 disliked，构成直接反义。\n\n第8题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — 原文没有提到修改书名。\n定位：正文第5段（The Tale of Peter Rabbit 出版）\n原文：It was Norman who insisted that each drawing would be in colour.\n译文：是Norman坚持要求每幅插图都采用彩色。\n解析：原文提到出版商对彩色插图的要求，也提到Potter坚持书本尺寸要小，但没有任何书名变更信息。\n\n第9题\n答案：TRUE\n对应内容：TRUE — 出版商原本预计这本书卖不了多少。\n定位：正文第5段（The Tale of Peter Rabbit 出版）\n原文：the publishers did not expect it would sell many copies\n译文：出版商并不认为它会卖出很多册。\n解析：doubted whether it would be successful 对应 did not expect it would sell many copies，信息一致。\n\n第10题\n答案：FALSE\n对应内容：FALSE — 他坚持每幅插图都应采用彩色。\n定位：正文第5段（The Tale of Peter Rabbit 出版）\n原文：It was Norman who insisted that each drawing would be in colour.\n译文：是Norman坚持要求每幅插图都采用彩色。\n解析：black and white 与原文 in colour 直接相反。\n\n第11题\n答案：TRUE\n对应内容：TRUE — 她的父母起初因他的职业而不赞成这桩婚事。\n定位：正文第6段（订婚）\n原文：Potter’s parents were unhappy about this because of his occupation. They eventually relented\n译文：Potter的父母因他的职业对此感到不满，后来才终于让步。\n解析：were unhappy 与 disapproved 对应；eventually relented 说明这是起初的态度。\n\n第12题\n答案：FALSE\n对应内容：FALSE — 她因视力衰退而在去世前停止了儿童读物写作。\n定位：正文第7段（晚年）\n原文：due to failing eyesight she was forced to stop writing children’s books\n译文：由于视力衰退，她被迫停止创作儿童读物。\n解析：continued ... until her death 与 forced to stop 直接矛盾。她之后转向养羊和农场保护工作。\n\n第13题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — 原文没有把这笔捐赠与其他捐赠进行规模排名。\n定位：正文第7段（晚年）\n原文：On her death, she left over 4,000 acres to the National Trust\n译文：她去世时给 National Trust 留下了超过 4,000 英亩土地。\n解析：原文只给出面积和受赠机构，没有 largest、recent times 或任何比较对象，因此不能判断排名。"
     }
   ]
 }

@@ -12,7 +12,13 @@
     "category": "P1",
     "sourceDoc": "129. P1 - The Slow Food Organization 慢食运动组织.pdf",
     "noteType": "翻译+解析",
-    "matchedTitle": "The Slow Food Organization 慢食运动组织"
+    "matchedTitle": "The Slow Food Organization 慢食运动组织",
+    "passageReleaseSource": {
+      "packageId": "package.b003.p1-040.slow-food-organization.v2.wave1",
+      "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.267fb562f2a6bedd345dfb2bb590571777d6a1791e7380a31fb58d285160e671.official-instructions-20261007-r2.3b4ba33528952004ac32c7f8fd2374cc5d0984f0f023798d038bb75f110726f6",
+      "partId": "part.b003.p1-040",
+      "sourcePackageSha256": "25e72bd9e61ee00cc1e0688754385ce80716d687202dc8ca7a6894fe23260cd8"
+    }
   },
   "passageNotes": [
     {
@@ -42,8 +48,11 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 判断正误（Questions 1–6）",
-      "mode": "group",
+      "sectionTitle": "Questions 1–6",
+      "questionRange": {
+        "start": 1,
+        "end": 6
+      },
       "items": [
         {
           "questionNumber": 1,
@@ -76,15 +85,14 @@
           "questionId": "q6"
         }
       ],
-      "questionRange": {
-        "start": 1,
-        "end": 6
-      },
-      "text": "题目 1：方舟是濒危食材目录。答案 TRUE。\n题目 2：慢食不把生物多样性局限于野生物种。答案 FALSE。\n题目 3：传统品种基因对现代育种可能关键。答案 TRUE。\n题目 4：是否国际出售基因文中未提。答案 NOT GIVEN。\n题目 5：食物与文化并非独立。答案 FALSE。\n题目 6：未提开设烹饪课程。答案 NOT GIVEN。"
+      "text": "题目：The Ark of Taste lists food plant and animal species in danger of extinction.\n题目翻译：味觉方舟列出了濒危的食用植物与动物物种。\n答案：TRUE\n解析：第二段首句直接定义 Ark of Taste 是“濒危食用动植物目录”，与题干一致。\n\n题目：Slow Food considers that the term ‘biodiversity’ should be restricted to wild species.\n题目翻译：慢食组织认为“生物多样性”应仅用于野生物种。\n答案：FALSE\n解析：文中明确反驳该限制，指出人类长期依赖的驯化物种生物多样性同样重要。\n\n题目：The genes of heritage plants may be of vital importance to modern plant breeders.\n题目翻译：传统作物品种的基因可能对现代育种者至关重要。\n答案：TRUE\n解析：第二段举例说明现代杂交品种抗病失败时，需要回到传统品种提取抗病基因。\n\n题目：Countries can sell the genes of their heritage plant varieties internationally.\n题目翻译：各国可以把本国传统作物基因拿到国际市场出售。\n答案：NOT GIVEN\n解析：文章谈的是传统食物与地方生产的市场化，不涉及“国家层面的基因交易机制”。\n\n题目：Slow Food maintains that food and culture exist independently of each other.\n题目翻译：慢食组织认为食物和文化彼此独立。\n答案：FALSE\n解析：第三段核心观点恰好相反，食物品种承载社会实践与生活方式，二者高度绑定。\n\n题目：Some Native Americans are now giving cookery classes featuring Iroquois white corn.\n题目翻译：一些美洲原住民现在正在开设以易洛魁白玉米为主题的烹饪课程。\n答案：NOT GIVEN\n解析：文中提到原住民种植、烘烤和研磨该玉米，也提到保留其烹饪用途，但没出现“开设课程”。"
     },
     {
-      "sectionTitle": "2. 表格填空（Questions 7–9）",
-      "mode": "group",
+      "sectionTitle": "Questions 7–9",
+      "questionRange": {
+        "start": 7,
+        "end": 9
+      },
       "items": [
         {
           "questionNumber": 7,
@@ -102,42 +110,37 @@
           "questionId": "q9"
         }
       ],
-      "questionRange": {
-        "start": 7,
-        "end": 9
-      },
-      "text": "题目 7：慢食口味特征为 unique。答案 unique。\n题目 8：慢食供应量为 limited。答案 limited。\n题目 9：快餐口味特征为 unchanging。答案 unchanging。"
+      "text": "题目：In the table, the taste of Slow Food is ______.\n题目翻译：表格中慢食在“口味”这一项应填 ______。\n答案：unique\n解析：第四段写慢食口味“对该食物而言是独一无二的”，与 fast food 的标准化口味形成对比。\n\n题目：In the table, quantities sold of Slow Food are ______.\n题目翻译：表格中慢食在“销量”这一项应填 ______。\n答案：limited\n解析：文中指出慢食可销售数量受稀有动植物限制，因此是 limited。\n\n题目：In the table, the taste of Fast Food is ______.\n题目翻译：表格中快餐在“口味”这一项应填 ______。\n答案：unchanging\n解析：第四段明确说快餐企业追求全球任何地点吃到的味道都不变（unchanging）。"
     },
     {
-      "sectionTitle": "3. 简答填空（Questions 10–13）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 10,
-          "text": "题目：What were farmers in the USA given so that they could raise endangered turkeys?\n题目翻译：为了饲养濒危火鸡，美国农民拿到的起始材料是什么？\n答案：eggs\n解析：第五段说项目从“提供给农民的火鸡蛋”开始，先孵化再饲养到成年。",
-          "questionId": "q10"
-        },
-        {
-          "questionNumber": 11,
-          "text": "题目：How many varieties of endangered turkey benefited from the project?\n题目翻译：该项目涉及多少个濒危火鸡品种？\n答案：4/four\n解析：文中写得很直接：eggs were selected from four varieties of endangered turkey。",
-          "questionId": "q11"
-        },
-        {
-          "questionNumber": 12,
-          "text": "题目：Who was not happy with the size of the turkeys?\n题目翻译：谁对火鸡的体型不满意？\n答案：chefs\n解析：第五段指出部分餐厅 chefs 抱怨慢食火鸡比工业火鸡更小。",
-          "questionId": "q12"
-        },
-        {
-          "questionNumber": 13,
-          "text": "题目：Who liked the taste of the endangered turkeys?\n题目翻译：谁认可这些濒危火鸡的味道？\n答案：consumers\n解析：同段紧接着说明消费者对其独特风味评价很高。",
-          "questionId": "q13"
-        }
-      ],
+      "sectionTitle": "Questions 10–13",
       "questionRange": {
         "start": 10,
         "end": 13
       },
-      "text": "题目 10：起始材料是 eggs。答案 eggs。\n题目 11：涉及 4/four 个品种。答案 4/four。\n题目 12：抱怨体型的是 chefs。答案 chefs。\n题目 13：认可风味的是 consumers。答案 consumers。"
+      "items": [
+        {
+          "questionId": "q10",
+          "questionNumber": 10,
+          "text": "第10题\n答案：eggs\n对应内容：eggs\n定位：正文第5段，第3句\n原文：The farmers had to begin by hatching the eggs they had been supplied with\n译文：农民必须先孵化发给他们的蛋。\n解析：given 对应 supplied with；农民收到并开始孵化的是 eggs，因此填 eggs。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 11,
+          "text": "第11题\n答案：four\n对应内容：four\n定位：正文第5段，第2句\n原文：eggs which had been selected from four varieties of endangered turkey\n译文：这些蛋来自四个濒危火鸡品种。\n解析：题干问品种数量，原文明确是 four。本题可写 four 或 4；5,000 是计划饲养的火鸡总数，不是品种数量。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 12,
+          "text": "第12题\n答案：chefs\n对应内容：chefs\n定位：正文第5段，第6句\n原文：Although chefs in some restaurants where the turkeys were on the menu complained that the Slow Food turkeys were smaller\n译文：尽管一些餐厅的厨师抱怨慢食火鸡个头更小。\n解析：not happy 对应 complained；抱怨的人是 chefs，因此填 chefs。restaurant chefs 超出一词限制，而且原文连续表达是 chefs in some restaurants，不能重组。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 13,
+          "text": "第13题\n答案：consumers\n对应内容：consumers\n定位：正文第5段，第6句\n原文：the distinctive flavors were very well received by consumers\n译文：消费者非常喜欢这些独特的风味。\n解析：liked the taste 对应 flavors were very well received；接受这些风味的人是 consumers，因此填 consumers。"
+        }
+      ],
+      "text": "第10题\n答案：eggs\n对应内容：eggs\n定位：正文第5段，第3句\n原文：The farmers had to begin by hatching the eggs they had been supplied with\n译文：农民必须先孵化发给他们的蛋。\n解析：given 对应 supplied with；农民收到并开始孵化的是 eggs，因此填 eggs。\n\n第11题\n答案：four\n对应内容：four\n定位：正文第5段，第2句\n原文：eggs which had been selected from four varieties of endangered turkey\n译文：这些蛋来自四个濒危火鸡品种。\n解析：题干问品种数量，原文明确是 four。本题可写 four 或 4；5,000 是计划饲养的火鸡总数，不是品种数量。\n\n第12题\n答案：chefs\n对应内容：chefs\n定位：正文第5段，第6句\n原文：Although chefs in some restaurants where the turkeys were on the menu complained that the Slow Food turkeys were smaller\n译文：尽管一些餐厅的厨师抱怨慢食火鸡个头更小。\n解析：not happy 对应 complained；抱怨的人是 chefs，因此填 chefs。restaurant chefs 超出一词限制，而且原文连续表达是 chefs in some restaurants，不能重组。\n\n第13题\n答案：consumers\n对应内容：consumers\n定位：正文第5段，第6句\n原文：the distinctive flavors were very well received by consumers\n译文：消费者非常喜欢这些独特的风味。\n解析：liked the taste 对应 flavors were very well received；接受这些风味的人是 consumers，因此填 consumers。"
     }
   ]
 });
