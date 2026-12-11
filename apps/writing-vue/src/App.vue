@@ -26,7 +26,6 @@
       <span>{{ CORRUPT_WARNING }}</span>
       <router-link class="btn btn-link btn-sm" to="/settings">{{ t('shell.go-to-settings-data') }}</router-link>
     </div>
-    <div id="atlas-overlays" class="atlas-overlays"></div>
     <GuidedTour />
     <UpdatePrompt :can-prompt="route.meta.allowUpdatePrompt === true" />
   </div>

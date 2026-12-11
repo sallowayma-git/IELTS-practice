@@ -88,7 +88,7 @@
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
       </div>
     </section>
-    <Teleport to="#atlas-overlays" defer>
+    <Teleport to="#app > .app-shell" defer>
       <dialog id="vocabulary-settings-dialog" ref="settingsDialog" class="atlas-paper vocabulary-study-dialog"
         aria-labelledby="vocabulary-settings-title">
         <header class="vocabulary-study-dialog__head">
