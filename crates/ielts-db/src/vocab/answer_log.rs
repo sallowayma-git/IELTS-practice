@@ -25,6 +25,7 @@ const MAX_CLOCK_SKEW_SECS: i64 = 5 * 60;
 const MAX_ANSWER_AGE_DAYS: i64 = 30;
 const CYCLE_TYPES: [&str; 2] = ["normal", "easy_verification"];
 const REVIEW_MODE: &str = "review";
+const RECOGNITION_SESSIONS: &str = "vocabulary-recognition-sessions";
 const DICTATION_MODE: &str = "dictation";
 const PRACTICE_MODES: [&str; 4] = ["dictation", "recall", "listen_choice", "word_choice"];
 
@@ -195,13 +196,74 @@ pub fn record_vocab_answer(
     conn: &Connection,
     cmd: &RecordVocabAnswerCommand,
 ) -> DbResult<RecordVocabAnswerResult> {
+    record_review_answer(conn, cmd, false)
+}
+
+pub fn record_recognition_answer(
+    conn: &Connection,
+    cmd: &RecordVocabAnswerCommand,
+) -> DbResult<RecordVocabAnswerResult> {
+    check(
+        cmd.is_final && !cmd.skipped && cmd.spelling_answer.is_none() && matches!(cmd.grade, 0 | 3)
+            && cmd.recognition == cmd.grade && cmd.spelling_misses == 0
+            && cmd.session_id.as_deref().is_some_and(|id| Uuid::parse_str(id).is_ok()),
+        "recognition answer",
+    )?;
+    record_review_answer(conn, cmd, true)
+}
+
+fn record_review_answer(
+    conn: &Connection,
+    cmd: &RecordVocabAnswerCommand,
+    recognition_only: bool,
+) -> DbResult<RecordVocabAnswerResult> {
     validate(cmd)?;
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     get_vocab(&tx, &cmd.item_id)?;
     store_answer(&tx, cmd)?;
+    if let Some(session_id) = cmd.session_id.as_deref().filter(|_| recognition_only) {
+        if crate::get_setting(&tx, RECOGNITION_SESSIONS, session_id)?.is_none() {
+            crate::upsert_setting(&tx, RECOGNITION_SESSIONS, session_id, &serde_json::Value::Bool(true))?;
+        }
+    }
     let item = cmd.is_final.then(|| schedule(&tx, cmd)).transpose()?;
     tx.commit()?;
     Ok(RecordVocabAnswerResult { answer_id: cmd.request_id.clone(), item })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WordbookAnswerSummary {
+    pub item_id: String,
+    pub mode: String,
+    pub attempts: u64,
+    pub correct: u64,
+}
+
+pub fn wordbook_answer_summary(conn: &Connection, list_id: Option<&str>) -> DbResult<Vec<WordbookAnswerSummary>> {
+    let mut query = conn.prepare(
+        "SELECT l.item_id, CASE
+             WHEN l.answer_mode='dictation' THEN 'dictation'
+             WHEN s.key IS NOT NULL THEN 'recognition'
+             ELSE 'review' END AS mode,
+             COUNT(*), SUM(l.grade > 0)
+         FROM vocabulary_answer_log l
+         LEFT JOIN settings s ON s.namespace=?2 AND s.key=l.session_id
+         WHERE l.list_id=?1 AND (
+             (l.answer_mode='review' AND l.final=1)
+             OR (l.answer_mode='dictation' AND (l.grade > 0 OR l.spelling_misses > 0 OR l.skipped=1))
+         )
+         GROUP BY l.item_id, mode ORDER BY l.item_id, mode",
+    )?;
+    let rows = query.query_map([list_id.unwrap_or_default(), RECOGNITION_SESSIONS], |row| {
+        Ok(WordbookAnswerSummary {
+            item_id: row.get(0)?,
+            mode: row.get(1)?,
+            attempts: row.get(2)?,
+            correct: row.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 fn typed_answer(spelling: Option<&str>, skipped: bool) -> Option<&str> {
@@ -449,6 +511,41 @@ mod tests {
     fn schedule_of(item: &VocabularyItem) -> (f64, f64, u32, u32, u32, u32) {
         let r = item.review.as_ref().unwrap();
         (r.ease, r.interval_days, r.repetitions, r.lapses, r.intra_cycles, r.correct_count)
+    }
+
+    #[test]
+    fn wordbook_summary_separates_modes_and_list_scopes() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        let scope = Some("list:focus".to_owned());
+        let mut card = answer("abandon", true);
+        card.list_id = scope.clone();
+        card.session_id = Some(Uuid::new_v4().to_string());
+        card.recognition = 0;
+        card.grade = 0;
+        card.spelling_answer = None;
+        card.intra_cycles = 0;
+        card.intra_grades = Some(vec![]);
+        record_recognition_answer(&conn, &card).unwrap();
+        record_recognition_answer(&conn, &card).unwrap();
+        let mut review = answer("abandon", true);
+        review.list_id = scope.clone();
+        record_vocab_answer(&conn, &review).unwrap();
+        let typed = RecordVocabDictationAnswerCommand {
+            request_id: Uuid::new_v4().to_string(),
+            item_id: "abandon".to_owned(),
+            list_id: scope.clone(),
+            session_id: Uuid::new_v4().to_string(),
+            practice_mode: "dictation".to_owned(),
+            spelling_answer: Some("abandun".to_owned()),
+            skipped: false,
+            answered_at: None,
+        };
+        record_vocab_dictation_answer(&conn, &typed).unwrap();
+        let rows = wordbook_answer_summary(&conn, scope.as_deref()).unwrap();
+        let totals: Vec<_> = rows.iter().map(|row| (row.mode.as_str(), row.attempts, row.correct)).collect();
+        assert_eq!(totals, [("dictation", 1, 0), ("recognition", 1, 0), ("review", 1, 1)]);
+        assert!(wordbook_answer_summary(&conn, None).unwrap().is_empty());
     }
 
     #[test]

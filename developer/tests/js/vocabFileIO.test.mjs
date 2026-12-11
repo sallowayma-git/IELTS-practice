@@ -31,6 +31,23 @@ test('progress export keeps schedule metadata', () => {
   assert.deepEqual(exported.words[0].reviewHistory, [{ grade: 3 }])
 })
 
+test('importance and difficulty flags survive word-list import and progress export', () => {
+  const tsv = '单词\t释义\t重要度\norchard\t果园\t3\narc\t弧线\t0\npear\t梨\t9'
+  const words = parseVocabularyFile('words.tsv', tsv)
+  assert.equal(words.get('orchard').importance, 3)
+  assert.equal(words.get('arc').importance, 0)
+  assert.equal(words.get('pear').importance, undefined)
+
+  const [row] = parseVocabularyFile('words.json', JSON.stringify({ entries: [{
+    term: 'orchard', importance: 3, pronunciationRisk: true, spellingRisk: false
+  }] })).values()
+  const progress = buildVocabularyProgress({ listId: 'custom', items: [row] })
+  const [restored] = parseVocabularyProgress(JSON.stringify(progress)).words
+  assert.equal(restored.importance, 3)
+  assert.equal(restored.pronunciationRisk, true)
+  assert.equal(restored.spellingRisk, false)
+})
+
 test('shareable wordlists round-trip scoped content and omit review progress and notes', () => {
   const word = { term: 'arc', normalizedTerm: 'arc', definition: '曲线', phonetic: '/ɑːk/', freq: 0, example: 'An arc.', review: { correctCount: 1 }, note: 'private' }
   const exported = buildShareableWordList([word], 'custom', '我的词表')

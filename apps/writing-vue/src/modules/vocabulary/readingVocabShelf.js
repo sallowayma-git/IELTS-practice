@@ -52,3 +52,21 @@ export function detachReadingShelfRecord(source, itemIds, removeVisit) {
     ...(removeVisit ? { lastVisitedAt: null, shelfRemoved: true } : {})
   }
 }
+
+export function pickPassageWords(texts, lexicon, excluded = new Set(), limit = 24) {
+  const terms = new Set()
+  for (const text of texts) {
+    if (typeof text !== 'string') continue
+    for (const match of text.toLowerCase().matchAll(/\b[a-z]+(?:[-'’][a-z]+)*\b/g)) terms.add(match[0].replaceAll('’', "'"))
+  }
+  const picked = []
+  const seen = new Set(excluded)
+  for (const row of [...lexicon].sort((left, right) => right.freq - left.freq)) {
+    const key = row.word.toLowerCase()
+    if (!terms.has(key) || seen.has(key)) continue
+    seen.add(key)
+    picked.push(row)
+    if (picked.length === limit) break
+  }
+  return picked
+}

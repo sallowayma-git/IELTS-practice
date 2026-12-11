@@ -15,7 +15,8 @@ pub mod wordlist;
 
 pub use answer_log::{
     list_vocab_answers, list_vocab_dictation_mistakes, record_vocab_answer,
-    record_vocab_dictation_answer, DictationWrite, RecordVocabAnswerResult,
+    record_vocab_dictation_answer, record_recognition_answer, wordbook_answer_summary,
+    DictationWrite, RecordVocabAnswerResult, WordbookAnswerSummary,
 };
 pub use dictation_known::{
     dismiss_vocab_dictation_mistakes, list_vocab_dictation_known_ids, set_vocab_dictation_known,

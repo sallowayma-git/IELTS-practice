@@ -79,6 +79,10 @@ function parseDelimited(source, delimiter) {
   if (quoted) throw new Error(t('vocabulary.the-word-list-has-an-unclosed-quotation'))
   finishRow()
 
+  return wordListRows(rows)
+}
+
+function wordListRows(rows) {
   const header = rows[0]?.map(value => value.trim().toLowerCase()) || []
   // Released word-list files may use either language, independently of the UI.
   const wordIndex = header.findIndex(value => ['word', 'term', '单词'].includes(value))
@@ -86,13 +90,28 @@ function parseDelimited(source, delimiter) {
   const exampleIndex = header.indexOf('example')
   const phoneticIndex = header.indexOf('phonetic')
   const freqIndex = header.indexOf('freq')
-  if ([wordIndex, meaningIndex, exampleIndex, phoneticIndex, freqIndex].every(index => index < 0)) {
+  const importanceIndex = header.findIndex(value => ['importance', '重要度'].includes(value))
+  const topicIndex = header.findIndex(value => ['topic', '主题'].includes(value))
+  const synonymIndex = header.findIndex(value => ['synonymgroup', '同替组'].includes(value))
+  const recognised = [wordIndex, meaningIndex, exampleIndex, phoneticIndex, freqIndex, importanceIndex, topicIndex, synonymIndex]
+  if (recognised.every(index => index < 0)) {
     return rows.map(([word, meaning]) => ({ word, meaning }))
   }
   return rows.slice(1).map(values => ({
     word: values[wordIndex < 0 ? 0 : wordIndex], meaning: values[meaningIndex < 0 ? 1 : meaningIndex], example: values[exampleIndex],
-    phonetic: values[phoneticIndex], freq: values[freqIndex]?.trim() ? Number(values[freqIndex]) : null
+    phonetic: values[phoneticIndex], freq: values[freqIndex]?.trim() ? Number(values[freqIndex]) : null,
+    importance: values[importanceIndex], topic: values[topicIndex], synonymGroup: values[synonymIndex]
   }))
+}
+
+export async function readVocabularyImport(file) {
+  if (!/\.xlsx$/i.test(file.name)) return parseVocabularyImport(file.name, await file.text())
+  const { readSheet } = await import('read-excel-file/browser')
+  const sheet = await readSheet(file, { worker: false })
+  const rows = sheet
+    .map(row => row.map(cell => typeof cell === 'string' || typeof cell === 'number' ? String(cell) : ''))
+    .filter(row => row.some(cell => cell.trim()))
+  return { entries: parseWordList(wordListRows(rows)) }
 }
 
 export function parseVocabularyFile(filename, text) {
@@ -121,6 +140,15 @@ function parseWordList(payload) {
       phonetic: phoneticField(entry.phonetic) || phoneticField(entry.phonetic?.uk) || phoneticField(entry.phonetic?.us),
       freq: entry.freq != null && entry.freq !== '' && Number.isFinite(Number(entry.freq))
         ? Math.round(Math.min(1, Math.max(0, Number(entry.freq))) * 1000) / 1000 : null
+    }
+    const importance = String(entry.importance ?? '').trim()
+    if (/^[0-3]$/.test(importance)) fields.importance = Number(importance)
+    for (const field of ['topic', 'synonymGroup']) {
+      const value = textField(entry[field])
+      if (value && [...value].length <= 80) fields[field] = value
+    }
+    for (const flag of ['pronunciationRisk', 'spellingRisk']) {
+      if (typeof entry[flag] === 'boolean') fields[flag] = entry[flag]
     }
     terms.set(key, previous
       ? { ...previous, ...Object.fromEntries(Object.entries(fields).filter(([field, value]) => field !== 'term' && value !== null)) }
@@ -164,10 +192,19 @@ export function buildShareableWordList(items, listId, name) {
       const phonetic = phoneticField(item.phonetic)
       return {
         word: item.term.trim(), meaning: item.definition?.trim() || '', example: item.example?.trim() || '',
-        ...(phonetic && { phonetic }), ...(Number.isFinite(item.freq) && { freq: item.freq })
+        ...(phonetic && { phonetic }), ...(Number.isFinite(item.freq) && { freq: item.freq }),
+        ...(Number.isInteger(item.importance) && { importance: item.importance }),
+        ...(item.topic && { topic: item.topic }),
+        ...(item.synonymGroup && { synonymGroup: item.synonymGroup })
       }
     })
   }
+}
+
+function learningFields(item) {
+  return Object.fromEntries(['importance', 'pronunciationRisk', 'spellingRisk', 'topic', 'synonymGroup']
+    .filter(field => item[field] !== undefined)
+    .map(field => [field, item[field]]))
 }
 
 function isProgressEnvelope(payload) {
@@ -251,6 +288,7 @@ export function buildVocabularyProgress({ items, listId, title, plan = {}, notes
         ...(phonetic && { phonetic }),
         example: item.example || '',
         ...(Number.isFinite(item.freq) && { freq: item.freq }),
+        ...learningFields(item),
         note: notes[item.id] || '',
         easeFactor: (item.review?.initialized ?? Boolean(item.review?.lastReviewedAt)) ? item.review.ease : null,
         interval: item.review?.intervalDays ?? 1,

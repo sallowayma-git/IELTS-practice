@@ -104,6 +104,9 @@
         <button class="btn btn-primary btn-sm" type="submit" :disabled="busy">{{ t('vocabulary.add-to-this-article') }}</button>
       </form>
 
+      <PassageVocabularyPicker v-if="embeddedAsset && passageBlocks.length" :get-texts="passageTexts"
+        :excluded="savedPassageTerms" :save-words="savePassageWords" />
+
       <p v-if="!rows.length" class="section-meta reading-sources__empty">{{ t('vocabulary.no-words-have-been-saved-in-this') }}</p>
       <div v-else class="list">
         <article v-for="row in visibleRows" :key="row.item.id" class="list-row reading-sources__word" data-reading-vocab-row>
@@ -161,12 +164,15 @@ import { listVocab, lookupDictionary, upsertVocab } from '@/api/enrichment-repos
 import { isJiufenAsset } from '@/api/jiufen.js'
 import { isIdictationMaterial, isIdictationReading } from '@/api/idictation.js'
 import { listReadingAssets } from '@/api/reading-repository.js'
+import { mergeVocabularyWordList } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { loadVocabulary } from '../loadVocabulary.js'
 import { vocabularyKey } from '../vocabFileIO.js'
 import WordPronunciation from './WordPronunciation.vue'
+import PassageVocabularyPicker from './PassageVocabularyPicker.vue'
 import {
   addReadingVocabSourceWord,
+  addReadingVocabSourceWords,
   formatReadingVocabTxt,
   readReadingVocabSources,
   readingVocabSourceItemIds,
@@ -179,7 +185,11 @@ import {
 } from '../readingVocabOccurrences.js'
 import { hasLegacyReadingSource, readingVocabularyTxtFilename, selectReadingShelfArticles } from '../readingVocabShelf.js'
 
-const props = defineProps({ items: { type: Array, default: () => [] }, embeddedAsset: { type: Object, default: null } })
+const props = defineProps({
+  items: { type: Array, default: () => [] },
+  embeddedAsset: { type: Object, default: null },
+  passageBlocks: { type: Array, default: () => [] }
+})
 const emit = defineEmits(['close', 'changed', 'locate'])
 const route = useRoute()
 const PAGE_SIZE = 25
@@ -285,6 +295,10 @@ const visibleShelf = computed(() => filteredShelf.value.slice(shelfPage.value * 
 
 const selectedSource = computed(() => sources.value.find(source => source.id === scope.value))
 const manualSource = computed(() => props.embeddedAsset || selectedSource.value)
+const savedPassageTerms = computed(() => {
+  const source = sources.value.find(entry => entry.id === props.embeddedAsset?.id)
+  return new Set([...(source?.words.keys() || [])].map(id => vocabularyKey(words.value.get(id)?.term)))
+})
 const rows = computed(() => {
   const selected = scope.value ? sources.value.filter(source => source.id === scope.value) : sources.value
   const byWord = new Map()
@@ -378,6 +392,32 @@ async function associateWord() {
     manualTerm.value = ''
     emit('changed')
   }
+}
+
+function passageTexts() {
+  const template = document.createElement('template')
+  return props.passageBlocks.map(block => {
+    template.innerHTML = (block.html || block.bodyHtml || '').replace(/<\/(?:p|li|div|h[1-6]|td)>|<br\b[^>]*>/gi, '$& ')
+    template.content.querySelectorAll('script, style, template').forEach(node => node.remove())
+    return template.content.textContent
+  })
+}
+
+async function savePassageWords(entries) {
+  const source = props.embeddedAsset
+  if (!source || busy.value) throw new Error(t('vocabulary.could-not-save-passage-words'))
+  const saved = await updateSources(async () => {
+    await mergeVocabularyWordList('reading-highlights', entries.map(entry => ({ ...entry, sourceAssetId: source.id })))
+    const items = await readWords()
+    const keys = new Set(entries.map(row => vocabularyKey(row.term)))
+    const ids = items.filter(item => keys.has(item.normalizedTerm)).map(item => item.id)
+    if (ids.length !== entries.length) throw new Error('Could not locate saved vocabulary words')
+    await addReadingVocabSourceWords(source.id, source.title, ids)
+    newItems.value = items
+    scope.value = source.id
+  })
+  if (!saved) throw new Error(t('vocabulary.could-not-save-passage-words'))
+  emit('changed')
 }
 
 async function removeOccurrence(assetId, record) {

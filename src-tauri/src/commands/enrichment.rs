@@ -177,11 +177,26 @@ pub fn vocab_list(
 pub fn vocab_record_answer(
     db: State<'_, AppDb>,
     cmd: RecordVocabAnswerCommand,
+    recognition_only: Option<bool>,
 ) -> CommandResponse<RecordVocabAnswerResult> {
-    match db.with_conn(|conn| record_vocab_answer(conn, &cmd)) {
+    let record = if recognition_only == Some(true) {
+        ielts_db::vocab::record_recognition_answer
+    } else {
+        record_vocab_answer
+    };
+    match db.with_conn(|conn| record(conn, &cmd)) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_err(e)),
     }
+}
+
+#[tauri::command]
+pub fn vocab_wordbook_answer_summary(
+    db: State<'_, AppDb>,
+    list_id: Option<String>,
+) -> Result<Vec<ielts_db::vocab::WordbookAnswerSummary>, String> {
+    db.with_conn(|conn| ielts_db::vocab::wordbook_answer_summary(conn, list_id.as_deref()))
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]

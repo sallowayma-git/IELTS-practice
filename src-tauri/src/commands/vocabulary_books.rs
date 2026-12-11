@@ -7,8 +7,11 @@ pub fn vocab_merge_wordlist(
     db: State<'_, AppDb>,
     list_id: String,
     entries: Vec<ielts_db::vocab::wordlist::Entry>,
+    new_list_title: Option<String>,
 ) -> Result<ielts_db::vocab::wordlist::MergeCounts, String> {
-    db.with_conn(|conn| ielts_db::vocab::wordlist::merge(conn, &list_id, entries))
+    db.with_conn(|conn| {
+        ielts_db::vocab::wordlist::merge_into(conn, &list_id, entries, new_list_title.as_deref())
+    })
         .map_err(|error| error.to_string())
 }
 

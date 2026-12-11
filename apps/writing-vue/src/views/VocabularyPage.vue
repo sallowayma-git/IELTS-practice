@@ -66,7 +66,7 @@
               {{ adding ? t('vocabulary.preparing-new-words') : t('vocabulary.continue-with-new-words') }}
             </button>
             <label v-else-if="!studyItems.length" class="btn btn-primary">
-              <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv" :aria-label="t('vocabulary.import-vocabulary-file-2')" @change="importFromEmptyList">
+              <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv,.xlsx" :aria-label="t('vocabulary.import-vocabulary-file-2')" @change="importFromEmptyList">
               {{ t('vocabulary.import-vocabulary-file') }}
             </label>
           </section>
@@ -94,6 +94,7 @@
               ref="dictationPanel" :items="libraryItems" :study-lists="studyLists"
               :active-list-id="studyListId" :requested-list="dictationListRequest"
               :requested-round="dictationRoundRequest"
+              @round-request-consumed="consumeDictationRequest"
               @favorites-changed="customLists = $event"
             />
           </div>
@@ -456,6 +457,10 @@ function startMistakeRound({ itemIds, mode, title }) {
   selectDictationTab('practice')
 }
 
+function consumeDictationRequest(request) {
+  if (dictationRoundRequest.value === request) dictationRoundRequest.value = null
+}
+
 function startReviewFromStats() {
   changeLearningMode('review')
 }
@@ -469,7 +474,14 @@ function changeLearningMode(mode) {
 
 async function startDictationFromManagement(list) {
   if (!list?.id) return
-  dictationListRequest.value = list
+  if (list.words?.length) {
+    dictationListRequest.value = null
+    dictationRoundRequest.value = { items: list.words, itemIds: list.words.map(item => item.id),
+      listId: list.id === 'all' ? null : list.id, title: list.title, mode: 'dictation', includeKnown: list.includeKnown }
+  } else {
+    dictationRoundRequest.value = null
+    dictationListRequest.value = list
+  }
   dictationTab.value = 'practice'
   learningMode.value = 'dictation'
   await returnToStudy()

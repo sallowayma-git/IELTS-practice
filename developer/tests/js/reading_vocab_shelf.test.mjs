@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { detachReadingShelfRecord, hasLegacyReadingSource, readingVocabularyTxtFilename, removeReadingShelfOccurrence, selectReadingShelfArticles } from '../../../apps/writing-vue/src/modules/vocabulary/readingVocabShelf.js'
+import { detachReadingShelfRecord, hasLegacyReadingSource, pickPassageWords, readingVocabularyTxtFilename, removeReadingShelfOccurrence, selectReadingShelfArticles } from '../../../apps/writing-vue/src/modules/vocabulary/readingVocabShelf.js'
 
 const articles = Object.freeze([
   { id: 'p1-01', title: 'Tea', category: 'P1', sourceLabel: '内置题库', lastActivityAt: 100, terms: ['steep', 'shrub'] },
   { id: 'p3-05', title: 'Coral', category: 'P3', sourceLabel: '九分学长', lastActivityAt: 200, terms: [] },
   { id: 'p2-01', title: 'Volcano', category: 'P2', sourceLabel: '导入题库', lastActivityAt: 50, terms: ['lava'] }
 ])
+
+test('passage suggestions only include whole, unsaved terms and sort by core frequency', () => {
+  const lexicon = [
+    { word: 'arc', freq: 1 }, { word: 'orchard', freq: 0.5 }, { word: 'eco-friendly', freq: 0.9 }, { word: 'willow', freq: 0.8 }
+  ]
+  const result = pickPassageWords(['An ECO-FRIENDLY orchard with a Willow.', 'Another orchard.'], lexicon, new Set(['willow']))
+  assert.deepEqual(result.map(row => row.word), ['eco-friendly', 'orchard'])
+})
 
 test('reading exports use local dates and safe article titles', () => {
   assert.equal(readingVocabularyTxtFilename('  Tea /  Trade: 1900 ', new Date(2026, 11, 3, 0, 30)),

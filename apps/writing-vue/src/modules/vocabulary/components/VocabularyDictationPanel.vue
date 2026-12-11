@@ -31,11 +31,12 @@
 import { t, formatUiError } from '../../../i18n/index.js'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { listBooks } from '@/api/vocabulary-books.js'
+import { listSettings } from '@/api/settings-repository.js'
 import {
   listVocabDictationKnownIds, listVocabDictationMistakes, recordVocabDictationAnswer, setVocabDictationKnown
 } from '@/api/vocab-dictation-repository.js'
 import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
-import { loadCustomVocabLists, VOCAB_CUSTOM_LISTS_KEY } from '@/modules/vocabulary/vocabStudyLists.js'
+import { loadCustomVocabLists, loadStudyVocabulary, VOCAB_CUSTOM_LISTS_KEY, withStudyReviews } from '@/modules/vocabulary/vocabStudyLists.js'
 import { DICTATION_FAVORITES_ID, changeDictationFavorite } from '@/modules/vocabulary/vocabDictationCore.js'
 import { ackAnswer, createRound, currentEntry, DICTATION_SNAPSHOT_KEY, failAnswer, isFinished, markKnown, restoreRound, selectBatch, serializeRound, summarize } from '../dictation/dictationQueue.js'
 import { flushOutbox } from '../dictation/answerOutbox.js'
@@ -58,7 +59,7 @@ const props = defineProps({
   requestedList: { type: Object, default: null },
   requestedRound: { type: Object, default: null }
 })
-const emit = defineEmits(['favorites-changed'])
+const emit = defineEmits(['favorites-changed', 'round-request-consumed'])
 const preferences = useTauriPreferences()
 const { settings, update, ready: settingsReady } = useDictationSettings()
 const player = createWordPlayer(() => settings.value)
@@ -81,6 +82,7 @@ const tip = ref(false)
 const tipSeen = ref(true)
 const knownConfirmed = ref(false)
 const extraItems = new Map()
+const focusedItems = new Map()
 let alive = true
 let writeChain = Promise.resolve()
 let writeQueued = false
@@ -89,7 +91,7 @@ let queuedRequest = null
 const rejections = new Map()
 
 const byId = computed(() => new Map(props.items.map(item => [item.id, item])))
-const itemOf = id => byId.value.get(id) || extraItems.get(id)
+const itemOf = id => focusedItems.get(id) || byId.value.get(id) || extraItems.get(id)
 const libraryItems = () => props.items
 const resumable = computed(() => Boolean(round.value) && !isFinished(round.value))
 const currentId = computed(() => (round.value ? currentEntry(round.value)?.itemId || '' : ''))
@@ -170,7 +172,17 @@ async function initialize() {
     if (!alive) return
     favorites.value = lists.find(list => list.id === DICTATION_FAVORITES_ID)?.members || []
     books.value = availableBooks
-    round.value = restoreRound(saved, props.items.map(item => item.id))
+    const scope = saved?.pool?.kind === 'scoped' && saved.pool.listIds?.[0]
+    if (scope) {
+      const [selection, { items: content }] = await Promise.all([
+        loadStudyVocabulary(scope, props.items), listSettings('vocabulary-list-content')
+      ])
+      if (!alive) return
+      if (selection.listId === scope) {
+        for (const item of withStudyReviews(selection.items, scope, [], content)) focusedItems.set(item.id, item)
+      }
+    }
+    round.value = restoreRound(saved, [...byId.value.keys(), ...focusedItems.keys()])
     setupOpen.value = true
     ready.value = true
   } catch (failure) {
@@ -219,6 +231,7 @@ async function launchPool(spec) {
   pool.items.forEach(item => extraItems.set(item.id, item))
   const picked = pickBatch(pool.items)
   launch({ itemIds: picked.itemIds, restIds: picked.restIds, listId: pool.listId, label: pool.label, pool: spec })
+  focusedItems.clear()
 }
 
 function startFromSetup({ spec, mode, batchSize }) {
@@ -249,11 +262,17 @@ function startRequestedRound(request) {
     return
   }
   return guarded(async () => {
-    const itemIds = request.itemIds.filter(id => itemOf(id) && !knownIds.value.has(id))
+    const selection = new Map(request.items?.map(item => [item.id, item]))
+    const itemIds = request.itemIds.filter(id => (selection.has(id) || byId.value.has(id) || extraItems.has(id))
+      && (request.includeKnown || !knownIds.value.has(id)))
+    emit('round-request-consumed', request)
     launch({
-      itemIds, listId: request.listId ?? null, label: request.title, pool: { kind: 'retry', listIds: [] },
+      itemIds, listId: request.listId ?? null, label: request.title,
+      pool: request.items ? { kind: 'scoped', listIds: [request.listId || 'all'] } : { kind: 'retry', listIds: [] },
       modeOverride: request.mode || null
     })
+    focusedItems.clear()
+    for (const [id, item] of selection) focusedItems.set(id, item)
   })
 }
 

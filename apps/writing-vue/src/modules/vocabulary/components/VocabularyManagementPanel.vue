@@ -11,6 +11,13 @@
     <VocabularyWalkman v-else-if="tool === 'walkman'" :book-id="bookId" :unit-id="unitId"
       :title="unitTitle" @close="tool = ''" />
     <SynonymStudy v-else-if="tool === 'synonym'" @close="tool = ''" />
+    <WordbookCards v-else-if="cardRound" :key="cardRound.id" v-bind="cardRound"
+      ref="cardsPanel" :marking="Boolean(mutating)" @mark-pronunciation="markPronunciation"
+      @changed="cardsChanged = true" @close="closeCards" />
+    <WordbookStory v-else-if="storyTerms" :terms="storyTerms" @close="storyTerms = null" />
+    <WordbookMistakes v-else-if="mistakeBookOpen" :title="scopeTitle" :list-id="studyListId" :words="scopedItems"
+      @retry="practiceMistakes" @close="mistakeBookOpen = false" />
+    <SynonymMatch v-else-if="matchRound" :pairs="matchRound" @close="matchRound = null" />
     <ReadingVocabularySources v-else-if="tool === 'reading-sources' && !loading && !loadError"
       :items="allItems" @close="tool = ''" @changed="refreshSourceItems" />
     <p v-else-if="tool === 'reading-sources' && loading" class="section-meta" role="status">{{ t('vocabulary.loading-reading-vocabulary') }}</p>
@@ -22,7 +29,7 @@
           {{ mutating === 'mistakes' ? t('vocabulary.importing-missed-words') : t('vocabulary.import-idictation-mistakes') }}
         </button>
         <label v-if="mode === 'import'" class="btn btn-secondary file-import" :class="{ 'is-disabled': !canPickImport }">
-          <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv,application/json,text/plain,text/csv"
+          <input class="sr-only" type="file" accept=".json,.csv,.txt,.tsv,.xlsx,application/json,text/plain,text/csv"
             :aria-label="t('vocabulary.import-vocabulary-file')" :disabled="!canPickImport" @change="importFile">
           {{ t('vocabulary.import-vocabulary-file') }}
         </label>
@@ -54,6 +61,16 @@
           <label>{{ t('vocabulary.word') }}<input v-model.trim="manualTerm" class="input" required maxlength="120" autocomplete="off"></label>
           <label>{{ t('vocabulary.definition') }}<input v-model.trim="manualMeaning" class="input" maxlength="800" autocomplete="off"></label>
           <button class="btn btn-primary" type="submit" :disabled="Boolean(mutating || loading)">{{ mutating === 'manual' ? t('vocabulary.saving') : t('vocabulary.add') }}</button>
+        </form>
+      </details>
+
+      <details v-if="mode === 'import'" class="card manual-card">
+        <summary>{{ t('vocabulary.paste-wordlist') }}</summary>
+        <form class="manual-form" @submit.prevent="stagePastedWords">
+          <label>{{ t('vocabulary.paste-wordlist-help') }}
+            <textarea v-model="pastedWords" class="input" rows="5" required />
+          </label>
+          <button class="btn btn-secondary" type="submit" :disabled="!canPickImport">{{ t('vocabulary.preview-pasted-words') }}</button>
         </form>
       </details>
 
@@ -102,6 +119,65 @@
           <input v-if="mode !== 'import'" v-model.trim="keyword" class="input management-search" type="search" :aria-label="t('vocabulary.search-for-a-word-or-definition')"
             :placeholder="t('vocabulary.search-for-a-word-or-definition')" @input="page = 0">
         </div>
+        <details v-if="mode === 'browse' && !loading && !loadError" class="wordbook-controls">
+          <summary>{{ t('vocabulary.book-practice') }}</summary>
+          <div class="management-controls">
+            <select v-model="importance" class="input" :aria-label="t('vocabulary.importance')">
+              <option value="all">{{ t('vocabulary.all-importance') }}</option>
+              <option v-for="level in [3, 2, 1, 0]" :key="level" :value="level">{{ level }}</option>
+            </select>
+            <select v-model="risk" class="input" :aria-label="t('vocabulary.risk-filter')">
+              <option value="">{{ t('vocabulary.all-risk') }}</option>
+              <option value="pronunciationRisk">{{ t('vocabulary.pronunciation-risk') }}</option>
+              <option value="spellingRisk">{{ t('vocabulary.spelling-risk') }}</option>
+              <option value="mistakes">{{ t('vocabulary.only-dictation-mistakes') }}</option>
+            </select>
+            <input v-if="risk === 'mistakes'" v-model.number="minimumMisses" class="input word-importance" type="number"
+              min="1" :aria-label="t('vocabulary.minimum-mistakes')">
+            <select v-model="sortBy" class="input" :aria-label="t('vocabulary.book-sort')">
+              <option value="">{{ t('vocabulary.default-order') }}</option>
+              <option value="term">{{ t('vocabulary.alphabetical') }}</option>
+              <option value="importance">{{ t('vocabulary.importance') }}</option>
+              <option value="mistakes">{{ t('vocabulary.order-by-dictation-mistakes') }}</option>
+            </select>
+            <select v-if="topics.length" v-model="topic" class="input" :aria-label="t('vocabulary.word-topic')">
+              <option value="">{{ t('vocabulary.all-topics') }}</option>
+              <option v-for="name in topics" :key="name">{{ name }}</option>
+            </select>
+            <select v-model="practiceScope" class="input" :aria-label="t('vocabulary.practice-scope')">
+              <option value="filtered">{{ t('vocabulary.filtered-words') }}</option>
+              <option value="from-page">{{ t('vocabulary.from-current-page') }}</option>
+              <option value="page">{{ t('vocabulary.current-page') }}</option>
+              <option value="picked">{{ t('vocabulary.picked-words', { count: picked.size }) }}</option>
+            </select>
+            <label class="learned-toggle"><input v-model="shuffle" type="checkbox"> {{ t('vocabulary.shuffle-words') }}</label>
+          </div>
+          <div class="management-controls">
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="!practiceRows.length || Boolean(mutating)" @click="startCards('browse')">{{ t('vocabulary.browse-cards') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="!practiceRows.length || Boolean(mutating)" @click="startCards('recognition')">{{ t('vocabulary.recognition-cards') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="!practiceRows.length || Boolean(mutating)" @click="startCards('copy')">{{ t('vocabulary.copy-spelling') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="!practiceRows.length || Boolean(mutating)" @click="startCards('pronunciation')">{{ t('vocabulary.pronunciation-practice') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="!practiceRows.length || Boolean(mutating)" @click="startScopedDictation">{{ t('vocabulary.dictate-selection') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="practiceRows.length < 2 || Boolean(mutating)" @click="startStory">{{ t('vocabulary.word-story') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="!matchPairs.length"
+              :title="matchPairs.length ? undefined : t('vocabulary.synonym-group-hint')"
+              @click="matchRound = matchPairs">{{ t('vocabulary.synonym-match') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="!importancePatches.size || Boolean(mutating)"
+              @click="applyFrequencyImportance">{{ t('vocabulary.grade-by-frequency') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" @click="mistakeBookOpen = true">{{ t('vocabulary.wordbook-mistakes') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :aria-pressed="mapView" @click="mapView = !mapView">{{ t('vocabulary.word-map') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :aria-pressed="picking" @click="picking = !picking">{{ t('vocabulary.pick-words') }}</button>
+          </div>
+          <form v-if="picking" class="management-controls" @submit.prevent="copyPicked">
+            <select v-model="copyTo" class="input" :aria-label="t('vocabulary.add-to-list')" :disabled="Boolean(mutating)">
+              <option value="">{{ t('vocabulary.create-a-custom-word-list') }}</option>
+              <option v-for="list in namedLists.filter(list => list.id !== studyListId)" :key="list.id" :value="list.id">{{ dictationListTitle(list) }}</option>
+            </select>
+            <input v-if="!copyTo" v-model.trim="copyTitle" class="input" :placeholder="t('vocabulary.word-list-name')" :aria-label="t('vocabulary.word-list-name')" maxlength="40" required>
+            <button class="btn btn-primary btn-sm" :disabled="!picked.size || Boolean(mutating)">{{ t('vocabulary.copy-picked', { count: picked.size }) }}</button>
+            <button class="btn btn-ghost btn-sm" type="button" :disabled="!picked.size" @click="picked = new Set()">{{ t('vocabulary.clear-picked') }}</button>
+          </form>
+        </details>
         <div v-if="mode === 'browse' && selectedBook?.provider === 'idictation'" class="management-controls online-tools" :aria-label="t('vocabulary.idictation-online-practice')">
           <label>{{ t('vocabulary.practice-mode') }}
             <select v-model.number="onlineMode" class="input">
@@ -121,9 +197,26 @@
         </div>
         <p v-else-if="mode !== 'browse'" class="section-meta">{{ t('vocabulary.this-list-has') }} {{ scopedItems.length }} {{ t('vocabulary.words-3') }}</p>
         <p v-else-if="!rows.length" role="status">{{ keyword ? t('vocabulary.no-matching-words') : t('vocabulary.this-list-has-no-saved-words-yet') }}</p>
+        <div v-else-if="mapView" class="word-map">
+          <section v-for="[group, words] in mappedWords" :key="group">
+            <h4>{{ group }} <span class="section-meta">{{ words.length }}</span></h4>
+            <ul>
+              <li v-for="item in words" :key="item.id">
+                <input v-if="picking" type="checkbox" :checked="picked.has(item.id)" :aria-label="t('vocabulary.pick-term', { term: item.term })"
+                  @change="togglePicked(item.id, $event.target.checked)">
+                <strong>{{ item.term }}</strong> <span>{{ item.definition }}</span>
+                <WordPronunciation :term="item.term" />
+              </li>
+            </ul>
+          </section>
+        </div>
         <div v-else class="list management-list">
           <article v-for="item in visibleRows" :key="item.id" class="list-row management-row" data-vocab-row>
             <div class="list-row-main">
+              <label v-if="picking" class="learned-toggle">
+                <input type="checkbox" :checked="picked.has(item.id)" @change="togglePicked(item.id, $event.target.checked)">
+                {{ t('vocabulary.pick-term', { term: item.term }) }}
+              </label>
               <strong class="management-term" data-vocab-term>{{ item.term }}</strong>
               <div class="list-row-meta">
                 <span v-if="item.phonetic">{{ item.phonetic }}</span>
@@ -142,6 +235,14 @@
             </div>
             <div class="list-row-trail">
               <WordPronunciation :term="item.term" />
+              <select class="input word-importance" :value="bookImportance(item)" :disabled="Boolean(mutating)"
+                :aria-label="t('vocabulary.term-importance', { term: item.term })"
+                @change="saveLearningValue(item, 'importance', Number($event.target.value), $event.target)">
+                <option v-for="level in [0, 1, 2, 3]" :key="level" :value="level">{{ level }}</option>
+              </select>
+              <button v-for="flag in ['pronunciationRisk', 'spellingRisk']" :key="flag" class="btn btn-ghost btn-sm" type="button"
+                :disabled="Boolean(mutating)" :aria-pressed="Boolean(item[flag])"
+                @click="saveLearningValue(item, flag, !item[flag])">{{ t(flag === 'pronunciationRisk' ? 'vocabulary.pronunciation-risk' : 'vocabulary.spelling-risk') }}</button>
               <button class="btn btn-ghost btn-sm" type="button" :disabled="Boolean(mutating)"
                 :aria-pressed="dictationFavorites.has(item.id)" :aria-label="t('vocabulary.save-for-dictation') + item.term"
                 @click="toggleDictationFavorite(item)">{{ dictationFavorites.has(item.id) ? t('vocabulary.saved-for-dictation') : t('vocabulary.save-for-dictation-2') }}</button>
@@ -159,9 +260,10 @@
             </div>
           </article>
         </div>
-        <nav v-if="mode === 'browse' && pageCount > 1" class="list-head" :aria-label="t('vocabulary.word-list-pagination')">
+        <nav v-if="mode === 'browse' && !mapView && pageCount > 1" class="list-head" :aria-label="t('vocabulary.word-list-pagination')">
           <button class="btn btn-secondary btn-sm" type="button" :disabled="page === 0" @click="page--">{{ t('vocabulary.previous') }}</button>
-          <span>{{ page + 1 }} / {{ pageCount }}</span>
+          <span><input class="input word-page" type="number" min="1" :max="pageCount" :value="page + 1"
+            :aria-label="t('vocabulary.jump-to-page')" @change="jumpToPage"> / {{ pageCount }}</span>
           <button class="btn btn-secondary btn-sm" type="button" :disabled="page + 1 >= pageCount" @click="page++">{{ t('vocabulary.next') }}</button>
         </nav>
       </section>
@@ -186,6 +288,10 @@
         <label>{{ t('vocabulary.definition') }}<textarea v-model.trim="wordEdit.definition" class="input" rows="3" maxlength="800"></textarea></label>
         <label>{{ t('vocabulary.example') }}<textarea v-model.trim="wordEdit.example" class="input" rows="2" maxlength="1200"></textarea></label>
         <label>{{ t('vocabulary.pronunciation') }}<input v-model.trim="wordEdit.phonetic" class="input" maxlength="120"></label>
+        <label>{{ t('vocabulary.word-topic') }}<input v-model.trim="wordEdit.topic" class="input" maxlength="80"></label>
+        <label>{{ t('vocabulary.synonym-group') }}<input v-model.trim="wordEdit.synonymGroup" class="input" maxlength="80"
+          aria-describedby="vocab-synonym-group-hint"></label>
+        <p id="vocab-synonym-group-hint" class="section-meta">{{ t('vocabulary.synonym-group-hint') }}</p>
         <label>{{ t('vocabulary.notes') }}<textarea v-model.trim="wordEdit.note" class="input" rows="3" maxlength="2000"></textarea></label>
         <p v-if="editError" class="inline-message inline-message-error" role="alert">{{ editError }}</p>
         <div class="management-controls">
@@ -224,19 +330,24 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { idictation } from '@/api/idictation.js'
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
 import { deleteVocab, listVocab, upsertVocab } from '@/api/enrichment-repository.js'
-import { listBooks, listVocabularyMetadata, listVocabularyReviews, listBookUnits, listBookWords, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
+import { listBooks, listVocabularyMetadata, listVocabularyReviews, listBookUnits, listBookWords, loadWordbookAnswerSummary, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { readPreferenceStrict, reloadTauriPreferences, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
 import { accumulatedSpellingCount } from '../listeningSpelling.js'
-import { buildShareableWordList, buildVocabularyProgress, parseVocabularyImport, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
+import { buildShareableWordList, buildVocabularyProgress, readVocabularyImport, parseVocabularyFile, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from '../vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { vocabStudyPlanForList } from '../vocabStudyPlan.js'
 import { changeDictationFavorite, dictationListTitle, DICTATION_FAVORITES_ID } from '../vocabDictationCore.js'
 import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, withStudyReviews, studyWordStatus, wordIsLearned, wordIsMastered } from '../vocabStudyLists.js'
 import { sortVocabRows, vocabStatus } from '../vocabListView.js'
+import { posOf, shuffled } from '../dictation/choiceOptions.js'
 import CoreVocabularyCatalog from './CoreVocabularyCatalog.vue'
 import WordPronunciation from './WordPronunciation.vue'
+import WordbookCards from './WordbookCards.vue'
+import WordbookStory from './WordbookStory.vue'
+import WordbookMistakes from './WordbookMistakes.vue'
+import SynonymMatch from './SynonymMatch.vue'
 import ReadingVocabularySources from './ReadingVocabularySources.vue'
 import VocabularyTraining from '../../../../../../plug/idictation/VocabularyTraining.vue'
 import SynonymStudy from '../../../../../../plug/idictation/SynonymStudy.vue'
@@ -272,6 +383,25 @@ const status = defineModel('status', { type: String, default: 'all' })
 const learnedOnly = defineModel('learnedOnly', { type: Boolean, default: false })
 const keyword = defineModel('keyword', { type: String, default: '' })
 const page = ref(0)
+const importance = ref('all')
+const risk = ref('')
+const minimumMisses = ref(1)
+const sortBy = ref('')
+const topic = ref('')
+const practiceScope = ref('filtered')
+const shuffle = ref(false)
+const mapView = ref(false)
+const picking = ref(false)
+const picked = ref(new Set())
+const copyTo = ref('')
+const copyTitle = ref('')
+const cardRound = ref(null)
+const cardsPanel = ref(null)
+const cardsChanged = ref(false)
+const storyTerms = ref(null)
+const mistakeBookOpen = ref(false)
+const matchRound = ref(null)
+const dictationMisses = ref(new Map())
 const now = ref(Date.now())
 const notes = ref({})
 const reviewStates = ref([])
@@ -287,6 +417,7 @@ const notice = ref('')
 const mutating = ref('')
 const manualTerm = ref('')
 const manualMeaning = ref('')
+const pastedWords = ref('')
 const importDialog = ref(null)
 const pendingImport = ref(null)
 const importError = ref('')
@@ -335,17 +466,47 @@ const scopedItems = computed(() => {
   return orderRestoredVocabulary(withStudyReviews(items, listId, reviewStates.value, listContent.value, notes.value), restoredOrder.value, listId)
 })
 const scopedMetadata = computed(() => scopedVocabularyMetadata(progressMetadata.value, studyListId.value))
+const topics = computed(() => [...new Set(scopedItems.value.map(item => item.topic).filter(Boolean))].sort())
+function bookImportance(item) {
+  if (Number.isInteger(item.importance) && item.importance >= 0 && item.importance <= 3) return item.importance
+  return Math.min(3, Math.floor((item.freq || 0) * 4))
+}
+
+function seedImportance(item) {
+  const frequency = item.freq ?? coreOrder.value.get(vocabularyKey(item.term))?.freq
+  return Number.isFinite(frequency) ? bookImportance({ freq: frequency }) : undefined
+}
+
+function practiceMisses(item) {
+  return dictationMisses.value.get(item.id) ?? 0
+}
+
+function matchesRisk(item) {
+  if (risk.value === 'mistakes') return practiceMisses(item) >= Math.max(1, minimumMisses.value)
+  return !risk.value || item[risk.value]
+}
+
+const rowOrder = {
+  term: (left, right) => left.term.localeCompare(right.term, 'en'),
+  importance: (left, right) => bookImportance(right) - bookImportance(left),
+  mistakes: (left, right) => practiceMisses(right) - practiceMisses(left)
+}
+
 const rows = computed(() => {
   const ordered = scope.value === 'all' || bookId.value
     ? sortVocabRows(scopedItems.value, now.value)
     : scopedItems.value
-  const filtered = ordered.filter(item => (!learnedOnly.value || wordIsLearned(item))
+  const filtered = ordered.filter(item => (importance.value === 'all' || bookImportance(item) === importance.value)
+    && (!topic.value || item.topic === topic.value)
+    && matchesRisk(item)
+    && (!learnedOnly.value || wordIsLearned(item))
     && (status.value === 'all' || studyWordStatus(item, masteryTarget.value, now.value) === status.value))
   const query = keyword.value.toLowerCase()
-  return query ? filtered.filter(item =>
-    [item.term, item.definition, item.example, wordSource(item),
+  const matches = query ? filtered.filter(item =>
+    [item.term, item.definition, item.example, item.topic, item.synonymGroup, wordSource(item),
       vocabNoteFor(notes.value, studyListId.value, item.id)]
       .some(value => String(value || '').toLowerCase().includes(query))) : filtered
+  return sortBy.value ? matches.sort(rowOrder[sortBy.value]) : matches
 })
 const listStats = computed(() => scopedItems.value.reduce((stats, item) => {
   if (wordIsLearned(item)) stats.learned++
@@ -378,7 +539,149 @@ const canExportProgress = computed(() => scope.value !== 'all' && !bookId.value 
 const canStudy = computed(() => scopedItems.value.some(item => vocabStatus(item, now.value) !== 'scheduled'))
 const pageCount = computed(() => Math.max(1, Math.ceil(rows.value.length / PAGE_SIZE)))
 const visibleRows = computed(() => rows.value.slice(page.value * PAGE_SIZE, (page.value + 1) * PAGE_SIZE))
+const practiceRows = computed(() => {
+  if (practiceScope.value === 'page') return visibleRows.value
+  if (practiceScope.value === 'from-page') return rows.value.slice(page.value * PAGE_SIZE)
+  if (practiceScope.value === 'picked') return scopedItems.value.filter(item => picked.value.has(item.id))
+  return rows.value
+})
+const importancePatches = computed(() => {
+  const patches = new Map()
+  for (const item of practiceRows.value) {
+    if (Number.isInteger(item.importance)) continue
+    const level = seedImportance(item)
+    if (level !== undefined) patches.set(item.id, { importance: level })
+  }
+  return patches
+})
+const mappedWords = computed(() => {
+  const groups = new Map()
+  for (const item of rows.value) {
+    const group = item.topic || item.partOfSpeech || posOf(item.definition) || t('vocabulary.uncategorized')
+    if (!groups.has(group)) groups.set(group, [])
+    groups.get(group).push(item)
+  }
+  return groups
+})
+const matchPairs = computed(() => {
+  const anchors = new Map()
+  const pairs = []
+  for (const item of practiceRows.value) {
+    const group = typeof item.synonymGroup === 'string' && item.synonymGroup.trim().toLowerCase()
+    if (!group) continue
+    const first = anchors.get(group)
+    if (first) pairs.push({ left: first.term, right: item.term, meaning: first.definition || item.definition })
+    else anchors.set(group, item)
+  }
+  return pairs
+})
+watch([importance, risk, sortBy, minimumMisses, topic], () => { page.value = 0 })
+watch(topics, names => { if (topic.value && !names.includes(topic.value)) topic.value = '' })
 watch(pageCount, count => { if (page.value >= count) page.value = count - 1 })
+
+function jumpToPage(event) {
+  const requested = event.target.valueAsNumber
+  if (Number.isFinite(requested)) page.value = Math.min(pageCount.value, Math.max(1, Math.trunc(requested))) - 1
+  event.target.value = page.value + 1
+}
+
+function selectedPracticeRows() {
+  return shuffle.value ? shuffled(practiceRows.value) : [...practiceRows.value]
+}
+
+function startCards(mode, words = selectedPracticeRows()) {
+  cardRound.value = { id: crypto.randomUUID(), mode, title: scopeTitle.value,
+    words, listId: studyListId.value === 'all' ? null : studyListId.value }
+}
+
+async function closeCards() {
+  cardRound.value = null
+  if (!cardsChanged.value) return
+  cardsChanged.value = false
+  await notifyChanged()
+}
+
+function startScopedDictation() {
+  emit('dictate', { id: studyListId.value, title: scopeTitle.value, words: selectedPracticeRows() })
+}
+
+function practiceMistakes(mode, words) {
+  if (mode === 'dictation') emit('dictate', { id: studyListId.value, title: scopeTitle.value, words, includeKnown: true })
+  else startCards('recognition', words)
+}
+
+function startStory() {
+  const terms = selectedPracticeRows().map(item => item.term).filter(term => [...term].length <= 120)
+  if (terms.length < 2) {
+    actionError.value = t('vocabulary.story-too-few-words')
+    return
+  }
+  storyTerms.value = terms.slice(0, 20)
+}
+
+function togglePicked(id, checked) {
+  if (checked) picked.value.add(id)
+  else picked.value.delete(id)
+}
+
+async function copyPicked() {
+  const target = copyTo.value
+  const title = copyTitle.value
+  if (!target && (!title || namedLists.value.some(list => list.title.toLowerCase() === title.toLowerCase()))) {
+    actionError.value = t('vocabulary.a-word-list-with-this-name-already')
+    return
+  }
+  if (!startMutation('copy-picked')) return
+  try {
+    const words = scopedItems.value.filter(item => picked.value.has(item.id))
+      .map(({ term, definition, example, phonetic, freq, importance, pronunciationRisk, spellingRisk, topic, synonymGroup }) =>
+        ({ term, definition, example, phonetic, freq, importance, pronunciationRisk, spellingRisk, topic, synonymGroup }))
+    if (!words.length) return
+    const id = target || `list:${crypto.randomUUID()}`
+    const counts = await mergeVocabularyWordList(id, words, target ? undefined : title)
+    picked.value.clear()
+    copyTitle.value = ''
+    notice.value = t('vocabulary.copied-count', { count: counts.added })
+    await notifyChanged()
+  } catch (failure) {
+    actionError.value = formatUiError(failure, 'vocabulary.could-not-add-the-word-to-the')
+  } finally {
+    mutating.value = ''
+  }
+}
+
+async function saveLearningValue(item, field, value, input) {
+  if (!startMutation('learning-value')) return
+  try {
+    await saveListContent(studyListId.value, { [item.id]: { [field]: value } })
+    emit('changed')
+    return true
+  } catch (failure) {
+    if (input) input.value = bookImportance(item)
+    actionError.value = formatUiError(failure, 'vocabulary.could-not-save-the-entry-try-again')
+  } finally {
+    mutating.value = ''
+  }
+}
+
+async function markPronunciation(item) {
+  const value = !item.pronunciationRisk
+  if (await saveLearningValue(item, 'pronunciationRisk', value)) item.pronunciationRisk = value
+}
+
+async function applyFrequencyImportance() {
+  if (!importancePatches.value.size || !startMutation('grade-by-frequency')) return
+  const patches = Object.fromEntries(importancePatches.value)
+  try {
+    await saveListContent(studyListId.value, patches)
+    emit('changed')
+    notice.value = t('vocabulary.graded-by-frequency', { count: Object.keys(patches).length })
+  } catch (failure) {
+    actionError.value = formatUiError(failure, 'vocabulary.could-not-save-the-entry-try-again')
+  } finally {
+    mutating.value = ''
+  }
+}
 
 onMounted(async () => {
   managementTitle.value?.focus()
@@ -391,10 +694,11 @@ async function load() {
   const generation = ++loadGeneration
   const book = bookId.value
   const unit = unitId.value
+  const listId = studyListId.value
   loading.value = true
   loadError.value = ''
   try {
-    const [catalogue, personal, sections, scoped, savedLists, savedNotes, reviewRows, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder] = await Promise.all([
+    const [catalogue, personal, sections, scoped, savedLists, savedNotes, reviewRows, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder, mistakes] = await Promise.all([
       listBooks(),
       loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items),
       book ? listBookUnits(book) : [],
@@ -407,7 +711,8 @@ async function load() {
       listSettings('vocabulary-spelling'),
       listVocabularyMetadata(),
       readPreferenceStrict('vocabulary-study-plan', {}),
-      loadCoreVocabularyIndex()
+      loadCoreVocabularyIndex(),
+      props.mode === 'browse' ? loadWordbookAnswerSummary(listId === 'all' ? null : listId).catch(() => []) : []
     ])
     if (generation !== loadGeneration) return
     namedLists.value = savedLists
@@ -426,6 +731,8 @@ async function load() {
     allItems.value = personal
     coreOrder.value = lexiconOrder
     bookItems.value = scoped
+    dictationMisses.value = new Map(mistakes.filter(row => row.mode === 'dictation')
+      .map(row => [row.itemId, row.attempts - row.correct]))
     now.value = Date.now()
   } catch {
     if (generation === loadGeneration) loadError.value = t('vocabulary.could-not-load-the-word-list-try')
@@ -439,6 +746,11 @@ function resetFilters() {
   status.value = 'all'
   learnedOnly.value = false
   page.value = 0
+  importance.value = 'all'
+  risk.value = ''
+  topic.value = ''
+  picked.value.clear()
+  copyTo.value = ''
 }
 
 function changeScope() {
@@ -459,6 +771,22 @@ function closeCore() {
 }
 
 function exit() {
+  if (cardRound.value) {
+    if (!cardsPanel.value?.saving) void closeCards()
+    return
+  }
+  if (storyTerms.value) {
+    storyTerms.value = null
+    return
+  }
+  if (mistakeBookOpen.value) {
+    mistakeBookOpen.value = false
+    return
+  }
+  if (matchRound.value) {
+    matchRound.value = null
+    return
+  }
   if (tool.value === 'core') emit('changed')
   emit('close')
 }
@@ -653,20 +981,37 @@ async function stagePickedFile(file) {
   if (!canPickImport.value || !startMutation('file')) return
   try {
     if (file.size > 16_000_000) throw new Error(t('vocabulary.the-file-exceeds-16-mb'))
-    const { entries, progress } = parseVocabularyImport(file.name, await file.text())
+    if (/\.xlsx$/i.test(file.name) && file.size > 2_000_000) throw new Error(t('vocabulary.the-word-list-file-exceeds-2-mb'))
+    const { entries, progress } = await readVocabularyImport(file)
     if (!mounted) return
     if (progress) {
       showProgressRestore(progress)
       return
     }
-    if (!canEditWordDetails.value) throw new Error(t('vocabulary.choose-a-local-word-list-to-import'))
     if (file.size > 2_000_000) throw new Error(t('vocabulary.the-word-list-file-exceeds-2-mb'))
-    const batch = stageVocabularyImport(entries, allItems.value, scopedItems.value)
-    importError.value = ''
-    pendingImport.value = { listId: studyListId.value, title: scopeTitle.value, batch, entries: [...entries.values()] }
-    importDialog.value?.showModal()
+    showWordImport(entries)
   } catch (failure) {
     actionError.value = failure instanceof SyntaxError ? t('vocabulary.the-json-word-list-is-invalid') : (formatUiError(failure, 'vocabulary.could-not-import-try-again'))
+  } finally {
+    mutating.value = ''
+  }
+}
+
+function showWordImport(entries) {
+  if (!canEditWordDetails.value) throw new Error(t('vocabulary.choose-a-local-word-list-to-import'))
+  const batch = stageVocabularyImport(entries, allItems.value, scopedItems.value)
+  importError.value = ''
+  pendingImport.value = { listId: studyListId.value, title: scopeTitle.value, batch, entries: [...entries.values()] }
+  importDialog.value?.showModal()
+}
+
+function stagePastedWords() {
+  if (!canPickImport.value || !startMutation('paste')) return
+  try {
+    if (new Blob([pastedWords.value]).size > 2_000_000) throw new Error(t('vocabulary.the-word-list-file-exceeds-2-mb'))
+    showWordImport(parseVocabularyFile('pasted.tsv', pastedWords.value))
+  } catch (failure) {
+    actionError.value = formatUiError(failure, 'vocabulary.could-not-import-try-again')
   } finally {
     mutating.value = ''
   }
@@ -685,6 +1030,7 @@ async function saveListContent(listId, patches) {
     Object.defineProperty(next, id, { value: { ...saved[id], ...patch }, enumerable: true, configurable: true })
   }
   await upsertSetting('vocabulary-list-content', listId, next)
+  listContent.value = [...listContent.value.filter(row => row.key !== listId), { key: listId, value: next }]
 }
 
 async function applyVocabularyImport() {
@@ -710,6 +1056,7 @@ function openWordEditor(item) {
   wordEdit.value = {
     id: item.id, term: item.term, title: scopeTitle.value, listId, original: item,
     definition: item.definition || '', example: item.example || '', phonetic: item.phonetic || '',
+    topic: item.topic || '', synonymGroup: item.synonymGroup || '',
     note: vocabNoteFor(notes.value, listId, item.id)
   }
   editError.value = ''
@@ -719,10 +1066,10 @@ function openWordEditor(item) {
 async function saveWordEditor() {
   const edit = wordEdit.value
   if (!edit || !startMutation('edit')) return
-  const { id, listId, term, definition, example, phonetic, note, original } = edit
+  const { id, listId, term, definition, example, phonetic, topic, synonymGroup, note, original } = edit
   editError.value = ''
   try {
-    const patch = Object.fromEntries(Object.entries({ definition, example, phonetic })
+    const patch = Object.fromEntries(Object.entries({ definition, example, phonetic, topic, synonymGroup })
       .filter(([field, value]) => value !== (original[field] || ''))
       .map(([field, value]) => [field, value || null]))
     if (Object.keys(patch).length) await saveListContent(listId, { [id]: patch })
@@ -820,6 +1167,16 @@ function exportWordList() {
 </script>
 
 <style scoped>
+.wordbook-controls { display: grid; gap: var(--anth-space-2); }
+.wordbook-controls .management-controls { margin-block: var(--anth-space-2); }
+.wordbook-controls summary { cursor: pointer; }
+.word-importance { width: 4rem; }
+.word-page { width: 5rem; }
+.word-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--anth-space-3); }
+.word-map > section { border: var(--border-width-thin) solid var(--border-ink); padding: var(--anth-space-3); min-width: 0; }
+.word-map h4 { margin-top: 0; }
+.word-map ul { display: grid; gap: var(--anth-space-2); list-style: none; padding: 0; }
+.word-map li { overflow-wrap: anywhere; }
 .vocab-management { display: grid; gap: var(--anth-space-4); }
 .management-head, .list-head, .management-controls, .management-tools {
   display: flex; align-items: center; flex-wrap: wrap; gap: var(--anth-space-2);

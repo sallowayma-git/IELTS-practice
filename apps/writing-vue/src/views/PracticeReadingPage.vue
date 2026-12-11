@@ -61,6 +61,7 @@
     <p v-if="readingVocabLocateStatus" class="reading-vocab-source-back" role="status">{{ readingVocabLocateStatus }}</p>
     <dialog ref="readingVocabDialog" class="atlas-paper reading-vocabulary-dialog" aria-labelledby="reading-sources-title" @close="readingVocabOpen = false">
       <ReadingVocabularySources v-if="readingVocabOpen && readingVocabAsset" :key="readingVocabAsset.id" :embedded-asset="readingVocabAsset"
+        :passage-blocks="visiblePassageBlocks"
         @close="readingVocabDialog?.close()" @changed="hydrateVocabularyOccurrences" @locate="locateInCurrentArticle" />
     </dialog>
 

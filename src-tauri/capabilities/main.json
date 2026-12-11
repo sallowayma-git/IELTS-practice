@@ -48,6 +48,8 @@
     "allow-ai-sub-submit-callback",
     "allow-ai-sub-test",
     "allow-ai-test-provider",
+    "allow-vocab-generate-story",
+    "allow-vocab-wordbook-answer-summary",
     "allow-ai-upsert-config",
     "allow-annotation-delete",
     "allow-annotation-list",

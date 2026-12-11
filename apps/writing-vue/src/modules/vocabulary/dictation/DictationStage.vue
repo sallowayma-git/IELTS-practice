@@ -4,6 +4,8 @@
       <button class="btn btn-ghost btn-sm" type="button" :aria-label="t('dictation.back')" @click="$emit('back')">{{ t('dictation.back') }}</button>
       <h3 class="stage__title">{{ round.poolLabel }}</h3>
       <DictationModeMenu :mode="baseMode" @select="setMode" />
+      <button v-if="baseMode === 'dictation' || baseMode === 'smart'" class="btn btn-ghost btn-sm" type="button"
+        :aria-pressed="rhythm" @click="rhythm = !rhythm">{{ t('vocabulary.rhythm-dictation') }}</button>
       <button class="btn btn-ghost btn-sm" type="button" :aria-label="t('dictation.word-list')" @click="$emit('toggle-word-list')">{{ t('dictation.word-list') }}</button>
       <button class="btn btn-ghost btn-sm" type="button" :aria-label="t('dictation.settings')" @click="$emit('open-settings')">{{ t('dictation.settings') }}</button>
     </header>
@@ -12,10 +14,16 @@
       v-if="engine.finished" :round="round" :item-of="itemOf" :pending="round.outbox.length" :failed="round.failed.length"
       @retry-wrong="$emit('retry-wrong')" @next-batch="$emit('next-batch')" @back="$emit('back')" @retry-save="$emit('flush')" />
 
-    <div v-else class="stage__body">
+    <div v-else class="stage__body" :class="{ 'stage__body--rhythm': rhythmActive }">
       <DictationPrevCard v-if="engine.previousCard && baseMode !== 'walkman'" :card="engine.previousCard" />
       <DictationWalkman v-if="baseMode === 'walkman'" :round="round" :item-of="itemOf" :player="player" :blocked="blocked" @commit="$emit('commit', $event)" />
       <template v-else>
+        <div v-if="rhythmActive" class="stage__rhythm">
+          <p>{{ t('vocabulary.dictation-points', { score }) }}</p>
+          <div class="stage__track" aria-hidden="true">
+            <span v-if="engine.phase === 'prompt'" :key="round.index" />
+          </div>
+        </div>
         <p class="stage__prompt">{{ t(engine.spec.promptKey) }}</p>
         <DictationTypeBody v-if="engine.spec.input === 'type'" ref="typeBody" :engine="engine" :large-font="settings.largeFont" />
         <DictationChoiceBody v-else :engine="engine" />
@@ -68,6 +76,8 @@ const emit = defineEmits([
 const { settings, update } = useDictationSettings()
 const typeBody = ref(null)
 const tipButton = ref(null)
+const rhythm = ref(false)
+const score = ref(0)
 const baseMode = computed(() => props.round.modeOverride || settings.value.mode)
 
 const engine = reactive(useDictationPractice({
@@ -76,6 +86,7 @@ const engine = reactive(useDictationPractice({
   focusInput: () => nextTick(() => typeBody.value?.focus())
 }))
 const stats = computed(() => progress(props.round))
+const rhythmActive = computed(() => rhythm.value && engine.mode === 'dictation')
 const percent = computed(() => (stats.value.total ? Math.round((stats.value.cleared / stats.value.total) * 100) : 0))
 
 function setMode(mode) {
@@ -136,6 +147,11 @@ watch(() => engine.finished, (done) => {
   if (done) playDictationSound('complete', settings.value)
 })
 
+watch(() => props.round.history.length, (count, previous) => {
+  if (!rhythmActive.value || count <= previous) return
+  if (props.round.history[count - 1]?.correct) score.value += settings.value.showMeaning ? 100 : 120
+})
+
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
@@ -152,6 +168,31 @@ onBeforeUnmount(() => {
 .stage__title { margin: 0; flex: 1; font-family: var(--anth-font-serif); }
 .stage__body { position: relative; display: grid; gap: var(--anth-space-4); justify-items: center; align-content: center; padding: var(--anth-space-6) var(--anth-space-3); }
 .stage__prompt { margin: 0; color: var(--anth-ink-muted); }
+.stage__body--rhythm { overflow: hidden; }
+.stage__rhythm { width: min(100%, 24rem); text-align: center; }
+.stage__rhythm p { margin: 0 0 var(--anth-space-2); font-variant-numeric: tabular-nums; }
+.stage__track {
+  height: 3.5rem;
+  border-block-end: 2px solid var(--anth-accent);
+  background: repeating-linear-gradient(90deg, transparent 0 24%, var(--anth-rule) 24% 25%);
+  position: relative;
+  perspective: 12rem;
+}
+.stage__track span {
+  position: absolute;
+  inset: 1rem 37%;
+  background: var(--anth-accent);
+  border-radius: var(--anth-radius-card, .4rem);
+  opacity: .8;
+  animation: dictation-beat 4s ease-out both;
+}
+@keyframes dictation-beat {
+  from { transform: translate3d(0, -55%, -7rem); opacity: .2; }
+  to { transform: translate3d(0, 50%, 0); opacity: .8; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage__track span { animation: none; }
+}
 @container dictation-stage (min-width: 75rem) {
   .stage__body { grid-template-columns: 15rem minmax(0, 1fr) 15rem; column-gap: var(--anth-space-4); align-items: start; }
   .stage__body > :deep(.prev-card) { grid-column: 1; grid-row: 1 / span 8; }

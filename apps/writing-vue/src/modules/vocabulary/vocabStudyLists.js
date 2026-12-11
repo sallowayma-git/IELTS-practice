@@ -107,14 +107,15 @@ export async function loadStudyVocabulary(listId, allItems) {
 }
 
 export function withStudyReviews(items, listId, reviews, contentRows = [], notes = {}) {
-  if (listId === 'all') return items
   const progress = new Map(reviews.filter(row => row.listId === listId).map(row => [row.itemId, row.review]))
   const content = contentRows.find(row => row.key === listId)?.value || {}
+  if (listId === 'all' && !Object.keys(content).length) return items
   return items.map(item => {
     const patch = Object.hasOwn(content, item.id) ? content[item.id] : null
-    const selected = { ...item, review: progress.get(item.id) ?? (listId === 'default' ? item.review : null) }
+    const selected = { ...item, review: progress.get(item.id) ?? (['default', 'all'].includes(listId) ? item.review : null) }
     if (patch) {
-      for (const field of ['definition', 'example', 'phonetic', 'freq']) {
+      for (const field of ['definition', 'example', 'phonetic', 'freq', 'importance',
+        'pronunciationRisk', 'spellingRisk', 'topic', 'synonymGroup']) {
         if (Object.hasOwn(patch, field)) selected[field] = patch[field]
       }
     }

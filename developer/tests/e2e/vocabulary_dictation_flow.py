@@ -3,7 +3,7 @@ import argparse
 
 from playwright.sync_api import expect, sync_playwright
 
-SCENARIOS = ('typed-flow', 'lost-reply', 'choice-flow', 'chapter-pool', 'management-entry')
+SCENARIOS = ('typed-flow', 'lost-reply', 'choice-flow', 'chapter-pool', 'management-entry', 'book-practice', 'book-tools')
 
 DICTATION_MOCK = '''
     const scenario = new URLSearchParams(location.search).get('scenario');
@@ -26,8 +26,13 @@ DICTATION_MOCK = '''
     const first = word('first', 'blueberry', 'n. 蓝莓');
     const second = word('second', 'cedar', 'n. 雪松');
     const items = [first, second];
+    const content = new Map();
+    if (scenario === 'book-tools') content.set('all', {
+        first: {topic:'场景词', synonymGroup:'training-fixture'},
+        second: {topic:'场景词', synonymGroup:'training-fixture'}
+    });
     const ok = data => ({ok:true, data});
-    window.dictationTest = {requests:[], speaks:[], snapshot:() => store.get(snapKey), preference:key => store.get(key)};
+    window.dictationTest = {requests:[], speaks:[], ratings:[], snapshot:() => store.get(snapKey), preference:key => store.get(key)};
     const fixture = window.dictationTest;
     window.Audio = class {
         play() { queueMicrotask(() => this.onerror && this.onerror()); return Promise.resolve(); }
@@ -43,9 +48,11 @@ DICTATION_MOCK = '''
     const invoke = async (command, args) => {
         switch (command) {
         case 'list_settings':
-            return ok(args.namespace === 'frontend-preferences' ? [...store].map(([key,value]) => ({key,value})) : []);
+            return ok([...(args.namespace === 'frontend-preferences' ? store
+                : args.namespace === 'vocabulary-list-content' ? content : new Map())].map(([key,value]) => ({key,value})));
         case 'upsert_setting':
             if (args.cmd.namespace === 'frontend-preferences') store.set(args.cmd.key, args.cmd.value);
+            if (args.cmd.namespace === 'vocabulary-list-content') content.set(args.cmd.key, args.cmd.value);
             return ok(args.cmd);
         case 'vocab_list': return ok(items.slice(args.offset, args.offset + args.limit));
         case 'vocab_books': return [{id:'plot', title:'听写课本'}];
@@ -62,6 +69,16 @@ DICTATION_MOCK = '''
                 return new Promise(resolve => { fixture.release = () => resolve(result); });
             return result;
         }
+        case 'vocab_record_answer':
+            fixture.ratings.push(args.cmd);
+            return ok({answerId:args.cmd.requestId, item:items.find(item => item.id === args.cmd.itemId)});
+        case 'vocab_wordbook_answer_summary':
+            return fixture.ratings.filter(row => row.listId === args.listId).map(row => ({
+                itemId:row.itemId, mode:'recognition', attempts:1, correct:Number(row.grade > 0)
+            }));
+        case 'vocab_generate_story':
+            fixture.storyTerms = args.terms;
+            return 'A blueberry grew next to a cedar.';
         case 'vocab_list_reviews': case 'vocab_list_metadata': case 'vocab_initialize_core': return [];
         default: return ok([]);
         }
@@ -171,9 +188,69 @@ def check_management_entry(page, panel, prompt):
     assert queue_ids(page) == ['second']
 
 
+def check_book_practice(page, panel, prompt):
+    page.get_by_role('button', name='设置', exact=True).click()
+    page.get_by_role('button', name='查看词表', exact=True).click()
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    first = page.locator('[data-vocab-row]').filter(has_text='blueberry')
+    first.get_by_label('blueberry 的重要度').select_option('3')
+    expect(first.get_by_label('blueberry 的重要度')).to_be_enabled()
+    first.get_by_role('button', name='拼写易错', exact=True).click()
+    expect(first.get_by_role('button', name='拼写易错', exact=True)).to_have_attribute('aria-pressed', 'true')
+    page.get_by_label('重要度', exact=True).select_option(label='3')
+    expect(page.locator('[data-vocab-row]')).to_have_count(1)
+    page.get_by_role('button', name='英译汉划卡').click()
+    cards = page.get_by_role('region', name='英译汉划卡')
+    expect(cards.get_by_text('blueberry', exact=True)).to_be_visible()
+    expect(cards.get_by_text('n. 蓝莓', exact=True)).to_have_count(0)
+    cards.get_by_role('button', name='显示释义').click()
+    expect(cards.get_by_text('n. 蓝莓', exact=True)).to_be_visible()
+    cards.get_by_role('button', name='不认识').click()
+    expect(cards).to_contain_text('本轮错词 1 个')
+    assert page.evaluate('dictationTest.ratings.map(r => [r.itemId, r.grade, r.final])') == [['first', 0, True]]
+    cards.get_by_role('button', name='关闭', exact=True).click()
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_role('button', name='词表错题本').click()
+    mistakes = page.get_by_role('region', name='词表错题本')
+    mistakes.get_by_role('combobox').select_option('recognition')
+    expect(mistakes).to_contain_text('错误 1 次')
+    expect(mistakes).to_contain_text('答对 0 / 1')
+    mistakes.get_by_role('button', name='关闭', exact=True).click()
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_role('button', name='听写所选范围').click()
+    expect(prompt).to_be_visible()
+    assert queue_ids(page) == ['first']
+    panel.get_by_role('button', name='节奏听写').click()
+    expect(panel.get_by_text('节奏得分 0')).to_be_visible()
+
+
+def check_book_tools(page, panel, prompt):
+    page.get_by_role('button', name='设置', exact=True).click()
+    page.get_by_role('button', name='查看词表', exact=True).click()
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_label('主题', exact=True).select_option(label='场景词')
+    page.get_by_role('button', name='单词地图').click()
+    expect(page.locator('.word-map')).to_contain_text('场景词')
+    page.get_by_role('button', name='同替配对').click()
+    match = page.get_by_role('region', name='同替配对')
+    match.get_by_role('button', name='blueberry').click()
+    match.get_by_role('button', name='cedar').click()
+    expect(match).to_contain_text('本组完成')
+    match.get_by_role('button', name='关闭', exact=True).click()
+    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_role('button', name='单词编故事').click()
+    story = page.get_by_role('region', name='单词编故事')
+    expect(story.get_by_role('list')).to_contain_text('blueberry')
+    story.get_by_role('button', name='生成故事').click()
+    expect(story).to_contain_text('A blueberry grew next to a cedar.')
+    assert sorted(page.evaluate('dictationTest.storyTerms')) == ['blueberry', 'cedar']
+
+
 CHECKS = {
     'typed-flow': check_typed_flow, 'lost-reply': check_lost_reply, 'choice-flow': check_choice_flow,
     'chapter-pool': check_chapter_pool, 'management-entry': check_management_entry,
+    'book-practice': check_book_practice,
+    'book-tools': check_book_tools,
 }
 
 
