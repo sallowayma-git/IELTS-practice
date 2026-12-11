@@ -153,9 +153,12 @@ async function readFlags() {
   knownConfirmed.value = confirmed === true
 }
 
+async function refreshKnownIds() {
+  knownIds.value = new Set(await listVocabDictationKnownIds())
+}
+
 async function refreshKnownAndMistakes() {
-  const [ids, mistakes] = await Promise.all([listVocabDictationKnownIds(), listVocabDictationMistakes()])
-  knownIds.value = new Set(ids || [])
+  const [, mistakes] = await Promise.all([refreshKnownIds(), listVocabDictationMistakes()])
   mistakeCount.value = (mistakes || []).length
 }
 
@@ -215,6 +218,13 @@ async function guarded(action) {
   }
 }
 
+function guardedRound(action) {
+  return guarded(async () => {
+    await refreshKnownIds()
+    if (alive) await action()
+  })
+}
+
 function pickBatch(items) {
   return selectBatch(items, { knownIds: [...knownIds.value], batchSize: settings.value.batchSize, shuffle: settings.value.shuffle })
 }
@@ -229,7 +239,7 @@ async function launchPool(spec) {
 }
 
 function startFromSetup({ spec, mode, batchSize }) {
-  return guarded(async () => {
+  return guardedRound(async () => {
     await update({ mode, batchSize })
     await launchPool(spec)
   })
@@ -237,7 +247,7 @@ function startFromSetup({ spec, mode, batchSize }) {
 
 function nextBatch() {
   const { pool, restIds, listId, poolLabel, modeOverride } = round.value
-  return guarded(async () => {
+  return guardedRound(() => {
     const picked = pickBatch(restIds.map(itemOf).filter(Boolean))
     launch({ itemIds: picked.itemIds, restIds: picked.restIds, listId, label: poolLabel, pool, modeOverride })
   })
@@ -246,8 +256,8 @@ function nextBatch() {
 function retryWrong() {
   const previous = round.value
   const wrong = summarize(previous).wrong.map(entry => entry.itemId)
-  return guarded(async () => launch({
-    itemIds: wrong, listId: previous.listId, label: t('vocabulary.retry-missed-words'),
+  return guardedRound(() => launch({
+    itemIds: wrong.filter(id => !knownIds.value.has(id)), listId: previous.listId, label: t('vocabulary.retry-missed-words'),
     pool: previous.pool, modeOverride: previous.modeOverride
   }))
 }
@@ -257,7 +267,7 @@ function startRequestedRound(request) {
     queuedRequest = request
     return
   }
-  return guarded(async () => {
+  return guardedRound(() => {
     const selection = new Map(request.items?.map(item => [item.id, item]))
     const itemIds = request.itemIds.filter(id => (selection.has(id) || byId.value.has(id))
       && (request.includeKnown || !knownIds.value.has(id)))

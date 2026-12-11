@@ -6,7 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 
 SCENARIOS = (
     'typed-flow', 'lost-reply', 'choice-flow', 'mixed-retype', 'hidden-practice', 'hidden-walkman',
-    'chapter-pool', 'management-entry', 'scoped-retry', 'scope-removed', 'favorite-removed', 'book-practice', 'book-tools',
+    'known-from-mistake-book', 'chapter-pool', 'management-entry', 'scoped-retry', 'scope-removed', 'favorite-removed', 'book-practice', 'book-tools',
 )
 
 DICTATION_MOCK = '''
@@ -47,6 +47,7 @@ DICTATION_MOCK = '''
             sessionId:'saved-membership', listId:'list:test', practiceMode:'dictation',
             answeredAt:'2000-01-02T12:00:00Z', spellingAnswer:'blueberry', skipped:false}]
     });
+    const known = new Set();
     const ok = data => ({ok:true, data});
     window.dictationTest = {requests:[], speaks:[], ratings:[], snapshot:() => store.get(snapKey), preference:key => store.get(key)};
     const fixture = window.dictationTest;
@@ -75,7 +76,12 @@ DICTATION_MOCK = '''
         case 'vocab_book_units': return [{id:'a', title:'A 章'}, {id:'b', title:'B 章'}];
         case 'vocab_book_words': return args.offset ? [] : args.unitId === 'a' ? [first] : [first, second];
         case 'vocab_dictation_mistakes':
-            return ok([{itemId:'first', wrongCount:1}, {itemId:'second', wrongCount:2}]);
+            return ok([{itemId:'first', wrongCount:1}, {itemId:'second', wrongCount:2}]
+                .filter(row => !known.has(row.itemId)).map(row => ({...row, lastWrongAt:'2026-12-01T12:00:00Z'})));
+        case 'vocab_dictation_known_ids': return ok([...known]);
+        case 'vocab_dictation_set_known':
+            for (const id of args.itemIds) args.known ? known.add(id) : known.delete(id);
+            return ok(null);
         case 'vocab_record_dictation_answer': {
             const cmd = args.cmd;
             fixture.requests.push(cmd);
@@ -356,7 +362,21 @@ def check_book_tools(page, panel, prompt):
     assert sorted(page.evaluate('dictationTest.storyTerms')) == ['blueberry', 'cedar']
 
 
+def check_known_from_mistake_book(page, panel, prompt):
+    expect(panel.get_by_role('button', name='开始听写')).to_be_enabled()
+    page.locator('#vocabulary-dictation-tab-mistakes').click()
+    card = page.locator('.mcard[data-item-id="first"]')
+    card.get_by_role('checkbox').check()
+    page.get_by_role('button', name='标熟', exact=True).click()
+    page.get_by_role('dialog', name='标熟').get_by_role('button', name='确定', exact=True).click()
+    expect(card).to_have_count(0)
+    page.get_by_role('tab', name='练习', exact=True).click()
+    start_round(panel)
+    assert queue_ids(page) == ['second']
+
+
 CHECKS = {
+    'known-from-mistake-book': check_known_from_mistake_book,
     'typed-flow': check_typed_flow, 'lost-reply': check_lost_reply, 'choice-flow': check_choice_flow,
     'mixed-retype': check_mixed_retype, 'hidden-practice': check_hidden_practice, 'hidden-walkman': check_hidden_walkman,
     'chapter-pool': check_chapter_pool, 'management-entry': check_management_entry, 'scoped-retry': check_scoped_retry,
