@@ -1,0 +1,32 @@
+# Publish question-bank updates to the OTA channel without an app release.
+# Clients pick them up from "检查更新" and apply them live (no restart).
+
+name: OTA content
+
+on:
+  workflow_dispatch:
+    inputs:
+      packs:
+        description: 'Content slots to publish (comma separated: reading, writing-topics)'
+        required: true
+        default: 'reading'
+      min_app_version:
+        description: 'Lowest app version that can load these packs (optional)'
+        required: false
+        default: ''
+      notes:
+        description: 'Short note shown in the update dialog (optional)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  select-evo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the IELTS-EVO workflow
+        run: |
+          echo "::error::Select IELTS-EVO in Run workflow, or use gh workflow run ota-content.yml --ref IELTS-EVO."
+          exit 1

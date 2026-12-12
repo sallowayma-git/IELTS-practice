@@ -1,0 +1,16 @@
+# Register the desktop dispatch form on the default branch. Tagged builds live on IELTS-EVO.
+name: Release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  select-evo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the IELTS-EVO workflow
+        run: |
+          echo "::error::Select IELTS-EVO for manual desktop checks. Use Publish IELTS Atlas for web releases."
+          exit 1

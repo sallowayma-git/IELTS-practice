@@ -1,0 +1,38 @@
+name: Verify IELTS EVO Latest
+description: Restore the public desktop release authenticated by the signed stable channel
+inputs:
+  public-key:
+    description: Tauri updater public key
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: refs/heads/IELTS-EVO
+        path: evo-verifier
+        persist-credentials: false
+        sparse-checkout: developer/tests/ci
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install the signature verifier
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y minisign
+    - name: Check the signed publication and restore Latest if needed
+      shell: bash
+      working-directory: evo-verifier/developer/tests/ci
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAURI_UPDATER_PUBKEY: ${{ inputs.public-key }}
+      run: |
+        python ota_channel_publish.py restore-latest
+        python - <<'PY'
+        from ota_channel_publish import OTA_CHANNEL, ReleaseAssets, evo_tag, verified_manifest
+        remote = ReleaseAssets(OTA_CHANNEL)
+        manifest = verified_manifest(remote.get("ota.json"), remote.get("ota.json.sig"))
+        expected = evo_tag(manifest["app"]["version"])
+        if remote.releases.latest_tag() != expected:
+            raise SystemExit(f"Expected Latest to point to {expected}")
+        print(f"Verified Latest: {expected}")
+        PY

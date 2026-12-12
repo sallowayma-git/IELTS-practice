@@ -1,0 +1,50 @@
+name: Publish IELTS Atlas
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Signed IELTS Atlas tag with a verified draft (vX.Y.Z or vX.Y.Z.N)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ota-channel
+  queue: max
+
+jobs:
+  publish-web:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/evo-latest
+            developer/tests/ci
+            developer/tests/py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check Atlas release safeguards
+        run: python -m unittest discover -s developer/tests/py -p test_web_release.py
+      - uses: ./.github/actions/evo-latest
+        with:
+          public-key: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+      - name: Verify and publish the frozen Atlas draft
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEB_TAG: ${{ inputs.tag }}
+        run: python developer/tests/ci/publish_web_release.py "$WEB_TAG" --publish
+      - name: Recheck Latest if publication failed
+        if: failure() && steps.publish.outcome == 'failure'
+        uses: ./.github/actions/evo-latest
+        with:
+          public-key: ${{ secrets.TAURI_UPDATER_PUBKEY }}

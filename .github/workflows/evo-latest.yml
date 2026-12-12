@@ -1,0 +1,31 @@
+name: Restore IELTS EVO Latest
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ota-channel
+  queue: max
+
+jobs:
+  restore:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout: .github/actions/evo-latest
+      - uses: ./.github/actions/evo-latest
+        with:
+          public-key: ${{ secrets.TAURI_UPDATER_PUBKEY }}

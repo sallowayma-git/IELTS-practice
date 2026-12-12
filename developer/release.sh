@@ -26,7 +26,7 @@ cd "$PROJECT_ROOT"
 if [ $# -ge 1 ]; then
     VERSION="$1"
 elif command -v git &> /dev/null && git rev-parse --git-dir &> /dev/null; then
-    VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo 'snapshot')"
+    VERSION="$(git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo 'snapshot')"
 else
     VERSION="snapshot"
 fi

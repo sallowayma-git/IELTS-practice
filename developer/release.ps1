@@ -39,7 +39,7 @@ function Get-ReleaseVersion {
     if (Get-Command git -ErrorAction SilentlyContinue) {
         & git rev-parse --git-dir *> $null
         if ($LASTEXITCODE -eq 0) {
-            $described = & git describe --tags --always --dirty 2>$null
+            $described = & git describe --tags --match 'v[0-9]*' --always --dirty 2>$null
             if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($described)) {
                 return $described.Trim()
             }

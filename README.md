@@ -1,10 +1,13 @@
-# IELTS Atlas / IELTS Practice
+# IELTS Atlas / IELTS EVO
 
 **English** | [简体中文](README.zh-CN.md)
 
-[v0.6.4 Release Notes](RELEASE_NOTE-0.6.4.md)
+| Product | How it works | Downloads and guides |
+| --- | --- | --- |
+| **IELTS Atlas** · Web | Practise reading, build test sets and review results in your browser. Extract the ZIP and open `index.html`, or host it yourself. | [Download v0.6.4 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip) · [Quick start](#quick-start) |
+| **IELTS EVO** · Desktop | Practise reading, review writing feedback and drill vocabulary on Windows x64, Apple silicon Macs or Linux x64. Includes in-app updates. | [Download the latest stable release](https://github.com/sallowayma-git/IELTS-practice/releases/latest) · [Feature demos](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-EVO#功能演示) |
 
-[Download v0.6.4 runtime ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip) · [Release and verification report](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4)
+The two products ship independently. GitHub **Latest** is reserved for IELTS EVO. See the IELTS Atlas [v0.6.4 release notes](RELEASE_NOTE-0.6.4.md) and [verification report](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4).
 
 [![Ask DeepWiki](https://img.shields.io/badge/Ask_DeepWiki-blue)](https://deepwiki.com/sallowayma-git/IELTS-practice)
 
@@ -24,15 +27,15 @@ This project currently maintains three main branches, each targeting different u
 
 | Branch | Description | Status | Maturity | Tech |
 |------|------|--------|----------|------|
-| [main](https://github.com/sallowayma-git/IELTS-practice/tree/main) | Static web edition, pure frontend, runs on almost any device | ![Status](https://img.shields.io/badge/status-stable-success) | ![Maturity](https://img.shields.io/badge/maturity-95%25-brightgreen) | ![Tech](https://img.shields.io/badge/tech-pure_frontend-blue) |
+| [main](https://github.com/sallowayma-git/IELTS-practice/tree/main) | IELTS Atlas static web edition, pure frontend, runs on almost any device | ![Status](https://img.shields.io/badge/status-stable-success) | ![Maturity](https://img.shields.io/badge/maturity-95%25-brightgreen) | ![Tech](https://img.shields.io/badge/tech-pure_frontend-blue) |
 | [product/multi-device](https://github.com/sallowayma-git/IELTS-practice/tree/product/multi-device) | IELTS Multi-Device: self-hosted accounts and practice-record sync across phones, tablets, and computers | ![Status](https://img.shields.io/badge/status-stable-success) | ![Maturity](https://img.shields.io/badge/maturity-100%25-brightgreen) | ![Tech](https://img.shields.io/badge/tech-Node.js-blue) |
-| [IELTS-WRITING-FEAT](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-WRITING-FEAT) | AI-native collaboration client with AI-powered writing scoring, reading coaching, self-evolution, and more | ![Status](https://img.shields.io/badge/status-in_development-orange) | ![Maturity](https://img.shields.io/badge/maturity-80%25-orange) | ![Tech](https://img.shields.io/badge/tech-AI_Agent-blue) |
+| [IELTS-EVO](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-EVO) | IELTS EVO desktop app with reading notes, AI writing feedback, dictation and in-app updates | ![Stable](https://img.shields.io/badge/status-Stable-success) | ![100%](https://img.shields.io/badge/maturity-100%25-brightgreen) | Tauri 2 · Vue · Rust |
 
 | Related Repository | Description | Status | Tech |
 |:--------:|------|------|----------|
 | [IELTS-&#8288;Project (IELTMPS)](https://github.com/k-undurkhaan-2/IELTS-Project) | Integrated solution for a standalone web server, covering a complete backend, routing, database, and security infrastructure | ![Status](https://img.shields.io/badge/status-in_development-orange) | ![Tech: Docker Compose, PostgreSQL](assets/images/ieltmps-tech.svg) |
 
-## Project Overview
+## IELTS Atlas web guide
 
 IELTS Atlas is a pure-frontend practice system focused on IELTS reading, with an optional local listening extension. The single entry point is `index.html`; the app runs on static HTML, CSS, JavaScript bundles, and local question-bank assets, with no backend service required.
 
@@ -239,6 +242,8 @@ developer/         Docs, tests, and build/release scripts
 Release packages should contain only the files users need at runtime — no source directories, dev docs, test tooling, or `node_modules/`.
 
 ## Build & Release
+
+Use the commands below to build a local archive. For public releases, follow the [IELTS Atlas release guide](https://github.com/sallowayma-git/IELTS-practice/blob/main/developer/doc/Web-Release.md) to verify the signed tag and draft before running **Publish IELTS Atlas**.
 
 Run these commands from a source checkout containing `developer/` and `scripts/`, with Node.js installed. The Bash packaging script also requires `zip` and `zipinfo`. For v0.6.4, use the v0.6.4 runtime source linked above: the version argument names the output archive and does not update the embedded application version.
 

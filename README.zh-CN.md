@@ -1,10 +1,13 @@
-# IELTS Atlas / IELTS Practice
+# IELTS Atlas / IELTS EVO
 
 [English](README.md) | **简体中文**
 
-[v0.6.4 更新说明](RELEASE_NOTE-0.6.4.md)
+| 产品 | 使用方式 | 下载与指南 |
+| --- | --- | --- |
+| **IELTS Atlas** · 网页版 | 在浏览器里练习阅读、组卷和复盘。解压后打开 `index.html`，也可自行部署。 | [下载 v0.6.4 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip) · [快速开始](#快速开始) |
+| **IELTS EVO** · 桌面版 | 在 Windows x64、Apple 芯片 Mac 或 Linux x64 上做阅读、改作文、练听写，支持应用内更新。 | [下载最新稳定版](https://github.com/sallowayma-git/IELTS-practice/releases/latest) · [功能演示](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-EVO#功能演示) |
 
-[下载 v0.6.4 运行 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip) · [Release 与验证报告](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4)
+两个产品独立发版。GitHub **Latest** 专供 IELTS EVO 使用。查看 IELTS Atlas 的 [v0.6.4 更新说明](RELEASE_NOTE-0.6.4.md)和[发行验证报告](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4)。
 
 [![Ask DeepWiki](https://img.shields.io/badge/Ask_DeepWiki-blue)](https://deepwiki.com/sallowayma-git/IELTS-practice)
 
@@ -24,15 +27,15 @@
 
 | 分支 | 说明 | 状态 | 完成度 | 技术特征 |
 |------|------|------|--------|----------|
-| [main](https://github.com/sallowayma-git/IELTS-practice/tree/main) | 静态网页版，纯前端运行，兼容几乎所有设备 | ![状态](https://img.shields.io/badge/状态-稳定-success) | ![完成度](https://img.shields.io/badge/完成度-95%25-brightgreen) | ![技术](https://img.shields.io/badge/技术-纯前端-blue) |
+| [main](https://github.com/sallowayma-git/IELTS-practice/tree/main) | IELTS Atlas 静态网页版，纯前端运行，兼容几乎所有设备 | ![状态](https://img.shields.io/badge/状态-稳定-success) | ![完成度](https://img.shields.io/badge/完成度-95%25-brightgreen) | ![技术](https://img.shields.io/badge/技术-纯前端-blue) |
 | [product/multi-device](https://github.com/sallowayma-git/IELTS-practice/tree/product/multi-device) | IELTS Multi-Device：自托管账号与练习记录同步，供手机、平板和电脑共同使用 | ![状态](https://img.shields.io/badge/状态-稳定-success) | ![完成度](https://img.shields.io/badge/完成度-100%25-brightgreen) | ![技术](https://img.shields.io/badge/技术-Node.js-blue) |
-| [IELTS-WRITING-FEAT](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-WRITING-FEAT) | AI native 协作客户端，融入写作评分、阅读教练、自进化等 AI 功能 | ![状态](https://img.shields.io/badge/状态-开发中-orange) | ![完成度](https://img.shields.io/badge/完成度-80%25-orange) | ![技术](https://img.shields.io/badge/技术-AI_Agent-blue) |
+| [IELTS-EVO](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-EVO) | IELTS EVO 桌面版，支持阅读批注、AI 写作评测、生词听写和应用内更新 | ![Stable](https://img.shields.io/badge/status-Stable-success) | ![100%](https://img.shields.io/badge/maturity-100%25-brightgreen) | Tauri 2 · Vue · Rust |
 
 | 关联仓库 | 说明 | 状态 | 技术特征 |
 |:--------:|------|------|----------|
 | [IELTS-&#8288;Project (IELTMPS)](https://github.com/k-undurkhaan-2/IELTS-Project) | 为独立web服务器开发的集成式解决方案，覆盖完整的后台、路由、数据库与安全基础设施 | ![状态](https://img.shields.io/badge/状态-开发中-orange) | ![技术：Docker Compose、PostgreSQL](assets/images/ieltmps-tech.svg) |
 
-## 项目概述
+## IELTS Atlas 网页版指南
 
 IELTS Atlas 是一个面向雅思阅读练习，并支持可选本地听力扩展的纯前端练习系统。当前主入口为 `index.html`，应用运行依赖静态 HTML、CSS、JavaScript bundle 和本地题库资源，不需要后端服务。
 
@@ -345,6 +348,8 @@ scripts/             构建脚本
 发布包只应包含用户运行所需文件。源码目录、开发文档、测试工具和 `node_modules/` 不应进入普通分发包。
 
 ## 构建与发布
+
+以下命令用于本地打包。公开发布请按 [IELTS Atlas 发布流程](https://github.com/sallowayma-git/IELTS-practice/blob/main/developer/doc/Web-Release.md) 验收签名标签和草稿，使用 **Publish IELTS Atlas** 发布。
 
 以下命令须在包含 `developer/`、`scripts/` 的源码检出中执行，并安装 Node.js；Bash 打包还需要 `zip` 和 `zipinfo`。构建 v0.6.4 时使用上方链接的 v0.6.4 运行源码：版本参数只决定输出压缩包名称，不会修改应用内嵌版本。
 
