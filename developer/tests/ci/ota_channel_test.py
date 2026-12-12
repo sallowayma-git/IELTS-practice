@@ -19,6 +19,7 @@ from contextlib import redirect_stdout
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ota_channel  # noqa: E402
 import ota_channel_publish as publisher  # noqa: E402
+import gitcode_mirror as gitcode  # noqa: E402
 from publish_release_assets_test import REPOSITORY, ReleaseCommands  # noqa: E402
 from stage_release_assets import release_layout  # noqa: E402
 
@@ -688,6 +689,37 @@ class ChannelIntegrationTest(unittest.TestCase):
                 self.assertEqual(self.commands.payloads[self.commands.tag, "latest.json"], old_alias)
                 self.assertFalse(any(event[0] in {"channel", "mirror", "latest"} for event in self.commands.events))
 
+    def test_gitcode_sync_verifies_dependencies_before_publishing_aliases(self):
+        updater = self.staged_updater("0.2.0")
+        latest = json.dumps(updater).encode()
+        manifest = ota_channel.compose_manifest(None, app_version="0.2.0", updater_manifest=updater,
+                                                publication_id="20", updater_bytes=latest)
+        pack = b"question pack"
+        manifest["content"] = [{"file": "content-reading.tar.gz", "size": len(pack), "sha256": publisher.digest(pack)}]
+        body = json.dumps(manifest).encode()
+        aliases = {"latest.json": latest, "ota.json.sig": self.signature(body).encode(), "ota.json": body}
+        for name, data in {**aliases, "content-reading.tar.gz": pack}.items():
+            self.commands.add_asset(self.commands.tag, name, data)
+        copies = {}
+        release = {"tag_name": self.commands.tag, "assets": []}
+        with patch.object(gitcode.GitCodeMirror, "request", return_value=release):
+            mirror = gitcode.GitCodeMirror("owner/repo", "test")
+        remote = publisher.ReleaseAssets(self.commands.tag)
+        with patch.object(mirror, "upload", side_effect=lambda name, path: copies.update({name: path.read_bytes()})), \
+                patch.object(gitcode, "urlopen", side_effect=lambda url, **kw: io.BytesIO(copies[url.rsplit("/", 1)[1]])):
+            gitcode.sync(remote, mirror)
+        self.assertEqual(list(copies)[-3:], list(aliases))
+        self.assertEqual(len(copies), 10)
+        self.assertEqual(copies["content-reading.tar.gz"], pack)
+        for name, data in aliases.items():
+            self.assertEqual(copies[name], data)
+        with patch.object(mirror, "upload"), patch.object(gitcode.time, "sleep"), \
+                patch.object(gitcode, "urlopen", side_effect=lambda *a, **kw: io.BytesIO(b"login page")), \
+                patch.object(mirror, "publish_alias") as publish:
+            with self.assertRaisesRegex(ValueError, "anonymous download"):
+                gitcode.sync(remote, mirror)
+            publish.assert_not_called()
+
     def test_historical_signed_manifest_mirrors_only_its_existing_payloads_after_destination_change(self):
         updater = self.historical_updater("0.2.0")
         ota_body = json.dumps(ota_channel.compose_manifest(None, app_version="0.2.0", updater_manifest=updater)).encode()
@@ -808,6 +840,63 @@ class WinningReadingPackTest(unittest.TestCase):
 
 
 class SourcesTest(unittest.TestCase):
+    def test_gitcode_only_replaces_changed_alias_and_keeps_token_on_api(self):
+        data = b"verified manifest"
+        release = {"tag_name": ota_channel.OTA_CHANNEL, "assets": [
+            {"type": "attach", "name": "ota.json", "id": 5, "digest": "sha256:old"},
+            {"type": "attach", "name": "pack.tar.gz", "id": 6, "digest": "sha256:old"},
+        ]}
+        calls = []
+
+        def respond(request, **kwargs):
+            if isinstance(request, str):
+                self.assertTrue(request.startswith("https://gitcode.com/org/project/releases/download/"))
+                return io.BytesIO(data)
+            calls.append(request.get_method())
+            if request.get_method() == "PUT":
+                self.assertFalse(request.has_header("Authorization"))
+                self.assertEqual(request.data.read(), data)
+                return io.BytesIO()
+            self.assertEqual(request.get_header("Authorization"), "Bearer test")
+            if request.get_method() == "DELETE":
+                self.assertTrue(request.full_url.endswith("/attach_files/5"))
+                return io.BytesIO()
+            result = release if "/tags/" in request.full_url else {"url": "https://storage.test/file", "headers": {}}
+            return io.BytesIO(json.dumps(result).encode())
+
+        with patch.object(gitcode, "urlopen", side_effect=respond):
+            mirror = gitcode.GitCodeMirror("org/project", "test")
+            mirror.publish_alias("ota.json", data)
+            mirror.assets["ota.json"]["digest"] = "sha256:" + publisher.digest(data)
+            mirror.publish_alias("ota.json", data)
+            with self.assertRaisesRegex(ValueError, "immutable"):
+                mirror.ensure("pack.tar.gz", publisher.Fingerprint(1, "0" * 64), None)
+        self.assertEqual(calls, ["GET", "DELETE", "GET", "PUT"])
+
+    def test_gitcode_sync_is_optional_after_both_publications(self):
+        for filename in ("release.yml", "ota-content.yml"):
+            workflow = (ROOT / ".github/workflows" / filename).read_text(encoding="utf-8")
+            before, after = workflow.split("- name: Sync verified GitHub OTA channel to GitCode")
+            self.assertIn("ota_channel_release.sh publish", before)
+            self.assertNotIn("OTA_GITCODE_TOKEN", before)
+            self.assertIn("if: vars.OTA_GITCODE_REPOSITORY != ''", after)
+            self.assertIn('gitcode_mirror.py sync || echo "::warning::', after)
+
+    def test_gitcode_coexists_with_other_mirrors_and_free_proxies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.json"
+            path.write_bytes((ROOT / "src-tauri/ota/sources.json").read_bytes())
+            ota_channel.add_mirror_source(path, "https://example.org/{file}")
+            for _ in range(2):
+                config = ota_channel.add_mirror_source(path, gitcode.template("org/project"), source_id="gitcode")
+            ids = [source["id"] for source in config["sources"]]
+            self.assertEqual(ids, ["github", "gitcode", "mirror", "ghproxy-net", "ghfast", "gh-proxy"])
+            self.assertEqual(config["sources"][1]["template"],
+                             "https://gitcode.com/org/project/releases/download/ielts-evo-ota-stable/{file}")
+            for invalid in ("org/..", "org/repo?token=x", "https://example.org", "org"):
+                with self.assertRaises(ValueError):
+                    gitcode.template(invalid)
+
     def test_mirror_is_inserted_after_github_once(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sources.json"
