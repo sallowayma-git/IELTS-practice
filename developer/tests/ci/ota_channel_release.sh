@@ -13,10 +13,11 @@ set -euo pipefail
 
 TAG="${OTA_TAG:-ielts-evo-ota-stable}"
 OUT="${OTA_OUT:-dist/ota}"
+[[ "$TAG" == ielts-evo-ota-stable ]] || { echo "Unexpected OTA channel" >&2; exit 1; }
 
 ensure() {
   if ! gh release view "$TAG" >/dev/null 2>&1; then
-    gh release create "$TAG" --prerelease --latest=false \
+    gh release create "$TAG" --target "${GITHUB_SHA:?}" --prerelease --latest=false \
       --title "IELTS EVO OTA channel (stable)" \
       --notes "Signed OTA channel: ota.json, content packs and the updater manifest. Managed by CI; do not edit by hand."
   fi

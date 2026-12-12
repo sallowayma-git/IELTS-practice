@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+from ota_channel import evo_version
+
 
 REQUIRED_TARGETS = {
     "windows-x86_64": ("nsis", "msi"),
@@ -71,10 +73,10 @@ def main() -> int:
     path = Path(args.manifest)
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+        errors = validate_manifest(document, evo_version(args.tag))
+    except (OSError, ValueError) as error:
         print(f"invalid updater manifest: {error}")
         return 1
-    errors = validate_manifest(document, args.tag)
     if errors:
         print(json.dumps({"status": "failed", "errors": errors}, indent=2))
         return 1

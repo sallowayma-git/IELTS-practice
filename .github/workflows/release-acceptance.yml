@@ -1,10 +1,8 @@
 name: Native release acceptance
 
-# Evidence collection for #172. This branch never publishes a release.
+# Exercise all three installers with disposable updater keys and read-only permissions.
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/issue-172-release-acceptance]
 
 permissions:
   contents: read
@@ -46,6 +44,8 @@ jobs:
           name: native-acceptance-required-sidecar-smoke
           path: target/agent-runtime-sidecar/smoke-report.json
           if-no-files-found: error
+      - name: Fetch locked test dependencies before offline static checks
+        run: cargo fetch --locked --target x86_64-pc-windows-msvc
       - name: Required static suite
         run: python developer/tests/ci/run_static_suite.py
       - name: Prepare native practice host
@@ -117,7 +117,7 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libarchive-tools rpm libfuse2 squashfs-tools dbus-x11 gnome-keyring
       - name: Install frontend and pinned release tooling
         run: |
           npm --prefix apps/writing-vue ci --no-fund --no-audit
@@ -139,17 +139,35 @@ jobs:
         with:
           cache-on-failure: true
       - name: Rust workspace acceptance
-        run: cargo test --workspace --locked
-      - name: Build native desktop bundles
-        run: tauri build --ci --target ${{ matrix.target }}
-      - name: Verify native installable bundles
-        run: python developer/tests/ci/verify_tauri_bundle.py --platform ${{ matrix.platform }} --report developer/tests/e2e/reports/native-acceptance/bundles.json
-      - name: Verify Windows and macOS packaged host and sidecar
         if: matrix.platform != 'linux'
-        run: python developer/tests/ci/verify_packaged_sidecar.py --platform ${{ matrix.platform }} --report developer/tests/e2e/reports/native-acceptance/packaged-sidecar.json
-      - name: Verify Linux Debian package host and sidecar
+        run: cargo test --workspace --locked
+      - name: Rust workspace acceptance with a disposable Linux keyring
         if: matrix.platform == 'linux'
-        run: python developer/tests/ci/native_acceptance_evidence.py deb
+        run: |
+          dbus-run-session -- bash -euc '
+            printf "%s" "test-session" | gnome-keyring-daemon --unlock --components=secrets
+            cargo test --workspace --locked
+          '
+      - name: Build native desktop bundles with a disposable updater key
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="$(mktemp -d)/test.key"
+          tauri signer generate --ci --write-keys "$key" >/dev/null
+          export TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")"
+          export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=''
+          export TAURI_UPDATER_PUBKEY="$(cat "$key.pub")"
+          config=developer/tests/e2e/reports/native-acceptance/config.json
+          python developer/tests/ci/prepare_tauri_release.py --community --require-signing-key --platform ${{ matrix.platform }} --output "$config"
+          tauri build --ci --target ${{ matrix.target }} --config "$config"
+          if [[ "$RUNNER_OS" == Linux ]]; then bash developer/tests/ci/finalize_appimage.sh; fi
+      - name: Package and verify the first-launch DMG
+        if: matrix.platform == 'macos'
+        run: bash developer/tests/ci/package_macos_dmg.sh
+      - name: Verify native installable bundles
+        run: python developer/tests/ci/verify_tauri_bundle.py --platform ${{ matrix.platform }} --require-updater --require-signatures --report developer/tests/e2e/reports/native-acceptance/bundles.json
+      - name: Verify packaged host and sidecar
+        run: python developer/tests/ci/verify_packaged_sidecar.py --platform ${{ matrix.platform }} --report developer/tests/e2e/reports/native-acceptance/packaged-sidecar.json
       - name: Upload native acceptance evidence
         if: always()
         uses: actions/upload-artifact@v4

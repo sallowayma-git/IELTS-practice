@@ -1,20 +1,30 @@
 # Phase 10 Tauri Release Runbook
 
+See the [EVO first-release audit](evo-first-release-audit.md) for the remaining acceptance checks.
+
 The shipping product is the Tauri 2 application. Electron, Fastify, and the root
 `file://` host are not release inputs.
 
 ## Required repository secrets
 
-- `TAURI_SIGNING_PRIVATE_KEY`: Tauri updater signing private key or key path.
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: password for the private key.
-- `TAURI_UPDATER_PUBKEY`: the matching encoded public key embedded in release builds.
-- `WINDOWS_CERTIFICATE`: base64 PKCS#12 Authenticode certificate.
-- `WINDOWS_CERTIFICATE_PASSWORD`: PKCS#12 password.
-- `WINDOWS_CERTIFICATE_THUMBPRINT`: 40-character SHA-1 certificate thumbprint.
-- `APPLE_CERTIFICATE`: base64 Developer ID Application PKCS#12 certificate.
-- `APPLE_CERTIFICATE_PASSWORD`: PKCS#12 password.
-- `APPLE_SIGNING_IDENTITY`: Developer ID Application identity.
-- `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`: notarization credentials.
+- `TAURI_SIGNING_PRIVATE_KEY` contains the encrypted Tauri updater signing key.
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` unlocks the private key.
+- `TAURI_UPDATER_PUBKEY` supplies the matching encoded public key embedded in release builds.
+
+These are the three repository Actions secrets for the community release.
+Use the encrypted key contents in CI, never a path on the maintainer's computer.
+Keep the password and a recoverable encrypted backup outside the repository.
+Keep the same key pair for subsequent releases. A different public key cannot
+authenticate updates to installed copies. Limit push access and protect release
+tags and workflow changes before sharing the repository with other publishers.
+
+Windows ships without Authenticode. macOS arm64 uses the Tauri
+[ad-hoc identity](https://v2.tauri.app/distribute/sign/macos/#ad-hoc-signing)
+without Apple notarization. Both still require signed OTA payloads and policy.
+The release jobs select this mode explicitly with `--community`. They do not
+consume Windows or Apple certificates. Adding certificate secrets alone will
+not switch modes. A future signed distribution must sign sidecars before
+hashing, restore native signature checks and notarize the final macOS image.
 
 Repository variables
 
@@ -22,8 +32,6 @@ Repository variables
   `latest.json`. When unset, releases use
   `https://github.com/sallowayma-git/IELTS-practice/releases/download/ielts-evo-ota-stable/latest.json`.
   Local release preparation also accepts `TAURI_UPDATE_ENDPOINT` or `--endpoint`.
-- `WINDOWS_TIMESTAMP_URL`: HTTPS Authenticode timestamp service. This variable is
-  required for Windows releases.
 
 The private key must never be committed. A release fails before build if the private
 key or updater public key is missing. Development builds remain explicitly
@@ -48,10 +56,10 @@ the supported host automatically; it does not default every platform to Windows.
 Cross-platform freezing is rejected, including running an x64 Python interpreter
 for the macOS ARM64 target.
 
-| Native host | Python architecture | Sidecar and Rust target | Production sidecar option |
+| Native host | Python architecture | Sidecar and Rust target | Community sidecar option |
 | --- | --- | --- | --- |
-| Windows x64 | x64 | `x86_64-pc-windows-msvc` | `--sign` |
-| macOS Apple Silicon | arm64 | `aarch64-apple-darwin` | `--sign` |
+| Windows x64 | x64 | `x86_64-pc-windows-msvc` | none |
+| macOS Apple Silicon | arm64 | `aarch64-apple-darwin` | none |
 | Linux x64 (release runner: Ubuntu 22.04) | x64 | `x86_64-unknown-linux-gnu` | none |
 
 The builder freezes and smokes the native executable before publishing
@@ -84,14 +92,17 @@ Those local gates currently require Windows; native macOS/Linux packaging uses
 the platform jobs below.
 
 Each consuming CI/release job prepares its own sidecar: `tauri-ci.yml` static and
-workspace jobs (plus an unsigned macOS 14 and Ubuntu 22.04 freeze-and-smoke
+workspace jobs (plus an ad-hoc macOS 15 and Ubuntu 22.04 freeze-and-smoke
 matrix that the PR `CI result` requires), `release.yml` shipping and workspace jobs, and each native release
 matrix job. Job `needs` dependencies do not transfer files. A transferred artifact
 would still need the matching platform/architecture, executable, and manifest.
-Production Windows/macOS jobs import their certificates first and pass `--sign`:
-the builder signs and verifies the staged bytes before hashing and smoking them.
-Linux produces its native executable and manifest without that option. Existing
-host signing, notarization, bundle, and updater verification remain required.
+The community jobs freeze the sidecar once per target and verify its hash
+from each packaged host. PyInstaller signs its macOS executable ad hoc.
+Tauri copies it into Contents/MacOS without rewriting those bytes. Linux needs
+the DBus development package at build time and a Secret Service provider for
+persistent API credentials. Its default data location is
+`$XDG_DATA_HOME/ielts-evo` or `~/.local/share/ielts-evo`.
+On macOS, use a writable Applications folder for in-place updates.
 
 The release sibling [#172 acceptance](https://github.com/sallowayma-git/IELTS-practice/issues/172)
 links the [three-platform native run](https://github.com/sallowayma-git/IELTS-practice/actions/runs/34624179018)
@@ -103,26 +114,23 @@ reproduction or production release readiness.
 
 ## Release
 
-Before creating a version tag, run the complete release gates on the candidate
-branch:
+Release IELTS EVO from `IELTS-EVO` without changing `main` or the static
+IELTS Atlas site. Atlas retains its `vX.Y.Z` tags and versioned downloads.
+The second phase will update Atlas publication tooling on the default branch.
+Keep Latest reserved for EVO when publishing any later Atlas versions.
 
-```powershell
-gh workflow run release.yml --ref <candidate-branch>
-```
+Merge the desktop candidate into `IELTS-EVO`. Normal branch CI remains enabled.
+Skip the optional three-platform rehearsal for this launch. A push of the
+`evo-vX.Y.Z` tag runs the shipping gates and Rust tests before packaging.
+It creates `IELTS EVO vX.Y.Z` and reserves Latest for the signed desktop
+channel. The bare version in Tauri, the lockfiles and the OTA policy is `X.Y.Z`.
 
-A manual run executes the same `shipping-gate` and `rust-test` jobs as a tag
-release. Both jobs prepare a fresh Windows sidecar in their own workspace before
-Tauri compilation. The shipping job runs the static suite, shared visual assertion
-tests, all 17 visual scripts, and the packaged native practice flow; the workspace
-job then runs the complete Rust test suite. Reports, screenshots, native driver
-diagnostics, the tested host, and its matching sidecar are uploaded as evidence.
-
-Manual runs have read-only repository permissions and skip the complete signing,
-release attachment, and publication jobs, including when dispatched on a tag.
-Only a `v*` tag push can enter those jobs. Passing a manual run establishes the
-shipping and workspace gates; production signatures, notarization, signed bundle
-and updater verification, and installed update/restart acceptance still require
-their actual release evidence.
+The first desktop release creates the signed OTA channel directly. Standalone
+content dispatch and the dedicated Latest repair entry point are deferred to
+phase two. [Manual dispatch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
+requires the workflow path on the default branch. Once that entry point is
+installed, choose `IELTS-EVO` for content publication. Until then, recover an
+interrupted EVO publication by rerunning the original tagged workflow.
 
 1. Set the same semantic version in `src-tauri/tauri.conf.json` and
    `src-tauri/Cargo.toml`. From the repository root, replace `X.Y.Z` with that
@@ -151,18 +159,49 @@ their actual release evidence.
    python developer/tests/e2e/suite_practice_flow.py
    ```
 
-3. Push an annotated `vX.Y.Z` tag. The tag must match all three shipping versions.
+3. Check the exact candidate and both remote tag names. For the first EVO release
+   the proposed version is `0.1.0`. Atlas tags do not reserve desktop versions.
+
+   ```powershell
+   git fetch origin IELTS-EVO
+   git status --short
+   git rev-parse HEAD origin/IELTS-EVO
+   python developer/tests/ci/prepare_tauri_release.py --check-version --tag evo-v0.1.0
+   git ls-remote --tags origin refs/tags/evo-v0.1.0 refs/tags/ota-evo-v0.1.0
+   gh secret list
+   ```
+
+   Expect a reviewed clean tree, identical commits, matching versions including
+   both lockfiles, unused tag names, and the three OTA secret names. Only after
+   approval, create and push the single annotated tag from that commit.
+
+   ```powershell
+   git tag -a evo-v0.1.0 origin/IELTS-EVO -m "IELTS EVO 0.1.0"
+   git push origin refs/tags/evo-v0.1.0
+   ```
+
+   The production preflight rejects tags outside the history of `IELTS-EVO`.
 4. The release workflow builds Windows, macOS arm64, and Linux bundles. Each job
    first freezes its matching native sidecar and manifest, then verifies an
    installable package and every updater artifact's matching `.sig`
    before it can complete. With `createUpdaterArtifacts: true`, Tauri 2 signs the
-   Windows `.exe`/`.msi` and Linux `.AppImage`/`.deb`/`.rpm` files directly;
+   Windows `.exe`/`.msi` and Linux `.AppImage`/`.deb`/`.rpm` files directly.
    macOS uses `.app.tar.gz`. Windows/Linux v1-compatible wrappers are not release
    inputs. The pinned [Tauri CLI signing implementation](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.11.4/crates/tauri-cli/src/bundle.rs)
    defines these artifacts.
-5. Windows additionally passes `signtool verify`; macOS passes strict `codesign`
-   verification and Gatekeeper `spctl` assessment after notarization.
-6. After verifying the updater signatures, CI stages the `vX.Y.Z` desktop
+5. Verify both extracted Windows installers, the macOS app and all three
+   Linux formats. If [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy/blob/master/src/core/appdir.cpp)
+   rewrites the sidecar RPATH, CI restores the original executable in the
+   AppImage and signs the rebuilt image before verification. The host checks
+   its sidecar identity. The gate compares the
+   configured resources with the source bytes and smokes each sidecar. The macOS
+   job also verifies the OTA archive and mounts the rebuilt DMG read-only. It
+   checks the Applications link, executable helper, guide, strict code signature
+   and host identity. The helper compares the installed executable with the DMG
+   and asks macOS to open it. If blocked, use the
+   [Apple first-launch instructions](https://support.apple.com/zh-cn/102445)
+   only for a trusted download.
+6. After verifying the updater signatures, CI stages the `evo-vX.Y.Z` desktop
    release with three files and links each one directly from the release body.
 
    | Platform | Download |
@@ -175,7 +214,7 @@ their actual release evidence.
    lists common unsupported combinations, and shows how to run the AppImage.
    When the tag has update notes, the body includes them under 本版更新.
    GitHub also generates source archives for the tag.
-7. The `ota-vX.Y.Z` prerelease holds the Windows MSI, macOS updater archive,
+7. The `ota-evo-vX.Y.Z` prerelease holds the Windows MSI, macOS updater archive,
    Linux DEB and RPM, updater signatures, and a versioned copy of `latest.json`.
    The manifest points to the desktop release for the NSIS and AppImage files,
    and to the prerelease for the other four update payloads. An optional mirror
@@ -183,10 +222,20 @@ their actual release evidence.
 8. CI verifies both draft inventories and finishes mirroring before attaching
    `latest.json` to the prerelease. If publication stops after that upload,
    rerunning the workflow verifies and reuses the staged assets. Once the two
-   releases are downloadable, CI updates `ielts-evo-ota-stable` and marks `vX.Y.Z` the
-   latest desktop release. The signed reinstall link points to `vX.Y.Z` as
+   releases are downloadable, CI updates `ielts-evo-ota-stable` and marks `evo-vX.Y.Z` the
+   latest desktop release. The signed reinstall link points to `evo-vX.Y.Z` as
    soon as the channel is published, even if the latest marker still needs
    to be promoted. Existing historical releases keep their downloads.
+
+## Post-publication acceptance
+
+Check the three desktop links and the six updater signatures. Fetch
+`ota.json` and `ota.json.sig` from the EVO channel through GitHub, ghfast and
+gh-proxy. Verify the signature and the SHA-256 binding of `latest.json`.
+The first installed build should report the current version. Test a content
+update in-session, then a higher signed version with an install, restart and
+data check. A raised `minOtaVersion` must present the signed reinstall link.
+Use an isolated test channel for artificial versions or forced-reinstall tests.
 
 ## Install and restart
 

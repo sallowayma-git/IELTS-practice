@@ -1,4 +1,4 @@
-# Branch/PR gates only. Desktop packaging lives in release.yml and runs on v* tags.
+# Branch/PR gates only. Desktop packaging lives in release.yml and runs on evo-v* tags.
 
 name: tauri-ci
 

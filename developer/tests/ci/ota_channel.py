@@ -32,7 +32,7 @@ import time
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -40,7 +40,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 SCHEMA_VERSION = 1
 OTA_CHANNEL = "ielts-evo-ota-stable"
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-SEMVER = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
+SEMVER = re.compile(
+    r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+    r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+)
+MAX_MANIFEST_BYTES = 256 * 1024
+MAX_PACK_BYTES = 256 * 1024 * 1024
 MARKER_FILE = "ota-pack.json"
 KNOWN_SLOTS = {"reading", "writing-topics"}
 POLICY_PATH = ROOT / "src-tauri/ota/release-policy.json"
@@ -61,13 +67,32 @@ def semver_key(value: str) -> tuple:
 
 def require_semver(value: str, name: str) -> str:
     value = value.strip().removeprefix("v")
-    if not SEMVER.match(value):
+    parts = SEMVER.fullmatch(value)
+    if (not parts or any(int(n) >= 2**64 for n in parts.groups()[:3])
+            or any(part.isdigit() and len(part) > 1 and part.startswith("0")
+                   for part in (parts[4] or "").split("."))):
         raise ValueError(f"{name} must be semver, got {value!r}")
     return value
 
 
+EVO_TAG_PREFIX = "evo-v"
+
+
+def evo_tag(version: str) -> str:
+    return EVO_TAG_PREFIX + require_semver(version, "EVO version")
+
+
+def evo_version(tag: str) -> str:
+    version = require_semver(tag.removeprefix(EVO_TAG_PREFIX), "release tag")
+    if tag != evo_tag(version) or "-" in version or "+" in version:
+        raise ValueError("stable release tag must be evo-vX.Y.Z")
+    return version
+
+
 def require_https(url: str, name: str) -> str:
-    if not url.startswith("https://") or "@" in url.split("/")[2] or any(c.isspace() for c in url):
+    parsed = urlsplit(url)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
+            or parsed.port == 0 or "\\" in url or any(c.isspace() for c in url)):
         raise ValueError(f"{name} must be an https URL without credentials")
     return url
 
@@ -151,6 +176,8 @@ def build_pack(
     if min_app_version:
         marker["minAppVersion"] = require_semver(min_app_version, "minAppVersion")
     data = deterministic_tar_gz(source, marker)
+    if len(data) > MAX_PACK_BYTES:
+        raise ValueError("pack exceeds client size limit")
     out.mkdir(parents=True, exist_ok=True)
     sha256 = hashlib.sha256(data).hexdigest()
     file_name = f"content-{pack_id}-{version}-{sha256}.tar.gz"
@@ -199,6 +226,8 @@ def compose_manifest(
 ) -> dict:
     """Merge into the previous manifest: packs replace same-id packs, an app
     release replaces the app section. Nothing ever moves backwards."""
+    if updater_bytes and len(updater_bytes) > MAX_MANIFEST_BYTES:
+        raise ValueError("latest.json exceeds client size limit")
     previous = previous or {}
     if previous and previous.get("channel") != OTA_CHANNEL:
         raise ValueError("cannot compose from a different OTA channel")
@@ -228,7 +257,7 @@ def compose_manifest(
                 app[key] = floor
         if notes and notes.strip():
             app["notes"] = notes.strip()[:4000]
-        tag = quote(f"v{version}", safe="")
+        tag = quote(evo_tag(version), safe="")
         repository = require_repository(repository)
         pages = [
             {
@@ -441,7 +470,10 @@ def main() -> int:
                 previous_updater_bytes=previous_updater_bytes,
             )
             args.out.parent.mkdir(parents=True, exist_ok=True)
-            args.out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            data = (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+            if len(data) > MAX_MANIFEST_BYTES:
+                raise ValueError("ota.json exceeds client size limit")
+            args.out.write_bytes(data)
             print(args.out)
         elif args.command == "previous-file":
             print(previous_pack_file(args.manifest, args.id))

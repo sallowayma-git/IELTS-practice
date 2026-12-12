@@ -2,6 +2,11 @@
 
 IELTS EVO 是基于 **Tauri 2 + Rust + Vue + SQLite** 的本地优先 IELTS 学习桌面应用。当前 shipping 产品入口是 `apps/writing-vue`，由 `src-tauri` 承载，业务数据由 `crates/ielts-db` 持久化。
 
+## 下载与使用
+
+- **IELTS EVO 桌面版** 支持 Windows x64、Apple 芯片 Mac 和 Linux x64。在[发行列表](https://github.com/sallowayma-git/IELTS-practice/releases?q=evo-v)中选择标题为 `IELTS EVO vX.Y.Z` 的正式版。首次发布后，仓库 Latest 专用于桌面版。
+- **IELTS Atlas 网页版** 可在浏览器中使用。[访问网页版和离线 ZIP 下载入口](https://github.com/sallowayma-git/IELTS-practice/tree/main)。
+
 ## 开发前置
 
 clean clone 和 GitHub source ZIP 都需要先冻结 Python agent runtime sidecar，再编译 Tauri。源码不包含可直接使用的 sidecar 可执行文件；已有的 Windows `.sha256` 文件也不能代替本机构建。
@@ -32,12 +37,12 @@ sudo apt-get install -y build-essential curl wget file pkg-config libssl-dev lib
 clone 当前开发分支：
 
 ```bash
-git clone --branch IELTS-WRITING-FEAT --single-branch https://github.com/sallowayma-git/IELTS-practice.git
+git clone --branch IELTS-EVO --single-branch https://github.com/sallowayma-git/IELTS-practice.git
 cd IELTS-practice
 git rev-parse HEAD
 ```
 
-也可以下载 [IELTS-WRITING-FEAT source ZIP](https://github.com/sallowayma-git/IELTS-practice/archive/refs/heads/IELTS-WRITING-FEAT.zip)，解压后进入含有 `Cargo.toml`、`package.json`、`agent-runtime-python/` 的目录。复现指定版本时，clone 后执行 `git checkout <完整提交 SHA>`；ZIP 使用 `https://github.com/sallowayma-git/IELTS-practice/archive/<完整提交 SHA>.zip`，记录该 SHA 和下载文件的 SHA-256。ZIP 无需执行 `git init`。
+也可以下载 [IELTS-EVO source ZIP](https://github.com/sallowayma-git/IELTS-practice/archive/refs/heads/IELTS-EVO.zip)，解压后进入含有 `Cargo.toml`、`package.json`、`agent-runtime-python/` 的目录。复现指定版本时，clone 后执行 `git checkout <完整提交 SHA>`；ZIP 使用 `https://github.com/sallowayma-git/IELTS-practice/archive/<完整提交 SHA>.zip`，记录该 SHA 和下载文件的 SHA-256。ZIP 无需执行 `git init`。
 
 以下命令全部在源码根目录执行。两个来源使用相同的依赖、冻结和构建步骤；不要复制其他工作区的 `target/`、`dist/` 或 sidecar。
 

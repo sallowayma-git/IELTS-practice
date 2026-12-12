@@ -330,17 +330,14 @@ impl AppVault {
 }
 
 fn default_app_data_dir() -> PathBuf {
+    #[cfg(windows)]
     if let Some(base) = std::env::var_os("APPDATA") {
         return PathBuf::from(base).join("IELTS EVO");
     }
-    if let Some(base) = std::env::var_os("XDG_DATA_HOME") {
-        return PathBuf::from(base).join("ielts-evo");
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        return PathBuf::from(home)
-            .join("Library")
-            .join("Application Support")
-            .join("IELTS EVO");
-    }
-    std::env::temp_dir().join("ielts-evo")
+    let name = if cfg!(target_os = "linux") {
+        "ielts-evo"
+    } else {
+        "IELTS EVO"
+    };
+    dirs::data_dir().unwrap_or_else(std::env::temp_dir).join(name)
 }

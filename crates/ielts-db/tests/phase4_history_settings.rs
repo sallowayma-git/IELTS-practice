@@ -326,10 +326,11 @@ fn secret_vault_and_sqlite_refs_only() {
     let conn = open_v2(dir.path().join("v2.db"));
     let vault = SecretVault::open(dir.path().join("secrets.vault")).unwrap();
 
+    let name = format!("test.{}", uuid::Uuid::new_v4());
     let ref_id = vault
-        .set_secret("writing.openai.api_key", "sk-test-1234567890")
+        .set_secret(&name, "sk-test-1234567890")
         .unwrap();
-    put_secret_ref(&conn, "writing.openai.api_key", &ref_id).unwrap();
+    put_secret_ref(&conn, &name, &ref_id).unwrap();
 
     let refs = list_secret_refs(&conn).unwrap();
     assert_eq!(refs.len(), 1);
@@ -344,7 +345,7 @@ fn secret_vault_and_sqlite_refs_only() {
     let metadata = std::fs::read_to_string(vault.path()).unwrap();
     assert!(!metadata.contains("sk-test-1234567890"));
     assert!(!metadata.contains("c2stdGVzdC0xMjM0NTY3ODkw"));
-    assert!(vault.delete_secret("writing.openai.api_key").unwrap());
+    assert!(vault.delete_secret(&name).unwrap());
 }
 
 #[test]

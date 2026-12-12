@@ -5,3 +5,5 @@
 # Exact bytes are checked against the generated weekly pack and facts.
 /crates/ielts-db/tests/fixtures/weekly_pack_snapshot.json text eol=lf
 /crates/ielts-db/tests/fixtures/weekly_facts_snapshot.txt text eol=lf
+/assets/release/macos/*.command text eol=lf
+/developer/tests/ci/*.sh text eol=lf

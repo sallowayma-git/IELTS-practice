@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the host identity and smoke the sidecar from final signed bundles."""
+"""Verify the host identity and smoke the sidecar from final bundles."""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +19,7 @@ from verify_reading_resources import verify_reading_resources
 
 ROOT = Path(__file__).resolve().parents[3]
 SMOKE = ROOT / "developer/tests/ci/smoke_agent_runtime_sidecar.py"
-TARGETS = {"windows": "x86_64-pc-windows-msvc", "macos": "aarch64-apple-darwin"}
+TARGETS = {"windows": "x86_64-pc-windows-msvc", "macos": "aarch64-apple-darwin", "linux": "x86_64-unknown-linux-gnu"}
 
 
 def exactly_one(paths: list[Path], description: str) -> Path:
@@ -33,14 +33,15 @@ def discover_artifacts(target_root: Path, platform: str) -> list[tuple[str, Path
     if platform == "macos":
         apps = sorted(path for bundle in bundle_roots for path in bundle.glob("macos/*.app") if path.is_dir())
         return [("app", exactly_one(apps, "macOS application bundle"))]
-    if platform != "windows":
+    formats = {
+        "windows": (("msi", "msi/*.msi"), ("nsis", "nsis/*.exe")),
+        "linux": (("appimage", "appimage/*.AppImage"), ("deb", "deb/*.deb"), ("rpm", "rpm/*.rpm")),
+    }
+    if platform not in formats:
         raise ValueError(f"unsupported packaged sidecar platform: {platform}")
     return [
         (kind, exactly_one(sorted(path for bundle in bundle_roots for path in bundle.glob(pattern) if path.is_file()), kind))
-        for kind, pattern in (
-            ("msi", "msi/*.msi"),
-            ("nsis", "nsis/*.exe"),
-        )
+        for kind, pattern in formats[platform]
     ]
 
 
@@ -97,6 +98,34 @@ def extract_windows(artifact: Path, kind: str, destination: Path) -> None:
     run_checked([seven_zip, "x", "-y", f"-o{destination}", str(artifact)], 180)
 
 
+def extract_linux(artifact: Path, kind: str, destination: Path) -> Path:
+    if kind == "appimage":
+        subprocess.run([str(artifact.resolve()), "--appimage-extract"], cwd=destination,
+                       check=True, timeout=180, stdout=subprocess.DEVNULL)
+        return destination / "squashfs-root"
+    if kind == "deb":
+        run_checked(["dpkg-deb", "--extract", str(artifact), str(destination)], 180)
+    else:
+        run_checked(["bsdtar", "-xf", str(artifact), "-C", str(destination)], 180)
+    return destination
+
+
+def verify_resources(directory: Path) -> int:
+    config = json.loads((ROOT / "src-tauri/tauri.conf.json").read_bytes())
+    count = 0
+    for source, target in config["bundle"]["resources"].items():
+        source = ROOT / "src-tauri" / source
+        paths = source.rglob("*") if source.is_dir() else [source]
+        for path in paths:
+            if path.is_dir() or path.name == ".gitkeep":
+                continue
+            packaged = directory / target / path.relative_to(source)
+            if sha256(path) != sha256(packaged):
+                raise ValueError(f"packaged resource differs from source: {packaged}")
+            count += 1
+    return count
+
+
 def find_pair(directory: Path, platform: str) -> tuple[Path, Path]:
     suffix = ".exe" if platform == "windows" else ""
     hosts = sorted(path for path in directory.rglob(f"ielts-evo-tauri{suffix}") if path.is_file())
@@ -119,8 +148,14 @@ def verify_pair(directory: Path, platform: str, smoke_report: Path) -> dict[str,
     try:
         run_checked([str(host), "--verify-sidecar"], 30)
         result["identityStatus"] = "passed"
-        resources = host.parent if platform == "windows" else host.parent.parent / "Resources"
+        resources = host.parent
+        if platform == "macos":
+            resources = host.parent.parent / "Resources"
+        if platform == "linux":
+            manifest = exactly_one(list(directory.glob("usr/lib/*/reading/manifest.json")), "Linux reading manifest")
+            resources = manifest.parent.parent
         result["readingResources"] = verify_reading_resources(resources / "reading")
+        result["verifiedResources"] = verify_resources(resources)
         run_checked([
             sys.executable, str(SMOKE), "--target", TARGETS[platform],
             "--binary", str(sidecar), "--build-id", digest, "--report", str(smoke_report),
@@ -140,7 +175,10 @@ def verify_artifact(kind: str, artifact: Path, platform: str, smoke_report: Path
         result["artifactSha256"] = sha256(artifact)
         with tempfile.TemporaryDirectory(prefix="ielts-packaged-sidecar-") as temporary:
             directory = Path(temporary)
-            extract_windows(artifact, kind, directory)
+            if platform == "linux":
+                directory = extract_linux(artifact, kind, directory)
+            else:
+                extract_windows(artifact, kind, directory)
             result.update(verify_pair(directory, platform, smoke_report))
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         result.update(status="failed", error=str(error))

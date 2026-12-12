@@ -50,6 +50,7 @@ class PackagedSidecarTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.report = self.root / "report.json"
+        self.enterContext(patch.object(gate, "verify_resources", return_value=1))
 
     def installers(self, root: Path | None = None) -> tuple[Path, Path]:
         bundle = (root or self.root) / "release/bundle"
@@ -59,6 +60,24 @@ class PackagedSidecarTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(path.suffix.encode("ascii"))
         return msi, nsis
+
+    def test_linux_requires_three_formats_and_checks_the_extracted_host(self) -> None:
+        for kind, ext in (("deb", "deb"), ("rpm", "rpm"), ("appimage", "AppImage")):
+            directory = self.root / "release/bundle" / kind
+            directory.mkdir(parents=True)
+            (directory / f"test.{ext}").write_bytes(b"test")
+
+        def unpack(artifact, kind, destination):
+            write_pair(destination / "usr/bin", "linux")
+            write_reading_pack(destination / "usr/lib/IELTS EVO/reading")
+            return destination
+
+        with patch.object(gate, "extract_linux", side_effect=unpack), patch.object(gate.subprocess, "Popen", side_effect=fake_process):
+            report = gate.verify(self.root, "linux", self.report)
+        self.assertEqual(report["status"], "passed", report)
+        self.assertEqual([a["kind"] for a in report["artifacts"]], ["appimage", "deb", "rpm"])
+        (self.root / "release/bundle/rpm/test.rpm").unlink()
+        self.assertEqual(gate.verify(self.root, "linux", self.report)["status"], "failed")
 
     def test_requires_both_windows_installers(self) -> None:
         msi, nsis = self.installers()

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -12,7 +13,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from ota_channel import SAFE_NAME
+from ota_channel import SAFE_NAME, evo_tag, evo_version
 from release_mirror import Fingerprint, Mirror, verify_file_signature
 from stage_release_assets import PUBLIC_NOTES, ReleaseLayout, release_layout, validate_release_manifest
 
@@ -109,8 +110,9 @@ def check_draft(release: dict | None, tag: str, prerelease: bool, files: dict[st
 def stage_draft(remote: GitHubReleases, release: dict | None, tag: str, prerelease: bool,
                 files: dict[str, Path], notes: Path) -> dict[str, dict]:
     if release is None:
-        title = f"IELTS EVO updater {tag.removeprefix('ota-')}" if prerelease else f"IELTS EVO {tag}"
-        identity = ["--prerelease"] if prerelease else ["--verify-tag"]
+        version = evo_version(tag.removeprefix("ota-"))
+        title = f"IELTS EVO updater v{version}" if prerelease else f"IELTS EVO v{version}"
+        identity = ["--prerelease", "--target", os.environ["GITHUB_SHA"]] if prerelease else ["--verify-tag"]
         remote.gh("create", tag, "--draft", "--latest=false", "--title", title, "--notes-file", str(notes), *identity)
         assets = {}
     else:
@@ -135,8 +137,9 @@ def stage_draft(remote: GitHubReleases, release: dict | None, tag: str, prerelea
 
 def updater_payloads(body: bytes, repository: str, version: str, *, historical: bool = False) -> dict[str, tuple[str, str]]:
     document = json.loads(body)
+    layout = release_layout(repository, evo_tag(version))
     if not historical:
-        errors = validate_release_manifest(document, release_layout(repository, f"v{version}"))
+        errors = validate_release_manifest(document, layout)
         if errors:
             raise ValueError("; ".join(errors))
     platforms = document.get("platforms") if isinstance(document, dict) else None
@@ -156,9 +159,9 @@ def updater_payloads(body: bytes, repository: str, version: str, *, historical: 
         parts = url.path.removeprefix(prefix).split("/")
         if (url.scheme != "https" or url.netloc != "github.com" or not url.path.startswith(prefix)
                 or url.query or url.fragment or len(parts) != 2
-                or unquote(parts[0]) not in (f"v{version}", f"ota-v{version}")
+                or unquote(parts[0]) not in (layout.tag, layout.machine_tag)
                 or not SAFE_NAME.fullmatch(parts[1])):
-            raise ValueError(f"updater URL does not identify an asset of {repository} v{version}: {address}")
+            raise ValueError(f"updater URL does not identify an asset of {repository} {layout.tag}: {address}")
         tag, name = unquote(parts[0]), parts[1]
         source = (tag, signature.strip())
         if payloads.setdefault(name, source) != source:

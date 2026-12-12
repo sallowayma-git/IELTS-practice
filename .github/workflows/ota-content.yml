@@ -32,6 +32,7 @@ env:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/IELTS-EVO'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -78,7 +79,7 @@ jobs:
             echo "Publish the first IELTS EVO desktop release before publishing standalone content updates." >&2
             exit 1
           fi
-          git fetch --depth=1 --filter=blob:none origin "refs/tags/v$released_version"
+          git fetch --depth=1 --filter=blob:none origin "refs/tags/evo-v$released_version"
           bundled_time="$(git log -1 --format=%ct FETCH_HEAD)"
           version="$(python developer/tests/ci/ota_channel.py content-version --previous "$previous" --bundled-time "$bundled_time")"
           args=()

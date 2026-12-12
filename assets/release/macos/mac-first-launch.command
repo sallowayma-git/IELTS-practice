@@ -1,32 +1,27 @@
 #!/bin/bash
-set -e
+set -eu
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 
-APP_PATH="/Applications/IELTS Practice.app"
+echo "IELTS EVO · 首次打开"
+echo "本版本未经 Apple 公证。请确认镜像来自 IELTS EVO 官方 GitHub 发布页。"
+volume="$(cd "$(dirname "$0")" && pwd -P)"
+source_app="$volume/IELTS EVO.app"
+for app in "/Applications/IELTS EVO.app" "$HOME/Applications/IELTS EVO.app"; do
+  [[ -d "$app" && ! -L "$app" ]] || continue
+  if [[ "$(defaults read "$app/Contents/Info.plist" CFBundleIdentifier)" != "com.sallowayma.ieltsevo" ]] ||
+     ! cmp -s "$source_app/Contents/MacOS/ielts-evo-tauri" "$app/Contents/MacOS/ielts-evo-tauri" ||
+     ! codesign --verify --deep --strict "$app"; then
+    echo "应用与镜像不匹配或校验失败。请确认复制完成，并检查下载来源。"
+    exit 1
+  fi
+  echo "正在打开 $app"
+  echo "若系统无法验证开发者，确认来源可信后，请前往「系统设置 → 隐私与安全性」选择「仍要打开」。"
+  if ! open "$app"; then
+    open "x-apple.systempreferences:com.apple.preference.security?General" || true
+    exit 1
+  fi
+  exit 0
+done
 
-echo "=================================================="
-echo "IELTS Practice 首次打开修复"
-echo "=================================================="
-echo ""
-echo "此工具将执行："
-echo "1) 移除系统隔离标记（quarantine）"
-echo "2) 尝试本地自签（ad-hoc）"
-echo "3) 自动打开应用"
-echo ""
-
-if [ ! -d "$APP_PATH" ]; then
-  echo "未找到应用：$APP_PATH"
-  echo "请先把 IELTS Practice.app 拖到 Applications 后再运行。"
-  exit 1
-fi
-
-echo "正在移除隔离标记..."
-xattr -dr com.apple.quarantine "$APP_PATH"
-
-echo "正在尝试本地自签（失败可忽略）..."
-codesign --force --deep --sign - "$APP_PATH" >/dev/null 2>&1 || true
-
-echo "正在启动应用..."
-open "$APP_PATH"
-
-echo ""
-echo "完成。若仍被阻止，请在 Finder 中右键应用并选择“打开”。"
+echo "请先将 IELTS EVO 拖入「应用程序」，等复制完成后，再双击本脚本。"
+exit 1

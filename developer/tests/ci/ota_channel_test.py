@@ -35,6 +35,20 @@ def updater(version: str) -> dict:
 
 
 class PackTest(unittest.TestCase):
+    def test_reject_invalid_policy_before_signing(self) -> None:
+        for version in ["01.0.0", "0.1.0-00", "0.1.0+..", f"{2**64}.0.1", "1.０.1"]:
+            with self.assertRaisesRegex(ValueError, "semver"):
+                ota_channel.require_semver(version, "minAppVersion")
+        self.assertEqual(ota_channel.require_semver("v1.0.0-rc.1+01", "tag"), "1.0.0-rc.1+01")
+        for url in ["https:///bad", "https://a:65536/", "https://@host/"]:
+            with self.assertRaises(ValueError):
+                ota_channel.require_https(url, "mirror")
+        with self.assertRaisesRegex(ValueError, "latest.json exceeds"):
+            ota_channel.compose_manifest({}, updater_bytes=b"x" * (ota_channel.MAX_MANIFEST_BYTES + 1))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ota_channel, "MAX_PACK_BYTES", 1):
+            with self.assertRaisesRegex(ValueError, "pack exceeds"):
+                ota_channel.build_pack("writing-topics", WRITING, 1, Path(tmp))
+
     def test_reading_pack_is_deterministic_and_marked(self) -> None:
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
             a = ota_channel.build_pack("reading", READING, 2026110201, Path(first), baselines=[READING])
@@ -516,7 +530,7 @@ class ChannelIntegrationTest(unittest.TestCase):
         return publisher.encoded(signature)
 
     def historical_updater(self, version):
-        tag = f"v{version}"
+        tag = f"evo-v{version}"
         self.commands.add_release(tag)
         platforms = {}
         for target, file, signed_name in (
@@ -534,7 +548,7 @@ class ChannelIntegrationTest(unittest.TestCase):
         return {"version": version, "platforms": platforms}
 
     def staged_updater(self, version):
-        layout = release_layout(REPOSITORY, f"v{version}")
+        layout = release_layout(REPOSITORY, f"evo-v{version}")
         self.commands.add_release(layout.tag)
         self.commands.add_release(layout.machine_tag, prerelease=True)
         platforms = {}
@@ -566,7 +580,7 @@ class ChannelIntegrationTest(unittest.TestCase):
         updater = self.historical_updater(version)
         updater_body = json.dumps(updater, indent=2).encode() + b"\n"
         manifest_body = self.seed_legacy_channel(updater)
-        tag = f"v{version}"
+        tag = f"evo-v{version}"
         self.commands.add_asset(tag, "latest.json", updater_body, has_digest=False)
         for stable_app in (None, self.historical_updater("0.3.0")):
             with self.subTest(stable_app=stable_app):
@@ -598,11 +612,12 @@ class ChannelIntegrationTest(unittest.TestCase):
 
     def test_untrusted_legacy_updater_cannot_write_aliases_or_snapshot(self):
         version = "0.2.0"
-        tag = f"v{version}"
+        tag = f"evo-v{version}"
         for invalid, message in (
             ("missing", "missing a recoverable latest.json"),
             ("wrong-asset", "missing or incomplete"),
             ("wrong-repository", "does not identify an asset"),
+            ("web-tag", "does not identify an asset"),
             ("wrong-tag", "does not identify an asset"),
             ("wrong-same-version-release", "must reference assets"),
             ("wrong-platform", "does not match its installer"),
@@ -628,8 +643,10 @@ class ChannelIntegrationTest(unittest.TestCase):
                     ]
                 elif invalid == "wrong-repository":
                     windows["url"] = windows["url"].replace(REPOSITORY, "wrong/app")
+                elif invalid == "web-tag":
+                    windows["url"] = windows["url"].replace(tag, f"v{version}")
                 elif invalid == "wrong-tag":
-                    windows["url"] = windows["url"].replace(tag, "v0.3.0")
+                    windows["url"] = windows["url"].replace(tag, "evo-v0.3.0")
                 elif invalid == "wrong-same-version-release":
                     windows["url"] = windows["url"].replace(tag, f"ota-{tag}")
                 elif invalid == "wrong-platform":
@@ -690,11 +707,11 @@ class ChannelIntegrationTest(unittest.TestCase):
                 self.assertEqual(copied, names | assets.keys())
                 for name in names:
                     self.assertIn(("verified", name), self.commands.events)
-                    self.assertEqual(self.commands.mirrors[f"s3://{bucket}/{prefix}/{name}"][0], self.commands.payloads["v0.2.0", name])
-                self.assertNotIn(("latest", "v0.2.0"), self.commands.events)
+                    self.assertEqual(self.commands.mirrors[f"s3://{bucket}/{prefix}/{name}"][0], self.commands.payloads["evo-v0.2.0", name])
+                self.assertNotIn(("latest", "evo-v0.2.0"), self.commands.events)
         with self.assertRaisesRegex(ValueError, "missing updater platform"):
             publisher.updater_payloads(updater_body, REPOSITORY, "0.2.0")
-        self.commands.add_asset("v0.2.0", sorted(names)[0], b"corrupt installer", has_digest=False)
+        self.commands.add_asset("evo-v0.2.0", sorted(names)[0], b"corrupt installer", has_digest=False)
         with patch.dict(os.environ, {"OTA_MIRROR_BUCKET": "third-bucket", "OTA_MIRROR_PREFIX": "stable"}), \
                 redirect_stdout(io.StringIO()), patch.object(sys, "stderr", io.StringIO()) as error:
             with self.assertRaises(SystemExit) as failed:
@@ -703,10 +720,20 @@ class ChannelIntegrationTest(unittest.TestCase):
             self.assertIn("minisign", error.getvalue())
         self.assertNotIn("s3://third-bucket/stable/latest.json", self.commands.mirrors)
 
+    def test_latest_repair_never_promotes_the_same_version_web_release(self):
+        self.commands.latest = "v0.2.0"
+        self.commands.add_release("v0.2.0")
+        remote = publisher.ReleaseAssets(self.commands.tag)
+        with self.assertRaisesRegex(ValueError, "no public desktop release"):
+            remote.ensure_latest_app("0.2.0")
+        self.commands.add_release("evo-v0.2.0")
+        remote.ensure_latest_app("0.2.0")
+        self.assertEqual(self.commands.latest, "evo-v0.2.0")
+
     def test_content_workflow_prepare_repairs_latest_after_interrupted_app_publish(self):
         old = self.historical_updater("0.2.0")
         app = self.staged_updater("0.3.0")
-        self.commands.latest = "v0.2.0"
+        self.commands.latest = "evo-v0.2.0"
         for run_id, updater in (("10", old), ("20", app)):
             run = self.root / run_id
             self.assertEqual(self.prepare_as(run_id, run / "previous"), "new")
@@ -722,25 +749,34 @@ class ChannelIntegrationTest(unittest.TestCase):
             if run_id == "10":
                 publisher.publish(publisher.ReleaseAssets(self.commands.tag), run, run_id, [])
             else:
-                self.commands.fail_once = ("latest", "v0.3.0")
+                self.commands.fail_once = ("latest", "evo-v0.3.0")
                 with self.assertRaises(subprocess.CalledProcessError):
                     publisher.publish(publisher.ReleaseAssets(self.commands.tag), run, run_id, [])
         checkpoint = "ota-snapshot-000000000002-20.json"
         self.assertIn((self.commands.tag, checkpoint), self.commands.payloads)
         checkpoint_position = self.commands.events.index(("channel", checkpoint))
-        latest_position = self.commands.events.index(("latest", "v0.3.0"))
+        latest_position = self.commands.events.index(("latest", "evo-v0.3.0"))
         self.assertEqual(self.commands.events[checkpoint_position + 1:latest_position],
                          [("channel", name) for name in ("latest.json", "ota.json.sig", "ota.json")])
-        self.assertEqual(self.commands.latest, "v0.2.0")
+        self.assertEqual(self.commands.latest, "evo-v0.2.0")
         destination = self.root / "content-prepare"
         self.assertEqual(self.prepare_as("30", destination), "new")
         self.assertEqual((destination / "ota.json").read_bytes(), body)
         self.assertEqual((destination / "latest.json").read_bytes(), updater_body)
-        self.assertEqual(self.commands.latest, "v0.3.0")
+        self.assertEqual(self.commands.latest, "evo-v0.3.0")
         self.commands.events.clear()
         self.assertEqual(self.prepare_as("10", self.root / "older-retry"), "superseded")
-        self.assertEqual(self.commands.latest, "v0.3.0")
+        self.assertEqual(self.commands.latest, "evo-v0.3.0")
         self.assertFalse(any(event[0] == "latest" for event in self.commands.events))
+        self.commands.latest = "v0.3.0"
+        remote = publisher.ReleaseAssets(self.commands.tag)
+        publisher.restore_latest(remote)
+        self.assertEqual(self.commands.latest, "evo-v0.3.0")
+        self.commands.latest = "v0.3.0"
+        self.commands.add_asset(self.commands.tag, "latest.json", b"tampered")
+        with self.assertRaisesRegex(ValueError, "incomplete OTA publication"):
+            publisher.restore_latest(remote)
+        self.assertEqual(self.commands.latest, "v0.3.0")
 
 
 class WinningReadingPackTest(unittest.TestCase):

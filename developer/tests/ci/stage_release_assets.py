@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote
 
-from ota_channel import read_release_notes, require_repository, require_semver
+from ota_channel import read_release_notes, require_repository, evo_version
 from release_mirror import decoded
 from verify_updater_manifest import validate_manifest
 
@@ -84,9 +84,9 @@ class ReleaseLayout:
         appimage = self.public_names[2]
         return (
             "## 下载安装\n\n"
-            f"- [Windows（x64）]({windows}) · 下载 `.exe` 后双击安装。\n"
-            f"- [macOS（Apple 芯片）]({macos}) · 打开 `.dmg`，将应用拖入「应用程序」。\n"
-            f"- [Linux（x64）]({linux}) · 为 AppImage 添加执行权限后打开。\n\n"
+            f"- [Windows（x64）]({windows}) · 下载 `.exe` 后双击安装。本版未做 Authenticode 签名，Windows 可能显示「未知发布者」，请核对下载来源。\n"
+            f"- [macOS（Apple 芯片）]({macos}) · 打开 `.dmg`，将应用拖入「应用程序」，复制完成后双击镜像中的 `2-首次打开.command`。本版未经 Apple 公证。若脚本受阻，请直接打开已安装的应用，确认来源可信后按 [Apple 说明](https://support.apple.com/zh-cn/102445) 在「隐私与安全性」中确认。\n"
+            f"- [Linux（x64）]({linux}) · 为 AppImage 添加执行权限后打开。需要 FUSE 2，保存凭据需要桌面密钥环。\n\n"
             "### 确认系统架构\n\n"
             "- Windows：打开「设置 → 系统 → 关于」，在「系统类型」中确认是 64 位操作系统、基于 x64 的处理器。\n"
             "- macOS：打开「 → 关于本机」，确认「芯片」显示 Apple 芯片（如 Apple M1）。\n"
@@ -101,9 +101,7 @@ class ReleaseLayout:
 
 
 def release_layout(repository: str, tag: str) -> ReleaseLayout:
-    version = require_semver(tag, "release tag")
-    if tag != f"v{version}":
-        raise ValueError("release tag must start with v")
+    version = evo_version(tag)
     return ReleaseLayout(require_repository(repository), tag, version)
 
 
@@ -129,6 +127,8 @@ def find_package(root: Path, package: Package) -> Path:
     matches = [path for path in platform_root.rglob(f"{package.bundle}/{package.glob}") if path.is_file()]
     if len(matches) != 1 or not matches[0].stat().st_size:
         raise ValueError(f"expected exactly one nonempty {package.suffix} build, found {matches}")
+    if package.target and matches[0].stat().st_size > 512 * 1024 * 1024:
+        raise ValueError(f"updater package exceeds 512 MiB: {package.suffix}")
     return matches[0]
 
 

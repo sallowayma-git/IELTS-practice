@@ -46,7 +46,7 @@ def run_command(name: str, command: list[str], cwd: Path = ROOT) -> dict[str, An
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=300,
+                timeout=1200 if command[0] == "cargo" and os.environ.get("GITHUB_ACTIONS") else 300,
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:

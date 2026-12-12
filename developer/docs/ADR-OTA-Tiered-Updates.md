@@ -109,21 +109,25 @@ public GitHub proxies in the bundled list.
 ## Runbooks
 
 - **Publish question updates:** edit the packs under `assets/`, merge, then run
-  the *OTA content* workflow with the slots to publish. Reading packs must keep
+  the *OTA content* workflow on `IELTS-EVO` with the slots to publish. Reading packs must keep
   every existing exam (history rows point at them); the tool and the client
   both refuse a pack that drops one.
-- **Ship an app release.** Tag `vX.Y.Z`. The desktop release contains Windows
-  x64 NSIS, macOS Apple Silicon DMG, and Linux x64 AppImage. The `ota-vX.Y.Z`
+- **Ship an app release.** Tag `evo-vX.Y.Z`. The desktop release contains Windows
+  x64 NSIS, macOS Apple Silicon DMG, and Linux x64 AppImage. The `ota-evo-vX.Y.Z`
   prerelease holds the MSI, macOS updater archive, DEB, RPM, and all updater
   signatures. `latest.json` points to the tagged payloads and is attached to
-  `ota-vX.Y.Z` after both draft inventories and any configured mirror are ready.
+  `ota-evo-vX.Y.Z` after both draft inventories and any configured mirror are ready.
   Reruns recover from that manifest. The publication job publishes both sets of
   files, updates the signed `ielts-evo-ota-stable` channel, and then sets the desktop
-  release as latest.
+  release as Latest. IELTS Atlas uses independent `vX.Y.Z` tags. Publish future Atlas
+  releases with `--latest=false`. Signed reinstall URLs always use the exact EVO tag.
 - **Initialize IELTS EVO updates.** Publish the first signed IELTS EVO desktop
   release before the first standalone content publication. Use an unused
-  version tag. Keep the configured signing key and platform certificates
-  consistent across that release and the following IELTS EVO updates.
+  version tag. Keep the updater key pair consistent across releases. The current community
+  installers use ad-hoc signing on macOS and no Authenticode on Windows.
+  Standalone content dispatch requires the workflow on the default branch.
+  The Rust client and publisher limit manifests to 256 KiB, content archives
+  to 256 MiB and installer downloads to 512 MiB.
 - **Force a reinstall:** before tagging, raise `minOtaVersion` in
   `src-tauri/ota/release-policy.json` to the new version (installs below it see
   the reinstall dialog). Raise `minSupportedVersion` to mark the update as

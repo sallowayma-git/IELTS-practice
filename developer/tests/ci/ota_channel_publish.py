@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ota_channel import (
-    OTA_CHANNEL, RELEASE_REPOSITORY, SCHEMA_VERSION, SAFE_NAME, require_semver, verify_winning_reading_pack,
+    OTA_CHANNEL, RELEASE_REPOSITORY, SCHEMA_VERSION, SAFE_NAME, evo_tag, require_semver, verify_winning_reading_pack,
     winning_reading_entry,
 )
 from publish_release_assets import GitHubReleases, ensure_updater_payloads, inventory, updater_payloads, uploaded
@@ -204,7 +204,7 @@ class ReleaseAssets:
 
     def recover_legacy_updater(self, manifest: dict, alias: bytes | None) -> bytes:
         version = require_semver(manifest["app"]["version"], "signed app version")
-        tag = f"v{version}"
+        tag = evo_tag(version)
         release = self.releases.view(tag)
         if release is None or release["draft"]:
             raise ValueError(f"signed app {tag} has no public desktop release for updater recovery")
@@ -249,7 +249,7 @@ class ReleaseAssets:
         ensure_updater_payloads(self.mirror, self.releases, payloads)
 
     def ensure_latest_app(self, version: str) -> None:
-        tag = f"v{require_semver(version, 'signed app version')}"
+        tag = evo_tag(version)
         if self.releases.latest_tag() == tag:
             return
         release = self.releases.view(tag)
@@ -412,6 +412,23 @@ def publish(remote: ReleaseAssets, output: Path, run_id: str, packs: list[Path])
     finalize_publication(remote, assets, publication)
 
 
+def restore_latest(remote: ReleaseAssets) -> None:
+    # Never promote an unfinished publication or rewrite any OTA aliases here.
+    if remote.releases.view(OTA_CHANNEL) is None:
+        print("No EVO channel yet")
+        return
+    current, _ = current_publication(remote, remote.assets())
+    if current is None:
+        return
+    if (not current.updater or current.body != remote.get("ota.json")
+            or current.signature != remote.get("ota.json.sig")
+            or current.updater != remote.get("latest.json")):
+        raise ValueError("incomplete OTA publication, resume its original release workflow")
+    version = current.manifest["app"]["version"]
+    updater_payloads(current.updater, remote.repository, version)
+    remote.ensure_latest_app(version)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", default=os.environ.get("OTA_TAG") or OTA_CHANNEL)
@@ -422,6 +439,7 @@ def main() -> int:
         sub.add_argument("--run-id", default=os.environ.get("GITHUB_RUN_ID"))
         if name == "publish":
             sub.add_argument("packs", type=Path, nargs="*")
+    command.add_parser("restore-latest")
     app = command.add_parser("check-app")
     app.add_argument("--previous", type=Path, required=True)
     app.add_argument("--app-version", required=True)
@@ -429,9 +447,13 @@ def main() -> int:
     app.add_argument("--bundled-manifest", type=Path, required=True)
 
     args = parser.parse_args()
+    if args.tag != OTA_CHANNEL:
+        parser.error("only the IELTS EVO stable channel may be updated")
     try:
         remote = ReleaseAssets(args.tag)
-        if args.command == "check-app":
+        if args.command == "restore-latest":
+            restore_latest(remote)
+        elif args.command == "check-app":
             previous = json.loads(args.previous.read_bytes())
             winner = winning_reading_entry(previous, args.app_version, args.commit_time)
             if winner:

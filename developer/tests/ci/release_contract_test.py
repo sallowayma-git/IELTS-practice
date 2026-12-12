@@ -79,16 +79,28 @@ class WorkflowTriggerTests(unittest.TestCase):
         trigger = workflow_block(self.release, "on")
         self.assertIn("push:", trigger)
         self.assertIn("tags:", trigger)
-        self.assertIn("- 'v*'", trigger)
+        self.assertIn("- 'evo-v*'", trigger)
         self.assertNotIn("branches:", trigger)
         self.assertNotIn("pull_request:", trigger)
         self.assertIn("workflow_dispatch:", trigger)
         self.assertIn("tauri build --ci --no-bundle", self.release)
         self.assertIn("tauri build --ci ${{ matrix.args }} --config", self.release)
 
+    def test_product_isolation_and_manual_acceptance(self) -> None:
+        self.assertNotIn("- 'v*'", workflow_block(self.release, "on"))
+        self.assertEqual(self.release.count('--app-version "$APP_VERSION"'), 2)
+        self.assertIn("needs.release-preflight.outputs.version", self.release)
+        content = (self.workflows / "ota-content.yml").read_text(encoding="utf-8")
+        self.assertIn("if: github.ref == 'refs/heads/IELTS-EVO'", content)
+        self.assertIn("refs/tags/evo-v$released_version", content)
+        acceptance = (self.workflows / "release-acceptance.yml").read_text(encoding="utf-8")
+        self.assertNotIn("push:", workflow_block(acceptance, "on"))
+        with self.assertRaises(ValueError):
+            stage_release_assets.release_layout("example/app", "v0.1.0")
+
     def test_manual_runs_cannot_sign_attach_or_publish_a_release(self) -> None:
         self.assertEqual(workflow_block(self.release, "permissions"), "permissions:\n  contents: read\n")
-        tag_push_only = "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
+        tag_push_only = "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v')"
         for name in ("release-preflight", "tauri-release", "publish-release"):
             with self.subTest(job=name):
                 job = workflow_block(self.release, name, indent=2)
@@ -146,10 +158,10 @@ class WorkflowTriggerTests(unittest.TestCase):
         job = workflow_block(self.release, "shipping-gate", indent=2)
         markers = (
             "run: python developer/tests/ci/run_static_suite.py",
-            "run: python developer/tests/e2e/visual_test_support_test.py",
-            "run: python developer/tests/e2e/run_visual_regressions.py",
             "run: tauri build --ci --no-bundle",
             "./developer/tests/ci/run_native_practice_acceptance.ps1",
+            "run: python developer/tests/e2e/visual_test_support_test.py",
+            "run: python developer/tests/e2e/run_visual_regressions.py",
         )
         positions = [job.index(marker) for marker in markers]
         self.assertEqual(positions, sorted(positions))
@@ -218,26 +230,30 @@ class WorkflowTriggerTests(unittest.TestCase):
         self.assertIn("architecture: ${{ matrix.pythonArchitecture }}", job)
         macos = next(entry for entry in entries if entry["platformKey"] == "macos")
         self.assertEqual(macos["args"].strip("'\""), "--target aarch64-apple-darwin")
-        self.assertEqual(
-            {entry["platformKey"]: entry["sidecarArgs"].strip("'\"") for entry in entries},
-            {"windows": "--sign", "macos": "--sign", "linux": ""},
-        )
+        self.assertNotIn("--sign", job)
+        self.assertIn("--community --require-signing-key", job)
+        self.assertNotIn("secrets.APPLE_", job)
+        self.assertNotIn("secrets.WINDOWS_", job)
+        self.assertIn("git merge-base --is-ancestor HEAD FETCH_HEAD", self.release)
+        for workflow in (self.release, (self.workflows / "release-acceptance.yml").read_text()):
+            self.assertLess(workflow.index("cargo fetch --locked"), workflow.index("run_static_suite.py"))
+            self.assertLess(workflow.index("package_macos_dmg.sh"), workflow.index("verify_tauri_bundle.py"))
+            self.assertLess(workflow.index("finalize_appimage.sh"), workflow.index("verify_packaged_sidecar.py"))
+            self.assertIn("--require-updater --require-signatures", workflow)
 
     def test_signed_sidecar_identity_is_final_before_compile_and_checked_after_bundle(self) -> None:
         job = workflow_block(self.release, "tauri-release", indent=2)
-        build = "run: python developer/tests/ci/build_agent_runtime_sidecar.py --target ${{ matrix.target }} ${{ matrix.sidecarArgs }}"
+        build = "run: python developer/tests/ci/build_agent_runtime_sidecar.py --target ${{ matrix.target }}"
         bundle = "run: tauri build --ci ${{ matrix.args }} --config"
         verify = "run: python developer/tests/ci/verify_packaged_sidecar.py --platform ${{ matrix.platformKey }}"
-        for certificate in ("Import macOS Developer ID certificate", "Import Windows Authenticode certificate"):
-            self.assertLess(job.index(certificate), job.index(build))
         self.assertLess(job.index(build), job.index(bundle))
         pinned_cli = "npm install --global @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }}"
         self.assertLess(job.index(pinned_cli), job.index(bundle))
         self.assertLess(job.index(bundle), job.index(verify))
         self.assertLess(job.index("verify_tauri_bundle.py"), job.index("Upload verified Tauri packages and evidence"))
-        self.assertLess(job.index("verify_code_signature.py"), job.index("Upload verified Tauri packages and evidence"))
+        self.assertLess(job.index("package_macos_dmg.sh"), job.index(verify))
         step = next(step for step in job.split("\n      - ") if verify in step)
-        self.assertIn("if: matrix.platformKey != 'linux'", step)
+        self.assertNotIn("if:", step)
         self.assertNotIn("continue-on-error", step)
         self.assertNotIn("continue-on-error", job)
         publish = workflow_block(self.release, "publish-release", indent=2)
@@ -299,9 +315,30 @@ class ReleaseConfigTests(unittest.TestCase):
     def test_shipping_versions_must_match_tag(self) -> None:
         root = Path(__file__).resolve().parents[3]
         version = prepare_tauri_release.shipping_versions(root)["tauri"]
-        self.assertEqual(prepare_tauri_release.validate_release_version(root, f"v{version}"), version)
-        with self.assertRaises(ValueError):
-            prepare_tauri_release.validate_release_version(root, f"v{version}-mismatch")
+        self.assertEqual(prepare_tauri_release.validate_release_version(root, f"evo-v{version}"), version)
+        for bad_tag in (version, f"v{version}", f"ota-evo-v{version}", f"evo-v{version}-mismatch", f"evo-v{version}+metadata"):
+            with self.assertRaises(ValueError):
+                prepare_tauri_release.validate_release_version(root, bad_tag)
+        versions = prepare_tauri_release.shipping_versions(root)
+        for key in ("cargo.lock", "vue.lock", "vue.lock.root"):
+            with patch.object(prepare_tauri_release, "shipping_versions", return_value=versions | {key: "stale"}):
+                with self.assertRaisesRegex(ValueError, "must match tag"):
+                    prepare_tauri_release.validate_release_version(root, f"evo-v{version}")
+
+    def test_community_build_preserves_frozen_sidecar_and_ota_requirements(self) -> None:
+        overlay = prepare_tauri_release.platform_bundle_overlay
+        self.assertEqual(overlay("windows", {}, community=True), {"windows": {"allowDowngrades": False}})
+        mac = overlay("macos", {}, community=True)
+        self.assertEqual(mac["externalBin"], [])
+        self.assertEqual(mac["macOS"]["signingIdentity"], "-")
+        self.assertIn("MacOS/ielts-agent-runtime", mac["macOS"]["files"])
+        root = Path(__file__).resolve().parents[3]
+        helper = (root / "assets/release/macos/mac-first-launch.command").read_bytes()
+        self.assertNotIn(b"\r", helper)
+        self.assertIn(b"codesign --verify", helper)
+        self.assertNotIn(b"--force", helper)
+        self.assertNotIn(b"xattr", helper)
+        self.assertIn(b"com.sallowayma.ieltsevo", helper)
 
     def test_platform_code_signing_inputs_fail_closed(self) -> None:
         with self.assertRaises(ValueError):
@@ -476,7 +513,7 @@ class UpdaterManifestTests(unittest.TestCase):
             "platforms": {
                 platform: {
                     "signature": "S" * 64,
-                    "url": f"https://github.com/example/app/releases/download/v0.2.0/{platform}{ext}",
+                    "url": f"https://github.com/example/app/releases/download/evo-v0.2.0/{platform}{ext}",
                 }
                 for platform, ext in extensions.items()
             },
@@ -531,7 +568,7 @@ class StagedReleaseTests(unittest.TestCase):
         root = Path(temporary.name)
         self.artifacts = root / "artifacts"
         self.output = root / "release"
-        self.layout = stage_release_assets.release_layout("example/app", "v0.2.0")
+        self.layout = stage_release_assets.release_layout("example/app", "evo-v0.2.0")
         self.pubkey = base64.b64encode(b"minisign key").decode("ascii")
         self.signatures = {}
         for package in stage_release_assets.PACKAGES:
@@ -572,20 +609,20 @@ class StagedReleaseTests(unittest.TestCase):
 
         notes = (self.output / stage_release_assets.PUBLIC_NOTES).read_text(encoding="utf-8")
         self.assertIn("chmod +x IELTS-EVO-0.2.0-Linux-x64.AppImage", notes)
-        for text in ("系统类型", "关于本机", "`uname -m`", "`x86_64`", "Windows ARM64", "Intel Mac", "Linux ARM"):
+        for text in ("2-首次打开.command", "未知发布者", "系统类型", "关于本机", "`uname -m`", "`x86_64`", "Windows ARM64", "Intel Mac", "Linux ARM"):
             self.assertIn(text, notes)
         self.assertIn(f"## 本版更新\n\n{changes}", notes)
         for name in public_names:
-            self.assertIn(f"https://github.com/example/app/releases/download/v0.2.0/{name}", notes)
+            self.assertIn(f"https://github.com/example/app/releases/download/evo-v0.2.0/{name}", notes)
 
         manifest = json.loads((self.output / "latest.json").read_bytes())
         self.assertEqual(stage_release_assets.validate_release_manifest(manifest, self.layout), [])
         platforms = manifest["platforms"]
         for target, entry in platforms.items():
             location = entry["url"].rsplit("/", 2)[-2]
-            expected = "v0.2.0" if target in {"linux-x86_64", "linux-x86_64-appimage", "windows-x86_64", "windows-x86_64-nsis"} else "ota-v0.2.0"
+            expected = "evo-v0.2.0" if target in {"linux-x86_64", "linux-x86_64-appimage", "windows-x86_64", "windows-x86_64-nsis"} else "ota-evo-v0.2.0"
             self.assertEqual(location, expected)
-        platforms["linux-x86_64-deb"]["url"] = platforms["linux-x86_64-deb"]["url"].replace("ota-v0.2.0", "v0.2.0")
+        platforms["linux-x86_64-deb"]["url"] = platforms["linux-x86_64-deb"]["url"].replace("ota-evo-v0.2.0", "evo-v0.2.0")
         self.assertIn("platform linux-x86_64-deb URL does not identify its release asset",
                       stage_release_assets.validate_release_manifest(manifest, self.layout))
 
@@ -625,23 +662,23 @@ class SignedReleaseNotesTests(unittest.TestCase):
                 ], check=True, capture_output=True)
                 return json.loads(out.read_bytes())
 
-            first = compose("v0.1.0")
+            first = compose("0.1.0")
             body.write_text("## 下载安装\n\nEdited public release body", encoding="utf-8")
-            retry = compose("v0.1.0")
+            retry = compose("0.1.0")
             release_app = first["app"]
             self.assertEqual(release_app, retry["app"])
             self.assertEqual(release_app["notes"], ota_channel.read_release_notes("v0.1.0"))
             self.assertNotIn("下载安装", release_app["notes"])
             self.assertEqual(release_app["downloadPages"], [
-                {"label": "GitHub", "url": "https://github.com/example/app/releases/tag/v0.1.0"},
+                {"label": "GitHub", "url": "https://github.com/example/app/releases/tag/evo-v0.1.0"},
             ])
 
             previous = root / "previous.json"
             previous.write_text(json.dumps(first), encoding="utf-8")
-            next_app = compose("v0.1.1+example", "--previous", str(previous))["app"]
+            next_app = compose("0.1.1+example", "--previous", str(previous))["app"]
             self.assertNotIn("notes", next_app)
             self.assertEqual(next_app["downloadPages"][0]["url"],
-                             "https://github.com/example/app/releases/tag/v0.1.1%2Bexample")
+                             "https://github.com/example/app/releases/tag/evo-v0.1.1%2Bexample")
 
 
 class CodeSignatureEvidenceTests(unittest.TestCase):

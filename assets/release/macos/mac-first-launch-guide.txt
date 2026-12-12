@@ -1,16 +1,12 @@
-IELTS Practice (macOS) 首次打开说明
+IELTS EVO · 首次打开（仅支持 Apple 芯片）
 
-如果出现“已损坏，无法打开”或“来自身份不明开发者”等提示：
+1. 将 IELTS EVO.app 拖到 Applications（应用程序），等待复制完成。
+2. 双击镜像里的「2-首次打开.command」。脚本会检查已安装的应用并尝试打开。
+3. 如果脚本本身被阻止，请直接在「应用程序」中双击 IELTS EVO。
+4. 此版本未经 Apple 公证。若系统提示无法验证开发者，仅在确认来自官方发布页且文件可信后，
+   前往「系统设置 → 隐私与安全性」，找到 IELTS EVO，点「仍要打开」，按提示确认。
 
-步骤 1：把 IELTS Practice.app 拖到 Applications。
-步骤 2：在 DMG 中双击 mac-first-launch.command。
-步骤 3：等待脚本自动修复并启动应用。
-
-如仍被拦截，可在 Finder 里右键应用 -> 打开。
-
-命令行等价操作：
-xattr -dr com.apple.quarantine "/Applications/IELTS Practice.app" && open "/Applications/IELTS Practice.app"
-
-说明：
-- 当前发行版未做 Apple 公证，首次放行是预期行为。
-- 放行后后续正常启动，不需要重复执行脚本。
+若提示恶意软件、文件损坏或校验失败，请停止操作并核对来源。无需输入激活码。
+以后从「应用程序」启动，可推出此镜像。更新前请确保当前账户有权写入安装目录。
+官方发布页 https://github.com/sallowayma-git/IELTS-practice/releases/latest
+Apple 说明 https://support.apple.com/zh-cn/102445

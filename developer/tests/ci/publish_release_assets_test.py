@@ -22,8 +22,8 @@ from stage_release_assets import PUBLIC_NOTES, release_layout
 
 
 REPOSITORY = "example/app"
-TAG = "v1.2.3"
-MACHINE_TAG = "ota-v1.2.3"
+TAG = "evo-v1.2.3"
+MACHINE_TAG = "ota-evo-v1.2.3"
 
 
 class ReleaseCommands:
@@ -106,6 +106,10 @@ class ReleaseCommands:
             assert "--draft" in flags and "--latest=false" in flags, args
             assert ("--prerelease" in flags) == (tag == MACHINE_TAG), args
             assert ("--verify-tag" in flags) == (tag == TAG), args
+            if tag == TAG:
+                assert flags[flags.index("--title") + 1] == "IELTS EVO v1.2.3", args
+            else:
+                assert flags[flags.index("--target") + 1] == "a" * 40, args
             notes = Path(flags[flags.index("--notes-file") + 1]).read_text(encoding="utf-8")
             self.releases[tag] = {
                 "id": len(self.releases) + 1, "tag_name": tag, "draft": True,
@@ -153,6 +157,7 @@ class PublishReleaseTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         environment = patch.dict(os.environ, {
+            "GITHUB_SHA": "a" * 40,
             "OTA_MIRROR_BUCKET": "test-mirror", "OTA_MIRROR_PREFIX": "stable",
             "OTA_MIRROR_ENDPOINT": "https://mirror.example.org", "OTA_MIRROR_TEMPLATE": "",
         })
@@ -395,7 +400,7 @@ class PublishReleaseTests(unittest.TestCase):
 
     def test_wrong_release_url_is_rejected_before_creating_drafts(self) -> None:
         entry = self.document["platforms"]["darwin-aarch64"]
-        entry["url"] = entry["url"].replace("ota-v1.2.3", "v1.2.3")
+        entry["url"] = entry["url"].replace("ota-evo-v1.2.3", "evo-v1.2.3")
         self.write_manifest()
         with self.assertRaisesRegex(ValueError, "URL does not identify its release asset"):
             publisher.publish(self.remote, self.output, TAG)

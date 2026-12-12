@@ -317,19 +317,20 @@ fn channel_app_decision(current: &Version, manifest: &OtaManifest) -> AppDecisio
 fn download_pages(manifest: &OtaManifest) -> Vec<(String, String)> {
     let version = parse_version(&manifest.app.version).expect("verified manifest version");
     let release_page = format!(
-        "{DESKTOP_RELEASES}/tag/v{}",
+        "{DESKTOP_RELEASES}/tag/evo-v{}",
         version.to_string().replace('+', "%2B"),
     );
     if manifest.app.download_pages.is_empty() {
         return vec![("GitHub".into(), release_page)];
     }
     let latest_page = format!("{DESKTOP_RELEASES}/latest");
+    let tag_pages = format!("{DESKTOP_RELEASES}/tag/");
     manifest
         .app
         .download_pages
         .iter()
         .map(|page| {
-            let url = if page.url == latest_page {
+            let url = if page.url == latest_page || page.url.starts_with(&tag_pages) {
                 &release_page
             } else {
                 &page.url
@@ -696,7 +697,7 @@ mod tests {
             channel_app_decision(&Version::new(1, 2, 0), &manifest).tier,
             AppTier::UpToDate
         );
-        assert!(download_pages(&manifest)[0].1.ends_with("/tag/v1.2.0"));
+        assert!(download_pages(&manifest)[0].1.ends_with("/tag/evo-v1.2.0"));
     }
 
     #[test]
@@ -708,13 +709,15 @@ mod tests {
             "app": { "version": "0.2.0+desktop" },
         }))
         .unwrap();
-        let expected = ("GitHub".into(), format!("{DESKTOP_RELEASES}/tag/v0.2.0%2Bdesktop"));
+        let expected = ("GitHub".into(), format!("{DESKTOP_RELEASES}/tag/evo-v0.2.0%2Bdesktop"));
         assert_eq!(download_pages(&manifest), vec![expected.clone()]);
         manifest.app.download_pages = vec![
             DownloadPage { label: "GitHub".into(), url: format!("{DESKTOP_RELEASES}/latest") },
+            DownloadPage { label: "GitHub".into(), url: format!("{DESKTOP_RELEASES}/tag/v0.2.0") },
             DownloadPage { label: "Mirror".into(), url: "https://example.test/v0.2.0".into() },
         ];
         assert_eq!(download_pages(&manifest), vec![
+            expected.clone(),
             expected,
             ("Mirror".into(), "https://example.test/v0.2.0".into()),
         ]);
