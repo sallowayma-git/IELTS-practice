@@ -1,11 +1,40 @@
 # IELTS EVO
 
-IELTS EVO 是基于 **Tauri 2 + Rust + Vue + SQLite** 的本地优先 IELTS 学习桌面应用。当前 shipping 产品入口是 `apps/writing-vue`，由 `src-tauri` 承载，业务数据由 `crates/ielts-db` 持久化。
+在同一个桌面应用里做阅读、改作文、复习生词。练习记录和草稿保存在本机，使用 AI 评测前请先配置模型服务。
+
+**[下载 IELTS EVO 最新稳定版](https://github.com/sallowayma-git/IELTS-practice/releases/latest)** · [功能演示](#功能演示) · [从源码构建](#开发前置) · [IELTS Atlas 网页版](https://github.com/sallowayma-git/IELTS-practice/tree/main)
 
 ## 下载与使用
 
-- **IELTS EVO 桌面版** 支持 Windows x64、Apple 芯片 Mac 和 Linux x64。在[发行列表](https://github.com/sallowayma-git/IELTS-practice/releases?q=evo-v)中选择标题为 `IELTS EVO vX.Y.Z` 的正式版。首次发布后，仓库 Latest 专用于桌面版。
-- **IELTS Atlas 网页版** 可在浏览器中使用。[访问网页版和离线 ZIP 下载入口](https://github.com/sallowayma-git/IELTS-practice/tree/main)。
+| 系统 | 选择的文件 | 首次使用 |
+| --- | --- | --- |
+| Windows x64 | `Setup.exe` | 运行安装程序。社区版没有 Authenticode 签名，Windows 可能提示“未知发布者”。 |
+| macOS（Apple 芯片） | `.dmg` | 将应用拖入“应用程序”，再双击镜像内的 `2-首次打开.command`。社区版未经 Apple 公证，如遇拦截，请按[系统提示](https://support.apple.com/zh-cn/102445)确认来源。 |
+| Linux x64 | `.AppImage` | 在文件属性中允许作为程序执行，再双击打开。 |
+
+安装后可在应用内使用“检查更新”。EVO 会验证更新清单和安装包签名，题库也能单独更新。GitHub 上标为预发布的 OTA 文件供应用自动读取，无需手动下载安装。
+
+## 功能演示
+
+以下动图录自 EVO 界面，使用示例练习数据和预设的写作评测结果。
+
+### 阅读 · 给原文加笔记
+
+在左侧选中一句话，点击 **Note** 记下线索。打开右上角的笔记列表，就能按原文找回这处标记。
+
+![选中茶叶起源的时间和地点，写下中文笔记，再从笔记列表定位原句](.github/assets/evo/reading.gif)
+
+### 写作 · 从批改到积累
+
+点击作文中标记的短语，查看对应的修改建议。切换到“高分词”，可以把想复习的表达直接加入生词本。
+
+![选择作文批注，查看替换表达 unfamiliar destinations 并加入生词本](.github/assets/evo/writing.gif)
+
+### 生词 · 练习听写
+
+从听力错词里开始一轮听写，输入拼写并回车提交。完成后查看一次答对的词数和需要复习的词数。
+
+![听写 blueberry 和 cedar，查看进度与最终正确率](.github/assets/evo/dictation.gif)
 
 ## 开发前置
 
@@ -139,7 +168,7 @@ python developer/tests/e2e/suite_practice_flow.py
 
 ## 文档
 
-- [Agent 自进化总任务书](developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan.md)
+- [Agent 自进化总任务书](developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.5.md)
 - [Tauri Phase 10 发布运行手册](developer/docs/phase10-release-runbook.md)
 - [架构 ADR](docs/architecture/)
 - [M0 评估](docs/evaluations/agent-m0-baseline-eval.md)

@@ -1,5 +1,7 @@
 # IELTS EVO 首发审计 · 2026-12-12
 
+> [EVO 0.1.0](https://github.com/sallowayma-git/IELTS-practice/releases/tag/evo-v0.1.0) 已发布。下文保留首发时的检查记录。后续版本请使用[桌面发布手册](phase10-release-runbook.md)和 [Atlas 发布流程](https://github.com/sallowayma-git/IELTS-practice/blob/main/developer/doc/Web-Release.md)。
+
 **第一阶段仅发布 IELTS EVO 0.1.0。** 发布提交进入 `IELTS-EVO` 后，按[发布手册](phase10-release-runbook.md)创建 `evo-v0.1.0`。跳过额外三平台演练，保留正式标签的全部质量检查。IELTS Atlas 和 `main` 的改动延至第二阶段。
 
 ## 版本与发布权限
@@ -36,7 +38,7 @@ IELTS Atlas `v0.6.4` 的[公开验收报告](https://github.com/sallowayma-git/I
 
 ## 合入与首发实机核对
 
-- [ ] 先核对合入后的提交、常规分支检查和版本号。正式标签触发后，审查三个平台的产物报告和公开页面。
+- [x] 已核对提交、版本号、[分支检查](https://github.com/sallowayma-git/IELTS-practice/actions/runs/48917255176)、[三平台发布](https://github.com/sallowayma-git/IELTS-practice/actions/runs/48917255068)和公开附件清单。
 - [ ] Windows 在干净账户完成安装、首次启动、重启、恢复练习、备份还原和卸载。核对「未知发布者」提示与发布说明。
 - [ ] Apple Silicon 从浏览器下载后拖入应用程序，双击「2-首次打开.command」。若被拦截，核对[系统确认步骤](https://support.apple.com/zh-cn/102445)。推出镜像后再次启动，验证可写目录内的更新及失败保留旧版。
 - [ ] Linux 桌面验证 AppImage 的执行权限和 FUSE、DEB/RPM 的安装与卸载、密钥环跨登录持久化和升级后的数据库路径。

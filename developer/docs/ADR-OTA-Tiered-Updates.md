@@ -125,7 +125,7 @@ public GitHub proxies in the bundled list.
   release before the first standalone content publication. Use an unused
   version tag. Keep the updater key pair consistent across releases. The current community
   installers use ad-hoc signing on macOS and no Authenticode on Windows.
-  Standalone content dispatch requires the workflow on the default branch.
+  Run **OTA content** on `IELTS-EVO` using the form registered on `main`.
   The Rust client and publisher limit manifests to 256 KiB, content archives
   to 256 MiB and installer downloads to 512 MiB.
 - **Force a reinstall:** before tagging, raise `minOtaVersion` in

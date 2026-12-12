@@ -114,23 +114,19 @@ reproduction or production release readiness.
 
 ## Release
 
-Release IELTS EVO from `IELTS-EVO` without changing `main` or the static
-IELTS Atlas site. Atlas retains its `vX.Y.Z` tags and versioned downloads.
-The second phase will update Atlas publication tooling on the default branch.
-Keep Latest reserved for EVO when publishing any later Atlas versions.
+The two products share one repository. [IELTS Atlas publishing](https://github.com/sallowayma-git/IELTS-practice/blob/main/developer/doc/Web-Release.md)
+uses signed `vX.Y.Z` tags on the frozen web tree and versioned downloads.
+The Atlas workflow publishes with `--latest=false`. Only IELTS EVO uses Latest.
 
 Merge the desktop candidate into `IELTS-EVO`. Normal branch CI remains enabled.
-Skip the optional three-platform rehearsal for this launch. A push of the
-`evo-vX.Y.Z` tag runs the shipping gates and Rust tests before packaging.
-It creates `IELTS EVO vX.Y.Z` and reserves Latest for the signed desktop
-channel. The bare version in Tauri, the lockfiles and the OTA policy is `X.Y.Z`.
+A push of the `evo-vX.Y.Z` tag runs the shipping gates and Rust tests before
+packaging. The bare version in Tauri, the lockfiles and the OTA policy is `X.Y.Z`.
 
-The first desktop release creates the signed OTA channel directly. Standalone
-content dispatch and the dedicated Latest repair entry point are deferred to
-phase two. [Manual dispatch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
-requires the workflow path on the default branch. Once that entry point is
-installed, choose `IELTS-EVO` for content publication. Until then, recover an
-interrupted EVO publication by rerunning the original tagged workflow.
+[Manual dispatch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
+uses workflow paths registered on the default branch. Select `IELTS-EVO` for
+**OTA content**. Select `main` for **Restore IELTS EVO Latest** to restore
+the desktop release authenticated by the signed channel. If the channel
+publication was interrupted, rerun the original tagged workflow first.
 
 1. Set the same semantic version in `src-tauri/tauri.conf.json` and
    `src-tauri/Cargo.toml`. From the repository root, replace `X.Y.Z` with that
@@ -159,15 +155,17 @@ interrupted EVO publication by rerunning the original tagged workflow.
    python developer/tests/e2e/suite_practice_flow.py
    ```
 
-3. Check the exact candidate and both remote tag names. For the first EVO release
-   the proposed version is `0.1.0`. Atlas tags do not reserve desktop versions.
+3. Check the exact candidate and both remote tag names. Use an unused version
+   above the current EVO version. Atlas tags do not reserve desktop versions.
 
    ```powershell
+   $version = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
+   $tag = "evo-v$version"
    git fetch origin IELTS-EVO
    git status --short
    git rev-parse HEAD origin/IELTS-EVO
-   python developer/tests/ci/prepare_tauri_release.py --check-version --tag evo-v0.1.0
-   git ls-remote --tags origin refs/tags/evo-v0.1.0 refs/tags/ota-evo-v0.1.0
+   python developer/tests/ci/prepare_tauri_release.py --check-version --tag $tag
+   git ls-remote --tags origin "refs/tags/$tag" "refs/tags/ota-$tag"
    gh secret list
    ```
 
@@ -176,8 +174,8 @@ interrupted EVO publication by rerunning the original tagged workflow.
    approval, create and push the single annotated tag from that commit.
 
    ```powershell
-   git tag -a evo-v0.1.0 origin/IELTS-EVO -m "IELTS EVO 0.1.0"
-   git push origin refs/tags/evo-v0.1.0
+   git tag -a $tag origin/IELTS-EVO -m "IELTS EVO $version"
+   git push --no-follow-tags origin "refs/tags/$tag"
    ```
 
    The production preflight rejects tags outside the history of `IELTS-EVO`.
