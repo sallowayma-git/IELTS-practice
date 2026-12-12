@@ -173,6 +173,12 @@ jobs:
             sleep 30
           done
           jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | index("amd64") != null and index("arm64") != null' "$anonymous_config/manifest.json"
-          docker --config "$anonymous_config" pull --platform linux/amd64 "${IMAGE_NAME}@${IMAGE_DIGEST}"
-          docker --config "$anonymous_config" pull --platform linux/arm64 "${IMAGE_NAME}@${IMAGE_DIGEST}"
+          # The classic Docker image store cannot keep two platforms under the
+          # same index digest. Pull each verified child manifest independently.
+          for architecture in amd64 arm64; do
+            platform_digest=$(jq -er --arg architecture "$architecture" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $architecture) | .digest' "$anonymous_config/manifest.json")
+            platform_image="${IMAGE_NAME}@${platform_digest}"
+            docker --config "$anonymous_config" pull --platform "linux/${architecture}" "$platform_image"
+            docker --config "$anonymous_config" run --rm -i --platform "linux/${architecture}" --entrypoint node "$platform_image" --input-type=module < backend/scripts/check-image-runtime.mjs
+          done
           echo 'Anonymous pulls passed for linux/amd64 and linux/arm64.' >> "$GITHUB_STEP_SUMMARY"
