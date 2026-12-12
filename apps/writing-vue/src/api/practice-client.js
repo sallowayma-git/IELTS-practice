@@ -59,7 +59,8 @@ export const practiceAssets = {
     return result
   },
 
-  async get(activity, assetId) {
+  /** @param {string | null} [fingerprint] */
+  async get(activity, assetId, fingerprint = null) {
     const normalizedAssetId = String(assetId || '').trim()
     if (isJiufenAsset(normalizedAssetId) || isIdictationMaterial(normalizedAssetId) || isIdictationReading(normalizedAssetId)) {
       const loaded = await getReadingAssetPayload(normalizedAssetId)
@@ -72,7 +73,7 @@ export const practiceAssets = {
       err.code = 'not_found'
       throw err
     }
-    const loaded = await getReadingAssetPayload(normalizedAssetId)
+    const loaded = await getReadingAssetPayload(normalizedAssetId, fingerprint)
     return {
       ...meta,
       ...(loaded.asset || {}),

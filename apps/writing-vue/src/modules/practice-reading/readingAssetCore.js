@@ -21,7 +21,7 @@ export function createReadingAssetController(api, normalizeReadingRecordId) {
     state.loading = true
     state.error = ''
     try {
-      const data = normalizeReadingAssetViewModel(await api.getAsset(normalizedAssetId))
+      const data = normalizeReadingAssetViewModel(await api.getAsset(normalizedAssetId, options?.fingerprint))
       if (current !== generation) return null
       state.asset = data
       if (typeof afterLoad === 'function') {

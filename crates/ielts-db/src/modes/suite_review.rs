@@ -36,11 +36,14 @@ pub fn get_suite_review(conn: &Connection, id: &str) -> DbResult<Value> {
         let retained = detail
             .as_ref()
             .filter(|d| d.attempt.status == AttemptStatus::Completed && d.attempt.suite_id.as_deref()==Some(id) && d.attempt.asset_id.as_deref()==Some(entry.asset_id.as_str()));
-        let loaded = crate::load_practice_asset_payload(conn, &entry.asset_id).ok();
         let frozen = suite
             .workflow
             .as_ref()
             .and_then(|w| w.passages.get(entry.index as usize));
+        let revision = retained
+            .and_then(|d| d.submitted_asset_fingerprint.as_deref())
+            .or_else(|| frozen.map(|m| m.fingerprint.as_str()));
+        let loaded = crate::load_reading_revision(conn, &entry.asset_id, revision).ok();
         let mut display = BTreeMap::new();
         if let Some(manifest) = frozen {
             display = manifest.display_map.clone();
@@ -73,27 +76,9 @@ pub fn get_suite_review(conn: &Connection, id: &str) -> DbResult<Value> {
                 );
             }
         }
-        let submitted_fingerprint: Option<String> = entry
-            .attempt_id
-            .as_ref()
-            .map(|id| {
-                conn.query_row(
-                    "SELECT submitted_asset_fingerprint FROM attempts WHERE id=?1",
-                    [id],
-                    |r| r.get(0),
-                )
-                .optional()
-            })
-            .transpose()?
-            .flatten()
-            .flatten();
-        let available = loaded.as_ref().is_some_and(|p| {
-            submitted_fingerprint
-                .as_ref()
-                .or_else(|| frozen.map(|m| &m.fingerprint))
-                .is_some_and(|fp| fp == &p.asset.fingerprint)
-        });
+        let available = revision.is_some() && loaded.is_some();
         passages.push(json!({"entry":entry,"detail":retained,"displayMap":display,"resourceAvailable":available,
+            "resourceFingerprint":revision,
             "resourceMessage":if available {""} else {"原题资源缺失、版本已变化或旧版本无法验证；已保留成绩与作答。"}}));
     }
     Ok(json!({"suite":suite,"passages":passages}))
@@ -135,11 +120,8 @@ pub fn restart_suite(
         return Ok(prior);
     }
     let review = get_suite_review(conn, &cmd.suite_id)?;
-    if review["passages"].as_array().is_none_or(|p| {
-        p.len() != 3
-            || p.iter()
-                .any(|p| p["resourceAvailable"] != true || p["detail"].is_null())
-    }) {
+    let passages = review["passages"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if passages.len() != 3 || passages.iter().any(|p| p["resourceAvailable"] != true || p["detail"].is_null()) {
         return Err(DbError::Validation(
             "原题或作答不完整，不能创建同套重做".into(),
         ));
@@ -161,6 +143,11 @@ pub fn restart_suite(
                 .collect(),
         },
     )?;
+    for (passage, original) in prepared.passages.iter().zip(passages) {
+        if original["resourceFingerprint"] != passage.fingerprint {
+            return Err(DbError::Validation("原卷已更新，可复盘旧卷，请从题库另开新版练习".into()));
+        }
+    }
     let mut result = super::suite_workflow::start_suite_in_transaction(
         conn,
         &StartSuiteCommand {

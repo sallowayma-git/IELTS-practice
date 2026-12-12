@@ -27,8 +27,8 @@ export const readingLibraryApi = {
     return practiceAssets.listAll({ activity: READING_ACTIVITY })
   },
 
-  async getAsset(assetId: string) {
-    return practiceAssets.get(READING_ACTIVITY, assetId)
+  async getAsset(assetId: string, fingerprint?: string) {
+    return practiceAssets.get(READING_ACTIVITY, assetId, fingerprint)
   }
 }
 

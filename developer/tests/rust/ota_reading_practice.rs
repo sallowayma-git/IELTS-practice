@@ -226,16 +226,20 @@ fn empty_endless_drafts_allow_updates_and_saved_answers_are_resumable_and_endabl
     reading_fixture(&changed, 3, &["a"]);
     seed_slot(&db, "reading", &old, ReadingPackImport::Startup).unwrap();
     let create = |conn: &_| ielts_db::create_endless_session(conn, &serde_json::from_value(json!({})).unwrap());
-    db.with_conn(|conn| {
+    let marked_id = db.with_conn(|conn| {
         create(conn)?;
+        assert!(ielts_db::list_active_endless_sessions(conn)?.is_empty());
         let marked_only = create(conn)?;
         ielts_db::save_endless_passage_draft(conn, &serde_json::from_value(json!({
             "sessionId": marked_only.id, "assetId": "a", "answers": {"q1": ["", "\u{3000}\u{00a0}"]},
             "markedQuestions": ["q1"], "idempotencyKey": "marked-only"
         })).unwrap())?;
-        assert!(ielts_db::list_active_endless_sessions(conn)?.is_empty());
-        Ok(())
+        assert_eq!(ielts_db::list_active_endless_sessions(conn)?[0].id, marked_only.id);
+        Ok(marked_only.id)
     }).unwrap();
+    assert!(matches!(seed_slot(&db, "reading", &updated, ReadingPackImport::Live),
+        Err(ielts_db::DbError::ReadingPackBlocked(_))));
+    db.with_conn(|conn| ielts_db::cancel_endless(conn, &marked_id)).unwrap();
     seed_slot(&db, "reading", &updated, ReadingPackImport::Live).unwrap();
 
     let (first, second) = db.with_conn(|conn| {

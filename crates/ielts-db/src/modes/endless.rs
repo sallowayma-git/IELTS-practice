@@ -251,11 +251,14 @@ pub(crate) fn list_endless_with_saved_answers(
     current_revision_only: bool,
 ) -> DbResult<Vec<ActiveEndlessSession>> {
     let mut stmt = conn.prepare(
-        "SELECT e.id, e.current_asset_id, answer.answer_json
+        "SELECT e.id, e.current_asset_id, answer.answer_json,
+                (COALESCE(answer.marked, 0) OR EXISTS (
+                    SELECT 1 FROM attempt_annotations n WHERE n.attempt_id = a.id AND n.asset_id = a.asset_id
+                ))
          FROM endless_sessions e
          JOIN attempts a ON a.id = e.current_attempt_id AND a.activity = 'reading'
              AND a.mode = 'endless' AND a.suite_id = e.id AND a.asset_id = e.current_asset_id
-         JOIN attempt_answers answer ON answer.attempt_id = a.id
+         LEFT JOIN attempt_answers answer ON answer.attempt_id = a.id
          LEFT JOIN practice_assets asset ON asset.id = e.current_asset_id
          WHERE e.status = 'active' AND lower(a.status) IN ('draft', 'active')
            AND (NOT ?1 OR (asset.activity = 'reading' AND
@@ -271,7 +274,7 @@ pub(crate) fn list_endless_with_saved_answers(
         }
         let answer = row.get::<_, Option<String>>(2)?
             .and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
-        if answer.as_ref().is_some_and(answer_value_is_given) {
+        if row.get::<_, bool>(3)? || answer.as_ref().is_some_and(answer_value_is_given) {
             sessions.push(ActiveEndlessSession { id, current_asset_id: row.get(1)? });
         }
     }

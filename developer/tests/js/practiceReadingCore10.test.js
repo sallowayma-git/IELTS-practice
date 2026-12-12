@@ -29,7 +29,7 @@ function loadModule(relativePath, injected = {}) {
     .replace(/\bref<[^>]+>\(/g, 'ref(')
     .replace(/dependencies\s*:\s*(?:ReadingLibraryDependencies|ReadingHistoryDependencies|ReadingAssetDependencies)/g, 'dependencies')
     .replace(/assetId\s*:\s*string/g, 'assetId')
-    .replace(/options\s*:\s*\{\s*afterLoad\?:\s*\(asset\s*:\s*ReadingAsset\)\s*=>\s*Promise<void>\s*\|\s*void\s*\}/g, 'options')
+    .replace(/options\s*:\s*\{\s*fingerprint\?:\s*string,\s*afterLoad\?:\s*\(asset\s*:\s*ReadingAsset\)\s*=>\s*Promise<void>\s*\|\s*void\s*\}/g, 'options')
     .replace(/export function /g, 'function ')
     .concat('\nmodule.exports = { ')
   source += exportNames.join(', ') + ' }\n'

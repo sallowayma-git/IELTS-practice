@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use super::get_thread;
 use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::{DbError, DbResult};
-use crate::{history::load_attempt, load_answer_key, load_practice_asset_payload};
+use crate::{history::load_attempt, load_answer_key, load_reading_revision};
 
 #[derive(Debug, Clone)]
 pub struct ResolvedCoachContext {
@@ -237,10 +237,7 @@ fn resolve_suite_selector(
 /// The submitted revision of an asset: its payload, proven to be the very file
 /// the attempt was scored against.
 fn verified_payload(conn: &Connection, asset_id: &str, fingerprint: &str) -> DbResult<Value> {
-    let source = load_practice_asset_payload(conn, asset_id)?;
-    if source.asset.fingerprint != fingerprint {
-        return Err(invalid("submitted asset fingerprint mismatch: resource was replaced after submission"));
-    }
+    let source = load_reading_revision(conn, asset_id, Some(fingerprint))?;
     if source.payload.get("examId").and_then(Value::as_str) != Some(asset_id) {
         return Err(invalid("canonical payload identity mismatch"));
     }

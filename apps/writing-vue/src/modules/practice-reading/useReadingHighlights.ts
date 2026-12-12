@@ -210,6 +210,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   let highlightWrites = Promise.resolve(true)
   let retryHighlightWrite: (() => Promise<boolean>) | null = null
   const unsettledHighlightDeletes = new Set<string>()
+  const unmountedAnnotationIds = new Set<string>()
 
   function assetId() {
     return String(options.assetIdSource?.() || '').trim()
@@ -322,8 +323,9 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         : await listAnnotations(targetAssetId, targetAttemptId)
       const requestedKinds = new Set<string>(kinds)
       return normalizeHighlightSnapshot(
-        (items || []).filter((item) => requestedKinds.has(String(item.kind || ''))
-          && (!scope || item.scope === scope)).map((item: AnnotationRecord) => ({
+        (items || []).filter((item) => item.attemptId === targetAttemptId
+          && requestedKinds.has(String(item.kind || ''))
+          && (scope ? item.scope === scope : ['passage', 'questions'].includes(item.scope))).map((item: AnnotationRecord) => ({
           scope: item.scope,
           text: item.anchor?.text,
           secondary: item.anchor?.secondary,
@@ -781,6 +783,9 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       }
     })
     const previousIds = collectHighlightAnnotationIds(highlightSnapshot.value)
+    // A legacy option or unresolved anchor was never editable in this DOM.
+    // Its absence from the next snapshot is not a user deletion.
+    for (const id of unmountedAnnotationIds) previousIds.delete(id)
     highlightSnapshot.value = records.map(({ node: _node, ...rest }) => rest as NormalizedHighlight)
     const persistGeneration = ++highlightPersistGeneration
     queueHighlightWrite(records, previousIds, persistGeneration)
@@ -790,11 +795,12 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
 
   function restoreHighlightsFromRecords(records: unknown[] = []) {
     const roots = getHighlightRoots()
+    unmountedAnnotationIds.clear()
     Object.values(roots).forEach((root) => unwrapHighlights(root))
     normalizeHighlightSnapshot(records).forEach((record) => {
       const root = roots[record.scope]
-      if (root) {
-        applyHighlightRecord(root, record)
+      if ((!root || !applyHighlightRecord(root, record)) && record.id) {
+        unmountedAnnotationIds.add(record.id)
       }
     })
     void hydrateVocabularyOccurrences()
@@ -1258,6 +1264,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     highlightWrites = Promise.resolve(true)
     retryHighlightWrite = null
     unsettledHighlightDeletes.clear()
+    unmountedAnnotationIds.clear()
     clearVocabularyHighlights()
     bumpHighlightPersistGeneration()
     closeSelectionToolbar()
