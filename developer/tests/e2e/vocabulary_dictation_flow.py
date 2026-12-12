@@ -192,6 +192,7 @@ def check_choice_flow(page, panel, prompt):
     start_round(panel)
     expect(prompt.get_by_role('button', name='播放词音')).to_be_visible()
     prompt.get_by_role('button', name='雪松').click()
+    page.wait_for_function('dictationTest.requests.length === 1')
     request = page.evaluate('dictationTest.requests[0]')
     assert (request['practiceMode'], request['spellingAnswer'], request['skipped']) == ('listen_choice', 'cedar', False)
     expect(prompt.get_by_role('button', name='雪松')).to_be_visible()
