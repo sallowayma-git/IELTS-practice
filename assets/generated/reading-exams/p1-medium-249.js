@@ -10,7 +10,7 @@
     "title": "Mystery Drawing 达芬奇画作",
     "category": "P1",
     "frequency": "medium",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "questionIntroHtml": "<h3>Questions</h3>"
   },
   "passage": {
@@ -116,7 +116,19 @@
         "role": "combined",
         "authority": "user-designated"
       }
-    ]
+    ],
+    "passageRelease": {
+      "passageId": "passage.b009.p1-070.mystery-drawing",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b009.p1-070.mystery-drawing.v2",
+        "contentVersion": "1.0.1-two-article-docx-20260922-r1.instructions-20261007-r1.8b85ded2ccf660c3bbff231244f69b6a3c78e143aaaa5568f5b4b9a8f4fb7b5e.official-instructions-20261007-r2.7c12ea731e1c096fd238c2d051f44958ea4c50699633387a39dab6e3ea676c73",
+        "partId": "part.b009.p1-070",
+        "sourcePackageSha256": "b318870b7060f610016693d8f27d82e871f1d267277bbfc3daaac90f2221342a"
+      },
+      "semanticSha256": "72fb5e753fb223967082868d10dc5aa224398a9cac984a7919d96a038eed17bb"
+    }
   },
   "audit": {
     "matchStatus": "imported",

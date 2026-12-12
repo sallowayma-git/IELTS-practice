@@ -9,12 +9,12 @@
   "meta": {
     "title": "Caral an ancient South American city 卡拉尔古城",
     "category": "P1",
-    "frequency": "low",
+    "frequency": "medium",
     "pdfFilename": "145. P1 - Caral an ancient South American city 卡拉尔古城.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/145. P1 - Caral an ancient South American city 卡拉尔古城/",
     "legacyFilename": "145. P1 - Caral an ancient South American city 卡拉尔古城.html",
     "questionIntroHtml": "<h3>Questions 1–6</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/145. P1 - Caral an ancient South American city 卡拉尔古城/145. P1 - Caral an ancient South American city 卡拉尔古城.html",
     "pdf": "ReadingPractice/PDF/145. P1 - Caral an ancient South American city 卡拉尔古城.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b003.p1-047.caral",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b003.p1-047.caral.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.2c7589da6a702c1409760b9461aef72256919d4f2c17bae235a752346b890ee3.official-instructions-20261007-r2.acc80ab9d446485f1158f84c3c15d58a6b210957285ca03796df0f0564fe7fd5.catalog-20261201-r1",
+        "partId": "part.b003.p1-047",
+        "sourcePackageSha256": "9bbc4f1930f10c4522684eb07af316d48c28495cd18aea2d7b9963835725da0f"
+      },
+      "semanticSha256": "c00807f787c1d5199174bc01075f8f6c6e5ba4ea4a1afc58c809b835d62d721e"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/12. P1 - Rubber 橡胶【高】/",
     "legacyFilename": "12. P1 - Rubber 橡胶【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -37,8 +37,8 @@
         "q5",
         "q6"
       ],
-      "bodyHtml": "<div class=\"group\">\n                <h4>Questions 1–6</h4>\n                <p>Do the following statements agree with the information in Reading Passage 1?</p>\n                <p>In boxes 1–6 on your answer sheet, write:</p>\n                <ul>\n                    <li><strong>TRUE</strong> if the statement agrees with the information</li>\n                    <li><strong>FALSE</strong> if the statement contradicts the information</li>\n                    <li><strong>NOT GIVEN</strong> if there is no information about this</li>\n                </ul>\n                \n                <div class=\"question-item\" id=\"q1-anchor\">\n                    <p>1. Rubber plants grow only in certain regions of the world.</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q1\" type=\"radio\" value=\"TRUE\"> TRUE</label>\n                        <label><input name=\"q1\" type=\"radio\" value=\"FALSE\"> FALSE</label>\n                        <label><input name=\"q1\" type=\"radio\" value=\"NOT GIVEN\"> NOT GIVEN</label>\n                    </div>\n                </div>\n                \n                <div class=\"question-item\" id=\"q2-anchor\">\n                    <p>2. Rubber was extracted in Mexico as early as the sixth century.</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q2\" type=\"radio\" value=\"TRUE\"> TRUE</label>\n                        <label><input name=\"q2\" type=\"radio\" value=\"FALSE\"> FALSE</label>\n                        <label><input name=\"q2\" type=\"radio\" value=\"NOT GIVEN\"> NOT GIVEN</label>\n                    </div>\n                </div>\n                \n                <div class=\"question-item\" id=\"q3-anchor\">\n                    <p>3. Rubber from the Castilla elastica plant is of poorer quality than that from the Para plant.</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q3\" type=\"radio\" value=\"TRUE\"> TRUE</label>\n                        <label><input name=\"q3\" type=\"radio\" value=\"FALSE\"> FALSE</label>\n                        <label><input name=\"q3\" type=\"radio\" value=\"NOT GIVEN\"> NOT GIVEN</label>\n                    </div>\n                </div>\n                \n                <div class=\"question-item\" id=\"q4-anchor\">\n                    <p>4. A French mathematician inspired real interest in rubber amongst Europeans.</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q4\" type=\"radio\" value=\"TRUE\"> TRUE</label>\n                        <label><input name=\"q4\" type=\"radio\" value=\"FALSE\"> FALSE</label>\n                        <label><input name=\"q4\" type=\"radio\" value=\"NOT GIVEN\"> NOT GIVEN</label>\n                    </div>\n                </div>\n                \n                <div class=\"question-item\" id=\"q5-anchor\">\n                    <p>5. The process of vulcanisation was discovered by accident.</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q5\" type=\"radio\" value=\"TRUE\"> TRUE</label>\n                        <label><input name=\"q5\" type=\"radio\" value=\"FALSE\"> FALSE</label>\n                        <label><input name=\"q5\" type=\"radio\" value=\"NOT GIVEN\"> NOT GIVEN</label>\n                    </div>\n                </div>\n                \n                <div class=\"question-item\" id=\"q6-anchor\">\n                    <p>6. Imports of crude rubber into Britain fell during the nineteenth century.</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q6\" type=\"radio\" value=\"TRUE\"> TRUE</label>\n                        <label><input name=\"q6\" type=\"radio\" value=\"FALSE\"> FALSE</label>\n                        <label><input name=\"q6\" type=\"radio\" value=\"NOT GIVEN\"> NOT GIVEN</label>\n                    </div>\n                </div>\n            </div>",
-      "leadHtml": "<h3>Questions</h3>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 1–6</h4><p>Choose TRUE if the statement agrees with the information given in the text, choose FALSE if the statement contradicts the information, or choose NOT GIVEN if there is no information on this.</p><div class=\"question-item\" id=\"q1-anchor\"><p><strong>1</strong> Rubber plants grow only in certain regions of the world.</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q1\" value=\"TRUE\">TRUE</label><label><input type=\"radio\" name=\"q1\" value=\"FALSE\">FALSE</label><label><input type=\"radio\" name=\"q1\" value=\"NOT GIVEN\">NOT GIVEN</label></div></div><div class=\"question-item\" id=\"q2-anchor\"><p><strong>2</strong> Rubber was extracted in Mexico as early as the sixth century.</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q2\" value=\"TRUE\">TRUE</label><label><input type=\"radio\" name=\"q2\" value=\"FALSE\">FALSE</label><label><input type=\"radio\" name=\"q2\" value=\"NOT GIVEN\">NOT GIVEN</label></div></div><div class=\"question-item\" id=\"q3-anchor\"><p><strong>3</strong> Rubber from the Castilla elastica plant is of poorer quality than that from the Para plant.</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q3\" value=\"TRUE\">TRUE</label><label><input type=\"radio\" name=\"q3\" value=\"FALSE\">FALSE</label><label><input type=\"radio\" name=\"q3\" value=\"NOT GIVEN\">NOT GIVEN</label></div></div><div class=\"question-item\" id=\"q4-anchor\"><p><strong>4</strong> A French mathematician inspired real interest in rubber amongst Europeans.</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q4\" value=\"TRUE\">TRUE</label><label><input type=\"radio\" name=\"q4\" value=\"FALSE\">FALSE</label><label><input type=\"radio\" name=\"q4\" value=\"NOT GIVEN\">NOT GIVEN</label></div></div><div class=\"question-item\" id=\"q5-anchor\"><p><strong>5</strong> The process of vulcanisation was discovered by accident.</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q5\" value=\"TRUE\">TRUE</label><label><input type=\"radio\" name=\"q5\" value=\"FALSE\">FALSE</label><label><input type=\"radio\" name=\"q5\" value=\"NOT GIVEN\">NOT GIVEN</label></div></div><div class=\"question-item\" id=\"q6-anchor\"><p><strong>6</strong> Imports of crude rubber into Britain fell during the nineteenth century.</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q6\" value=\"TRUE\">TRUE</label><label><input type=\"radio\" name=\"q6\" value=\"FALSE\">FALSE</label><label><input type=\"radio\" name=\"q6\" value=\"NOT GIVEN\">NOT GIVEN</label></div></div></div>",
+      "allowOptionReuse": false
     },
     {
       "groupId": "group-2",
@@ -57,7 +57,7 @@
   ],
   "answerKey": {
     "q1": "FALSE",
-    "q2": "NOT GIVEN",
+    "q2": "TRUE",
     "q3": "NOT GIVEN",
     "q4": "TRUE",
     "q5": "NOT GIVEN",
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/12. P1 - Rubber 橡胶【高】/12. P1 - Rubber 橡胶【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/12. P1 - Rubber 橡胶【高】/12. P1 - Rubber 橡胶【高】.pdf",
-    "ieltsHtml": "IELTS/P1/Rubber.html"
+    "ieltsHtml": "IELTS/P1/Rubber.html",
+    "passageRelease": {
+      "passageId": "passage.b011.new-006.rubber",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b011.new-006.b011-wave1-new-006-rubber.202609-r1",
+        "contentVersion": "1.0.0-202609.integration-r1.t76r1.fidelity20260920r1.instructions-20261007-r1.5ddeef5aeac61ff351ed3669f67dfafc19d41a7b5f6179b48d827af9bfa60f82.official-instructions-20261007-r2.a28da5791e179d7bf9164801d60d05e61a4d7b7d60f5107a4020a5bcbd2f010f",
+        "partId": "part.b011.new-006",
+        "sourcePackageSha256": "bdc5ad2b0ed40524bd5e6cab3bf8a786362be6b933629d573a54c62fa9dc30e0"
+      },
+      "semanticSha256": "473e5e6910a41c60d3ea4ca20ec81892ced94531c2c59537895711952ec1e705"
+    }
   },
   "audit": {
     "matchStatus": "matched",

@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/48. P2 - Solving the problem of waste disposal 垃圾处理【高】/",
     "legacyFilename": "48. P2 - Solving the problem of waste disposal 垃圾处理【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/48. P2 - Solving the problem of waste disposal 垃圾处理【高】/48. P2 - Solving the problem of waste disposal 垃圾处理【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/48. P2 - Solving the problem of waste disposal 垃圾处理【高】/48. P2 - Solving the problem of waste disposal 垃圾处理【高】.pdf",
-    "ieltsHtml": "IELTS/P2/Solving the problem of waste disposal.html"
+    "ieltsHtml": "IELTS/P2/Solving the problem of waste disposal.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-011.waste-disposal",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-011.waste-disposal.v2.wave2",
+        "contentVersion": "1.0.0-b004.wave2.review-v0310.t76r1.instructions-20261007-r1.cd17d4b74856478ec1b7d443bea0aa3dadb1c033721bb0ea266f01cb5ecca0f6.official-instructions-20261007-r2.6eb9684f7de4d18596fa01a7586fc5763008062159199a9e1bd97e884f5e6ff6",
+        "partId": "part.b004.p2-011",
+        "sourcePackageSha256": "c4f101603d8e91f2735c3fd3af2b2e13e51311c4a4cb242f34cd569736112381"
+      },
+      "semanticSha256": "26226910aeeecfcc5b06bbc92b94c2d8b1b9cf35967fa64b48b68c438a5229dc"
+    }
   },
   "audit": {
     "matchStatus": "matched",

@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/41. P2 - Intelligent behaviour in birds 鸟类智慧行为【次】/",
     "legacyFilename": "41. P2 - Intelligent behaviour in birds 鸟类智慧行为【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -75,7 +75,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/41. P2 - Intelligent behaviour in birds 鸟类智慧行为【次】/41. P2 - Intelligent behaviour in birds 鸟类智慧行为【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/41. P2 - Intelligent behaviour in birds 鸟类智慧行为【次】/41. P2 - Intelligent behaviour in birds 鸟类智慧行为【次】.pdf",
-    "ieltsHtml": "IELTS/P2/Intelligent behaviour in birds.html"
+    "ieltsHtml": "IELTS/P2/Intelligent behaviour in birds.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p2-058.intelligent-behaviour-in-birds",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p2-058.intelligent-behaviour-in-birds.v2.wave3",
+        "contentVersion": "1.0.0-b007.wave3.review-v039.instructions-20261007-r1.b31e8b68f4c1c9b73d6a5d8213a17d592a0561c12145ac71a6fb437d00ba9f27.official-instructions-20261007-r2.ce3be82d4b7bf372adc2d9cc308b9f92dac3ec2d71868a3f61b105a6ce76a223",
+        "partId": "part.b007.p2-058",
+        "sourcePackageSha256": "2b7c7b7034cd64395ada8577f5712b20de2a2a792565d7fcb14682a886a3a7b4"
+      },
+      "semanticSha256": "9afe10c9cdc7c5bcfc6b8943f38d48a572e010e95989d9e494523bd4ec3053fb"
+    }
   },
   "audit": {
     "matchStatus": "matched",

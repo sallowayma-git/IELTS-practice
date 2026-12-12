@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/65. P3 - Does class size matter_ 课堂规模【次】/",
     "legacyFilename": "65. P3 - Does class size matter_ 课堂规模【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -76,7 +76,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/65. P3 - Does class size matter_ 课堂规模【次】/65. P3 - Does class size matter_ 课堂规模【次】.html",
     "pdf": "ReadingPractice/PDF/65. P3 - Does class size matter 课堂规模.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b006.p3-024.class-size",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-024.class-size.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.instructions-20261007-r1.932a415498b27e98b9daacb0b8f68f35791ff3bec3b648bcb90fc573c9d19a66.official-instructions-20261007-r2.5f5f2138b98064d05f4a080af9f7d77e8bc997ba48a63f59a580c32669970af9",
+        "partId": "part.b006.p3-024",
+        "sourcePackageSha256": "3ccbc6db1be10ec7346e854be6c93be4cad0ab3ef3fd405fa6d5c60e79158467"
+      },
+      "semanticSha256": "281170f191f42962157d668a71d86fe918fce8b67ebbc7127dfb8d1e053854db"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

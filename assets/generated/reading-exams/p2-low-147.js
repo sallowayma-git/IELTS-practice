@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/58. P2 - Who wrote Shakespeare's plays 莎士比亚/",
     "legacyFilename": "58. P2 - Who wrote Shakespeare's plays 莎士比亚.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/58. P2 - Who wrote Shakespeare's plays 莎士比亚/58. P2 - Who wrote Shakespeare's plays 莎士比亚.html",
     "pdf": "ReadingPractice/PDF/58. P2 - Who wrote Shakespeare's plays 莎士比亚.pdf",
-    "ieltsHtml": "IELTS/P2/Who wrote Shakespeare's plays.html"
+    "ieltsHtml": "IELTS/P2/Who wrote Shakespeare's plays.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-041.who-wrote-shakespeare",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-041.who-wrote-shakespeare.v2.wave3",
+        "contentVersion": "1.0.0-b005.wave3.t76r1.instructions-20261007-r1.e69cd22ad5b3e4c1dcf98ac91d7b76b131a9fc724faf9cd2cd0b1596dbe00983.official-instructions-20261007-r2.41288be44a7922197c8e7bfdf77fac51f81318aa7732a1ccf5a1d5c5fee096b3",
+        "partId": "part.b005.p2-041",
+        "sourcePackageSha256": "368973d95e13c3e3e4d91deea4cc57af621a10e2e2a7d5633e362f95103edcfa"
+      },
+      "semanticSha256": "ef1cd8b51a268116cb52aca08493056d25eda7cf0334537879dbba637782c310"
+    }
   },
   "audit": {
     "matchStatus": "matched",

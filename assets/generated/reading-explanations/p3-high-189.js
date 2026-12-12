@@ -12,7 +12,13 @@
     "category": "P3",
     "sourceDoc": "P3 解析+1202高频_副本.md",
     "noteType": "总结",
-    "matchedTitle": "The tuatara – past and future 新西兰蜥蜴"
+    "matchedTitle": "The tuatara – past and future 新西兰蜥蜴",
+    "passageReleaseSource": {
+      "packageId": "package.b006.p3-031.tuatara.v2.wave1",
+      "contentVersion": "1.0.0-b006.wave1.instructions-20261007-r1.5d39fc31d6f54945bf4743b03dd15b136ef3cefd665a2810b5235d34766e1e79.official-instructions-20261007-r2.29cb3a0cdf677a251b238a56eed8283db2300cbfd7467fba5ccd0076dc227c36",
+      "partId": "part.b006.p3-031",
+      "sourcePackageSha256": "962414b71ab7dcbb94b7fd45c409bae9b7d41d2f564087314abe974620e2cbb0"
+    }
   },
   "passageNotes": [
     {
@@ -26,107 +32,104 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 单选题（Questions 27–31：Choose A–D）",
-      "mode": "per_question",
-      "items": [
-        {
-          "questionNumber": 27,
-          "text": "（1）题目 27：What are we told about the Europeans who arrived in 1769?（关于 1769 年抵达的欧洲人，文中有何信息？）\n答案：C（They had no interest in the tuatara. 他们对嗙头蜥无兴趣）\n解析：定位 Paragraph 2 中 “The naturalists who came with the explorers disregarded the tuatara”，“博物学家忽视嗙头蜥” 即 “对其无兴趣”，因此选 C。A（认为只有一座大岛）、B（非为研究自然史而来）、D（将嗙头蜥标本送博物馆）均与原文矛盾。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 28,
-          "text": "（2）题目 28：What does the writer say about Albert Gunther in the third paragraph?（作者在第三段中关于阿尔伯特・冈瑟有何描述？）\n答案：B（He was typical of his generation of scientists. 他是同时代科学家的典型代表）\n解析：定位 Paragraph 3 中 “He and his contemporaries were products of their age, strongly influenced by Charles Darwin’s theory”，“冈瑟的观点与同时代人一致，受达尔文理论影响” 即 “典型代表”，因此选 B。A（认为嗙头蜥可卖高价）、C（不同意达尔文理论）、D（想阻止嗙头蜥灭绝）均与原文矛盾。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 29,
-          "text": "（3）题目 29：What did Albert Gunther think about the rats in New Zealand?（阿尔伯特・冈瑟对新西兰的老鼠有何看法？）\n答案：B（There was one species of rat. 只有一种老鼠）\n解析：定位 Paragraph 4 中 “Gunther failed to recognise the distinction, believing all rats to be a relatively recent introduction”，“冈瑟未区分两种老鼠，认为所有老鼠都是同一类” 即 “只有一种老鼠”，因此选 B。A（老鼠不吃嗙头蜥）、C（老鼠一直存在于新西兰）、D（被波利尼西亚人消灭）均与原文矛盾。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 30,
-          "text": "（4）题目 30：What did Ian Crook conclude from his research?（伊恩・克鲁克从研究中得出什么结论？）\n答案：D（Rats and tuatara cannot live together. 老鼠和嗙头蜥无法共存）\n解析：定位 Paragraph 5 中 “Tuatara thrive on offshore islands with no rats. Tuatara never survived on islands with ship’s rats... the small populations represent extinctions in progress”，“无鼠则嗙头蜥繁荣，有鼠则嗙头蜥灭绝” 即 “无法共存”，因此选 D。A（嗙头蜥在小岛安全）、B（船运鼠比 kiore 鼠更危险）、C（kiore 鼠不能游泳到近海小岛）均未提及。",
-          "questionId": "q4"
-        },
-        {
-          "questionNumber": 31,
-          "text": "（5）题目 31：What were the findings of Richard Holdaway’s research?（理查德・霍尔达威的研究有何发现？）\n答案：D（Rats caused extinctions before any humans settled. 人类定居前，老鼠已导致物种灭绝）\n解析：定位 Paragraph 6 中 “the rats were agents of ecological warfare, exterminating perhaps 1,000–3,000 species. Thus, tuatara and many other species were already rare or extinct when permanent human inhabitants- the Maori-arrived around 1300”，“人类定居前老鼠已导致大量物种灭绝”，因此选 D。A（毛利人定居时间比之前认为的更晚）、B（首批波利尼西亚探险家建立永久定居点）、C（船运鼠是新西兰最古老的老鼠物种）均与原文矛盾。",
-          "questionId": "q5"
-        }
-      ],
+      "sectionTitle": "Questions 27–31",
       "questionRange": {
         "start": 27,
         "end": 31
       },
-      "text": "答案：C（They had no interest in the tuatara. 他们对嗙头蜥无兴趣）\n解析：定位 Paragraph 2 中 “The naturalists who came with the explorers disregarded the tuatara”，“博物学家忽视嗙头蜥” 即 “对其无兴趣”，因此选 C。A（认为只有一座大岛）、B（非为研究自然史而来）、D（将嗙头蜥标本送博物馆）均与原文矛盾。\n答案：B（He was typical of his generation of scientists. 他是同时代科学家的典型代表）\n解析：定位 Paragraph 3 中 “He and his contemporaries were products of their age, strongly influenced by Charles Darwin’s theory”，“冈瑟的观点与同时代人一致，受达尔文理论影响” 即 “典型代表”，因此选 B。A（认为嗙头蜥可卖高价）、C（不同意达尔文理论）、D（想阻止嗙头蜥灭绝）均与原文矛盾。\n答案：B（There was one species of rat. 只有一种老鼠）\n解析：定位 Paragraph 4 中 “Gunther failed to recognise the distinction, believing all rats to be a relatively recent introduction”，“冈瑟未区分两种老鼠，认为所有老鼠都是同一类” 即 “只有一种老鼠”，因此选 B。A（老鼠不吃嗙头蜥）、C（老鼠一直存在于新西兰）、D（被波利尼西亚人消灭）均与原文矛盾。\n答案：D（Rats and tuatara cannot live together. 老鼠和嗙头蜥无法共存）\n解析：定位 Paragraph 5 中 “Tuatara thrive on offshore islands with no rats. Tuatara never survived on islands with ship’s rats... the small populations represent extinctions in progress”，“无鼠则嗙头蜥繁荣，有鼠则嗙头蜥灭绝” 即 “无法共存”，因此选 D。A（嗙头蜥在小岛安全）、B（船运鼠比 kiore 鼠更危险）、C（kiore 鼠不能游泳到近海小岛）均未提及。\n答案：D（Rats caused extinctions before any humans settled. 人类定居前，老鼠已导致物种灭绝）\n解析：定位 Paragraph 6 中 “the rats were agents of ecological warfare, exterminating perhaps 1,000–3,000 species. Thus, tuatara and many other species were already rare or extinct when permanent human inhabitants- the Maori-arrived around 1300”，“人类定居前老鼠已导致大量物种灭绝”，因此选 D。A（毛利人定居时间比之前认为的更晚）、B（首批波利尼西亚探险家建立永久定居点）、C（船运鼠是新西兰最古老的老鼠物种）均与原文矛盾。"
-    },
-    {
-      "sectionTitle": "2. 判断题（Questions 32–35：YES/NO/NOT GIVEN）",
-      "mode": "per_question",
       "items": [
         {
-          "questionNumber": 32,
-          "text": "（1）题目 32：The available research supports Holdaway’s theory but it has not been proved.（现有研究支持霍尔达威的理论，但尚未证实。）\n答案：YES（正确）\n解析：定位 Paragraph 6 中 “This hypothesis is still being debated, but the evidence continues to accumulate in its favour”，“证据不断增多但仍有争议” 即 “支持但未证实”，与题干描述一致，因此判定为 YES。",
-          "questionId": "q6"
+          "questionId": "q1",
+          "questionNumber": 27,
+          "text": "第27题\n答案：C（They had no interest in the tuatara.）\n对应内容：They had no interest in the tuatara.\n定位：第2段，第2至3句\n原文：The naturalists who came with the explorers disregarded the tuatara, though it is improbable none were seen.\n译文：随探险者而来的博物学家没有理会楔齿蜥，尽管他们不太可能一只也没见到。\n解析：disregarded 表示“置之不理、不感兴趣”，因此 C 准确概括欧洲来访者对楔齿蜥的态度。"
         },
         {
-          "questionNumber": 33,
-          "text": "（2）题目 33：Nowadays, it is possible to totally destroy a population of rats on a small island.（如今，完全消灭小岛上的老鼠种群是可能的。）\n答案：YES（正确）\n解析：定位 Paragraph 7 中 “Eradication of rats from any given environment was believed to be virtually impossible until about 1980, but since then has become routine”，“如今根除老鼠已成为常规操作” 即 “完全消灭小岛上的老鼠种群可能”，与题干描述一致，因此判定为 YES。",
-          "questionId": "q7"
+          "questionId": "q2",
+          "questionNumber": 28,
+          "text": "第28题\n答案：B（He was typical of his generation of scientists.）\n对应内容：He was typical of his generation of scientists.\n定位：第3段，后半部分\n原文：He and his contemporaries were products of their age, strongly influenced by Charles Darwin’s theory\n译文：他和同时代的人都是那个时代的产物，深受达尔文理论影响。\n解析：products of their age 表明 Gunther 的想法具有鲜明的时代代表性，因此 B 正确。"
         },
         {
-          "questionNumber": 34,
-          "text": "（3）题目 34：Crook was the first person to recognise the potential of offshore islands as sanctuaries.（克鲁克是首位认识到近海小岛作为庇护所潜力的人。）\n答案：NOT GIVEN（未提及）\n解析：全文仅提到 “克鲁克发现无鼠小岛嗙头蜥数量繁荣”，未提及 “他是否是首位认识到小岛庇护所潜力的人”，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q8"
+          "questionId": "q3",
+          "questionNumber": 29,
+          "text": "第29题\n答案：B（There was one species of rat.）\n对应内容：There was one species of rat.\n定位：第4段，末句\n原文：Gunther failed to recognise the distinction, believing all rats to be a relatively recent introduction.\n译文：Gunther 没能识别这种区别，认为所有老鼠都是较晚才被引入的。\n解析：他没有区分船鼠和波利尼西亚鼠，把它们视为同一类较晚引入的老鼠，因此对应 B。"
         },
         {
-          "questionNumber": 35,
-          "text": "（4）题目 35：Tuatara numbers are continuing to fall.（嗙头蜥数量仍在持续下降。）\n答案：NO（错误）\n解析：定位 Paragraph 7 中 “for the first time in 1,800 years the decline has been reversed”，“数量下降已逆转” 与题干 “持续下降” 描述矛盾，因此判定为 NO。",
-          "questionId": "q9"
+          "questionId": "q4",
+          "questionNumber": 30,
+          "text": "第30题\n答案：D（Rats and tuatara cannot live together.）\n对应内容：Rats and tuatara cannot live together.\n定位：第5段，后半部分\n原文：This should not be seen, however, as evidence that tuatara and kiore can coexist.\n译文：然而，这不应被视为楔齿蜥与波利尼西亚鼠能够共存的证据。\n解析：Crook 认为两者看似共处只是灭绝过程尚未完成，核心结论就是老鼠与楔齿蜥不能稳定共存，因此 D 正确。"
+        },
+        {
+          "questionId": "q5",
+          "questionNumber": 31,
+          "text": "第31题\n答案：D（Rats caused extinctions before any humans settled.）\n对应内容：Rats caused extinctions before any humans settled.\n定位：第6段，中后部\n原文：Thereafter, the rats were agents of ecological warfare, exterminating perhaps 1,000–3,000 species.\n译文：此后，这些老鼠成为生态战的执行者，可能使1000至3000个物种灭绝。\n解析：这些老鼠约1800年前由未定居的探险者带来，永久居民到来前已经造成大量灭绝，因此 D 正确。"
         }
       ],
+      "text": "第27题\n答案：C（They had no interest in the tuatara.）\n对应内容：They had no interest in the tuatara.\n定位：第2段，第2至3句\n原文：The naturalists who came with the explorers disregarded the tuatara, though it is improbable none were seen.\n译文：随探险者而来的博物学家没有理会楔齿蜥，尽管他们不太可能一只也没见到。\n解析：disregarded 表示“置之不理、不感兴趣”，因此 C 准确概括欧洲来访者对楔齿蜥的态度。\n\n第28题\n答案：B（He was typical of his generation of scientists.）\n对应内容：He was typical of his generation of scientists.\n定位：第3段，后半部分\n原文：He and his contemporaries were products of their age, strongly influenced by Charles Darwin’s theory\n译文：他和同时代的人都是那个时代的产物，深受达尔文理论影响。\n解析：products of their age 表明 Gunther 的想法具有鲜明的时代代表性，因此 B 正确。\n\n第29题\n答案：B（There was one species of rat.）\n对应内容：There was one species of rat.\n定位：第4段，末句\n原文：Gunther failed to recognise the distinction, believing all rats to be a relatively recent introduction.\n译文：Gunther 没能识别这种区别，认为所有老鼠都是较晚才被引入的。\n解析：他没有区分船鼠和波利尼西亚鼠，把它们视为同一类较晚引入的老鼠，因此对应 B。\n\n第30题\n答案：D（Rats and tuatara cannot live together.）\n对应内容：Rats and tuatara cannot live together.\n定位：第5段，后半部分\n原文：This should not be seen, however, as evidence that tuatara and kiore can coexist.\n译文：然而，这不应被视为楔齿蜥与波利尼西亚鼠能够共存的证据。\n解析：Crook 认为两者看似共处只是灭绝过程尚未完成，核心结论就是老鼠与楔齿蜥不能稳定共存，因此 D 正确。\n\n第31题\n答案：D（Rats caused extinctions before any humans settled.）\n对应内容：Rats caused extinctions before any humans settled.\n定位：第6段，中后部\n原文：Thereafter, the rats were agents of ecological warfare, exterminating perhaps 1,000–3,000 species.\n译文：此后，这些老鼠成为生态战的执行者，可能使1000至3000个物种灭绝。\n解析：这些老鼠约1800年前由未定居的探险者带来，永久居民到来前已经造成大量灭绝，因此 D 正确。"
+    },
+    {
+      "sectionTitle": "Questions 32–35",
       "questionRange": {
         "start": 32,
         "end": 35
       },
-      "text": "答案：YES（正确）\n解析：定位 Paragraph 6 中 “This hypothesis is still being debated, but the evidence continues to accumulate in its favour”，“证据不断增多但仍有争议” 即 “支持但未证实”，与题干描述一致，因此判定为 YES。\n答案：YES（正确）\n解析：定位 Paragraph 7 中 “Eradication of rats from any given environment was believed to be virtually impossible until about 1980, but since then has become routine”，“如今根除老鼠已成为常规操作” 即 “完全消灭小岛上的老鼠种群可能”，与题干描述一致，因此判定为 YES。\n答案：NOT GIVEN（未提及）\n解析：全文仅提到 “克鲁克发现无鼠小岛嗙头蜥数量繁荣”，未提及 “他是否是首位认识到小岛庇护所潜力的人”，无相关信息，因此判定为 NOT GIVEN。\n答案：NO（错误）\n解析：定位 Paragraph 7 中 “for the first time in 1,800 years the decline has been reversed”，“数量下降已逆转” 与题干 “持续下降” 描述矛盾，因此判定为 NO。"
-    },
-    {
-      "sectionTitle": "3. 摘要填空（Questions 36–40：Choose A–H）",
-      "mode": "group",
       "items": [
         {
-          "questionNumber": 36,
-          "text": "（1）题目 36：The most important result of the tuatara research is that it frees our _.（嗙头蜥研究最重要的成果是解放了我们的_。）\n答案：B（creative thought，创造性思维）\n解析：定位 Paragraph 8 中 “the truly significant outcome of this research is that it liberates the imagination”，“解放想象力” 对应 “frees our creative thought”，因此选 B。",
-          "questionId": "q10"
+          "questionNumber": 32,
+          "text": "（1）题目 32：The available research supports Holdaway’s theory but it has not been proved.（现有研究支持霍尔达威的理论，但尚未证实。）\n答案：YES\n解析：定位 Paragraph 6 中 “This hypothesis is still being debated, but the evidence continues to accumulate in its favour”，“证据不断增多但仍有争议” 即 “支持但未证实”，与题干描述一致，因此判定为 YES。",
+          "questionId": "q6"
         },
         {
-          "questionNumber": 37,
-          "text": "（2）题目 37：For example, there are many similarities between rats and \\___\\___\\_.（例如，老鼠与_\\___\\___有许多相似之处。）\n答案：D（trout，鳟鱼）\n解析：定位 Paragraph 8 中 “our rivers, for example, are full of surrogate rats, in the form of introduced species of fish called trout”，“鳟鱼是老鼠的‘替代品’” 即 “两者有相似之处（均为引入物种，取代原生生物）”，因此选 D。",
-          "questionId": "q11"
+          "questionNumber": 33,
+          "text": "（2）题目 33：Nowadays, it is possible to totally destroy a population of rats on a small island.（如今，完全消灭小岛上的老鼠种群是可能的。）\n答案：YES\n解析：定位 Paragraph 7 中 “Eradication of rats from any given environment was believed to be virtually impossible until about 1980, but since then has become routine”，“如今根除老鼠已成为常规操作” 即 “完全消灭小岛上的老鼠种群可能”，与题干描述一致，因此判定为 YES。",
+          "questionId": "q7"
         },
         {
-          "questionNumber": 38,
-          "text": "（3）题目 38：Should we now go further and consider reintroducing \\___\\____ to our mainland rivers?（我们现在是否应更进一步，考虑向大陆河流重新引入_\\___\\___？）\n答案：G（native fish，原生鱼类）\n解析：定位 Paragraph 8 中 “Will such knowledge lead to the creation of mainland ‘aquatic islands’ where we can once again establish those species of indigenous fish that used to live in our rivers?”，“重新引入曾生活在河流中的原生鱼类” 对应 “reintroducing native fish”，因此选 G。",
-          "questionId": "q12"
+          "questionNumber": 34,
+          "text": "（3）题目 34：Crook was the first person to recognise the potential of offshore islands as sanctuaries.（克鲁克是首位认识到近海小岛作为庇护所潜力的人。）\n答案：NOT GIVEN\n解析：全文仅提到 “克鲁克发现无鼠小岛嗙头蜥数量繁荣”，未提及 “他是否是首位认识到小岛庇护所潜力的人”，无相关信息，因此判定为 NOT GIVEN。",
+          "questionId": "q8"
         },
         {
-          "questionNumber": 39,
-          "text": "（4）题目 39：Perhaps our children will come to believe in the \\___\\____ of species, in the same way that our generation refuses to accept _.（或许我们的后代会相信物种的_，就像我们这代人拒绝接受_\\___\\___一样。）\n答案：F（restoration，恢复）；H（extinction，灭绝）\n解析：定位 Paragraph 9 中 “Just as we no longer tolerate extinction, in the future we may no longer accept a mainland devoid of the biological wonders of our past such as tuatara. Conservation is thus not primarily about the past but about imagining and then creating the future we wish for our children and ourselves”，“我们拒绝接受灭绝，后代可能相信物种可恢复”，因此依次填 “restoration”“extinction”。",
-          "questionId": "q13"
-        },
-        {
-          "questionNumber": 40,
-          "text": "（5）题目 40：in the same way that our generation refuses to accept \\___\\___\\_.（就像我们这代人拒绝接受_\\___\\___一样。）\n答案：H（extinction，灭绝）\n解析：定位 Paragraph 9 中 “Just as we no longer tolerate extinction”，“拒绝容忍灭绝” 对应 “refuses to accept extinction”，因此选 H。",
-          "questionId": "q14"
+          "questionNumber": 35,
+          "text": "（4）题目 35：Tuatara numbers are continuing to fall.（嗙头蜥数量仍在持续下降。）\n答案：NO\n解析：定位 Paragraph 7 中 “for the first time in 1,800 years the decline has been reversed”，“数量下降已逆转” 与题干 “持续下降” 描述矛盾，因此判定为 NO。",
+          "questionId": "q9"
         }
       ],
+      "text": "（1）题目 32：The available research supports Holdaway’s theory but it has not been proved.（现有研究支持霍尔达威的理论，但尚未证实。）\n答案：YES\n解析：定位 Paragraph 6 中 “This hypothesis is still being debated, but the evidence continues to accumulate in its favour”，“证据不断增多但仍有争议” 即 “支持但未证实”，与题干描述一致，因此判定为 YES。\n\n（2）题目 33：Nowadays, it is possible to totally destroy a population of rats on a small island.（如今，完全消灭小岛上的老鼠种群是可能的。）\n答案：YES\n解析：定位 Paragraph 7 中 “Eradication of rats from any given environment was believed to be virtually impossible until about 1980, but since then has become routine”，“如今根除老鼠已成为常规操作” 即 “完全消灭小岛上的老鼠种群可能”，与题干描述一致，因此判定为 YES。\n\n（3）题目 34：Crook was the first person to recognise the potential of offshore islands as sanctuaries.（克鲁克是首位认识到近海小岛作为庇护所潜力的人。）\n答案：NOT GIVEN\n解析：全文仅提到 “克鲁克发现无鼠小岛嗙头蜥数量繁荣”，未提及 “他是否是首位认识到小岛庇护所潜力的人”，无相关信息，因此判定为 NOT GIVEN。\n\n（4）题目 35：Tuatara numbers are continuing to fall.（嗙头蜥数量仍在持续下降。）\n答案：NO\n解析：定位 Paragraph 7 中 “for the first time in 1,800 years the decline has been reversed”，“数量下降已逆转” 与题干 “持续下降” 描述矛盾，因此判定为 NO。"
+    },
+    {
+      "sectionTitle": "Questions 36–40",
       "questionRange": {
         "start": 36,
         "end": 40
       },
-      "text": "答案：B（creative thought，创造性思维）\n解析：定位 Paragraph 8 中 “the truly significant outcome of this research is that it liberates the imagination”，“解放想象力” 对应 “frees our creative thought”，因此选 B。\n答案：D（trout，鳟鱼）\n解析：定位 Paragraph 8 中 “our rivers, for example, are full of surrogate rats, in the form of introduced species of fish called trout”，“鳟鱼是老鼠的‘替代品’” 即 “两者有相似之处（均为引入物种，取代原生生物）”，因此选 D。\n答案：G（native fish，原生鱼类）\n解析：定位 Paragraph 8 中 “Will such knowledge lead to the creation of mainland ‘aquatic islands’ where we can once again establish those species of indigenous fish that used to live in our rivers?”，“重新引入曾生活在河流中的原生鱼类” 对应 “reintroducing native fish”，因此选 G。\n答案：F（restoration，恢复）；H（extinction，灭绝）\n解析：定位 Paragraph 9 中 “Just as we no longer tolerate extinction, in the future we may no longer accept a mainland devoid of the biological wonders of our past such as tuatara. Conservation is thus not primarily about the past but about imagining and then creating the future we wish for our children and ourselves”，“我们拒绝接受灭绝，后代可能相信物种可恢复”，因此依次填 “restoration”“extinction”。\n答案：H（extinction，灭绝）\n解析：定位 Paragraph 9 中 “Just as we no longer tolerate extinction”，“拒绝容忍灭绝” 对应 “refuses to accept extinction”，因此选 H。"
+      "items": [
+        {
+          "questionNumber": 36,
+          "text": "（1）题目 36：The most important result of the tuatara research is that it frees our _.（嗙头蜥研究最重要的成果是解放了我们的_。）\n答案：creative thought\n解析：定位 Paragraph 8 中 “the truly significant outcome of this research is that it liberates the imagination”，“解放想象力” 对应 “frees our creative thought”，因此选 B。",
+          "questionId": "q10"
+        },
+        {
+          "questionNumber": 37,
+          "text": "（2）题目 37：For example, there are many similarities between rats and \\___\\___\\_.（例如，老鼠与_\\___\\___有许多相似之处。）\n答案：trout\n解析：定位 Paragraph 8 中 “our rivers, for example, are full of surrogate rats, in the form of introduced species of fish called trout”，“鳟鱼是老鼠的‘替代品’” 即 “两者有相似之处（均为引入物种，取代原生生物）”，因此选 D。",
+          "questionId": "q11"
+        },
+        {
+          "questionNumber": 38,
+          "text": "（3）题目 38：Should we now go further and consider reintroducing \\___\\____ to our mainland rivers?（我们现在是否应更进一步，考虑向大陆河流重新引入_\\___\\___？）\n答案：native fish\n解析：定位 Paragraph 8 中 “Will such knowledge lead to the creation of mainland ‘aquatic islands’ where we can once again establish those species of indigenous fish that used to live in our rivers?”，“重新引入曾生活在河流中的原生鱼类” 对应 “reintroducing native fish”，因此选 G。",
+          "questionId": "q12"
+        },
+        {
+          "questionNumber": 39,
+          "text": "（4）题目 39：Perhaps our children will come to believe in the \\___\\____ of species, in the same way that our generation refuses to accept _.（或许我们的后代会相信物种的_，就像我们这代人拒绝接受_\\___\\___一样。）\n答案：restoration\n解析：定位 Paragraph 9 中 “Just as we no longer tolerate extinction, in the future we may no longer accept a mainland devoid of the biological wonders of our past such as tuatara. Conservation is thus not primarily about the past but about imagining and then creating the future we wish for our children and ourselves”，“我们拒绝接受灭绝，后代可能相信物种可恢复”，因此依次填 “restoration”“extinction”。",
+          "questionId": "q13"
+        },
+        {
+          "questionNumber": 40,
+          "text": "（5）题目 40：in the same way that our generation refuses to accept \\___\\___\\_.（就像我们这代人拒绝接受_\\___\\___一样。）\n答案：extinction\n解析：定位 Paragraph 9 中 “Just as we no longer tolerate extinction”，“拒绝容忍灭绝” 对应 “refuses to accept extinction”，因此选 H。",
+          "questionId": "q14"
+        }
+      ],
+      "text": "（1）题目 36：The most important result of the tuatara research is that it frees our _.（嗙头蜥研究最重要的成果是解放了我们的_。）\n答案：creative thought\n解析：定位 Paragraph 8 中 “the truly significant outcome of this research is that it liberates the imagination”，“解放想象力” 对应 “frees our creative thought”，因此选 B。\n\n（2）题目 37：For example, there are many similarities between rats and \\___\\___\\_.（例如，老鼠与_\\___\\___有许多相似之处。）\n答案：trout\n解析：定位 Paragraph 8 中 “our rivers, for example, are full of surrogate rats, in the form of introduced species of fish called trout”，“鳟鱼是老鼠的‘替代品’” 即 “两者有相似之处（均为引入物种，取代原生生物）”，因此选 D。\n\n（3）题目 38：Should we now go further and consider reintroducing \\___\\____ to our mainland rivers?（我们现在是否应更进一步，考虑向大陆河流重新引入_\\___\\___？）\n答案：native fish\n解析：定位 Paragraph 8 中 “Will such knowledge lead to the creation of mainland ‘aquatic islands’ where we can once again establish those species of indigenous fish that used to live in our rivers?”，“重新引入曾生活在河流中的原生鱼类” 对应 “reintroducing native fish”，因此选 G。\n\n（4）题目 39：Perhaps our children will come to believe in the \\___\\____ of species, in the same way that our generation refuses to accept _.（或许我们的后代会相信物种的_，就像我们这代人拒绝接受_\\___\\___一样。）\n答案：restoration\n解析：定位 Paragraph 9 中 “Just as we no longer tolerate extinction, in the future we may no longer accept a mainland devoid of the biological wonders of our past such as tuatara. Conservation is thus not primarily about the past but about imagining and then creating the future we wish for our children and ourselves”，“我们拒绝接受灭绝，后代可能相信物种可恢复”，因此依次填 “restoration”“extinction”。\n\n（5）题目 40：in the same way that our generation refuses to accept \\___\\___\\_.（就像我们这代人拒绝接受_\\___\\___一样。）\n答案：extinction\n解析：定位 Paragraph 9 中 “Just as we no longer tolerate extinction”，“拒绝容忍灭绝” 对应 “refuses to accept extinction”，因此选 H。"
     }
   ]
 }

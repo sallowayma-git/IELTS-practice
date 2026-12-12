@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/42. P2 - Investment in shares versus investment in other assets 回报数据分析【高】/",
     "legacyFilename": "42. P2 - Investment in shares versus investment in other assets 回报数据分析【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/42. P2 - Investment in shares versus investment in other assets 回报数据分析【高】/42. P2 - Investment in shares versus investment in other assets 回报数据分析【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/42. P2 - Investment in shares versus investment in other assets 回报数据分析【高】/42. P2 - Investment in shares versus investment in other assets 回报数据分析【高】.pdf",
-    "ieltsHtml": "IELTS/P2/Investment in shares versus investment in other assets.html"
+    "ieltsHtml": "IELTS/P2/Investment in shares versus investment in other assets.html",
+    "passageRelease": {
+      "passageId": "passage.b008.p2-063.investment-shares-versus-other-assets",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p2-063.investment-shares-versus-other-assets.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.review-v039.t76r1.instructions-20261007-r1.84d0e17eb2401ef7571d75b7904a84549d510032a6753274b86e516e9ba36aaa.official-instructions-20261007-r2.a0e004df08cc96c57ac2da5a859986fc536e604bef73415aaad8832ecc0117ba",
+        "partId": "part.b008.p2-063",
+        "sourcePackageSha256": "ef72241b43c2f97ebf1a2f6484ec88f558a46fbfdd3c71e7c386796d50096846"
+      },
+      "semanticSha256": "3f803c8fe8d9ab7a08fcea9ff2ae2720ad6cc3e69a8163f4fdcce8658d87855a"
+    }
   },
   "audit": {
     "matchStatus": "matched",

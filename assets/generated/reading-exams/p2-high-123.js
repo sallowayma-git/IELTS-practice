@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/36. P2 - Bird Migration 鸟类迁徙【高】/",
     "legacyFilename": "36. P2 - Bird Migration 鸟类迁徙【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/36. P2 - Bird Migration 鸟类迁徙【高】/36. P2 - Bird Migration 鸟类迁徙【高】.html",
     "pdf": "ReadingPractice/PDF/36. P2 - Bird Migration 鸟类迁徙.pdf",
-    "ieltsHtml": "IELTS/P2/Bird Migration.html"
+    "ieltsHtml": "IELTS/P2/Bird Migration.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-010.bird-migration",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-010.bird-migration.v2.wave2",
+        "contentVersion": "1.0.0-b004.wave2.v0215.review-v0310.t76r1.instructions-20261007-r1.e1248e1a86dfe32aa32e135b547204bbfdc44a8760dd3853ad208edfbdd93100.official-instructions-20261007-r2.2d9d139f8200e94247bbe3e90e9459300f38e4a664a3cf160041d763ed5eab38",
+        "partId": "part.b004.p2-010",
+        "sourcePackageSha256": "7dc3265431bf590527fc1c38b06d073d8fc180d1f581eff86bbeea36cdc174f1"
+      },
+      "semanticSha256": "2e0b5538cf09984ae832feb1630a9146bcb83c956958a954a48c80d018462af4"
+    }
   },
   "audit": {
     "matchStatus": "matched",

@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】/",
     "legacyFilename": "119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -60,7 +60,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q9-10-11-12-13-anchor\">\n                 <h4>Questions 22–26</h4>\n                <p>Complete the sentences below.</p>\n                <p>Choose <strong>ONE WORD ONLY</strong> from the passage for each answer.</p>\n                <div class=\"sentence-completion\">\n                    <p><strong>22</strong> There is little information on the origin of the tomato despite the existence of <input name=\"q9\" type=\"text\" id=\"q22_input\"> data on the growing of other New World crops.</p>\n                    <p><strong>23</strong> Although it is uncertain, the tomato is thought to have first grown in the <input name=\"q10\" type=\"text\" id=\"q23_input\">.</p>\n                    <p><strong>24</strong> In regard to genetic similarities, the type of tomato <input name=\"q11\" type=\"text\" id=\"q24_input\"> is the nearest to the earliest.</p>\n                    <p><strong>25</strong> A genetic <input name=\"q12\" type=\"text\" id=\"q25_input\">, which is evident in <i>pomodoro</i>, produced larger tomatoes.</p>\n                    <p><strong>26</strong> <input name=\"q13\" type=\"text\" id=\"q26_input\"> are a problem for heirloom tomatoes because they frequently lead to damage and deterioration.</p>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 22–26</h4><p>Complete the sentences. Write ONE WORD ONLY from the text for each answer.</p><p>There is little information on the origin of the tomato despite the existence of <strong>22</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 22\" autocomplete=\"off\"> data on the growing of other New World crops.</p><p>Although it is uncertain, the tomato is thought to have first grown in the <strong>23</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 23\" autocomplete=\"off\">.</p><p>In regard to genetic similarities, the <strong>24</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 24\" autocomplete=\"off\"> tomato is the nearest to the earliest type of tomato.</p><p>A genetic <strong>25</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 25\" autocomplete=\"off\">, which is evident in pomodoro, produced larger tomatoes.</p><p><strong>26</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 26\" autocomplete=\"off\"> are a problem for heirloom tomatoes because they frequently lead to damage and deterioration.</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -81,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】/119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】/119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】.pdf",
-    "ieltsHtml": "IELTS/P2/The Constant Evolution of the Humble Tomato.html"
+    "ieltsHtml": "IELTS/P2/The Constant Evolution of the Humble Tomato.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p2-030.the-constant-evolution-of-the-humble-tomato",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p2-030.the-constant-evolution-of-the-humble-tomato.v2.wave3",
+        "contentVersion": "1.0.0-b007.wave3.v0215.t76r1.instructions-20261007-r1.770594680734390e414d2766f85a51f241ecb0d6a6cea91b08543b9af27e9943.official-instructions-20261007-r2.9aa0c44f03ebd9f3eb8188d0e20d451602600286ef607b57042b85b12d1a5dcb",
+        "partId": "part.b007.p2-030",
+        "sourcePackageSha256": "278bb3dd35ac1034dab423f35baa625722a24c1a050310590189c819c046bc5e"
+      },
+      "semanticSha256": "b5e97fc7a962aa3b854882c1024554891e521e39e24c5ca3563d60ec8c6ae366"
+    }
   },
   "audit": {
     "matchStatus": "matched",

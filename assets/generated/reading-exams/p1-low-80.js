@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/170. P1 - The unsung sense 被低估的嗅觉/",
     "legacyFilename": "170. P1 - The unsung sense 被低估的嗅觉.html",
     "questionIntroHtml": "<h3>Questions 1–6</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/170. P1 - The unsung sense 被低估的嗅觉/170. P1 - The unsung sense 被低估的嗅觉.html",
     "pdf": "ReadingPractice/PDF/170. P1 - The unsung sense 被低估的嗅觉.pdf",
-    "ieltsHtml": "IELTS/P1/The unsung sense.html"
+    "ieltsHtml": "IELTS/P1/The unsung sense.html",
+    "passageRelease": {
+      "passageId": "passage.b003.p1-048.unsung-sense",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b003.p1-048.unsung-sense.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.6231e24f84dbebd1a0562d90d87974f270550ac02a0e0789c960e21a4d3f7305.official-instructions-20261007-r2.63f1d3f058deeb9828d65db7530b5e26a159167d535b4b96f6d7cc30ff2c1c24",
+        "partId": "part.b003.p1-048",
+        "sourcePackageSha256": "226d869b3b7d34c262c853610f500c36f8a6aa8db68e6097e120f4fd109eac0d"
+      },
+      "semanticSha256": "541e50d3fcee0c97477a413bf49f93f592517c1a80d03c3a1f959caff911402e"
+    }
   },
   "audit": {
     "matchStatus": "matched",

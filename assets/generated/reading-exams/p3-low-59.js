@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/151. P3 - Inside the mind of a fan 观赛心境/",
     "legacyFilename": "151. P3 - Inside the mind of a fan 观赛心境.html",
     "questionIntroHtml": "",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/151. P3 - Inside the mind of a fan 观赛心境/151. P3 - Inside the mind of a fan 观赛心境.html",
     "pdf": "ReadingPractice/PDF/151. P3 - Inside the mind of a fan 观赛心境.pdf",
-    "ieltsHtml": "IELTS/P3/Inside the mind of a fan.html"
+    "ieltsHtml": "IELTS/P3/Inside the mind of a fan.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p3-048.inside-the-mind-of-a-fan",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p3-048.inside-the-mind-of-a-fan.v2.wave5",
+        "contentVersion": "1.0.0-b007.wave5.instructions-20261007-r1.7d2993ce21ea3adce08404f6b007f4363fdf94a9511cff9e8c726a758dac2288.official-instructions-20261007-r2.e69f9927a2e87b1f1e7fb4a0102a6e44574f149814acb84c413f9c5344bdf09b.difficulty-20261201-r2",
+        "partId": "part.b007.p3-048",
+        "sourcePackageSha256": "051979f32a72cfd98b6907bb94e021aeff1e0275665d06330760e78c59253faf"
+      },
+      "semanticSha256": "5ab69266d5f8c0f4b3240152f33bfdf2c5be7c2fa5eda289f6ca14202877b774"
+    }
   },
   "audit": {
     "matchStatus": "matched",

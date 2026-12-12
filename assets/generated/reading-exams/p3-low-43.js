@@ -9,12 +9,12 @@
   "meta": {
     "title": "What is social history 社会史",
     "category": "P3",
-    "frequency": "low",
+    "frequency": "medium",
     "pdfFilename": "137. P3 - What is social history 社会史.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/137. P3 - What is social history 社会史/",
     "legacyFilename": "137. P3 - What is social history 社会史.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -83,7 +83,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/137. P3 - What is social history 社会史/137. P3 - What is social history 社会史.html",
     "pdf": "ReadingPractice/PDF/137. P3 - What is social history 社会史.pdf",
-    "ieltsHtml": "IELTS/P3/What is social history.html"
+    "ieltsHtml": "IELTS/P3/What is social history.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-039.social-history",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-039.social-history.v2.wave4",
+        "contentVersion": "1.0.0-b006.wave4.instructions-20261007-r1.86f88903c9191efeafdea2e44f65ba86e69656355171b43dd9803694aa16f913.official-instructions-20261007-r2.43ef28ca51cf082c3d135b634a50b9f69e9bc10386eb0fb18e808c72f6c0b195.catalog-20261201-r1",
+        "partId": "part.b006.p3-039",
+        "sourcePackageSha256": "83ea0a228566a648161b5e124a820e922516c25ad4dd5cde8025dcb6ecbe7dc1"
+      },
+      "semanticSha256": "eddc626600c00f237413091eebcdce46c1ff1ddc61bc00929490e6893a541436"
+    }
   },
   "audit": {
     "matchStatus": "matched",

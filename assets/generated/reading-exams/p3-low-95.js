@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/184. P3 - The strange world of sight 奇异的视觉世界/",
     "legacyFilename": "184. P3 - The strange world of sight 奇异的视觉世界.html",
     "questionIntroHtml": "",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/184. P3 - The strange world of sight 奇异的视觉世界/184. P3 - The strange world of sight 奇异的视觉世界.html",
     "pdf": "ReadingPractice/PDF/184. P3 - The strange world of sight 奇异的视觉世界.pdf",
-    "ieltsHtml": "IELTS/P3/The strange world of sight.html"
+    "ieltsHtml": "IELTS/P3/The strange world of sight.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-006.strange-world-sight",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-006.strange-world-sight.v2.wave1",
+        "contentVersion": "1.0.0-b006.wave1.instructions-20261007-r1.086b98f872240dd2790f7ee6a238f184c549713b1fda49d7a6dc171b0fd69334.official-instructions-20261007-r2.b59fe8b69edf041dba191e09641ca7bfd15ca69522057dcaa96e6530553ee969",
+        "partId": "part.b006.p3-006",
+        "sourcePackageSha256": "630ab4fe5c0e9c4fe892ef453e4be500e705f481a3b8ab2ecad8a788148487ea"
+      },
+      "semanticSha256": "099e0cf1428bd230290aeee85741dc8bf80ab7c85585aa1a823a7a7c93edad47"
+    }
   },
   "audit": {
     "matchStatus": "matched",

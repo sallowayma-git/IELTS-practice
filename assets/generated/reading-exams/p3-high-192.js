@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/99. P3 - Voynich Manuscript 伏尼契手稿【高】/",
     "legacyFilename": "99. P3 - Voynich Manuscript 伏尼契手稿【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -90,7 +90,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/99. P3 - Voynich Manuscript 伏尼契手稿【高】/99. P3 - Voynich Manuscript 伏尼契手稿【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/99. P3 - Voynich Manuscript 伏尼契手稿【高】/99. P3 - Voynich Manuscript 伏尼契手稿【高】.pdf",
-    "ieltsHtml": "IELTS/P3/Voynich Manuscript.html"
+    "ieltsHtml": "IELTS/P3/Voynich Manuscript.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-001.voynich-manuscript",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-001.voynich-manuscript.v2.wave6",
+        "contentVersion": "1.0.1-b006.wave6-q37-computer-20260902-r1.t74r1.t76r1.instructions-20261007-r1.a6cbb99a2b07c9db06bba8a4e0b09684131b55e6d683bf5908db89c42539af53.official-instructions-20261007-r2.23378784addab5d23dee7829310ebcce9fbdbbb4c7239fc6d65c27d834cee7ed",
+        "partId": "part.b006.p3-001",
+        "sourcePackageSha256": "778c1233c6528a04b353a01b5638b794544d1f5b4c092de9d4991a0b2000ecbc"
+      },
+      "semanticSha256": "8713eaf25169db9edf997463a7948be2553ac640f792cd014d156afe06ed4c99"
+    }
   },
   "audit": {
     "matchStatus": "matched",

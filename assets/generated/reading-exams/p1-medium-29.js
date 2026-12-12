@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/124. P1 - The extinction of the cave bear 洞熊的灭绝【次】/",
     "legacyFilename": "124. P1 - The extinction of the cave bear 洞熊的灭绝【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -42,7 +42,7 @@
     },
     {
       "groupId": "group-2",
-      "kind": "sentence_completion",
+      "kind": "summary_completion",
       "questionIds": [
         "q7",
         "q8",
@@ -52,7 +52,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q7-8-9-10-11-12-13-anchor\">\n                <h4>Questions 7–13</h4>\n                <p>Complete the notes below.</p>\n                <p>Choose <strong>ONE WORD ONLY</strong> from the passage for each answer.</p>\n                \n                <div class=\"notes-completion\">\n                    <h4>Research into the existence and disappearance of cave bears</h4>\n                    <p><strong>Evidence from the Chauvet cave in France</strong></p>\n                    <ul>\n                        <li>Paintings on the walls include bears.</li>\n                        <li>Over a hundred <strong>7</strong> <input type=\"text\" id=\"q7_input\" name=\"q7\"> of cave bears, together with paw prints, were found on the floor of the cave.</li>\n                        <li>The <strong>8</strong> <input type=\"text\" id=\"q8_input\" name=\"q8\"> of a cave bear was found in a prominent position in the cave.</li>\n                    </ul>\n                    <p><strong>Evidence from the Hohle Fels cave in the Swabian Jura, Germany</strong></p>\n                    <ul>\n                         <li>Bones and tools found in the cave indicate it provided <strong>9</strong> <input type=\"text\" id=\"q9_input\" name=\"q9\"> for both bears and humans.</li>\n                    </ul>\n                    <p><strong>Susanne Münzel's findings</strong></p>\n                     <ul>\n                        <li>A spear point in the vertebra of a bear indicates that a hunt had taken place.</li>\n                        <li>Marks on the bones of bears indicate the removal of flesh.</li>\n                    </ul>\n                    <p><strong>Hervé Bocherens' findings</strong></p>\n                    <ul>\n                         <li>Isotopes from the bones indicate that <strong>10</strong> <input type=\"text\" id=\"q10_input\" name=\"q10\"> were the cave bears' preferred food.</li>\n                    </ul>\n                    <p><strong>Factors leading to the disappearance of the cave bear</strong></p>\n                    <ul>\n                        <li><strong>Climate change</strong>\n                            <ul>\n                                <li>The Ice Age changed vegetation growth in <strong>11</strong> <input type=\"text\" id=\"q11_input\" name=\"q11\">.</li>\n                                <li>Bears were forced to migrate.</li>\n                                <li>Support for the above explanation comes from a study of changes in the DNA in the <strong>12</strong> <input type=\"text\" id=\"q12_input\" name=\"q12\"> of the population of cave bears near the Danube River at this time.</li>\n                            </ul>\n                        </li>\n                        <li><strong>Human population expansion</strong>\n                            <ul>\n                                <li>Competition from Neanderthals and modern humans for caves may have reduced opportunities for cave bears to <strong>13</strong> <input type=\"text\" id=\"q13_input\" name=\"q13\">.</li>\n                            </ul>\n                        </li>\n                    </ul>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 7–13</h4><p>Complete the notes. Write ONE WORD ONLY from the text for each answer.</p><h5>Research into the existence and disappearance of cave bears</h5><h5>Evidence from the Chauvet cave in France</h5><p>Paintings on the walls include bears.</p><p>Over a hundred <strong>7</strong> <input type=\"text\" name=\"q7\" id=\"q7\" aria-label=\"Question 7\" autocomplete=\"off\"> of cave bears, together with paw prints, were found on the floor of the cave.</p><p>The <strong>8</strong> <input type=\"text\" name=\"q8\" id=\"q8\" aria-label=\"Question 8\" autocomplete=\"off\"> of a cave bear was found in a prominent position in the cave.</p><h5>Evidence from the Hohle Fels cave in the Swabian Jura, Germany</h5><p>Bones and tools found in the cave indicate it provided <strong>9</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 9\" autocomplete=\"off\"> for both bears and humans.</p><h5>Susanne Münzel’s findings</h5><p>A spear point in the vertebra of a bear indicates that a hunt had taken place.</p><p>Marks on the bones of bears indicate the removal of flesh.</p><h5>Hervé Bocherens’ findings</h5><p>Isotopes from the bones indicate that <strong>10</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 10\" autocomplete=\"off\"> were the cave bears’ preferred food.</p><h5>Factors leading to the disappearance of the cave bear</h5><p>Climate change</p><p>The Ice Age changed vegetation growth in <strong>11</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 11\" autocomplete=\"off\"></p><p>Bears were forced to migrate.</p><p>Support for the above explanation comes from a study of changes in the DNA in the <strong>12</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 12\" autocomplete=\"off\"> of the population of cave bears near the Danube River at this time.</p><p>Human population expansion</p><p>Competition from Neanderthals and modern humans for caves may have reduced opportunities for cave bears to <strong>13</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 13\" autocomplete=\"off\"></p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -66,14 +67,26 @@
     "q8": "skull",
     "q9": "shelter",
     "q10": "plants",
-    "q11": "seasons",
+    "q11": "Europe",
     "q12": "teeth",
     "q13": "hibernate"
   },
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/124. P1 - The extinction of the cave bear 洞熊的灭绝【次】/124. P1 - The extinction of the cave bear 洞熊的灭绝【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/124. P1 - The extinction of the cave bear 洞熊的灭绝【次】/124. P1 - The extinction of the cave bear洞熊的灭绝【次】.pdf",
-    "ieltsHtml": "IELTS/P1/The extinction of the cave bear.html"
+    "ieltsHtml": "IELTS/P1/The extinction of the cave bear.html",
+    "passageRelease": {
+      "passageId": "passage.b008.p1-037.extinction-cave-bear",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p1-037.extinction-cave-bear.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.review-v039.t76r1.instructions-20261007-r1.793108df89bc10f1ab198e9fcba0e22d3e05f24f0ca6f0d29efe295e24b65d20.official-instructions-20261007-r2.ed3581124ef3b6a83d054e80608c46d1bc8e553800471e154f1ebcbd7e39a44a",
+        "partId": "part.b008.p1-037",
+        "sourcePackageSha256": "a4aefe59de9f738b00ab29143002ed7e2082c45050e1e6b9f8c08b0ceff946da"
+      },
+      "semanticSha256": "b8684d2b277ed18f00a0f9e66bc0cac55545ceaa31ec451d1fcd7b2efd4162de"
+    }
   },
   "audit": {
     "matchStatus": "matched",

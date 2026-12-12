@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/53. P2 - The fashion industry 时尚产业/",
     "legacyFilename": "53. P2 - The fashion industry 时尚产业.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/53. P2 - The fashion industry 时尚产业/53. P2 - The fashion industry 时尚产业.html",
     "pdf": "ReadingPractice/PDF/53. P2 - The fashion industry 时尚产业.pdf",
-    "ieltsHtml": "IELTS/P2/The fashion industry.html"
+    "ieltsHtml": "IELTS/P2/The fashion industry.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-018.fashion-industry",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-018.fashion-industry.v2.wave4",
+        "contentVersion": "1.0.0-b004.wave4.review-v0310.t76r1.instructions-20261007-r1.97ae674b485acd615e7bef245eb985611d6bbe80ce2b54e80b715f4f5ad954e0.official-instructions-20261007-r2.3fd1e8dfba043a09ac5fb65faa140e082cdf7f333187b413413c2a2cc33ad947",
+        "partId": "part.b004.p2-018",
+        "sourcePackageSha256": "71e5bbb24fefcedf1583f6b2bb0dec8ed1f6cfe87ef01487d4b63a916080e43c"
+      },
+      "semanticSha256": "c68ca4e8ccb4830af807e68e5d9564c309ccefaa2e0bf356c0e477ab856fffe0"
+    }
   },
   "audit": {
     "matchStatus": "matched",

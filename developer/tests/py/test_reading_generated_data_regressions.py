@@ -376,7 +376,12 @@ class ReadingGeneratedDataRegressionTest(unittest.TestCase):
             group for group in exam["questionGroups"] if group.get("kind") == "multi_choice"
         )
         self.assertIn(
-            "Which THREE reasons are mentioned by the writer of the text to explain why the castle takes longer to build?",
+            "Which THREE reasons are mentioned by the writer of the text?",
+            normalise_visible_text(multi_choice_group["bodyHtml"]),
+        )
+
+        self.assertIn(
+            "The list below gives reasons why the castle may be taking a long time to build.",
             normalise_visible_text(multi_choice_group["bodyHtml"]),
         )
 

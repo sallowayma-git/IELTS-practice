@@ -9,12 +9,12 @@
   "meta": {
     "title": "Mammoth Kill 猛犸象的灭绝",
     "category": "P2",
-    "frequency": "medium",
+    "frequency": "low",
     "pdfFilename": "168. P2 - Mammoth Kill 猛犸象的灭绝.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/168. P2 - Mammoth Kill 猛犸象的灭绝/",
     "legacyFilename": "168. P2 - Mammoth Kill 猛犸象的灭绝.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -74,7 +74,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/168. P2 - Mammoth Kill 猛犸象的灭绝/168. P2 - Mammoth Kill 猛犸象的灭绝.html",
     "pdf": "ReadingPractice/PDF/168. P2 - Mammoth Kill 猛犸象的灭绝.pdf",
-    "ieltsHtml": "IELTS/P2/Mammoth Kill.html"
+    "ieltsHtml": "IELTS/P2/Mammoth Kill.html",
+    "passageRelease": {
+      "passageId": "passage.b008.p2-023.mammoth-kill",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p2-023.mammoth-kill.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.t76r1.instructions-20261007-r1.dd983349a23f343446781a241bae18bc9f35eaaaa686b5b2d64c0b083fe0f952.official-instructions-20261007-r2.1a91da9d37b6b48b2ba37e01ba2a965fd3692aaef5034c25c151b2022c3e9e4e.catalog-20261201-r1",
+        "partId": "part.b008.p2-023",
+        "sourcePackageSha256": "79b507d38d44a7c77d0fa9eec6dea52ba30f8d2eda3ee44321dd0f0a7213d836"
+      },
+      "semanticSha256": "250eb6e23d5d251c291f8ff944284e491100176514016ed7d5b3e4dfca4b44de"
+    }
   },
   "audit": {
     "matchStatus": "matched",

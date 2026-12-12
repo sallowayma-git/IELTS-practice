@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/80. P3 - Rebranding art museums 博物馆品牌重塑/",
     "legacyFilename": "80. P3 - Rebranding art museums 博物馆品牌重塑.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/80. P3 - Rebranding art museums 博物馆品牌重塑/80. P3 - Rebranding art museums 博物馆品牌重塑.html",
     "pdf": "ReadingPractice/PDF/80. P3 - Rebranding art museums 博物馆品牌重塑.pdf",
-    "ieltsHtml": "IELTS/P3/Rebranding art museums.html"
+    "ieltsHtml": "IELTS/P3/Rebranding art museums.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-010.rebranding-art-museums",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-010.rebranding-art-museums.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.instructions-20261007-r1.6e2386ff73a6d10681c9d2747467c615ba1a2d8c239e5cb841836a56a996d4fb.official-instructions-20261007-r2.fc259d8d192f282718f3fa4878a323551653c61acb05e1db77eb3e30c04e4679",
+        "partId": "part.b006.p3-010",
+        "sourcePackageSha256": "42f9f61ee95bb1e7b3ed6ff7527abac472a617edc95372baf6bdafa552dc0195"
+      },
+      "semanticSha256": "ca49ef74bd6d581bd7509515fa30f2813d7fab3d78865622f89053614be0ce20"
+    }
   },
   "audit": {
     "matchStatus": "matched",

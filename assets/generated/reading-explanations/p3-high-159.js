@@ -12,149 +12,115 @@
     "category": "P3",
     "sourceDoc": "P3 解析+1202高频_副本.md",
     "noteType": "总结",
-    "matchedTitle": "Grimm’s Fairy Tales 格林童话"
-  },
-  "passageNotes": [
-    {
-      "label": "Paragraph A",
-      "text": "雅各布・格林（Jacob Grimm）与威廉・格林（Wilhelm Grimm）兄弟将故事集命名为《儿童与家庭童话集》，1812 年在德国出版首版（共七版）。收录故事包含《灰姑娘》《睡美人》等 210 个作品，多源自口头叙事，涵盖童话、动物寓言、乡村闹剧和宗教寓言，至今无可替代。"
-    },
-    {
-      "label": "Paragraph B",
-      "text": "如此持久的声誉会让谦逊的格林兄弟震惊 —— 他们生前，该作品集在德国销量平平（初期年售数百册），且早期版本并非面向儿童：兄弟俩最初拒绝配图，学术注释篇幅几乎与故事相当。格林兄弟视自己为爱国民俗学家，而非儿童娱乐者。他们开始收集故事时，德国正被拿破仑统治（拿破仑意图压制当地文化），年轻的兄弟俩单身同住狭小公寓，以 “拯救德国濒危口头传统” 为目标开展收集工作。"
-    },
-    {
-      "label": "Paragraph C",
-      "text": "19 世纪大部分时间里，尤其是美国的教师、家长和宗教人士，因格林童话 “原始、野蛮的内容” 谴责该作品集。成年人反感故事中对反派的残酷惩罚（如原版《白雪公主》中，邪恶继母被迫穿烧红的铁鞋跳舞至死）。即便如今，部分保护欲强的家长仍因 “暴力名声” 回避格林童话。"
-    },
-    {
-      "label": "Paragraph D",
-      "text": "尽管接受度起伏，《儿童与家庭童话集》逐渐被公众接受。兄弟俩未预料到，作品出版恰逢欧洲儿童文学繁荣 —— 英国出版商率先推出《杰克与魔豆》等高质量绘本和精美童话集，满足新兴识字群体对儿童读物的需求。格林兄弟发现这一新受众后，开始修订故事（这些故事 centuries 前本是农民的通俗内容）：残忍的母亲改为恶毒继母，未婚恋人改为贞洁形象，乱伦父亲重塑为恶魔。"
-    },
-    {
-      "label": "Paragraph E",
-      "text": "20 世纪，格林童话占据儿童卧室书架 —— 故事如美梦成真：俊男靓女借助魔法战胜巨人、女巫和野兽，智取自私成人，最终相爱并幸福生活。家长愿意读，因认可故事中隐含的道德教训（信守承诺、不与陌生人说话、努力工作、服从父母），格林兄弟称该作品集是 “行为手册”。"
-    },
-    {
-      "label": "Paragraph F",
-      "text": "约 40 人向格林兄弟提供故事，许多讲述者到访卡塞尔的格林家。兄弟俩尤其欢迎寡妇多萝西娅・菲曼（Dorothea Viehmann）—— 她步行进城售卖园产品，作为客栈老板之女，她从小听法兰克福路人讲故事，其珍藏包括《灰姑娘》（Aschenputtel）。玛丽・哈森弗鲁格（Marie Hassenpflug）是格林兄弟妹妹夏洛特的 20 岁友人，来自法语精英家庭，她的故事融合口头传统与佩罗（Perrault）1697 年《鹅妈妈的故事》（含《小红帽》《白雪公主》等精致版本，多改编自早期意大利故事）的元素。"
-    },
-    {
-      "label": "Paragraph G",
-      "text": "鉴于许多格林童话起源遍及欧洲、中东和东方，核心问题是 “格林童话有多‘德国’？” 学者海因茨・罗勒克（Heinz Rolleke）认为 “非常德国”—— 同情弱者、乡村朴素、创造力等都是日耳曼特质；许多故事进入口头传统的中世纪德国，粗粝的生活背景也影响叙事（如《韩塞尔与葛雷特》中被遗弃的儿童、《六只天鹅》中被烧死的女巫岳母）。罗勒克指出：“故事中的残酷并非格林兄弟的想象，而是旧时代司法体系的反映。”"
-    },
-    {
-      "label": "Paragraph H",
-      "text": "格林兄弟的编辑痕迹体现 19 世纪德国基督教中产阶级的特定价值观，但这并未阻止作品被全球几乎所有文化接纳。为何如此流行？伯恩哈德・劳尔（Bernhard Lauer）认为是 “普适写作风格”—— 对土地、服装、森林、城堡无具体描述，使故事 “超越时空”。明尼苏达大学的杰克・齐普斯（Jack Zipes）（1987 年完整译本还原原版乡土活力）指出：“童话表达我们的乌托邦渴望，展现对未知但可能实现的幸福的追求，读者能认同主人公，在心中成为自身命运的主宰。”"
-    },
-    {
-      "label": "Paragraph I",
-      "text": "精神分析学家认为童话能锻炼潜意识 —— 布鲁诺・贝特尔海姆（Bruno Bettelheim）大力推崇格林童话的治疗价值，称其为 “伟大的慰藉者”。儿童通过面对女巫、无情继母、饥饿野狼等象征恐惧的形象，学会掌控焦虑。贝特尔海姆的理论仍存争议，但多数年轻读者不关心潜意识锻炼 —— 格林童话以多种方式带来愉悦，似乎能映射读者的任何情绪或兴趣，这种解读的灵活性使其适用于几乎任何时代和文化。"
+    "matchedTitle": "Grimm’s Fairy Tales 格林童话",
+    "passageReleaseSource": {
+      "packageId": "package.owner.20261005.adjudication.f34",
+      "contentVersion": "1.0.0-owner-adjudication-0fd11857f7b6.instructions-20261007-r1.447a648adbad13d52573608814002fd1247088661792ee79e84d51284a6263e8.official-instructions-20261007-r2.684e4c46e14c516f5c8259fa027f3ab3b6311839ed5ba6a6eb0536019c18e094",
+      "partId": "part.owner.20261005.adjudication.f34",
+      "sourcePackageSha256": "0fd11857f7b68fa5d183062712c65eb0f2a9ee1015e7f66431fc56b7970a349b"
     }
-  ],
+  },
+  "passageNotes": [],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 判断题（Questions 27–32：YES/NO/NOT GIVEN）",
-      "mode": "per_question",
-      "items": [
-        {
-          "questionNumber": 27,
-          "text": "（1）题目 27：The Grimm brothers believed they would achieve international fame.（格林兄弟认为自己会获得国际声誉）\n答案：NO（错误）\n解析：定位 Paragraph B 中 “Such lasting fame would have shocked the humble Grimms”，“shocked”（震惊）表明兄弟俩未预料到会成名，与题干 “认为会获得国际声誉” 描述矛盾，因此判定为 NO。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 28,
-          "text": "（2）题目 28：The Grimm brothers were forced to work in secret.（格林兄弟被迫秘密工作）\n答案：NOT GIVEN（未提及）\n解析：Paragraph B 仅提到 “德国被拿破仑统治、文化受压”，未提及 “被迫秘密工作”，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 29,
-          "text": "（3）题目 29：Some parents today still think Grimm fairy tales are not suitable for children.（如今部分家长仍认为格林童话不适合儿童）\n答案：YES（正确）\n解析：定位 Paragraph C 中 “Even today some protective parents shy from the Grimms’ tales because of their reputation for violence”，“shy from”（回避）对应 “think... not suitable”，与题干描述一致，因此判定为 YES。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 30,
-          "text": "（4）题目 30：The first edition of Grimm’s fairy tales sold more widely in England than in Germany.（《格林童话》首版在英国销量比德国更广）\n答案：NOT GIVEN（未提及）\n解析：Paragraph B 提到 “首版在德国年售数百册”，Paragraph D 提到 “英国出版商后来推广儿童文学”，但未比较 “首版在英德的销量”，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q4"
-        },
-        {
-          "questionNumber": 31,
-          "text": "（5）题目 31：Adults like reading Grimm’s fairy tales for reasons different from those of children.（成年人喜欢读格林童话的原因与儿童不同）\n答案：YES（正确）\n解析：定位 Paragraph E 中 “the stories read like dreams come true... Inevitably the boy and girl fall in love and live happily ever after. And parents keep reading because they approve of the finger-wagging lessons”，儿童因 “故事如美梦” 喜欢，家长因 “道德教训” 喜欢，原因不同，与题干描述一致，因此判定为 YES。",
-          "questionId": "q5"
-        },
-        {
-          "questionNumber": 32,
-          "text": "（6）题目 32：The Grimm brothers based the story “Cinderella” on the life of Dorothea Viehmann.（格林兄弟的《灰姑娘》基于多萝西娅・菲曼的生平）\n答案：NO（错误）\n解析：定位 Paragraph F 中 “Dorothea Viehmann... Among her treasure was ‘Aschenputtel’ -Cinderella”，菲曼是故事讲述者，并非《灰姑娘》的原型，与题干 “基于生平” 描述矛盾，因此判定为 NO。",
-          "questionId": "q6"
-        }
-      ],
+      "sectionTitle": "Questions 1–6",
       "questionRange": {
         "start": 27,
         "end": 32
       },
-      "text": "答案：NO（错误）\n解析：定位 Paragraph B 中 “Such lasting fame would have shocked the humble Grimms”，“shocked”（震惊）表明兄弟俩未预料到会成名，与题干 “认为会获得国际声誉” 描述矛盾，因此判定为 NO。\n答案：NOT GIVEN（未提及）\n解析：Paragraph B 仅提到 “德国被拿破仑统治、文化受压”，未提及 “被迫秘密工作”，无相关信息，因此判定为 NOT GIVEN。\n答案：YES（正确）\n解析：定位 Paragraph C 中 “Even today some protective parents shy from the Grimms’ tales because of their reputation for violence”，“shy from”（回避）对应 “think... not suitable”，与题干描述一致，因此判定为 YES。\n答案：NOT GIVEN（未提及）\n解析：Paragraph B 提到 “首版在德国年售数百册”，Paragraph D 提到 “英国出版商后来推广儿童文学”，但未比较 “首版在英德的销量”，无相关信息，因此判定为 NOT GIVEN。\n答案：YES（正确）\n解析：定位 Paragraph E 中 “the stories read like dreams come true... Inevitably the boy and girl fall in love and live happily ever after. And parents keep reading because they approve of the finger-wagging lessons”，儿童因 “故事如美梦” 喜欢，家长因 “道德教训” 喜欢，原因不同，与题干描述一致，因此判定为 YES。\n答案：NO（错误）\n解析：定位 Paragraph F 中 “Dorothea Viehmann... Among her treasure was ‘Aschenputtel’ -Cinderella”，菲曼是故事讲述者，并非《灰姑娘》的原型，与题干 “基于生平” 描述矛盾，因此判定为 NO。"
-    },
-    {
-      "sectionTitle": "2. 单选题（Questions 33–35：Choose A–D）",
-      "mode": "per_question",
       "items": [
         {
-          "questionNumber": 33,
-          "text": "（1）题目 33：In paragraph D, what changes happened at that time in Europe?（D 段中，当时欧洲发生了什么变化？）\n答案：A（Literacy levels of the population increased. 人口识字率上升）\n解析：定位 Paragraph D 中 “to satisfy a newly literate audience seeking virtuous material for the nursery”，“newly literate audience”（新兴识字群体）对应 “literacy levels increased”，因此选 A。",
-          "questionId": "q7"
+          "questionId": "q1",
+          "questionNumber": 27,
+          "text": "第27题\n答案：NO\n对应内容：NO — NO\n定位：第2段，第01句\n原文：Such lasting fame would have shocked the humble Grimms.\n译文：如此持久的声名会让谦逊的格林兄弟感到震惊。\n解析：作者说，这种长久的声名会使谦逊的格林兄弟感到震惊，表明他们并未预期获得这样的名望。题干把后来令人意外的结果说成他们早已相信会实现的事情，与作者的表述相反。"
         },
         {
-          "questionNumber": 34,
-          "text": "（2）题目 34：What changes did the Grimm Brothers make in later editions?（格林兄弟在后续版本中做了哪些修改？）\n答案：C（The content of the tales became less violent. 故事内容暴力程度降低）\n解析：定位 Paragraph D 中 “they set about refining and softening their tales... cruel mothers became nasty stepmothers, unmarried lovers were made chaste, and the incestuous father was recast as the devil”，“softening”（弱化）对应 “less violent”，因此选 C。",
-          "questionId": "q8"
+          "questionId": "q2",
+          "questionNumber": 28,
+          "text": "第28题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — NOT GIVEN\n定位：第2段，第07句（相关范围）\n原文：The new rulers were intent on suppressing local culture.\n译文：新的统治者一心想压制当地文化。\n解析：文章说明法国统治者试图压制当地文化，格林兄弟想抢救口头传统，但没有说明他们的工作是否秘密进行，也没有说大部分工作受到怎样的具体限制。文化遭压制的背景不能补出秘密工作的细节。"
         },
         {
-          "questionNumber": 35,
-          "text": "（3）题目 35：What did Marie Hassenpflug contribute to the Grimm’s Fairy tales?（玛丽・哈森弗鲁格对《格林童话》有何贡献？）\n答案：D（She told the oral stories that were based on traditional Italian stories. 她讲述基于传统意大利故事的口头故事）\n解析：定位 Paragraph F 中 “Marie Hassenpflug... stories blended motifs from the oral tradition and from Perrault’s... book... Many of these had been adapted from earlier Italian tales”，明确提到她讲述的故事 “融合口头传统与改编自意大利的故事”，因此选 D。",
-          "questionId": "q9"
+          "questionId": "q3",
+          "questionNumber": 29,
+          "text": "第29题\n答案：YES\n对应内容：YES — YES\n定位：第3段，第06句\n原文：Even today some protective parents steer clear of the Grimms’ tales because of this reputation.\n译文：即使在今天，一些一心保护孩子的家长仍因这种名声而避开《格林童话》。\n解析：原文说即使今天，一些保护孩子的家长仍因这些故事的残酷名声而避开它们。这说明部分家长依然不愿让孩子接触这些故事，与题干一致。"
+        },
+        {
+          "questionId": "q4",
+          "questionNumber": 30,
+          "text": "第30题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — NOT GIVEN\n定位：第2段，第02句（相关范围）\n原文：During their lifetimes the collection sold modestly in Germany, at first only a few hundred copies a year.\n译文：在他们生前，这部故事集在德国销量平平，最初每年只售出几百册。\n解析：作者给出早期在德国每年只售出几百册的信息，也提到英国出版商推动儿童文学出版，但没有提供该书第一版在英国的销量。缺少两国同一版本的比较，无法判断。"
+        },
+        {
+          "questionId": "q5",
+          "questionNumber": 31,
+          "text": "第31题\n答案：YES\n对应内容：YES — YES\n定位：第5段，第03句\n原文：The stories read like dreams come true\n译文：这些故事读来就像梦想成真。\n定位：第5段，第06句\n原文：parents keep reading because they approve of lessons inserted into the stories\n译文：父母不断读这些故事，因为他们赞同故事中融入的教诲。\n解析：对儿童而言，故事像梦想成真：年轻主人公战胜敌人并获得幸福；父母则赞同其中信守承诺、努力、听从父母等教诲。文章把奇幻情节的吸引力与家长认可的教育意义分别说明，支持原因不同。"
+        },
+        {
+          "questionId": "q6",
+          "questionNumber": 32,
+          "text": "第32题\n答案：NO\n对应内容：NO — NO\n定位：第6段，第02句\n原文：One of these was Dorothea Viehmann, an innkeeper’s daughter, who had grown up listening to stories from travelers who stayed at the inn.\n译文：其中一位是旅店老板的女儿Dorothea Viehmann，她从小听着投宿旅客讲的故事长大。\n定位：第6段，第03句\n原文：Among her treasures was ‘Cinderella’.\n译文：《灰姑娘》（Cinderella）就是她珍藏的故事之一。\n解析：Viehmann是故事提供者，她从小听投宿旅客讲故事，《灰姑娘》被列为她珍藏的故事之一。这里交代的是口头故事经她传递给格林兄弟的来源，与把她的个人生活改编成《灰姑娘》的说法不同。"
         }
       ],
+      "text": "第27题\n答案：NO\n对应内容：NO — NO\n定位：第2段，第01句\n原文：Such lasting fame would have shocked the humble Grimms.\n译文：如此持久的声名会让谦逊的格林兄弟感到震惊。\n解析：作者说，这种长久的声名会使谦逊的格林兄弟感到震惊，表明他们并未预期获得这样的名望。题干把后来令人意外的结果说成他们早已相信会实现的事情，与作者的表述相反。\n\n第28题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — NOT GIVEN\n定位：第2段，第07句（相关范围）\n原文：The new rulers were intent on suppressing local culture.\n译文：新的统治者一心想压制当地文化。\n解析：文章说明法国统治者试图压制当地文化，格林兄弟想抢救口头传统，但没有说明他们的工作是否秘密进行，也没有说大部分工作受到怎样的具体限制。文化遭压制的背景不能补出秘密工作的细节。\n\n第29题\n答案：YES\n对应内容：YES — YES\n定位：第3段，第06句\n原文：Even today some protective parents steer clear of the Grimms’ tales because of this reputation.\n译文：即使在今天，一些一心保护孩子的家长仍因这种名声而避开《格林童话》。\n解析：原文说即使今天，一些保护孩子的家长仍因这些故事的残酷名声而避开它们。这说明部分家长依然不愿让孩子接触这些故事，与题干一致。\n\n第30题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — NOT GIVEN\n定位：第2段，第02句（相关范围）\n原文：During their lifetimes the collection sold modestly in Germany, at first only a few hundred copies a year.\n译文：在他们生前，这部故事集在德国销量平平，最初每年只售出几百册。\n解析：作者给出早期在德国每年只售出几百册的信息，也提到英国出版商推动儿童文学出版，但没有提供该书第一版在英国的销量。缺少两国同一版本的比较，无法判断。\n\n第31题\n答案：YES\n对应内容：YES — YES\n定位：第5段，第03句\n原文：The stories read like dreams come true\n译文：这些故事读来就像梦想成真。\n定位：第5段，第06句\n原文：parents keep reading because they approve of lessons inserted into the stories\n译文：父母不断读这些故事，因为他们赞同故事中融入的教诲。\n解析：对儿童而言，故事像梦想成真：年轻主人公战胜敌人并获得幸福；父母则赞同其中信守承诺、努力、听从父母等教诲。文章把奇幻情节的吸引力与家长认可的教育意义分别说明，支持原因不同。\n\n第32题\n答案：NO\n对应内容：NO — NO\n定位：第6段，第02句\n原文：One of these was Dorothea Viehmann, an innkeeper’s daughter, who had grown up listening to stories from travelers who stayed at the inn.\n译文：其中一位是旅店老板的女儿Dorothea Viehmann，她从小听着投宿旅客讲的故事长大。\n定位：第6段，第03句\n原文：Among her treasures was ‘Cinderella’.\n译文：《灰姑娘》（Cinderella）就是她珍藏的故事之一。\n解析：Viehmann是故事提供者，她从小听投宿旅客讲故事，《灰姑娘》被列为她珍藏的故事之一。这里交代的是口头故事经她传递给格林兄弟的来源，与把她的个人生活改编成《灰姑娘》的说法不同。"
+    },
+    {
+      "sectionTitle": "Questions 7–9",
       "questionRange": {
         "start": 33,
         "end": 35
       },
-      "text": "答案：A（Literacy levels of the population increased. 人口识字率上升）\n解析：定位 Paragraph D 中 “to satisfy a newly literate audience seeking virtuous material for the nursery”，“newly literate audience”（新兴识字群体）对应 “literacy levels increased”，因此选 A。\n答案：C（The content of the tales became less violent. 故事内容暴力程度降低）\n解析：定位 Paragraph D 中 “they set about refining and softening their tales... cruel mothers became nasty stepmothers, unmarried lovers were made chaste, and the incestuous father was recast as the devil”，“softening”（弱化）对应 “less violent”，因此选 C。\n答案：D（She told the oral stories that were based on traditional Italian stories. 她讲述基于传统意大利故事的口头故事）\n解析：定位 Paragraph F 中 “Marie Hassenpflug... stories blended motifs from the oral tradition and from Perrault’s... book... Many of these had been adapted from earlier Italian tales”，明确提到她讲述的故事 “融合口头传统与改编自意大利的故事”，因此选 D。"
-    },
-    {
-      "sectionTitle": "3. 句子配对（Questions 36–40：Choose A–H）",
-      "mode": "group",
       "items": [
         {
-          "questionNumber": 36,
-          "text": "（1）题目 36：Heinz Rolleke said the Grimm’s tales are “German” because some tales（海因茨・罗勒克认为格林童话 “具有德国特质”，因部分故事如何？）\n答案：D（tell of the simplicity of life in the German countryside. 讲述德国乡村生活的朴素）\n解析：定位 Paragraph G 中 “Heinz Rolleke... Love of the underdog, rustic simplicity, creative energy-these are Teutonic traits”，“rustic simplicity”（乡村朴素）对应 “simplicity of life in the German countryside”，因此选 D。",
-          "questionId": "q10"
+          "questionId": "q7",
+          "questionNumber": 33,
+          "text": "第33题\n答案：A\n对应内容：A — Literacy levels amongst the population increased.\n定位：第4段，第03句\n原文：Newly literate parents were seeking virtuous material for the nursery\n译文：新近识字的家长开始寻找适合幼儿阅读、有益品德的材料。\n解析：Newly literate parents指新近具备读写能力的家长，由此可知识字人群增加，A与这一变化对应。该段虽提到出版商满足需求，却没有把变化归因于技术进步或经济发展，也未说幼儿学校数量增加。"
         },
         {
-          "questionNumber": 37,
-          "text": "（2）题目 37：Heinz Rolleke said the abandoned children in tales（海因茨・罗勒克认为故事中被遗弃的儿童如何？）\n答案：A（reflect what life was like at that time. 反映当时的生活状况）\n解析：定位 Paragraph G 中 “Throughout Europe, children were often neglected and abandoned, like Hansel and Gretel... The cruelty in the stories... reflected the law-and-order system of the old times”，明确提到 “被遗弃儿童” 是当时生活的反映，因此选 A。",
-          "questionId": "q11"
+          "questionId": "q8",
+          "questionNumber": 34,
+          "text": "第34题\n答案：C\n对应内容：C — They made the stories less violent.\n定位：第4段，第04句\n原文：they set about refining and softening their tales\n译文：他们着手润饰故事，并使其内容更加温和。\n解析：看到新的儿童读者群后，他们开始refining and softening故事。结合前文令人反感的残酷惩罚，softening说明内容变得温和、暴力减少。缩短篇幅和改英文姓名均未提及；起初拒绝插图，也不足以证明后续就添加了插图。"
         },
         {
-          "questionNumber": 38,
-          "text": "（3）题目 38：Bernhard Lauer said the writing style of the Grimm brothers is universal because they（伯恩哈德・劳尔认为格林兄弟的写作风格具有普适性，因他们如何？）\n答案：H（avoid details about characters’ social settings. 回避角色社会背景的细节）\n解析：定位 Paragraph H 中 “Bernhard Lauer points to the ‘universal style’ of the writing, you have no concrete descriptions of the land, or the clothes, or the forest, or the castles”，“无具体描述” 对应 “avoid details about social settings”，因此选 H。",
-          "questionId": "q12"
-        },
-        {
-          "questionNumber": 39,
-          "text": "（4）题目 39：Jack Zipes said the pursuit of happiness in the tales means they（杰克・齐普斯认为故事中对幸福的追求意味着它们如何？）\n答案：E（encourage people to believe that they can do anything. 鼓励人们相信自己能做成任何事）\n解析：定位 Paragraph H 中 “Jack Zipes... ‘They show a striving for happiness... We can identify with the heroes of the tales and become in our mind the masters and mistresses of our own destinies’”，“成为自身命运的主宰” 对应 “believe that they can do anything”，因此选 E。",
-          "questionId": "q13"
-        },
-        {
-          "questionNumber": 40,
-          "text": "（5）题目 40：Bruno Bettelheim said the therapeutic value of the tales means that the fairy tales（布鲁诺・贝特尔海姆认为故事的治疗价值意味着童话如何？）\n答案：B（help children deal with their problems. 帮助儿童处理自身问题）\n解析：定位 Paragraph I 中 “Bruno Bettelheim... calling fairy tales the ‘great comforters’. By confronting fears and phobias... children find they can master their anxieties”，“掌控焦虑” 对应 “deal with their problems”，因此选 B。",
-          "questionId": "q14"
+          "questionId": "q9",
+          "questionNumber": 35,
+          "text": "第35题\n答案：D\n对应内容：D — She told the Grimms stories that were based on Italian fairy tales.\n定位：第6段，第05句\n原文：Her stories blended motifs from the oral tradition and from Perrault’s influential 1697 book, Tales of My Mother Goose, which contained versions of ‘Little Red Riding Hood,’ ‘Snow White,’ and ‘Sleeping Beauty’.\n译文：她的故事融合了口头传统中的母题，以及Perrault于1697年出版、影响深远的《鹅妈妈故事集》（Tales of My Mother Goose）中的母题；该书收录了《小红帽》（Little Red Riding Hood）《白雪公主》和《睡美人》（Sleeping Beauty）的不同版本。\n定位：第6段，第06句\n原文：These stories had been adapted from earlier Italian fairy tales.\n译文：这些故事改编自更早的意大利童话。\n解析：她讲述的故事融合了口头传统和Perrault故事集的母题，随后原文明示这些故事改编自更早的意大利童话，因此D正确。《灰姑娘》的提供者是Viehmann；写注释或为第二版创作故事并不是文章归给Marie的贡献。"
         }
       ],
+      "text": "第33题\n答案：A\n对应内容：A — Literacy levels amongst the population increased.\n定位：第4段，第03句\n原文：Newly literate parents were seeking virtuous material for the nursery\n译文：新近识字的家长开始寻找适合幼儿阅读、有益品德的材料。\n解析：Newly literate parents指新近具备读写能力的家长，由此可知识字人群增加，A与这一变化对应。该段虽提到出版商满足需求，却没有把变化归因于技术进步或经济发展，也未说幼儿学校数量增加。\n\n第34题\n答案：C\n对应内容：C — They made the stories less violent.\n定位：第4段，第04句\n原文：they set about refining and softening their tales\n译文：他们着手润饰故事，并使其内容更加温和。\n解析：看到新的儿童读者群后，他们开始refining and softening故事。结合前文令人反感的残酷惩罚，softening说明内容变得温和、暴力减少。缩短篇幅和改英文姓名均未提及；起初拒绝插图，也不足以证明后续就添加了插图。\n\n第35题\n答案：D\n对应内容：D — She told the Grimms stories that were based on Italian fairy tales.\n定位：第6段，第05句\n原文：Her stories blended motifs from the oral tradition and from Perrault’s influential 1697 book, Tales of My Mother Goose, which contained versions of ‘Little Red Riding Hood,’ ‘Snow White,’ and ‘Sleeping Beauty’.\n译文：她的故事融合了口头传统中的母题，以及Perrault于1697年出版、影响深远的《鹅妈妈故事集》（Tales of My Mother Goose）中的母题；该书收录了《小红帽》（Little Red Riding Hood）《白雪公主》和《睡美人》（Sleeping Beauty）的不同版本。\n定位：第6段，第06句\n原文：These stories had been adapted from earlier Italian fairy tales.\n译文：这些故事改编自更早的意大利童话。\n解析：她讲述的故事融合了口头传统和Perrault故事集的母题，随后原文明示这些故事改编自更早的意大利童话，因此D正确。《灰姑娘》的提供者是Viehmann；写注释或为第二版创作故事并不是文章归给Marie的贡献。"
+    },
+    {
+      "sectionTitle": "Questions 10–14",
       "questionRange": {
         "start": 36,
         "end": 40
       },
-      "text": "答案：D（tell of the simplicity of life in the German countryside. 讲述德国乡村生活的朴素）\n解析：定位 Paragraph G 中 “Heinz Rolleke... Love of the underdog, rustic simplicity, creative energy-these are Teutonic traits”，“rustic simplicity”（乡村朴素）对应 “simplicity of life in the German countryside”，因此选 D。\n答案：A（reflect what life was like at that time. 反映当时的生活状况）\n解析：定位 Paragraph G 中 “Throughout Europe, children were often neglected and abandoned, like Hansel and Gretel... The cruelty in the stories... reflected the law-and-order system of the old times”，明确提到 “被遗弃儿童” 是当时生活的反映，因此选 A。\n答案：H（avoid details about characters’ social settings. 回避角色社会背景的细节）\n解析：定位 Paragraph H 中 “Bernhard Lauer points to the ‘universal style’ of the writing, you have no concrete descriptions of the land, or the clothes, or the forest, or the castles”，“无具体描述” 对应 “avoid details about social settings”，因此选 H。\n答案：E（encourage people to believe that they can do anything. 鼓励人们相信自己能做成任何事）\n解析：定位 Paragraph H 中 “Jack Zipes... ‘They show a striving for happiness... We can identify with the heroes of the tales and become in our mind the masters and mistresses of our own destinies’”，“成为自身命运的主宰” 对应 “believe that they can do anything”，因此选 E。\n答案：B（help children deal with their problems. 帮助儿童处理自身问题）\n解析：定位 Paragraph I 中 “Bruno Bettelheim... calling fairy tales the ‘great comforters’. By confronting fears and phobias... children find they can master their anxieties”，“掌控焦虑” 对应 “deal with their problems”，因此选 B。"
+      "items": [
+        {
+          "questionId": "q10",
+          "questionNumber": 36,
+          "text": "第36题\n答案：D\n对应内容：D — show an appreciation of unsophisticated life in the countryside.\n定位：第7段，第03句\n原文：Love of the underdog and rural simplicity – these are German traits.\n译文：对弱者和质朴乡村生活的喜爱——这些都是德国特征。\n解析：Rölleke列出的德国特征是对弱者和质朴乡村生活的喜爱。rural simplicity对应D的unsophisticated life in the countryside，所说的是对乡村质朴生活的欣赏，不是经济条件。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 37,
+          "text": "第37题\n答案：A\n对应内容：A — reflect how life was when the tales were first told.\n定位：第7段，第07句\n原文：It reflected the law-and-order system of those times.\n译文：它反映了当时的法律与治安制度。\n解析：Rölleke强调残酷情节并非作者凭空想象，而是反映当时的法律与治安制度。因此A概括了这些故事与当时真实生活的联系。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 38,
+          "text": "第38题\n答案：H\n对应内容：H — avoid giving details of locations and characters’ appearance.\n定位：第8段，第04句\n原文：You have no concrete descriptions of the land, or the clothes, or the forest, or the castles.\n译文：其中没有对土地、服饰、森林或城堡的具体描写。\n解析：Lauer以没有具体描写土地、服饰、森林和城堡来解释其普适风格。H将这些细节归纳为地点和人物外观，说明故事不会被特定环境与形象限制。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 39,
+          "text": "第39题\n答案：E\n对应内容：E — encourage readers to believe they can do anything.\n定位：第8段，第07句\n原文：We can identify with the heroes of the tales and become in our mind the masters and mistresses of our own destinies.\n译文：我们可以认同故事中的主人公，并在想象中成为自己命运的主人。\n解析：Zipes说，读者可以认同主人公，并在想象中成为自己命运的主人。E用较概括的表达呈现这种能动感与可能性；这里说的是故事激发的信心，并不是保证现实中任何愿望都能实现。"
+        },
+        {
+          "questionId": "q14",
+          "questionNumber": 40,
+          "text": "第40题\n答案：B\n对应内容：B — help readers deal with their problems.\n定位：第8段，第09句\n原文：children find they can master their anxieties\n译文：孩子们发现自己能够控制焦虑。\n解析：Bettelheim强调故事的治疗价值：孩子面对由反派和野兽象征的恐惧，发现自己能够掌控焦虑。B的处理自身问题对应这种心理作用，而非比较成人与儿童谁更喜欢故事。"
+        }
+      ],
+      "text": "第36题\n答案：D\n对应内容：D — show an appreciation of unsophisticated life in the countryside.\n定位：第7段，第03句\n原文：Love of the underdog and rural simplicity – these are German traits.\n译文：对弱者和质朴乡村生活的喜爱——这些都是德国特征。\n解析：Rölleke列出的德国特征是对弱者和质朴乡村生活的喜爱。rural simplicity对应D的unsophisticated life in the countryside，所说的是对乡村质朴生活的欣赏，不是经济条件。\n\n第37题\n答案：A\n对应内容：A — reflect how life was when the tales were first told.\n定位：第7段，第07句\n原文：It reflected the law-and-order system of those times.\n译文：它反映了当时的法律与治安制度。\n解析：Rölleke强调残酷情节并非作者凭空想象，而是反映当时的法律与治安制度。因此A概括了这些故事与当时真实生活的联系。\n\n第38题\n答案：H\n对应内容：H — avoid giving details of locations and characters’ appearance.\n定位：第8段，第04句\n原文：You have no concrete descriptions of the land, or the clothes, or the forest, or the castles.\n译文：其中没有对土地、服饰、森林或城堡的具体描写。\n解析：Lauer以没有具体描写土地、服饰、森林和城堡来解释其普适风格。H将这些细节归纳为地点和人物外观，说明故事不会被特定环境与形象限制。\n\n第39题\n答案：E\n对应内容：E — encourage readers to believe they can do anything.\n定位：第8段，第07句\n原文：We can identify with the heroes of the tales and become in our mind the masters and mistresses of our own destinies.\n译文：我们可以认同故事中的主人公，并在想象中成为自己命运的主人。\n解析：Zipes说，读者可以认同主人公，并在想象中成为自己命运的主人。E用较概括的表达呈现这种能动感与可能性；这里说的是故事激发的信心，并不是保证现实中任何愿望都能实现。\n\n第40题\n答案：B\n对应内容：B — help readers deal with their problems.\n定位：第8段，第09句\n原文：children find they can master their anxieties\n译文：孩子们发现自己能够控制焦虑。\n解析：Bettelheim强调故事的治疗价值：孩子面对由反派和野兽象征的恐惧，发现自己能够掌控焦虑。B的处理自身问题对应这种心理作用，而非比较成人与儿童谁更喜欢故事。"
     }
   ]
 }

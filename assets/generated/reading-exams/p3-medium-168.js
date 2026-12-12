@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/77. P3 - Marketing and the information age 信息时代营销【次】/",
     "legacyFilename": "77. P3 - Marketing and the information age 信息时代营销【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -53,14 +53,15 @@
     },
     {
       "groupId": "group-3",
-      "kind": "diagram_completion",
+      "kind": "summary_completion",
       "questionIds": [
         "q11",
         "q12",
         "q13",
         "q14"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q11-12-13-14-anchor\">\n                <h4>Questions 37–40</h4>\n                <p>Complete the flow-chart below.</p>\n                <p>Choose <strong>NO MORE THAN TWO WORDS</strong> from the passage for each answer.</p>\n                <h4 style=\"text-align:center; margin-top:20px;\">The Marketing Information System (MIS)</h4>\n                <div class=\"flowchart-grid\">\n                    <!-- Row 1 -->\n                    <div id=\"fc-box-37\" class=\"flowchart-box\">\n                        37 <input type=\"text\" id=\"q37_input\" class=\"flowchart-input\" placeholder=\"Answer for 37\" name=\"q11\">\n                    </div>\n                    <div class=\"fc-arrow-right flowchart-arrow\">&rarr;</div>\n                    <div id=\"fc-box-38\" class=\"flowchart-box\">\n                        Find out their<br>\n                        38 <input type=\"text\" id=\"q38_input\" class=\"flowchart-input\" placeholder=\"Answer for 38\" name=\"q12\">\n                    </div>\n                    <div class=\"fc-arrow-right-2 flowchart-arrow\">&rarr;</div>\n                    <div id=\"fc-box-39\" class=\"flowchart-box\">\n                        Developed through:\n                        <ul>\n                            <li>39 <input type=\"text\" id=\"q39_input\" class=\"flowchart-input\" placeholder=\"Answer for 39\" name=\"q13\"></li>\n                            <li>marketing intelligence activities</li>\n                            <li>research process</li>\n                        </ul>\n                    </div>\n            \n                    <!-- Row 2 (Arrow Down) -->\n                    <div class=\"fc-arrow-down flowchart-arrow\">&darr;</div>\n            \n                    <!-- Row 3 -->\n                    <div class=\"fc-arrow-left-final flowchart-arrow\">&larr;</div>\n                     <div id=\"fc-box-timely-wrapper\">\n                        <div id=\"fc-box-timely\">\n                            Timely and accurate data distribution\n                        </div>\n                    </div>\n                    <div class=\"fc-arrow-left-main flowchart-arrow\">&larr;</div>\n                    <div id=\"fc-box-40\" class=\"flowchart-box\">\n                        Processed by the 40 <input type=\"text\" id=\"q40_input\" class=\"flowchart-input\" placeholder=\"Answer for 40\" name=\"q14\">\n                    </div>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 37–40</h4><p>Complete the flow-chart. Write NO MORE THAN TWO WORDS from the text for each answer.</p><h5>The Marketing Information System (MIS)</h5><p><strong>37</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 37\" autocomplete=\"off\"></p><p aria-hidden=\"true\">↓</p><p>Find out their <strong>38</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 38\" autocomplete=\"off\"></p><p aria-hidden=\"true\">↓</p><p>Developed through: • <strong>39</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 39\" autocomplete=\"off\"> • marketing intelligence activities • the research process</p><p aria-hidden=\"true\">↓</p><p>Processed by the <strong>40</strong> <input type=\"text\" name=\"q14\" id=\"q14\" aria-label=\"Question 40\" autocomplete=\"off\"></p><p aria-hidden=\"true\">↓</p><p>Timely and accurate data distribution</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -82,7 +83,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/77. P3 - Marketing and the information age 信息时代营销【次】/77. P3 - Marketing and the information age 信息时代营销【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/77. P3 - Marketing and the information age 信息时代营销【次】/77. P3 - Marketing and the information age 信息时代营销【次】.pdf",
-    "ieltsHtml": "IELTS/P3/Marketing and the information age.html"
+    "ieltsHtml": "IELTS/P3/Marketing and the information age.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-045.marketing-information-age",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-045.marketing-information-age.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.t76r1.instructions-20261007-r1.fbcc5788a9f295b4126cc423072be3a12ab00c28204fb66ea2839539bedc43e2.official-instructions-20261007-r2.efedea6ea6c78db22019ea6fa467cb9126a9e01e0e5769fcf8b419762ef4c31e.difficulty-20261201-r2",
+        "partId": "part.b006.p3-045",
+        "sourcePackageSha256": "e07f80a61f7e2490b702e4e39a0cacd5ae2fded9a256b6bd46821f0a7d37f703"
+      },
+      "semanticSha256": "bed243489e7bb41fe93d9baeb86328e6aa1052afc38c7f3fd88ae924c1d233ed"
+    }
   },
   "audit": {
     "matchStatus": "matched",

@@ -14,7 +14,7 @@
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "229. P1 - New Understanding of Giraffes in the Wild 野生长颈鹿.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -52,7 +52,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q8-9-10-11-12-13-anchor\"><h4>Questions 8-13</h4><p>Complete the table below.</p><p>Choose <strong>ONE WORD ONLY</strong> from the passage for each answer.</p>\n<table><thead><tr><th>Physical features</th><th>Study findings</th></tr></thead><tbody>\n<tr><td>Skin/coat</td><td>provides <strong>8</strong> <input class=\"blank\" name=\"q8\" type=\"text\"> when standing near trees</td></tr>\n<tr><td>Eyes</td><td>allow them to look out for lions</td></tr>\n<tr><td>Mouth</td><td>can be used like <strong>9</strong> <input class=\"blank\" name=\"q9\" type=\"text\"> to get leaves</td></tr>\n<tr><td>Neck</td><td>about equal in length to the legs; length develops in childhood to provide an easier <strong>10</strong> <input class=\"blank\" name=\"q10\" type=\"text\"> for mothers</td></tr>\n<tr><td>Cardiovascular system</td><td>extra-strong <strong>11</strong> <input class=\"blank\" name=\"q11\" type=\"text\"> keep blood from spilling into other tissues</td></tr>\n<tr><td><strong>12</strong> <input class=\"blank\" name=\"q12\" type=\"text\"></td><td>normal size for such a large animal</td></tr>\n<tr><td>Nerves</td><td>slower reaction time because <strong>13</strong> <input class=\"blank\" name=\"q13\" type=\"text\"> need to go farther to the brain</td></tr>\n</tbody></table></div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 8–13</h4><p>Complete the table. Write ONE WORD ONLY from the text for each answer.</p><table><caption>Giraffes: body structure</caption><tr><th colspan=\"1\" rowspan=\"1\">Physical features</th><th colspan=\"1\" rowspan=\"1\">Study findings</th></tr><tr><th colspan=\"1\" rowspan=\"1\">Skin/coat</th><td colspan=\"1\" rowspan=\"1\">provides <strong>8</strong> <input type=\"text\" name=\"q8\" id=\"q8\" aria-label=\"Question 8\" autocomplete=\"off\"> when standing near trees</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Eyes</th><td colspan=\"1\" rowspan=\"1\">allow them to look out for lions</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Mouth</th><td colspan=\"1\" rowspan=\"1\">can be used like <strong>9</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 9\" autocomplete=\"off\"> to get leaves</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Neck</th><td colspan=\"1\" rowspan=\"1\">• about equal in length to the legs\n• length develops in childhood to provide an easier <strong>10</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 10\" autocomplete=\"off\"> for mothers</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Cardiovascular system</th><td colspan=\"1\" rowspan=\"1\">extra-strong <strong>11</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 11\" autocomplete=\"off\"> keep blood from spilling into other tissues</td></tr><tr><th colspan=\"1\" rowspan=\"1\"><strong>12</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 12\" autocomplete=\"off\"></th><td colspan=\"1\" rowspan=\"1\">normal size for such a large animal</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Nerves</th><td colspan=\"1\" rowspan=\"1\">slower reaction time because <strong>13</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 13\" autocomplete=\"off\"> need to go farther to the brain</td></tr></table></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -73,7 +74,19 @@
   "sourceRefs": {
     "shuiHtml": null,
     "pdf": "ReadingPractice/PDF/229. P1 - New Understanding of Giraffes in the Wild 野生长颈鹿.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.giraffe",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b001.giraffes.p1.v2.wave2",
+        "contentVersion": "1.0.0-b001.wave2.t76r1.instructions-20261007-r1.0a80ae4054aa7192dcb6128660a73a2ad7138191f5cbb620f2f1a51d8e65384c.official-instructions-20261007-r2.0d90ca520954780bbc76c0593174972289d73f8424b13cf0a0206674773110ef",
+        "partId": "part.b001.giraffes.p1",
+        "sourcePackageSha256": "a2f4af31e8ab4333bbfd069692207f420a87232ad64a1c0b6bdfdfaecd092145"
+      },
+      "semanticSha256": "107a5f08f1c6755239d887ca7dc988579200e7e34850a64443be28dcc3c92eae"
+    }
   },
   "audit": {
     "matchStatus": "pdf_text_rebuilt",

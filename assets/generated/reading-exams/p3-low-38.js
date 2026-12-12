@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/132. P3 - Research into the effects of different teaching styles 教学风格研究/",
     "legacyFilename": "132. P3 - Research into the effects of different teaching styles 教学风格研究.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -83,7 +83,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/132. P3 - Research into the effects of different teaching styles 教学风格研究/132. P3 - Research into the effects of different teaching styles 教学风格研究.html",
     "pdf": "ReadingPractice/PDF/132. P3 - Research into the effects of different teaching styles 教学风格研究.pdf",
-    "ieltsHtml": "IELTS/P3/Research into the effects of different teaching styles.html"
+    "ieltsHtml": "IELTS/P3/Research into the effects of different teaching styles.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-027.research-teaching-styles",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-027.research-teaching-styles.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.instructions-20261007-r1.39d5c8a1e7304ece7836a44b481772a3d494f430dd71e9401632f6bc5d9d8a45.official-instructions-20261007-r2.82aa8ef4df9349ad5b703ce4d834c463ce69a44e43f6b22d4887a8cfb7e71a92",
+        "partId": "part.b006.p3-027",
+        "sourcePackageSha256": "1d9c3c763506b12c2c217fdcb00428721f4fbcdee51b75ba7e76a65082fa0562"
+      },
+      "semanticSha256": "64afa76bd57c2c8d581ad373a6f984e4ea0781989f9e24caccbea1b652026224"
+    }
   },
   "audit": {
     "matchStatus": "matched",

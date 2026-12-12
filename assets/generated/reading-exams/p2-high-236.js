@@ -9,10 +9,10 @@
   "meta": {
     "title": "War of the Plants",
     "category": "P2",
-    "frequency": "low",
+    "frequency": "medium",
     "sourceDoc": "P2 - War of the Plants(1).docx",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -78,7 +78,19 @@
   "sourceRefs": {
     "shuiHtml": null,
     "pdf": null,
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b005.p2-044.war-of-the-plants",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-044.war-of-the-plants.v2.wave1",
+        "contentVersion": "1.0.0-b005.wave1.instructions-20261007-r1.445182a6b4943ff3b3509604839db5d3cae0b6e222a5ef7ce915544a1879d758.official-instructions-20261007-r2.38dc9f4df36991f5f2afd0b81552d236d348cdab5b6415b799baddeb3ac8bb1d.catalog-20261201-r1",
+        "partId": "part.b005.p2-044",
+        "sourcePackageSha256": "54bd05dc01564abd8e9a58c706aa2f37f5eb7d94451666147fc391400f5274b6"
+      },
+      "semanticSha256": "884f5ea1a48793ca2acbf9781ee3346a77b97b33d32b29508d7c5d741b59a1e0"
+    }
   },
   "audit": {
     "matchStatus": "imported_docx_visual_answer_verified",

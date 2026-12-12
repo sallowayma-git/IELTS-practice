@@ -9264,7 +9264,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/1. P1 - A Brief History of Tea 茶叶简史.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b011.new-005.a-brief-history-of-tea",
     "questionTypes": [
       "heading-matching",
@@ -9320,7 +9320,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/100. P3 - What makes a musical expert_ 音乐天赋.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-015.musical-expert",
     "questionTypes": [
       "multiple-choice",
@@ -9353,7 +9353,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/101. P3 - Yawning 打哈欠.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p3-068.yawning",
     "questionTypes": [
       "summary-completion",
@@ -9386,7 +9386,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/102. P1 - Katherine Mansfield 新西兰作家.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-006.katherine-mansfield",
     "questionTypes": [
       "true-false-not-given",
@@ -9415,7 +9415,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/103. P2 - Biomimicry 仿生学.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-052.biomimicry",
     "questionTypes": [
       "matching-information",
@@ -9448,7 +9448,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/104. P3 - Star Performers 明星员工.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-038.star-performers",
     "questionTypes": [
       "matching-information",
@@ -9512,7 +9512,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/106. P2 - Early Approaches to Organisational Design 组织设计.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-029.organisational-design",
     "questionTypes": [
       "multiple-choice",
@@ -9533,7 +9533,7 @@
     "script": "./p2-medium-10.js",
     "title": "A study of western celebrity 西方名人",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 3.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/107. P2 - A study of western celebrity 西方名人【次】/",
     "filename": "107. P2 - A study of western celebrity 西方名人【次】.html",
@@ -9541,7 +9541,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/107. P2 - A study of western celebrity 西方名人.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-017.western-celebrity",
     "questionTypes": [
       "heading-matching",
@@ -9696,7 +9696,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/111. P3 - Whale Culture 鲸鱼文化.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-033.whale-culture",
     "questionTypes": [
       "yes-no-not-given",
@@ -9725,7 +9725,7 @@
     "script": "./p2-high-16.js",
     "title": "The Importance of Law 法律的意义",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 3,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/112. P2 - The Importance of Law 法律的意义【高】/",
     "filename": "112. P2 - The Importance of Law 法律的意义【高】.html",
@@ -9733,7 +9733,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/112. P2 - The Importance of Law 法律的意义.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-015.the-importance-of-law",
     "questionTypes": [
       "heading-matching",
@@ -9758,7 +9758,7 @@
     "script": "./p2-high-17.js",
     "title": "Herbal Medicines 新西兰草药",
     "category": "P2",
-    "frequency": "高频",
+    "frequency": "中频",
     "difficultyScore": 3.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/113. P2 - Herbal Medicines 新西兰草药【高】/",
     "filename": "113. P2 - Herbal Medicines 新西兰草药【高】.html",
@@ -9766,7 +9766,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/113. P2 - Herbal Medicines 新西兰草药.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-039.herbal-medicines",
     "questionTypes": [
       "matching-information",
@@ -9822,7 +9822,7 @@
     "script": "./p2-high-19.js",
     "title": "Mind Music 脑海中的音乐(心灵音乐)",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 4,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/115. P2 - Mind Music 脑海中的音乐(心灵音乐)【高】/",
     "filename": "115. P2 - Mind Music 脑海中的音乐(心灵音乐)【高】.html",
@@ -9830,7 +9830,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/115. P2 - Mind Music 脑海中的音乐(心灵音乐).pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-021.mind-music",
     "questionTypes": [
       "matching-information",
@@ -9863,7 +9863,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/116. P1 - The Development of Plastics 塑料的发展史.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.plastics",
     "questionTypes": [
       "table-completion",
@@ -9892,7 +9892,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/117. P2 - Stress Less 工作压力.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p2-061.stress-less",
     "questionTypes": [
       "matching-features",
@@ -9917,7 +9917,7 @@
     "script": "./p3-medium-22.js",
     "title": "Neanderthal Technology 尼安德特人的生存技艺",
     "category": "P3",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 4,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/118. P3 - Neanderthal Technology 尼安德特人的生存技艺【次】/",
     "filename": "118. P3 - Neanderthal Technology 尼安德特人的生存技艺【次】.html",
@@ -9925,7 +9925,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/118. P3 - Neanderthal Technology 尼安德特人的生存技艺.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-034.neanderthal-technology",
     "questionTypes": [
       "heading-matching",
@@ -9962,7 +9962,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p2-030.the-constant-evolution-of-the-humble-tomato",
     "questionTypes": [
       "matching-information",
@@ -9995,7 +9995,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/12. P1 - Rubber 橡胶.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b011.new-006.rubber",
     "questionTypes": [
       "true-false-not-given",
@@ -10024,7 +10024,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/120. P2 - Will Eating Less Make You Live Longer 节食与长寿.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-004.eating-less",
     "questionTypes": [
       "matching-information",
@@ -10057,7 +10057,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/122. P1 - Footprints in the Mud 恐龙脚印.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p1-033.footprints-in-the-mud",
     "questionTypes": [
       "true-false-not-given",
@@ -10086,7 +10086,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/123. P3 - Images and Places 风景与印记.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-051.images-and-places",
     "questionTypes": [
       "heading-matching",
@@ -10119,7 +10119,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/124. P1 - The extinction of the cave bear 洞熊的灭绝.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p1-037.extinction-cave-bear",
     "questionTypes": [
       "true-false-not-given",
@@ -10148,7 +10148,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/125. P1 - Investing in the Future 投资未来.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-034.investing-in-the-future",
     "questionTypes": [
       "true-false-not-given",
@@ -10236,7 +10236,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/128. P1 - The Pyramid of Cestius 罗马金字塔.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p1-028.the-pyramid-of-cestius",
     "questionTypes": [
       "true-false-not-given",
@@ -10265,7 +10265,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/129. P1 - The Slow Food Organization 慢食运动组织.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-040.slow-food-organization",
     "questionTypes": [
       "true-false-not-given",
@@ -10329,7 +10329,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/130. P3 - Tasmania’s Museum of Old and New Art 塔斯马尼亚古今艺术博物馆 MONA.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-007.mona",
     "questionTypes": [
       "yes-no-not-given",
@@ -10362,7 +10362,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/131. P2 - Keeping the water away 洪水防控.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p2-012.keeping-the-water-away",
     "questionTypes": [
       "matching-information",
@@ -10395,7 +10395,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/132. P3 - Research into the effects of different teaching styles 教学风格研究.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-027.research-teaching-styles",
     "questionTypes": [
       "summary-completion",
@@ -10428,7 +10428,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/133. P2 - How to be Happy 如何获得幸福.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-042.how-to-be-happy",
     "questionTypes": [
       "matching-information",
@@ -10461,7 +10461,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/134. P1 - Dyes and fabric dyeing 染料的历史.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-054.dyes-fabric-dyeing",
     "questionTypes": [
       "true-false-not-given",
@@ -10482,7 +10482,7 @@
     "script": "./p2-low-41.js",
     "title": "The Myth of the Eight-hour Sleep 八小时睡眠",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 3.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/135. P2 - The Myth of the Eight-hour Sleep 八小时睡眠/",
     "filename": "135. P2 - The Myth of the Eight-hour Sleep 八小时睡眠.html",
@@ -10490,7 +10490,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/135. P2 - The Myth of the Eight-hour Sleep 八小时睡眠.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-043.myth-eight-hour-sleep",
     "questionTypes": [
       "heading-matching",
@@ -10523,7 +10523,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/136. P3 - The peopling of Patagonia 巴塔哥尼亚的人类迁徙.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-047.peopling-patagonia",
     "questionTypes": [
       "multiple-choice",
@@ -10548,7 +10548,7 @@
     "script": "./p3-low-43.js",
     "title": "What is social history 社会史",
     "category": "P3",
-    "frequency": "低频",
+    "frequency": "中频",
     "difficultyScore": 5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/137. P3 - What is social history 社会史/",
     "filename": "137. P3 - What is social history 社会史.html",
@@ -10556,7 +10556,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/137. P3 - What is social history 社会史.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-039.social-history",
     "questionTypes": [
       "summary-completion",
@@ -10620,7 +10620,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/139. P1 - Sleep Study on Modern-Day Hunter-Gatherers Dispels Popular Notions 部落睡眠研究.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p1-011.sleep-study",
     "questionTypes": [
       "true-false-not-given",
@@ -10641,7 +10641,7 @@
     "script": "./p1-low-46.js",
     "title": "Sydney Opera House 悉尼歌剧院",
     "category": "P1",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 2.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/14. P1 - Sydney Opera House 悉尼歌剧院/",
     "filename": "14. P1 - Sydney Opera House 悉尼歌剧院.html",
@@ -10649,7 +10649,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/14. P1 - Sydney Opera House 悉尼歌剧院.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-017.sydney-opera-house",
     "questionTypes": [
       "true-false-not-given",
@@ -10678,7 +10678,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/140. P1 - The Burgess Shale fossils 伯吉斯页岩.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-013.burgess-shale",
     "questionTypes": [
       "true-false-not-given",
@@ -10739,7 +10739,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/142. P2 - Born to Trade 交易的本能.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p2-062.born-to-trade",
     "questionTypes": [
       "heading-matching",
@@ -10772,7 +10772,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/143. P2 - Jellyfish – The Dominant Species 水母·海洋中的优势物种.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p2-022.jellyfish-dominant-species",
     "questionTypes": [
       "matching-information",
@@ -10828,7 +10828,7 @@
     "script": "./p1-low-52.js",
     "title": "Caral an ancient South American city 卡拉尔古城",
     "category": "P1",
-    "frequency": "低频",
+    "frequency": "中频",
     "difficultyScore": 2.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/145. P1 - Caral an ancient South American city 卡拉尔古城/",
     "filename": "145. P1 - Caral an ancient South American city 卡拉尔古城.html",
@@ -10836,7 +10836,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/145. P1 - Caral an ancient South American city 卡拉尔古城.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-047.caral",
     "questionTypes": [
       "true-false-not-given",
@@ -10857,7 +10857,7 @@
     "script": "./p1-low-53.js",
     "title": "The Early History of Olive Oil 橄榄油的历史",
     "category": "P1",
-    "frequency": "高频",
+    "frequency": "低频",
     "difficultyScore": 2.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/146. P1 - The Early History of Olive Oil 橄榄油的历史/",
     "filename": "146. P1 - The Early History of Olive Oil 橄榄油的历史.html",
@@ -10865,7 +10865,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/146. P1 - The Early History of Olive Oil 橄榄油的历史.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.olive-oil",
     "questionTypes": [
       "true-false-not-given",
@@ -10927,7 +10927,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/148. P3 - Improving Patient Safety 药品包装设计.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-032.patient-safety",
     "questionTypes": [
       "matching-features",
@@ -10983,7 +10983,7 @@
     "script": "./p1-medium-57.js",
     "title": "The Blockbuster Phenomenon 博物馆爆款现象",
     "category": "P1",
-    "frequency": "低频",
+    "frequency": "中频",
     "difficultyScore": 3.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/15. P1 - The Blockbuster Phenomenon 博物馆爆款现象【次】/",
     "filename": "15. P1 - The Blockbuster Phenomenon 博物馆爆款现象【次】.html",
@@ -10991,7 +10991,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/15. P1 - The Blockbuster Phenomenon 博物馆爆款现象.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p1-031.blockbuster-phenomenon",
     "questionTypes": [
       "matching-information",
@@ -11016,7 +11016,7 @@
     "script": "./p2-medium-58.js",
     "title": "Insect Decision-Making 昆虫决策",
     "category": "P2",
-    "frequency": "低频",
+    "frequency": "中频",
     "difficultyScore": 3.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/150. P2 - Insect Decision-Making 昆虫决策【次】/",
     "filename": "150. P2 - Insect Decision-Making 昆虫决策【次】.html",
@@ -11024,7 +11024,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/150. P2 - Insect Decision-Making 昆虫决策.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-053.insect-decision-making",
     "questionTypes": [
       "heading-matching",
@@ -11057,7 +11057,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/151. P3 - Inside the mind of a fan 观赛心境.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p3-048.inside-the-mind-of-a-fan",
     "questionTypes": [
       "matching-information",
@@ -11082,7 +11082,7 @@
     "script": "./p1-medium-60.js",
     "title": "Sorry—who are you 脸盲症",
     "category": "P1",
-    "frequency": "高频",
+    "frequency": "中频",
     "difficultyScore": 3,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/152. P1 - Sorry—who are you 脸盲症【次】/",
     "filename": "152. P1 - Sorry—who are you 脸盲症【次】.html",
@@ -11090,7 +11090,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/152. P1 - Sorry—who are you 脸盲症.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p1-024.sorry-who-are-you",
     "questionTypes": [
       "true-false-not-given",
@@ -11111,7 +11111,7 @@
     "script": "./p1-low-61.js",
     "title": "Carnivorous plants 食虫植物",
     "category": "P1",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 2.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/153. P1 - Carnivorous plants 食虫植物/",
     "filename": "153. P1 - Carnivorous plants 食虫植物.html",
@@ -11119,7 +11119,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/153. P1 - Carnivorous plants 食虫植物.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-041.carnivorous-plants",
     "questionTypes": [
       "note-completion",
@@ -11179,7 +11179,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/155. P1 - A Brief History of Humans and Food 人类食物的历史.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-021.humans-food",
     "questionTypes": [
       "true-false-not-given",
@@ -11208,7 +11208,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/156. P2 - New filter promises clean water for millions 新型泥土净水器.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.filter",
     "questionTypes": [
       "flow-chart",
@@ -11272,7 +11272,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/158. P3 - Mercator - The Map Maker 地理制图师.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.mercator-the-map-maker",
     "questionTypes": [
       "true-false-not-given",
@@ -11301,7 +11301,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/159. P1 - Scented Plants 植物的味道.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p1-063.scented-plants",
     "questionTypes": [
       "matching-information",
@@ -11334,7 +11334,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/16. P1 - The Clipper Races 帆船竞速.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p1-045.clipper-races",
     "questionTypes": [
       "true-false-not-given",
@@ -11363,7 +11363,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/160. P1 - An important language development 楔形文字.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-043.important-language-development",
     "questionTypes": [
       "true-false-not-given",
@@ -11384,7 +11384,7 @@
     "script": "./p1-low-70.js",
     "title": "Fluorescence Deep sea discovery深海发光生物研究",
     "category": "P1",
-    "frequency": "低频",
+    "frequency": "中频",
     "difficultyScore": 3,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/161. P1 - Fluorescence Deep sea discovery深海发光生物研究/",
     "filename": "161. P1 - Fluorescence Deep sea discovery深海发光生物研究.html",
@@ -11392,7 +11392,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/161. P1 - Deep sea discovery 深海发光生物研究.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p1-058.deep-sea-discovery",
     "questionTypes": [
       "true-false-not-given",
@@ -11421,7 +11421,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/162. P3 - Sea Change for Salinity 土地盐碱化.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-054.sea-change-salinity",
     "questionTypes": [
       "matching-information",
@@ -11454,7 +11454,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/163. P1 - How to find your way out of a food desert 城市食物荒漠.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-042.food-desert",
     "questionTypes": [
       "note-completion",
@@ -11475,7 +11475,7 @@
     "script": "./p2-low-73.js",
     "title": "The Power of Smell 嗅觉的力量",
     "category": "P2",
-    "frequency": "低频",
+    "frequency": "中频",
     "difficultyScore": 3,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/164. P2 - The Power of Smell 嗅觉的力量/",
     "filename": "164. P2 - The Power of Smell 嗅觉的力量.html",
@@ -11483,7 +11483,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/164. P2 - The Power of Smell 嗅觉的力量.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-036.power-of-smell",
     "questionTypes": [
       "matching-information",
@@ -11567,7 +11567,7 @@
     "script": "./p3-low-76.js",
     "title": "Sign, Baby, Sign! 美国手语",
     "category": "P3",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 3.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/167. P3 - Sign, Baby, Sign! 美国手语/",
     "filename": "167. P3 - Sign, Baby, Sign! 美国手语.html",
@@ -11575,19 +11575,20 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/167. P3 - Sign, Baby, Sign! 美国手语.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "questionTypes": [
-      "table-completion",
+      "matching-information",
       "true-false-not-given"
     ],
     "questionTypeDetails": {
-      "table-completion": [
-        "single_choice"
+      "matching-information": [
+        "option_mapping"
       ],
       "true-false-not-given": [
         "single_choice"
       ]
-    }
+    },
+    "zyzPassageId": "passage.owner.20261004.intake2.f13"
   },
   "p2-low-77": {
     "examId": "p2-low-77",
@@ -11595,7 +11596,7 @@
     "script": "./p2-low-77.js",
     "title": "Mammoth Kill 猛犸象的灭绝",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 3.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/168. P2 - Mammoth Kill 猛犸象的灭绝/",
     "filename": "168. P2 - Mammoth Kill 猛犸象的灭绝.html",
@@ -11603,7 +11604,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/168. P2 - Mammoth Kill 猛犸象的灭绝.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p2-023.mammoth-kill",
     "questionTypes": [
       "summary-completion",
@@ -11632,7 +11633,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/169. P3 - The Costs of Brand Loyalty 品牌忠诚的代价.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p3-049.the-costs-of-brand-loyalty",
     "questionTypes": [
       "multiple-choice",
@@ -11665,7 +11666,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/17. P1 - The Development of The Silk Industry 丝绸产业发展.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-038.silk-industry",
     "questionTypes": [
       "note-completion",
@@ -11694,7 +11695,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/170. P1 - The unsung sense 被低估的嗅觉.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-048.unsung-sense",
     "questionTypes": [
       "note-completion",
@@ -11754,7 +11755,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/172. P1 - Think Small 微观科学.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p1-055.think-small",
     "questionTypes": [
       "true-false-not-given",
@@ -11806,7 +11807,7 @@
     "script": "./p1-low-84.js",
     "title": "Why good ideas fail TF公司",
     "category": "P1",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 2.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/174. P1 - Why good ideas fail TF公司/",
     "filename": "174. P1 - Why good ideas fail TF公司.html",
@@ -11814,7 +11815,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/174. P1 - Why good ideas fail TF公司.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-049.why-good-ideas-fail",
     "questionTypes": [
       "true-false-not-given",
@@ -11874,7 +11875,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/176. P2 - Urban Regeneration 柏林公园改造.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-037.urban-regeneration",
     "questionTypes": [
       "heading-matching",
@@ -11965,7 +11966,7 @@
     "script": "./p3-high-89.js",
     "title": "Looking at daily life in ancient Rome  古罗马的日常",
     "category": "P3",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/179. P3 - Looking at daily life in ancient Rome  古罗马的日常【高】/",
     "filename": "179. P3 - Looking at daily life in ancient Rome  古罗马的日常.html",
@@ -11973,7 +11974,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/179. P3 - Looking at daily life in ancient Rome  古罗马的日常.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-050.ancient-rome",
     "questionTypes": [
       "multiple-choice",
@@ -12034,7 +12035,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/180. P2 - Australia’s camouflaged creatures 澳洲伪装生物.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-028.camouflaged-creatures",
     "questionTypes": [
       "matching-information",
@@ -12067,7 +12068,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/181. P1 - Dust and the American West 美国西部尘埃.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-027.dust-american-west",
     "questionTypes": [
       "true-false-not-given",
@@ -12096,7 +12097,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/182. P2 - Antarctic research 南极考察.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-047.antarctic-research",
     "questionTypes": [
       "matching-information",
@@ -12129,7 +12130,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/183. P2 - The importance of being playful 玩耍的重要性.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-048.importance-being-playful",
     "questionTypes": [
       "matching-information",
@@ -12162,7 +12163,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/184. P3 - The strange world of sight 奇异的视觉世界.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-006.strange-world-sight",
     "questionTypes": [
       "multiple-choice",
@@ -12249,7 +12250,7 @@
     "script": "./p3-low-98.js",
     "title": "Petrol power an eco-revolution 交通的革命",
     "category": "P3",
-    "frequency": "高频",
+    "frequency": "中频",
     "difficultyScore": 4,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/187. P3 - Petrol power an eco-revolution 交通的革命/",
     "filename": "187. P3 - Petrol power an eco-revolution 交通的革命.html",
@@ -12257,7 +12258,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/187. P3 - Petrol power an eco-revolution 交通的革命.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-023.petrol-power",
     "questionTypes": [
       "multiple-choice",
@@ -12282,7 +12283,7 @@
     "script": "./p1-low-99.js",
     "title": "The history of the bar code 条形码的历史",
     "category": "P1",
-    "frequency": "低频",
+    "frequency": "中频",
     "difficultyScore": 3,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/188. P1 - The history of the bar code 条形码的历史/",
     "filename": "188. P1 - The history of the bar code 条形码的历史.html",
@@ -12290,7 +12291,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/188. P1 - The history of the bar code 条形码的历史.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-035.history-bar-code",
     "questionTypes": [
       "note-completion",
@@ -12428,7 +12429,7 @@
     "script": "./p2-low-104.js",
     "title": "1115纸笔Should we stop eating meat 是否应该吃素",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 3.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/192. 1115纸笔P2 - Should we stop eating meat 是否应该吃素/",
     "filename": "192. 1115纸笔P2 - Should we stop eating meat 是否应该吃素.html",
@@ -12436,7 +12437,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/192. P2(1115纸笔) - Should we stop eating meat 是否应该吃素.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-024.stop-eating-meat",
     "questionTypes": [
       "matching-information",
@@ -12469,7 +12470,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/2. P1 - A survivor’s story 新西兰猫头鹰.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-003.survivor-story",
     "questionTypes": [
       "true-false-not-given",
@@ -12498,7 +12499,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/20. P1 - The Importance of Business Cards 名片的重要性.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-036.business-cards",
     "questionTypes": [
       "true-false-not-given",
@@ -12527,7 +12528,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/21. P1 - The life of Beatrix Potter 彼得兔作家.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b010.p1-079.the-life-of-beatrix-potter",
     "questionTypes": [
       "note-completion",
@@ -12575,7 +12576,7 @@
     "script": "./p1-low-109.js",
     "title": "The Origin of Paper 造纸术起源",
     "category": "P1",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 2.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/23. P1 - The Origin of Paper 造纸术起源/",
     "filename": "23. P1 - The Origin of Paper 造纸术起源.html",
@@ -12583,7 +12584,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/23. P1 - The Origin of Paper 造纸术起源.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b011.new-010.the-origin-of-paper",
     "questionTypes": [
       "true-false-not-given",
@@ -12635,7 +12636,7 @@
     "script": "./p1-low-111.js",
     "title": "The Rise and Fall of Detective Stories 侦探小说的兴衰",
     "category": "P1",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 3,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/25. P1 - The Rise and Fall of Detective Stories 侦探小说的兴衰/",
     "filename": "25. P1 - The Rise and Fall of Detective Stories 侦探小说的兴衰.html",
@@ -12643,7 +12644,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/25. P1 - The Rise and Fall of Detective Stories 侦探小说的兴衰.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p1-064.rise-fall-detective-stories",
     "questionTypes": [
       "true-false-not-given",
@@ -12672,7 +12673,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/26. P1 - The Tuatara of New Zealand 新西兰蜥蜴.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p1-065.tuatara-new-zealand",
     "questionTypes": [
       "true-false-not-given",
@@ -12701,7 +12702,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/27. P1 - Thomas Young The last man who knew everything 托马斯·杨.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p1-061.the-last-man-who-knew-everything",
     "questionTypes": [
       "true-false-not-given",
@@ -12730,7 +12731,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/28. P1 - Triumph of the City 城市的胜利.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p1-052.triumph-of-the-city",
     "questionTypes": [
       "note-completion",
@@ -12751,7 +12752,7 @@
     "script": "./p1-medium-115.js",
     "title": "Tunnelling under the Thames",
     "category": "P1",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 2,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】/",
     "filename": "29. P1 - Tunnelling under the Thames 泰晤士河隧道【次】.html",
@@ -12759,7 +12760,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/29. P1 - Tunnelling under the Thames 泰晤士河隧道.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-022.tunnelling-thames",
     "questionTypes": [
       "true-false-not-given",
@@ -12815,7 +12816,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/30. P1 - What Lucy Taught Us 露西化石.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-018.what-lucy-taught-us",
     "questionTypes": [
       "true-false-not-given",
@@ -12846,20 +12847,22 @@
     "sourceKind": "generated-reading",
     "questionTypes": [
       "heading-matching",
-      "true-false-not-given",
+      "yes-no-not-given",
       "multiple-choice"
     ],
     "questionTypeDetails": {
       "heading-matching": [
         "option_mapping"
       ],
-      "true-false-not-given": [
+      "yes-no-not-given": [
         "single_choice"
       ],
       "multiple-choice": [
         "choice_set"
       ]
-    }
+    },
+    "frequencyMonth": "2026-12",
+    "zyzPassageId": "passage.owner.20261005.adjudication.n066"
   },
   "p1-medium-119": {
     "examId": "p1-medium-119",
@@ -12867,7 +12870,7 @@
     "script": "./p1-medium-119.js",
     "title": "Wood 新西兰木材产业",
     "category": "P1",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 2,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/32. P1 - Wood 新西兰木材产业【次】/",
     "filename": "32. P1 - Wood 新西兰木材产业【次】.html",
@@ -12875,7 +12878,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/32. P1 - Wood 新西兰木材产业.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-053.wood",
     "questionTypes": [
       "true-false-not-given",
@@ -12896,7 +12899,7 @@
     "script": "./p2-high-120.js",
     "title": "A new look for Talbot Park 奥克兰社区改造",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 4,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/33. P2 - A new look for Talbot Park 奥克兰社区改造【高】/",
     "filename": "ai_studio_code (9).html",
@@ -12904,7 +12907,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/33. P2 - A new look for Talbot Park 奥克兰社区改造.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-014.talbot-park",
     "questionTypes": [
       "heading-matching",
@@ -12929,7 +12932,7 @@
     "script": "./p2-medium-121.js",
     "title": "A unique golden textile 蜘蛛丝",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 3.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/34. P2 - A unique golden textile 蜘蛛丝【次】/",
     "filename": "34. P2 - A unique golden textile 蜘蛛丝【次】.html",
@@ -12937,7 +12940,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/34. P2 - A unique golden textile 蜘蛛丝.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-002.golden-textile",
     "questionTypes": [
       "heading-matching",
@@ -12962,7 +12965,7 @@
     "script": "./p2-low-122.js",
     "title": "Biophilic Design 亲自然设计",
     "category": "P2",
-    "frequency": "高频",
+    "frequency": "中频",
     "difficultyScore": 3.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/35. P2 - Biophilic Design 亲自然设计/",
     "filename": "35. P2 - Biophilic Design 亲自然设计.html",
@@ -12970,7 +12973,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/35. P2 - Biophilic Design 亲自然设计.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-040.biophilic-design",
     "questionTypes": [
       "matching-information",
@@ -13003,7 +13006,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/36. P2 - Bird Migration 鸟类迁徙.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-010.bird-migration",
     "questionTypes": [
       "heading-matching",
@@ -13036,7 +13039,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/37. P2 - Corporate Social Responsibility  企业社会责任.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p2-008.corporate-social-responsibility",
     "questionTypes": [
       "heading-matching",
@@ -13128,7 +13131,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/4. P1 - Ambergris 龙涎香.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.matching-variants.features-main.ambergris",
     "questionTypes": [
       "classification",
@@ -13153,7 +13156,7 @@
     "script": "./p2-high-128.js",
     "title": "How Well Do We Concentrate_  多任务处理",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": null,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/40. P2 - How Well Do We Concentrate_  多任务处理【高】/",
     "filename": "40. P2 - How Well Do We Concentrate_  多任务处理【高】.html",
@@ -13161,7 +13164,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/40. P2 - How Well Do We Concentrate_  多任务处理.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p2-050.how-well-do-people-concentrate",
     "questionTypes": [
       "matching-information",
@@ -13194,7 +13197,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/41. P2 - Intelligent behaviour in birds 鸟类智慧行为.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p2-058.intelligent-behaviour-in-birds",
     "questionTypes": [
       "heading-matching",
@@ -13223,7 +13226,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/42. P2 - Investment in shares versus investment in other assets 回报数据分析.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p2-063.investment-shares-versus-other-assets",
     "questionTypes": [
       "heading-matching",
@@ -13248,7 +13251,7 @@
     "script": "./p2-high-131.js",
     "title": "Learning from the Romans 罗马混凝土",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 3.5,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/43. P2 - Learning from the Romans 罗马混凝土【高】/",
     "filename": "43. P2 - Learning from the Romans 罗马混凝土【高】.html",
@@ -13256,7 +13259,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/43. P2 - Learning from the Romans 罗马混凝土.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-007.learning-from-the-romans",
     "questionTypes": [
       "matching-information",
@@ -13320,7 +13323,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/45. P2 - Playing soccer 街头足球.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-006.playing-soccer",
     "questionTypes": [
       "matching-information",
@@ -13353,7 +13356,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/46. P2 - Roller coaster 过山车.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.diagram.roller",
     "questionTypes": [
       "diagram-labelling",
@@ -13418,7 +13421,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/48. P2 - Solving the problem of waste disposal 垃圾处理.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-011.waste-disposal",
     "questionTypes": [
       "heading-matching",
@@ -13451,7 +13454,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/49. P2 - Surviving city life 动物适应城市.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-046.surviving-city-life",
     "questionTypes": [
       "heading-matching",
@@ -13511,7 +13514,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/50. P2 - The conquest of malaria in Italy 意大利疟疾防治.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-033.malaria-italy",
     "questionTypes": [
       "summary-completion",
@@ -13544,7 +13547,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/51. P2 - The dingo debate 澳洲野犬_澳洲野狗.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p2-064.the-dingo-debate",
     "questionTypes": [
       "matching-information",
@@ -13569,7 +13572,7 @@
     "script": "./p2-high-141.js",
     "title": "The fascinating world of attine ants 切叶蚁",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 4,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/52. P2 - The fascinating world of attine ants 切叶蚁【高】/",
     "filename": "52. P2 - The fascinating world of attine ants 切叶蚁【高】.html",
@@ -13577,7 +13580,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/52. P2 - The fascinating world of attine ants 切叶蚁.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-009.attine-ants",
     "questionTypes": [
       "matching-information",
@@ -13610,7 +13613,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/53. P2 - The fashion industry 时尚产业.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-018.fashion-industry",
     "questionTypes": [
       "heading-matching",
@@ -13643,7 +13646,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/54. P2 - The impact of invasive species 入侵物种的影响.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-051.invasive-species",
     "questionTypes": [
       "matching-information",
@@ -13676,7 +13679,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/55. P2 - The plan to bring an asteroid to Earth 捕获小行星.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-034.asteroid-earth",
     "questionTypes": [
       "heading-matching",
@@ -13709,7 +13712,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/56. P2 - The return of monkey life 猴群回归.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-035.return-monkey-life",
     "questionTypes": [
       "matching-information",
@@ -13742,7 +13745,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/57. P2 - The Tasmanian Tiger 袋狼.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-003.tasmanian-tiger",
     "questionTypes": [
       "summary-completion",
@@ -13775,7 +13778,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/58. P2 - Who wrote Shakespeare's plays 莎士比亚.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-041.who-wrote-shakespeare",
     "questionTypes": [
       "matching-information",
@@ -13866,7 +13869,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/60. P3 - A closer examination of a study on verbal and non-verbal messages 语言表达研究.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-005.verbal-messages",
     "questionTypes": [
       "summary-completion",
@@ -13899,7 +13902,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/61. P3 - Book Review The Discovery of Slowness 富兰克林(慢的发现).pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p3-064.book-review-the-discovery-of-slowness",
     "questionTypes": [
       "matching-information",
@@ -13932,7 +13935,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/62. P3 - Charles Darwin and Evolutionary Psychology 进化心理学.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-018.charles-darwin-evolutionary-psychology",
     "questionTypes": [
       "multiple-choice",
@@ -14027,7 +14030,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/65. P3 - Does class size matter 课堂规模.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-024.class-size",
     "questionTypes": [
       "matching-information",
@@ -14087,7 +14090,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/67. P3 - Flower Power 鲜花的力量(花之力).pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-021.flower-power",
     "questionTypes": [
       "heading-matching",
@@ -14139,7 +14142,7 @@
     "script": "./p3-high-159.js",
     "title": "Grimm’s Fairy Tales 格林童话",
     "category": "P3",
-    "frequency": "low",
+    "frequency": "低频",
     "difficultyScore": null,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/69. P3 - Grimm’s Fairy Tales 格林童话【高】/",
     "filename": "69. P3 - Grimm’s Fairy Tales 格林童话【高】.html",
@@ -14149,7 +14152,8 @@
     "sourceKind": "generated-reading",
     "questionTypes": [
       "yes-no-not-given",
-      "multiple-choice"
+      "multiple-choice",
+      "matching-sentence-endings"
     ],
     "questionTypeDetails": {
       "yes-no-not-given": [
@@ -14157,8 +14161,13 @@
       ],
       "multiple-choice": [
         "single_choice"
+      ],
+      "matching-sentence-endings": [
+        "option_mapping"
       ]
-    }
+    },
+    "frequencyMonth": "2026-12",
+    "zyzPassageId": "passage.owner.20261005.adjudication.f34"
   },
   "p1-low-160": {
     "examId": "p1-low-160",
@@ -14201,7 +14210,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/70. P3 - Insect-inspired robots 昆虫机器人.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-044.insect-inspired-robots",
     "questionTypes": [
       "matching-information",
@@ -14234,7 +14243,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/71. P3 - Jean Piaget (1896–1980) 让·皮亚杰.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-025.jean-piaget",
     "questionTypes": [
       "multiple-choice",
@@ -14360,23 +14369,24 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/75. P3 - Life on Mars 火星地球化改造.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "questionTypes": [
-      "yes-no-not-given",
+      "matching-information",
       "multiple-choice",
-      "summary-completion"
+      "true-false-not-given"
     ],
     "questionTypeDetails": {
-      "yes-no-not-given": [
-        "single_choice"
+      "matching-information": [
+        "option_mapping"
       ],
       "multiple-choice": [
         "single_choice"
       ],
-      "summary-completion": [
-        "text_entry"
+      "true-false-not-given": [
+        "single_choice"
       ]
-    }
+    },
+    "zyzPassageId": "passage.owner.20261005.adjudication.n097"
   },
   "p3-high-167": {
     "examId": "p3-high-167",
@@ -14392,7 +14402,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/76. P3 - Living dunes 流动沙丘.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-037.living-dunes",
     "questionTypes": [
       "heading-matching",
@@ -14425,7 +14435,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/77. P3 - Marketing and the information age 信息时代营销.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-045.marketing-information-age",
     "questionTypes": [
       "matching-information",
@@ -14490,7 +14500,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/79. P3 - Pacific Navigation and Voyaging 太平洋航海.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p3-065.pacific-navigation-and-voyaging",
     "questionTypes": [
       "yes-no-not-given",
@@ -14523,7 +14533,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/8. P1 - Fishbourne Roman Palace 罗马宫殿.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-010.fishbourne-roman-palace",
     "questionTypes": [
       "true-false-not-given",
@@ -14552,7 +14562,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/80. P3 - Rebranding art museums 博物馆品牌重塑.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-010.rebranding-art-museums",
     "questionTypes": [
       "multiple-choice",
@@ -14585,7 +14595,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/81. P3 - Robert Louis Stevenson 苏格兰作家.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-008.robert-louis-stevenson",
     "questionTypes": [
       "multiple-choice",
@@ -14618,7 +14628,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/82. P3 - Some views on the use of headphones 耳机使用.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-012.headphones",
     "questionTypes": [
       "yes-no-not-given",
@@ -14643,7 +14653,7 @@
     "script": "./p3-low-175.js",
     "title": "Termite Mounds 白蚁丘",
     "category": "P3",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 4,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/83. P3 - Termite Mounds 白蚁丘/",
     "filename": "83. P3 - Termite Mounds 白蚁丘.html",
@@ -14651,7 +14661,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/83. P3 - Termite Mounds 白蚁丘.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-026.termite-mounds",
     "questionTypes": [
       "heading-matching",
@@ -14712,7 +14722,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/85. P3 - The Art of Deception 欺骗的艺术.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-014.art-of-deception",
     "questionTypes": [
       "multiple-choice",
@@ -14857,7 +14867,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/9. P1 - Listening to the Ocean 海洋探测.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p1-039.listening-to-the-ocean",
     "questionTypes": [
       "true-false-not-given",
@@ -14882,7 +14892,7 @@
     "script": "./p3-medium-183.js",
     "title": "The hazards of multitasking 多任务处理",
     "category": "P3",
-    "frequency": "低频",
+    "frequency": "中频",
     "difficultyScore": 4,
     "path": "睡着过项目组/2. 所有文章(11.20)[192篇]/90. P3 - The hazards of multitasking 多任务处理【次】/",
     "filename": "90. P3 - The hazards of multitasking 多任务处理【次】.html",
@@ -14890,7 +14900,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/90. P3 - The hazards of multitasking 多任务处理.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p3-066.the-hazards-of-multitasking",
     "questionTypes": [
       "matching-features",
@@ -14923,7 +14933,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/91. P3 - The New Zealand writer Margaret Mahy 新西兰女作家.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.authoring.margaret",
     "questionTypes": [
       "yes-no-not-given",
@@ -14956,7 +14966,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/92. P3 - The Pirahã people of Brazil  巴西皮拉罕部落语言.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b008.p3-067.the-piraha-people-of-brazil",
     "questionTypes": [
       "multiple-choice",
@@ -14989,7 +14999,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/93. P3 - The Robbers Cave Study (山洞)群体行为实验.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p3-046.the-robbers-cave-study",
     "questionTypes": [
       "multiple-choice",
@@ -15053,7 +15063,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/95. P3 - The Significant Role of Mother Tongue in Education 母语教育.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b011.new-018.the-significant-role-of-mother-tongue-in-education",
     "questionTypes": [
       "multiple-choice",
@@ -15086,7 +15096,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/96. P3 - The tuatara – past and future 新西兰蜥蜴.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-031.tuatara",
     "questionTypes": [
       "multiple-choice",
@@ -15173,7 +15183,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/99. P3 - Voynich Manuscript 伏尼契手稿.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-001.voynich-manuscript",
     "questionTypes": [
       "true-false-not-given",
@@ -15210,7 +15220,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/200. P1 - Australia’s Airborne Dentists 澳洲飞行牙医.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-030.airborne-dentists",
     "questionTypes": [
       "true-false-not-given",
@@ -15231,7 +15241,7 @@
     "script": "./p1-high-211.js",
     "title": "Ahead of its time 新西兰头骨",
     "category": "P1",
-    "frequency": "高频",
+    "frequency": "中频",
     "difficultyScore": 2.5,
     "path": "三月/1.P1 高频/",
     "filename": "211. P1 - Ahead of its time 新西兰头骨【高】.html",
@@ -15239,7 +15249,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/211. P1 - Ahead of its time 新西兰头骨.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-007.ahead-of-its-time",
     "questionTypes": [
       "true-false-not-given",
@@ -15272,7 +15282,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/216. P1 - Australia’s cane toad problem 澳洲蟾蜍.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-005.cane-toad",
     "questionTypes": [
       "note-completion",
@@ -15301,7 +15311,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/194. P1 - The history of the British wool industry 英国羊毛产业的历史.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-050.british-wool-industry",
     "questionTypes": [
       "true-false-not-given",
@@ -15357,7 +15367,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/223. P1 - Effect and Cause 湖泊海啸研究.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b003.p1-051.effect-and-cause",
     "questionTypes": [
       "true-false-not-given",
@@ -15386,7 +15396,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/201. P2 - Multi-tasking and the brain 大脑与多任务处理.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p2-031.multi-tasking-and-the-brain",
     "questionTypes": [
       "heading-matching",
@@ -15419,7 +15429,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/217. P2 - A mechanical friend for children 孩子的机器人朋友.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b007.p2-055.a-mechanical-friend-for-children",
     "questionTypes": [
       "matching-information",
@@ -15452,7 +15462,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/209. P2 - Decision Fatigue 决策疲劳.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-049.decision-fatigue",
     "questionTypes": [
       "matching-information",
@@ -15477,7 +15487,7 @@
     "script": "./p2-medium-213.js",
     "title": "Growing more for less 卫星农业",
     "category": "P2",
-    "frequency": "高频",
+    "frequency": "中频",
     "difficultyScore": 3.5,
     "path": "三月/4.P2 次高频/",
     "filename": "213. P2 - Growing more for less 卫星农业【次】.html",
@@ -15485,7 +15495,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/213. P2 - Growing more for less 卫星农业.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-025.growing-more-for-less",
     "questionTypes": [
       "matching-information",
@@ -15518,7 +15528,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/204. P3 - When people are ‘deaf’ to music 失乐症.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-016.deaf-to-music",
     "questionTypes": [
       "multiple-choice",
@@ -15551,7 +15561,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/206. P3 - 200 Years of Australian Landscapes at the Royal Academy in London 澳洲风景展.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-002.australian-landscapes",
     "questionTypes": [
       "yes-no-not-given",
@@ -15584,7 +15594,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/212. P3 - Children’s literature studies today 儿童文学.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-009.childrens-literature",
     "questionTypes": [
       "multiple-choice",
@@ -15617,7 +15627,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/218. P3 - The Causes of Linguistic Change 语音的演变.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-042.causes-linguistic-change",
     "questionTypes": [
       "summary-completion",
@@ -15650,7 +15660,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/219. P3 - The origin of language 语言的起源.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-020.origin-language",
     "questionTypes": [
       "multiple-choice",
@@ -15680,7 +15690,7 @@
     "hasPdf": false,
     "pdfFilename": "ReadingPractice/PDF/P3 - Risk taking.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-035.risk-taking",
     "questionTypes": [
       "matching-sentence-endings",
@@ -15713,7 +15723,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/197. P3 - Australia’s Megafauna Controversy 巨兽灭绝.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-040.megafauna",
     "questionTypes": [
       "yes-no-not-given",
@@ -15746,7 +15756,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/198. P3 - Child’s Play in Medieval England 中世纪的游戏.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.matching-variants.features-main.childs-play",
     "questionTypes": [
       "matching-information",
@@ -15815,7 +15825,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/227. P1 - The Whale Goes to Court 鲸鱼油.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-025.whale-goes-to-court",
     "questionTypes": [
       "true-false-not-given",
@@ -15844,7 +15854,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/225. P2 - The problem of graffiti 涂鸦之困.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.graffiti",
     "questionTypes": [
       "matching-information",
@@ -15877,7 +15887,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/228. P3 - On art and artists 艺术与艺术家.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-019.on-art-and-artists",
     "questionTypes": [
       "matching-information",
@@ -15910,7 +15920,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/229. P1 - New Understanding of Giraffes in the Wild 野生长颈鹿.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.giraffe",
     "questionTypes": [
       "true-false-not-given",
@@ -15939,7 +15949,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/230. P1 - The History of the Pencil 铅笔的历史.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.pencil.standard",
     "questionTypes": [
       "note-completion",
@@ -15960,7 +15970,7 @@
     "script": "./p1-high-231.js",
     "title": "The History of the Pencil 铅笔的历史（流程图版）",
     "category": "P1",
-    "frequency": "高频",
+    "frequency": "低频",
     "difficultyScore": 2,
     "path": "ReadingPractice/PDF/",
     "filename": "231. P1 - The History of the Pencil 铅笔的历史（流程图版）.pdf",
@@ -15968,7 +15978,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/231. P1 - The History of the Pencil 铅笔的历史（流程图版）.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.pencil.flow-chart",
     "questionTypes": [
       "note-completion",
@@ -15993,7 +16003,7 @@
     "script": "./p2-high-232.js",
     "title": "The origin and development of applause 掌声的历史",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 4,
     "path": "ReadingPractice/PDF/",
     "filename": "232. P2 - The origin and development of applause 掌声的历史.pdf",
@@ -16001,7 +16011,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/232. P2 - The origin and development of applause 掌声的历史.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.origin-and-development-of-applause",
     "questionTypes": [
       "heading-matching",
@@ -16034,7 +16044,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/233. P2 - Why don’t we sleep 失眠的原因.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b009.p2-073.why-don-t-we-sleep",
     "questionTypes": [
       "summary-completion",
@@ -16067,7 +16077,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/234. P2 - The Secret Language of Plants 植物交流.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-020.plants-talk",
     "questionTypes": [
       "heading-matching",
@@ -16100,7 +16110,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/221. P3 - The Animal Connection 动物联结.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-055.animal-connection",
     "questionTypes": [
       "yes-no-not-given",
@@ -16133,7 +16143,7 @@
     "hasPdf": false,
     "pdfFilename": "ReadingPractice/PDF/235. P2 - The return of the black-footed ferret 黑足鼬.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-013.ferret",
     "questionTypes": [
       "sentence-completion",
@@ -16158,7 +16168,7 @@
     "script": "./p2-high-236.js",
     "title": "War of the Plants 植物的战争",
     "category": "P2",
-    "frequency": "低频",
+    "frequency": "中频",
     "difficultyScore": 4,
     "path": "",
     "filename": "",
@@ -16166,7 +16176,7 @@
     "hasPdf": true,
     "pdfFilename": "ReadingPractice/PDF/P2 - War of the Plants.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-044.war-of-the-plants",
     "questionTypes": [
       "matching-information",
@@ -16199,7 +16209,7 @@
     "hasPdf": false,
     "pdfFilename": "ReadingPractice/PDF/237. P3 - All in the family 兄弟姐妹的影响.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-004.all-in-family",
     "questionTypes": [
       "yes-no-not-given",
@@ -16232,7 +16242,7 @@
     "hasPdf": false,
     "pdfFilename": "ReadingPractice/PDF/239. P2 - Nanotechnology the science of the very small 纳米科技.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-038.nanotechnology",
     "questionTypes": [
       "summary-completion",
@@ -16265,7 +16275,7 @@
     "hasPdf": false,
     "pdfFilename": "ReadingPractice/PDF/P2 - Coins – the first form of money.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-045.coins-first-money",
     "questionTypes": [
       "heading-matching",
@@ -16290,7 +16300,7 @@
     "script": "./p1-high-240.js",
     "title": "The Origins of Weather Forecasting 天气预报",
     "category": "P1",
-    "frequency": "高频",
+    "frequency": "中频",
     "difficultyScore": 2.5,
     "path": "ReadingPractice/PDF/",
     "filename": "240. P1 - The Origins of Weather Forecasting 天气预报.pdf",
@@ -16298,7 +16308,7 @@
     "hasPdf": false,
     "pdfFilename": "ReadingPractice/PDF/240. P1 - The Origins of Weather Forecasting 天气预报.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b002.p1-026.weather-forecasting",
     "questionTypes": [
       "true-false-not-given",
@@ -16319,7 +16329,7 @@
     "script": "./p2-low-242.js",
     "title": "Walking and shoes in eighteenth-century London 伦敦鞋子的发展史",
     "category": "P2",
-    "frequency": "高频",
+    "frequency": "低频",
     "difficultyScore": 3.5,
     "path": "ReadingPractice/PDF/",
     "filename": "242. P2 - Walking and shoes in eighteenth-century London 伦敦鞋子的发展史.pdf",
@@ -16327,7 +16337,7 @@
     "hasPdf": false,
     "pdfFilename": "ReadingPractice/PDF/242. P2 - Walking and shoes in eighteenth-century London 伦敦鞋子的发展史.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b004.p2-001.walking-and-shoes",
     "questionTypes": [
       "matching-information",
@@ -16391,7 +16401,7 @@
     "hasPdf": false,
     "pdfFilename": "ReadingPractice/PDF/P3 - Who looks after the children in today's Britain.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-036.who-looks-after-children",
     "questionTypes": [
       "matching-information",
@@ -16416,7 +16426,7 @@
     "script": "./p2-medium-243.js",
     "title": "The internal body clock 生物钟",
     "category": "P2",
-    "frequency": "低频",
+    "frequency": "中频",
     "difficultyScore": 3.5,
     "path": "",
     "filename": "",
@@ -16424,7 +16434,7 @@
     "hasPdf": false,
     "pdfFilename": "ReadingPractice/PDF/P2 - The internal body clock 生物钟.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b005.p2-054.internal-body-clock",
     "questionTypes": [
       "matching-information",
@@ -16457,7 +16467,7 @@
     "hasPdf": false,
     "pdfFilename": "ReadingPractice/PDF/P3 - Look who was talking.pdf",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b006.p3-053.look-who-was-talking",
     "questionTypes": [
       "matching-features",
@@ -16478,7 +16488,7 @@
     "script": "./p2-medium-245.js",
     "title": "Understanding climate change 理解气候变化",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "低频",
     "difficultyScore": 3.5,
     "path": "",
     "filename": "",
@@ -16486,7 +16496,7 @@
     "hasPdf": false,
     "pdfFilename": "",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.climate",
     "questionTypes": [
       "summary-completion",
@@ -16523,7 +16533,7 @@
     "hasPdf": false,
     "pdfFilename": "",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.socotra-island",
     "questionTypes": [
       "true-false-not-given",
@@ -16552,7 +16562,7 @@
     "hasPdf": false,
     "pdfFilename": "",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.castle",
     "questionTypes": [
       "true-false-not-given",
@@ -16577,7 +16587,7 @@
     "script": "./p2-medium-248.js",
     "title": "Introduction to a book about the assessment of carbon footprints 碳足迹",
     "category": "P2",
-    "frequency": "中频",
+    "frequency": "高频",
     "difficultyScore": 3.5,
     "path": "",
     "filename": "",
@@ -16585,7 +16595,7 @@
     "hasPdf": false,
     "pdfFilename": "",
     "sourceKind": "generated-reading",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "zyzPassageId": "passage.b011.new-014.introduction-to-a-book-about-the-assessment-of-carbon-footprints",
     "questionTypes": [
       "matching-information",
@@ -16619,7 +16629,7 @@
     "pdfFilename": "",
     "sourceKind": "generated-reading",
     "zyzPassageId": "passage.b009.p3-073.marketing-and-mind-control",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "questionTypes": [
       "multiple-choice",
       "yes-no-not-given",
@@ -16652,7 +16662,7 @@
     "pdfFilename": "",
     "sourceKind": "generated-reading",
     "zyzPassageId": "passage.b009.p1-070.mystery-drawing",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "questionTypes": [
       "note-completion",
       "true-false-not-given"
@@ -16672,7 +16682,7 @@
     "script": "./p2-high-250.js",
     "title": "Seeing in the Sea 海中视觉",
     "category": "P2",
-    "frequency": "高频",
+    "frequency": "低频",
     "difficultyScore": 3.5,
     "path": "",
     "filename": "",
@@ -16681,7 +16691,7 @@
     "pdfFilename": "",
     "sourceKind": "generated-reading",
     "zyzPassageId": "passage.b007.p2-060.seeing-in-the-sea",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "questionTypes": [
       "matching-information",
       "multiple-choice",
@@ -16714,7 +16724,7 @@
     "pdfFilename": "",
     "sourceKind": "generated-reading",
     "zyzPassageId": "passage.b009.p1-069.learning-by-example-evidence-from-studies-of-rats-and-birds",
-    "frequencyMonth": "2026-11",
+    "frequencyMonth": "2026-12",
     "questionTypes": [
       "matching-information",
       "true-false-not-given",
@@ -16729,6 +16739,196 @@
       ],
       "summary-completion": [
         "option_mapping"
+      ]
+    }
+  },
+  "p2-low-252": {
+    "examId": "p2-low-252",
+    "dataKey": "p2-low-252",
+    "script": "./p2-low-252.js",
+    "title": "Goya's portraits Goya的肖像画",
+    "category": "P2",
+    "frequency": "低频",
+    "frequencyMonth": "2026-12",
+    "difficultyScore": 4,
+    "path": "assets/generated/reading-exams/",
+    "filename": "p2-low-252.js",
+    "hasHtml": true,
+    "hasPdf": false,
+    "pdfFilename": "",
+    "sourceKind": "generated-reading",
+    "zyzPassageId": "passage.owner.20261005.overnight.n046",
+    "questionTypes": [
+      "matching-information",
+      "multiple-choice",
+      "summary-completion"
+    ],
+    "questionTypeDetails": {
+      "matching-information": [
+        "option_mapping"
+      ],
+      "multiple-choice": [
+        "choice_set"
+      ],
+      "summary-completion": [
+        "text_entry"
+      ]
+    }
+  },
+  "p2-low-253": {
+    "examId": "p2-low-253",
+    "dataKey": "p2-low-253",
+    "script": "./p2-low-253.js",
+    "title": "IQ Scores 智商分数",
+    "category": "P2",
+    "frequency": "低频",
+    "frequencyMonth": "2026-12",
+    "difficultyScore": 4,
+    "path": "assets/generated/reading-exams/",
+    "filename": "p2-low-253.js",
+    "hasHtml": true,
+    "hasPdf": false,
+    "pdfFilename": "",
+    "sourceKind": "generated-reading",
+    "zyzPassageId": "passage.owner.20261005.overnight.n094-n122",
+    "questionTypes": [
+      "matching-features",
+      "matching-information",
+      "summary-completion"
+    ],
+    "questionTypeDetails": {
+      "matching-features": [
+        "option_mapping"
+      ],
+      "matching-information": [
+        "option_mapping"
+      ],
+      "summary-completion": [
+        "text_entry"
+      ]
+    }
+  },
+  "p1-high-254": {
+    "examId": "p1-high-254",
+    "dataKey": "p1-high-254",
+    "script": "./p1-high-254.js",
+    "title": "Traditional Maori Fish Hooks 传统毛利鱼钩",
+    "category": "P1",
+    "frequency": "高频",
+    "frequencyMonth": "2026-12",
+    "difficultyScore": 3,
+    "path": "assets/generated/reading-exams/",
+    "filename": "p1-high-254.js",
+    "hasHtml": true,
+    "hasPdf": false,
+    "pdfFilename": "",
+    "sourceKind": "generated-reading",
+    "zyzPassageId": "passage.owner.20261005.overnight.n063",
+    "questionTypes": [
+      "true-false-not-given",
+      "note-completion"
+    ],
+    "questionTypeDetails": {
+      "true-false-not-given": [
+        "single_choice"
+      ],
+      "note-completion": [
+        "text_entry"
+      ]
+    }
+  },
+  "p3-high-255": {
+    "examId": "p3-high-255",
+    "dataKey": "p3-high-255",
+    "script": "./p3-high-255.js",
+    "title": "Songs of Ourselves 属于我们自己的歌",
+    "category": "P3",
+    "frequency": "高频",
+    "frequencyMonth": "2026-12",
+    "difficultyScore": 4.5,
+    "path": "assets/generated/reading-exams/",
+    "filename": "p3-high-255.js",
+    "hasHtml": true,
+    "hasPdf": false,
+    "pdfFilename": "",
+    "sourceKind": "generated-reading",
+    "zyzPassageId": "passage.owner.20261004.intake2.f14",
+    "questionTypes": [
+      "heading-matching",
+      "matching-features",
+      "multiple-choice"
+    ],
+    "questionTypeDetails": {
+      "heading-matching": [
+        "option_mapping"
+      ],
+      "matching-features": [
+        "option_mapping"
+      ],
+      "multiple-choice": [
+        "single_choice"
+      ]
+    }
+  },
+  "p3-high-256": {
+    "examId": "p3-high-256",
+    "dataKey": "p3-high-256",
+    "script": "./p3-high-256.js",
+    "title": "The controversy about the origins of money – did it really originate from bartering? 关于货币起源的争论：货币真的源于物物交换吗？",
+    "category": "P3",
+    "frequency": "高频",
+    "frequencyMonth": "2026-12",
+    "difficultyScore": 4.5,
+    "path": "assets/generated/reading-exams/",
+    "filename": "p3-high-256.js",
+    "hasHtml": true,
+    "hasPdf": false,
+    "pdfFilename": "",
+    "sourceKind": "generated-reading",
+    "zyzPassageId": "passage.owner.20261004.intake2.f16",
+    "questionTypes": [
+      "multiple-choice",
+      "summary-completion",
+      "yes-no-not-given"
+    ],
+    "questionTypeDetails": {
+      "multiple-choice": [
+        "single_choice"
+      ],
+      "summary-completion": [
+        "option_mapping"
+      ],
+      "yes-no-not-given": [
+        "single_choice"
+      ]
+    }
+  },
+  "p1-high-257": {
+    "examId": "p1-high-257",
+    "dataKey": "p1-high-257",
+    "script": "./p1-high-257.js",
+    "title": "The Sunlight Soap Story 阳光牌肥皂",
+    "category": "P1",
+    "frequency": "高频",
+    "frequencyMonth": "2026-12",
+    "difficultyScore": 2.5,
+    "path": "assets/generated/reading-exams/",
+    "filename": "p1-high-257.js",
+    "hasHtml": true,
+    "hasPdf": false,
+    "pdfFilename": "",
+    "sourceKind": "generated-reading",
+    "zyzPassageId": "passage.owner.20261005.adjudication.n062",
+    "questionTypes": [
+      "true-false-not-given",
+      "note-completion"
+    ],
+    "questionTypeDetails": {
+      "true-false-not-given": [
+        "single_choice"
+      ],
+      "note-completion": [
+        "text_entry"
       ]
     }
   }
