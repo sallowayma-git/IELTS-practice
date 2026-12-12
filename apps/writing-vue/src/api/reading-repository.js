@@ -25,7 +25,7 @@ export async function searchReadingLibrary(query) {
   return unwrapCommandResponse(response, 'reading_search_library')
 }
 
-export async function getReadingAssetPayload(assetId, fingerprint = null) {
+export async function getReadingAssetPayload(assetId) {
   const normalizedAssetId = String(assetId || '').trim()
   if (!normalizedAssetId) {
     const error = new Error('reading_get_asset_payload: assetId is required')
@@ -37,8 +37,7 @@ export async function getReadingAssetPayload(assetId, fingerprint = null) {
   if (isIdictationMaterial(normalizedAssetId)) return idictation.readerPayload(normalizedAssetId)
 
   const response = await invokeCommand('reading_get_asset_payload', {
-    assetId: normalizedAssetId,
-    fingerprint
+    assetId: normalizedAssetId
   })
   return normalizeReadingAssetEnvelope(
     unwrapCommandResponse(response, 'reading_get_asset_payload')

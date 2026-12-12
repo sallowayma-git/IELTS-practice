@@ -411,13 +411,9 @@ test('reading history stays read-only, restores answers and retries remote revie
 test('a draft requested on the reading review route cannot unlock review tools', async () => {
   const h = readingReviewHarness()
   h.context.isJiufenAsset = () => false
-  const source = read('apps/writing-vue/src/api/local-practice-record.js').replace(/^import .*$/gm, '').replace('export ', '')
-  const draft = { ...h.local, activity: 'reading', status: 'draft' }
-  h.context.loadLocalCompletedDetail = new Function('getHistoryDetail', source + '\nreturn loadLocalCompletedDetail')(
-    async () => ({ detail: { attempt: draft } })
-  )
+  h.context.practiceSessions = { getState: async () => ({ submission: { ...h.local, status: 'draft' } }) }
   await h.loadAsset()
-  assert.match(h.context.error.value, /未找到与当前题目匹配的已提交记录/)
+  assert.match(h.context.error.value, /未找到可回放/)
   assert.equal(h.reviewMode.value, false)
   assert.equal(h.readOnlyMode.value, true)
   assert.equal(h.canSubmit.value, false)

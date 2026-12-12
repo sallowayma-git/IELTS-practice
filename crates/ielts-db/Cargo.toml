@@ -25,12 +25,6 @@ tracing = "0.1"
 regex = "1"
 keyring = { version = "3", default-features = false, features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust"] }
 base64 = "0.22"
-zip = { version = "4.6", default-features = false, features = ["deflate-flate2"] }
-flate2 = "1"
-
-[[test]]
-name = "reading_upgrade"
-path = "../../developer/tests/rust/reading_upgrade.rs"
 
 [[test]]
 name = "practice_library_search"

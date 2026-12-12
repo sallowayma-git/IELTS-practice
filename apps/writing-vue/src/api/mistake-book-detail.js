@@ -177,7 +177,7 @@ async function reviewMaterial(occurrence, listeningFill) {
     ])
     return { ...material.value, review: review.value }
   }
-  if (activity === 'reading') return getReadingAssetPayload(assetId, assetFingerprint)
+  if (activity === 'reading') return getReadingAssetPayload(assetId)
   return getIndexedListeningAssetPayload(assetId)
 }
 

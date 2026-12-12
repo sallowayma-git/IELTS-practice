@@ -106,50 +106,6 @@ pub fn fingerprint_payload(payload: &Value) -> String {
     hex::encode(hasher.finalize())
 }
 
-// 0.1.0 and 0.1.1 shipped the same pack. Their installers could overwrite
-// completed papers before the new executable ever saw the old files.
-const ARCHIVED_READING: &[u8] = include_bytes!("../../../../assets/generated/reading-0.1.zip");
-const ARCHIVED_REF: &str = "builtin:reading-0.1";
-
-fn archived_payload(asset: &PracticeAssetV2, fingerprint: &str) -> DbResult<Option<Value>> {
-    if asset.activity != Activity::Reading || asset.source_kind != AssetSourceKind::Builtin {
-        return Ok(None);
-    }
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(ARCHIVED_READING))
-        .map_err(|e| DbError::Validation(e.to_string()))?;
-    let file = match archive.by_name(&format!("{}.json", asset.id)) {
-        Ok(file) => file,
-        Err(zip::result::ZipError::FileNotFound) => return Ok(None),
-        Err(e) => return Err(DbError::Validation(e.to_string())),
-    };
-    let payload: Value = serde_json::from_reader(file)
-        .map_err(|e| DbError::Validation(e.to_string()))?;
-    Ok((payload["examId"] == asset.id && fingerprint_payload(&payload) == fingerprint)
-        .then_some(payload))
-}
-
-/// Resolve the exact revision used for grading, without rebinding the live index.
-pub fn load_reading_revision(
-    conn: &Connection,
-    asset_id: &str,
-    fingerprint: Option<&str>,
-) -> DbResult<PracticeAssetV2Payload> {
-    let Some(expected) = fingerprint else {
-        return load_practice_asset_payload(conn, asset_id);
-    };
-    let mut asset = get_practice_asset(conn, asset_id)?;
-    if asset.fingerprint == expected {
-        return load_verified_reading_payload(conn, asset_id);
-    }
-    let payload = archived_payload(&asset, expected)?.ok_or_else(|| {
-        DbError::Validation("submitted asset fingerprint mismatch: resource was replaced after submission".into())
-    })?;
-    asset.fingerprint = expected.to_owned();
-    asset.content_ref = Some(ARCHIVED_REF.into());
-    asset.metadata = None;
-    Ok(PracticeAssetV2Payload { asset, payload })
-}
-
 /// Validate and register the immutable reading resource pack shipped with the app.
 /// Payloads remain in the bundle; SQLite stores only the queryable index and absolute content ref.
 pub fn seed_builtin_reading_pack(
@@ -266,17 +222,7 @@ pub fn seed_builtin_reading_pack_for_ota(
                     retained += 1;
                     continue;
                 }
-                ReadingPackImport::Startup => {
-                    let indexed = get_practice_asset(&tx, &asset.id)?;
-                    if archived_payload(&indexed, &previous.fingerprint)?.is_some() {
-                        tx.execute(
-                            "UPDATE practice_assets SET content_ref = ?1 WHERE id = ?2",
-                            params![ARCHIVED_REF, asset.id],
-                        )?;
-                        retained += 1;
-                        continue;
-                    }
-                }
+                ReadingPackImport::Startup => {}
             }
         }
         upsert_practice_asset(&tx, &asset)?;
@@ -374,13 +320,10 @@ pub fn preserve_bundled_reading_sessions(
 
 fn protected_reading_assets(conn: &Connection) -> DbResult<HashMap<String, ProtectedReadingAsset>> {
     let mut stmt = conn.prepare(
-        "SELECT pa.id, pa.fingerprint, pa.title, 'single', NULL, a.id, answer.answer_json,
-                (COALESCE(answer.marked, 0) OR EXISTS (
-                    SELECT 1 FROM attempt_annotations n WHERE n.attempt_id = a.id AND n.asset_id = pa.id
-                ))
+        "SELECT pa.id, pa.fingerprint, pa.title, 'single', NULL, a.id, answer.answer_json, answer.marked
          FROM practice_assets pa
          JOIN attempts a ON a.asset_id = pa.id
-         LEFT JOIN attempt_answers answer ON answer.attempt_id = a.id
+         JOIN attempt_answers answer ON answer.attempt_id = a.id
          WHERE pa.activity = 'reading' AND a.activity = 'reading' AND a.mode = 'single'
            AND a.suite_id IS NULL AND lower(a.status) IN ('draft', 'active')
            AND (a.submitted_asset_fingerprint IS NULL OR a.submitted_asset_fingerprint = pa.fingerprint)
@@ -651,11 +594,6 @@ pub fn load_practice_asset_payload_for_activity(
     let content_ref = asset.content_ref.as_deref().ok_or_else(|| {
         DbError::Validation(format!("{activity} asset has no content_ref: {asset_id}"))
     })?;
-    if content_ref == ARCHIVED_REF {
-        let payload = archived_payload(&asset, &asset.fingerprint)?
-            .ok_or_else(|| DbError::Validation(format!("missing reading revision: {asset_id}")))?;
-        return Ok(PracticeAssetV2Payload { asset, payload });
-    }
     let raw = fs::read_to_string(content_ref)?;
     let payload: Value = serde_json::from_str(&raw)
         .map_err(|err| DbError::Validation(format!("asset json: {err}")))?;
@@ -698,15 +636,7 @@ pub fn load_practice_asset_payload_for_view(
     conn: &Connection,
     asset_id: &str,
 ) -> DbResult<PracticeAssetV2Payload> {
-    load_reading_revision_for_view(conn, asset_id, None)
-}
-
-pub fn load_reading_revision_for_view(
-    conn: &Connection,
-    asset_id: &str,
-    fingerprint: Option<&str>,
-) -> DbResult<PracticeAssetV2Payload> {
-    let mut loaded = load_reading_revision(conn, asset_id, fingerprint)?;
+    let mut loaded = load_practice_asset_payload(conn, asset_id)?;
     strip_answer_attributes(&mut loaded.payload);
     if loaded.payload["idictation"]["subject"] == "reading" {
         loaded.payload["answerKey"] = serde_json::json!({});

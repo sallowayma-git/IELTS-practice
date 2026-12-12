@@ -34,7 +34,7 @@ export interface ReadingDraftInput {
 }
 export function newKey(prefix?: string): string
 export function listReadingAssets(): Promise<ReadingListResult>
-export function getReadingAssetPayload(assetId: string, fingerprint?: string | null): Promise<ReadingAssetEnvelope>
+export function getReadingAssetPayload(assetId: string): Promise<ReadingAssetEnvelope>
 export function getReadingPdfDataUrl(assetId: string): Promise<string>
 export function normalizeReadingAssetEnvelope(value: unknown): ReadingAssetEnvelope
 export function saveReadingDraft(payload: ReadingDraftInput): Promise<{ source: 'tauri'; attempt: AttemptRecord }>

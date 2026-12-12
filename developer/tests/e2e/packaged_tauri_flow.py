@@ -3350,16 +3350,6 @@ def main() -> int:
         if isinstance(payload_data.get("payload"), dict) and "asset" in payload_data["payload"] and "payload" in payload_data["payload"]:
             raise RuntimeError("reading payload is double wrapped")
         checks["bundledResources"] = "passed"
-        # This 0.1.1 paper changed all 13 answers. A historical lookup must
-        # never switch the active paper or use the current grading key.
-        old_fp = "119b3c1a455a1774b5922df5b430f79e35de356b37ab3bfd49765d948b5ae4ea"
-        old_paper = invoke_data(driver, "reading_get_asset_payload",
-                                {"assetId": "p3-low-166", "fingerprint": old_fp})
-        current_paper = invoke_data(driver, "reading_get_asset_payload", {"assetId": "p3-low-166"})
-        require(old_paper["asset"]["fingerprint"] == old_fp and old_paper["payload"]["answerKey"]["q1"] == "NO"
-                and current_paper["asset"]["fingerprint"] != old_fp and current_paper["payload"]["answerKey"]["q1"] == "D",
-                "historical and current reading papers were mixed")
-        checks["readingUpgrade"] = "passed"
         metadata["readingRecall"] = check_reading_recall(driver)
         daily_id = start_daily_task(driver)
         metadata["coachReceipts"] = check_coach(

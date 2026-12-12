@@ -1569,7 +1569,7 @@ async function loadAsset() {
         if (index>=0) {await router.replace({name:'PracticeReadingSuiteReview',params:{sessionId:owner},query:{suiteSessionId:owner,part:String(index),...(route.query.question ? {question:route.query.question}:{})}});return}
       }
     }
-    if (replaySessionId || isJiufenAsset(normalizedAssetId)) {
+    if (isJiufenAsset(normalizedAssetId)) {
       if (replaySessionId) {
         savedDetail = await loadLocalCompletedDetail('reading', normalizedAssetId, replaySessionId).catch(failure => {
           if (isCurrent()) localRecord.value = null
@@ -1594,7 +1594,7 @@ async function loadAsset() {
       if (requestedAttemptId && !savedDraft.attempt) throw new Error(t('reading.this-draft-has-ended-return-to'))
     }
     localRecordLoading.value = false
-    const data = await loadReadingAsset(normalizedAssetId, { fingerprint: savedDetail?.submittedAssetFingerprint })
+    const data = await loadReadingAsset(normalizedAssetId)
     if (!isCurrent() || !data) return
     if (vocabularySourceMode.value && isTauriRuntime()) {
       void rememberReadingVocabSource(normalizedAssetId, pageTitle.value).catch(error => {

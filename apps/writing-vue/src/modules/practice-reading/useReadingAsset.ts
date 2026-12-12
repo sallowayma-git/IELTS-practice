@@ -9,7 +9,7 @@ interface ReadingAsset {
 }
 
 interface ReadingAssetApi {
-  getAsset: (assetId: string, fingerprint?: string) => Promise<ReadingAsset>
+  getAsset: (assetId: string) => Promise<ReadingAsset>
   listAssets: () => Promise<unknown>
 }
 
@@ -23,7 +23,7 @@ export function useReadingAsset(dependencies: ReadingAssetDependencies = {}) {
   const error = ref(controller.state.error)
   const payload = computed(() => asset.value?.payload || null)
 
-  async function loadReadingAsset(assetId: string, options: { fingerprint?: string, afterLoad?: (asset: ReadingAsset) => Promise<void> | void } = {}) {
+  async function loadReadingAsset(assetId: string, options: { afterLoad?: (asset: ReadingAsset) => Promise<void> | void } = {}) {
     loading.value = true
     try {
       const data = await controller.loadReadingAsset(assetId, options)
