@@ -6,8 +6,9 @@
 | --- | --- | --- |
 | **IELTS Atlas** · Web | Practise reading, build test sets and review results in your browser. Extract the ZIP and open `index.html`, or host it yourself. | [Download v0.6.4 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip) · [Quick start](#quick-start) |
 | **IELTS EVO** · Desktop | Practise reading, review writing feedback and drill vocabulary on Windows x64, Apple silicon Macs or Linux x64. Includes in-app updates. | [Download the latest stable release](https://github.com/sallowayma-git/IELTS-practice/releases/latest) · [Feature demos](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-EVO#功能演示) |
+| **IELTS-practice: Multi-device** | Self-host with Docker on a NAS or private server, then sign in to the same account on phones, tablets and computers to sync saved practice records. | [Download container package](https://github.com/sallowayma-git/IELTS-practice/pkgs/container/ielts-practice-multi-device) · [Deployment guide](https://github.com/sallowayma-git/IELTS-practice/tree/product/multi-device#使用-github-package-快速部署) |
 
-The two products ship independently. GitHub **Latest** is reserved for IELTS EVO. See the IELTS Atlas [v0.6.4 release notes](RELEASE_NOTE-0.6.4.md) and [verification report](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4).
+These products ship independently. GitHub **Latest** is reserved for IELTS EVO. See the IELTS Atlas [v0.6.4 release notes](RELEASE_NOTE-0.6.4.md) and [verification report](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4).
 
 [![Ask DeepWiki](https://img.shields.io/badge/Ask_DeepWiki-blue)](https://deepwiki.com/sallowayma-git/IELTS-practice)
 
