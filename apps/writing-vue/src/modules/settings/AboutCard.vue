@@ -5,7 +5,10 @@
     </div>
 
     <div class="about-identity">
-      <p class="about-identity__name">{{ APP_NAME }}</p>
+      <div class="about-identity__brand">
+        <AppLogo :size="56" />
+        <p class="about-identity__name">{{ APP_NAME }}</p>
+      </div>
       <p class="version">{{ t('settings.version') }} {{ appVersion }}</p>
     </div>
 
@@ -58,6 +61,7 @@ import { onMounted, ref } from 'vue'
 import { invokeCommand, isTauriRuntime } from '@/api/tauri-bridge.js'
 import horse from '@/assets/branding/salloway-horse.png'
 import signature from '@/assets/branding/salloway-mark.png'
+import AppLogo from '@/components/AppLogo.vue'
 import { AUTO_CHECK_KEY } from '@/composables/useAppUpdates.js'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { APP_NAME } from '@/config/branding.js'
@@ -111,11 +115,17 @@ onMounted(async () => {
   gap: var(--anth-space-1) var(--anth-space-3);
 }
 
+.about-identity__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--anth-space-3);
+}
+
 .about-identity__name {
   margin: 0;
   color: var(--anth-ink-strong);
   font-family: var(--anth-font-serif);
-  font-size: var(--anth-text-h1-size);
+  font-size: min(var(--anth-text-h1-size), 10vw);
   font-weight: var(--anth-weight-bold);
   line-height: var(--anth-text-h1-line);
 }

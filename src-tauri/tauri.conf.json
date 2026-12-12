@@ -41,7 +41,17 @@
     ],
     "createUpdaterArtifacts": false,
     "windows": {
-      "allowDowngrades": false
+      "allowDowngrades": false,
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "icons/installer/nsis-header.bmp",
+        "sidebarImage": "icons/installer/nsis-sidebar.bmp"
+      },
+      "wix": {
+        "bannerPath": "icons/installer/wix-banner.bmp",
+        "dialogImagePath": "icons/installer/wix-dialog.bmp"
+      }
     },
     "resources": {
       "../assets/resource-pack/reading": "reading",
@@ -52,11 +62,15 @@
       "../assets/wordlists/ECDICT_LICENSE.txt": "wordlists/ECDICT_LICENSE.txt"
     },
     "icon": [
+      "icons/icon.png",
+      "icons/16x16.png",
       "icons/32x32.png",
+      "icons/48x48.png",
+      "icons/64x64.png",
       "icons/128x128.png",
       "icons/256x256.png",
-      "icons/icon.ico",
-      "icons/icon.png"
+      "icons/icon.icns",
+      "icons/icon.ico"
     ],
     "category": "Education",
     "shortDescription": "IELTS Reading + Writing practice",

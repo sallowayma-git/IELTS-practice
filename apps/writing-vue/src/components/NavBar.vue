@@ -2,7 +2,7 @@
   <nav class="nav-shell" :aria-label="t('shell.main-navigation')">
     <div class="nav-inner">
       <router-link to="/" class="brand-block">
-        <DoodleIcon name="spark" tone="vermilion" />
+        <AppLogo :size="36" />
         <span class="brand-title">{{ APP_NAME }}</span>
       </router-link>
 
@@ -43,6 +43,7 @@
 import { t } from '@/i18n/index.js'
 import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import AppLogo from './AppLogo.vue'
 import DoodleIcon from './DoodleIcon.vue'
 import { useNavLayout } from '../composables/useNavLayout.js'
 import { APP_NAME } from '../config/branding.js'
@@ -96,7 +97,7 @@ const activeSubItems = computed(() => activeEntry.value?.sub ?? null)
   display: inline-flex;
   align-items: center;
   gap: var(--anth-space-2);
-  --doodle-size: 30px;
+  white-space: nowrap;
   color: var(--anth-ink-strong);
   text-decoration: none;
 }
