@@ -9,75 +9,89 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/75. P3 - Life on Mars_ 火星地球化改造/",
     "legacyFilename": "75. P3 - Life on Mars_ 火星地球化改造.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-11"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
       {
         "blockId": "passage-main",
         "kind": "html",
-        "html": "<h2>READING PASSAGE 3</h2>\n            <p>You should spend about 20 minutes on Questions 27–40, which are based on Reading Passage 3 below.</p>\n            \n            <h3>Life on Mars?</h3>\n            <p id=\"p3-low-166-p1\"><strong>Terraforming may sound like something out of science fiction, but some believe it is possible to turn that fiction into fact.</strong></p>\n            \n            <p id=\"p3-low-166-p2\">As plans are slowly being drawn up for the first manned mission to Mars, many space-travel sceptics are asking one vital question: why go there? Mars is a barren, desolate planet, and with its thin atmosphere and bitterly cold climate, it would appear to be completely unsuitable for human life. Above all, it is a very distant place, and getting there would be an enormous challenge. However, the planet might just hold the key to long-term human survival. With the Earth's population currently at more than seven billion and climbing, we may eventually be forced to look elsewhere in the solar system for somewhere to live. It is just possible that, contrary to photographic evidence, Mars may be more promising than it appears.</p>\n            <p id=\"p3-low-166-p3\">Today, Mars is a viciously cold, dry place. However, it does have some things in common with our own planet. For example, it has a daily rotation rate of 24 hours 37 minutes, compared with 23 hours 56 minutes on Earth. It also has an axial tilt of 24 degrees, which is just half a degree more than Earth's, and a gravitational pull one third of Earth's. Furthermore, it holds many of the elements that are required to support life, including carbon and oxygen (in the form of carbon dioxide), nitrogen, and frozen water at its polar ice caps. In fact, if you were to travel back in time several billion years, you would notice some remarkable parallels between the atmosphere on Earth then and Mars today. Back then, Earth was also a lifeless planet; until photosynthetic bacteria developed and began to produce enough oxygen to allow for the development of animal and plant life, our atmosphere also consisted entirely of carbon dioxide and nitrogen.</p>\n            <p id=\"p3-low-166-p4\">It comes as no surprise to learn, therefore, that some scientists believe the same process which turned Earth's atmosphere from mostly carbon dioxide into breathable air could be repeated on Mars, but by using technology rather than by letting nature and evolution take its natural course. Terraforming, as this process is known, would initially create a greenhouse effect that would heat the planet, which in turn would create other conditions necessary to provide a suitable living environment for plants and animals. However, it would be a highly challenging undertaking, and the process of terraforming the entire planet into an Earth-like habitat could still take many thousands of years.</p>\n            <p id=\"p3-low-166-p5\">Three terraforming methods have been suggested, with the first already under development, albeit for a different purpose. At present, the American space agency NASA is working on a system that will use large mirrors to capture the Sun's radiation. This radiation will be used to propel spacecraft through space, removing the need for heavy and expensive rocket fuel. With a few changes, it might be possible to use similar mirrors to reflect the Sun's radiation and heat the surface of Mars. Aimed at the planet from a distance of two hundred thousand miles, these enormous mirrors would raise the surface temperature by a few degrees. If they were concentrated on the polar ice caps, they would provide enough heat to melt the polar ice caps and release the carbon dioxide that is believed to be trapped there. Gradually, as the temperature rose, greenhouse gases would be released, and this would create a form of Martian global warming, the first stage in making the planet sustainable for life.</p>\n            <p id=\"p3-low-166-p6\">The second method would be to set up greenhouse-gas 'factories' in order to raise the temperature of the planet. It is generally accepted that greenhouse gases produced by heavy industry are raising the Earth's temperature. Therefore, by building hundreds of greenhouse-gas-emitting factories on Mars, a similar effect could be achieved. Carbon dioxide, methane and other greenhouse gases would be pumped into the Martian atmosphere. The same factories would then produce oxygen by mimicking the natural process of plant photosynthesis: they would inhale the carbon dioxide they produce, and then emit oxygen. The process could be accelerated by 'sowing the planet's surface with photosynthetic bacteria', which would increase the rate at which oxygen is produced. Eventually, there would be enough oxygen on the planet for humans to breathe using only special apparatus similar to that used by mountain climbers.</p>\n            <p id=\"p3-low-166-p7\">The third, and by far the most extreme, method has been proposed by space scientists Robert Zubrin and Christopher McKay. They believe that it would be possible to produce greenhouse gases and water by firing large, ammonia-bearing asteroids at the planet. Each asteroid would weigh about ten billion tons, and would be powered by huge rocket engines which would move it towards Mars at over 10,000 miles per hour. At this speed, it would take each asteroid about ten years to reach its destination. The energy produced by one asteroid slamming into Mars' surface, say Zubrin and McKay, would raise the temperature of the planet by three degrees Celsius and melt about one thousand billion tons of ice at the polar caps. They believe it would take many of these asteroids, and at least fifty years, in order to create a temperate climate and enough water to cover a quarter of the planet's surface.</p>\n            <p id=\"p3-low-166-p8\">Terraforming Mars, if it is ever attempted, will be neither cheap nor easy. And it certainly won't be quick: although optimists like Zubrin and McKay say it could be achieved in five or six decades, the reality is that terraforming is more likely to take hundreds or even thousands of years. Furthermore, it will stretch human ingenuity to its limits, and will require levels of will and commitment that have rarely been seen before. The challenge of developing a habitable environment and bringing life to the cold, dry world of Mars is fraught with challenges, but it might just be one that saves the human race.</p>\n\n            <div class=\"empty-space\"></div>\n        </section>\n        \n        <div id=\"divider\"></div>"
+        "html": "<h2>READING PASSAGE 3</h2><h3>LIFE ON MARS?</h3><p><strong>A</strong> When scientists began observing Mars with their first primitive telescopes, they assumed from the start that the planet was peopled. The 18th-century astronomer William Herschel, noting the seasons and atmosphere of Mars, declared that ‘its inhabitants enjoy a situation similar to our own’. A century later, astronomers asserted that they could detect canals running across the Martian landscape. These canals, argued US scientist Percival Lowell, had been built by technologically advanced Martians to transport water from the poles to the equator of their drying world. ‘Martian folk are possessed of inventions of which we have not dreamed,’ he argued.</p><p><strong>B</strong> The vision of an advanced culture trapped on a drying world was taken up by the British writer H. G. Wells in 1898 in his masterpiece The War of the Worlds, in which Earth is subjected to a pitiless invasion from Mars of hideous Martians armed with poison gas and heat rays. Martians became synonymous with grotesque monsters, at least as far as the public was concerned. Scientists were more restrained, but still suspected the red planet might support relatively complex life forms.</p><p><strong>C</strong> Then, in the late 1960s, rocket science changed our image of Mars forever. The US Mariner probes swept past Mars and sent back pictures not of a world covered in vegetation, as many scientists still expected, but of vistas of cratered, arid deserts. Finally, in 1976, two huge US probes settled on the Martian surface and began a series of experiments aimed at pinpointing, once and for all, the existence of air-breathing organisms. None were found, for the Viking probes landed in areas as dead as the Sahara Desert. All that was sent back were images of a bleak, boulder-strewn terrain. Mars was declared officially dead – for a while.</p><p><strong>D</strong> Since that time, two critical pieces of evidence have been found on Earth which support the idea that Mars has life. The first is known as ALH84001, a meteorite that was blasted into space when a large body struck Mars 15 million years ago and which spiralled across the solar system to crash into the Antarctic. Analysis carried out by NASA scientist Imre Friedmann showed that the meteorite contained elements identical to those found on Mars by the Viking probes, and revealed chains of crystals similar to those created by earthbound bacteria. Friedmann believes that these could only have been created by living organisms. Others, however, argue that the crystals could have been laid down by simple chemical processes. A second area of support for the idea that living organisms could survive Mars’s harshness has been provided by the study of extremophiles, bacteria that have been found in increasingly hostile landscapes on Earth – acid lakes, for example, and volcanoes.</p><p><strong>E</strong> In the past few years, astronomers have become convinced that the Martian surface, although hostile and arid today, was once lush and welcoming. Images sent back by recent probes such as the Mars Global Surveyor have revealed dried-up riverbeds and old estuaries. Rivers poured into ancient seas, it appears, and rain swept the sodden terrain. Then catastrophe struck. ‘Mars lost its magnetic field several billion years ago,’ explains British astronomer Paul Murdin. ‘Earth retained one, and it protects our atmosphere. Without that protection, Mars’s gases and water boiled off.’ That is why they are so different today.</p><p><strong>F</strong> The discovery of signs of water on Mars has changed everything. Some researchers believe that water from underground reservoirs still gushes through Martian valleys as occasional flash floods bubble to the surface. In 2002, the Mars Odyssey probe began to map the chemical make-up of the Mars soil, and discovered that much of the ground in the southern hemisphere of Mars is mixed with large quantities of ice, and where there is ice there is likely to be liquid water, probably underneath. ‘There are huge underground reservoirs on Mars,’ says Marco Coradini, head of planetary exploration for the European Space Agency. ‘I am now convinced of that.’</p><p><strong>G</strong> Current projects are hoping to clarify the question of the presence of life once and for all. These are aimed at conducting experiments to detect the presence of a substance called carbon-13 in soil and rock samples on Mars; this would be, according to some researchers, an unequivocal indicator of the presence of living organisms, past or present.</p><p><strong>H</strong> But would the presence of a few Martian organisms alter our world view in any significant way? Professor Juan Pérez Mercader of Madrid’s Centre for Astrobiology in Spain believes that it would. ‘For a start, we will be able to find out if Martian organisms have DNA, the golden molecule that controls the replication of earthly creatures.’ If there is no DNA, that would show that Martian biology is quite unlike Earth’s, and that on two planets, side by side in the same solar system, life evolved independently. If DNA is located, it would mean that life on Mars and on Earth may spring from the same source. ‘If organisms can pop up that easily, our chances of finding intelligent versions elsewhere in the universe will look extremely good,’ Pérez Mercader states. The discovery of any evidence of living organisms on Mars would also mean renewed purpose for manned space flight projects.</p>"
       }
     ]
   },
   "questionGroups": [
     {
       "groupId": "group-1",
-      "kind": "yes_no_not_given",
+      "kind": "matching",
       "questionIds": [
         "q1",
         "q2",
         "q3",
         "q4",
-        "q5"
+        "q5",
+        "q6"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q1-2-3-4-5-anchor\">\n                <h4>Questions 27–31</h4>\n                <p>Do the following statements agree with the views of the writer in the Reading passage 3?</p>\n                <p>In boxes 27-31 on your answer sheet, write:</p>\n                <ul>\n                    <li><strong>YES</strong> if the statement agrees with the writer's view</li>\n                    <li><strong>NO</strong> if the statement contradicts the writer's view</li>\n                    <li><strong>NOT GIVEN</strong> if it is impossible to say what the writer thinks about this</li>\n                </ul>\n                \n                <div class=\"question-item\">\n                    <p><strong>27</strong> Pictures of Mars suggest it might make a good place for people to settle.</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q1\" type=\"radio\" value=\"YES\"> YES</label>\n                        <label><input name=\"q1\" type=\"radio\" value=\"NO\"> NO</label>\n                        <label><input name=\"q1\" type=\"radio\" value=\"NOT GIVEN\"> NOT GIVEN</label>\n                    </div>\n                </div>\n                <div class=\"question-item\">\n                    <p><strong>28</strong> Modern Mars and ancient Earth looked remarkably similar.</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q2\" type=\"radio\" value=\"YES\"> YES</label>\n                        <label><input name=\"q2\" type=\"radio\" value=\"NO\"> NO</label>\n                        <label><input name=\"q2\" type=\"radio\" value=\"NOT GIVEN\"> NOT GIVEN</label>\n                    </div>\n                </div>\n                <div class=\"question-item\">\n                    <p><strong>29</strong> One method of terraforming could involve adapting technology that is already under development.</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q3\" type=\"radio\" value=\"YES\"> YES</label>\n                        <label><input name=\"q3\" type=\"radio\" value=\"NO\"> NO</label>\n                        <label><input name=\"q3\" type=\"radio\" value=\"NOT GIVEN\"> NOT GIVEN</label>\n                    </div>\n                </div>\n                <div class=\"question-item\">\n                    <p><strong>30</strong> Greenhouse-gas factories would provide enough oxygen for people to breathe without special equipment.</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q4\" type=\"radio\" value=\"YES\"> YES</label>\n                        <label><input name=\"q4\" type=\"radio\" value=\"NO\"> NO</label>\n                        <label><input name=\"q4\" type=\"radio\" value=\"NOT GIVEN\"> NOT GIVEN</label>\n                    </div>\n                </div>\n                 <div class=\"question-item\">\n                    <p><strong>31</strong> Terraforming Mars would be an extreme test of human skill and intelligence.</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q5\" type=\"radio\" value=\"YES\"> YES</label>\n                        <label><input name=\"q5\" type=\"radio\" value=\"NO\"> NO</label>\n                        <label><input name=\"q5\" type=\"radio\" value=\"NOT GIVEN\"> NOT GIVEN</label>\n                    </div>\n                </div>\n            </div>",
-      "leadHtml": "<h3>Questions</h3>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 27–32</h4><p>The text has eight paragraphs, A–H. Which paragraph contains the following information?</p><h5>Paragraphs</h5><p>evidence that a rock found on Earth originated on Mars <strong>27</strong> <select name=\"q1\" id=\"q1\" aria-label=\"Question 27\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option></select></p><p>a plan to analyse material on Mars <strong>28</strong> <select name=\"q2\" id=\"q2\" aria-label=\"Question 28\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option></select></p><p>the reason Mars is no longer similar to Earth <strong>29</strong> <select name=\"q3\" id=\"q3\" aria-label=\"Question 29\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option></select></p><p>an observation suggesting that there is currently water on Mars <strong>30</strong> <select name=\"q4\" id=\"q4\" aria-label=\"Question 30\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option></select></p><p>a claim that construction had taken place on Mars <strong>31</strong> <select name=\"q5\" id=\"q5\" aria-label=\"Question 31\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option></select></p><p>a possibility that humans and Martians could share the same origins <strong>32</strong> <select name=\"q6\" id=\"q6\" aria-label=\"Question 32\"><option value=\"\"></option><option value=\"A\">A</option><option value=\"B\">B</option><option value=\"C\">C</option><option value=\"D\">D</option><option value=\"E\">E</option><option value=\"F\">F</option><option value=\"G\">G</option><option value=\"H\">H</option></select></p><div class=\"options-pool\"><p>A. Paragraph A</p><p>B. Paragraph B</p><p>C. Paragraph C</p><p>D. Paragraph D</p><p>E. Paragraph E</p><p>F. Paragraph F</p><p>G. Paragraph G</p><p>H. Paragraph H</p></div></div>",
+      "allowOptionReuse": true
     },
     {
       "groupId": "group-2",
       "kind": "single_choice",
       "questionIds": [
-        "q6",
         "q7",
         "q8",
-        "q9"
+        "q9",
+        "q10"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q6-7-8-9-anchor\">\n                <h4>Questions 32–35</h4>\n                <p>Choose the correct letter, <strong>A, B, C</strong> or <strong>D</strong>.</p>\n                \n                <div class=\"question-item\">\n                    <p><strong>32</strong> Which one of these factors suggests that Mars might be a good place for people to settle?</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q6\" type=\"radio\" value=\"A\"> A It is not too far from Earth.</label><br>\n                        <label><input name=\"q6\" type=\"radio\" value=\"B\"> B It has no other life forms living there.</label><br>\n                        <label><input name=\"q6\" type=\"radio\" value=\"C\"> C It has a cool, dry climate.</label><br>\n                        <label><input name=\"q6\" type=\"radio\" value=\"D\"> D It has some similarities with Earth.</label>\n                    </div>\n                </div>\n                <div class=\"question-item\">\n                    <p><strong>33</strong> The first step in terraforming Mars would be to</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q7\" type=\"radio\" value=\"A\"> A make the planet warmer.</label><br>\n                        <label><input name=\"q7\" type=\"radio\" value=\"B\"> B create a breathable atmosphere.</label><br>\n                        <label><input name=\"q7\" type=\"radio\" value=\"C\"> C find a suitable source of water.</label><br>\n                        <label><input name=\"q7\" type=\"radio\" value=\"D\"> D create a habitat for living organisms.</label>\n                    </div>\n                </div>\n                <div class=\"question-item\">\n                    <p><strong>34</strong> Special factories on Mars could be used to</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q8\" type=\"radio\" value=\"A\"> A control the level of greenhouse gases.</label><br>\n                        <label><input name=\"q8\" type=\"radio\" value=\"B\"> B absorb excess levels of carbon dioxide.</label><br>\n                        <label><input name=\"q8\" type=\"radio\" value=\"C\"> C produce oxygen in a manner similar to plants.</label><br>\n                        <label><input name=\"q8\" type=\"radio\" value=\"D\"> D help grow essential bacteria.</label>\n                    </div>\n                </div>\n                <div class=\"question-item\">\n                    <p><strong>35</strong> What is the writer's main purpose in the passage?</p>\n                    <div class=\"radio-options\">\n                        <label><input name=\"q9\" type=\"radio\" value=\"A\"> A To explain why we need to terraform Mars.</label><br>\n                        <label><input name=\"q9\" type=\"radio\" value=\"B\"> B To illustrate the three processes required to terraform a planet like Mars.</label><br>\n                        <label><input name=\"q9\" type=\"radio\" value=\"C\"> C To consider how and why Mars might be terraformed.</label><br>\n                        <label><input name=\"q9\" type=\"radio\" value=\"D\"> D To demonstrate how straightforward it would be to terraform a planet.</label>\n                    </div>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 33–36</h4><p>Choose the correct answer.</p><div class=\"question-item\" id=\"q7-anchor\"><p><strong>33</strong> The 18th-century astronomer William Herschel believed that</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q7\" value=\"A\">A. the Martians were physically similar to humans.</label><label><input type=\"radio\" name=\"q7\" value=\"B\">B. the Martian environment resembled that of Earth.</label><label><input type=\"radio\" name=\"q7\" value=\"C\">C. members of the Martian race were extremely primitive.</label><label><input type=\"radio\" name=\"q7\" value=\"D\">D. the climatic conditions on Mars were very dry.</label></div></div><div class=\"question-item\" id=\"q8-anchor\"><p><strong>34</strong> At the end of the 19th century, the public’s ideas about Martians changed because of</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q8\" value=\"A\">A. scientific discussion.</label><label><input type=\"radio\" name=\"q8\" value=\"B\">B. media reports.</label><label><input type=\"radio\" name=\"q8\" value=\"C\">C. a work of literature.</label><label><input type=\"radio\" name=\"q8\" value=\"D\">D. a magazine illustration.</label></div></div><div class=\"question-item\" id=\"q9-anchor\"><p><strong>35</strong> What does the writer say happened in the 1960s?</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q9\" value=\"A\">A. The appearance of some regions of Mars changed.</label><label><input type=\"radio\" name=\"q9\" value=\"B\">B. Evidence of organisms was found on Mars.</label><label><input type=\"radio\" name=\"q9\" value=\"C\">C. The Martian atmosphere was tested scientifically.</label><label><input type=\"radio\" name=\"q9\" value=\"D\">D. Earlier beliefs about Mars were disproven.</label></div></div><div class=\"question-item\" id=\"q10-anchor\"><p><strong>36</strong> The study of extremophiles suggests that</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q10\" value=\"A\">A. organisms can survive on Mars.</label><label><input type=\"radio\" name=\"q10\" value=\"B\">B. organisms on Earth are like those found on Mars.</label><label><input type=\"radio\" name=\"q10\" value=\"C\">C. Martian conditions resemble those in Earth’s volcanoes.</label><label><input type=\"radio\" name=\"q10\" value=\"D\">D. Martian crystals can survive acid conditions.</label></div></div></div>",
+      "allowOptionReuse": false
     },
     {
       "groupId": "group-3",
-      "kind": "summary_completion",
+      "kind": "true_false_not_given",
       "questionIds": [
-        "q10",
         "q11",
         "q12",
         "q13",
         "q14"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q10-11-12-13-14-anchor\">\n                 <h4>Questions 36–40</h4>\n                <p>Complete the summary using a word A–I from the box.</p>\n                <p>Write the correct letter, A-I, in boxes 36-40 on your answer sheet.</p>\n\n                <div class=\"summary-box\">\n                    <p>One method of terraforming Mars would be to <strong>36</strong> <input type=\"text\" id=\"q36_input\" name=\"q10\"> asteroids at the planet. Rockets attached to an enormous asteroid would propel it towards Mars, taking ten years to <strong>37</strong> <input type=\"text\" id=\"q37_input\" name=\"q11\"> the enormous distances required. The asteroid would <strong>38</strong> <input type=\"text\" id=\"q38_input\" name=\"q12\"> the planet with incredible force and <strong>39</strong> <input type=\"text\" id=\"q39_input\" name=\"q13\"> enough energy to <strong>40</strong> <input type=\"text\" id=\"q40_input\" name=\"q14\"> the planet's temperature. The result would be a temperate climate and lots of water from melting ice caps.</p>\n                    <div class=\"word-list\">\n                        <strong>A</strong> cover &nbsp;&nbsp; <strong>B</strong> create &nbsp;&nbsp; <strong>C</strong> hit <br>\n                        <strong>D</strong> increase &nbsp;&nbsp; <strong>E</strong> land &nbsp;&nbsp; <strong>F</strong> drive <br>\n                        <strong>G</strong> power &nbsp;&nbsp; <strong>H</strong> rise &nbsp;&nbsp; <strong>I</strong> shoot\n                    </div>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 37–40</h4><p>Choose TRUE if the statement agrees with the information given in the text, choose FALSE if the statement contradicts the information, or choose NOT GIVEN if there is no information on this.</p><div class=\"question-item\" id=\"q11-anchor\"><p><strong>37</strong> Lowell believed that Martian technology was more developed than human technology.</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q11\" value=\"TRUE\">TRUE</label><label><input type=\"radio\" name=\"q11\" value=\"FALSE\">FALSE</label><label><input type=\"radio\" name=\"q11\" value=\"NOT GIVEN\">NOT GIVEN</label></div></div><div class=\"question-item\" id=\"q12-anchor\"><p><strong>38</strong> Information gained from Viking probes remains unchallenged.</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q12\" value=\"TRUE\">TRUE</label><label><input type=\"radio\" name=\"q12\" value=\"FALSE\">FALSE</label><label><input type=\"radio\" name=\"q12\" value=\"NOT GIVEN\">NOT GIVEN</label></div></div><div class=\"question-item\" id=\"q13-anchor\"><p><strong>39</strong> There is evidence that there has been significant climate change on Mars.</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q13\" value=\"TRUE\">TRUE</label><label><input type=\"radio\" name=\"q13\" value=\"FALSE\">FALSE</label><label><input type=\"radio\" name=\"q13\" value=\"NOT GIVEN\">NOT GIVEN</label></div></div><div class=\"question-item\" id=\"q14-anchor\"><p><strong>40</strong> Spanish scientists plan to launch space probes if DNA is found on Mars.</p><div class=\"radio-options\"><label><input type=\"radio\" name=\"q14\" value=\"TRUE\">TRUE</label><label><input type=\"radio\" name=\"q14\" value=\"FALSE\">FALSE</label><label><input type=\"radio\" name=\"q14\" value=\"NOT GIVEN\">NOT GIVEN</label></div></div></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
-    "q1": "NO",
-    "q2": "NOT GIVEN",
-    "q3": "YES",
-    "q4": "NO",
-    "q5": "YES",
-    "q6": "D",
-    "q7": "A",
+    "q1": "D",
+    "q2": "G",
+    "q3": "E",
+    "q4": "F",
+    "q5": "A",
+    "q6": "H",
+    "q7": "B",
     "q8": "C",
-    "q9": "C",
-    "q10": "I",
-    "q11": "A",
-    "q12": "C",
-    "q13": "B",
-    "q14": "D"
+    "q9": "D",
+    "q10": "A",
+    "q11": "TRUE",
+    "q12": "FALSE",
+    "q13": "TRUE",
+    "q14": "NOT GIVEN"
   },
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/75. P3 - Life on Mars_ 火星地球化改造/75. P3 - Life on Mars_ 火星地球化改造.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/75. P3 - Life on Mars_ 火星地球化改造/75. P3 - Life on Mars_ 火星地球化改造.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.owner.20261005.adjudication.n097",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.owner.20261005.adjudication.n097",
+        "contentVersion": "1.0.0-owner-adjudication-2dcdc8b28445.instructions-20261007-r1.501a5345783707230ec979ca407805c92d47874243afeca18700c0430aa1f483.official-instructions-20261007-r2.2e1c6c8ad9560da5b7de4e731c5d40eb4e00269622839fe52893ed5ecb2d3366.difficulty-20261201-r2",
+        "partId": "part.owner.20261005.adjudication.n097",
+        "sourcePackageSha256": "2dcdc8b2844504c5ef6b6aa1308a321b4711d9f0c4fac4777a994c14181879a4"
+      },
+      "semanticSha256": "a7f2fcd76e76dc6944e2ff370c8157fe252b19e11c35b573bb3cd15af045be9b"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",
@@ -126,156 +140,148 @@
       "category": "P3",
       "sourceDoc": "P3 解析+1202高频_副本.md",
       "noteType": "总结",
-      "matchedTitle": "Life on Mars 火星地球化改造"
+      "matchedTitle": "Life on Mars 火星地球化改造",
+      "passageReleaseSource": {
+        "packageId": "package.owner.20261005.adjudication.n097",
+        "contentVersion": "1.0.0-owner-adjudication-2dcdc8b28445.instructions-20261007-r1.501a5345783707230ec979ca407805c92d47874243afeca18700c0430aa1f483.official-instructions-20261007-r2.2e1c6c8ad9560da5b7de4e731c5d40eb4e00269622839fe52893ed5ecb2d3366.difficulty-20261201-r2",
+        "partId": "part.owner.20261005.adjudication.n097",
+        "sourcePackageSha256": "2dcdc8b2844504c5ef6b6aa1308a321b4711d9f0c4fac4777a994c14181879a4"
+      }
     },
     "passageNotes": [
       {
-        "label": "导语译文",
-        "text": "地球化改造听起来或许像科幻小说，但有人相信，可以把这种幻想变为事实。",
-        "paragraphId": "p3-low-166-p1",
-        "blockId": "passage-main"
+        "label": "Paragraph A",
+        "text": "早期天文学家根据火星季节、大气和所谓运河推测火星存在先进居民。"
       },
       {
-        "label": "Paragraph 1",
-        "text": "尽管载人火星任务计划推进，但质疑者提出 “为何前往火星”—— 火星荒芜、大气稀薄、气候严寒，且距离遥远。然而，火星可能是人类长期生存的关键：地球人口超 70 亿且持续增长，人类可能被迫寻找太阳系其他宜居地，火星或许比照片显示的更具潜力。",
-        "paragraphId": "p3-low-166-p2",
-        "blockId": "passage-main"
+        "label": "Paragraph B",
+        "text": "威尔斯的《世界大战》塑造了入侵地球的火星怪物形象，科学家也曾猜测火星存在较复杂生命。"
       },
       {
-        "label": "Paragraph 2",
-        "text": "如今火星寒冷干燥，但与地球有相似之处：自转周期（火星 24 小时 37 分 vs 地球 23 小时 56 分）、轴倾角（火星 24° vs 地球 23.5°）、重力（火星为地球 1/3），且拥有支撑生命的元素（二氧化碳形式的碳氧、氮、极地冰盖的冻结水）。数十亿年前，地球大气与如今火星有显著相似性 —— 当时地球也无生命，大气全由二氧化碳和氮构成，直到光合细菌产生氧气，才孕育动植物。",
-        "paragraphId": "p3-low-166-p3",
-        "blockId": "passage-main"
+        "label": "Paragraph C",
+        "text": "水手号传回的照片显示火星干旱多坑；1976年海盗号着陆并未发现所寻找的生物迹象。"
       },
       {
-        "label": "Paragraph 3",
-        "text": "因此，部分科学家认为 “地球大气从二氧化碳转为可呼吸空气” 的过程可在火星重演（通过技术而非自然进化），这一过程称为 “地球化改造（terraforming）”。初期将制造温室效应加热火星，进而创造动植物生存所需条件，但该过程极具挑战，可能需数千年才能将火星改造为类地环境。",
-        "paragraphId": "p3-low-166-p4",
-        "blockId": "passage-main"
+        "label": "Paragraph D",
+        "text": "火星陨石中的晶体链可能由生命或化学过程产生；地球极端环境中的微生物也表明生命有可能耐受严酷条件。"
       },
       {
-        "label": "Paragraph 4",
-        "text": "已提出三种地球化方法，第一种技术已在开发（用途不同）：NASA 正研发 “大型镜面捕获太阳辐射” 的航天器推进系统，稍作修改即可用类似镜面反射阳光加热火星表面（20 万英里外聚焦镜面可使表面升温，集中照射极地冰盖可融化冰层、释放被困二氧化碳，逐步引发火星温室效应，为生命生存奠定基础）。",
-        "paragraphId": "p3-low-166-p5",
-        "blockId": "passage-main"
+        "label": "Paragraph E",
+        "text": "探测图像显示火星过去可能有河流、海洋和降雨；失去磁场可能导致大气与水流失。"
       },
       {
-        "label": "Paragraph 5",
-        "text": "第二种方法是建立 “温室气体工厂”：工业产生的温室气体导致地球升温，火星上建造数百座排放温室气体的工厂可产生类似效果，工厂将二氧化碳、甲烷等泵入火星大气，同时模仿植物光合作用产氧（吸入二氧化碳、释放氧气），还可通过 “播种光合细菌” 加速产氧，最终人类需借助类似登山者的设备呼吸。",
-        "paragraphId": "p3-low-166-p6",
-        "blockId": "passage-main"
+        "label": "Paragraph F",
+        "text": "火星土壤中发现大量冰，研究人员推测地下可能存在液态水和水库。"
       },
       {
-        "label": "Paragraph 6",
-        "text": "第三种（最极端）方法由太空科学家罗伯特・祖布林（Robert Zubrin）和克里斯托弗・麦凯（Christopher McKay）提出：发射含氨小行星撞击火星，每颗小行星重约 100 亿吨，由巨型火箭驱动（时速超 1 万英里），需十年抵达。撞击产生的能量可使火星升温 3℃，融化 1 万亿吨极地冰；他们认为需多颗小行星和至少 50 年，才能形成温带气候和覆盖 1/4 火星表面的水。",
-        "paragraphId": "p3-low-166-p7",
-        "blockId": "passage-main"
+        "label": "Paragraph G",
+        "text": "正在进行的探测计划希望通过分析火星土壤和岩石中的碳十三，寻找过去或现在生命存在的线索。"
       },
       {
-        "label": "Paragraph 7",
-        "text": "火星地球化改造成本高、难度大、耗时久（乐观者认为需 50-60 年，实际可能需数百年甚至数千年），将考验人类创造力和决心，但这一挑战或许能拯救人类。",
-        "paragraphId": "p3-low-166-p8",
-        "blockId": "passage-main"
+        "label": "Paragraph H",
+        "text": "火星生命若存在，其是否具有DNA可能帮助判断生命起源，也会影响寻找外星智慧生命和载人探测的意义。"
       }
     ],
     "questionExplanations": [
       {
-        "sectionTitle": "1. 判断题（Questions 27–31：YES/NO/NOT GIVEN）",
-        "mode": "per_question",
-        "items": [
-          {
-            "questionNumber": 27,
-            "text": "（1）题目 27：Pictures of Mars suggest it might make a good place for people to settle.（火星照片暗示其可能是人类宜居之地）\n答案：NO（错误）\n解析：定位 Paragraph 1 中 “contrary to photographic evidence, Mars may be more promising than it appears”，“与照片显示的相反” 表明 “照片未暗示火星宜居”，与题干描述矛盾，因此判定为 NO。",
-            "questionId": "q1"
-          },
-          {
-            "questionNumber": 28,
-            "text": "（2）题目 28：Modern Mars and ancient Earth looked remarkably similar.（现代火星与远古地球外观极其相似）\n答案：NOT GIVEN（未提及）\n解析：定位 Paragraph 2 中 “you would notice some remarkable parallels between the atmosphere on Earth then and Mars today”，仅提到 “大气层相似”，未提及 “整体外观相似”，无相关信息，因此判定为 NOT GIVEN。",
-            "questionId": "q2"
-          },
-          {
-            "questionNumber": 29,
-            "text": "（3）题目 29：One method of terraforming could involve adapting technology that is already under development.（一种地球化方法可能涉及改造已在研发的技术）\n答案：YES（正确）\n解析：定位 Paragraph 4 中 “At present, the American space agency NASA is working on a system that will use large mirrors... With a few changes, it might be possible to use similar mirrors to reflect the Sun’s radiation and heat the surface of Mars”，“NASA 研发的镜面系统稍作修改即可用于火星加热”，与题干描述一致，因此判定为 YES。",
-            "questionId": "q3"
-          },
-          {
-            "questionNumber": 30,
-            "text": "（4）题目 30：Greenhouse-gas factories would provide enough oxygen for people to breathe without special equipment.（温室气体工厂将产生足够氧气，使人无需特殊设备即可呼吸）\n答案：NO（错误）\n解析：定位 Paragraph 5 中 “Eventually, there would be enough oxygen on the planet for humans to breathe using only special apparatus similar to that used by mountain climbers”，“需类似登山者的设备” 与题干 “无需特殊设备” 描述矛盾，因此判定为 NO。",
-            "questionId": "q4"
-          },
-          {
-            "questionNumber": 31,
-            "text": "（5）题目 31：Terraforming Mars would be an extreme test of human skill and intelligence.（火星地球化改造将是对人类技能和智慧的极端考验）\n答案：YES（正确）\n解析：定位 Paragraph 7 中 “it will stretch human ingenuity to its limits, and will require levels of will and commitment that have rarely been seen before”，“将人类创造力推到极限” 对应 “极端考验技能和智慧”，与题干描述一致，因此判定为 YES。",
-            "questionId": "q5"
-          }
-        ],
+        "sectionTitle": "Questions 1–6",
         "questionRange": {
           "start": 27,
-          "end": 31
+          "end": 32
         },
-        "text": "答案：NO（错误）\n解析：定位 Paragraph 1 中 “contrary to photographic evidence, Mars may be more promising than it appears”，“与照片显示的相反” 表明 “照片未暗示火星宜居”，与题干描述矛盾，因此判定为 NO。\n答案：NOT GIVEN（未提及）\n解析：定位 Paragraph 2 中 “you would notice some remarkable parallels between the atmosphere on Earth then and Mars today”，仅提到 “大气层相似”，未提及 “整体外观相似”，无相关信息，因此判定为 NOT GIVEN。\n答案：YES（正确）\n解析：定位 Paragraph 4 中 “At present, the American space agency NASA is working on a system that will use large mirrors... With a few changes, it might be possible to use similar mirrors to reflect the Sun’s radiation and heat the surface of Mars”，“NASA 研发的镜面系统稍作修改即可用于火星加热”，与题干描述一致，因此判定为 YES。\n答案：NO（错误）\n解析：定位 Paragraph 5 中 “Eventually, there would be enough oxygen on the planet for humans to breathe using only special apparatus similar to that used by mountain climbers”，“需类似登山者的设备” 与题干 “无需特殊设备” 描述矛盾，因此判定为 NO。\n答案：YES（正确）\n解析：定位 Paragraph 7 中 “it will stretch human ingenuity to its limits, and will require levels of will and commitment that have rarely been seen before”，“将人类创造力推到极限” 对应 “极端考验技能和智慧”，与题干描述一致，因此判定为 YES。"
-      },
-      {
-        "sectionTitle": "2. 单选题（Questions 32–35：Choose A–D）",
-        "mode": "per_question",
         "items": [
           {
+            "questionId": "q1",
+            "questionNumber": 27,
+            "text": "第27题\n答案：D\n对应内容：D — Paragraph D\n定位：D段，第03句\n原文：Analysis carried out by NASA scientist Imre Friedmann showed that the meteorite contained elements identical to those found on Mars by the Viking probes, and revealed chains of crystals similar to those created by earthbound bacteria.\n译文：NASA科学家Imre Friedmann的分析显示，这块陨石含有与Viking探测器在火星上发现的相同元素，还发现了与地球细菌形成的晶体相似的晶体链。\n解析：D段说陨石含有与Viking在火星发现的相同元素，提供其火星来源的证据；不是只说它落在南极。"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 28,
+            "text": "第28题\n答案：G\n对应内容：G — Paragraph G\n定位：G段，第02句\n原文：These are aimed at conducting experiments to detect the presence of a substance called carbon-13 in soil and rock samples on Mars; this would be, according to some researchers, an unequivocal indicator of the presence of living organisms, past or present.\n译文：这些项目旨在通过实验，检测火星土壤和岩石样本中是否存在一种叫碳-13的物质；一些研究者认为，这将明确表明过去或现在曾有生物存在。\n解析：G段直接提出检测火星土壤和岩石中的碳-13，对应计划分析火星物质。题干的analyse material对应分析soil and rock samples，其他段没有提出这项检测计划。"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 29,
+            "text": "第29题\n答案：E\n对应内容：E — Paragraph E\n定位：E段，第05句\n原文：‘Mars lost its magnetic field several billion years ago,’ explains British astronomer Paul Murdin.\n译文：英国天文学家Paul Murdin解释说：“火星在数十亿年前失去了磁场。”\n定位：E段，第06句\n原文：‘Earth retained one, and it protects our atmosphere.\n译文：“地球保留了磁场，而它保护着我们的大气。”\n定位：E段，第07句\n原文：Without that protection, Mars’s gases and water boiled off.’\n译文：“失去这种保护后，火星的大气和水便蒸散了。”\n定位：E段，第08句\n原文：That is why they are so different today.\n译文：这就是如今两个星球如此不同的原因。\n解析：E段说火星失去磁场后，气体和水蒸散；地球保留磁场，因而仍受保护。这正是两颗星球如今不同的原因。"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 30,
+            "text": "第30题\n答案：F\n对应内容：F — Paragraph F\n定位：F段，第03句\n原文：In 2002, the Mars Odyssey probe began to map the chemical make-up of the Mars soil, and discovered that much of the ground in the southern hemisphere of Mars is mixed with large quantities of ice, and where there is ice there is likely to be liquid water, probably underneath.\n译文：2002年，火星奥德赛号（Mars Odyssey）探测器开始绘制火星土壤的化学组成分布图，并发现火星南半球许多地表都混有大量冰；而有冰的地方很可能也有液态水，可能就在下方。\n解析：F 段写探测器发现火星南半球的土壤中混有大量冰，由此推测冰层下方可能有液态水。题干的 suggesting 对应这一推测。"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 31,
+            "text": "第31题\n答案：A\n对应内容：A — Paragraph A\n定位：A段，第04句\n原文：These canals, argued US scientist Percival Lowell, had been built by technologically advanced Martians to transport water from the poles to the equator of their drying world.\n译文：美国科学家Percival Lowell认为，这些运河是技术先进的火星人修建的，用来把水从两极输送到这个日益干旱世界的赤道地区。\n解析：A段Lowell说先进火星人修建了运河来输水，直接对应construction的建设活动。"
+          },
+          {
+            "questionId": "q6",
             "questionNumber": 32,
-            "text": "（1）题目 32：Which one of these factors suggests that Mars might be a good place for people to settle?（以下哪一因素暗示火星可能适合人类定居？）\n答案：D（It has some similarities with Earth. 与地球有相似之处）\n解析：定位 Paragraph 2 中 “it does have some things in common with our own planet. For example, it has a daily rotation rate... axial tilt... gravitational pull... holds many of the elements that are required to support life”，明确提到 “与地球的相似性” 是积极因素，因此选 D。",
-            "questionId": "q6"
-          },
-          {
-            "questionNumber": 33,
-            "text": "（2）题目 33：The first step in terraforming Mars would be to（火星地球化改造的第一步是？）\n答案：A（make the planet warmer. 使火星升温）\n解析：定位 Paragraph 3 中 “Terraforming... would initially create a greenhouse effect that would heat the planet, which in turn would create other conditions necessary to provide a suitable living environment for plants and animals”，“初期制造温室效应加热火星” 是第一步，因此选 A。",
-            "questionId": "q7"
-          },
-          {
-            "questionNumber": 34,
-            "text": "（3）题目 34：Special factories on Mars could be used to（火星上的特殊工厂可用于？）\n答案：C（produce oxygen in a manner similar to plants. 以类似植物的方式产氧）\n解析：定位 Paragraph 5 中 “The same factories would then produce oxygen by mimicking the natural process of plant photosynthesis”，“模仿植物光合作用产氧” 对应 “类似植物的方式产氧”，因此选 C。",
-            "questionId": "q8"
-          },
-          {
-            "questionNumber": 35,
-            "text": "（4）题目 35：What is the writer’s main purpose in the passage?（作者的主要写作目的是？）\n答案：C（To consider how and why Mars might be terraformed. 探讨火星为何及如何进行地球化改造）\n解析：全文先说明 “火星地球化的必要性（人类生存）”，再详细介绍三种改造方法，A “仅说明原因”、B “仅说明步骤”、D “证明改造简单” 均片面，因此选 C。",
-            "questionId": "q9"
+            "text": "第32题\n答案：H\n对应内容：H — Paragraph H\n定位：H段，第05句\n原文：If DNA is located, it would mean that life on Mars and on Earth may spring from the same source.\n译文：如果发现了DNA，就意味着火星和地球上的生命可能有共同的起源。\n解析：H 段说，如果发现 DNA，火星和地球上的生命就可能有共同的起源。题干把对象具体写成了人类和火星人，对应的是这段关于共同起源的推测。"
           }
         ],
-        "questionRange": {
-          "start": 32,
-          "end": 35
-        },
-        "text": "答案：D（It has some similarities with Earth. 与地球有相似之处）\n解析：定位 Paragraph 2 中 “it does have some things in common with our own planet. For example, it has a daily rotation rate... axial tilt... gravitational pull... holds many of the elements that are required to support life”，明确提到 “与地球的相似性” 是积极因素，因此选 D。\n答案：A（make the planet warmer. 使火星升温）\n解析：定位 Paragraph 3 中 “Terraforming... would initially create a greenhouse effect that would heat the planet, which in turn would create other conditions necessary to provide a suitable living environment for plants and animals”，“初期制造温室效应加热火星” 是第一步，因此选 A。\n答案：C（produce oxygen in a manner similar to plants. 以类似植物的方式产氧）\n解析：定位 Paragraph 5 中 “The same factories would then produce oxygen by mimicking the natural process of plant photosynthesis”，“模仿植物光合作用产氧” 对应 “类似植物的方式产氧”，因此选 C。\n答案：C（To consider how and why Mars might be terraformed. 探讨火星为何及如何进行地球化改造）\n解析：全文先说明 “火星地球化的必要性（人类生存）”，再详细介绍三种改造方法，A “仅说明原因”、B “仅说明步骤”、D “证明改造简单” 均片面，因此选 C。"
+        "text": "第27题\n答案：D\n对应内容：D — Paragraph D\n定位：D段，第03句\n原文：Analysis carried out by NASA scientist Imre Friedmann showed that the meteorite contained elements identical to those found on Mars by the Viking probes, and revealed chains of crystals similar to those created by earthbound bacteria.\n译文：NASA科学家Imre Friedmann的分析显示，这块陨石含有与Viking探测器在火星上发现的相同元素，还发现了与地球细菌形成的晶体相似的晶体链。\n解析：D段说陨石含有与Viking在火星发现的相同元素，提供其火星来源的证据；不是只说它落在南极。\n\n第28题\n答案：G\n对应内容：G — Paragraph G\n定位：G段，第02句\n原文：These are aimed at conducting experiments to detect the presence of a substance called carbon-13 in soil and rock samples on Mars; this would be, according to some researchers, an unequivocal indicator of the presence of living organisms, past or present.\n译文：这些项目旨在通过实验，检测火星土壤和岩石样本中是否存在一种叫碳-13的物质；一些研究者认为，这将明确表明过去或现在曾有生物存在。\n解析：G段直接提出检测火星土壤和岩石中的碳-13，对应计划分析火星物质。题干的analyse material对应分析soil and rock samples，其他段没有提出这项检测计划。\n\n第29题\n答案：E\n对应内容：E — Paragraph E\n定位：E段，第05句\n原文：‘Mars lost its magnetic field several billion years ago,’ explains British astronomer Paul Murdin.\n译文：英国天文学家Paul Murdin解释说：“火星在数十亿年前失去了磁场。”\n定位：E段，第06句\n原文：‘Earth retained one, and it protects our atmosphere.\n译文：“地球保留了磁场，而它保护着我们的大气。”\n定位：E段，第07句\n原文：Without that protection, Mars’s gases and water boiled off.’\n译文：“失去这种保护后，火星的大气和水便蒸散了。”\n定位：E段，第08句\n原文：That is why they are so different today.\n译文：这就是如今两个星球如此不同的原因。\n解析：E段说火星失去磁场后，气体和水蒸散；地球保留磁场，因而仍受保护。这正是两颗星球如今不同的原因。\n\n第30题\n答案：F\n对应内容：F — Paragraph F\n定位：F段，第03句\n原文：In 2002, the Mars Odyssey probe began to map the chemical make-up of the Mars soil, and discovered that much of the ground in the southern hemisphere of Mars is mixed with large quantities of ice, and where there is ice there is likely to be liquid water, probably underneath.\n译文：2002年，火星奥德赛号（Mars Odyssey）探测器开始绘制火星土壤的化学组成分布图，并发现火星南半球许多地表都混有大量冰；而有冰的地方很可能也有液态水，可能就在下方。\n解析：F 段写探测器发现火星南半球的土壤中混有大量冰，由此推测冰层下方可能有液态水。题干的 suggesting 对应这一推测。\n\n第31题\n答案：A\n对应内容：A — Paragraph A\n定位：A段，第04句\n原文：These canals, argued US scientist Percival Lowell, had been built by technologically advanced Martians to transport water from the poles to the equator of their drying world.\n译文：美国科学家Percival Lowell认为，这些运河是技术先进的火星人修建的，用来把水从两极输送到这个日益干旱世界的赤道地区。\n解析：A段Lowell说先进火星人修建了运河来输水，直接对应construction的建设活动。\n\n第32题\n答案：H\n对应内容：H — Paragraph H\n定位：H段，第05句\n原文：If DNA is located, it would mean that life on Mars and on Earth may spring from the same source.\n译文：如果发现了DNA，就意味着火星和地球上的生命可能有共同的起源。\n解析：H 段说，如果发现 DNA，火星和地球上的生命就可能有共同的起源。题干把对象具体写成了人类和火星人，对应的是这段关于共同起源的推测。"
       },
       {
-        "sectionTitle": "3. 摘要填空（Questions 36–40：Choose A–I）",
-        "mode": "group",
+        "sectionTitle": "Questions 7–10",
+        "questionRange": {
+          "start": 33,
+          "end": 36
+        },
         "items": [
           {
+            "questionId": "q7",
+            "questionNumber": 33,
+            "text": "第33题\n答案：B\n对应内容：B — the Martian environment resembled that of Earth.\n定位：A段，第02句\n原文：The 18th-century astronomer William Herschel, noting the seasons and atmosphere of Mars, declared that ‘its inhabitants enjoy a situation similar to our own’.\n译文：18世纪天文学家William Herschel注意到火星有季节变化和大气，因而宣称：“那里的居民享有与我们相似的处境。”\n解析：Herschel根据季节和大气说居民处境与我们相似，谈的是环境，所以选B。A把环境改成身体外形；C原始程度没有提及；D干旱是后文其他人的看法。"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 34,
+            "text": "第34题\n答案：C\n对应内容：C — a work of literature.\n定位：B段，第01句\n原文：The vision of an advanced culture trapped on a drying world was taken up by the British writer H. G. Wells in 1898 in his masterpiece The War of the Worlds, in which Earth is subjected to a pitiless invasion from Mars of hideous Martians armed with poison gas and heat rays.\n译文：1898年，英国作家H. G. Wells在其杰作《世界大战》（The War of the Worlds）中采用了这种图景：一个先进文明被困在日益干旱的星球上；书中，面目可憎的火星人携带毒气和热射线，从火星出发，对地球展开了残酷的入侵。\n定位：B段，第02句\n原文：Martians became synonymous with grotesque monsters, at least as far as the public was concerned.\n译文：至少在公众眼中，火星人成了怪诞怪物的代名词。\n解析：B段将19世纪末公众心中怪物形象的形成归于Wells的《世界大战》，属于文学作品，选C。A科学讨论、B媒体报道、D杂志插图都不是该段给出的改变原因。"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 35,
+            "text": "第35题\n答案：D\n对应内容：D — Earlier beliefs about Mars were disproven.\n定位：C段，第01句\n原文：Then, in the late 1960s, rocket science changed our image of Mars forever.\n译文：随后，20世纪60年代末的火箭技术永久改变了我们对火星的印象。\n定位：C段，第02句\n原文：The US Mariner probes swept past Mars and sent back pictures not of a world covered in vegetation, as many scientists still expected, but of vistas of cratered, arid deserts.\n译文：美国的水手号（Mariner）探测器掠过火星，传回的照片呈现出布满陨石坑的干旱荒漠，而不是许多科学家仍在期待的、植被覆盖的世界。\n解析：C段说Mariner的照片展示荒漠，推翻了科学家此前对植被世界的期待，选D。A把人们认识改变误写成地貌本身变化；B生物证据未在此时找到；C该段未说检验大气。"
+          },
+          {
+            "questionId": "q10",
             "questionNumber": 36,
-            "text": "（1）题目 36：One method of terraforming Mars would be to \\___\\___ asteroids at the planet.（一种火星地球化方法是向火星_\\___\\__小行星。）\n答案：I（shoot，发射）\n解析：定位 Paragraph 6 中 “by firing large, ammonia-bearing asteroids at the planet”，“firing” 对应 “shoot”，因此选 I。",
-            "questionId": "q10"
-          },
-          {
-            "questionNumber": 37,
-            "text": "（2）题目 37：Rockets attached to an enormous asteroid would propel it towards Mars, taking ten years to \\___\\___ the enormous distances required.（附着在巨型小行星上的火箭将推动其前往火星，需十年_\\___\\__所需的遥远距离。）\n答案：A（cover，覆盖）\n解析：定位 Paragraph 6 中 “it would take each asteroid about ten years to reach its destination”，“reach” 对应 “cover the distance”（覆盖距离），因此选 A。",
-            "questionId": "q11"
-          },
-          {
-            "questionNumber": 38,
-            "text": "（3）题目 38：The asteroid would \\___\\___ the planet with incredible force.（小行星将以惊人力量_\\___\\__火星。）\n答案：C（hit，撞击）\n解析：定位 Paragraph 6 中 “The energy produced by one asteroid slamming into Mars’ surface”，“slamming into” 对应 “hit”，因此选 C。",
-            "questionId": "q12"
-          },
-          {
-            "questionNumber": 39,
-            "text": "（4）题目 39：and \\___\\___ enough energy to \\___\\___ the planet’s temperature.（并_\\___\\__足够能量以_\\___\\__火星温度。）\n答案：B（create，产生）；D（increase，升高）\n解析：定位 Paragraph 6 中 “The energy produced by one asteroid slamming into Mars’ surface... would raise the temperature of the planet by three degrees Celsius”，“produced” 对应 “create”，“raise” 对应 “increase”，因此依次选 B、D。",
-            "questionId": "q13"
+            "text": "第36题\n答案：A\n对应内容：A — organisms can survive on Mars.\n定位：D段，第06句\n原文：A second area of support for the idea that living organisms could survive Mars’s harshness has been provided by the study of extremophiles, bacteria that have been found in increasingly hostile landscapes on Earth – acid lakes, for example, and volcanoes.\n译文：另一项支持生物能在火星严酷环境中存活的依据，来自对嗜极生物（extremophiles）的研究；这类细菌在地球上越来越恶劣的环境中被发现，例如酸性湖泊和火山。\n解析：D段将地球极端环境中仍有细菌作为生物可能承受火星严酷条件的依据，支持A。B预设已经在火星找到生物；C只因都严酷便断言环境相似；D把生物换成晶体，均不符合这项研究。"
           }
         ],
+        "text": "第33题\n答案：B\n对应内容：B — the Martian environment resembled that of Earth.\n定位：A段，第02句\n原文：The 18th-century astronomer William Herschel, noting the seasons and atmosphere of Mars, declared that ‘its inhabitants enjoy a situation similar to our own’.\n译文：18世纪天文学家William Herschel注意到火星有季节变化和大气，因而宣称：“那里的居民享有与我们相似的处境。”\n解析：Herschel根据季节和大气说居民处境与我们相似，谈的是环境，所以选B。A把环境改成身体外形；C原始程度没有提及；D干旱是后文其他人的看法。\n\n第34题\n答案：C\n对应内容：C — a work of literature.\n定位：B段，第01句\n原文：The vision of an advanced culture trapped on a drying world was taken up by the British writer H. G. Wells in 1898 in his masterpiece The War of the Worlds, in which Earth is subjected to a pitiless invasion from Mars of hideous Martians armed with poison gas and heat rays.\n译文：1898年，英国作家H. G. Wells在其杰作《世界大战》（The War of the Worlds）中采用了这种图景：一个先进文明被困在日益干旱的星球上；书中，面目可憎的火星人携带毒气和热射线，从火星出发，对地球展开了残酷的入侵。\n定位：B段，第02句\n原文：Martians became synonymous with grotesque monsters, at least as far as the public was concerned.\n译文：至少在公众眼中，火星人成了怪诞怪物的代名词。\n解析：B段将19世纪末公众心中怪物形象的形成归于Wells的《世界大战》，属于文学作品，选C。A科学讨论、B媒体报道、D杂志插图都不是该段给出的改变原因。\n\n第35题\n答案：D\n对应内容：D — Earlier beliefs about Mars were disproven.\n定位：C段，第01句\n原文：Then, in the late 1960s, rocket science changed our image of Mars forever.\n译文：随后，20世纪60年代末的火箭技术永久改变了我们对火星的印象。\n定位：C段，第02句\n原文：The US Mariner probes swept past Mars and sent back pictures not of a world covered in vegetation, as many scientists still expected, but of vistas of cratered, arid deserts.\n译文：美国的水手号（Mariner）探测器掠过火星，传回的照片呈现出布满陨石坑的干旱荒漠，而不是许多科学家仍在期待的、植被覆盖的世界。\n解析：C段说Mariner的照片展示荒漠，推翻了科学家此前对植被世界的期待，选D。A把人们认识改变误写成地貌本身变化；B生物证据未在此时找到；C该段未说检验大气。\n\n第36题\n答案：A\n对应内容：A — organisms can survive on Mars.\n定位：D段，第06句\n原文：A second area of support for the idea that living organisms could survive Mars’s harshness has been provided by the study of extremophiles, bacteria that have been found in increasingly hostile landscapes on Earth – acid lakes, for example, and volcanoes.\n译文：另一项支持生物能在火星严酷环境中存活的依据，来自对嗜极生物（extremophiles）的研究；这类细菌在地球上越来越恶劣的环境中被发现，例如酸性湖泊和火山。\n解析：D段将地球极端环境中仍有细菌作为生物可能承受火星严酷条件的依据，支持A。B预设已经在火星找到生物；C只因都严酷便断言环境相似；D把生物换成晶体，均不符合这项研究。"
+      },
+      {
+        "sectionTitle": "Questions 11–14",
         "questionRange": {
-          "start": 36,
+          "start": 37,
           "end": 40
         },
-        "text": "答案：I（shoot，发射）\n解析：定位 Paragraph 6 中 “by firing large, ammonia-bearing asteroids at the planet”，“firing” 对应 “shoot”，因此选 I。\n答案：A（cover，覆盖）\n解析：定位 Paragraph 6 中 “it would take each asteroid about ten years to reach its destination”，“reach” 对应 “cover the distance”（覆盖距离），因此选 A。\n答案：C（hit，撞击）\n解析：定位 Paragraph 6 中 “The energy produced by one asteroid slamming into Mars’ surface”，“slamming into” 对应 “hit”，因此选 C。\n答案：B（create，产生）；D（increase，升高）\n解析：定位 Paragraph 6 中 “The energy produced by one asteroid slamming into Mars’ surface... would raise the temperature of the planet by three degrees Celsius”，“produced” 对应 “create”，“raise” 对应 “increase”，因此依次选 B、D。"
+        "items": [
+          {
+            "questionId": "q11",
+            "questionNumber": 37,
+            "text": "第37题\n答案：TRUE\n对应内容：TRUE — TRUE\n定位：A段，第04句\n原文：These canals, argued US scientist Percival Lowell, had been built by technologically advanced Martians to transport water from the poles to the equator of their drying world.\n译文：美国科学家Percival Lowell认为，这些运河是技术先进的火星人修建的，用来把水从两极输送到这个日益干旱世界的赤道地区。\n定位：A段，第05句\n原文：‘Martian folk are possessed of inventions of which we have not dreamed,’ he argued.\n译文：他认为：“火星人拥有我们连做梦都没想到的发明。”\n解析：A段说火星人拥有我们连想都没想到的发明，结合technologically advanced，表明Lowell认为其技术更先进，与题干一致。"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 38,
+            "text": "第38题\n答案：FALSE\n对应内容：FALSE — FALSE\n定位：C段，第06句\n原文：Mars was declared officially dead – for a while.\n译文：火星被正式宣布为一颗没有生命的星球——至少暂时如此。\n定位：D段，第01句\n原文：Since that time, two critical pieces of evidence have been found on Earth which support the idea that Mars has life.\n译文：自那以后，人们在地球上发现了两项关键证据，支持火星存在生命的观点。\n解析：C 段说，根据 Viking 探测结果得出的“火星没有生命”这一结论只维持了一段时间。D 段接着给出了支持火星可能有生命的新证据。受到质疑的是当时的结论，文章没有说探测器记录的数据有误。"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 39,
+            "text": "第39题\n答案：TRUE\n对应内容：TRUE — TRUE\n定位：E段，第01句\n原文：In the past few years, astronomers have become convinced that the Martian surface, although hostile and arid today, was once lush and welcoming.\n译文：过去几年中，天文学家逐渐确信，火星表面如今虽然恶劣干旱，过去却曾经生机盎然、适宜生存。\n定位：E段，第02句\n原文：Images sent back by recent probes such as the Mars Global Surveyor have revealed dried-up riverbeds and old estuaries.\n译文：火星全球勘测者号（Mars Global Surveyor）等近年的探测器传回的图像，揭示了干涸的河床和古老的河口。\n定位：E段，第03句\n原文：Rivers poured into ancient seas, it appears, and rain swept the sodden terrain.\n译文：看起来，河流曾流入古代海洋，雨水曾掠过湿透的地表。\n解析：E段把如今恶劣干旱的表面与过去湿润、有河流海洋及降雨的状态对比，明确支持显著气候变化。"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 40,
+            "text": "第40题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — NOT GIVEN\n定位：H段，第07句（相关范围）\n原文：The discovery of any evidence of living organisms on Mars would also mean renewed purpose for manned space flight projects.\n译文：在火星上发现任何生物存在的证据，也将为载人航天项目赋予新的目标。\n解析：H段只说发现生物证据会为载人航天项目带来新目标，没有说西班牙科学家有发射探测器的计划，更没有以找到DNA为该计划的启动条件。"
+          }
+        ],
+        "text": "第37题\n答案：TRUE\n对应内容：TRUE — TRUE\n定位：A段，第04句\n原文：These canals, argued US scientist Percival Lowell, had been built by technologically advanced Martians to transport water from the poles to the equator of their drying world.\n译文：美国科学家Percival Lowell认为，这些运河是技术先进的火星人修建的，用来把水从两极输送到这个日益干旱世界的赤道地区。\n定位：A段，第05句\n原文：‘Martian folk are possessed of inventions of which we have not dreamed,’ he argued.\n译文：他认为：“火星人拥有我们连做梦都没想到的发明。”\n解析：A段说火星人拥有我们连想都没想到的发明，结合technologically advanced，表明Lowell认为其技术更先进，与题干一致。\n\n第38题\n答案：FALSE\n对应内容：FALSE — FALSE\n定位：C段，第06句\n原文：Mars was declared officially dead – for a while.\n译文：火星被正式宣布为一颗没有生命的星球——至少暂时如此。\n定位：D段，第01句\n原文：Since that time, two critical pieces of evidence have been found on Earth which support the idea that Mars has life.\n译文：自那以后，人们在地球上发现了两项关键证据，支持火星存在生命的观点。\n解析：C 段说，根据 Viking 探测结果得出的“火星没有生命”这一结论只维持了一段时间。D 段接着给出了支持火星可能有生命的新证据。受到质疑的是当时的结论，文章没有说探测器记录的数据有误。\n\n第39题\n答案：TRUE\n对应内容：TRUE — TRUE\n定位：E段，第01句\n原文：In the past few years, astronomers have become convinced that the Martian surface, although hostile and arid today, was once lush and welcoming.\n译文：过去几年中，天文学家逐渐确信，火星表面如今虽然恶劣干旱，过去却曾经生机盎然、适宜生存。\n定位：E段，第02句\n原文：Images sent back by recent probes such as the Mars Global Surveyor have revealed dried-up riverbeds and old estuaries.\n译文：火星全球勘测者号（Mars Global Surveyor）等近年的探测器传回的图像，揭示了干涸的河床和古老的河口。\n定位：E段，第03句\n原文：Rivers poured into ancient seas, it appears, and rain swept the sodden terrain.\n译文：看起来，河流曾流入古代海洋，雨水曾掠过湿透的地表。\n解析：E段把如今恶劣干旱的表面与过去湿润、有河流海洋及降雨的状态对比，明确支持显著气候变化。\n\n第40题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — NOT GIVEN\n定位：H段，第07句（相关范围）\n原文：The discovery of any evidence of living organisms on Mars would also mean renewed purpose for manned space flight projects.\n译文：在火星上发现任何生物存在的证据，也将为载人航天项目赋予新的目标。\n解析：H段只说发现生物证据会为载人航天项目带来新目标，没有说西班牙科学家有发射探测器的计划，更没有以找到DNA为该计划的启动条件。"
       }
     ]
   }

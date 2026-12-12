@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/30. P1 - What Lucy Taught Us 露西化石【次】/",
     "legacyFilename": "30. P1 - What Lucy Taught Us 露西化石【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -41,7 +41,7 @@
     },
     {
       "groupId": "group-2",
-      "kind": "sentence_completion",
+      "kind": "summary_completion",
       "questionIds": [
         "q6",
         "q7",
@@ -52,7 +52,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q6-7-8-9-10-11-12-13-anchor\">\n                <h4>Questions 6–13</h4>\n                <p>Complete the notes below.</p>\n                <p>Choose <strong>ONE WORD ONLY</strong> from the passage for each answer.</p>\n                \n                <div class=\"notes-completion\">\n                    <h4>Lucy</h4>\n                    <p><strong>Physical features</strong></p>\n                    <ul>\n                       <li>jaws and skull like those of an ape</li>\n                       <li>braincase similar in size to that of a chimp</li>\n                    </ul>\n                    <p><strong>Movement</strong></p>\n                     <ul>\n                        <li>the positioning and shape of her pelvis made it clear that she walked like a human</li>\n                        <li>upright movement possibly started among the <strong>6</strong> <input type=\"text\" id=\"q6_input\" name=\"q6\"> of trees</li>\n                        <li>probably moved to the <strong>7</strong> <input type=\"text\" id=\"q7_input\" name=\"q7\"> in search of food</li>\n                    </ul>\n                    <p><strong>Diet and eating habits</strong></p>\n                    <ul>\n                        <li>analysis of food in the <strong>8</strong> <input type=\"text\" id=\"q8_input\" name=\"q8\"> of the skeletons of early humans shows changes in their diet</li>\n                        <li>it is likely that meat and grasses were substituted for <strong>9</strong> <input type=\"text\" id=\"q9_input\" name=\"q9\"></li>\n                        <li><strong>10</strong> <input type=\"text\" id=\"q10_input\" name=\"q10\"> that were located close to Lucy suggest these were also part of her diet</li>\n                        <li><strong>11</strong> <input type=\"text\" id=\"q11_input\" name=\"q11\"> that were found had marks on them, possibly made by tools used for eating</li>\n                    </ul>\n                    <p><strong>Comparisons with modern-day humans</strong></p>\n                    <ul>\n                        <li>modern-day humans have a longer <strong>12</strong> <input type=\"text\" id=\"q12_input\" name=\"q12\"> than Lucy did</li>\n                        <li>the <strong>13</strong> <input type=\"text\" id=\"q13_input\" name=\"q13\"> of modern-day humans appear to develop later than Lucy's did</li>\n                    </ul>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 6–13</h4><p>Complete the notes. Write ONE WORD ONLY from the text for each answer.</p><h5>Lucy</h5><h5>Physical features</h5><p>Jaws and skull like those of an ape.</p><p>Braincase similar in size to that of a chimp.</p><p>Long arms.</p><h5>Movement</h5><p>The positioning and shape of her pelvis made it clear that she walked like a human.</p><p>Upright movement possibly started among the <strong>6</strong> <input type=\"text\" name=\"q6\" id=\"q6\" aria-label=\"Question 6\" autocomplete=\"off\"> of trees.</p><p>Lucy probably moved to the <strong>7</strong> <input type=\"text\" name=\"q7\" id=\"q7\" aria-label=\"Question 7\" autocomplete=\"off\"> in search of food.</p><h5>Diet and eating habits</h5><p>Analysis of food in the <strong>8</strong> <input type=\"text\" name=\"q8\" id=\"q8\" aria-label=\"Question 8\" autocomplete=\"off\"> of the skeletons of early humans shows changes in their diet.</p><p>It is likely that meat and grasses were substituted for <strong>9</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 9\" autocomplete=\"off\">.</p><p><strong>10</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 10\" autocomplete=\"off\"> located close to Lucy suggest these were also part of her diet.</p><p><strong>11</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 11\" autocomplete=\"off\"> that were found had marks on them, possibly made by tools used for eating.</p><h5>Comparisons with modern-day humans</h5><p>Modern-day humans have a longer <strong>12</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 12\" autocomplete=\"off\"> than Lucy did.</p><p>The <strong>13</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 13\" autocomplete=\"off\"> of modern-day humans appear to develop later than Lucy’s did.</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -73,7 +74,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/30. P1 - What Lucy Taught Us 露西化石【次】/30. P1 - What Lucy Taught Us 露西化石【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/30. P1 - What Lucy Taught Us 露西化石【次】/30. P1 - What Lucy Taught Us 露西化石【次】.pdf",
-    "ieltsHtml": "IELTS/P1/What Lucy Taught Us.html"
+    "ieltsHtml": "IELTS/P1/What Lucy Taught Us.html",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-018.what-lucy-taught-us",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-018.what-lucy-taught-us.v2.wave2c",
+        "contentVersion": "1.0.0-b002.wave2c.t76r1.instructions-20261007-r1.12ec283f3ecff43f299a1f2ae60b0c493ce83da903e858f0de8baeed928a30c7.official-instructions-20261007-r2.2aa75813febbae2db01ea932e6c1419ed1f8adacda8719b278a1738478acd5f0",
+        "partId": "part.b002.p1-018",
+        "sourcePackageSha256": "29547561939d5462ac6a1459cada7852ced5bb1e34cd0471a597852047b747cd"
+      },
+      "semanticSha256": "b226db630f3d32c0cc59a8078e287239918675d035bb0ad93e6feac4f842d53e"
+    }
   },
   "audit": {
     "matchStatus": "matched",

@@ -9,7 +9,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】/",
     "legacyFilename": "119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -55,7 +55,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q9-10-11-12-13-anchor\">\n                 <h4>Questions 22–26</h4>\n                <p>Complete the sentences below.</p>\n                <p>Choose <strong>ONE WORD ONLY</strong> from the passage for each answer.</p>\n                <div class=\"sentence-completion\">\n                    <p><strong>22</strong> There is little information on the origin of the tomato despite the existence of <input name=\"q9\" type=\"text\" id=\"q22_input\"> data on the growing of other New World crops.</p>\n                    <p><strong>23</strong> Although it is uncertain, the tomato is thought to have first grown in the <input name=\"q10\" type=\"text\" id=\"q23_input\">.</p>\n                    <p><strong>24</strong> In regard to genetic similarities, the type of tomato <input name=\"q11\" type=\"text\" id=\"q24_input\"> is the nearest to the earliest.</p>\n                    <p><strong>25</strong> A genetic <input name=\"q12\" type=\"text\" id=\"q25_input\">, which is evident in <i>pomodoro</i>, produced larger tomatoes.</p>\n                    <p><strong>26</strong> <input name=\"q13\" type=\"text\" id=\"q26_input\"> are a problem for heirloom tomatoes because they frequently lead to damage and deterioration.</p>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 22–26</h4><p>Complete the sentences. Write ONE WORD ONLY from the text for each answer.</p><p>There is little information on the origin of the tomato despite the existence of <strong>22</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 22\" autocomplete=\"off\"> data on the growing of other New World crops.</p><p>Although it is uncertain, the tomato is thought to have first grown in the <strong>23</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 23\" autocomplete=\"off\">.</p><p>In regard to genetic similarities, the <strong>24</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 24\" autocomplete=\"off\"> tomato is the nearest to the earliest type of tomato.</p><p>A genetic <strong>25</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 25\" autocomplete=\"off\">, which is evident in pomodoro, produced larger tomatoes.</p><p><strong>26</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 26\" autocomplete=\"off\"> are a problem for heirloom tomatoes because they frequently lead to damage and deterioration.</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -76,7 +77,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】/119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】/119. P2 - The Constant Evolution of the Humble Tomato 番茄的演化【高】.pdf",
-    "ieltsHtml": "IELTS/P2/The Constant Evolution of the Humble Tomato.html"
+    "ieltsHtml": "IELTS/P2/The Constant Evolution of the Humble Tomato.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p2-030.the-constant-evolution-of-the-humble-tomato",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p2-030.the-constant-evolution-of-the-humble-tomato.v2.wave3",
+        "contentVersion": "1.0.0-b007.wave3.v0215.t76r1.instructions-20261007-r1.770594680734390e414d2766f85a51f241ecb0d6a6cea91b08543b9af27e9943.official-instructions-20261007-r2.9aa0c44f03ebd9f3eb8188d0e20d451602600286ef607b57042b85b12d1a5dcb",
+        "partId": "part.b007.p2-030",
+        "sourcePackageSha256": "278bb3dd35ac1034dab423f35baa625722a24c1a050310590189c819c046bc5e"
+      },
+      "semanticSha256": "b5e97fc7a962aa3b854882c1024554891e521e39e24c5ca3563d60ec8c6ae366"
+    }
   },
   "audit": {
     "matchStatus": "matched",
@@ -123,7 +136,13 @@
       "category": "P2",
       "sourceDoc": "",
       "noteType": "总结",
-      "matchedTitle": ""
+      "matchedTitle": "",
+      "passageReleaseSource": {
+        "packageId": "package.b007.p2-030.the-constant-evolution-of-the-humble-tomato.v2.wave3",
+        "contentVersion": "1.0.0-b007.wave3.v0215.t76r1.instructions-20261007-r1.770594680734390e414d2766f85a51f241ecb0d6a6cea91b08543b9af27e9943.official-instructions-20261007-r2.9aa0c44f03ebd9f3eb8188d0e20d451602600286ef607b57042b85b12d1a5dcb",
+        "partId": "part.b007.p2-030",
+        "sourcePackageSha256": "278bb3dd35ac1034dab423f35baa625722a24c1a050310590189c819c046bc5e"
+      }
     },
     "passageNotes": [
       {
@@ -153,8 +172,11 @@
     ],
     "questionExplanations": [
       {
-        "sectionTitle": "1. Table Completion（Questions 14–17）",
-        "mode": "group",
+        "sectionTitle": "Questions 14–17",
+        "questionRange": {
+          "start": 14,
+          "end": 17
+        },
         "items": [
           {
             "questionNumber": 14,
@@ -177,15 +199,14 @@
             "text": "（4）题目 17：a reference to a single gene that significantly improves the cultivation of tomatoes\n题目翻译：提到一个能显著改善番茄栽培效果的单个基因\n答案：D\n定位：正文 Paragraph D，第2至3句\n原文：Most of these genes have only small effects on tomato size and shape, but recently Tanksley and his colleagues reported that they found a gene that increases fruit size by 50 percent. It was probably the most important event in domestication.\n译文：这些基因大多对番茄大小和形状影响很小，但 Tanksley 及同事发现了一个可使果实增大 50% 的基因；这可能是驯化过程中最重要的事件。\n\n解析：a gene 对应单个基因，increases fruit size by 50 percent 表明影响显著，因此选 D。"
           }
         ],
-        "questionRange": {
-          "start": 14,
-          "end": 17
-        },
         "text": "（1）题目 14：an explanation of research aimed at restoring the health of the heirloom tomato\n题目翻译：对一项旨在恢复传家宝番茄健康状况的研究的说明\n答案：F\n定位：正文 Paragraph F，第2句\n原文：After 12 years of traditional breeding with the help of molecular markers, he created a new multi-colored tomato less prone to cracking and also endowed with 12 disease-resistant genes.\n译文：经过 12 年的传统育种并借助分子标记，他培育出一种不易开裂、同时带有 12 个抗病基因的新多色番茄。\n定位：正文 Paragraph F，第4句\n原文：He claims he is also able to maintain a comparable flavor and sugar profile even on productive plants.\n译文：他称，即使在高产植株上，也能保持相当的风味和糖分特征。\n\n解析：F 段说 Doug Heath 通过育种把抗病基因带回传家宝番茄，新品种更不易开裂，同时保留风味与糖分；这正是“恢复健康”的研究说明，选 F。\n\n（2）题目 15：a reference to a false belief about the heirloom tomato\n题目翻译：提到有关传家宝番茄的一个错误观念\n答案：A\n定位：正文 Paragraph A，第2至3句\n原文：The tomato enthusiast might conclude that, given the immense varieties, heirlooms must have a more diverse and superior set of genes than the tomatoes available in grocery stores, those ordinary hybrid varieties such as cherry and plum. However, their seeming diversity is only skin-deep: heirlooms are actually feeble and inbred—the defective product of breeding experiments that began hundreds of years ago, and exploded thanks to enthusiastic backyard gardeners.\n译文：番茄爱好者可能会因品种繁多而认为，传家宝番茄比超市普通杂交品种拥有更多样、更优越的基因。但它们表面上的多样性只是表象：它们实际上脆弱且近亲繁殖。\n\n解析：A 段先给出“基因更多样、更优越”的常见推断，随即用 However 否定，并在后文明说这是 myth，所以选 A。\n\n（3）题目 16：a description of the flavor of the heirloom tomato\n题目翻译：对传家宝番茄风味的描述\n答案：E\n定位：正文 Paragraph E，第7至8句\n原文：Any plant that produces only two fruits, as heirlooms sometimes do, is highly likely to produce juicier, sweeter, and more flavorful fruit than varieties that produce 100, as commercial types do. In addition, heirlooms are sold ripened on the vine, a certain way to get tastier results than allowing them to mature on the shelf.\n译文：任何只结两个果实的植物，像传家宝番茄有时那样，都更容易长出多汁、更甜、风味更浓的果实；而且它们是在藤上熟成后销售，比在货架上后熟更美味。\n\n解析：E 段直接用 juicier、sweeter、more flavorful 和 tastier 描述风味，选 E。\n\n（4）题目 17：a reference to a single gene that significantly improves the cultivation of tomatoes\n题目翻译：提到一个能显著改善番茄栽培效果的单个基因\n答案：D\n定位：正文 Paragraph D，第2至3句\n原文：Most of these genes have only small effects on tomato size and shape, but recently Tanksley and his colleagues reported that they found a gene that increases fruit size by 50 percent. It was probably the most important event in domestication.\n译文：这些基因大多对番茄大小和形状影响很小，但 Tanksley 及同事发现了一个可使果实增大 50% 的基因；这可能是驯化过程中最重要的事件。\n\n解析：a gene 对应单个基因，increases fruit size by 50 percent 表明影响显著，因此选 D。"
       },
       {
-        "sectionTitle": "2. 匹配题（Questions 18–21）",
-        "mode": "group",
+        "sectionTitle": "Questions 18–21",
+        "questionRange": {
+          "start": 18,
+          "end": 21
+        },
         "items": [
           {
             "questionNumber": 18,
@@ -208,47 +229,42 @@
             "text": "（4）题目 21：The wide variety of heirloom tomatoes is due to only a small number of genes.\n题目翻译：传家宝番茄的丰富多样性只是由少数基因造成的。\n答案：A\n定位：正文 Paragraph A，Tanksley 引语\n原文：“The irony of all this,” says Steven Tanksley, a geneticist at Cornell University, “is that all that diversity of heirlooms can be accounted for by a handful of genes. There are probably no more than 10 mutant genes that create the diversity of heirlooms you see.”\n译文：康奈尔大学遗传学家 Steven Tanksley 说，讽刺的是，传家宝番茄的所有多样性只需少数几个基因就能解释，造成所见多样性的突变基因可能不超过 10 个。\n\n解析：a handful of genes 和 no more than 10 mutant genes 直接对应 only a small number of genes；发言者是 Steven Tanksley，选 A。"
           }
         ],
-        "questionRange": {
-          "start": 18,
-          "end": 21
-        },
         "text": "（1）题目 18：The transplanting of certain genes into tomatoes can change their shape.\n题目翻译：将某些基因移植到番茄中可以改变它们的形状。\n答案：B\n定位：正文 Paragraph D，末2句\n原文：To discover those genes, Esther van der Knaap, a Tanksley alumna now at The Ohio State University, took a gene from one heirloom tomato and inserted it into a wild relative. She observed that, as a result, the tiny fruits became shaped like pears.\n译文：为了找到这些基因，Esther van der Knaap 从一种传家宝番茄中取出一个基因，插入一种野生近缘品种；结果小果实变成了梨形。\n\n解析：inserted it 对应“移植基因”，became shaped like pears 对应“改变形状”；研究者是 Esther van der Knaap，选 B。\n\n（2）题目 19：The flavor of the heirloom tomato is largely dependent on actual yield and cultivation.\n题目翻译：传家宝番茄的风味在很大程度上取决于实际产量和栽培环境。\n答案：C\n定位：正文 Paragraph E，第6句\n原文：Chetelat elaborates that heirlooms’ taste may have less to do with their genes than with the productivity of the plant and the growing environment.\n译文：Chetelat 进一步说明，传家宝番茄的味道与基因的关系可能不如与植株产量及生长环境的关系大。\n\n解析：productivity 对应 yield，growing environment 对应 cultivation；这是 Roger Chetelat 的观点，选 C。\n\n（3）题目 20：A new type of tomato can be produced that is stronger than the original heirloom tomato yet equally sweet and flavorsome.\n题目翻译：可以培育出一种比原传家宝番茄更强健，但甜度和风味相当的新番茄。\n答案：D\n定位：正文 Paragraph F，第2句\n原文：After 12 years of traditional breeding with the help of molecular markers, he created a new multi-colored tomato less prone to cracking and also endowed with 12 disease-resistant genes.\n译文：经过 12 年育种，他培育出一种更不易开裂且含 12 个抗病基因的新番茄。\n定位：正文 Paragraph F，第4句\n原文：He claims he is also able to maintain a comparable flavor and sugar profile even on productive plants.\n译文：他称还能在高产植株上保持相当的风味和糖分特征。\n\n解析：“更强健”对应不易开裂和 12 个抗病基因，“同样甜且有风味”对应 comparable flavor and sugar profile；研究者是 Doug Heath，选 D。\n\n（4）题目 21：The wide variety of heirloom tomatoes is due to only a small number of genes.\n题目翻译：传家宝番茄的丰富多样性只是由少数基因造成的。\n答案：A\n定位：正文 Paragraph A，Tanksley 引语\n原文：“The irony of all this,” says Steven Tanksley, a geneticist at Cornell University, “is that all that diversity of heirlooms can be accounted for by a handful of genes. There are probably no more than 10 mutant genes that create the diversity of heirlooms you see.”\n译文：康奈尔大学遗传学家 Steven Tanksley 说，讽刺的是，传家宝番茄的所有多样性只需少数几个基因就能解释，造成所见多样性的突变基因可能不超过 10 个。\n\n解析：a handful of genes 和 no more than 10 mutant genes 直接对应 only a small number of genes；发言者是 Steven Tanksley，选 A。"
       },
       {
-        "sectionTitle": "3. Sentence Completion（Questions 22–26）",
-        "mode": "group",
-        "items": [
-          {
-            "questionNumber": 22,
-            "questionId": "q9",
-            "text": "（1）题目 22：There is little information on the origin of the tomato despite the existence of ________ data on the growing of other New World crops.\n题目翻译：尽管关于其他新大陆作物种植的_____ 数据存在，有关番茄起源的信息却很少。\n答案：archaeological\n定位：正文 Paragraph B，第2句\n原文：But whereas scientists have uncovered a wealth of archaeological evidence on early farming practices in the New World, the record is blank when it comes to the tomato.\n译文：虽然科学家已经发现了大量关于新大陆早期农耕实践的考古证据，但番茄方面的记录却是空白的。\n\n解析：题干用 data 改写 evidence，空格需要保留修饰语 archaeological，所以答案是 archaeological；farming 修饰原文中的 practices，说明证据所涉及的内容，不是数据类型。"
-          },
-          {
-            "questionNumber": 23,
-            "questionId": "q10",
-            "text": "（2）题目 23：Although it is uncertain, the tomato is thought to have first grown in the ________.\n题目翻译：虽然尚不确定，人们认为番茄最早生长在_____。\n答案：andes\n定位：正文 Paragraph B，第3句\n原文：The modern tomato seems to have its origins in the Andes in South America and may have been domesticated in Veracruz, Mexico.\n译文：现代番茄似乎起源于南美洲的安第斯山脉，并可能是在墨西哥的韦拉克鲁斯被驯化的。\n\n解析：origins 对应 first grown，其地点是 the Andes；Veracruz, Mexico 修饰的是可能的驯化地，不是起源地。"
-          },
-          {
-            "questionNumber": 24,
-            "questionId": "q11",
-            "text": "（3）题目 24：In regard to genetic similarities, the ________ tomato is the nearest to the earliest type of tomato.\n题目翻译：从基因相似性来看，_____ 番茄与最早的番茄类型最接近。\n答案：currant\n定位：正文 Paragraph C，第2句\n原文：The closest relative is the currant tomato, which, based on genetic comparisons, split from today’s tomato some 1.4 million years ago.\n译文：最近的亲缘种是醋栗番茄；基因比较显示，它约在 140 万年前与今日番茄分化。\n\n解析：nearest 对应 closest relative，genetic similarities 对应 based on genetic comparisons；原文用词是 currant。Mother Tomato 从未被发现，不能作为已知的最近亲缘种。"
-          },
-          {
-            "questionNumber": 25,
-            "questionId": "q12",
-            "text": "（4）题目 25：A genetic ________, which is evident in pomodoro, produced larger tomatoes.\n题目翻译：一个在 pomodoro 中可见的遗传_____ 产生了更大的番茄。\n答案：mutation\n定位：正文 Paragraph D，第4句\n原文：The first written record of tomatoes—from Spain in the 1500s—confirms that this mutation, which enlarges tomatoes by producing compartments known as locules, existed back in the same yellow tomatoes that gave Italians the word pomodoro, or golden apple.\n译文：16 世纪西班牙的番茄文字记录证实，这种突变通过产生称为 locules 的室来放大番茄，而该突变已存在于使意大利人造出 pomodoro 一词的黄色番茄中。\n\n解析：题干的 produced larger tomatoes 改写 enlarges tomatoes，在 pomodoro 黄番茄中已存在的是 this mutation，因此填 mutation。"
-          },
-          {
-            "questionNumber": 26,
-            "questionId": "q13",
-            "text": "（5）题目 26：________ are a problem for heirloom tomatoes because they frequently lead to damage and deterioration.\n题目翻译：_____是传家宝番茄的一个问题，因为它们常导致损坏和腐烂。\n答案：infections\n定位：正文 Paragraph E，第1至2句\n原文：The selection of these traits has, however, affected the heirlooms’ hardiness. They often suffer from infections that cause the fruit to crack, split, and otherwise rot quickly.\n译文：然而，对这些特征的选择影响了传家宝番茄的强健性。它们常受感染，导致果实开裂、裂口或迅速腐烂。\n\n解析：damage and deterioration 概括 crack, split and rot quickly，而导致这些后果的原文主语是复数 infections，所以填 infections。genes 影响抗病能力，但题干问的是直接导致开裂和腐烂的问题，仍是 infections。"
-          }
-        ],
+        "sectionTitle": "Questions 22–26",
         "questionRange": {
           "start": 22,
           "end": 26
         },
-        "text": "（1）题目 22：There is little information on the origin of the tomato despite the existence of ________ data on the growing of other New World crops.\n题目翻译：尽管关于其他新大陆作物种植的_____ 数据存在，有关番茄起源的信息却很少。\n答案：archaeological\n定位：正文 Paragraph B，第2句\n原文：But whereas scientists have uncovered a wealth of archaeological evidence on early farming practices in the New World, the record is blank when it comes to the tomato.\n译文：虽然科学家已经发现了大量关于新大陆早期农耕实践的考古证据，但番茄方面的记录却是空白的。\n\n解析：题干用 data 改写 evidence，空格需要保留修饰语 archaeological，所以答案是 archaeological；farming 修饰原文中的 practices，说明证据所涉及的内容，不是数据类型。\n\n（2）题目 23：Although it is uncertain, the tomato is thought to have first grown in the ________.\n题目翻译：虽然尚不确定，人们认为番茄最早生长在_____。\n答案：andes\n定位：正文 Paragraph B，第3句\n原文：The modern tomato seems to have its origins in the Andes in South America and may have been domesticated in Veracruz, Mexico.\n译文：现代番茄似乎起源于南美洲的安第斯山脉，并可能是在墨西哥的韦拉克鲁斯被驯化的。\n\n解析：origins 对应 first grown，其地点是 the Andes；Veracruz, Mexico 修饰的是可能的驯化地，不是起源地。\n\n（3）题目 24：In regard to genetic similarities, the ________ tomato is the nearest to the earliest type of tomato.\n题目翻译：从基因相似性来看，_____ 番茄与最早的番茄类型最接近。\n答案：currant\n定位：正文 Paragraph C，第2句\n原文：The closest relative is the currant tomato, which, based on genetic comparisons, split from today’s tomato some 1.4 million years ago.\n译文：最近的亲缘种是醋栗番茄；基因比较显示，它约在 140 万年前与今日番茄分化。\n\n解析：nearest 对应 closest relative，genetic similarities 对应 based on genetic comparisons；原文用词是 currant。Mother Tomato 从未被发现，不能作为已知的最近亲缘种。\n\n（4）题目 25：A genetic ________, which is evident in pomodoro, produced larger tomatoes.\n题目翻译：一个在 pomodoro 中可见的遗传_____ 产生了更大的番茄。\n答案：mutation\n定位：正文 Paragraph D，第4句\n原文：The first written record of tomatoes—from Spain in the 1500s—confirms that this mutation, which enlarges tomatoes by producing compartments known as locules, existed back in the same yellow tomatoes that gave Italians the word pomodoro, or golden apple.\n译文：16 世纪西班牙的番茄文字记录证实，这种突变通过产生称为 locules 的室来放大番茄，而该突变已存在于使意大利人造出 pomodoro 一词的黄色番茄中。\n\n解析：题干的 produced larger tomatoes 改写 enlarges tomatoes，在 pomodoro 黄番茄中已存在的是 this mutation，因此填 mutation。\n\n（5）题目 26：________ are a problem for heirloom tomatoes because they frequently lead to damage and deterioration.\n题目翻译：_____是传家宝番茄的一个问题，因为它们常导致损坏和腐烂。\n答案：infections\n定位：正文 Paragraph E，第1至2句\n原文：The selection of these traits has, however, affected the heirlooms’ hardiness. They often suffer from infections that cause the fruit to crack, split, and otherwise rot quickly.\n译文：然而，对这些特征的选择影响了传家宝番茄的强健性。它们常受感染，导致果实开裂、裂口或迅速腐烂。\n\n解析：damage and deterioration 概括 crack, split and rot quickly，而导致这些后果的原文主语是复数 infections，所以填 infections。genes 影响抗病能力，但题干问的是直接导致开裂和腐烂的问题，仍是 infections。"
+        "items": [
+          {
+            "questionId": "q9",
+            "questionNumber": 22,
+            "text": "第22题\n答案：archaeological\n对应内容：archaeological\n定位：正文 Paragraph B，第2句\n原文：But whereas scientists have uncovered a wealth of archaeological evidence on early farming practices in the New World, the record is blank when it comes to the tomato.\n译文：虽然科学家已经发现了大量关于新大陆早期农耕实践的考古证据，但番茄方面的记录却是空白的。\n解析：题干用 data 改写 evidence，空格需要保留修饰语 archaeological，所以答案是 archaeological；farming 修饰原文中的 practices，说明证据所涉及的内容，不是数据类型。"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 23,
+            "text": "第23题\n答案：andes\n对应内容：Andes\n定位：正文 Paragraph B，第3句\n原文：The modern tomato seems to have its origins in the Andes in South America and may have been domesticated in Veracruz, Mexico.\n译文：现代番茄似乎起源于南美洲的安第斯山脉，并可能是在墨西哥的韦拉克鲁斯被驯化的。\n解析：origins 对应 first grown，其地点是 the Andes；Veracruz, Mexico 修饰的是可能的驯化地，不是起源地。"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 24,
+            "text": "第24题\n答案：currant\n对应内容：currant\n定位：正文 Paragraph C，第2句\n原文：The closest relative is the currant tomato, which, based on genetic comparisons, split from today’s tomato some 1.4 million years ago.\n译文：最近的亲缘种是醋栗番茄；基因比较显示，它约在 140 万年前与今日番茄分化。\n解析：nearest 对应 closest relative，genetic similarities 对应 based on genetic comparisons；原文用词是 currant。Mother Tomato 从未被发现，不能作为已知的最近亲缘种。"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 25,
+            "text": "第25题\n答案：mutation\n对应内容：mutation\n定位：正文 Paragraph D，第4句\n原文：The first written record of tomatoes—from Spain in the 1500s—confirms that this mutation, which enlarges tomatoes by producing compartments known as locules, existed back in the same yellow tomatoes that gave Italians the word pomodoro, or golden apple.\n译文：16 世纪西班牙的番茄文字记录证实，这种突变通过产生称为 locules 的室来放大番茄，而该突变已存在于使意大利人造出 pomodoro 一词的黄色番茄中。\n解析：题干的 produced larger tomatoes 改写 enlarges tomatoes，在 pomodoro 黄番茄中已存在的是 this mutation，因此填 mutation。"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 26,
+            "text": "第26题\n答案：infections\n对应内容：infections\n定位：正文 Paragraph E，第1至2句\n原文：The selection of these traits has, however, affected the heirlooms’ hardiness. They often suffer from infections that cause the fruit to crack, split, and otherwise rot quickly.\n译文：然而，对这些特征的选择影响了传家宝番茄的强健性。它们常受感染，导致果实开裂、裂口或迅速腐烂。\n解析：damage and deterioration 概括 crack, split and rot quickly，而导致这些后果的原文主语是复数 infections，所以填 infections。genes 影响抗病能力，但题干问的是直接导致开裂和腐烂的问题，仍是 infections。"
+          }
+        ],
+        "text": "第22题\n答案：archaeological\n对应内容：archaeological\n定位：正文 Paragraph B，第2句\n原文：But whereas scientists have uncovered a wealth of archaeological evidence on early farming practices in the New World, the record is blank when it comes to the tomato.\n译文：虽然科学家已经发现了大量关于新大陆早期农耕实践的考古证据，但番茄方面的记录却是空白的。\n解析：题干用 data 改写 evidence，空格需要保留修饰语 archaeological，所以答案是 archaeological；farming 修饰原文中的 practices，说明证据所涉及的内容，不是数据类型。\n\n第23题\n答案：andes\n对应内容：Andes\n定位：正文 Paragraph B，第3句\n原文：The modern tomato seems to have its origins in the Andes in South America and may have been domesticated in Veracruz, Mexico.\n译文：现代番茄似乎起源于南美洲的安第斯山脉，并可能是在墨西哥的韦拉克鲁斯被驯化的。\n解析：origins 对应 first grown，其地点是 the Andes；Veracruz, Mexico 修饰的是可能的驯化地，不是起源地。\n\n第24题\n答案：currant\n对应内容：currant\n定位：正文 Paragraph C，第2句\n原文：The closest relative is the currant tomato, which, based on genetic comparisons, split from today’s tomato some 1.4 million years ago.\n译文：最近的亲缘种是醋栗番茄；基因比较显示，它约在 140 万年前与今日番茄分化。\n解析：nearest 对应 closest relative，genetic similarities 对应 based on genetic comparisons；原文用词是 currant。Mother Tomato 从未被发现，不能作为已知的最近亲缘种。\n\n第25题\n答案：mutation\n对应内容：mutation\n定位：正文 Paragraph D，第4句\n原文：The first written record of tomatoes—from Spain in the 1500s—confirms that this mutation, which enlarges tomatoes by producing compartments known as locules, existed back in the same yellow tomatoes that gave Italians the word pomodoro, or golden apple.\n译文：16 世纪西班牙的番茄文字记录证实，这种突变通过产生称为 locules 的室来放大番茄，而该突变已存在于使意大利人造出 pomodoro 一词的黄色番茄中。\n解析：题干的 produced larger tomatoes 改写 enlarges tomatoes，在 pomodoro 黄番茄中已存在的是 this mutation，因此填 mutation。\n\n第26题\n答案：infections\n对应内容：infections\n定位：正文 Paragraph E，第1至2句\n原文：The selection of these traits has, however, affected the heirlooms’ hardiness. They often suffer from infections that cause the fruit to crack, split, and otherwise rot quickly.\n译文：然而，对这些特征的选择影响了传家宝番茄的强健性。它们常受感染，导致果实开裂、裂口或迅速腐烂。\n解析：damage and deterioration 概括 crack, split and rot quickly，而导致这些后果的原文主语是复数 infections，所以填 infections。genes 影响抗病能力，但题干问的是直接导致开裂和腐烂的问题，仍是 infections。"
       }
     ]
   }

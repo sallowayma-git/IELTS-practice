@@ -9,12 +9,12 @@
   "meta": {
     "title": "A unique golden textile 蜘蛛丝",
     "category": "P2",
-    "frequency": "medium",
+    "frequency": "low",
     "pdfFilename": "34. P2 - A unique golden textile 蜘蛛丝【次】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/34. P2 - A unique golden textile 蜘蛛丝【次】/",
     "legacyFilename": "34. P2 - A unique golden textile 蜘蛛丝【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/34. P2 - A unique golden textile 蜘蛛丝【次】/34. P2 - A unique golden textile 蜘蛛丝【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/34. P2 - A unique golden textile 蜘蛛丝【次】/34. P2 - A unique golden textile 蜘蛛丝【次】.pdf",
-    "ieltsHtml": "IELTS/P2/A unique golden textile.html"
+    "ieltsHtml": "IELTS/P2/A unique golden textile.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-002.golden-textile",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-002.golden-textile.v2.wave1",
+        "contentVersion": "1.0.0-b004.wave1.review-v0310.t76r1.instructions-20261007-r1.5805a27ba8db07a2f903c3f69d9eb5cec71436d504b5a3f568285fc0eb41b8ed.official-instructions-20261007-r2.d1c54cb0d747cffa3e88607b70bba10d7e6b57da23a37c5887d96032569b9ece.catalog-20261201-r1",
+        "partId": "part.b004.p2-002",
+        "sourcePackageSha256": "99447bfd0acd8ed180219e018f7678650b52b4956e2ce333accd268c4eab99ef"
+      },
+      "semanticSha256": "57ffc39adbf9d5d9d0883319c04a00e722ed114b54e9adfa879b2c9b4e98c344"
+    }
   },
   "audit": {
     "matchStatus": "matched",

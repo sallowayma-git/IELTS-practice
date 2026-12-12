@@ -690,30 +690,43 @@ function emptySheet() {
 // Subscribe before the first read so a job finishing during startup is visible.
 // Coalesce bursts of catch-up jobs and never replace a sheet under the reader.
 const pendingUpdates = ref(0)
-let unlisten
+let weeklyPending = false
+let listeners = []
 let disposed = false
+function stopListening() {
+  listeners.forEach(stop => stop?.())
+  listeners = []
+}
 onMounted(async () => {
   if (isTauriRuntime()) {
-    unlisten = await listen('daily-journal-updated', () => {
-      pendingUpdates.value++
-    }).catch(() => null)
+    listeners = await Promise.all(['daily-journal-updated', 'weekly-journal-updated'].map(name =>
+      listen(name, () => {
+        if (name === 'weekly-journal-updated') weeklyPending = true
+        pendingUpdates.value++
+      }).catch(() => null)
+    ))
   }
-  if (disposed) return unlisten?.()
+  if (disposed) return stopListening()
   await load()
 })
 onUnmounted(() => {
   disposed = true
-  unlisten?.()
+  stopListening()
 })
 
 watchEffect((onCleanup) => {
   if (loading.value || tidying.value || sheetOpen.value || !pendingUpdates.value) return
   let cancelled = false
   const timer = setTimeout(async () => {
-    const byId = new Map(memories.value.map(memory => [memory.id, memory]))
     try {
+      const byId = weeklyPending ? await readMemories() : new Map(memories.value.map(memory => [memory.id, memory]))
       const { sources, samples } = await readEntries(byId, practice.value)
+      const refreshed = weeklyPending ? await readWeeks() : null
       if (cancelled) return
+      if (refreshed) {
+        weekReports.value = refreshed
+        weeklyPending = false
+      }
       entrySources.value = sources
       moodSamples = samples
     } catch {

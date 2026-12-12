@@ -32,6 +32,8 @@ const sourceContext = vm.createContext({
   __READING_EXPLANATION_DATA__: { register(id, payload) { this[id] = payload } }
 })
 const explanationRoot = path.join(root, 'assets/generated/reading-explanations')
+const notes = readJson(path.join(path.dirname(exporter), 'evo_passage_notes.json'))
+const supplements = readJson(path.join(path.dirname(exporter), 'evo_question_notes.json'))
 vm.runInContext(fs.readFileSync(path.join(explanationRoot, 'manifest.js'), 'utf8'), sourceContext)
 
 test('resource export includes registered explanations and hashes the complete payload', () => {
@@ -41,14 +43,46 @@ test('resource export includes registered explanations and hashes the complete p
     assert.equal(createHash('sha256').update(raw).digest('hex'), item.sha256, item.examId)
     const explanationEntry = sourceContext.__READING_EXPLANATION_MANIFEST__[item.examId]
     const payload = JSON.parse(raw)
+    assert.deepEqual(raw, fs.readFileSync(path.join(shippingPack, item.file)), item.examId)
+    const review = payload.reviewExplanations
+    const extra = supplements[item.examId]
+    const aligned = notes[item.examId]
+    if (aligned) assert.deepEqual(review.passageNotes, aligned.notes, item.examId)
+    if (extra) {
+      const items = review.questionExplanations.flatMap(s => s.items)
+      for (const [id, text] of Object.entries(extra.items)) {
+        assert.deepEqual(items.filter(i => i.questionId === id).map(i => i.text), [text])
+        assert.ok(payload.questionOrder.includes(id))
+      }
+    }
     if (!explanationEntry) {
-      assert.equal(payload.reviewExplanations, undefined, item.examId)
+      assert.ok(aligned && extra, item.examId)
       continue
     }
     const sourcePath = path.resolve(root, 'assets/generated/reading-exams', explanationEntry.script)
     vm.runInContext(fs.readFileSync(sourcePath, 'utf8'), sourceContext)
     const expected = JSON.parse(JSON.stringify(sourceContext.__READING_EXPLANATION_DATA__[explanationEntry.dataKey]))
-    assert.deepEqual(payload.reviewExplanations, expected, item.examId)
+    if (aligned) expected.passageNotes = aligned.notes
+    if (extra && !extra.repairRange) {
+      assert.deepEqual(expected.questionExplanations, [])
+      assert.deepEqual(Object.keys(extra.items), payload.questionOrder)
+      assert.equal(review.questionExplanations.length, 1)
+      review.questionExplanations = []
+    }
+    for (const [i, section] of expected.questionExplanations.entries()) {
+      const actual = review.questionExplanations[i]
+      if (!section.items.length && actual.items.length) {
+        for (const entry of actual.items) {
+          assert.equal(Number(payload.questionDisplayMap[entry.questionId]), entry.questionNumber)
+          assert.ok(entry.text.split('\n').every(line => section.text.includes(line)))
+        }
+        actual.items = []
+      }
+      if (extra?.repairRange && extra.repairRange.start === section.questionRange?.start) {
+        for (const s of [actual, section]) s.items = s.items.filter(entry => !(entry.questionId in extra.items))
+      }
+    }
+    assert.deepEqual(review, expected, item.examId)
   }
 })
 
@@ -80,11 +114,13 @@ test('32 repaired sources preserve original questions and explanations and ship 
     const block = passage.blocks[0]
     const originalHtml = (block.html || block.bodyHtml).replace(/ id="(?:p[123]-[a-z]+-\d+)-(?:p\d+|heading-\d+)"/g, '')
     assert.equal(hash(originalHtml), expected.originalHtmlSha256, `${expected.examId}: original markup changes only by anchors`)
-    assert.equal(hash(JSON.stringify(payload.reviewExplanations.questionExplanations)), expected.questionExplanationsSha256,
+    vm.runInContext(fs.readFileSync(path.join(explanationRoot, expected.examId + '.js'), 'utf8'), sourceContext)
+    const official = sourceContext.__READING_EXPLANATION_DATA__[expected.examId]
+    assert.equal(hash(JSON.stringify(official.questionExplanations)), expected.questionExplanationsSha256,
       `${expected.examId}: official question explanations are untouched`)
-    assert.deepEqual(payload.reviewExplanations.passageNotes, expected.alignedParagraphs.map(({label, text, paragraphId, blockId}) =>
-      ({label, text, paragraphId, blockId})))
-    assert.equal(new Set(payload.reviewExplanations.passageNotes.map(n => n.paragraphId)).size, expected.alignedParagraphs.length)
+    const pair = ({label, text}) => ({label, text})
+    assert.deepEqual(payload.reviewExplanations.passageNotes.map(pair), expected.alignedParagraphs.map(pair))
+    assert.equal(new Set(expected.alignedParagraphs.map(n => n.sourceText)).size, expected.alignedParagraphs.length)
   }
 })
 

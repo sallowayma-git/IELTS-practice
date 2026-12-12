@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/45. P2 - Playing soccer 街头足球【高】/",
     "legacyFilename": "45. P2 - Playing soccer 街头足球【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -87,7 +87,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/45. P2 - Playing soccer 街头足球【高】/45. P2 - Playing soccer 街头足球【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/45. P2 - Playing soccer 街头足球【高】/45. P2 - Playing soccer 街头足球【高】.pdf",
-    "ieltsHtml": "IELTS/P2/Playing soccer.html"
+    "ieltsHtml": "IELTS/P2/Playing soccer.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-006.playing-soccer",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-006.playing-soccer.v2.wave3",
+        "contentVersion": "1.0.0-b004.wave3.v0215.v0216.review-v0310.t76r1.instructions-20261007-r1.99ade3752d85b38affbb874225ed2f45061351b5427e10316f29e955583eeb89.official-instructions-20261007-r2.75311ab079a3e991d3a6e2dd9849d79e229cb94402a6dcc52ec636aac0fd8562",
+        "partId": "part.b004.p2-006",
+        "sourcePackageSha256": "69e5de762e3f262e91a37a709170ab3bf0f14b93d420eea974220ece99aefad3"
+      },
+      "semanticSha256": "5116aa24fd5c874eec32fcb07cba7415a30b748efe9466d3a4dc4488f0d627c9"
+    }
   },
   "audit": {
     "matchStatus": "matched",

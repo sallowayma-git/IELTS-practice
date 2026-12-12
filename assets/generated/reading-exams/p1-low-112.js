@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/26. P1 - The Tuatara of New Zealand 新西兰蜥蜴/",
     "legacyFilename": "26. P1 - The Tuatara of New Zealand 新西兰蜥蜴.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/26. P1 - The Tuatara of New Zealand 新西兰蜥蜴/26. P1 - The Tuatara of New Zealand 新西兰蜥蜴.html",
     "pdf": "ReadingPractice/PDF/26. P1 - The Tuatara of New Zealand 新西兰蜥蜴.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b008.p1-065.tuatara-new-zealand",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p1-065.tuatara-new-zealand.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.review-v039.t76r1.instructions-20261007-r1.a5d8c06b7df17d40e23d06e177d3dc0289c1135a9982db7dd63dd921337673cb.official-instructions-20261007-r2.b670af02ad02b6e5b2b1727a2abf1e622ab1749af8b1e9e54e4a13a53b9e4722",
+        "partId": "part.b008.p1-065",
+        "sourcePackageSha256": "ab60fa815fcc48b4bcb713e717c2260a8b416576b365a15017e8ac640d200caa"
+      },
+      "semanticSha256": "8cf16289e798cfe4dfb9c492e608fcaaefe1b3eee69437ea853a2ac19e8d54c0"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

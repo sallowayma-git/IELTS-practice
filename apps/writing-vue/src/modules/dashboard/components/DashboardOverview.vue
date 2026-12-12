@@ -16,8 +16,20 @@
       </article>
     </div>
 
+    <details class="layout">
+      <summary>调整总览</summary>
+      <div v-for="(tile,i) in layout" :key="tile.id" class="layout-line">
+        <label><input type="checkbox" :checked="!tile.hidden" :disabled="saving || (!tile.hidden && visible.length === 1)" @change="update(tile,'hidden')" /> {{ labels[tile.id] }}</label>
+        <label><input type="checkbox" :checked="tile.wide" :disabled="saving" @change="update(tile,'wide')" /> 整行</label>
+        <button class="btn btn-ghost btn-sm" :disabled="saving || !i" @click="move(i,-1)">上移</button>
+        <button class="btn btn-ghost btn-sm" :disabled="saving || i === layout.length-1" @click="move(i,1)">下移</button>
+      </div>
+      <p v-if="layoutError" role="alert">布局保存失败，请重试。</p>
+    </details>
     <div class="dash-row">
-      <section class="card dash-trend" aria-labelledby="dash-trend-title" data-dashboard-trend :data-trend-activity="activeSeries?.key">
+      <div v-for="tile in visible" :key="tile.id" class="widget" :class="{wide: tile.wide}">
+      <TodayStudy v-if="tile.id === 'tasks'" />
+      <section v-else-if="tile.id === 'trend'" class="card dash-trend" aria-labelledby="dash-trend-title" data-dashboard-trend :data-trend-activity="activeSeries?.key">
         <div class="panel-header">
           <h3 id="dash-trend-title">成绩走势</h3>
           <div v-if="series.length > 1" class="segmented segmented--dark toggle-group" role="group" aria-label="走势类型">
@@ -52,7 +64,7 @@
         <p v-else class="dash-empty">读取中…</p>
       </section>
 
-      <ReadingOverviewPanel
+      <ReadingOverviewPanel v-else-if="tile.id === 'start'"
         :reading-category-entries="readingCategoryEntries"
         :writing-entries="WRITING_ENTRIES"
         :error="error"
@@ -63,9 +75,7 @@
         @start-random-practice="(...args) => $emit('start-random-practice', ...args)"
         @retry-load="(...args) => $emit('retry-load', ...args)"
       />
-    </div>
-
-    <section class="card dash-recent" aria-labelledby="dash-recent-title" data-dashboard-recent>
+    <section v-else class="card dash-recent" aria-labelledby="dash-recent-title" data-dashboard-recent>
       <div class="panel-header">
         <h3 id="dash-recent-title">最近练习</h3>
         <RouterLink class="btn btn-ghost btn-sm" to="/history" data-dashboard-link="history">查看全部 <DoodleIcon name="right" /></RouterLink>
@@ -99,11 +109,15 @@
       />
       <p v-else class="dash-empty">读取中…</p>
     </section>
+      </div>
+    </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import TodayStudy from './TodayStudy.vue'
+import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -128,6 +142,46 @@ const emit = defineEmits([
   'mood'
 ])
 
+const labels = { tasks:'今日学习', trend:'成绩走势', start:'开始练习', recent:'最近练习' }
+const preferences = useTauriPreferences()
+const layout = ref(Object.keys(labels).map(id => ({id, wide:false, hidden:false})))
+const visible = computed(() => layout.value.filter(tile => !tile.hidden))
+const saving = ref(false)
+const layoutError = ref(false)
+watch(preferences.ready, ready => {
+  if (!ready) return
+  const saved = preferences.get('overview-widgets')
+  if (!Array.isArray(saved)) return
+  const order = new Map(layout.value.map(tile => [tile.id,tile]))
+  const next = []
+  for (const entry of saved) {
+    if (!order.delete(entry?.id)) continue
+    next.push({id:entry.id,wide:entry.wide === true,hidden:entry.hidden === true})
+  }
+  next.push(...order.values())
+  if (next.some(tile => !tile.hidden)) layout.value = next
+}, {immediate:true})
+async function persist(next) {
+  saving.value = true
+  layoutError.value = false
+  try {
+    await preferences.setDurable('overview-widgets', next)
+    layout.value = next
+  } catch {
+    layoutError.value = true
+    layout.value = [...layout.value]
+  } finally {
+    saving.value = false
+  }
+}
+function update(tile,field) {
+  void persist(layout.value.map(item => item === tile ? {...item,[field]:!item[field]} : {...item}))
+}
+function move(i,delta) {
+  const next = layout.value.map(item => ({...item}))
+  next.splice(i+delta,0,...next.splice(i,1))
+  void persist(next)
+}
 const router = useRouter()
 const { dashboard, loaded, error: dataError, load } = useDashboard()
 const ready = computed(() => loaded.value && !dataError.value)
@@ -302,9 +356,15 @@ function randomWriting(type) {
   transform: rotate(12deg);
 }
 
+.layout { justify-self:end; font-size:13px; }
+.layout summary { cursor:pointer; text-align:right; }
+.layout-line { display:flex; gap:12px; align-items:center; padding-block:3px; }
+.layout-line label:first-child { flex:1; min-width:100px; }
+.widget { min-width:0; display:grid; grid-template-columns:minmax(0,1fr); }
+.widget.wide,.widget:only-child { grid-column:1/-1; }
 .dash-row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2,minmax(0,1fr));
   gap: var(--anth-space-5);
   align-items: stretch;
 }

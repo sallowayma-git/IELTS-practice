@@ -32,9 +32,10 @@ export function normalizeHighlightSnapshot(value, options = {}) {
       const annotationId = entry.id ?? entry.annotationId
       return {
         id: annotationId ? String(annotationId) : null,
-        scope: scope === 'passage' || scope === 'questions' ? scope : 'unknown',
+        scope: /^(passage|questions|listening-[1-4])$/.test(scope) ? scope : 'unknown',
         text,
         kind: entry.kind === 'note' ? 'note' : 'highlight',
+        ...(entry.kind !== 'note' && entry.secondary === true ? { secondary: true } : {}),
         questionId: normalizeQuestionId(entry.questionId) || null,
         startOffset: Number.isFinite(startOffset) ? startOffset : null,
         endOffset: Number.isFinite(endOffset) ? endOffset : null,

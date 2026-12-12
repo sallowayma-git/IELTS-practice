@@ -12,164 +12,125 @@
     "category": "P3",
     "sourceDoc": "212. P3 - Children's literature studies today 儿童文学.pdf",
     "noteType": "总结",
-    "matchedTitle": "Children's literature studies today 儿童文学"
-  },
-  "passageNotes": [
-    {
-      "label": "Paragraph 1",
-      "text": "谁在研究儿童文学、他们研究的又是什么，这两个问题本身就很复杂。作者开篇指出，这个领域之所以显得混乱，是因为有许多相互交织、彼此干扰的因素。"
-    },
-    {
-      "label": "Paragraph 2",
-      "text": "与成人文学不同，儿童文学通常并不是由其目标读者（儿童）创作，而是由成人写给儿童。因此，成人对“儿童是什么样的人”以及“儿童应当成为什么样的人”的看法，天然会嵌入作品内容。"
-    },
-    {
-      "label": "Paragraph 3",
-      "text": "不少研究者（以及部分儿童书作者）关注点并不在文学价值本身，而在作品能传递哪些“教育性教训”，例如塑造“更好的孩子”或服务某种课程目标。作者强调，即便离开课堂，很多儿童读物仍然带有明显的训诫性。"
-    },
-    {
-      "label": "Paragraph 4",
-      "text": "儿童文学常被纳入高度商业化的营销体系。读者接触作品时接收到的信息，往往更偏向消费导向而非文学导向。作者引用研究者提出的问题：当一本儿童书同时绑定电影、游戏、玩具等商业链条时，孩子的阅读体验是否发生了变化。"
-    },
-    {
-      "label": "Paragraph 5",
-      "text": "新媒体文本正不断与纸质阅读争夺儿童注意力，也让“什么算文学”变得更难界定。作者提出一系列边界问题：文学是否仅限文字文本？文学性电脑游戏是否可被归入文学？并指出儿童实际上往往把纸质阅读放在更广阔的媒介连续体中理解。"
-    },
-    {
-      "label": "Paragraph 6",
-      "text": "在高等教育中，儿童文学的正式研究通常分散在英语、教育学、图书馆学等至少三个学科框架里，这种学科分割进一步造成研究焦点的碎片化。"
-    },
-    {
-      "label": "Paragraph 7",
-      "text": "面对多重利益冲突，作者提出一条路径：直接向儿童读者请教。研究者 David Lewis 指出，儿童对阅读的看法通常不同于成人（无论教师还是家长）；儿童“有时看得更多，而且经常看得不同”。把儿童视角纳入研究，能改进我们对阅读本质的理解。"
-    },
-    {
-      "label": "Paragraph 8",
-      "text": "Lewis 进一步认为，理解儿童如何阅读确实有助于改进教学，但价值并不限于教学技术层面。研究并解释儿童对文学的反应，常常还能帮助我们理解图画书为何会对儿童产生吸引力。"
-    },
-    {
-      "label": "Paragraph 9",
-      "text": "青年读者对“自己如何阅读”的描述，能帮助研究者更细致地刻画阅读过程，并降低“以己度人”的风险。作者举例说，不同读者在阅读时可能偏好不同通道：有人依靠脑内画面，有人“听见”词语节奏，有人更受情感线牵引。与不同年龄的熟练读者交流，能显著提升我们对阅读经验的理解。"
-    },
-    {
-      "label": "Paragraph 10",
-      "text": "在评估儿童文学与数字游戏关系时，作者反对“书天然高于游戏”的成人偏见，主张更谦逊地询问游戏为何吸引玩家。成年人读书更顺并不代表书一定更好，往往只是游戏处理技能不足。书与游戏都应当被逐项、具体地评价。"
+    "matchedTitle": "Children's literature studies today 儿童文学",
+    "passageReleaseSource": {
+      "packageId": "package.b006.p3-009.childrens-literature.v2.wave5",
+      "contentVersion": "1.0.0-b006.wave5.instructions-20261007-r1.0c2e49bd9fc761aa5550c2284c9d76f2ee2ee56d53c694b3fe170b057f621550.official-instructions-20261007-r2.8de8d32a6566017671de593eef3d7bb20f305008c6894e6b824009ffa362b2fd",
+      "partId": "part.b006.p3-009",
+      "sourcePackageSha256": "bc1f68d7821c7f50ff2984de432b0563359a8a29bc29a6196c987903577541f2"
     }
-  ],
+  },
+  "passageNotes": [],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 单项选择（Questions 27–29）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 27,
-          "text": "题目：Which of the following best summarises the writer's argument in the second paragraph?\n题目翻译：以下哪一项最能概括作者在第二段中的论点？\n答案：A\n解析：第2段明确指出“Adults write for children”，并强调成人对儿童的认知会“woven into the literature”。核心意思是儿童在作品中常以成人视角被呈现，对应 A。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 28,
-          "text": "题目：In the third paragraph, what does the writer say is the main interest of some people who study children's literature?\n题目翻译：在第三段中，作者说某些研究儿童文学的人主要关注什么？\n答案：C\n解析：第3段说这类研究者“less interested in literary values than in the kinds of lessons it can teach”，即更重视作品的教化/教学功能，而非文学性本身，对应 C。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 29,
-          "text": "题目：The main point of the writer's argument in the fifth paragraph is to\n题目翻译：作者在第五段的主要论点是要……\n答案：B\n解析：第5段连续提出“文学是否只限文字”“电脑游戏能否算文学”等问题，重点在讨论新媒介冲击下儿童文学边界如何变化与重划，对应 B。",
-          "questionId": "q3"
-        }
-      ],
+      "sectionTitle": "Questions 27–29",
       "questionRange": {
         "start": 27,
         "end": 29
       },
-      "text": "题目 27：第二段核心是成人视角塑造儿童文学，答案 A。\n题目 28：第三段强调教化功能优先于文学价值，答案 C。\n题目 29：第五段讨论媒介变化对文学边界的影响，答案 B。"
-    },
-    {
-      "sectionTitle": "2. 观点判断（Questions 30–34）",
-      "mode": "group",
       "items": [
         {
-          "questionNumber": 30,
-          "text": "题目：Children tend to make a clear distinction between print literature and electronic media.\n题目翻译：儿童倾向于清楚地区分纸质文学与电子媒介。\n答案：NO\n解析：第5段恰恰说儿童“undoubtedly perceive their print literature as part of a broader continuum”，说明他们通常把纸媒与其他媒介放在连续体中理解，而不是清晰割裂。",
-          "questionId": "q4"
+          "questionId": "q1",
+          "questionNumber": 27,
+          "text": "第27题\n答案：a\n对应内容：Children are portrayed as adults see them.\n定位：正文第2段，第2句\n原文：Adults write for children, and thus adult perceptions of what children are and of what they could and should become are woven into the literature.\n译文：成人为儿童写作，因此成人对儿童是什么样、以及儿童可能和应该成为什么样的人的看法，会被编织进儿童文学。\n解析：作者强调儿童形象和成长期待由成人视角写入作品，因此 A“儿童被描绘成成人所看到的样子”最准确。"
         },
         {
-          "questionNumber": 31,
-          "text": "题目：The study of children's literature at higher education institutions is restricted to one subject area.\n题目翻译：高等教育机构中的儿童文学研究仅限于单一学科。\n答案：NO\n解析：第6段明确写“at least three disciplinary frameworks (English, education, and librarianship)”，显然不是单一学科，题干与原文相反。",
-          "questionId": "q5"
+          "questionId": "q2",
+          "questionNumber": 28,
+          "text": "第28题\n答案：c\n对应内容：the instructive nature of children’s books\n定位：正文第3段，第1句\n原文：are less interested in literary values than in the kinds of lessons it can teach\n译文：他们对文学价值的兴趣较小，反而更关心作品能教给儿童什么。\n解析：less interested in literary values 与 lessons it can teach 构成鲜明对比，说明重点是书的教化或说教功能，选 C。"
         },
         {
-          "questionNumber": 32,
-          "text": "题目：Exploring children's perceptions of reading will assist parents to choose suitable books for children.\n题目翻译：研究儿童的阅读感知将帮助家长为孩子选择合适书籍。\n答案：NOT GIVEN\n解析：第7-8段谈到探索儿童感知可提升对阅读本质和图画书吸引机制的理解，也提到教学改进，但并未直接陈述“帮助家长选书”这一结论。",
-          "questionId": "q6"
-        },
-        {
-          "questionNumber": 33,
-          "text": "题目：Adults may appreciate the appeal of illustrated stories better, if they have more information on how children read.\n题目翻译：如果成人更了解儿童如何阅读，他们可能更能理解图画故事的吸引力。\n答案：YES\n解析：第8段说“when children's responses ... are accessed and interpreted, they frequently lead to an understanding of how picture books appeal to children”，与题干一致。",
-          "questionId": "q7"
-        },
-        {
-          "questionNumber": 34,
-          "text": "题目：Children should be asked what features they would like digital games to include.\n题目翻译：应该询问儿童希望数字游戏包含哪些功能特征。\n答案：NOT GIVEN\n解析：第10段主张询问“why the game appeals to the player”，即关注吸引力来源；并未提出要让儿童列出游戏应包含的具体功能。",
-          "questionId": "q8"
+          "questionId": "q3",
+          "questionNumber": 29,
+          "text": "第29题\n答案：b\n对应内容：explore the impact of computers on the boundaries of children’s literature.\n定位：正文第5段，第1至4句\n原文：texts in an ever-increasing range of new media compete with print media for the attention of the child reader, and create definitional issues for scholars. Does the term ‘literature’ exclusively imply a verbal text? If not, where are the limits?\n译文：越来越多的新媒体文本与印刷文本争夺儿童读者，并给研究者带来定义问题：文学是否只意味着文字文本？边界在哪里？\n解析：作者连续追问文学与电脑游戏的定义边界，因此本段是在探讨电脑媒介如何冲击儿童文学的边界，选 B。"
         }
       ],
+      "text": "第27题\n答案：a\n对应内容：Children are portrayed as adults see them.\n定位：正文第2段，第2句\n原文：Adults write for children, and thus adult perceptions of what children are and of what they could and should become are woven into the literature.\n译文：成人为儿童写作，因此成人对儿童是什么样、以及儿童可能和应该成为什么样的人的看法，会被编织进儿童文学。\n解析：作者强调儿童形象和成长期待由成人视角写入作品，因此 A“儿童被描绘成成人所看到的样子”最准确。\n\n第28题\n答案：c\n对应内容：the instructive nature of children’s books\n定位：正文第3段，第1句\n原文：are less interested in literary values than in the kinds of lessons it can teach\n译文：他们对文学价值的兴趣较小，反而更关心作品能教给儿童什么。\n解析：less interested in literary values 与 lessons it can teach 构成鲜明对比，说明重点是书的教化或说教功能，选 C。\n\n第29题\n答案：b\n对应内容：explore the impact of computers on the boundaries of children’s literature.\n定位：正文第5段，第1至4句\n原文：texts in an ever-increasing range of new media compete with print media for the attention of the child reader, and create definitional issues for scholars. Does the term ‘literature’ exclusively imply a verbal text? If not, where are the limits?\n译文：越来越多的新媒体文本与印刷文本争夺儿童读者，并给研究者带来定义问题：文学是否只意味着文字文本？边界在哪里？\n解析：作者连续追问文学与电脑游戏的定义边界，因此本段是在探讨电脑媒介如何冲击儿童文学的边界，选 B。"
+    },
+    {
+      "sectionTitle": "Questions 30–34",
       "questionRange": {
         "start": 30,
         "end": 34
       },
-      "text": "题目 30-34 对应答案依次为 NO, NO, NOT GIVEN, YES, NOT GIVEN。依据分别来自第5、6、7-8、8、10段。"
-    },
-    {
-      "sectionTitle": "3. 句子配对（Questions 35–39）",
-      "mode": "group",
       "items": [
         {
-          "questionNumber": 35,
-          "text": "题目：Young people's accounts of how they read lead to\n题目翻译：年轻人关于自身阅读方式的描述会导向……\n答案：F\n解析：第9段指出这类描述“enable a more sophisticated description of many of the complex processes involved in reading”，即带来对阅读复杂机制更深入的认识，对应 F（a deeper knowledge of the intricacies of reading）。",
-          "questionId": "q9"
+          "questionId": "q4",
+          "questionNumber": 30,
+          "text": "第30题\n答案：no\n对应内容：NO\n定位：正文第5段，中部\n原文：children themselves undoubtedly perceive their print literature as part of a broader continuum\n译文：儿童自己无疑把印刷文学视为一个更广阔连续体的一部分。\n解析：broader continuum 强调连续而非清晰割裂，和题干的 clear distinction 相反，所以选 NO。"
         },
         {
-          "questionNumber": 36,
-          "text": "题目：The risk of solipsism is reduced by\n题目翻译：降低“唯我式阅读观”风险的方法是……\n答案：C\n解析：第9段直接说明“Asking other readers how they read ... reduces that risk”，即通过了解他人的阅读方式来避免“我怎么读，大家就怎么读”的偏差，对应 C。",
-          "questionId": "q10"
+          "questionId": "q5",
+          "questionNumber": 31,
+          "text": "第31题\n答案：no\n对应内容：NO\n定位：正文第6段，末句\n原文：at least three disciplinary frameworks (English, education, and librarianship) fragment the focus of scholarly study of children’s literature\n译文：至少三个学科框架——英语、教育学和图书馆学——使儿童文学研究焦点分散。\n解析：题干说仅一个学科，原文明确列出至少三个学科，信息相反，选 NO。"
         },
         {
-          "questionNumber": 37,
-          "text": "题目：Strong visualisers judge books on the basis that they are\n题目翻译：强视觉化读者评判书籍的依据是作品是否……\n答案：H\n解析：第9段举例“strong visualizer ... judge books by their capacity to evoke a vivid visual response”，对应 H（creating a variety of images in their minds）。",
-          "questionId": "q11"
+          "questionId": "q6",
+          "questionNumber": 32,
+          "text": "第32题\n答案：not given\n对应内容：NOT GIVEN\n定位：正文第7段，末句\n原文：If those who study reading can explore children’s perceptions as well as those of adults, their understanding of the nature of reading will be enhanced.\n译文：如果阅读研究者同时探索儿童和成人的看法，他们对阅读本质的理解会得到提升。\n解析：原文只说能提升对阅读本质的理解，未说明可帮助父母选书，因此选 NOT GIVEN。"
         },
         {
-          "questionNumber": 38,
-          "text": "题目：Children's insights are important in\n题目翻译：儿童视角的重要性体现在……\n答案：A\n解析：第10段说儿童洞见有助于理解“print literature as one aspect of literary culture”，并反对把书与游戏对立，主张在多形态文学文化中整体评估，对应 A（accepting that literature exists in a variety of forms today）。",
-          "questionId": "q12"
+          "questionId": "q7",
+          "questionNumber": 33,
+          "text": "第33题\n答案：yes\n对应内容：YES\n定位：正文第8段，末句\n原文：when children’s responses to literature are accessed and interpreted, they frequently lead to an understanding of how picture books appeal to children.\n译文：当儿童对文学的反应被获取和解读时，这通常能帮助人们理解图画书为何吸引儿童。\n解析：题干的 more information on how children read 对应获取和解读儿童反应；appreciate the appeal 对应 understand how picture books appeal，选 YES。"
         },
         {
-          "questionNumber": 39,
-          "text": "题目：When adults read a book more easily than they play a digital game, it simply suggests\n题目翻译：当成人读书比玩数字游戏更轻松时，这仅仅说明……\n答案：E\n解析：第10段明确写“This does not indicate that a book is better, but that a particular set of skills is absent”，即缺少某类技能，对应 E。",
-          "questionId": "q13"
+          "questionId": "q8",
+          "questionNumber": 34,
+          "text": "第34题\n答案：not given\n对应内容：NOT GIVEN\n定位：正文第10段，第3句\n原文：A humbler approach would include asking why the game appeals to the player.\n译文：更谦逊的做法包括询问游戏为什么吸引玩家。\n解析：作者主张问“为什么游戏有吸引力”，没有提出询问儿童想加入哪些功能，因此选 NOT GIVEN。"
         }
       ],
+      "text": "第30题\n答案：no\n对应内容：NO\n定位：正文第5段，中部\n原文：children themselves undoubtedly perceive their print literature as part of a broader continuum\n译文：儿童自己无疑把印刷文学视为一个更广阔连续体的一部分。\n解析：broader continuum 强调连续而非清晰割裂，和题干的 clear distinction 相反，所以选 NO。\n\n第31题\n答案：no\n对应内容：NO\n定位：正文第6段，末句\n原文：at least three disciplinary frameworks (English, education, and librarianship) fragment the focus of scholarly study of children’s literature\n译文：至少三个学科框架——英语、教育学和图书馆学——使儿童文学研究焦点分散。\n解析：题干说仅一个学科，原文明确列出至少三个学科，信息相反，选 NO。\n\n第32题\n答案：not given\n对应内容：NOT GIVEN\n定位：正文第7段，末句\n原文：If those who study reading can explore children’s perceptions as well as those of adults, their understanding of the nature of reading will be enhanced.\n译文：如果阅读研究者同时探索儿童和成人的看法，他们对阅读本质的理解会得到提升。\n解析：原文只说能提升对阅读本质的理解，未说明可帮助父母选书，因此选 NOT GIVEN。\n\n第33题\n答案：yes\n对应内容：YES\n定位：正文第8段，末句\n原文：when children’s responses to literature are accessed and interpreted, they frequently lead to an understanding of how picture books appeal to children.\n译文：当儿童对文学的反应被获取和解读时，这通常能帮助人们理解图画书为何吸引儿童。\n解析：题干的 more information on how children read 对应获取和解读儿童反应；appreciate the appeal 对应 understand how picture books appeal，选 YES。\n\n第34题\n答案：not given\n对应内容：NOT GIVEN\n定位：正文第10段，第3句\n原文：A humbler approach would include asking why the game appeals to the player.\n译文：更谦逊的做法包括询问游戏为什么吸引玩家。\n解析：作者主张问“为什么游戏有吸引力”，没有提出询问儿童想加入哪些功能，因此选 NOT GIVEN。"
+    },
+    {
+      "sectionTitle": "Questions 35–39",
       "questionRange": {
         "start": 35,
         "end": 39
       },
-      "text": "题目 35-39 答案依次为 F, C, H, A, E，证据集中在第9-10段。"
-    },
-    {
-      "sectionTitle": "4. 单项选择（Question 40）",
-      "mode": "group",
       "items": [
         {
-          "questionNumber": 40,
-          "text": "题目：What was the writer's main purpose in writing this article?\n题目翻译：作者写这篇文章的主要目的是什么？\n答案：C\n解析：全文先梳理儿童文学研究中的多重冲突（作者、教化、商业化、媒介边界、学科分裂），再提出推进路径（纳入儿童视角、重估阅读与游戏）。主旨是“回顾挑战并提出如何前进”，对应 C。",
-          "questionId": "q14"
+          "questionId": "q9",
+          "questionNumber": 35,
+          "text": "第35题\n答案：f\n对应内容：a deeper knowledge of the intricacies of reading.\n定位：正文第9段，第1句\n原文：enable a more sophisticated description of many of the complex processes involved in reading\n译文：使我们能够更成熟、更精细地描述阅读涉及的许多复杂过程。\n解析：对复杂阅读过程进行更精细的描述，就是更深入理解阅读的复杂性。"
+        },
+        {
+          "questionId": "q10",
+          "questionNumber": 36,
+          "text": "第36题\n答案：c\n对应内容：discovering the reading techniques used by others.\n定位：正文第9段，第3句\n原文：Asking other readers how they read, however, reduces that risk.\n译文：然而，询问其他读者如何阅读，会降低这种风险。\n解析：了解别人怎样阅读即发现其他人使用的阅读方式。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 37,
+          "text": "第37题\n答案：h\n对应内容：creating a variety of images in their minds.\n定位：正文第9段，第4句\n原文：I may judge books by their capacity to evoke a vivid visual response.\n译文：我可能会根据书能否唤起鲜明视觉反应来评价它。\n解析：evoke a vivid visual response 就是让读者在脑中形成各种图像。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 38,
+          "text": "第38题\n答案：a\n对应内容：accepting that literature exists in a variety of forms today.\n定位：正文第10段，第1句\n原文：understanding the significance of print literature as one aspect of literary culture\n译文：理解印刷文学作为文学文化一个组成部分的意义。\n解析：把印刷文学视为更广阔文学文化的一部分，意味着承认文学今天有多种形态。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 39,
+          "text": "第39题\n答案：e\n对应内容：the lack of some specific abilities.\n定位：正文第10段，第4至5句\n原文：Many adults will probably never develop the automatic skills to process a game as readily as they can read a book. This does not indicate that a book is better, but that a particular set of skills is absent.\n译文：许多成人可能永远不会形成熟练处理游戏所需的自动化技能。这不表示书更好，只表示缺少某一套技能。\n解析：原文直接说 a particular set of skills is absent。"
         }
       ],
+      "text": "第35题\n答案：f\n对应内容：a deeper knowledge of the intricacies of reading.\n定位：正文第9段，第1句\n原文：enable a more sophisticated description of many of the complex processes involved in reading\n译文：使我们能够更成熟、更精细地描述阅读涉及的许多复杂过程。\n解析：对复杂阅读过程进行更精细的描述，就是更深入理解阅读的复杂性。\n\n第36题\n答案：c\n对应内容：discovering the reading techniques used by others.\n定位：正文第9段，第3句\n原文：Asking other readers how they read, however, reduces that risk.\n译文：然而，询问其他读者如何阅读，会降低这种风险。\n解析：了解别人怎样阅读即发现其他人使用的阅读方式。\n\n第37题\n答案：h\n对应内容：creating a variety of images in their minds.\n定位：正文第9段，第4句\n原文：I may judge books by their capacity to evoke a vivid visual response.\n译文：我可能会根据书能否唤起鲜明视觉反应来评价它。\n解析：evoke a vivid visual response 就是让读者在脑中形成各种图像。\n\n第38题\n答案：a\n对应内容：accepting that literature exists in a variety of forms today.\n定位：正文第10段，第1句\n原文：understanding the significance of print literature as one aspect of literary culture\n译文：理解印刷文学作为文学文化一个组成部分的意义。\n解析：把印刷文学视为更广阔文学文化的一部分，意味着承认文学今天有多种形态。\n\n第39题\n答案：e\n对应内容：the lack of some specific abilities.\n定位：正文第10段，第4至5句\n原文：Many adults will probably never develop the automatic skills to process a game as readily as they can read a book. This does not indicate that a book is better, but that a particular set of skills is absent.\n译文：许多成人可能永远不会形成熟练处理游戏所需的自动化技能。这不表示书更好，只表示缺少某一套技能。\n解析：原文直接说 a particular set of skills is absent。"
+    },
+    {
+      "sectionTitle": "Question 40",
       "questionRange": {
         "start": 40,
         "end": 40
       },
-      "text": "题目 40：全文目的为梳理挑战并提出推进路径，答案 C。"
+      "items": [
+        {
+          "questionId": "q14",
+          "questionNumber": 40,
+          "text": "第40题\n答案：c\n对应内容：to review the challenges in the field of children’s literature studies and suggest how to proceed\n定位：正文第7段，第1至2句\n原文：How is the value of the imaginative encounter with the work of literature sustained and honored among such a welter of conflicting interests? One route through this maze is to ask the child readers for help.\n译文：面对如此多相互冲突的利益，如何维持并尊重文学想象体验的价值？走出这座迷宫的一条道路，是向儿童读者求助。\n解析：前半文梳理成人视角、教化、商业、新媒体和学科分割等挑战；后半文提出询问儿童读者、研究其阅读方式的路径，因此 C 最完整。"
+        }
+      ],
+      "text": "第40题\n答案：c\n对应内容：to review the challenges in the field of children’s literature studies and suggest how to proceed\n定位：正文第7段，第1至2句\n原文：How is the value of the imaginative encounter with the work of literature sustained and honored among such a welter of conflicting interests? One route through this maze is to ask the child readers for help.\n译文：面对如此多相互冲突的利益，如何维持并尊重文学想象体验的价值？走出这座迷宫的一条道路，是向儿童读者求助。\n解析：前半文梳理成人视角、教化、商业、新媒体和学科分割等挑战；后半文提出询问儿童读者、研究其阅读方式的路径，因此 C 最完整。"
     }
   ]
 });

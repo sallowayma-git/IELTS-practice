@@ -146,6 +146,22 @@ pub fn previous_weekly_digest(
     Ok(Some(summary))
 }
 
+/// Return only visible prose, never the indexed audit, memory or profile JSON.
+pub(crate) fn recall_excerpt(run_id: &str, raw: &str, term: &str) -> Option<String> {
+    let report = parse_report(run_id, raw)?;
+    let mut lines = vec![report.display_title];
+    if let Some(n) = report.narrative {
+        lines.extend(n.body);
+        for items in [n.next_steps, n.changes, n.strengths, n.weaknesses] {
+            lines.extend(items.into_iter().map(|item| item.text));
+        }
+    }
+    let line = lines.into_iter().find(|s| "周记".contains(term) || s.to_lowercase().contains(term))?;
+    let mut value = serde_json::Value::String(line);
+    resolve_references(&mut value, &report.facts);
+    Some(value.as_str()?.chars().take(160).collect())
+}
+
 fn resolve_references(value: &mut serde_json::Value, facts: &BTreeMap<String, ielts_domain::WeeklyFact>) {
     match value {
         serde_json::Value::String(text) => {

@@ -12,7 +12,13 @@
     "category": "P1",
     "sourceDoc": "P1 1-32之_副本.md",
     "noteType": "总结",
-    "matchedTitle": "A survivor’s story 新西兰猫头鹰【次】"
+    "matchedTitle": "A survivor’s story 新西兰猫头鹰【次】",
+    "passageReleaseSource": {
+      "packageId": "package.b002.p1-003.survivor-story.v2.wave2a",
+      "contentVersion": "1.0.0-b002.wave2a.t76r1.instructions-20261007-r1.17ac870de2fb90cf2508dce599030c1884306140aa273470a169cdfe821516b8.official-instructions-20261007-r2.cefb98fd378d21c97bad25eb668357b5fc4d4070cb8b5d6c2b4cc021c74dd364",
+      "partId": "part.b002.p1-003",
+      "sourcePackageSha256": "d763fc7012e63c2a4ef6f977cc4f38b0fe4bac5f2709b7bc347550ab07860e56"
+    }
   },
   "passageNotes": [
     {
@@ -54,91 +60,89 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 判断题（Questions 1–7：TRUE/FALSE/NOT GIVEN）",
-      "mode": "per_question",
-      "items": [
-        {
-          "questionNumber": 1,
-          "text": "（1）题目 1：Early European settlers made detailed studies of the morepork.\n题目翻译：早期欧洲殖民者对莫波克鸮进行了详细研究。\n答案：NOT GIVEN（未提及）\n解析：定位文章 Paragraph 1 中 “European settlers arrived...in the middle of the 19th century”，文中仅提到 19 世纪中叶欧洲殖民者抵达新西兰时笑鸮的生存状况，以及莫波克鸮后来存活下来，但未提及欧洲殖民者是否对莫波克鸮做过 “详细研究”，既无肯定信息，也无否定信息，因此判定为 NOT GIVEN。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 2,
-          "text": "（2）题目 2：The Polynesian rat had a negative effect on the number of laughing owls.\n题目翻译：波利尼西亚鼠对笑鸮的数量产生了负面影响。\n答案：FALSE（错误）\n解析：定位 Paragraph 1 中 “Where other native birds suffered from predation by the Polynesian rat, the laughing owl turned the tables and adapted its diet to include the rodent”，可知波利尼西亚鼠会捕食其他本土鸟类，但笑鸮反而将这种老鼠纳入自己的食谱，波利尼西亚鼠并未 “减少” 笑鸮的数量，与题干中 “产生负面影响” 的描述矛盾，因此判定为 FALSE。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 3,
-          "text": "（3）题目 3：The laughing owl was larger than the morepork.\n题目翻译：笑鸮的体型比莫波克鸮大。\n答案：TRUE（正确）\n解析：定位 Paragraph 1 中 “Surprisingly, it is the smaller owl, the morepork, that has managed to survive until this day”，明确指出莫波克鸮是 “体型更小的猫头鹰”，由此可推断笑鸮的体型比莫波克鸮大，与题干描述一致，因此判定为 TRUE。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 4,
-          "text": "（4）题目 4：Rats pose a risk to young moreporks.\n题目翻译：老鼠对莫波克鸮幼鸟构成威胁。\n答案：TRUE（正确）\n解析：定位 Paragraph 7 中 “eggs and chicks will also be at risk from rats”，直接说明老鼠会对莫波克鸮的鸟卵和雏鸟（即 “幼鸟”）构成威胁，与题干描述一致，因此判定为 TRUE。",
-          "questionId": "q4"
-        },
-        {
-          "questionNumber": 5,
-          "text": "（5）题目 5：The New Zealand Department of Conservation is hoping to limit the population of moreporks.\n题目翻译：新西兰自然资源保护部希望限制莫波克鸮的种群数量。\n答案：FALSE（错误）\n解析：定位 Paragraph 8 中 “The New Zealand Department of Conservation is taking steps to ensure the preservation of New Zealand’s only native owl”，可知保护部门的目的是 “保护” 莫波克鸮，而非 “限制” 其种群数量，与题干描述矛盾，因此判定为 FALSE。",
-          "questionId": "q5"
-        },
-        {
-          "questionNumber": 6,
-          "text": "（6）题目 6：Other bird species are frightened away when they hear the morepork’s cry.\n题目翻译：其他鸟类听到莫波克鸮的叫声后会被吓跑。\n答案：NOT GIVEN（未提及）\n解析：定位 Paragraph 5 中 “In the day, these small birds sometimes mob drowsy moreporks and chase them away from their roosts”，文中仅提到白天小型鸟类会聚集起来骚扰并驱赶莫波克鸮，但未提及这些鸟类是 “听到莫波克鸮的叫声后被吓跑”，也无其他段落涉及 “叫声对其他鸟类的威慑作用”，信息缺失，因此判定为 NOT GIVEN。",
-          "questionId": "q6"
-        },
-        {
-          "questionNumber": 7,
-          "text": "（7）题目 7：In Māori tradition, the low call of the morepork had negative associations.\n题目翻译：在毛利人的传统中，莫波克鸮的低沉叫声带有负面含义。\n答案：FALSE（错误）\n解析：定位 Paragraph 9 中 “the lower-pitched and more common ‘ruru’ call heralded good news”，可知在毛利传统中，莫波克鸮低沉的叫声预示 “好消息”，而非题干中所说的 “带有负面含义”，与题干描述矛盾，因此判定为 FALSE。",
-          "questionId": "q7"
-        }
-      ],
+      "sectionTitle": "Questions 1–7",
       "questionRange": {
         "start": 1,
         "end": 7
       },
-      "text": "题目翻译：早期欧洲殖民者对莫波克鸮进行了详细研究。\n答案：NOT GIVEN（未提及）\n解析：定位文章 Paragraph 1 中 “European settlers arrived...in the middle of the 19th century”，文中仅提到 19 世纪中叶欧洲殖民者抵达新西兰时笑鸮的生存状况，以及莫波克鸮后来存活下来，但未提及欧洲殖民者是否对莫波克鸮做过 “详细研究”，既无肯定信息，也无否定信息，因此判定为 NOT GIVEN。\n题目翻译：波利尼西亚鼠对笑鸮的数量产生了负面影响。\n答案：FALSE（错误）\n解析：定位 Paragraph 1 中 “Where other native birds suffered from predation by the Polynesian rat, the laughing owl turned the tables and adapted its diet to include the rodent”，可知波利尼西亚鼠会捕食其他本土鸟类，但笑鸮反而将这种老鼠纳入自己的食谱，波利尼西亚鼠并未 “减少” 笑鸮的数量，与题干中 “产生负面影响” 的描述矛盾，因此判定为 FALSE。\n题目翻译：笑鸮的体型比莫波克鸮大。\n答案：TRUE（正确）\n解析：定位 Paragraph 1 中 “Surprisingly, it is the smaller owl, the morepork, that has managed to survive until this day”，明确指出莫波克鸮是 “体型更小的猫头鹰”，由此可推断笑鸮的体型比莫波克鸮大，与题干描述一致，因此判定为 TRUE。\n题目翻译：老鼠对莫波克鸮幼鸟构成威胁。\n答案：TRUE（正确）\n解析：定位 Paragraph 7 中 “eggs and chicks will also be at risk from rats”，直接说明老鼠会对莫波克鸮的鸟卵和雏鸟（即 “幼鸟”）构成威胁，与题干描述一致，因此判定为 TRUE。\n题目翻译：新西兰自然资源保护部希望限制莫波克鸮的种群数量。\n答案：FALSE（错误）\n解析：定位 Paragraph 8 中 “The New Zealand Department of Conservation is taking steps to ensure the preservation of New Zealand’s only native owl”，可知保护部门的目的是 “保护” 莫波克鸮，而非 “限制” 其种群数量，与题干描述矛盾，因此判定为 FALSE。\n题目翻译：其他鸟类听到莫波克鸮的叫声后会被吓跑。\n答案：NOT GIVEN（未提及）\n解析：定位 Paragraph 5 中 “In the day, these small birds sometimes mob drowsy moreporks and chase them away from their roosts”，文中仅提到白天小型鸟类会聚集起来骚扰并驱赶莫波克鸮，但未提及这些鸟类是 “听到莫波克鸮的叫声后被吓跑”，也无其他段落涉及 “叫声对其他鸟类的威慑作用”，信息缺失，因此判定为 NOT GIVEN。\n题目翻译：在毛利人的传统中，莫波克鸮的低沉叫声带有负面含义。\n答案：FALSE（错误）\n解析：定位 Paragraph 9 中 “the lower-pitched and more common ‘ruru’ call heralded good news”，可知在毛利传统中，莫波克鸮低沉的叫声预示 “好消息”，而非题干中所说的 “带有负面含义”，与题干描述矛盾，因此判定为 FALSE。"
-    },
-    {
-      "sectionTitle": "2. 笔记填空题（Questions 8–13：ONE WORD AND/OR A NUMBER）",
-      "mode": "group",
       "items": [
         {
-          "questionNumber": 8,
-          "text": "（1）题目 8：Appearance - approximately \\___\\___ in length\n题目翻译：外观 —— 体长约_\\___\\__\n答案：29 centimetres（29 厘米）\n解析：定位 Paragraph 2 中 “they are around 29 centimetres long from head to tail”，明确提到莫波克鸮从头部到尾部的长度约为 29 厘米，直接提取 “29 centimetres”，符合题干 “体长约……” 的要求。",
-          "questionId": "q8"
+          "questionNumber": 1,
+          "text": "（1）题目 1：Early European settlers made detailed studies of the morepork.\n题目翻译：早期欧洲殖民者对莫波克鸮进行了详细研究。\n答案：NOT GIVEN\n解析：定位文章 Paragraph 1 中 “European settlers arrived...in the middle of the 19th century”，文中仅提到 19 世纪中叶欧洲殖民者抵达新西兰时笑鸮的生存状况，以及莫波克鸮后来存活下来，但未提及欧洲殖民者是否对莫波克鸮做过 “详细研究”，既无肯定信息，也无否定信息，因此判定为 NOT GIVEN。",
+          "questionId": "q1"
         },
         {
-          "questionNumber": 9,
-          "text": "（2）题目 9：Nesting - nests in trees, plants or spaces in roots and \\___\\___\n题目翻译：筑巢 —— 在树上、植物丛中，或在树根与_\\___\\__之间的缝隙中筑巢\n答案：rocks（岩石）\n解析：定位 Paragraph 3 中 “in cavities among rocks and roots”，可知莫波克鸮会在岩石与树根之间的缝隙中筑巢，题干中已提及 “roots（树根）”，因此补充 “rocks（岩石）”。",
-          "questionId": "q9"
+          "questionNumber": 2,
+          "text": "（2）题目 2：The Polynesian rat had a negative effect on the number of laughing owls.\n题目翻译：波利尼西亚鼠对笑鸮的数量产生了负面影响。\n答案：FALSE\n解析：定位 Paragraph 1 中 “Where other native birds suffered from predation by the Polynesian rat, the laughing owl turned the tables and adapted its diet to include the rodent”，可知波利尼西亚鼠会捕食其他本土鸟类，但笑鸮反而将这种老鼠纳入自己的食谱，波利尼西亚鼠并未 “减少” 笑鸮的数量，与题干中 “产生负面影响” 的描述矛盾，因此判定为 FALSE。",
+          "questionId": "q2"
         },
         {
-          "questionNumber": 10,
-          "text": "（3）题目 10：Hunting - transports its prey using its \\___\\___\n题目翻译：捕猎 —— 用它的_\\___\\__运送猎物\n答案：bill（喙）\n解析：定位 Paragraph 5 中 “which it then carries away in its bill”，可知莫波克鸮用喙（bill）叼走猎物，即 “通过喙运输猎物”，符合题干要求，因此填 “bill”。",
-          "questionId": "q10"
+          "questionNumber": 3,
+          "text": "（3）题目 3：The laughing owl was larger than the morepork.\n题目翻译：笑鸮的体型比莫波克鸮大。\n答案：TRUE\n解析：定位 Paragraph 1 中 “Surprisingly, it is the smaller owl, the morepork, that has managed to survive until this day”，明确指出莫波克鸮是 “体型更小的猫头鹰”，由此可推断笑鸮的体型比莫波克鸮大，与题干描述一致，因此判定为 TRUE。",
+          "questionId": "q3"
         },
         {
-          "questionNumber": 11,
-          "text": "（4）题目 11：Hunting - can be chased away by other birds during the \\___\\___\n题目翻译：捕猎 —— 在_\\___\\__会被其他鸟类赶走\n答案：day（白天）\n解析：定位 Paragraph 5 中 “In the day, these small birds sometimes mob drowsy moreporks and chase them away from their roosts”，可知其他小型鸟类在 “白天” 骚扰并驱赶莫波克鸮，因此填 “day”。",
-          "questionId": "q11"
+          "questionNumber": 4,
+          "text": "（4）题目 4：Rats pose a risk to young moreporks.\n题目翻译：老鼠对莫波克鸮幼鸟构成威胁。\n答案：TRUE\n解析：定位 Paragraph 7 中 “eggs and chicks will also be at risk from rats”，直接说明老鼠会对莫波克鸮的鸟卵和雏鸟（即 “幼鸟”）构成威胁，与题干描述一致，因此判定为 TRUE。",
+          "questionId": "q4"
         },
         {
-          "questionNumber": 12,
-          "text": "（5）题目 12：Hunting - attacked \\___\\___ that had been introduced to Motuora Island\n题目翻译：捕猎 —— 攻击了被引入莫图奥拉岛的_\\___\\__\n答案：plovers（珩科鸟）\n解析：定位 Paragraph 6 中 “Scientists trying to establish a population of plovers on Motuora Island... The culprits turned out to be five pairs of moreporks that ate or chased away the new arrivals”，可知 “新来者” 指被引入莫图奥拉岛的珩科鸟（plovers），莫波克鸮攻击了这些珩科鸟，因此填 “plovers”。",
-          "questionId": "q12"
+          "questionNumber": 5,
+          "text": "（5）题目 5：The New Zealand Department of Conservation is hoping to limit the population of moreporks.\n题目翻译：新西兰自然资源保护部希望限制莫波克鸮的种群数量。\n答案：FALSE\n解析：定位 Paragraph 8 中 “The New Zealand Department of Conservation is taking steps to ensure the preservation of New Zealand’s only native owl”，可知保护部门的目的是 “保护” 莫波克鸮，而非 “限制” 其种群数量，与题干描述矛盾，因此判定为 FALSE。",
+          "questionId": "q5"
         },
         {
-          "questionNumber": 13,
-          "text": "（6）题目 13：Threats - may be exposed to \\___\\___ in their prey\n题目翻译：威胁 —— 可能通过猎物接触到_\\___\\__\n答案：poison（毒素）\n解析：定位 Paragraph 7 中 “they could be affected by an accumulative poison by consuming prey that has ingested poison”，可知莫波克鸮可能通过食用体内含有毒素的猎物，间接摄入 “毒素（poison）”，符合题干 “通过猎物接触到……” 的要求，因此填 “poison”。",
-          "questionId": "q13"
+          "questionNumber": 6,
+          "text": "（6）题目 6：Other bird species are frightened away when they hear the morepork’s cry.\n题目翻译：其他鸟类听到莫波克鸮的叫声后会被吓跑。\n答案：NOT GIVEN\n解析：定位 Paragraph 5 中 “In the day, these small birds sometimes mob drowsy moreporks and chase them away from their roosts”，文中仅提到白天小型鸟类会聚集起来骚扰并驱赶莫波克鸮，但未提及这些鸟类是 “听到莫波克鸮的叫声后被吓跑”，也无其他段落涉及 “叫声对其他鸟类的威慑作用”，信息缺失，因此判定为 NOT GIVEN。",
+          "questionId": "q6"
+        },
+        {
+          "questionNumber": 7,
+          "text": "（7）题目 7：In Māori tradition, the low call of the morepork had negative associations.\n题目翻译：在毛利人的传统中，莫波克鸮的低沉叫声带有负面含义。\n答案：FALSE\n解析：定位 Paragraph 9 中 “the lower-pitched and more common ‘ruru’ call heralded good news”，可知在毛利传统中，莫波克鸮低沉的叫声预示 “好消息”，而非题干中所说的 “带有负面含义”，与题干描述矛盾，因此判定为 FALSE。",
+          "questionId": "q7"
         }
       ],
+      "text": "（1）题目 1：Early European settlers made detailed studies of the morepork.\n题目翻译：早期欧洲殖民者对莫波克鸮进行了详细研究。\n答案：NOT GIVEN\n解析：定位文章 Paragraph 1 中 “European settlers arrived...in the middle of the 19th century”，文中仅提到 19 世纪中叶欧洲殖民者抵达新西兰时笑鸮的生存状况，以及莫波克鸮后来存活下来，但未提及欧洲殖民者是否对莫波克鸮做过 “详细研究”，既无肯定信息，也无否定信息，因此判定为 NOT GIVEN。\n\n（2）题目 2：The Polynesian rat had a negative effect on the number of laughing owls.\n题目翻译：波利尼西亚鼠对笑鸮的数量产生了负面影响。\n答案：FALSE\n解析：定位 Paragraph 1 中 “Where other native birds suffered from predation by the Polynesian rat, the laughing owl turned the tables and adapted its diet to include the rodent”，可知波利尼西亚鼠会捕食其他本土鸟类，但笑鸮反而将这种老鼠纳入自己的食谱，波利尼西亚鼠并未 “减少” 笑鸮的数量，与题干中 “产生负面影响” 的描述矛盾，因此判定为 FALSE。\n\n（3）题目 3：The laughing owl was larger than the morepork.\n题目翻译：笑鸮的体型比莫波克鸮大。\n答案：TRUE\n解析：定位 Paragraph 1 中 “Surprisingly, it is the smaller owl, the morepork, that has managed to survive until this day”，明确指出莫波克鸮是 “体型更小的猫头鹰”，由此可推断笑鸮的体型比莫波克鸮大，与题干描述一致，因此判定为 TRUE。\n\n（4）题目 4：Rats pose a risk to young moreporks.\n题目翻译：老鼠对莫波克鸮幼鸟构成威胁。\n答案：TRUE\n解析：定位 Paragraph 7 中 “eggs and chicks will also be at risk from rats”，直接说明老鼠会对莫波克鸮的鸟卵和雏鸟（即 “幼鸟”）构成威胁，与题干描述一致，因此判定为 TRUE。\n\n（5）题目 5：The New Zealand Department of Conservation is hoping to limit the population of moreporks.\n题目翻译：新西兰自然资源保护部希望限制莫波克鸮的种群数量。\n答案：FALSE\n解析：定位 Paragraph 8 中 “The New Zealand Department of Conservation is taking steps to ensure the preservation of New Zealand’s only native owl”，可知保护部门的目的是 “保护” 莫波克鸮，而非 “限制” 其种群数量，与题干描述矛盾，因此判定为 FALSE。\n\n（6）题目 6：Other bird species are frightened away when they hear the morepork’s cry.\n题目翻译：其他鸟类听到莫波克鸮的叫声后会被吓跑。\n答案：NOT GIVEN\n解析：定位 Paragraph 5 中 “In the day, these small birds sometimes mob drowsy moreporks and chase them away from their roosts”，文中仅提到白天小型鸟类会聚集起来骚扰并驱赶莫波克鸮，但未提及这些鸟类是 “听到莫波克鸮的叫声后被吓跑”，也无其他段落涉及 “叫声对其他鸟类的威慑作用”，信息缺失，因此判定为 NOT GIVEN。\n\n（7）题目 7：In Māori tradition, the low call of the morepork had negative associations.\n题目翻译：在毛利人的传统中，莫波克鸮的低沉叫声带有负面含义。\n答案：FALSE\n解析：定位 Paragraph 9 中 “the lower-pitched and more common ‘ruru’ call heralded good news”，可知在毛利传统中，莫波克鸮低沉的叫声预示 “好消息”，而非题干中所说的 “带有负面含义”，与题干描述矛盾，因此判定为 FALSE。"
+    },
+    {
+      "sectionTitle": "Questions 8–13",
       "questionRange": {
         "start": 8,
         "end": 13
       },
-      "text": "题目翻译：外观 —— 体长约_\\___\\__\n答案：29 centimetres（29 厘米）\n解析：定位 Paragraph 2 中 “they are around 29 centimetres long from head to tail”，明确提到莫波克鸮从头部到尾部的长度约为 29 厘米，直接提取 “29 centimetres”，符合题干 “体长约……” 的要求。\n题目翻译：筑巢 —— 在树上、植物丛中，或在树根与_\\___\\__之间的缝隙中筑巢\n答案：rocks（岩石）\n解析：定位 Paragraph 3 中 “in cavities among rocks and roots”，可知莫波克鸮会在岩石与树根之间的缝隙中筑巢，题干中已提及 “roots（树根）”，因此补充 “rocks（岩石）”。\n题目翻译：捕猎 —— 用它的_\\___\\__运送猎物\n答案：bill（喙）\n解析：定位 Paragraph 5 中 “which it then carries away in its bill”，可知莫波克鸮用喙（bill）叼走猎物，即 “通过喙运输猎物”，符合题干要求，因此填 “bill”。\n题目翻译：捕猎 —— 在_\\___\\__会被其他鸟类赶走\n答案：day（白天）\n解析：定位 Paragraph 5 中 “In the day, these small birds sometimes mob drowsy moreporks and chase them away from their roosts”，可知其他小型鸟类在 “白天” 骚扰并驱赶莫波克鸮，因此填 “day”。\n题目翻译：捕猎 —— 攻击了被引入莫图奥拉岛的_\\___\\__\n答案：plovers（珩科鸟）\n解析：定位 Paragraph 6 中 “Scientists trying to establish a population of plovers on Motuora Island... The culprits turned out to be five pairs of moreporks that ate or chased away the new arrivals”，可知 “新来者” 指被引入莫图奥拉岛的珩科鸟（plovers），莫波克鸮攻击了这些珩科鸟，因此填 “plovers”。\n题目翻译：威胁 —— 可能通过猎物接触到_\\___\\__\n答案：poison（毒素）\n解析：定位 Paragraph 7 中 “they could be affected by an accumulative poison by consuming prey that has ingested poison”，可知莫波克鸮可能通过食用体内含有毒素的猎物，间接摄入 “毒素（poison）”，符合题干 “通过猎物接触到……” 的要求，因此填 “poison”。"
+      "items": [
+        {
+          "questionId": "q8",
+          "questionNumber": 8,
+          "text": "第8题\n答案：29 centimetres\n对应内容：29 centimetres\n定位：正文第2段，第1句\n原文：around 29 centimetres long from head to tail\n译文：从头到尾约长29厘米。\n解析：题干 approximately 对应 around，in length 对应 long；空格必须同时保留原文的数字和单位，所以填写 29 centimetres。"
+        },
+        {
+          "questionId": "q9",
+          "questionNumber": 9,
+          "text": "第9题\n答案：rocks\n对应内容：rocks\n定位：正文第3段，第1句\n原文：in cavities among rocks and roots\n译文：在岩石和树根之间的洞穴里。\n解析：题干将原文 rocks and roots 调换为 roots and ______，所缺并列对象是 rocks。"
+        },
+        {
+          "questionId": "q10",
+          "questionNumber": 10,
+          "text": "第10题\n答案：bill\n对应内容：bill\n定位：正文第5段，第5句\n原文：which it then carries away in its bill\n译文：随后用喙把猎物带走。\n解析：transports its prey 对应 carries away；using its 对应 in its，所用部位在原文中写作 bill。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 11,
+          "text": "第11题\n答案：day\n对应内容：day\n定位：正文第5段，末句\n原文：In the day, these small birds sometimes mob drowsy moreporks and chase them away\n译文：白天，这些小鸟有时会围攻昏昏欲睡的 morepork，并把它们赶走。\n解析：during the ______ 对应原文 In the day，定位词是 day。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 12,
+          "text": "第12题\n答案：plovers\n对应内容：plovers\n定位：正文第6段，第2句\n原文：a population of plovers on Motuora Island\n译文：Motuora 岛上的一群鸻。\n解析：原文先明确被引入岛上的具体物种是 plovers，随后说 morepork 吃掉或赶走了这些“new arrivals”。题干要求填具体被袭击对象，因此应填 plovers。birds 只是后文对同一群体的上位统称，范围过宽，不能作为本题答案。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 13,
+          "text": "第13题\n答案：poison\n对应内容：poison\n定位：正文第7段，末句\n原文：consuming prey that has ingested poison\n译文：吃下已经摄入毒物的猎物。\n解析：题干 in their prey 对应原文 prey that has ingested poison；pesticides 只是潜在威胁的来源，猎物体内并传递给 morepork 的直接物质是 poison。"
+        }
+      ],
+      "text": "第8题\n答案：29 centimetres\n对应内容：29 centimetres\n定位：正文第2段，第1句\n原文：around 29 centimetres long from head to tail\n译文：从头到尾约长29厘米。\n解析：题干 approximately 对应 around，in length 对应 long；空格必须同时保留原文的数字和单位，所以填写 29 centimetres。\n\n第9题\n答案：rocks\n对应内容：rocks\n定位：正文第3段，第1句\n原文：in cavities among rocks and roots\n译文：在岩石和树根之间的洞穴里。\n解析：题干将原文 rocks and roots 调换为 roots and ______，所缺并列对象是 rocks。\n\n第10题\n答案：bill\n对应内容：bill\n定位：正文第5段，第5句\n原文：which it then carries away in its bill\n译文：随后用喙把猎物带走。\n解析：transports its prey 对应 carries away；using its 对应 in its，所用部位在原文中写作 bill。\n\n第11题\n答案：day\n对应内容：day\n定位：正文第5段，末句\n原文：In the day, these small birds sometimes mob drowsy moreporks and chase them away\n译文：白天，这些小鸟有时会围攻昏昏欲睡的 morepork，并把它们赶走。\n解析：during the ______ 对应原文 In the day，定位词是 day。\n\n第12题\n答案：plovers\n对应内容：plovers\n定位：正文第6段，第2句\n原文：a population of plovers on Motuora Island\n译文：Motuora 岛上的一群鸻。\n解析：原文先明确被引入岛上的具体物种是 plovers，随后说 morepork 吃掉或赶走了这些“new arrivals”。题干要求填具体被袭击对象，因此应填 plovers。birds 只是后文对同一群体的上位统称，范围过宽，不能作为本题答案。\n\n第13题\n答案：poison\n对应内容：poison\n定位：正文第7段，末句\n原文：consuming prey that has ingested poison\n译文：吃下已经摄入毒物的猎物。\n解析：题干 in their prey 对应原文 prey that has ingested poison；pesticides 只是潜在威胁的来源，猎物体内并传递给 morepork 的直接物质是 poison。"
     }
   ]
 }

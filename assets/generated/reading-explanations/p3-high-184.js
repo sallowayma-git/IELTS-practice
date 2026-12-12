@@ -12,145 +12,115 @@
     "category": "P3",
     "sourceDoc": "P3 解析+1202高频_副本.md",
     "noteType": "总结",
-    "matchedTitle": "The New Zealand writer Margaret Mahy 新西兰女作家"
-  },
-  "passageNotes": [
-    {
-      "label": "Paragraph 1",
-      "text": "玛格丽特・马希（Margaret Mahy）在五十年创作生涯中，以创新小说和独特人物塑造在新西兰文学中占据独特地位 —— 在新西兰现实主义传统中，她儿童文学的华丽语言和青少年超自然小说对人类行为的探索独树一帜。作者认为马希最直接的继承者是伊丽莎白・诺克斯（Elizabeth Knox），两人的共性是 “独特性”，马希探索了其他新西兰作家未触及的想象领域。作者近期拜访马希，她对记者慷慨但 “不愿将自己或生活作为谈话核心”。"
-    },
-    {
-      "label": "Paragraph 2",
-      "text": "关于马希的创作风格有诸多理论 —— 作为靠写作谋生的作家，她很少有时间进行正式研究，而是从即时环境中获取灵感（公交车身文字、给自己的便条拼写错误、猫与皮帽的相似性）。尽管灵感来源平凡，故事背景却丰富多样（海上冒险、南极探险、图书馆甚至家中椅背后）。马希一直偏爱 “制造混乱的角色”，儿童绘本中充满海盗、强盗、狮子（与图书管理员、母亲、儿童并存，打破刻板印象）；小说核心常是 “拥有特殊能力的青少年”（如施法改变世界）；另一个常见特征是 “结局可预测但完整，主角能力引发的道德问题得以解决”。"
-    },
-    {
-      "label": "Paragraph 3",
-      "text": "这些主题在新作《霍阿德的魔术师》（The Magician of Hoad）中均有体现 —— 该书始于 15 年前，最初设想为 “完整奇幻故事”（设定在虚构世界，有详细历史和复杂部落关系，核心是经典英雄探索），曾膨胀至 800 页，至少经历两次大幅重写，现篇幅减半，融合冒险、浪漫与马希的文学关注点，极具可读性。"
-    },
-    {
-      "label": "Paragraph 4",
-      "text": "今年另一本佳作是《泡泡麻烦》（Bubble Trouble）的插图重版 —— 这部绕口令故事 1991 年首次出版，1993 年入选《100 首新西兰诗歌》，马希在无数公私场合朗诵，是新西兰家庭最熟悉的马希作品，讲述小丑玩转文字游戏和意外押韵的欢乐故事。"
-    },
-    {
-      "label": "Paragraph 5",
-      "text": "马希的作品跨世代受欢迎 —— 作者本人 1960 年代读《草地上的狮子》，继女 1970 年代反复听《被跟踪回家的男孩》，作者子女 1980-90 年代读《大白食人鲨》，孙辈 21 世纪听《龙舌之下》等作品。"
-    },
-    {
-      "label": "Paragraph 6",
-      "text": "读者对作家至关重要，而马希对阅读的重视更甚 —— 她常说 “书在被阅读前不算真正完成，因读者为书带来重要价值”。因此，她一方面为开拓市场（清楚自身受欢迎程度），另一方面出于对 “作者 - 读者关系” 的真诚关注，直到近期仍保持密集的公开活动。"
-    },
-    {
-      "label": "Paragraph 7",
-      "text": "与马希私下交谈充满惊喜 —— 她思维活跃，曾突然去查百科全书确认 L.M. 蒙哥马利（《绿山墙的安妮》作者）的逝世日期，并推测其真实形象。尽管作者为新书而来，仍被她极具感染力的好奇心吸引。"
-    },
-    {
-      "label": "Paragraph 8",
-      "text": "作家戴维・希尔（David Hill）曾讲述趣事 —— 尽管他的写作风格与马希不同，但受马希 “独特的世界观” 影响，尤其欣赏她对 “语言鲜活变化” 的敏感度。希尔在 motel 看到门上标语 “此门装有警报”，认为马希会欣赏其中的潜在幽默，联想到 “窗户担忧、灯具恼怒” 等文字游戏，这一故事完美诠释了马希的视角。"
+    "matchedTitle": "The New Zealand writer Margaret Mahy 新西兰女作家",
+    "passageReleaseSource": {
+      "packageId": "package.ielts-reading.b001.margaret-mahy",
+      "contentVersion": "1.0.0-b001-wave1.review-v039.instructions-20261007-r1.3c69a446a3455d10e46de55e45d383bb1d6f70e181cf3df1a27504d05d4e6c37.official-instructions-20261007-r2.167b1cc0edd8b5e068bb7582ec27fe6dc779e0f0bf50598f1942277bd393c6fc",
+      "partId": "part.b001.margaret-mahy",
+      "sourcePackageSha256": "82a2762b4a340ad20298aefd73ec2693f7784d721fd7f40ffb3c225c76062436"
     }
-  ],
+  },
+  "passageNotes": [],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 判断题（Questions 27–31：YES/NO/NOT GIVEN）",
-      "mode": "per_question",
-      "items": [
-        {
-          "questionNumber": 27,
-          "text": "（1）题目 27：Mahy explores the traditional themes of New Zealand literature.（马希探讨新西兰文学的传统主题）\n答案：NO（错误）\n解析：定位 Paragraph 1 中 “Mahy, too, has ventured into imaginative territory unknown to other local writers”，“探索其他本地作家未触及的领域” 与题干 “传统主题” 描述矛盾，因此判定为 NO。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 28,
-          "text": "（2）题目 28：Mahy’s children’s books have been more popular than her teenage books.（马希的儿童书比青少年书更受欢迎）\n答案：NOT GIVEN（未提及）\n解析：全文仅提到 “儿童书和青少年书均有特色”，未比较 “受欢迎程度”，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 29,
-          "text": "（3）题目 29：Mahy and Knox have sometimes criticised each other’s work.（马希和诺克斯有时批评彼此的作品）\n答案：NOT GIVEN（未提及）\n解析：Paragraph 1 仅提到 “诺克斯是马希的继承者”，未提及 “相互批评”，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 30,
-          "text": "（4）题目 30：Mahy is welcoming to interviewers.（马希对采访者友好）\n答案：YES（正确）\n解析：定位 Paragraph 1 中 “As with all journalists, she is generous to a fault with her time and attention”，“对记者慷慨” 对应 “welcoming to interviewers”，与题干描述一致，因此判定为 YES。",
-          "questionId": "q4"
-        },
-        {
-          "questionNumber": 31,
-          "text": "（5）题目 31：Mahy is at ease speaking about her experiences.（马希谈论自己的经历时很自在）\n答案：NO（错误）\n解析：定位 Paragraph 1 中 “she isn’t truly comfortable making herself or her life the heart of any conversation”，“不愿将自己的生活作为谈话核心” 与题干 “自在谈论经历” 描述矛盾，因此判定为 NO。",
-          "questionId": "q5"
-        }
-      ],
+      "sectionTitle": "Questions 27–31",
       "questionRange": {
         "start": 27,
         "end": 31
       },
-      "text": "答案：NO（错误）\n解析：定位 Paragraph 1 中 “Mahy, too, has ventured into imaginative territory unknown to other local writers”，“探索其他本地作家未触及的领域” 与题干 “传统主题” 描述矛盾，因此判定为 NO。\n答案：NOT GIVEN（未提及）\n解析：全文仅提到 “儿童书和青少年书均有特色”，未比较 “受欢迎程度”，无相关信息，因此判定为 NOT GIVEN。\n答案：NOT GIVEN（未提及）\n解析：Paragraph 1 仅提到 “诺克斯是马希的继承者”，未提及 “相互批评”，无相关信息，因此判定为 NOT GIVEN。\n答案：YES（正确）\n解析：定位 Paragraph 1 中 “As with all journalists, she is generous to a fault with her time and attention”，“对记者慷慨” 对应 “welcoming to interviewers”，与题干描述一致，因此判定为 YES。\n答案：NO（错误）\n解析：定位 Paragraph 1 中 “she isn’t truly comfortable making herself or her life the heart of any conversation”，“不愿将自己的生活作为谈话核心” 与题干 “自在谈论经历” 描述矛盾，因此判定为 NO。"
-    },
-    {
-      "sectionTitle": "2. 摘要填空（Questions 32–35：Choose A–I）",
-      "mode": "group",
       "items": [
         {
-          "questionNumber": 32,
-          "text": "（1）题目 32：Mahy’s determination to earn a living from writing has encouraged her to find the ideas for her work in \\___\\___ places.（马希靠写作谋生的决心促使她从_\\___\\__地方获取创作灵感）\n答案：B（everyday，日常的）\n解析：定位 Paragraph 2 中 “finding inspiration from her immediate environment: the writing on the side of a bus; a spelling mistake in a note to herself; the similarity between a cat and a fur hat”，“即时环境” 对应 “everyday places”，因此选 B。",
-          "questionId": "q6"
+          "questionId": "q1",
+          "questionNumber": 27,
+          "text": "第27题\n答案：NO\n对应内容：NO\n定位：第1段\n原文：Mahy, too, has ventured into imaginative territory unknown to other local writers.\n译文：Mahy 也进入了其他本土作家未曾涉足的想象领域。\n解析：原文强调她的作品在本土现实主义传统中独树一帜，并进入其他本土作家未曾涉足的想象领域；题干把“偏离传统、具有独特性”改成“探索传统主题”，意思相反，因此选 NO。"
         },
         {
-          "questionNumber": 33,
-          "text": "（2）题目 33：The stories themselves are set in locations that are \\___\\___.（故事背景设定在_\\___\\__地方）\n答案：E（exotic and ordinary，奇异且普通的）\n解析：定位 Paragraph 2 中 “settings for her stories are delightfully varied, as these books celebrate the dramatic plot twists and unpredictability of adventures on the high seas or in Antarctica, and also in quite unassuming places like the library or even down the back of a chair at home”，“海上、南极（奇异）与图书馆、椅背后（普通）” 对应 “exotic and ordinary”，因此选 E。",
-          "questionId": "q7"
+          "questionId": "q2",
+          "questionNumber": 28,
+          "text": "第28题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：第1段\n原文：the linguistic fireworks of Mahy’s children’s fiction and the explorations of human behaviour at the heart of her supernatural teen fiction\n译文：Mahy 儿童小说中绚丽的语言，以及她的超自然青少年小说对人类行为的探索。\n解析：原文提到儿童小说和青少年小说的不同特点，但没有比较两类作品的受欢迎程度；缺少题干所需的比较关系，因此选 NOT GIVEN。"
         },
         {
-          "questionNumber": 34,
-          "text": "（3）题目 34：In terms of characterisation, almost all of her books feature unruly people, and very often an adolescent who possesses \\___\\___ abilities.（人物塑造方面，几乎所有作品都有不守规矩的人，且常出现拥有_\\___\\__能力的青少年）\n答案：I（magical，魔法的）\n解析：定位 Paragraph 2 中 “a young adult burdened with special powers, such as the ability to cast spells in order to transform their world in supernatural and fantastical ways”，“施法、超自然能力” 对应 “magical abilities”，因此选 I。",
-          "questionId": "q8"
+          "questionId": "q3",
+          "questionNumber": 29,
+          "text": "第29题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：第1段\n原文：Mahy’s clearest heir, I have always thought, is Elizabeth Knox\n译文：我一直认为，Mahy 最明显的继承者是 Elizabeth Knox。\n解析：原文只把 Knox 称为 Mahy 的“继承者”，并说二人都具有独特性；没有提到她们互相批评作品，也没有表达相反信息，因此选 NOT GIVEN。"
         },
         {
-          "questionNumber": 35,
-          "text": "（4）题目 35：Finally, the endings of the stories tend to be .（最后，故事结局往往）\n答案：H（unsurprising but satisfying，可预测但令人满意的）\n解析：定位 Paragraph 2 中 “while the conclusions of her tales are usually predictable, they leave the reader feeling absolutely complete”，“可预测但完整” 对应 “unsurprising but satisfying”，因此选 H。",
-          "questionId": "q9"
+          "questionId": "q4",
+          "questionNumber": 30,
+          "text": "第30题\n答案：YES\n对应内容：YES\n定位：第1段\n原文：she is generous to a fault with her time and attention\n译文：她在给予时间和关注方面慷慨得甚至有些过头。\n解析：原文说她面对记者会非常慷慨地投入时间和注意力，“journalists”对应题干的“interviewers”，“generous with her time and attention”体现欢迎采访者，因此选 YES。"
+        },
+        {
+          "questionId": "q5",
+          "questionNumber": 31,
+          "text": "第31题\n答案：NO\n对应内容：NO\n定位：第1段\n原文：she isn’t truly comfortable making herself or her life the heart of any conversation\n译文：她并不真正习惯把自己或自己的生活作为任何谈话的中心。\n解析：题干的“at ease”表示自在，而原文明确说她并不舒服把自己或生活作为谈话中心，二者直接矛盾，因此选 NO。"
         }
       ],
+      "text": "第27题\n答案：NO\n对应内容：NO\n定位：第1段\n原文：Mahy, too, has ventured into imaginative territory unknown to other local writers.\n译文：Mahy 也进入了其他本土作家未曾涉足的想象领域。\n解析：原文强调她的作品在本土现实主义传统中独树一帜，并进入其他本土作家未曾涉足的想象领域；题干把“偏离传统、具有独特性”改成“探索传统主题”，意思相反，因此选 NO。\n\n第28题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：第1段\n原文：the linguistic fireworks of Mahy’s children’s fiction and the explorations of human behaviour at the heart of her supernatural teen fiction\n译文：Mahy 儿童小说中绚丽的语言，以及她的超自然青少年小说对人类行为的探索。\n解析：原文提到儿童小说和青少年小说的不同特点，但没有比较两类作品的受欢迎程度；缺少题干所需的比较关系，因此选 NOT GIVEN。\n\n第29题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：第1段\n原文：Mahy’s clearest heir, I have always thought, is Elizabeth Knox\n译文：我一直认为，Mahy 最明显的继承者是 Elizabeth Knox。\n解析：原文只把 Knox 称为 Mahy 的“继承者”，并说二人都具有独特性；没有提到她们互相批评作品，也没有表达相反信息，因此选 NOT GIVEN。\n\n第30题\n答案：YES\n对应内容：YES\n定位：第1段\n原文：she is generous to a fault with her time and attention\n译文：她在给予时间和关注方面慷慨得甚至有些过头。\n解析：原文说她面对记者会非常慷慨地投入时间和注意力，“journalists”对应题干的“interviewers”，“generous with her time and attention”体现欢迎采访者，因此选 YES。\n\n第31题\n答案：NO\n对应内容：NO\n定位：第1段\n原文：she isn’t truly comfortable making herself or her life the heart of any conversation\n译文：她并不真正习惯把自己或自己的生活作为任何谈话的中心。\n解析：题干的“at ease”表示自在，而原文明确说她并不舒服把自己或生活作为谈话中心，二者直接矛盾，因此选 NO。"
+    },
+    {
+      "sectionTitle": "Questions 32–35",
       "questionRange": {
         "start": 32,
         "end": 35
       },
-      "text": "答案：B（everyday，日常的）\n解析：定位 Paragraph 2 中 “finding inspiration from her immediate environment: the writing on the side of a bus; a spelling mistake in a note to herself; the similarity between a cat and a fur hat”，“即时环境” 对应 “everyday places”，因此选 B。\n答案：E（exotic and ordinary，奇异且普通的）\n解析：定位 Paragraph 2 中 “settings for her stories are delightfully varied, as these books celebrate the dramatic plot twists and unpredictability of adventures on the high seas or in Antarctica, and also in quite unassuming places like the library or even down the back of a chair at home”，“海上、南极（奇异）与图书馆、椅背后（普通）” 对应 “exotic and ordinary”，因此选 E。\n答案：I（magical，魔法的）\n解析：定位 Paragraph 2 中 “a young adult burdened with special powers, such as the ability to cast spells in order to transform their world in supernatural and fantastical ways”，“施法、超自然能力” 对应 “magical abilities”，因此选 I。\n答案：H（unsurprising but satisfying，可预测但令人满意的）\n解析：定位 Paragraph 2 中 “while the conclusions of her tales are usually predictable, they leave the reader feeling absolutely complete”，“可预测但完整” 对应 “unsurprising but satisfying”，因此选 H。"
-    },
-    {
-      "sectionTitle": "3. 单选题（Questions 36–40：Choose A–D）",
-      "mode": "per_question",
       "items": [
         {
-          "questionNumber": 36,
-          "text": "（1）题目 36：What does the writer say about The Magician of Hoad?（作者关于《霍阿德的魔术师》有何观点？）\n答案：B（It was restructured in the writing process. 创作过程中进行了重构）\n解析：定位 Paragraph 3 中 “The story ballooned at one point to 800 pages and has been through at least two substantial rewrites. Now half its original size”，“大幅重写、篇幅减半” 对应 “restructured”，因此选 B。A（部分基于真实历史）、C（与传统故事完全不同）、D（未体现马希常见主题）均与原文矛盾。",
-          "questionId": "q10"
+          "questionId": "q6",
+          "questionNumber": 32,
+          "text": "第32题\n答案：B（everyday）\n对应内容：everyday\n定位：第2段\n原文：finding inspiration from her immediate environment\n译文：从她身边的环境中寻找灵感。\n解析：原文随后列举公交车上的文字、便条中的拼写错误、猫和毛皮帽子的相似之处，都是日常环境中的普通事物，因此选择 everyday。"
         },
         {
-          "questionNumber": 37,
-          "text": "（2）题目 37：According to the writer, Bubble Trouble（作者认为《泡泡麻烦》如何？）\n答案：C（is an old favourite for many families. 是许多家庭长期喜爱的作品）\n解析：定位 Paragraph 4 中 “Bubble Trouble is the Mahy that New Zealand children and their parents know so well... recited by Mahy at countless private and public functions”，“家庭熟悉、多次朗诵” 对应 “old favourite for many families”，因此选 C。A（1991 年首次插图出版）、B（语言朴素）、D（马希从未朗诵过）均与原文矛盾。",
-          "questionId": "q11"
+          "questionId": "q7",
+          "questionNumber": 33,
+          "text": "第33题\n答案：E（exotic and ordinary）\n对应内容：exotic and ordinary\n定位：第2段\n原文：adventures on the high seas or in Antarctica\n译文：发生在公海或南极洲的冒险。\n原文：quiet, unassuming places like the library\n译文：像图书馆这样安静、不起眼的地方。\n解析：公海、南极洲属于异域或非日常场景，而图书馆、家中椅背后属于普通场景；原文用两组地点形成对照，因此选择 exotic and ordinary。"
         },
         {
-          "questionNumber": 38,
-          "text": "（3）题目 38：The writer’s purpose in the fifth paragraph is to（作者第五段的目的是？）\n答案：D（illustrate Mahy’s popularity with generations of children. 说明马希的作品受跨世代儿童欢迎）\n解析：Paragraph 5 列举 “作者本人、继女、子女、孙辈” 不同世代阅读马希作品的例子，核心是 “跨世代受欢迎”，因此选 D。A（展示马希风格的跨世代变化）、B（批评作品重复）、C（描述新媒体改变娱乐）均偏离目的。",
-          "questionId": "q12"
+          "questionId": "q8",
+          "questionNumber": 34,
+          "text": "第34题\n答案：I（magical）\n对应内容：magical\n定位：第2段\n原文：special powers, such as the ability to cast spells\n译文：特殊能力，例如施展咒语的能力。\n解析：原文的“special powers”“cast spells”“supernatural and fantastical”共同指向魔法能力，因此选择 magical。"
         },
         {
-          "questionNumber": 39,
-          "text": "（4）题目 39：According to the sixth paragraph, which of the following is true?（根据第六段，以下哪项正确？）\n答案：C（Readers are necessary in order to complete a book. 读者是完成一本书的必要条件）\n解析：定位 Paragraph 6 中 “a book is not properly finished, she has often said, until it has been read, because a reader brings something important to the book”，“书在被阅读前不算完成” 对应 “readers are necessary to complete a book”，因此选 C。A（读者有时未读完马希的书）、B（马希积极鼓励读者反馈）、D（马希未意识到自己对部分读者的重要性）均未提及。",
-          "questionId": "q13"
-        },
-        {
-          "questionNumber": 40,
-          "text": "（5）题目 40：What is the writer doing in the final paragraph?（作者最后一段的目的是？）\n答案：A（illustrating Mahy’s view of the world. 诠释马希的世界观）\n解析：定位 Paragraph 8 中 “His story was a wonderful comment on Mahy’s vision”，“戴维・希尔的故事诠释了马希的视角（vision）”，对应 “view of the world”，因此选 A。B（比较马希与另一位作家）、C（纠正对马希的误解）、D（解释马希创作方法的原因）均偏离目的。",
-          "questionId": "q14"
+          "questionId": "q9",
+          "questionNumber": 35,
+          "text": "第35题\n答案：H（unsurprising but satisfying）\n对应内容：unsurprising but satisfying\n定位：第2段\n原文：the conclusions of her tales are usually predictable, they leave the reader feeling absolutely complete\n译文：她故事的结局通常可以预料，但会让读者感到完全圆满。\n解析：predictable 对应 unsurprising，feeling absolutely complete 对应 satisfying；答案必须同时表达“可预料”与“令人满足”两层意思，因此选择 unsurprising but satisfying。"
         }
       ],
+      "text": "第32题\n答案：B（everyday）\n对应内容：everyday\n定位：第2段\n原文：finding inspiration from her immediate environment\n译文：从她身边的环境中寻找灵感。\n解析：原文随后列举公交车上的文字、便条中的拼写错误、猫和毛皮帽子的相似之处，都是日常环境中的普通事物，因此选择 everyday。\n\n第33题\n答案：E（exotic and ordinary）\n对应内容：exotic and ordinary\n定位：第2段\n原文：adventures on the high seas or in Antarctica\n译文：发生在公海或南极洲的冒险。\n原文：quiet, unassuming places like the library\n译文：像图书馆这样安静、不起眼的地方。\n解析：公海、南极洲属于异域或非日常场景，而图书馆、家中椅背后属于普通场景；原文用两组地点形成对照，因此选择 exotic and ordinary。\n\n第34题\n答案：I（magical）\n对应内容：magical\n定位：第2段\n原文：special powers, such as the ability to cast spells\n译文：特殊能力，例如施展咒语的能力。\n解析：原文的“special powers”“cast spells”“supernatural and fantastical”共同指向魔法能力，因此选择 magical。\n\n第35题\n答案：H（unsurprising but satisfying）\n对应内容：unsurprising but satisfying\n定位：第2段\n原文：the conclusions of her tales are usually predictable, they leave the reader feeling absolutely complete\n译文：她故事的结局通常可以预料，但会让读者感到完全圆满。\n解析：predictable 对应 unsurprising，feeling absolutely complete 对应 satisfying；答案必须同时表达“可预料”与“令人满足”两层意思，因此选择 unsurprising but satisfying。"
+    },
+    {
+      "sectionTitle": "Questions 36–40",
       "questionRange": {
         "start": 36,
         "end": 40
       },
-      "text": "答案：B（It was restructured in the writing process. 创作过程中进行了重构）\n解析：定位 Paragraph 3 中 “The story ballooned at one point to 800 pages and has been through at least two substantial rewrites. Now half its original size”，“大幅重写、篇幅减半” 对应 “restructured”，因此选 B。A（部分基于真实历史）、C（与传统故事完全不同）、D（未体现马希常见主题）均与原文矛盾。\n答案：C（is an old favourite for many families. 是许多家庭长期喜爱的作品）\n解析：定位 Paragraph 4 中 “Bubble Trouble is the Mahy that New Zealand children and their parents know so well... recited by Mahy at countless private and public functions”，“家庭熟悉、多次朗诵” 对应 “old favourite for many families”，因此选 C。A（1991 年首次插图出版）、B（语言朴素）、D（马希从未朗诵过）均与原文矛盾。\n答案：D（illustrate Mahy’s popularity with generations of children. 说明马希的作品受跨世代儿童欢迎）\n解析：Paragraph 5 列举 “作者本人、继女、子女、孙辈” 不同世代阅读马希作品的例子，核心是 “跨世代受欢迎”，因此选 D。A（展示马希风格的跨世代变化）、B（批评作品重复）、C（描述新媒体改变娱乐）均偏离目的。\n答案：C（Readers are necessary in order to complete a book. 读者是完成一本书的必要条件）\n解析：定位 Paragraph 6 中 “a book is not properly finished, she has often said, until it has been read, because a reader brings something important to the book”，“书在被阅读前不算完成” 对应 “readers are necessary to complete a book”，因此选 C。A（读者有时未读完马希的书）、B（马希积极鼓励读者反馈）、D（马希未意识到自己对部分读者的重要性）均未提及。\n答案：A（illustrating Mahy’s view of the world. 诠释马希的世界观）\n解析：定位 Paragraph 8 中 “His story was a wonderful comment on Mahy’s vision”，“戴维・希尔的故事诠释了马希的视角（vision）”，对应 “view of the world”，因此选 A。B（比较马希与另一位作家）、C（纠正对马希的误解）、D（解释马希创作方法的原因）均偏离目的。"
+      "items": [
+        {
+          "questionId": "q10",
+          "questionNumber": 36,
+          "text": "第36题\n答案：B（It was restructured in the writing process.）\n对应内容：It was restructured in the writing process.\n定位：第3段\n原文：has been through at least two substantial rewrites. Now half its original size\n译文：至少经历了两次大幅重写，现在只有原来的一半篇幅。\n解析：原文说故事一度扩展到 800 页，至少经历两次大幅重写，最终缩至原来一半，说明它在写作过程中被重新组织和改写，因此选 B。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 37,
+          "text": "第37题\n答案：C（is an old favourite for many families.）\n对应内容：is an old favourite for many families.\n定位：第4段\n原文：Bubble Trouble is the Mahy that New Zealand children and their parents know so well\n译文：《Bubble Trouble》是新西兰儿童及其父母都非常熟悉的 Mahy 作品。\n解析：原文说新西兰儿童和父母都非常熟悉这部作品，而且它早在 1991 年就已出现，说明它是许多家庭长期喜爱的老作品，因此选 C。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 38,
+          "text": "第38题\n答案：D（illustrate Mahy’s popularity with generations of children.）\n对应内容：illustrate Mahy’s popularity with generations of children.\n定位：第5段\n原文：my stepdaughter listened to The Boy Who Was Followed Home over and over\n译文：我的继女一遍又一遍地听《The Boy Who Was Followed Home》。\n原文：now in the 21st century, my grandchildren have heard Down the Dragon’s Tongue, A Summery Saturday Morning and Dashing Dog many times\n译文：如今到了 21 世纪，我的孙辈也多次听过 Mahy 的多部作品。\n解析：该段按年代列举作者本人、继女、自己的孩子和孙辈接触 Mahy 作品的经历，跨越数代儿童，目的是说明 Mahy 的作品长期受到几代孩子喜爱，因此选 D。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 39,
+          "text": "第39题\n答案：C（Readers are necessary in order to complete a book.）\n对应内容：Readers are necessary in order to complete a book.\n定位：第6段\n原文：a book is not properly finished, she has often said, until it has been read\n译文：她常说，一本书直到被读者读过之后才算真正完成。\n解析：Mahy 认为读者会为书带来重要的东西，因此一本书在被阅读之前并未真正完成；这与“读者是完成一本书所必需的”完全对应，所以选 C。"
+        },
+        {
+          "questionId": "q14",
+          "questionNumber": 40,
+          "text": "第40题\n答案：A（illustrating Mahy’s view of the world）\n对应内容：illustrating Mahy’s view of the world\n定位：第8段\n原文：she would leap immediately to the possibilities for story and language play\n译文：她会立刻想到其中可以发展成故事和语言游戏的可能性。\n原文：His story was a wonderful comment on Mahy’s vision.\n译文：他的故事是对 Mahy 看待世界方式的精彩说明。\n解析：作者借 David Hill 的门牌故事展示 Mahy 如何从正式警示语中发现喜剧性，并立即联想到故事和语言游戏；末句也明确称这是对 Mahy “vision”的精彩说明，因此选 A。"
+        }
+      ],
+      "text": "第36题\n答案：B（It was restructured in the writing process.）\n对应内容：It was restructured in the writing process.\n定位：第3段\n原文：has been through at least two substantial rewrites. Now half its original size\n译文：至少经历了两次大幅重写，现在只有原来的一半篇幅。\n解析：原文说故事一度扩展到 800 页，至少经历两次大幅重写，最终缩至原来一半，说明它在写作过程中被重新组织和改写，因此选 B。\n\n第37题\n答案：C（is an old favourite for many families.）\n对应内容：is an old favourite for many families.\n定位：第4段\n原文：Bubble Trouble is the Mahy that New Zealand children and their parents know so well\n译文：《Bubble Trouble》是新西兰儿童及其父母都非常熟悉的 Mahy 作品。\n解析：原文说新西兰儿童和父母都非常熟悉这部作品，而且它早在 1991 年就已出现，说明它是许多家庭长期喜爱的老作品，因此选 C。\n\n第38题\n答案：D（illustrate Mahy’s popularity with generations of children.）\n对应内容：illustrate Mahy’s popularity with generations of children.\n定位：第5段\n原文：my stepdaughter listened to The Boy Who Was Followed Home over and over\n译文：我的继女一遍又一遍地听《The Boy Who Was Followed Home》。\n原文：now in the 21st century, my grandchildren have heard Down the Dragon’s Tongue, A Summery Saturday Morning and Dashing Dog many times\n译文：如今到了 21 世纪，我的孙辈也多次听过 Mahy 的多部作品。\n解析：该段按年代列举作者本人、继女、自己的孩子和孙辈接触 Mahy 作品的经历，跨越数代儿童，目的是说明 Mahy 的作品长期受到几代孩子喜爱，因此选 D。\n\n第39题\n答案：C（Readers are necessary in order to complete a book.）\n对应内容：Readers are necessary in order to complete a book.\n定位：第6段\n原文：a book is not properly finished, she has often said, until it has been read\n译文：她常说，一本书直到被读者读过之后才算真正完成。\n解析：Mahy 认为读者会为书带来重要的东西，因此一本书在被阅读之前并未真正完成；这与“读者是完成一本书所必需的”完全对应，所以选 C。\n\n第40题\n答案：A（illustrating Mahy’s view of the world）\n对应内容：illustrating Mahy’s view of the world\n定位：第8段\n原文：she would leap immediately to the possibilities for story and language play\n译文：她会立刻想到其中可以发展成故事和语言游戏的可能性。\n原文：His story was a wonderful comment on Mahy’s vision.\n译文：他的故事是对 Mahy 看待世界方式的精彩说明。\n解析：作者借 David Hill 的门牌故事展示 Mahy 如何从正式警示语中发现喜剧性，并立即联想到故事和语言游戏；末句也明确称这是对 Mahy “vision”的精彩说明，因此选 A。"
     }
   ]
 }

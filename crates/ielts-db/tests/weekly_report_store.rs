@@ -105,6 +105,11 @@ fn a_report_round_trips_and_rewrites_in_place() {
     });
     stored.display_title = display_title(stored.narrative.as_ref(), &stored.blocks);
     put_weekly_report(&conn, "local", &run, &stored, UTC, "2026-10-11T09:31:00Z").unwrap();
+    let search = |term| ielts_db::recall::search_recall(&conn, term, &["weekly".into()], 1).unwrap();
+    let hit = search("读了");
+    assert_eq!(hit[0].ref_id, run);
+    assert_eq!(hit[0].snippet, "读了 3 篇。");
+    assert!(search("schemaVersion").is_empty(), "do not surface internal report fields");
     // The blank user id is the local user.
     assert_eq!(list_weekly_reports(&conn, "  ", 8).unwrap(), vec![stored]);
 }

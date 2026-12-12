@@ -9,12 +9,12 @@
   "meta": {
     "title": "The Early History of Olive Oil 橄榄油的历史",
     "category": "P1",
-    "frequency": "high",
+    "frequency": "low",
     "pdfFilename": "146. P1 - The Early History of Olive Oil 橄榄油的历史.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/146. P1 - The Early History of Olive Oil 橄榄油的历史/",
     "legacyFilename": "146. P1 - The Early History of Olive Oil 橄榄油的历史.html",
     "questionIntroHtml": "<h3>Questions 1–6</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/146. P1 - The Early History of Olive Oil 橄榄油的历史/146. P1 - The Early History of Olive Oil 橄榄油的历史.html",
     "pdf": "ReadingPractice/PDF/146. P1 - The Early History of Olive Oil 橄榄油的历史.pdf",
-    "ieltsHtml": "IELTS/P1/The Early History of Olive Oil.html"
+    "ieltsHtml": "IELTS/P1/The Early History of Olive Oil.html",
+    "passageRelease": {
+      "passageId": "passage.olive-oil",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b001.olive-oil.v2",
+        "contentVersion": "1.0.0-b001-wave1.t76r1.instructions-20261007-r1.bb7c59e027a1890721995e0cc990f4b398db5445cc727cd76f0814fdf2806ebf.official-instructions-20261007-r2.d37dd94c5bc9079b81551fcec9da5c85aeae4c5bc85c59d379c2c78e0af41e2e.catalog-20261201-r1",
+        "partId": "part.olive-oil.p1",
+        "sourcePackageSha256": "a894398e24dbf3b929c4c41387b34086c1108a8a12bb3cfda9b26222e79e5c68"
+      },
+      "semanticSha256": "8cead9e1da9a645f334c199d5f32517ea67f534c97b37accdc451b4220834e69"
+    }
   },
   "audit": {
     "matchStatus": "matched",

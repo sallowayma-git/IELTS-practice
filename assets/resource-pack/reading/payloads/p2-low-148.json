@@ -160,6 +160,78 @@
         "text": "当艺术家们在创作中回应和表达想法时，无论他们是否还想表达观点、娱乐观众、分散注意力、支持革命等等，他们都在创造出某些东西，这些东西将会以某种方式引发他人的反应。艺术家们寻求与观众建立连接，表达一种能够丰富我们人生体验的思想或情感。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 14,
+            "text": "EVO 补充解析 · B段指出艺术家可能只是出于创作冲动，并无明确外在目标。\n原文：artists may just make a work of art because they feel compelled to"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 15,
+            "text": "EVO 补充解析 · G段说艺术家希望表达思想或情感，丰富观众的生活体验。\n原文：express an idea or emotion which has the capacity to enrich our experience of life itself"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 16,
+            "text": "EVO 补充解析 · C段比较作为工具的事物与以自身为目的的艺术。\n原文：The distinction here lies between things that are instrumental and things that are ends in themselves"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 17,
+            "text": "EVO 补充解析 · D段引用沃霍尔的话，说明人可以将自己的创造称为艺术。\n原文：anyone can get away with in calling their creation a contribution"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 18,
+            "text": "EVO 补充解析 · E段以发笑为例：即使不为达到目标而笑，也可能使人感觉更好。\n原文：laughing is, in fact, good for something nevertheless"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 19,
+            "text": "EVO 补充解析 · 音乐可以为伴舞而创作，填 dancing。\n原文：music can be written chiefly to accompany dancing"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 20,
+            "text": "EVO 补充解析 · 图片可用于广告说服消费者，填 advertising。\n原文：pictures are used as instruments in advertising"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 21,
+            "text": "EVO 补充解析 · 戏剧可向观众指出社会不公，填 play。\n原文：A play can be written to point out to the theatre audience a social injustice"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 22,
+            "text": "EVO 补充解析 · 艺术本身可创造美，填 beauty。\n原文：such as, for instance, the creation of beauty"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 23,
+            "text": "EVO 补充解析 · D段说艺术可让人从新角度看待事物，对应B。\n原文：to present a surprising or fresh angle on it"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 24,
+            "text": "EVO 补充解析 · D段指出艺术能让人关注事物引起的兴趣或厌恶，对应D。\n原文：the interest or perhaps disgust it provokes in them"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 25,
+            "text": "EVO 补充解析 · F段指出艺术也回应艺术家对世界的个人体验，对应A。\n原文：a response not only to things in the world but also to experience of the world"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 26,
+            "text": "EVO 补充解析 · 交响曲可以是抽象表达，并非必须描绘自然，对应C。\n原文：A symphony, unless it is devised to represent bird song, rain, the sea and the like, is an abstract expression"
+          }
+        ]
+      }
+    ]
   }
 }

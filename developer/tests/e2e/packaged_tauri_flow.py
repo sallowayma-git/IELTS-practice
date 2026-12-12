@@ -1469,6 +1469,88 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
             "nativeVoiceEvents": voice_events, "nativeAudioFrames": native_audio_frames}
 
 
+def check_reading_recall(driver: Driver) -> dict:
+    driver.script("location.hash = '#/?view=more'")
+    wait_for_value(driver, """return !!document.querySelector('[data-reading-more].active [data-action="open-reading-memorize"]')""")
+    driver.script("""document.querySelector('[data-action="open-reading-memorize"]').click()""")
+    wait_for_value(driver, "return !!document.querySelector('[data-reading-recall] .catalog a')")
+    driver.script("""
+        const input = document.querySelector('[data-reading-recall] input[type=search]');
+        input.value = 'p1-medium-63';
+        input.dispatchEvent(new Event('input', {bubbles:true}));
+    """)
+    wait_for_value(driver, "return document.querySelectorAll('[data-reading-recall] .catalog li').length === 1")
+    driver.script("document.querySelector('.recall .catalog a').click()")
+    wait_for_value(driver, "return document.querySelectorAll('.recall .reveal').length === 13")
+    require(driver.script("return !document.querySelector('.recall .answer')"), "answers started revealed")
+    driver.script("document.querySelector('.recall .reveal').click()")
+    wait_for_value(driver, """return document.querySelector('.recall .answer strong')?.textContent === 'FALSE'""")
+    driver.script("document.querySelector('.recall .answer .link').click()")
+    wait_for_value(driver, """return document.querySelector('.recall .passage .highlight')?.textContent.includes('Darwin')""")
+    driver.script("document.querySelector('.recall .tabs .link').click()")
+    wait_for_value(driver, "return !!document.querySelector('.recall .answer')")
+    driver.script("document.querySelectorAll('.recall .tabs .choices button')[1].click()")
+    wait_for_value(driver, "return !!document.querySelector('.recall .language dt') && !!document.querySelector('.recall .sentences article')")
+    driver.script("location.hash = '#/reading-recall/p1-high-254'")
+    wait_for_value(driver, """return document.querySelector('.recall h1')?.textContent.includes('Maori') &&
+        document.querySelectorAll('.recall .reveal').length === 13""")
+    return {"answer": True, "passage": True, "language": True, "atlasVersion": True}
+
+
+def start_daily_task(driver: Driver) -> str:
+    driver.script("location.hash = '#/'")
+    wait_for_value(driver, "return !!document.querySelector('[data-today-study] header button:enabled')")
+    driver.script("document.querySelector('[data-today-study] header button').click()")
+    wait_for_value(driver, "return !!document.querySelector('[data-today-study] dialog[open] form input')")
+    driver.script("""
+        const input = document.querySelector('[data-today-study] dialog form input');
+        input.value = 'Packaged reading';
+        input.dispatchEvent(new Event('input', {bubbles:true}));
+    """)
+    driver.script("document.querySelector('[data-today-study] dialog form .btn-primary').click()")
+    task_id = wait_for_value(driver, """
+        return [...document.querySelectorAll('[data-study-id]')]
+          .find(row => row.textContent.includes('Packaged reading'))?.dataset.studyId;
+    """, label="persist reading task")
+    for done in (True, False):
+        driver.script("""document.querySelector('[data-study-id="' + arguments[0] + '"] input').click()""", [task_id])
+        wait_for_value(driver, """
+            const row = document.querySelector('[data-study-id="' + arguments[0] + '"]');
+            return row?.classList.contains('done') === arguments[1] &&
+                row.querySelector('input:enabled')?.checked === arguments[1];
+        """, args=[task_id, done], label="manual task toggle")
+    driver.script("""document.querySelector('[data-study-id="' + arguments[0] + '"] .subject').click()""",
+                  [task_id])
+    wait_for_reading_view(driver)
+    reset_reading_route(driver)
+    require(not daily_task(driver, task_id)["done"], "opening practice completed the task")
+    return task_id
+
+
+def daily_task(driver: Driver, task_id: str) -> dict:
+    items = invoke_data(driver, "study_plan_day", {"day": date.today().isoformat(), "action": {"kind": "read"}})
+    return next(row for row in items if row["id"] == task_id)
+
+
+def verify_daily_task(driver: Driver, task_id: str) -> dict:
+    task = daily_task(driver, task_id)
+    require(task["done"] and task["result"]["attemptId"] == "packaged-mistake-book",
+            f"expected the first nonblank submission to complete the task: {task}")
+    driver.script("location.hash = '#/history?study=1'")
+    wait_for_value(driver, """
+        const row = document.querySelector('.history-study [data-study-id="' + arguments[0] + '"]');
+        return row?.classList.contains('done') && !!row.querySelector('.receipt');
+    """, args=[task_id], label="automatic receipt in history")
+    day = date.today().isoformat()
+    items = invoke_data(driver, "study_plan_day", {"day": day, "action": {
+        "kind": "edit", "id": task_id, "title": "Another reading", "activity": "reading", "minutes": 10}})
+    require(not next(row for row in items if row["id"] == task_id)["done"], "old work counted after editing")
+    invoke_data(driver, "study_plan_day", {"day": day, "action": {"kind": "remove", "id": task_id}})
+    items = invoke_data(driver, "study_plan_day", {"day": day, "action": {"kind": "today"}})
+    require(all(row["id"] != task_id for row in items), "removed task reappeared")
+    return {"autoCompleted": True, "history": True, "editAndRemove": True}
+
+
 def check_mistake_book(driver: Driver) -> dict:
     attempt_id, asset_id, question_id = "packaged-mistake-book", "p1-low-11", "q1"
     invoke_data(driver, "reading_submit_attempt", {"cmd": {
@@ -1986,6 +2068,17 @@ def ensure_weekly_evidence(driver: Driver, app_data: Path, asset_ids: list[str],
         invoke_data(driver, "reading_submit_attempt", {"cmd": {
             "attemptId": f"packaged-weekly-attempt-{index}", "assetId": asset_id, "answers": answers,
             "markedQuestions": [], "questionTimeline": [], "idempotencyKey": f"packaged-weekly-submit-{index}"}})
+
+    # Isolate verification from ranking. Give the surviving daily plan one
+    # known probe, then use the normal submit command and weekly worker.
+    skill = {"true_false_not_given": "tfng", "yes_no_not_given": "yng"}.get(kind, kind)
+    probe = {"skillKey": f"reading.{skill}", "probeKind": "novel_item", "avoidAssetIds": []}
+    with closing(database_connection(app_data, writable=True)) as conn:
+        conn.execute(
+            "INSERT INTO study_plan_items(id,plan_id,skill_probe,why_text,estimated_minutes,created_at) "
+            "VALUES('weekly-probe',?,?, 'private-fixture-title',15,?)",
+            (f"daily:{date.today().isoformat()}", json.dumps(probe), datetime.now(timezone.utc).isoformat()))
+        conn.commit()
 
     submitted = 0
     for asset_id, payload in selected:
@@ -2517,6 +2610,37 @@ def wait_for_listening_draft(driver: Driver, asset_id: str, expected_answers: di
     """, 20, label="listening open draft", args=[asset_id, expected_answers])
 
 
+def check_listening_highlights(driver: Driver):
+    for button, color in (("btnHL", "rgb(99, 64, 70)"), ("btnHL", "rgb(187, 51, 159)"),
+                          ("btnNote", "rgb(29, 53, 173)")):
+        driver.script("""
+            const lead = document.querySelector('#question-groups .listening-group__lead p')
+            const node = lead.querySelector('.hl')?.firstChild || lead.firstChild
+            const start = node.data.indexOf('booking form')
+            const range = new Range()
+            range.setStart(node, start)
+            range.setEnd(node, start + 'booking form'.length)
+            getSelection().removeAllRanges()
+            getSelection().addRange(range)
+            document.dispatchEvent(new Event('selectionchange'))
+        """)
+        wait_for_value(driver, "return !!document.querySelector('#selbar.is-open')")
+        driver.script("document.getElementById(arguments[0]).click()", [button])
+        wait_for_value(driver, """
+            const marks = document.querySelectorAll('#question-groups .hl')
+            return marks.length === 1 && marks[0].textContent === 'booking form' &&
+                getComputedStyle(marks[0]).backgroundColor === arguments[0]
+        """, args=[color], label=f"listening selection {color}")
+    wait_for_value(driver, "return document.querySelector('#reading-note-editor textarea').value.includes('booking form')")
+    driver.script("document.querySelector('#reading-note-editor .reading-note-close').click()")
+    select_listening_section(driver, 2)
+    wait_for_listening_control(driver, "q3", "radio")
+    require(not driver.script("return !!document.querySelector('#question-groups .hl')"), "mark leaked across parts")
+    select_listening_section(driver, 1)
+    wait_for_value(driver, """return document.querySelector('#question-groups .hl[data-hl-type=note]')?.textContent
+        === 'booking form'""", label="listening note restored from the first part")
+
+
 def check_listening_view(driver: Driver) -> dict:
     """Answer every control family in the fixture, submit, then read the review.
 
@@ -2586,6 +2710,7 @@ def check_listening_view(driver: Driver) -> dict:
     require(second.get("found") is True and second.get("value") == "cotton",
             f"listening q2 input did not take the answer: {second}")
     wait_for_listening_progress(driver, 2, total_questions)
+    check_listening_highlights(driver)
 
     # Section 2: single_choice is a radio.
     select_listening_section(driver, 2)
@@ -3225,13 +3350,17 @@ def main() -> int:
         if isinstance(payload_data.get("payload"), dict) and "asset" in payload_data["payload"] and "payload" in payload_data["payload"]:
             raise RuntimeError("reading payload is double wrapped")
         checks["bundledResources"] = "passed"
+        metadata["readingRecall"] = check_reading_recall(driver)
+        daily_id = start_daily_task(driver)
         metadata["coachReceipts"] = check_coach(
             driver, Path(isolated_app_data.name), str(asset_id), payload_data["payload"], fake_coach_provider, checks,
             runtime_app.parent,
         )
         require(model_calls(fake_agent_provider) == 2, "Coach requests contaminated Agent provider")
         checks["coachReceipts"] = "passed"
+        require(not daily_task(driver, daily_id)["done"], "blank coach submission counted as practice")
         metadata["mistakeBook"] = check_mistake_book(driver)
+        metadata["todayStudy"] = verify_daily_task(driver, daily_id)
         checks["mistakeBook"] = "passed"
         navigation_samples = []
         encoded_asset_id = urllib.parse.quote(str(asset_id), safe="")
@@ -3486,6 +3615,13 @@ def main() -> int:
         weekly_requests = sum(is_weekly_request(body) for provider in (fake_agent_provider, fake_coach_provider)
                               for body in provider.requests)
         require(weekly_requests == 1, f"expected exactly one weekly provider request, got {weekly_requests}")
+        pack = next(weekly_pack(body) for provider in (fake_agent_provider, fake_coach_provider)
+                    for body in provider.requests if is_weekly_request(body))
+        outcomes = (pack or {}).get("taskOutcomes", [])
+        require(any(row.get("execution") == "submitted" and row.get("result", {}).get("total", 0) > 0
+                    and row.get("baseline") is not None for row in outcomes),
+                f"weekly model did not receive a measured task outcome: {outcomes}")
+        require("private-fixture-title" not in str(outcomes), "task title leaked into verification")
         metadata["weeklyReport"] = {**weekly_run, "fakeNow": weekly_now, "scoredOutcomes": scored,
                                     "providerRequests": weekly_requests, "notebookWeek": week,
                                     "screenshot": str(NOTEBOOK_WEEKLY_SCREENSHOT.resolve())}

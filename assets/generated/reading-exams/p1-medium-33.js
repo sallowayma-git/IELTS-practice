@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/128. P1 - The Pyramid of Cestius 罗马金字塔【次】/",
     "legacyFilename": "128. P1 - The Pyramid of Cestius 罗马金字塔【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -73,7 +73,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/128. P1 - The Pyramid of Cestius 罗马金字塔【次】/128. P1 - The Pyramid of Cestius 罗马金字塔【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/128. P1 - The Pyramid of Cestius 罗马金字塔【次】/128. P1 - The Pyramid of Cestius 罗马金字塔【次】.pdf",
-    "ieltsHtml": "IELTS/P1/The Pyramid of Cestius.html"
+    "ieltsHtml": "IELTS/P1/The Pyramid of Cestius.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p1-028.the-pyramid-of-cestius",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p1-028.the-pyramid-of-cestius.v2.wave2",
+        "contentVersion": "1.0.0-b007.wave2.t76r1.instructions-20261007-r1.bafb08443952725cad4b66de67d6e62889097c156c9939ed412d73e8a20f6ef1.official-instructions-20261007-r2.1d9cb9cc1740a24c06ece58b300bee32b80dfde3b38340da62b6fa011b92730b",
+        "partId": "part.b007.p1-028",
+        "sourcePackageSha256": "45a08f7d00b18f1f612f37cf46c39df2bb7816ac98d2bd9d37cb23c563b5178e"
+      },
+      "semanticSha256": "5d99022c9e521ae77b243ac086f34559a23f9f1835a71d05f724774d68a3d923"
+    }
   },
   "audit": {
     "matchStatus": "matched",

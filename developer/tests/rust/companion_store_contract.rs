@@ -159,6 +159,23 @@ mod tests {
         .unwrap();
         assert!(!find("判断").iter().any(|hit| hit.source == "writing"));
         assert_eq!(find("对照")[0].ref_id, "w1");
+        conn.execute("UPDATE memory_items SET valid_to='2000-01-01T00:00:00Z' WHERE id='mem-1'", []).unwrap();
+        assert!(!find("判断").iter().any(|hit| hit.source == "memory"));
+        conn.execute("UPDATE daily_journals SET status='superseded' WHERE id='j1'", []).unwrap();
+        conn.execute(
+            "INSERT INTO daily_journals
+             (id,journal_date,version,status,facts_json,source_hash,created_at,updated_at)
+             VALUES ('j2','2026-12-10',2,'published',?1,'new',?2,?2)",
+            rusqlite::params![json!({"attemptsCount": 3}).to_string(), at],
+        ).unwrap();
+        crate::recall::rebuild_recall_index(&conn).unwrap();
+        assert!(find("判断题的札记").is_empty());
+        let facts = find("2026-12-10");
+        assert_eq!(facts[0].ref_id, "j2");
+        assert!(facts[0].snippet.contains("练习记录 3"));
+        assert!(crate::recall::search_recall(&conn, "2026-12-10", &["memory".into()], 1).unwrap().is_empty());
+        conn.execute("UPDATE daily_journals SET rendered_markdown='判断题的新发现' WHERE id='j2'", []).unwrap();
+        assert_eq!(find("判断题")[0].ref_id, "j2");
         delete_thread(&conn, &id).unwrap();
         assert!(find("evidence").is_empty());
         crate::recall::rebuild_recall_index(&conn).unwrap();

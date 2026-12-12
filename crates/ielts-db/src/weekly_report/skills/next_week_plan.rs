@@ -35,6 +35,10 @@ pub fn build(context: &SkillContext<'_>) -> Option<ReportBlock> {
 
 /// Eligible needs, priority desc, more uncertain first, then skill key; at most three.
 fn ordered_needs(needs: &[SkillReviewNeed]) -> Vec<&SkillReviewNeed> {
+    ranked_needs(needs).into_iter().take(MAX_ITEMS).collect()
+}
+
+pub(crate) fn ranked_needs(needs: &[SkillReviewNeed]) -> Vec<&SkillReviewNeed> {
     let mut eligible: Vec<&SkillReviewNeed> = needs.iter().filter(|need| need.evidence_count >= MIN_EVIDENCE).collect();
     eligible.sort_by(|a, b| {
         b.priority
@@ -43,7 +47,6 @@ fn ordered_needs(needs: &[SkillReviewNeed]) -> Vec<&SkillReviewNeed> {
             .then_with(|| uncertainty_rank(&a.uncertainty_band).cmp(&uncertainty_rank(&b.uncertainty_band)))
             .then_with(|| a.skill_key.cmp(&b.skill_key))
     });
-    eligible.truncate(MAX_ITEMS);
     eligible
 }
 
@@ -99,7 +102,7 @@ fn is_writing(skill_key: &str) -> bool {
     skill_key.starts_with("writing.")
 }
 
-fn skill_label(skill_key: &str) -> String {
+pub(crate) fn skill_label(skill_key: &str) -> String {
     if is_writing(skill_key) {
         format!("写作 · {}", criterion_label(subject(skill_key)))
     } else {

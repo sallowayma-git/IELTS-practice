@@ -6,6 +6,7 @@ export interface AnnotationAnchor {
   startOffset?: number | null
   endOffset?: number | null
   contentFingerprint?: string | null
+  secondary?: boolean
 }
 
 export interface AnnotationRecord {

@@ -10,7 +10,7 @@
     "title": "Marketing and Mind Control 营销心理学",
     "category": "P3",
     "frequency": "medium",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "questionIntroHtml": "<h3>Questions</h3>"
   },
   "passage": {
@@ -129,7 +129,19 @@
         "role": "combined",
         "authority": "user-designated"
       }
-    ]
+    ],
+    "passageRelease": {
+      "passageId": "passage.b009.p3-073.marketing-and-mind-control",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b009.p3-073.marketing-and-mind-control.v2",
+        "contentVersion": "1.0.2-marketing-language-20260920-r2.instructions-20261007-r1.69438f7aea1998319d18bfb42ffbbc36360d7a8b2301c9bd9c5d558a29d3b3a1.official-instructions-20261007-r2.acc4f6afc08545dab81360db876511941f2c58529b585379ab322f94ec32a4f3",
+        "partId": "part.b009.p3-073",
+        "sourcePackageSha256": "6344a5d44784e5fd5e8480e572cd08497277dbb5cf4339ce4e4be5c5a66d7e6b"
+      },
+      "semanticSha256": "5d1da4d4f5c28f354582ccd2251a6981016d254c564c8a82039f6579d1790d74"
+    }
   },
   "audit": {
     "matchStatus": "imported",

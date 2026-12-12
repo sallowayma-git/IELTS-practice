@@ -9,12 +9,12 @@
   "meta": {
     "title": "The Myth of the Eight-hour Sleep 八小时睡眠",
     "category": "P2",
-    "frequency": "medium",
+    "frequency": "low",
     "pdfFilename": "135. P2 - The Myth of the Eight-hour Sleep 八小时睡眠.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/135. P2 - The Myth of the Eight-hour Sleep 八小时睡眠/",
     "legacyFilename": "135. P2 - The Myth of the Eight-hour Sleep 八小时睡眠.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/135. P2 - The Myth of the Eight-hour Sleep 八小时睡眠/135. P2 - The Myth of the Eight-hour Sleep 八小时睡眠.html",
     "pdf": "ReadingPractice/PDF/135. P2 - The Myth of the Eight-hour Sleep 八小时睡眠.pdf",
-    "ieltsHtml": "IELTS/P2/The Myth of the Eight-hour Sleep.html"
+    "ieltsHtml": "IELTS/P2/The Myth of the Eight-hour Sleep.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-043.myth-eight-hour-sleep",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-043.myth-eight-hour-sleep.v2.wave2",
+        "contentVersion": "1.0.0-b005.wave2.review-v039.t76r1.instructions-20261007-r1.e4bda9eb116219acfdff6d0342aa2f7b02eb4d94c7658bccd49442b3ed9c564e.official-instructions-20261007-r2.aa0b85b8474065195ca634884905b3c50839523f5b773eccd778c6957a8cbe28.catalog-20261201-r1",
+        "partId": "part.b005.p2-043",
+        "sourcePackageSha256": "1b06f103f3d7aed341543541948716fd53f00b5985cb50f15c58b09acfac230a"
+      },
+      "semanticSha256": "772f7edc4d9ca25d02b95f96a223ef68f53a9165f37f067b0ee19da7ab7371df"
+    }
   },
   "audit": {
     "matchStatus": "matched",

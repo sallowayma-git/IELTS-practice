@@ -162,6 +162,93 @@
         "text": "这项研究的目的是准确了解神经元是如何产生的，以及人类与其他物种在这方面有何不同。兰开斯特说，有一天，这项工作可能会转化为对阿尔茨海默病、帕金森病和精神分裂症的更深入了解。因此，在一个拥有尖端和高度复杂技术的世界里，培养皿以其相对的简单性，仍然是对抗世界上最严重疾病的重要武器。而且它们还使她发现令人满意的动手方法。“这有点像园艺，”她说道。“你在照顾这个东西。你关注它，每天都检查它。你在这一天或那一天更换培养基来帮助它更好地生长。看到东西在你眼前生长是有回报的。新一代、下一代和经典技术之间存在着某种互动。它们给了你以前不可能的能力。”"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 14,
+            "text": "EVO 补充解析 · D段描述同时培养小鼠和人类肝细胞的研究。\n原文：to grow mouse liver and human liver cells"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 15,
+            "text": "EVO 补充解析 · F段提到这项研究可能帮助理解多种疾病。\n原文：could translate into understanding far more about Alzheimer's disease, Parkinson's and schizophrenia"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 16,
+            "text": "EVO 补充解析 · A段对比部分人认为培养皿只是浅盘与作者认为它值得重视的观点。\n原文：some people see them as just shallow dishes with lids"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 17,
+            "text": "EVO 补充解析 · C段的Vallier指出培养皿从玻璃改用塑料。\n原文：we don't use glass any more, but plastic"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 18,
+            "text": "EVO 补充解析 · F段的Lancaster说明她每天观察实验进展。\n原文：You keep an eye on it and you check it every day"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 19,
+            "text": "EVO 补充解析 · B段指出玻璃对显微镜镜片和实验室烧杯等仪器的重要性。\n原文：the development of glass scientific instruments, from microscope lenses to laboratory beakers"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 20,
+            "text": "EVO 补充解析 · Huch将再生过程分成依次发生的多个阶段，对应C。\n原文：You can divide regeneration into different phases"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 21,
+            "text": "EVO 补充解析 · Macfarlane认为玻璃促进了实验方法的发展，对应A。\n原文：Glass allowed the growth of the experimental method"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 22,
+            "text": "EVO 补充解析 · Lancaster通过处理培养皿促进细胞形成更接近真实大脑的结构，对应D。\n原文：the dish has been specially treated to stop cells sticking to it"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 23,
+            "text": "EVO 补充解析 · Vallier在培养皿中重现无法直接观察的肝脏病变，对应B。\n原文：We can't look inside a patient's liver to see what's happening"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 24,
+            "text": "EVO 补充解析 · Macfarlane强调亲眼观察而非仅凭传闻，对应A。\n原文：Don't trust what you are being told: see it for yourself"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 25,
+            "text": "EVO 补充解析 · Vallier通过培养干细胞产生多种不同细胞，对应B。\n原文：we can allow the cells to become neurons, cardiac cells, liver cells"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 26,
+            "text": "EVO 补充解析 · 特殊处理可阻止细胞附着在培养皿上，填 sticking。\n原文：the dish has been specially treated to stop cells sticking to it"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 27,
+            "text": "EVO 补充解析 · 团队希望细胞在三维而非二维空间发育，填 dimensions。\n原文：they want the cells to develop in three, rather than two, dimensions"
+          },
+          {
+            "questionId": "q15",
+            "questionNumber": 28,
+            "text": "EVO 补充解析 · 这种方法形成更像发育中大脑的结构，填 structure。\n原文：this new method gives you a structure that looks a lot more like that of an actual developing brain"
+          },
+          {
+            "questionId": "q16",
+            "questionNumber": 29,
+            "text": "EVO 补充解析 · 研究比较人类与其他物种的神经元形成过程，填 species。\n原文：how that differs in humans compared with other species"
+          }
+        ]
+      }
+    ]
   }
 }

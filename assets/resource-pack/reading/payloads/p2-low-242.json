@@ -4,12 +4,12 @@
   "meta": {
     "title": "Walking and shoes in eighteenth-century London 伦敦鞋子的发展史",
     "category": "P2",
-    "frequency": "high",
+    "frequency": "low",
     "pdfFilename": "242. P2 - Walking and shoes in eighteenth-century London 伦敦鞋子的发展史.pdf",
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "242. P2 - Walking and shoes in eighteenth-century London 伦敦鞋子的发展史.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -74,7 +74,19 @@
     "q13": "pavements"
   },
   "sourceRefs": {
-    "pdf": "ReadingPractice/PDF/242. P2 - Walking and shoes in eighteenth-century London 伦敦鞋子的发展史.pdf"
+    "pdf": "ReadingPractice/PDF/242. P2 - Walking and shoes in eighteenth-century London 伦敦鞋子的发展史.pdf",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-001.walking-and-shoes",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-001.walking-and-shoes.v2.wave4",
+        "contentVersion": "1.0.0-b004.wave4.v0215.review-v0310.t76r1.instructions-20261007-r1.8822d1fe687dcc12d985c00c680e8df247dcf42202ebe8d42696e798fe660d14.official-instructions-20261007-r2.26a80b918e168f65fd94cc02544c3ea09f3afc25c9035ba33e3ab6a136ad12e0.catalog-20261201-r1",
+        "partId": "part.b004.p2-001",
+        "sourcePackageSha256": "f04fc46ae3922f0c1991caa12d0b8b1c7b0c0541ec9eb37986ca7e47f8aacac2"
+      },
+      "semanticSha256": "0e046b5eb4bd8e0071d83cc7cb07b027e1c8cbbf7a4e439de15345aa8abbf08c"
+    }
   },
   "audit": {
     "matchStatus": "manual",
@@ -123,7 +135,32 @@
       "noteType": "详解",
       "matchedTitle": "Walking and shoes in eighteenth-century London 伦敦鞋子的发展史"
     },
-    "passageNotes": [],
+    "passageNotes": [
+      {
+        "label": "Paragraph A",
+        "text": "十八世纪上半叶伦敦街道泥泞脏乱，限制上层人士步行，也催生了擦鞋和清扫街道的职业。"
+      },
+      {
+        "label": "Paragraph B",
+        "text": "早期文献很少提及城市步行；伦敦游客主要乘船和马车，步行被视为贫民或无力雇车者的活动。"
+      },
+      {
+        "label": "Paragraph C",
+        "text": "铺路立法和公共步行空间逐渐普及，伦敦出现宽阔干净的人行道，步行变得更常见、更安全。"
+      },
+      {
+        "label": "Paragraph D",
+        "text": "步行环境变化反映在鞋履上：防脏防湿的套鞋逐渐消失，男女鞋款也开始明显分化。"
+      },
+      {
+        "label": "Paragraph E",
+        "text": "男鞋多用耐候皮革，女鞋常用丝绸、缎面等织物，较易受损，因此常搭配保护套鞋。"
+      },
+      {
+        "label": "Paragraph F",
+        "text": "富裕女性的鞋与衣物在颜色和装饰上协调；男鞋则显示阶层差异，并象征富家青年进入成年。"
+      }
+    ],
     "questionExplanations": [
       {
         "sectionTitle": "1. 匹配题（Questions 14–20）",

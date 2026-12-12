@@ -12,7 +12,7 @@ pub mod facts;
 pub mod narrative;
 pub mod project;
 pub mod store;
-mod skills;
+pub(crate) mod skills;
 
 use chrono::{DateTime, FixedOffset, SecondsFormat, Utc};
 use ielts_domain::{

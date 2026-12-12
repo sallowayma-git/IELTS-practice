@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/181. P1 - Dust and the American West 美国西部尘埃【高】/",
     "legacyFilename": "181. P1 - Dust and the American West 美国西部尘埃.html",
     "questionIntroHtml": "<h3>Questions 1–7</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -43,7 +43,7 @@
     },
     {
       "groupId": "group-2",
-      "kind": "sentence_completion",
+      "kind": "summary_completion",
       "questionIds": [
         "q8",
         "q9",
@@ -52,7 +52,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q8-9-10-11-12-13-anchor\">\n                <h4>Complete the notes below.</h4>\n                <p>Choose <strong>NO MORE THAN TWO WORDS</strong> from the passage for each answer.</p>\n                \n                <div class=\"notes-completion\">\n                    <h4>American Southwest: 1860s to present day</h4>\n                    <p><strong>1862</strong> — Homestead Act was passed to encourage settlement in the West.</p>\n                    <p><strong>1930s</strong> — Laws were passed to control the size of <strong>8</strong> <input type=\"text\" id=\"q8_input\" maxlength=\"20\" name=\"q8\">.</p>\n                    <p><strong>Today Jayne Belnap believes:</strong></p>\n                    <ul>\n                        <li>soil was not affected by high <strong>9</strong> <input type=\"text\" id=\"q9_input\" maxlength=\"20\" name=\"q9\">.</li>\n                        <li>soil was seriously affected by cattle hooves.</li>\n                    </ul>\n                    <p><strong>Jason Neff:</strong></p>\n                    <ul>\n                         <li>found that <strong>10</strong> <input type=\"text\" id=\"q10_input\" maxlength=\"20\" name=\"q10\"> in the Colorado region contained dust.</li>\n                         <li>examined the dust for its chemical content as well as its <strong>11</strong> <input type=\"text\" id=\"q11_input\" maxlength=\"20\" name=\"q11\">.</li>\n                         <li>concluded that the dust was from the American Southwest.</li>\n                         <li>found that dust affects mountain environments by bringing in <strong>12</strong> <input type=\"text\" id=\"q12_input\" maxlength=\"20\" name=\"q12\"> that are not normally found there, causing faster seasonal snowmelt.</li>\n                         <li>argues that dust is partly to blame for the gradual disappearance of some <strong>13</strong> <input type=\"text\" id=\"q13_input\" maxlength=\"20\" name=\"q13\"> and snow.</li>\n                    </ul>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 8–13</h4><p>Complete the notes. Write NO MORE THAN TWO WORDS from the text for each answer.</p><h5>American Southwest: 1860s to present day</h5><p>1862 — Homestead Act was passed to encourage settlement in the West.</p><p>1930s — Laws were passed to control the size of <strong>8</strong> <input type=\"text\" name=\"q8\" id=\"q8\" aria-label=\"Question 8\" autocomplete=\"off\">.</p><h5>Today Jayne Belnap believes:</h5><p>soil was not affected by high <strong>9</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 9\" autocomplete=\"off\"></p><p>Soil was seriously affected by cattle hooves.</p><h5>Jason Neff:</h5><p>Neff found that <strong>10</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 10\" autocomplete=\"off\"> in the Colorado region contained dust.</p><p>Neff examined the dust for its chemical content as well as its <strong>11</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 11\" autocomplete=\"off\">.</p><p>Concluded that the dust was from the American Southwest.</p><p>dust brings in <strong>12</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 12\" autocomplete=\"off\"> that are not normally found there</p><p>dust is partly to blame for the gradual disappearance of some <strong>13</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 13\" autocomplete=\"off\"> and snow</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -73,7 +74,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/181. P1 - Dust and the American West 美国西部尘埃【高】/181. P1 - Dust and the American West 美国西部尘埃.html",
     "pdf": "ReadingPractice/PDF/181. P1 - Dust and the American West 美国西部尘埃.pdf",
-    "ieltsHtml": "IELTS/P1/Dust and the American West.html"
+    "ieltsHtml": "IELTS/P1/Dust and the American West.html",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-027.dust-american-west",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-027.dust-american-west.v2.wave3a",
+        "contentVersion": "1.0.0-b002.wave3a.t76r1.instructions-20261007-r1.a6b1110fde6d0b67ff1fc86d99b266576ca05d749c668e6288d304c27bfb08d2.official-instructions-20261007-r2.1705b0462cdb3a8eb4273a85d297692a2850194b85adce47f3a9022b58ad7913",
+        "partId": "part.b002.p1-027",
+        "sourcePackageSha256": "4335c879995a67ba5cd88b2d8343be418e703115c068c6a0222c4aefff684a84"
+      },
+      "semanticSha256": "45b0c1f818dffd35f955c9bf0cd0d1d67a3f4d5498a0a5ae70483de1fe423443"
+    }
   },
   "audit": {
     "matchStatus": "matched",

@@ -5,7 +5,7 @@
     "title": "Marketing and Mind Control 营销心理学",
     "category": "P3",
     "frequency": "medium",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "questionIntroHtml": "<h3>Questions</h3>"
   },
   "passage": {
@@ -124,7 +124,19 @@
         "role": "combined",
         "authority": "user-designated"
       }
-    ]
+    ],
+    "passageRelease": {
+      "passageId": "passage.b009.p3-073.marketing-and-mind-control",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b009.p3-073.marketing-and-mind-control.v2",
+        "contentVersion": "1.0.2-marketing-language-20260920-r2.instructions-20261007-r1.69438f7aea1998319d18bfb42ffbbc36360d7a8b2301c9bd9c5d558a29d3b3a1.official-instructions-20261007-r2.acc4f6afc08545dab81360db876511941f2c58529b585379ab322f94ec32a4f3",
+        "partId": "part.b009.p3-073",
+        "sourcePackageSha256": "6344a5d44784e5fd5e8480e572cd08497277dbb5cf4339ce4e4be5c5a66d7e6b"
+      },
+      "semanticSha256": "5d1da4d4f5c28f354582ccd2251a6981016d254c564c8a82039f6579d1790d74"
+    }
   },
   "audit": {
     "matchStatus": "imported",
@@ -141,7 +153,78 @@
       "matchedTitle": "Marketing and Mind Control",
       "noteType": "题目解析"
     },
-    "passageNotes": [],
+    "passageNotes": [
+      {
+        "label": "导语",
+        "text": "营销与广告如何利用大脑的联想机制。",
+        "sourceText": "How marketing and advertising appeal to the associative nature of the brain"
+      },
+      {
+        "label": "Paragraph 1",
+        "text": "钻石公司借助广告把订婚戒指塑造成永恒爱情的象征，以扭转销量下滑并重塑社会习俗。",
+        "sourceText": "While there had been a long tradition of giving rings as a commitment to marry, the custom of giving diamond engagement rings was in large part manufactured by one of the most effective marketing campaigns in history. In the early 1900s, diamond sales were declining, posing a serious problem for the company that essentially had control over the diamond market. In 1938, this company hired an advertising agency, which proposed reshaping social attitudes toward diamonds. As well as magazines showing film stars draped in diamonds, the agency arranged for movies to incorporate diamond engagement rings into their plots. The campaign culminated with the slogan: ‘A diamond is forever.’"
+      },
+      {
+        "label": "Paragraph 2",
+        "text": "广告通过把“爱情”与“钻石”联系起来影响大脑联想；战役实施后，钻石销量明显上升。",
+        "sourceText": "At the time, the approach was unique. Rather than pushing a brand, the objective was to promote diamonds as the symbol of everlasting love. This was achieved by exploiting the associative nature of the brain: associating neurons¹ activated by the concept of ‘love’ with neurons that encoded the concept of ‘diamonds’. By 1941, diamond sales had increased by 55%."
+      },
+      {
+        "label": "Paragraph 3",
+        "text": "广告通过视觉、听觉和嗅觉等多种渠道影响习惯、欲望与看法。",
+        "sourceText": "Advertising comes in many forms, from blatant neon signs to subtly embedded products in movies. In each case, the goal is to mould our habits, desires and opinions. Our visual system is targeted by an avalanche of information on the internet, street posters, billboards and in movie theatres. Our auditory system submits to catchy radio jingles and telemarketers. More surreptitiously, our olfactory system is targeted by variations of vanilla and citrus perfumes aimed at enticing us to linger in a retail outlet."
+      },
+      {
+        "label": "Paragraph 4",
+        "text": "广告有时会改变文化观念，例如人们愿意为瓶装水付费，尽管多数人分辨不出其与自来水的差别。",
+        "sourceText": "It is difficult to measure how effective these campaigns are, but as in the ‘A diamond is forever’ campaign, they can be so successful that they change the fabric of our culture. In the case of bottled water, we are swayed by advertising into paying for something that we can obtain for free. Most people cannot distinguish bottled from tap water, much less between brands of bottled water, which is why you rarely hear of a bottled water company proposing a blind taste test."
+      },
+      {
+        "label": "Paragraph 5",
+        "text": "老鼠会受同伴饮食选择影响，表现出社会传播的食物偏好，显示模仿并非人类独有。",
+        "sourceText": "So why is marketing such an effective mind-control technique? It is interesting to consider whether other animals exhibit anything analogous to humans’ susceptibility to advertising. If we provide a lab rat with two types of cereal, it will consume approximately the same amount of each. However, if we put that rat with another rat that spent its day eating just one type, when faced with a choice, our rat will now show a preference for the same type as the other rat was eating. Psychologists call this ‘socially transmitted food preference’."
+      },
+      {
+        "label": "Paragraph 6",
+        "text": "一只日本猕猴先学会在河边清洗红薯，其他猴子观察模仿，几年间这一行为传播到大多数群体成员。",
+        "sourceText": "What many regard as the first documented examples of cultural learning in primates started with a clever monkey that lived in a colony of Japanese monkeys on the island of Koshima. She began taking her dirt-covered sweet potatoes to the river to wash them before eating them. Upon seeing this, a few other open-minded monkeys picked up on the idea. Potato washing then spread from monkey to monkey and, over the course of a few years, most monkeys were eating clean potatoes. Humans are clearly not the only animals to engage in imitation and social learning."
+      },
+      {
+        "label": "Paragraph 7",
+        "text": "观察学习帮助人类习得交流、动作技能和日常解决方法，灵长类的这种模仿称为文化传播。",
+        "sourceText": "Learning by observation can be an extraordinarily valuable brain feature. This is how we learn to communicate and perform motor skills as well as deal with many everyday problems. For example, a newcomer struggling to purchase tickets and navigate the subway system in a foreign city may step back to learn from the people nearby. Humans and other primates exhibit multiple forms of imitative learning and this is called cultural transmission."
+      },
+      {
+        "label": "Paragraph 8",
+        "text": "广告利用人类模仿倾向，让受欢迎、成功的形象代言产品以提高吸引力。",
+        "sourceText": "A component of advertising relies on the marketer’s ability to tap into the brain’s propensity for imitation. Anybody who has watched TV knows advertisements are disproportionately populated with attractive, successful-looking individuals. If we are going to imitate someone, we are more inclined to imitate those who appear to be popular and appealing."
+      },
+      {
+        "label": "Paragraph 9",
+        "text": "研究和观察显示，一些动物也会模仿群体中的优势成员，例如幼年黑猩猩学跛行的首领。",
+        "sourceText": "Although not all researchers are convinced by the findings, a number of studies indicate that some animals also imitate dominant members of their group. Primatologist Frans de Waal provides anecdotal evidence of preferential imitation among chimpanzees. He noted that in one particular group the dominant male was hurt and was limping as a result. Soon juvenile males of the group started imitating his limp, a form of flattery that would have been unlikely if a non-dominant male had been injured."
+      },
+      {
+        "label": "Paragraph 10",
+        "text": "模仿有益却可能泛化到无关商品；运动员的成绩与代言商品无关，但消费者仍可能受其社会地位影响。",
+        "sourceText": "Imitation is undoubtedly an invaluable ability, but often our propensity to imitate generalises indiscriminately, leading to poor decisions. When athlete Dick Fosbury revolutionised the high jump by jumping over the bar backward in 1968, imitators obviously copied his jumping style, not his brand of sports shoes. However, today, sportspeople appear in advertisements asking us to buy the laptops or sports drinks that they promote. Rationally, we know these people’s success did not depend on these products, so it seems our propensity to purchase products relates more to neural programs that evolved to encourage imitation of those further up the social ladder."
+      },
+      {
+        "label": "Paragraph 11",
+        "text": "隐性营销让受雇者在酒吧或网站暗中推广产品，企业也追踪观看者眼动以优化名称、包装和广告语。",
+        "sourceText": "Today, companies engage in stealth marketing campaigns in which people are paid to frequent bars or websites to covertly promote certain products. Companies also perform studies in which they track the eye movements of people viewing displays, and carefully craft names, packages and jingles associated with their products."
+      },
+      {
+        "label": "Paragraph 12",
+        "text": "广告并非天然有害，但消费者应辨别有益信息与企业操控，并确保选择符合自身真实目标。",
+        "sourceText": "While we may like to believe that manipulation on a grand scale would not be possible, that’s not to say that advertising is innately harmful. To the contrary, the marketing of products or ideas is essential to human culture. The point is that we should ensure our choices reflect our actual goals and desires, and we must distinguish between the dissemination of information which is for our own good, and our manipulation for the benefit of companies."
+      },
+      {
+        "label": "注释",
+        "text": "神经元是传导神经冲动的细胞，也是神经系统的功能单位。",
+        "sourceText": "¹ neurons: impulse-conducting cells that are the functional units of the nervous system"
+      }
+    ],
     "questionExplanations": [
       {
         "sectionTitle": "Questions 27–31",

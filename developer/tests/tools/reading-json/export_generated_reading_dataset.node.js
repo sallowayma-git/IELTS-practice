@@ -71,7 +71,53 @@ function embedLocalMedia(value) {
     });
 }
 
+// Some Atlas sections contain numbered explanations only in their group text.
+// Keep the original text and split only unambiguous, consecutive display numbers.
+function indexSection(section, byNumber) {
+  if (section.items?.length || !section.text) return;
+  const starts = [...section.text.matchAll(/^(?:答案\s+|\(\d+\)\s+)(\d+)(?=：|\s)/gm)];
+  if (starts.length < 2) return;
+  const first = Number(starts[0][1]);
+  if (starts.some((m, i) => Number(m[1]) !== first + i || !byNumber.has(m[1]))) return;
+  const intro = section.text.slice(0, starts[0].index);
+  section.items = starts.map((match, i) => ({
+    questionId: byNumber.get(match[1]),
+    questionNumber: Number(match[1]),
+    text: (intro + section.text.slice(match.index, starts[i + 1]?.index)).trim()
+  }));
+}
+
+function enrichReview(payload, notes, supplement) {
+  const { examId, passage, questionGroups, answerKey, questionDisplayMap } = payload;
+  const review = payload.reviewExplanations ??= {
+    schemaVersion: 'ReadingExplanationV1', examId, meta: payload.meta, passageNotes: [], questionExplanations: []
+  };
+  if (notes && (notes.reviewed || !review.passageNotes.length)) {
+    if (sha256(JSON.stringify(passage)) !== notes.passageHash) fail(`stale_passage_notes:${examId}`);
+    review.passageNotes = notes.notes;
+  }
+  const byNumber = new Map(Object.entries(questionDisplayMap).map(([id, n]) => [String(n), id]));
+  const sections = review.questionExplanations;
+  sections.forEach(section => indexSection(section, byNumber));
+  if (!supplement || (sections.length && !supplement.repairRange)) return;
+  const hash = sha256(JSON.stringify([passage, questionGroups, answerKey, questionDisplayMap, sections]));
+  if (hash !== supplement.sourceHash) fail(`stale_question_notes:${examId}`);
+  const items = Object.entries(supplement.items).map(([questionId, text]) => ({
+    questionId, questionNumber: Number(questionDisplayMap[questionId]), text
+  }));
+  if (supplement.repairRange) {
+    const section = sections.find(s => s.questionRange?.start === supplement.repairRange.start
+      && s.questionRange.end === supplement.repairRange.end);
+    if (!section) fail(`missing_review_range:${examId}`);
+    section.items = section.items.filter(item => !supplement.items[item.questionId]).concat(items);
+  } else {
+    sections.push({ sectionTitle: 'EVO 补充解析', mode: 'per_question', items });
+  }
+}
+
 function exportResourcePack(context, registry, manifest, outputDir) {
+  const notes = JSON.parse(readText(path.join(__dirname, 'evo_passage_notes.json')));
+  const supplements = JSON.parse(readText(path.join(__dirname, 'evo_question_notes.json')));
   const explanations = loadManifest(context, EXPLANATION_MANIFEST_PATH, '__READING_EXPLANATION_MANIFEST__');
   const resolvedOutput = path.resolve(REPO_ROOT, outputDir);
   const payloadDir = path.join(resolvedOutput, 'payloads');
@@ -84,6 +130,7 @@ function exportResourcePack(context, registry, manifest, outputDir) {
     if (explanationEntry) {
       payload.reviewExplanations = loadDataset(context, context.__READING_EXPLANATION_DATA__, explanationEntry);
     }
+    enrichReview(payload, notes[entry.examId], supplements[entry.examId]);
     const text = stableJson(embedLocalMedia(payload));
     const file = `payloads/${entry.examId}.json`;
     fs.writeFileSync(path.join(resolvedOutput, file), text, 'utf8');

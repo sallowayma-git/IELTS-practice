@@ -61,7 +61,7 @@ struct Tool {
 }
 
 const TOOLS: &[Tool] = &[
-    Tool { name:"search_recall", label:"搜索学习记录", done:"搜索了学习记录", description:"检索对话、记忆、札记、周记、写作反馈和错题备注。query 为关键词，sources 可选（thread/message/memory/journal/weekly/writing/mistake）。" },
+    Tool { name:"search_recall", label:"搜索学习记录", done:"搜索了学习记录", description:"检索对话、记忆、札记、周记、写作反馈和错题备注。query 为关键词，查某天札记可用 YYYY-MM-DD，sources 可选（thread/message/memory/journal/weekly/writing/mistake）。" },
     Tool { name:"get_conversation", label:"查看历史对话", done:"查看了历史对话", description:"按 threadId 读会话，可用 aroundSequence 查看某条消息附近。" },
     Tool { name:"list_recent_practice", label:"翻看最近的练习", done:"翻看了最近的练习", description:"发现近期完成的练习与分数。activity 可选 reading/listening/writing/vocabulary。" },
     Tool { name:"list_recent_mistakes", label:"查找最近的错题", done:"查找了最近的错题", description:"查找真实错题及学生答案。可按 reading 或 listening 和题型筛选，例如 tfng（TRUE/FALSE/NOT GIVEN）或 ynng。先从这里定位练习和题号。" },

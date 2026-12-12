@@ -158,6 +158,78 @@
         "text": "在男校就读的男生在NCEA各级别考试中表现更好，经济学家布莱恩·伊斯顿（Brian Easton）在分析NCEA实施第一年的数据后报告了这一发现。他说，即使考虑了社会经济地位因素，这一结果仍然成立。奥马鲁怀塔基男校（Waitaki Boys' High School）校长保罗·贝克博士（Dr Paul Baker）表示同意。他认为，虽然所有学校都可以为提升男生的表现做更多工作，但在男校中更容易实现，因为在那里活动不会被女生“占据”。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 14,
+            "text": "EVO 补充解析 · 文中比较男女考试通过率，填 pass rates。\n原文：the difference in pass rates between the sexes"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 15,
+            "text": "EVO 补充解析 · 女孩成绩领先已超过十年，填 decade。\n原文：high school girls have been outperforming boys academically for more than a decade"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 16,
+            "text": "EVO 补充解析 · 澳大利亚也讨论过这一国际现象，填 Australia。\n原文：within Australia was the subject of much debate and controversy"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 17,
+            "text": "EVO 补充解析 · C段指出考试能详细反映学生在各方面的表现。\n原文：it provides a fine-grained picture of pupils"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 18,
+            "text": "EVO 补充解析 · B段介绍教育部门设立咨询小组和委托研究的措施。\n原文：It is working with a reference group on boys' education"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 19,
+            "text": "EVO 补充解析 · D段指出读写能力差异最早在学龄前显现。\n原文：shows up as early as preschool"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 20,
+            "text": "EVO 补充解析 · E段对比欧洲裔女孩与太平洋岛裔男孩的成绩分布。\n原文：New Zealand European girls most represented at the top"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 21,
+            "text": "EVO 补充解析 · Lashlie认为教育部门仍不愿采取行动，对应H。\n原文：there is still resistance within the Education Ministry"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 22,
+            "text": "EVO 补充解析 · Benson认为多数课程差距不明显，但读写能力不同，对应E。\n原文：But literacy is a different matter"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 23,
+            "text": "EVO 补充解析 · Moses指出新考试的书面要求高于旧制度，对应G。\n原文：the written content of NCEA papers is more demanding"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 24,
+            "text": "EVO 补充解析 · Burroughs认为表现差异与教学质量有关，对应C。\n原文：the difference was, instead, to do with the quality of instruction"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 25,
+            "text": "EVO 补充解析 · Martin认为男孩在较高年级竞争动机增强，对应F。\n原文：Boys' competitive instinct tends to come out later in their schooling years"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 26,
+            "text": "EVO 补充解析 · Baker认为男校的活动不会被女孩主导，更有助于提高男孩表现，对应B。\n原文：it is easier in a boys' school"
+          }
+        ]
+      }
+    ]
   }
 }

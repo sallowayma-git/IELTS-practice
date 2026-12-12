@@ -2,15 +2,11 @@
 //!
 //! Two jobs, both best-effort while the app is open:
 //! * daily practice facts with optional model commentary;
-//! * the weekly pass: the only pass that writes inferred memory (what it promotes by the
-//!   model's mutations, and what it forgets by three deterministic rules). It is first attempted on
-//!   a Saturday or Sunday, and an attempt that failed is retried on the following
-//!   days (once per local day) until it completes or has failed
-//!   `WEEKLY_MAX_FAILED_ATTEMPTS` times; then that weekend is given up and the
-//!   next weekend's window folds its records in.
+//! * weekly consolidation on weekends or on the next open day. A weekday
+//!   catch-up closes only the previous week. Both paths share one receipt.
 use std::time::{Duration, Instant};
 
-use chrono::DateTime;
+use chrono::{DateTime, Datelike};
 use ielts_application::{ChatMessage, CompletionRequest, JournalService, LanguageModel};
 use ielts_db::{background_jobs, BackgroundJob, DbError, DbResult, WeeklyWindow};
 use ielts_domain::{DailyJournalQuery, WeeklyReportState};
@@ -22,8 +18,7 @@ use super::{
 };
 use crate::cognitive_runtime::{is_weekend, local_day_start_utc, plan_weekly_window, RuntimeManager};
 
-/// How often an idle worker looks at the weekly pass. Cheap checks first, so on
-/// an ordinary weekday this is a clock comparison and one indexed lookup.
+/// Recheck periodically for delayed evidence and immediately on each local date change.
 const WEEKLY_CHECK_INTERVAL: Duration = Duration::from_secs(600);
 /// Failed attempts one weekend gets before it is given up until the next weekend.
 /// The failed runs stay in `dream_runs`, so the failure remains visible.
@@ -170,13 +165,18 @@ fn close_daily_journal(
     Ok(journal_id)
 }
 
-/// The weekly window that is due now, or `None`: the cheap, provider-free half of
-/// "is the weekly pass worth a model call". One predicate decides it: the weekend
-/// this window belongs to (the latest Saturday or Sunday at or before now) has no
-/// completed run, none was attempted today, and either today is a weekend day (the
-/// first attempt) or that weekend's earlier attempt failed (the retry, on any
-/// following day), and it has not yet failed `WEEKLY_MAX_FAILED_ATTEMPTS` times.
-/// Automatic learning must be on.
+/// Use the same inclusive, whole-second precision as WeeklyWindow::token.
+/// A Friday catch-up must not consume this week's Monday-Friday observations.
+/// The live preview still uses the actual time.
+fn weekly_cutoff<Tz: chrono::TimeZone>(now: &DateTime<Tz>) -> Option<DateTime<Tz>> {
+    if is_weekend(now) {
+        return Some(now.clone());
+    }
+    let days = u64::from(now.weekday().number_from_monday());
+    let sunday = now.date_naive().checked_sub_days(chrono::Days::new(days))?;
+    now.timezone().from_local_datetime(&sunday.and_hms_opt(23, 59, 59)?).latest()
+}
+
 fn weekly_window_due<Tz: chrono::TimeZone>(
     db: &AppDb,
     now: &DateTime<Tz>,
@@ -185,7 +185,8 @@ fn weekly_window_due<Tz: chrono::TimeZone>(
         return Ok(None);
     }
     let last_end = db.with_conn(|conn| ielts_db::last_weekly_window_end(conn, "local"))?;
-    let Some(window) = plan_weekly_window(now, last_end) else { return Ok(None) };
+    let Some(cutoff) = weekly_cutoff(now) else { return Ok(None) };
+    let Some(window) = plan_weekly_window(&cutoff, last_end) else { return Ok(None) };
     let since = local_day_start_utc(now).to_rfc3339();
     let (completed, attempted_today, failures) = db.with_conn(|conn| {
         Ok((
@@ -194,7 +195,7 @@ fn weekly_window_due<Tz: chrono::TimeZone>(
             ielts_db::weekly_failed_attempt_count(conn, "local", &window.key)?,
         ))
     })?;
-    Ok(weekly_attempt_due(completed, attempted_today, failures, is_weekend(now)).then_some(window))
+    Ok(weekly_attempt_due(completed, attempted_today, failures).then_some(window))
 }
 
 /// Let go of what the learner has outgrown or what has expired (`ielts_db::
@@ -223,20 +224,19 @@ fn forget_before_weekly(db: &AppDb, now: DateTime<chrono::Utc>) -> Option<ielts_
     }
 }
 
-/// The weekly window that is due now, with the pass's deterministic cleanup done
-/// first: forgetting costs no model call, so it runs whenever the weekly pass is
-/// due, whether or not the window holds enough evidence to be worth one, and
-/// before the pack is built, so the model never sees (or targets) a memory that has
-/// just expired.
+/// Weekend housekeeping still runs on thin weeks. On a weekday, a missed
+/// weekend with insufficient evidence must not repeatedly age live memory.
 fn weekly_due_after_forgetting<Tz: chrono::TimeZone>(db: &AppDb, now: &DateTime<Tz>) -> DbResult<Option<WeeklyWindow>> {
     let Some(window) = weekly_window_due(db, now)? else { return Ok(None) };
-    forget_before_weekly(db, now.with_timezone(&chrono::Utc));
-    Ok(Some(window))
+    let ready = weekly_has_evidence(db, &window)?;
+    if ready || is_weekend(now) {
+        forget_before_weekly(db, now.with_timezone(&chrono::Utc));
+    }
+    Ok(ready.then_some(window))
 }
 
-/// The pure decision behind `weekly_window_due`.
-fn weekly_attempt_due(completed: bool, attempted_today: bool, failures: usize, weekend: bool) -> bool {
-    !completed && !attempted_today && failures < WEEKLY_MAX_FAILED_ATTEMPTS && (weekend || failures > 0)
+fn weekly_attempt_due(completed: bool, attempted_today: bool, failures: usize) -> bool {
+    !completed && !attempted_today && failures < WEEKLY_MAX_FAILED_ATTEMPTS
 }
 
 /// Whether the window holds enough scored observations to be worth a model call.
@@ -321,16 +321,19 @@ pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> D
 
     let db = app.state::<AppDb>();
     let vault = app.state::<AppVault>();
-    let Some(window) = weekly_due_after_forgetting(&db, &crate::app::clock::now())? else { return Ok(false) };
-    if !weekly_has_evidence(&db, &window)? {
-        return Ok(false);
-    }
+    // Keep the real zone's rules when computing a past Sunday across a DST change.
+    let due = match super::clock::override_now() {
+        Some(now) => weekly_due_after_forgetting(&db, &now),
+        None => weekly_due_after_forgetting(&db, &chrono::Local::now()),
+    }?;
+    let Some(window) = due else { return Ok(false) };
     // Without a provider there is no narrative to write: the blocks alone close the week.
     // A vault or database read failure is not "no provider": the window stays due.
     let provider = match crate::ai::load_provider_config(&db, &vault) {
         Ok(provider) => provider,
         Err(error) if crate::ai::is_provider_missing(&error) => {
             record_weekly_without_ai(&db, &window)?;
+            let _ = app.emit("weekly-journal-updated", ());
             return Ok(false);
         }
         Err(error) => return Err(error),
@@ -373,6 +376,7 @@ pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> D
             audit.finish(StoredAgentRunStatus::Failed, None, Some(error))?;
         }
     }
+    let _ = app.emit("weekly-journal-updated", ());
     Ok(true)
 }
 
@@ -484,54 +488,61 @@ impl DailySchedule {
 pub(crate) fn start(app: tauri::AppHandle) -> tauri::async_runtime::JoinHandle<()> {
     tauri::async_runtime::spawn(async move {
         let worker = format!("daily-worker-{}", uuid::Uuid::new_v4());
-        let mut daily_schedule = DailySchedule::default();
-        let mut last_weekly_check: Option<Instant> = None;
-        let mut last_operational_prune: Option<Instant> = None;
-        let mut snapshot_schedule = SnapshotSchedule::default();
-        loop {
-            let db = app.state::<AppDb>();
-            let next = daily_schedule.claim(&db, chrono::Utc::now(), &worker);
-            match next {
-                Ok(Some(job)) => {
-                    if let Err(error) = execute(&app, &job, &worker).await {
-                        tracing::warn!(job_id = %job.id, %error, "automatic daily job failed");
-                        if let Err(receipt_error) = db.with_conn(|conn| {
-                            background_jobs::fail_job(
-                                conn,
-                                &job.id,
-                                &worker,
-                                &chrono::Utc::now().to_rfc3339(),
-                                &error.to_string(),
-                                60,
-                            )
-                        }) {
-                            tracing::error!(%receipt_error, "could not persist daily failure receipt");
-                        }
-                    }
+        // Neither a slow daily provider nor a long catch-up queue should hold
+        // up the weekly pass. Both futures are cancelled by the same exit handle.
+        tokio::join!(daily_loop(&app, &worker), maintenance_loop(&app, &worker));
+    })
+}
+
+async fn daily_loop(app: &tauri::AppHandle, worker: &str) {
+    let db = app.state::<AppDb>();
+    let mut schedule = DailySchedule::default();
+    loop {
+        match schedule.claim(&db, chrono::Utc::now(), worker) {
+            Ok(Some(job)) => {
+                if let Err(error) = execute(app, &job, worker).await {
+                    record_daily_failure(&db, &job, worker, &error);
                 }
-                Ok(None) => {
-                    crate::commands::memory_card::save_due_notebook_preferences(db.inner(), chrono::Utc::now());
-                    snapshot_once_per_day(&app, &mut snapshot_schedule);
-                    if last_operational_prune.is_none_or(|last| last.elapsed() >= OPERATIONAL_PRUNE_INTERVAL) {
-                        last_operational_prune = Some(Instant::now());
-                        prune_operational(&db);
-                    }
-                    // Idle: the weekly pass gets its turn, outside any job lease.
-                    if last_weekly_check.is_none_or(|last| last.elapsed() >= WEEKLY_CHECK_INTERVAL) {
-                        last_weekly_check = Some(Instant::now());
-                        if let Err(error) = run_weekly_if_due(&app, &worker).await {
-                            tracing::warn!(%error, "weekly dream failed");
-                        }
-                    }
-                    tokio::time::sleep(Duration::from_secs(60)).await
-                }
-                Err(error) => {
-                    tracing::warn!(%error, "automatic daily scan failed");
-                    tokio::time::sleep(Duration::from_secs(60)).await;
-                }
+                tokio::task::yield_now().await;
+                continue;
+            }
+            Ok(None) => (),
+            Err(error) => tracing::warn!(%error, "automatic daily scan failed"),
+        }
+        tokio::time::sleep(Duration::from_secs(60)).await;
+    }
+}
+
+fn record_daily_failure(db: &AppDb, job: &BackgroundJob, worker: &str, error: &DbError) {
+    tracing::warn!(job_id = %job.id, %error, "automatic daily job failed");
+    if let Err(receipt_error) = db.with_conn(|conn| {
+        background_jobs::fail_job(conn, &job.id, worker, &chrono::Utc::now().to_rfc3339(), &error.to_string(), 60)
+    }) {
+        tracing::error!(%receipt_error, "could not persist daily failure receipt");
+    }
+}
+
+async fn maintenance_loop(app: &tauri::AppHandle, worker: &str) {
+    let db = app.state::<AppDb>();
+    let mut weekly_check: Option<(chrono::NaiveDate, Instant)> = None;
+    let mut last_prune: Option<Instant> = None;
+    let mut snapshots = SnapshotSchedule::default();
+    loop {
+        crate::commands::memory_card::save_due_notebook_preferences(db.inner(), chrono::Utc::now());
+        snapshot_once_per_day(app, &mut snapshots);
+        if last_prune.is_none_or(|last| last.elapsed() >= OPERATIONAL_PRUNE_INTERVAL) {
+            last_prune = Some(Instant::now());
+            prune_operational(&db);
+        }
+        let today = crate::app::clock::now().date_naive();
+        if weekly_check.is_none_or(|(day, last)| day != today || last.elapsed() >= WEEKLY_CHECK_INTERVAL) {
+            weekly_check = Some((today, Instant::now()));
+            if let Err(error) = run_weekly_if_due(app, worker).await {
+                tracing::warn!(%error, "weekly dream failed");
             }
         }
-    })
+        tokio::time::sleep(Duration::from_secs(60)).await;
+    }
 }
 
 #[cfg(test)]
@@ -800,12 +811,36 @@ mod tests {
     }
 
     #[test]
-    fn the_first_attempt_is_weekend_only() {
+    fn weekdays_catch_up_only_through_the_previous_local_sunday() {
         let (_dir, db) = test_db("first.db");
-        // Monday to Friday: nothing has failed, so nothing is due.
-        for day in 5..=9 {
-            assert!(due(&db, &at(8, &format!("2026-10-{day:02}T03:00:00Z"))).is_none(), "weekday {day}");
+        for index in 0..ielts_db::WEEKLY_MIN_OBSERVATIONS {
+            seed_scored_outcome(&db, index); // Wednesday October 7
         }
+        let friday = at(8, "2026-10-09T03:00:00Z");
+        assert!(weekly_due_after_forgetting(&db, &friday).unwrap().is_none());
+        for day in 12..=16 {
+            let local = at(8, &format!("2026-10-{day:02}T03:00:00Z"));
+            let due = weekly_due_after_forgetting(&db, &local).unwrap().unwrap();
+            assert_eq!(due.key, KEY);
+            assert_eq!(due.end, Utc.with_ymd_and_hms(2026, 10, 11, 15, 59, 59).unwrap());
+        }
+        let local = at(-5, "2027-01-04T05:01:00Z");
+        let late = due(&db, &local).unwrap();
+        assert_eq!(late.key, "2026-W53");
+        assert_eq!(late.end, Utc.with_ymd_and_hms(2027, 1, 4, 4, 59, 59).unwrap());
+        let monday = at(8, "2026-10-12T00:01:00Z");
+        db.with_conn(|conn| ielts_db::upsert_setting(conn, "features", "memory_auto_candidates_v1", &serde_json::json!("disabled"))).unwrap();
+        assert!(weekly_due_after_forgetting(&db, &monday).unwrap().is_none());
+        db.with_conn(|conn| ielts_db::upsert_setting(conn, "features", "memory_auto_candidates_v1", &serde_json::json!("proposal_only"))).unwrap();
+        let caught = due(&db, &monday).unwrap();
+        complete_at(&db, &caught, "2026-10-12T00:02:00Z");
+        assert!(due(&db, &monday).is_none());
+        assert_eq!(due(&db, &at(8, "2026-10-17T00:01:00Z")).unwrap().start, caught.end);
+    }
+
+    #[test]
+    fn weekend_runs_at_open_and_respects_the_learning_switch() {
+        let (_dir, db) = test_db("weekend.db");
         let window = due(&db, &at(8, SATURDAY)).expect("Saturday is due");
         assert_eq!(window.key, KEY);
         assert_eq!(window.end, Utc.with_ymd_and_hms(2026, 10, 10, 3, 0, 0).unwrap());
@@ -896,16 +931,12 @@ mod tests {
 
     #[test]
     fn retries_stop_after_the_failure_cap() {
-        let first = |weekend| weekly_attempt_due(false, false, 0, weekend);
-        assert!(first(true) && !first(false), "the first attempt is weekend-only");
-        for failures in 1..WEEKLY_MAX_FAILED_ATTEMPTS {
-            assert!(weekly_attempt_due(false, false, failures, false), "retry {failures}");
+        for failures in 0..WEEKLY_MAX_FAILED_ATTEMPTS {
+            assert!(weekly_attempt_due(false, false, failures));
         }
-        for weekend in [true, false] {
-            assert!(!weekly_attempt_due(false, false, WEEKLY_MAX_FAILED_ATTEMPTS, weekend), "capped");
-            assert!(!weekly_attempt_due(false, true, 1, weekend), "once per local day");
-            assert!(!weekly_attempt_due(true, false, 0, weekend), "completed");
-        }
+        assert!(!weekly_attempt_due(false, false, WEEKLY_MAX_FAILED_ATTEMPTS), "capped");
+        assert!(!weekly_attempt_due(false, true, 1), "once per local day");
+        assert!(!weekly_attempt_due(true, false, 0), "completed");
     }
 
     /// An inferred memory that expired the day before the Saturday pass.
@@ -931,8 +962,7 @@ mod tests {
         let saturday = at(8, SATURDAY);
 
         // The week holds nothing: `run_weekly_if_due` would stop before any model call...
-        let window = weekly_due_after_forgetting(&db, &saturday).unwrap().expect("Saturday is due");
-        assert!(!weekly_has_evidence(&db, &window).unwrap(), "no scored observation in the window");
+        assert!(weekly_due_after_forgetting(&db, &saturday).unwrap().is_none());
         // ...but the cleanup, which costs nothing, has already run, with the injected clock.
         assert_eq!(memory_status(&db, "mem-expired"), "archived");
         let reason: String = db
@@ -945,7 +975,7 @@ mod tests {
     fn forgetting_belongs_to_the_weekly_pass_and_waits_for_it() {
         let (_dir, db) = test_db("forget-weekday.db");
         expired_memory(&db, "mem-expired");
-        // Not due on a weekday, and not due while learning is paused: nothing is written.
+        // An empty weekday catch-up and paused learning both leave memory alone.
         assert!(weekly_due_after_forgetting(&db, &at(8, "2026-10-07T03:00:00Z")).unwrap().is_none());
         db.with_conn(|conn| {
             ielts_db::upsert_setting(conn, "features", "memory_auto_candidates_v1", &serde_json::json!("disabled"))
@@ -965,6 +995,9 @@ mod tests {
             Ok(())
         }).unwrap();
         assert!(forget_before_weekly(&db, Utc.with_ymd_and_hms(2026, 10, 10, 3, 0, 0).unwrap()).is_none(), "logged, not raised");
+        for index in 0..ielts_db::WEEKLY_MIN_OBSERVATIONS {
+            seed_scored_outcome(&db, index);
+        }
         let window = weekly_due_after_forgetting(&db, &at(8, SATURDAY)).unwrap();
         assert_eq!(window.expect("the pass is still due").key, KEY);
         assert_eq!(memory_status(&db, "mem-expired"), "active", "and nothing was half-done");

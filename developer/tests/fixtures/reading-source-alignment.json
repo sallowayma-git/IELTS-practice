@@ -3,11 +3,11 @@
   "exams": [
     {
       "examId": "p1-high-171",
-      "sourceExamSha256": "3a87987b453b3b352b63faf57aecac1e36f54600da129220107540347c298cd9",
-      "sourceExplanationSha256": "0325b8bb24e5bbfddf0e35aefad23ed95635cca4aac5dfef6f4b8d9c677d288d",
+      "sourceExamSha256": "ce8d5cd741cbde4f57626f2f3bd759dc235632f93442d80b6cfade4660485e0a",
+      "sourceExplanationSha256": "6e48d86560553115a639ce0ae389062e07b7c9548ac323f20d20d1b5b73a95c9",
       "originalHtmlSha256": "f0d388d35b64b1b532a18dba53fdc12cf1f06c63e708721f472da773b3680956",
-      "unchangedExamSha256": "ae1f499f63d2d68f13a7abaa47559163a55be3e787477de67b7b5fbd603aff8c",
-      "questionExplanationsSha256": "249098962f65278a5b8935f7af2b1aecbff4687dbd0510bee9bbe91b562d53ec",
+      "unchangedExamSha256": "3f783a7984628257cb335ce0a5114c70180f02b28ae951249b7bba98a1f56061",
+      "questionExplanationsSha256": "a6a48dc0c1b70bcbe1a9eaf67a902f59c9e952e07ee8bf52c36aea8476ed664f",
       "originalNotes": [
         {
           "label": "Paragraph 1",
@@ -100,112 +100,122 @@
     },
     {
       "examId": "p1-high-200",
-      "sourceExamSha256": "e0d136bb0baa108b3b257a41fde498ccfbaaabb31ea9278e552ba9fdd996b0c8",
-      "sourceExplanationSha256": "cd54e09f31356d9b8741ee18a6b50bde26cb3abd63d8551678b1bebc8aaa1221",
-      "originalHtmlSha256": "15f67aeb82e32f776c6b879ed4c10d2829ef3b1d0b361a5c02d4b5165e934218",
-      "unchangedExamSha256": "aea3e168070df62562396410beffc27d1959500b51d4c4bfc531387a793a6d55",
-      "questionExplanationsSha256": "1f3197a7dc9780d73c1404111c2b5bc25425ed8416f65d99cc221084348036dd",
+      "sourceExamSha256": "1e5e0c2bd2bc13a448ab30e26a64e565447fd7a74b02e640a5e4f1ed476ce6c1",
+      "sourceExplanationSha256": "40d73ded33e2d6bf54dc57dd7707666852179d2aa3bc2f82ca9f61a545b38c01",
+      "originalHtmlSha256": "a53c05573ee622661d79222f65d4b0cb5b64fb13d4d4131e381b94fee37d2e5d",
+      "unchangedExamSha256": "ee3bbb9f214c71b2aa520549c8f221cfdc1ff1cf9d0b48eaa041e3ae07683c6c",
+      "questionExplanationsSha256": "95c8be92587b5926de84326299be3ee89e85de09981e641f53aec850ba5609c3",
       "originalNotes": [
         {
-          "label": "Paragraph A",
-          "text": "生活在或旅行于澳大利亚农村和偏远地区的人们在需要医疗护理时可能面临特殊困难。距离主要城市数百公里，距离最近的医院或诊所数小时车程，一些农村澳大利亚人无法轻易获得医生、护士和牙医的服务。皇家飞行医生服务（RFDS）等组织已经成立，为内陆澳大利亚社区提供医疗服务。RFDS 为在澳大利亚偏远和地区性生活、工作或旅行的人们提供免费医疗服务。这个非营利组织是世界上同类 airborne 医疗服务中历史最悠久、规模最大的，自 1928 年以来一直使用小型飞机将医生和护士送往澳大利亚一些最偏远的社区。近年来，RFDS 也开始将牙医飞往澳大利亚地区。"
+          "label": "Paragraph 1",
+          "text": "生活在或旅行于澳大利亚农村和偏远地区的人们在需要医疗护理时可能面临特殊困难。距离主要城市数百公里，距离最近的医院或诊所数小时车程，一些农村澳大利亚人无法轻易获得医生、护士和牙医的服务。皇家飞行医生服务（RFDS）等组织已经成立，为内陆澳大利亚社区提供医疗服务。RFDS 为在澳大利亚偏远和地区性生活、工作或旅行的人们提供免费医疗服务。这个非营利组织是世界上同类 airborne 医疗服务中历史最悠久、规模最大的，自 1928 年以来一直使用小型飞机将医生和护士送往澳大利亚一些最偏远的社区。"
         },
         {
-          "label": "Paragraph B",
-          "text": "除了提供移动牙科诊所外，RFDS 还提供一系列预防和教育服务。照顾偏远地区人们的牙齿面临特殊挑战。这些挑战包括为没有固定牙科设施的不同社区提供护理，以及处理与不良牙齿健康相关或由不良牙齿健康引起的其他疾病的更高发病率。偏远地区的人们很少接受健康工作人员的访问。RFDS 牙医可能每几个月才访问一个社区，有时每年一次。由于牙医访问不频繁，这些地区的患者通常需要在获得治疗之前忍受他们的牙齿问题。因此，偏远地区的人们更容易出现蛀牙（牙齿变黑和恶化）并发展牙龈和其他口腔疾病。"
+          "label": "Paragraph 2",
+          "text": "近年来，RFDS 也开始将牙医飞往澳大利亚地区。除了提供移动牙科诊所外，RFDS 还提供一系列预防和教育服务。照顾偏远地区人们的牙齿面临特殊挑战。这些挑战包括为没有固定牙科设施的不同社区提供护理，以及处理与不良牙齿健康相关或由不良牙齿健康引起的其他疾病的更高发病率。"
         },
         {
-          "label": "Paragraph C",
-          "text": "在 RFDS 访问的一些地点，没有合适的牙科设施，因此牙医必须携带所有设备。这包括钻机、牙医椅、便携式 X 光机和用于跟踪患者治疗的计算机。设备可能重达 100 公斤，由于运输牙医的小型飞机空间有限，牙医并不总是能携带所有需要的设备。虽然城镇中心的牙医可以专门从事某些类型的治疗，但 RFDS 牙医需要是\"全能选手\"。他们需要能够进行各种牙科手术，因为他们无法将患者转诊给更专业的牙医。即使他们有丰富的经验，有些服务对 RFDS 牙医来说特别具有挑战性。例如，假牙（或人工牙齿）可能非常难以提供，因为它们需要适合患者的形状和大小，这需要长期多次访问。因此，制作假牙是不切实际的。"
+          "label": "Paragraph 3",
+          "text": "偏远地区的人们很少接受健康工作人员的访问。RFDS 牙医可能每几个月才访问一个社区，有时每年一次。由于牙医访问不频繁，这些地区的患者通常需要在获得治疗之前忍受他们的牙齿问题。因此，偏远地区的人们更容易出现蛀牙（牙齿变黑和恶化）并发展牙龈和其他口腔疾病。"
         },
         {
-          "label": "Paragraph D",
-          "text": "一些慢性疾病在偏远社区比澳大利亚其他地区更常见。这些疾病反过来会导致对感染的抵抗力降低，包括牙龈和其他口腔感染。因此，澳大利亚内陆社区的人们比城市居民更容易出现口腔健康问题，这对 RFDS 的牙医和医生都提出了额外挑战。由于偏远地区的牙科服务不多，居住在这些地区的人们也比城市同行接受更少的良好牙科卫生教育。澳大利亚非常偏远社区的人们可能不知道城市居民认为理所当然的事情，例如每天刷牙的重要性。此外，基本牙科卫生用品如牙膏和牙刷在偏远地区可能更昂贵。许多人收入低，这意味着他们更难负担这些产品。如果是这种情况，RFDS 会提供这些。"
+          "label": "Paragraph 4",
+          "text": "在 RFDS 访问的一些地点，没有合适的牙科设施，因此牙医必须携带所有设备。这包括钻机、牙医椅、便携式 X 光机和用于跟踪患者治疗的计算机。设备可能重达 100 公斤，由于运输牙医的小型飞机空间有限，牙医并不总是能携带所有需要的设备。"
         },
         {
-          "label": "Paragraph E",
-          "text": "除了治疗患者外，RFDS 牙医还试图专注于预防性口腔健康并教育患者良好的口腔卫生，如刷牙和使用牙线。RFDS 还为年轻运动员提供护齿套。参加接触性运动，如橄榄球联盟或澳式足球，可能会损害年轻人的牙齿，因此护齿套提供保护，防止意外伤害。向供水添加氟化物已被证明可以减少世界许多地区的蛀牙发生率。澳大利亚城市居民使用已氟化的供水，他们的蛀牙率因此较低。在偏远地区，氟化饮用水供应是不切实际的，因此居住在这些地区的人更容易出现蛀牙。因此，居住在没有氟化水地区的人特别注意定期使用含氟牙膏刷牙尤为重要。尽管面临许多挑战，RFDS 继续提供急需的牙科和医疗支持。"
+          "label": "Paragraph 5",
+          "text": "虽然城镇中心的牙医可以专门从事某些类型的治疗，但 RFDS 牙医需要是\"全能选手\"。他们需要能够进行各种牙科手术，因为他们无法将患者转诊给更专业的牙医。即使他们有丰富的经验，有些服务对 RFDS 牙医来说特别具有挑战性。例如，假牙（或人工牙齿）可能非常难以提供，因为它们需要适合患者的形状和大小，这需要长期多次访问。因此，制作假牙是不切实际的。"
+        },
+        {
+          "label": "Paragraph 6",
+          "text": "一些慢性疾病在偏远社区比澳大利亚其他地区更常见。这些疾病反过来会导致对感染的抵抗力降低，包括牙龈和其他口腔感染。因此，澳大利亚内陆社区的人们比城市居民更容易出现口腔健康问题，这对 RFDS 的牙医和医生都提出了额外挑战。"
+        },
+        {
+          "label": "Paragraph 7",
+          "text": "由于偏远地区的牙科服务不多，居住在这些地区的人们也比城市同行接受更少的良好牙科卫生教育。澳大利亚非常偏远社区的人们可能不知道城市居民认为理所当然的事情，例如每天刷牙的重要性。此外，基本牙科卫生用品如牙膏和牙刷在偏远地区可能更昂贵。许多人收入低，这意味着他们更难负担这些产品。如果是这种情况，RFDS 会提供这些。"
+        },
+        {
+          "label": "Paragraph 8",
+          "text": "除了治疗患者外，RFDS 牙医还试图专注于预防性口腔健康并教育患者良好的口腔卫生，如刷牙和使用牙线。RFDS 还为年轻运动员提供护齿套。参加接触性运动，如橄榄球联盟或澳式足球，可能会损害年轻人的牙齿，因此护齿套提供保护，防止意外伤害。"
+        },
+        {
+          "label": "Paragraph 9",
+          "text": "向供水添加氟化物已被证明可以减少世界许多地区的蛀牙发生率。澳大利亚城市居民使用已氟化的供水，他们的蛀牙率因此较低。在偏远地区，氟化饮用水供应是不切实际的，因此居住在这些地区的人更容易出现蛀牙。因此，居住在没有氟化水地区的人特别注意定期使用含氟牙膏刷牙尤为重要。"
+        },
+        {
+          "label": "Paragraph 10",
+          "text": "尽管面临许多挑战，RFDS 继续提供急需的牙科和医疗支持。它在偏远社区的服务显著改善了牙齿健康，并支持重要的口腔卫生和健康行动。"
         }
       ],
       "alignedParagraphs": [
         {
-          "paragraphId": "p1-high-200-p1",
-          "blockId": "passage-main",
           "label": "Paragraph 1",
           "text": "生活在或旅行于澳大利亚农村和偏远地区的人们在需要医疗护理时可能面临特殊困难。距离主要城市数百公里，距离最近的医院或诊所数小时车程，一些农村澳大利亚人无法轻易获得医生、护士和牙医的服务。皇家飞行医生服务（RFDS）等组织已经成立，为内陆澳大利亚社区提供医疗服务。RFDS 为在澳大利亚偏远和地区性生活、工作或旅行的人们提供免费医疗服务。这个非营利组织是世界上同类 airborne 医疗服务中历史最悠久、规模最大的，自 1928 年以来一直使用小型飞机将医生和护士送往澳大利亚一些最偏远的社区。",
-          "sourceText": "Australians living or travelling in rural and remote areas can face particular difficulties when they need medical care. Hundreds of kilometres from major cities and many hours by road from the closest hospital or clinic, some rural Australians do not have easy access to doctors, nurses and dentists. Organisations such as the Royal Flying Doctor Service (RFDS) have been established to bring health services to outback Australian communities. The RFDS provides free medical care to people who live, work or travel in remote and regional parts of Australia. This non-profit organisation is the oldest and largest airborne health service of its kind in the world, and since 1928 it has used small aircraft to send doctors and nurses to some of Australia's most far-away communities.",
+          "sourceText": "Australians living or travelling in rural and remote areas can face particular difficulties when they need medical care. Hundreds of kilometres from major cities and many hours by road from the closest hospital or clinic, some rural Australians do not have easy access to doctors, nurses and dentists. Organisations such as the Royal Flying Doctor Service (RFDS) have been established to bring health services to outback Australian communities. The RFDS provides free medical care to people who live, work or travel in remote and regional parts of Australia. This non-profit organisation is the oldest and largest airborne health service of its kind in the world, and since 1928 it has used small aircraft to send doctors and nurses to some of Australia’s most far-away communities.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-200-p2",
-          "blockId": "passage-main",
           "label": "Paragraph 2",
           "text": "近年来，RFDS 也开始将牙医飞往澳大利亚地区。除了提供移动牙科诊所外，RFDS 还提供一系列预防和教育服务。照顾偏远地区人们的牙齿面临特殊挑战。这些挑战包括为没有固定牙科设施的不同社区提供护理，以及处理与不良牙齿健康相关或由不良牙齿健康引起的其他疾病的更高发病率。",
           "sourceText": "In recent years, the RFDS has also started to fly dentists to regional Australia. As well as offering mobile dental clinics, the RFDS offers a range of preventative and educational services. Looking after the teeth of people in remote areas presents special challenges. These include providing care to disparate communities with no established dental facilities, and dealing with higher incidences of other diseases which are linked to, or caused by poor dental health.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-200-p3",
-          "blockId": "passage-main",
           "label": "Paragraph 3",
           "text": "偏远地区的人们很少接受健康工作人员的访问。RFDS 牙医可能每几个月才访问一个社区，有时每年一次。由于牙医访问不频繁，这些地区的患者通常需要在获得治疗之前忍受他们的牙齿问题。因此，偏远地区的人们更容易出现蛀牙（牙齿变黑和恶化）并发展牙龈和其他口腔疾病。",
           "sourceText": "People in remote areas have very infrequent visits by health staff. RFDS dentists might only visit a community once every few months, or sometimes once per year. Because of infrequent dentist visits, patients in these areas often need to put up with their dental problems before they can get treatment. Consequently, people in remote areas are more likely to have tooth decay (the blackening and deterioration of teeth) and develop gum and other mouth diseases.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-200-p4",
-          "blockId": "passage-main",
           "label": "Paragraph 4",
           "text": "在 RFDS 访问的一些地点，没有合适的牙科设施，因此牙医必须携带所有设备。这包括钻机、牙医椅、便携式 X 光机和用于跟踪患者治疗的计算机。设备可能重达 100 公斤，由于运输牙医的小型飞机空间有限，牙医并不总是能携带所有需要的设备。",
-          "sourceText": "In some locations that the RFDS visits, there are no suitable dental facilities, so dentists have to bring everything with them. This includes drills, dentists' chairs, portable X-ray machines, and computers for keeping track of patients' treatments. Equipment can weigh up to 100 kilograms, and since the small planes that transport dentists have limited space, dentists cannot always bring everything that they need.",
+          "sourceText": "In some locations that the RFDS visits, there are no suitable dental facilities, so dentists have to bring everything with them. This includes drills, dentists’ chairs, portable X-ray machines, and computers for keeping track of patients’ treatments. Equipment can weigh up to 100 kilograms, and since the small planes that transport dentists have limited space, dentists cannot always bring everything that they need.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-200-p5",
-          "blockId": "passage-main",
           "label": "Paragraph 5",
           "text": "虽然城镇中心的牙医可以专门从事某些类型的治疗，但 RFDS 牙医需要是\"全能选手\"。他们需要能够进行各种牙科手术，因为他们无法将患者转诊给更专业的牙医。即使他们有丰富的经验，有些服务对 RFDS 牙医来说特别具有挑战性。例如，假牙（或人工牙齿）可能非常难以提供，因为它们需要适合患者的形状和大小，这需要长期多次访问。因此，制作假牙是不切实际的。",
-          "sourceText": "While dentists in town or city centres can specialise in certain types of treatment, RFDS dentists need to be ‘all-rounders'. They need to be able to do all kinds of dental procedures, as they don't have the ability to refer patients to more specialised dentists. Even with their broad experience, there are some services that are particularly challenging for RFDS dentists. For example, dentures (or artificial teeth) can be very difficult to provide, as they need to be the right shape and size for the patient, and this requires many visits over a long period of time. As a result, it is not practical to make dentures available.",
+          "sourceText": "While dentists in town or city centres can specialise in certain types of treatment, RFDS dentists need to be ‘all-rounders’. They need to be able to do all kinds of dental procedures, as they don’t have the ability to refer patients to more specialised dentists. Even with their broad experience, there are some services that are particularly challenging for RFDS dentists. For example, dentures (or artificial teeth) can be very difficult to provide, as they need to be the right shape and size for the patient, and this requires many visits over a long period of time. As a result, it is not practical to make dentures available.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-200-p6",
-          "blockId": "passage-main",
           "label": "Paragraph 6",
           "text": "一些慢性疾病在偏远社区比澳大利亚其他地区更常见。这些疾病反过来会导致对感染的抵抗力降低，包括牙龈和其他口腔感染。因此，澳大利亚内陆社区的人们比城市居民更容易出现口腔健康问题，这对 RFDS 的牙医和医生都提出了额外挑战。",
           "sourceText": "Some chronic illnesses are more common in remote communities than in the rest of Australia. These illnesses can in turn lead to a lowered resistance to infection, including gum and other oral infections. As a result, people in outback Australian communities are more likely to experience oral health problems than city folk, and this poses extra challenges for both the dentists and the doctors of the RFDS.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-200-p7",
-          "blockId": "passage-main",
           "label": "Paragraph 7",
           "text": "由于偏远地区的牙科服务不多，居住在这些地区的人们也比城市同行接受更少的良好牙科卫生教育。澳大利亚非常偏远社区的人们可能不知道城市居民认为理所当然的事情，例如每天刷牙的重要性。此外，基本牙科卫生用品如牙膏和牙刷在偏远地区可能更昂贵。许多人收入低，这意味着他们更难负担这些产品。如果是这种情况，RFDS 会提供这些。",
-          "sourceText": "Because there aren't a lot of dental services in remote areas, people living in these areas also receive less education about good dental hygiene than their city counterparts do. Australians in very remote communities might not be aware of things that people in cities take for granted, such as the importance of daily tooth brushing. Also, basic dental hygiene items such as toothpaste and toothbrushes can be more expensive in outback areas. Many people are on low incomes, meaning they have extra difficulty affording these products. If this is the case, the RFDS supplies these.",
+          "sourceText": "Because there aren’t a lot of dental services in remote areas, people living in these areas also receive less education about good dental hygiene than their city counterparts do. Australians in very remote communities might not be aware of things that people in cities take for granted, such as the importance of daily tooth brushing. Also, basic dental hygiene items such as toothpaste and toothbrushes can be more expensive in outback areas. Many people are on low incomes, meaning they have extra difficulty affording these products. If this is the case, the RFDS supplies these.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-200-p8",
-          "blockId": "passage-main",
           "label": "Paragraph 8",
           "text": "除了治疗患者外，RFDS 牙医还试图专注于预防性口腔健康并教育患者良好的口腔卫生，如刷牙和使用牙线。RFDS 还为年轻运动员提供护齿套。参加接触性运动，如橄榄球联盟或澳式足球，可能会损害年轻人的牙齿，因此护齿套提供保护，防止意外伤害。",
-          "sourceText": "As well as treating patients, RFDS dentists try to focus on preventative oral health and educate their patients on good oral hygiene, such as tooth brushing and flossing. The RFDS also provides mouthguards for young sports players. Playing contact sports, such as rugby league or Australian rules football, can damage young people's teeth, so mouthguards provide protection which prevents accidental injuries.",
+          "sourceText": "As well as treating patients, RFDS dentists try to focus on preventative oral health and educate their patients on good oral hygiene, such as tooth brushing and flossing. The RFDS also provides mouthguards for young sports players. Playing contact sports, such as rugby league or Australian rules football, can damage young people’s teeth, so mouthguards provide protection which prevents accidental injuries.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-200-p9",
-          "blockId": "passage-main",
           "label": "Paragraph 9",
           "text": "向供水添加氟化物已被证明可以减少世界许多地区的蛀牙发生率。澳大利亚城市居民使用已氟化的供水，他们的蛀牙率因此较低。在偏远地区，氟化饮用水供应是不切实际的，因此居住在这些地区的人更容易出现蛀牙。因此，居住在没有氟化水地区的人特别注意定期使用含氟牙膏刷牙尤为重要。",
           "sourceText": "Adding fluoride to water supplies has been proven to reduce the incidence of tooth decay in many parts of the world. City dwellers in Australia use water supplies that have been fluoridated, and their rates of tooth decay are lower because of this. In remote areas, it is not practical to fluoridate drinking water supplies, and so people living in these areas are more subject to tooth decay. As a result, it is particularly important that people living in areas without fluoridated water pay special attention to regular brushing of their teeth with fluoridated toothpaste.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-200-p10",
-          "blockId": "passage-main",
           "label": "Paragraph 10",
           "text": "尽管面临许多挑战，RFDS 继续提供急需的牙科和医疗支持。它在偏远社区的服务显著改善了牙齿健康，并支持重要的口腔卫生和健康行动。",
           "sourceText": "Despite many challenges, the RFDS continues to offer much needed dental and medical support. Its presence in isolated communities greatly improves the quality of dental health, and supports important oral hygiene and health initiatives.",
+          "blockId": "passage-main",
           "kind": "body"
         }
       ],
@@ -213,100 +223,111 @@
     },
     {
       "examId": "p1-high-211",
-      "sourceExamSha256": "453cbdedd1fde8885d0229ad45a54b563625200ef52726c71153f952d17dea2c",
-      "sourceExplanationSha256": "00a4016c681efa6ede6548c512bfc4557c1b4ab58e250b71080ae9f983755660",
-      "originalHtmlSha256": "56c2d875626ab99727318b035c84adf1d9318886444f17ec8c3a2a86900c0b1a",
-      "unchangedExamSha256": "0b8f51a0946c04e217c85ccf8116f995d30d42d11b29f2b4f65d027a4e7f7e1d",
-      "questionExplanationsSha256": "c160c976b010d01f728f1da9d868373ef90a7592050c803f2700c7c96f98f87d",
+      "sourceExamSha256": "a60ea3a29a0d6a4f1dcc92a55376aa491dfc2612eaeda8e2b567d133b55f51d9",
+      "sourceExplanationSha256": "2b607a519004dc0d3d2db6722a365a375d96fbecd4892607dbccb756f4d84cb1",
+      "originalHtmlSha256": "edfd3ec1db1af58b3e7ba40f6f0a9ecd427d9fc14e7cbe0682d809f33d0b4656",
+      "unchangedExamSha256": "cac68e57ca7d11b246939a35a98122ebfa7cabb3342b13a2b88e05cc08ee7861",
+      "questionExplanationsSha256": "9211be5207578699ec055deb5f8ebebd5ec73134fd3a73e7987dd962a1734a5e",
       "originalNotes": [
         {
-          "label": "Paragraph A",
-          "text": "新西兰的一次偶然发现挑战了该国的历史记录。十月的一个下午，一位年轻的西兰人萨姆・托宾叫上他的狗，沿着附近的鲁阿马汉加河散步。河水已经连续几天很高，终于下降了，托宾渴望看到洪水带来了什么变化。家庭农场与河流接壤，四米高的防洪堤证明了它天然的洪水倾向。托宾走到一片宽阔的河沙肩上，在那里他注意到一块被阳光照亮的白色岩石。然后，走近后，他意识到那是一块骨头。这种东西在这些地方并不罕见——他经常带着牛和羊的碎片甚至整具骨架回家。但当他刮开一块石头时，他意识到那是一块人骨，这在他的经验中是全新的。当他捡起它时，他看到那是一个因年代久远而变色的头骨。托宾重新放置了头骨，匆忙回家告诉母亲河流给他们家门口带来了什么。这将证明是一个壮观的发现，引发了一些该国最受尊敬的专家的调查，并最终挑战了我们对人类定居新西兰的最坚定断言。"
+          "label": "Paragraph 1",
+          "text": "新西兰的一次偶然发现对当地既有历史记录提出了挑战。"
         },
         {
-          "label": "Paragraph B",
-          "text": "警方立即被叫来，但经过彻底搜索，他们找不到任何可能揭示鲁阿马汉加头骨身份或其突然出现情况的线索。然后头骨被带到北边，由奥克兰医院的法医病理学家费特维斯博士检查。尽管受到其损坏和不完整状况的阻碍——下颌骨和颅骨左下部分缺失——费特维斯博士确定该头骨属于一名女性。然后他与同事科尔迈耶博士协商，后者认为骨骼的退化将死亡时间置于生前记忆之前，最重要的是，头骨似乎起源于欧洲。惠灵顿的法医人类学家瓦特博士也检查了头骨，并认为它属于一个 40-45 岁的人。他认为这可能是旧农场埋葬的遗骸，但不确定，并建议使用放射性碳测年来确保这不是最近的死亡。因此，下哈特的地质与核科学研究所（GNS）被联系，并提供了源自头骨顶部的骨骼样本。"
+          "label": "Paragraph 2",
+          "text": "十月的一个下午，一位年轻的新西兰人萨姆・托宾叫上他的狗，沿着附近的鲁阿马汉加河散步。河水已经连续几天很高，终于下降了，托宾渴望看到洪水带来了什么变化。家庭农场与河流接壤，四米高的防洪堤证明了它天然的洪水倾向。"
         },
         {
-          "label": "Paragraph C",
-          "text": "在三周多一点的时间内，GNS 实验室的看似惊人的结果回来了。穿透令人困惑的科学分析复杂性的是单行读数：传统放射性碳年龄约 296 年。这是令人震惊的，因为头骨比科尔迈耶博士认为的年龄大约 200 年。当然，这个年龄的头骨在新西兰并不特别不寻常。毛利人至少在这个国家生活了 800 年，科学家经常发现相当年龄的人类遗骸。然而，令人着迷的问题是，这个种族的头骨，更不用说这个性别，是如何在如此早的时候到达南太平洋的这些偏远岛屿的，远在库克船长 1769 年到达之前，甚至可能在最早的欧洲人登陆之前——荷兰探险家塔斯曼 1642 年的短暂访问——他们的船员中都没有女性。"
+          "label": "Paragraph 3",
+          "text": "托宾走到一片宽阔的河沙肩上，在那里他注意到一块被阳光照亮的白色岩石。然后，走近后，他意识到那是一块骨头。这种东西在这些地方并不罕见——他经常带着牛和羊的碎片甚至整具骨架回家。但当他刮开一块石头时，他意识到那是一块人骨，这在他的经验中是全新的。当他捡起它时，他看到那是一个因年代久远而变色的头骨。"
         },
         {
-          "label": "Paragraph D",
-          "text": "第一批已知的欧洲女性是在 1595 年随西班牙船长门达纳指挥的从秘鲁出发的殖民探险来到太平洋的。然而，鲁阿马汉加头骨不太可能源于这次探险，因为从未在新西兰发现门达纳船只的证据，而 1979 年在所罗门群岛工作的考古学家团队确实发现了 16 世纪欧洲船只的遗骸。两个世纪后，第一批有记录的欧洲女性才到达新西兰，两人都从澳大利亚的监狱逃脱。凯瑟琳・哈格蒂和夏洛特・埃德加已知于 1806 年到达该国。那么我们如何解释鲁阿马汉加头骨，它似乎比那早约 100 年？不可能确定地说，但最可能的解释是一艘西班牙或葡萄牙贸易船因海难被冲上这些野生海岸，一名女性上了岸。也许难以置信，但今天放置在惠灵顿博物馆的鲁阿马汉加头骨可能是需要如此彻底重新评估历史的具体证据。"
+          "label": "Paragraph 4",
+          "text": "托宾重新放置了头骨，匆忙回家告诉母亲河流给他们家门口带来了什么。这将证明是一个壮观的发现，引发了一些该国最受尊敬的专家的调查，并最终挑战了我们对人类定居新西兰的最坚定断言。"
+        },
+        {
+          "label": "Paragraph 5",
+          "text": "警方立即被叫来，但经过彻底搜索，他们找不到任何可能揭示鲁阿马汉加头骨身份或其突然出现情况的线索。然后头骨被带到北边，由奥克兰医院的法医病理学家费特维斯博士检查。尽管受到其损坏和不完整状况的阻碍——下颌骨和颅骨左下部分缺失——费特维斯博士确定该头骨属于一名女性。然后他与同事科尔迈耶博士协商，后者认为骨骼的退化将死亡时间置于早于现存人们所能记得的年代，最重要的是，头骨似乎起源于欧洲。"
+        },
+        {
+          "label": "Paragraph 6",
+          "text": "惠灵顿的法医人类学家瓦特博士也检查了头骨，并认为它属于一个 40-45 岁的人。他认为这可能是旧农场埋葬的遗骸，但不确定，并建议使用放射性碳测年来确保这不是最近的死亡。因此，下哈特的地质与核科学研究所（GNS）被联系，并提供了源自头骨顶部的骨骼样本。在三周多一点的时间内，GNS 实验室的看似惊人的结果回来了。穿透令人困惑的科学分析复杂性的是单行读数：传统放射性碳年龄约 296 年。这是令人震惊的，因为头骨的年代比科尔迈耶博士原先估计的还要早约200年。"
+        },
+        {
+          "label": "Paragraph 7",
+          "text": "当然，这个年龄的头骨在新西兰并不特别不寻常。毛利人至少在这个国家生活了 800 年，科学家经常发现相当年龄的人类遗骸。然而，令人着迷的问题是，这个种族的头骨，更不用说这个性别，是如何在如此早的时候到达南太平洋的这些偏远岛屿的，远在库克船长 1769 年到达之前，甚至可能在最早的欧洲人登陆之前——荷兰探险家塔斯曼 1642 年的短暂访问——他们的船员中都没有女性。"
+        },
+        {
+          "label": "Paragraph 8",
+          "text": "第一批已知的欧洲女性是在 1595 年随西班牙船长门达纳指挥的从秘鲁出发的殖民探险来到太平洋的。然而，鲁阿马汉加头骨不太可能源于这次探险，因为从未在新西兰发现门达纳船只的证据，而 1979 年在所罗门群岛工作的考古学家团队确实发现了 16 世纪欧洲船只的遗骸。"
+        },
+        {
+          "label": "Paragraph 9",
+          "text": "两个世纪后，第一批有记录的欧洲女性才到达新西兰，两人都从澳大利亚的监狱逃脱。凯瑟琳・哈格蒂和夏洛特・埃德加已知于 1806 年到达该国。那么我们如何解释鲁阿马汉加头骨，它似乎比那早约 100 年？不可能确定地说，但最可能的解释是一艘西班牙或葡萄牙贸易船因海难被冲上这些野生海岸，一名女性上了岸。也许难以置信，但今天放置在惠灵顿博物馆的鲁阿马汉加头骨可能是需要如此彻底重新评估历史的具体证据。"
         }
       ],
       "alignedParagraphs": [
         {
-          "paragraphId": "p1-high-211-p1",
+          "label": "Paragraph 1",
+          "text": "新西兰的一次偶然发现对当地既有历史记录提出了挑战。",
+          "sourceText": "A chance discovery in New Zealand has challenged the country’s recorded history.",
           "blockId": "passage-main",
-          "label": "导语译文",
-          "text": "新西兰的一次偶然发现挑战了该国的历史记录。",
-          "sourceText": "A chance discovery in New Zealand has challenged the country's recorded history.",
-          "kind": "subtitle"
+          "kind": "body"
         },
         {
-          "paragraphId": "p1-high-211-p2",
-          "blockId": "passage-main",
-          "label": "Paragraph 1",
+          "label": "Paragraph 2",
           "text": "十月的一个下午，一位年轻的新西兰人萨姆・托宾叫上他的狗，沿着附近的鲁阿马汉加河散步。河水已经连续几天很高，终于下降了，托宾渴望看到洪水带来了什么变化。家庭农场与河流接壤，四米高的防洪堤证明了它天然的洪水倾向。",
           "sourceText": "One October afternoon, a young New Zealander, Sam Tobin, called his dogs and went for a walk down to the nearby Ruamahanga River. Having been very high for days, the river had at last fallen, and Tobin was eager to see what changes the floods had brought. The family farm borders the river, and a four-metre-high flood bank testifies to its natural tendency to flood.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-211-p3",
-          "blockId": "passage-main",
-          "label": "Paragraph 2",
+          "label": "Paragraph 3",
           "text": "托宾走到一片宽阔的河沙肩上，在那里他注意到一块被阳光照亮的白色岩石。然后，走近后，他意识到那是一块骨头。这种东西在这些地方并不罕见——他经常带着牛和羊的碎片甚至整具骨架回家。但当他刮开一块石头时，他意识到那是一块人骨，这在他的经验中是全新的。当他捡起它时，他看到那是一个因年代久远而变色的头骨。",
           "sourceText": "Tobin stepped out onto a broad shoulder of river sand, where he noticed what he initially took to be a whitish rock, lit by the sun. Then, getting closer, he realised it was a bone. Such a thing was not uncommon in these parts - he had often come home with fragments, or even whole skeletons, of cows and sheep. But as he scraped aside a stone he realised that it was a human bone, something quite new in his experience. As he picked it up, he saw it was a skull, discoloured with age.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-211-p4",
-          "blockId": "passage-main",
-          "label": "Paragraph 3",
-          "text": "托宾重新放置了头骨，匆忙回家告诉母亲河流给他们家门口带来了什么。这将证明是一个壮观的发现，引发了一些该国最受尊敬的专家的调查，并最终挑战了我们对人类定居新西兰的最坚定断言。",
-          "sourceText": "Tobin replaced the skull and hurried home to tell his mother what the river had delivered to their doorstep. It would prove to be a spectacular find, setting in motion an investigation by some of the country's most respected specialists, and ultimately challenging our most firmly held assertions about the human settlement of New Zealand.",
-          "kind": "body"
-        },
-        {
-          "paragraphId": "p1-high-211-p5",
-          "blockId": "passage-main",
           "label": "Paragraph 4",
-          "text": "警方立即被叫来，但经过彻底搜索，他们找不到任何可能揭示鲁阿马汉加头骨身份或其突然出现情况的线索。然后头骨被带到北边，由奥克兰医院的法医病理学家费特维斯博士检查。尽管受到其损坏和不完整状况的阻碍——下颌骨和颅骨左下部分缺失——费特维斯博士确定该头骨属于一名女性。然后他与同事科尔迈耶博士协商，后者认为骨骼的退化将死亡时间置于早于现存人们所能记得的年代，最重要的是，头骨似乎起源于欧洲。",
-          "sourceText": "The police were immediately called, but despite a thorough search they could find nothing that might shed light on the identity of the Ruamahanga skull, or the circumstances of its sudden appearance. The skull was then taken north to be examined by forensic pathologist Dr Fetvis at Auckland Hospital. Despite being hampered by its damaged and incomplete condition - the jawbone and lower left portion of the cranium were missing - Dr Fetvis determined that the skull was that of a female. He'd then consulted with a colleague, Dr Koelmeyer, who believed that the deterioration of the bone placed the time of dead 'before living memory' and, most significantly as it would turn out, the skull appeared to be European in origin.",
+          "text": "托宾重新放置了头骨，匆忙回家告诉母亲河流给他们家门口带来了什么。这将证明是一个壮观的发现，引发了一些该国最受尊敬的专家的调查，并最终挑战了我们对人类定居新西兰的最坚定断言。",
+          "sourceText": "Tobin replaced the skull and hurried home to tell his mother what the river had delivered to their doorstep. It would prove to be a spectacular find, setting in motion an investigation by some of the country’s most respected specialists, and ultimately challenging our most firmly held assertions about the human settlement of New Zealand.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-211-p6",
-          "blockId": "passage-main",
           "label": "Paragraph 5",
-          "text": "惠灵顿的法医人类学家瓦特博士也检查了头骨，并认为它属于一个 40-45 岁的人。他认为这可能是旧农场埋葬的遗骸，但不确定，并建议使用放射性碳测年来确保这不是最近的死亡。因此，下哈特的地质与核科学研究所（GNS）被联系，并提供了源自头骨顶部的骨骼样本。在三周多一点的时间内，GNS 实验室的看似惊人的结果回来了。穿透令人困惑的科学分析复杂性的是单行读数：传统放射性碳年龄约 296 年。这是令人震惊的，因为头骨的年代比科尔迈耶博士原先估计的还要早约200年。",
-          "sourceText": "Wellington-based forensic anthropologist Dr Watt also examined the skull, and suggested it belonged to a 40–45-year-old. He believed that it could be the remains of an old farm burial, but was not certain, and proposed the use of radiocarbon dating to make sure it wasn't a recent death. As a result, the Institute of Geological and Nuclear Sciences (GNS) in Lower Hutt was contacted, and provided with a sample of bone that had originated in the top of the skull. In a little over three weeks, the seemingly astonishing results from the GNS laboratory came back. Cutting through the bewildering complexity of the scientific analysis was a single line reading: conventional radiocarbon age approximately 296 years. This was staggering, for the skull was about 200 years older than Dr Koelmeyer had believed.",
+          "text": "警方立即被叫来，但经过彻底搜索，他们找不到任何可能揭示鲁阿马汉加头骨身份或其突然出现情况的线索。然后头骨被带到北边，由奥克兰医院的法医病理学家费特维斯博士检查。尽管受到其损坏和不完整状况的阻碍——下颌骨和颅骨左下部分缺失——费特维斯博士确定该头骨属于一名女性。然后他与同事科尔迈耶博士协商，后者认为骨骼的退化将死亡时间置于早于现存人们所能记得的年代，最重要的是，头骨似乎起源于欧洲。",
+          "sourceText": "The police were immediately called, but despite a thorough search they could find nothing that might shed light on the identity of the Ruamahanga skull, or the circumstances of its sudden appearance. The skull was then taken north to be examined by forensic pathologist Dr Fetvis at Auckland Hospital. Despite being hampered by its damaged and incomplete condition - the jawbone and lower left portion of the cranium were missing - Dr Fetvis determined that the skull was that of a female. He’d then consulted with a colleague, Dr Koelmeyer, who believed that the deterioration of the bone placed the time of death ‘before living memory’ and, most significantly as it would turn out, the skull appeared to be European in origin.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-211-p7",
-          "blockId": "passage-main",
           "label": "Paragraph 6",
-          "text": "当然，这个年龄的头骨在新西兰并不特别不寻常。毛利人至少在这个国家生活了 800 年，科学家经常发现相当年龄的人类遗骸。然而，令人着迷的问题是，这个种族的头骨，更不用说这个性别，是如何在如此早的时候到达南太平洋的这些偏远岛屿的，远在库克船长 1769 年到达之前，甚至可能在最早的欧洲人登陆之前——荷兰探险家塔斯曼 1642 年的短暂访问——他们的船员中都没有女性。",
-          "sourceText": "Of course, a skull of this age wasn't particularly unusual in New Zealand. The Maori people have been living in the country for at least 800 years and scientists frequently come across human remains of considerable age. The fascinating question, however, was how a skull of this race, let alone this gender, had reached these remote islands in the South Pacific at such a time, long before the arrival of the explorer Captain Cook in 1769, and perhaps even before the very first European landfall - the fleeting visit of the Dutch explorer Tasman in 1642 - neither of whom had women among their crews.",
+          "text": "惠灵顿的法医人类学家瓦特博士也检查了头骨，并认为它属于一个 40-45 岁的人。他认为这可能是旧农场埋葬的遗骸，但不确定，并建议使用放射性碳测年来确保这不是最近的死亡。因此，下哈特的地质与核科学研究所（GNS）被联系，并提供了源自头骨顶部的骨骼样本。在三周多一点的时间内，GNS 实验室的看似惊人的结果回来了。穿透令人困惑的科学分析复杂性的是单行读数：传统放射性碳年龄约 296 年。这是令人震惊的，因为头骨的年代比科尔迈耶博士原先估计的还要早约200年。",
+          "sourceText": "Wellington-based forensic anthropologist Dr Watt also examined the skull, and suggested it belonged to a 40–45-year-old. He believed that it could be the remains of an old farm burial, but was not certain, and proposed the use of radiocarbon dating to make sure it wasn’t a recent death. As a result, the Institute of Geological and Nuclear Sciences (GNS) in Lower Hutt was contacted, and provided with a sample of bone that had originated in the top of the skull. In a little over three weeks, the seemingly astonishing results from the GNS laboratory came back. Cutting through the bewildering complexity of the scientific analysis was a single line reading: conventional radiocarbon age approximately 296 years. This was staggering, for the skull was about 200 years older than Dr Koelmeyer had believed.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-211-p8",
-          "blockId": "passage-main",
           "label": "Paragraph 7",
-          "text": "第一批已知的欧洲女性是在 1595 年随西班牙船长门达纳指挥的从秘鲁出发的殖民探险来到太平洋的。然而，鲁阿马汉加头骨不太可能源于这次探险，因为从未在新西兰发现门达纳船只的证据，而 1979 年在所罗门群岛工作的考古学家团队确实发现了 16 世纪欧洲船只的遗骸。",
-          "sourceText": "The first known European women in the Pacific came with a doomed colonising venture which sailed from Peru in 1595 under the command of Spanish captain Mendana. However, it is unlikely the Ruamahanga skull originated from this expedition because no evidence of Mendana's ships has ever been found in New Zealand, while a team of archaeologists working in the Solomon Islands in 1979 did discover the remains of European vessels dating from the 16th century.",
+          "text": "当然，这个年龄的头骨在新西兰并不特别不寻常。毛利人至少在这个国家生活了 800 年，科学家经常发现相当年龄的人类遗骸。然而，令人着迷的问题是，这个种族的头骨，更不用说这个性别，是如何在如此早的时候到达南太平洋的这些偏远岛屿的，远在库克船长 1769 年到达之前，甚至可能在最早的欧洲人登陆之前——荷兰探险家塔斯曼 1642 年的短暂访问——他们的船员中都没有女性。",
+          "sourceText": "Of course, a skull of this age wasn’t particularly unusual in New Zealand. The Maori people have been living in the country for at least 800 years and scientists frequently come across human remains of considerable age. The fascinating question, however, was how a skull of this race, let alone this gender, had reached these remote islands in the South Pacific at such a time, long before the arrival of the explorer Captain Cook in 1769, and perhaps even before the very first European landfall - the fleeting visit of the Dutch explorer Tasman in 1642 - neither of whom had women among their crews.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-211-p9",
-          "blockId": "passage-main",
           "label": "Paragraph 8",
+          "text": "第一批已知的欧洲女性是在 1595 年随西班牙船长门达纳指挥的从秘鲁出发的殖民探险来到太平洋的。然而，鲁阿马汉加头骨不太可能源于这次探险，因为从未在新西兰发现门达纳船只的证据，而 1979 年在所罗门群岛工作的考古学家团队确实发现了 16 世纪欧洲船只的遗骸。",
+          "sourceText": "The first known European women in the Pacific came with a doomed colonising venture which sailed from Peru in 1595 under the command of Spanish captain Mendana. However, it is unlikely the Ruamahanga skull originated from this expedition because no evidence of Mendana’s ships has ever been found in New Zealand, while a team of archaeologists working in the Solomon Islands in 1979 did discover the remains of European vessels dating from the 16th century.",
+          "blockId": "passage-main",
+          "kind": "body"
+        },
+        {
+          "label": "Paragraph 9",
           "text": "两个世纪后，第一批有记录的欧洲女性才到达新西兰，两人都从澳大利亚的监狱逃脱。凯瑟琳・哈格蒂和夏洛特・埃德加已知于 1806 年到达该国。那么我们如何解释鲁阿马汉加头骨，它似乎比那早约 100 年？不可能确定地说，但最可能的解释是一艘西班牙或葡萄牙贸易船因海难被冲上这些野生海岸，一名女性上了岸。也许难以置信，但今天放置在惠灵顿博物馆的鲁阿马汉加头骨可能是需要如此彻底重新评估历史的具体证据。",
           "sourceText": "Two centuries were to pass before the first recorded European females arrived in New Zealand, both having escaped from prison in Australia. Kathleen Hagerty and Charlotte Edgar are known to have reached the country in 1806. How then do we account for the Ruamahanga skull, which appears to be about 100 years older than that? It is impossible to say with certainty, but the most likely explanation is that a Spanish or Portuguese trading ship was washed onto these wild shores as a result of a shipwreck and a woman got ashore. Implausible, perhaps, but the Ruamahanga skull, today resting in the Wellington Museum, could be the kind of concrete evidence that demands such a drastic re-evaluation of history.",
+          "blockId": "passage-main",
           "kind": "body"
         }
       ],
@@ -314,100 +335,100 @@
     },
     {
       "examId": "p1-high-216",
-      "sourceExamSha256": "2c984d5e56bcc171b6406982d3481ed75593b72e3008af535df812fbf25464b4",
-      "sourceExplanationSha256": "9063ecc27968af79b0b955ba400b4534e4299f589de518f3ab27dbe39be7b922",
-      "originalHtmlSha256": "221c2cc6ef769084143448ac7ac9a29f0590dcc85c48527587fea836d85c272b",
-      "unchangedExamSha256": "f1cbc9bcbd065135377a42790b4aaa58e72bad7e5c3d35853ccbbacc13417284",
-      "questionExplanationsSha256": "c32eeb53cd9f7b3c336a795d870802b9773ee735d668e21312351f6966b03328",
+      "sourceExamSha256": "e187c8d2243ca3307b4528233f001bc66574a1e52e08d2ac2511f7948c5d6d83",
+      "sourceExplanationSha256": "9a8bfda05778fbc8bcaabeca5a6da139b24a51310b90bfc91d94adf656952f76",
+      "originalHtmlSha256": "6164cd2794cd70466931ff109639d8e6c660584a7e408c8c40c20671480fe901",
+      "unchangedExamSha256": "ba1c7517a0d2fa98494722103312ac8f9337ddd227accb62d8c084872ea39202",
+      "questionExplanationsSha256": "c8c53c9604aff4ad219b33c9fffe98ef728b2c8f5db808bb3975dc185c31c7c7",
       "originalNotes": [
         {
-          "label": "Paragraph A",
+          "label": "Paragraph 1",
+          "text": "被引入澳大利亚控制害虫的蟾蜍后来自身成为害物。"
+        },
+        {
+          "label": "Paragraph 2",
           "text": "在澳大利亚北部有许多甘蔗种植园，20 世纪初这些种植园正受到一种特定害虫的破坏。这是一种甲虫，其幼虫（甲虫的幼年形态）生活在甘蔗田的土壤中。甘蔗植物因根部被幼虫吃掉而变弱或死亡。这对甘蔗农民造成了严重的经济后果。现代农药直到 20 世纪 40 年代才开发出来，因此农民不得不使用当时可用的方法。砷和铜等化学品被使用，但这些不仅昂贵，而且留在环境中，对人、植物和动物有毒。政府、农民和科学家普遍认为必须找到更便宜、更安全的害虫控制方法。"
         },
         {
-          "label": "Paragraph B",
-          "text": "一个有前景的铜和砷替代品是生物控制的使用。农民已经使用了一些形式的生物害虫控制，如捕食性和寄生性黄蜂和苍蝇、食虫鸟类以及来自不同地区或国家的植物来控制害虫。常见的做法是将这些引入的药剂释放到新环境中，期望它们能消灭当地害虫。一些种类的蟾蜍作为花园中生物控制的药剂已有成功记录。例如，在 19 世纪的法国，蟾蜍在巴黎的市场出售给园丁，用于吃掉花园中的害虫。20 世纪初，法国甘蔗农民首先从南美洲将巨型蟾蜍带到加勒比甘蔗种植园控制害虫。虽然没有证据表明这些蟾蜍确实帮助控制了害虫，但甘蔗科学家随后将其中一些蟾蜍从牙买加和巴巴多斯带到波多黎各，再从那里带到夏威夷。"
+          "label": "Paragraph 3",
+          "text": "一个有前景的铜和砷替代品是生物控制的使用。农民已经使用了一些形式的生物害虫控制，如捕食性和寄生性黄蜂和苍蝇、食虫鸟类以及来自不同地区或国家的植物来控制害虫。常见的做法是将这些引入的生物释放到新环境中，期望它们能消灭当地害虫。一些种类的蟾蜍作为花园中生物防治因子已有成功记录。例如，在 19 世纪的法国，蟾蜍在巴黎的市场出售给园丁，用于吃掉花园中的害虫。20 世纪初，法国甘蔗农民首先从南美洲将巨型蟾蜍带到加勒比甘蔗种植园控制害虫。虽然没有证据表明这些蟾蜍确实帮助控制了害虫，但甘蔗科学家随后将其中一些蟾蜍从牙买加和巴巴多斯带到波多黎各，再从那里带到夏威夷。"
         },
         {
-          "label": "Paragraph C",
+          "label": "Paragraph 4",
           "text": "生物控制害虫的想法对澳大利亚来说并不新鲜。例如，1926 年，通过引入来自阿根廷的蛾子，成功地防止了外来仙人掌的增加。这一成功增加了生物控制是甘蔗行业害虫问题答案的论点。因此，在 20 世纪 30 年代初，决定将巨型南美蟾蜍引入澳大利亚甘蔗种植园，这些蟾蜍在澳大利亚现在通常被称为甘蔗蟾蜍。"
         },
         {
-          "label": "Paragraph D",
-          "text": "1935 年，一位澳大利亚昆虫学家从夏威夷带来了 101 只甘蔗蟾蜍，并将它们释放到澳大利亚北部的甘蔗种植园中。然而，在接下来的几年里，很明显甘蔗蟾蜍失败了。计划将它们用作生物控制形式有一个致命缺陷。这就是地面活动的甘蔗蟾蜍被期望吃掉大部分飞行的成年甲虫，以消除吃掉甘蔗植物根部的土壤栖息甲虫幼虫。这当然是甘蔗蟾蜍做不到的。在引入澳大利亚之前，反对者很少，只有一人公开表达了他的观点。他是新南威尔士州政府的退休前首席昆虫学家沃尔特・弗罗加特。他预测甘蔗蟾蜍在澳大利亚可能成为像兔子一样大的害虫。然而，弗罗加特的同行斥责了他，著名科学家将他的观点标记为\"明显悲观\"。"
+          "label": "Paragraph 5",
+          "text": "1935 年，一位澳大利亚昆虫学家从夏威夷带来了 101 只甘蔗蟾蜍，并将它们释放到澳大利亚北部的甘蔗种植园中。然而，在接下来的几年里，很明显甘蔗蟾蜍失败了。计划将它们用作生物控制形式有一个致命缺陷。这就是地面活动的甘蔗蟾蜍被期望吃掉大部分飞行的成年甲虫，以消除吃掉甘蔗植物根部的土壤栖息甲虫幼虫。这当然是甘蔗蟾蜍做不到的。"
         },
         {
-          "label": "Paragraph E",
-          "text": "据估计，如今多达一亿只甘蔗蟾蜍构成了有毒入侵，并在澳大利亚陆地上持续蔓延。甘蔗蟾蜍体型大、身体笨重，成年个体通常长 10-15 厘米、体重超过 1 公斤。它们肩部有明显毒腺，受威胁时会喷出毒液。毒液含 14 种化学成分，对人类似乎危害有限（澳大利亚无相关死亡记录），但对本土野生动物危害显著：淡水鳄、巨蜥和野狗都出现过食用后死亡案例。它们还会与本土动物争夺食物，并捕食地面筑巢鸟类的卵和幼鸟，随数量增长而不断侵占本土动物栖息地。"
+          "label": "Paragraph 6",
+          "text": "在引入澳大利亚之前，反对者很少，只有一人公开表达了他的观点。他是新南威尔士州政府的退休前首席昆虫学家沃尔特・弗罗加特。他预测甘蔗蟾蜍在澳大利亚可能成为像兔灾一样严重的祸害。然而，弗罗加特的同行斥责了他，著名科学家将他的观点标记为\"明显悲观\"。据估计，如今多达一亿只甘蔗蟾蜍构成了有毒入侵，并在澳大利亚陆地上持续蔓延。"
         },
         {
-          "label": "Paragraph F",
-          "text": "从引入甘蔗蟾蜍中可以学到的教训很重要。认为如此可怕的生物事件不会重演是错误的。在这种情况下，催化剂是对引入甘蔗蟾蜍到澳大利亚的压倒性共识支持。错误是在引入这些生物药剂之前几乎没有或没有测试，以查看它们可能对环境产生什么意外影响。"
+          "label": "Paragraph 7",
+          "text": "甘蔗蟾蜍体型大、身体笨重，成年个体通常长 10-15 厘米、体重超过 1 公斤。它们肩部有明显毒腺，受威胁时会喷出毒液。毒液含 14 种化学成分，对人类似乎危害有限（澳大利亚无相关死亡记录），直到最近，人们仍不了解这种毒液的毒性，但如今已经清楚它对本土野生动物危害显著：淡水鳄、巨蜥和野狗都出现过食用后死亡案例。它们还会与本土动物争夺食物，并捕食地面筑巢鸟类的卵和幼鸟，随数量增长而不断侵占本土动物栖息地。"
+        },
+        {
+          "label": "Paragraph 8",
+          "text": "从引入甘蔗蟾蜍中可以学到的教训很重要。认为如此可怕的生物事件不会重演是错误的。在这种情况下，催化剂是对引入甘蔗蟾蜍到澳大利亚的压倒性共识支持。错误是在引入这些生物防治因子之前几乎没有或没有测试，以查看它们可能对环境产生什么意外影响。"
         }
       ],
       "alignedParagraphs": [
         {
-          "paragraphId": "p1-high-216-p1",
-          "blockId": "passage-main",
-          "label": "导语译文",
-          "text": "一种被引入澳大利亚用于控制害虫的蟾蜍，如何自身成为害物。",
+          "label": "Paragraph 1",
+          "text": "被引入澳大利亚控制害虫的蟾蜍后来自身成为害物。",
           "sourceText": "How a toad introduced in Australia to control pests has itself become a pest",
-          "kind": "subtitle"
+          "blockId": "passage-main",
+          "kind": "body"
         },
         {
-          "paragraphId": "p1-high-216-p2",
-          "blockId": "passage-main",
-          "label": "Paragraph 1",
+          "label": "Paragraph 2",
           "text": "在澳大利亚北部有许多甘蔗种植园，20 世纪初这些种植园正受到一种特定害虫的破坏。这是一种甲虫，其幼虫（甲虫的幼年形态）生活在甘蔗田的土壤中。甘蔗植物因根部被幼虫吃掉而变弱或死亡。这对甘蔗农民造成了严重的经济后果。现代农药直到 20 世纪 40 年代才开发出来，因此农民不得不使用当时可用的方法。砷和铜等化学品被使用，但这些不仅昂贵，而且留在环境中，对人、植物和动物有毒。政府、农民和科学家普遍认为必须找到更便宜、更安全的害虫控制方法。",
           "sourceText": "In the north of Australia there are many sugar cane plantations, which early in the 20th century were being damaged by a particular pest. This was a species of beetle whose larvae, the infant form of the beetle, lived underground in the soil in the sugar cane fields. The sugar cane plants were weakened or died because their roots were eaten by the larvae. This had serious economic consequences for sugar cane farmers. Modern pesticides were not developed until the 1940s, so farmers had to use what was available at the time. Chemicals like arsenic and copper were used, but these were not only expensive but also stayed in the environment and were poisonous to people, plants and animals. It was generally acknowledged by government, farmers and scientists that cheaper and safer methods of pest control had to be found.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-216-p3",
-          "blockId": "passage-main",
-          "label": "Paragraph 2",
+          "label": "Paragraph 3",
           "text": "一个有前景的铜和砷替代品是生物控制的使用。农民已经使用了一些形式的生物害虫控制，如捕食性和寄生性黄蜂和苍蝇、食虫鸟类以及来自不同地区或国家的植物来控制害虫。常见的做法是将这些引入的生物释放到新环境中，期望它们能消灭当地害虫。一些种类的蟾蜍作为花园中生物防治因子已有成功记录。例如，在 19 世纪的法国，蟾蜍在巴黎的市场出售给园丁，用于吃掉花园中的害虫。20 世纪初，法国甘蔗农民首先从南美洲将巨型蟾蜍带到加勒比甘蔗种植园控制害虫。虽然没有证据表明这些蟾蜍确实帮助控制了害虫，但甘蔗科学家随后将其中一些蟾蜍从牙买加和巴巴多斯带到波多黎各，再从那里带到夏威夷。",
           "sourceText": "A promising replacement for copper and arsenic was the use of biological control. Farmers already used some forms of biological pest control in the form of predatory and parasitic wasps and flies, insect-eating birds, and plants from different regions or countries to control pests. Common practice was to release these introduced agents into new environments, the expectation being that they would destroy resident pests. Some species of toad already had successful records as agents of biological control in gardens. For example, in 19th-century France toads were sold to gardeners at markets in Paris to eat insect pests in their gardens. In the early 20th century French sugar cane farmers first took giant toads from South America to control pests in their Caribbean sugar cane plantations. Although there is no evidence that these toads did help to control pests, sugar cane scientists then carried some of these toads from Jamaica and Barbados to Puerto Rico and from there to Hawaii.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-216-p4",
-          "blockId": "passage-main",
-          "label": "Paragraph 3",
+          "label": "Paragraph 4",
           "text": "生物控制害虫的想法对澳大利亚来说并不新鲜。例如，1926 年，通过引入来自阿根廷的蛾子，成功地防止了外来仙人掌的增加。这一成功增加了生物控制是甘蔗行业害虫问题答案的论点。因此，在 20 世纪 30 年代初，决定将巨型南美蟾蜍引入澳大利亚甘蔗种植园，这些蟾蜍在澳大利亚现在通常被称为甘蔗蟾蜍。",
           "sourceText": "The idea of biological control of pests was not new to Australia. For example, in 1926 there had been a highly successful prevention of the increase of the exotic prickly-pear cactus by the introduction of a moth from Argentina. This success added strength to the argument that biological control was the answer to the sugar cane industry’s pest problems. Accordingly, in the early 1930s a decision was taken to introduce the giant South American toads, which in Australia are now commonly called cane toads, into Australian sugar cane plantations.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-216-p5",
-          "blockId": "passage-main",
-          "label": "Paragraph 4",
+          "label": "Paragraph 5",
           "text": "1935 年，一位澳大利亚昆虫学家从夏威夷带来了 101 只甘蔗蟾蜍，并将它们释放到澳大利亚北部的甘蔗种植园中。然而，在接下来的几年里，很明显甘蔗蟾蜍失败了。计划将它们用作生物控制形式有一个致命缺陷。这就是地面活动的甘蔗蟾蜍被期望吃掉大部分飞行的成年甲虫，以消除吃掉甘蔗植物根部的土壤栖息甲虫幼虫。这当然是甘蔗蟾蜍做不到的。",
           "sourceText": "In 1935, an Australian entomologist brought 101 cane toads from Hawaii and released them in sugar cane plantations in the north of Australia. However, over the following years it became clear that the cane toads were a failure. There was a fatal flaw in the plan to use them as a form of biological control. This was that earthbound cane toads were expected to eat the mostly flying adult beetles in order to eliminate the soil-dwelling beetle larvae that ate the roots of the cane sugar plants. This, of course, cane toads could not do.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-216-p6",
-          "blockId": "passage-main",
-          "label": "Paragraph 5",
+          "label": "Paragraph 6",
           "text": "在引入澳大利亚之前，反对者很少，只有一人公开表达了他的观点。他是新南威尔士州政府的退休前首席昆虫学家沃尔特・弗罗加特。他预测甘蔗蟾蜍在澳大利亚可能成为像兔灾一样严重的祸害。然而，弗罗加特的同行斥责了他，著名科学家将他的观点标记为\"明显悲观\"。据估计，如今多达一亿只甘蔗蟾蜍构成了有毒入侵，并在澳大利亚陆地上持续蔓延。",
           "sourceText": "Prior to their introduction in Australia, there had been very few opponents and only one made his views public. He was a retired former Chief Entomologist from the state government of New South Wales named Walter Froggatt. He forecast that cane toads might become as great a pest in Australia as rabbits. However, Froggatt’s peers rebuked him and eminent scientists branded his views ‘decidedly pessimistic’. It is estimated that today as many as a hundred million cane toads form a toxic infestation which is slowly spreading throughout the land.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-216-p7",
-          "blockId": "passage-main",
-          "label": "Paragraph 6",
+          "label": "Paragraph 7",
           "text": "甘蔗蟾蜍体型大、身体笨重，成年个体通常长 10-15 厘米、体重超过 1 公斤。它们肩部有明显毒腺，受威胁时会喷出毒液。毒液含 14 种化学成分，对人类似乎危害有限（澳大利亚无相关死亡记录），直到最近，人们仍不了解这种毒液的毒性，但如今已经清楚它对本土野生动物危害显著：淡水鳄、巨蜥和野狗都出现过食用后死亡案例。它们还会与本土动物争夺食物，并捕食地面筑巢鸟类的卵和幼鸟，随数量增长而不断侵占本土动物栖息地。",
           "sourceText": "Cane toads are large, heavily built amphibians. Average-sized adults are 10-15 cm long and weigh more than a kilo. They have large swellings on each shoulder from which they squirt poison when they are threatened. This venom contains 14 different chemicals, but they do not appear to be harmful to humans as no-one has died in Australia from cane toad poison. Until recently there was no understanding of the toxicity of cane toad poison, but it is now clear that freshwater crocodiles, goannas (large lizards) and dingoes (wild dogs) have died after eating cane toads. Cane toads compete with native Australian fauna for food, and eat the eggs and young of ground-nesting birds. As their numbers increase, they are taking over more and more of the land where native Australian fauna live.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p1-high-216-p8",
-          "blockId": "passage-main",
-          "label": "Paragraph 7",
+          "label": "Paragraph 8",
           "text": "从引入甘蔗蟾蜍中可以学到的教训很重要。认为如此可怕的生物事件不会重演是错误的。在这种情况下，催化剂是对引入甘蔗蟾蜍到澳大利亚的压倒性共识支持。错误是在引入这些生物防治因子之前几乎没有或没有测试，以查看它们可能对环境产生什么意外影响。",
           "sourceText": "The lesson that can be learned from the introduction of cane toads is important. It is wrong to think that such an awful biological event could not be repeated. In this instance, the catalyst was the overwhelming consensus of support for introducing cane toads to Australia. The error was that there was little or no testing of these biological agents before they were introduced to see what unplanned effects they might have on the environment.",
+          "blockId": "passage-main",
           "kind": "body"
         }
       ],
@@ -415,10 +436,10 @@
     },
     {
       "examId": "p1-high-227",
-      "sourceExamSha256": "b9aa5ba5a8c994e958604d27eb6952634741d1fd5025d9e7052438dc91cf3a78",
+      "sourceExamSha256": "0f17194d22e99a4a7a391524fcb002863d3d370ea4e0d5aba0de9de1c5f37953",
       "sourceExplanationSha256": "f630cef2fc063d58479aa117f3762d7cea31c93717cbb717335d8e741b7ed964",
       "originalHtmlSha256": "a77965101586d34a1ddd5239e865b7543e0a832cd3586bc8bc6b1fb009574ba1",
-      "unchangedExamSha256": "10df610911c6dd4adc889f25eb8cd015a7caa9c08a921bda32604fae381678ff",
+      "unchangedExamSha256": "a77d1008e333d2ddc41240e2f01aae83f7a14088bdc2c724b3657507d2d10ddf",
       "questionExplanationsSha256": "06ecb58b55e0fec6f9e411c217338c3f16a7213aa8f94fe4fccd5595c41cdaae",
       "originalNotes": [
         {
@@ -657,10 +678,10 @@
     },
     {
       "examId": "p1-low-46",
-      "sourceExamSha256": "e1d319dcf50f8605d61cc915229df4a18a703d5e86b3ad9c7de9f5392f05c3bf",
+      "sourceExamSha256": "9b97039309cc4514fbe6c6198884179f502eadb79f77a056514f1e76e07990fe",
       "sourceExplanationSha256": "b635e4d52b8f83ff313b9cbfdabff989026d3dd4728ad1590fe9be4b969b247d",
       "originalHtmlSha256": "e660ab93bc62b796e3e1e2fae5b91e217f8bf016fe0f08895c729b8c48895716",
-      "unchangedExamSha256": "b5fd98816cdfefdba91d2026f1cfee7df1f25da998d339268e2732996c6900b7",
+      "unchangedExamSha256": "6c3924e0f921737ecfbc7e8f58e0a43556a9c602fac7c3d22f94fbddfd82fb80",
       "questionExplanationsSha256": "2fa0d8ab4b4242cbf276254d4b4f76326bc1a70b5779640da8e287e92dc60a11",
       "originalNotes": [
         {
@@ -947,10 +968,10 @@
     },
     {
       "examId": "p1-medium-119",
-      "sourceExamSha256": "049534e8271e9bda098fb0084b2c6210b321affe6ba2c632a6cb5da9b04e1714",
+      "sourceExamSha256": "28741e5b132676cf1f8435bb4c81dea88d14855bb934f3d61288d0fb6bfabc0a",
       "sourceExplanationSha256": "add8af039d02df5fab99de6c81283275625b2d08fce1996d31eec84016b97f25",
       "originalHtmlSha256": "e298d2f4726a0d1eba908429713ba64c1686fa514cb3033e45f8ad5bb85203f4",
-      "unchangedExamSha256": "b813f431be46afa3de4d19d0004c07965fa4fd66b2b8f8f8853b33196bba2320",
+      "unchangedExamSha256": "7a039a26e517404bb1d798e4a3461c40bef3603524133e9a22f9bce7361a2203",
       "questionExplanationsSha256": "6bda2fdd48e01bbeb4c4755f8a5f080f73a441de90dacfffd45759e1730de251",
       "originalNotes": [
         {
@@ -1072,92 +1093,78 @@
     },
     {
       "examId": "p2-high-201",
-      "sourceExamSha256": "d65bfc28f15a6845a6c3980e63fe8b920b1dbbbe276c8f34daf1e6c63982aee6",
-      "sourceExplanationSha256": "1e57aad6ab5195e8d50e7c31b75c17131166160cfbac114d1ea8b2ce2dffeba0",
-      "originalHtmlSha256": "a3ed33922b8808d20f6827d61a98ab2b8f47bef9593fea8b14a9dfd0e15ff5c1",
-      "unchangedExamSha256": "5ecd239851b42660eb0c76a68aa9b5a808d81383a51ceb7017b943a455256fda",
-      "questionExplanationsSha256": "d54eb5109f0775bbf674da2298233d722ae1661f2f7b6bc2b34898706f2c0834",
+      "sourceExamSha256": "91333344e0e39b4e3a759cf9a0830634fc842bdb2c922436c77d33ae2a1dc4f3",
+      "sourceExplanationSha256": "3c427cad0b46c589490c668fb94cef98e4cd5d93b6f9d911a0c47e42fcc34fba",
+      "originalHtmlSha256": "c40e4e0244ce9d83429a6752807a43c8d7c74c4a28300e88f7af98ad91d0cc0a",
+      "unchangedExamSha256": "9f7d97161a7e219a0f673f6a78e61ebbe7055b647a6d40ddfa15e8df8a17b4e5",
+      "questionExplanationsSha256": "0d5d16b8af1f505f6c33f5e9b5e3d00b27b84b2a344dd18811977298b7fce6be",
       "originalNotes": [
         {
           "label": "Paragraph A",
-          "text": "你以为自己是多任务处理的高手吗？再想想吧。除非你是那百分之三的超级任务处理者，研究表明你的大脑无法同时密切关注两项以上的复杂任务。研究注意力的专家表示，有效的多任务处理超出了我们大多数人的能力。精神科医生爱德华·M·哈洛韦尔甚至将多任务处理描述为“一种虚构的活动，人们相信自己可以同时执行两项或更多任务，且效果与执行一项任务一样好”。"
+          "text": "研究认为多数人无法同时专注于多项复杂任务，只有少数超级多任务者例外。"
         },
         {
           "label": "Paragraph B",
-          "text": "确实，你可以在吃午饭的同时查看电子邮件，或者在走路时听音乐。但像走路、咀嚼和呼吸这样的本能活动不需要你集中注意力，而像阅读、发短信或开车这样的活动则需要注意力。为什么同时关注两件事很困难？澳大利亚昆士兰大学认知神经科学家保罗·E·杜克斯副教授说：“大脑可以同时执行多项任务，但注意力存在容量限制。”当你一次只做一件事时，你在这项任务上的表现会比同时做多件事时更好。\n\n以经典的多任务场景——边开车边打电话为例，这是一项许多人自认为已经掌握的不明智活动。当美国犹他州大学心理学教授大卫·斯特雷耶和他的团队观察56,000名司机接近十字路口时，大多数正在打电话的司机未能按照交通法规停车。而且司机使用手持设备还是免提设备并不重要。即使双眼盯着路面、双手放在方向盘上，驾驶表现也受到了影响。斯特雷耶的研究表明，当注意力在任务之间分散时，表现会急剧下降：错误增多，完成每项活动所需的时间更长。"
+          "text": "自动化活动可以与其他任务同时进行，但注意力有限；开车打电话的研究显示，注意力分散会增加错误并拖慢表现。"
         },
         {
           "label": "Paragraph C",
-          "text": "前额叶皮层是负责选择关注什么以及协调其他脑区输入信息的大脑区域。巴黎法国健康与医学研究所（INSERM）的科学家通过扫描人们在进行多任务处理时的前额叶皮层发现，当人们专注于一件事时，前额叶皮层的左右两侧协同工作。但当人们试图同时做两件事时，两侧则各自独立工作。神经科学家艾蒂安·科什兰说，他的研究表明，虽然大脑可以在两个任务之间来回切换，但当我们试图同时处理两个以上的任务时，可能会陷入大麻烦，原因很简单——我们只有两个额叶。"
+          "text": "前额叶在单任务和双任务时的左右半球活动不同，研究者认为处理超过两项任务尤其困难。"
         },
         {
           "label": "Paragraph D",
-          "text": "关于男女之间是否存在差异的问题，科什兰的影像学研究发现，男性和女性在前额叶皮层切换任务的能力方面没有差异。但其他研究人员在研究寻找丢失钥匙等真实生活场景时，认为女性更擅长多任务处理的说法可能有一定道理。女性在寻找钥匙方面有好得多的策略，而男性则倾向于直接行动，组织性和条理性差得多。英国赫特福德大学的基思·劳斯教授说：“就好像他们没有停下来反思和计划一下。”但是，尽管制定应对日常生活中众多任务策略的能力可能赋予女性优势，“没有人能同时处理两个，更不用说三个'复杂的'任务了。"
+          "text": "脑部研究未发现男女切换任务能力的差异，但现实任务中的策略可能不同，女性或有优势。"
         },
         {
           "label": "Paragraph E",
-          "text": "然而，大卫·斯特雷耶的研究发现，一些罕见的人拥有非凡的多任务处理能力。这些所谓的“超级任务处理者”在进行多任务处理时，大脑活动模式与普通人不同：他们在多任务处理时前额叶皮层的活动较少，这表明他们的大脑运作效率极高。斯特雷耶认为，高性能飞机的飞行员、能够同时完美烹饪多道菜的高端厨师，以及医院急诊室的精英医生都更有可能是超级任务处理者。“在其他条件相同的情况下，我们推测超级任务处理者将在任何对同时处理多项需要注意力的任务有很高要求的职业中升至最高职位。"
+          "text": "少数超级多任务者在同时执行任务时前额叶活动较少，可能在飞行、烹饪或急诊等职业中表现突出。"
         },
         {
           "label": "Paragraph F",
-          "text": "斯特雷耶说，多任务处理能力在很大程度上可能取决于你从父母那里继承的DNA。“你要么天生具有能够克服通常多任务挑战的神经结构，要么就没有。超级任务处理者的大脑在做我们做不到的事情。”总而言之，这些发现可能会对我们的生活产生非常实际的影响。"
+          "text": "研究者认为多任务能力在很大程度上与遗传的神经结构有关。"
         }
       ],
       "alignedParagraphs": [
         {
-          "paragraphId": "p2-high-201-p1",
+          "label": "Paragraph A",
+          "text": "研究认为多数人无法同时专注于多项复杂任务，只有少数超级多任务者例外。",
+          "sourceText": "A Do you think you're a master of multi-tasking? Think again. Unless you are one of the three percent of super-taskers in the population, research shows that your brain isn't capable of paying close attention to more than one complex task at a time. Researchers who study attention say that effective multi-tasking is beyond most of us. Psychiatrist Edward M Hallowell even describes multi-tasking as 'a mythical activity in which people believe they can perform two or more tasks simultaneously as effectively as they can perform one'.",
           "blockId": "passage-main",
-          "label": "Paragraph 1",
-          "text": "你以为自己是多任务处理的高手吗？再想想吧。除非你是那百分之三的超级任务处理者，研究表明你的大脑无法同时密切关注两项或更多复杂任务。研究注意力的专家表示，有效的多任务处理超出了我们大多数人的能力。精神科医生爱德华·M·哈洛韦尔甚至将多任务处理描述为“一种虚构的活动，人们相信自己可以同时执行两项或更多任务，且效果与执行一项任务一样好”。",
-          "sourceText": "Do you think you're a master of multi-tasking? Think again. Unless you are one of the three percent of super-taskers in the population, research shows that your brain isn't capable of paying close attention to more than one complex task at a time. Researchers who study attention say that effective multi-tasking is beyond most of us. Psychiatrist Edward M Hallowell even describes multi-tasking as 'a mythical activity in which people believe they can perform two or more tasks simultaneously as effectively as they can perform one'.",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-high-201-p2",
+          "label": "Paragraph B",
+          "text": "自动化活动可以与其他任务同时进行，但注意力有限；开车打电话的研究显示，注意力分散会增加错误并拖慢表现。",
+          "sourceText": "B It is true that you can check your email while eating your lunch, or listen to music while walking. But innate activities like walking, chewing, and breathing do not require you to pay attention, whereas activities such as reading, tapping out a text message, or driving a car do require attention. Why is paying attention to two things at once difficult? 'The brain can perform simultaneous tasks, but attention has capacity limitations,' says Associate Professor Paul E Dux, a cognitive neuroscientist at the University of Queensland in Australia. When you do only one thing at a time, you're better at that task than when you're doing multiple things concurrently. Take the classic multi-tasking scenario of talking on a mobile phone while driving - an ill-advised activity that many people believe they have mastered. When David Strayer, Professor of Psychology at the University of Utah in the US, and his team observed 56,000 drivers as they approached an intersection, the majority of drivers who were talking on their phone failed to stop in accordance with traffic laws. And it did not matter if the driver was using a handheld or hands-free device. Even with both eyes on the road and both hands on the wheel, drivers' performance was impaired. Strayer's research shows that performance deteriorates drastically when attention is split between tasks: more mistakes are made and it takes longer to complete each activity.",
           "blockId": "passage-main",
-          "label": "Paragraph 2",
-          "text": "确实，你可以在吃午饭的同时查看电子邮件，或者在走路时听音乐。但像走路、咀嚼和呼吸这样的本能活动不需要你集中注意力，而像阅读、发短信或开车这样的活动则需要注意力。为什么同时关注两件事很困难？澳大利亚昆士兰大学认知神经科学家保罗·E·杜克斯副教授说：“大脑可以同时执行多项任务，但注意力存在容量限制。”当你一次只做一件事时，你在这项任务上的表现会比同时做多件事时更好。",
-          "sourceText": "It is true that you can check your email while eating your lunch, or listen to music while walking. But innate activities like walking, chewing, and breathing do not require you to pay attention, whereas activities such as reading, tapping out a text message, or driving a car do require attention. Why is paying attention to two things at once difficult? 'The brain can perform simultaneous tasks, but attention has capacity limitations,' says Associate Professor Paul E Dux, a cognitive neuroscientist at the University of Queensland in Australia. When you do only one thing at a time, you're better at that task than when you're doing multiple things concurrently.",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-high-201-p3",
+          "label": "Paragraph C",
+          "text": "前额叶在单任务和双任务时的左右半球活动不同，研究者认为处理超过两项任务尤其困难。",
+          "sourceText": "C The prefrontal cortex is the brain region responsible for choosing what to pay attention to, and for coordinating inputs from other brain areas. By scanning the prefrontal cortex of people while they multi-tasked, scientists at the French Institute of Health and Medical Research in Paris (INSERM) found that when people focused on a single thing, the right and left sides of the prefrontal cortex work together. But when people attempt to perform two things at once, the sides work independently. Neuroscientist Etienne Koechlin says his study demonstrates that while the brain can switch back and forth between two tasks, we might be in great trouble when we try to juggle more than two tasks, simply because we have only two frontal lobes.'",
           "blockId": "passage-main",
-          "label": "Paragraph 3",
-          "text": "以经典的多任务场景——边开车边打电话为例，这是一项许多人自认为已经掌握的不明智活动。当美国犹他州大学心理学教授大卫·斯特雷耶和他的团队观察56,000名司机接近十字路口时，大多数正在打电话的司机未能按照交通法规停车。而且司机使用手持设备还是免提设备并不重要。即使双眼盯着路面、双手放在方向盘上，驾驶表现也受到了影响。斯特雷耶的研究表明，当注意力在任务之间分散时，表现会急剧下降：错误增多，完成每项活动所需的时间更长。",
-          "sourceText": "Take the classic multi-tasking scenario of talking on a mobile phone while driving - an ill-advised activity that many people believe they have mastered. When David Strayer, Professor of Psychology at the University of Utah in the US, and his team observed 56,000 drivers as they approached an intersection, the majority of drivers who were talking on their phone failed to stop in accordance with traffic laws. And it did not matter if the driver was using a handheld or hands-free device. Even with both eyes on the road and both hands on the wheel, drivers' performance was impaired. Strayer's research shows that performance deteriorates drastically when attention is split between tasks: more mistakes are made and it takes longer to complete each activity.",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-high-201-p4",
+          "label": "Paragraph D",
+          "text": "脑部研究未发现男女切换任务能力的差异，但现实任务中的策略可能不同，女性或有优势。",
+          "sourceText": "D To the question of whether there is a difference between the sexes, Koechlin's imaging studies uncovered no differences in the ability to switch between tasks in the prefrontal cortices of men or women. But other researchers studying real life scenarios such as finding lost keys, believe there might be some truth to the claim that women are superior multi-taskers. Women have a much better strategy for finding the keys, whereas men tend to jump to it and be far less organised and thorough. 'It's as if they don't stop to reflect and plan for a moment,' says Professor Keith Laws from the University of Hertfordshire in England. But while the ability to develop strategies for coping with the numerous tasks in everyday life could give women an advantage, 'nobody can juggle two, never mind three, \"complex\" tasks at the same time.'",
           "blockId": "passage-main",
-          "label": "Paragraph 4",
-          "text": "前额叶皮层是负责选择关注什么以及协调其他脑区输入信息的大脑区域。巴黎法国健康与医学研究所（INSERM）的科学家通过扫描人们在进行多任务处理时的前额叶皮层发现，当人们专注于一件事时，前额叶皮层的左右两侧协同工作。但当人们试图同时做两件事时，两侧则各自独立工作。神经科学家艾蒂安·科什兰说，他的研究表明，虽然大脑可以在两个任务之间来回切换，但当我们试图同时处理两个以上的任务时，可能会陷入大麻烦，原因很简单——我们只有两个额叶。",
-          "sourceText": "The prefrontal cortex is the brain region responsible for choosing what to pay attention to, and for coordinating inputs from other brain areas. By scanning the prefrontal cortex of people while they multi-tasked, scientists at the French Institute of Health and Medical Research in Paris (INSERM) found that when people focused on a single thing, the right and left sides of the prefrontal cortex work together. But when people attempt to perform two things at once, the sides work independently. Neuroscientist Etienne Koechlin says his study demonstrates that while the brain can switch back and forth between two tasks, we might be in great trouble when we try to juggle more than two tasks, simply because we have only two frontal lobes'.",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-high-201-p5",
+          "label": "Paragraph E",
+          "text": "少数超级多任务者在同时执行任务时前额叶活动较少，可能在飞行、烹饪或急诊等职业中表现突出。",
+          "sourceText": "E However, David Strayer's research uncovered that some rare people possess extraordinary multi-tasking ability. These so-called 'super-taskers' exhibit different patterns of brain activity when multi-tasking compared to ordinary people: they show less activity in the prefrontal cortex during multi-tasking, suggesting their brains are functioning with a high level of efficiency. Strayer thinks that pilots of high-performance aircraft, high-end chefs who can cook several meals at the same time to perfection, and elite doctors in hospital emergency rooms might all be more likely to be super-taskers. 'All other things being equal, we suspect that super-taskers will rise to a top position in any occupation that places a high demand on juggling various tasks that demand attention at the same time.'",
           "blockId": "passage-main",
-          "label": "Paragraph 5",
-          "text": "关于男女之间是否存在差异的问题，科什兰的影像学研究发现，男性和女性在前额叶皮层切换任务的能力方面没有差异。但其他研究人员在研究寻找丢失钥匙等真实生活场景时，认为女性更擅长多任务处理的说法可能有一定道理。女性在寻找钥匙方面有好得多的策略，而男性则倾向于直接行动，组织性和条理性差得多。英国赫特福德大学的基思·劳斯教授说：“就好像他们没有停下来反思和计划一下。”但是，尽管制定应对日常生活中众多任务策略的能力可能赋予女性优势，“没有人能同时处理两个，更不用说三个'复杂的'任务了。”",
-          "sourceText": "To the question of whether there is a difference between the sexes, Koechlin's imaging studies uncovered no differences in the ability to switch between tasks in the prefrontal cortices of men or women. But other researchers studying real life scenarios such as finding lost keys, believe there might be some truth to the claim that women are superior multi-taskers. Women have a much better strategy for finding the keys, whereas men tend to jump to it and be far less organised and thorough. 'It's as if they don't stop to reflect and plan for a moment,' says Professor Keith Laws from the University of Hertfordshire in England. But while the ability to develop strategies for coping with the numerous tasks in everyday life could give women an advantage, 'nobody can juggle two, never mind three, \"complex\" tasks at the same time.'",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-high-201-p6",
+          "label": "Paragraph F",
+          "text": "研究者认为多任务能力在很大程度上与遗传的神经结构有关。",
+          "sourceText": "F The ability to multi-task probably comes down to the DNA you inherit from your parents to a large extent, says Strayer. 'You are either born with the neural structure that allows you to overcome the usual multi-tasking challenges, or you aren't. Super-taskers' brains are doing something we can't do.' All in all, these findings may have very real consequences on our lives.",
           "blockId": "passage-main",
-          "label": "Paragraph 6",
-          "text": "然而，大卫·斯特雷耶的研究发现，一些罕见的人拥有非凡的多任务处理能力。这些所谓的“超级任务处理者”在进行多任务处理时，大脑活动模式与普通人不同：他们在多任务处理时前额叶皮层的活动较少，这表明他们的大脑运作效率极高。斯特雷耶认为，高性能飞机的飞行员、能够同时完美烹饪多道菜的高端厨师，以及医院急诊室的精英医生都更有可能是超级任务处理者。“在其他条件相同的情况下，我们推测超级任务处理者将在任何对同时处理多项需要注意力的任务有很高要求的职业中升至最高职位。”",
-          "sourceText": "However, David Strayer's research uncovered that some rare people possess extraordinary multi-tasking ability. These so-called 'super-taskers' exhibit different patterns of brain activity when multi-tasking compared to ordinary people: they show less activity in the prefrontal cortex during multi-tasking, suggesting their brains are functioning with a high level of efficiency. Strayer thinks that pilots of high-performance aircraft, high-end chefs who can cook several meals at the same time to perfection, and elite doctors in hospital emergency rooms might all be more likely to be super-taskers. \"All other things being equal, we suspect that super-taskers will rise to a top position in any occupation that places a high demand on juggling various tasks that demand attention at the same time.'",
-          "kind": "body"
-        },
-        {
-          "paragraphId": "p2-high-201-p7",
-          "blockId": "passage-main",
-          "label": "Paragraph 7",
-          "text": "斯特雷耶说，多任务处理能力在很大程度上可能取决于你从父母那里继承的DNA。“你要么天生具有能够克服通常多任务挑战的神经结构，要么就没有。超级任务处理者的大脑在做我们做不到的事情。”总而言之，这些发现可能会对我们的生活产生非常实际的影响。",
-          "sourceText": "The ability to multi-task probably comes down to the DNA you inherit from your parents to a large extent, says Strayer. 'You are either born with the neural structure that allows you to overcome the usual multi-tasking challenges, or you aren't. Super-taskers' brains are doing something we can't do.' All in all, these findings may have very real consequences on our lives.",
           "kind": "body"
         }
       ],
@@ -1165,123 +1172,100 @@
     },
     {
       "examId": "p2-medium-213",
-      "sourceExamSha256": "2edb156e0b89e12b01129aaa0dfe3e3e7813fa67ef23b5bbefe41a7a024c309b",
-      "sourceExplanationSha256": "c570fb933b955df43f0b69b9c876590a2ed762f74a437f2e3940327b91bfbd7f",
-      "originalHtmlSha256": "fc6a379cc28010a14c6f701578fa87827bfceb77d7f3634127fc78d8a24bbc24",
-      "unchangedExamSha256": "0a7ddd0c401f284919d4cbeb17be32fd82544e4853035e4f33057a30f418a4d9",
-      "questionExplanationsSha256": "e4e5eb3c3afdb006b564f1cbc97b1efdf2682b0ef94d07ead1b114b12bef3d20",
+      "sourceExamSha256": "ae0628f5295a78b6990c78497b69cf07397e6acfb9683cc058ed940add2b032f",
+      "sourceExplanationSha256": "bb3ddd764a67f69b6df6ef0322e00d46bb792ac8a04ac0f996c2649708472169",
+      "originalHtmlSha256": "63c8b47bf9f6e21dfbf95bd5a25aaf158350b42d190e6b0f10d52419dddaf8ec",
+      "unchangedExamSha256": "8d9ca876935b109b66267186e17f4bdca4f14ae68edb01474e91af2309f58e49",
+      "questionExplanationsSha256": "ef8c4e5631fd9c63d003e670c510a729d3791c4feeebd3c5d0fa4c90baf76887",
       "originalNotes": [
         {
           "label": "Paragraph A",
-          "text": "对于农民来说，计算在田地里播种、施肥、施农药和浇水的最佳数量，能够决定后续收成的成败。定期对田地各部分的土壤和植物样本进行实验室分析会有所帮助——但这种专业服务成本高昂，而且往往无法获得。然而，现在出现了一种更新、更便宜的分析方法。通过计算农业用地反射的电磁辐射量，可以快速且低成本地获得精确的作物种植方案。这些数据由轨道运行的卫星收集。"
+          "text": "卫星采集农田反射的电磁辐射，为农民提供比传统取样分析更快捷、廉价的种植建议。"
         },
         {
           "label": "Paragraph B",
-          "text": "通过检查反射辐射的波长，可以以惊人的精度揭示土壤的性质、正在生长的作物数量，以及这些作物中叶绿素、各种矿物质、水分和其他质量指标的水平。如果再加上近期和预测的天气数据，就可以生成详细的地图，精确指示作物应该如何、在何处以及何时种植。这项服务通常每年几次读数的费用不到每公顷15美元，而且可以使产量增加多达10%。"
+          "text": "反射波长可以揭示土壤、作物和水分等信息；结合天气数据可制作精细种植地图，提高产量。"
         },
         {
           "label": "Paragraph C",
-          "text": "这种使用卫星智能的精准农业是一项相对较新的技术。尽管如此，它正在迅速普及。例如，一个名为Sevepi的法国谷物种植者合作社每年五次购买卫星数据，并以田地地图的形式提供给其成员，每公顷被划分为三到四个颜色编码的区域。每个区域会推荐大约50种肥料配方中的一种。除此之外，如果田地里的小麦在季节早期已经长得相当高，并且预计会有暴雨，则会为每个区域推荐适当剂量的生长调节剂。（细长脆弱的茎在暴雨中更容易折断。）然后，配备全球定位系统定位器的农用车辆会自动混合并将处方剂量施用到每个区域。"
+          "text": "法国合作社根据卫星数据为田地划分区域，推荐肥料和生长调节剂，并用定位设备精准施用。"
         },
         {
           "label": "Paragraph D",
-          "text": "法国是这种监测技术的先驱。据Infoterra（EADS Astrium的子公司）称，法国通过卫星分析的农田面积比任何其他国家都多。Infoterra是法国最大的此类信息供应商，向Sevepi等公司提供数据。此外，Infoterra在图卢兹的农业销售负责人亨利·杜什认为，随着天气模式的变化，农民无法再依赖过去的经验来指导未来，受监测的农田面积将会增加。他说，当被这些新天气模式带来的产量变化所困扰时，即使是害怕新技术的农民也会注册使用。"
+          "text": "法国利用卫星监测大量农田；Infoterra认为天气变化和产量波动会促使更多农民采用相关服务。"
         },
         {
           "label": "Paragraph E",
-          "text": "廉价的土地生产力数据对政府也有利。环境和土地使用机构可以精确定位、研究和监管过度使用化肥和农药的地区。加拿大农业和农业食品部（一个政府机构）的农学家盖伊·拉丰表示，该部门购买的卫星数据正被证明对研究萨斯喀彻温省生产力下降的农田很有用。过度使用硝酸盐肥料（也是温室气体的来源之一）似乎是部分原因。据德国卫星运营商RapidEye称，保险公司也在研究卫星数据，以便向可能受到作物歉收威胁的饥荒多发国家的政府出售保险单。"
+          "text": "政府可利用卫星数据识别过度施肥地区；保险公司也研究利用数据应对歉收风险。"
         },
         {
           "label": "Paragraph F",
-          "text": "三月份，RapidEye开始销售帮助预测收成的数据。“很多时候，农民通过统一管理田地来限制生产力，”该公司位于哈维尔河畔勃兰登堡总部的产品开发负责人弗雷德里克·容-罗滕豪斯勒说。“我们的卫星是首批包含红边光谱带的商业卫星，该光谱带对叶绿素含量的变化很敏感。需要更多研究才能充分发挥红边光谱带的潜力。然而，该光谱带可以帮助监测植被健康状况、改善物种区分，并有助于测量生物量中的蛋白质和氮含量。”该公司的数据来自欧洲和美洲，将田地生产力分解为仅5米见方的小块。"
+          "text": "RapidEye提供预测收成的数据，其卫星的红边波段有助于监测植物健康和生物量，但仍需进一步研究。"
         },
         {
           "label": "Paragraph G",
-          "text": "卫星技术在精准农业方面的优势不必仅限于富裕国家。在非洲，许多土壤的营养已经严重流失，更好的肥料管理将大大改善这一状况。因此，位于肯尼亚内罗毕市的慈善信托机构世界农林业中心已经开始建立一个目录，其中包含从大约10万个非洲土壤样本中推导出的辐射模式。这些信息是了解这些土壤农业增产潜力的关键。一旦传递给位于南美洲哥伦比亚的国际热带农业中心，这些信息将被用于建立一个名为“数字土壤地图”的数据库。建成后，它将利用定期更新的卫星图像，为非洲多个国家的农田免费提供预测。这些信息几乎肯定有助于提高作物产量。对于一个饱受饥饿蹂躏的大陆来说，这确实是个好消息。"
+          "text": "非洲研究机构正建立土壤辐射特征目录和数字土壤地图，希望为农民提供免费预测并提高产量。"
         }
       ],
       "alignedParagraphs": [
         {
-          "paragraphId": "p2-medium-213-p1",
+          "label": "Paragraph A",
+          "text": "卫星采集农田反射的电磁辐射，为农民提供比传统取样分析更快捷、廉价的种植建议。",
+          "sourceText": "A For farmers, working out the optimal amount of seed, fertiliser, pesticide and water to scatter on a field can make, or break, the subsequent harvest. Regular laboratory analyses of soil and plant samples from various parts of the field can help – but such expertise is costly, and often unavailable. However, a new and cheaper method of doing this analysis is now on offer. Precise prescriptions for growing crops can be obtained quickly, and less expensively, by calculating the amount of electromagnetic radiation reflected from agricultural land. The data is collected by orbiting satellites.",
           "blockId": "passage-main",
-          "label": "导语译文",
-          "text": "卫星技术正在帮助农民提高作物产量。",
-          "sourceText": "Satellite technology is helping farmers boost crop yields",
-          "kind": "subtitle"
-        },
-        {
-          "paragraphId": "p2-medium-213-p2",
-          "blockId": "passage-main",
-          "label": "Paragraph 1",
-          "text": "对于农民来说，计算在田地里播种、施肥、施农药和浇水的最佳数量，能够决定后续收成的成败。定期对田地各部分的土壤和植物样本进行实验室分析会有所帮助——但这种专业服务成本高昂，而且往往无法获得。然而，现在出现了一种更新、更便宜的分析方法。通过计算农业用地反射的电磁辐射量，可以快速且低成本地获得精确的作物种植方案。这些数据由轨道运行的卫星收集。",
-          "sourceText": "For farmers, working out the optimal amount of seed, fertiliser, pesticide and water to scatter on a field can make, or break, the subsequent harvest. Regular laboratory analyses of soil and plant samples from various parts of the field can help - but such expertise is costly, and often unavailable. However, a new and cheaper method of doing this analysis is now on offer. Precise prescriptions for growing crops can be obtained quickly, and less expensively, by calculating the amount of electromagnetic radiation reflected from agricultural land. The data is collected by orbiting satellites.",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-213-p3",
+          "label": "Paragraph B",
+          "text": "反射波长可以揭示土壤、作物和水分等信息；结合天气数据可制作精细种植地图，提高产量。",
+          "sourceText": "B Examining the wavelength of the radiation that is reflected can reveal, with surprising precision, the properties of the soil, the quantity of crop being grown, and the levels in those crops of chlorophyll*, various minerals, moisture and other indicators of their quality. If recent and forecast weather data is added to the mix, detailed maps can be produced indicating exactly how, where and when crops should be grown. The service usually costs less than US$15 per hectare for a handful of readings a year, and can increase yields by as much as 10%.",
           "blockId": "passage-main",
-          "label": "Paragraph 2",
-          "text": "通过检查反射辐射的波长，可以以惊人的精度揭示土壤的性质、正在生长的作物数量，以及这些作物中叶绿素、各种矿物质、水分和其他质量指标的水平。如果再加上近期和预测的天气数据，就可以生成详细的地图，精确指示作物应该如何、在何处以及何时种植。这项服务通常每年几次读数的费用不到每公顷15美元，而且可以使产量增加多达10%。",
-          "sourceText": "Examining the wavelength of the radiation that is reflected can reveal, with surprising precision, the properties of the soil, the quantity of crop being grown, and the levels in those crops of chlorophyll*, various minerals, moisture and other indicators of their quality. If recent and forecast weather data is added to the mix, detailed maps can be produced indicating exactly how, where and when crops should be grown. The service usually costs less than US$15 per hectare for a handful of readings a year, and can increase yields by as much as 10%.",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-213-p4",
+          "label": "Paragraph C",
+          "text": "法国合作社根据卫星数据为田地划分区域，推荐肥料和生长调节剂，并用定位设备精准施用。",
+          "sourceText": "C Such precision farming using satellite-based intelligence is a relatively new technique. Even so, it is catching on quickly. Five times a year, for example, a French cereal-growers’ co-operative called Sevépi purchases satellite data and makes it available to its members in the form of maps of their fields, divided into three or four colour-coded zones per hectare. For each zone, one of about 50 fertiliser formulas is recommended. On top of this, if the wheat in the field has already grown quite high early in the season, and heavy showers are expected, an appropriate dose of growth regulator is recommended for each zone. (Long, fragile stems break more easily in downpours.) Then, farm vehicles equipped with global-positioning system locators automatically mix and apply the prescribed dose to each area.",
           "blockId": "passage-main",
-          "label": "Paragraph 3",
-          "text": "这种使用卫星智能的精准农业是一项相对较新的技术。尽管如此，它正在迅速普及。例如，一个名为Sevepi的法国谷物种植者合作社每年五次购买卫星数据，并以田地地图的形式提供给其成员，每公顷被划分为三到四个颜色编码的区域。每个区域会推荐大约50种肥料配方中的一种。除此之外，如果田地里的小麦在季节早期已经长得相当高，并且预计会有暴雨，则会为每个区域推荐适当剂量的生长调节剂。（细长脆弱的茎在暴雨中更容易折断。）然后，配备全球定位系统定位器的农用车辆会自动混合并将处方剂量施用到每个区域。",
-          "sourceText": "Such precision farming using satellite-based intelligence is a relatively new technique. Even so, it is catching on quickly. Five times a year, for example, a French cereals growers' co-operative called Sevepi purchases satellite data and makes it available to its members in the form of maps of their fields, divided into three or four colour-coded zones per hectare. For each zone, one of about 50 fertiliser formulas is recommended. On top of this, if the wheat in the field has already grown quite high early in the season, and heavy showers are expected, an appropriate dose of growth regulator is recommended for each zone. (Long, fragile stems break more easily in downpours.) Then, farm vehicles equipped with global-positioning system locators automatically mix and apply the prescribed dose to each area.",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-213-p5",
+          "label": "Paragraph D",
+          "text": "法国利用卫星监测大量农田；Infoterra认为天气变化和产量波动会促使更多农民采用相关服务。",
+          "sourceText": "D France is the pioneer in this sort of surveillance. More farmland is analysed by satellite there than in any other country, according to Infoterra (a subsidiary of EADS Astrium), the firm that is France’s largest provider of such information, supplying data to companies such as Sevépi. Moreover, Henri Douche, head of Infoterra’s agriculture sales in Toulouse, reckons the amount of monitored farmland will increase as weather patterns change and farmers can no longer rely on the past as a guide to the future. When confounded by the yield variations that these new weather patterns will bring, even farmers who are afraid of new technology will sign up, he says.",
           "blockId": "passage-main",
-          "label": "Paragraph 4",
-          "text": "法国是这种监测技术的先驱。据Infoterra（EADS Astrium的子公司）称，法国通过卫星分析的农田面积比任何其他国家都多。Infoterra是法国最大的此类信息供应商，向Sevepi等公司提供数据。此外，Infoterra在图卢兹的农业销售负责人亨利·杜什认为，随着天气模式的变化，农民无法再依赖过去的经验来指导未来，受监测的农田面积将会增加。他说，当被这些新天气模式带来的产量变化所困扰时，即使是害怕新技术的农民也会注册使用。",
-          "sourceText": "France is the pioneer in this sort of surveillance. More farmland is analysed by satellite there than in any other country, according to Infoterra (a subsidiary of EADS Astrium), the firm that is France's largest provider of such information, supplying data to companies such as Sevepi. Moreover, Henri Douche, head of Infoterra's agriculture sales in Toulouse, reckons the amount of monitored farmland will increase as weather patterns change and farmers can no longer rely on the past as a guide to the future. When confounded by the yield variations that these new weather patterns will bring, even farmers who are afraid of new technology will sign up, he says.",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-213-p6",
+          "label": "Paragraph E",
+          "text": "政府可利用卫星数据识别过度施肥地区；保险公司也研究利用数据应对歉收风险。",
+          "sourceText": "E Inexpensive data on the productivity of land is advantageous to governments, too. Areas where fertilisers and pesticides are being applied excessively can be pinpointed, studied and regulated by environmental and land-use agencies. Guy Lafond, an agronomist with Agriculture and Agri-Food Canada, a government agency, says the satellite data it purchases is proving useful for the study of fields with declining productivity in the province of Saskatchewan. Overkill with nitrate fertilisers (which are also a source of greenhouse gases) appears partly responsible. And according to RapidEye, a German satellite operator, insurance companies are also studying satellite data with a view to selling insurance policies to governments of famine-prone countries that might be threatened by crop failure.",
           "blockId": "passage-main",
-          "label": "Paragraph 5",
-          "text": "廉价的土地生产力数据对政府也有利。环境和土地使用机构可以精确定位、研究和监管过度使用化肥和农药的地区。加拿大农业和农业食品部（一个政府机构）的农学家盖伊·拉丰表示，该部门购买的卫星数据正被证明对研究萨斯喀彻温省生产力下降的农田很有用。过度使用硝酸盐肥料（也是温室气体的来源之一）似乎是部分原因。据德国卫星运营商RapidEye称，保险公司也在研究卫星数据，以便向可能受到作物歉收威胁的饥荒多发国家的政府出售保险单。",
-          "sourceText": "Inexpensive data on the productivity of land is advantageous to governments, too. Areas where fertilisers and pesticides are being applied excessively can be pinpointed, studied and regulated by environmental and land-use agencies. Guy Lafond, an agronomist with Agriculture and Agri-Food Canada, a government agency, says the satellite data it purchases is proving useful for the study of fields with declining productivity in the province of Saskatchewan. Overkill with nitrate fertilisers (which are also a source of greenhouse gases) appears partly responsible. And according to RapidEye, a German satellite operator, insurance companies are also studying satellite data with a view to selling insurance policies to governments of famine-prone countries that might be threatened by crop failure.",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-213-p7",
+          "label": "Paragraph F",
+          "text": "RapidEye提供预测收成的数据，其卫星的红边波段有助于监测植物健康和生物量，但仍需进一步研究。",
+          "sourceText": "F In March, RapidEye began selling data that helps forecast harvests. ‘Too often, farmers limit productivity by managing fields uniformly,’ says Fredrick Jung-Rothenhaüsler, head of product development at the firm’s headquarters in Brandenburg an der Havel. ‘Our satellites are the first commercial satellites to include the Red-Edge band of the light spectrum, which is sensitive to changes in chlorophyll content. More research will be necessary to realise the full potential of the Red-Edge band. However, this band can assist in monitoring vegetation health, improving species separation and also help in measuring protein and nitrogen content in biomass.’ The company’s data, which comes from both Europe and the Americas, breaks field productivity down into patches just five metres square.",
           "blockId": "passage-main",
-          "label": "Paragraph 6",
-          "text": "三月份，RapidEye开始销售帮助预测收成的数据。“很多时候，农民通过统一管理田地来限制生产力，”该公司位于哈维尔河畔勃兰登堡总部的产品开发负责人弗雷德里克·容-罗滕豪斯勒说。“我们的卫星是首批包含红边光谱带的商业卫星，该光谱带对叶绿素含量的变化很敏感。需要更多研究才能充分发挥红边光谱带的潜力。然而，该光谱带可以帮助监测植被健康状况、改善物种区分，并有助于测量生物量中的蛋白质和氮含量。”该公司的数据来自欧洲和美洲，将田地生产力分解为仅5米见方的小块。",
-          "sourceText": "In March, RapidEye began selling data that helps forecast harvests. 'Too often, farmers limit productivity by managing fields uniformly,' says Fredrick Jung-Rothenhausler, head of product development at the firm's headquarters in Brandenburg an der Havel. 'Our satellites are the first commercial satellites to include the Red-Edge band of the light spectrum, which is sensitive to changes in chlorophyll content. More research will be necessary to realise the full potential of the Red-Edge band. However, this band can assist in monitoring vegetation health, improving species separation and also help in measuring protein and nitrogen content in biomass.' The company's data, which comes from both Europe and the Americas, breaks field productivity down into patches just five metres square.",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-213-p8",
+          "label": "Paragraph G",
+          "text": "非洲研究机构正建立土壤辐射特征目录和数字土壤地图，希望为农民提供免费预测并提高产量。",
+          "sourceText": "G The advantages that satellite technology provides in terms of precision farming do not have to be restricted to rich countries. In Africa, where many soils have become badly depleted of nutrients, better fertiliser management would greatly improve the situation. As a consequence, the charitable trust World Agroforestry Centre, in the city of Nairobi, in Kenya, has begun to build up a catalogue of the radiation patterns derived from around 100,000 samples of African soils. The information is the key to understanding the potential of these soils to be more agriculturally productive. Once passed on to the International Centre for Tropical Agriculture, based in Colombia, South America, it is intended that the information be used to build a database called the ‘Digital Soil Map’. When ready, this will provide farmers with free forecasts, developed with regularly updated satellite imagery, across farmland in a number of countries in Africa. This is information which will almost certainly assist in improving crop yields. For a hunger-ravaged continent, that is good news indeed.",
           "blockId": "passage-main",
-          "label": "Paragraph 7",
-          "text": "卫星技术在精准农业方面的优势不必仅限于富裕国家。在非洲，许多土壤的营养已经严重流失，更好的肥料管理将大大改善这一状况。因此，位于肯尼亚内罗毕市的慈善信托机构世界农林业中心已经开始建立一个目录，其中包含从大约10万个非洲土壤样本中推导出的辐射模式。这些信息是了解这些土壤农业增产潜力的关键。一旦传递给位于南美洲哥伦比亚的国际热带农业中心，这些信息将被用于建立一个名为“数字土壤地图”的数据库。建成后，它将利用定期更新的卫星图像，为非洲多个国家的农田免费提供预测。这些信息几乎肯定有助于提高作物产量。对于一个饱受饥饿蹂躏的大陆来说，这确实是个好消息。",
-          "sourceText": "The advantages that satellite technology provides in terms of precision farming do not have to be restricted to rich countries. In Africa, where many soils have become badly depleted of nutrients, better fertiliser management would greatly improve the situation. As a consequence, the charitable trust World Agroforestry Centre, in the city of Nairobi, in Kenya, has begun to build up a catalogue of the radiation patterns derived from around 100,000 samples of African soils. The information is the key to understanding the potential of these soils to be more agriculturally productive. Once passed on to the International Centre for Tropical Agriculture, based in Colombia, South America, it is intended that the information be used to build a database called the 'Digital Soil Map'. When ready, this will provide farmers with free forecasts, developed with regularly updated satellite imagery, across farmland in a number of countries in Africa. This is information which will almost certainly assist in improving crop yields. For a hunger-ravaged continent, that is good news indeed.",
           "kind": "body"
-        },
-        {
-          "paragraphId": "p2-medium-213-p9",
-          "blockId": "passage-main",
-          "label": "注释译文",
-          "text": "叶绿素：植物中吸收太阳光的绿色物质。",
-          "sourceText": "* chlorophyll: the green substance in plants that absorbs light from the sun",
-          "kind": "footnote"
         }
       ],
       "disposition": "Superseded as a set by the reviewed, paragraph-specific translations below."
     },
     {
       "examId": "p3-high-173",
-      "sourceExamSha256": "fcb8b4db5e5d80859d55e133260536e1bf645f0babb2404aac15ec4b13307867",
+      "sourceExamSha256": "e12d9c68e6a0eeaf0c3446ebf104ed2d2d8555a1e122d56bf75c993e0994080f",
       "sourceExplanationSha256": "786687c8ed3b4151209bc85345249c99abc36a87d29a99f543c11960ec0ea22c",
       "originalHtmlSha256": "6c92344cca78dab1b407d70be2bec3278d070a092380a972fc787ca63c593118",
-      "unchangedExamSha256": "9d30d297e626e1db23cb01c6e5a61d93251ebb2bb499d1ea9a12619be956d34a",
+      "unchangedExamSha256": "a51d3dca684da62476e15d950fb69c5e262e04f2e4ab63e2c7bfd81447e4fdf4",
       "questionExplanationsSha256": "7e08fd608cb017eeab85f5415daeff8e581054d915a768670e539c14e576a50f",
       "originalNotes": [
         {
@@ -1355,104 +1339,100 @@
     },
     {
       "examId": "p3-low-166",
-      "sourceExamSha256": "d329cd4eed47c289f4890e11f4b5c0126b1d5fe33ddef218424028fa6f7bacfb",
-      "sourceExplanationSha256": "dcf05b8196180e97f3bcc006fdf87fe57e0c17480dc96d4eff80624f36bdd639",
-      "originalHtmlSha256": "eb413381bf7be7a76831c29f8b281d21a0b94e26f5359cb615ca7c20731af742",
-      "unchangedExamSha256": "98969c1b6eaf5ea225d1a071d0b165f6efebfae687cbaf3bf6108a929963b187",
-      "questionExplanationsSha256": "296f09843f42f5fcf5480ef3b77ea925f7a9c961fc46c711febeec60d4bfe690",
+      "sourceExamSha256": "e355fdc66839a80690c24e2c7d6e33920d159d6a9254465195d1ca55bd27b3ee",
+      "sourceExplanationSha256": "91780ce65953d46894bd002ab4d84f8ed3c482745084a517cb59772ab08576fe",
+      "originalHtmlSha256": "bd9f8c19bc0f097081d20a23ef65f3234f958f31682798c7508eb17e735f4617",
+      "unchangedExamSha256": "1455110b2bb973273d08953d6ec7982cb300ed3ab0f0dd59610207d05dcd70ea",
+      "questionExplanationsSha256": "2ded7922565a45fea62f8f34e9615efe80aba041f1b8a4e7014fae87d59ba05a",
       "originalNotes": [
         {
-          "label": "Paragraph 1",
-          "text": "尽管载人火星任务计划推进，但质疑者提出 “为何前往火星”—— 火星荒芜、大气稀薄、气候严寒，且距离遥远。然而，火星可能是人类长期生存的关键：地球人口超 70 亿且持续增长，人类可能被迫寻找太阳系其他宜居地，火星或许比照片显示的更具潜力。"
+          "label": "Paragraph A",
+          "text": "早期天文学家根据火星季节、大气和所谓运河推测火星存在先进居民。"
         },
         {
-          "label": "Paragraph 2",
-          "text": "如今火星寒冷干燥，但与地球有相似之处：自转周期（火星 24 小时 37 分 vs 地球 23 小时 56 分）、轴倾角（火星 24° vs 地球 23.5°）、重力（火星为地球 1/3），且拥有支撑生命的元素（二氧化碳形式的碳氧、氮、极地冰盖的冻结水）。数十亿年前，地球大气与如今火星有显著相似性 —— 当时地球也无生命，大气全由二氧化碳和氮构成，直到光合细菌产生氧气，才孕育动植物。"
+          "label": "Paragraph B",
+          "text": "威尔斯的《世界大战》塑造了入侵地球的火星怪物形象，科学家也曾猜测火星存在较复杂生命。"
         },
         {
-          "label": "Paragraph 3",
-          "text": "因此，部分科学家认为 “地球大气从二氧化碳转为可呼吸空气” 的过程可在火星重演（通过技术而非自然进化），这一过程称为 “地球化改造（terraforming）”。初期将制造温室效应加热火星，进而创造动植物生存所需条件，但该过程极具挑战，可能需数千年才能将火星改造为类地环境。"
+          "label": "Paragraph C",
+          "text": "水手号传回的照片显示火星干旱多坑；1976年海盗号着陆并未发现所寻找的生物迹象。"
         },
         {
-          "label": "Paragraph 4",
-          "text": "已提出三种地球化方法，第一种技术已在开发（用途不同）：NASA 正研发 “大型镜面捕获太阳辐射” 的航天器推进系统，稍作修改即可用类似镜面反射阳光加热火星表面（20 万英里外聚焦镜面可使表面升温，集中照射极地冰盖可融化冰层、释放被困二氧化碳，逐步引发火星温室效应，为生命生存奠定基础）。"
+          "label": "Paragraph D",
+          "text": "火星陨石中的晶体链可能由生命或化学过程产生；地球极端环境中的微生物也表明生命有可能耐受严酷条件。"
         },
         {
-          "label": "Paragraph 5",
-          "text": "第二种方法是建立 “温室气体工厂”：工业产生的温室气体导致地球升温，火星上建造数百座排放温室气体的工厂可产生类似效果，工厂将二氧化碳、甲烷等泵入火星大气，同时模仿植物光合作用产氧（吸入二氧化碳、释放氧气），还可通过 “播种光合细菌” 加速产氧，最终人类需借助类似登山者的设备呼吸。"
+          "label": "Paragraph E",
+          "text": "探测图像显示火星过去可能有河流、海洋和降雨；失去磁场可能导致大气与水流失。"
         },
         {
-          "label": "Paragraph 6",
-          "text": "第三种（最极端）方法由太空科学家罗伯特・祖布林（Robert Zubrin）和克里斯托弗・麦凯（Christopher McKay）提出：发射含氨小行星撞击火星，每颗小行星重约 100 亿吨，由巨型火箭驱动（时速超 1 万英里），需十年抵达。撞击产生的能量可使火星升温 3℃，融化 1 万亿吨极地冰；他们认为需多颗小行星和至少 50 年，才能形成温带气候和覆盖 1/4 火星表面的水。"
+          "label": "Paragraph F",
+          "text": "火星土壤中发现大量冰，研究人员推测地下可能存在液态水和水库。"
         },
         {
-          "label": "Paragraph 7",
-          "text": "火星地球化改造成本高、难度大、耗时久（乐观者认为需 50-60 年，实际可能需数百年甚至数千年），将考验人类创造力和决心，但这一挑战或许能拯救人类。"
+          "label": "Paragraph G",
+          "text": "正在进行的探测计划希望通过分析火星土壤和岩石中的碳十三，寻找过去或现在生命存在的线索。"
+        },
+        {
+          "label": "Paragraph H",
+          "text": "火星生命若存在，其是否具有DNA可能帮助判断生命起源，也会影响寻找外星智慧生命和载人探测的意义。"
         }
       ],
       "alignedParagraphs": [
         {
-          "paragraphId": "p3-low-166-p1",
+          "label": "Paragraph A",
+          "text": "早期天文学家根据火星季节、大气和所谓运河推测火星存在先进居民。",
+          "sourceText": "A When scientists began observing Mars with their first primitive telescopes, they assumed from the start that the planet was peopled. The 18th-century astronomer William Herschel, noting the seasons and atmosphere of Mars, declared that ‘its inhabitants enjoy a situation similar to our own’. A century later, astronomers asserted that they could detect canals running across the Martian landscape. These canals, argued US scientist Percival Lowell, had been built by technologically advanced Martians to transport water from the poles to the equator of their drying world. ‘Martian folk are possessed of inventions of which we have not dreamed,’ he argued.",
           "blockId": "passage-main",
-          "label": "导语译文",
-          "text": "地球化改造听起来或许像科幻小说，但有人相信，可以把这种幻想变为事实。",
-          "sourceText": "Terraforming may sound like something out of science fiction, but some believe it is possible to turn that fiction into fact.",
-          "kind": "subtitle"
-        },
-        {
-          "paragraphId": "p3-low-166-p2",
-          "blockId": "passage-main",
-          "label": "Paragraph 1",
-          "text": "尽管载人火星任务计划推进，但质疑者提出 “为何前往火星”—— 火星荒芜、大气稀薄、气候严寒，且距离遥远。然而，火星可能是人类长期生存的关键：地球人口超 70 亿且持续增长，人类可能被迫寻找太阳系其他宜居地，火星或许比照片显示的更具潜力。",
-          "sourceText": "As plans are slowly being drawn up for the first manned mission to Mars, many space-travel sceptics are asking one vital question: why go there? Mars is a barren, desolate planet, and with its thin atmosphere and bitterly cold climate, it would appear to be completely unsuitable for human life. Above all, it is a very distant place, and getting there would be an enormous challenge. However, the planet might just hold the key to long-term human survival. With the Earth's population currently at more than seven billion and climbing, we may eventually be forced to look elsewhere in the solar system for somewhere to live. It is just possible that, contrary to photographic evidence, Mars may be more promising than it appears.",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-low-166-p3",
+          "label": "Paragraph B",
+          "text": "威尔斯的《世界大战》塑造了入侵地球的火星怪物形象，科学家也曾猜测火星存在较复杂生命。",
+          "sourceText": "B The vision of an advanced culture trapped on a drying world was taken up by the British writer H. G. Wells in 1898 in his masterpiece The War of the Worlds, in which Earth is subjected to a pitiless invasion from Mars of hideous Martians armed with poison gas and heat rays. Martians became synonymous with grotesque monsters, at least as far as the public was concerned. Scientists were more restrained, but still suspected the red planet might support relatively complex life forms.",
           "blockId": "passage-main",
-          "label": "Paragraph 2",
-          "text": "如今火星寒冷干燥，但与地球有相似之处：自转周期（火星 24 小时 37 分 vs 地球 23 小时 56 分）、轴倾角（火星 24° vs 地球 23.5°）、重力（火星为地球 1/3），且拥有支撑生命的元素（二氧化碳形式的碳氧、氮、极地冰盖的冻结水）。数十亿年前，地球大气与如今火星有显著相似性 —— 当时地球也无生命，大气全由二氧化碳和氮构成，直到光合细菌产生氧气，才孕育动植物。",
-          "sourceText": "Today, Mars is a viciously cold, dry place. However, it does have some things in common with our own planet. For example, it has a daily rotation rate of 24 hours 37 minutes, compared with 23 hours 56 minutes on Earth. It also has an axial tilt of 24 degrees, which is just half a degree more than Earth's, and a gravitational pull one third of Earth's. Furthermore, it holds many of the elements that are required to support life, including carbon and oxygen (in the form of carbon dioxide), nitrogen, and frozen water at its polar ice caps. In fact, if you were to travel back in time several billion years, you would notice some remarkable parallels between the atmosphere on Earth then and Mars today. Back then, Earth was also a lifeless planet; until photosynthetic bacteria developed and began to produce enough oxygen to allow for the development of animal and plant life, our atmosphere also consisted entirely of carbon dioxide and nitrogen.",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-low-166-p4",
+          "label": "Paragraph C",
+          "text": "水手号传回的照片显示火星干旱多坑；1976年海盗号着陆并未发现所寻找的生物迹象。",
+          "sourceText": "C Then, in the late 1960s, rocket science changed our image of Mars forever. The US Mariner probes swept past Mars and sent back pictures not of a world covered in vegetation, as many scientists still expected, but of vistas of cratered, arid deserts. Finally, in 1976, two huge US probes settled on the Martian surface and began a series of experiments aimed at pinpointing, once and for all, the existence of air-breathing organisms. None were found, for the Viking probes landed in areas as dead as the Sahara Desert. All that was sent back were images of a bleak, boulder-strewn terrain. Mars was declared officially dead – for a while.",
           "blockId": "passage-main",
-          "label": "Paragraph 3",
-          "text": "因此，部分科学家认为 “地球大气从二氧化碳转为可呼吸空气” 的过程可在火星重演（通过技术而非自然进化），这一过程称为 “地球化改造（terraforming）”。初期将制造温室效应加热火星，进而创造动植物生存所需条件，但该过程极具挑战，可能需数千年才能将火星改造为类地环境。",
-          "sourceText": "It comes as no surprise to learn, therefore, that some scientists believe the same process which turned Earth's atmosphere from mostly carbon dioxide into breathable air could be repeated on Mars, but by using technology rather than by letting nature and evolution take its natural course. Terraforming, as this process is known, would initially create a greenhouse effect that would heat the planet, which in turn would create other conditions necessary to provide a suitable living environment for plants and animals. However, it would be a highly challenging undertaking, and the process of terraforming the entire planet into an Earth-like habitat could still take many thousands of years.",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-low-166-p5",
+          "label": "Paragraph D",
+          "text": "火星陨石中的晶体链可能由生命或化学过程产生；地球极端环境中的微生物也表明生命有可能耐受严酷条件。",
+          "sourceText": "D Since that time, two critical pieces of evidence have been found on Earth which support the idea that Mars has life. The first is known as ALH84001, a meteorite that was blasted into space when a large body struck Mars 15 million years ago and which spiralled across the solar system to crash into the Antarctic. Analysis carried out by NASA scientist Imre Friedmann showed that the meteorite contained elements identical to those found on Mars by the Viking probes, and revealed chains of crystals similar to those created by earthbound bacteria. Friedmann believes that these could only have been created by living organisms. Others, however, argue that the crystals could have been laid down by simple chemical processes. A second area of support for the idea that living organisms could survive Mars’s harshness has been provided by the study of extremophiles, bacteria that have been found in increasingly hostile landscapes on Earth – acid lakes, for example, and volcanoes.",
           "blockId": "passage-main",
-          "label": "Paragraph 4",
-          "text": "已提出三种地球化方法，第一种技术已在开发（用途不同）：NASA 正研发 “大型镜面捕获太阳辐射” 的航天器推进系统，稍作修改即可用类似镜面反射阳光加热火星表面（20 万英里外聚焦镜面可使表面升温，集中照射极地冰盖可融化冰层、释放被困二氧化碳，逐步引发火星温室效应，为生命生存奠定基础）。",
-          "sourceText": "Three terraforming methods have been suggested, with the first already under development, albeit for a different purpose. At present, the American space agency NASA is working on a system that will use large mirrors to capture the Sun's radiation. This radiation will be used to propel spacecraft through space, removing the need for heavy and expensive rocket fuel. With a few changes, it might be possible to use similar mirrors to reflect the Sun's radiation and heat the surface of Mars. Aimed at the planet from a distance of two hundred thousand miles, these enormous mirrors would raise the surface temperature by a few degrees. If they were concentrated on the polar ice caps, they would provide enough heat to melt the polar ice caps and release the carbon dioxide that is believed to be trapped there. Gradually, as the temperature rose, greenhouse gases would be released, and this would create a form of Martian global warming, the first stage in making the planet sustainable for life.",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-low-166-p6",
+          "label": "Paragraph E",
+          "text": "探测图像显示火星过去可能有河流、海洋和降雨；失去磁场可能导致大气与水流失。",
+          "sourceText": "E In the past few years, astronomers have become convinced that the Martian surface, although hostile and arid today, was once lush and welcoming. Images sent back by recent probes such as the Mars Global Surveyor have revealed dried-up riverbeds and old estuaries. Rivers poured into ancient seas, it appears, and rain swept the sodden terrain. Then catastrophe struck. ‘Mars lost its magnetic field several billion years ago,’ explains British astronomer Paul Murdin. ‘Earth retained one, and it protects our atmosphere. Without that protection, Mars’s gases and water boiled off.’ That is why they are so different today.",
           "blockId": "passage-main",
-          "label": "Paragraph 5",
-          "text": "第二种方法是建立 “温室气体工厂”：工业产生的温室气体导致地球升温，火星上建造数百座排放温室气体的工厂可产生类似效果，工厂将二氧化碳、甲烷等泵入火星大气，同时模仿植物光合作用产氧（吸入二氧化碳、释放氧气），还可通过 “播种光合细菌” 加速产氧，最终人类需借助类似登山者的设备呼吸。",
-          "sourceText": "The second method would be to set up greenhouse-gas 'factories' in order to raise the temperature of the planet. It is generally accepted that greenhouse gases produced by heavy industry are raising the Earth's temperature. Therefore, by building hundreds of greenhouse-gas-emitting factories on Mars, a similar effect could be achieved. Carbon dioxide, methane and other greenhouse gases would be pumped into the Martian atmosphere. The same factories would then produce oxygen by mimicking the natural process of plant photosynthesis: they would inhale the carbon dioxide they produce, and then emit oxygen. The process could be accelerated by 'sowing the planet's surface with photosynthetic bacteria', which would increase the rate at which oxygen is produced. Eventually, there would be enough oxygen on the planet for humans to breathe using only special apparatus similar to that used by mountain climbers.",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-low-166-p7",
+          "label": "Paragraph F",
+          "text": "火星土壤中发现大量冰，研究人员推测地下可能存在液态水和水库。",
+          "sourceText": "F The discovery of signs of water on Mars has changed everything. Some researchers believe that water from underground reservoirs still gushes through Martian valleys as occasional flash floods bubble to the surface. In 2002, the Mars Odyssey probe began to map the chemical make-up of the Mars soil, and discovered that much of the ground in the southern hemisphere of Mars is mixed with large quantities of ice, and where there is ice there is likely to be liquid water, probably underneath. ‘There are huge underground reservoirs on Mars,’ says Marco Coradini, head of planetary exploration for the European Space Agency. ‘I am now convinced of that.’",
           "blockId": "passage-main",
-          "label": "Paragraph 6",
-          "text": "第三种（最极端）方法由太空科学家罗伯特・祖布林（Robert Zubrin）和克里斯托弗・麦凯（Christopher McKay）提出：发射含氨小行星撞击火星，每颗小行星重约 100 亿吨，由巨型火箭驱动（时速超 1 万英里），需十年抵达。撞击产生的能量可使火星升温 3℃，融化 1 万亿吨极地冰；他们认为需多颗小行星和至少 50 年，才能形成温带气候和覆盖 1/4 火星表面的水。",
-          "sourceText": "The third, and by far the most extreme, method has been proposed by space scientists Robert Zubrin and Christopher McKay. They believe that it would be possible to produce greenhouse gases and water by firing large, ammonia-bearing asteroids at the planet. Each asteroid would weigh about ten billion tons, and would be powered by huge rocket engines which would move it towards Mars at over 10,000 miles per hour. At this speed, it would take each asteroid about ten years to reach its destination. The energy produced by one asteroid slamming into Mars' surface, say Zubrin and McKay, would raise the temperature of the planet by three degrees Celsius and melt about one thousand billion tons of ice at the polar caps. They believe it would take many of these asteroids, and at least fifty years, in order to create a temperate climate and enough water to cover a quarter of the planet's surface.",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-low-166-p8",
+          "label": "Paragraph G",
+          "text": "正在进行的探测计划希望通过分析火星土壤和岩石中的碳十三，寻找过去或现在生命存在的线索。",
+          "sourceText": "G Current projects are hoping to clarify the question of the presence of life once and for all. These are aimed at conducting experiments to detect the presence of a substance called carbon-13 in soil and rock samples on Mars; this would be, according to some researchers, an unequivocal indicator of the presence of living organisms, past or present.",
           "blockId": "passage-main",
-          "label": "Paragraph 7",
-          "text": "火星地球化改造成本高、难度大、耗时久（乐观者认为需 50-60 年，实际可能需数百年甚至数千年），将考验人类创造力和决心，但这一挑战或许能拯救人类。",
-          "sourceText": "Terraforming Mars, if it is ever attempted, will be neither cheap nor easy. And it certainly won't be quick: although optimists like Zubrin and McKay say it could be achieved in five or six decades, the reality is that terraforming is more likely to take hundreds or even thousands of years. Furthermore, it will stretch human ingenuity to its limits, and will require levels of will and commitment that have rarely been seen before. The challenge of developing a habitable environment and bringing life to the cold, dry world of Mars is fraught with challenges, but it might just be one that saves the human race.",
+          "kind": "body"
+        },
+        {
+          "label": "Paragraph H",
+          "text": "火星生命若存在，其是否具有DNA可能帮助判断生命起源，也会影响寻找外星智慧生命和载人探测的意义。",
+          "sourceText": "H But would the presence of a few Martian organisms alter our world view in any significant way? Professor Juan Pérez Mercader of Madrid’s Centre for Astrobiology in Spain believes that it would. ‘For a start, we will be able to find out if Martian organisms have DNA, the golden molecule that controls the replication of earthly creatures.’ If there is no DNA, that would show that Martian biology is quite unlike Earth’s, and that on two planets, side by side in the same solar system, life evolved independently. If DNA is located, it would mean that life on Mars and on Earth may spring from the same source. ‘If organisms can pop up that easily, our chances of finding intelligent versions elsewhere in the universe will look extremely good,’ Pérez Mercader states. The discovery of any evidence of living organisms on Mars would also mean renewed purpose for manned space flight projects.",
+          "blockId": "passage-main",
           "kind": "body"
         }
       ],
@@ -1601,10 +1581,10 @@
     },
     {
       "examId": "p3-low-55",
-      "sourceExamSha256": "8f0c679885ff5f0dc2a8ff3e093083fd99ed9f814187b89b362a80be481cde20",
+      "sourceExamSha256": "baf547e5ab41ae0fc3504c4f8c5f46dc4783bd94e7d7373ddb5048513c3971ae",
       "sourceExplanationSha256": "545f9a6315e42b3e8bdc565279dbd0f0fb4fcf143b90eee7638e9f50d7ee03d5",
       "originalHtmlSha256": "32a2d9fb40c3b5b7dd8ffb2e86f79b1e226bfc6ac8e454fa880e463d3d2809b0",
-      "unchangedExamSha256": "b8208f5a813ff3b31cee25fc260883589115871305699570dc17a1f12b1f02f0",
+      "unchangedExamSha256": "15cdbf451782211cbb4cc9c7913c276d5c065eac6efa0f3e4db508048aab8003",
       "questionExplanationsSha256": "94cd7a4f8645e96b38e85f7a188d99c7ef1f7eb824876fe7d9755cb3b45f4159",
       "originalNotes": [
         {
@@ -1738,10 +1718,10 @@
     },
     {
       "examId": "p2-high-09",
-      "sourceExamSha256": "cdcb29eb31c5c26755b55cc6509c59c142deaeeb5b5be374773425ecfb7fa6fe",
+      "sourceExamSha256": "103922fe80281c8aad222848e60a7edf16fb8a6bbefadbea512051946c891c5a",
       "sourceExplanationSha256": "fec498f5cc34e71ad5da30f9a522540411bcc94558d435c9bf077651114daa39",
       "originalHtmlSha256": "f37d6c082d7a94c297b562b3b5c5b00dbd114b350615a1684c1edd6a6b7ce4a7",
-      "unchangedExamSha256": "33b86019d9c36a53cfedaa59c1a12ce7e40d4f4c40ead9ed291a8d7a2b8f97e2",
+      "unchangedExamSha256": "711a796434553db9ebe138bcf7868aac9656f532b8b187fb2ac688d6403589ab",
       "questionExplanationsSha256": "840517e70415c42c45f0fb2dea99c61c89180fb7f5caaa4594f0051e86c6d336",
       "originalNotes": [
         {
@@ -1875,11 +1855,11 @@
     },
     {
       "examId": "p3-high-189",
-      "sourceExamSha256": "1e080a85fa1a9449223d56253e448f28cdedc00d36bfaf0537badfd9d12c37a6",
-      "sourceExplanationSha256": "814bce0d7a2eefd00600a1fedc663a3d5fc1d70850be6468c781589244ef226f",
+      "sourceExamSha256": "3125754ef57df92b7b00afc5d9387d2f5e4d53fedc1a4ef54282d8404e697f48",
+      "sourceExplanationSha256": "bf297ce4581b14a441f6409b42012f6fc07ce330fa7081d61b30628b19dc7fc3",
       "originalHtmlSha256": "470f41ec966cb87b4feeed4380eb7334902b4e47fa627e67f3d1687a97f497a9",
-      "unchangedExamSha256": "1e434f56908e0c3fbf78c2adccc28f8231c02a9579ad9425441910639df6dfe1",
-      "questionExplanationsSha256": "8645403722eb4ee133eb8b38c37bd7b895a15b9606b4d8aca88fe9754cb12a69",
+      "unchangedExamSha256": "fcb6890047ebd9f450316284a93a833e3522b5c54e6c54e277a158ced87bb4d9",
+      "questionExplanationsSha256": "e629f7056c13ad60996f26f03e58d4e2b8d918527a1a9b2da3e61798b400a77d",
       "originalNotes": [
         {
           "label": "段落 1",
@@ -2049,108 +2029,177 @@
     },
     {
       "examId": "p3-high-150",
-      "sourceExamSha256": "8a8b58d306b131afa4fcd5c5a524c04946f3cb6034f47714c359de60c1d1a4f4",
-      "sourceExplanationSha256": "088611c01cec7b4ba1ffd5eb13f7d1bde1fa637b291843955f005d1a756fc440",
-      "originalHtmlSha256": "0ca8ad1e3d511d56c329bd41e895f4017b4ca14fb658358b7f71e4b92ded6e7e",
-      "unchangedExamSha256": "622d412a555b3c51ed1c2993e217a6f20cab0eab6f9070c7fd36ce43e36ebec4",
-      "questionExplanationsSha256": "4f1c0a40d527016803c047eb5a57d67930a0ca929289d25d851612f36b474940",
+      "sourceExamSha256": "93ccfc02843579a9ead300b59a9fde5afdcbd7139f380bd880f748e2eeafeb1e",
+      "sourceExplanationSha256": "f1c49bda3996141c11f9f3c2c50143dead40d7dcd69cebb96fb13a296598e31d",
+      "originalHtmlSha256": "d1b1bf9753bebd1d2c86ac452576ad550c1bd68c21abb47626222d73b9a52d08",
+      "unchangedExamSha256": "c51f37bf3cbe644cb3815a1b3c643a8ccd887efcc1a01a01fd01d88dc0467f93",
+      "questionExplanationsSha256": "bd3643ae485105d0fd1cade4820b2472ab7aaeb1e097f2218e1a01655fe25e04",
       "originalNotes": [
         {
-          "label": "Paragraph 1（Description of the Study）",
-          "text": "1967 年阿尔伯特・梅拉比安（Albert Mehrabian）及其加州大学洛杉矶分校团队关于语言与非语言信息的研究，因频繁引用被视为 “不言自明的真理”。两项实验中，受试者需识别录音中 “maybe” 的语调情绪（喜爱、中立、厌恶）和照片中的面部情绪（实验一），及 9 个不同语调单词的情绪（实验二，含积极、中性、消极词）。结果显示：照片识别准确率高于语调；语调比单词本身传递更多含义。研究者据此得出结论：对说话者的感受中，7% 来自词汇，38% 来自语调，55% 来自肢体语言（如面部表情）。"
+          "label": "Paragraph 1",
+          "text": "一项1967年的非语言交流研究至今广被引用，作者分析其局限。"
         },
         {
-          "label": "Paragraph 2-3（Methodological Issues）",
-          "text": "该研究存在明显局限：样本量仅 62 人（25 人用于筛选实验一词汇，37 人用于核心对比，且均为女性本科生，年龄和学历单一，结果可能受样本性质影响）；7-38-55 公式源于两项独立实验（均未同时包含语言、语调、面部表情三渠道），实验一仅用 “maybe” 这一中性词，无法评估语言输入变化的影响，方法论缺乏有效性；现实中人们在特定语境下用完整句子交流，语言功能复杂，与实验场景差异巨大。此外，该公式被广泛用于公共演讲、人际沟通等教学领域，但其局限性未被充分重视。"
+          "label": "Paragraph 2",
+          "text": "本部分介绍研究。"
         },
         {
-          "label": "Paragraph 4-6（Lessons to consider）",
-          "text": "梅拉比安研究的吸引力在于 “数值精确性”—— 复杂的沟通现象因三个数字变得简单，且数字的确定性比语言歧义更易被接受。这种流行使公式获得极高可信度，强化了 “非语言信息远比语言重要” 的误解，但实际中 “一句不当的话可能破坏沟通”，语言至关重要。布拉德利（Bradley，1991）批评该研究时指出：“若 93% 信息可通过语调与面部线索传递，学习语言便无必要”。梅拉比安本人也强调：其研究仅针对 “情感与态度沟通”，将所有沟通中语言占比归为 7% 是荒谬的，如传递抽象关系（如数学公式）时，100% 信息依赖语言。部分教材作者会注明研究语境（如斯图尔特与迪安杰洛（1988）指出 “仅当不确定对方感受时，7% 依赖词汇”），或弱化具体百分比，但仍有作者不加限定地使用该公式。"
+          "label": "Paragraph 3",
+          "text": "梅拉比安及其同事关于语言和非语言信息的研究结果被频繁引用，甚至被视为不证自明。"
         },
         {
-          "label": "Paragraph 7（Conclusion）",
-          "text": "这项小规模研究的影响力远超预期，需客观看待其价值，从社会科学研究、沟通教学及 “沟通误解成因” 中吸取教训。"
+          "label": "Paragraph 4",
+          "text": "两项实验分别比较面部表情、语气和词语传递情绪的效果，研究者由此提出7%、38%、55%的比例。"
+        },
+        {
+          "label": "Paragraph 5",
+          "text": "本部分讨论研究方法的问题。"
+        },
+        {
+          "label": "Paragraph 6",
+          "text": "研究总人数少，关键比较仅涉及37名背景相近的女性本科生，因此结果可能受样本限制。"
+        },
+        {
+          "label": "Paragraph 7",
+          "text": "比例由两项不同实验拼合而成，任何一项都未同时考察三种渠道；实验也难以代表真实语境中的完整语言。"
+        },
+        {
+          "label": "Paragraph 8",
+          "text": "作者担忧这一比例在演讲、人际与组织沟通教材中被过度强调。"
+        },
+        {
+          "label": "Paragraph 9",
+          "text": "本部分讨论值得吸取的教训。"
+        },
+        {
+          "label": "Paragraph 10",
+          "text": "精确数字容易赋予公式权威感，却可能夸大非语言信息的作用；实际沟通中措辞同样重要。"
+        },
+        {
+          "label": "Paragraph 11",
+          "text": "梅拉比安本人提醒读者不要据此贬低语言的作用。"
+        },
+        {
+          "label": "Paragraph 12",
+          "text": "他指出研究针对感情和态度，将所有交流的信息都按7%的语言比例解释是荒谬的，抽象关系可能完全依赖语言。"
+        },
+        {
+          "label": "Paragraph 13",
+          "text": "一些教材保留研究的具体语境或淡化精确百分比，但另一些教材直接引用数字而不说明适用范围。"
+        },
+        {
+          "label": "Paragraph 14",
+          "text": "本部分总结研究的影响。"
+        },
+        {
+          "label": "Paragraph 15",
+          "text": "这项小规模研究的影响远超其原定范围，应正确理解并反思社会科学研究与沟通教学中的误读。"
         }
       ],
       "alignedParagraphs": [
         {
-          "paragraphId": "p3-high-150-p1",
-          "blockId": "passage-main",
-          "label": "导语译文",
-          "text": "一项于1967年开展的非语言沟通研究至今仍被广泛引用。David Lapakko考察了原研究的局限。",
-          "sourceText": "A study of non-verbal communication carried out in 1967 continues to be widely quoted today. David Lapakko looks at limitations in the original study.",
-          "kind": "subtitle"
-        },
-        {
-          "paragraphId": "p3-high-150-p2",
-          "blockId": "passage-main",
           "label": "Paragraph 1",
-          "text": "1967 年阿尔伯特・梅拉比安（Albert Mehrabian）及其加州大学洛杉矶分校团队关于语言与非语言信息的研究，因频繁引用被视为 “不言自明的真理”。",
-          "sourceText": "The findings of a study on verbal and non-verbal messages in communication by Albert Mehrabian and his colleagues at UCLA in 1967 have been quoted so frequently that they are now often regarded as a self-evident truth.",
+          "text": "一项1967年的非语言交流研究至今广被引用，作者分析其局限。",
+          "sourceText": "A study of non-verbal communication carried out in 1967 continues to be widely quoted today. David Lapakko looks at limitations in the original study",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-high-150-p3",
-          "blockId": "passage-main",
           "label": "Paragraph 2",
-          "text": "两项实验中，受试者需识别录音中 “maybe” 的语调情绪（喜爱、中立、厌恶）和照片中的面部情绪（实验一），及 9 个不同语调单词的情绪（实验二，含积极、中性、消极词）。结果显示：照片识别准确率高于语调；语调比单词本身传递更多含义。研究者据此得出结论：对说话者的感受中，7% 来自词汇，38% 来自语调，55% 来自肢体语言（如面部表情）。",
-          "sourceText": "In the first experiment, subjects were asked to listen to a recording of a female saying the word “maybe” in three tones of voice to convey liking, neutrality, and disliking. The subjects were then shown photos of female faces expressing the same three emotions and were asked to guess the emotions in the recorded voice and the photos. It was found that the photos received more accurate responses than the voices. In the second experiment, subjects listened to nine recorded words spoken in different tones of voice. Three words had positive meanings (e.g. honey), three were neutral (e.g. oh), and three were negative (e.g. terrible). Again, the subjects had to guess the speaker's emotions. It was found that tone of voice carried more meaning than the individual words. From these experiments the researchers concluded that 7% of our feeling towards a speaker is based on the actual words they use, 38% on their tone of voice, and 55% on their body language (e.g. facial expression).",
+          "text": "本部分介绍研究。",
+          "sourceText": "Description of the Study",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-high-150-p4",
-          "blockId": "passage-main",
           "label": "Paragraph 3",
-          "text": "该研究存在明显局限：样本量仅 62 人（25 人用于筛选实验一词汇，37 人用于核心对比，且均为女性本科生，年龄和学历单一，结果可能受样本性质影响）。",
-          "sourceText": "However, a closer look at the study reveals several limitations. The first is that the entire study involved only 62 subjects. Of these, 25 were used to select the word for the first experiment, while the key issue – comparing verbal and non-verbal communication – was determined by only the 37 remaining subjects. All were female undergraduates who participated as part of their introductory psychology course, and their ages and academic qualifications seem remarkably uniform. Thus, the findings may simply be a product of the nature of the sample.",
+          "text": "梅拉比安及其同事关于语言和非语言信息的研究结果被频繁引用，甚至被视为不证自明。",
+          "sourceText": "The findings of a study on verbal and non-verbal messages in communication by Albert Mehrabian and his colleagues at UCLA in 1967 have been quoted so frequently that they are now often regarded as a self-evident truth.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-high-150-p5",
-          "blockId": "passage-main",
           "label": "Paragraph 4",
-          "text": "7-38-55 公式源于两项独立实验（均未同时包含语言、语调、面部表情三渠道），实验一仅用 “maybe” 这一中性词，无法评估语言输入变化的影响，方法论缺乏有效性；现实中人们在特定语境下用完整句子交流，语言功能复杂，与实验场景差异巨大。",
-          "sourceText": "Critics have also pointed out that the 7–38–55 formula is flawed since it was pieced together from two different experiments, neither of which involved all three channels (verbal, vocal, and facial). In addition, in the first experiment the single word “maybe” was used throughout so it was impossible for the effects of changes in verbal input to be assessed. The researchers intentionally used a \"neutral” word so naturally the subjects found little meaning there. Clearly, such a methodology lacks validity. In the real world, people communicate in a particular context and speak in phrases and full-blown sentences, making extensive use of the multi-faceted vehicle of language.",
+          "text": "两项实验分别比较面部表情、语气和词语传递情绪的效果，研究者由此提出7%、38%、55%的比例。",
+          "sourceText": "In the first experiment, subjects were asked to listen to a recording of a female saying the word ‘maybe’ in three tones of voice to convey liking, neutrality and disliking. The subjects were then shown photos of female faces expressing the same three emotions and were asked to guess the emotions in the recorded voice and the photos. It was found that the photos got more accurate responses than the voices. In the second experiment, subjects listened to nine recorded words spoken in different tones of voice. Three words had positive meanings (e.g. honey), three were neutral (e.g. oh) and three were negative (e.g. terrible). Again, the subjects had to guess the speaker’s emotions. It was found that tone of voice carried more meaning than the individual words. From these experiments, the researchers concluded that 7% of our feeling towards a speaker is based on the actual words they use, 38% on their tone of voice, and 55% on their body language (e.g. facial expression).",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-high-150-p6",
-          "blockId": "passage-main",
           "label": "Paragraph 5",
-          "text": "我担忧的是，人们对这项研究的解读在教学文献中获得了如此突出的地位。许多用于公共演讲、人际沟通和组织沟通训练的基础教材，都采用了这个7–38–55公式。",
-          "sourceText": "My concern is that interpretations of this study have gained such prominence in our pedagogical literature. This 7–38–55 formula appears in many basic texts, used for training in public speaking, interpersonal communication, and organizational communication.",
+          "text": "本部分讨论研究方法的问题。",
+          "sourceText": "Methodological Issues",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-high-150-p7",
-          "blockId": "passage-main",
           "label": "Paragraph 6",
-          "text": "梅拉比安研究的吸引力在于 “数值精确性”—— 复杂的沟通现象因三个数字变得简单，且数字的确定性比语言歧义更易被接受。这种流行使公式获得极高可信度，强化了 “非语言信息远比语言重要” 的误解，但实际中 “一句不当的话可能破坏沟通”，语言至关重要。布拉德利（Bradley，1991）批评该研究时指出：“若 93% 信息可通过语调与面部线索传递，学习语言便无必要”。",
-          "sourceText": "Clearly, one appealing aspect of the Mehrabian study is its numerical precision. Communication is a complex phenomenon, but it seems less so when we can rely on these three magical numbers. In contrast to the ambiguities of language, numbers seem to possess exactness. And the popular appeal of the study has given the 7–38–55 formula enormous credibility. There is a certain mystique about non-verbal communication, and the continued references to this research sustain it, encouraging people to believe in the overwhelming importance of the non-verbal message compared with the verbal one. Yet we know that even one ill-chosen word to a colleague or friend can make or break a communicative effort. Words do matter. Bradley (1991), one of the few textbook writers to criticize the Mehrabian study, makes the same point when he observes, “If we could communicate 93% of information and attitudes with vocal and facial cues, it would be wasteful to spend time learning a language.”",
+          "text": "研究总人数少，关键比较仅涉及37名背景相近的女性本科生，因此结果可能受样本限制。",
+          "sourceText": "However, a closer look at the study reveals several limitations. The first is that the entire study involved only 62 subjects. Of these, 25 were used to select the word for the first experiment, while the key issue – comparing verbal and non-verbal communication – was determined by only the 37 remaining subjects. All were female undergraduates who participated as part of their introductory psychology course, and their ages and academic qualifications seem remarkably uniform. Thus, the findings may simply be a product of the nature of the sample.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-high-150-p8",
-          "blockId": "passage-main",
           "label": "Paragraph 7",
-          "text": "梅拉比安本人也强调：其研究仅针对 “情感与态度沟通”，将所有沟通中语言占比归为 7% 是荒谬的，如传递抽象关系（如数学公式）时，100% 信息依赖语言。",
-          "sourceText": "Mehrabian himself believes his research should not be interpreted to devalue the role of language in communication, saying: “Please remember that all my findings... dealt with communications of feelings and attitudes... it is absurd to imply or suggest that the verbal portion of all communication constitutes only 7% of the message... anytime we communicate abstract relationships (e.g., x = y – the square of z) clearly 100% of the entire communication is verbal.” (Mehrabian, 1995)",
+          "text": "比例由两项不同实验拼合而成，任何一项都未同时考察三种渠道；实验也难以代表真实语境中的完整语言。",
+          "sourceText": "Critics have also pointed out that the 7-38-55 formula is flawed since it was pieced together from two different experiments, neither of which involved all three channels (verbal, vocal, and facial). In addition, in the first experiment the single word ‘maybe’ was used throughout so it was impossible for the effects of changes in verbal input to be assessed. The researchers intentionally used a ‘neutral’ word so naturally the subjects found little meaning there. Clearly, such a methodology lacks validity. In the real world, people communicate in a particular context and speak in phrases and full-blown sentences, making extensive use of the multi-faceted vehicle of language.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-high-150-p9",
-          "blockId": "passage-main",
           "label": "Paragraph 8",
-          "text": "部分教材作者会注明研究语境（如斯图尔特与迪安杰洛（1988）指出 “仅当不确定对方感受时，7% 依赖词汇”），或弱化具体百分比，但仍有作者不加限定地使用该公式。",
-          "sourceText": "To be fair, many textbook writers attempt to be faithful to the context of Mehrabian's research. For example, Stewart and D'Angelo (1988) write: “Mehrabian argues that when we're uncertain about what someone's feeling, or about how much we like him or her, we rely... only 7% on the words that are spoken.” Others try to play down the specific percentages, saying that an understanding of the general importance of non-verbal cues is more important. Nonetheless, other textbook authors simply use the numbers without placing any limits on their meaning.",
+          "text": "作者担忧这一比例在演讲、人际与组织沟通教材中被过度强调。",
+          "sourceText": "My concern is that interpretations of this study have gained such prominence in our pedagogical literature. This 7-38-55 formula appears in many basic texts, used for training in public speaking, interpersonal communication and organizational communication.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p3-high-150-p10",
-          "blockId": "passage-main",
           "label": "Paragraph 9",
-          "text": "这项小规模研究的影响力远超预期，需客观看待其价值，从社会科学研究、沟通教学及 “沟通误解成因” 中吸取教训。",
+          "text": "本部分讨论值得吸取的教训。",
+          "sourceText": "Lessons to consider",
+          "blockId": "passage-main",
+          "kind": "body"
+        },
+        {
+          "label": "Paragraph 10",
+          "text": "精确数字容易赋予公式权威感，却可能夸大非语言信息的作用；实际沟通中措辞同样重要。",
+          "sourceText": "Clearly, one appealing aspect of the Mehrabian study is its numerical precision. Communication is a complex phenomenon, but it seems less so when we can rely on these three magical numbers. In contrast to the ambiguities of language, numbers seem to possess exactness. And the popular appeal of the study has given the 7-38-55 formula enormous credibility. There is a certain mystique about non-verbal communication, and the continued references to this research sustain it, encouraging people to believe in the overwhelming importance of the non-verbal message compared with the verbal one. Yet we know that even one ill-chosen word to a colleague or friend can make or break a communicative effort. Words do matter. Bradley (1991), one of the few textbook writers to criticize the Mehrabian study, makes the same point when he observes, ‘If we could communicate 93% of information and attitudes with vocal and facial cues, it would be wasteful to spend time learning a language’.",
+          "blockId": "passage-main",
+          "kind": "body"
+        },
+        {
+          "label": "Paragraph 11",
+          "text": "梅拉比安本人提醒读者不要据此贬低语言的作用。",
+          "sourceText": "Mehrabian himself believes his research should not be interpreted to devalue the role of language in communication, saying:",
+          "blockId": "passage-main",
+          "kind": "body"
+        },
+        {
+          "label": "Paragraph 12",
+          "text": "他指出研究针对感情和态度，将所有交流的信息都按7%的语言比例解释是荒谬的，抽象关系可能完全依赖语言。",
+          "sourceText": "Please remember that all my findings… dealt with communications of feelings and attitudes… it is absurd to imply or suggest that the verbal portion of all communication constitutes only 7% of the message… anytime we communicate abstract relationships (e.g., x = y — the square of z) clearly 100% of the entire communication is verbal. (Mehrabian, 1995)",
+          "blockId": "passage-main",
+          "kind": "body"
+        },
+        {
+          "label": "Paragraph 13",
+          "text": "一些教材保留研究的具体语境或淡化精确百分比，但另一些教材直接引用数字而不说明适用范围。",
+          "sourceText": "To be fair, many textbook writers attempt to be faithful to the context of Mehrabian’s research. For example, Stewart and D’Angelo (1988) write: ‘Mehrabian argues that when we’re uncertain about what someone’s feeling, or about how much we like him or her, we rely… only 7% on the words that are spoken’. Others try to play down the specific percentages, saying that an understanding of the general importance of non-verbal cues is more important. Nonetheless, other textbook authors simply use the numbers without placing any limits on their meaning.",
+          "blockId": "passage-main",
+          "kind": "body"
+        },
+        {
+          "label": "Paragraph 14",
+          "text": "本部分总结研究的影响。",
+          "sourceText": "Conclusion",
+          "blockId": "passage-main",
+          "kind": "body"
+        },
+        {
+          "label": "Paragraph 15",
+          "text": "这项小规模研究的影响远超其原定范围，应正确理解并反思社会科学研究与沟通教学中的误读。",
           "sourceText": "Since this relatively small study was first published it has achieved an influence far beyond its intended scope. We need to put it into its proper perspective and learn some important lessons from it regarding social science research, communication pedagogy, and the forces which have created widespread misunderstanding about communication.",
+          "blockId": "passage-main",
           "kind": "body"
         }
       ],
@@ -2158,10 +2207,10 @@
     },
     {
       "examId": "p1-low-40",
-      "sourceExamSha256": "942ecc9710e22fb2d6f24df7ef047898dcd23f71661851e0debdd79bf59452f2",
+      "sourceExamSha256": "fae79e8cbb847bc0797c3ba979976c59f90609f7b21e9fd5ddf3ce4dc39df084",
       "sourceExplanationSha256": "1327f713608c99b53cdbf68c993ce8ae28ea19b2e222cdaa4136fa284a8ba713",
       "originalHtmlSha256": "fab0436d6ae7da034f78c1daba78ed4bcc6a8c221d404dfd54814b6e05174477",
-      "unchangedExamSha256": "619705e7c14d08db3960caee656717f34073ad572af64cd45cdc2468c2025c7c",
+      "unchangedExamSha256": "51d82ab3affcefdeb38b0a2ff0c8a3c3bd10752c84cef8399342d09630eeb937",
       "questionExplanationsSha256": "93fbece58adcb78c861388aacb4597f8611df67378e53a7f9ec888c466078850",
       "originalNotes": [
         {
@@ -2243,10 +2292,10 @@
     },
     {
       "examId": "p1-low-47",
-      "sourceExamSha256": "666b9e8c651c8a3d5106d3c54f892866d0e092f290562ea56fe0bd5c0ca5884d",
+      "sourceExamSha256": "6eae62ef63aab65c0c810d688f432ef0e72445fe59e6994a117882c5a965acd8",
       "sourceExplanationSha256": "3b6363348f187f14bc1e89b02d6d93e20ce11570dac830db86c92ea1a49cacfd",
       "originalHtmlSha256": "313b15e2bc1c3fe5242142a0f53eaad6d220e89e7f32b7e7dd59aa9e1fee7303",
-      "unchangedExamSha256": "ce77f48364c522406ca615ae7b53e108b75d54f287f8a25361992fe2e927e165",
+      "unchangedExamSha256": "d055b6c3cd6f0be6c59f27b68b3bf272f894f2748294f366051a16ddc1349495",
       "questionExplanationsSha256": "5a591bff1555ba62cd9382d34496b5ad155803e2f5098f895b50c3dcdc8bc33f",
       "originalNotes": [
         {
@@ -2344,10 +2393,10 @@
     },
     {
       "examId": "p1-high-27",
-      "sourceExamSha256": "ed85ea4cb1adc7db4ad65de969b2a3cd7cae323306636679e009d7386914c31d",
+      "sourceExamSha256": "788fa12f19072f4fc3bd7d25c7e9b04f1f6d31b97b9380a6b70343bab92b28b4",
       "sourceExplanationSha256": "40b7ed81c03b7670abcdd87ba4eabd0bd94accf9fefa6575b991142d829cf6bd",
       "originalHtmlSha256": "da710ba0e8a4baea659331b74769df8eba66bde4bc83501ae24047b3be82215f",
-      "unchangedExamSha256": "48fa0d54d5e03b1a32d724a5198dd10b05842023f54f0de0a324d27b5645356a",
+      "unchangedExamSha256": "44c71d940b85e50a3c764ccdf3fedae1d2b8db8bad8fc90359cc0191bba2ae2f",
       "questionExplanationsSha256": "306d74263ceaf19dfc5b9a4f1e193c8b7694f58bf9d293c2a95f7167b942151d",
       "originalNotes": [
         {
@@ -2546,10 +2595,10 @@
     },
     {
       "examId": "p2-high-134",
-      "sourceExamSha256": "4df3cc37bd157aa5bd5d49e6df575a74b2710abb6190514b77c718b8079c6839",
+      "sourceExamSha256": "6ab48e971d467dde6f435b245b6c334e1a224925be7420145d12e468cdadeef1",
       "sourceExplanationSha256": "bc398e6f54438df32fe5d8a28e49a983aeadcfd7fa2576baa50918cfed79721e",
       "originalHtmlSha256": "90241b307d4417b6bcbc92954104fda4e1048107547de1e1eab2a3e0be1f6592",
-      "unchangedExamSha256": "72a86360ca7f0a991b9b1c175fbc5a589e066d0e23bf3b2ad70eb2b4972dfbd7",
+      "unchangedExamSha256": "a8d4cca5a342b3062b06f6d31d2823826df7cdeab896b77fd32abc632974a5a5",
       "questionExplanationsSha256": "ee4f6798e17ab9af2e72c9e444ee1ebd54ef9e50b285e5e622244d66fb283d9b",
       "originalNotes": [
         {
@@ -2667,10 +2716,10 @@
     },
     {
       "examId": "p1-medium-115",
-      "sourceExamSha256": "56660b3dd82757abb23bf413680097a9d63c3999b04aa2dcd4fbb3c416e3348d",
+      "sourceExamSha256": "42dc97189107a23d95521767d5c10f24ff918b02c1bde1b2c65460e6e000ab28",
       "sourceExplanationSha256": "0a14b338404d8f683ce71fc28d538883234cf60f0c5db43f951998e5d19872e9",
       "originalHtmlSha256": "21ebee693dc1e12ed6b39ed01471ccff466f76f43ec067f2676a7e53028675a8",
-      "unchangedExamSha256": "547e3e077ae4d28ac21898802605d01bcc02091a81ec66937d5911c15dad85c5",
+      "unchangedExamSha256": "03e8f0830378dc5ff55e7576a0237c7c3152353a8ecd8cd05ecfbb36ae4fdaa4",
       "questionExplanationsSha256": "ab52292765abb8b5f2bbc24ecdf54ac60b09366014b11040eb9b2c24748b63da",
       "originalNotes": [
         {
@@ -2756,10 +2805,10 @@
     },
     {
       "examId": "p1-low-72",
-      "sourceExamSha256": "870c7a17f01f48628e1400caa79660acca86f723e21fb8603997a0fb4b36ea45",
+      "sourceExamSha256": "69d453bd7228c50f41f3ef3dfd2880e355e5d2dfb13ff25775d7f4b317cc0be1",
       "sourceExplanationSha256": "24f85abd2741f6b80349b34da8f5be59a72a364635960823a4a184709f73a5bc",
       "originalHtmlSha256": "a4db01fd08e6c39bb5ee4f9b04ccba86cd3b8aa22d4e083ca06bd9bcc362b990",
-      "unchangedExamSha256": "e62ef3ebf970584d261b08567523764f629769c5df5b1ecb1b348f0173598f34",
+      "unchangedExamSha256": "b5cb4983b8f9484e6229429c436b692b7e22e537f414f0de8abafa236f73d2de",
       "questionExplanationsSha256": "a27c6ca2a3764e1c3d1293959ca9e71f29d320d1a6cb6aaa6d6f9c81d0c50a1b",
       "originalNotes": [
         {
@@ -2857,10 +2906,10 @@
     },
     {
       "examId": "p1-low-84",
-      "sourceExamSha256": "ad8e2e1ebdc2e79a4c0b3290ead0f9f60b1462e56e037e2516802828d676ed09",
+      "sourceExamSha256": "6e90f8b6ebfaf1d3938bd40c6dea0c3f602209cd9b1374056a2f003c34e3066a",
       "sourceExplanationSha256": "e6c7e52511f9e29c26e43dd8611ea4aca155224a4c13ac98d006efdf1eda0bad",
       "originalHtmlSha256": "375f71170410155162cd049c254efd30797005747c91419b710bc7a440e6119a",
-      "unchangedExamSha256": "7b5462a0a285c7647d15a3e153188a9b7fcd84b793670456273e05f3bbb61da7",
+      "unchangedExamSha256": "76bfb213b71e201c1ec962922eb263d3ff4bd10e2b8ef2820aab582e95eac2e7",
       "questionExplanationsSha256": "3cb7b3e7f3904cf3d15d9f0d2bb2da57f3c04ae9c5081d1bef5b4cc0cdbb851b",
       "originalNotes": [
         {
@@ -2990,10 +3039,10 @@
     },
     {
       "examId": "p1-low-30",
-      "sourceExamSha256": "b41646f5c32b4fce535bf9b23e2f6f1ecfbbff748c08b80ac3a62c09c353190a",
+      "sourceExamSha256": "1942ba3457d43ca671fc4ef326b4b7d84d88613bcd5af3c2ec1542d1e38c8a0b",
       "sourceExplanationSha256": "5b7f25a91c4dd90a9a820aa053c8f37e630ef40e8d412fdbe6aaa0ae871b12cd",
       "originalHtmlSha256": "0866dc2f11396ff5f3bb4ecf255b4dc5f137bdeed4bfa1c0b8ffd30092c67f26",
-      "unchangedExamSha256": "6cdad2d7fab642d2e5f739c80267304c9971954378e7b2c7c93564f786ba14fe",
+      "unchangedExamSha256": "0c020ee72aab5ba70c9b854e732412eb2620eb39c89a6a9eeb79184402b63ab0",
       "questionExplanationsSha256": "12cfd43cc7fb38668d87cc4e14971c992d40a899a2bcdb3a4ab1c1cef0d48c27",
       "originalNotes": [
         {
@@ -3091,10 +3140,10 @@
     },
     {
       "examId": "p1-low-45",
-      "sourceExamSha256": "5483999ce513d08dba2be716f061ec3132499302d7719b1b49f9868c4e15033a",
+      "sourceExamSha256": "6291867d973be0e2c77a56bedbe2c7a7fc5b69bfeb332cc3727c14689b276628",
       "sourceExplanationSha256": "35eb1f43786e5113d7488ededc4278f92cbf33e3ccb7532250c124d1e028a716",
       "originalHtmlSha256": "3bf126d4fa37a4f5793e32a41af521d7fec0bdfa749159c89a9f4157293e70b5",
-      "unchangedExamSha256": "a64989fee69ee5bf2167386893dd6577af302fded02bac091fa7ad396d74ccfa",
+      "unchangedExamSha256": "7ea9b4bd9b234d45383d8a9ef27d853a32d7ddcc9440f66ee23bf788874e289d",
       "questionExplanationsSha256": "16db61e0c7931bb4a0443434b599724ef926f2be04c254abc78e096cba0c5a1a",
       "originalNotes": [
         {
@@ -3192,11 +3241,11 @@
     },
     {
       "examId": "p1-medium-20",
-      "sourceExamSha256": "dffbd103316d3f2d3d32124933e0d76969c95526e2cc92707b18073bca518cde",
-      "sourceExplanationSha256": "4a8dc6da5c06e57d73baa13c69687ae09e28240910182fd85a774011eb545a18",
+      "sourceExamSha256": "cf3183dea631d003216a55653ac72030139c265607c9b22b4151b4381d72d319",
+      "sourceExplanationSha256": "f561fb25ec45197785d6344aaee1a5ecf06468b4b0eead00229cea09b87a043c",
       "originalHtmlSha256": "e49c4b7cc7a30d9d1e851cbd3b5ca90791bac40e7762a0f1d7787792aa26c307",
-      "unchangedExamSha256": "af31775ad1e71b824b40299b1af7cf576afd882d1dd6a252a389f1e1cf3a51a6",
-      "questionExplanationsSha256": "89f9aaf16347f29128b28acc7c0b1e67a9c9dee6288dea304ec37c08713274c5",
+      "unchangedExamSha256": "d9b4df407290fc1794870d89e186670aecbab67180a8dd1270ee15f61b344edb",
+      "questionExplanationsSha256": "8b51e781a9ab6cca21388d27fcacebb5ab6c15cf178805031004ef5fb7a9c550",
       "originalNotes": [
         {
           "label": "Paragraph 1",
@@ -3301,10 +3350,10 @@
     },
     {
       "examId": "p1-low-113",
-      "sourceExamSha256": "37ce43984ea38f997bd088c18828d2c9ec2d47cc8cd92fde4f6430d9a250625c",
+      "sourceExamSha256": "caafabe78e8242dc929b1d236e3dace62ab55ba19fbd30f9a8ac399c943df74e",
       "sourceExplanationSha256": "b7a6dcb12efa89e863da67f7ba265c5286dc2ee86a6251bcec4b87e3ff57b06c",
       "originalHtmlSha256": "b82e6c4d423de3390488d0cc929cf513f89d1c3039a48508dd04a90ecd22064a",
-      "unchangedExamSha256": "a4968a98c2e60d0dcf681138fcd56cad5b971f745ed412cc7dbeeee375adb303",
+      "unchangedExamSha256": "5fd04728da4f2458f2315e9f4914696f196f0177ed44fbbb3f984dd4a7c99478",
       "questionExplanationsSha256": "9622e353f0be5fba1b841854cf72ad191277c524a93d3b7ff25e711df6d28dac",
       "originalNotes": [
         {
@@ -3406,11 +3455,11 @@
     },
     {
       "examId": "p2-medium-146",
-      "sourceExamSha256": "2a2369caab39eb4d3cb01f2643cc5b7da9dfb3a8d86dc561286ca42f76ae161e",
-      "sourceExplanationSha256": "bf9e8b95ac9117c99fe4f75295cee615b93ed17feefa8f19b8effcfa851e7293",
-      "originalHtmlSha256": "197b760fdd7368c2ee838aa55617c7a62b4489edbdc20b55f10dfa1c0953a5d8",
-      "unchangedExamSha256": "1dd348a892b73be79df40a14ae76d065962d560f222baa7275bcefe29f239823",
-      "questionExplanationsSha256": "8d8f5f754300b0b6e921cdaffc2dfd9c7dc71f897f6014d432219f68dab17e96",
+      "sourceExamSha256": "ddd7bd22e63a79753b5ea7411e5086384ebd6beae323603afd752bb00e0d8faf",
+      "sourceExplanationSha256": "d5014aec455a550c84d8eaf4b7fede1b69d03ec044dfb1b2cf38fd8d7c8b2e70",
+      "originalHtmlSha256": "fc519fee137edffa884b82cdf527003d20019e8833988fb0188957cccd9a3754",
+      "unchangedExamSha256": "dbdad852211ba441239e4f0f4803e8d73e23539c968601046bb95f88b22bae3c",
+      "questionExplanationsSha256": "9860781cff77e0779653cbbbe5a9c00036079fc554c861de3388b7467cde6305",
       "originalNotes": [
         {
           "label": "Paragraph 1",
@@ -3426,80 +3475,80 @@
         },
         {
           "label": "Paragraph 4",
-          "text": "政府和私人搜寻队搜查该区域，但未再发现袋狼。尽管自袋狼据称灭绝后，已有超 4000 次声称目击，年均向官方报告 150 次，但专家意见分歧 —— 塔斯马尼亚大学动物学副教授伦道夫・罗斯（Randolph Rose）认为袋狼已灭绝（种群少于 1000 只 60 年内会灭绝，1936 年仅存一只）；而塔斯马尼亚博物馆动物学馆长戴维・彭伯顿（David Pemberton）则以佛罗里达美洲狮（仅十余只仍存活）和腔棘鱼（被认为与恐龙同灭绝，1938 年重现）为例，指出 “物种需大量种群维持” 的观点可能不准确，且动物善于隐蔽。"
+          "text": "政府和私人搜寻队仔细搜查了该地区，却再无目击记录。袋狼似乎像往常一样躲回了巢穴，而许多人坚持认为这个巢穴只存在于想象中。另一些人不赞同：自袋狼被认为灭绝以来，已经有4000多次声称目击的报告，如今每年向当局报告的平均数量达到150次。它究竟是否还存在？连专家也意见不一。"
         },
         {
           "label": "Paragraph 5",
-          "text": "野生动物生物学家尼克・穆尼（Nick Mooney）负责调查所有袋狼目击报告。2005 年 2 月，他首次接到游客提供的袋狼数字照片咨询，称 “这是我见过的最可信的存活证据”。他指出，许多目击是骗局或观察者过度乐观（“看到动物就认定是袋狼”），但他会认真对待所有报告，避免让目击者尴尬，尽管这可能被视为轻视 ——“痴迷者会因我不立即出发而愤怒”。"
+          "text": "塔斯马尼亚大学动物学副教授Randolph Rose说，他曾梦想见到袋狼，如今却确信梦想不会实现。保护工作者普遍认为，种群少于1000只的动物，会在60年内走向灭绝。他说：“60年前，我们知道的袋狼只剩一只，就在霍巴特动物园。相信我，袋狼已经消失了。”但塔斯马尼亚博物馆动物学馆长David Pemberton博士指出，虽然科学观点认为维持物种需要较大种群，佛罗里达美洲狮即使只剩十来只，存在近亲繁殖问题，也依然存活。动物出了名地善于隐藏。带有“原始腿”的奇特鱼类腔棘鱼，原先被认为已在7亿年前与恐龙一起灭绝，直到1938年，南非海岸外的鲨鱼网把一条标本拖上水面。"
         },
         {
           "label": "Paragraph 6",
+          "text": "野生动物生物学家Nick Mooney承担着调查所有所谓袋狼目击报告的艰难任务。2005年2月下旬，有人首先向他咨询一组据称由游客拍摄的袋狼数码照片是否真实。Mooney说：“仅从表面看，这次目击陈述及作为证据提交的照片，算是我见过最有说服力的物种存活案例之一。”其他许多“目击”是骗局，许多真诚的搜寻者也被执念影响。他说，这是一种盲目相信某物存在的乐观，而不是怀疑某物不存在的态度：当某个动物穿过道路时，人们不是想“那是什么”，而是断定“那就是袋狼”。"
+        },
+        {
+          "label": "Paragraph 7",
+          "text": "不过，Mooney仍认真对待所有目击陈述。他说：“我从不试图让人难堪。但我接到电话后没有立即收拾汽车出发，常被当成是在嘲笑他们。那些执着的人认为袋狼就在外面，却看到我这样职位的人没有出去搜寻，就会生气。”"
+        },
+        {
+          "label": "Paragraph 8",
           "text": "纳尔丁对人们浪费时间和金钱搜寻袋狼感到困惑，认为资源应用于保护濒危的塔斯马尼亚恶魔和衰退的候鸟；他承认袋狼可能仍存在于塔斯马尼亚西南荒野，但 “若如此，它们也即将完全消失”，且 “发现存活袋狼意义不大 —— 无法将物种从灭绝边缘带回，不如让它们留在原地”。"
         }
       ],
       "alignedParagraphs": [
         {
-          "paragraphId": "p2-medium-146-p1",
-          "blockId": "passage-main",
           "label": "Paragraph 1",
           "text": "袋狼（Tasmanian tiger，又称 thylacine）是食肉有袋动物，因皮毛有条纹且凶猛得名 “虎”。2400 万至 1500 万年前，多种袋狼漫游澳大利亚，以强大颚部维持生态平衡，体型从狐狸大小到幼猫大小不等。",
-          "sourceText": "The Tasmanian tiger, or thylacine, was a carnivorous marsupial (a meat-eating mammal which carries its young in a pouch). It was given the name ‘tiger' because it had striped fur, and because it was ferocious. Between 24 million and 15 million years ago, many types of thylacine roamed across Australia, their powerful jaws playing a role in maintaining a balance in the ecosystems of their day. Some species were fox-sized, while others were barely the size of kittens.",
+          "sourceText": "The Tasmanian tiger, or thylacine, was a carnivorous marsupial (a meat-eating mammal which carries its young in a pouch). It was given the name ‘tiger’ because it had striped fur, and because it was ferocious. Between 24 million and 15 million years ago, many types of thylacine roamed across Australia, their powerful jaws playing a role in maintaining a balance in the ecosystems of their day. Some species were fox-sized, while others were barely the size of kittens.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-146-p2",
-          "blockId": "passage-main",
           "label": "Paragraph 2",
           "text": "约 1200 万年前，气候变化使澳大利亚变冷，古老袋狼数量开始下降；约 300 万年前仅存一种；约 4000 年前，袋狼在澳大利亚大陆完全消失，仅存于南部岛屿塔斯马尼亚。欧洲人到来前，袋狼是该岛动物界的统治者；但欧洲人带来绵羊、狗，且漠视原生动植物，导致袋狼灭绝 ——1936 年，最后一只圈养袋狼死于霍巴特动物园。此后多次在塔斯马尼亚丛林搜寻，均未发现确凿证据，但仍有人坚持寻找。",
-          "sourceText": "But when a period of climate change cooled Australia about 12 million years ago, the numbers of these ancient thylacines began to decline. By about 3 million years ago, only one species was left. About 4,000 years ago, these vanished completely from the Australian mainland, so that Tasmania, a large island to the south of Australia, became the last remaining place where thylacines existed. They ruled the island's animal life unchallenged until Europeans—with sheep, dogs and a great indifference to native flora and fauna—seem to have brought about their extinction. In 1936, the last captive Tasmanian tiger died in Hobart Zoo. Since then, many expeditions have searched for tigers in the Tasmanian bush, but no definitive evidence has been found. Despite this, there are many who keep searching.",
+          "sourceText": "But when a period of climate change cooled Australia about 12 million years ago, the numbers of these ancient thylacines began to decline. By about 3 million years ago, only one species was left. About 4,000 years ago, these vanished completely from the Australian mainland, so that Tasmania, a large island to the south of Australia, became the last remaining place where thylacines existed. They ruled the island’s animal life unchallenged until Europeans—with sheep, dogs and a great indifference to native flora and fauna—seem to have brought about their extinction. In 1936, the last captive Tasmanian tiger died in Hobart Zoo. Since then, many expeditions have searched for tigers in the Tasmanian bush, but no definitive evidence has been found. Despite this, there are many who keep searching.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-146-p3",
-          "blockId": "passage-main",
           "label": "Paragraph 3",
           "text": "1981 年，荷兰裔动物学家汉斯・纳尔丁（Hans Naarding）在塔斯马尼亚研究濒危鸟类拉瑟姆沙锥时，夜间用车载探照灯发现一只动物 —— 体型如大狗，后躯略斜，尾巴粗且与脊背平直相连，背部有 12 条清晰条纹延伸至尾根。他向塔斯马尼亚国家公园主任报告后，消息引发全球媒体关注（日本、英、德、新、南美等多国电视台采访）。",
-          "sourceText": "In 1981, Dutch-born zoologist Hans Naarding was in Tasmania conducting a survey of Latham's snipe, a species of endangered bird. One night, he saw an animal in the light from the searchlight mounted on his vehicle. He described it as about the size of a large dog, but with slightly sloping hindquarters and a fairly thick tail continuing straight on from its backbone. He said that it had 12 distinct stripes on its back, running down to the point where the tail began. He reported the sighting to the Director of Tasmania's National Parks. “When the news broke,” said Naarding, “I was besieged by television crews, including four or five from Japan, and others from the United Kingdom, Germany, New Zealand and South America.\"",
+          "sourceText": "In 1981, Dutch-born zoologist Hans Naarding was in Tasmania conducting a survey of Latham’s snipe, a species of endangered bird. One night, he saw an animal in the light from the searchlight mounted on his vehicle. He described it as about the size of a large dog, but with slightly sloping hindquarters and a fairly thick tail continuing straight on from its backbone. He said that it had 12 distinct stripes on its back, running down to the point where the tail began. He reported the sighting to the Director of Tasmania’s National Parks. “When the news broke,” said Naarding, “I was besieged by television crews, including four or five from Japan, and others from the United Kingdom, Germany, New Zealand and South America.”",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-146-p4",
-          "blockId": "passage-main",
           "label": "Paragraph 4",
           "text": "政府和私人搜寻队仔细搜查了该地区，却再无目击记录。袋狼似乎像往常一样躲回了巢穴，而许多人坚持认为这个巢穴只存在于想象中。另一些人不赞同：自袋狼被认为灭绝以来，已经有4000多次声称目击的报告，如今每年向当局报告的平均数量达到150次。它究竟是否还存在？连专家也意见不一。",
           "sourceText": "Government and private search parties combed the region, but no further sightings were made. The tiger, as always, had escaped to its lair—a place that many insist exists only in the imagination. Others disagree: there have been more than 4,000 claimed sightings of the animal since it supposedly died out, and the average number of claims reported to the authorities each year is now 150. So is it out there? Even experts differ in opinion.",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-146-p5",
-          "blockId": "passage-main",
           "label": "Paragraph 5",
           "text": "塔斯马尼亚大学动物学副教授Randolph Rose说，他曾梦想见到袋狼，如今却确信梦想不会实现。保护工作者普遍认为，种群少于1000只的动物，会在60年内走向灭绝。他说：“60年前，我们知道的袋狼只剩一只，就在霍巴特动物园。相信我，袋狼已经消失了。”但塔斯马尼亚博物馆动物学馆长David Pemberton博士指出，虽然科学观点认为维持物种需要较大种群，佛罗里达美洲狮即使只剩十来只，存在近亲繁殖问题，也依然存活。动物出了名地善于隐藏。带有“原始腿”的奇特鱼类腔棘鱼，原先被认为已在7亿年前与恐龙一起灭绝，直到1938年，南非海岸外的鲨鱼网把一条标本拖上水面。",
-          "sourceText": "Randolph Rose, Associate Professor of Zoology at the University of Tasmania, says that he once dreamed of seeing a thylacine, but is now convinced that his dream will go unfulfilled. The consensus among conservationists is that any animal with a population base of less than 1,000 is headed for extinction within 60 years. “Sixty years ago,” he says, “there was only one thylacine that we know of, and that was in Hobart Zoo. Take it from me, the tiger is gone.\" But Dr David Pemberton, curator of zoology at the Tasmanian Museum, states that, despite scientific thinking that a relatively large population is required to sustain a species, \"the Florida panther is down to a dozen or so animals, and, while it does have some inbreeding problems, it's still ticking along! After all, animals can be notoriously elusive. The strange fish known as the coelacanth, with its 'proto legs,' was thought to have died out with the dinosaurs 700 million years ago, until a specimen was dragged to the surface in a shark net off the coast of South Africa in 1938.\"",
+          "sourceText": "Randolph Rose, Associate Professor of Zoology at the University of Tasmania, says that he once dreamed of seeing a thylacine, but is now convinced that his dream will go unfulfilled. The consensus among conservationists is that any animal with a population base of less than 1,000 is headed for extinction within 60 years. “Sixty years ago,” he says, “there was only one thylacine that we know of, and that was in Hobart Zoo. Take it from me, the tiger is gone.” But Dr David Pemberton, curator of zoology at the Tasmanian Museum, states that, despite scientific thinking that a relatively large population is required to sustain a species, “the Florida panther is down to a dozen or so animals, and, while it does have some inbreeding problems, it’s still ticking along! After all, animals can be notoriously elusive. The strange fish known as the coelacanth, with its ‘proto legs,’ was thought to have died out with the dinosaurs 70 million years ago, until a specimen was dragged to the surface in a shark net off the coast of South Africa in 1938.”",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-146-p6",
-          "blockId": "passage-main",
           "label": "Paragraph 6",
           "text": "野生动物生物学家Nick Mooney承担着调查所有所谓袋狼目击报告的艰难任务。2005年2月下旬，有人首先向他咨询一组据称由游客拍摄的袋狼数码照片是否真实。Mooney说：“仅从表面看，这次目击陈述及作为证据提交的照片，算是我见过最有说服力的物种存活案例之一。”其他许多“目击”是骗局，许多真诚的搜寻者也被执念影响。他说，这是一种盲目相信某物存在的乐观，而不是怀疑某物不存在的态度：当某个动物穿过道路时，人们不是想“那是什么”，而是断定“那就是袋狼”。",
-          "sourceText": "Wildlife biologist Nick Mooney has the unenviable task of investigating all so-called sightings of the tiger. It was Mooney who was first consulted in late February 2005 about the authenticity of new digital photographic images of a thylacine allegedly taken by a tourist. \"On face value,” Mooney says, “this particular account of a sighting and the photographs submitted as proof amount to one of the most convincing cases for the species' survival that I have seen.” Many other ‘sightings' have been hoaxes, and many sincere seekers are victims of obsession. “It is a blind optimism that something is, rather than cynicism that something isn't,” Mooney says. “If something crosses the road, it's not a case of 'I wonder what that was?' Rather, it is a case of ‘That's a thylacine!\"",
+          "sourceText": "Wildlife biologist Nick Mooney has the unenviable task of investigating all so-called sightings of the tiger. It was Mooney who was first consulted in late February 2005 about the authenticity of new digital photographic images of a thylacine allegedly taken by a tourist. “On face value,” Mooney says, “this particular account of a sighting and the photographs submitted as proof amount to one of the most convincing cases for the species’ survival that I have seen.” Many other ‘sightings’ have been hoaxes, and many sincere seekers are victims of obsession. “It is a blind optimism that something is, rather than cynicism that something isn’t,” Mooney says. “If something crosses the road, it’s not a case of ‘I wonder what that was?’ Rather, it is a case of ‘That’s a thylacine!’”",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-146-p7",
-          "blockId": "passage-main",
           "label": "Paragraph 7",
           "text": "不过，Mooney仍认真对待所有目击陈述。他说：“我从不试图让人难堪。但我接到电话后没有立即收拾汽车出发，常被当成是在嘲笑他们。那些执着的人认为袋狼就在外面，却看到我这样职位的人没有出去搜寻，就会生气。”",
-          "sourceText": "However, Mooney treats all sightings at face value. “I never try to embarrass people,” he says, \"but the fact that I don't pack the car immediately after they telephone can often be taken as ridicule. Obsessive characters get angry that someone in my position is not out there when they think the thylacine is there.”",
+          "sourceText": "However, Mooney treats all sightings at face value. “I never try to embarrass people,” he says, “but the fact that I don’t pack the car immediately after they telephone can often be taken as ridicule. Obsessive characters get angry that someone in my position is not out there when they think the thylacine is there.”",
+          "blockId": "passage-main",
           "kind": "body"
         },
         {
-          "paragraphId": "p2-medium-146-p8",
-          "blockId": "passage-main",
           "label": "Paragraph 8",
           "text": "纳尔丁对人们浪费时间和金钱搜寻袋狼感到困惑，认为资源应用于保护濒危的塔斯马尼亚恶魔和衰退的候鸟；他承认袋狼可能仍存在于塔斯马尼亚西南荒野，但 “若如此，它们也即将完全消失”，且 “发现存活袋狼意义不大 —— 无法将物种从灭绝边缘带回，不如让它们留在原地”。",
-          "sourceText": "Hans Naarding, whose sighting of a striped animal two decades ago was the highlight of a lifetime of animal spotting, remains puzzled by the time and money people waste on tiger searches. He says resources would be better applied to saving another endangered animal, the Tasmanian devil, and helping declining migratory bird populations. Could the thylacine still be out there? “Sure,” Naarding says. “I know the vast south-west wilderness of Tasmania well. They could survive ... [But] if this is the case, it will not be long before they do disappear completely.” Naarding believes that any discovery of surviving thylacines would be \"rather pointless.” “How do you bring a species back from extinction?” he asks. \"What could you do with it? If there are thylacines out there, they are better off right where they are.\"",
+          "sourceText": "Hans Naarding, whose sighting of a striped animal two decades ago was the highlight of a lifetime of animal spotting, remains puzzled by the time and money people waste on tiger searches. He says resources would be better applied to saving another endangered animal, the Tasmanian devil, and helping declining migratory bird populations. Could the thylacine still be out there? “Sure,” Naarding says. “I know the vast south-west wilderness of Tasmania well. They could survive … [But] if this is the case, it will not be long before they do disappear completely.” Naarding believes that any discovery of surviving thylacines would be “rather pointless.” “How do you bring a species back from extinction?” he asks. “What could you do with it? If there are thylacines out there, they are better off right where they are.”",
+          "blockId": "passage-main",
           "kind": "body"
         }
       ],
@@ -3507,5 +3556,5 @@
     }
   ],
   "originalUnresolved": 171,
-  "translatedNodes": 298
+  "translatedNodes": 300
 }

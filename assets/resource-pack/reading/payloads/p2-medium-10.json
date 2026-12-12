@@ -4,12 +4,12 @@
   "meta": {
     "title": "A study of western celebrity 西方名人",
     "category": "P2",
-    "frequency": "medium",
+    "frequency": "high",
     "pdfFilename": "107. P2 - A study of western celebrity 西方名人【次】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/107. P2 - A study of western celebrity 西方名人【次】/",
     "legacyFilename": "107. P2 - A study of western celebrity 西方名人【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -77,7 +77,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/107. P2 - A study of western celebrity 西方名人【次】/107. P2 - A study of western celebrity 西方名人【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/107. P2 - A study of western celebrity 西方名人【次】/107. P2 - A study of western celebrity 西方名人【次】.pdf",
-    "ieltsHtml": "IELTS/P2/A study of western celebrity.html"
+    "ieltsHtml": "IELTS/P2/A study of western celebrity.html",
+    "passageRelease": {
+      "passageId": "passage.b004.p2-017.western-celebrity",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b004.p2-017.western-celebrity.v2.wave5",
+        "contentVersion": "1.0.0-b004.wave5.review-v0310.t76r1.instructions-20261007-r1.26a1028dd4c134350660b1a95d60a3947453e98e111c5589f4c7999c8a21c2ff.official-instructions-20261007-r2.5b0272165d3f55aa3279731f72fed8209d99837c101efae61675d200b5254ba0.catalog-20261201-r1",
+        "partId": "part.b004.p2-017",
+        "sourcePackageSha256": "953b96c5a88fb3d1d55bc78149b2c8078fa7fcb34bd328c37400150b2a86498a"
+      },
+      "semanticSha256": "bdf983a889e945d2a7474e31b98281e8561da8345818a4b452f41221d33f6345"
+    }
   },
   "audit": {
     "matchStatus": "matched",
@@ -156,7 +168,43 @@
       {
         "sectionTitle": "1. 段落标题配对（Questions 14–20）",
         "mode": "group",
-        "items": [],
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 14,
+            "text": "(1) 14 Paragraph A （A段）\n答案：x The original definition of celebrity （名人的原始定义）\n解析：A段末尾直接给出了“celebrity”一词的拉丁语词源“celeber”及其本义，段落核心是定义来源。"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 15,
+            "text": "(2) 15 Paragraph B （B段）\n答案：ii The influence of non-human celebrities on societies （非人类名人对社会的影响）\n解析：B段的主体是希腊罗马的神祇（非人类），并说明了这些“immortals”（神仙）如何对人们的生活产生直接影响。"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 16,
+            "text": "(3) 16 Paragraph C （C段）\n答案：v Admiration for physical achievement （对身体成就的崇拜）\n解析：C段聚焦于古代奥运会冠军和角斗士，赞扬他们的“heroics and seemingly superhuman strength”（英雄事迹和超人力量），这是对体能成就的崇拜。"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 17,
+            "text": "(4) 17 Paragraph D （D段）\n答案：vii A result of hardship （困苦的结果）\n解析：D段描述了黑暗时代人们面临战争、疾病和食物短缺的困苦，在这种背景下，宗教人物的事迹成为精神慰藉，名人崇拜是困境的产物。"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 18,
+            "text": "(5) 18 Paragraph E （E段）\n答案：iv Creativity having greater value （创造力具有更高价值）\n解析：E段讲述文艺复兴时期，艺术家因其“works and personal achievements”（作品和个人成就）而声名鹊起，甚至超越了统治者，说明了创造力的价值提升。"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 19,
+            "text": "(6) 19 Paragraph F （F段）\n答案：viii Literacy and widespread celebrity （识字率与广泛的名人效应）\n解析：F段的核心是18世纪出版技术的发展，导致能阅读的人数（literacy）大幅增加，从而使得名声（celebrity）可以更广泛地传播。"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 20,
+            "text": "(7) 20 Paragraph G （G段）\n答案：iii The impact of broadcasting on concepts of celebrity （广播对名人概念的影响）\n解析：G段主要讨论广播、电视和真人秀等大众传播媒介（broadcasting）如何改变了名人的概念，例如动物也能成名、外貌比才华更重要等。"
+          }
+        ],
         "questionRange": {
           "start": 14,
           "end": 20

@@ -5,6 +5,7 @@
     "title": "Movement Underwater 水下运动",
     "category": "P3",
     "frequency": "low",
+    "frequencyMonth": "2026-11",
     "pdfFilename": "147. P3 - Movement Underwater 水下运动.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/147. P3 - Movement Underwater 水下运动/",
     "legacyFilename": "147. P3 - Movement Underwater 水下运动.html",
@@ -180,6 +181,83 @@
         "text": "鱼鳍也发挥着至关重要的多功能作用。背部和腹部垂直定向的背鳍和腹鳍控制侧向运动，而鱼体两侧的胸鳍和腹鳍控制上下运动。尾鳍的形状直接与速度相关——新月形适合快速巡游，宽阔扁平适合加速——而其他鳍的样式和排列对于机动性至关重要。河豚用微小的、摆动的胸鳍划水前行，而蝴蝶鱼则波动其宽阔的背鳍和腹鳍，在错综复杂的珊瑚礁中以极高的精度扭转穿行。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 27,
+            "text": "EVO 补充解析 · D段浮游生物黎明下沉以躲避捕食者。\n原文：At dawn, they sink back down in an effort to escape predators"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 28,
+            "text": "EVO 补充解析 · C段说明鱼鳔帮助鱼维持中性浮力。\n原文：Most fishes have swim bladders to help them offset the density of their bodies"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 29,
+            "text": "EVO 补充解析 · G段说明肌肉依次收缩形成波动，推动身体前进。\n原文：creating a traveling horizontal wave"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 30,
+            "text": "EVO 补充解析 · A段列出觅食、避敌、繁殖和迁徙等移动原因。\n原文：finding food, avoiding predation, seeking a mate"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 31,
+            "text": "EVO 补充解析 · B段指出水增加阻力，但其浮力也帮助生物保持漂浮。\n原文：there is much more resistance to movement than on land"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 32,
+            "text": "EVO 补充解析 · 剑鱼擅长快速稳定巡游，表格填 speed。\n原文：Tuna, swordfish, and mackerel all specialize in fast, steady cruising"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 33,
+            "text": "EVO 补充解析 · 梭鱼擅长迅速加速，填 acceleration。\n原文：This formidable predator specializes in swift acceleration"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 34,
+            "text": "EVO 补充解析 · 淡水狗鱼潜伏后迅速攻击，填 freshwater pike。\n原文：The freshwater pike, which lurks in the shadows"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 35,
+            "text": "EVO 补充解析 · 蝴蝶鱼擅长灵活改变方向，填 butterfly fishes。\n原文：The third specialization is maneuverability, best demonstrated by the butterfly fishes"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 36,
+            "text": "EVO 补充解析 · 文中将水流绕过运动物体造成的阻力称为 turbulent drag。\n原文：To reduce the turbulent drag created as water flows around the moving shape"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 37,
+            "text": "EVO 补充解析 · 胸鳍和腹鳍控制上下运动，填 up-and-down。\n原文：up-and-down motion is controlled by the pectoral and pelvic fins"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 38,
+            "text": "EVO 补充解析 · 背部和腹部鳍控制侧向运动，填 sideways。\n原文：dorsal and ventral fins on the back and belly control sideways motion"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 39,
+            "text": "EVO 补充解析 · 其他鳍的形态和排列影响机动性，填 maneuverability。\n原文：the style and arrangement of the other fins are crucial for maneuverability"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 40,
+            "text": "EVO 补充解析 · 缩小身体横截面积可减少形状阻力，填 form。\n原文：To reduce form drag, the cross-sectional area of the body should be minimal"
+          }
+        ]
+      }
+    ]
   }
 }

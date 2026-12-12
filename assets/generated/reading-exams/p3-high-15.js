@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/111. P3 - Whale Culture 鲸鱼文化【高】/",
     "legacyFilename": "111. P3 - Whale Culture 鲸鱼文化【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -89,7 +89,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/111. P3 - Whale Culture 鲸鱼文化【高】/111. P3 - Whale Culture 鲸鱼文化【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/111. P3 - Whale Culture 鲸鱼文化【高】/111. P3 - Whale Culture 鲸鱼文化【高】.pdf",
-    "ieltsHtml": "IELTS/P3/Whale Culture.html"
+    "ieltsHtml": "IELTS/P3/Whale Culture.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-033.whale-culture",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-033.whale-culture.v2.wave5",
+        "contentVersion": "1.0.0-b006.wave5.t76r1.instructions-20261007-r1.f74bd0d193d05e4cfa1a0f16917b8d789bebc082eeaa7d90035e7550357bb3df.official-instructions-20261007-r2.ef03314fe5c0966e5c5bb03b23e5d4f6099def5dd1b9f3e20489de296bb7be24",
+        "partId": "part.b006.p3-033",
+        "sourcePackageSha256": "328ed704924b426a50345770dfb2679c55cdcbee74f10101f2ade4f9d612d96b"
+      },
+      "semanticSha256": "2ab90711e0ced61f48d4bd9e050c70101988c9e560d9f54bacd676fb855d1691"
+    }
   },
   "audit": {
     "matchStatus": "matched",

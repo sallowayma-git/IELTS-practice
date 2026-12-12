@@ -8,6 +8,14 @@ const load = id => fetch(`${root}assets/resource-pack/reading/payloads/${id}.jso
 const checks = []
 const assert = (condition, message) => { if (!condition) throw Error(message); checks.push(message) }
 const source = document.createElement('article')
+// Atlas does not carry EVO's historical DOM IDs. Verify the exact English
+// paragraph within its block in both the standalone and mounted Vue tests.
+function reviewedParagraph(container, expected) {
+  const matches = [...container.querySelectorAll('.passage-block p, .passage-block h4, .passage-block h5')]
+    .filter(node => node.closest('.passage-block').dataset.blockId === expected.blockId
+      && node.textContent.replace(/\s+/g, ' ').trim() === expected.sourceText)
+  return matches.length === 1 ? matches[0] : null
+}
 const setSource = payload => {
   source.innerHTML = payload.passage.blocks.map(b => `<section class="passage-block" data-block-id="${b.blockId}">${b.html || b.bodyHtml}</section>`).join('')
 }
@@ -62,7 +70,7 @@ try {
     const notes = payload.reviewExplanations.passageNotes
     assert(mountPassageNotes(source, [...notes].reverse()).length === 0, `${exam.examId}: repaired source has no unresolved translation`)
     for (const expected of exam.alignedParagraphs) {
-      const paragraph = source.querySelector(`[id="${expected.paragraphId}"]`)
+      const paragraph = reviewedParagraph(source, expected)
       const card = paragraph?.nextElementSibling
       assert(paragraph?.textContent.replace(/\s+/g, ' ').trim() === expected.sourceText,
         `${exam.examId}/${expected.paragraphId}: reviewed original text is unchanged`)
@@ -103,7 +111,7 @@ try {
       `${exam.examId}: Vue renders every repaired note with html or bodyHtml source`)
     assert(!document.querySelector('#app [data-reading-official-passage-explanations]'), `${exam.examId}: no bottom fallback in live component`)
     for (const expected of exam.alignedParagraphs) {
-      const node = document.getElementById(expected.paragraphId)
+      const node = reviewedParagraph(document.querySelector('#app'), expected)
       assert(node?.nextElementSibling?.lastElementChild?.textContent === expected.text,
         `${exam.examId}/${expected.paragraphId}: live Vue component retains reviewed pairing`)
     }

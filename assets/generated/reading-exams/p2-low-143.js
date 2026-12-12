@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/54. P2 - The impact of invasive species 入侵物种的影响/",
     "legacyFilename": "54. P2 - The impact of invasive species 入侵物种的影响.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -66,7 +66,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q11-12-13-anchor\">\n                 <h4>Questions 24–26</h4>\n                <p>Complete the sentences below.</p>\n                <p>Choose <strong>ONE WORD ONLY</strong> from the passage for each answer.</p>\n                <div class=\"sentence-completion\">\n                    <p>\n                    <strong>24</strong> Kudzu has reduced the <input type=\"text\" id=\"q24_input\" name=\"q11\"> of certain areas in the south-east of the USA.\n                    </p>\n                    <p>\n                    <strong>25</strong> Some introduced species present a low level of threat if they remain within a small area and do not disturb the <input type=\"text\" id=\"q25_input\" name=\"q12\"> of the surrounding ecosystem.\n                    </p>\n                    <p>\n                    <strong>26</strong> The effect of invasive jellyfish in the Black Sea was greater than that <input type=\"text\" id=\"q26_input\" name=\"q13\"> from factories.\n                    </p>\n                </div>\n            </div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 24–26</h4><p>Complete the sentences. Write ONE WORD ONLY from the text for each answer.</p><p>Kudzu has reduced the <strong>24</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 24\" autocomplete=\"off\"> of certain areas in the south-east of the USA.</p><p>Some introduced species present a low level of threat if they remain within a small area and do not disturb the <strong>25</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 25\" autocomplete=\"off\"> of the surrounding ecosystem.</p><p>The effect of invasive jellyfish in the Black Sea was greater than that of <strong>26</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 26\" autocomplete=\"off\"> from factories.</p></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -87,7 +88,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/54. P2 - The impact of invasive species 入侵物种的影响/54. P2 - The impact of invasive species 入侵物种的影响.html",
     "pdf": "ReadingPractice/PDF/54. P2 - The impact of invasive species 入侵物种的影响.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b005.p2-051.invasive-species",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-051.invasive-species.v2.wave4",
+        "contentVersion": "1.0.0-b005.wave4.review-v0310.t76r1.instructions-20261007-r1.0b4a5cd071d51eeb23f55da258abc0ad693afad6bb0b757b254595e057d5c654.official-instructions-20261007-r2.0f5e0fa51ecab7764cd3558294649e6f0e1bc469363803baa3629bc19b77155e",
+        "partId": "part.b005.p2-051",
+        "sourcePackageSha256": "a4f51a612b8864bc20ce37555f40c859a70d7fd669b2f5c2cfddfcfa7240e4a1"
+      },
+      "semanticSha256": "fbda2e1410c47e27b8eaeaffe04e6727be032b4fbcad36de2a3af2902c07d4e5"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

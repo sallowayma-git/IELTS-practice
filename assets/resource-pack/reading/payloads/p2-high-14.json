@@ -4,7 +4,8 @@
   "meta": {
     "title": "Should space be explored by robots or by humans 人机太空探索",
     "category": "P2",
-    "frequency": "high",
+    "frequency": "low",
+    "frequencyMonth": "2026-11",
     "pdfFilename": "110. P2 - Should space be explored by robots or by humans 人机太空探索【高】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/110. P2 - Should space be explored by robots or by humans 人机太空探索【高】/",
     "legacyFilename": "110. P2 - Should space be explored by robots or by humans 人机太空探索【高】.html",
@@ -150,6 +151,78 @@
         "text": "但如果太空不仅仅是建造自动实验室或在我们星球附近建立工业企业的场所，那么人类的存在就是必不可少的。人类必须学会如何穿越太空，前往那些不仅是科学基地、而且是可以居住的地方的目的地。如果太空是一个前沿领域，那么这个前沿必须有人类的身影。因此，人类未来的目标将不仅仅是探索太空，而是殖民太空。探索和在太空生活的结果可能是人类对自身看法的深刻改变。而且这个进程已经在进行中。阿波罗计划从月球拍摄的地球照片让人类意识到自身的脆弱、渺小和统一性。这些感受促使人类认识到保护和维护地球的必要性，因为地球是太阳系中最适合我们的地方，而且最重要的是，它是目前我们唯一的家园。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 14,
+            "text": "EVO 补充解析 · 载人会增加设计难度，A段讨论人类参与太空探索带来的问题。\n原文：the presence of people on board a space vehicle makes its design much more complex and challenging"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 15,
+            "text": "EVO 补充解析 · 机器人难以应对未预设的情形，B段重点是机器人在太空中的局限。\n原文：robots are not good at reacting to situations they have not been specifically prepared for"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 16,
+            "text": "EVO 补充解析 · C段修正机器人全面取代人类的预期，转向人机合作。\n原文：Rather than replacing humans, the present need appears to be for an intelligent machine capable of helping a human operator"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 17,
+            "text": "EVO 补充解析 · D段提出重新考虑太空探索中人与机器的分工，并加强合作。\n原文：The human-machine relationship must evolve towards a closer collaboration"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 18,
+            "text": "EVO 补充解析 · E段以火星机器人站等设想说明人机合作的可能形式。\n原文：This would involve sending a number of robotic research stations to Mars"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 19,
+            "text": "EVO 补充解析 · F段讨论太空定居，并进一步说明这如何改变人类对自身和地球的认识。\n原文：not just the exploration of space, but its colonisation"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 20,
+            "text": "EVO 补充解析 · 完全无需人类介入的自动化工厂曾被预测，但文中说这一前景正在修正。\n原文：fully automated factories in which all operations were performed without any human intervention"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 21,
+            "text": "EVO 补充解析 · 模拟人类逻辑推理的机器仍未实现，因此对应机器像人一样思考的预测。\n原文：The construction of machines simulating human logical reasoning moves towards ever more distant dates"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 22,
+            "text": "EVO 补充解析 · 机器人先建立基础设施并准备未来着陆地点，填 infrastructure。\n原文：establish the infrastructure needed to prepare future landing sites"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 23,
+            "text": "EVO 补充解析 · 人类可留在环绕行星的飞船中遥控机器人，填 spaceships。\n原文：human beings located in spaceships which remain in orbit around the planet"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 24,
+            "text": "EVO 补充解析 · 缩短人机通信时间意味着通信速度提高，填 communication。\n原文：the link time for communication between humans and robots would be far less"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 25,
+            "text": "EVO 补充解析 · 文中将自动实验室与工业企业并列，填 laboratories。\n原文：a place to build automatic laboratories or set up industrial enterprises"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 26,
+            "text": "EVO 补充解析 · 人类的最终目标可能包括太空殖民，填 colonisation。\n原文：not just the exploration of space, but its colonisation"
+          }
+        ]
+      }
+    ]
   }
 }

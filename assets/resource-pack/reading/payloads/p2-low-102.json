@@ -162,7 +162,33 @@
       {
         "sectionTitle": "1. 段落信息配对（Questions 14–18）",
         "mode": "group",
-        "items": [],
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 14,
+            "text": "(1) 14 a reference to studies involving children （提到涉及儿童的研究）\n答案：D\n解析：D段明确提到“even three-year-olds have been shown to link music...”，直接涉及儿童。"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 15,
+            "text": "(2) 15 a mention of the discovery of significant artefacts （提到重要文物的发现）\n答案：B\n解析：B段提到考古学家发现了“musical instruments played by Neanderthals at least 50,000 years ago”，这是重要的史前文物。"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 16,
+            "text": "(3) 16 reasons why a particular aspect of music has not been researched （说明为什么音乐的某个方面一直缺乏研究的原因）\n答案：C\n解析：C段给出了两个原因：一是音乐的“emotionality”（情感性）被认为是“slippery topic”（难以捉摸的话题），有“image problem”（形象问题）；二是传统观点认为对音乐的反应是后天习得的，而非生理性的。"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 17,
+            "text": "(4) 17 a mention of an unexpected discovery involving two different areas of the brain （提到一个涉及大脑两个不同区域的意外发现）\n答案：G\n解析：G段描述了陈的研究发现，节奏不仅激活了与听觉（hearing）相关的大脑区域，还意外地激活了运动（motor）区域，涉及两个不同区域。"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 18,
+            "text": "(5) 18 a comparison of tone variations produced by certain animals and humans （对比某些动物和人类产生的音调变化）\n答案：E\n解析：E段将某些哺乳动物交流中表示示弱或主导的音高变化与人类言语中表示疑问或主导的升降调进行了比较。"
+          }
+        ],
         "questionRange": {
           "start": 14,
           "end": 18
@@ -172,7 +198,28 @@
       {
         "sectionTitle": "2. 摘要填空（Questions 19–22）",
         "mode": "group",
-        "items": [],
+        "items": [
+          {
+            "questionId": "q6",
+            "questionNumber": 19,
+            "text": "(1) 19 they demonstrated a good state of 19 \\___\\___ （他们表现出良好的19 \\___\\___状态）\n答案：physical health\n解析：G段描述志愿者的筛选标准是“in first-rate physical health”。"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 20,
+            "text": "(2) 20 The participants were given 20 \\___\\___ while music with a very noticeable rhythm was being played. （参与者在播放节奏很明显的音乐时被给予20 \\___\\___）\n答案：brain scans\n解析：G段说研究人员对正在听节奏声音的志愿者“carried out brain scans”。"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 21,
+            "text": "(3) 21 Previous research had indicated that listening to this type of music seemed to be of assistance to some 21 \\___\\___ people. （先前研究表明，这种音乐似乎对某些21 \\___\\___人有帮助）\n答案：disabled\n解析：G段提到陈的兴趣源于涉及“patients with movement difficulties”的研究，H段进一步提到了“disabled patients”。"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 22,
+            "text": "(4) 22 By listening to it, their 22 \\___\\___ ability had definitely got better. （通过聆听这种音乐，他们的22 \\___\\___能力确实提升了）\n答案：walking\n解析：G段说有运动障碍的患者听了强节奏音乐后，“were able to improve their walking ability”。"
+          }
+        ],
         "questionRange": {
           "start": 19,
           "end": 22
@@ -182,7 +229,28 @@
       {
         "sectionTitle": "3. 研究者观点配对（Questions 23–26）",
         "mode": "group",
-        "items": [],
+        "items": [
+          {
+            "questionId": "q10",
+            "questionNumber": 23,
+            "text": "(1) 23 Research into the brain activity set off by music may help people with speech defects. （由音乐引发的大脑活动研究可能帮助有语言缺陷的人）\n答案：C (Dr Joyce Chen)\n解析：H段，陈博士认为她的发现可能对有“stutter”（口吃）等声音产生障碍的人有用。"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 24,
+            "text": "(2) 24 It may be possible in time to improve a person's ability to recognise certain musical characteristics. （将来有可能提高一个人识别某些音乐特征的能力）\n答案：B (Professor Robert Zatorre)\n解析：I段，扎托雷解释说，识别旋律微小变化的能力“could be enhanced by training”。"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 25,
+            "text": "(3) 25 The way listeners react to certain musical combinations may be similar to the way they react to other noises. （听众对某些音乐组合的反应可能与他们对其他声音的反应类似）\n答案：A (Professor Norman Cook)\n解析：E段，库克将人们对大小调的反应与大脑解读日常声音（如哺乳动物交流和人类言语）的方式联系起来。"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 26,
+            "text": "(4) 26 When a person reacts positively to music, the same parts of the brain are stimulated as when certain animals react to a positive outcome. （当人们对音乐作出积极反应时，大脑中被激活的部分与某些动物对积极结果反应时激活的区域相同）\n答案：B (Professor Robert Zatorre)\n解析：F段，扎托雷说，令人愉悦的音乐激活的大脑回路与老鼠等动物获得食物等“biological rewards”时激活的回路是共享的。"
+          }
+        ],
         "questionRange": {
           "start": 23,
           "end": 26

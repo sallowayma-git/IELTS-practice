@@ -1,0 +1,964 @@
+{
+  "p1-high-101": [
+    {
+      "id": "q13",
+      "from": "almost without",
+      "to": "scarcely any",
+      "why": "几乎没有"
+    }
+  ],
+  "p1-high-110": [
+    {
+      "id": "q6",
+      "from": "owns the reputation for",
+      "to": "is known for",
+      "why": "以某事闻名"
+    },
+    {
+      "id": "q8",
+      "from": "glistening",
+      "to": "lustrous",
+      "why": "闪亮、有光泽"
+    },
+    {
+      "id": "q11",
+      "from": "centre",
+      "to": "core",
+      "why": "中心、内核"
+    },
+    {
+      "id": "q11",
+      "from": "significantly larger",
+      "to": "much larger",
+      "why": "两个副词都强调明显更大"
+    }
+  ],
+  "p1-high-118": [
+    {
+      "id": "q8",
+      "from": "less famous",
+      "to": "less well known",
+      "why": "知名度较低"
+    },
+    {
+      "id": "q13",
+      "from": "different distances",
+      "to": "not equidistant",
+      "why": "距离不同，也就是并非等距"
+    }
+  ],
+  "p1-high-194": [
+    {
+      "id": "q10",
+      "from": "machinery",
+      "to": "equipment",
+      "why": "机械设备"
+    },
+    {
+      "id": "q11",
+      "from": "cheap",
+      "to": "inexpensive",
+      "why": "价格低廉"
+    }
+  ],
+  "p1-high-229": [
+    {
+      "id": "q11",
+      "from": "keep blood from spilling",
+      "to": "prevent blood leaking",
+      "why": "两种结构都表示防止血液流出"
+    }
+  ],
+  "p1-high-230": [
+    {
+      "id": "q5",
+      "from": "took over",
+      "to": "assumed control of",
+      "why": "接手、掌控"
+    },
+    {
+      "id": "q6",
+      "from": "began to",
+      "to": "started to",
+      "why": "开始做某事"
+    }
+  ],
+  "p1-high-240": [
+    {
+      "id": "q5",
+      "from": "a good time",
+      "to": "just the right moment",
+      "why": "合适的时机"
+    },
+    {
+      "id": "q7",
+      "from": "along the shore",
+      "to": "on the coast",
+      "why": "沿海岸一带"
+    },
+    {
+      "id": "q8",
+      "from": "raised",
+      "to": "hoisted up high",
+      "why": "将某物高高升起"
+    },
+    {
+      "id": "q9",
+      "from": "greatest development",
+      "to": "biggest advance",
+      "why": "最大的进展"
+    },
+    {
+      "id": "q9",
+      "from": "was introduced",
+      "to": "after the introduction of",
+      "why": "从被动动词转换为名词结构"
+    },
+    {
+      "id": "q12",
+      "from": "marine area",
+      "to": "area of sea",
+      "why": "海域"
+    },
+    {
+      "id": "q13",
+      "from": "respected by the scientific community",
+      "to": "recognised by other scientists",
+      "why": "获得科学界的认可"
+    }
+  ],
+  "p1-high-254": [
+    {
+      "id": "q5",
+      "from": "restricted",
+      "to": "imposed limitations",
+      "why": "限制、施加限制"
+    },
+    {
+      "id": "q9",
+      "from": "valuable",
+      "to": "highly prized",
+      "why": "珍贵、备受珍视"
+    }
+  ],
+  "p1-high-257": [
+    {
+      "id": "q6",
+      "from": "annual",
+      "to": "each year",
+      "why": "每年"
+    }
+  ],
+  "p1-high-90": [
+    {
+      "id": "q1",
+      "from": "detected in",
+      "to": "found in",
+      "why": "在某处发现"
+    },
+    {
+      "id": "q2",
+      "from": "before anyone else",
+      "to": "the first",
+      "why": "先于其他人，即第一个"
+    },
+    {
+      "id": "q4",
+      "from": "carried",
+      "to": "shipped",
+      "why": "本文中指运输"
+    },
+    {
+      "id": "q12",
+      "from": "initial problems",
+      "to": "false starts",
+      "why": "初期遇到的挫折"
+    }
+  ],
+  "p1-low-106": [
+    {
+      "id": "q1",
+      "from": "banned",
+      "to": "prohibited",
+      "why": "明令禁止"
+    },
+    {
+      "id": "q6",
+      "from": "the most important aspect",
+      "to": "the key element",
+      "why": "最重要的方面、关键要素"
+    },
+    {
+      "id": "q10",
+      "from": "improved",
+      "to": "enhance",
+      "why": "改进、提高"
+    },
+    {
+      "id": "q12",
+      "from": "starting",
+      "to": "initiating",
+      "why": "开始、发起"
+    },
+    {
+      "id": "q13",
+      "from": "just as important",
+      "to": "equally valuable",
+      "why": "重要性或价值相当"
+    }
+  ],
+  "p1-low-109": [
+    {
+      "id": "q4",
+      "from": "originated",
+      "to": "began",
+      "why": "起源于、始于"
+    }
+  ],
+  "p1-low-114": [
+    {
+      "id": "q2",
+      "from": "and",
+      "to": "as well as",
+      "why": "并列连接两个成分"
+    }
+  ],
+  "p1-low-13": [
+    {
+      "id": "q6",
+      "from": "the variety of",
+      "to": "a range of very different",
+      "why": "多种不同的事物"
+    }
+  ],
+  "p1-low-138": [
+    {
+      "id": "q10",
+      "from": "very old method",
+      "to": "ancient technique",
+      "why": "古老的技术或方法"
+    }
+  ],
+  "p1-low-223": [
+    {
+      "id": "q1",
+      "from": "near",
+      "to": "in the vicinity of",
+      "why": "在附近"
+    },
+    {
+      "id": "q13",
+      "from": "likely cause",
+      "to": "may have been set off by",
+      "why": "保留可能性，注意触发原因"
+    }
+  ],
+  "p1-low-35": [
+    {
+      "id": "q7",
+      "from": "find most difficult to do",
+      "to": "the hardest",
+      "why": "最难做到的事情"
+    }
+  ],
+  "p1-low-68": [
+    {
+      "id": "q2",
+      "from": "most important consideration",
+      "to": "priority",
+      "why": "优先考虑的事项"
+    },
+    {
+      "id": "q3",
+      "from": "nearly two years",
+      "to": "almost two years",
+      "why": "将近两年"
+    }
+  ],
+  "p1-medium-115": [
+    {
+      "id": "q8",
+      "from": "ran out of money",
+      "to": "funds were exhausted",
+      "why": "资金耗尽，主动表达换成被动"
+    },
+    {
+      "id": "q12",
+      "from": "several",
+      "to": "a number of",
+      "why": "若干、几个"
+    }
+  ],
+  "p1-medium-247": [
+    {
+      "id": "q9",
+      "from": "rows of",
+      "to": "lines of",
+      "why": "一排排"
+    }
+  ],
+  "p1-medium-249": [
+    {
+      "id": "q1",
+      "from": "over",
+      "to": "more than",
+      "why": "数量超过"
+    }
+  ],
+  "p1-medium-57": [
+    {
+      "id": "q5",
+      "from": "tend to be referred to as",
+      "to": "become known as",
+      "why": "被称为"
+    },
+    {
+      "id": "q8",
+      "from": "discussion",
+      "to": "debate",
+      "why": "讨论、辩论"
+    }
+  ],
+  "p1-medium-63": [
+    {
+      "id": "q11",
+      "from": "hard to break",
+      "to": "resistant to damage",
+      "why": "不易破损"
+    }
+  ],
+  "p2-high-120": [
+    {
+      "id": "q11",
+      "from": "higher",
+      "to": "greater",
+      "why": "数值或程度更高"
+    },
+    {
+      "id": "q12",
+      "from": "various",
+      "to": "different",
+      "why": "多种不同的"
+    }
+  ],
+  "p2-high-16": [
+    {
+      "id": "q7",
+      "from": "computer skills",
+      "to": "it skills",
+      "why": "信息技术技能"
+    },
+    {
+      "id": "q7",
+      "from": "as important as",
+      "to": "just as vital",
+      "why": "同样重要"
+    },
+    {
+      "id": "q10",
+      "from": "scientific experts",
+      "to": "scientists",
+      "why": "科学专家"
+    }
+  ],
+  "p2-high-21": [
+    {
+      "id": "q1",
+      "from": "high-level workers",
+      "to": "senior executives",
+      "why": "高层管理人员"
+    },
+    {
+      "id": "q5",
+      "from": "workloads to lessen over time",
+      "to": "less busy in the future",
+      "why": "工作量减少，未来没有那么忙"
+    },
+    {
+      "id": "q10",
+      "from": "on average",
+      "to": "an average of",
+      "why": "平均而言"
+    },
+    {
+      "id": "q13",
+      "from": "reviewing",
+      "to": "reassess",
+      "why": "重新评估"
+    }
+  ],
+  "p2-high-234": [
+    {
+      "id": "q10",
+      "from": "plant-eating insects",
+      "to": "herbivorous insects",
+      "why": "食草性昆虫"
+    }
+  ],
+  "p2-high-239": [
+    {
+      "id": "q3",
+      "from": "long-lasting",
+      "to": "effective for much longer",
+      "why": "效果维持更长时间"
+    },
+    {
+      "id": "q12",
+      "from": "keeping food fresh for longer",
+      "to": "preserve and package food",
+      "why": "通过保藏让食品保持新鲜"
+    }
+  ],
+  "p2-high-91": [
+    {
+      "id": "q6",
+      "from": "not present from birth",
+      "to": "learned behaviour",
+      "why": "后天习得，因此并非与生俱来"
+    },
+    {
+      "id": "q7",
+      "from": "ancient environment",
+      "to": "incredibly old habitat",
+      "why": "久远的生存环境"
+    },
+    {
+      "id": "q10",
+      "from": "copying a threatening type of animal",
+      "to": "imitating a dangerous organism",
+      "why": "模仿危险生物"
+    }
+  ],
+  "p2-low-06": [
+    {
+      "id": "q6",
+      "from": "resist",
+      "to": "stand rigidly against",
+      "why": "抵抗、顶住"
+    }
+  ],
+  "p2-low-104": [
+    {
+      "id": "q5",
+      "from": "frequent use",
+      "to": "common use",
+      "why": "经常使用"
+    }
+  ],
+  "p2-low-122": [
+    {
+      "id": "q5",
+      "from": "innovation",
+      "to": "creative originality",
+      "why": "创新与独创性"
+    },
+    {
+      "id": "q7",
+      "from": "advancements",
+      "to": "progress",
+      "why": "进步、进展"
+    }
+  ],
+  "p2-low-125": [
+    {
+      "id": "q6",
+      "from": "hoped to find evidence of",
+      "to": "searching for signs of",
+      "why": "寻找迹象或证据"
+    },
+    {
+      "id": "q10",
+      "from": "now certain",
+      "to": "remove all doubt",
+      "why": "消除疑问后得以确信"
+    },
+    {
+      "id": "q12",
+      "from": "never existed",
+      "to": "fictitious place",
+      "why": "虚构的地点并不存在"
+    },
+    {
+      "id": "q13",
+      "from": "unlike any other",
+      "to": "different from anyone else",
+      "why": "不同于其他任何人"
+    }
+  ],
+  "p2-low-240": [
+    {
+      "id": "q10",
+      "from": "was made up of many city-states",
+      "to": "was composed of dozens of city-states",
+      "why": "由许多城邦组成"
+    }
+  ],
+  "p2-low-242": [
+    {
+      "id": "q2",
+      "from": "significance",
+      "to": "importance",
+      "why": "重要性"
+    },
+    {
+      "id": "q6",
+      "from": "visitors",
+      "to": "sightseer",
+      "why": "游客、观光者"
+    },
+    {
+      "id": "q8",
+      "from": "rich women",
+      "to": "wealthy women",
+      "why": "有钱的女性"
+    },
+    {
+      "id": "q8",
+      "from": "match their dress",
+      "to": "harmonised with their other garments",
+      "why": "与其他衣物相搭配"
+    },
+    {
+      "id": "q10",
+      "from": "less well-off",
+      "to": "poorer members of society",
+      "why": "经济条件较差的人"
+    },
+    {
+      "id": "q13",
+      "from": "wide",
+      "to": "broad",
+      "why": "宽阔"
+    }
+  ],
+  "p2-low-39": [
+    {
+      "id": "q12",
+      "from": "can be compared to",
+      "to": "in the same way that",
+      "why": "用相同方式进行类比"
+    }
+  ],
+  "p2-low-41": [
+    {
+      "id": "q11",
+      "from": "soon after",
+      "to": "not long following",
+      "why": "不久之后"
+    }
+  ],
+  "p2-low-50": [
+    {
+      "id": "q12",
+      "from": "which suits them best",
+      "to": "ideal",
+      "why": "最适合、最理想"
+    },
+    {
+      "id": "q13",
+      "from": "direct attention to",
+      "to": "focusing on",
+      "why": "把注意力集中在某事上"
+    }
+  ],
+  "p2-low-73": [
+    {
+      "id": "q1",
+      "from": "distinguish",
+      "to": "telling smells apart",
+      "why": "在这里指分辨不同气味"
+    },
+    {
+      "id": "q3",
+      "from": "make choices",
+      "to": "decision-making skills",
+      "why": "作出选择或决定"
+    },
+    {
+      "id": "q4",
+      "from": "perceive",
+      "to": "detect",
+      "why": "感知、察觉"
+    },
+    {
+      "id": "q7",
+      "from": "faint smell",
+      "to": "hint of aroma",
+      "why": "隐约的气味"
+    },
+    {
+      "id": "q8",
+      "from": "interpret smell",
+      "to": "process incoming scents",
+      "why": "对接收到的气味信息进行处理"
+    },
+    {
+      "id": "q11",
+      "from": "feelings and smell",
+      "to": "emotion and olfaction",
+      "why": "情感和嗅觉"
+    },
+    {
+      "id": "q13",
+      "from": "prompt memories of",
+      "to": "transport us back to",
+      "why": "勾起回忆，让人想起过去"
+    }
+  ],
+  "p2-low-77": [
+    {
+      "id": "q2",
+      "from": "proposed",
+      "to": "put forth",
+      "why": "提出观点"
+    },
+    {
+      "id": "q5",
+      "from": "lacks",
+      "to": "does not have",
+      "why": "缺少、没有"
+    },
+    {
+      "id": "q10",
+      "from": "globally",
+      "to": "around the world",
+      "why": "在世界各地"
+    },
+    {
+      "id": "q10",
+      "from": "indirectly",
+      "to": "but not directly",
+      "why": "间接，而非直接"
+    }
+  ],
+  "p2-low-94": [
+    {
+      "id": "q12",
+      "from": "reduction",
+      "to": "lessen",
+      "why": "减少，注意名词和动词的转换"
+    }
+  ],
+  "p2-medium-126": [
+    {
+      "id": "q6",
+      "from": "lack of agreement",
+      "to": "never agreed on",
+      "why": "意见不一致"
+    },
+    {
+      "id": "q8",
+      "from": "difficult to ascertain where deserts end",
+      "to": "no clear-cut borders",
+      "why": "缺少明确边界，因此难以确定沙漠的尽头"
+    },
+    {
+      "id": "q11",
+      "from": "increase soil erosion",
+      "to": "accelerates soil erosion",
+      "why": "土壤侵蚀加剧"
+    }
+  ],
+  "p2-medium-209": [
+    {
+      "id": "q1",
+      "from": "tasted alike",
+      "to": "tasted similar",
+      "why": "味道相似"
+    },
+    {
+      "id": "q7",
+      "from": "attempt to be",
+      "to": "try to be",
+      "why": "尝试成为"
+    },
+    {
+      "id": "q9",
+      "from": "seeks",
+      "to": "looks for",
+      "why": "寻找"
+    },
+    {
+      "id": "q13",
+      "from": "sequence",
+      "to": "order",
+      "why": "顺序"
+    }
+  ],
+  "p2-medium-217": [
+    {
+      "id": "q9",
+      "from": "wide variety of actions",
+      "to": "a broad repertoire of behaviors",
+      "why": "多种不同的行为"
+    }
+  ],
+  "p2-medium-243": [
+    {
+      "id": "q9",
+      "from": "maintained",
+      "to": "kept up",
+      "why": "保持、维持"
+    },
+    {
+      "id": "q10",
+      "from": "workers on night-shifts",
+      "to": "work at night",
+      "why": "上夜班的工作者"
+    },
+    {
+      "id": "q12",
+      "from": "living beings",
+      "to": "organisms",
+      "why": "生物、有机体"
+    },
+    {
+      "id": "q13",
+      "from": "stay in step with one another",
+      "to": "stay in synchronization",
+      "why": "保持同步"
+    }
+  ],
+  "p2-medium-245": [
+    {
+      "id": "q5",
+      "from": "made compulsory",
+      "to": "became obligatory",
+      "why": "成为强制要求"
+    }
+  ],
+  "p2-medium-248": [
+    {
+      "id": "q3",
+      "from": "working partnership",
+      "to": "in collaboration with",
+      "why": "合作、协作"
+    },
+    {
+      "id": "q10",
+      "from": "prices",
+      "to": "how much something costs",
+      "why": "价格，即某物的花费"
+    },
+    {
+      "id": "q11",
+      "from": "data provided by",
+      "to": "data obtained from",
+      "why": "提供数据的一方也是数据来源"
+    }
+  ],
+  "p2-medium-58": [
+    {
+      "id": "q10",
+      "from": "fine distinctions",
+      "to": "small differences",
+      "why": "细微差别"
+    }
+  ],
+  "p2-medium-86": [
+    {
+      "id": "q9",
+      "from": "bring people of different ages together",
+      "to": "integrating different generations",
+      "why": "把不同年龄的人聚到一起"
+    }
+  ],
+  "p2-medium-93": [
+    {
+      "id": "q7",
+      "from": "canyons",
+      "to": "ravines",
+      "why": "峡谷"
+    },
+    {
+      "id": "q7",
+      "from": "passing",
+      "to": "as they go by",
+      "why": "经过、路过"
+    },
+    {
+      "id": "q8",
+      "from": "seem to be made of",
+      "to": "appear to be fashioned from",
+      "why": "看起来由某种材料制成"
+    },
+    {
+      "id": "q10",
+      "from": "a length of string",
+      "to": "a piece of cord",
+      "why": "一截绳子"
+    }
+  ],
+  "p3-high-164": [
+    {
+      "id": "q5",
+      "from": "costly",
+      "to": "very expensive",
+      "why": "费用高昂"
+    }
+  ],
+  "p3-high-221": [
+    {
+      "id": "q2",
+      "from": "all cultures",
+      "to": "not confined to one particular culture",
+      "why": "不局限于某一种文化"
+    }
+  ],
+  "p3-high-229": [
+    {
+      "id": "q10",
+      "from": "imaginative games",
+      "to": "play and make-believe",
+      "why": "想象性游戏、假装游戏"
+    }
+  ],
+  "p3-low-158": [
+    {
+      "id": "q1",
+      "from": "anticipates the outcome of future events",
+      "to": "predicts the course of events",
+      "why": "预测事件的发展"
+    },
+    {
+      "id": "q2",
+      "from": "profit is the primary motivator",
+      "to": "making money is the main object",
+      "why": "以盈利为首要目标"
+    }
+  ],
+  "p3-low-186": [
+    {
+      "id": "q1",
+      "from": "approximately the same",
+      "to": "roughly matched",
+      "why": "大体相当"
+    }
+  ],
+  "p3-low-28": [
+    {
+      "id": "q7",
+      "from": "happen quickly",
+      "to": "develop quite rapidly",
+      "why": "快速发生或发展"
+    }
+  ],
+  "p3-low-38": [
+    {
+      "id": "q1",
+      "from": "attentiveness",
+      "to": "degree of attention",
+      "why": "注意程度"
+    },
+    {
+      "id": "q4",
+      "from": "occur in",
+      "to": "taking place",
+      "why": "发生"
+    },
+    {
+      "id": "q5",
+      "from": "focus on",
+      "to": "concentrated",
+      "why": "集中注意力"
+    },
+    {
+      "id": "q9",
+      "from": "various types of teaching",
+      "to": "different teaching styles",
+      "why": "不同的教学方式"
+    }
+  ],
+  "p3-low-55": [
+    {
+      "id": "q11",
+      "from": "passed to",
+      "to": "handing it over to",
+      "why": "把某物移交给另一方"
+    }
+  ],
+  "p3-low-999": [
+    {
+      "id": "q2",
+      "from": "ignore",
+      "to": "disregard",
+      "why": "忽略、不予理会"
+    }
+  ],
+  "p3-medium-154": [
+    {
+      "id": "q1",
+      "from": "difficult problems",
+      "to": "intractable problem",
+      "why": "难以解决的问题"
+    },
+    {
+      "id": "q1",
+      "from": "easy solutions",
+      "to": "simple answer",
+      "why": "简单的解决办法"
+    }
+  ],
+  "p3-medium-155": [
+    {
+      "id": "q6",
+      "from": "left to chance",
+      "to": "randomly assigned",
+      "why": "由机会决定，即随机分配"
+    },
+    {
+      "id": "q8",
+      "from": "similar results",
+      "to": "did not vary",
+      "why": "结果相似，未见明显差别"
+    },
+    {
+      "id": "q12",
+      "from": "classroom assistants",
+      "to": "teacher’s aide",
+      "why": "教师助理"
+    }
+  ],
+  "p3-medium-197": [
+    {
+      "id": "q8",
+      "from": "much more recent",
+      "to": "considerably younger",
+      "why": "年代近得多"
+    }
+  ],
+  "p3-medium-241": [
+    {
+      "id": "q7",
+      "from": "adolescents",
+      "to": "teenagers",
+      "why": "青少年"
+    },
+    {
+      "id": "q9",
+      "from": "put childcare above career demands",
+      "to": "giving their paid work a lower priority",
+      "why": "优先照顾孩子，意味着降低有偿工作的优先级"
+    },
+    {
+      "id": "q11",
+      "from": "pay",
+      "to": "income",
+      "why": "薪酬收入"
+    },
+    {
+      "id": "q13",
+      "from": "statutory time permitted",
+      "to": "amount of time fathers are allowed",
+      "why": "允许父亲休假的时间"
+    }
+  ],
+  "p2-high-236": [
+    {
+      "id": "q2",
+      "from": "a kind of glue",
+      "to": "a natural adhesive",
+      "why": "天然黏合剂在这里起到胶水的作用"
+    }
+  ]
+}

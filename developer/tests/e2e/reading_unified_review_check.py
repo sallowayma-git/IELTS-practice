@@ -243,7 +243,40 @@ def check_highlight_replay(browser, base):
     print('PASS: second repeated word and inline highlight restore without nesting or changing passage text')
 
 
+def check_matching_highlight_limits(browser, base):
+    with practice(browser, base, 'p2-high-201', route='reading') as page:
+        toolbar = page.locator('#selbar')
+        select = """([start, end]) => {
+            const range = document.createRange();
+            range.setStartBefore(document.querySelector(start));
+            range.setEndAfter(document.querySelector(end || start));
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+        }"""
+        for start, end in [
+            ('.options-pool p', None),
+            ('#card-C', None),
+            ('#question-groups h4', '.options-pool p'),
+        ]:
+            page.evaluate(select, [start, end])
+            page.locator(start).first.dispatch_event('contextmenu')
+            page.wait_for_timeout(80)  # let the selectionchange timeout run
+            expect(toolbar).not_to_be_visible()
+        page.locator('.match-row .label').first.evaluate("node => node.scrollIntoView({block: 'center'})")
+        page.evaluate(select, ['.match-row .label', None])
+        toolbar.locator('[data-role=highlight]').click()
+        expect(page.locator('.match-row .label .hl')).to_have_count(1)
+        expect(page.locator('.options-pool .hl, .cardpool .hl')).to_have_count(0)
+        page.locator('#card-C').drag_to(page.locator('[data-question="q7"]'))
+        wait_save(page, "call.args.cmd.answers.q7 === 'C'")
+        page.reload()
+        expect(page.locator('[data-question="q7"]')).to_contain_text('C')
+        expect(page.locator('.match-row .label .hl')).to_have_count(1)
+    print('PASS: matching prompts accept marks; heading and matching choices reject marks without breaking drag')
+
+
 def run(browser, base):
+    check_matching_highlight_limits(browser, base)
     check_dictionary_by_phase(browser, base)
     check_highlight_replay(browser, base)
     draft = {'id': 'mixed-draft', 'assetId': 'p1-medium-57', 'answers': [

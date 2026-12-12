@@ -9,12 +9,12 @@
   "meta": {
     "title": "The internal body clock",
     "category": "P2",
-    "frequency": "low",
+    "frequency": "medium",
     "pdfFilename": "",
     "legacyPath": "",
     "legacyFilename": "",
     "questionIntroHtml": "<h3>Questions 14–26</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -85,7 +85,19 @@
     "q13": "D"
   },
   "sourceRefs": {
-    "pdf": ""
+    "pdf": "",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-054.internal-body-clock",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-054.internal-body-clock.v2.wave1",
+        "contentVersion": "1.0.0-b005.wave1.t76r1.instructions-20261007-r1.ec8e3b623bd1b2a0cdf05e654e212107b9c3de246b03aa0b15f16a291975531a.official-instructions-20261007-r2.7261807db3879631bc0a27ce083876b02ba78c9ddba544de3a7c83174b75b13f.catalog-20261201-r1",
+        "partId": "part.b005.p2-054",
+        "sourcePackageSha256": "089ab666409c1f271b33cd72db6dd97ba9a844b360286df7fe0f4c5668cf5f85"
+      },
+      "semanticSha256": "b03e7a61d872be3d110013ed98ba4eb672b3ece344089661308ec4ebc30db900"
+    }
   },
   "audit": {
     "matchStatus": "matched",

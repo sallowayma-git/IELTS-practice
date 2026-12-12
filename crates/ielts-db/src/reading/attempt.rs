@@ -265,7 +265,8 @@ pub(crate) fn submit_reading_attempt_in_scope(
     }
     let controls = load_controls(&loaded.payload);
     let kinds = load_kinds(&loaded.payload);
-    let user_map = value_to_map(&cmd.answers);
+    let mut user_map = value_to_map(&cmd.answers);
+    super::scoring::align_checkbox_answers(&loaded.payload, &answer_key, &mut user_map);
 
     let (summary, comparisons) = score_attempt(&answer_key, &user_map, &controls, &kinds);
     let now = chrono::Utc::now().to_rfc3339();

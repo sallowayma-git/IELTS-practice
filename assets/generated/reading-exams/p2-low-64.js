@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/156. P2 - New filter promises clean water for millions 新型泥土净水器/",
     "legacyFilename": "156. P2 - New filter promises clean water for millions 新型泥土净水器.html",
     "questionIntroHtml": "",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -79,7 +79,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/156. P2 - New filter promises clean water for millions 新型泥土净水器/156. P2 - New filter promises clean water for millions 新型泥土净水器.html",
     "pdf": "ReadingPractice/PDF/156. P2 - New filter promises clean water for millions 新型泥土净水器.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.filter",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b001.new-filter.p2.v2.wave2",
+        "contentVersion": "1.0.0-b001.wave2.review-v039.t76r1.instructions-20261007-r1.eb0998a82833a55f702088e18300f65c26471bea2b03b8980584bfb116034907.official-instructions-20261007-r2.e8c77db71266e90afe45e17f0203dde63e845f7d878c1d9d97c587377aae8b23",
+        "partId": "part.b001.filter.p2",
+        "sourcePackageSha256": "6d53344e5a0c8d3c9a644ed346b1ad599f4dbc177c1ca1c265e38566eaf5c85c"
+      },
+      "semanticSha256": "0856a3b05588c439b52d214de2f4e96f465a25662718ff7c0e3f056c33aed237"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

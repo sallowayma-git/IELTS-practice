@@ -160,6 +160,83 @@
         "text": "温暖、友好和令人安心恰恰是替代治疗的核心所在。那开头配方中的许多要素——身体接触、充裕的时间、对超自然治愈能力的强烈暗示——正是那种可能打动患者的东西。哈佛大学社会人类学教授Arthur Kleinman说，因此互补疗法从业者通常最擅长调动安慰剂效应，这一点毫不令人意外。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 27,
+            "text": "EVO 补充解析 · 作者设想的替代疗法要求每次治疗至少半小时，对应D。\n原文：each session with your patients should take at least half an hour"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 28,
+            "text": "EVO 补充解析 · 治疗说明应使用熟悉易懂的词语，对应A。\n原文：Describe your treatment in familiar words"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 29,
+            "text": "EVO 补充解析 · 作者称充分令人信服或相信疗法的治疗者可能获得高收入，对应H。\n原文：a very good living if you are sufficiently convincing"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 30,
+            "text": "EVO 补充解析 · 许多疾病会自行好转，对应B。\n原文：Many illnesses get better on their own"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 31,
+            "text": "EVO 补充解析 · 作者认为安慰剂作用常被忽视和误解，应得到更多重视，对应G。\n原文：its role is often neglected and misunderstood"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 32,
+            "text": "EVO 补充解析 · 安慰剂作用存在于传统及替代医疗中，对应D。\n原文：the placebo is a powerful part of all medical care, orthodox or otherwise"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 33,
+            "text": "EVO 补充解析 · 愤怒和悲伤的例子说明心理状态能影响身体，对应A。\n原文：our state of mind can influence our physiology"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 34,
+            "text": "EVO 复核提示 · complaints 在医疗语境中指病症或主诉。疼痛常见又便于实验，选项 D 的前半句与此相符，后半句“喜欢抱怨”缺少依据。\n原文：one of the commonest complaints and lends itself to experimental study"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 35,
+            "text": "EVO 补充解析 · 文章说安慰剂如何发挥作用仍很大程度未知，与题干相反。\n原文：exactly how placebos work their medical magic is still largely unknown"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 36,
+            "text": "EVO 补充解析 · 文章介绍止痛研究，但未说有止痛药因此被撤市。\n原文：Most of the scant research to date has focused on the control of pain"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 37,
+            "text": "EVO 补充解析 · 偏好的品牌可能比化学成分相同的仿制药更有效，支持题干。\n原文：their chemically identical generic equivalents may be less effective"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 38,
+            "text": "EVO 补充解析 · 医生在新药引入时有热衷、怀疑和观望等不同态度。\n原文：whether they were keen on it, openly sceptical of its benefits"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 39,
+            "text": "EVO 补充解析 · 文章报告Ernst调查的发现，但未说明调查改变了医生行为。\n原文：A recent survey by Ernst on doctors' bedside manners"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 40,
+            "text": "EVO 补充解析 · 作者认为替代疗法常采用有助触发安慰剂作用的方式。\n原文：complementary practitioners are generally best at mobilising the placebo effect"
+          }
+        ]
+      }
+    ]
   }
 }

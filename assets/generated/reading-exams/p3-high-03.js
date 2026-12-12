@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/100. P3 - What makes a musical expert_ 音乐天赋【高】/",
     "legacyFilename": "100. P3 - What makes a musical expert_ 音乐天赋【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -83,7 +83,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/100. P3 - What makes a musical expert_ 音乐天赋【高】/100. P3 - What makes a musical expert_ 音乐天赋【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/100. P3 - What makes a musical expert_ 音乐天赋【高】/100. P3 - What makes a musical expert_ 音乐天赋【高】.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b006.p3-015.musical-expert",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-015.musical-expert.v2.wave1",
+        "contentVersion": "1.0.0-b006.wave1.instructions-20261007-r1.fcbb6cd8c7494ccbe916c643327836664dd76d62fa5964a87d2a3bcc456fe0fe.official-instructions-20261007-r2.cb4cfc15c4be8995ca0f38ca19aa5f67c14fd5ae79174f3286804bfede856dc8.difficulty-20261201-r2",
+        "partId": "part.b006.p3-015",
+        "sourcePackageSha256": "6976fd55ac292d714ea4fd18fb2ded850e75b8b8bf56b04570d39666265a81bd"
+      },
+      "semanticSha256": "77dc0db1984a297e858604611b26c19952203193934e2a6ccade5a2532faf666"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

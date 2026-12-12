@@ -207,9 +207,9 @@
 .runified #selbar.is-above::before { top: auto; bottom: -5px; transform: translateX(-50%) rotate(45deg); }
 .runified #selbar button { display: flex; height: 53px; min-width: 58px; flex: 0 0 auto; align-items: center; justify-content: center; padding: 10px 12px 7px; border: 0; border-radius: 0; background: transparent; color: #737373; font-size: 12px; line-height: 12px; text-align: center; white-space: nowrap; }
 .runified #selbar button:hover { background: var(--control-hover); }
-.runified .hl { background-color: #ffe45c; color: #171717; }
-.runified .hl[data-hl-type="note"] { background-color: rgb(32, 76, 207); color: #fff; cursor: pointer; }
-.runified .hl[data-hl-level="secondary"] { background-color: rgb(255, 112, 255); color: #1c1c1c; }
+.runified .hl { background-color: #634046; color: #fff; }
+.runified .hl[data-hl-level="secondary"] { background-color: #bb339f; }
+.runified .hl[data-hl-type="note"], .runified .hl[data-note-id] { background-color: #1d35ad; cursor: pointer; }
 .runified #results { display: none; margin-top: 18px; padding: 18px 20px 20px; border: 1px solid #6d6d6d; border-radius: 0; background: #fff; box-shadow: none; }
 .runified .results-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: calc(0.95 * var(--runified-rem)); }
 .runified .results-table th, .runified .results-table td { border: 1px solid var(--line); padding: 8px 10px; text-align: center; }
@@ -306,7 +306,7 @@
 .runified .reading-locator-block { display:inline-block;width:1px;height:1em;overflow:hidden;opacity:0;pointer-events:none;vertical-align:baseline; }
 .runified .reading-passage-locator-target.is-review-jump-target { border-radius:4px;outline:2px solid rgba(37,99,235,.38);background:rgba(96,165,250,.12); }
 .runified .results-table .question-jump-btn { border:0;padding:0;background:transparent;color:#2563eb;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px; }
-.runified .hl[data-note-id] { position:relative;cursor:pointer;background:rgb(32,76,207)!important;color:#fff!important }
+.runified .hl[data-note-id] { position:relative }
 .runified .hl[data-note-id].reading-note-flash { outline:2px solid #60a5fa;outline-offset:2px }
 .runified .reading-notes-btn { position:relative }
 .runified .reading-note-count { position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:#16a34a;color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:700;display:none }

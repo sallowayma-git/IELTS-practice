@@ -552,7 +552,7 @@ test('cold listening replay retains local results through asset failure and offi
     jiufen:{review:async()=>{throw new Error('review timeout')}}
   }
   const page = new Function('c', `with(c){${section('async function loadReview(', 'async function submitAnswers(')}
-    ${section('async function initialize()', 'onMounted(initialize)')}; return {initialize,loadReview}}`)(c)
+    ${source.match(/^async function initialize\(\) \{[\s\S]*?^\}/m)[0]}; return {initialize,loadReview}}`)(c)
   await page.initialize()
   assert.equal(c.localRecord.value.correctCount, 3)
   assert.match(c.error.value, /已保留本地作答.*offline/)

@@ -12,120 +12,110 @@
     "category": "P1",
     "sourceDoc": "P1 1-32之_副本.md",
     "noteType": "总结",
-    "matchedTitle": "William Gilbert and Magnetism 电磁学之父【高】"
-  },
-  "passageNotes": [
-    {
-      "label": "Paragraph A",
-      "text": "16-17 世纪出现两位现代科学先驱 —— 伽利略（Galileo）与吉尔伯特（Gilbert），两人成果影响深远。吉尔伯特是首位现代科学家，被誉为电磁学之父，曾担任英国伊丽莎白女王的宫廷医师。在他之前，人类对电磁学的认知仅停留在古人水平：知道磁石有磁性，琥珀和煤玉摩擦后能吸引轻小物体。然而，吉尔伯特的知名度与其贡献不符，远未得到应有的认可。"
-    },
-    {
-      "label": "Paragraph B",
-      "text": "吉尔伯特出生早于伽利略，1544 年 5 月 24 日生于埃塞克斯郡科尔切斯特的显赫家庭，先后就读文法学校和剑桥大学圣约翰学院，1573 年获得医学学位，后赴欧洲大陆游历，最终定居伦敦。"
-    },
-    {
-      "label": "Paragraph C",
-      "text": "吉尔伯特是成功且知名的医生，成就巅峰是当选皇家学会主席，还被任命为伊丽莎白一世的私人医师，后被女王封为爵士，始终忠心侍奉女王直至其去世。但他在女王去世后不久也离世 ——1603 年 11 月 30 日，距离被任命为詹姆斯国王私人医师仅数月。"
-    },
-    {
-      "label": "Paragraph D",
-      "text": "吉尔伯特最初对化学感兴趣，后因炼金术包含过多神秘主义元素（如金属转化）转向物理学，受古希腊等古代学者启发，尤其关注古人对 “磁石（lodestone）”（能吸引铁的特殊矿物）的认知。1588 年英国击败西班牙无敌舰队，成为航海强国，英国船只依赖磁罗盘，但当时无人理解其原理（有人认为受北极星吸引，有人认为北极有磁山）。此后近 20 年，吉尔伯特通过精妙实验研究磁学，著有《论磁石》《磁体》《地球大磁体》等著作。"
-    },
-    {
-      "label": "Paragraph E",
-      "text": "吉尔伯特的发现对现代物理学意义重大，他研究磁与电的本质，还创造了 “electric” 一词。早期磁学认知多夹杂迷信（如水手认为大蒜会破坏磁石磁性，禁止舵手在罗盘附近吃大蒜）。吉尔伯特发现金属可通过摩擦（如用毛皮摩擦）磁化，将磁体两端命名为 “北极” 和 “南极”，提出 “磁极同性相斥、异性相吸，而普通铁始终被磁体吸引” 的规律。他虽开启磁与电关系的研究，但未完成相关工作 —— 通过琥珀和煤玉研究静电时，仅证明带电物体能吸引轻小物体，“正负电荷” 的发现则是后来法国科学家杜费（du Fay）的成果。"
-    },
-    {
-      "label": "Paragraph F",
-      "text": "吉尔伯特还质疑传统天文学观点，虽认同哥白尼学说，却未明确表态地球是宇宙中心还是绕太阳运行。他提出 “恒星与地球距离不等，且各有类似地球的行星环绕”“地球本身是巨型磁体，罗盘指向北极是因与地球极性对齐” 等观点，将磁体极性与地球极性类比，构建完整的磁学理论，认为 “磁是地球的灵魂”—— 完美球形磁石若与地球磁极对齐，会在 24 小时内自行摆动；他还推测太阳等恒星围绕晶体核心摆动，月球可能因地球磁引力环绕运行，这或许是首个 “天体轨道由引力维持” 的假说。"
-    },
-    {
-      "label": "Paragraph G",
-      "text": "吉尔伯特的研究方法具有革命性 —— 摒弃古希腊哲学家依赖纯逻辑推理的方式，改用实验验证，这标志着科学研究态度的转变（此前系统实验并不流行）。为纪念他的贡献，磁动势（又称磁位）单位被命名为 “吉尔伯特（gilbert）”。他 “重视观察实验、不依赖权威观点或演绎哲学” 的理念，为现代科学奠定了基础。"
+    "matchedTitle": "William Gilbert and Magnetism 电磁学之父【高】",
+    "passageReleaseSource": {
+      "packageId": "package.owner.20261005.adjudication.n066",
+      "contentVersion": "1.0.0-owner-adjudication.print-20261105-r1.195c72a7994d",
+      "partId": "part.owner.20261005.adjudication.n066",
+      "sourcePackageSha256": "195c72a7994d03b9d1a9fd90e394f57b9f614ac3ca437e2df3989c5eebfb71a0"
     }
-  ],
+  },
+  "passageNotes": [],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 段落标题匹配（Questions 1–7：Choose the correct heading）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 1,
-          "text": "（1）题目 1：Paragraph A\n答案：v（Pioneers of early science，早期科学先驱）\n解析：Paragraph A 开篇即指出 “16-17 世纪有两位现代科学先驱：伽利略与吉尔伯特”，整段围绕两人的先驱地位及吉尔伯特的贡献与知名度展开，与 “早期科学先驱” 主题一致，因此选 v。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 2,
-          "text": "（2）题目 2：Paragraph B\n答案：i（Early years of Gilbert，吉尔伯特的早年经历）\n解析：Paragraph B 详细介绍吉尔伯特的出生时间、家庭背景、教育经历（文法学校、剑桥大学）及游历经历，均为 “早年生活” 相关内容，因此选 i。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 3,
-          "text": "（3）题目 3：Paragraph C\n答案：vi（Professional and social recognition，职业与社会认可）\n解析：Paragraph C 提及吉尔伯特的职业成就（成功医生、皇家学会主席）、社会荣誉（私人医师、爵士封号），均为 “职业与社会认可”，因此选 vi。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 4,
-          "text": "（4）题目 4：Paragraph D\n答案：x（His change of focus，研究重心的转变）\n解析：Paragraph D 明确说明吉尔伯特 “从化学转向物理学”，并解释转向原因（炼金术的神秘主义），还提及后续研究方向（磁学），核心是 “研究重心转变”，因此选 x。",
-          "questionId": "q4"
-        },
-        {
-          "questionNumber": 5,
-          "text": "（5）题目 5：Paragraph E\n答案：ix（His discovery about magnetism，他在磁学方面的发现）\n解析：Paragraph E 详细列举吉尔伯特的磁学发现（金属磁化、磁极命名、磁极相互作用规律），核心是 “磁学发现”，因此选 ix。",
-          "questionId": "q5"
-        },
-        {
-          "questionNumber": 6,
-          "text": "（6）题目 6：Paragraph F\n答案：iv（Questioning traditional astronomy，质疑传统天文学）\n解析：Paragraph F 围绕吉尔伯特对传统天文学的质疑展开，提出 “恒星距离不等”“地球是磁体”“天体轨道由引力维持” 等观点，核心是 “质疑传统天文学”，因此选 iv。",
-          "questionId": "q6"
-        },
-        {
-          "questionNumber": 7,
-          "text": "（7）题目 7：Paragraph G\n答案：ii（What was new about his scientific research method，他科学研究方法的创新之处）\n解析：Paragraph G 强调吉尔伯特 “用实验替代纯逻辑推理” 的革命性方法，及其对现代科学的影响，核心是 “研究方法的创新”，因此选 ii。",
-          "questionId": "q7"
-        }
-      ],
+      "sectionTitle": "Questions 1–7",
       "questionRange": {
         "start": 1,
         "end": 7
       },
-      "text": "答案：v（Pioneers of early science，早期科学先驱）\n解析：Paragraph A 开篇即指出 “16-17 世纪有两位现代科学先驱：伽利略与吉尔伯特”，整段围绕两人的先驱地位及吉尔伯特的贡献与知名度展开，与 “早期科学先驱” 主题一致，因此选 v。\n答案：i（Early years of Gilbert，吉尔伯特的早年经历）\n解析：Paragraph B 详细介绍吉尔伯特的出生时间、家庭背景、教育经历（文法学校、剑桥大学）及游历经历，均为 “早年生活” 相关内容，因此选 i。\n答案：vi（Professional and social recognition，职业与社会认可）\n解析：Paragraph C 提及吉尔伯特的职业成就（成功医生、皇家学会主席）、社会荣誉（私人医师、爵士封号），均为 “职业与社会认可”，因此选 vi。\n答案：x（His change of focus，研究重心的转变）\n解析：Paragraph D 明确说明吉尔伯特 “从化学转向物理学”，并解释转向原因（炼金术的神秘主义），还提及后续研究方向（磁学），核心是 “研究重心转变”，因此选 x。\n答案：ix（His discovery about magnetism，他在磁学方面的发现）\n解析：Paragraph E 详细列举吉尔伯特的磁学发现（金属磁化、磁极命名、磁极相互作用规律），核心是 “磁学发现”，因此选 ix。\n答案：iv（Questioning traditional astronomy，质疑传统天文学）\n解析：Paragraph F 围绕吉尔伯特对传统天文学的质疑展开，提出 “恒星距离不等”“地球是磁体”“天体轨道由引力维持” 等观点，核心是 “质疑传统天文学”，因此选 iv。\n答案：ii（What was new about his scientific research method，他科学研究方法的创新之处）\n解析：Paragraph G 强调吉尔伯特 “用实验替代纯逻辑推理” 的革命性方法，及其对现代科学的影响，核心是 “研究方法的创新”，因此选 ii。"
-    },
-    {
-      "sectionTitle": "2. 判断题（Questions 8–10：TRUE/FALSE/NOT GIVEN）",
-      "mode": "per_question",
       "items": [
         {
-          "questionNumber": 8,
-          "text": "（1）题目 8：Gilbert is less famous than he should be.\n题目翻译：吉尔伯特的知名度低于他应得的水平。\n答案：TRUE（正确）\n解析：定位 Paragraph A 中 “However, he is less well known than he deserves”，“less well known than he deserves” 直接对应 “less famous than he should be”，与题干描述一致，因此判定为 TRUE。",
-          "questionId": "q8"
+          "questionId": "q1",
+          "questionNumber": 1,
+          "text": "第1题\n答案：vi\n对应内容：vi — Pioneers of modern science\n定位：A段，第02句\n原文：the modern scientific method had been clearly expressed in the work of the Englishman William Gilbert and the Italian Galileo Galilei\n译文：现代科学方法已在英国人William Gilbert和意大利人Galileo Galilei的研究中得到清晰表达。\n解析：本段把16世纪末至17世纪初的科学转变，与Gilbert和Galileo这两个人物联系起来，强调他们的研究清楚体现了现代科学方法。段落中心是两位先驱，而不是两人之间的影响关系。"
         },
         {
-          "questionNumber": 9,
-          "text": "（2）题目 9：Gilbert was famous as a doctor before he was employed by the Queen.\n题目翻译：吉尔伯特在被女王聘用前，已是知名医生。\n答案：TRUE（正确）\n解析：定位 Paragraph C 中 “He was a very successful and eminent doctor. All this culminated in his election as president of the Royal Society. He was also appointed personal physician to Queen Elizabeth I”，“successful and eminent” 对应 “famous”，“culminated in” 表明 “当选皇家学会主席、被女王聘用” 是其医生职业成就的巅峰，即此前已知名，与题干描述一致，因此判定为 TRUE。",
-          "questionId": "q9"
+          "questionId": "q2",
+          "questionNumber": 2,
+          "text": "第2题\n答案：x\n对应内容：x — Gilbert's early years\n定位：B段，第03句\n原文：he studied at the local grammar school, then at the University of Cambridge from 1558 until 1569.\n译文：他先就读于当地文法学校，随后从1558年至1569年在剑桥大学（University of Cambridge）学习。\n解析：本段依次介绍Gilbert的出生、家庭地位、学校与大学教育，以及游历和定居伦敦的经历，构成早年生活梗概。虽然提到家庭显赫，却没有具体描述家人如何鼓励他的研究。"
         },
         {
-          "questionNumber": 10,
-          "text": "（3）题目 10：Gilbert lost faith in the medical theories of his time.\n题目翻译：吉尔伯特对当时的医学理论失去信心。\n答案：NOT GIVEN（未提及）\n解析：文章仅提到吉尔伯特 “从化学转向物理学”，未涉及 “对当时医学理论的态度”，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q10"
+          "questionId": "q3",
+          "questionNumber": 3,
+          "text": "第3题\n答案：v\n对应内容：v — Gilbert gains professional and social recognition\n定位：C段，第01–02句\n原文：Gilbert was an extremely successful and eminent doctor, who held just about every office in the Royal College in turn, culminating in his election as President in 1599. The following year, he was appointed as the personal physician of the Queen, Elizabeth I, and was later knighted by her.\n译文：Gilbert是一位极其成功、声名卓著的医生，先后担任过皇家内科医师学院几乎所有职务，最终于1599年当选院长。次年，他被任命为Elizabeth I女王的私人医生，后来获女王授予骑士爵位。\n解析：本段以Gilbert在医师生涯中获得的认可为主线：他在皇家内科医师学院历任要职并当选院长，随后成为女王的私人医生、获封骑士爵位，又得到继任国王任用。这些职位与荣誉正对应professional and social recognition，因此选v。末尾的逝世时间只是对生涯的收束，不改变全段重点。"
+        },
+        {
+          "questionId": "q4",
+          "questionNumber": 4,
+          "text": "第4题\n答案：i\n对应内容：i — A change of focus for Gilbert\n定位：D段，第02句\n原文：he soon switched to the study of electricity and magnetism\n译文：他很快转向电和磁的研究。\n解析：本段明确介绍研究方向的转换：Gilbert起初对化学感兴趣，在否定炼金术信念后转向电与磁，并最终出版磁学著作。化学只作为起点出现，中心是研究重点的改变。"
+        },
+        {
+          "questionId": "q5",
+          "questionNumber": 5,
+          "text": "第5题\n答案：iv\n对应内容：iv — What Gilbert discovered about magnetism\n定位：E段，第03句\n原文：He discovered the laws of magnetic attraction and repulsion\n译文：他发现了磁吸引和排斥定律。\n原文：showed that the Earth itself acts like a giant bar magnet\n译文：证明地球本身的作用像一块巨大的条形磁铁。\n解析：本段集中列出磁学研究成果：否定旧迷信、使金属磁化、发现吸引与排斥规律、将地球视作大磁铁，以及给磁极命名。这里讲发现了什么，侧重具体成果；下一段落之后才专门评价研究方法。"
+        },
+        {
+          "questionId": "q6",
+          "questionNumber": 6,
+          "text": "第6题\n答案：viii\n对应内容：viii — Questioning traditional astronomical beliefs\n定位：F段，第04句\n原文：He also suggested that the stars were not equidistant from the Earth (and not all attached to a single crystal sphere)\n译文：他还提出，恒星与地球的距离并不相等，也不是全都附着在同一个水晶天球上。\n解析：本段主要介绍Gilbert对天文学的思考：支持哥白尼模型，以地球摆动解释现象，并反对恒星全在同一地心天球上的看法。这些内容共同指向对传统天文学观念的质疑；末尾对静电的补充并非全段主线。"
+        },
+        {
+          "questionId": "q7",
+          "questionNumber": 7,
+          "text": "第7题\n答案：xi\n对应内容：xi — What was new about Gilbert's scientific method\n定位：G段，第01句\n原文：not what Gilbert had discovered, but how he had discovered it\n译文：不在于Gilbert发现了什么，而在于他如何发现这些事物。\n解析：本段开头明确把重点从“发现了什么”转为“如何发现”，随后强调可靠实验与旧式纯逻辑推理的区别。因此，标题应概括Gilbert科学方法的新意。"
         }
       ],
+      "text": "第1题\n答案：vi\n对应内容：vi — Pioneers of modern science\n定位：A段，第02句\n原文：the modern scientific method had been clearly expressed in the work of the Englishman William Gilbert and the Italian Galileo Galilei\n译文：现代科学方法已在英国人William Gilbert和意大利人Galileo Galilei的研究中得到清晰表达。\n解析：本段把16世纪末至17世纪初的科学转变，与Gilbert和Galileo这两个人物联系起来，强调他们的研究清楚体现了现代科学方法。段落中心是两位先驱，而不是两人之间的影响关系。\n\n第2题\n答案：x\n对应内容：x — Gilbert's early years\n定位：B段，第03句\n原文：he studied at the local grammar school, then at the University of Cambridge from 1558 until 1569.\n译文：他先就读于当地文法学校，随后从1558年至1569年在剑桥大学（University of Cambridge）学习。\n解析：本段依次介绍Gilbert的出生、家庭地位、学校与大学教育，以及游历和定居伦敦的经历，构成早年生活梗概。虽然提到家庭显赫，却没有具体描述家人如何鼓励他的研究。\n\n第3题\n答案：v\n对应内容：v — Gilbert gains professional and social recognition\n定位：C段，第01–02句\n原文：Gilbert was an extremely successful and eminent doctor, who held just about every office in the Royal College in turn, culminating in his election as President in 1599. The following year, he was appointed as the personal physician of the Queen, Elizabeth I, and was later knighted by her.\n译文：Gilbert是一位极其成功、声名卓著的医生，先后担任过皇家内科医师学院几乎所有职务，最终于1599年当选院长。次年，他被任命为Elizabeth I女王的私人医生，后来获女王授予骑士爵位。\n解析：本段以Gilbert在医师生涯中获得的认可为主线：他在皇家内科医师学院历任要职并当选院长，随后成为女王的私人医生、获封骑士爵位，又得到继任国王任用。这些职位与荣誉正对应professional and social recognition，因此选v。末尾的逝世时间只是对生涯的收束，不改变全段重点。\n\n第4题\n答案：i\n对应内容：i — A change of focus for Gilbert\n定位：D段，第02句\n原文：he soon switched to the study of electricity and magnetism\n译文：他很快转向电和磁的研究。\n解析：本段明确介绍研究方向的转换：Gilbert起初对化学感兴趣，在否定炼金术信念后转向电与磁，并最终出版磁学著作。化学只作为起点出现，中心是研究重点的改变。\n\n第5题\n答案：iv\n对应内容：iv — What Gilbert discovered about magnetism\n定位：E段，第03句\n原文：He discovered the laws of magnetic attraction and repulsion\n译文：他发现了磁吸引和排斥定律。\n原文：showed that the Earth itself acts like a giant bar magnet\n译文：证明地球本身的作用像一块巨大的条形磁铁。\n解析：本段集中列出磁学研究成果：否定旧迷信、使金属磁化、发现吸引与排斥规律、将地球视作大磁铁，以及给磁极命名。这里讲发现了什么，侧重具体成果；下一段落之后才专门评价研究方法。\n\n第6题\n答案：viii\n对应内容：viii — Questioning traditional astronomical beliefs\n定位：F段，第04句\n原文：He also suggested that the stars were not equidistant from the Earth (and not all attached to a single crystal sphere)\n译文：他还提出，恒星与地球的距离并不相等，也不是全都附着在同一个水晶天球上。\n解析：本段主要介绍Gilbert对天文学的思考：支持哥白尼模型，以地球摆动解释现象，并反对恒星全在同一地心天球上的看法。这些内容共同指向对传统天文学观念的质疑；末尾对静电的补充并非全段主线。\n\n第7题\n答案：xi\n对应内容：xi — What was new about Gilbert's scientific method\n定位：G段，第01句\n原文：not what Gilbert had discovered, but how he had discovered it\n译文：不在于Gilbert发现了什么，而在于他如何发现这些事物。\n解析：本段开头明确把重点从“发现了什么”转为“如何发现”，随后强调可靠实验与旧式纯逻辑推理的区别。因此，标题应概括Gilbert科学方法的新意。"
+    },
+    {
+      "sectionTitle": "Questions 8–10",
       "questionRange": {
         "start": 8,
         "end": 10
       },
-      "text": "题目翻译：吉尔伯特的知名度低于他应得的水平。\n答案：TRUE（正确）\n解析：定位 Paragraph A 中 “However, he is less well known than he deserves”，“less well known than he deserves” 直接对应 “less famous than he should be”，与题干描述一致，因此判定为 TRUE。\n题目翻译：吉尔伯特在被女王聘用前，已是知名医生。\n答案：TRUE（正确）\n解析：定位 Paragraph C 中 “He was a very successful and eminent doctor. All this culminated in his election as president of the Royal Society. He was also appointed personal physician to Queen Elizabeth I”，“successful and eminent” 对应 “famous”，“culminated in” 表明 “当选皇家学会主席、被女王聘用” 是其医生职业成就的巅峰，即此前已知名，与题干描述一致，因此判定为 TRUE。\n题目翻译：吉尔伯特对当时的医学理论失去信心。\n答案：NOT GIVEN（未提及）\n解析：文章仅提到吉尔伯特 “从化学转向物理学”，未涉及 “对当时医学理论的态度”，无相关信息，因此判定为 NOT GIVEN。"
+      "items": [
+        {
+          "questionId": "q8",
+          "questionNumber": 8,
+          "text": "第8题\n答案：YES\n对应内容：YES — YES\n定位：A段，第03句\n原文：Gilbert, however, is less well known than he deserves.\n译文：然而，Gilbert的知名度远不及他应得的水平。\n解析：作者直接说Gilbert的知名度不及他应得的水平。题干less famous对应less well known，评价完全一致。"
+        },
+        {
+          "questionId": "q9",
+          "questionNumber": 9,
+          "text": "第9题\n答案：YES\n对应内容：YES — YES\n定位：C段，第01–02句\n原文：Gilbert was an extremely successful and eminent doctor, who held just about every office in the Royal College in turn, culminating in his election as President in 1599. The following year, he was appointed as the personal physician of the Queen, Elizabeth I, and was later knighted by her.\n译文：Gilbert是一位极其成功、声名卓著的医生，先后担任过皇家内科医师学院几乎所有职务，最终于1599年当选院长。次年，他被任命为Elizabeth I女王的私人医生，后来获女王授予骑士爵位。\n解析：C段先称Gilbert是一位successful and eminent doctor（极其成功、声名卓著的医生），并写到他于1599年当选皇家内科医师学院院长。下一句的The following year（次年）明确说明，他随后才受聘为女王的私人医生。因此，他在受聘之前就已享有医学声望，题干中的before与原文的时间先后一致，选YES。"
+        },
+        {
+          "questionId": "q10",
+          "questionNumber": 10,
+          "text": "第10题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — NOT GIVEN\n定位：D段，第02句（相关范围）\n原文：after realising that the alchemical belief in the transmutation of metals was nothing but a fantasy\n译文：在认识到炼金术所谓金属转化的信念不过是幻想之后。\n解析：文章说他不再相信的是炼金术中的金属转化观念，而不是医学理论。虽然他本人是医生，但文中没有说明他是否失去对当时医学理论的信心，不能混淆两个领域。"
+        }
+      ],
+      "text": "第8题\n答案：YES\n对应内容：YES — YES\n定位：A段，第03句\n原文：Gilbert, however, is less well known than he deserves.\n译文：然而，Gilbert的知名度远不及他应得的水平。\n解析：作者直接说Gilbert的知名度不及他应得的水平。题干less famous对应less well known，评价完全一致。\n\n第9题\n答案：YES\n对应内容：YES — YES\n定位：C段，第01–02句\n原文：Gilbert was an extremely successful and eminent doctor, who held just about every office in the Royal College in turn, culminating in his election as President in 1599. The following year, he was appointed as the personal physician of the Queen, Elizabeth I, and was later knighted by her.\n译文：Gilbert是一位极其成功、声名卓著的医生，先后担任过皇家内科医师学院几乎所有职务，最终于1599年当选院长。次年，他被任命为Elizabeth I女王的私人医生，后来获女王授予骑士爵位。\n解析：C段先称Gilbert是一位successful and eminent doctor（极其成功、声名卓著的医生），并写到他于1599年当选皇家内科医师学院院长。下一句的The following year（次年）明确说明，他随后才受聘为女王的私人医生。因此，他在受聘之前就已享有医学声望，题干中的before与原文的时间先后一致，选YES。\n\n第10题\n答案：NOT GIVEN\n对应内容：NOT GIVEN — NOT GIVEN\n定位：D段，第02句（相关范围）\n原文：after realising that the alchemical belief in the transmutation of metals was nothing but a fantasy\n译文：在认识到炼金术所谓金属转化的信念不过是幻想之后。\n解析：文章说他不再相信的是炼金术中的金属转化观念，而不是医学理论。虽然他本人是医生，但文中没有说明他是否失去对当时医学理论的信心，不能混淆两个领域。"
     },
     {
-      "sectionTitle": "3. 多选题（Questions 11–13：Choose THREE letters）",
-      "mode": "per_question",
-      "items": [],
+      "sectionTitle": "Questions 11–13",
       "questionRange": {
         "start": 11,
         "end": 13
       },
-      "text": "题目：Which THREE of the following are parts of Gilbert’s discovery?（以下哪三项是吉尔伯特的发现？）\n答案：C、D、E\n选项 C：Metals can be magnetised.（金属可被磁化）\n解析：定位 Paragraph E 中 “Gilbert also found that metals can be magnetised by rubbing materials such as fur on them”，明确提到这是吉尔伯特的发现，C 符合。\n- 选项 D：Stars are at different distances from the Earth.（恒星与地球距离不等）\n解析：定位 Paragraph F 中 “he believed that stars are not equidistant from the Earth but have their own Earth-like planets orbiting around them”，明确提到这是吉尔伯特的观点，D 符合。\n- 选项 E：The Earth wobbles on its axis.（地球围绕地轴摆动）\n解析：定位 Paragraph F 中 “a perfectly spherical lodestone, when aligned with the Earth’s poles, would wobble all by itself in 24 hours. Further, he believed that the Sun and other stars wobble just as the Earth does around a crystal core”，明确提到吉尔伯特认为地球会摆动，E 符合。\n- 排除 A：“金属转化” 是炼金术的神秘主义观点，吉尔伯特因反对该观点转向物理学，非其发现；排除 B：“大蒜破坏磁性” 是水手迷信，吉尔伯特否定该说法，非其发现；排除 F：“正负电荷” 是法国科学家杜费的发现，非吉尔伯特成果。"
+      "items": [
+        {
+          "questionId": "q11",
+          "questionNumber": 11,
+          "text": "第11题\n答案：C（Pieces of metal can be magnetised.）\n对应内容：C — Pieces of metal can be magnetised.\n定位：E段，第02句\n原文：invented the technique of magnetising pieces of metal using lodestone.\n译文：发明了利用磁石使金属块磁化的方法。\n解析：文章说Gilbert发明了利用磁石使金属块磁化的技术，因此C属于他的成果。A中的金属转化被他视为幻想，B中的大蒜消磁则是他通过实验否定的旧说法，均不能选。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 12,
+          "text": "第12题\n答案：D（The Earth wobbles on its axis.）\n对应内容：D — The Earth wobbles on its axis.\n定位：F段，第03句\n原文：the wobble of a spinning Earth (like the wobble of a spinning top)\n译文：自转地球的摆动，类似旋转陀螺的摆动。\n解析：Gilbert指出，可以用旋转地球像陀螺一样的摆动解释某种现象，因此D体现了他的天文学观点。F中的正负电荷区分则由18世纪30年代的Du Fay发现，文章明确将其与Gilbert的认识区别开。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 13,
+          "text": "第13题\n答案：E（The stars are at different distances from the Earth.）\n对应内容：E — The stars are at different distances from the Earth.\n定位：F段，第04句\n原文：the stars were not equidistant from the Earth\n译文：恒星与地球的距离并不相等。\n解析：文章明确说Gilbert提出恒星并非与地球等距。not equidistant与题干different distances互相对应，所以E属于他的结论；这也反对了恒星都固定在同一水晶天球上的传统想法。"
+        }
+      ],
+      "text": "第11题\n答案：C（Pieces of metal can be magnetised.）\n对应内容：C — Pieces of metal can be magnetised.\n定位：E段，第02句\n原文：invented the technique of magnetising pieces of metal using lodestone.\n译文：发明了利用磁石使金属块磁化的方法。\n解析：文章说Gilbert发明了利用磁石使金属块磁化的技术，因此C属于他的成果。A中的金属转化被他视为幻想，B中的大蒜消磁则是他通过实验否定的旧说法，均不能选。\n\n第12题\n答案：D（The Earth wobbles on its axis.）\n对应内容：D — The Earth wobbles on its axis.\n定位：F段，第03句\n原文：the wobble of a spinning Earth (like the wobble of a spinning top)\n译文：自转地球的摆动，类似旋转陀螺的摆动。\n解析：Gilbert指出，可以用旋转地球像陀螺一样的摆动解释某种现象，因此D体现了他的天文学观点。F中的正负电荷区分则由18世纪30年代的Du Fay发现，文章明确将其与Gilbert的认识区别开。\n\n第13题\n答案：E（The stars are at different distances from the Earth.）\n对应内容：E — The stars are at different distances from the Earth.\n定位：F段，第04句\n原文：the stars were not equidistant from the Earth\n译文：恒星与地球的距离并不相等。\n解析：文章明确说Gilbert提出恒星并非与地球等距。not equidistant与题干different distances互相对应，所以E属于他的结论；这也反对了恒星都固定在同一水晶天球上的传统想法。"
     }
   ]
 }

@@ -1073,7 +1073,6 @@
 }
 
 .runified .review-dictionary-highlight {
-  background: #c3d8ec;
   cursor: pointer;
 }
 
@@ -1311,7 +1310,6 @@
   background: #b8b8b8;
 }
 
-.runified.dark-mode .review-dictionary-highlight,
 .runified.dark-mode .reading-html .memorize-locator-highlight {
   background: #1e3346;
 }

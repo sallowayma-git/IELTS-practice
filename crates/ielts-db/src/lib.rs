@@ -4,6 +4,7 @@
 
 pub mod agent;
 pub mod agent_thread;
+pub mod daily_plan;
 pub mod annotations;
 pub mod attempts;
 pub mod background_jobs;
