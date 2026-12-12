@@ -7196,41 +7196,92 @@
         }
     }
 
-    function isAtomicPrimaryHighlightSelection(range, highlightNode) {
-        if (
-            !range
-            || range.collapsed
-            || !(highlightNode instanceof HTMLElement)
-            || !highlightNode.matches('.hl')
-            || !highlightNode.isConnected
-            || highlightNode.dataset.hlLevel === 'secondary'
-            || typeof range.comparePoint !== 'function'
-        ) {
-            return false;
-        }
-
-        const textNodes = getNonEmptyTextNodes(highlightNode);
-        if (!textNodes.length) {
-            return false;
-        }
-
-        try {
-            const ownerDocument = highlightNode.ownerDocument || document;
-            const scope = highlightNode.closest('#left, #right') || ownerDocument;
-            const intersectedHighlights = Array.from(scope.querySelectorAll('.hl'))
-                .filter((node) => rangeHasPositiveTextOverlap(range, node));
-            if (intersectedHighlights.length !== 1 || intersectedHighlights[0] !== highlightNode) {
-                return false;
+    // Split only the highlight wrapper; extractContents preserves inline markup
+    // and cloning the wrapper keeps every fragment associated with its note.
+    function splitHighlightAtTextOffset(highlight, offset) {
+        const nodes = getNonEmptyTextNodes(highlight);
+        let remaining = offset;
+        for (const node of nodes) {
+            if (remaining > node.data.length) {
+                remaining -= node.data.length;
+                continue;
             }
-
-            const firstTextNode = textNodes[0];
-            const lastTextNode = textNodes[textNodes.length - 1];
-            return range.comparePoint(firstTextNode, 0) === 0
-                && range.comparePoint(lastTextNode, lastTextNode.data.length) === 0
-                && range.toString() === String(highlightNode.textContent || '');
-        } catch (_) {
-            return false;
+            const tailRange = document.createRange();
+            tailRange.selectNodeContents(highlight);
+            tailRange.setStart(node, remaining);
+            const tail = highlight.cloneNode(false);
+            tail.removeAttribute('id');
+            tail.appendChild(tailRange.extractContents());
+            highlight.after(tail);
+            return tail;
         }
+        return highlight;
+    }
+
+    function highlightSelectionRange(range) {
+        const startElement = range.startContainer.nodeType === Node.TEXT_NODE
+            ? range.startContainer.parentElement : range.startContainer;
+        const pane = startElement.closest?.('#left, #right');
+        if (!pane || !pane.contains(range.endContainer)) return false;
+
+        // Snapshot every text interval before mutating the DOM. Ranges can start
+        // or end on elements as well as text nodes (notably in Safari).
+        const plainSegments = [];
+        const highlightedSegments = new Map();
+        let overlapsHighlight = false;
+        for (const node of getNonEmptyTextNodes(pane)) {
+            const textRange = document.createRange();
+            textRange.selectNodeContents(node);
+            if (range.compareBoundaryPoints(Range.START_TO_END, textRange) <= 0
+                || range.compareBoundaryPoints(Range.END_TO_START, textRange) >= 0) continue;
+            const start = node === range.startContainer ? range.startOffset : 0;
+            const end = node === range.endContainer ? range.endOffset : node.data.length;
+            if (end <= start) continue;
+            const highlight = node.parentElement.closest('.hl');
+            if (highlight) {
+                overlapsHighlight = true;
+                if (highlight.dataset.hlLevel === 'secondary') continue;
+                const prefix = document.createRange();
+                prefix.selectNodeContents(highlight);
+                prefix.setEnd(node, start);
+                const offset = prefix.toString().length;
+                const segment = highlightedSegments.get(highlight);
+                highlightedSegments.set(highlight, {
+                    start: segment ? segment.start : offset,
+                    end: offset + end - start
+                });
+            } else {
+                plainSegments.push({ node, start, end });
+            }
+        }
+
+        // Keep a new contiguous highlight as one wrapper whenever the DOM
+        // permits it. Partial inline/block selections use the text segments.
+        if (!overlapsHighlight && plainSegments.length) {
+            const span = document.createElement('span');
+            span.className = 'hl';
+            try {
+                range.cloneRange().surroundContents(span);
+                return true;
+            } catch (_) {
+                // surroundContents rejects partially selected elements.
+            }
+        }
+
+        for (const [highlight, { start, end }] of highlightedSegments) {
+            if (end < highlight.textContent.length) splitHighlightAtTextOffset(highlight, end);
+            const selected = start > 0 ? splitHighlightAtTextOffset(highlight, start) : highlight;
+            selected.dataset.hlLevel = 'secondary';
+        }
+        for (const { node, start, end } of plainSegments) {
+            const selectedRange = document.createRange();
+            selectedRange.setStart(node, start);
+            selectedRange.setEnd(node, end);
+            const span = document.createElement('span');
+            span.className = 'hl';
+            selectedRange.surroundContents(span);
+        }
+        return highlightedSegments.size > 0 || plainSegments.length > 0;
     }
 
     function updateSelectionToolbar() {
@@ -7303,21 +7354,13 @@
         if (!interaction.lastRange || interaction.lastRange.collapsed) {
             return;
         }
-        if (kind === 'highlight' && interaction.currentHighlightNode instanceof HTMLElement) {
-            const shouldPromote = isAtomicPrimaryHighlightSelection(
-                interaction.lastRange,
-                interaction.currentHighlightNode
-            );
-            if (shouldPromote) {
-                interaction.currentHighlightNode.dataset.hlLevel = 'secondary';
-            }
+        if (kind === 'highlight') {
+            const changed = highlightSelectionRange(interaction.lastRange);
             selection?.removeAllRanges();
             if (toolbar) toolbar.style.display = 'none';
             interaction.lastRange = null;
             interaction.currentHighlightNode = null;
-            if (shouldPromote) {
-                syncReadingAnnotation('highlight');
-            }
+            if (changed) syncReadingAnnotation('highlight');
             return;
         }
         if (interaction.currentHighlightNode) {
