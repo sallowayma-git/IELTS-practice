@@ -1171,25 +1171,46 @@ body.hero-body {
     white-space: nowrap;
 }
 
+.practice-custom-card__back {
+    container-type: inline-size;
+}
+
+.practice-custom-card__back .practice-trend-card__header {
+    flex: 0 0 auto;
+}
+
 .practice-custom-options {
     display: grid;
-    grid-template-columns: 1fr;
-    flex: 1 1 auto;
-    align-content: center;
-    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 1 0;
+    align-content: start;
+    gap: 8px;
     min-height: 0;
-    padding: 4px 0;
+    padding: 4px 2px;
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+}
+
+.practice-custom-options::-webkit-scrollbar {
+    display: none;
+}
+
+@container (width < 16rem) {
+    .practice-custom-options {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .practice-custom-option {
     position: relative;
     display: grid;
-    grid-template-columns: 38px minmax(0, 1fr) 18px;
+    grid-template-columns: 30px minmax(0, 1fr) 12px;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     width: 100%;
-    min-height: 54px;
-    padding: 8px 12px;
+    min-height: 48px;
+    padding: 6px 9px;
     border-radius: 14px;
     border: 1px solid rgba(255, 255, 255, 0.48);
     background: rgba(255, 255, 255, 0.18);
@@ -1225,13 +1246,18 @@ body.hero-body {
         inset 0 -1px 1px rgba(255, 255, 255, 0.18);
 }
 
+.practice-custom-option:focus-visible {
+    outline: 2px solid var(--shui-accent);
+    outline-offset: -2px;
+}
+
 .practice-custom-option__icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 12px;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
     background: rgba(255, 255, 255, 0.22);
     border: 1px solid rgba(255, 255, 255, 0.4);
     color: var(--shui-text-muted);
@@ -1254,14 +1280,12 @@ body.hero-body {
 
 .practice-custom-option__body strong {
     display: block;
-    overflow: hidden;
     color: var(--shui-text-strong);
     font-size: 0.94rem;
     font-weight: 850;
     line-height: 1.2;
     letter-spacing: 0;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .practice-custom-option__check {
@@ -1283,7 +1307,7 @@ body.hero-body {
 .practice-custom-option.active::after {
     content: '';
     position: absolute;
-    inset: 8px auto 8px 6px;
+    inset: 8px auto 8px 3px;
     width: 3px;
     border-radius: 999px;
     background: var(--shui-accent);
