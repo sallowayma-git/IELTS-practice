@@ -24,10 +24,11 @@ const envPath = path.join(stateDir, 'smoke.env');
 
 function compose(state, args, { capture = false, timeout = 180_000 } = {}) {
     assert.match(state.project, /^ielts-ci-[a-f0-9]{12}$/);
+    const composeName = state.image ? 'docker-compose.package' : 'docker-compose';
     return execFileSync('docker', [
         'compose', '--project-name', state.project, '--env-file', envPath,
-        '-f', path.join(repoRoot, 'backend/docker-compose.yml'),
-        '-f', path.join(repoRoot, 'backend/docker-compose.ci.yml'),
+        '-f', path.join(repoRoot, `backend/${composeName}.yml`),
+        '-f', path.join(repoRoot, `backend/${composeName}.ci.yml`),
         ...args
     ], {
         cwd: repoRoot,
@@ -120,11 +121,15 @@ async function waitForHealth(baseUrl) {
 
 async function smoke(state, pass) {
     compose(state, ['config', '--quiet']);
-    compose(state, ['--profile', 'onion', 'config', '--quiet']);
-    pass('Default and onion Compose profiles are valid');
-    compose(state, ['--profile', 'onion', 'build', 'app', 'tor'], { timeout: 660_000 });
-    pass('Application and optional Tor images build');
-    compose(state, ['up', '--detach', '--wait', '--wait-timeout', '120', 'app']);
+    if (state.image) {
+        pass('Standalone package Compose configuration is valid');
+    } else {
+        compose(state, ['--profile', 'onion', 'config', '--quiet']);
+        pass('Default and onion Compose profiles are valid');
+        compose(state, ['--profile', 'onion', 'build', 'app', 'tor'], { timeout: 660_000 });
+        pass('Application and optional Tor images build');
+    }
+    compose(state, ['up', '--detach', '--no-build', '--wait', '--wait-timeout', '120', 'app']);
     let baseUrl = applicationUrl(state);
     await waitForHealth(baseUrl);
     pass('Application starts with PostgreSQL and automatic migrations');
@@ -230,7 +235,9 @@ async function main() {
     await fs.mkdir(stateDir, { recursive: true, mode: 0o700 });
     const state = {
         project: `ielts-ci-${randomBytes(6).toString('hex')}`,
+        image: process.env.MD_SMOKE_IMAGE || null,
         environment: {
+            IELTS_IMAGE: process.env.MD_SMOKE_IMAGE || '',
             POSTGRES_PASSWORD: randomBytes(24).toString('hex'),
             SESSION_SECRET: randomBytes(32).toString('hex'),
             REGISTRATION_MODE: 'first-user', APP_BIND_ADDRESS: '127.0.0.1', APP_PORT: '3000',

@@ -6,13 +6,13 @@ IELTS Multi-Device 是面向个人 NAS、私人服务器和可信局域网的自
 
 当前产品分支为 **`product/multi-device`**。本文涵盖这套自托管部署的安装、账号、数据管理和维护；静态版及其已有的 Sync 功能请参阅对应版本文档。
 
-[部署](#多设备后端部署) · [账号与多设备使用](#账号与多设备使用) · [升级与备份](#升级与备份) · [常见问题](#常见问题) · [贡献指南](CONTRIBUTING.md)
+[镜像快速部署](#使用-github-package-快速部署) · [源码部署](#多设备后端部署) · [账号与多设备使用](#账号与多设备使用) · [升级与备份](#升级与备份) · [常见问题](#常见问题) · [贡献指南](CONTRIBUTING.md)
 
 ## 版本定位与能力范围
 
 | 版本 | 入口与用途 |
 | --- | --- |
-| **IELTS Multi-Device（本分支）** | 从 `product/multi-device` 源码部署 Node.js 应用与 PostgreSQL，自行管理账号、会话、服务端练习记录及备份。 |
+| **IELTS Multi-Device（本分支）** | 使用 GHCR 容器包或 `product/multi-device` 源码部署 Node.js 应用与 PostgreSQL，自行管理账号、会话、服务端练习记录及备份。 |
 | [IELTS Atlas / IELTS Practice](https://github.com/sallowayma-git/IELTS-practice/tree/main) | 静态网页版；其 Sync 功能、运行方式和发布包请查看该版本文档。 |
 | [IELTS-WRITING-FEAT](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-WRITING-FEAT) | 写作与 AI 协作客户端，按对应分支文档安装和使用。 |
 
@@ -36,6 +36,55 @@ IELTS Multi-Device 是面向个人 NAS、私人服务器和可信局域网的自
 请勿将包含题源、音频、PDF、解析、二次修改页面或打包产物的网站、镜像站、压缩包继续公开分发给更多人；请勿将本项目用于商业售卖、付费社群、引流推广、公开宣传或其他盈利行为。题源和部分素材涉及第三方版权，公开部署不代表取得这些内容的传播许可。
 
 请遵循：**自行部署，个人使用，控制传播范围，不以项目或其题源牟利。** 代码授权以 [LICENSE](LICENSE) 为准；题源、文章、音频、PDF、图片及其他第三方内容版权归原权利人所有。
+
+## 使用 GitHub Package 快速部署
+
+本分支使用公开容器包 `ghcr.io/sallowayma-git/ielts-practice-multi-device`，支持 Linux `amd64`（x86-64）与 `arm64`。镜像仅包含运行所需的后端、生产依赖、前端、已提交的题库与词表、迁移及许可证文件；不包含开发文档、测试、生成器、本地听力资料或部署凭据。PostgreSQL 由 Compose 单独管理，数据保存在持久卷中。服务器只需 Docker 与 Compose 2.24.4 或更新版本，无需克隆源码或安装 Node.js。完整边界见 [发布设计](developer/doc/MULTI_DEVICE_PACKAGE_DESIGN.md)。
+
+### 镜像访问权限
+
+正式发布的包设为 **Public**，可匿名拉取，不需要 GitHub 账号、访问令牌或仓库权限。版本与可见性见 [GitHub Packages 页面](https://github.com/sallowayma-git/IELTS-practice/pkgs/container/ielts-practice-multi-device)。部署后注册和登录的是应用自身的账号，与 GitHub 无关。完整说明见 [GitHub 容器仓库认证与权限](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)。
+
+### 首次启动
+
+以下命令用于 Linux、macOS 或 Git Bash，需有 `curl` 和 `openssl`。配置文件下载到独立目录，仅在 `.env` 不存在时生成数据库密码和会话密钥：
+
+```bash
+mkdir -p ~/ielts-multi-device
+cd ~/ielts-multi-device
+curl -fL https://raw.githubusercontent.com/sallowayma-git/IELTS-practice/refs/heads/product/multi-device/backend/docker-compose.package.yml -o compose.yaml
+test -e .env || (umask 077; printf 'POSTGRES_PASSWORD=%s\nSESSION_SECRET=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env)
+docker compose config --quiet
+docker compose pull
+docker compose up -d --wait
+```
+
+打开 [http://127.0.0.1:3000/](http://127.0.0.1:3000/)，在设置页注册首个账号。其他设备访问时，在 `.env` 添加 `APP_BIND_ADDRESS=服务器的局域网IP`，重新执行 `docker compose up -d --wait`，再通过该 IP 的 `3000` 端口访问。其他配置项沿用下文的[配置项与访问地址](#配置项与访问地址)。镜像部署不会将数据库端口发布到宿主机。
+
+### 固定版本、升级与备份
+
+`latest` 指向最近成功发布的版本。每次发布另有 `sha-<完整的40位提交SHA>` 标签；工作流摘要提供镜像摘要（digest），可在 `.env` 中将 `IELTS_IMAGE` 设置为完整标签或摘要以固定版本，例如：
+
+```dotenv
+IELTS_IMAGE=ghcr.io/sallowayma-git/ielts-practice-multi-device@sha256:<发布摘要>
+```
+
+在原部署目录升级，保留 `.env` 和 Compose 项目名，先备份，再拉取并启动：
+
+```bash
+docker compose exec -T postgres pg_dump -U postgres -d ielts_practice -Fc > "ielts-$(date +%Y%m%d-%H%M%S).dump"
+docker compose pull
+docker compose up -d --wait
+docker compose ps
+```
+
+固定了 `IELTS_IMAGE` 时，先把它改为目标版本。请另外妥善备份 `.env`；不要使用 `down -v` 升级，这会删除数据库卷。旧镜像能否直接回退取决于数据库迁移是否兼容。
+
+已有源码部署切换到镜像时，需要继续使用原 Compose 项目名、原 `.env` 和数据库卷。先用 `docker compose ls` 确认项目名，再在源码目录使用 `docker compose -p <原项目名> --env-file backend/.env -f backend/docker-compose.package.yml up -d --pull always --wait`。不要直接使用快速安装命令启动另一套数据库。需要可选 Tor 入口或本地自定义题源的部署，继续使用下文的源码构建方式。
+
+### 发布规则
+
+[Multi-device package 工作流](.github/workflows/release-multi-device.yml) 在 `product/multi-device` 的应用、资源或部署文件更新后运行：先检查 bundle、前后端测试、Python 测试和阅读数据完整性，再以待发布镜像启动独立 PostgreSQL，验证注册、双设备记录、迁移、重启持久化和浏览器同步，并检查镜像只包含规定的运行文件；通过后发布两个架构的镜像，最后使用空白 Docker 凭据配置验证匿名拉取。包使用独立名称，不占用其他产品的镜像标签。
 
 ## 多设备后端部署
 
@@ -241,6 +290,7 @@ python -m http.server 8000
 | [backend/src/](backend/src/) | 后端认证、会话、练习记录 API 与静态资源入口。 |
 | [backend/migrations/](backend/migrations/) | PostgreSQL 数据库迁移。 |
 | [backend/docker-compose.yml](backend/docker-compose.yml) | 应用、PostgreSQL 与可选 Tor 的部署配置。 |
+| [backend/docker-compose.package.yml](backend/docker-compose.package.yml) | 直接拉取 GHCR 镜像的独立部署配置。 |
 | [backend/scripts/ci-smoke.mjs](backend/scripts/ci-smoke.mjs) | 隔离部署与持久化冒烟检查。 |
 | [js/services/practiceCloud.js](js/services/practiceCloud.js) | 本分支的前端账号、记录合并与冲突处理。 |
 | [js/](js/) / [js/bundles/](js/bundles/) | 前端源码与运行时 bundle。 |
@@ -254,7 +304,7 @@ node scripts/build-bundles.mjs
 node scripts/build-bundles.mjs --check
 ```
 
-[developer/release.sh](developer/release.sh) 和 [developer/release.ps1](developer/release.ps1) 生成的是静态运行 ZIP，不包含后端服务与数据库。`INCLUDE_LOCAL_LISTENING=1` 只控制该静态打包流程。本产品的部署入口是源码中的 Docker Compose 或直接运行 `backend/`，不是静态 ZIP。
+[developer/release.sh](developer/release.sh) 和 [developer/release.ps1](developer/release.ps1) 生成的是静态运行 ZIP，不包含后端服务与数据库。`INCLUDE_LOCAL_LISTENING=1` 只控制该静态打包流程。本产品通过 GHCR 容器包、源码中的 Docker Compose 或直接运行 `backend/` 部署。
 
 ### 验证与贡献
 

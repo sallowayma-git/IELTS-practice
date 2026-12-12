@@ -107,6 +107,43 @@ step retries teardown after an interrupted smoke step. Cleanup retains its state
 when Docker teardown fails so it can be retried. Never upload the temporary state
 directory or its environment file as an artifact.
 
+## Validate a packaged image
+
+The `Multi-device package` workflow is stored at
+`.github/workflows/release-multi-device.yml`. It publishes a public GHCR package
+containing runtime files only and runs after application or deployment
+changes are pushed to `product/multi-device`. It checks committed assets and unit
+tests, loads an amd64 image, and runs the same PostgreSQL and browser acceptance
+checks against the standalone package Compose configuration before publishing
+amd64 and arm64 images to GHCR. This does not replace the pull-request CI workflow.
+
+To validate an already-built image from the same source checkout:
+
+```sh
+MD_SMOKE_IMAGE=ielts-multi-device:ci node backend/scripts/ci-smoke.mjs
+```
+
+For a registry image, pull it first and pass its full reference as `MD_SMOKE_IMAGE`.
+This mode never builds the application or Tor image. It uses
+`backend/docker-compose.package.yml` with `backend/docker-compose.package.ci.yml`,
+an isolated project and database volume, and an available loopback port. Cleanup
+records the deployment mode in the state file, so `--cleanup` also works without
+setting `MD_SMOKE_IMAGE` again. The published arm64 image is built in the workflow;
+the live PostgreSQL and browser acceptance runs on amd64.
+
+The workflow checks the image contents with `backend/scripts/check-image-runtime.mjs`,
+which is supplied over stdin and is not included in the image. The check excludes
+development directories, generation scripts, test fixtures, deployment configuration
+and credentials, while requiring runtime resources, licenses and a non-root user.
+
+The workflow publishes `latest` and `sha-<full commit SHA>` tags and records the
+multi-platform digest in its job summary. Package visibility is managed separately
+in GitHub Packages; the package administrator must set Public after its initial
+creation. The final step allows up to ten minutes for this first-time setting,
+then verifies both platforms can be pulled with an empty Docker configuration.
+Subsequent releases retain the package visibility. A successful workflow includes
+the anonymous pull checks; a registry push alone does not satisfy the release.
+
 ## Optional required check
 
 After the first successful PR run, a maintainer can require the GitHub Actions

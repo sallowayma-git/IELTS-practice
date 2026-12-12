@@ -1,0 +1,178 @@
+name: Multi-device package
+
+on:
+  push:
+    branches: [product/multi-device]
+    paths:
+      - '.github/workflows/release-multi-device.yml'
+      - 'backend/**'
+      - 'assets/**'
+      - 'css/**'
+      - 'js/**'
+      - 'templates/**'
+      - 'index.html'
+      - 'LICENSE'
+      - 'scripts/build-bundles.mjs'
+      - '.dockerignore'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multi-device-package
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'sallowayma-git/IELTS-practice'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+      MD_SMOKE_IMAGE: ielts-multi-device:ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            developer/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix developer
+          node developer/node_modules/playwright/cli.js install --with-deps chromium --only-shell
+      - name: Check application and committed assets
+        run: |
+          node scripts/build-bundles.mjs --check
+          npm test --prefix backend
+          npm test --prefix developer
+          python -m unittest discover -s developer/tests/py -p 'test_*.py'
+          python developer/tests/ci/check_reading_data_integrity.py
+      - name: Set image coordinates
+        id: image
+        shell: bash
+        run: |
+          echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ielts-practice-multi-device" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the image for deployment acceptance
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: ${{ env.MD_SMOKE_IMAGE }}
+          cache-from: type=gha,scope=multi-device
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=IELTS Multi-Device
+      - name: Verify the packaged application with PostgreSQL
+        timeout-minutes: 12
+        env:
+          MD_SMOKE_STATE_DIR: ${{ runner.temp }}/multi-device-package-smoke
+        run: node backend/scripts/ci-smoke.mjs
+      - name: Verify runtime-only image contents
+        run: |
+          docker run --rm -i --entrypoint node "$MD_SMOKE_IMAGE" --input-type=module < backend/scripts/check-image-runtime.mjs
+      - name: Clean up interrupted smoke deployment
+        if: always()
+        timeout-minutes: 2
+        env:
+          MD_SMOKE_STATE_DIR: ${{ runner.temp }}/multi-device-package-smoke
+        run: node backend/scripts/ci-smoke.mjs --cleanup
+      - name: Upload deployment diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: multi-device-package-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          path: developer/tests/e2e/reports/multi-device-deploy/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the multi-platform package
+        id: publish
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ steps.image.outputs.tag }}
+            ${{ steps.image.outputs.name }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=IELTS Multi-Device
+          cache-from: type=gha,scope=multi-device
+          cache-to: type=gha,mode=max,scope=multi-device
+          provenance: mode=min
+          sbom: true
+      - name: Verify the published manifest and record deployment coordinates
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+          IMAGE_TAG: ${{ steps.image.outputs.tag }}
+          IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          docker buildx imagetools inspect "${IMAGE_NAME}@${IMAGE_DIGEST}"
+          {
+            echo '## Published multi-device package'
+            echo
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Platforms: linux/amd64, linux/arm64"
+            echo "- Version: ${IMAGE_NAME}:${IMAGE_TAG}"
+            echo "- Digest: ${IMAGE_NAME}@${IMAGE_DIGEST}"
+            echo "- Rolling tag: ${IMAGE_NAME}:latest"
+            echo
+            echo 'Use backend/docker-compose.package.yml for deployment without a source checkout.'
+            echo 'The release is intended for public, anonymous pulls. The final step verifies that access.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify public pulls without registry credentials
+        timeout-minutes: 12
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+          IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
+        shell: bash
+        run: |
+          anonymous_config=$(mktemp -d)
+          trap 'rm -rf "$anonymous_config"' EXIT
+          # GHCR initially creates a private package. Allow the package owner to
+          # set Public on the first release; later releases retain that setting.
+          for attempt in $(seq 1 20); do
+            if docker --config "$anonymous_config" manifest inspect "${IMAGE_NAME}@${IMAGE_DIGEST}" > "$anonymous_config/manifest.json" 2> "$anonymous_config/manifest.err"; then
+              break
+            fi
+            if [ "$attempt" -eq 20 ]; then
+              cat "$anonymous_config/manifest.err" >&2
+              echo 'Anonymous access is unavailable. Set the package visibility to Public and rerun this workflow.' >&2
+              exit 1
+            fi
+            echo "Waiting for public package visibility (attempt ${attempt}/20)."
+            sleep 30
+          done
+          jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | index("amd64") != null and index("arm64") != null' "$anonymous_config/manifest.json"
+          docker --config "$anonymous_config" pull --platform linux/amd64 "${IMAGE_NAME}@${IMAGE_DIGEST}"
+          docker --config "$anonymous_config" pull --platform linux/arm64 "${IMAGE_NAME}@${IMAGE_DIGEST}"
+          echo 'Anonymous pulls passed for linux/amd64 and linux/arm64.' >> "$GITHUB_STEP_SUMMARY"

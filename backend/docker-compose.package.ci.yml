@@ -1,0 +1,5 @@
+# Compose 2.24.4+; use an available loopback port for the isolated package test.
+services:
+  app:
+    ports: !override
+      - "127.0.0.1::3000"
