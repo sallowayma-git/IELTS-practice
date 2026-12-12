@@ -154,7 +154,7 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  flex: 0 1 20.5rem;
+  flex: 0 1 17rem;
   min-inline-size: 0;
 }
 

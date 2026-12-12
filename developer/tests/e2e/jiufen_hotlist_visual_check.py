@@ -44,6 +44,19 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             try:
+                disconnected = browser.new_page()
+                disconnected.add_init_script(MOCK.replace("return true;", "return false;"))
+                for route in ("/?view=browse", "/listening"):
+                    disconnected.goto(f"{base}/#{route}", wait_until="networkidle")
+                    source = disconnected.locator('select[aria-label="题源"]')
+                    expect(source.locator('option[value="zjia-reading"]')).to_have_count(0)
+                    connect = disconnected.get_by_role("link", name="前往设置连接账号")
+                    for value in ("jiufen", "idictation", "idictation-exam"):
+                        source.select_option(value)
+                        expect(connect).to_be_visible()
+                    connect.click()
+                    expect(disconnected.locator("#settings-general")).to_be_visible()
+                disconnected.close()
                 for width in (1440, 360, 320):
                     page = browser.new_page(viewport={"width": width, "height": 900}, reduced_motion="reduce")
                     page.add_init_script(MOCK)

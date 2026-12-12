@@ -1,6 +1,6 @@
 [package]
 name = "ielts-evo-tauri"
-version = "0.1.0"
+version = "0.1.1"
 description = "IELTS EVO Tauri 2 shell"
 authors = ["IELTS EVO"]
 edition = "2021"

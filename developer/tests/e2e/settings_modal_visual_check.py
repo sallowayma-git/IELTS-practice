@@ -258,6 +258,12 @@ def main():
                 page.wait_for_selector(".settings-page #show-onboarding-btn")
                 about = read_about_geometry(page)
                 assert_about_inline(name, about)
+                coach = page.locator("#coach-name-input")
+                assert coach.evaluate("""input => {
+                    const a = input.getBoundingClientRect()
+                    const b = input.nextElementSibling.getBoundingClientRect()
+                    return a.width > 0 && a.right <= b.left && Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 2
+                }"""), f"{name}: coach name and save action must share one row"
 
                 page.locator("#show-onboarding-btn").click()
                 page.wait_for_selector("[data-tour-card][role=dialog]")

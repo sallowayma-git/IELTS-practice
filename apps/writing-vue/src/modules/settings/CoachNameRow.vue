@@ -5,7 +5,7 @@
       <span id="coach-name-help">{{ t('companion.settings-name-help') }}</span>
       <span v-if="error" role="alert">{{ error }}</span>
     </div>
-    <form class="setting-row__control" @submit.prevent="save">
+    <form class="setting-row__control coach-name" @submit.prevent="save">
       <input id="coach-name-input" v-model="draft" class="input" maxlength="16" aria-describedby="coach-name-help" :disabled="busy" />
       <button class="btn btn-secondary" type="submit" :disabled="!canSave">{{ saved ? t('companion.settings-saved') : t('companion.settings-save') }}</button>
     </form>
@@ -44,3 +44,9 @@ async function save() {
   }
 }
 </script>
+
+<style scoped>
+.coach-name { flex-wrap: nowrap; }
+.coach-name .input { width: 9rem; min-width: 0; }
+.coach-name button { flex: none; }
+</style>

@@ -141,12 +141,13 @@
         <div class="spinner"></div>
         <p>{{ loading ? t('reading.loading-questions') : t('reading.searching-the-local-reading-library') }}</p>
       </div>
+      <ProviderPrompt v-else-if="!filteredReadingAssets.length && providerPrompt" :state="providerPrompt" />
       <MascotState
         v-else-if="filteredReadingAssets.length === 0"
         :kind="keyword ? 'no-results' : 'empty'"
         class="exam-list-empty"
         :title="t('reading.no-matching-questions')"
-        desc="请调整筛选条件或搜索词后再试"
+        :desc="t('reading.adjust-filters')"
       >
         <div v-if="keyword" class="empty-state-action exam-list-empty-actions">
           <button class="btn btn-secondary exam-list-empty-action" type="button" @click="$emit('clear-search', $event)">{{ t('reading.clear-search') }}</button>
@@ -338,12 +339,14 @@ import { searchParts } from '../readingSearchFocus.js'
 import { formatLibraryPracticeDuration } from '@/modules/practice-library/practiceLibraryQueue.js'
 import { supportsReadingLibraryProgress } from '../readingLibraryQueue.js'
 import LibraryAccuracyDot from '@/components/library/LibraryAccuracyDot.vue'
+import ProviderPrompt from '@/components/library/ProviderPrompt.vue'
 import LibrarySearchCard from '@/components/library/LibrarySearchCard.vue'
 import LibraryFavoriteStar from '@/components/library/LibraryFavoriteStar.vue'
 
 const selectionCollapsed = ref(false)
 
 const props = defineProps({
+  providerPrompt: { type: String, default: '' },
   activeView: { type: String, required: true },
   browsePreferencePanelOpen: { type: Boolean, default: false },
   browseRememberPosition: { type: Boolean, default: true },

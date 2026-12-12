@@ -87,6 +87,7 @@
       <button class="btn btn-secondary" type="button" @click="loadAssets">{{ t('history.retry') }}</button>
     </MascotState>
 
+    <ProviderPrompt v-else-if="!filteredAssets.length && providerPrompt" :state="providerPrompt" />
     <MascotState
       v-else-if="!allAssets.length"
       kind="empty"
@@ -172,12 +173,13 @@ import { useIncrementalList } from '@/composables/useInfiniteScroll.js'
 import { listListeningAssets as listeningListAssets } from '@/api/listening-repository.js'
 import { getPracticeLibraryProgress, updatePracticeLibraryFlags } from '@/api/practice-library-progress.js'
 import { beginPracticeLibraryQueue } from '@/modules/practice-library/practiceLibraryQueue.js'
+import ProviderPrompt from '@/components/library/ProviderPrompt.vue'
 import LibraryFilters from '../../../../plug/jiufen/LibraryFilters.vue'
 import JiufenDrafts from '@/components/JiufenDrafts.vue'
 import ArticleFilters from '../../../../plug/idictation/ArticleFilters.vue'
-import {articleCards,openArticle} from '../../../../plug/idictation/articleLibrary.js'
+import {articleBusy,articleBooks,articleCards,openArticle} from '../../../../plug/idictation/articleLibrary.js'
 import { listeningExamCards, listeningBusy, listeningError, loadListeningCatalog, openListening } from '../../../../plug/idictation/listeningLibrary.js'
-import {remoteCards, openNativeUnit} from '../../../../plug/jiufen/library.js'
+import {connected as jiufenConnected, syncing as jiufenSyncing, remoteCards, openNativeUnit} from '../../../../plug/jiufen/library.js'
 import MascotState from '@/components/mascot/MascotState.vue'
 import {
   difficultyLabel,
@@ -205,6 +207,14 @@ const onlineListening = remoteCards('listening')
 const listeningParts = ['P1','P2','P3','P4']
 const sourceFilter = ref('all'), partFilter = ref('all')
 const allAssets = computed(() => [...assets.value, ...onlineListening.value, ...articleCards.value, ...listeningExamCards.value].sort((a,b)=>a.title.localeCompare(b.title)))
+const providerPrompt = computed(() => {
+  const source = sourceFilter.value
+  if (source === 'jiufen') return jiufenSyncing.value ? 'loading' : jiufenConnected.value ? '' : 'jiufen'
+  if (!source.startsWith('idictation')) return ''
+  if (source === 'idictation') return articleBusy.value ? 'loading' : articleBooks.value.length ? '' : 'idictation'
+  if (listeningBusy.value) return 'loading'
+  return listeningExamCards.value.some(item => item.provider === source) ? '' : 'idictation'
+})
 const categories = computed(() => uniqueValues(allAssets.value.map((asset) => asset.category)))
 const frequencies = computed(() => uniqueValues(
   allAssets.value.map((asset) => String(asset.frequency || '').trim().toLowerCase())

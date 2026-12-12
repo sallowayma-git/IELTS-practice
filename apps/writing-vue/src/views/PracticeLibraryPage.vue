@@ -96,7 +96,7 @@
       :browse-preference-panel-open="browsePreferencePanelOpen"
       v-model:browse-remember-position="browseRememberPosition"
       :browse-title="browseTitle"
-
+      :provider-prompt="providerPrompt"
 
       :question-kind-label="questionKindLabel"
       v-model:keyword="keyword"
@@ -171,7 +171,7 @@
     <ReadingMoreToolsPanel
       :active-view="activeView"
       :icons="icons"
-      @open-clock-tool="openClockTool"
+      @open-clock-tool="clockOpen = true"
       @open-reading-memorize="openReadingMemorize"
     />
 
@@ -183,29 +183,7 @@
       @close-suite-mode-selector="closeSuiteModeSelector" @select-suite-flow-mode="selectSuiteFlowMode"
     />
 
-    <div
-      id="fullscreen-clock-overlay"
-      :class="['clock-overlay', { 'is-hidden': !clockOpen }]"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t('reading.full-screen-clock')"
-    >
-      <div class="clock-overlay-inner" data-clock-role="overlay-inner">
-        <button
-          class="btn btn-icon clock-close-btn"
-          type="button"
-          :aria-label="t('reading.close-clock')"
-          @click="closeClockTool"
-        >
-          <svg class="fullscreen-icon icon-close" viewBox="0 0 24 24" focusable="false" aria-hidden="true">
-            <line x1="8" y1="8" x2="16" y2="16"></line>
-            <line x1="16" y1="8" x2="8" y2="16"></line>
-          </svg>
-        </button>
-        <time class="native-clock" :datetime="clockIso" aria-live="off">{{ clockText }}</time>
-      </div>
-    </div>
-
+    <FocusClock v-if="clockOpen" @close="clockOpen = false" />
     </div>
 
     <div v-if="pdfViewer.open" class="dialog-overlay pdf-viewer-overlay" @click.self="closePdfViewer">
@@ -226,17 +204,18 @@
 import { t, formatUiDate } from '../i18n/index.js'
 import LibraryFilters from '../../../../plug/jiufen/LibraryFilters.vue'
 import JiufenDrafts from '@/components/JiufenDrafts.vue'
-import { connected as jiufenConnected, remoteCards, openNativeUnit } from '../../../../plug/jiufen/library.js'
+import { connected as jiufenConnected, syncing as jiufenSyncing, remoteCards, openNativeUnit } from '../../../../plug/jiufen/library.js'
 import { onlineReadingSuite } from '@/api/online-reading-suite.js'
 import { combineJiufenReading, matchesReadingSource } from '../../../../plug/jiufen/readingCatalog.js'
 import ReaderFilters from '../../../../plug/idictation/ReaderFilters.vue'
-import { readerCards, openReader } from '../../../../plug/idictation/readerLibrary.js'
+import { readerBusy, readerCards, openReader } from '../../../../plug/idictation/readerLibrary.js'
 import { examCards, openReading, loadReadingCatalog, readingBusy, readingError } from '../../../../plug/idictation/readingLibrary.js'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
 import { moodLabel } from '@/components/mascot/moodFor.js'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ReadingBrowsePanel from '@/modules/practice-reading/components/ReadingBrowsePanel.vue'
+import FocusClock from '@/modules/practice-reading/components/FocusClock.vue'
 import ReadingMoreToolsPanel from '@/modules/practice-reading/components/ReadingMoreToolsPanel.vue'
 import DashboardOverview from '@/modules/dashboard/components/DashboardOverview.vue'
 import { formatTodayLabel } from '@/modules/dashboard/dashboardCore.js'
@@ -276,7 +255,7 @@ const icons = {
   suite: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path><path d="M8 13h8M8 17h6"></path></svg>',
   endless: '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8c2.2 0 4 1.8 4 4s-1.8 4-4 4c-1.9 0-3.1-1.1-4.4-2.7L11.4 12C10.1 10.4 8.9 9 7 9c-1.7 0-3 1.3-3 3s1.3 3 3 3c1.4 0 2.4-.8 3.6-2.2"></path><path d="M13.4 10.7C14.7 9.1 15.9 8 17 8"></path></svg>',
   editLarge: '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>',
-  clockLarge: '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>'
+
 }
 
 // Views are switched from the top nav through the `view` query.
@@ -286,7 +265,6 @@ const onlineReading = remoteCards('reading')
 const activeOnlineSuites = ref([])
 const sourceFilter = ref('all')
 const readingSources = [
-  { value: 'zjia-reading', get label() { return t('reading.zyz-reading') } },
   { value: 'idictation', get label() { return t('reading.idictation-intensive-reading') } },
   { value: 'idictation-exam', get label() { return t('listening.idictation-past-papers') } }
 ]
@@ -326,15 +304,6 @@ const searchQuery = computed(() => keyword.value.trim().replace(/\s+/g, ' '))
 const browsePreferencePanelOpen = ref(false)
 const browseRememberPosition = ref(readBrowseRememberPosition())
 const clockOpen = ref(false)
-const clockNow = ref(new Date())
-let clockTimer = 0
-const clockText = computed(() => clockNow.value.toLocaleTimeString([], {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hour12: false
-}))
-const clockIso = computed(() => clockNow.value.toISOString())
 const suiteModeSelectorOpen = ref(false)
 const selectedSuiteFlowMode = ref(resolveSuitePreference().flowMode)
 const selectedSuiteFrequencyScope = ref(resolveSuitePreference().frequencyScope)
@@ -409,6 +378,15 @@ const browseCards = computed(() => customSuiteDraft.value
   ? suiteCandidates.value.filter(isSuiteCandidate)
   : [...mergedBrowseAssets.value, ...readerCards.value, ...examCards.value]
       .filter(card => matchesReadingSource(card, sourceFilter.value)))
+const providerPrompt = computed(() => {
+  if (customSuiteDraft.value) return ''
+  switch (sourceFilter.value) {
+    case 'jiufen': return jiufenSyncing.value ? 'loading' : jiufenConnected.value ? '' : 'jiufen'
+    case 'idictation': return readerBusy.value ? 'loading' : readerCards.value.length ? '' : 'idictation'
+    case 'idictation-exam': return readingBusy.value ? 'loading' : examCards.value.length ? '' : 'idictation'
+    default: return ''
+  }
+})
 const canSearchOffline = computed(() => browseCards.value.some(card => !card.provider))
 
 watch([activeView, searchQuery, canSearchOffline], ([view, query, offline], _, onCleanup) => {
@@ -492,10 +470,6 @@ onMounted(async () => {
   loadAssets()
   updateSegmentedIndicators()
   scheduleBrowsePositionRestore()
-})
-
-onBeforeUnmount(() => {
-  if (clockTimer) window.clearInterval(clockTimer)
 })
 
 watch(() => route.query.view, () => {
@@ -839,23 +813,6 @@ async function endSavedEndless(sessionId) {
   } finally {
     endingEndless.value = false
   }
-}
-
-function openClockTool(event) {
-  event?.preventDefault?.()
-  event?.stopImmediatePropagation?.()
-  clockNow.value = new Date()
-  if (clockTimer) window.clearInterval(clockTimer)
-  clockTimer = window.setInterval(() => { clockNow.value = new Date() }, 1000)
-  clockOpen.value = true
-}
-
-function closeClockTool(event) {
-  event?.preventDefault?.()
-  event?.stopImmediatePropagation?.()
-  clockOpen.value = false
-  if (clockTimer) window.clearInterval(clockTimer)
-  clockTimer = 0
 }
 
 async function openReadingMemorize() {
@@ -1303,34 +1260,6 @@ function updateSegmentedIndicators() {
 .atlas-paper [data-practice-reading-home] .suite-flow-option.active { border-top-color: var(--anth-accent); }
 .atlas-paper [data-practice-reading-home] .suite-frequency-selector { display: grid; gap: 6px; margin-top: var(--anth-space-4); color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); }
 .atlas-paper [data-practice-reading-home] .suite-mode-selector-actions { display: flex; justify-content: flex-end; gap: var(--anth-space-2); margin: var(--anth-space-4) 0 var(--anth-space-5); }
-
-/* ── Clock overlay: fullscreen .dialog-overlay ───────────────────────── */
-.atlas-paper [data-practice-reading-home] .clock-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--anth-z-overlay);
-  display: grid;
-  place-items: center;
-  padding: var(--anth-space-5);
-  background: var(--anth-scrim);
-}
-
-.atlas-paper [data-practice-reading-home] .clock-overlay.is-hidden { display: none; }
-.atlas-paper [data-practice-reading-home] .clock-overlay-inner {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-width: min(680px, 90vw);
-  min-height: min(360px, 64vh);
-  padding: var(--anth-space-8);
-}
-.atlas-paper [data-practice-reading-home] .clock-close-btn { position: absolute; top: var(--anth-space-3); right: var(--anth-space-3); }
-.atlas-paper [data-practice-reading-home] .native-clock {
-  font-family: var(--anth-font-serif);
-  font-size: clamp(3rem, 12vw, 8rem);
-  font-variant-numeric: lining-nums tabular-nums;
-  line-height: 1;
-}
 
 /* ── PDF viewer: .dialog with header and a full-height frame ─────────── */
 .atlas-paper [data-practice-reading-home] .pdf-viewer-dialog { --dialog-width: min(960px, calc(100vw - 32px)); height: min(82vh, 760px); padding: 0; }

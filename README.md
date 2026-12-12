@@ -168,6 +168,7 @@ python developer/tests/e2e/suite_practice_flow.py
 
 ## 文档
 
+- [IELTS EVO 中文发布操作手册](developer/docs/evo-release-guide.zh-CN.md) · 题库热更新、应用升级、重装引导、发布验收与故障恢复
 - [Agent 自进化总任务书](developer/docs/IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.5.md)
 - [Tauri Phase 10 发布运行手册](developer/docs/phase10-release-runbook.md)
 - [架构 ADR](docs/architecture/)

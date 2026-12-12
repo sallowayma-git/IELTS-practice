@@ -1,6 +1,6 @@
-# IELTS Atlas 工程文档索引
+# IELTS EVO 工程文档索引
 
-更新时间：2026-11-29
+更新时间：2026-12-12
 
 [Agent 自进化工程计划 v1.5](IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.5.md) 描述当前 Tauri 主链和运行约束。实现状态以当前代码、测试和打包回执为准。ADR 和 Stage Gate 记录当时的决策与验收范围。
 
@@ -13,7 +13,7 @@
 | M7–M9 · 日记、周记与札记 | 日记为确定性摘要。周记已接通调度、统计、v3 叙事、记忆更新和札记展示。旧 Memory Center 路由转到札记。 | [日记 ADR](ADR-M7-Daily-Journal-Daily-Dream.md) · [周整合 ADR](ADR-M8-Weekly-Dream-Consolidation.md) · [周记接入回执](weekly-integration-690c87f5.md) |
 | M12 · 线程与学习计划 | 宿主保留线程和学习计划接口。完整工作台默认关闭，札记读取最近一份计划。 | [线程与计划 ADR](ADR-M12-Agent-Threads-Planner-Controlled-Actions.md) · [M12 Gate](M12_STAGE_GATE_REPORT.md) |
 | 数据保护与历史 | 删除门、破坏性操作前快照、默认不限历史、恢复预览和清空令牌已实现。当前迁移到 0042，备份格式 23。统一历史已接入阅读、写作和听力。 | [数据保护与验证](IELTS_Atlas_Agent_Self_Evolution_Engineering_Plan_v1.5.md#数据保护) |
-| 发布与更新 | Tauri 打包验证与 OTA 分级更新。 | [Phase 10 发布手册](phase10-release-runbook.md) · [OTA ADR](ADR-OTA-Tiered-Updates.md) |
+| 发布与更新 | Tauri 打包验证与 OTA 分级更新。 | [中文发布操作手册](evo-release-guide.zh-CN.md) · [Phase 10 发布手册](phase10-release-runbook.md) · [OTA ADR](ADR-OTA-Tiered-Updates.md) |
 
 ## 已退役
 

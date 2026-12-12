@@ -55,7 +55,7 @@ test('endless list and per-session cancellation use separate retry actions', asy
   const sectionStart = source.indexOf('<section v-if="activeEndless')
   const sectionEnd = source.indexOf('</section>', sectionStart) + '</section>'.length
   const states = source.slice(source.indexOf('const activeEndless ='), source.indexOf('\n', source.indexOf('const endingEndless =')))
-  const actions = source.slice(source.indexOf('async function loadActiveEndless()'), source.indexOf('function openClockTool('))
+  const actions = source.slice(source.indexOf('async function loadActiveEndless()'), source.indexOf('async function openReadingMemorize('))
   const createState = new Function(
     'ref', 'isTauriRuntime', 'listActiveEndless', 'cancelEndless', 'libraryFailureMessage', 't',
     states + '\n' + actions + '\nreturn { activeEndless, endlessLoadError, loadingActiveEndless, endlessCancelErrors, endingEndless, loadActiveEndless, endSavedEndless }'

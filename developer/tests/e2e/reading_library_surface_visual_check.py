@@ -181,12 +181,11 @@ def read_geometry(page):
               };
             })(),
             clock: (() => {
-              const node = document.querySelector('#fullscreen-clock-overlay:not(.is-hidden)');
-              const inner = node?.querySelector('.clock-overlay-inner');
+              const node = document.querySelector('#fullscreen-clock-overlay[open]');
               return node ? {
-                position: style(node)?.position || '',
-                innerRect: rect(inner),
-                innerOutline: parseFloat(style(inner)?.borderTopWidth || '0'),
+                position: style(node).position,
+                dialogRect: rect(node),
+                background: style(node).backgroundColor,
               } : null;
             })(),
             pdf: (() => {
@@ -252,12 +251,13 @@ def assert_overlay(name, geometry, key):
         raise AssertionError(f"{name}: {key} overlay did not open")
     if overlay["position"] != "fixed":
         raise AssertionError(f"{name}: {key} overlay is not viewport-bound")
-    rect = overlay["innerRect"] if key == "clock" else overlay["dialogRect"]
+    rect = overlay["dialogRect"]
     if not rect or rect["left"] < -1 or rect["right"] > geometry["viewport"][0] + 1:
         raise AssertionError(f"{name}: {key} surface escapes viewport width")
-    # A floating layer is set off by a ruled outline over the scrim, not a shadow.
-    outline = overlay["innerOutline"] if key == "clock" else overlay["dialogOutline"]
-    if outline < 1:
+    if key == "clock":
+        if [rect["width"], rect["height"]] != geometry["viewport"] or overlay["background"] != "rgb(0, 0, 0)":
+            raise AssertionError(f"{name}: clock must cover the viewport in black")
+    elif overlay["dialogOutline"] < 1:
         raise AssertionError(f"{name}: {key} surface lost its outlined layer")
 
 
@@ -281,8 +281,24 @@ def main():
                 clock_geometry = read_geometry(page)
                 assert_overlay(f"{name}: clock", clock_geometry, "clock")
                 capture_state(page, f'reading-clock-{name}')
-                page.locator("#fullscreen-clock-overlay .clock-close-btn").click()
-                page.wait_for_function("() => document.querySelector('#fullscreen-clock-overlay')?.classList.contains('is-hidden')")
+                clock = page.locator("#fullscreen-clock-overlay")
+                buttons = clock.locator(".faces button")
+                assert buttons.count() == 4
+                for index, face in enumerate(("analog", "flip", "digital", "dim")):
+                    buttons.nth(index).click()
+                    clock.locator(f'time[data-face="{face}"]').wait_for()
+                    assert clock.evaluate("el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight")
+                if name == "desktop":
+                    page.wait_for_function("getComputedStyle(document.querySelector('.focus-clock .faces')).opacity === '0'", timeout=4000)
+                    page.mouse.move(60, 60)
+                    page.wait_for_function("getComputedStyle(document.querySelector('.focus-clock .faces')).opacity === '1'", timeout=1000)
+                    page.keyboard.press("ArrowRight")
+                    clock.locator('time[data-face="analog"]').wait_for()
+                page.keyboard.press("Escape")
+                clock.wait_for(state="detached", timeout=2000)
+                page.locator("#more-view [data-action='open-clock']").click()
+                clock.locator(".clock-close-btn").click()
+                clock.wait_for(state="detached", timeout=2000)
 
                 page.goto(f"{BASE_URL}/#/?view=settings", wait_until="networkidle")
                 page.wait_for_selector(".settings-page")

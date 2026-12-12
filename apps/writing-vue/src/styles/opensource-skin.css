@@ -155,13 +155,13 @@
 /* ── Overlays ───────────────────────────────────────────────────────── */
 /* Fixed overlays escape the main/nav stacking boundary and lock the scroll
    owner (both themes). Hidden Library overlays do not participate. */
-html:has(.atlas-source-ui :is(.dialog-overlay, .settings-detail-modal, .suite-mode-selector-modal.show, .pdf-viewer-overlay, .clock-overlay:not(.is-hidden))),
-body:has(.atlas-source-ui :is(.dialog-overlay, .settings-detail-modal, .suite-mode-selector-modal.show, .pdf-viewer-overlay, .clock-overlay:not(.is-hidden))),
-.atlas-source-ui:has(:is(.dialog-overlay, .settings-detail-modal, .suite-mode-selector-modal.show, .pdf-viewer-overlay, .clock-overlay:not(.is-hidden))) {
+html:has(.atlas-source-ui :is(.dialog-overlay, .settings-detail-modal, .suite-mode-selector-modal.show, .pdf-viewer-overlay)),
+body:has(.atlas-source-ui :is(.dialog-overlay, .settings-detail-modal, .suite-mode-selector-modal.show, .pdf-viewer-overlay)),
+.atlas-source-ui:has(:is(.dialog-overlay, .settings-detail-modal, .suite-mode-selector-modal.show, .pdf-viewer-overlay)) {
   overflow: hidden;
 }
 
-.atlas-source-ui .app-main:has(:is(.dialog-overlay, .settings-detail-modal, .suite-mode-selector-modal.show, .pdf-viewer-overlay, .clock-overlay:not(.is-hidden))) {
+.atlas-source-ui .app-main:has(:is(.dialog-overlay, .settings-detail-modal, .suite-mode-selector-modal.show, .pdf-viewer-overlay)) {
   z-index: var(--anth-z-overlay);
 }
 
@@ -182,18 +182,8 @@ body:has(.atlas-source-ui :is(.dialog-overlay, .settings-detail-modal, .suite-mo
 .atlas-paper .highlight-coherence { background: rgba(61, 107, 79, 0.14); }
 
 /* ── Tool overlays and toast ───────────────────────────────────────── */
-.atlas-paper .clock-overlay-inner {
-  border: 1px solid var(--anth-ink);
-  border-radius: var(--anth-radius-sm);
-  background: var(--anth-canvas);
-  box-shadow: none;
-}
-
-.atlas-paper .native-clock {
-  font-family: var(--anth-font-serif);
-  font-variant-numeric: lining-nums tabular-nums;
-  color: var(--anth-ink-strong);
-}
+html:has(.focus-clock[open]),
+body:has(.focus-clock[open]) { overflow: hidden; }
 
 .atlas-paper .practice-local-message {
   border-radius: var(--anth-radius-sm);
