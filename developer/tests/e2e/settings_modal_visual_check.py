@@ -227,6 +227,9 @@ def open_prompt_manager(page, name):
 def open_time_machine(page, name):
     page.locator('[data-settings-open="time-machine"]').click()
     page.wait_for_selector(".time-machine-dialog .settings-list__row")
+    row = page.locator(".time-machine-dialog .settings-list__row")
+    if row.get_by_text("手动导出", exact=True).count() != 1:
+        raise AssertionError(f"{name}: a manual IELTS EVO export has the wrong restore-point label")
     geometry = page.evaluate(
         """
         () => ({

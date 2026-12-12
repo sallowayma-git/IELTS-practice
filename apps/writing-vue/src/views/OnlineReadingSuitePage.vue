@@ -93,10 +93,11 @@ let startClock = null
 let restartKey
 
 const isLocked = slot => ['submitting', 'completed'].includes(slot.status)
+const editedAnswers = part => drafts.get(part)?.answers ?? savedDrafts.get(part)?.answers
 function answersFor(slot) {
   if (isLocked(slot)) return slot.answers || {}
-  const current = drafts.get(slot.part) || savedDrafts.get(slot.part)
-  if (current) return current.answers
+  const current = editedAnswers(slot.part)
+  if (current) return current
   const saved = Object.entries(slot.answers || {})
   if (!saved.length) return {}
   const fillIns = getFillInQuestionIds(slot.payload)
@@ -146,7 +147,7 @@ function captureClock(slot) {
   return base + extra
 }
 
-function rememberDraft(slot, answers) {
+function rememberDraft(slot, answers = drafts.get(slot.part)?.answers ?? null) {
   drafts.set(slot.part, { answers, durationMs: captureClock(slot) })
 }
 
@@ -166,7 +167,10 @@ function flush() {
       while (drafts.size) {
         for (const [part, draft] of drafts) {
           await api.save(props.suiteId, part, draft.answers, draft.durationMs)
-          savedDrafts.set(part, draft)
+          savedDrafts.set(part, {
+            ...draft,
+            answers: draft.answers ?? savedDrafts.get(part)?.answers ?? null
+          })
           if (drafts.get(part) === draft) drafts.delete(part)
         }
       }
@@ -182,7 +186,7 @@ function flush() {
 
 function captureSelected() {
   if (selected.value?.payload && !isLocked(selected.value) && startClock !== null) {
-    rememberDraft(selected.value, answersFor(selected.value))
+    rememberDraft(selected.value)
   }
 }
 
@@ -214,10 +218,11 @@ async function submit(part) {
     captureSelected()
     if (!part) {
       for (const slot of suite.value.slots) {
-        if (isLocked(slot) || drafts.has(slot.part) || savedDrafts.has(slot.part)) continue
+        if (isLocked(slot) || editedAnswers(slot.part)) continue
         const answers = answersFor(slot)
         if (Object.keys(answers).length === Object.keys(slot.answers || {}).length) continue
-        drafts.set(slot.part, { answers, durationMs: slot.durationMs ?? 0 })
+        const checkpoint = drafts.get(slot.part) || savedDrafts.get(slot.part)
+        drafts.set(slot.part, { answers, durationMs: checkpoint?.durationMs ?? slot.durationMs ?? 0 })
       }
     }
     if (!await flush()) return
@@ -246,6 +251,7 @@ async function restart() {
   } catch (failure) {
     error.value = failure.message
   } finally {
+    restarting = false
     busy.value = false
   }
 }

@@ -139,7 +139,7 @@ pub fn seed_builtin_reading_pack_for_ota(
     }
 
     let tx = conn.unchecked_transaction()?;
-    let protected = protected_reading_assets(&tx)?;
+    let mut protected = None;
     let mut retained = 0;
     let mut blockers = Vec::new();
     for entry in &manifest.entries {
@@ -200,8 +200,13 @@ pub fn seed_builtin_reading_pack_for_ota(
                 "answerable": reading_answerable(false, &payload),
             })),
         };
+        // Skip the session scan entirely when the bundled pack is unchanged.
+        if protected.is_none() {
+            protected = Some(protected_reading_assets(&tx)?);
+        }
         if let Some(previous) = protected
-            .get(&asset.id)
+            .as_ref()
+            .and_then(|assets| assets.get(&asset.id))
             .filter(|previous| previous.fingerprint != asset.fingerprint)
         {
             match import {
@@ -249,7 +254,7 @@ fn reading_row_is_current(
     pack_id: &str,
     payload_path: &Path,
 ) -> DbResult<bool> {
-    let current = conn.query_row(
+    let mut statement = conn.prepare_cached(
         "SELECT EXISTS (
              SELECT 1 FROM practice_assets
              WHERE id = ?1 AND activity = 'reading' AND content_ref = ?2
@@ -258,6 +263,8 @@ fn reading_row_is_current(
                AND json_extract(metadata_json, '$.sha256') = ?8
                AND json_extract(metadata_json, '$.derivation') = ?9
          )",
+    )?;
+    let current = statement.query_row(
         params![
             entry.exam_id,
             payload_path.display().to_string(),

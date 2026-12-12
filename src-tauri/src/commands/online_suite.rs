@@ -258,7 +258,7 @@ pub(crate) async fn online_suite_save(
     app: AppHandle,
     suite_id: String,
     part: String,
-    answers: Value,
+    answers: Option<Value>,
     duration_ms: Option<u64>,
 ) -> Result<(), String> {
     let part = part_number(&part)?;
@@ -270,7 +270,7 @@ pub(crate) async fn online_suite_save(
             &owner,
             &suite_id,
             part,
-            &answers,
+            answers.as_ref(),
             duration_ms.unwrap_or_default(),
         )
     }))

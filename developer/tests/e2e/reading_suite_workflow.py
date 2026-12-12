@@ -288,8 +288,17 @@ def edit_before_forced_exit(driver, invoke, wait, receipts):
             answer.questionId === 'q5' && answer.answer === arguments[2]));
     """, args=[receipt['assetId'], receipt['suiteId'], latest], label='active suite autosave acknowledged by Rust')
     session = invoke(driver, 'suite_get', {'suiteId': receipt['suiteId']})
-    receipt['elapsedMs'] = session['workflow']['elapsedMs']
+    receipt['elapsedBeforeForcedExitMs'] = session['workflow']['elapsedMs']
     receipt['autosavedFillIn'] = latest
+
+
+def read_forced_exit_checkpoint(conn, require, receipts):
+    receipt = next(item for item in receipts if item['mode'] == 'restart')
+    row = conn.execute('SELECT workflow_json FROM reading_suites WHERE id=?', [receipt['suiteId']]).fetchone()
+    require(row is not None, 'forced exit lost the durable suite')
+    elapsed = json.loads(row[0])['elapsedMs']
+    require(elapsed >= receipt['elapsedBeforeForcedExitMs'], 'suite clock went backwards during forced exit')
+    receipt['elapsedMs'] = elapsed
 
 
 def check_suite_restart(driver, invoke, wait, require, receipts):
@@ -299,7 +308,8 @@ def check_suite_restart(driver, invoke, wait, require, receipts):
     if 'autosavedFillIn' in receipt:
         draft = invoke(driver, 'reading_get_open_draft', {'assetId': receipt['assetId'], 'suiteId': receipt['suiteId']})
         answers = {row['questionId']: row['answer'] for row in draft['attempt']['answers']}
-        require(answers.get('q5') == receipt['autosavedFillIn'], 'forced exit lost an acknowledged fill-in')
+        require(answers.get('q5') == receipt['autosavedFillIn'] and answers.get('q1') == 'A',
+                'forced exit lost an acknowledged fill-in or choice')
     driver.script("location.hash=arguments[0];return true",[f"#/reading/{receipt['assetId']}?suiteSessionId={receipt['suiteId']}"])
     wait(driver,"return !!document.querySelector('.suite-pause-cover')",label='restart remains paused')
     wait(driver, """

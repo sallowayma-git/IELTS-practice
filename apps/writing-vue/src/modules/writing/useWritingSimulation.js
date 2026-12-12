@@ -8,6 +8,8 @@ import {
 import { WRITING_SIMULATION_TASKS as tasks } from './writingSimulationRoutes.js'
 
 const REVISION_CONFLICT = 'writing.simulation_revision_conflict'
+const DRAFT_SAVE_DELAY_MS = 300
+const FINAL_SAVE_WINDOW_MS = 1000
 
 export function useWritingSimulation(readId) {
   const session = shallowRef(null)
@@ -111,7 +113,9 @@ export function useWritingSimulation(readId) {
 
   function scheduleSave() {
     if (saveTimer == null && canEdit.value && tasks.some(canSave)) {
-      saveTimer = setTimeout(() => { void flushDrafts() }, 300)
+      const timeLeft = sampledRemaining - (performance.now() - sampledAt)
+      const delay = timeLeft > FINAL_SAVE_WINDOW_MS ? DRAFT_SAVE_DELAY_MS : 0
+      saveTimer = setTimeout(() => { void flushDrafts() }, delay)
     }
   }
 
@@ -206,7 +210,8 @@ export function useWritingSimulation(readId) {
   }
 
   async function canLeave() {
-    if (submitting.value) await tail
+    // An in-flight save can change the baseline even if the editor currently matches it.
+    await tail
     if (!session.value || session.value.submittedAt || !hasChanges.value) return true
     if (remainingMs.value === 0) {
       if (refreshing.value) await tail

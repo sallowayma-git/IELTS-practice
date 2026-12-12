@@ -1669,27 +1669,46 @@ def native_app_pids(app: Path) -> list[int]:
     return [int(pid) for pid in result.stdout.splitlines()]
 
 
-def close_native_app(driver: Driver, app: Path, *, force: bool = False):
+def request_native_exit(app: Path, *, force: bool = False) -> int:
     pids = native_app_pids(app)
-    require(bool(pids), "staged native application process could not be identified")
+    require(len(pids) == 1, f"expected one staged process for native exit: {pids}")
+    path = str(app.resolve(strict=True)).replace("'", "''")
+    timeout_ms = 20000 if force else 8000
+    action = "$process.Kill()" if force else (
+        "if (-not $process.CloseMainWindow()) { throw 'native window close was not accepted' }"
+    )
+    command = (
+        "$ErrorActionPreference = 'Stop'; "
+        f"$process = [System.Diagnostics.Process]::GetProcessById({pids[0]}); "
+        "$null = $process.Handle; "
+        f"if ($process.MainModule.FileName -ne '{path}') {{ throw 'staged executable path changed' }}; "
+        "$watch = [System.Diagnostics.Stopwatch]::StartNew(); "
+        f"{action}; "
+        f"$remaining = [Math]::Max(0, {timeout_ms} - $watch.ElapsedMilliseconds); "
+        f"if (-not $process.WaitForExit([int]$remaining) -or $watch.ElapsedMilliseconds -gt {timeout_ms}) "
+        f"{{ throw 'staged native application did not exit within {timeout_ms}ms' }}; "
+        "[Console]::WriteLine($watch.ElapsedMilliseconds)"
+    )
+    result = subprocess.run(
+        ["powershell", "-NoProfile", "-Command", command],
+        capture_output=True, text=True, timeout=timeout_ms / 1000 + 5,
+    )
+    require(result.returncode == 0, f"could not confirm native exit: {result.stderr.strip()}")
+    return int(result.stdout.strip())
+
+
+def close_native_app(driver: Driver, app: Path, *, force: bool = False):
     if force:
-        require(len(pids) == 1, f"expected one staged process for abrupt exit: {pids}")
-        path = str(app.resolve()).replace("'", "''")
-        command = (
-            f"$process = [System.Diagnostics.Process]::GetProcessById({pids[0]}); "
-            f"if ($process.MainModule.FileName -ne '{path}') {{ exit 1 }}; "
-            "$process.Kill()"
-        )
-        subprocess.run(["powershell", "-NoProfile", "-Command", command], check=True, timeout=5)
-    else:
+        request_native_exit(app, force=True)
         driver.close()
         driver.sid = None
+        return
+    require(bool(native_app_pids(app)), "staged native application process could not be identified")
+    driver.close()
+    driver.sid = None
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
         if not native_app_pids(app):
-            if force:
-                driver.close()
-                driver.sid = None
             return
         time.sleep(0.25)
     raise RuntimeError("staged native application did not exit before fixture/restart")
@@ -1716,15 +1735,7 @@ def check_writing_draft_native_close(driver: Driver, app: Path, app_data: Path) 
         require(conn.execute("SELECT 1 FROM writing_drafts WHERE content_text=?", (WRITING_CLOSE_DRAFT,)).fetchone() is None,
                 "draft was already autosaved before the native close")
 
-    pids = native_app_pids(app)
-    require(len(pids) == 1, f"expected one staged native process before close: {pids}")
-    command = f"if (-not [System.Diagnostics.Process]::GetProcessById({pids[0]}).CloseMainWindow()) {{ exit 1 }}"
-    started = time.monotonic()
-    subprocess.run(["powershell", "-NoProfile", "-Command", command], check=True, timeout=5)
-    while native_app_pids(app):
-        require(time.monotonic() - started < 8, "native close did not finish within eight seconds")
-        time.sleep(0.1)
-    elapsed_ms = round((time.monotonic() - started) * 1000)
+    elapsed_ms = request_native_exit(app)
     driver.close()
     driver.sid = None
     with closing(database_connection(app_data)) as conn:
@@ -3371,9 +3382,11 @@ def main() -> int:
                 f"invalid history widget layout accepted: {invalid_widgets}")
         saved_widgets = driver.script(widget_command, [widget_layout])
         require(saved_widgets.get("ok"), f"could not save history widgets: {saved_widgets}")
-        from reading_suite_workflow import check_suite_restart, edit_before_forced_exit
+        from reading_suite_workflow import check_suite_restart, edit_before_forced_exit, read_forced_exit_checkpoint
         edit_before_forced_exit(driver, invoke_data, wait_for_value, metadata["readingSuiteWorkflow"])
         close_native_app(driver, runtime_app, force=True)
+        with closing(database_connection(Path(isolated_app_data.name))) as conn:
+            read_forced_exit_checkpoint(conn, require, metadata["readingSuiteWorkflow"])
         local_day = date.today()
         yesterday, today = (local_day - timedelta(days=1)).isoformat(), local_day.isoformat()
         provider_counts = (model_calls(fake_agent_provider), model_calls(fake_coach_provider))

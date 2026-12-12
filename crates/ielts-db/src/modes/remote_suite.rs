@@ -520,12 +520,15 @@ pub fn record_load_error(
     Ok(())
 }
 
-fn draft_data(answers: &Value, duration_ms: u64) -> DbResult<(String, i64)> {
+fn encode_draft_answers(answers: &Value) -> DbResult<String> {
     if !answers.is_object() {
         return Err(invalid("作答格式无效"));
     }
-    let duration = i64::try_from(duration_ms).map_err(|_| invalid("练习时长无效"))?;
-    Ok((json(answers)?, duration))
+    json(answers)
+}
+
+fn draft_duration(duration_ms: u64) -> DbResult<i64> {
+    i64::try_from(duration_ms).map_err(|_| invalid("练习时长无效"))
 }
 
 pub fn save_draft(
@@ -533,13 +536,14 @@ pub fn save_draft(
     owner: &str,
     id: &str,
     part: u8,
-    answers: &Value,
+    answers: Option<&Value>,
     duration_ms: u64,
 ) -> DbResult<()> {
-    let (answers, duration) = draft_data(answers, duration_ms)?;
+    let answers = answers.map(encode_draft_answers).transpose()?;
+    let duration = draft_duration(duration_ms)?;
     owned_header(conn, owner, id)?;
     conn.execute(
-        "UPDATE remote_reading_suite_parts SET answers_json = ?3, duration_ms = ?4
+        "UPDATE remote_reading_suite_parts SET answers_json = COALESCE(?3, answers_json), duration_ms = ?4
          WHERE suite_id = ?1 AND part = ?2 AND snapshot_id IS NOT NULL
            AND submitting = 0 AND review_json IS NULL AND duration_ms <= ?4",
         params![id, part, answers, duration],
@@ -555,7 +559,8 @@ pub fn begin_submit(
     answers: &Value,
     duration_ms: u64,
 ) -> DbResult<RemoteSuitePart> {
-    let (answers, duration) = draft_data(answers, duration_ms)?;
+    let answers = encode_draft_answers(answers)?;
+    let duration = draft_duration(duration_ms)?;
     let tx = write_transaction(conn)?;
     owned_header(&tx, owner, id)?;
     let current = part_for_submit(&tx, id, part)?;

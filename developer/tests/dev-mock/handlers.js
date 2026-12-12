@@ -649,7 +649,8 @@ function mockOnlineSuites(state) {
   function save(suiteId, part, answers, durationMs) {
     const slot = open(suiteId).slots.find(item => item.part === part)
     if (slot?.status !== 'ready') throw fail('online_suite.not_editable', '这篇题目前不可编辑。')
-    slot.answers = clone(answers)
+    if (durationMs < slot.durationMs) return
+    if (answers != null) slot.answers = clone(answers)
     slot.durationMs = durationMs
   }
 
