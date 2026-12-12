@@ -169,7 +169,7 @@ fn claim_closed_daily_job_in<Tz: chrono::TimeZone>(
          AND scheduled_at <= ?1 AND job_kind = 'daily_journal'
          AND dedupe_key = job_kind || ':local:' || substr(dedupe_key,-10)
          AND date(substr(dedupe_key,-10)) < ?2
-         ORDER BY priority DESC, scheduled_at ASC, id LIMIT 1", params![now, today], |r| r.get(0),
+         ORDER BY priority DESC, scheduled_at ASC, dedupe_key DESC, id LIMIT 1", params![now, today], |r| r.get(0),
     ).optional()?;
     let job = match id {
         Some(id) if claim_job_by_id(&tx, &id, now, worker_id)? => load_job(&tx, &id)?,
@@ -408,10 +408,13 @@ fn canonical_activity_windows_in<Tz: chrono::TimeZone + Send + 'static>(
 
 fn enqueue_missing_daily_jobs(conn: &Connection, now: &str) -> DbResult<u64> {
     let mut enqueued = 0;
+    // Opening the notebook can publish facts before the worker sees a day.
+    // Only request missing commentary when a model is configured.
+    let enrich = crate::list_ai_configs(conn)?.iter().any(|config| config.is_enabled);
     for window in canonical_activity_windows(conn, now)? {
         let (user_id, day) = (&window.user_id, &window.day);
         let dedupe = format!("daily_journal:{user_id}:{day}");
-        if journal_exists(conn, user_id, day)?
+        if journal_exists(conn, user_id, day, enrich)?
             || catch_up_job_exists(conn, "daily_journal", user_id, &dedupe)?
         {
             continue;
@@ -430,16 +433,17 @@ fn enqueue_missing_daily_jobs(conn: &Connection, now: &str) -> DbResult<u64> {
     Ok(enqueued)
 }
 
-fn journal_exists(conn: &Connection, user_id: &str, day: &str) -> DbResult<bool> {
-    let hash: Option<String> = conn.query_row(
-        "SELECT source_hash FROM daily_journals WHERE user_id=?1 AND journal_date=?2 ORDER BY version DESC LIMIT 1",
+fn journal_exists(conn: &Connection, user_id: &str, day: &str, enrich: bool) -> DbResult<bool> {
+    let latest: Option<(String, bool)> = conn.query_row(
+        "SELECT source_hash, rendered_markdown IS NOT NULL FROM daily_journals
+         WHERE user_id=?1 AND journal_date=?2 ORDER BY version DESC LIMIT 1",
         params![user_id, day],
-        |row| row.get(0),
+        |row| Ok((row.get(0)?, row.get(1)?)),
     ).optional()?;
-    match hash {
-        Some(hash) => Ok(hash == crate::build_daily_facts(conn, user_id, day)?.source_hash),
-        None => Ok(false),
-    }
+    let Some((hash, rendered)) = latest else { return Ok(false) };
+    let facts = crate::build_daily_facts(conn, user_id, day)?;
+    let needs_note = enrich && !rendered && facts.daily_review.is_some_and(|r| !r.findings.is_empty());
+    Ok(hash == facts.source_hash && !needs_note)
 }
 
 // Startup is not an explicit user retry. A terminal failure must not acquire a

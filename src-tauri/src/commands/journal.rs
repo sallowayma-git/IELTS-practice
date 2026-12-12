@@ -1,8 +1,8 @@
 //! M7 Daily Journal + M8 Weekly Dream/Consolidation Tauri commands.
 //!
 //! The daily journal is a deterministic summary of facts: Rust builds and
-//! versions it, no model and no dream are involved. The only dream is the weekly
-//! weekly pass, which runs in the Python sidecar; Rust is the durable authority
+//! versions it before optional model commentary. The only dream is the weekly
+//! pass, which runs in the Python sidecar; Rust is the durable authority
 //! that persists its run, stores its digest prose, and gates its memory mutations.
 
 use ielts_application::{
@@ -35,38 +35,40 @@ pub fn journal_get_daily(
     respond(service.ensure_journal(&query))
 }
 
-/// "整理今天": refresh the deterministic daily summary of a day on demand. The
-/// same job the automatic worker runs: an honest `daily_journal` ledger row that
-/// this command enqueues, claims, and closes only after the journal version is
-/// bound. No model, no sidecar, no memory proposals (all consolidation is the
-/// weekly pass). The command keeps its historical IPC name.
+/// "整理今天" shares the worker's optional reflection, never memory consolidation.
 #[tauri::command]
-pub fn dream_run_daily(
+pub async fn dream_run_daily(
     db: State<'_, AppDb>,
+    vault: State<'_, crate::app::state::AppVault>,
     query: DailyDreamRunInput,
-) -> CommandResponse<DailyJournal> {
+) -> Result<CommandResponse<DailyJournal>, ErrorEnvelope> {
     if !crate::app::daily_worker::valid_local_window(&query.user_id, &query.day) {
-        return CommandResponse::failure(ErrorEnvelope::new(
+        return Ok(CommandResponse::failure(ErrorEnvelope::new(
             "journal.invalid_request",
             "a valid YYYY-MM-DD day and local user are required",
             false,
-        ));
+        )));
     }
     const WORKER_ID: &str = "manual-dream";
     let now = now_iso();
     let _ = db.with_conn(|conn| background_jobs::lease_recover(conn, &now, 300));
     let dedupe = format!("daily_journal:{}:{}", query.user_id, query.day);
     let claimed = db.with_conn(|conn| {
+        let running: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM background_jobs WHERE dedupe_key=?1 AND status='running')",
+            [&dedupe], |row| row.get(0),
+        )?;
+        if running { return Ok(None); }
         let id = background_jobs::enqueue_job(conn, "daily_journal", &query.user_id, &now, 5, Some(&dedupe), None)?;
         let owned = background_jobs::claim_job_by_id(conn, &id, &now, WORKER_ID)?;
         Ok(owned.then(|| background_jobs::load_job(conn, &id)).transpose()?.flatten())
     });
     let job = match claimed {
         Ok(Some(job)) => job,
-        Ok(None) => return job_failure("enqueued journal job is not claimable".into()),
-        Err(error) => return job_failure(error.to_string()),
+        Ok(None) => return Ok(job_failure("enqueued journal job is not claimable".into())),
+        Err(error) => return Ok(job_failure(error.to_string())),
     };
-    match crate::app::daily_worker::run_daily_journal(db.inner(), &job, WORKER_ID) {
+    Ok(match crate::app::daily_worker::run_daily_journal(db.inner(), &job, WORKER_ID, &vault).await {
         Ok(journal_id) => load_journal(&db, &query.day, &journal_id),
         Err(error) => {
             let message = error.to_string();
@@ -75,7 +77,7 @@ pub fn dream_run_daily(
             });
             CommandResponse::failure(ErrorEnvelope::new("journal.build_failed", message, true))
         }
-    }
+    })
 }
 
 fn job_failure(message: String) -> CommandResponse<DailyJournal> {
@@ -946,10 +948,9 @@ mod tests {
         assert_eq!(first_report.memory_changes[0].memory_id, memory);
     }
 
-    /// "整理今天" is the deterministic journal and nothing else: no run, no
-    /// candidate, no sidecar, and the ledger row it used is closed.
-    #[test]
-    fn manual_daily_summary_builds_the_journal_through_an_honest_job_and_no_dream() {
+    /// No provider: facts still complete and the ledger closes.
+    #[tokio::test]
+    async fn manual_daily_summary_builds_the_journal_through_an_honest_job_and_no_dream() {
         let (_dir, db) = temp_db();
         let now = now_iso();
         let job = db.with_conn(|conn| {
@@ -958,7 +959,9 @@ mod tests {
             background_jobs::claim_job_by_id(conn, &id, &now, "manual-dream")?;
             Ok(background_jobs::load_job(conn, &id)?.unwrap())
         }).unwrap();
-        let journal_id = crate::app::daily_worker::run_daily_journal(&db, &job, "manual-dream").unwrap();
+        let paths = crate::app::state::test_support::test_paths(_dir.path());
+        let vault = crate::app::state::AppVault::open(&paths).unwrap();
+        let journal_id = crate::app::daily_worker::run_daily_journal(&db, &job, "manual-dream", &vault).await.unwrap();
         let loaded = load_journal(&db, "2026-10-01", &journal_id);
         assert!(loaded.ok);
         assert_eq!(loaded.data.unwrap().id, journal_id);

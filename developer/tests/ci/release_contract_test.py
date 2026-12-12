@@ -333,12 +333,25 @@ class ReleaseConfigTests(unittest.TestCase):
         self.assertEqual(mac["macOS"]["signingIdentity"], "-")
         self.assertIn("MacOS/ielts-agent-runtime", mac["macOS"]["files"])
         root = Path(__file__).resolve().parents[3]
-        helper = (root / "assets/release/macos/mac-first-launch.command").read_bytes()
+        assets = root / "assets/release/macos"
+        guide = (assets / "mac-first-launch-guide.txt").read_text(encoding="utf-8")
+        script = (root / "developer/tests/ci/package_macos_dmg.sh").read_text(encoding="utf-8")
+        helper = (assets / "mac-first-launch.command").read_bytes()
         self.assertNotIn(b"\r", helper)
-        self.assertIn(b"codesign --verify", helper)
-        self.assertNotIn(b"--force", helper)
-        self.assertNotIn(b"xattr", helper)
-        self.assertIn(b"com.sallowayma.ieltsevo", helper)
+        for text in ("codesign --verify --deep --strict", "ditto --qtn", "com.sallowayma.ieltsevo",
+                     "runningApplications", "x-apple.systempreferences:", "--verify-copy"):
+            self.assertIn(text.encode(), helper)
+        self.assertIn("2-首次打开.command", guide)
+        for text in ("应用程序", "IELTS EVO", "隐私与安全性", "仍要打开", "未经 Apple 公证", "停止安装"):
+            self.assertIn(text, guide)
+        for text in ("codesign --verify --deep --strict", "com.sallowayma.ieltsevo",
+                     "mac-first-launch-guide.txt", "首次打开必读.txt", "CFBundleIdentifier", "--verify-sidecar"):
+            self.assertIn(text, script)
+        for text in ("2-首次打开.command", "install -m 755", "bash -n", "--verify-copy"):
+            self.assertIn(text, script)
+        for text in ("xattr", "--force", "--noqtn", "spctl --", "sudo "):
+            self.assertNotIn(text, script)
+            self.assertNotIn(text.encode(), helper)
 
     def test_platform_code_signing_inputs_fail_closed(self) -> None:
         with self.assertRaises(ValueError):
@@ -609,7 +622,7 @@ class StagedReleaseTests(unittest.TestCase):
 
         notes = (self.output / stage_release_assets.PUBLIC_NOTES).read_text(encoding="utf-8")
         self.assertIn("chmod +x IELTS-EVO-0.2.0-Linux-x64.AppImage", notes)
-        for text in ("2-首次打开.command", "未知发布者", "系统类型", "关于本机", "`uname -m`", "`x86_64`", "Windows ARM64", "Intel Mac", "Linux ARM"):
+        for text in ("2-首次打开.command", "首次打开必读.txt", "仍要打开", "隐私与安全性", "未经 Apple 公证", "推出镜像", "未知发布者", "系统类型", "关于本机", "`uname -m`", "`x86_64`", "Windows ARM64", "Intel Mac", "Linux ARM"):
             self.assertIn(text, notes)
         self.assertIn(f"## 本版更新\n\n{changes}", notes)
         for name in public_names:

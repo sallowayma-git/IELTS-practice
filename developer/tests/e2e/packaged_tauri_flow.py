@@ -376,6 +376,18 @@ def start_tauri_driver(driver: "Driver", tauri: str, native: str, ports: tuple[i
     raise RuntimeError(f"tauri-driver was not ready after 30s: {log_tail(DRIVER_LOG)}")
 
 
+DAILY_NOTE = "下次先圈出题干的限定词，再对照原文。"
+
+
+def daily_request_day(body: dict) -> str | None:
+    messages = body.get("messages") or []
+    if not any(m.get("role") == "system" and "札记短评" in str(m.get("content")) for m in messages):
+        return None
+    data = json.loads(messages[-1]["content"])
+    require(set(data) == {"day", "findings"} and data["findings"], "invalid daily reflection input")
+    return data["day"]
+
+
 def is_weekly_request(body: dict) -> bool:
     messages = body.get("messages") if isinstance(body, dict) else None
     if not isinstance(messages, list):
@@ -579,13 +591,15 @@ def weekly_answer(body: dict) -> str:
     }, ensure_ascii=False)
 
 
-def send_weekly_completion(handler: http.server.BaseHTTPRequestHandler, body: dict, model: str) -> None:
-    payload = json.dumps({"id": "chatcmpl-packaged-weekly", "model": model,
-                          "choices": [{"message": {"role": "assistant", "content": weekly_answer(body)}}],
+def send_journal_completion(handler: http.server.BaseHTTPRequestHandler, body: dict, model: str) -> None:
+    daily = daily_request_day(body)
+    kind = "daily" if daily else "weekly"
+    payload = json.dumps({"id": f"chatcmpl-packaged-{kind}", "model": model,
+                          "choices": [{"message": {"role": "assistant", "content": DAILY_NOTE if daily else weekly_answer(body)}}],
                           "usage": {"prompt_tokens": 13, "completion_tokens": 9}}).encode("utf-8")
     handler.send_response(200)
     handler.send_header("Content-Type", "application/json")
-    handler.send_header("x-request-id", "packaged-request-weekly")
+    handler.send_header("x-request-id", f"packaged-request-{kind}")
     handler.send_header("Content-Length", str(len(payload)))
     handler.end_headers()
     handler.wfile.write(payload)
@@ -619,8 +633,8 @@ class FakeAgentProvider:
                 length = int(self.headers.get("Content-Length", "0"))
                 body = json.loads(self.rfile.read(length) or b"{}")
                 owner.requests.append(body)
-                if is_weekly_request(body):
-                    send_weekly_completion(self, body, "packaged-fake-model-actual")
+                if is_weekly_request(body) or daily_request_day(body):
+                    send_journal_completion(self, body, "packaged-fake-model-actual")
                     return
                 messages = body.get("messages") or []
                 tool_results = [message for message in messages if message.get("role") == "tool"]
@@ -706,8 +720,8 @@ class FakeCoachProvider:
                     return
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
                 owner.requests.append(body)
-                if is_weekly_request(body):
-                    send_weekly_completion(self, body, owner.MODEL)
+                if is_weekly_request(body) or daily_request_day(body):
+                    send_journal_completion(self, body, owner.MODEL)
                     return
                 content = json.dumps({"answer": 17 if owner.invalid_answer else "Check the canonical passage qualifier."})
                 owner.responses.append(content)
@@ -1825,6 +1839,8 @@ def check_notebook_day(driver: Driver, day: str, sparse_day: str):
         wait_for_value(driver, f"return Boolean(document.querySelector({selector!r}))")
         driver.script("document.querySelector(arguments[0]).click(); return true", [selector])
         wait_for_value(driver, "return Boolean(document.querySelector('[data-notebook-daily]'))")
+        require(driver.script("return document.querySelector('[data-notebook-daily]').textContent.includes(arguments[0])", [DAILY_NOTE]),
+                "saved AI reflection missing from notebook")
         if displayed_day == day:
             wait_for_value(driver, """
                 const panel = document.querySelector('[data-notebook-daily]');
@@ -1848,7 +1864,7 @@ def model_calls(provider) -> int:
 
 
 def daily_receipts(app_data: Path, day: str, today: str):
-    """The automatic daily pass is a deterministic summary: one `daily_journal`
+    """The automatic daily pass publishes facts and optional commentary: one `daily_journal`
     job closed against exactly one journal version. No dream run, no candidate,
     no `daily_dream` job and no model audit row may exist for it."""
     with closing(database_connection(app_data)) as conn:
@@ -3412,8 +3428,24 @@ def main() -> int:
         driver.create(str(runtime_app))
         wait_for_vue(driver)
         daily = wait_daily_receipts(Path(isolated_app_data.name), yesterday, today)
-        require(provider_counts == (model_calls(fake_agent_provider), model_calls(fake_coach_provider)),
-                f"Daily called a model provider: {provider_counts} -> {(model_calls(fake_agent_provider), model_calls(fake_coach_provider))}")
+        previous = (local_day - timedelta(days=3)).isoformat()
+        providers = (fake_agent_provider, fake_coach_provider)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            with closing(database_connection(Path(isolated_app_data.name))) as conn:
+                ready = conn.execute(
+                    "SELECT COUNT(*) FROM daily_journals WHERE journal_date IN (?,?) AND status='published' "
+                    "AND rendered_markdown=?", (yesterday, previous, DAILY_NOTE)).fetchone()[0]
+            if ready == 2:
+                break
+            time.sleep(0.25)
+        require(ready == 2, "both closed days must retain model commentary")
+        requested = [day for provider in providers for body in provider.requests if (day := daily_request_day(body))]
+        require(sorted(requested) == [previous, yesterday], f"unexpected daily model requests: {requested}")
+        after = tuple(model_calls(provider) for provider in providers)
+        require(sum(after) == sum(provider_counts) + 2, "unexpected non-weekly provider requests")
+        provider_counts = after
+        daily = wait_daily_receipts(Path(isolated_app_data.name), yesterday, today)
         metadata["automaticDaily"] = daily
         checks["automaticDaily"] = "passed"
         close_native_app(driver, runtime_app)

@@ -1,4 +1,8 @@
 export const notebookMessages = {
+  "notebook.daily-reflection": [
+    "AI 短评",
+    "AI reflection"
+  ],
   "notebook.incorrect-answers": [
     "错题",
     "Incorrect answers"
