@@ -1900,27 +1900,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ielts-ota"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "base64 0.22.1",
- "flate2",
- "hex",
- "minisign-verify",
- "rusqlite",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "tar",
- "tempfile",
- "thiserror 2.0.18",
- "tokio",
-]
-
-[[package]]
-name = "ielts-practice-tauri"
+name = "ielts-evo-tauri"
 version = "0.1.0"
 dependencies = [
  "async-trait",
@@ -1954,6 +1934,26 @@ dependencies = [
  "uuid",
  "windows",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "ielts-ota"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "flate2",
+ "hex",
+ "minisign-verify",
+ "rusqlite",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
 ]
 
 [[package]]

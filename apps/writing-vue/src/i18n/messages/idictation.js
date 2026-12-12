@@ -872,8 +872,8 @@ export const idictationMessages = {
     "Close iDictation question picker"
   ],
   "providers.idictation.the-chosen-question-is-added-to-the": [
-    "选中的题目会加入本地题库，并在 Atlas 中打开写作。",
-    "The chosen question is added to the local bank and opened in Atlas."
+    "选中的题目会加入本地题库，并打开写作页面。",
+    "The chosen question is added to the local bank and opened in the writing editor."
   ],
   "providers.idictation.source": [
     "题源",

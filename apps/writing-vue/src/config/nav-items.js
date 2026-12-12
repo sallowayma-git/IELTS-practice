@@ -28,8 +28,8 @@ export const NAV_ITEMS = [
   ...(featureFlags.learnerModelV1
     ? [{ key: 'learner', to: '/reading/learner', get label() { return t('shell.skills') }, match: ['/reading/learner'] }]
     : []),
-  { key: 'notebook', to: '/notebook', get label() { return t('shell.notebook') }, match: ['/notebook'] },
   { key: 'vocabulary', to: '/vocabulary', get label() { return t('shell.vocabulary') }, match: ['/vocabulary'] },
+  { key: 'notebook', to: '/notebook', get label() { return t('shell.notebook') }, match: ['/notebook'] },
   { key: 'history', to: '/history', get label() { return t('shell.history') }, match: ['/history'] },
   { key: 'more', to: libraryView('more'), get label() { return t('shell.more') }, match: ['/'], view: 'more' },
   { key: 'settings', to: '/settings', get label() { return t('settings.settings') }, match: ['/settings'], pinned: true }

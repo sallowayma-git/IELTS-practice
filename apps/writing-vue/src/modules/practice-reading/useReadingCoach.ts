@@ -28,7 +28,6 @@ export type ReadingCoachOptions = {
   resolveCoachMode?: () => string
   flushActiveQuestionVisit?: () => void
   onSubmissionHydrated?: (submission: AnyRecord) => void
-  snapshotSubmission?: () => void
 }
 
 type CoachTranscriptEntry = {

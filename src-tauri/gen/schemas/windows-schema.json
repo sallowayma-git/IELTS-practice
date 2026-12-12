@@ -1005,12 +1005,6 @@
           "markdownDescription": "Enables the export_history command without any pre-configured scope."
         },
         {
-          "description": "Enables the get_app_data_paths command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-get-app-data-paths",
-          "markdownDescription": "Enables the get_app_data_paths command without any pre-configured scope."
-        },
-        {
           "description": "Enables the get_app_info command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-app-info",
@@ -1659,6 +1653,18 @@
           "markdownDescription": "Enables the online_suite_submit command without any pre-configured scope."
         },
         {
+          "description": "Enables the open_author_profile command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-author-profile",
+          "markdownDescription": "Enables the open_author_profile command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_project_repository command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-project-repository",
+          "markdownDescription": "Enables the open_project_repository command without any pre-configured scope."
+        },
+        {
           "description": "Enables the ota_check command without any pre-configured scope.",
           "type": "string",
           "const": "allow-ota-check",
@@ -1983,16 +1989,10 @@
           "markdownDescription": "Enables the suite_submit_passage command without any pre-configured scope."
         },
         {
-          "description": "Enables the timer_elapsed_seconds command without any pre-configured scope.",
+          "description": "Enables the timer_read command without any pre-configured scope.",
           "type": "string",
-          "const": "allow-timer-elapsed-seconds",
-          "markdownDescription": "Enables the timer_elapsed_seconds command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the timer_should_auto_submit command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-timer-should-auto-submit",
-          "markdownDescription": "Enables the timer_should_auto_submit command without any pre-configured scope."
+          "const": "allow-timer-read",
+          "markdownDescription": "Enables the timer_read command without any pre-configured scope."
         },
         {
           "description": "Enables the upsert_setting command without any pre-configured scope.",
@@ -2751,12 +2751,6 @@
           "markdownDescription": "Denies the export_history command without any pre-configured scope."
         },
         {
-          "description": "Denies the get_app_data_paths command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-get-app-data-paths",
-          "markdownDescription": "Denies the get_app_data_paths command without any pre-configured scope."
-        },
-        {
           "description": "Denies the get_app_info command without any pre-configured scope.",
           "type": "string",
           "const": "deny-get-app-info",
@@ -3405,6 +3399,18 @@
           "markdownDescription": "Denies the online_suite_submit command without any pre-configured scope."
         },
         {
+          "description": "Denies the open_author_profile command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-author-profile",
+          "markdownDescription": "Denies the open_author_profile command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_project_repository command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-project-repository",
+          "markdownDescription": "Denies the open_project_repository command without any pre-configured scope."
+        },
+        {
           "description": "Denies the ota_check command without any pre-configured scope.",
           "type": "string",
           "const": "deny-ota-check",
@@ -3729,16 +3735,10 @@
           "markdownDescription": "Denies the suite_submit_passage command without any pre-configured scope."
         },
         {
-          "description": "Denies the timer_elapsed_seconds command without any pre-configured scope.",
+          "description": "Denies the timer_read command without any pre-configured scope.",
           "type": "string",
-          "const": "deny-timer-elapsed-seconds",
-          "markdownDescription": "Denies the timer_elapsed_seconds command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the timer_should_auto_submit command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-timer-should-auto-submit",
-          "markdownDescription": "Denies the timer_should_auto_submit command without any pre-configured scope."
+          "const": "deny-timer-read",
+          "markdownDescription": "Denies the timer_read command without any pre-configured scope."
         },
         {
           "description": "Denies the upsert_setting command without any pre-configured scope.",

@@ -2,7 +2,7 @@
 name = "ielts-application"
 version = "0.1.0"
 edition = "2021"
-description = "Application use cases for IELTS Practice"
+description = "Application use cases for IELTS EVO"
 publish = false
 
 [dependencies]

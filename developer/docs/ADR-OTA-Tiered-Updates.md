@@ -21,9 +21,12 @@ antivirus heuristics on freshly written DLLs.
 
 ## Channel layout
 
-The channel is the GitHub prerelease `ota-stable`. The default update endpoint
-uses `/releases/download/ota-stable/latest.json`. GitHub's latest release link
-leads to the verified desktop downloads.
+The IELTS EVO channel is the GitHub prerelease `ielts-evo-ota-stable`. The default
+update endpoint uses `/releases/download/ielts-evo-ota-stable/latest.json`. The
+client and publisher require the signed manifest to name `ielts-evo-ota-stable`
+as its channel. Even with a valid signature, a manifest from the former
+`stable` channel cannot authorize this application. GitHub's latest release
+link leads to the verified desktop downloads.
 
 ```
 ota.json, ota.json.sig       signed with `tauri signer sign`
@@ -81,14 +84,16 @@ behind a CDN domain. Configure once:
 
 | Kind | Name | Example |
 |------|------|---------|
-| variable | `OTA_MIRROR_TEMPLATE` | `https://ota.example.cn/stable/{file}` (baked into release builds) |
+| variable | `IELTS_EVO_OTA_MIRROR_TEMPLATE` | `https://ota.example.cn/ielts-evo-ota-stable/{file}` (baked into release builds) |
 | variable | `OTA_MIRROR_BUCKET` | `ielts-ota-1250000000` |
-| variable | `OTA_MIRROR_PREFIX` | `stable` |
+| variable | `IELTS_EVO_OTA_MIRROR_PREFIX` | `ielts-evo-ota-stable` (default) |
 | variable | `OTA_MIRROR_ENDPOINT` | `https://cos.ap-shanghai.myqcloud.com` |
 | variable | `OTA_MIRROR_REGION` | `ap-shanghai` |
 | secret | `OTA_MIRROR_ACCESS_KEY_ID` / `OTA_MIRROR_SECRET_ACCESS_KEY` | credentials for object uploads and metadata reads, including bucket listing to distinguish missing objects from denied access |
 
-Changing the bucket or prefix rehydrates the current channel from the GitHub
+Use a mirror path separate from the former channel. Update its public URL
+template along with the object prefix. Changing the bucket or prefix
+rehydrates the current channel from the GitHub
 release assets. The publisher verifies the signed policy and restores every
 referenced content pack and installer before writing the mirror aliases.
 Recovery checks the installer files and signatures referenced by the historical
@@ -113,8 +118,12 @@ public GitHub proxies in the bundled list.
   signatures. `latest.json` points to the tagged payloads and is attached to
   `ota-vX.Y.Z` after both draft inventories and any configured mirror are ready.
   Reruns recover from that manifest. The publication job publishes both sets of
-  files, updates the signed `ota-stable` channel, and then sets the desktop
+  files, updates the signed `ielts-evo-ota-stable` channel, and then sets the desktop
   release as latest.
+- **Initialize IELTS EVO updates.** Publish the first signed IELTS EVO desktop
+  release before the first standalone content publication. Use an unused
+  version tag. Keep the configured signing key and platform certificates
+  consistent across that release and the following IELTS EVO updates.
 - **Force a reinstall:** before tagging, raise `minOtaVersion` in
   `src-tauri/ota/release-policy.json` to the new version (installs below it see
   the reinstall dialog). Raise `minSupportedVersion` to mark the update as

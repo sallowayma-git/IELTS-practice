@@ -9,7 +9,9 @@
     <button v-else-if="!ready" class="btn btn-secondary" type="button" @click="initialize">{{ t('vocabulary.retry-loading') }}</button>
     <DictationSetup
       v-else-if="setupOpen || !round" :study-lists="studyLists" :active-list-id="activeListId" :requested-list="requestedList"
-      :books="books" :mistake-count="mistakeCount" :resumable="resumable" :busy="busy"
+      :books="books" :mistake-count="mistakeCount" :resumable="resumable" :busy="busy" :start-error="error"
+      @configure="error = ''"
+      @list-request-consumed="$emit('list-request-consumed', $event)"
       @start="startFromSetup" @resume="setupOpen = false" @discard="discardRound" @open-settings="settingsOpen = true" />
     <DictationStage
       v-else :key="round.sessionId" :round="round" :item-of="itemOf" :library="libraryItems" :player="player"
@@ -59,7 +61,7 @@ const props = defineProps({
   requestedList: { type: Object, default: null },
   requestedRound: { type: Object, default: null }
 })
-const emit = defineEmits(['favorites-changed', 'round-request-consumed'])
+const emit = defineEmits(['favorites-changed', 'round-request-consumed', 'list-request-consumed'])
 const preferences = useTauriPreferences()
 const { settings, update, ready: settingsReady } = useDictationSettings()
 const player = createWordPlayer(() => settings.value)
@@ -85,6 +87,7 @@ const focusedItems = shallowRef(new Map())
 let alive = true
 let writeChain = Promise.resolve()
 let writeQueued = false
+let snapshotFailed = false
 let retryTimer = null
 let queuedRequest = null
 const rejections = new Map()
@@ -96,7 +99,10 @@ const resumable = computed(() => Boolean(round.value) && (!isFinished(round.valu
 const currentId = computed(() => (round.value ? currentEntry(round.value)?.itemId || '' : ''))
 
 // Settings may unmount this panel. Block the change only while a write is in flight.
-defineExpose({ hasPendingSaves: computed(() => busy.value || flushing.value || persisting.value) })
+defineExpose({
+  hasPendingSaves: computed(() => busy.value || flushing.value || persisting.value),
+  flushSnapshot
+})
 
 function snapshot() {
   const current = round.value
@@ -112,12 +118,24 @@ function schedulePersist() {
     writeQueued = false
     try {
       await preferences.setDurable(DICTATION_SNAPSHOT_KEY, snapshot())
+      snapshotFailed = false
     } catch (failure) {
+      snapshotFailed = true
       if (alive) error.value = formatUiError(failure, 'vocabulary.could-not-save-dictation-progress')
     } finally {
       persisting.value = writeQueued
     }
   })
+}
+
+async function flushSnapshot() {
+  if (snapshotFailed && !persisting.value) schedulePersist()
+  let pending
+  do {
+    pending = writeChain
+    await pending
+  } while (pending !== writeChain)
+  return !snapshotFailed
 }
 
 function commit(next) {

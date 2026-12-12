@@ -160,10 +160,14 @@ impl TimerState {
 
     /// True when countdown limit has been reached (auto-submit trigger).
     pub fn should_auto_submit(&self, now_ms: i64) -> bool {
+        self.countdown_expired(self.elapsed_seconds(now_ms))
+    }
+
+    pub fn countdown_expired(&self, elapsed_seconds: u64) -> bool {
         matches!(self.mode, TimerMode::Countdown)
             && self
                 .limit_seconds
-                .map(|limit| self.elapsed_seconds(now_ms) >= limit)
+                .map(|limit| elapsed_seconds >= limit)
                 .unwrap_or(false)
     }
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-timer-read"
+description = "Enables the timer_read command without any pre-configured scope."
+commands.allow = ["timer_read"]
+
+[[permission]]
+identifier = "deny-timer-read"
+description = "Denies the timer_read command without any pre-configured scope."
+commands.deny = ["timer_read"]

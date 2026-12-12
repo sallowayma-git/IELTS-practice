@@ -76,6 +76,7 @@ export interface ReadingModeFlowOptions {
   flushActiveQuestionVisit: () => void
   stopPracticeTimer: () => void
   flushDraft?: () => Promise<boolean>
+  beforeSubmitSimulation?: () => Promise<void>
   startPracticeTimer: () => void
   setPracticeTimerElapsedSeconds: (seconds: number) => void
   assignAnswer: (questionId: string, value: unknown) => void
@@ -314,14 +315,6 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     })
   }
 
-  function snapshotSubmission() {
-    // Submission truth lives in SQLite via reading session APIs; no Web Storage mirror.
-  }
-
-  function clearSubmissionSnapshot() {
-    // No-op: sessionStorage submission cache removed.
-  }
-
   async function recoverSuiteSubmission() {
     if (!activeSuiteSessionId() || !isTauriRuntime()) return false
     const { session } = await tauriGetSuite(activeSuiteSessionId())
@@ -389,6 +382,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       const suite = resolveSource(options.suiteSession)
       if (suite?.workflow && suite.flowMode === 'simulation') {
         const sessionId = activeSuiteSessionId()
+        await options.beforeSubmitSimulation?.()
         const completed = await suiteWorkflow.submit(sessionId)
         if (completed?.status !== 'completed') throw new Error(t('reading.full-set-submission-has-not-finished'))
         options.suiteSession.value = completed
@@ -515,7 +509,6 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       )
       const completedDuration = Number(options.submission.value?.duration ?? durationSec)
       options.setPracticeTimerElapsedSeconds(Number.isFinite(completedDuration) ? Math.max(0, completedDuration) : durationSec)
-      snapshotSubmission()
       await maybeAdvanceSuitePassage()
       await scheduleEndlessNext(result?.nextEndlessAssetId || null)
     } catch (submitFailure: any) {
@@ -615,8 +608,6 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     stopEndlessMode,
     handleLeave,
     reconcileEndlessRoute,
-    snapshotSubmission,
-    clearSubmissionSnapshot,
     submitAnswers,
     openCompletedSuiteReview,
     openSubmittedReview,

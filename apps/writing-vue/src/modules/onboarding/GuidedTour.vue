@@ -17,7 +17,8 @@
         data-tour-card
       >
         <div class="guided-tour__head">
-          <MoodMascot v-if="current.mood" :mood="current.mood" :size="56" :label="t('tour.mascot')" />
+          <AppLogo v-if="current.id === 'start-welcome'" :size="56" />
+          <MoodMascot v-else-if="current.mood" :mood="current.mood" :size="56" :label="t('tour.mascot')" />
           <p class="guided-tour__eyebrow">
             <span>{{ chapterTitle(current.chapter) }}</span>
             <span class="t-num" data-tour-progress>{{ t('tour.progress', { current: index + 1, total: TOUR_STEPS.length }) }}</span>
@@ -53,6 +54,7 @@
 import { t } from '@/i18n/index.js'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import AppLogo from '@/components/AppLogo.vue'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
 import { focusFirstUsable } from '@/modules/settings/useDialogFocus.js'
 import { ACTIVE_CHAPTERS, TOUR_STEPS, chapterTitle, firstStepOf, pick } from './tourSteps.js'

@@ -205,7 +205,7 @@ def install_tauri_mock(page) -> None:
       const invoke = async (command) => {
         if (command === 'get_history_detail') return { ok: true, data: detail };
         if (command === 'list_settings') return { ok: true, data: [] };
-        if (command === 'get_app_info') return { name: 'ielts-practice', version: '0.1.0', tauriVersion: '2', productName: 'IELTS Practice', host: 'tauri' };
+        if (command === 'get_app_info') return { name: 'ielts-evo-tauri', version: '0.1.0', tauriVersion: '2', productName: 'IELTS EVO', host: 'tauri' };
         return { ok: true, data: null };
       };
       window.__TAURI__.core = { invoke };

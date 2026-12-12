@@ -12,8 +12,8 @@ const props = defineProps({
   tooltip: { type: Function, required: true }
 })
 
-const W = 640
-const H = 220
+const W = 520
+const H = 172
 const PAD = { left: 34, right: 8, top: 10, bottom: 26 }
 const hovered = ref(-1)
 
@@ -104,13 +104,7 @@ const tipLeft = computed(() => `${((PAD.left + band.value * (hovered.value + 0.5
 .stats-chart__col { outline: none; }
 .stats-chart__col:focus-visible .stats-chart__hit { fill: var(--anth-accent-soft); stroke: var(--anth-accent); stroke-width: 1.5; }
 .stats-chart__hit { fill: transparent; }
-.is-hover .stats-chart__sr {
-  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-}
-.stats-chart__col { outline: none; }
-.stats-chart__col:focus-visible .stats-chart__hit { fill: var(--anth-accent-soft); stroke: var(--anth-accent); stroke-width: 1.5; }
-.stats-chart__hit { fill: var(--anth-accent-soft); opacity: 0.5; }
+.is-hover .stats-chart__hit { fill: var(--anth-accent-soft); opacity: 0.5; }
 .is-future .stats-chart__bar { opacity: 0.85; }
 .stats-chart__tip {
   position: absolute; top: 0; transform: translate(-50%, -100%); white-space: nowrap; pointer-events: none;

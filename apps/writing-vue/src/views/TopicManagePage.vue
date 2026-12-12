@@ -1,42 +1,22 @@
 <template>
   <div class="topic-manage-page workspace">
-    <header class="page-header topic-header">
-      <div class="page-header-top">
-        <div class="topic-header__copy">
-          <p class="page-header-kicker">{{ t('writing.question-bank-writing') }}</p>
-          <h1>{{ t('writing.writing-question-bank') }}</h1>
-        </div>
-        <div class="page-header-actions header-actions" data-tour="library-topic-actions">
-          <WritingTopicPicker @choose="openImportedTopic" />
-          <button class="btn btn-secondary btn-warm-sand" type="button" @click="showImportDialog = true">
-            {{ t('writing.bulk-import') }}
-          </button>
-          <button class="btn btn-primary btn-brand" type="button" @click="openEditor()">
-            {{ t('writing.new-question') }}
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <section class="topic-main">
-      <div class="toolbar is-sticky">
-        <!-- 筛选栏: one row on desktop, wraps on tablet, stacks on phone. -->
-        <div class="topic-filter-bar" role="search" :aria-label="t('writing.question-filters')">
-          <div class="topic-search">
-            <svg class="topic-search__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7"></circle>
-              <path d="m20 20-4-4"></path>
-            </svg>
-            <input
-              id="topic-search"
-              v-model.trim="searchKeyword"
-              type="text"
-              class="input"
-              :placeholder="t('writing.search-questions-or-keywords')"
-              :aria-label="t('writing.search-questions')"
-            />
-          </div>
-
+    <LibrarySearchCard :search-label="t('writing.search-questions')">
+      <template #heading>
+        <p class="page-header-kicker">{{ t('writing.question-bank-writing') }}</p>
+        <h1>{{ t('writing.writing-question-bank') }}</h1>
+      </template>
+      <template #search>
+        <input
+          id="topic-search"
+          v-model.trim="searchKeyword"
+          type="text"
+          class="input"
+          :placeholder="t('writing.search-questions-or-keywords')"
+          :aria-label="t('writing.search-questions')"
+        />
+      </template>
+      <div class="topic-controls">
+        <div class="topic-filter-bar" role="group" :aria-label="t('writing.question-filters')">
           <div id="topic-filter-type" class="segmented topic-type-filter" role="group" :aria-label="t('writing.task-type')">
             <button
               v-for="option in TYPE_FILTER_OPTIONS"
@@ -72,16 +52,24 @@
           <button v-if="hasActiveFilters" class="btn btn-ghost btn-sm topic-filter-reset" type="button" @click="resetFilters">
             {{ t('writing.reset') }}
           </button>
+          <span class="section-meta" role="status">{{ t('writing.total') }} <span class="t-num">{{ displayCount }}</span> {{ t('writing.questions') }}</span>
         </div>
-
-        <div class="topic-toolbar-row">
-          <span class="section-meta">{{ t('writing.total') }} <span class="t-num">{{ displayCount }}</span> {{ t('writing.questions') }}</span>
-        </div>
-        <div v-if="pageMessage.message" :class="['inline-message', `inline-message-${pageMessage.type}`]">
-          {{ pageMessage.message }}
+        <div class="page-header-actions header-actions topic-library-actions" data-tour="library-topic-actions">
+          <WritingTopicPicker @choose="openImportedTopic" />
+          <button class="btn btn-secondary btn-warm-sand" type="button" @click="showImportDialog = true">
+            {{ t('writing.bulk-import') }}
+          </button>
+          <button class="btn btn-primary btn-brand" type="button" @click="openEditor()">
+            {{ t('writing.new-question') }}
+          </button>
         </div>
       </div>
+      <div v-if="pageMessage.message" :class="['inline-message', `inline-message-${pageMessage.type}`]">
+        {{ pageMessage.message }}
+      </div>
+    </LibrarySearchCard>
 
+    <section class="topic-main">
       <div class="scroll-region">
         <div v-if="loading" class="empty-state" role="status">
           <span class="topic-spinner" aria-hidden="true"></span>
@@ -336,6 +324,7 @@ import { t } from '../i18n/index.js'
 import MascotState from '@/components/mascot/MascotState.vue'
 import WritingTopicPicker from '../../../../plug/idictation/WritingTopicPicker.vue'
 import { ref, computed, nextTick, onMounted, watch, onBeforeUnmount } from 'vue'
+import LibrarySearchCard from '@/components/library/LibrarySearchCard.vue'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll.js'
 import { useRoute, useRouter } from 'vue-router'
 import { topics as topicsApi } from '@/api/client.js'
@@ -804,61 +793,31 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* Workspace layout only; look and frame come from styles/design-system/components. */
-.topic-header.page-header { grid-column: 1 / -1; padding-top: 0; margin-bottom: var(--anth-space-6); }
-.topic-header__copy { display: grid; gap: var(--anth-space-1); }
-
 .topic-main {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
 }
 
 .topic-main .scroll-region { padding: var(--anth-space-4) 0 var(--anth-space-6); }
 
-/* Filter bar: search takes the slack; type segmented and selects keep their own width. */
+.topic-controls,
 .topic-filter-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--anth-space-3);
+  gap: var(--anth-space-2) var(--anth-space-3);
   min-width: 0;
 }
 
-.topic-search {
-  position: relative;
-  flex: 1 1 220px;
-  min-width: 220px;
-  max-width: 100%;
-}
-
-.topic-search .input { padding-left: 36px; }
-
-.topic-search__icon {
-  position: absolute;
-  top: 50%;
-  left: 12px;
-  width: 15px;
-  height: 15px;
-  color: var(--anth-ink-muted);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
+.topic-library-actions { justify-content: flex-end; margin-inline-start: auto; }
 
 .topic-type-filter { flex: 0 0 auto; max-width: 100%; }
 
 .topic-filter-select { width: auto; min-width: 120px; max-width: 100%; }
 
 .topic-filter-reset { flex: 0 0 auto; }
-
-.topic-toolbar-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--anth-space-3);
-  min-height: 28px;
-}
 
 .topic-list-foot {
   margin: 0;
@@ -1093,24 +1052,20 @@ onBeforeUnmount(() => {
   .topic-card { transition: none; }
 }
 
-/* Tablet: search gets the first row; type, category, difficulty share the second. */
 @media (max-width: 900px) {
   .topic-manage-page.workspace { height: auto; }
   .topic-main .scroll-region { overflow: visible; }
-  .topic-search { flex-basis: 100%; }
 }
 
 @media (max-width: 600px) {
   .topic-form__row { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Phone: every filter takes a full row; the type segmented splits evenly. */
 @media (max-width: 520px) {
-  .topic-filter-bar > * { flex: 1 1 100%; width: 100%; }
-  .topic-type-filter { display: flex; }
+  .topic-type-filter { flex-basis: 100%; display: flex; }
   .topic-type-filter .segmented-item { flex: 1 1 0; min-width: 0; padding: 0 var(--anth-space-2); }
-  .topic-filter-select { width: 100%; min-width: 0; }
-  .topic-filter-reset { width: auto; align-self: flex-start; }
+  .topic-filter-select { flex: 1 1 8rem; }
+  .topic-library-actions { margin-inline-start: 0; justify-content: flex-start; }
   .topic-card__main { flex-direction: column; }
   .topic-card.has-thumb .topic-thumb {
     flex: 0 0 auto;

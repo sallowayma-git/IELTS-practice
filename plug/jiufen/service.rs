@@ -392,7 +392,7 @@ pub async fn jiufen_login(
 }
 
 fn credential(id: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new("com.ieltsatlas.jiufen.session", id)
+    keyring::Entry::new("com.sallowayma.ieltsevo.jiufen.session", id)
         .map_err(|_| "无法访问系统凭据库".into())
 }
 fn clear_saved(id: &str) -> Result<(), String> {

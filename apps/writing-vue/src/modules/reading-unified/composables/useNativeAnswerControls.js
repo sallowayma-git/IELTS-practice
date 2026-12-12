@@ -16,8 +16,39 @@ import {
   resolveNativeQuestionIds as resolveNativeIds
 } from '../checkboxCore.js'
 
-const TEXT_INPUT_SELECTOR = '#question-groups input[type="text"], #question-groups textarea'
+const TEXT_INPUT_SELECTOR = 'input[type="text" i], input:not([type]), textarea'
 const CHECKBOX_SELECTOR ='#question-groups input[type="checkbox"][name]'
+
+export function getFillInQuestionIds(payload) {
+  const ids = new Set()
+  const template = document.createElement('template')
+  template.innerHTML = '<div></div>'
+  const container = template.content.firstElementChild
+  for (const group of payload?.questionGroups || []) {
+    container.dataset.groupId = group.groupId
+    container.innerHTML = [group.leadHtml, group.bodyHtml].join('')
+    for (const input of container.querySelectorAll(TEXT_INPUT_SELECTOR)) {
+      if (!input.name) continue
+      const questionIds = resolveNativeIds(input, {
+        payload,
+        expandQuestionSequence,
+        resolveAnswerAliases,
+        getInteraction: (id) => payload.interactionModel?.[id]
+      })
+      questionIds.forEach(id => ids.add(id))
+    }
+  }
+  return ids
+}
+
+export function clearDraftFillIns(payload, rows = []) {
+  if (!rows.length) return rows
+  const fillIns = getFillInQuestionIds(payload)
+  return rows.map(row => {
+    const id = normalizeQuestionId(row.questionId ?? row.question_id)
+    return fillIns.has(id) ? { ...row, answer: '', answeredAt: null, answered_at: null } : row
+  })
+}
 
 export function useNativeAnswerControls(options) {
   const {
@@ -105,7 +136,7 @@ export function useNativeAnswerControls(options) {
         input.checked = String(input.value || '').trim() === expected
         setReadOnly(input)
       })
-      document.querySelectorAll(`input[type="text"][name="${escaped}"], textarea[name="${escaped}"], select[name="${escaped}"]`).forEach((input) => {
+      document.querySelectorAll(`:is(${TEXT_INPUT_SELECTOR}, select)[name="${escaped}"]`).forEach((input) => {
         input.value = String(explicitValue || '')
         setReadOnly(input)
       })
@@ -113,7 +144,7 @@ export function useNativeAnswerControls(options) {
   }
 
   function disableInputMemory() {
-    document.querySelectorAll(TEXT_INPUT_SELECTOR).forEach((input) => {
+    document.querySelectorAll(`#question-groups :is(${TEXT_INPUT_SELECTOR})`).forEach((input) => {
       input.setAttribute('autocomplete', 'off')
       input.setAttribute('autocapitalize', 'off')
       input.setAttribute('autocorrect', 'off')

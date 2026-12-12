@@ -21,9 +21,5 @@ export const featureFlags = Object.freeze({
   learnerModelV1: resolveFeatureFlag(
     buildEnvironment.VITE_FEATURE_LEARNER_MODEL_V1,
     false
-  ),
-  memoryCenterV1: resolveFeatureFlag(
-    buildEnvironment.VITE_FEATURE_MEMORY_CENTER_V1,
-    false
   )
 })

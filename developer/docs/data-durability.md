@@ -1,6 +1,6 @@
 # 数据持久性与备份约定
 
-用户库是 `%APPDATA%\IELTS Practice\db\ielts-practice-v2.db`（SQLite）。本文是工程规则，不是用户手册。
+用户库是 `%APPDATA%\IELTS EVO\db\ielts-evo-v2.db`（SQLite）。本文是工程规则，不是用户手册。
 
 ## 1. 数据分类（A/B/C/D）
 
@@ -37,7 +37,7 @@
 
 - 设置页「数据安全」用**原生文件夹选择器**（Rust 命令 `backup_mirror_dir_pick`）选择镜像目录；webview 没有 `dialog` 权限。「停用」调用 `backup_mirror_dir_set(null)`。
 - 存储的是规范化后的纯绝对路径（去掉 `\?\` 前缀，UNC 保持原样），必须存在、可写、且在应用自己的数据目录之外。
-- 副本写入 `<镜像目录>/IELTS Atlas Snapshots/<电脑名>/`，电脑名取 `COMPUTERNAME`（或 `HOSTNAME`），只保留 `[A-Za-z0-9._-]`，缺省 `this-pc`。轮转和清理 `.tmp` 只发生在这个子文件夹；用户所选文件夹本身及其它电脑的子文件夹里的文件一律不碰。
+- 副本写入 `<镜像目录>/IELTS EVO Snapshots/<电脑名>/`，电脑名取 `COMPUTERNAME`（或 `HOSTNAME`），只保留 `[A-Za-z0-9._-]`，缺省 `this-pc`。轮转和清理 `.tmp` 只发生在这个子文件夹；用户所选文件夹本身及其它电脑的子文件夹里的文件一律不碰。
 - 追赶：每次 `sync_backups`（每日一次，以及设置/选择镜像目录后立即一次，后台线程、不占数据库锁）都把本地最新的 daily、weekly 复制到子文件夹（目标不存在才复制），再轮转子文件夹。所以后配置镜像、或移动硬盘重新接上，下一次同步就补齐。
 - 镜像根目录不存在（硬盘未连接）时同步失败并记日志，不会创建该目录；本地快照不受影响。`backup_status_get` 的 `mirrorReachable` 为 `false`，UI 提示"镜像目录当前不可用"。
 - `backup` 命名空间的设置（`backup/mirror_dir`）是本机属性：**不导出、不恢复**。恢复时保留本机现有的镜像设置，包里即使带有 `backup` 行也被忽略。
@@ -53,9 +53,9 @@
 ## 5. 手动恢复流程
 
 1. 完全关闭应用（确认托盘/后台无残留进程）。
-2. 在备份目录或镜像目录的 `IELTS Atlas Snapshots/<电脑名>/` 里选一个快照（优先最近的 `pre-daily-*`，或出问题前最后一个 `pre-<op>-*`）。
-3. 把它复制覆盖到 `%APPDATA%\IELTS Practice\db\ielts-practice-v2.db`。
-4. **删除** 同目录下的 `ielts-practice-v2.db-wal` 和 `ielts-practice-v2.db-shm`。
+2. 在备份目录或镜像目录的 `IELTS EVO Snapshots/<电脑名>/` 里选一个快照（优先最近的 `pre-daily-*`，或出问题前最后一个 `pre-<op>-*`）。
+3. 把它复制覆盖到 `%APPDATA%\IELTS EVO\db\ielts-evo-v2.db`。
+4. **删除** 同目录下的 `ielts-evo-v2.db-wal` 和 `ielts-evo-v2.db-shm`。
 5. 重新打开应用。
 
 不要只拷贝活动库的 `.db`：未 checkpoint 的数据在 `-wal` 里，只拷 `.db` 得到的是缺数据甚至不一致的副本。需要拷活动库时用应用内备份，或先关闭应用。

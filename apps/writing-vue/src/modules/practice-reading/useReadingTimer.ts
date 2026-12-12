@@ -57,15 +57,7 @@ export function normalizeSuiteTimerState(value: unknown): TimerState | null {
   }
 }
 
-async function measureTimer(timer: TimerState, nowMs: number) {
-  const response = await invokeCommand<number>('timer_elapsed_seconds', { timer, nowMs })
-  return Number(unwrapCommandResponse(response, 'timer_elapsed_seconds')) || 0
-}
-
-async function shouldAutoSubmit(timer: TimerState, nowMs: number) {
-  const response = await invokeCommand<boolean>('timer_should_auto_submit', { timer, nowMs })
-  return Boolean(unwrapCommandResponse(response, 'timer_should_auto_submit'))
-}
+type TimerReading = { elapsedSeconds: number; shouldAutoSubmit: boolean }
 
 export function useReadingTimer(options: ReadingTimerOptions = {}) {
   const elapsedSeconds = ref(0)
@@ -161,13 +153,11 @@ export function useReadingTimer(options: ReadingTimerOptions = {}) {
     tickPending = true
     try {
       const nowMs = Date.now()
-      const [elapsed, expired] = await Promise.all([
-        measureTimer(timer, nowMs),
-        shouldAutoSubmit(timer, nowMs)
-      ])
+      const response = await invokeCommand<TimerReading>('timer_read', { timer, nowMs })
+      const reading = unwrapCommandResponse(response, 'timer_read') as TimerReading
       if (!enabled.value || runtimeTimer.value !== timer) return
-      elapsedSeconds.value = elapsed
-      if (expired && timer.running && !autoSubmitTriggered && !reviewMode.value) {
+      elapsedSeconds.value = reading.elapsedSeconds
+      if (reading.shouldAutoSubmit && timer.running && !autoSubmitTriggered && !reviewMode.value) {
         autoSubmitTriggered = true
         stopPracticeTimer()
         await options.onAutoSubmit?.()

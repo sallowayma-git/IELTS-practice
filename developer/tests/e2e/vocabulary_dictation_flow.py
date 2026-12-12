@@ -83,7 +83,9 @@ DICTATION_MOCK = '''
         case 'vocab_dictation_mistakes':
             return ok([{itemId:'first', wrongCount:1}, {itemId:'second', wrongCount:2}]
                 .filter(row => !known.has(row.itemId)).map(row => ({...row, lastWrongAt:'2026-12-01T12:00:00Z'})));
-        case 'vocab_dictation_stats': return ok({due:[{date:'2000-01-02', count:1}]});
+        case 'vocab_dictation_stats': return ok({due:[{date:'2000-01-02', count:1}],
+            today:{learned:8, reviewed:2, minutes:4, answers:10, correct:8},
+            totals:{learned:8, minutes:4, openMistakes:2, known:1}});
         case 'vocab_dictation_known_ids': return ok([...known]);
         case 'vocab_dictation_set_known':
             for (const id of args.itemIds) args.known ? known.add(id) : known.delete(id);
@@ -127,12 +129,28 @@ def queue_ids(page):
     return page.evaluate("dictationTest.snapshot().queue.map(entry => entry.itemId)")
 
 
+def open_pool(panel, pool):
+    panel.locator(f'[data-dictation-pool="{pool}"]').click()
+    dialog = panel.locator('dialog[open]')
+    expect(dialog.get_by_label('练习模式')).to_be_visible()
+    expect(dialog.get_by_label('每批词数')).to_be_visible()
+    return dialog
+
+
 def start_round(panel):
-    panel.get_by_role('button', name='开始听写').click()
+    dialog = panel.locator('dialog[open]')
+    if not dialog.count():
+        dialog = open_pool(panel, 'listeningMistakes')
+    dialog.get_by_role('button', name='开始听写').click()
     expect(panel.locator('[data-dictation-prompt]')).to_be_visible()
 
 
 def check_typed_flow(page, panel, prompt):
+    expect(panel.locator('[data-dictation-pool]')).to_have_count(4)
+    expect(panel.get_by_label('练习模式')).to_be_hidden()
+    open_pool(panel, 'favorites')
+    page.keyboard.press('Escape')
+    expect(panel.locator('[data-dictation-pool="favorites"]')).to_be_focused()
     start_round(panel)
     html = prompt.inner_html()
     assert not any(secret in html for secret in ('blueberry', 'secret IPA')), 'the prompt leaked the answer'
@@ -140,6 +158,7 @@ def check_typed_flow(page, panel, prompt):
     expect(panel).to_contain_text('0 / 2')
     type_answer(prompt, 'wrong')
     expect(panel.locator('[data-dictation-feedback]')).to_contain_text('blueberry')
+    page.wait_for_function('dictationTest.requests.length === 1')
     first = page.evaluate('dictationTest.requests[0]')
     assert (first['itemId'], first['practiceMode'], first['spellingAnswer'], first['skipped']) == ('first', 'dictation', 'wrong', False)
     type_answer(prompt, 'cedar')
@@ -148,7 +167,10 @@ def check_typed_flow(page, panel, prompt):
     type_answer(prompt, 'blueberry')
     summary = panel.locator('[data-dictation-summary]')
     expect(summary).to_contain_text('50%')
-    assert page.evaluate('dictationTest.requests.length') == 4
+    page.wait_for_function('dictationTest.requests.length === 4 && dictationTest.snapshot() === null')
+    assert page.evaluate('dictationTest.requests.map(request => request.spellingAnswer)') == [
+        'wrong', 'cedar', 'blueberry', 'blueberry'
+    ]
     summary.get_by_role('button', name='再练错词（1）').click()
     expect(prompt).to_be_visible()
     assert queue_ids(page) == ['first']
@@ -180,7 +202,7 @@ def check_choice_flow(page, panel, prompt):
 
 
 def check_mixed_retype(page, panel, prompt):
-    panel.get_by_label('听写词池').select_option('lists')
+    open_pool(panel, 'lists')
     start_round(panel)
     type_answer(prompt, 'wrong')
     expect(prompt.get_by_role('textbox')).to_be_visible()
@@ -237,7 +259,7 @@ def check_hidden_walkman(page, panel, prompt):
 
 
 def check_chapter_pool(page, panel, prompt):
-    panel.get_by_label('听写词池').select_option('lists')
+    open_pool(panel, 'lists')
     panel.get_by_label('全部生词').uncheck()
     panel.get_by_label('查看词书章节').select_option('plot')
     panel.get_by_label('A 章').check()
@@ -248,7 +270,7 @@ def check_chapter_pool(page, panel, prompt):
     for pool, minimum, expected in (('dictationMistakes', '2', ['second']), ('favorites', None, ['first'])):
         panel.get_by_role('button', name='返回', exact=True).click()
         panel.get_by_role('button', name='重新开始').click()
-        panel.get_by_label('听写词池').select_option(pool)
+        open_pool(panel, pool)
         if minimum:
             panel.get_by_label('至少写错').select_option(minimum)
         start_round(panel)
@@ -267,11 +289,13 @@ def check_management_entry(page, panel, prompt):
     page.get_by_role('button', name='查看词表', exact=True).click()
     page.get_by_label('选择词书').select_option('list:test')
     page.get_by_role('button', name='听写当前词表').click()
-    expect(panel.get_by_label('听写词池')).to_have_value('lists')
-    expect(panel.get_by_label('专用词表')).to_be_checked()
+    expect(panel.locator('dialog[open]').get_by_label('专用词表')).to_be_checked()
     start_round(panel)
     assert queue_ids(page) == ['second']
     expect(prompt).to_contain_text('词表专属释义')
+    panel.get_by_role('button', name='返回', exact=True).click()
+    expect(panel.locator('dialog[open]')).to_have_count(0)
+    open_pool(panel, 'listeningMistakes')
 
 
 def check_scoped_retry(page, panel, prompt):
@@ -370,7 +394,7 @@ def check_book_tools(page, panel, prompt):
 
 
 def check_known_from_mistake_book(page, panel, prompt):
-    expect(panel.get_by_role('button', name='开始听写')).to_be_enabled()
+    expect(panel.locator('[data-dictation-pool="listeningMistakes"]')).to_be_enabled()
     page.locator('#vocabulary-dictation-tab-mistakes').click()
     card = page.locator('.mcard[data-item-id="first"]')
     card.get_by_role('checkbox').check()
@@ -383,14 +407,14 @@ def check_known_from_mistake_book(page, panel, prompt):
 
 
 def check_favorites_from_mistake_book(page, panel, prompt):
-    expect(panel.get_by_role('button', name='开始听写')).to_be_enabled()
+    expect(panel.locator('[data-dictation-pool="favorites"]')).to_be_enabled()
     page.locator('#vocabulary-dictation-tab-mistakes').click()
     page.locator('.mcard[data-item-id="second"]').get_by_role('checkbox').check()
     page.get_by_role('button', name='收藏', exact=True).click()
     page.wait_for_function("""dictationTest.preference('vocabulary-custom-lists')
         .find(list => list.id === 'list:dictation-favorites').members.includes('second')""")
     page.get_by_role('tab', name='练习', exact=True).click()
-    panel.get_by_label('听写词池').select_option('favorites')
+    open_pool(panel, 'favorites')
     start_round(panel)
     assert queue_ids(page) == ['first', 'second']
 
@@ -420,9 +444,19 @@ def check_replay_countdown(page, panel, prompt):
 
 
 def check_stats_global_review(page, panel, prompt):
-    expect(panel.get_by_role('button', name='开始听写')).to_be_visible()
+    expect(panel.locator('[data-dictation-pool="listeningMistakes"]')).to_be_visible()
     assert page.evaluate("dictationTest.preference('vocabulary-active-list')") == 'list:test'
     page.get_by_role('tab', name='统计', exact=True).click()
+    accuracy = page.get_by_text('今日正确率 80%', exact=True)
+    mistakes = page.get_by_role('button', name='待清错词 2', exact=True)
+    expect(accuracy).to_be_visible()
+    indicators = [item.bounding_box() for item in (accuracy, mistakes)]
+    assert abs((indicators[0]['y'] + indicators[0]['height'] / 2)
+               - (indicators[1]['y'] + indicators[1]['height'] / 2)) <= 1, indicators
+    charts = page.locator('.dictation-stats__card').filter(has=page.locator('figure')).all()
+    assert len(charts) == 2
+    first, second = (chart.bounding_box() for chart in charts)
+    assert first['x'] + first['width'] < second['x'] and first['y'] == second['y'], (first, second)
     page.get_by_role('button', name='去复习 (1词)', exact=True).click()
     expect(page.locator('.vocab-session__term')).to_have_text('blueberry')
     assert page.evaluate("dictationTest.preference('vocabulary-active-list')") == 'all'

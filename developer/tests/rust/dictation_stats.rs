@@ -1,5 +1,6 @@
 use super::super::{
-    dismiss_vocab_dictation_mistakes, list_vocab_dictation_mistakes, upsert_vocab, UpsertVocabCommand,
+    dismiss_vocab_dictation_mistakes, list_vocab_dictation_mistakes, set_vocab_dictation_known,
+    upsert_vocab, UpsertVocabCommand,
 };
 use super::*;
 use crate::DbError;
@@ -151,6 +152,64 @@ fn minutes_cap_gaps_and_give_the_first_answer_an_allowance() {
     }
     // 98 s + 8 s + 8 s + 9 * 60 s = 654 s.
     assert_eq!(stats(&conn, 1).today.minutes, 11);
+}
+
+#[test]
+fn the_first_visible_day_keeps_the_previous_answer_and_earlier_learning() {
+    let conn = db();
+    word(&conn, "a");
+    word(&conn, "b");
+    // The first S1 answer is 40 seconds before the first answer in the window.
+    log(&conn, "a", "s1", "2026-03-09T15:59:40Z", true, "recall");
+    log(&conn, "a", "s1", "2026-03-09T16:00:00invalid", true, "recall");
+    log(&conn, "a", "s1", "2026-03-09T16:00:20Z", true, "dictation");
+    // This older day appears later in session order.
+    log(&conn, "a", "s2", "2026-03-01T08:00:00Z", true, "recall");
+    log(&conn, "b", "s2", "2026-03-01T08:01:00Z", true, "dictation");
+    let result = stats(&conn, 1);
+    assert_eq!(result.today.answers, 1);
+    assert_eq!(result.today.learned, 0);
+    assert_eq!(result.today.reviewed, 1);
+    assert_eq!(result.today.minutes, 1);
+    assert_eq!(result.totals.learned, 2);
+    assert_eq!(result.totals.minutes, 2);
+    assert_eq!(result.by_mode.len(), 1);
+    assert_eq!(result.by_mode[0].practice_mode, "dictation");
+    assert_eq!(result.by_mode[0].answers, 1);
+}
+
+#[test]
+fn open_mistake_count_matches_the_list_across_lists_and_equal_timestamps() {
+    let conn = db();
+    for id in ["cleared", "dismissed", "known", "skipped"] {
+        word(&conn, id);
+        log(&conn, id, "s1", "2026-03-10T01:00:00Z", false, "dictation");
+    }
+    const SAME_TIME: &str = "2026-03-10T01:00:10Z";
+    log(&conn, "cleared", "s1", SAME_TIME, true, "dictation");
+    log(&conn, "cleared", "s2", SAME_TIME, true, "recall");
+    log(&conn, "skipped", "s1", SAME_TIME, true, "dictation");
+    log(&conn, "skipped", "s2", SAME_TIME, true, "dictation");
+    conn.execute(
+        "UPDATE vocabulary_answer_log SET list_id = 'unit-2' WHERE session_id = 's2'",
+        [],
+    ).unwrap();
+    conn.execute(
+        "UPDATE vocabulary_answer_log SET skipped = 1, spelling_misses = 0, grade = 0
+          WHERE item_id = 'skipped' AND session_id = 's2'",
+        [],
+    ).unwrap();
+    conn.execute(
+        "INSERT INTO vocabulary_dictation_dismissals (item_id, dismissed_at)
+         VALUES ('dismissed', '2026-03-10T01:00:00Z')",
+        [],
+    ).unwrap();
+    set_vocab_dictation_known(&conn, &["known".to_owned()], true).unwrap();
+    let mistakes = list_vocab_dictation_mistakes(&conn).unwrap();
+    assert_eq!(mistakes.len(), 1);
+    assert_eq!(mistakes[0].item_id, "skipped");
+    assert_eq!(mistakes[0].list_id.as_deref(), Some("unit-2"));
+    assert_eq!(stats(&conn, 1).totals.open_mistakes as usize, mistakes.len());
 }
 
 #[test]

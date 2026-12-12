@@ -1,7 +1,7 @@
 <script setup>
 import { t, formatUiError } from '../i18n/index.js'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { evaluate } from '@/api/client.js'
 import {
   WRITING_SIMULATION_TASKS as tasks,
@@ -9,6 +9,7 @@ import {
   WRITING_SIMULATION_STATUS as statusLabels
 } from '@/modules/writing/writingSimulationRoutes.js'
 import { useWritingSimulation } from '@/modules/writing/useWritingSimulation.js'
+import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
 
 const props = defineProps({ simulationId: { type: String, required: true } })
 const router = useRouter()
@@ -86,8 +87,7 @@ watch(() => props.simulationId, () => {
   evaluationError.value = ''
 })
 watch(canSubmit, (allowed) => { if (!allowed) confirming.value = false })
-onBeforeRouteLeave(canLeave)
-onBeforeRouteUpdate(canLeave)
+useDraftLeaveGuard(canLeave)
 onBeforeUnmount(() => { active = false })
 </script>
 

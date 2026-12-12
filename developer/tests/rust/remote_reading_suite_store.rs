@@ -91,13 +91,19 @@ fn suite_recovers_frozen_submissions_preserves_attempts_and_round_trips_backup()
     for part in 1..=3 {
         save_snapshot(&conn, "owner-a", id, part, &snapshot(part)).unwrap();
     }
-    let answers = json!({"q1":"first"});
+    let answers = json!({"q1":"first", "q2":"saved fill-in"});
     let late_answers = json!({"q1":"late"});
-    save_draft(&conn, "owner-a", id, 1, &answers, 30).unwrap();
-    save_draft(&conn, "owner-a", id, 1, &late_answers, 29).unwrap();
-    assert_eq!(get(&conn, "owner-a", id).unwrap().parts[0].answers, answers);
+    save_draft(&conn, "owner-a", id, 1, Some(&answers), 30).unwrap();
+    save_draft(&conn, "owner-a", id, 1, Some(&late_answers), 29).unwrap();
+    assert!(save_draft(&conn, "owner-b", id, 1, None, 100).is_err());
+    assert!(save_draft(&conn, "owner-a", id, 1, Some(&json!("invalid")), 100).is_err());
+    save_draft(&conn, "owner-a", id, 1, None, 32).unwrap();
+    let checkpoint = get(&conn, "owner-a", id).unwrap();
+    assert_eq!(checkpoint.parts[0].answers, answers);
+    assert_eq!(checkpoint.parts[0].duration_ms, 32);
     let frozen = begin_submit(&conn, "owner-a", id, 1, &answers, 33).unwrap();
-    save_draft(&conn, "owner-a", id, 1, &late_answers, 70).unwrap();
+    save_draft(&conn, "owner-a", id, 1, Some(&late_answers), 70).unwrap();
+    save_draft(&conn, "owner-a", id, 1, None, 71).unwrap();
     let retry = begin_submit(&conn, "owner-a", id, 1, &late_answers, 72).unwrap();
     assert_eq!(retry.answers, answers);
     assert_eq!(retry.duration_ms, 33);

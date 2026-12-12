@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ota_channel import (
-    RELEASE_REPOSITORY, SCHEMA_VERSION, SAFE_NAME, require_semver, verify_winning_reading_pack, winning_reading_entry,
+    OTA_CHANNEL, RELEASE_REPOSITORY, SCHEMA_VERSION, SAFE_NAME, require_semver, verify_winning_reading_pack,
+    winning_reading_entry,
 )
 from publish_release_assets import GitHubReleases, ensure_updater_payloads, inventory, updater_payloads, uploaded
 from release_mirror import Fingerprint, Mirror, decoded, verify_file_signature
@@ -31,7 +32,7 @@ LEGACY_INSTALLERS = {
         "msi": r"_x64(?:_[a-z]{2}-[a-z]{2})?\.msi",
     },
     "darwin-aarch64": {
-        "app": r"^IELTS[-._]Practice(?:_aarch64)?\.app\.tar\.gz",
+        "app": r"^IELTS[-._]EVO(?:_aarch64)?\.app\.tar\.gz",
     },
     "linux-x86_64": {
         "appimage": r"_amd64\.AppImage",
@@ -88,6 +89,8 @@ def verified_manifest(body: bytes, signature: bytes) -> dict:
     if (not isinstance(manifest, dict) or manifest.get("schemaVersion") != SCHEMA_VERSION
             or not manifest.get("app", {}).get("version")):
         raise ValueError("invalid signed OTA manifest")
+    if manifest.get("channel") != OTA_CHANNEL:
+        raise ValueError("unexpected signed OTA channel")
     return manifest
 
 
@@ -411,7 +414,7 @@ def publish(remote: ReleaseAssets, output: Path, run_id: str, packs: list[Path])
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default=os.environ.get("OTA_TAG", "ota-stable"))
+    parser.add_argument("--tag", default=os.environ.get("OTA_TAG") or OTA_CHANNEL)
     command = parser.add_subparsers(dest="command", required=True)
     for name in ("prepare", "publish"):
         sub = command.add_parser(name)

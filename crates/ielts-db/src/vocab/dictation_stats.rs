@@ -13,7 +13,7 @@ use ielts_domain::dto::{
 };
 use rusqlite::Connection;
 
-use super::list_vocab_dictation_mistakes;
+use super::{answer_log::count_vocab_dictation_mistakes, list_vocab_dictation_mistakes};
 use crate::sqlite::{DbError, DbResult};
 
 const MAX_DAYS: u32 = 30;
@@ -21,14 +21,6 @@ const MAX_OFFSET_MINUTES: i32 = 14 * 60;
 const FIRST_ANSWER_SECS: i64 = 8;
 const MAX_GAP_SECS: i64 = 60;
 const DUE_DAYS_AHEAD: i64 = 3;
-
-struct Answer {
-    item_id: String,
-    session_id: String,
-    at: DateTime<Utc>,
-    correct: bool,
-    mode: String,
-}
 
 #[derive(Default)]
 struct DayAcc {
@@ -38,62 +30,67 @@ struct DayAcc {
     secs: i64,
 }
 
+#[derive(Default)]
+struct History {
+    first_days: HashMap<String, NaiveDate>,
+    days: BTreeMap<NaiveDate, DayAcc>,
+    modes: BTreeMap<String, (u32, u32)>,
+    secs: i64,
+}
+
 fn invalid(what: &str) -> DbError {
     DbError::Validation(format!("invalid dictation stats request: {what}"))
 }
 
-fn load_answers(conn: &Connection) -> DbResult<Vec<Answer>> {
+fn accumulate(
+    conn: &Connection,
+    zone: FixedOffset,
+    window_start: NaiveDate,
+    today: NaiveDate,
+) -> DbResult<History> {
     let mut query = conn.prepare(
         "SELECT item_id, COALESCE(session_id, ''), answered_at, grade = 3, COALESCE(practice_mode, 'dictation')
            FROM vocabulary_answer_log WHERE answer_mode = 'dictation'
           ORDER BY session_id, answered_at, rowid",
     )?;
-    let rows = query.query_map([], |row| {
-        Ok((row.get(0)?, row.get(1)?, row.get::<_, String>(2)?, row.get(3)?, row.get(4)?))
-    })?;
-    let mut answers = Vec::new();
-    for row in rows {
-        let (item_id, session_id, at, correct, mode) = row?;
-        let Ok(at) = DateTime::parse_from_rfc3339(&at) else { continue };
-        answers.push(Answer { item_id, session_id, at: at.with_timezone(&Utc), correct, mode });
+    let mut rows = query.query([])?;
+    let mut history = History::default();
+    let mut previous: Option<(String, DateTime<Utc>)> = None;
+    while let Some(row) = rows.next()? {
+        let raw_at: String = row.get(2)?;
+        let Ok(at) = DateTime::parse_from_rfc3339(&raw_at) else { continue };
+        let at = at.with_timezone(&Utc);
+        let date = day_of(at, zone);
+        let item_id: String = row.get(0)?;
+        let session_id: String = row.get(1)?;
+        // Keep the predecessor across day and window boundaries.
+        let secs = previous.as_ref()
+            .filter(|(session, _)| *session == session_id)
+            .map_or(FIRST_ANSWER_SECS, |(_, prior)| (at - *prior).num_seconds().clamp(0, MAX_GAP_SECS));
+        previous = Some((session_id, at));
+        history.secs += secs;
+        if date >= window_start {
+            let correct = u32::from(row.get::<_, bool>(3)?);
+            let mode: String = row.get(4)?;
+            let (answers, hits) = history.modes.entry(mode).or_default();
+            *answers += 1;
+            *hits += correct;
+            if date <= today {
+                let day = history.days.entry(date).or_default();
+                day.items.insert(item_id.clone());
+                day.answers += 1;
+                day.correct += correct;
+                day.secs += secs;
+            }
+        }
+        let first = history.first_days.entry(item_id).or_insert(date);
+        *first = (*first).min(date);
     }
-    Ok(answers)
+    Ok(history)
 }
 
 fn day_of(at: DateTime<Utc>, zone: FixedOffset) -> NaiveDate {
     at.with_timezone(&zone).date_naive()
-}
-
-fn first_days(answers: &[Answer], zone: FixedOffset) -> HashMap<&str, NaiveDate> {
-    let mut first: HashMap<&str, NaiveDate> = HashMap::new();
-    for answer in answers {
-        let day = day_of(answer.at, zone);
-        let entry = first.entry(&answer.item_id).or_insert(day);
-        *entry = (*entry).min(day);
-    }
-    first
-}
-
-/// Seconds a session spent on `answer`: its gap to the previous answer of the
-/// same session, capped; the first answer of a session gets a fixed allowance.
-fn effort_secs(previous: Option<&Answer>, answer: &Answer) -> i64 {
-    match previous.filter(|prev| prev.session_id == answer.session_id) {
-        Some(prev) => (answer.at - prev.at).num_seconds().clamp(0, MAX_GAP_SECS),
-        None => FIRST_ANSWER_SECS,
-    }
-}
-
-fn accumulate(answers: &[Answer], zone: FixedOffset) -> BTreeMap<NaiveDate, DayAcc> {
-    let mut days: BTreeMap<NaiveDate, DayAcc> = BTreeMap::new();
-    for (index, answer) in answers.iter().enumerate() {
-        let previous = index.checked_sub(1).map(|prev| &answers[prev]);
-        let day = days.entry(day_of(answer.at, zone)).or_default();
-        day.items.insert(answer.item_id.clone());
-        day.answers += 1;
-        day.correct += u32::from(answer.correct);
-        day.secs += effort_secs(previous, answer);
-    }
-    days
 }
 
 fn minutes(secs: i64) -> u32 {
@@ -103,7 +100,7 @@ fn minutes(secs: i64) -> u32 {
 fn day_stats(
     date: NaiveDate,
     acc: Option<&DayAcc>,
-    first: &HashMap<&str, NaiveDate>,
+    first: &HashMap<String, NaiveDate>,
 ) -> VocabDictationDay {
     let mut day = VocabDictationDay { date: date.to_string(), ..Default::default() };
     let Some(acc) = acc else { return day };
@@ -114,23 +111,6 @@ fn day_stats(
     day.correct = acc.correct;
     day.minutes = minutes(acc.secs);
     day
-}
-
-fn by_mode(answers: &[Answer], zone: FixedOffset, window_start: NaiveDate) -> Vec<VocabDictationModeStat> {
-    let mut modes: BTreeMap<&str, (u32, u32)> = BTreeMap::new();
-    for answer in answers.iter().filter(|answer| day_of(answer.at, zone) >= window_start) {
-        let entry = modes.entry(&answer.mode).or_default();
-        entry.0 += 1;
-        entry.1 += u32::from(answer.correct);
-    }
-    modes
-        .into_iter()
-        .map(|(mode, (answers, correct))| VocabDictationModeStat {
-            practice_mode: mode.to_owned(),
-            answers,
-            correct,
-        })
-        .collect()
 }
 
 /// Due counts for today (including overdue) and the next days, global scope.
@@ -228,17 +208,15 @@ fn stats_at(
     let zone = zone_of(utc_offset_minutes)?;
     let today = day_of(now, zone);
     let window_start = today - Duration::days(i64::from(days) - 1);
-    let answers = load_answers(conn)?;
-    let first = first_days(&answers, zone);
-    let per_day = accumulate(&answers, zone);
+    let history = accumulate(conn, zone, window_start, today)?;
     let daily: Vec<VocabDictationDay> = (0..i64::from(days))
         .map(|offset| window_start + Duration::days(offset))
-        .map(|date| day_stats(date, per_day.get(&date), &first))
+        .map(|date| day_stats(date, history.days.get(&date), &history.first_days))
         .collect();
     let totals = VocabDictationTotals {
-        learned: first.len() as u32,
-        minutes: minutes(per_day.values().map(|day| day.secs).sum()),
-        open_mistakes: list_vocab_dictation_mistakes(conn)?.len() as u32,
+        learned: history.first_days.len() as u32,
+        minutes: minutes(history.secs),
+        open_mistakes: count_vocab_dictation_mistakes(conn)?,
         known: count(conn, "SELECT COUNT(*) FROM vocabulary_dictation_known")?,
     };
     Ok(VocabDictationStats {
@@ -246,7 +224,9 @@ fn stats_at(
         totals,
         daily,
         due: due_buckets(conn, zone, today)?,
-        by_mode: by_mode(&answers, zone, window_start),
+        by_mode: history.modes.into_iter()
+            .map(|(practice_mode, (answers, correct))| VocabDictationModeStat { practice_mode, answers, correct })
+            .collect(),
     })
 }
 

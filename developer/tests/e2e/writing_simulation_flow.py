@@ -28,6 +28,7 @@ MOCK = r"""
   window.simSessions = sessions;
   window.simLog = [];
   const now = () => new Date(epoch + window.offsetMs + performance.now() - origin).toISOString();
+  window.simNow = now;
   const ok = data => ({ ok: true, data: structuredClone(data) });
   const fail = (code, message) => ({ ok: false, error: { code, message } });
   const taskList = ['task1', 'task2'];
@@ -321,6 +322,47 @@ def run_concurrency_cases(page, url):
     assert actual["task2"]["expectedRevision"] == 2
 
 
+def run_deadline_save_case(page, url):
+    page.add_init_script(MOCK)
+    page.goto(f"{url}/#/writing/simulation")
+    choose_topics(page)
+    page.evaluate("""() => {
+      const session = Object.values(window.simSessions)[0];
+      window.offsetMs += Date.parse(session.deadlineAt) - Date.parse(window.simNow()) - 950;
+      window.dispatchEvent(new Event('focus'));
+    }""")
+    expect(page.get_by_role("timer")).to_have_text("00:01")
+    page.evaluate("""() => {
+      const original = window.setTimeout.bind(window);
+      window.setTimeout = (fn, delay, ...args) => original(fn, delay === 300 ? 10000 : delay, ...args);
+      const editor = document.querySelector('.simulation-textarea');
+      editor.value = 'Final edit before the deadline.';
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+    }""")
+    page.wait_for_function("""Object.values(window.simSessions)[0].task1.contentText === 'Final edit before the deadline.'""")
+    expect(page.get_by_role("heading", name="写作已交卷")).to_be_visible()
+    assert page.evaluate("Object.values(window.simSessions)[0].submittedBy") == "timeout"
+
+
+def run_leave_during_save_case(page, url):
+    page.add_init_script(MOCK)
+    page.goto(f"{url}/#/writing/simulation")
+    choose_topics(page)
+    editor = page.get_by_role("textbox", name="Task 1 草稿")
+    editor.fill("The version I want to keep.")
+    page.wait_for_function("""Object.values(window.simSessions)[0].task1.contentText === 'The version I want to keep.'""")
+    page.evaluate("window.holdNextSave = true")
+    editor.fill("A temporary edit.")
+    page.wait_for_function("typeof window.resumeSave === 'function'")
+    editor.fill("The version I want to keep.")
+    page.get_by_role("link", name="返回模拟记录").click()
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => resolve()))")
+    expect(editor).to_be_visible()
+    page.evaluate("window.resumeSave()")
+    expect(page.get_by_role("link", name="继续模拟")).to_be_visible()
+    assert page.evaluate("Object.values(window.simSessions)[0].task1.contentText") == "The version I want to keep."
+
+
 def main():
     port = free_tcp_port()
     url = f"http://127.0.0.1:{port}"
@@ -331,6 +373,8 @@ def main():
             with playwright.chromium.launch(headless=True) as browser:
                 run_cases(browser.new_page(), url)
                 run_concurrency_cases(browser.new_page(), url)
+                run_deadline_save_case(browser.new_page(), url)
+                run_leave_during_save_case(browser.new_page(), url)
     finally:
         stop_process(server)
     print("Two-task writing simulation passed in Compose.")

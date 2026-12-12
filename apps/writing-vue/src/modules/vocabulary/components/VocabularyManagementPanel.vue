@@ -332,6 +332,7 @@ import { listSettings, upsertSetting } from '@/api/settings-repository.js'
 import { deleteVocab, listVocab, upsertVocab } from '@/api/enrichment-repository.js'
 import { listBooks, listVocabularyMetadata, listVocabularyReviews, listBookUnits, listBookWords, loadWordbookAnswerSummary, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
+import { APP_SLUG } from '@/config/branding.js'
 import { readPreferenceStrict, reloadTauriPreferences, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '../loadVocabulary.js'
 import { accumulatedSpellingCount } from '../listeningSpelling.js'
@@ -1149,7 +1150,7 @@ async function exportProgress() {
         userInput: evidence.entry?.userInput ?? saved?.userInput, errorCount: spellingCount(item) }]
     }))
     const progress = buildVocabularyProgress({ items, listId, title, plan, notes, metadata })
-    downloadTextFile('ielts-vocabulary-progress.json', JSON.stringify(progress, null, 2), 'application/json')
+    downloadTextFile(`${APP_SLUG}-vocabulary-progress.json`, JSON.stringify(progress, null, 2), 'application/json')
     notice.value = t('vocabulary.learning-progress-exported')
   } catch {
     actionError.value = t('vocabulary.could-not-export-learning-progress-try-again')
@@ -1160,13 +1161,13 @@ async function exportProgress() {
 
 function exportWords() {
   const words = rows.value.map(item => ({ word: item.term, meaning: item.definition, phonetic: item.phonetic, example: item.example }))
-  downloadTextFile('ielts-vocabulary.json', JSON.stringify({ words }, null, 2), 'application/json')
+  downloadTextFile(`${APP_SLUG}-vocabulary.json`, JSON.stringify({ words }, null, 2), 'application/json')
 }
 
 function exportWordList() {
   const items = scopedItems.value.map(item => ({ ...item, freq: item.freq ?? scopedMetadata.value.get(item.id)?.freq }))
   const payload = buildShareableWordList(items, studyListId.value, scopeTitle.value)
-  downloadTextFile('ielts-shareable-wordlist.json', JSON.stringify(payload, null, 2), 'application/json')
+  downloadTextFile(`${APP_SLUG}-shareable-wordlist.json`, JSON.stringify(payload, null, 2), 'application/json')
   notice.value = t('vocabulary.shareable-word-list-exported')
 }
 </script>

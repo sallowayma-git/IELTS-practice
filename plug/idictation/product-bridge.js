@@ -62,7 +62,7 @@ function startIdictationRead(slot, operation, input) {
     template.innerHTML = html
     const fragment = template.content
     fragment.querySelectorAll('script,style,template,iframe,object,embed').forEach(node => node.remove())
-    // Keep structural breaks but never send remote HTML to the Atlas editor.
+    // Keep structural breaks but never send remote HTML to the IELTS EVO editor.
     fragment.querySelectorAll('br').forEach(node => node.replaceWith('\n'))
     fragment.querySelectorAll('p,div,li,tr,blockquote,h1,h2,h3,h4,h5,h6').forEach(node => node.append('\n'))
     const images = [...fragment.querySelectorAll('img')].map(node => node.getAttribute('src'))

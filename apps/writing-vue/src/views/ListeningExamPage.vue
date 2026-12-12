@@ -272,7 +272,7 @@ import { recordListeningSpelling } from '@/api/vocabulary-books.js'
 import { listeningSpellingTerms, loadListeningSpellingLexicon, spellingPayloadFromReceipt } from '@/modules/vocabulary/listeningSpelling.js'
 import { useReadingAnswers } from '@/modules/practice-reading/useReadingAnswers'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
-import { useNativeAnswerControls } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
+import { clearDraftFillIns, useNativeAnswerControls } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
 import { useUnifiedDivider } from '@/modules/reading-unified/composables/useUnifiedDivider.js'
 
 const props = defineProps({
@@ -863,8 +863,9 @@ async function restoreDraft(savedDraft = null) {
     // Restore the timeline before answers: assigning a hydrated answer must
     // never look like a learner edit, and the saved change/visit counts own
     // that question from here on.
-    timeline.hydrateFromDraftAnswers(draft.answers)
-    for (const entry of draft.answers || []) {
+    const answers = clearDraftFillIns(payload.value, draft.answers)
+    timeline.hydrateFromDraftAnswers(answers)
+    for (const entry of answers) {
       const questionId = String(entry?.questionId ?? entry?.question_id ?? '').trim()
       if (!questionId) continue
       const answer = entry.answer

@@ -19,7 +19,7 @@ def write_pair(directory: Path, platform: str = "windows", content: bytes = b"fi
     directory.mkdir(parents=True, exist_ok=True)
     suffix = ".exe" if platform == "windows" else ""
     sidecar = directory / f"ielts-agent-runtime{suffix}"
-    host = directory / f"ielts-practice-tauri{suffix}"
+    host = directory / f"ielts-evo-tauri{suffix}"
     sidecar.write_bytes(content)
     host.write_bytes(hashlib.sha256(content).hexdigest().encode("ascii"))
     resources = directory if platform == "windows" else directory.parent / "Resources"
@@ -78,7 +78,7 @@ class PackagedSidecarTests(unittest.TestCase):
     def test_discovery_ignores_deep_tool_and_registry_bundles(self) -> None:
         msi, nsis = self.installers()
         self.installers(self.root / "tools/registry/example")
-        mac = self.root / "aarch64-apple-darwin/release/bundle/macos/IELTS Practice.app"
+        mac = self.root / "aarch64-apple-darwin/release/bundle/macos/IELTS EVO.app"
         mac.mkdir(parents=True)
         (self.root / "tools/registry/example/release/bundle/macos/Unrelated.app").mkdir(parents=True)
         self.assertEqual(gate.discover_artifacts(self.root, "windows"), [("msi", msi), ("nsis", nsis)])
@@ -87,7 +87,7 @@ class PackagedSidecarTests(unittest.TestCase):
     def test_requires_exactly_one_mac_application(self) -> None:
         with self.assertRaisesRegex(ValueError, "macOS application bundle"):
             gate.discover_artifacts(self.root, "macos")
-        first = self.root / "release/bundle/macos/IELTS Practice.app"
+        first = self.root / "release/bundle/macos/IELTS EVO.app"
         first.mkdir(parents=True)
         self.assertEqual(gate.discover_artifacts(self.root, "macos"), [("app", first)])
         (first.parent / "Old.app").mkdir()
@@ -193,7 +193,7 @@ class PackagedSidecarTests(unittest.TestCase):
         self.assertNotEqual(report["artifacts"][0]["sidecarSha256"], report["artifacts"][1]["sidecarSha256"])
 
     def test_mac_checks_final_bundle_without_staging_other_files(self) -> None:
-        app = self.root / "aarch64-apple-darwin/release/bundle/macos/IELTS Practice.app"
+        app = self.root / "aarch64-apple-darwin/release/bundle/macos/IELTS EVO.app"
         host, _ = write_pair(app / "Contents/MacOS", "macos")
         with patch.object(gate.subprocess, "Popen", side_effect=fake_process):
             report = gate.verify(self.root, "macos", self.report)

@@ -1,6 +1,7 @@
 import { onBeforeUnmount } from 'vue'
 import { getDraft, newIdempotencyKey, saveDraft as persistDraft } from '@/api/writing-repository.js'
 import { writingTopicModeToAttemptMode } from '@/api/writing-mode.js'
+import { useDraftSaveQueue } from '@/modules/reading-unified/composables/useDraftSaveQueue.js'
 
 const VALID_TASK_TYPES = new Set(['task1', 'task2'])
 const VALID_TOPIC_MODES = new Set(['free', 'bank'])
@@ -8,10 +9,9 @@ const VALID_TOPIC_MODES = new Set(['free', 'bank'])
 export function useDraft(draftId, getSnapshot = null, options = {}) {
     const explicitAttemptId = String(options.attemptId || '').trim()
     const attemptId = explicitAttemptId || `compose-${draftId || 'writing'}`
-    let saveTimeout = null
     let lastSnapshot = null
     let lastPersistedSignature = ''
-    let saveGeneration = 0
+    let pendingSnapshot = null
     // Autosave stays off until the stored draft has been read successfully once.
     // A pending or failed load must never let an empty editor overwrite it.
     let hydrated = false
@@ -88,21 +88,29 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         return hasMeaningfulContent(lastSnapshot) ? lastSnapshot : null
     }
 
-    function scheduleSave(override = null, delay = 500) {
-        lastSnapshot = snapshot(override)
-        if (saveTimeout) clearTimeout(saveTimeout)
-        const generation = saveGeneration
-        saveTimeout = setTimeout(() => {
-            saveTimeout = null
-            if (generation !== saveGeneration || !hydrated) return
-            void saveDraft(lastSnapshot).catch((error) => console.error('[Draft] SQLite save failed:', error))
-        }, delay)
+    const queue = useDraftSaveQueue(async () => {
+        const pending = pendingSnapshot
+        if (pending && signature(pending) !== lastPersistedSignature) await saveDraft(pending)
+        if (pendingSnapshot === pending) pendingSnapshot = null
+    }, 500)
+
+    function scheduleSave(override = null) {
+        pendingSnapshot = snapshot(override)
+        if (hydrated) queue.schedule()
+    }
+
+    function flushScheduled() {
+        if (!hydrated) return Promise.resolve(!pendingSnapshot)
+        return queue.flush()
     }
 
     async function loadDraft() {
         const { draft } = await getDraft(attemptId)
         hydrated = true
-        if (!draft) return null
+        if (!draft) {
+            if (pendingSnapshot) queue.schedule()
+            return null
+        }
         const promptSnapshot = draft.promptSnapshot ?? draft.prompt_snapshot ?? ''
         let metadata = {}
         try {
@@ -122,19 +130,18 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
             word_count: draft.wordCount ?? draft.word_count,
             last_saved: draft.updatedAt || draft.updated_at || null
         })
-        if (!hasMeaningfulContent(payload)) return null
         lastSnapshot = payload
         lastPersistedSignature = signature(payload)
-        return payload
+        if (pendingSnapshot) queue.schedule()
+        return hasMeaningfulContent(payload) ? payload : null
     }
 
     async function clearDraft() {
-        saveGeneration += 1
-        if (saveTimeout) clearTimeout(saveTimeout)
-        saveTimeout = null
+        stopAutoSave()
+        await queue.flush()
         // The backend pins a draft attempt to its mode/topic, so the blank
         // draft must keep that scope or the write is rejected.
-        const scope = snapshot()
+        const scope = lastSnapshot || snapshot()
         lastSnapshot = null
         lastPersistedSignature = ''
         await saveDraft(normalizeDraft({
@@ -149,20 +156,17 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
     }
 
     function stopAutoSave() {
-        saveGeneration += 1
-        if (saveTimeout) clearTimeout(saveTimeout)
-        saveTimeout = null
+        pendingSnapshot = null
+        queue.reset()
     }
 
     onBeforeUnmount(() => {
-        if (hydrated && lastSnapshot && signature(lastSnapshot) !== lastPersistedSignature) {
-            void saveDraft(lastSnapshot).catch((error) => console.error('[Draft] final SQLite save failed:', error))
-        }
         stopAutoSave()
     })
 
     return {
-        saveDraft,
+        flushScheduled,
+        saveError: queue.error,
         scheduleSave,
         loadDraft,
         clearDraft,

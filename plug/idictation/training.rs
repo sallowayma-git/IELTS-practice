@@ -20,7 +20,7 @@ fn write_scope(owner: &str, book: &Value, chapter: &Value) -> String {
 }
 fn ensure_confirmed(db: &AppDb, scope: &str) -> Result<(), String> {
     let pending=db.with_conn(|conn|ielts_db::settings::get_setting(conn,WRITE_NAMESPACE,scope)).map_err(|_|"无法读取原站提交状态")?;
-    if pending.is_some() {return Err("本章有未确认的原站提交。请到爱听写核对并继续本章，Atlas 暂不重复提交".into());}
+    if pending.is_some() {return Err("本章有未确认的原站提交。请到爱听写核对并继续本章，IELTS EVO 暂不重复提交".into());}
     Ok(())
 }
 fn record_pending(db: &AppDb, scope: &str) -> Result<(), String> {

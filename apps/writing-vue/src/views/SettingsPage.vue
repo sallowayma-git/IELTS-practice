@@ -17,8 +17,8 @@
         <AiCard :reload-token="restoreCount" />
         <AppearanceCard />
         <DataCard :app-version="appVersion" @restored="restoreCount += 1" />
-        <GeneralCard @onboarding="startTour()" @updates="updateDialogOpen = true" />
-        <AboutCard @version="appVersion = $event" />
+        <GeneralCard @onboarding="startTour()" />
+        <AboutCard @version="appVersion = $event" @updates="updateDialogOpen = true" />
       </div>
     </div>
 

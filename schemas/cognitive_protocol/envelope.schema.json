@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ielts-atlas.local/schemas/cognitive_protocol/envelope.v1.json",
-  "title": "IELTS Atlas Cognitive Protocol Envelope v1",
+  "$id": "https://ielts-evo.local/schemas/cognitive_protocol/envelope.v1.json",
+  "title": "IELTS EVO Cognitive Protocol Envelope v1",
   "oneOf": [
     { "$ref": "#/$defs/request" },
     { "$ref": "#/$defs/response" }

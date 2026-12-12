@@ -200,9 +200,9 @@ class PublishReleaseTests(unittest.TestCase):
         self.assertEqual(set(self.commands.releases), {TAG, MACHINE_TAG})
         public_names = {asset["name"] for asset in public["assets"]}
         self.assertEqual(public_names, {
-            "IELTS-Practice-1.2.3-Windows-x64-Setup.exe",
-            "IELTS-Practice-1.2.3-macOS-Apple-Silicon.dmg",
-            "IELTS-Practice-1.2.3-Linux-x64.AppImage",
+            "IELTS-EVO-1.2.3-Windows-x64-Setup.exe",
+            "IELTS-EVO-1.2.3-macOS-Apple-Silicon.dmg",
+            "IELTS-EVO-1.2.3-Linux-x64.AppImage",
         })
         self.assertEqual({asset["name"] for asset in machine["assets"]},
                          set(self.layout.machine_names) | {"latest.json", publisher.FROZEN_ASSET})
@@ -360,7 +360,7 @@ class PublishReleaseTests(unittest.TestCase):
         self.commands.fail_once = ("promote", MACHINE_TAG)
         with self.assertRaises(subprocess.CalledProcessError):
             publisher.publish(self.remote, self.output, TAG)
-        name = "IELTS-Practice-1.2.3-Linux-x64.rpm.sig"
+        name = "IELTS-EVO-1.2.3-Linux-x64.rpm.sig"
         self.commands.payloads[MACHINE_TAG, name] = b"different signature bytes"
         with self.assertRaisesRegex(ValueError, "signature differs"):
             publisher.recover(self.remote, self.output, TAG)

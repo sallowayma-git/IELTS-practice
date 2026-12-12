@@ -1,6 +1,6 @@
 <template>
   <section class="practice-library" :class="{ workspace: activeView === 'browse' }" data-practice-reading-home data-library-ready>
-    <div class="library-chrome">
+    <div v-if="activeView !== 'browse'" class="library-chrome">
     <header class="page-header library-workspace-header">
       <div class="page-header-top">
         <div class="library-workspace-header__copy">
@@ -49,27 +49,30 @@
     </div>
 
     <div class="library-body">
-    <JiufenDrafts channel="reading" />
-    <section v-if="activeEndless.length || endlessLoadError" class="surface online-suite-resume" :aria-label="t('reading.unfinished-endless-sessions')">
-      <strong>{{ t('reading.unfinished-endless-sessions-2') }}</strong>
-      <p v-if="endlessLoadError" class="inline-message inline-message-error" role="alert">{{ endlessLoadError }} <button class="btn-text" type="button" :disabled="loadingActiveEndless" @click="loadActiveEndless">{{ t('reading.retry-loading-2') }}</button></p>
-      <div v-for="session in activeEndless" :key="session.id">
-        <router-link class="btn btn-secondary btn-sm"
-          :to="{ name: 'PracticeReading', params: { assetId: session.currentAssetId }, query: { mode: 'endless', endlessSessionId: session.id } }">
-          {{ t('reading.continue') }}{{ readingAssets.find(asset => asset.id === session.currentAssetId)?.title || session.currentAssetId }}
-        </router-link>
-        <button class="btn btn-secondary btn-sm" type="button" :disabled="endingEndless" @click="endSavedEndless(session.id)">{{ t('reading.end') }}</button>
-        <p v-if="endlessCancelErrors[session.id]" class="inline-message inline-message-error" role="alert">
-          {{ endlessCancelErrors[session.id] }}
-          <button class="btn-text" type="button" :disabled="endingEndless" @click="endSavedEndless(session.id)">{{ t('reading.retry-ending') }}</button>
-        </p>
-      </div>
-    </section>
-    <section v-if="activeOnlineSuites.length" class="surface online-suite-resume" :aria-label="t('reading.unfinished-online-sets')">
-      <strong>{{ t('reading.resume-an-online-set') }}</strong>
-      <router-link v-for="session in activeOnlineSuites" :key="session.id" class="btn btn-secondary btn-sm"
-        :to="{ name: 'OnlineReadingSuite', params: { suiteId: session.id } }">{{ session.titles.find(Boolean) || t('history.full-reading-set') }}</router-link>
-    </section>
+    <!-- Keep the same draft panel mounted across the library views. -->
+    <Teleport defer to="#reading-browse-resumes" :disabled="activeView !== 'browse'">
+      <JiufenDrafts channel="reading" />
+      <section v-if="activeEndless.length || endlessLoadError" class="surface online-suite-resume" :aria-label="t('reading.unfinished-endless-sessions')">
+        <strong>{{ t('reading.unfinished-endless-sessions-2') }}</strong>
+        <p v-if="endlessLoadError" class="inline-message inline-message-error" role="alert">{{ endlessLoadError }} <button class="btn-text" type="button" :disabled="loadingActiveEndless" @click="loadActiveEndless">{{ t('reading.retry-loading-2') }}</button></p>
+        <div v-for="session in activeEndless" :key="session.id">
+          <router-link class="btn btn-secondary btn-sm"
+            :to="{ name: 'PracticeReading', params: { assetId: session.currentAssetId }, query: { mode: 'endless', endlessSessionId: session.id } }">
+            {{ t('reading.continue') }}{{ readingAssets.find(asset => asset.id === session.currentAssetId)?.title || session.currentAssetId }}
+          </router-link>
+          <button class="btn btn-secondary btn-sm" type="button" :disabled="endingEndless" @click="endSavedEndless(session.id)">{{ t('reading.end') }}</button>
+          <p v-if="endlessCancelErrors[session.id]" class="inline-message inline-message-error" role="alert">
+            {{ endlessCancelErrors[session.id] }}
+            <button class="btn-text" type="button" :disabled="endingEndless" @click="endSavedEndless(session.id)">{{ t('reading.retry-ending') }}</button>
+          </p>
+        </div>
+      </section>
+      <section v-if="activeOnlineSuites.length" class="surface online-suite-resume" :aria-label="t('reading.unfinished-online-sets')">
+        <strong>{{ t('reading.resume-an-online-set') }}</strong>
+        <router-link v-for="session in activeOnlineSuites" :key="session.id" class="btn btn-secondary btn-sm"
+          :to="{ name: 'OnlineReadingSuite', params: { suiteId: session.id } }">{{ session.titles.find(Boolean) || t('history.full-reading-set') }}</router-link>
+      </section>
+    </Teleport>
     <DashboardOverview
       v-if="activeView === 'overview'"
       @mood="overviewMood = $event"
@@ -469,13 +472,8 @@ const customSuiteReady = computed(() => customSuiteCategories.every((category) =
 const customSuiteOnline = computed(() => Object.values(customSuitePickedByCategory.value).some(asset => asset.provider === 'jiufen'))
 
 const todayLabel = formatTodayLabel()
-const LIBRARY_HEADERS = Object.freeze({
-  browse: Object.freeze({ get kicker() { return t('reading.library-reading') }, get title() { return t('reading.reading-library') } }),
-  more: Object.freeze({ kicker: '', get title() { return t('reading.more-tools') } })
-})
-const libraryHeader = computed(() => LIBRARY_HEADERS[activeView.value] || LIBRARY_HEADERS.more)
-const headerKicker = computed(() => (activeView.value === 'overview' ? todayLabel : libraryHeader.value.kicker))
-const headerTitle = computed(() => (activeView.value === 'overview' ? t('reading.overview') : libraryHeader.value.title))
+const headerKicker = computed(() => activeView.value === 'overview' ? todayLabel : '')
+const headerTitle = computed(() => activeView.value === 'overview' ? t('reading.overview') : t('reading.more-tools'))
 const overviewMood = ref('')
 
 onMounted(async () => {
@@ -1113,6 +1111,7 @@ function updateSegmentedIndicators() {
 .atlas-paper [data-practice-reading-home] [hidden] { display: none !important; }
 .atlas-paper [data-practice-reading-home] .view { display: none; min-width: 0; }
 .atlas-paper [data-practice-reading-home] .view.active { display: block; }
+.atlas-paper [data-practice-reading-home].workspace { grid-template-rows: minmax(0, 1fr); }
 
 .atlas-paper [data-practice-reading-home] .library-workspace-header {
   margin-bottom: var(--anth-space-6);
@@ -1154,32 +1153,9 @@ function updateSegmentedIndicators() {
   min-height: 0;
 }
 
-.atlas-paper [data-practice-reading-home] .browse-toolbar {
-  display: grid;
-  gap: var(--anth-space-3);
-  padding: var(--anth-space-4);
-  border: 1px solid var(--anth-card-border);
-  border-radius: var(--anth-radius-card);
-  background: var(--anth-surface-raised);
-  box-shadow: var(--anth-shadow-1);
-}
-
 .online-suite-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; }
 
-.atlas-paper [data-practice-reading-home] .browse-title-bar {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--anth-space-3);
-}
-.atlas-paper [data-practice-reading-home] .browse-title-bar .hero-panel__title {
-  margin: 0;
-  font-family: var(--anth-font-serif);
-  font-size: var(--anth-text-h2-size);
-  line-height: var(--anth-text-h2-line);
-}
-.atlas-paper [data-practice-reading-home] .browse-title-bar > .shui-segmented-control { margin-left: auto; }
+.atlas-paper [data-practice-reading-home] .browse-title-bar { position: relative; }
 .atlas-paper [data-practice-reading-home] .browse-preference-panel {
   position: absolute;
   top: 44px;
@@ -1193,19 +1169,8 @@ function updateSegmentedIndicators() {
 }
 .atlas-paper [data-practice-reading-home] .browse-preference-option { display: inline-flex; align-items: center; gap: var(--anth-space-2); white-space: nowrap; }
 
-.atlas-paper [data-practice-reading-home] .search-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-3); }
-.atlas-paper [data-practice-reading-home] .search-input-wrap { position: relative; flex: 1 1 240px; min-width: 0; }
-.atlas-paper [data-practice-reading-home] .search-input { padding: 0 36px; }
-.atlas-paper [data-practice-reading-home] .search-leading-icon {
-  position: absolute;
-  top: 50%;
-  left: 12px;
-  width: 15px;
-  height: 15px;
-  color: var(--anth-ink-muted);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
+.atlas-paper [data-practice-reading-home] .search-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-2) var(--anth-space-3); }
+.atlas-paper [data-practice-reading-home] .search-input { padding-inline-end: 36px; }
 .atlas-paper [data-practice-reading-home] .search-clear-btn { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); }
 .atlas-paper [data-practice-reading-home] .browse-sort-wrapper { flex: 0 1 180px; min-width: 130px; }
 /* The native select draws its own chevron in the design system. */
@@ -1388,8 +1353,6 @@ function updateSegmentedIndicators() {
   .atlas-paper [data-practice-reading-home] .library-home-grid,
   .atlas-paper [data-practice-reading-home] .hero-settings-group,
   .atlas-paper [data-practice-reading-home] .suite-flow-options { grid-template-columns: minmax(0, 1fr); }
-  .atlas-paper [data-practice-reading-home] .browse-title-bar > .shui-segmented-control { flex-basis: 100%; margin-left: 0; }
-  .atlas-paper [data-practice-reading-home] .browse-sort-wrapper { flex: 1 1 100%; }
 }
 
 @media (max-width: 640px) {

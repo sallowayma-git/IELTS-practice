@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ielts-atlas.local/schemas/cognitive_protocol/runtime.v1.json",
-  "title": "IELTS Atlas Cognitive Runtime Metadata v1",
+  "$id": "https://ielts-evo.local/schemas/cognitive_protocol/runtime.v1.json",
+  "title": "IELTS EVO Cognitive Runtime Metadata v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["selectedProtocol", "runtimeVersion", "buildId", "capabilities", "requiredHostCapabilities", "maxFrameBytes"],

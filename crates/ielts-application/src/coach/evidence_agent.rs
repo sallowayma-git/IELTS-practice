@@ -356,7 +356,7 @@ pub(super) async fn run<S: CoachStore>(
         provider_id: provider.into(),
         model: requested_model.into(),
         run_kind: AgentRunKind::Coach,
-        system_prompt: "Atlas evidence coach".into(),
+        system_prompt: "IELTS EVO evidence coach".into(),
         user_prompt: "Resolve the current question from bounded evidence.".into(),
         temperature: request.temperature,
         limits: AgentLimits {

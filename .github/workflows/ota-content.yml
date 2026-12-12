@@ -28,7 +28,7 @@ concurrency:
 
 env:
   TAURI_CLI_VERSION: 2.11.4
-  OTA_TAG: ota-stable
+  OTA_TAG: ielts-evo-ota-stable
 
 jobs:
   publish:
@@ -37,8 +37,8 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
       OTA_MIRROR_BUCKET: ${{ vars.OTA_MIRROR_BUCKET }}
-      OTA_MIRROR_TEMPLATE: ${{ vars.OTA_MIRROR_TEMPLATE }}
-      OTA_MIRROR_PREFIX: ${{ vars.OTA_MIRROR_PREFIX }}
+      OTA_MIRROR_TEMPLATE: ${{ vars.IELTS_EVO_OTA_MIRROR_TEMPLATE }}
+      OTA_MIRROR_PREFIX: ${{ vars.IELTS_EVO_OTA_MIRROR_PREFIX }}
       OTA_MIRROR_ENDPOINT: ${{ vars.OTA_MIRROR_ENDPOINT }}
       AWS_ACCESS_KEY_ID: ${{ secrets.OTA_MIRROR_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.OTA_MIRROR_SECRET_ACCESS_KEY }}
@@ -74,7 +74,10 @@ jobs:
           set -euo pipefail
           mkdir -p dist/ota
           previous=dist/ota/previous/ota.json
-          released_version="$(jq -er '.app.version' "$previous")"
+          if ! released_version="$(jq -er '.app.version' "$previous")"; then
+            echo "Publish the first IELTS EVO desktop release before publishing standalone content updates." >&2
+            exit 1
+          fi
           git fetch --depth=1 --filter=blob:none origin "refs/tags/v$released_version"
           bundled_time="$(git log -1 --format=%ct FETCH_HEAD)"
           version="$(python developer/tests/ci/ota_channel.py content-version --previous "$previous" --bundled-time "$bundled_time")"

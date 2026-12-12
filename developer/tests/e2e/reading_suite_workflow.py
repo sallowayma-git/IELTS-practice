@@ -50,14 +50,16 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     require('Questions 24–26 and 27' in projected and '>27.</span>' in projected and '>28 <input' in projected and '>29 <input' in projected, f'numbering incomplete: {projected}')
     require('name="q12_40"' in projected and 'id="q15"' in projected and 'Answer for 28' in projected and '1907 and the population 14' in projected, 'numbering changed original identities or prose')
 
+    assets = invoke(driver, 'reading_list_assets', {})
+    chosen = [next(a for a in assets if a['id']=='p3-low-219'),
+              next(a for a in assets if a['id']=='p1-medium-57'),
+              next(a for a in assets if a.get('category')=='P2' and not a.get('pdfOnly') and a.get('sourceKind')=='builtin')]
     results = []
     for mode in ("simulation", "classic", "stationary"):
         library()
         choose_mode(mode, 'custom' if mode == 'stationary' else 'all')
         if mode == 'stationary':
             # Fill out of order, remove P1 without losing P2/P3, then replace it.
-            assets = invoke(driver, 'reading_list_assets', {})
-            chosen = [next(a for a in assets if a['id']=='p3-low-219'), next(a for a in assets if a['id']=='p1-medium-57'), next(a for a in assets if a.get('category')=='P2' and not a.get('pdfOnly') and a.get('sourceKind')=='builtin')]
             for asset in chosen:
                 click(f'[data-reading-asset-id="{asset["id"]}"] [data-action="start"]')
             click('[aria-label="删除 P1 已选题"]')
@@ -237,29 +239,82 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     results.append({'mode':'timeout','suiteId':timeout_id,'status':'passed'})
     # Leave an unfinished paper for the harness's actual process restart.
     library()
-    choose_mode('simulation', 'all')
-    wait(driver, "return document.querySelector('#submit-btn') && !document.querySelector('#submit-btn').disabled")
+    choose_mode('simulation', 'custom')
+    for asset in chosen:
+        click(f'[data-reading-asset-id="{asset["id"]}"] [data-action="start"]')
+    click('[data-custom-suite-confirm]')
+    wait_part(1)
     restart_id = driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
-    restart_answer = driver.script('''
-        const e=document.querySelector('#question-groups input[type=text],#question-groups textarea,#question-groups input[type=radio]');
-        if (!e) return null;
-        if (e.type==='radio') e.click();
-        else {e.value='RESTART-SUITE';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}
-        return {name:e.name,value:e.value,type:e.type};
+    filled = driver.script('''
+        const text = document.querySelector('#question-groups input[type=text][name=q5]');
+        const choice = document.querySelector('#question-groups input[type=radio][name=q1][value=A]');
+        if (!text || !choice || text.disabled || choice.disabled || text.closest('[inert]')) return false;
+        text.value = 'RESTART-SUITE';
+        text.dispatchEvent(new Event('input', {bubbles:true}));
+        choice.click();
+        return true;
     ''')
-    require(restart_answer, 'restart fixture has no answer control')
+    require(filled, 'restart fixture lost its editable fill-in or choice')
     click('#exit-btn')
     wait(driver, "return !!document.querySelector('[data-practice-reading-home]')")
     restart_session = invoke(driver,'suite_get',{'suiteId':restart_id})
-    results.append({'mode':'restart','suiteId':restart_id,'elapsedMs':restart_session['workflow']['elapsedMs'], 'assetId':restart_session['sequence'][0]['assetId'],'answer':restart_answer,'status':'pending'})
+    restart_asset = restart_session['sequence'][0]['assetId']
+    require(restart_asset == 'p1-medium-57', 'restart fixture opened the wrong passage')
+    draft = invoke(driver, 'reading_get_open_draft', {'assetId': restart_asset, 'suiteId': restart_id})
+    answers = {row['questionId']: row['answer'] for row in draft['attempt']['answers']}
+    require(answers.get('q5') == 'RESTART-SUITE' and answers.get('q1') == 'A',
+            'restart fixture failed to persist the fill-in and the choice')
+    results.append({'mode':'restart','suiteId':restart_id,'elapsedMs':restart_session['workflow']['elapsedMs'], 'assetId':restart_asset,'status':'pending'})
     return results
+
+
+def edit_before_forced_exit(driver, invoke, wait, receipts):
+    receipt = next(item for item in receipts if item['mode'] == 'restart')
+    driver.script("location.hash=arguments[0]", [
+        f"#/reading/{receipt['assetId']}?suiteSessionId={receipt['suiteId']}&suiteContinue=1"
+    ])
+    latest = 'AUTOSAVED-BEFORE-FORCED-EXIT'
+    wait(driver, """
+        const text = document.querySelector('#question-groups input[type=text][name=q5]');
+        if (!text || text.disabled || text.closest('[inert]')) return false;
+        text.value = arguments[0];
+        text.dispatchEvent(new Event('input', {bubbles: true}));
+        return true;
+    """, args=[latest], label='editing the unfinished suite before forced exit')
+    wait(driver, """
+        return window.__TAURI_INTERNALS__.invoke('reading_get_open_draft', {
+            assetId: arguments[0], suiteId: arguments[1]
+        }).then(reply => reply.ok && reply.data.attempt?.answers.some(answer =>
+            answer.questionId === 'q5' && answer.answer === arguments[2]));
+    """, args=[receipt['assetId'], receipt['suiteId'], latest], label='active suite autosave acknowledged by Rust')
+    session = invoke(driver, 'suite_get', {'suiteId': receipt['suiteId']})
+    receipt['elapsedBeforeForcedExitMs'] = session['workflow']['elapsedMs']
+    receipt['autosavedFillIn'] = latest
+
+
+def read_forced_exit_checkpoint(conn, require, receipts):
+    receipt = next(item for item in receipts if item['mode'] == 'restart')
+    row = conn.execute('SELECT workflow_json FROM reading_suites WHERE id=?', [receipt['suiteId']]).fetchone()
+    require(row is not None, 'forced exit lost the durable suite')
+    elapsed = json.loads(row[0])['elapsedMs']
+    require(elapsed >= receipt['elapsedBeforeForcedExitMs'], 'suite clock went backwards during forced exit')
+    receipt['elapsedMs'] = elapsed
 
 
 def check_suite_restart(driver, invoke, wait, require, receipts):
     receipt = next(item for item in receipts if item['mode']=='restart')
     session = invoke(driver,'suite_get',{'suiteId':receipt['suiteId']})
     require(session['status']=='active' and not session['timer']['running'] and session['workflow']['elapsedMs']==receipt['elapsedMs'], 'native restart changed suite checkpoint')
+    if 'autosavedFillIn' in receipt:
+        draft = invoke(driver, 'reading_get_open_draft', {'assetId': receipt['assetId'], 'suiteId': receipt['suiteId']})
+        answers = {row['questionId']: row['answer'] for row in draft['attempt']['answers']}
+        require(answers.get('q5') == receipt['autosavedFillIn'] and answers.get('q1') == 'A',
+                'forced exit lost an acknowledged fill-in or choice')
     driver.script("location.hash=arguments[0];return true",[f"#/reading/{receipt['assetId']}?suiteSessionId={receipt['suiteId']}"])
     wait(driver,"return !!document.querySelector('.suite-pause-cover')",label='restart remains paused')
-    wait(driver,"const a=arguments[0];const e=[...document.querySelectorAll('#question-groups input,#question-groups textarea')].find(e=>e.name===a.name&&(a.type!=='radio'||e.value===a.value));return e&&(a.type==='radio'?e.checked:e.value===a.value)",args=[receipt['answer']],label='restart restores native answer')
+    wait(driver, """
+        const text = document.querySelector('#question-groups input[type=text][name=q5]');
+        const choice = document.querySelector('#question-groups input[type=radio][name=q1][value=A]');
+        return text?.value === '' && choice?.checked === true;
+    """, label='restart clears the persisted fill-in and restores the choice')
     receipt['status']='passed'

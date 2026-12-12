@@ -1,4 +1,4 @@
-//! Academic listening uses Atlas's exam controls and product-window audio.
+//! Academic listening uses the IELTS EVO exam controls and product-window audio.
 //! Preview work is transient until official listening receipts are verified.
 use super::{
     article,

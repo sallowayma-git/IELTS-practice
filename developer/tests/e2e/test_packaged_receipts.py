@@ -28,7 +28,7 @@ class PackagedReceiptTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix="packaged-receipts-unit-")
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        self.db = self.root / "IELTS Practice/db/ielts-practice-v2.db"
+        self.db = self.root / "IELTS EVO/db/ielts-evo-v2.db"
         self.db.parent.mkdir(parents=True)
         # Avoid a durable disk commit for every migration statement. Each test
         # still gets a fresh file-backed database for the real receipt helpers.
@@ -51,6 +51,7 @@ class PackagedReceiptTests(unittest.TestCase):
             "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
             "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
             "vocabularyDictation", "writingStreamingEvaluation", "databaseStartupRecovery",
+            "writingDraftNativeClose",
         ]
         self.assertEqual(list(flow.FLOW_CHECKS), expected)
         self.assertEqual(len(set(flow.FLOW_CHECKS)), len(expected))

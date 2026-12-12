@@ -51,3 +51,11 @@ test('the real catalog pins overview and settings', () => {
   assert.ok(visible.includes('overview') && visible.includes('settings'))
   assert.ok(!visible.includes('history'))
 })
+
+test('the default bar shows the coach and question bank as separate entries in order', () => {
+  const keys = keysOf(resolveNavLayout(NAV_ITEMS, null)).filter(key => key !== 'learner')
+  assert.deepEqual(keys, ['overview', 'coach', 'browse', 'vocabulary', 'notebook', 'history', 'more', 'settings'])
+  assert.equal(NAV_ITEMS.find(item => item.key === 'coach').to, '/coach')
+  assert.deepEqual(NAV_ITEMS.find(item => item.key === 'browse').to, { path: '/', query: { view: 'browse' } })
+  assert.ok(!keysOf(resolveNavLayout(NAV_ITEMS, { hidden: ['coach'] })).includes('coach'))
+})

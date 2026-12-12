@@ -59,7 +59,7 @@ impl AppPaths {
     }
 
     pub fn v2_db_path(&self) -> PathBuf {
-        self.db_dir.join("ielts-practice-v2.db")
+        self.db_dir.join("ielts-evo-v2.db")
     }
 
     pub(crate) fn database_locator(&self) -> PathBuf {
@@ -331,16 +331,16 @@ impl AppVault {
 
 fn default_app_data_dir() -> PathBuf {
     if let Some(base) = std::env::var_os("APPDATA") {
-        return PathBuf::from(base).join("IELTS Practice");
+        return PathBuf::from(base).join("IELTS EVO");
     }
     if let Some(base) = std::env::var_os("XDG_DATA_HOME") {
-        return PathBuf::from(base).join("ielts-practice");
+        return PathBuf::from(base).join("ielts-evo");
     }
     if let Some(home) = std::env::var_os("HOME") {
         return PathBuf::from(home)
             .join("Library")
             .join("Application Support")
-            .join("IELTS Practice");
+            .join("IELTS EVO");
     }
-    std::env::temp_dir().join("ielts-practice")
+    std::env::temp_dir().join("ielts-evo")
 }

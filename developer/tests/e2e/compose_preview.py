@@ -94,7 +94,7 @@ MOCK_SCRIPT = """
       }
       if (command === 'list_settings') return { ok: true, data: [] };
       if (command === 'ai_list_configs') return { ok: true, data: [] };
-      if (command === 'get_app_info') return { name: 'ielts-practice', version: '0.1.0', tauriVersion: '2', productName: 'IELTS Practice', host: 'tauri' };
+      if (command === 'get_app_info') return { name: 'ielts-evo-tauri', version: '0.1.0', tauriVersion: '2', productName: 'IELTS EVO', host: 'tauri' };
       return { ok: true, data: null };
     }
   };

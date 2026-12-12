@@ -6,7 +6,8 @@ use std::sync::{
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::{ipc::Channel, Manager, State};
+use tauri::{ipc::Channel, AppHandle, Manager, State};
+use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::app::state::{AppDb, AppPaths};
@@ -470,14 +471,29 @@ fn apply_prepared<T>(
 }
 
 #[tauri::command]
-pub fn get_app_info() -> AppInfo {
+pub fn get_app_info(app: AppHandle) -> AppInfo {
+    let package = app.package_info();
     AppInfo {
-        name: "ielts-practice".into(),
-        version: env!("CARGO_PKG_VERSION").into(),
+        name: package.crate_name.into(),
+        version: package.version.to_string(),
         tauri_version: tauri::VERSION.into(),
-        product_name: "IELTS Practice".into(),
+        product_name: package.name.clone(),
         host: "tauri".into(),
     }
+}
+
+#[tauri::command]
+pub fn open_author_profile(app: AppHandle) -> Result<(), String> {
+    app.opener()
+        .open_url("https://github.com/sallowayma-git", None::<&str>)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn open_project_repository(app: AppHandle) -> Result<(), String> {
+    app.opener()
+        .open_url("https://github.com/sallowayma-git/IELTS-practice", None::<&str>)
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

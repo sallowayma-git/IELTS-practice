@@ -1,4 +1,4 @@
-//! Verify source facts for Atlas' own review harness, never source AI review.
+//! Verify source facts for the local IELTS EVO review harness, never source AI review.
 use super::{number, rows, Exam, Result, Subject};
 use ielts_domain::dto::{AttemptAnswer, AttemptRecord};
 use ielts_domain::{Activity, AttemptMode, AttemptStatus, ScoreScale};
@@ -191,7 +191,7 @@ pub fn verify_reading(
         evidence_limitations: vec![
             "原站未提供逐题停留、访问、修改轨迹；零值为缺失占位，不可据此推断首次答对或作答速度"
                 .into(),
-            "仅保留官方题目与判分；复盘由Atlas本地harness生成，未使用原站AI解析".into(),
+            "仅保留官方题目与判分；复盘由 IELTS EVO 本地生成，未使用原站AI解析".into(),
         ],
         attempt: AttemptRecord {
             schema_version: 1,

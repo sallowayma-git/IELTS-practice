@@ -1,4 +1,4 @@
-//! Tauri 2 shell for IELTS Practice.
+//! Tauri 2 shell for IELTS EVO.
 //!
 //! Phase 2: boot Vue UI; diagnostics / paths.
 //! Phase 4: unified history, settings, backup, secret-ref commands.
@@ -145,12 +145,13 @@ fn run_with_database(
             commands::agent_thread::study_plan_get_latest,
             commands::agent_thread::study_plan_mark_done,
             commands::diagnostics::get_app_info,
+            commands::diagnostics::open_author_profile,
+            commands::diagnostics::open_project_repository,
             commands::diagnostics::install_update,
             commands::diagnostics::restart_after_update,
             commands::ota::ota_check,
             commands::ota::ota_install_content,
             commands::ota::ota_open_download_page,
-            commands::paths::get_app_data_paths,
             commands::history::list_history,
             commands::history::list_history_attempts,
             commands::history::history_activity_days,
@@ -362,8 +363,7 @@ fn run_with_database(
             commands::modes::endless_submit,
             commands::modes::memorize_create,
             commands::modes::memorize_finish,
-            commands::modes::timer_elapsed_seconds,
-            commands::modes::timer_should_auto_submit,
+            commands::modes::timer_read,
             commands::enrichment::annotation_upsert,
             commands::enrichment::annotation_list,
             commands::enrichment::annotation_delete,
@@ -439,14 +439,14 @@ fn run_with_database(
             tracing::info!(
                 app_data = %paths.app_data.display(),
                 db = %db.path.display(),
-                "IELTS Practice Tauri shell ready"
+                "IELTS EVO Tauri shell ready"
             );
             Ok(())
         });
 
     let app = builder
         .build(context)
-        .expect("error while building IELTS Practice Tauri application");
+        .expect("error while building IELTS EVO Tauri application");
     let mut daily_worker: Option<tauri::async_runtime::JoinHandle<()>> = None;
     app.run(move |app, event| {
         // Tauri runs setup at Ready, not at build. Starting earlier races
@@ -462,7 +462,7 @@ fn run_with_database(
                 worker.abort();
             }
             let runtime = app.state::<cognitive_runtime::RuntimeManager>();
-            if let Err(error) = tauri::async_runtime::block_on(runtime.shutdown()) {
+            if let Err(error) = tauri::async_runtime::block_on(runtime.shutdown_at_exit()) {
                 tracing::warn!(%error, "failed to shut down Python cognitive runtime cleanly");
             }
         }

@@ -77,13 +77,8 @@ function exportResourcePack(context, registry, manifest, outputDir) {
   const payloadDir = path.join(resolvedOutput, 'payloads');
   fs.mkdirSync(payloadDir, { recursive: true });
 
-  // Keep the original payloads for retired IDs: existing draft/history answers
-  // and SQLite content_ref paths still use these IDs after an upgrade.
-  const retired = Object.keys(context.__READING_EXAM_ALIASES__ || {}).map((examId) => ({ examId, retired: true }));
-  const entries = [...buildEntryList(manifest), ...retired].sort((a, b) => a.examId.localeCompare(b.examId, 'en')).map((entry) => {
-    const dataset = entry.retired
-      ? JSON.parse(readText(path.join(GENERATED_ROOT, 'retired', `${entry.examId}.json`)))
-      : loadDataset(context, registry, manifest[entry.examId] || entry);
+  const entries = buildEntryList(manifest).sort((a, b) => a.examId.localeCompare(b.examId, 'en')).map((entry) => {
+    const dataset = loadDataset(context, registry, manifest[entry.examId] || entry);
     const payload = { ...dataset, examId: dataset.examId || entry.examId };
     const explanationEntry = pickManifestEntry(explanations, entry.examId);
     if (explanationEntry) {

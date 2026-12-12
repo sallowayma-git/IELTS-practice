@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use super::{failure, AccountInfo, PluginManifest, Result};
 
-const SERVICE: &str = "com.ieltsatlas.practice";
+const SERVICE: &str = "com.sallowayma.ieltsevo";
 const MAX_PERSISTENT_ACCESS_BYTES: usize = 2500;
 const ACCOUNT_PREFIX: &str = "account:";
 
@@ -51,21 +51,13 @@ pub(super) struct AccessState {
 
 struct PlatformVault;
 
-// A lone low surrogate cannot start the legacy UTF-16LE credential.
 #[cfg(windows)]
 const UTF8_TAG: &[u8] = &[0, 0xdc];
 
 #[cfg(windows)]
 fn decode_windows_secret(bytes: Vec<u8>) -> Result<String> {
-    if let Some(utf8) = bytes.strip_prefix(UTF8_TAG) {
-        return String::from_utf8(utf8.to_vec()).map_err(|_| vault_error());
-    }
-    let (pairs, rest) = bytes.as_chunks::<2>();
-    if !rest.is_empty() {
-        return Err(vault_error());
-    }
-    let utf16: Vec<_> = pairs.iter().copied().map(u16::from_le_bytes).collect();
-    String::from_utf16(&utf16).map_err(|_| vault_error())
+    let utf8 = bytes.strip_prefix(UTF8_TAG).ok_or_else(vault_error)?;
+    String::from_utf8(utf8.to_vec()).map_err(|_| vault_error())
 }
 
 impl TokenVault for PlatformVault {
@@ -382,15 +374,11 @@ pub(super) mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn windows_vault_reads_legacy_and_stores_large_utf8_credentials() {
+    fn windows_vault_stores_large_utf8_credentials() {
         let name = token_name(&Uuid::new_v4().to_string(), "access_token").unwrap();
-        let entry = keyring::Entry::new(SERVICE, &name).unwrap();
         let result = (|| -> Result<()> {
-            let legacy = "fixture-旧🔑";
-            entry.set_password(legacy).map_err(|_| vault_error())?;
-            assert_eq!(PlatformVault.read(&name)?.as_deref(), Some(legacy));
             for len in [1281, 2500] {
-                let value = "a".repeat(len);
+                let value = format!("{}英🔑", "a".repeat(len - "英🔑".len()));
                 PlatformVault.write(&name, &value)?;
                 assert_eq!(PlatformVault.read(&name)?.as_deref(), Some(value.as_str()));
             }

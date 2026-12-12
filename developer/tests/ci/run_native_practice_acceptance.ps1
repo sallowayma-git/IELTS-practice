@@ -37,7 +37,7 @@ try {
     # System events are collected only on the disposable GitHub runner.
     if ($env:GITHUB_ACTIONS -eq 'true') {
         $events = @(Get-WinEvent -FilterHashtable @{LogName = 'Application'; StartTime = $started} -ErrorAction SilentlyContinue |
-            Where-Object { $_.Message -match 'ielts-practice-tauri|msedgewebview2|msedgedriver' } |
+            Where-Object { $_.Message -match 'ielts-evo-tauri|msedgewebview2|msedgedriver' } |
             Select-Object TimeCreated, Id, ProviderName, Message)
         ConvertTo-Json -InputObject $events -Depth 4 |
             Set-Content (Join-Path $reports 'application-events.json') -Encoding utf8

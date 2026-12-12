@@ -1,4 +1,4 @@
-//! Source writing prompts become ordinary, locally editable Atlas topics.
+//! Source writing prompts become ordinary, locally editable IELTS EVO topics.
 use super::{
     exam,
     service::{verify, Account},
@@ -269,7 +269,7 @@ pub async fn idictation_writing_catalog(
             (Bank::General, WritingTaskType::Task2) => {
                 ("writingGeneralTask2", json!({"content_category":""}))
             }
-            _ => return Err("此写作类型暂未接入 Atlas 评分流程".into()),
+            _ => return Err("此写作类型暂未接入 IELTS EVO 评分流程".into()),
         };
         session.writing.supplemental.clear();
         let value = transport::read(&app, operation, body).await?;

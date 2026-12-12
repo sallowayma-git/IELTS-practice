@@ -380,26 +380,46 @@ struct MistakeTally {
     wrong_count: u32,
     /// Consecutive correct answers since the latest miss.
     streak: u32,
-    last: Option<VocabDictationMistake>,
 }
 
 impl MistakeTally {
+    fn record(&mut self, missed: bool) {
+        if missed {
+            self.wrong_count += 1;
+            self.streak = 0;
+        } else {
+            self.streak += 1;
+        }
+    }
+
     fn is_open(&self) -> bool {
         self.wrong_count > 0 && self.streak < 2
     }
 }
 
+const DICTATION_MISTAKE_ROWS: &str =
+    "FROM vocabulary_answer_log l
+     LEFT JOIN vocabulary_dictation_dismissals d ON d.item_id = l.item_id
+     WHERE l.answer_mode = 'dictation' AND (l.skipped = 1 OR l.spelling_misses = 1 OR l.grade = 3)
+       AND l.answered_at > COALESCE(d.dismissed_at, '')
+       AND l.item_id NOT IN (SELECT item_id FROM vocabulary_dictation_known)
+     ORDER BY l.item_id, l.answered_at, l.rowid";
+
+fn missed_dictation(row: &rusqlite::Row<'_>) -> rusqlite::Result<bool> {
+    Ok(row.get::<_, u32>(1)? > 0 || row.get::<_, bool>(2)?)
+}
+
 fn mistake_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<(String, bool, VocabDictationMistake)> {
-    let list_id: String = row.get(4)?;
+    let list_id: String = row.get(5)?;
     let item_id: String = row.get(0)?;
-    let missed = row.get::<_, u32>(1)? > 0 || row.get::<_, bool>(6)?;
+    let missed = missed_dictation(row)?;
     let miss = VocabDictationMistake {
         item_id: item_id.clone(),
         wrong_count: 0,
-        last_wrong_answer: if row.get::<_, bool>(6)? { None } else { row.get(2)? },
-        last_wrong_at: row.get(3)?,
+        last_wrong_answer: if row.get::<_, bool>(2)? { None } else { row.get(3)? },
+        last_wrong_at: row.get(4)?,
         list_id: Some(list_id).filter(|id| !id.is_empty()),
-        practice_mode: row.get(5)?,
+        practice_mode: row.get(6)?,
     };
     Ok((item_id, missed, miss))
 }
@@ -408,34 +428,47 @@ fn mistake_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<(String, bool, Vocab
 /// does not end with two correct answers in a row (a skip is a miss); marked-known words are out,
 /// and answers up to a word's dismissal time are ignored.
 pub fn list_vocab_dictation_mistakes(conn: &Connection) -> DbResult<Vec<VocabDictationMistake>> {
-    let mut query = conn.prepare(
-        "SELECT l.item_id, l.spelling_misses, l.spelling_answer, l.answered_at, l.list_id, l.practice_mode, l.skipped
-           FROM vocabulary_answer_log l
-           LEFT JOIN vocabulary_dictation_dismissals d ON d.item_id = l.item_id
-          WHERE l.answer_mode = 'dictation' AND (l.skipped = 1 OR l.spelling_misses = 1 OR l.grade = 3)
-            AND l.answered_at > COALESCE(d.dismissed_at, '')
-            AND l.item_id NOT IN (SELECT item_id FROM vocabulary_dictation_known)
-          ORDER BY l.item_id, l.answered_at, l.rowid",
-    )?;
-    let mut tallies: std::collections::HashMap<String, MistakeTally> = Default::default();
+    let mut query = conn.prepare(&format!(
+        "SELECT l.item_id, l.spelling_misses, l.skipped, l.spelling_answer, l.answered_at, l.list_id, l.practice_mode
+         {DICTATION_MISTAKE_ROWS}"
+    ))?;
+    let mut tallies: std::collections::HashMap<String, (MistakeTally, Option<VocabDictationMistake>)> = Default::default();
     for row in query.query_map([], mistake_row)? {
         let (item_id, missed, miss) = row?;
-        let tally = tallies.entry(item_id).or_default();
+        let (tally, last) = tallies.entry(item_id).or_default();
+        tally.record(missed);
         if missed {
-            tally.wrong_count += 1;
-            tally.streak = 0;
-            tally.last = Some(miss);
-        } else {
-            tally.streak += 1;
+            *last = Some(miss);
         }
     }
     let mut open: Vec<VocabDictationMistake> = tallies
         .into_values()
-        .filter(MistakeTally::is_open)
-        .filter_map(|tally| tally.last.map(|last| VocabDictationMistake { wrong_count: tally.wrong_count, ..last }))
+        .filter(|(tally, _)| tally.is_open())
+        .filter_map(|(tally, last)| last.map(|last| VocabDictationMistake { wrong_count: tally.wrong_count, ..last }))
         .collect();
     open.sort_by(|a, b| b.last_wrong_at.cmp(&a.last_wrong_at).then_with(|| a.item_id.cmp(&b.item_id)));
     Ok(open)
+}
+
+/// Only the current word's tally is needed when callers only need the count.
+pub(super) fn count_vocab_dictation_mistakes(conn: &Connection) -> DbResult<u32> {
+    let mut query = conn.prepare(&format!(
+        "SELECT l.item_id, l.spelling_misses, l.skipped {DICTATION_MISTAKE_ROWS}"
+    ))?;
+    let mut rows = query.query([])?;
+    let mut open = 0;
+    let mut current_id = None;
+    let mut tally = MistakeTally::default();
+    while let Some(row) = rows.next()? {
+        let item_id: String = row.get(0)?;
+        if current_id.as_ref() != Some(&item_id) {
+            open += u32::from(tally.is_open());
+            current_id = Some(item_id);
+            tally = MistakeTally::default();
+        }
+        tally.record(missed_dictation(row)?);
+    }
+    Ok(open + u32::from(tally.is_open()))
 }
 
 /// Newest first. `list_id` `None` is the global scope, like the review state.

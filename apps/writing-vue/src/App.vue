@@ -33,7 +33,7 @@
 
 <script setup>
 import { t } from '@/i18n/index.js'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { syncLibrary } from '../../../plug/jiufen/library.js'
 import { useRoute, useRouter } from 'vue-router'
 import NavBar from './components/NavBar.vue'
@@ -65,6 +65,10 @@ onUnmounted(() => {
 })
 const route = useRoute()
 const router = useRouter()
+// Suite passages render on separate routes, but belong to the same sitting.
+const savedSuitePassages = new Set()
+provide('savedSuitePassages', savedSuitePassages)
+watch(() => route.query.suiteSessionId, () => savedSuitePassages.clear(), { flush: 'sync' })
 // The reading exam routes own their whole viewport under the unified IELTS
 // skin; neither shell skin applies, so they run under a neutral root class.
 const unifiedExamRouteNames = new Set(['PracticeReading', 'OnlineReadingSuite', 'PracticeReadingReview', 'PracticeReadingSuiteReview', 'PracticeListening', 'PracticeListeningReview'])

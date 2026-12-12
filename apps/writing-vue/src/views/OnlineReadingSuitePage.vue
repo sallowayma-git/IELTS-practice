@@ -21,7 +21,7 @@
       <p v-else-if="message" role="status">{{ message }}</p>
     </div>
 
-    <OnlineSuitePassage v-if="selected?.payload" :key="selected.part" :payload="selected.payload"
+    <OnlineSuitePassage v-if="selected?.payload" :key="`${selected.part}:${selected.status}`" :payload="selected.payload"
       :initial-answers="answersFor(selected)" :review="selected.review" :read-only="busy || isLocked(selected)"
       :question-offset="questionOffset" :review-question="reviewQuestion"
       @edit="edit(selected.part, $event)" />
@@ -51,10 +51,12 @@
 import { t } from '../i18n/index.js'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { onlineReadingSuite as api } from '@/api/online-reading-suite.js'
 import OnlineSuitePassage from '@/modules/practice-reading/components/OnlineSuitePassage.vue'
 import { suiteDisplayQuestionCount } from '@/modules/practice-reading/suiteNumbering.js'
+import { getFillInQuestionIds } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
+import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
 import '@/modules/reading-unified/styles/unified.css'
 
 const props = defineProps({ suiteId: { type: String, required: true } })
@@ -91,7 +93,16 @@ let startClock = null
 let restartKey
 
 const isLocked = slot => ['submitting', 'completed'].includes(slot.status)
-const answersFor = slot => drafts.get(slot.part)?.answers || savedDrafts.get(slot.part)?.answers || slot.answers || {}
+const editedAnswers = part => drafts.get(part)?.answers ?? savedDrafts.get(part)?.answers
+function answersFor(slot) {
+  if (isLocked(slot)) return slot.answers || {}
+  const current = editedAnswers(slot.part)
+  if (current) return current
+  const saved = Object.entries(slot.answers || {})
+  if (!saved.length) return {}
+  const fillIns = getFillInQuestionIds(slot.payload)
+  return Object.fromEntries(saved.filter(([id]) => !fillIns.has(id)))
+}
 
 function slotLabel(slot) {
   if (slot.status === 'completed') return t('reading.graded')
@@ -136,7 +147,7 @@ function captureClock(slot) {
   return base + extra
 }
 
-function rememberDraft(slot, answers) {
+function rememberDraft(slot, answers = drafts.get(slot.part)?.answers ?? null) {
   drafts.set(slot.part, { answers, durationMs: captureClock(slot) })
 }
 
@@ -145,18 +156,23 @@ function edit(part, answers) {
   if (slot?.part !== part || isLocked(slot)) return
   rememberDraft(slot, answers)
   message.value = t('reading.saving-answers')
-  clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => void flush(), 450)
+  saveTimer ??= setTimeout(() => void flush(), 450)
 }
 
 function flush() {
   clearTimeout(saveTimer)
+  saveTimer = undefined
   writeChain = writeChain.then(async () => {
     try {
-      for (const [part, draft] of drafts) {
-        await api.save(props.suiteId, part, draft.answers, draft.durationMs)
-        savedDrafts.set(part, draft)
-        if (drafts.get(part) === draft) drafts.delete(part)
+      while (drafts.size) {
+        for (const [part, draft] of drafts) {
+          await api.save(props.suiteId, part, draft.answers, draft.durationMs)
+          savedDrafts.set(part, {
+            ...draft,
+            answers: draft.answers ?? savedDrafts.get(part)?.answers ?? null
+          })
+          if (drafts.get(part) === draft) drafts.delete(part)
+        }
       }
       message.value = t('reading.answers-saved-on-this-device')
       return true
@@ -170,7 +186,7 @@ function flush() {
 
 function captureSelected() {
   if (selected.value?.payload && !isLocked(selected.value) && startClock !== null) {
-    rememberDraft(selected.value, answersFor(selected.value))
+    rememberDraft(selected.value)
   }
 }
 
@@ -200,6 +216,15 @@ async function submit(part) {
   ++requestVersion
   try {
     captureSelected()
+    if (!part) {
+      for (const slot of suite.value.slots) {
+        if (isLocked(slot) || editedAnswers(slot.part)) continue
+        const answers = answersFor(slot)
+        if (Object.keys(answers).length === Object.keys(slot.answers || {}).length) continue
+        const checkpoint = drafts.get(slot.part) || savedDrafts.get(slot.part)
+        drafts.set(slot.part, { answers, durationMs: checkpoint?.durationMs ?? slot.durationMs ?? 0 })
+      }
+    }
     if (!await flush()) return
     const slot = suite.value.slots.find(item => item.part === part)
     const next = await api.submit(props.suiteId, part, slot ? answersFor(slot) : null,
@@ -226,17 +251,18 @@ async function restart() {
   } catch (failure) {
     error.value = failure.message
   } finally {
+    restarting = false
     busy.value = false
   }
 }
 
 onMounted(() => void reload({ resume: true }))
-onBeforeRouteLeave(async () => {
-  if (restarting) return true
+useDraftLeaveGuard(async (to) => {
+  if (restarting && to) return true
   if (busy.value) return false
   captureSelected()
   return flush()
-})
+}, (to, from) => to.params.suiteId !== from.params.suiteId)
 onBeforeUnmount(() => {
   disposed = true
   clearTimeout(saveTimer)

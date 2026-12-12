@@ -1,81 +1,73 @@
 <template>
   <div id="browse-view" :class="['view', 'hero-section', { active: activeView === 'browse' }]" data-reading-browse>
-    <div class="toolbar is-sticky browse-toolbar">
-    <div class="browse-title-bar hero-panel__header">
-      <button
-        class="btn btn-ghost btn-icon browse-title-trigger"
-        id="browse-title-trigger"
-        type="button"
-        aria-haspopup="true"
-        :aria-expanded="browsePreferencePanelOpen ? 'true' : 'false'"
-        :title="t('reading.list-preferences')"
-        @click="$emit('toggle-browse-preference', $event)"
-      >
-        <span class="ui-emoji-icon" v-html="icons.book"></span>
-        <span class="browse-title-dot" aria-hidden="true"></span>
-      </button>
-      <h2 id="browse-title" class="hero-panel__title">{{ browseTitle }}</h2>
-      <div
-        class="browse-preference-panel"
-        id="browse-preference-panel"
-        :hidden="!browsePreferencePanelOpen"
-      >
-        <label class="browse-preference-option">
-          <input
-            id="browse-remember-position"
-            :checked="browseRememberPosition"
-            type="checkbox"
-            @change="handleBrowseRememberPositionChange"
-          >
-          <span class="browse-preference-text">{{ t('reading.remember-list-position') }}</span>
-        </label>
-      </div>
-      <slot />
-    </div>
-
-    <div v-if="questionKindLabel" class="browse-question-kind" data-reading-question-kind>
-      <span>{{ t('reading.question-type') }}{{ questionKindLabel }}</span>
-      <button class="btn btn-ghost btn-sm" type="button" @click="$emit('clear-question-kind')">
-        {{ t('reading.clear-question-type-filter') }}
-      </button>
-    </div>
-
-    <div class="search-box" data-tour="library-search">
-      <div class="search-row">
-        <div class="search-input-wrap">
-          <svg class="search-leading-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7"></circle>
-            <path d="m20 20-4-4"></path>
+    <LibrarySearchCard class="browse-toolbar" data-tour="library-search"
+      :search-label="t('reading.search-titles-question-prompts-or-passage')">
+      <template #heading>
+        <p class="page-header-kicker">{{ browseTitle }}</p>
+        <h1 id="browse-title">{{ t('reading.reading-library') }}</h1>
+      </template>
+      <template #search>
+        <input
+          :value="keyword"
+          type="text"
+          class="input search-input"
+          id="exam-search-input"
+          :placeholder="t('reading.search-titles-question-prompts-or-passage')"
+          :aria-label="t('reading.search-titles-question-prompts-or-passage')"
+          maxlength="160"
+          data-index-action="search-exams"
+          data-input-action="search-exams"
+          data-input-event="keyup"
+          @input="$emit('update:keyword', $event.target.value)"
+        >
+        <button
+          type="button"
+          class="search-clear-btn"
+          id="search-clear-btn"
+          :aria-label="t('reading.clear-search')"
+          :hidden="!keyword"
+          data-index-action="clear-search"
+          data-action="clear-exam-search"
+          @click="$emit('clear-search', $event)"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
-          <input
-            :value="keyword"
-            type="text"
-            class="input search-input"
-            id="exam-search-input"
-            :placeholder="t('reading.search-titles-question-prompts-or-passage')"
-            :aria-label="t('reading.search-titles-question-prompts-or-passage')"
-            maxlength="160"
-            data-index-action="search-exams"
-            data-input-action="search-exams"
-            data-input-event="keyup"
-            @input="$emit('update:keyword', $event.target.value)"
-          >
+        </button>
+      </template>
+
+      <div class="search-row">
+        <div class="browse-title-bar">
           <button
+            class="btn btn-ghost btn-icon browse-title-trigger"
+            id="browse-title-trigger"
             type="button"
-            class="search-clear-btn"
-            id="search-clear-btn"
-            :aria-label="t('reading.clear-search')"
-            :hidden="!keyword"
-            data-index-action="clear-search"
-            data-action="clear-exam-search"
-            @click="$emit('clear-search', $event)"
+            aria-haspopup="true"
+            :aria-expanded="browsePreferencePanelOpen ? 'true' : 'false'"
+            :title="t('reading.list-preferences')"
+            @click="$emit('toggle-browse-preference', $event)"
           >
-            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
+            <span class="ui-emoji-icon" v-html="icons.book"></span>
+            <span class="browse-title-dot" aria-hidden="true"></span>
           </button>
+          <div
+            class="browse-preference-panel"
+            id="browse-preference-panel"
+            :hidden="!browsePreferencePanelOpen"
+          >
+            <label class="browse-preference-option">
+              <input
+                id="browse-remember-position"
+                :checked="browseRememberPosition"
+                type="checkbox"
+                @change="handleBrowseRememberPositionChange"
+              >
+              <span class="browse-preference-text">{{ t('reading.remember-list-position') }}</span>
+            </label>
+          </div>
         </div>
+        <slot />
         <div
           class="browse-frequency-filter segmented"
           id="browse-frequency-filter-buttons"
@@ -126,10 +118,15 @@
           </div>
         </div>
       </div>
-    </div>
-    <p v-if="searchUnavailable" class="reading-search-status" role="status">{{ t('reading.full-text-search-is-unavailable-you') }}</p>
 
-    </div>
+      <div v-if="questionKindLabel" class="browse-question-kind" data-reading-question-kind>
+        <span>{{ t('reading.question-type') }}{{ questionKindLabel }}</span>
+        <button class="btn btn-ghost btn-sm" type="button" @click="$emit('clear-question-kind')">
+          {{ t('reading.clear-question-type-filter') }}
+        </button>
+      </div>
+      <p v-if="searchUnavailable" class="reading-search-status" role="status">{{ t('reading.full-text-search-is-unavailable-you') }}</p>
+    </LibrarySearchCard>
 
     <div class="browse-body">
     <MascotState v-if="error" kind="error" :title="error">
@@ -139,6 +136,7 @@
     </MascotState>
     <div v-if="suiteError" class="inline-message inline-message-error" data-reading-suite-error>{{ suiteError }}</div>
     <div id="exam-list-container" class="scroll-region">
+      <div id="reading-browse-resumes"></div>
       <div v-if="loading || (searchPending && filteredReadingAssets.length === 0)" class="loading" role="status">
         <div class="spinner"></div>
         <p>{{ loading ? t('reading.loading-questions') : t('reading.searching-the-local-reading-library') }}</p>
@@ -166,9 +164,14 @@
             <div class="reading-card__tags">
               <LibraryAccuracyDot
                 v-if="showLibraryMarks(asset)"
+                data-reading-manually-done
                 data-tour="library-accuracy"
                 :accuracy="libraryProgress.get(asset.id)?.averageAccuracy ?? null"
                 :attempts="libraryProgress.get(asset.id)?.attemptCount ?? 0"
+                :pressed="Boolean(libraryProgress.get(asset.id)?.isManuallyDone)"
+                :disabled="flagWrites.has(asset.id)"
+                :item-title="asset.title"
+                @toggle="$emit('set-library-flag', asset.id, { isManuallyDone: !libraryProgress.get(asset.id)?.isManuallyDone })"
               />
               <span class="tag tag-neutral">{{ categoryOf(asset) }}</span>
               <span v-if="asset.provider" class="tag tag-info">{{ asset.source || t('reading.online-source') }}</span>
@@ -234,12 +237,6 @@
                 <span data-reading-average-duration :title="t('reading.my-average-time-spent-answering')">{{ t('reading.average-time') }} <strong>{{ formatLibraryPracticeDuration(libraryProgress.get(asset.id)?.averageDurationMs) }}</strong></span>
               </template>
             </div>
-            <template v-if="!customSuiteDraft && libraryProgress && supportsReadingLibraryProgress(asset)">
-              <button class="btn btn-ghost btn-sm reading-card__flag" type="button" data-reading-manually-done
-                :disabled="flagWrites.has(asset.id)" :aria-pressed="Boolean(libraryProgress.get(asset.id)?.isManuallyDone)"
-                :aria-label="`${libraryProgress.get(asset.id)?.isManuallyDone ? t('reading.remove-completion-mark') : t('reading.mark-as-completed')} ${asset.title}`"
-                @click="$emit('set-library-flag', asset.id, { isManuallyDone: !libraryProgress.get(asset.id)?.isManuallyDone })">{{ t('reading.completion-mark') }}</button>
-            </template>
             <button
               v-if="asset.pdfOnly && !customSuiteDraft"
               class="btn btn-primary btn-sm"
@@ -341,6 +338,7 @@ import { searchParts } from '../readingSearchFocus.js'
 import { formatLibraryPracticeDuration } from '@/modules/practice-library/practiceLibraryQueue.js'
 import { supportsReadingLibraryProgress } from '../readingLibraryQueue.js'
 import LibraryAccuracyDot from '@/components/library/LibraryAccuracyDot.vue'
+import LibrarySearchCard from '@/components/library/LibrarySearchCard.vue'
 import LibraryFavoriteStar from '@/components/library/LibraryFavoriteStar.vue'
 
 const selectionCollapsed = ref(false)
@@ -463,6 +461,8 @@ function handleBrowseRememberPositionChange(event) {
   color: var(--anth-ink-muted);
 }
 
+#reading-browse-resumes { display: contents; }
+
 /* Browse cards mirror the writing topic cards (TopicManagePage .topic-card). */
 .reading-card-grid {
   display: grid;
@@ -502,7 +502,6 @@ function handleBrowseRememberPositionChange(event) {
 }
 
 .reading-card__tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-1); min-width: 0; padding-inline-end: 28px; }
-.reading-card__tags > .accuracy-dot { margin-inline-end: var(--anth-space-1); }
 .reading-card__star { position: absolute; top: var(--anth-space-3); right: var(--anth-space-3); }
 .reading-card__source { max-width: 100%; min-height: 20px; height: auto; padding: 2px 8px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
 
@@ -589,9 +588,5 @@ function handleBrowseRememberPositionChange(event) {
 .reading-card__stats strong {
   color: var(--anth-ink);
   font-variant-numeric: tabular-nums;
-}
-.reading-card__footer .reading-card__flag[aria-pressed="true"] {
-  color: var(--anth-ink);
-  background: var(--anth-surface-raised);
 }
 </style>

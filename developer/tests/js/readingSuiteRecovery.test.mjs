@@ -8,6 +8,142 @@ const vue = require('vue'), ts = require('typescript')
 const source = readFileSync(new URL('../../../apps/writing-vue/src/modules/practice-reading/useReadingModeFlow.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, { compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022} }).outputText
 
+const onlineSuitePage = readFileSync(new URL('../../../apps/writing-vue/src/views/OnlineReadingSuitePage.vue', import.meta.url), 'utf8')
+  .split('<script setup>')[1].split('</script>')[0].replace(/^import [^\n]*\n/gm, '')
+
+function mountOnlineSuite(suite, api, { query = {}, push = async () => {} } = {}) {
+  let guard, routeChanged, mounted
+  let clock = 0
+  const open = new Function('deps', `
+    const { computed, ref, api, mount, leave, performance } = deps
+    const defineProps = () => ({ suiteId: 'suite' })
+    const useRouter = () => deps.router
+    const useRoute = () => deps.route
+    const onMounted = mount
+    const useDraftLeaveGuard = leave
+    const t = key => key
+    const onBeforeUnmount = () => {}
+    const getFillInQuestionIds = payload => new Set(payload.fillIns)
+    const setTimeout = () => 1
+    const clearTimeout = () => {}
+    ${onlineSuitePage}
+    return { answersForSelected: () => answersFor(selected.value), edit, selectPart, submit, restart, flush, error }
+  `)({
+    ...vue, api: { get: async () => suite, ...api }, router: { push }, route: { query },
+    mount: callback => { mounted = callback },
+    leave: (callback, changed) => { guard = callback; routeChanged = changed },
+    performance: { now: () => clock }
+  })
+  mounted()
+  return { ...open, guard, routeChanged, elapse: value => { clock += value } }
+}
+
+function onlineSuiteFixture() {
+  return { status: 'active', slots: ['P1', 'P2'].map(part => ({
+    part, status: 'ready', payload: { fillIns: ['q2'] },
+    answers: { q1: 'A', q2: 'stored answer' }, durationMs: 99
+  })) }
+}
+
+test('online suite switches and closes without replacing hidden fill-ins', async () => {
+  const suite = onlineSuiteFixture()
+  const writes = []
+  const api = {
+    async save(id, part, answers, durationMs) {
+      writes.push({ id, part, answers, durationMs })
+      const slot = suite.slots.find(slot => slot.part === part)
+      if (answers != null) slot.answers = answers
+      slot.durationMs = durationMs
+    }
+  }
+  const page = mountOnlineSuite(suite, api)
+  await Promise.resolve()
+  assert.deepEqual(page.answersForSelected(), { q1: 'A' })
+  page.elapse(200)
+  await page.selectPart('P2')
+  page.elapse(300)
+  await page.selectPart('P1')
+  assert.deepEqual(page.answersForSelected(), { q1: 'A' })
+  page.elapse(50)
+  assert.equal(await page.guard(), true)
+  assert.deepEqual(writes, [
+    { id: 'suite', part: 'P1', answers: null, durationMs: 299 },
+    { id: 'suite', part: 'P2', answers: null, durationMs: 399 },
+    { id: 'suite', part: 'P1', answers: null, durationMs: 349 }
+  ])
+  assert.ok(suite.slots.every(slot => slot.answers.q2 === 'stored answer'))
+  const reopened = mountOnlineSuite(suite, api)
+  await Promise.resolve()
+  assert.deepEqual(reopened.answersForSelected(), { q1: 'A' })
+})
+
+test('online suite close waits for edits arriving while a timing checkpoint saves', async () => {
+  const writes = []
+  let release
+  const page = mountOnlineSuite(onlineSuiteFixture(), {
+    async save(_id, _part, answers) {
+      writes.push(answers)
+      if (writes.length === 1) await new Promise(resolve => { release = resolve })
+    }
+  })
+  await Promise.resolve()
+  const close = page.guard()
+  await Promise.resolve()
+  page.edit('P1', { q1: 'A', q2: 'new edit' })
+  release()
+  assert.equal(await close, true)
+  assert.deepEqual(writes, [null, { q1: 'A', q2: 'new edit' }])
+  await page.selectPart('P2')
+  await page.selectPart('P1')
+  assert.deepEqual(page.answersForSelected(), { q1: 'A', q2: 'new edit' })
+})
+
+test('online suite full submission excludes reopened blanks even after timing checkpoints', async () => {
+  const suite = onlineSuiteFixture()
+  const snapshots = []
+  const page = mountOnlineSuite(suite, {
+    async save(_id, part, answers, time) {
+      const index = suite.slots.findIndex(slot => slot.part === part)
+      if (answers != null) suite.slots[index].answers = answers
+      suite.slots[index].durationMs = time
+    },
+    async submit(_id, part, answers) {
+      snapshots.push({ part, answers, stored: suite.slots.map(slot => slot.answers) })
+      return { ...suite, status: 'completed', slots: suite.slots.map(slot => ({ ...slot, status: 'completed' })) }
+    }
+  })
+  await Promise.resolve()
+  await page.selectPart('P2')
+  await page.submit(null)
+  assert.deepEqual(snapshots, [{ part: null, answers: null, stored: [{ q1: 'A' }, { q1: 'A' }] }])
+})
+
+test('online suite single submission sends filtered answers and restart allows its own route update', async () => {
+  const suite = onlineSuiteFixture()
+  const submissions = []
+  const routed = []
+  const next = { params: { suiteId: 'new-suite' } }
+  const from = { params: { suiteId: 'suite' } }
+  const page = mountOnlineSuite(suite, {
+    save: async () => {},
+    async submit(...args) {
+      submissions.push(args)
+      return { ...suite, status: 'completed', slots: suite.slots.map(slot => ({ ...slot, status: 'completed' })) }
+    },
+    restart: async () => ({ id: 'new-suite' })
+  }, { async push(route) {
+    assert.equal(page.routeChanged(next, from), true)
+    assert.equal(await page.guard(next), true)
+    assert.equal(await page.guard(), false)
+    routed.push(route)
+  } })
+  await Promise.resolve()
+  await page.submit('P1')
+  assert.deepEqual(submissions, [['suite', 'P1', { q1: 'A' }, 99]])
+  await page.restart()
+  assert.deepEqual(routed, [{ name: 'OnlineReadingSuite', params: next.params }])
+})
+
 for (const mode of ['simulation', 'stationary']) {
   test(`${mode}: a committed submission with a lost response recovers before another draft write`, async () => {
     let committed = false, writes = 0, submits = 0, resumes = 0

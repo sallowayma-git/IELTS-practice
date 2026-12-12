@@ -22,7 +22,7 @@ def product_window():
     user32 = ctypes.windll.user32
     user32.FindWindowW.restype = ctypes.c_void_p
     user32.FindWindowW.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p]
-    return user32.FindWindowW(None, '爱听写 · 登录并连接 IELTS Atlas')
+    return user32.FindWindowW(None, '爱听写 · 登录并连接 IELTS EVO')
 
 
 def product_visible():
@@ -180,7 +180,7 @@ def main(binary):
             require(driver.script("return window.__atlasCatalogProbe") == 'login-required', 'the anonymous catalog must require authentication')
             wait_product_visibility(True)
             checks['readingCatalogReopensProductWindowAndRequiresLogin'] = 'passed'
-            main_handle = ctypes.windll.user32.FindWindowW(None, 'IELTS Practice')
+            main_handle = ctypes.windll.user32.FindWindowW(None, 'IELTS EVO')
             require(bool(main_handle), 'Atlas main window was not found')
             ctypes.windll.user32.PostMessageW(main_handle, 0x0010, 0, 0)
             deadline = time.monotonic() + 10

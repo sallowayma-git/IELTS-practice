@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-const SERVICE: &str = "com.ieltsatlas.practice";
+const SERVICE: &str = "com.sallowayma.ieltsevo";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct VaultFile {

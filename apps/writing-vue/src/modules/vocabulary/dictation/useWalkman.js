@@ -1,6 +1,7 @@
 // Walkman: loop through the round's words, speaking each; records no answers.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '../../../i18n/index.js'
+import { APP_LOGO, APP_NAME } from '../../../config/branding.js'
 import { hasSystemVoice } from './speechFallback.js'
 import { repetitionClips } from './walkmanText.js'
 
@@ -131,7 +132,12 @@ export function useWalkman({ queueItems, settings, player, index, setIndex, acti
   function describeTrack() {
     const session = typeof navigator !== 'undefined' ? navigator.mediaSession : null
     if (!session || !item.value || typeof MediaMetadata === 'undefined') return
-    session.metadata = new MediaMetadata({ title: item.value.term, artist: 'IELTS Atlas', album: t('dictation.mode-walkman') })
+    session.metadata = new MediaMetadata({
+      title: item.value.term,
+      artist: APP_NAME,
+      album: t('dictation.mode-walkman'),
+      artwork: [{ src: APP_LOGO, sizes: '128x128', type: 'image/png' }]
+    })
   }
 
   watch(item, describeTrack, { immediate: true })

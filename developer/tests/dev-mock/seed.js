@@ -613,9 +613,9 @@ function buildBackups(now) {
     sizeBytes,
   })
   return [
-    entry('ielts-backup-2026-10-12.zip', 7, 2_481_920),
-    entry('ielts-backup-2026-10-05.zip', 14, 2_310_144),
-    entry('ielts-backup-2026-09-28.zip', 21, 1_998_336),
+    entry('ielts-evo-backup-2026-10-12.zip', 7, 2_481_920),
+    entry('ielts-evo-backup-2026-10-05.zip', 14, 2_310_144),
+    entry('ielts-evo-backup-2026-09-28.zip', 21, 1_998_336),
   ]
 }
 
@@ -628,17 +628,7 @@ function buildSettings(now) {
   ]
 }
 
-export const APP_INFO = { name: 'ielts-practice', version: '0.1.0', tauriVersion: '2', productName: 'IELTS Practice', host: 'tauri' }
-
-export const APP_DATA_PATHS = {
-  appData: 'C:/atlas/data',
-  logs: 'C:/atlas/logs',
-  backups: 'C:/atlas/backups',
-  imports: 'C:/atlas/imports',
-  exports: 'C:/atlas/exports',
-  diagnostics: 'C:/atlas/diagnostics',
-  dbDir: 'C:/atlas/data/db',
-}
+export const APP_INFO = { name: 'ielts-evo-tauri', version: '0.1.0', tauriVersion: '2', productName: 'IELTS EVO', host: 'tauri' }
 
 // ----------------------------------------------------- notebook / learner ---
 

@@ -12,7 +12,7 @@ export function formatPointTime(point) {
 /** Where a restore point came from, read off the file name the host gave it. */
 export function pointSource(point) {
   const name = String(point?.name || '')
-  if (name.startsWith('ielts-backup-')) return t('settings.manual-export')
+  if (name.startsWith('ielts-evo-backup-') || name.startsWith('ielts-backup-')) return t('settings.manual-export')
   if (name.startsWith('pre-restore-')) return t('settings.saved-before-import')
   return t('settings.automatically-saved')
 }

@@ -109,7 +109,7 @@ def check_draft(release: dict | None, tag: str, prerelease: bool, files: dict[st
 def stage_draft(remote: GitHubReleases, release: dict | None, tag: str, prerelease: bool,
                 files: dict[str, Path], notes: Path) -> dict[str, dict]:
     if release is None:
-        title = f"IELTS Practice updater {tag.removeprefix('ota-')}" if prerelease else f"IELTS Practice {tag}"
+        title = f"IELTS EVO updater {tag.removeprefix('ota-')}" if prerelease else f"IELTS EVO {tag}"
         identity = ["--prerelease"] if prerelease else ["--verify-tag"]
         remote.gh("create", tag, "--draft", "--latest=false", "--title", title, "--notes-file", str(notes), *identity)
         assets = {}

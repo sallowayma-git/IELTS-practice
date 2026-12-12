@@ -2,7 +2,7 @@
 name = "ielts-db"
 version = "0.1.0"
 edition = "2021"
-description = "SQLite v2 schema, migrations, importers, and shadow-read for IELTS Practice rewrite"
+description = "SQLite v2 schema, migrations, importers, and shadow-read for IELTS EVO rewrite"
 publish = false
 
 [dependencies]

@@ -970,7 +970,7 @@ fn render_csv(items: &[HistoryListItemVm]) -> String {
 }
 
 fn render_markdown(items: &[HistoryListItemVm]) -> String {
-    let mut out = String::from("# IELTS Practice History\n\n");
+    let mut out = String::from("# IELTS EVO History\n\n");
     out.push_str("| Activity | Task | Title | Score | Submitted | Duration |\n");
     out.push_str("|---|---|---|---|---|---|\n");
     for item in items {

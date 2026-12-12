@@ -241,7 +241,7 @@ fn unified_history_pagination_and_filters() {
         }),
     )
     .unwrap();
-    assert!(md.body.contains("# IELTS Practice History"));
+    assert!(md.body.contains("# IELTS EVO History"));
     assert_eq!(md.record_count, 2);
 }
 

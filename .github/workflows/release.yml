@@ -80,7 +80,7 @@ jobs:
       - name: Packaged Tauri WebView gate
         shell: pwsh
         env:
-          TAURI_APP_BINARY: ${{ github.workspace }}\target\release\ielts-practice-tauri.exe
+          TAURI_APP_BINARY: ${{ github.workspace }}\target\release\ielts-evo-tauri.exe
           TAURI_NATIVE_DRIVER: ${{ steps.edge-driver.outputs.driver-path }}
         run: |
           $env:TAURI_DRIVER = (Get-Command tauri-driver).Source
@@ -97,7 +97,7 @@ jobs:
             developer/tests/e2e/reports/native-diagnostics/**
             developer/tests/e2e/reports/visual-ci-evidence/**
             developer/tests/e2e/reports/*-current.png
-            target/release/ielts-practice-tauri.exe
+            target/release/ielts-evo-tauri.exe
             src-tauri/binaries/ielts-agent-runtime-x86_64-pc-windows-msvc*
           if-no-files-found: error
 
@@ -224,7 +224,7 @@ jobs:
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
           WINDOWS_CERTIFICATE_THUMBPRINT: ${{ secrets.WINDOWS_CERTIFICATE_THUMBPRINT }}
         run: |
-          $pfxPath = Join-Path $env:RUNNER_TEMP 'ielts-practice-codesign.pfx'
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'ielts-evo-codesign.pfx'
           [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
           $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
           $certificate = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\My -Password $password
@@ -251,9 +251,11 @@ jobs:
           TZ: UTC
         run: python developer/tests/ci/ota_channel.py stamp-bundled --version "$(git log -1 --format=%cd --date=format-local:%Y%m%d%H%M)"
       - name: Bake the mainland mirror into the OTA source list
-        if: vars.OTA_MIRROR_TEMPLATE != ''
+        if: vars.IELTS_EVO_OTA_MIRROR_TEMPLATE != ''
         shell: bash
-        run: python developer/tests/ci/ota_channel.py add-mirror --template "${{ vars.OTA_MIRROR_TEMPLATE }}"
+        env:
+          OTA_MIRROR_TEMPLATE: ${{ vars.IELTS_EVO_OTA_MIRROR_TEMPLATE }}
+        run: python developer/tests/ci/ota_channel.py add-mirror --template "$OTA_MIRROR_TEMPLATE"
       - name: Generate fail-closed release config
         shell: bash
         run: >-
@@ -264,7 +266,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
-          TAURI_UPDATE_ENDPOINT: ${{ vars.TAURI_UPDATE_ENDPOINT }}
+          TAURI_UPDATE_ENDPOINT: ${{ vars.IELTS_EVO_TAURI_UPDATE_ENDPOINT }}
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
           WINDOWS_CERTIFICATE_THUMBPRINT: ${{ secrets.WINDOWS_CERTIFICATE_THUMBPRINT }}
@@ -329,8 +331,8 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
       OTA_MIRROR_BUCKET: ${{ vars.OTA_MIRROR_BUCKET }}
-      OTA_MIRROR_TEMPLATE: ${{ vars.OTA_MIRROR_TEMPLATE }}
-      OTA_MIRROR_PREFIX: ${{ vars.OTA_MIRROR_PREFIX }}
+      OTA_MIRROR_TEMPLATE: ${{ vars.IELTS_EVO_OTA_MIRROR_TEMPLATE }}
+      OTA_MIRROR_PREFIX: ${{ vars.IELTS_EVO_OTA_MIRROR_PREFIX }}
       OTA_MIRROR_ENDPOINT: ${{ vars.OTA_MIRROR_ENDPOINT }}
       AWS_ACCESS_KEY_ID: ${{ secrets.OTA_MIRROR_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.OTA_MIRROR_SECRET_ACCESS_KEY }}

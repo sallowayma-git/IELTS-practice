@@ -325,7 +325,9 @@ test('matching selects restore saved answers and become read-only in review', ()
   const source = read('apps/writing-vue/src/modules/reading-unified/composables/useNativeAnswerControls.js')
     .replace(/import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"]/g, '').replace(/export /g, '')
   const select = { value: '', disabled: false, setAttribute() {} }
-  const document = { querySelectorAll: selector => selector.includes('select[name="q1"]') ? [select] : [] }
+  const document = {
+    querySelectorAll: selector => /\bselect\)?\[name="q1"\]/.test(selector) ? [select] : []
+  }
   const dependencies = { ...ids.exports, document }
   const create = new Function(...Object.keys(dependencies), `${source}; return useNativeAnswerControls`)(...Object.values(dependencies))
   let readOnly = false
@@ -356,7 +358,7 @@ function readingReviewHarness() {
     materialMode:ref(false),vocabularySourceMode:ref(false),isEndlessMode:ref(false),isMemorizeMode:ref(false),activeSuiteSessionId:ref(''),
     activeEndlessSessionId:ref(''),loading:ref(false),submitting:ref(false),leaving:ref(false),suiteSwitchAssetId:ref(''),
     readingPassagePane:ref(null),highlightSnapshot:ref([]),RESTORED_ANNOTATION_KINDS:[],
-    normalizeLegacyMemorizeQuery:()=>false,isTauriRuntime:()=>true,nextTick:async()=>{},getTextNodes:()=>[],
+    isTauriRuntime:()=>true,nextTick:async()=>{},getTextNodes:()=>[],
     readRouteQueryValue:key=>context.route.query[key],
     loadReadingAsset:async()=>({payload:context.payload.value}),
     loadLocalCompletedDetail:async()=>({attempt:{id:local.attemptId,assetId:local.assetId,status:'completed',correctCount:1,answers:[{questionId:'q1',answer:'A'}]}}),
@@ -626,7 +628,7 @@ test('late remote review cannot overwrite a new page or its retry state', async 
 test('recovered submission shows the frozen completion time instead of retry waiting time', () => {
   const source=read('apps/writing-vue/src/modules/practice-reading/useReadingModeFlow.ts')
   const start=source.indexOf('      const completedDuration =')
-  const end=source.indexOf('\n      snapshotSubmission()',start)
+  const end=source.indexOf('\n      await maybeAdvanceSuitePassage()',start)
   const actual=source.slice(start,end)
   const displayed=[]
   const options={submission:ref({duration:61}),setPracticeTimerElapsedSeconds:value=>displayed.push(value)}

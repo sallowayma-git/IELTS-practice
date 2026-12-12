@@ -8,6 +8,8 @@ import {
 import { WRITING_SIMULATION_TASKS as tasks } from './writingSimulationRoutes.js'
 
 const REVISION_CONFLICT = 'writing.simulation_revision_conflict'
+const DRAFT_SAVE_DELAY_MS = 300
+const FINAL_SAVE_WINDOW_MS = 1000
 
 export function useWritingSimulation(readId) {
   const session = shallowRef(null)
@@ -71,7 +73,7 @@ export function useWritingSimulation(readId) {
     remainingMs.value = sampledRemaining
     if (sampledRemaining > 0) timeoutChecked = false
     if (next.submittedAt) {
-      clearTimeout(saveTimer)
+      clearSaveTimer()
       writeError.value = ''
     }
   }
@@ -104,14 +106,22 @@ export function useWritingSimulation(readId) {
     remainingMs.value = Math.max(0, sampledRemaining - (performance.now() - sampledAt))
     if (remainingMs.value === 0 && !timeoutChecked) {
       timeoutChecked = true
-      clearTimeout(saveTimer)
+      clearSaveTimer()
       void refresh()
     }
   }
 
   function scheduleSave() {
+    if (saveTimer == null && canEdit.value && tasks.some(canSave)) {
+      const timeLeft = sampledRemaining - (performance.now() - sampledAt)
+      const delay = timeLeft > FINAL_SAVE_WINDOW_MS ? DRAFT_SAVE_DELAY_MS : 0
+      saveTimer = setTimeout(() => { void flushDrafts() }, delay)
+    }
+  }
+
+  function clearSaveTimer() {
     clearTimeout(saveTimer)
-    if (canEdit.value && tasks.some(canSave)) saveTimer = setTimeout(() => { void flushDrafts() }, 300)
+    saveTimer = undefined
   }
 
   async function reconcileConflict(id, current, failure, action) {
@@ -133,7 +143,7 @@ export function useWritingSimulation(readId) {
   }
 
   function flushDrafts() {
-    clearTimeout(saveTimer)
+    clearSaveTimer()
     return enqueue(async (id, current) => {
       if (!canEdit.value || !tasks.some(canSave)) return !hasChanges.value
       saving.value = true
@@ -175,7 +185,7 @@ export function useWritingSimulation(readId) {
   function finish() {
     if (!canSubmit.value) return
     submitting.value = true
-    clearTimeout(saveTimer)
+    clearSaveTimer()
     return enqueue(async (id, current) => {
       writeError.value = ''
       try {
@@ -200,7 +210,8 @@ export function useWritingSimulation(readId) {
   }
 
   async function canLeave() {
-    if (submitting.value) await tail
+    // An in-flight save can change the baseline even if the editor currently matches it.
+    await tail
     if (!session.value || session.value.submittedAt || !hasChanges.value) return true
     if (remainingMs.value === 0) {
       if (refreshing.value) await tail
@@ -217,7 +228,7 @@ export function useWritingSimulation(readId) {
   watch(readId, () => {
     generation += 1
     tail = Promise.resolve()
-    clearTimeout(saveTimer)
+    clearSaveTimer()
     session.value = null
     for (const task of tasks) adoptBaseline(task, null)
     loading.value = true
@@ -237,7 +248,7 @@ export function useWritingSimulation(readId) {
   })
   onBeforeUnmount(() => {
     alive = false
-    clearTimeout(saveTimer)
+    clearSaveTimer()
     clearInterval(clockTimer)
     document.removeEventListener('visibilitychange', onFocus)
     window.removeEventListener('focus', onFocus)

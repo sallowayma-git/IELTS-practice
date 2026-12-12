@@ -1,4 +1,4 @@
-//! SQLite v2 persistence for the IELTS Practice rewrite.
+//! SQLite v2 persistence for the IELTS EVO rewrite.
 //!
 //! Product hot path: history, settings, writing, reading, modes, enrichment, attempts.
 

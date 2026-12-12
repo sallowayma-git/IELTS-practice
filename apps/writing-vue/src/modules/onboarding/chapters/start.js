@@ -1,4 +1,6 @@
 // Chapter 1: the app shell. Targets are data-tour attributes in NavBar.vue.
+import { APP_NAME } from '../../../config/branding.js'
+
 const route = { name: 'PracticeLibrary' }
 
 export default {
@@ -9,7 +11,7 @@ export default {
       id: 'start-welcome',
       mood: 'excited',
       placement: 'center',
-      title: ['欢迎来到 IELTS Atlas', 'Welcome to IELTS Atlas'],
+      title: [`欢迎来到 ${APP_NAME}`, `Welcome to ${APP_NAME}`],
       body: [
         '这是一本会陪你练、陪你复盘的雅思练习本。接下来用几分钟带你逛一遍所有功能；随时可以按 Esc 跳过，之后在 设置 → 通用 里重新打开。',
         'A practice notebook that coaches you and helps you review. This short tour covers every feature. Press Esc to skip any time, and reopen it later from Settings → General.'

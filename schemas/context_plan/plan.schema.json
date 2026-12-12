@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ielts-atlas.local/schemas/context_plan/plan.v1.json",
-  "title": "IELTS Atlas Typed Context Plan v1",
+  "$id": "https://ielts-evo.local/schemas/context_plan/plan.v1.json",
+  "title": "IELTS EVO Typed Context Plan v1",
   "description": "Python emits a ContextPlan of stable IDs + inclusion reasons. Rust re-validates, re-authorizes, re-fetches canonical text, injects Soul/policy, enforces the token ceiling, and returns a ContextPack. The plan never carries prompt text.",
   "type": "object",
   "additionalProperties": false,

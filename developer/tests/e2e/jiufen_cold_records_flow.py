@@ -73,7 +73,7 @@ def main() -> None:
     tauri = resolve_executable("TAURI_DRIVER", ("tauri-driver",), (Path.home() / ".cargo/bin/tauri-driver.exe",))
     require(tauri, "tauri-driver not found")
     native = select_native_driver().path
-    staged, binary, _ = stage_test_runtime(ROOT / "target/release/ielts-practice-tauri.exe")
+    staged, binary, _ = stage_test_runtime(ROOT / "target/release/ielts-evo-tauri.exe")
     with staged, tempfile.TemporaryDirectory(prefix="ielts-jiufen-cold-", ignore_cleanup_errors=True) as appdata:
         ports = pick_ports(None)
         driver = Driver(f"http://127.0.0.1:{ports[0]}")

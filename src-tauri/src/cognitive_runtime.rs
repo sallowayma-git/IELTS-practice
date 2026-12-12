@@ -571,6 +571,7 @@ pub struct RuntimeStatus {
 #[derive(Default)]
 struct RuntimeProcess {
     lifecycle: RuntimeLifecycle,
+    exiting: bool,
     child: Option<CommandChild>,
     pending: BTreeMap<String, PendingRequest>,
     active_run: Option<Arc<ActiveRun>>,
@@ -776,13 +777,22 @@ impl Drop for RuntimeReservation {
 impl RuntimeManager {
     pub(crate) async fn start(&self, app: &AppHandle) -> Result<(), RuntimeHostError> {
         let _operation = self.lifecycle_operation.lock().await;
-        if self.inner.lock().await.lifecycle.state() == RuntimeState::Ready {
-            return Ok(());
+        {
+            let process = self.inner.lock().await;
+            if process.exiting {
+                return Err(RuntimeHostError::Cancelled);
+            }
+            if process.lifecycle.state() == RuntimeState::Ready {
+                return Ok(());
+            }
+            process.restart.check(Instant::now())?;
         }
-        self.inner.lock().await.restart.check(Instant::now())?;
         verify_sidecar_hash()?;
         let generation = {
             let mut process = self.inner.lock().await;
+            if process.exiting {
+                return Err(RuntimeHostError::Cancelled);
+            }
             process.lifecycle.begin_start()?;
             process.generation += 1;
             process.metrics.starts += 1;
@@ -799,19 +809,23 @@ impl RuntimeManager {
                 command = command.env(key, value);
             }
         }
-        let spawned = command.set_raw_out(true).spawn();
-        let (mut events, child) = match spawned {
-            Ok(value) => value,
-            Err(error) => {
-                self.mark_unavailable().await;
-                return Err(RuntimeHostError::Process(error.to_string()));
-            }
-        };
-        {
+        let mut events = {
             let mut process = self.inner.lock().await;
+            if process.exiting {
+                return Err(RuntimeHostError::Cancelled);
+            }
+            let (events, child) = match command.set_raw_out(true).spawn() {
+                Ok(value) => value,
+                Err(error) => {
+                    drop(process);
+                    self.mark_unavailable().await;
+                    return Err(RuntimeHostError::Process(error.to_string()));
+                }
+            };
             process.child = Some(child);
             process.termination = Some(Arc::new(Notify::new()));
-        }
+            events
+        };
         let manager = self.clone();
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
@@ -1095,7 +1109,7 @@ impl RuntimeManager {
         }
     }
 
-    /// Explicit stop (developer restart command, app exit). Clears the
+    /// Explicit stop (developer restart command). Clears the
     /// crash-loop guard so the next start is not held back by old failures.
     pub(crate) async fn shutdown(&self) -> Result<(), RuntimeHostError> {
         self.inner.lock().await.restart.reset();
@@ -1136,6 +1150,18 @@ impl RuntimeManager {
         }
         drop(request_guard);
         Ok(())
+    }
+
+    pub(crate) async fn shutdown_at_exit(&self) -> Result<(), RuntimeHostError> {
+        self.inner.lock().await.exiting = true;
+        match tokio::time::timeout(SHUTDOWN_TIMEOUT, self.shutdown()).await {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(error)) => {
+                self.force_stop_inner().await?;
+                Err(error)
+            }
+            Err(_) => self.force_stop_inner().await,
+        }
     }
 
     pub(crate) async fn status(&self) -> RuntimeStatus {

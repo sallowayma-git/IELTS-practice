@@ -97,6 +97,13 @@ class ManifestTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             ota_channel.compose_manifest(None, packs=[self.pack])
 
+    def test_previous_legacy_channel_cannot_seed_the_new_channel(self) -> None:
+        with self.assertRaisesRegex(ValueError, "different OTA channel"):
+            ota_channel.compose_manifest(
+                {"channel": "stable", "app": {"version": "0.3.0"}},
+                app_version="0.4.0", updater_manifest=updater("0.4.0"),
+            )
+
     def test_merge_keeps_app_and_moves_forward_only(self) -> None:
         policy = {"minOtaVersion": "0.1.0", "downloadPages": [{"label": "GitHub", "url": "https://github.com/x"}]}
         first = ota_channel.compose_manifest(None, app_version="v0.2.0", updater_manifest=updater("v0.2.0"), policy=policy, now="t")
@@ -279,6 +286,12 @@ class PublicationRecoveryTest(unittest.TestCase):
         publisher.publish(self.remote, initial, "10", [])
         return initial
 
+    def test_valid_signature_cannot_publish_a_different_channel(self):
+        body = json.dumps({"schemaVersion": ota_channel.SCHEMA_VERSION, "channel": "stable",
+                           "app": {"version": "0.2.0"}}).encode()
+        with self.assertRaisesRegex(ValueError, "unexpected signed OTA channel"):
+            publisher.verified_manifest(body, self.signature(body))
+
     def assert_aliases(self, run, updater_bytes):
         body = (run / "ota.json").read_bytes()
         for assets in (self.remote.github, self.remote.mirrored):
@@ -425,7 +438,7 @@ class PublicationRecoveryTest(unittest.TestCase):
 
 
 class ChannelCommands(ReleaseCommands):
-    tag = "ota-stable"
+    tag = ota_channel.OTA_CHANNEL
 
     def __init__(self):
         super().__init__()
@@ -507,9 +520,9 @@ class ChannelIntegrationTest(unittest.TestCase):
         self.commands.add_release(tag)
         platforms = {}
         for target, file, signed_name in (
-            ("windows-x86_64", f"IELTS.Practice_{version}_x64-setup.exe", f"IELTS Practice_{version}_x64-setup.exe"),
-            ("darwin-aarch64", "IELTS.Practice_aarch64.app.tar.gz", "IELTS Practice.app.tar.gz"),
-            ("linux-x86_64", f"IELTS-Practice_{version}_amd64.AppImage", f"IELTS-Practice_{version}_amd64.AppImage"),
+            ("windows-x86_64", f"IELTS.EVO_{version}_x64-setup.exe", f"IELTS EVO_{version}_x64-setup.exe"),
+            ("darwin-aarch64", "IELTS.EVO_aarch64.app.tar.gz", "IELTS EVO.app.tar.gz"),
+            ("linux-x86_64", f"IELTS-EVO_{version}_amd64.AppImage", f"IELTS-EVO_{version}_amd64.AppImage"),
         ):
             data = f"test installer for {tag}/{file}".encode()
             self.commands.add_asset(tag, file, data, has_digest=False)

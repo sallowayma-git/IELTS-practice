@@ -31,7 +31,7 @@ ROUTE_VIEWS = {
     'settings': '.settings-page',
 }
 # The library owns the three practice subjects in its secondary row.
-NAV_LABELS = ["总览", "Nina", "题库", "札记", "生词", "历史", "更多", "设置"]
+NAV_LABELS = ["总览", "Nina", "题库", "生词", "札记", "历史", "更多", "设置"]
 SUB_LABELS = {"reading": ["阅读", "写作", "听力"]}
 
 
@@ -72,10 +72,7 @@ def install_tauri_mock(page):
             return { ok: true, data: { total: 0, byTaskType: [] } };
           }
           if (command === 'get_app_info') {
-            return { name: 'ielts-practice', version: '0.1.0', tauriVersion: '2', productName: 'IELTS Practice', host: 'tauri' };
-          }
-          if (command === 'get_app_data_paths') {
-            return { appData: 'C:/atlas/data', logs: 'C:/atlas/logs', backups: 'C:/atlas/backups', imports: 'C:/atlas/imports', exports: 'C:/atlas/exports', diagnostics: 'C:/atlas/diagnostics', dbDir: 'C:/atlas/data/db' };
+            return { name: 'ielts-evo-tauri', version: '0.1.0', tauriVersion: '2', productName: 'IELTS EVO', host: 'tauri' };
           }
           if (command === 'list_backups') return { ok: true, data: [] };
           return { ok: true, data: null };

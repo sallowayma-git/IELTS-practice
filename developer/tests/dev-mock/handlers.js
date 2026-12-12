@@ -9,7 +9,6 @@
  */
 import { createCompanionHandlers } from './companion-mock.js'
 import {
-  APP_DATA_PATHS,
   APP_INFO,
   EVAL_EVENT_TEMPLATE,
   buildWritingEvaluation,
@@ -650,7 +649,8 @@ function mockOnlineSuites(state) {
   function save(suiteId, part, answers, durationMs) {
     const slot = open(suiteId).slots.find(item => item.part === part)
     if (slot?.status !== 'ready') throw fail('online_suite.not_editable', '这篇题目前不可编辑。')
-    slot.answers = clone(answers)
+    if (durationMs < slot.durationMs) return
+    if (answers != null) slot.answers = clone(answers)
     slot.durationMs = durationMs
   }
 
@@ -1330,7 +1330,7 @@ export function createHandlers(state, host) {
     },
     create_backup: ({ appVersion }) => {
       const createdAt = new Date().toISOString()
-      const name = `ielts-backup-${createdAt.slice(0, 10)}.zip`
+      const name = `ielts-evo-backup-${createdAt.slice(0, 10)}.zip`
       const manifest = {
         schemaVersion: 1,
         databaseSchemaVersion: 2,
@@ -1364,7 +1364,6 @@ export function createHandlers(state, host) {
       warnings: []
     }),
     get_app_info: () => clone(APP_INFO),
-    get_app_data_paths: () => clone(APP_DATA_PATHS),
     install_update: () => null,
     restart_after_update: () => null,
     ota_check: () => ({ configured: false, currentVersion: APP_INFO.version, app: null, notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。' }),
@@ -1374,9 +1373,13 @@ export function createHandlers(state, host) {
     cognitive_runtime_health: () => ({ status: 'stopped', healthy: false }),
     cognitive_runtime_cancel: () => null,
     cognitive_runtime_restart: () => null,
-    timer_elapsed_seconds: ({ timer, nowMs }) => Math.floor(mockTimerElapsedMs(timer, nowMs) / 1000),
-    timer_should_auto_submit: ({ timer, nowMs }) => timer.mode === 'countdown' && timer.limitSeconds != null
-      && Math.floor(mockTimerElapsedMs(timer, nowMs) / 1000) >= timer.limitSeconds,
+    timer_read: ({ timer, nowMs }) => {
+      const elapsedSeconds = Math.floor(mockTimerElapsedMs(timer, nowMs) / 1000)
+      return {
+        elapsedSeconds,
+        shouldAutoSubmit: timer.mode === 'countdown' && timer.limitSeconds != null && elapsedSeconds >= timer.limitSeconds
+      }
+    },
     agent_get_workspace: () => ({ threads: [], runs: [], approvals: [], studyPlanId: notebook.plan.plan.id }),
     agent_run: ({ request }) => ({ runId: request?.runId || idFrom('run'), status: 'completed' }),
     agent_run_attempt_review: ({ request }) => ({ runId: idFrom('run'), attemptId: request?.attemptId, status: 'completed' }),
