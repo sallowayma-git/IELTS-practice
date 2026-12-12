@@ -1,5 +1,8 @@
 import { invoke } from '@tauri-apps/api/core'
+import { installContextMenuPolicy } from './utils/context-menu.js'
 import './styles/recovery.css'
+
+installContextMenuPolicy()
 
 const byId = (id) => document.getElementById(id)
 const buttons = [...document.querySelectorAll('button')]

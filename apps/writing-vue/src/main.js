@@ -7,6 +7,7 @@ import { historyPosition, installHistoryReturn } from './modules/history/return.
 import { installPageTransitions } from './composables/usePageTransition.js'
 import { installRoutePrefetch } from './composables/useRoutePrefetch.js'
 import { featureFlags } from './config/feature-flags.js'
+import { installContextMenuPolicy } from './utils/context-menu.js'
 import './styles/design-system/fonts.css'
 import './styles/main.css'
 import './styles/design-system/appearance-dark.css'
@@ -233,6 +234,8 @@ router.beforeResolve((to, from) => {
 installHistoryReturn(router)
 installPageTransitions(router)
 installRoutePrefetch(router)
+
+installContextMenuPolicy()
 
 const app = createApp(App)
 app.use(router)

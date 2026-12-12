@@ -4,6 +4,7 @@ import { upsertAnnotation, listAnnotations, revalidateAnnotations, deleteAnnotat
 import type { AnnotationRecord } from '@/api/enrichment-repository.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { vocabularyTerm } from '@/modules/vocabulary/vocabularyTerm.js'
+import { isTextEditingTarget } from '@/utils/context-menu.js'
 import {
   findReadingVocabRange,
   removeReadingVocabOccurrence,
@@ -872,10 +873,9 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     }, 10)
   }
 
-  // Right-click on a non-empty passage/question selection shows the same bar at
-  // the pointer. Outside that case the native menu is left alone.
+  // Right-click on a passage/question selection opens the toolbar at the pointer.
   function handleSelectionContextMenu(event: MouseEvent) {
-    if (!options.contextMenuEnabledSource?.()) return
+    if (!options.contextMenuEnabledSource?.() || isTextEditingTarget(event.target)) return
     const selection = window.getSelection?.()
     if (!selection || !selection.rangeCount || selection.isCollapsed || !selection.toString().trim()) return
     const range = selection.getRangeAt(0)
