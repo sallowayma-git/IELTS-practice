@@ -3,15 +3,15 @@
 //! Before an operation that rewrites or erases user data, the caller takes a
 //! whole-database snapshot with `VACUUM INTO` and aborts the operation if the
 //! snapshot fails (fail closed): it answers "what was there just before that
-//! happened". [`snapshot_daily`] adds the periodic net: one `daily` snapshot
-//! per local day (newest 7 kept). [`sync_backups`] needs no connection: it makes
-//! one `weekly` copy of the newest daily (newest 4 kept) and mirrors the newest
-//! daily and weekly into `<mirror>/IELTS EVO Snapshots/<computer>/`, a
-//! user-chosen directory (another disk, a synced folder). Only that subfolder is
-//! ever rotated; the user's own files next to it are never touched.
+//! happened". [`snapshot_daily`] adds the periodic net: one automatic snapshot
+//! per local day, kept for the newest 7 days and then one per week for 4 weeks.
+//! [`sync_mirror`] needs no connection: it copies the newest automatic snapshot
+//! into `<mirror>/IELTS EVO Snapshots/<computer>/`, a user-chosen directory
+//! (another disk, a synced folder). Only that subfolder is ever rotated; the
+//! user's own files next to it are never touched.
 //!
 //! Files are `pre-<op>-<unix-ms>.db` in the app's `backups` directory. Only the
-//! newest [`keep_for`] of each operation are kept, with future-dated copies
+//! newest [`SNAPSHOT_KEEP`] of each other operation are kept, with future-dated copies
 //! ranked after copies at or before the current time. User-made JSON
 //! backups in the same directory are never touched (the pattern does not match
 //! them). A snapshot is a plain SQLite database, restorable by copying it over
@@ -20,11 +20,11 @@
 //! The snapshot is written to `<name>.db.tmp`, verified, flushed and then
 //! renamed, so a `pre-*.db` file is always a complete database.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Local, TimeZone};
+use chrono::{DateTime, Datelike, Local, TimeZone};
 use rusqlite::{Connection, OpenFlags};
 
 use super::integrity::quick_check;
@@ -33,9 +33,10 @@ use crate::sqlite::{DbError, DbResult};
 /// How many pre-destructive snapshots are kept.
 pub const SNAPSHOT_KEEP: usize = 3;
 
-const DAILY_KEEP: usize = 7;
-const WEEKLY_KEEP: usize = 4;
-const WEEKLY_INTERVAL_MS: i64 = 7 * 24 * 60 * 60 * 1000;
+/// The automatic series, as it appears in file names.
+pub const AUTO_SNAPSHOT: &str = "daily";
+const AUTO_DAYS: usize = 7;
+const AUTO_WEEKS: usize = 4;
 
 const PREFIX: &str = "pre-";
 const SUFFIX: &str = ".db";
@@ -140,20 +141,13 @@ fn remove_sidecars(path: &Path) {
     }
 }
 
-/// `pre-<op>-<unix-ms>.db` -> (`op`, stamp).
-fn op_and_stamp_of(file_name: &str) -> Option<(String, i64)> {
+/// `pre-<op>-<unix-ms>.db` -> (`op`, stamp). Releases up to 0.1.2 also kept
+/// `weekly` copies of a daily file; they belong to the same series.
+pub fn op_and_stamp_of(file_name: &str) -> Option<(String, i64)> {
     let stem = file_name.strip_prefix(PREFIX)?.strip_suffix(SUFFIX)?;
     let (op, stamp) = stem.rsplit_once('-')?;
+    let op = if op == "weekly" { AUTO_SNAPSHOT } else { op };
     Some((op.to_string(), stamp.parse().ok()?))
-}
-
-/// How many snapshots of operation `op` are kept.
-pub fn keep_for(op: &str) -> usize {
-    match op {
-        "daily" => DAILY_KEEP,
-        "weekly" => WEEKLY_KEEP,
-        _ => SNAPSHOT_KEEP,
-    }
 }
 
 /// Every snapshot in `dir`, per operation, newest first. Files that do not
@@ -182,7 +176,26 @@ pub fn latest_snapshot(dir: &Path, op: &str) -> DbResult<Option<(i64, PathBuf)>>
     Ok(scan(dir)?.remove(op).and_then(|found| found.into_iter().next()))
 }
 
-/// Keep up to [`keep_for`] snapshots of each operation, preferring copies at or
+/// Which of one series' snapshots to keep, given newest first. The automatic one
+/// keeps a file per day for a week and per week for a month.
+fn kept(op: &str, snapshots: &[(i64, PathBuf)]) -> Vec<bool> {
+    let (mut days, mut weeks) = (BTreeSet::new(), BTreeSet::new());
+    let keep = |(index, (stamp, _)): (usize, &(i64, PathBuf))| {
+        if op != AUTO_SNAPSHOT {
+            return index < SNAPSHOT_KEEP;
+        }
+        // An unreadable stamp has no day to stand for.
+        let Some(day) = local_date_of(*stamp) else { return false };
+        if days.len() < AUTO_DAYS || days.contains(&day) {
+            return days.insert(day);
+        }
+        let week = (day.iso_week().year(), day.iso_week().week());
+        weeks.len() < AUTO_WEEKS && weeks.insert(week)
+    };
+    snapshots.iter().enumerate().map(keep).collect()
+}
+
+/// Drop what [`kept`] does not keep of each series, preferring copies at or
 /// before `now_ms`, and remove `.tmp` files left behind by a crash. Rotation is
 /// per operation, so `clear-history` copies can never evict a `pre-migrate` copy.
 /// Files that do not match the naming pattern are never touched.
@@ -192,7 +205,8 @@ fn rotate(dir: &Path, now_ms: i64) -> DbResult<()> {
     for (op, mut snapshots) in scan(dir)? {
         // Preserve the newest-first order within each group.
         snapshots.sort_by_key(|(stamp, _)| *stamp > now_ms);
-        for (_, path) in snapshots.iter().skip(keep_for(&op)) {
+        let keep = kept(&op, &snapshots);
+        for ((_, path), _) in snapshots.iter().zip(keep).filter(|(_, keep)| !keep) {
             if let Err(error) = fs::remove_file(path) {
                 first_error.get_or_insert(DbError::Io(error));
             }
@@ -222,19 +236,19 @@ fn local_date_of(stamp_ms: i64) -> Option<chrono::NaiveDate> {
         .map(|time| time.date_naive())
 }
 
-/// The newest snapshot of `op` that is not stamped in the future. A stamp from
+/// The newest automatic snapshot that is not stamped in the future. A stamp from
 /// a clock that was once wrong must not suppress today's snapshot.
-fn latest_not_after(dir: &Path, op: &str, now_ms: i64) -> DbResult<Option<(i64, PathBuf)>> {
+fn latest_not_after(dir: &Path, now_ms: i64) -> DbResult<Option<(i64, PathBuf)>> {
     if !dir.is_dir() {
         return Ok(None);
     }
-    let found = scan(dir)?.remove(op).unwrap_or_default();
+    let found = scan(dir)?.remove(AUTO_SNAPSHOT).unwrap_or_default();
     Ok(found.into_iter().find(|(stamp, _)| *stamp <= now_ms))
 }
 
 /// Take today's `daily` snapshot unless one already exists for `now`'s local
 /// date (`Ok(None)`). This is the only part that needs the connection; the
-/// weekly copy and the mirror are [`sync_backups`].
+/// mirror is [`sync_mirror`].
 ///
 /// The caller must not run this against a database known to be damaged:
 /// rotation would evict good snapshots.
@@ -244,53 +258,12 @@ pub fn snapshot_daily(
     now: DateTime<Local>,
 ) -> DbResult<Option<PathBuf>> {
     let now_ms = now.timestamp_millis();
-    if let Some((stamp, _)) = latest_not_after(dir, "daily", now_ms)? {
+    if let Some((stamp, _)) = latest_not_after(dir, now_ms)? {
         if local_date_of(stamp) == Some(now.date_naive()) {
             return Ok(None);
         }
     }
-    snapshot_at(conn, dir, "daily", now_ms).map(Some)
-}
-
-/// Everything after the daily snapshot, with no database connection: the weekly
-/// copy when none younger than 7 days exists, then the mirror catch-up. A
-/// weekly failure is logged and does not stop the mirror; a mirror failure is
-/// returned, because the local copies already exist and the caller only logs it.
-pub fn sync_backups(dir: &Path, now: DateTime<Local>, mirror: Option<&Path>) -> DbResult<()> {
-    sync_backups_as(dir, now, mirror, &computer_name())
-}
-
-fn sync_backups_as(
-    dir: &Path,
-    now: DateTime<Local>,
-    mirror: Option<&Path>,
-    computer: &str,
-) -> DbResult<()> {
-    let now_ms = now.timestamp_millis();
-    if let Err(error) = weekly_copy_if_due(dir, now_ms) {
-        tracing::warn!(%error, "weekly snapshot copy failed");
-    }
-    match mirror {
-        Some(root) => sync_mirror(dir, root, computer, now_ms),
-        None => Ok(()),
-    }
-}
-
-fn weekly_copy_if_due(dir: &Path, now_ms: i64) -> DbResult<()> {
-    if let Some((stamp, _)) = latest_not_after(dir, "weekly", now_ms)? {
-        if now_ms - stamp < WEEKLY_INTERVAL_MS {
-            return Ok(());
-        }
-    }
-    let Some((_, daily)) = latest_not_after(dir, "daily", now_ms)? else {
-        return Ok(());
-    };
-    let target = dir.join(format!("{PREFIX}weekly-{now_ms}{SUFFIX}"));
-    if !target.exists() {
-        copy_atomic(&daily, &target)?;
-        rotate(dir, now_ms)?;
-    }
-    Ok(())
+    snapshot_at(conn, dir, AUTO_SNAPSHOT, now_ms).map(Some)
 }
 
 const MIRROR_FOLDER: &str = "IELTS EVO Snapshots";
@@ -328,10 +301,14 @@ fn mirror_subdir_for(root: &Path, computer: &str) -> PathBuf {
     root.join(MIRROR_FOLDER).join(computer)
 }
 
-/// Copy the newest local daily and weekly into the subfolder when absent there
-/// (so a mirror configured late, or reconnected after days, catches up), then
-/// rotate the subfolder. The mirror root itself must already exist.
-fn sync_mirror(dir: &Path, root: &Path, computer: &str, now_ms: i64) -> DbResult<()> {
+/// Copy the newest automatic snapshot into this computer's mirror subfolder when
+/// absent there (so a mirror configured late, or reconnected after days, catches
+/// up), then rotate the subfolder. `root` itself must already exist.
+pub fn sync_mirror(dir: &Path, root: &Path, now: DateTime<Local>) -> DbResult<()> {
+    sync_mirror_as(dir, root, now, &computer_name())
+}
+
+fn sync_mirror_as(dir: &Path, root: &Path, now: DateTime<Local>, computer: &str) -> DbResult<()> {
     if !root.is_dir() {
         return Err(DbError::Message(format!(
             "mirror folder {} is not available",
@@ -340,12 +317,10 @@ fn sync_mirror(dir: &Path, root: &Path, computer: &str, now_ms: i64) -> DbResult
     }
     let sub = mirror_subdir_for(root, computer);
     fs::create_dir_all(&sub)?;
-    for op in ["daily", "weekly"] {
-        if let Some((_, file)) = latest_snapshot(dir, op)? {
-            copy_if_absent(&file, &sub)?;
-        }
+    if let Some((_, file)) = latest_snapshot(dir, AUTO_SNAPSHOT)? {
+        copy_if_absent(&file, &sub)?;
     }
-    rotate(&sub, now_ms)
+    rotate(&sub, now.timestamp_millis())
 }
 
 fn copy_if_absent(file: &Path, into: &Path) -> DbResult<()> {
@@ -423,10 +398,6 @@ mod tests {
         scan(dir).unwrap().remove(op).map_or(0, |found| found.len())
     }
 
-    fn at(days_ago: i64) -> DateTime<Local> {
-        Local::now() - chrono::Duration::days(days_ago)
-    }
-
     fn touch_at(dir: &Path, op: &str, stamp: i64) -> PathBuf {
         let path = dir.join(format!("pre-{op}-{stamp}.db"));
         fs::write(&path, b"old").unwrap();
@@ -448,49 +419,44 @@ mod tests {
     }
 
     #[test]
-    fn daily_keeps_seven_and_weekly_keeps_four() {
+    fn a_week_of_days_then_a_month_of_weeks_is_kept() {
         let dir = tempfile::tempdir().unwrap();
-        for age in 1..=9 {
-            touch(dir.path(), "daily", age);
-        }
-        for age in [8, 15, 22, 29, 36] {
-            touch(dir.path(), "weekly", age);
-        }
+        let now = Local.with_ymd_and_hms(2026, 12, 13, 12, 0, 0).unwrap();
         let conn = seeded_conn();
-        snapshot_daily(&conn, dir.path(), Local::now()).unwrap().unwrap();
-        sync_backups_as(dir.path(), Local::now(), None, "pc").unwrap();
-        assert_eq!(count(dir.path(), "daily"), 7);
-        assert_eq!(count(dir.path(), "weekly"), 4);
+        for days_ago in (0..60).rev() {
+            let day = now - chrono::Duration::days(days_ago);
+            snapshot_daily(&conn, dir.path(), day).unwrap().unwrap();
+        }
+        let days: Vec<_> = scan(dir.path()).unwrap()[AUTO_SNAPSHOT]
+            .iter()
+            .map(|(stamp, _)| local_date_of(*stamp).unwrap().format("%m-%d").to_string())
+            .collect();
+        assert_eq!(
+            days,
+            ["12-13", "12-12", "12-11", "12-10", "12-09", "12-08", "12-07", "12-06", "11-29", "11-22", "11-15"]
+        );
     }
 
     #[test]
-    fn weekly_is_made_only_when_none_is_younger_than_seven_days() {
-        let conn = seeded_conn();
-        let young = tempfile::tempdir().unwrap();
-        touch(young.path(), "weekly", 2);
-        snapshot_daily(&conn, young.path(), Local::now()).unwrap().unwrap();
-        sync_backups_as(young.path(), Local::now(), None, "pc").unwrap();
-        assert_eq!(count(young.path(), "weekly"), 1);
-
-        let old = tempfile::tempdir().unwrap();
-        touch(old.path(), "weekly", 8);
-        snapshot_daily(&conn, old.path(), Local::now()).unwrap().unwrap();
-        sync_backups_as(old.path(), Local::now(), None, "pc").unwrap();
-        assert_eq!(count(old.path(), "weekly"), 2);
+    fn weekly_copies_of_older_releases_join_the_same_series() {
+        let dir = tempfile::tempdir().unwrap();
+        let now = Local.with_ymd_and_hms(2026, 12, 13, 12, 0, 0).unwrap();
+        let stamp = |days: i64| (now - chrono::Duration::days(days)).timestamp_millis();
+        touch_at(dir.path(), "weekly", stamp(0));
+        touch_at(dir.path(), "daily", stamp(0) - 5);
+        touch_at(dir.path(), "weekly", stamp(40));
+        assert!(snapshot_daily(&seeded_conn(), dir.path(), now).unwrap().is_none());
+        rotate(dir.path(), stamp(0)).unwrap();
+        assert_eq!(count(dir.path(), AUTO_SNAPSHOT), 2, "one per day, and the old week stays");
     }
 
     #[test]
-    fn future_stamps_suppress_neither_the_daily_nor_the_weekly() {
+    fn a_future_stamp_does_not_suppress_the_daily() {
         let dir = tempfile::tempdir().unwrap();
         let now = Local::now();
-        let future = now.timestamp_millis() + 30 * 86_400_000;
-        touch_at(dir.path(), "daily", future);
-        touch_at(dir.path(), "weekly", future);
-        let conn = seeded_conn();
-        let made = snapshot_daily(&conn, dir.path(), now).unwrap().unwrap();
+        touch_at(dir.path(), "daily", now.timestamp_millis() + 30 * 86_400_000);
+        let made = snapshot_daily(&seeded_conn(), dir.path(), now).unwrap().unwrap();
         assert_eq!(count(dir.path(), "daily"), 2);
-        sync_backups_as(dir.path(), now, None, "pc").unwrap();
-        assert_eq!(count(dir.path(), "weekly"), 2);
         assert!(made.is_file());
     }
 
@@ -512,33 +478,16 @@ mod tests {
     }
 
     #[test]
-    fn every_new_stamp_comes_from_now() {
-        let dir = tempfile::tempdir().unwrap();
-        let now = at(40);
-        let conn = seeded_conn();
-        snapshot_daily(&conn, dir.path(), now).unwrap().unwrap();
-        sync_backups_as(dir.path(), now, None, "pc").unwrap();
-        for op in ["daily", "weekly"] {
-            let (stamp, _) = latest_snapshot(dir.path(), op).unwrap().unwrap();
-            assert_eq!(stamp, now.timestamp_millis(), "{op}");
-        }
-    }
-
-    #[test]
-    fn the_mirror_gets_the_new_files_in_its_own_subfolder_and_is_rotated() {
+    fn the_mirror_gets_the_new_file_in_its_own_subfolder() {
         let dir = tempfile::tempdir().unwrap();
         let root = tempfile::tempdir().unwrap();
         let sub = mirror_sub(root.path(), "pc-a");
         fs::create_dir_all(&sub).unwrap();
-        for age in 1..=8 {
-            touch(&sub, "daily", age);
-        }
         let conn = seeded_conn();
         let daily = snapshot_daily(&conn, dir.path(), Local::now()).unwrap().unwrap();
-        sync_backups_as(dir.path(), Local::now(), Some(root.path()), "pc-a").unwrap();
+        sync_mirror_as(dir.path(), root.path(), Local::now(), "pc-a").unwrap();
         assert!(sub.join(daily.file_name().unwrap()).is_file());
-        assert_eq!(count(&sub, "daily"), 7);
-        assert_eq!(count(&sub, "weekly"), 1);
+        assert_eq!(count(&sub, AUTO_SNAPSHOT), 1);
     }
 
     #[test]
@@ -547,12 +496,11 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let conn = seeded_conn();
         snapshot_daily(&conn, dir.path(), Local::now()).unwrap().unwrap();
-        sync_backups_as(dir.path(), Local::now(), None, "pc").unwrap();
         assert!(snapshot_daily(&conn, dir.path(), Local::now()).unwrap().is_none());
 
-        sync_backups_as(dir.path(), Local::now(), Some(root.path()), "pc").unwrap();
+        sync_mirror_as(dir.path(), root.path(), Local::now(), "pc").unwrap();
         let sub = mirror_sub(root.path(), "pc");
-        assert_eq!((count(&sub, "daily"), count(&sub, "weekly")), (1, 1));
+        assert_eq!(count(&sub, AUTO_SNAPSHOT), 1);
     }
 
     #[test]
@@ -569,7 +517,7 @@ mod tests {
         fs::write(root.path().join("notes.txt"), b"keep").unwrap();
         let conn = seeded_conn();
         snapshot_daily(&conn, dir.path(), Local::now()).unwrap().unwrap();
-        sync_backups_as(dir.path(), Local::now(), Some(root.path()), "this-pc").unwrap();
+        sync_mirror_as(dir.path(), root.path(), Local::now(), "this-pc").unwrap();
         assert_eq!(count(&other_pc, "daily"), 9);
         assert_eq!(count(root.path(), "daily"), 9);
         assert!(root.path().join("pre-daily-1.db.tmp").is_file());
@@ -583,7 +531,7 @@ mod tests {
         let conn = seeded_conn();
         let daily = snapshot_daily(&conn, dir.path(), Local::now()).unwrap();
         assert!(daily.unwrap().is_file());
-        assert!(sync_backups_as(dir.path(), Local::now(), Some(&missing), "pc").is_err());
+        assert!(sync_mirror_as(dir.path(), &missing, Local::now(), "pc").is_err());
         assert!(!missing.exists());
     }
 
@@ -601,11 +549,11 @@ mod tests {
         for name in others {
             fs::write(dir.path().join(name), b"keep").unwrap();
         }
-        for age in 1..=9 {
-            touch(dir.path(), "daily", age);
+        for age in 1..=5 {
+            touch(dir.path(), "restore", age);
         }
         rotate(dir.path(), chrono::Utc::now().timestamp_millis()).unwrap();
-        assert_eq!(count(dir.path(), "daily"), 7);
+        assert_eq!(count(dir.path(), "restore"), SNAPSHOT_KEEP);
         for name in others {
             assert!(dir.path().join(name).is_file(), "{name}");
         }

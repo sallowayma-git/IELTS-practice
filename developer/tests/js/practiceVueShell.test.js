@@ -267,7 +267,8 @@ function testSettingsNativeBackupOwnership() {
   }
   has(timeMachine, "t('settings.restore-to-this-point')", 'time machine restores through the shared preview')
   bilingual('settings.restore-to-this-point', '恢复到此时间点', 'Restore to this point')
-  has(timeMachine, 'latestDaily', 'automatic snapshot times are read-only in the time machine')
+  assert.ok(!timeMachine.includes('latestAuto'), 'automatic saves are restore points, not a separate panel')
+  bilingual('settings.automatically-saved', '自动保存', 'Automatically saved')
 
   const general = read(dir + 'GeneralCard.vue')
   has(about, 'class="about-identity__name">{{ APP_NAME }}', 'shared product name in About')

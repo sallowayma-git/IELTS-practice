@@ -1388,12 +1388,12 @@ export const shellPageMessages = {
     "Restore points"
   ],
   "settings.these-include-manual-exports-and-snapshots-saved": [
-    "来自你手动导出的数据，以及导入前自动保存的状态。",
-    "These include manual exports and snapshots saved before imports."
+    "应用每天自动保存一次：最近 7 天各留一份，再往前 4 周每周留一份。手动导出，以及导入、清空前的状态也在这里。",
+    "IELTS EVO saves once a day: one point for each of the last 7 days, then one a week for 4 weeks. Your exports, and the state before an import or a clear, are here too."
   ],
   "settings.no-restore-points-yet-select-export-to": [
-    "暂无时间点。点「导出」生成第一个。",
-    "No restore points yet. Select Export to create one."
+    "暂无时间点。应用每天会自动保存一次，也可以点「导出」立即保存。",
+    "No restore points yet. IELTS EVO saves one every day, or select Export to save one now."
   ],
   "settings.restore-to": [
     "恢复到",
@@ -1410,6 +1410,14 @@ export const shellPageMessages = {
   "settings.saved-before-import": [
     "导入前自动保存",
     "Saved before import"
+  ],
+  "settings.saved-before-update": [
+    "升级前自动保存",
+    "Saved before an app update"
+  ],
+  "settings.saved-before-change": [
+    "删除或替换数据前自动保存",
+    "Saved before data was removed or replaced"
   ],
   "settings.automatically-saved": [
     "自动保存",
@@ -1511,10 +1519,6 @@ export const shellPageMessages = {
     "数据库检测到损坏，已以只读方式打开以保护你的数据。请到 设置 → 数据 按步骤手动恢复。",
     "The database appears damaged. IELTS EVO opened it in read-only mode to protect your data. Follow the recovery instructions under Settings → Data."
   ],
-  "settings.snapshot-folder-3": [
-    "保存点目录",
-    "Auto-save folder"
-  ],
   "settings.provider-default-model-api-key-and-temperature": [
     "供应商、默认模型、API Key 与温度",
     "Provider, default model, API key and temperature"
@@ -1570,26 +1574,6 @@ export const shellPageMessages = {
   "settings.copy-all-instructions-from-the-active-snapshot": [
     "将复制当前快照的全部提示词",
     "Copy all instructions from the active snapshot"
-  ],
-  "settings.automatic-snapshots-2": [
-    "自动保存点",
-    "Auto-save points"
-  ],
-  "settings.atlas-creates-daily-and-weekly-database-snapshots": [
-    "应用每天、每周会自动保存数据库保存点，用于数据库损坏时的手动恢复。保存点不会出现在上面的时间点里。",
-    "IELTS EVO creates daily and weekly database auto-save points for manual recovery. These are separate from the restore points above."
-  ],
-  "settings.latest-daily-snapshot-3": [
-    "最近每日自动保存点",
-    "Latest daily auto-save point"
-  ],
-  "settings.latest-weekly-snapshot-3": [
-    "最近每周自动保存点",
-    "Latest weekly auto-save point"
-  ],
-  "settings.restore-the-app-database-manually": [
-    "手动恢复：关闭应用，打开保存点目录，选最新的 pre-daily-*.db，复制并覆盖 db 目录下的 ielts-evo-v2.db，删除同目录的 -wal 和 -shm 文件，再重新打开应用。",
-    "To restore manually, close IELTS EVO and open the auto-save folder. Copy the newest pre-daily-*.db over ielts-evo-v2.db in the db folder. Delete the matching -wal and -shm files there, then reopen IELTS EVO."
   ],
   "settings.close-named": [
     "关闭{label}",

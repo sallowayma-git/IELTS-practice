@@ -8,8 +8,8 @@ use std::{
 };
 
 use ielts_db::{
-    create_backup_package, import_backup, initialize_schema, open_connection, quick_check,
-    read_backup_file, DbError, DbOpenOptions, DbResult,
+    check_integrity, import_backup, initialize_schema, open_connection, read_restore_point, DbError,
+    DbOpenOptions, DbResult,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State, WebviewUrl};
@@ -47,16 +47,7 @@ struct StagedBackup {
 }
 
 fn stage_backup(paths: &AppPaths, source: &Path) -> DbResult<StagedBackup> {
-    let package = if source
-        .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
-    {
-        read_backup_file(source)?
-    } else {
-        let conn = open_connection(&DbOpenOptions::read_only(source))?;
-        check_integrity(&conn)?;
-        create_backup_package(&conn, "local SQLite snapshot")?
-    };
+    let package = read_restore_point(source)?;
 
     fs::create_dir_all(&paths.db_dir)?;
     let file = NamedTempFile::new_in(&paths.db_dir)?.into_temp_path();
@@ -83,13 +74,6 @@ fn stage_backup(paths: &AppPaths, source: &Path) -> DbResult<StagedBackup> {
         attempts: report.attempt_imported,
     };
     Ok(StagedBackup { id, file, preview })
-}
-
-fn check_integrity(conn: &rusqlite::Connection) -> DbResult<()> {
-    match quick_check(conn)? {
-        Some(detail) => Err(DbError::Validation(detail)),
-        None => Ok(()),
-    }
 }
 
 fn activate_backup(paths: &AppPaths, staged: StagedBackup) -> DbResult<()> {

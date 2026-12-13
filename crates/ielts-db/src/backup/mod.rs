@@ -17,9 +17,9 @@ use crate::migrate::{
     canonical_tables, carry_rows_from, current_version, is_supported_version, latest_version,
     oldest_supported_version,
 };
-use crate::safety::with_delete_gate;
+use crate::safety::{check_integrity, with_delete_gate};
 use crate::settings::{list_secret_refs, list_settings, NS_AI, NS_AI_SUB, NS_SECRET_REFS};
-use crate::sqlite::{DbError, DbResult};
+use crate::sqlite::{open_connection, DbError, DbOpenOptions, DbResult};
 
 /// The only backup format this build reads and writes. Attempts are carried
 /// once, in `database`; the top-level `attempts` array is always empty. A
@@ -198,6 +198,17 @@ pub fn write_backup_file(package: &BackupPackage, path: &Path) -> DbResult<()> {
 pub fn read_backup_file(path: &Path) -> DbResult<BackupPackage> {
     let raw = std::fs::read_to_string(path)?;
     serde_json::from_str(&raw).map_err(|e| DbError::Validation(format!("backup parse: {e}")))
+}
+
+/// A restore point is an exported package (`.json`) or a database snapshot of
+/// any shipped schema; either way the same package comes out.
+pub fn read_restore_point(path: &Path) -> DbResult<BackupPackage> {
+    if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("json")) {
+        return read_backup_file(path);
+    }
+    let conn = open_connection(&DbOpenOptions::read_only(path))?;
+    check_integrity(&conn)?;
+    create_backup_package(&conn, "local SQLite snapshot")
 }
 
 fn require_supported_schema(version: i64) -> DbResult<()> {

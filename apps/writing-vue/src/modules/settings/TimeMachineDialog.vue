@@ -37,41 +37,12 @@
           </div>
         </div>
       </section>
-
-      <section class="settings-panel" data-time-machine-auto aria-labelledby="time-machine-auto-title">
-        <div class="panel-header settings-panel__head">
-          <div>
-            <h3 id="time-machine-auto-title">{{ t('settings.automatic-snapshots-2') }}</h3>
-            <p>{{ t('settings.atlas-creates-daily-and-weekly-database-snapshots') }}</p>
-          </div>
-        </div>
-        <div class="setting-row">
-          <div class="setting-row__copy">
-            <strong>{{ t('settings.latest-daily-snapshot-3') }}</strong>
-            <span>{{ formatSnapshotTime(status?.latestDaily) }}</span>
-          </div>
-        </div>
-        <div class="setting-row">
-          <div class="setting-row__copy">
-            <strong>{{ t('settings.latest-weekly-snapshot-3') }}</strong>
-            <span>{{ formatSnapshotTime(status?.latestWeekly) }}</span>
-          </div>
-        </div>
-        <div v-if="status?.backupsDir" class="setting-row">
-          <div class="setting-row__copy">
-            <strong>{{ t('settings.snapshot-folder-3') }}</strong>
-            <span class="settings-path" :title="status.backupsDir">{{ status.backupsDir }}</span>
-          </div>
-        </div>
-        <p class="settings-panel__hint">{{ t('settings.restore-the-app-database-manually') }}</p>
-      </section>
     </section>
   </div>
 </template>
 
 <script setup>
 import { t } from '@/i18n/index.js'
-import { formatSnapshotTime } from '@/composables/useBackupStatus.js'
 import { ref } from 'vue'
 import { useDialogFocus } from './useDialogFocus.js'
 import { useScrimDismiss } from './useScrimDismiss.js'
@@ -84,9 +55,7 @@ defineProps({
   error: { type: String, default: '' },
   busy: { type: Boolean, default: false },
   /** useDataTransfer message: { type, text }; shown here because the card behind the scrim is hidden. */
-  message: { type: Object, default: null },
-  /** backup_status_get payload; read-only here. */
-  status: { type: Object, default: null }
+  message: { type: Object, default: null }
 })
 const emit = defineEmits(['close', 'restore'])
 const root = ref(null)

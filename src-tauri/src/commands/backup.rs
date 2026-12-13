@@ -22,6 +22,7 @@ use crate::app::state::{AppDb, AppPaths, AppVault};
 
 const BACKUP_GRANT_TTL: Duration = Duration::from_secs(15 * 60);
 const MAX_BACKUP_BYTES: u64 = 512 * 1024 * 1024;
+const RESTORE_EXTENSIONS: [&str; 2] = ["json", "db"];
 const BACKUP_FILE_PREFIX: &str = "ielts-evo-backup-";
 
 fn map_db_err(err: ielts_db::DbError) -> ErrorEnvelope {
@@ -45,6 +46,9 @@ pub struct CreateBackupResult {
 #[serde(rename_all = "camelCase")]
 pub struct BackupFileEntry {
     pub name: String,
+    /// What saved it: `export`, `daily` (automatic), or the operation the
+    /// snapshot was taken before (`restore`, `clear-history`, `migrate`...).
+    pub source: String,
     pub grant_id: String,
     pub display_path: String,
     pub created_at: Option<String>,
@@ -89,9 +93,9 @@ impl BackupImportGrants {
         if canonical
             .extension()
             .and_then(|value| value.to_str())
-            .is_none_or(|extension| !extension.eq_ignore_ascii_case("json"))
+            .is_none_or(|extension| !RESTORE_EXTENSIONS.iter().any(|ext| extension.eq_ignore_ascii_case(ext)))
         {
-            return Err("backup file must use the .json extension".into());
+            return Err("backup file must be an exported .json or a .db snapshot".into());
         }
         if metadata.len() > MAX_BACKUP_BYTES {
             return Err(format!(
@@ -223,9 +227,10 @@ fn backup_entries(dir: &Path, grants: &BackupImportGrants) -> io::Result<Vec<Bac
         let Ok(path) = candidate.canonicalize() else {
             continue;
         };
-        if path != candidate || path.extension().and_then(|e| e.to_str()) != Some("json") {
+        let name = item.file_name().to_string_lossy().into_owned();
+        let Some((source, created_at)) = restore_point(&name).filter(|_| path == candidate) else {
             continue;
-        }
+        };
         let grant = match grants.issue(&path) {
             Ok(grant) => grant,
             Err(error) => {
@@ -233,23 +238,13 @@ fn backup_entries(dir: &Path, grants: &BackupImportGrants) -> io::Result<Vec<Bac
                 continue;
             }
         };
-        let name = item.file_name().to_string_lossy().into_owned();
-        let created_at = name.strip_prefix(BACKUP_FILE_PREFIX)
-            .and_then(|name| name.strip_suffix(".json"))
-            .and_then(|stem| match stem.split_once('-') {
-                Some((stamp, suffix)) if uuid::Uuid::parse_str(suffix).is_ok() => Some(stamp),
-                Some(_) => None,
-                None => Some(stem),
-            })
-            .and_then(|millis| millis.parse().ok())
-            .and_then(chrono::DateTime::from_timestamp_millis)
-            .map(|date| date.to_rfc3339());
         let meta = item.metadata().ok();
         let modified_at = meta.as_ref().and_then(|m| m.modified().ok()).map(|time| {
             chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339()
         });
         entries.push(BackupFileEntry {
             name,
+            source,
             grant_id: grant.grant_id,
             display_path: grant.display_path,
             created_at,
@@ -260,6 +255,27 @@ fn backup_entries(dir: &Path, grants: &BackupImportGrants) -> io::Result<Vec<Bac
     Ok(entries)
 }
 
+/// What a file in the backups folder says about itself: who saved it and when.
+/// `None` when it is not a restore point. An export whose name was changed
+/// falls back to the file's own date.
+fn restore_point(name: &str) -> Option<(String, Option<String>)> {
+    let date = |millis| chrono::DateTime::from_timestamp_millis(millis).map(|at| at.to_rfc3339());
+    if let Some((op, stamp)) = ielts_db::op_and_stamp_of(name) {
+        return Some((op, date(stamp)));
+    }
+    let stem = name.strip_suffix(".json")?;
+    let created_at = stem
+        .strip_prefix(BACKUP_FILE_PREFIX)
+        .and_then(|stem| match stem.split_once('-') {
+            Some((stamp, suffix)) if uuid::Uuid::parse_str(suffix).is_ok() => Some(stamp),
+            Some(_) => None,
+            None => Some(stem),
+        })
+        .and_then(|millis| millis.parse().ok())
+        .and_then(date);
+    Some(("export".into(), created_at))
+}
+
 #[tauri::command(async)]
 pub fn pick_backup_import_path(
     app: tauri::AppHandle,
@@ -268,7 +284,7 @@ pub fn pick_backup_import_path(
     let file = app
         .dialog()
         .file()
-        .add_filter("IELTS Backup", &["json"])
+        .add_filter("IELTS Backup", &RESTORE_EXTENSIONS)
         .blocking_pick_file();
     let Some(file) = file else {
         return CommandResponse::success(None);
@@ -313,7 +329,7 @@ pub fn import_backup_path(
         Ok(path) => path,
         Err(error) => return CommandResponse::failure(map_path_err(error)),
     };
-    let package = match ielts_db::read_backup_file(&canon) {
+    let package = match ielts_db::read_restore_point(&canon) {
         Ok(p) => p,
         Err(e) => return CommandResponse::failure(map_db_err(e)),
     };
@@ -362,7 +378,7 @@ pub fn import_backup_path(
 
 #[cfg(test)]
 mod tests {
-    use super::{import_backup_package, BackupImportGrants};
+    use super::{backup_entries, import_backup_package, restore_point, BackupImportGrants};
     use crate::app::state::test_support::{test_db, test_paths};
     use std::{fs, time::Duration};
 
@@ -409,6 +425,53 @@ mod tests {
             .unwrap();
         assert_eq!(saved.value, serde_json::json!("dark"));
         assert_eq!(live.value, serde_json::json!("light"));
+    }
+
+    #[test]
+    fn exports_and_snapshots_share_one_list_and_one_restore() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = test_paths(dir.path());
+        paths.ensure_layout().unwrap();
+        let db = test_db(dir.path());
+        let theme = |value: &str| {
+            db.with_conn(|conn| ielts_db::upsert_setting(conn, "ui", "theme", &serde_json::json!(value)))
+                .unwrap();
+        };
+        theme("light");
+        crate::app::backup_safety::run_daily_snapshot(&db, &paths, chrono::Local::now()).unwrap();
+        theme("sepia");
+        let package = db.with_conn(|conn| ielts_db::create_backup_package(conn, "t")).unwrap();
+        ielts_db::write_backup_file(&package, &paths.backups.join("ielts-evo-backup-5.json")).unwrap();
+        theme("dark");
+        fs::write(paths.backups.join("notes.txt"), b"not a restore point").unwrap();
+        fs::write(paths.backups.join("pre-daily-7.db.tmp"), b"half written").unwrap();
+
+        let grants = BackupImportGrants::default();
+        let folder = paths.backups.canonicalize().unwrap();
+        let entries = backup_entries(&folder, &grants).unwrap();
+        assert_eq!(entries.len(), 2, "{entries:?}");
+        for (source, value) in [("daily", "light"), ("export", "sepia")] {
+            let entry = entries.iter().find(|entry| entry.source == source).unwrap();
+            assert!(entry.created_at.is_some());
+            let file = grants.resolve(&entry.grant_id, true).unwrap();
+            let package = ielts_db::read_restore_point(&file).unwrap();
+            assert!(import_backup_package(&db, &paths, &package, false).unwrap().ok);
+            let live = db.with_conn(|conn| ielts_db::get_setting(conn, "ui", "theme")).unwrap();
+            assert_eq!(live.unwrap().value, serde_json::json!(value));
+        }
+        // What each restore replaced is itself a restore point.
+        let sources: Vec<_> = backup_entries(&folder, &grants).unwrap().into_iter().map(|e| e.source).collect();
+        assert_eq!(sources.iter().filter(|source| *source == "restore").count(), 2);
+    }
+
+    #[test]
+    fn a_damaged_snapshot_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("pre-daily-1.db");
+        fs::write(&file, b"not a database").unwrap();
+        assert!(ielts_db::read_restore_point(&file).is_err());
+        assert_eq!(restore_point("pre-weekly-1.db").unwrap().0, "daily");
+        assert!(restore_point("ielts-evo-v2.db").is_none());
     }
 
     #[test]

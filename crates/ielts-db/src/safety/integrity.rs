@@ -29,6 +29,14 @@ pub fn quick_check(conn: &Connection) -> DbResult<Option<String>> {
     }
 }
 
+/// [`quick_check`] for a file that must be sound to go on.
+pub fn check_integrity(conn: &Connection) -> DbResult<()> {
+    match quick_check(conn)? {
+        Some(detail) => Err(DbError::Validation(detail)),
+        None => Ok(()),
+    }
+}
+
 /// SQLite said the file is damaged or is not a database at all.
 pub fn is_corruption(error: &DbError) -> bool {
     matches!(

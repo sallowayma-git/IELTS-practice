@@ -42,8 +42,7 @@ function backupStatus() {
     mirrorDir,
     mirrorReachable: mirrorDir ? true : null,
     mirrorLatest: mirrorDir ? snapshot('mirror-daily.db') : null,
-    latestDaily: snapshot('pre-daily.db'),
-    latestWeekly: snapshot('pre-weekly.db'),
+    latestAuto: snapshot('pre-daily.db'),
   }
 }
 
@@ -1404,7 +1403,7 @@ export function createHandlers(state, host) {
     },
     create_backup: ({ appVersion }) => {
       const createdAt = new Date().toISOString()
-      const name = `ielts-evo-backup-${createdAt.slice(0, 10)}.zip`
+      const name = `ielts-evo-backup-${createdAt.slice(0, 10)}.json`
       const manifest = {
         schemaVersion: 1,
         databaseSchemaVersion: 2,
@@ -1418,7 +1417,7 @@ export function createHandlers(state, host) {
         rowCount: 1280,
         checksumSha256: '3f9c2a7e1b4d8f60a5c3e9d2b71f04a8c6e5d3b2a1f0e9d8c7b6a5948372615e',
       }
-      state.backups = [{ name, grantId: `grant-${name}`, displayPath: `C:/atlas/backups/${name}`, createdAt, modifiedAt: createdAt, sizeBytes: 2_516_480 }, ...state.backups]
+      state.backups = [{ name, source: 'export', grantId: `grant-${name}`, displayPath: `C:/atlas/backups/${name}`, createdAt, modifiedAt: createdAt, sizeBytes: 2_516_480 }, ...state.backups]
       return { path: `C:/atlas/backups/${name}`, manifest }
     },
     list_backups: () => clone(state.backups),

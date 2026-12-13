@@ -9,12 +9,16 @@ export function formatPointTime(point) {
   return formatUiDate(value, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }) || t('settings.unknown-time')
 }
 
-/** Where a restore point came from, read off the file name the host gave it. */
+/** What saved each restore point, by the source the host names. */
+const POINT_SOURCES = {
+  export: 'settings.manual-export',
+  daily: 'settings.automatically-saved',
+  restore: 'settings.saved-before-import',
+  migrate: 'settings.saved-before-update'
+}
+
 export function pointSource(point) {
-  const name = String(point?.name || '')
-  if (name.startsWith('ielts-evo-backup-') || name.startsWith('ielts-backup-')) return t('settings.manual-export')
-  if (name.startsWith('pre-restore-')) return t('settings.saved-before-import')
-  return t('settings.automatically-saved')
+  return t(POINT_SOURCES[point?.source] || 'settings.saved-before-change')
 }
 
 /** "练习 3 → 5，作文 …" from the dry run's per-class counts. */

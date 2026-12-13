@@ -1,4 +1,4 @@
-//! Automatic snapshot policy and its status: the daily/weekly local copies, the
+//! Automatic snapshot policy and its status: the daily local copies, the
 //! optional mirror directory (another disk, a synced folder; copies go to its
 //! `IELTS EVO Snapshots/<computer>` subfolder), and the startup integrity verdict.
 //! The snapshot mechanics live in `ielts_db::safety`.
@@ -33,8 +33,7 @@ pub struct BackupStatus {
     /// cannot be read right now (an unplugged disk).
     pub mirror_reachable: Option<bool>,
     pub mirror_latest: Option<SnapshotInfo>,
-    pub latest_daily: Option<SnapshotInfo>,
-    pub latest_weekly: Option<SnapshotInfo>,
+    pub latest_auto: Option<SnapshotInfo>,
 }
 
 /// The configured mirror directory; absent or `null` means off.
@@ -99,8 +98,8 @@ fn probe_writable(dir: &Path) -> Result<(), String> {
         .map_err(|error| format!("the mirror folder is not writable: {error}"))
 }
 
-fn snapshot_info(dir: &Path, op: &str) -> Option<SnapshotInfo> {
-    let (stamp, path) = ielts_db::latest_snapshot(dir, op).ok().flatten()?;
+fn latest_auto(dir: &Path) -> Option<SnapshotInfo> {
+    let (stamp, path) = ielts_db::latest_snapshot(dir, ielts_db::AUTO_SNAPSHOT).ok().flatten()?;
     Some(SnapshotInfo {
         path: path.to_string_lossy().into_owned(),
         created_at: Utc.timestamp_millis_opt(stamp).single()?.to_rfc3339(),
@@ -122,9 +121,8 @@ pub fn status(db: &AppDb, paths: &AppPaths) -> BackupStatus {
         mirror_reachable: mirror.as_ref().map(|dir| std::fs::read_dir(dir).is_ok()),
         mirror_latest: mirror
             .as_ref()
-            .and_then(|dir| snapshot_info(&ielts_db::mirror_subdir(dir), "daily")),
-        latest_daily: snapshot_info(&paths.backups, "daily"),
-        latest_weekly: snapshot_info(&paths.backups, "weekly"),
+            .and_then(|dir| latest_auto(&ielts_db::mirror_subdir(dir))),
+        latest_auto: latest_auto(&paths.backups),
     }
 }
 
@@ -135,14 +133,14 @@ pub fn sync_mirror_in_background(db: &AppDb, paths: &AppPaths) {
     };
     let backups = paths.backups.clone();
     std::thread::spawn(move || {
-        if let Err(error) = ielts_db::sync_backups(&backups, Local::now(), Some(&mirror)) {
+        if let Err(error) = ielts_db::sync_mirror(&backups, &mirror, Local::now()) {
             tracing::warn!(%error, mirror = %mirror.display(), "snapshot mirror sync failed");
         }
     });
 }
 
-/// Today's daily snapshot (the only step that holds the DB lock), then its
-/// weekly copy and the mirror catch-up. A damaged database is never
+/// Today's snapshot (the only step that holds the DB lock), then the mirror
+/// catch-up. A damaged database is never
 /// snapshotted: rotation would evict the good copies.
 pub fn run_daily_snapshot(db: &AppDb, paths: &AppPaths, now: DateTime<Local>) -> DbResult<()> {
     if let IntegrityStatus::Corrupt { detail } = db.integrity() {
@@ -155,7 +153,10 @@ pub fn run_daily_snapshot(db: &AppDb, paths: &AppPaths, now: DateTime<Local>) ->
     if let Some(path) = made {
         tracing::info!(path = %path.display(), "daily snapshot written");
     }
-    ielts_db::sync_backups(&paths.backups, now, mirror.as_deref())
+    match mirror {
+        Some(root) => ielts_db::sync_mirror(&paths.backups, &root, now),
+        None => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -203,11 +204,11 @@ mod tests {
         let paths = test_paths(&root.path().join("app"));
         paths.ensure_layout().unwrap();
         let db = test_db(root.path());
-        assert!(status(&db, &paths).latest_daily.is_none());
+        assert!(status(&db, &paths).latest_auto.is_none());
         run_daily_snapshot(&db, &paths, Local::now()).unwrap();
         let status = status(&db, &paths);
         assert_eq!(status.integrity, "ok");
-        assert!(status.latest_daily.is_some() && status.latest_weekly.is_some());
+        assert!(status.latest_auto.is_some());
         assert_eq!((status.mirror_reachable, status.mirror_latest.is_none()), (None, true));
     }
 
@@ -229,7 +230,7 @@ mod tests {
         let gone = status(&db, &paths);
         assert_eq!(gone.mirror_reachable, Some(false));
         assert!(gone.mirror_latest.is_none());
-        assert!(gone.latest_daily.is_some());
+        assert!(gone.latest_auto.is_some());
     }
 
     #[test]
