@@ -1596,9 +1596,11 @@ def verify_daily_task(driver: Driver, task_id: str) -> dict:
 
 def check_checklist_menu(driver: Driver, task_id: str) -> dict:
     """Reopen the task, then change it only through the right-click menu."""
-    reopened = next(row for row in checklist_tasks(driver, {"kind": "reopen", "id": task_id}) if row["id"] == task_id)
-    require(reopened["status"] == "open", "old work completed a reopened task again")
-    driver.script("location.hash = '#/checklist?view=today'")
+    driver.script("""document.querySelector('[data-checklist-page] .cl-row.done[data-study-id="' +
+                    arguments[0] + '"] .cl-check').click()""", [task_id])
+    wait_for_value(driver, """return !!document.querySelector('.cl-row:not(.done)[data-study-id="' +
+                   arguments[0] + '"]')""", args=[task_id], label="reopened checklist task")
+    require(daily_task(driver, task_id)["status"] == "open", "old work completed a reopened task again")
 
     def choose(item: str) -> None:
         row = """document.querySelector('[data-checklist-page] [data-study-id="' + arguments[0] + '"]:not(.done)')"""
