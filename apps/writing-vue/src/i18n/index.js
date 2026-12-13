@@ -16,6 +16,8 @@ import { dictationMessages } from './messages/dictation.js'
 import { dictationSettingsMessages } from './messages/dictation-settings.js'
 import { dictationMistakesMessages } from './messages/dictation-mistakes.js'
 import { dictationStatsMessages } from './messages/dictation-stats.js'
+import { checklistMessages } from './messages/checklist.js'
+import { focusClockMessages } from './messages/focus-clock.js'
 
 export const UI_LOCALES = ['zh-CN', 'en-US']
 const locale = ref(UI_LOCALES[0])
@@ -40,7 +42,9 @@ export const messageModules = {
   dictationMessages,
   dictationSettingsMessages,
   dictationMistakesMessages,
-  dictationStatsMessages
+  dictationStatsMessages,
+  checklistMessages,
+  focusClockMessages
 }
 const messages = Object.assign(Object.create(null), ...Object.values(messageModules))
 

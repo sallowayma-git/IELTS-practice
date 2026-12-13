@@ -411,18 +411,6 @@ export const notebookMessages = {
     "新题",
     "New questions"
   ],
-  "notebook.revisit-the-same-questions": [
-    "回看原题",
-    "Revisit the same questions"
-  ],
-  "notebook.comparison-practice": [
-    "对照练习",
-    "Comparison practice"
-  ],
-  "notebook.coach-practice": [
-    "教练小练习",
-    "Coach practice"
-  ],
   "notebook.rewrite-exercise": [
     "改写练习",
     "Rewrite exercise"

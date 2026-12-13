@@ -26,6 +26,8 @@
       <span>{{ CORRUPT_WARNING }}</span>
       <router-link class="btn btn-link btn-sm" to="/settings">{{ t('shell.go-to-settings-data') }}</router-link>
     </div>
+    <ChecklistHost />
+    <FocusClock v-if="focusSession" :session="focusSession" />
     <GuidedTour />
     <UpdatePrompt :can-prompt="route.meta.allowUpdatePrompt === true" />
   </div>
@@ -40,6 +42,9 @@ import NavBar from './components/NavBar.vue'
 import ShuiBackground from './components/ShuiBackground.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
 import GuidedTour from './modules/onboarding/GuidedTour.vue'
+import ChecklistHost from './modules/checklist/components/ChecklistHost.vue'
+import FocusClock from './modules/focus-clock/FocusClock.vue'
+import { focusSession } from './modules/focus-clock/focusClock.js'
 import { startTourOnFirstRun } from './modules/onboarding/useGuidedTour.js'
 import CrayonDefs from './modules/notebook/components/CrayonDefs.vue'
 import { apiKeyRecoveryEvent, apiKeySettingsRoute } from './utils/api-key-recovery.js'

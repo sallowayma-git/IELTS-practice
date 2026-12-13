@@ -250,7 +250,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watchEffect } from 'vu
 import { listen } from '@tauri-apps/api/event'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { MAX_PREFERENCE_CHARS, preferenceDraftProblem } from '@/modules/notebook/preferences.js'
-import agentRepository from '@/api/agent-repository.js'
+import { checklistAction } from '@/api/checklist-repository.js'
 import { getMemoryEvidence } from '@/api/learning-repository.js'
 import {
   forgetMemory,
@@ -406,11 +406,11 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const [memoriesById, plan] = await Promise.all([
+    const [memoriesById, checklist] = await Promise.all([
       readMemories(),
-      agentRepository.getLatestStudyPlan('local').catch(() => null)
+      checklistAction({ kind: 'read' }).catch(() => null)
     ])
-    practice.value = nextPractice(plan)
+    practice.value = nextPractice(checklist)
     const { sources, samples } = await readEntries(memoriesById, practice.value)
     entrySources.value = sources
     moodSamples = samples

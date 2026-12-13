@@ -25,6 +25,7 @@ const paths = {
   plus: 'M12 6v12M6 12h12',
   close: 'm7 7 10 10M17 7 7 17',
   overview: 'M6 6h4v4H6zm8 0h4v4h-4zm-8 8h4v4H6zm8 0h4v4h-4z',
+  checklist: 'm5 7 1.500 1.500L9 6m-4 6.500L6.500 14 9 11.500M5 18h.1M12 7.500h7m-7 5.500h7m-7 5h7',
   browse: 'M5 7c3-1 5-1 7 1 2-2 4-2 7-1v10c-3-1-5-1-7 1-2-2-4-2-7-1Zm7 1v10',
   coach: 'M5 6h14v9H11l-4 3v-3H5zm4 4h6',
   learner: 'M6 17v-4m6 4V9m6 8V6',

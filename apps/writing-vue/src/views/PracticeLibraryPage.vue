@@ -191,7 +191,6 @@
     <ReadingMoreToolsPanel
       :active-view="activeView"
       :icons="icons"
-      @open-clock-tool="clockOpen = true"
     />
 
     <ReadingSuiteSelector
@@ -202,7 +201,6 @@
       @close-suite-mode-selector="closeSuiteModeSelector" @select-suite-flow-mode="selectSuiteFlowMode"
     />
 
-    <FocusClock v-if="clockOpen" @close="clockOpen = false" />
     </div>
 
     <div v-if="pdfViewer.open" class="dialog-overlay pdf-viewer-overlay" @click.self="closePdfViewer">
@@ -235,7 +233,6 @@ import { moodLabel } from '@/components/mascot/moodFor.js'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ReadingBrowsePanel from '@/modules/practice-reading/components/ReadingBrowsePanel.vue'
-import FocusClock from '@/modules/practice-reading/components/FocusClock.vue'
 import ReadingMoreToolsPanel from '@/modules/practice-reading/components/ReadingMoreToolsPanel.vue'
 import DashboardOverview from '@/modules/dashboard/components/DashboardOverview.vue'
 import { formatTodayLabel } from '@/modules/dashboard/dashboardCore.js'
@@ -324,7 +321,6 @@ const searchUnavailable = ref(false)
 const searchQuery = computed(() => keyword.value.trim().replace(/\s+/g, ' '))
 const browsePreferencePanelOpen = ref(false)
 const browseRememberPosition = ref(readBrowseRememberPosition())
-const clockOpen = ref(false)
 const suiteModeSelectorOpen = ref(false)
 const selectedSuiteFlowMode = ref(resolveSuitePreference().flowMode)
 const selectedSuiteFrequencyScope = ref(resolveSuitePreference().frequencyScope)

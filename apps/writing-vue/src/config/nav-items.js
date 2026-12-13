@@ -12,6 +12,7 @@ const libraryView = (view) => ({ path: '/', query: view === 'overview' ? {} : { 
 
 export const NAV_ITEMS = [
   { key: 'overview', to: libraryView('overview'), get label() { return t('shell.overview') }, match: ['/'], view: 'overview', pinned: true },
+  { key: 'checklist', to: '/checklist', get label() { return t('checklist.title') }, match: ['/checklist'] },
   { key: 'coach', to: '/coach', get label() { return coachDisplayName() }, match: ['/coach'] },
   {
     key: 'browse',

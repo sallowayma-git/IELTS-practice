@@ -20,7 +20,7 @@
               @click="studyOpen = true"
             >
               <span class="history-study-dot" aria-hidden="true"></span>
-              学习打卡
+              {{ t('checklist.day-title') }}
             </button>
             <nav class="segmented" data-tour="history-sections" :aria-label="t('history.history-2')">
               <RouterLink v-slot="{ href, navigate }" :to="recordsLocation" custom>
@@ -244,13 +244,13 @@
       <Teleport to="body">
         <div v-if="studyOpen" class="atlas-paper">
           <div class="dialog-overlay" role="presentation" @click.self="studyOpen = false">
-            <div class="dialog history-study-dialog" role="dialog" aria-modal="true" aria-label="学习打卡">
+            <div class="dialog history-study-dialog" role="dialog" aria-modal="true" :aria-label="t('checklist.day-title')">
               <header class="dialog-header">
-                <h3>学习打卡记录</h3>
-                <button type="button" class="btn-icon-tactile history-study-dialog__close" aria-label="关闭" @click="studyOpen = false">×</button>
+                <h3>{{ t('checklist.day-title') }}</h3>
+                <button type="button" class="btn-icon-tactile history-study-dialog__close" :aria-label="t('checklist.close')" @click="studyOpen = false">×</button>
               </header>
               <div class="dialog-body history-study-dialog__body">
-                <TodayStudy archive />
+                <StudyDay />
               </div>
             </div>
           </div>
@@ -279,7 +279,7 @@ import HistoryFilterPanel from '@/modules/history/components/HistoryFilterPanel.
 import HistoryRecordList from '@/modules/history/components/HistoryRecordList.vue'
 import HistorySelectionBar from '@/modules/history/components/HistorySelectionBar.vue'
 import HistoryToolbar from '@/modules/history/components/HistoryToolbar.vue'
-import TodayStudy from '@/modules/dashboard/components/TodayStudy.vue'
+import StudyDay from '@/modules/checklist/components/StudyDay.vue'
 import HistoryTrends from '@/modules/history/components/HistoryTrends.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import { csvFilename, downloadTextFile } from '@/modules/history/export.js'
@@ -806,13 +806,6 @@ onBeforeUnmount(() => {
 .history-study-dialog__body {
   padding-top: var(--anth-space-4);
   padding-bottom: var(--anth-space-5);
-}
-
-.history-study-dialog__body :deep(.study) {
-  border: 0;
-  box-shadow: none;
-  padding: 0;
-  background: transparent;
 }
 
 /* One floating rounded bar, not a full-width band: it sticks with a gap from the top. */

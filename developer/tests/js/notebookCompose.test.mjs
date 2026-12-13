@@ -344,16 +344,21 @@ test('memories are active plain sentences; plan shows open items only, with the 
     { id: 'c', statement: '归档的', status: 'archived' }
   ] })
   assert.deepEqual(sentences.map((memory) => memory.statement), ['新的', '旧的'])
-  const practice = nextPractice({ items: [
-    { id: '1', skillProbe: { skillKey: 'reading.tfng', probeKind: 'contrastive_pair' }, whyText: '对照', estimatedMinutes: 15, done: false },
-    { id: '2', skillProbe: 'reading.tfng', whyText: '已完成', done: true }
-  ] })
-  assert.deepEqual(practice, [{ id: '1', skillKey: 'reading.tfng', label: '判断题 · 对照练习', why: '对照', minutes: 15 }])
-  const sub = nextPractice({ items: [
-    { id: 's', skillProbe: { skillKey: 'reading.tfng.false_vs_not_given', probeKind: 'contrastive_pair' }, whyText: '对照', estimatedMinutes: 10, done: false },
-    { id: 'w', skillProbe: { skillKey: 'writing.coherence', probeKind: 'writing_rewrite' }, whyText: '重写', estimatedMinutes: 20, done: false }
-  ] })
-  assert.deepEqual(sub.map((item) => item.label), ['判断题·错误与未提及 · 对照练习', '连贯与衔接 · 改写练习'])
+  const rule = { origin: 'rule', status: 'open', dueDate: '2026-10-07', listId: 'reading', title: '判断题', why: '', minutes: 15 }
+  const read = (tasks) => nextPractice({ today: '2026-10-07', tasks })
+  const practice = read([
+    { ...rule, id: '1', skill: 'reading.tfng', why: '对照' },
+    { ...rule, id: '2', skill: 'reading.tfng', status: 'done' },
+    { ...rule, id: '3', skill: 'reading.tfng', dueDate: '2026-10-06' },
+    { ...rule, id: '4', skill: '', origin: 'user' }
+  ])
+  assert.deepEqual(practice, [{ id: '1', skillKey: 'reading.tfng', label: '判断题 · 新题', why: '对照', minutes: 15 }])
+  assert.deepEqual(nextPractice(null), [])
+  const sub = read([
+    { ...rule, id: 's', skill: 'reading.tfng.false_vs_not_given' },
+    { ...rule, id: 'w', skill: 'writing.coherence', listId: 'writing' }
+  ])
+  assert.deepEqual(sub.map((item) => item.label), ['判断题·错误与未提及 · 新题', '连贯与衔接 · 改写练习'])
   assert.ok(BANK.practice.single.map((text) => fill(text, { label: practice[0].label })).includes(practiceLead(practice, '2026-10-07')))
   assert.ok(BANK.practice.several.map((text) => fill(text, { count: sub.length })).includes(practiceLead(sub, '2026-10-07')))
 })

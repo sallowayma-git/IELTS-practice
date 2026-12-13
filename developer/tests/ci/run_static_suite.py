@@ -215,6 +215,10 @@ def main() -> int:
             ["node", "--test", "developer/tests/js/navLayout.test.mjs"],
         ),
         run_command(
+            "Checklist views and focus timer",
+            ["node", "--test", "developer/tests/js/checklistCore.test.mjs", "developer/tests/js/focusTimer.test.mjs"],
+        ),
+        run_command(
             "Reading explanation resource export",
             ["node", "--test", "developer/tests/js/readingExplanationExport.test.mjs"],
         ),
