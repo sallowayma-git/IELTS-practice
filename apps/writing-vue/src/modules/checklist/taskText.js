@@ -1,5 +1,6 @@
 import { t, formatUiDate } from '@/i18n/index.js'
 import { coachDisplayName } from '@/modules/companion/coach-name.js'
+import { clock } from '@/modules/calendar/calendarCore.js'
 import { EVERY_DAY, WORKDAYS, daysBetween } from './checklistCore.js'
 
 export function dayText(day, today) {
@@ -7,6 +8,12 @@ export function dayText(day, today) {
   if (near) return t(near)
   const sameYear = day.slice(0, 4) === today.slice(0, 4)
   return formatUiDate(`${day}T12:00:00`, { year: sameYear ? undefined : 'numeric', month: 'short', day: 'numeric' })
+}
+
+/** "Today 14:00": the day, and the start time when there is one. */
+export function whenText(task, today) {
+  const day = dayText(task.dueDate, today)
+  return task.startMinute == null ? day : `${day} ${clock(task.startMinute)}`
 }
 
 export function lateText(day, today) {

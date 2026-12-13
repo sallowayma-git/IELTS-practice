@@ -26,6 +26,7 @@ export const listeningHistoryMessages = {
   "history.mistake-book": ["错题本","Mistake book"],
   "history.practice-records": ["练习记录","Practice records"],
   "history.history-2": ["历史页面","History"],
+  "history.calendar": ["日历","Calendar"],
   "history.practice-statistics": ["练习记录统计","Practice statistics"],
   "history.online-practice-sets": ["在线组卷记录（","Online practice sets ("],
   "history.full-reading-set": ["阅读整套","Full reading set"],

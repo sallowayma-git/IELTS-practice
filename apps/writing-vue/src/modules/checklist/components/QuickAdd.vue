@@ -8,7 +8,7 @@
     </select>
     <div ref="dateBox" class="cl-pop" @keydown.esc.stop="pickDate = false">
       <button class="cl-add__date" type="button" :aria-expanded="pickDate" :aria-label="t('checklist.pick-date')" @click="pickDate = !pickDate">
-        <ChecklistIcon name="calendar" /><span>{{ schedule.dueDate ? dayText(schedule.dueDate, store.today) : t('checklist.no-date') }}</span>
+        <ChecklistIcon name="calendar" /><span>{{ schedule.dueDate ? whenText(schedule, store.today) : t('checklist.no-date') }}</span>
         <ChecklistIcon v-if="schedule.repeat" name="repeat" role="img" :aria-label="repeatText(schedule.repeat)" />
       </button>
       <div v-if="pickDate" class="cl-pop__panel">
@@ -22,7 +22,7 @@
 import { ref, watch } from 'vue'
 import { t } from '@/i18n/index.js'
 import { draftFor, withDate } from '../checklistCore.js'
-import { dayText, repeatText } from '../taskText.js'
+import { repeatText, whenText } from '../taskText.js'
 import { useChecklist } from '../useChecklist.js'
 import { useOutsidePress } from '../useOutsidePress.js'
 import ChecklistIcon from './ChecklistIcon.vue'

@@ -2,7 +2,7 @@
   <section class="card study" data-today-study>
     <header class="panel-header">
       <h3 class="study-title"><span class="study-dot" aria-hidden="true"></span>{{ t('checklist.study-title') }} <span class="study-count t-num">{{ progress.done }} / {{ progress.total }}</span></h3>
-      <RouterLink class="study-history" to="/history?study=1">{{ t('checklist.study-history') }}</RouterLink>
+      <RouterLink class="study-history" :to="{ path: '/history', query: { calendar: 'month' } }">{{ t('checklist.study-history') }}</RouterLink>
       <RouterLink class="btn btn-ghost btn-sm" :to="{ name: 'Checklist' }" data-dashboard-link="checklist">{{ t('checklist.study-open') }} <DoodleIcon name="right" /></RouterLink>
     </header>
     <div class="study-progress">

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, buildGroups, dropAction, nextDate, resolveDrop, withDate, withRepeat, wantsNesting, withoutBlock, countOpen, dayProgress, daysBetween, draftFor, monthGrid, parentCandidates, shiftMonth, subtasksOf
+  addDays, buildGroups, dropAction, nextDate, resolveDrop, withDate, withRepeat, wantsNesting, withoutBlock, countOpen, dayProgress, daysBetween, draftFor, lengthChoices, lengthOf, minuteOfClock, monthGrid, parentCandidates, shiftMonth, subtasksOf, withLength, withStart
 } from '../../../apps/writing-vue/src/modules/checklist/checklistCore.js'
 
 const TODAY = '2026-12-13'
@@ -145,7 +145,7 @@ test('date, rule and end stay consistent while picking', () => {
   assert.deepEqual(withDate(weekly, '2026-12-15'), { dueDate: '2026-12-15', repeat: '2', repeatUntil: '2026-12-31' })
   assert.equal(withDate(weekly, '2027-01-03').repeatUntil, null, 'a date past the end drops the end')
   assert.deepEqual(withRepeat(weekly, null), plan)
-  assert.deepEqual(withDate(weekly, null), { dueDate: null, repeat: null, repeatUntil: null })
+  assert.deepEqual(withDate(weekly, null), { dueDate: null, repeat: null, repeatUntil: null, startMinute: null })
 })
 
 test('a new task takes the day or the list it is typed into', () => {
@@ -161,4 +161,42 @@ test('calendar arithmetic crosses months and years', () => {
   const grid = monthGrid('2026-12-13')
   assert.equal(grid.length, 42)
   assert.deepEqual([grid[0], grid[1]], [{ date: '2026-11-30', inMonth: false }, { date: '2026-12-01', inMonth: true }])
+})
+
+test('a time of day needs a date, and moving the date keeps it', () => {
+  const planned = { dueDate: TODAY, repeat: null, repeatUntil: null, startMinute: 14 * 60, minutes: 45 }
+  assert.deepEqual(withDate(planned, null), { dueDate: null, repeat: null, repeatUntil: null, startMinute: null })
+  const moved = withDate(planned, addDays(TODAY, 1))
+  assert.equal(moved.startMinute, 840)
+  assert.equal(moved.minutes, 45)
+})
+
+test('a block never runs past midnight', () => {
+  assert.equal(minuteOfClock('14:30'), 870)
+  assert.equal(minuteOfClock('00:00'), 0)
+  assert.equal(minuteOfClock(''), null)
+  assert.equal(minuteOfClock('24:00'), null)
+  assert.equal(lengthOf({ minutes: null }), 30)
+  assert.equal(withStart({ minutes: 120 }, 23 * 60).minutes, 60)
+  assert.equal(withStart({ minutes: null }, 23 * 60 + 50).minutes, 10)
+  assert.equal(withStart({ minutes: 60 }, 8 * 60).minutes, 60)
+  assert.equal(withStart({ minutes: 60, startMinute: 480 }, null).startMinute, null)
+  assert.equal(withLength({ startMinute: 23 * 60 }, 90).minutes, 60)
+  assert.equal(withLength({ startMinute: null }, 90).minutes, 90)
+})
+
+test('the length choices fit the day and include the current length', () => {
+  assert.deepEqual(lengthChoices({ startMinute: null, minutes: null }), [15, 30, 45, 60, 90, 120])
+  assert.deepEqual(lengthChoices({ startMinute: 8 * 60, minutes: 50 }), [15, 30, 45, 50, 60, 90, 120])
+  assert.deepEqual(lengthChoices({ startMinute: 23 * 60 + 30, minutes: 30 }), [15, 30])
+})
+
+test('a start time does not reorder a view: the learner\'s drag order stands', () => {
+  const tasks = [
+    task('untimed', { dueDate: TODAY }),
+    task('early', { dueDate: TODAY, startMinute: 8 * 60 }),
+    task('late', { dueDate: TODAY, startMinute: 20 * 60 })
+  ]
+  assert.deepEqual(shape(buildGroups(tasks, 'today', TODAY)), [['today', ['untimed', 'early', 'late']]])
+  assert.deepEqual(buildGroups(tasks, 'week', TODAY)[0].rows.map((row) => row.task.title), ['untimed', 'early', 'late'])
 })

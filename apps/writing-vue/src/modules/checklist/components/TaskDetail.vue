@@ -52,6 +52,7 @@
       <label class="cl-field"><span>{{ t('checklist.estimate') }}</span>
         <span class="cl-field__unit"><input type="number" min="1" max="600" :value="task.minutes" @change="saveMinutes" />{{ t('checklist.estimate-unit') }}</span>
       </label>
+      <p v-if="tooLong" class="inline-message inline-message-error" role="alert">{{ t('checklist.too-long') }}</p>
       <p v-if="task.focusSeconds >= 60" class="cl-detail__focus"><ChecklistIcon name="focus" />{{ t('checklist.focused', { count: Math.floor(task.focusSeconds / 60) }) }}</p>
     </footer>
   </aside>
@@ -63,6 +64,7 @@ import { useRouter } from 'vue-router'
 import { t } from '@/i18n/index.js'
 import { openFocusClock } from '@/modules/focus-clock/focusClock.js'
 import { AUTO_CHECK_LISTS, PRACTICE_LISTS, subtasksOf } from '../checklistCore.js'
+import { clock } from '@/modules/calendar/calendarCore.js'
 import { dayText, lateText, originText, receiptText, repeatText } from '../taskText.js'
 import { useChecklist } from '../useChecklist.js'
 import { useOutsidePress } from '../useOutsidePress.js'
@@ -81,6 +83,7 @@ const note = ref(props.task.note)
 const subtask = ref('')
 const subtaskField = ref(null)
 const dating = ref(false)
+const tooLong = ref(false)
 const dateBox = ref(null)
 useOutsidePress(dateBox, () => { dating.value = false })
 
@@ -90,7 +93,9 @@ const late = computed(() => !closed.value && props.task.dueDate && props.task.du
 const dateLabel = computed(() => {
   const { dueDate } = props.task
   if (!dueDate) return t('checklist.no-date')
-  return (late.value ? lateText : dayText)(dueDate, store.today)
+  const day = (late.value ? lateText : dayText)(dueDate, store.today)
+  const { startMinute } = props.task
+  return startMinute == null ? day : `${day} ${clock(startMinute)}`
 })
 const parent = computed(() => props.task.parentId && store.findTask(props.task.parentId))
 const children = computed(() => subtasksOf(store.tasks, props.task.id))
@@ -119,7 +124,9 @@ function saveNote() {
 
 function saveMinutes(event) {
   const value = Math.round(Number(event.target.value))
-  if (!event.target.value || (value >= 1 && value <= 600)) void save({ minutes: value || null })
+  const fits = value >= 1 && value <= 600 && (props.task.startMinute ?? 0) + value <= 1440
+  tooLong.value = Boolean(event.target.value) && !fits && value >= 1 && value <= 600
+  if (!event.target.value || fits) void save({ minutes: value || null })
   else event.target.value = props.task.minutes ?? ''
 }
 

@@ -1,5 +1,6 @@
 <template>
-  <div class="workspace history-workspace">
+  <CalendarView v-if="calendar.view" />
+  <div v-else class="workspace history-workspace">
     <div
       ref="historyPage"
       class="history-page scroll-region"
@@ -15,12 +16,12 @@
             <button
               v-if="!mistakeBookOpen"
               type="button"
-              class="btn btn-secondary btn-sm history-study-trigger"
-              data-history-study-trigger
-              @click="studyOpen = true"
+              class="btn btn-secondary btn-sm history-calendar-trigger"
+              data-history-calendar
+              @click="calendar.open('month')"
             >
-              <span class="history-study-dot" aria-hidden="true"></span>
-              {{ t('checklist.day-title') }}
+              <span class="history-calendar-dot" aria-hidden="true"></span>
+              {{ t('history.calendar') }}
             </button>
             <nav class="segmented" data-tour="history-sections" :aria-label="t('history.history-2')">
               <RouterLink v-slot="{ href, navigate }" :to="recordsLocation" custom>
@@ -241,33 +242,21 @@
       />
       </div>
 
-      <Teleport to="body">
-        <div v-if="studyOpen" class="atlas-paper">
-          <div class="dialog-overlay" role="presentation" @click.self="studyOpen = false">
-            <div class="dialog history-study-dialog" role="dialog" aria-modal="true" :aria-label="t('checklist.day-title')">
-              <header class="dialog-header">
-                <h3>{{ t('checklist.day-title') }}</h3>
-                <button type="button" class="btn-icon-tactile history-study-dialog__close" :aria-label="t('checklist.close')" @click="studyOpen = false">×</button>
-              </header>
-              <div class="dialog-body history-study-dialog__body">
-                <StudyDay />
-              </div>
-            </div>
-          </div>
-        </div>
-      </Teleport>
     </div>
+    <CalendarEntry view="month" />
   </div>
 </template>
 
 <script setup>
 import { t } from '../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, reactive, computed, defineAsyncComponent, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi, resolveApiErrorMessage } from '@/api/client.js'
 import { historyRepository } from '@/api/history-repository.js'
 import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-detail.js'
+import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
+import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
 import MistakeBook from '@/modules/mistake-book/MistakeBook.vue'
 import { historyPosition, rememberHistoryPosition } from '@/modules/history/return.js'
 import { onlineReadingSuite } from '@/api/online-reading-suite.js'
@@ -279,7 +268,6 @@ import HistoryFilterPanel from '@/modules/history/components/HistoryFilterPanel.
 import HistoryRecordList from '@/modules/history/components/HistoryRecordList.vue'
 import HistorySelectionBar from '@/modules/history/components/HistorySelectionBar.vue'
 import HistoryToolbar from '@/modules/history/components/HistoryToolbar.vue'
-import StudyDay from '@/modules/checklist/components/StudyDay.vue'
 import HistoryTrends from '@/modules/history/components/HistoryTrends.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import { csvFilename, downloadTextFile } from '@/modules/history/export.js'
@@ -311,10 +299,8 @@ import {
 
 const route = useRoute()
 const router = useRouter()
-const studyOpen = ref(route.query.study === '1')
-watch(() => route.query.study, (val) => {
-  if (val === '1') studyOpen.value = true
-})
+const CalendarView = defineAsyncComponent(() => import('@/modules/calendar/CalendarView.vue'))
+const calendar = useCalendarRoute()
 const mistakeBookOpen = computed(() => route.query.section === 'mistake-book')
 const mistakeBookView = computed(() => route.query.mistakeView === 'listening-fills' ? 'listening-fills' : 'overview')
 const recordsLocation = computed(() => ({ query: { ...route.query, section: undefined } }))
@@ -325,9 +311,12 @@ const view = computed(() => parseView(route.query))
 const activityConfig = computed(() => ACTIVITIES[view.value.activity] ?? null)
 const scopeLabel = computed(() => (view.value.activity ? activityLabel(view.value.activity) : t('history.all')))
 
+// The calendar's own address keys ride along with every filter change.
+const CALENDAR_KEYS = ['calendar', 'date', 'task']
+
 function commit(next) {
   if (mistakeBookOpen.value) return
-  const retained = Object.fromEntries(Object.entries(route.query).filter(([key]) => key.startsWith('mistake')))
+  const retained = Object.fromEntries(Object.entries(route.query).filter(([key]) => key.startsWith('mistake') || CALENDAR_KEYS.includes(key)))
   router.replace({ query: { ...retained, ...serializeView(next) } }).catch(() => {})
 }
 
@@ -646,7 +635,7 @@ async function exportAs(format) {
 }
 
 // ── Lifecycle ────────────────────────────────────────────────────────
-watch(() => JSON.stringify(view.value), () => loadRecords())
+watch(() => JSON.stringify(view.value), () => { if (started) void loadRecords() })
 
 async function loadOnlineSuites() {
   try {
@@ -660,7 +649,10 @@ onBeforeRouteLeave(() => {
   rememberHistoryPosition(route.fullPath, historyPage.value, Boolean(onlineDetails.value?.open))
 })
 
-onMounted(async () => {
+// The list loads when the page is first seen: a calendar link skips it until the calendar closes.
+let started = false
+async function start() {
+  started = true
   const path = route.fullPath
   loadPresentActivities()
   await Promise.all([loadRecords(), loadOnlineSuites()])
@@ -673,7 +665,10 @@ onMounted(async () => {
     historyPage.value.scrollTop = restorePosition.page
     window.scrollTo({ top: restorePosition.document, behavior: 'instant' })
   })
-})
+}
+
+onMounted(() => { if (!calendar.view) void start() })
+watch(() => calendar.view, (open) => { if (!open && !started) void start() })
 
 onBeforeUnmount(() => {
   listGate.invalidate()
@@ -721,13 +716,13 @@ onBeforeUnmount(() => {
   gap: var(--anth-space-2);
 }
 
-.history-study-trigger {
+.history-calendar-trigger {
   display: inline-flex;
   align-items: center;
   gap: 7px;
 }
 
-.history-study-dot {
+.history-calendar-dot {
   width: 9px;
   height: 9px;
   border: 1.5px solid var(--border-ink);
@@ -789,23 +784,6 @@ onBeforeUnmount(() => {
   opacity: 0.85;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-.history-study-dialog {
-  --dialog-width: 520px;
-}
-
-.history-study-dialog__close {
-  min-width: 32px;
-  height: 32px;
-  padding: 0;
-  font-size: 18px;
-  line-height: 1;
-}
-
-.history-study-dialog__body {
-  padding-top: var(--anth-space-4);
-  padding-bottom: var(--anth-space-5);
 }
 
 /* One floating rounded bar, not a full-width band: it sticks with a gap from the top. */

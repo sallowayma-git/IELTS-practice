@@ -2,6 +2,17 @@
   <div class="cl-schedule" data-schedule>
     <template v-if="pane === 'main'">
       <MonthPicker :model-value="draft.dueDate" :today="today" :repeat="draft.repeat" :until="draft.repeatUntil" @update:model-value="draft = withDate(draft, $event)" />
+      <div v-if="draft.dueDate" class="cl-schedule__time" data-schedule-time>
+        <label><span>{{ t('checklist.time') }}</span>
+          <input type="time" class="input" :value="startText" :aria-label="t('checklist.start-time')" data-schedule-start @change="start($event.target.value)" />
+        </label>
+        <template v-if="draft.startMinute != null">
+          <select class="input" :value="lengthOf(draft)" :aria-label="t('checklist.length')" data-schedule-length @change="draft = withLength(draft, Number($event.target.value))">
+            <option v-for="length in lengthChoices(draft)" :key="length" :value="length">{{ length }} {{ t('checklist.estimate-unit') }}</option>
+          </select>
+          <button type="button" class="cl-more" :aria-label="t('checklist.clear-time')" data-schedule-clear-time @click="start('')"><ChecklistIcon name="close" /></button>
+        </template>
+      </div>
       <div v-if="repeatable" class="cl-schedule__rows">
         <button type="button" class="cl-menu__item" :class="{ 'is-set': draft.repeat }" data-schedule-repeat @click="pane = 'repeat'">
           <ChecklistIcon name="repeat" /><span>{{ draft.repeat ? repeatText(draft.repeat) : t('checklist.repeat') }}</span><ChecklistIcon name="right" />
@@ -42,24 +53,30 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { t } from '@/i18n/index.js'
-import { EVERY_DAY, repeatChoices, withDate, withRepeat } from '../checklistCore.js'
+import { clock } from '@/modules/calendar/calendarCore.js'
+import { EVERY_DAY, lengthChoices, lengthOf, minuteOfClock, repeatChoices, withDate, withLength, withRepeat, withStart } from '../checklistCore.js'
 import { dayText, repeatText } from '../taskText.js'
 import ChecklistIcon from './ChecklistIcon.vue'
 import MonthPicker from './MonthPicker.vue'
 
 // Nothing is saved until the learner confirms: date, repeat and end belong together.
 const props = defineProps({
-  /** `{ dueDate, repeat, repeatUntil }`, a task or a draft. */
+  /** `{ dueDate, repeat, repeatUntil, startMinute, minutes }`, a task or a draft. */
   value: { type: Object, required: true },
   today: { type: String, required: true },
   repeatable: { type: Boolean, default: true }
 })
 defineEmits(['save'])
 
-const { dueDate, repeat, repeatUntil } = props.value
-const draft = ref({ dueDate: dueDate || props.today, repeat, repeatUntil })
+const { dueDate, repeat, repeatUntil, startMinute, minutes } = props.value
+const draft = ref({ dueDate: dueDate || props.today, repeat, repeatUntil, startMinute: startMinute ?? null, minutes: minutes ?? null })
 const pane = ref('main')
 const choices = computed(() => ['', ...repeatChoices(draft.value.dueDate)])
+const startText = computed(() => (draft.value.startMinute == null ? '' : clock(draft.value.startMinute)))
+
+function start(text) {
+  draft.value = withStart(draft.value, minuteOfClock(text))
+}
 
 function choose(days) {
   draft.value = withRepeat(draft.value, days || null)

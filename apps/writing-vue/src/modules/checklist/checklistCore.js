@@ -46,9 +46,9 @@ export const repeatChoices = (day) => [EVERY_DAY, WORKDAYS, weekdayOf(day)]
 
 const keepEnd = ({ dueDate, repeat, repeatUntil }) => (repeat && repeatUntil >= dueDate ? repeatUntil : null)
 
-/** A schedule on another date. "Every Sunday" moved to a Monday becomes every Monday. */
+/** A schedule on another date. "Every Sunday" moved to a Monday becomes every Monday. No date, no time. */
 export function withDate(schedule, dueDate) {
-  if (!dueDate) return { dueDate: null, repeat: null, repeatUntil: null }
+  if (!dueDate) return { dueDate: null, repeat: null, repeatUntil: null, startMinute: null }
   const { repeat } = schedule
   const next = { ...schedule, dueDate, repeat: repeat?.length === 1 ? weekdayOf(dueDate) : repeat }
   return { ...next, repeatUntil: keepEnd(next) }
@@ -58,6 +58,41 @@ export function withDate(schedule, dueDate) {
 export function withRepeat(schedule, repeat) {
   const next = { ...schedule, repeat, dueDate: repeat ? firstOn(repeat, schedule.dueDate) : schedule.dueDate }
   return { ...next, repeatUntil: keepEnd(next) }
+}
+
+// ── Time of day ────────────────────────────────────────
+
+const DAY_MINUTES = 1440
+/** How long a task without an estimate is drawn on the calendar. */
+export const DEFAULT_LENGTH = 30
+const LENGTHS = [15, 30, 45, 60, 90, 120]
+
+export const lengthOf = ({ minutes }) => minutes || DEFAULT_LENGTH
+
+/** "14:30" from a time field as the minute of the day; null when empty or invalid. */
+export function minuteOfClock(text) {
+  const match = /^(\d{1,2}):(\d\d)$/.exec(text || '')
+  const minute = match ? Number(match[1]) * 60 + Number(match[2]) : NaN
+  return minute < DAY_MINUTES ? minute : null
+}
+
+/** Starting at `startMinute` the block must end by midnight; the length gives way. */
+function fitted(schedule) {
+  const room = DAY_MINUTES - schedule.startMinute
+  return schedule.startMinute != null && lengthOf(schedule) > room ? { ...schedule, minutes: room } : schedule
+}
+
+/** A schedule starting at another time of day; null removes the time. */
+export const withStart = (schedule, startMinute) => fitted({ ...schedule, startMinute })
+
+/** A schedule with another length, kept inside the day. */
+export const withLength = (schedule, minutes) => fitted({ ...schedule, minutes })
+
+/** Lengths offered for the schedule: the usual ones that fit, plus its own. */
+export function lengthChoices(schedule) {
+  const room = schedule.startMinute == null ? DAY_MINUTES : DAY_MINUTES - schedule.startMinute
+  const own = lengthOf(schedule)
+  return [...new Set([...LENGTHS.filter((length) => length <= room), own])].sort((a, b) => a - b)
 }
 
 /** The learner's calendar day of an instant. */

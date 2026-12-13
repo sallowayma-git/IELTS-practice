@@ -96,6 +96,7 @@
 .atlas-paper .cl-row__meta { display: inline-flex; align-items: center; flex: none; gap: 8px; color: var(--anth-ink-muted); font-size: 12.5px; }
 .atlas-paper .cl-row__meta .cl-icon { inline-size: 14px; block-size: 14px; }
 .atlas-paper .cl-row__list { display: inline-flex; align-items: center; gap: 5px; max-inline-size: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atlas-paper .cl-row__meta time { white-space: nowrap; }
 .atlas-paper .cl-row time.is-today { color: var(--accent-cobalt); }
 .atlas-paper .cl-row time.is-late, .atlas-paper .cl-detail__date.is-late { color: var(--accent-vermilion); }
 .atlas-paper .cl-start { padding: 2px 9px; border: 1px solid var(--border-ink); border-radius: var(--radius-pill); background: var(--bg-surface-raised); color: var(--ink-primary); font: inherit; font-size: 12px; font-weight: 600; opacity: 0; cursor: pointer; }
@@ -115,6 +116,13 @@
 .atlas-paper .cl-schedule__days button { display: grid; min-height: 0; place-items: center; block-size: 32px; inline-size: 32px; padding: 0; border: 1px solid var(--anth-rule-strong); border-radius: 50%; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
 .atlas-paper .cl-schedule__days button:hover { background: color-mix(in srgb, var(--ink-primary) 8%, transparent); }
 .atlas-paper .cl-schedule__days button[aria-pressed="true"] { border-color: var(--accent-cobalt); background: var(--accent-cobalt); color: var(--anth-ink-inverse); }
+.atlas-paper .cl-schedule__time { display: flex; align-items: center; gap: 6px; padding-block-start: 6px; border-top: 1px solid var(--anth-rule); font-size: 13px; }
+.atlas-paper .cl-schedule__time label { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 auto; min-inline-size: 0; }
+.atlas-paper .cl-schedule__time :is(input, select) { inline-size: auto; min-inline-size: 0; block-size: 30px; padding-block: 0; font-size: 13px; }
+.atlas-paper .cl-schedule__time label input { flex: 1 1 auto; }
+.atlas-paper .cl-schedule__time label span { flex: none; white-space: nowrap; }
+.atlas-paper .cl-schedule__time select { flex: none; padding-inline: 6px; min-inline-size: 82px; }
+.atlas-paper .cl-schedule__time .cl-more { flex: none; opacity: 1; }
 .atlas-paper .cl-schedule__foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* The overview card is a glance: one line per task, details live in the checklist. */
@@ -207,7 +215,6 @@
 .atlas-paper .cl-colors .cl-dot { display: block; inline-size: 24px; block-size: 24px; }
 .atlas-paper .cl-colors input:checked + .cl-dot { box-shadow: 0 0 0 2px var(--bg-surface-raised), 0 0 0 4px var(--ink-primary); }
 .atlas-paper .cl-colors input:focus-visible + .cl-dot { outline: 2px solid var(--accent-cobalt); outline-offset: 5px; }
-.atlas-paper .cl-day { display: grid; }
 
 /* ── Narrow windows: detail slides over the list ──────── */
 @media (max-width: 1180px) {

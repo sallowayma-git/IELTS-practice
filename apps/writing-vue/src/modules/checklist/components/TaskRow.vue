@@ -19,7 +19,7 @@
       <ChecklistIcon v-if="task.pinned" name="pin" role="img" :aria-label="t('checklist.pinned')" />
       <span v-if="showList && !row.depth" class="cl-row__list"><i class="cl-dot" aria-hidden="true"></i>{{ store.listName(task.listId) }}</span>
       <span v-if="task.repeat" class="cl-row__repeat" :title="repeatText(task.repeat)"><ChecklistIcon name="repeat" role="img" :aria-label="repeatText(task.repeat)" /></span>
-      <time v-if="task.dueDate" :datetime="task.dueDate" :class="{ 'is-late': late, 'is-today': task.dueDate === store.today }">{{ dayText(task.dueDate, store.today) }}</time>
+      <time v-if="task.dueDate" :datetime="task.dueDate" :class="{ 'is-late': late, 'is-today': task.dueDate === store.today }">{{ whenText(task, store.today) }}</time>
     </span>
     <button v-if="!readonly" class="cl-more" type="button" aria-haspopup="menu"
       :aria-label="t('checklist.more', { title: task.title })" @click="store.openMenu($event, task)"><ChecklistIcon name="more" /></button>
@@ -31,7 +31,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n/index.js'
 import { PRACTICE_LISTS, subtasksOf } from '../checklistCore.js'
-import { dayText, receiptText, repeatText } from '../taskText.js'
+import { receiptText, repeatText, whenText } from '../taskText.js'
 import { useChecklist } from '../useChecklist.js'
 import ChecklistIcon from './ChecklistIcon.vue'
 

@@ -1,5 +1,6 @@
 <template>
-  <div class="workspace cl-page" :class="{ 'has-detail': task }" data-checklist-page>
+  <CalendarView v-if="nav.view" />
+  <div v-else class="workspace cl-page" :class="{ 'has-detail': task }" data-checklist-page>
     <ListRail :view="view" />
     <section class="cl-main" :aria-label="title">
       <header class="cl-main__head"><h1 class="heading-serif">{{ title }}</h1></header>
@@ -15,14 +16,17 @@
     </section>
     <TaskDetail v-if="task" :key="task.id" :task="task" :focus-subtask="$route.query.subtask === '1'" @close="select('')" @select="select" />
     <aside v-else class="cl-detail cl-detail--empty"><p>{{ t('checklist.select-hint') }}</p></aside>
+    <CalendarEntry view="week" />
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { t } from '@/i18n/index.js'
 import MascotState from '@/components/mascot/MascotState.vue'
+import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
+import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
 import { buildGroups } from './checklistCore.js'
 import { useChecklist } from './useChecklist.js'
 import ListRail from './components/ListRail.vue'
@@ -30,10 +34,12 @@ import QuickAdd from './components/QuickAdd.vue'
 import TaskDetail from './components/TaskDetail.vue'
 import TaskGroups from './components/TaskGroups.vue'
 
+const CalendarView = defineAsyncComponent(() => import('@/modules/calendar/CalendarView.vue'))
 const SMART = ['today', 'week']
 const route = useRoute()
 const router = useRouter()
 const store = useChecklist({ live: true })
+const nav = useCalendarRoute()
 
 // An unknown or deleted list falls back to today.
 const view = computed(() => {

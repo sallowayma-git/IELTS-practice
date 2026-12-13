@@ -125,8 +125,9 @@ export const checklistMessages = {
   "checklist.study-done": ["今天的任务已完成", "Today's tasks are done"],
   "checklist.study-start": ["按自己的节奏开始", "Start at your own pace"],
   "checklist.study-empty": ["今天还没有任务。先写下一件想完成的事；练习记录足够后，这里会出现针对性的建议。", "Nothing planned yet. Write down one thing to finish. Once there is enough practice, suggestions appear here."],
-  "checklist.day-label": ["查看学习日", "Study day"],
-  "checklist.day-title": ["打卡记录", "Past days"],
-  "checklist.day-failed": ["没能读取这一天的记录。", "Could not load that day."],
-  "checklist.day-empty": ["这一天没有任务。", "No tasks on this day."]
+  "checklist.time": ["时间", "Time"],
+  "checklist.start-time": ["开始时间", "Start time"],
+  "checklist.length": ["时长", "Length"],
+  "checklist.clear-time": ["清除时间", "Clear time"],
+  "checklist.too-long": ["超过 24:00，无法设置这个时长。", "That would run past midnight."]
 }

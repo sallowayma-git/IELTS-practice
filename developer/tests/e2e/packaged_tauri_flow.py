@@ -1582,11 +1582,11 @@ def verify_daily_task(driver: Driver, task_id: str) -> dict:
     task = daily_task(driver, task_id)
     require(task["status"] == "done" and task["receipt"]["attemptId"] == "packaged-mistake-book",
             f"expected the first nonblank submission to complete the task: {task}")
-    driver.script("location.hash = '#/history?study=1'")
+    driver.script("location.hash = '#/checklist?view=today'")
     wait_for_value(driver, """
-        const row = document.querySelector('.history-study-dialog [data-study-id="' + arguments[0] + '"]');
+        const row = document.querySelector('.cl-row[data-study-id="' + arguments[0] + '"]');
         return row?.classList.contains('done') && !!row.querySelector('.receipt');
-    """, args=[task_id], label="automatic receipt in history")
+    """, args=[task_id], label="automatic receipt in the checklist")
     menu = check_checklist_menu(driver, task_id)
     tasks = checklist_tasks(driver, {"kind": "remove", "id": task_id})
     tasks += checklist_tasks(driver, {"kind": "read"})
