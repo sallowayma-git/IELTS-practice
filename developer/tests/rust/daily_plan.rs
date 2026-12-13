@@ -87,6 +87,8 @@ mod tests {
         submit(&conn, "repeat", "seen", &stamp(3), "TRUE", "tfng");
         submit(&conn, "excluded", "avoid", &stamp(4), "TRUE", "tfng");
         submit(&conn, "wrong", "another", &stamp(5), "TRUE", "matching");
+        conn.execute("INSERT INTO attempt_answers(attempt_id,question_id,answer_json,is_correct,question_kind)
+            VALUES('wrong','q2','null',0,'tfng')", []).unwrap();
         submit(&conn, "blank", "blank", &stamp(6), "", "tfng");
         assert_eq!(
             weekly_checks(&conn, &window).unwrap()[0]["execution"],
@@ -101,8 +103,24 @@ mod tests {
             "TRUE",
             "true_false_not_given",
         );
+        conn.execute("INSERT INTO attempt_answers(attempt_id,question_id,answer_json,is_correct,question_kind,weight)
+            VALUES ('fresh','q2','null',0,'tfng',1),
+                   ('fresh','q3','[]',0,'tfng',1),
+                   ('fresh','q4','null',0,'matching',1),
+                   ('fresh','q5','null',NULL,'tfng',1),
+                   ('fresh','q6','null',0,'tfng',0)", []).unwrap();
         let rows = apply(&conn, day, Action::Read).unwrap();
         assert_eq!(rows[0]["result"]["attemptId"], "fresh");
+        assert_eq!(rows[0]["result"]["correct"], 1);
+        assert_eq!(rows[0]["result"]["total"], 3);
+        let attempts = submissions(&conn, day).unwrap();
+        let fresh = attempts.iter().find(|s| s.id == "fresh").unwrap();
+        assert_eq!(
+            outcome(&json!("reading"), fresh),
+            Some(json!({"correct":1,"total":4}))
+        );
+        let blank = attempts.iter().find(|s| s.id == "blank").unwrap();
+        assert_eq!(outcome(&json!("reading"), blank), None);
         assert_eq!(rows[1]["done"], false);
         let package = crate::create_backup_package(&conn, "test").unwrap();
         let (_restored_dir, restored) = db();
@@ -120,7 +138,7 @@ mod tests {
         );
         let checks = weekly_checks(&conn, &window).unwrap();
         assert_eq!(checks.len(), 1);
-        assert_eq!(checks[0]["result"], json!({"correct":1,"total":1}));
+        assert_eq!(checks[0]["result"], json!({"correct":1,"total":3}));
         assert!(!checks[0].to_string().contains("private title"));
         conn.execute("UPDATE study_plan_items SET done=1 WHERE id='probe'", [])
             .unwrap();

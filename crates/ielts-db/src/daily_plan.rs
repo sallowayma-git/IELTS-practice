@@ -307,6 +307,13 @@ fn instant(raw: &str) -> DbResult<DateTime<Utc>> {
         .map_err(|_| invalid())
 }
 
+#[derive(Default, Clone, Copy)]
+struct SkillScore {
+    answered: bool,
+    correct: u32,
+    total: u32,
+}
+
 struct Submission {
     id: String,
     activity: String,
@@ -314,7 +321,7 @@ struct Submission {
     at: String,
     repeated: bool,
     band: Option<f64>,
-    scores: HashMap<String, (u32, u32)>,
+    scores: HashMap<String, SkillScore>,
 }
 
 fn submissions(conn: &Connection, day: &str) -> DbResult<Vec<Submission>> {
@@ -342,15 +349,14 @@ fn submissions(conn: &Connection, day: &str) -> DbResult<Vec<Submission>> {
         let mut rows = answers.query([&attempt.id])?;
         while let Some(row) = rows.next()? {
             let answer = serde_json::from_str(&row.get::<_, String>(1)?).unwrap_or(Value::Null);
-            if !ielts_domain::dto::answer_value_is_given(&answer) {
-                continue;
-            }
             let kind =
                 canonical_reading_skill_key(&row.get::<_, Option<String>>(0)?.unwrap_or_default());
             let score = attempt.scores.entry(kind).or_default();
+            // A graded blank counts toward accuracy but cannot complete a task.
+            score.answered |= ielts_domain::dto::answer_value_is_given(&answer);
             if let Some(correct) = row.get::<_, Option<bool>>(2)? {
-                score.0 += u32::from(correct);
-                score.1 += 1;
+                score.correct += u32::from(correct);
+                score.total += 1;
             }
         }
     }
@@ -366,7 +372,14 @@ fn submissions(conn: &Connection, day: &str) -> DbResult<Vec<Submission>> {
             asset: None,
             band: None,
             repeated: false,
-            scores: HashMap::from([("dictation".into(), (r.get(2)?, r.get(3)?))]),
+            scores: HashMap::from([(
+                "dictation".into(),
+                SkillScore {
+                    answered: true,
+                    correct: r.get(2)?,
+                    total: r.get(3)?,
+                },
+            )]),
         })
     })?;
     for session in sessions {
@@ -383,10 +396,7 @@ fn outcome(probe: &Value, submission: &Submission) -> Option<Value> {
     if submission.activity == "writing" {
         return Some(json!({"band":submission.band}));
     }
-    if submission.scores.is_empty() {
-        return None;
-    }
-    let (correct, total) = if probe.is_object() {
+    let score = if probe.is_object() {
         let asset = submission.asset.as_ref()?;
         if submission.repeated
             || probe["avoidAssetIds"]
@@ -398,12 +408,17 @@ fn outcome(probe: &Value, submission: &Submission) -> Option<Value> {
         }
         *submission.scores.get(skill)?
     } else {
-        submission
-            .scores
-            .values()
-            .fold((0, 0), |(a, b), (x, y)| (a + x, b + y))
+        let mut overall = SkillScore::default();
+        for part in submission.scores.values() {
+            overall.answered |= part.answered;
+            overall.correct += part.correct;
+            overall.total += part.total;
+        }
+        overall
     };
-    Some(json!({"correct":correct,"total":total}))
+    score
+        .answered
+        .then(|| json!({"correct":score.correct,"total":score.total}))
 }
 
 pub(crate) fn matches(
