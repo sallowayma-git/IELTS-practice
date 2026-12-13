@@ -225,4 +225,8 @@ const activeSubItems = computed(() => activeEntry.value?.sub ?? null)
     padding: 0 16px;
   }
 }
+@media (max-width: 360px) {
+  .nav-item { padding-inline: 2px; }
+  .nav-item--settings .doodle-icon { display: none; }
+}
 </style>

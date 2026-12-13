@@ -106,6 +106,7 @@ TAURI_AGENT_MOCK = """
       if (Object.keys(args).length) throw new Error('unexpected companion profile arguments');
       return { ok: true, data: { name: 'Nina', greeting: '', suggestions: [], aiConfigured: false }, error: null };
     }
+    if (command === 'day_moods') return { ok: true, data: { today: '2026-08-11', moods: {} }, error: null };
     window.__agentCommandLog.push({ command, args });
     if (command === 'jiufen_restore' || command === 'jiufen_is_connected') {
       if (Object.keys(args).length) throw new Error('unexpected account startup arguments');

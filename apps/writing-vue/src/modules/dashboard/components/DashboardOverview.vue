@@ -398,7 +398,8 @@ function randomWriting(type) {
   justify-content: space-between;
   min-height: 164px;
   padding: 0;
-  overflow: visible;
+  overflow: clip;
+  overflow-clip-margin: border-box;
   border: var(--border-width-thick) solid var(--border-ink);
   border-radius: 20px;
   box-shadow: var(--shadow-sm);

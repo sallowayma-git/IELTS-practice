@@ -31,13 +31,14 @@ ROUTE_VIEWS = {
     'settings': '.settings-page',
 }
 # The library owns the three practice subjects in its secondary row.
-NAV_LABELS = ["总览", "Nina", "题库", "生词", "札记", "历史", "更多", "设置"]
+NAV_LABELS = ["总览", "清单", "Nina", "题库", "生词", "札记", "历史", "更多", "设置"]
 SUB_LABELS = {"reading": ["阅读", "写作", "听力"]}
 
 
 def expected_href_for(label):
     return {
         "总览": "#/",
+        "清单": "#/checklist",
         "Nina": "#/coach",
         "题库": "#/?view=browse",
         "生词": "#/vocabulary",

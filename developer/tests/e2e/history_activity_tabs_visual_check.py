@@ -72,7 +72,7 @@ def state(page):
             tabRects: [...document.querySelectorAll('[data-history-tab]')].map(rect),
             summary: document.querySelector('[data-history-summary]')?.getAttribute('aria-label') || '',
             summaryChips: [...document.querySelectorAll('[data-history-summary] [data-history-stat]')]
-              .map((node) => node.textContent.trim().replace(/\\s+/g, ' ')),
+              .map(node => [...node.querySelectorAll('.history-stat__label, .history-stat__detail')].map(el => el.textContent.trim()).join(' · ')),
           };
         }
         """

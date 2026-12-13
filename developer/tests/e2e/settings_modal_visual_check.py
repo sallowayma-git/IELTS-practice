@@ -37,7 +37,8 @@ def install_tauri_mock(page):
           if (command === 'writing_topic_statistics') return { ok: true, data: { total: 0, byTaskType: [] } };
           if (command === 'get_app_info') return { name: 'ielts-evo-tauri', version: '0.1.0', tauriVersion: '2', productName: 'IELTS EVO', host: 'tauri' };
           if (command === 'list_backups') return { ok: true, data: [
-            { name: 'ielts-evo-backup-1.json', grantId: 'grant-1', displayPath: 'C:/atlas/backups/ielts-evo-backup-1.json', createdAt: '2026-01-01T09:30:00Z', modifiedAt: '2026-01-01T09:30:00Z', sizeBytes: 2048 },
+            { name: 'pre-daily-1.db', source: 'daily', grantId: 'grant-2', createdAt: '2026-01-02T09:30:00Z', sizeBytes: 2048 },
+            { name: 'ielts-evo-backup-1.json', source: 'export', grantId: 'grant-1', displayPath: 'C:/atlas/backups/ielts-evo-backup-1.json', createdAt: '2026-01-01T09:30:00Z', modifiedAt: '2026-01-01T09:30:00Z', sizeBytes: 2048 },
           ] };
           if (command === 'ota_check') return { configured: false, currentVersion: '0.1.0', app: null, notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。' };
           return { ok: true, data: null };

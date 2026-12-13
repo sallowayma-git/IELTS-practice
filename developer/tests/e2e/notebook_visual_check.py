@@ -248,7 +248,7 @@ def assert_contract(name, data):
 def assert_sheet(name, sheet):
     if sheet is None:
         raise AssertionError(f"{name}: opening the first daily card showed no sheet")
-    for section in ("§观察", "§变化", "§下一步练习"):
+    for section in ("§观察", "§变化", "§行动"):
         if section not in sheet["sections"]:
             raise AssertionError(f"{name}: sheet missing {section}: {sheet['sections']}")
     if sheet["refs"] == 0:
