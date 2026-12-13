@@ -28,8 +28,6 @@ pub(super) struct Trace {
     pub trail: Vec<ToolStep>,
     pub citations: Vec<Reference>,
     pub preference: Option<String>,
-    /// What this turn changed in the schedule.
-    pub edits: Vec<ScheduleEdit>,
 }
 
 /// What a tool changed besides answering the model.
@@ -272,8 +270,7 @@ impl AgentToolExecutor for CompanionTools<'_> {
                 (self.emit)(Event::MemoryProposal { card: &card });
             }
             Some(Effect::Edits(edits)) => {
-                trace.edits.extend(edits);
-                (self.emit)(Event::ScheduleEdits { edits: &trace.edits });
+                (self.emit)(Event::ScheduleEdits { edits: &edits });
             }
             None => {}
         }
@@ -352,13 +349,7 @@ impl CompanionTools<'_> {
     }
 
     fn edit_schedule(&self, args: &Value) -> ToolResult {
-        let used = self
-            .trace
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .edits
-            .len();
-        match self.db.with_conn(|conn| checklist::edit_schedule(conn, args, used, &chrono::Utc::now())) {
+        match self.db.with_conn(|conn| store::edit_schedule(conn, &self.assistant_id, args)) {
             Ok(done) => (
                 AgentToolExecution::succeeded(done.reply.to_string(), json!({"edits": done.edits.len()})),
                 Vec::new(),

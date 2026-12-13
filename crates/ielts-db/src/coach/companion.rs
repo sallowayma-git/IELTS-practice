@@ -2,6 +2,7 @@ use super::{
     append_coach_message_in_transaction, ensure_coach_thread, get_thread, message_from_row,
     record_coach_message_event, AppendCoachMessageCommand, CoachMessage, EnsureCoachThreadCommand,
 };
+use crate::checklist::Edited;
 use crate::recall::{RecallQuery, RANK, SNIPPET};
 use crate::{
     safety::with_delete_gate,
@@ -274,19 +275,46 @@ fn schedule_edits(payload: &Value) -> Option<Vec<ScheduleEdit>> {
     Some(edits)
 }
 
+fn read_payload(conn: &Connection, id: &str) -> DbResult<Value> {
+    let raw: Option<String> =
+        conn.query_row("SELECT structured_payload FROM coach_messages WHERE id=?1", [id], |row| row.get(0))?;
+    Ok(raw.and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_else(|| json!({})))
+}
+
+/// Change the schedule and write it down on the answer being streamed, in one
+/// step: whatever becomes of the answer, its card can still take it back.
+/// Returns every edit the answer has made so far.
+pub fn edit_schedule(conn: &Connection, id: &str, request: &Value) -> DbResult<Edited> {
+    let tx = conn.unchecked_transaction()?;
+    let mut payload = read_payload(&tx, id)?;
+    let mut edits = schedule_edits(&payload).unwrap_or_default();
+    let done = crate::checklist::edit_schedule(&tx, request, edits.len(), &chrono::Utc::now())?;
+    edits.extend(done.edits);
+    payload["scheduleEdits"] = json!(edits);
+    let written = tx.execute(
+        "UPDATE coach_messages SET structured_payload=?2 WHERE id=?1 AND role='assistant' AND status='streaming'",
+        params![id, payload.to_string()],
+    )?;
+    if written != 1 {
+        return Err(DbError::Validation("这条回复已经结束".into()));
+    }
+    tx.commit()?;
+    Ok(Edited { edits, reply: done.reply })
+}
+
 /// Take back what the answer `id` changed on the schedule. Done once: a second
 /// call changes nothing and returns the same outcome.
 pub fn undo_schedule(conn: &Connection, id: &str) -> DbResult<Vec<ScheduleEdit>> {
     let tx = conn.unchecked_transaction()?;
-    let (raw, thread_id): (Option<String>, String) = tx.query_row(
-        "SELECT structured_payload, thread_id FROM coach_messages WHERE id=?1 AND role='assistant'",
+    let thread_id: String = tx.query_row(
+        "SELECT thread_id FROM coach_messages WHERE id=?1 AND role='assistant' AND status<>'streaming'",
         [id],
-        |row| Ok((row.get(0)?, row.get(1)?)),
+        |row| row.get(0),
     )?;
     if get_thread(&tx, &thread_id)?.kind != "companion" {
         return Err(DbError::Validation("companion.read_only_thread".into()));
     }
-    let mut payload: Value = raw.and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or(Value::Null);
+    let mut payload = read_payload(&tx, id)?;
     let mut edits = schedule_edits(&payload).ok_or_else(|| DbError::Validation("这条回复没有日程改动".into()))?;
     if payload["scheduleUndo"].is_null() {
         let outcomes = crate::checklist::undo_edits(&tx, &edits, &chrono::Utc::now())?;
@@ -462,6 +490,11 @@ pub fn start_request(
         metadata["soulVersion"] = json!(request.soul_version);
     }
     metadata["clientRequestIds"] = json!(request_ids);
+    // A retry goes on from what the failed attempt already did, unless that was taken back.
+    let earlier = read_payload(&tx, &assistant.id)?;
+    if earlier["scheduleUndo"].is_null() && earlier["scheduleEdits"].is_array() {
+        metadata["scheduleEdits"] = earlier["scheduleEdits"].clone();
+    }
     tx.execute(
         "UPDATE coach_messages SET status='streaming',content='',structured_payload=?2 WHERE id=?1",
         params![assistant.id, metadata.to_string()],
@@ -526,8 +559,10 @@ fn cap_memories(profile: &mut Value) {
     let Some(memories) = profile["global_memories"].as_array_mut() else { return };
     let mut spent = 0;
     memories.retain(|memory| {
-        spent += ielts_domain::estimate_tokens(&memory.to_string());
-        spent <= MEMORY_TOKEN_BUDGET
+        let tokens = ielts_domain::estimate_tokens(&memory.to_string());
+        let fits = spent + tokens <= MEMORY_TOKEN_BUDGET;
+        spent += if fits { tokens } else { 0 };
+        fits
     });
 }
 
@@ -648,6 +683,10 @@ pub fn finish_turn(
     let tx = conn.unchecked_transaction()?;
     payload["userMessageId"] = json!(turn.user.id);
     payload["clientRequestIds"] = json!(turn.request_ids);
+    let edits = &read_payload(&tx, &turn.assistant_id)?["scheduleEdits"];
+    if edits.is_array() {
+        payload["scheduleEdits"] = edits.clone();
+    }
     let assistant = tx.query_row(
         &format!(
             "UPDATE coach_messages SET content=?2,status=?3,structured_payload=?4

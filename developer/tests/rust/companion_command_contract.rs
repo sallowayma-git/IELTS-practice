@@ -292,7 +292,8 @@ mod model_tests {
         let db = crate::app::state::test_support::test_db(temp.path());
         let events = Mutex::new(Vec::new());
         let emit = |event: Event<'_>| events.lock().unwrap().push(json!(event));
-        let tools = tools::CompanionTools::new(&db, "帮我安排明天", "a1", &emit);
+        let turn = db.with_conn(|conn| store::start_turn(conn, None, "帮我安排明天", None)).unwrap();
+        let tools = tools::CompanionTools::new(&db, "帮我安排明天", &turn.assistant_id, &emit);
         let edit = |args| call("t", "edit_schedule", args);
         let tomorrow = (chrono::Local::now() + chrono::Duration::days(1)).format("%Y-%m-%d").to_string();
         let first = tools.execute(&edit(json!({"add":[{"title":"做一篇阅读","list":"阅读","date":tomorrow,"start":"10:00","minutes":60,"autoCheck":true}]}))).await;
@@ -314,10 +315,9 @@ mod model_tests {
         assert_eq!(plan["tasks"].as_array().unwrap().len(), 2);
         let bad = tools.execute(&call("p", "get_study_plan", json!({"from":"2026-01-01","to":"2026-03-01"}))).await;
         assert_ne!(bad.status, AgentToolStatus::Succeeded);
-        let edits = tools.into_trace().edits;
-        assert_eq!(edits.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["added", "added", "changed"]);
         let last = events.into_inner().unwrap().into_iter().rfind(|event| event["event"] == "scheduleEdits").unwrap();
-        assert_eq!(last["data"]["edits"], json!(edits));
+        let kinds: Vec<_> = last["data"]["edits"].as_array().unwrap().iter().map(|edit| edit["kind"].clone()).collect();
+        assert_eq!(kinds, ["added", "added", "changed"]);
         db.with_conn(|conn| {
             let origins: Vec<(String, String, bool)> = conn
                 .prepare("SELECT title, origin, armed_at IS NOT NULL FROM checklist_tasks ORDER BY rowid")?
@@ -325,9 +325,8 @@ mod model_tests {
                 .collect::<std::result::Result<_, _>>()?;
             assert_eq!(origins, [("做一篇阅读".into(), "nina".into(), true), ("背单词".into(), "nina".into(), false)]);
             // The saved message keeps the edits, also when the answer itself failed.
-            let turn = store::start_turn(conn, None, "帮我安排明天", None)?;
-            let saved = store::finish_turn(conn, turn, "", "failed", json!({ "scheduleEdits": edits }))?;
-            assert_eq!(saved.assistant_message.schedule_edits.unwrap().len(), 3);
+            let saved = store::finish_turn(conn, turn, "", "failed", json!({}))?;
+            assert_eq!(json!(saved.assistant_message.schedule_edits), last["data"]["edits"]);
             Ok(())
         })
         .unwrap();

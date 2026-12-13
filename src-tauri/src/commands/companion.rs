@@ -413,10 +413,6 @@ async fn send(
     payload["runId"] = json!(run_id);
     payload["toolTrail"] = json!(trace.trail);
     payload["citations"] = json!(trace.citations);
-    // Already on the schedule, whatever became of the answer.
-    if !trace.edits.is_empty() {
-        payload["scheduleEdits"] = json!(trace.edits);
-    }
     let result = db
         .with_conn(|conn| store::finish_turn(conn, turn, &text, status, payload))
         .map_err(db_error)?;

@@ -563,20 +563,38 @@ mod tests {
     }
 
     #[test]
+    fn schedule_edits_outlive_a_crash_and_a_retry() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let add = |id: &str, title: &str| edit_schedule(&conn, id, &json!({"add": [{"title": title, "list": "阅读"}]})).unwrap();
+        let turn = start_turn(&conn, None, "帮我安排", None).unwrap();
+        let (thread, user, id) = (turn.thread.id.clone(), turn.user.id.clone(), turn.assistant_id.clone());
+        add(&id, "第一次");
+        // The process dies here; the next start marks the answer failed.
+        recover_interrupted(&conn).unwrap();
+        let retry = start_turn(&conn, Some(&thread), "", Some(&user)).unwrap();
+        assert_eq!(retry.assistant_id, id);
+        assert_eq!(add(&id, "第二次").edits.len(), 2);
+        let saved = finish_turn(&conn, retry, "", "failed", json!({})).unwrap();
+        assert_eq!(saved.assistant_message.schedule_edits.unwrap().len(), 2);
+        assert!(undo_schedule(&conn, &id).unwrap().iter().all(|edit| edit.undo.as_deref() == Some("undone")));
+        // What was taken back is settled; another retry starts clean.
+        let again = start_turn(&conn, Some(&thread), "", Some(&user)).unwrap();
+        assert!(finish_turn(&conn, again, "好", "completed", json!({})).unwrap().assistant_message.schedule_edits.is_none());
+    }
+
+    #[test]
     fn schedule_undo_is_stored_once_and_old_task_ids_still_load() {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();
         let tomorrow = (chrono::Local::now() + chrono::Duration::days(1)).format("%Y-%m-%d").to_string();
-        let edited = crate::checklist::edit_schedule(
-            &conn,
-            &json!({"add": [{"title": "撤销我", "list": "阅读", "date": tomorrow}, {"title": "我会被改", "list": "写作", "date": tomorrow}]}),
-            0,
-            &chrono::Utc::now(),
-        )
-        .unwrap();
         let turn = start_turn(&conn, None, "帮我安排", None).unwrap();
         let thread = turn.thread.id.clone();
-        let saved = finish_turn(&conn, turn, "好了", "completed", json!({"scheduleEdits": edited.edits})).unwrap();
+        let request = json!({"add": [{"title": "撤销我", "list": "阅读", "date": tomorrow}, {"title": "我会被改", "list": "写作", "date": tomorrow}]});
+        edit_schedule(&conn, &turn.assistant_id, &request).unwrap();
+        assert!(undo_schedule(&conn, &turn.assistant_id).is_err(), "not while the answer is being written");
+        let saved = finish_turn(&conn, turn, "好了", "completed", json!({})).unwrap();
+        assert!(edit_schedule(&conn, &saved.assistant_message.id, &request).is_err(), "a finished answer changes nothing more");
         let id = saved.assistant_message.id.clone();
         assert!(saved.assistant_message.schedule_edits.as_ref().unwrap().iter().all(|edit| edit.undo.is_none()));
         let titles = || -> Vec<String> {

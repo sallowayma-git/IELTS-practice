@@ -29,7 +29,10 @@ mod schedule_tests {
     const MORNING: u32 = 8 * 60;
 
     fn edit(conn: &Connection, request: Value, used: usize) -> DbResult<Edited> {
-        edit_schedule(conn, &request, used, &at(0, MORNING))
+        let tx = conn.unchecked_transaction()?;
+        let done = edit_schedule(&tx, &request, used, &at(0, MORNING))?;
+        tx.commit()?;
+        Ok(done)
     }
 
     fn task(conn: &Connection, id: &str) -> Value {
@@ -107,8 +110,8 @@ mod schedule_tests {
         assert_eq!(kinds, ["added", "changed", "abandoned"]);
         assert_eq!(done.edits[0].after["dueDate"], day(0));
         assert_eq!(done.edits[0].after["startMinute"], 840);
-        assert_eq!(done.edits[1].before, json!({"startMinute": 840, "minutes": 60}));
-        assert_eq!(done.edits[1].after, json!({"startMinute": 960, "minutes": 45}));
+        assert_eq!(done.edits[1].before, json!({"dueDate": day(1), "startMinute": 840, "minutes": 60}));
+        assert_eq!(done.edits[1].after, json!({"dueDate": day(1), "startMinute": 960, "minutes": 45}));
         assert_eq!(done.edits[2].before, json!({"status": "open"}));
         assert_eq!(done.reply["remaining"], 5);
         assert_eq!(done.reply["done"][1]["end"], "16:45");
@@ -222,6 +225,47 @@ mod schedule_tests {
 
     fn outcomes(conn: &Connection, edits: &[ScheduleEdit]) -> Vec<&'static str> {
         undo_edits(conn, edits, &Utc::now()).unwrap()
+    }
+
+    #[test]
+    fn undo_leaves_a_finished_task_alone() {
+        let (_dir, conn) = db();
+        let id = add(&conn, json!({"title": "写作", "dueDate": day(1), "startMinute": 600}));
+        let done = edit(&conn, json!({"change": [{"id": id, "start": "11:00"}]}), 0).unwrap();
+        assert_eq!(done.edits[0].after, json!({"dueDate": day(1), "startMinute": 660}));
+        apply(&conn, serde_json::from_value(json!({"kind": "complete", "id": id})).unwrap()).unwrap();
+        assert_eq!(outcomes(&conn, &done.edits), ["skipped"]);
+        assert_eq!(task(&conn, &id)["startMinute"], 660);
+    }
+
+    #[test]
+    fn a_suggestion_keeps_its_evidence_and_a_shared_name_means_the_built_in_list() {
+        let (_dir, conn) = db();
+        let id = add(&conn, json!({"title": "判断题"}));
+        conn.execute("UPDATE checklist_tasks SET origin='rule', why_text='证据' WHERE id=?1", [&id]).unwrap();
+        assert!(edit(&conn, json!({"change": [{"id": id, "title": "改名"}]}), 0).is_err());
+        edit(&conn, json!({"change": [{"id": id, "date": day(1)}]}), 0).unwrap();
+        assert_eq!(task(&conn, &id)["why"], "证据");
+        conn.execute("INSERT INTO checklist_lists(id,name,color,builtin,position,created_at,updated_at)
+            SELECT 'list-1','阅读',color,0,99,created_at,updated_at FROM checklist_lists WHERE id='reading'", []).unwrap();
+        for n in 0..5 {
+            let done = edit(&conn, json!({"add": [{"title": format!("{n}"), "list": "阅读"}]}), 0).unwrap();
+            assert_eq!(done.edits[0].after["listId"], "reading");
+        }
+    }
+
+    #[test]
+    fn a_long_plan_stays_below_what_the_tool_channel_cuts() {
+        let (_dir, conn) = db();
+        for n in 0..40 {
+            add(&conn, json!({"title": "很长的标题".repeat(30), "dueDate": day(n % 14), "startMinute": 600 + n}));
+        }
+        let plan = agenda(&conn, None, Some(&day(13)), &at(0, MORNING)).unwrap();
+        assert!(plan.to_string().len() < 8192);
+        let shown = plan["tasks"].as_array().unwrap().len();
+        assert!(shown > 3);
+        assert_eq!(plan["omittedTasks"], 40 - shown);
+        assert_eq!(plan["free"].as_array().unwrap().len(), 14);
     }
 
     #[test]

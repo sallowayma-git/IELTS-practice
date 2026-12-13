@@ -7,7 +7,7 @@ use serde_json::Map;
 use super::nina::{clock_text, occurs_on, plan_row, span, Clock};
 use super::*;
 
-/// How many items one answer may add or change, across all its calls.
+/// How many items one answer may add or change, across all its calls and retries.
 pub const EDITS_PER_TURN: usize = 8;
 /// The task fields a change may touch and an undo puts back.
 const CHANGED: [&str; 6] = ["title", "dueDate", "startMinute", "minutes", "repeat", "repeatUntil"];
@@ -72,6 +72,7 @@ fn prefix(label: String) -> impl Fn(DbError) -> DbError {
 /// Add and change tasks as the learner asked this turn, all or none. `used`
 /// is how many edits the turn has made already. Nothing may land in the past,
 /// only open tasks change, nothing is deleted; overlaps are written and listed.
+/// The caller owns the transaction.
 pub fn edit_schedule(conn: &Connection, request: &Value, used: usize, now: &DateTime<Utc>) -> DbResult<Edited> {
     let request: Request = serde_json::from_value(request.clone()).map_err(|error| {
         rejected(&format!("参数格式无效（add 需要 title 和 list；change 需要 id）：{error}"))
@@ -81,12 +82,11 @@ pub fn edit_schedule(conn: &Connection, request: &Value, used: usize, now: &Date
         return Err(rejected(&format!("一轮合计最多 {EDITS_PER_TURN} 项，本轮已用 {used} 项，这次 {wanted} 项")));
     }
     let clock = Clock::at(now);
-    let tx = conn.unchecked_transaction()?;
-    let lists = lists::names(&tx)?;
+    let lists = lists::names(conn)?;
     let mut touched = Vec::new();
     let mut edits = Vec::new();
     for (index, item) in request.add.into_iter().enumerate() {
-        let (id, edit) = add_one(&tx, &lists, item, &clock, now).map_err(prefix(format!("add 第 {} 项", index + 1)))?;
+        let (id, edit) = add_one(conn, &lists, item, &clock, now).map_err(prefix(format!("add 第 {} 项", index + 1)))?;
         touched.push((id, edit.as_ref().map_or("existing", |edit| edit_kind(edit))));
         edits.extend(edit);
     }
@@ -96,20 +96,19 @@ pub fn edit_schedule(conn: &Connection, request: &Value, used: usize, now: &Date
         if !seen.insert(item.id.clone()) {
             return Err(label(rejected("同一个任务一次只能改一处")));
         }
-        let edit = change_one(&tx, item, &clock, now).map_err(label)?;
+        let edit = change_one(conn, item, &clock, now).map_err(label)?;
         touched.push((edit.task_id.clone(), edit_kind(&edit)));
         edits.push(edit);
     }
-    let conflicts = conflicts(&tx, &edits, &lists)?;
+    let conflicts = conflicts(conn, &edits, &lists)?;
     let done = touched
         .into_iter()
         .map(|(id, kind)| {
-            let mut row = plan_row(&find(&tx, &id)?, &lists);
+            let mut row = plan_row(&find(conn, &id)?, &lists);
             row["kind"] = json!(kind);
             Ok(row)
         })
         .collect::<DbResult<Vec<_>>>()?;
-    tx.commit()?;
     let remaining = EDITS_PER_TURN - used - edits.len();
     Ok(Edited { reply: json!({"done": done, "conflicts": conflicts, "remaining": remaining}), edits })
 }
@@ -143,11 +142,13 @@ fn check_future(clock: &Clock, day: Option<&str>, start: Option<u32>) -> DbResul
     Ok(())
 }
 
-/// The model names a list the way the learner sees it, or by its built-in id.
+/// The model names a list the way the learner sees it, or by its id. Of two
+/// lists with one name the built-in one is meant.
 fn find_list(names: &HashMap<String, String>, wanted: &str) -> DbResult<String> {
     let wanted = wanted.trim();
-    let found = names.iter().find(|(id, name)| *id == wanted || *name == wanted);
-    found.map(|(id, _)| id.clone()).ok_or_else(|| {
+    let found = names.iter().filter(|(id, name)| *id == wanted || *name == wanted);
+    let first = found.min_by_key(|(id, _)| (*id != wanted, id.starts_with("list-"), id.as_str()));
+    first.map(|(id, _)| id.clone()).ok_or_else(|| {
         let mut all: Vec<_> = names.values().map(String::as_str).collect();
         all.sort_unstable();
         rejected(&format!("没有「{wanted}」这个清单，可选：{}", all.join("、")))
@@ -237,6 +238,10 @@ fn change_one(conn: &Connection, item: ChangeItem, clock: &Clock, now: &DateTime
     if !task.is_open() {
         return Err(rejected(&format!("「{}」已完成或已放弃，只能修改未完成的任务", task.display_title())));
     }
+    if item.title.is_some() && task.origin == Origin::Rule {
+        // A new title would drop the evidence the suggestion stands on.
+        return Err(rejected(&format!("「{}」是练习证据给出的建议，不能改名，可以改时间或另加一个任务", task.display_title())));
+    }
     let (kind, keys) = if item.abandon {
         if item.changes_anything() {
             return Err(rejected("abandon 不能和其他修改同时使用"));
@@ -257,6 +262,12 @@ fn change_one(conn: &Connection, item: ChangeItem, clock: &Clock, now: &DateTime
     }
     if now_is.is_empty() {
         return Err(rejected(&format!("「{}」已经是这个状态，不需要修改", task.display_title())));
+    }
+    // The day goes along even when it stays: the card names it, and a task the
+    // learner has moved to another day is theirs.
+    if kind == "changed" {
+        was.insert("dueDate".into(), before["dueDate"].clone());
+        now_is.insert("dueDate".into(), after["dueDate"].clone());
     }
     Ok(ScheduleEdit {
         task_id: task.id,
@@ -304,7 +315,9 @@ fn undo_one(conn: &Connection, edit: &ScheduleEdit, now: &DateTime<Utc>) -> DbRe
     };
     // Subtasks under a new task are the learner's own work as well.
     let built_on = edit.kind == "added" && !select_tasks(conn, "t.parent_id = ?1", [&task.id])?.is_empty();
-    if built_on || !unchanged(&task.view(None), &edit.after) {
+    // Finished or dropped since: that record is not Nina's to rewrite.
+    let closed = edit.kind != "abandoned" && !task.is_open();
+    if built_on || closed || !unchanged(&task.view(None), &edit.after) {
         return Ok(false);
     }
     match edit.kind.as_str() {

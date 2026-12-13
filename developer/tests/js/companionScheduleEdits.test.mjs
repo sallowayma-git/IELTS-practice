@@ -4,7 +4,7 @@ import { applyStreamEvent, emptyDraft } from '../../../apps/writing-vue/src/modu
 import { changedFields, endMinute, firstDay, undoOutcome } from '../../../apps/writing-vue/src/modules/companion/scheduleEdits.js'
 
 const added = { taskId: 'a', kind: 'added', title: '读', before: {}, after: { dueDate: '2026-12-14', startMinute: 840, minutes: 60 } }
-const moved = { taskId: 'b', kind: 'changed', title: '写', before: { startMinute: 840 }, after: { startMinute: 960 } }
+const moved = { taskId: 'b', kind: 'changed', title: '写', before: { dueDate: '2026-12-15', startMinute: 840 }, after: { dueDate: '2026-12-15', startMinute: 960 } }
 
 test('a changed edit lists only the fields it moved', () => {
   assert.deepEqual(changedFields(moved), [{ field: 'startMinute', from: 840, to: 960 }])
@@ -19,7 +19,8 @@ test('an unset length is drawn as 30 minutes and never past midnight', () => {
 
 test('the calendar opens on the first day the edits put work on', () => {
   assert.equal(firstDay([{ kind: 'abandoned', after: { status: 'abandoned' } }, added], '2026-12-13'), '2026-12-14')
-  assert.equal(firstDay([moved], '2026-12-13'), '2026-12-13')
+  assert.equal(firstDay([moved], '2026-12-13'), '2026-12-15')
+  assert.equal(firstDay([], '2026-12-13'), '2026-12-13')
 })
 
 test('undo is decided once any edit says what happened', () => {

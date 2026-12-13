@@ -9,6 +9,8 @@ use super::*;
 /// How many tasks and practice sessions she reads at once.
 const AGENDA_LIMIT: usize = 30;
 const SESSION_LIMIT: usize = 20;
+/// The tool channel cuts anything above 8 KiB without regard for its content.
+const PLAN_BYTES: usize = 7_600;
 /// The longest range she may ask for, in days.
 const PLAN_DAYS: i64 = 14;
 const DAY: u32 = 24 * 60;
@@ -177,8 +179,9 @@ pub fn agenda(conn: &Connection, from: Option<&str>, to: Option<&str>, now: &Dat
         params![to, from, today_start],
     )?;
     tasks.retain(|task| !task.expired(&clock.day));
-    // Dated work first: the cut must not hide what is due.
-    tasks.sort_by_key(|task| (task.due_date.is_none(), task.due_date.clone(), task.start_minute));
+    // What the cut may hide last: the asked days, then overdue work, then undated.
+    let rank = |task: &Task| task.due_date.as_deref().map_or(2, |due| i32::from(due < from));
+    tasks.sort_by_key(|task| (rank(task), task.due_date.clone(), task.start_minute));
     let (start, _) = crate::local_day::day_bounds(from)?;
     let (_, end) = crate::local_day::day_bounds(&to)?;
     let sessions: Vec<Session> = sessions::between(conn, &start, &end)?.iter().filter_map(Session::read).collect();
@@ -188,13 +191,24 @@ pub fn agenda(conn: &Connection, from: Option<&str>, to: Option<&str>, now: &Dat
         .map(|day| free_on(day, &tasks, &sessions, &clock))
         .collect();
     let names = lists::names(conn)?;
-    let rows: Vec<Value> = tasks.iter().take(AGENDA_LIMIT).map(|task| plan_row(task, &names)).collect();
-    let skipped = sessions.len().saturating_sub(SESSION_LIMIT);
-    let shown: Vec<Value> = sessions.iter().skip(skipped).map(Session::view).collect();
-    let now_local = now.with_timezone(&Local);
-    Ok(drop_nulls(json!({
-        "today": clock.day, "weekday": weekday_name(now_local.date_naive()), "time": clock_text(clock.minute),
-        "from": from, "to": to, "tasks": rows, "omittedTasks": (tasks.len() > rows.len()).then(|| tasks.len() - rows.len()),
-        "sessions": shown, "omittedSessions": (skipped > 0).then_some(skipped), "free": free,
-    })))
+    let mut rows: Vec<Value> = tasks.iter().take(AGENDA_LIMIT).map(|task| plan_row(task, &names)).collect();
+    let mut shown: Vec<Value> = sessions.iter().rev().take(SESSION_LIMIT).rev().map(Session::view).collect();
+    let weekday = weekday_name(now.with_timezone(&Local).date_naive());
+    loop {
+        let left_out = |all: usize, kept: usize| (all > kept).then(|| all - kept);
+        let plan = drop_nulls(json!({
+            "today": clock.day, "weekday": weekday, "time": clock_text(clock.minute),
+            "from": from, "to": to, "tasks": rows, "omittedTasks": left_out(tasks.len(), rows.len()),
+            "sessions": shown, "omittedSessions": left_out(sessions.len(), shown.len()), "free": free,
+        }));
+        if plan.to_string().len() <= PLAN_BYTES || rows.len() + shown.len() == 0 {
+            return Ok(plan);
+        }
+        // The oldest practice goes first, then the tasks ranked last.
+        if shown.is_empty() {
+            rows.pop();
+        } else {
+            shown.remove(0);
+        }
+    }
 }

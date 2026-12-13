@@ -132,7 +132,7 @@ export function createChecklist(fail, history = () => []) {
     const moved = tasks.find((task) => task.status === 'open' && task.dueDate === today() && task.startMinute != null && task.startMinute < 1200)
     if (moved) {
       const to = moved.startMinute + 120
-      edits.push({ taskId: moved.id, kind: 'changed', title: moved.title, before: { startMinute: moved.startMinute }, after: { startMinute: to } })
+      edits.push({ taskId: moved.id, kind: 'changed', title: moved.title, before: { dueDate: moved.dueDate, startMinute: moved.startMinute }, after: { dueDate: moved.dueDate, startMinute: to } })
       actions.update({ id: moved.id, patch: { startMinute: to } })
     }
     return clone(edits)

@@ -262,16 +262,16 @@ export const companionMessages = {
     "{count} min"
   ],
   "companion.edits-skipped": [
-    "已被你改过，没有撤销",
-    "You changed it since, so it was not undone"
+    "之后又有改动，没有撤销",
+    "Changed since, so left as it is"
   ],
   "companion.edits-undone": [
     "已撤销 {count} 项",
     "Undid {count} change(s)"
   ],
   "companion.edits-undone-some": [
-    "已撤销 {undone} 项，{skipped} 项已被你改过，没有撤销",
-    "Undid {undone}; {skipped} changed by you since, left alone"
+    "已撤销 {undone} 项，{skipped} 项之后又有改动，没有撤销",
+    "Undid {undone}; {skipped} changed since, left as is"
   ],
   "companion.edits-undo-failed": [
     "撤销没有成功，请稍后重试。",

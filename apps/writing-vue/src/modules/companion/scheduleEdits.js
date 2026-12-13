@@ -4,7 +4,9 @@ const DEFAULT_LENGTH = 30
 const FIELDS = ['title', 'dueDate', 'startMinute', 'minutes']
 
 /** The fields an edit moved, with the value before and after. */
-export const changedFields = (edit) => FIELDS.filter((field) => field in edit.after).map((field) => ({ field, from: edit.before[field] ?? null, to: edit.after[field] ?? null }))
+export const changedFields = (edit) => FIELDS
+  .map((field) => ({ field, from: edit.before[field] ?? null, to: edit.after[field] ?? null }))
+  .filter(({ from, to }) => from !== to)
 
 export const endMinute = (start, minutes) => Math.min(start + (minutes || DEFAULT_LENGTH), DAY_MINUTES)
 

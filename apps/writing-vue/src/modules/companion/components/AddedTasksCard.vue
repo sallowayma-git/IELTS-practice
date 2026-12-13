@@ -76,8 +76,10 @@ function line(edit) {
   if (edit.kind === 'abandoned') return t('companion.edits-abandon', { title: edit.title })
   if (edit.kind === 'added') return t('companion.edits-add', { title: edit.title, place: placeText(edit.after) }).replace(/ · $/, '')
   const fields = changedFields(edit)
-  const parts = fields.map(partText).join(' · ')
-  return fields.some(({ field }) => field === 'title') ? parts : `${edit.title} ${parts}`
+  const moved = (name) => fields.some(({ field }) => field === name)
+  // A change of time alone still says which day it is on.
+  const day = !moved('dueDate') && edit.after.dueDate ? dayText(edit.after.dueDate, today.value) : ''
+  return [moved('title') ? '' : edit.title, day, ...fields.map(partText)].filter(Boolean).join(' · ')
 }
 
 async function undo() {
