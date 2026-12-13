@@ -76,7 +76,7 @@ const TOOLS: &[Tool] = &[
     Tool { name:"get_reading_question", label:"核对题目和原文", done:"核对了题目和原文", description:"按已完成的阅读 attemptId 和 questionId 核对学生答案、判分、官方答案、解析和原文。可传原文关键词 query 选取相关段落。" },
     Tool { name:"get_writing_feedback", label:"查看写作反馈", done:"查看了写作反馈", description:"按写作 attemptId 查看四项评分、官方保存的反馈与笔记。" },
     Tool { name:"get_weekly_digest", label:"翻看最近的周记", done:"翻看了最近的周记", description:"查看最近一份已完成周整理的真实建议。" },
-    Tool { name:"get_study_plan", label:"查看学习计划", done:"查看了学习计划", description:"查看最近的学习计划与待完成项目。" },
+    Tool { name:"get_study_plan", label:"查看清单", done:"查看了清单", description:"查看学生的清单：过期、今天和未来一周的任务、没有日期的任务，以及今天已完成的任务。" },
     Tool { name:"get_learner_profile", label:"查看学习者档案", done:"查看了学习者档案", description:"查看当前称呼、语气、目标和考试日期。" },
     Tool { name:"remember_preference", label:"准备记忆卡片", done:"准备了记忆卡片", description:"只有学生要求记住或明确表达长期偏好时可用。text 必须是本轮学生原话。需要确认，不直接写记忆。" },
 ];
@@ -565,9 +565,7 @@ fn load_tool(conn: &Connection, name: &str, args: &Value) -> DbResult<Vec<RowDat
         "get_writing_feedback" => writing_feedback(conn, args),
         "get_weekly_digest" => weekly_digest(conn),
         "get_study_plan" => Ok(vec![(
-            json!(ielts_db::agent_thread::load_latest_study_plan(
-                conn, "local"
-            )?),
+            ielts_db::checklist::agenda(conn)?,
             None,
         )]),
         "get_learner_profile" => Ok(vec![(
