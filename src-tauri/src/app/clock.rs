@@ -11,10 +11,13 @@ pub const FAKE_NOW_ENV: &str = "IELTS_EVO_FAKE_NOW";
 
 /// Local now, with its offset; the override when it is set and valid.
 pub fn now() -> DateTime<FixedOffset> {
+    override_now().unwrap_or_else(|| Local::now().fixed_offset())
+}
+
+pub(super) fn override_now() -> Option<DateTime<FixedOffset>> {
     std::env::var(FAKE_NOW_ENV)
         .ok()
         .and_then(|value| parse(&value))
-        .unwrap_or_else(|| Local::now().fixed_offset())
 }
 
 fn parse(value: &str) -> Option<DateTime<FixedOffset>> {

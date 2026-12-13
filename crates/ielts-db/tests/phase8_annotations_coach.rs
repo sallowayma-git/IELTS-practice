@@ -45,6 +45,7 @@ fn annotation_stable_anchor_and_mismatch() {
                 start_offset: None,
                 end_offset: None,
                 content_fingerprint: Some("fp1".into()),
+                secondary: true,
             },
             note_text: Some("key phrase".into()),
         },
@@ -58,6 +59,7 @@ fn annotation_stable_anchor_and_mismatch() {
 
     let list = list_annotations(&conn, "asset-1", None).unwrap();
     assert_eq!(list.len(), 1);
+    assert!(list[0].anchor.secondary);
     assert_eq!(list[0].note_text.as_deref(), Some("key phrase"));
 
     let checked =
@@ -109,6 +111,7 @@ fn annotation_command(
             start_offset: None,
             end_offset: None,
             content_fingerprint: None,
+            secondary: false,
         },
         note_text: (kind == "note").then(|| "shared reading note".into()),
     }

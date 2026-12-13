@@ -12,7 +12,7 @@
     "frequency": "high",
     "sourceDoc": "P3 - The Causes of Linguistic Change(1).docx",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": null,
     "pdf": null,
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b006.p3-042.causes-linguistic-change",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-042.causes-linguistic-change.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.t76r1.instructions-20261007-r1.59beed87410079ac4cdff515de939b2630b488b1f74063d57344f7e153e1d90f.official-instructions-20261007-r2.c07b9b9e7a2876f8a151bdb2afaafec1ded79bdbde28aae0e3f68326cd2e0e7a",
+        "partId": "part.b006.p3-042",
+        "sourcePackageSha256": "ea0b96e1b5ebb15173e09fda6dd8c910905e83260680f93300fc3614df11af57"
+      },
+      "semanticSha256": "4cecb7b0d8be2ba94bab67310b4115f040beb955f8c35325ea91503bbecd181a"
+    }
   },
   "audit": {
     "matchStatus": "imported_docx_visual_answer_verified",

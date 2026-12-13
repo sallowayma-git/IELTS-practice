@@ -9,7 +9,7 @@
     "legacyPath": "",
     "legacyFilename": "",
     "questionIntroHtml": "<h3>Questions 14–26</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
     "q13": "products"
   },
   "sourceRefs": {
-    "pdf": ""
+    "pdf": "",
+    "passageRelease": {
+      "passageId": "passage.b011.new-014.introduction-to-a-book-about-the-assessment-of-carbon-footprints",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b011.new-014.b011-wave1-new-014-carbon-footprints.202609-r1",
+        "contentVersion": "1.0.0-202609.integration-r1.t76r1.instructions-20261007-r1.f79a76cbb947dbe6f9e9349e29f5cb81131b719a9232effea2e75f2137b8988f.official-instructions-20261007-r2.ae2234d1be1fa5d3e44afd0edfb301ad3e86a17af71a5c4f6cdcb9ba78facd81.catalog-20261201-r1",
+        "partId": "part.b011.new-014",
+        "sourcePackageSha256": "de381cb1688020a0556f11cb6b1b89936bb8e4ec5780ba11c96a2a00b60b61fb"
+      },
+      "semanticSha256": "9ff32ff034782ebe18592715efcdb8da7556cb5fb077fc1e3937500aad60bcaa"
+    }
   },
   "audit": {
     "matchStatus": "matched",
@@ -129,7 +141,36 @@
       "noteType": "详解",
       "matchedTitle": "Introduction to a book about the assessment of carbon footprints 碳足迹"
     },
-    "passageNotes": [],
+    "passageNotes": [
+      {
+        "label": "Paragraph A",
+        "text": "作者将碳足迹定义为某项活动、物品、生活方式、企业、国家乃至全球造成的整体气候影响。"
+      },
+      {
+        "label": "Paragraph B",
+        "text": "碳足迹并非精确测量，书中的数字只能视为尽可能谨慎得出的估算值。"
+      },
+      {
+        "label": "Paragraph C",
+        "text": "作者综合公开生命周期研究、模型和自家公司项目数据，有时通过不同方法交叉核对，少数情况下也会明确说明是估算。"
+      },
+      {
+        "label": "Paragraph D",
+        "text": "自下而上的生命周期分析逐项累计生产过程排放，虽能提供细节，但流程难以穷尽，遗漏常导致低估。"
+      },
+      {
+        "label": "Paragraph E",
+        "text": "自上而下的投入产出分析以宏观经济模型追踪行业间的排放连锁反应，覆盖面广且可按成本粗估，但结果可能过于笼统。"
+      },
+      {
+        "label": "Paragraph F",
+        "text": "作者使用的投入产出模型基于英国经济数据，纳入温室气体及高空排放影响；弱点是把进口品视同英国本地产品。"
+      },
+      {
+        "label": "Paragraph G",
+        "text": "作者通常结合生命周期和投入产出两种方法：前者较精细，后者能补足前者无法覆盖的信息。"
+      }
+    ],
     "questionExplanations": [
       {
         "sectionTitle": "1. Matching Information（Questions 14–19）",

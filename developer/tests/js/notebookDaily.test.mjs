@@ -26,6 +26,15 @@ test('uses the host selection and actual dates and preserves unanswered counts',
   assert.match(dailyNextStep(reading), /判断题/)
 })
 
+test('AI reflection stays separate from the original findings', () => {
+  const dailyReview = { version: 1, findings: [reading] }
+  const journal = { journalDate: day, facts: { dailyReview } }
+  assert.equal(buildNotebookEntry(journal).reflection, '')
+  const entry = buildNotebookEntry({ ...journal, renderedMarkdown: '  先定位原文。  ' })
+  assert.equal(entry.reflection, '先定位原文。')
+  assert.equal(entry.dailyReview, dailyReview)
+})
+
 test('one question does not render a chart, and a draft is not a practice day', () => {
   const one = { ...reading, route: 'record', points: [questions(day, 1, 1)] }
   assert.equal(dailyChart(one), null)

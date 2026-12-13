@@ -154,6 +154,78 @@
         "text": "尽管弗里德伦德在某些问题上与埃克曼意见不同，但两人基本上共享一个观点，即面部表情能预示人们未来的行动。加州大学的约瑟夫·坎波斯（Joseph Campos）说，弗里德伦德和埃克曼之间的争论焦点转移了人们对他们主要共识领域的注意力。他说，事实上，“人们有着深刻的共识：面部，连同声音、身体姿势和手势，向外部观察者预测人们接下来会做什么。”他接着说，“面部是（情绪的）一个组成部分，但将其作为研究人类体验情绪的中心，就好比说研究一辆汽车时你唯一需要研究的就是变速器。并不是说变速器不重要，但它只是整个系统的一部分。”"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 14,
+            "text": "EVO 补充解析 · E段承认面部表情并非始终可靠地反映情绪。\n原文：it is not reliable one hundred percent of the time"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 15,
+            "text": "EVO 补充解析 · B段举例说明表情如何促使他人接近或远离。\n原文：a smile may prompt people to approach, a scowl may warn them to stay away"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 16,
+            "text": "EVO 补充解析 · F段提到人们可能因不适或不便而不愿表露情绪。\n原文：it may be uncomfortable or inconvenient for us to let others know our emotions"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 17,
+            "text": "EVO 补充解析 · C段说表情在社交互动的关键时刻尤其频繁。\n原文：expressions occur most often during pivotal points"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 18,
+            "text": "EVO 补充解析 · A段列举情绪出现时心率和血压的变化。\n原文：such as increased or decreased heart rate or heightened blood pressure"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 19,
+            "text": "EVO 补充解析 · Campos将只研究面部比作只研究汽车的一个部件，对应E。\n原文：it's only part of an entire system"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 20,
+            "text": "EVO 补充解析 · Fridlund认为表情进化的作用是引发他人特定行为，对应B。\n原文：Expressions evolved to set off certain behaviors in other people"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 21,
+            "text": "EVO 补充解析 · Campos指出不同研究者在预测他人行为等问题上有重要共识，对应E。\n原文：there is profound agreement that the face, along with the voice"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 22,
+            "text": "EVO 补充解析 · Camras认为情绪与表情有时可以分别出现，对应D。\n原文：there are many situations where emotion is experienced, yet no basic facial expression is displayed"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 23,
+            "text": "EVO 补充解析 · Russell认为支持表情与情绪关联的证据很少，对应C。\n原文：there is very little evidence supporting such a connection"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 24,
+            "text": "EVO 补充解析 · 微笑可能促使他人接近，填 smile。\n原文：a smile may prompt people to approach"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 25,
+            "text": "EVO 补充解析 · 独处时人们仍可能在内心与他人对话，填 dialog。\n原文：they are holding a dialog with another person internally"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 26,
+            "text": "EVO 补充解析 · Fridlund把表情看作影响社交互动的工具，填 tools。\n原文：facial expressions as tools for influencing social interactions"
+          }
+        ]
+      }
+    ]
   }
 }

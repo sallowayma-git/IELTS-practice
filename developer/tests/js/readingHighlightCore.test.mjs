@@ -47,6 +47,16 @@ assert.deepEqual(snapshot[0], {
 })
 assert.ok(snapshot[0].createdAt)
 
+const [repeated, note, invalid] = normalizeHighlightSnapshot([
+  { scope: 'listening-2', text: 'expensive', secondary: true },
+  { scope: 'questions', text: 'selection', kind: 'note', secondary: true },
+  { scope: 'listening-5', text: 'other' }
+])
+assert.equal(repeated.scope, 'listening-2')
+assert.equal(repeated.secondary, true)
+assert.equal(note.secondary, undefined)
+assert.equal(invalid.scope, 'unknown')
+
 const ids = collectHighlightAnnotationIds([
   { id: 'a' },
   { annotationId: 'b' },

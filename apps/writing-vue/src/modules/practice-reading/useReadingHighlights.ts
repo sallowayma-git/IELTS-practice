@@ -28,6 +28,7 @@ export interface HighlightRecord {
   text?: string
   excerpt?: string
   kind?: string
+  secondary?: boolean
   questionId?: string | null
   startOffset?: number | null
   endOffset?: number | null
@@ -64,13 +65,48 @@ interface VocabularyOccurrence extends VocabularySelection {
 
 const VOCABULARY_HIGHLIGHT = 'collected-reading-vocabulary'
 
+// Atlas also imports matching exercises as short_answer, single_choice or
+// table_completion. Restrict the actual choices, not the whole question group.
+const MATCHING_OPTIONS = [
+  '.headings-pool', '.headings-list', '.cardpool', '.option-pool',
+  '.paragraph-dropzone', '.match-dropzone', '.matching-table thead',
+  '.people-list', '.location-list', '.location-options', '.list-of-statements',
+  '.matching-question-item .matching-options', '.sentence-ending-options',
+  '.sentence-completion-options', '.endings-list',
+  ':is([data-group-kind^="matching"], [data-group-kind="heading"]) ' +
+    ':is(.options-pool, .drag-item, .draggable-word, .drop-target-summary, .options-list, .radio-options, .matching-options, select, label:has(input:is([type="radio"], [type="checkbox"])))',
+  '[data-group-kind="short_answer"] .options-pool'
+].join(', ')
+
+function intersectsRestrictedOption(range: Range) {
+  const start = range.startContainer
+  const root = (start instanceof Element ? start : start.parentElement)?.closest('#left, #question-groups')
+  if (!root) return false
+  const touches = (node: Element) => range.intersectsNode(node) && Boolean(node.textContent?.trim())
+  if (Array.from(root.querySelectorAll(MATCHING_OPTIONS)).some(touches)) return true
+  // Some older groups carry only unclassified lists and radio labels. Inspect
+  // direct instructions so a mixed passage's other exercises stay selectable.
+  for (const group of root.querySelectorAll('.group, .question-group')) {
+    if (!touches(group)) continue
+    const instructions = Array.from(group.querySelectorAll(':scope > p'))
+    if (!instructions.some(p => /\b(?:match each|correct ending|list of headings)\b/i.test(p.textContent || ''))) continue
+    const choices = group.querySelectorAll(
+      ':scope > ul, :scope > ol, :scope > div:not([class]):has(> ul, > p:first-child > strong:only-child),' +
+      ':scope > .group:has(> strong:first-child), .list-box, .radio-options, select, .draggable-word, .drop-target-completion'
+    )
+    if (Array.from(choices).some(touches)) return true
+  }
+  return false
+}
+
 export type ReadingAnnotationKind = 'highlight' | 'note'
 
 export interface NormalizedHighlight {
   id: string | null
-  scope: 'passage' | 'questions' | 'unknown'
+  scope: 'passage' | 'questions' | 'unknown' | `listening-${number}`
   text: string
   kind: 'note' | 'highlight'
+  secondary?: boolean
   questionId: string | null
   startOffset: number | null
   endOffset: number | null
@@ -98,6 +134,7 @@ export interface ReadingHighlightControllerOptions {
   sentenceAnalysisEnabled?: () => boolean
   onSentenceAnalysis?: (selection: SentenceSelection) => void
   getAttemptId?: () => string
+  getHighlightScope?: () => string
   ensureAttemptId?: () => string
   onAttemptEnsured?: () => void | Promise<boolean>
   onInteraction?: () => void
@@ -232,6 +269,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         noteText: entry.noteText || null,
         anchor: {
           text: entry.text,
+          secondary: entry.secondary === true,
           before: entry.before || null,
           after: entry.after || null,
           occurrence: entry.occurrence || 0,
@@ -277,15 +315,18 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     // Highlights belong to an attempt. Never turn an absent attempt into an
     // asset-wide query, because that mixes highlights from unrelated attempts.
     if (!isTauriRuntime() || !targetAssetId || !targetAttemptId) return [] as NormalizedHighlight[]
+    const scope = options.getHighlightScope?.()
     try {
       const { items } = documentText
         ? await revalidateAnnotations(targetAssetId, targetAttemptId, 'passage', documentText)
         : await listAnnotations(targetAssetId, targetAttemptId)
       const requestedKinds = new Set<string>(kinds)
       return normalizeHighlightSnapshot(
-        (items || []).filter((item) => requestedKinds.has(String(item.kind || ''))).map((item: AnnotationRecord) => ({
+        (items || []).filter((item) => requestedKinds.has(String(item.kind || ''))
+          && (!scope || item.scope === scope)).map((item: AnnotationRecord) => ({
           scope: item.scope,
           text: item.anchor?.text,
+          secondary: item.anchor?.secondary,
           kind: item.kind,
           questionId: item.questionId,
           startOffset: item.anchor?.startOffset,
@@ -344,6 +385,8 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     if (typeof document === 'undefined') {
       return {}
     }
+    const scope = options.getHighlightScope?.()
+    if (scope) return { [scope]: document.getElementById('question-groups') }
     return {
       passage: document.getElementById('left'),
       questions: document.getElementById('question-groups')
@@ -522,10 +565,12 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     return range
   }
 
-  function applyHighlightKind(node: HTMLElement, kind = 'highlight') {
+  function applyHighlightKind(node: HTMLElement, kind = 'highlight', secondary = false) {
     node.classList.add('hl')
     node.classList.add('review-dictionary-highlight')
     node.dataset.hlType = kind === 'note' ? 'note' : 'highlight'
+    if (secondary && kind !== 'note') node.dataset.hlLevel = 'secondary'
+    else delete node.dataset.hlLevel
   }
 
   function setHighlightInteraction(node: HTMLElement) {
@@ -577,8 +622,9 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     for (const candidate of candidates) {
       const range = resolveRangeFromOffsets(root, candidate.start, candidate.end)
       if (!range || range.collapsed || normalizeComparableText(range.toString()) !== quote) continue
+      if (intersectsRestrictedOption(range)) continue
       const span = document.createElement('span')
-      applyHighlightKind(span, record.kind === 'note' ? 'note' : 'highlight')
+      applyHighlightKind(span, record.kind === 'note' ? 'note' : 'highlight', record.secondary)
       span.dataset.createdAt = record.createdAt || new Date().toISOString()
       if (record.id) span.dataset.annotationId = String(record.id)
       try {
@@ -722,6 +768,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
           scope,
           text,
           kind: element.dataset.hlType === 'note' ? 'note' : 'highlight',
+          secondary: element.dataset.hlLevel === 'secondary',
           questionId: resolveHighlightQuestionId(element),
           startOffset: hit,
           endOffset,
@@ -860,7 +907,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       const roots = Object.values(getHighlightRoots()).filter(Boolean) as HTMLElement[]
       const insideRoot = roots.some((root) => root.contains(container))
       const highlightNode = container?.closest?.('.hl') as HTMLElement | null
-      if (!insideRoot && !highlightNode) {
+      if ((!insideRoot && !highlightNode) || intersectsRestrictedOption(range)) {
         closeSelectionToolbar()
         return
       }
@@ -883,6 +930,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     const container = ancestor.nodeType === Node.TEXT_NODE ? ancestor.parentElement : ancestor as Element | null
     const roots = Object.values(getHighlightRoots()).filter(Boolean) as HTMLElement[]
     if (!roots.some((root) => root.contains(container))) return
+    if (intersectsRestrictedOption(range)) return closeSelectionToolbar()
     event.preventDefault()
     lastSelectionRange = range.cloneRange()
     canAnalyzeSelection.value = isSentenceSelection(range)
@@ -900,17 +948,36 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
 
   function applySelectionHighlight(kind = 'highlight') {
     const selection = lastSelectionRange
-    if (!selection || selection.collapsed) return false
+    if (!selection || selection.collapsed || intersectsRestrictedOption(selection)) return false
     const root = Object.values(getHighlightRoots()).find(element => element?.contains(selection.commonAncestorContainer))
     if (!root) return false
     const slices = getTextNodes(root).flatMap(node => {
-      if (node.parentElement?.closest('.hl') || !selection.intersectsNode(node)) return []
+      if (!selection.intersectsNode(node)) return []
+      const mark = node.parentElement?.closest<HTMLElement>('.hl')
+      if (mark?.dataset.hlType === 'note' || (kind !== 'note' && mark?.dataset.hlLevel === 'secondary')) return []
       const start = selection.startContainer === node ? selection.startOffset : 0
       const end = selection.endContainer === node ? selection.endOffset : node.length
-      return node.data.slice(start, end).trim() ? [{ node, start, end }] : []
+      return node.data.slice(start, end).trim() ? [{ node, start, end, mark }] : []
     })
     const createdAt = new Date().toISOString()
-    for (const { node, start, end } of slices) {
+    for (const { node, start, end, mark } of slices) {
+      if (mark) {
+        // Keep one annotation per run. A second pass over only part of the
+        // original mark must leave its neighbours brown, without nested spans.
+        const copy = (text: string) => {
+          const part = mark.cloneNode(false) as HTMLElement
+          delete part.dataset.annotationId
+          part.textContent = text
+          setHighlightInteraction(part)
+          return part
+        }
+        if (start > 0) mark.before(copy(node.data.slice(0, start)))
+        if (end < node.length) mark.after(copy(node.data.slice(end)))
+        node.data = node.data.slice(start, end)
+        applyHighlightKind(mark, kind, true)
+        setHighlightInteraction(mark)
+        continue
+      }
       const fragment = document.createRange()
       fragment.setStart(node, start)
       fragment.setEnd(node, end)
@@ -930,15 +997,6 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   }
 
   function applySelectionNote() {
-    if (currentHighlightNode) {
-      applyHighlightKind(currentHighlightNode, 'note')
-      appendNoteText(currentHighlightNode.textContent || '')
-      snapshotHighlights()
-      trackInteraction()
-      closeSelectionToolbar()
-      options.toggleNotesPanel?.()
-      return
-    }
     const selectedText = normalizeComparableText(lastSelectionRange?.toString?.())
     if (applySelectionHighlight('note') && selectedText) {
       appendNoteText(selectedText)

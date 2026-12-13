@@ -285,6 +285,7 @@ export function buildNotebookEntry(journal, memoriesById = new Map(), context = 
     return {
       day, dateLabel: formatEntryDate(day), weekday: weekdayName(day),
       title: dailyTitle(dailyReview.findings[0]), dailyReview,
+      reflection: String(journal.renderedMarkdown ?? '').trim(),
       observations: [], notes: [], summaryLines: [], changes: { improved: [], recurring: [] },
       changeLead: '', mood: context.mood ?? {}
     }

@@ -1,0 +1,399 @@
+{
+  "p2-high-14": {
+    "sourceHash": "0e803088f20cc889d81739e8ec476d00c61d5e22d00cf31640c4f07e0f902e5e",
+    "items": {
+      "q1": "EVO 补充解析 · 载人会增加设计难度，A段讨论人类参与太空探索带来的问题。\n原文：the presence of people on board a space vehicle makes its design much more complex and challenging",
+      "q2": "EVO 补充解析 · 机器人难以应对未预设的情形，B段重点是机器人在太空中的局限。\n原文：robots are not good at reacting to situations they have not been specifically prepared for",
+      "q3": "EVO 补充解析 · C段修正机器人全面取代人类的预期，转向人机合作。\n原文：Rather than replacing humans, the present need appears to be for an intelligent machine capable of helping a human operator",
+      "q4": "EVO 补充解析 · D段提出重新考虑太空探索中人与机器的分工，并加强合作。\n原文：The human-machine relationship must evolve towards a closer collaboration",
+      "q5": "EVO 补充解析 · E段以火星机器人站等设想说明人机合作的可能形式。\n原文：This would involve sending a number of robotic research stations to Mars",
+      "q6": "EVO 补充解析 · F段讨论太空定居，并进一步说明这如何改变人类对自身和地球的认识。\n原文：not just the exploration of space, but its colonisation",
+      "q7": "EVO 补充解析 · 完全无需人类介入的自动化工厂曾被预测，但文中说这一前景正在修正。\n原文：fully automated factories in which all operations were performed without any human intervention",
+      "q8": "EVO 补充解析 · 模拟人类逻辑推理的机器仍未实现，因此对应机器像人一样思考的预测。\n原文：The construction of machines simulating human logical reasoning moves towards ever more distant dates",
+      "q9": "EVO 补充解析 · 机器人先建立基础设施并准备未来着陆地点，填 infrastructure。\n原文：establish the infrastructure needed to prepare future landing sites",
+      "q10": "EVO 补充解析 · 人类可留在环绕行星的飞船中遥控机器人，填 spaceships。\n原文：human beings located in spaceships which remain in orbit around the planet",
+      "q11": "EVO 补充解析 · 缩短人机通信时间意味着通信速度提高，填 communication。\n原文：the link time for communication between humans and robots would be far less",
+      "q12": "EVO 补充解析 · 文中将自动实验室与工业企业并列，填 laboratories。\n原文：a place to build automatic laboratories or set up industrial enterprises",
+      "q13": "EVO 补充解析 · 人类的最终目标可能包括太空殖民，填 colonisation。\n原文：not just the exploration of space, but its colonisation"
+    }
+  },
+  "p2-low-08": {
+    "sourceHash": "151ff19cb270cf2bbc2f63b26ece466476a48c3c1a1a5dd1dc49ecac8da466e8",
+    "items": {
+      "q1": "EVO 补充解析 · D段描述同时培养小鼠和人类肝细胞的研究。\n原文：to grow mouse liver and human liver cells",
+      "q2": "EVO 补充解析 · F段提到这项研究可能帮助理解多种疾病。\n原文：could translate into understanding far more about Alzheimer's disease, Parkinson's and schizophrenia",
+      "q3": "EVO 补充解析 · A段对比部分人认为培养皿只是浅盘与作者认为它值得重视的观点。\n原文：some people see them as just shallow dishes with lids",
+      "q4": "EVO 补充解析 · C段的Vallier指出培养皿从玻璃改用塑料。\n原文：we don't use glass any more, but plastic",
+      "q5": "EVO 补充解析 · F段的Lancaster说明她每天观察实验进展。\n原文：You keep an eye on it and you check it every day",
+      "q6": "EVO 补充解析 · B段指出玻璃对显微镜镜片和实验室烧杯等仪器的重要性。\n原文：the development of glass scientific instruments, from microscope lenses to laboratory beakers",
+      "q7": "EVO 补充解析 · Huch将再生过程分成依次发生的多个阶段，对应C。\n原文：You can divide regeneration into different phases",
+      "q8": "EVO 补充解析 · Macfarlane认为玻璃促进了实验方法的发展，对应A。\n原文：Glass allowed the growth of the experimental method",
+      "q9": "EVO 补充解析 · Lancaster通过处理培养皿促进细胞形成更接近真实大脑的结构，对应D。\n原文：the dish has been specially treated to stop cells sticking to it",
+      "q10": "EVO 补充解析 · Vallier在培养皿中重现无法直接观察的肝脏病变，对应B。\n原文：We can't look inside a patient's liver to see what's happening",
+      "q11": "EVO 补充解析 · Macfarlane强调亲眼观察而非仅凭传闻，对应A。\n原文：Don't trust what you are being told: see it for yourself",
+      "q12": "EVO 补充解析 · Vallier通过培养干细胞产生多种不同细胞，对应B。\n原文：we can allow the cells to become neurons, cardiac cells, liver cells",
+      "q13": "EVO 补充解析 · 特殊处理可阻止细胞附着在培养皿上，填 sticking。\n原文：the dish has been specially treated to stop cells sticking to it",
+      "q14": "EVO 补充解析 · 团队希望细胞在三维而非二维空间发育，填 dimensions。\n原文：they want the cells to develop in three, rather than two, dimensions",
+      "q15": "EVO 补充解析 · 这种方法形成更像发育中大脑的结构，填 structure。\n原文：this new method gives you a structure that looks a lot more like that of an actual developing brain",
+      "q16": "EVO 补充解析 · 研究比较人类与其他物种的神经元形成过程，填 species。\n原文：how that differs in humans compared with other species"
+    }
+  },
+  "p2-low-103": {
+    "sourceHash": "5a4d049b6217081357aa3b37c0abbe8900f9c0591d102bdbcbb7c20d654bb34b",
+    "items": {
+      "q1": "EVO 补充解析 · A段介绍Masters研究灵感来自一本关于蚊子的书。\n原文：Dr William Masters was reading a book about mosquitoes when an idea struck him",
+      "q2": "EVO 补充解析 · B段介绍霜冻减少农作物害虫及病原体的好处。\n原文：they freeze pests that would otherwise destroy crops",
+      "q3": "EVO 补充解析 · C段对照气候与收入数据，提出霜冻天数和财富的关联。\n原文：Countries having five or more frosty days in the winter months are uniformly rich",
+      "q4": "EVO 补充解析 · D段比较相近纬度和其他地区的作物传播速度。\n原文：crops could move quickly across latitudes because climates are similar",
+      "q5": "EVO 补充解析 · E段指出财富还受政府机构和贸易通道等因素影响。\n原文：climate will never be the overriding factor",
+      "q6": "EVO 补充解析 · F段回顾并重新审视机构决定财富的传统看法。\n原文：economists thought that institutions had the biggest effect on the economy",
+      "q7": "EVO 补充解析 · G段提出援助资金应用于农业技术和防治疾病。\n原文：it should be spent on technology to improve agriculture and to combat disease",
+      "q8": "EVO 补充解析 · A段说明寒冷使费城从黄热病流行中恢复。\n原文：the yellow fever epidemic that hit Philadelphia in 1793",
+      "q9": "EVO 补充解析 · 文中将芬兰列为经济快速增长的小国。\n原文：Finland is a small country that is growing quickly",
+      "q10": "EVO 补充解析 · 文中比较单粒小麦从中东与从墨西哥传播的速度。\n原文：einkorn wheat, extended quickly from the Middle East into Europe",
+      "q11": "EVO 补充解析 · 欧亚大陆相近纬度之间传播便利，也促进技术扩散。\n原文：This easy movement along similar latitudes in Eurasia",
+      "q12": "EVO 补充解析 · 新加坡被列为气候炎热但富裕的例外。\n原文：well-heeled tropical countries such as Singapore",
+      "q13": "EVO 补充解析 · 作者建议援助转向农业和疾病防治，而非改善行政体系。\n原文：Instead of aid being geared towards improving administrative systems"
+    }
+  },
+  "p2-low-148": {
+    "sourceHash": "96e56a3aebc2664fa35860ea9cf889e74acebc40cf123a7b4f409ea772c17707",
+    "items": {
+      "q1": "EVO 补充解析 · B段指出艺术家可能只是出于创作冲动，并无明确外在目标。\n原文：artists may just make a work of art because they feel compelled to",
+      "q2": "EVO 补充解析 · G段说艺术家希望表达思想或情感，丰富观众的生活体验。\n原文：express an idea or emotion which has the capacity to enrich our experience of life itself",
+      "q3": "EVO 补充解析 · C段比较作为工具的事物与以自身为目的的艺术。\n原文：The distinction here lies between things that are instrumental and things that are ends in themselves",
+      "q4": "EVO 补充解析 · D段引用沃霍尔的话，说明人可以将自己的创造称为艺术。\n原文：anyone can get away with in calling their creation a contribution",
+      "q5": "EVO 补充解析 · E段以发笑为例：即使不为达到目标而笑，也可能使人感觉更好。\n原文：laughing is, in fact, good for something nevertheless",
+      "q6": "EVO 补充解析 · 音乐可以为伴舞而创作，填 dancing。\n原文：music can be written chiefly to accompany dancing",
+      "q7": "EVO 补充解析 · 图片可用于广告说服消费者，填 advertising。\n原文：pictures are used as instruments in advertising",
+      "q8": "EVO 补充解析 · 戏剧可向观众指出社会不公，填 play。\n原文：A play can be written to point out to the theatre audience a social injustice",
+      "q9": "EVO 补充解析 · 艺术本身可创造美，填 beauty。\n原文：such as, for instance, the creation of beauty",
+      "q10": "EVO 补充解析 · D段说艺术可让人从新角度看待事物，对应B。\n原文：to present a surprising or fresh angle on it",
+      "q11": "EVO 补充解析 · D段指出艺术能让人关注事物引起的兴趣或厌恶，对应D。\n原文：the interest or perhaps disgust it provokes in them",
+      "q12": "EVO 补充解析 · F段指出艺术也回应艺术家对世界的个人体验，对应A。\n原文：a response not only to things in the world but also to experience of the world",
+      "q13": "EVO 补充解析 · 交响曲可以是抽象表达，并非必须描绘自然，对应C。\n原文：A symphony, unless it is devised to represent bird song, rain, the sea and the like, is an abstract expression"
+    }
+  },
+  "p2-low-222": {
+    "sourceHash": "4ae4df43dcf70452ec093b7a06414ee683019deb470f2684373c1a42f0dc4633",
+    "items": {
+      "q1": "EVO 补充解析 · G段说明黏土成本较低、能创造就业且隔热可回收。\n原文：Clay blocks cost only half as much as ordinary bricks",
+      "q2": "EVO 补充解析 · E段说庭院设计促进家人共同活动。\n原文：focusing attention on the courtyard, where family members spend time together",
+      "q3": "EVO 补充解析 · A段的高脚屋让凉风从地板下进入。\n原文：a cooling breeze comes up through the floorboards",
+      "q4": "EVO 补充解析 · J段举例说明家庭可用太阳能板和蓄电池自行供电。\n原文：Every home can do its own thing with the help of a solar panel and a storage battery",
+      "q5": "EVO 补充解析 · C段建议屋顶涂白、植树并采用浅色路面降低城市温度。\n原文：painted its roofs white, planted trees to shade buildings",
+      "q6": "EVO 补充解析 · Davis称赞传统住宅设计，说明传统知识有时优于现代做法。\n原文：had no knowledge of modern science or engineering but they came up with the perfect design",
+      "q7": "EVO 补充解析 · Rosenfeld提出屋顶涂白等简单措施以降低空调费用。\n原文：what California needs is white paint",
+      "q8": "EVO 补充解析 · van der Ley指出黏土建材可以创造工作，具有社会经济影响。\n原文：Clay also generates work because people can find it, mould it, bake it and work it themselves",
+      "q9": "EVO 补充解析 · Lovins介绍可调节热辐射的超级窗，目的是帮助建筑达到适宜温度并节能。\n原文：which let in invisible light but can be",
+      "q10": "EVO 补充解析 · 现代马来西亚住宅比室外高5°C，与题干所说更低相反。\n原文：typical modern Malaysian houses are 5°C hotter than the air outside",
+      "q11": "EVO 补充解析 · 文中同时称建筑业占31%，高于交通运输的22%。\n原文：transportation is responsible for just 22 per cent of carbon dioxide emissions",
+      "q12": "EVO 补充解析 · 文中说如今风塔多成博物馆展品，与仍广泛使用相反。\n原文：wind towers are often little more than museum pieces",
+      "q13": "EVO 补充解析 · 文章介绍超级窗调节温度，但没有说明安装成本，因此无法判断是否低廉。\n原文：Buildings with large expanses of window (and big energy bills)"
+    }
+  },
+  "p2-low-51": {
+    "sourceHash": "301414a60ec6c64b6e2429248696d9f33a7c8fc90ce43f8880fda4edc81db745",
+    "items": {
+      "q1": "EVO 补充解析 · 文中比较男女考试通过率，填 pass rates。\n原文：the difference in pass rates between the sexes",
+      "q2": "EVO 补充解析 · 女孩成绩领先已超过十年，填 decade。\n原文：high school girls have been outperforming boys academically for more than a decade",
+      "q3": "EVO 补充解析 · 澳大利亚也讨论过这一国际现象，填 Australia。\n原文：within Australia was the subject of much debate and controversy",
+      "q4": "EVO 补充解析 · C段指出考试能详细反映学生在各方面的表现。\n原文：it provides a fine-grained picture of pupils",
+      "q5": "EVO 补充解析 · B段介绍教育部门设立咨询小组和委托研究的措施。\n原文：It is working with a reference group on boys' education",
+      "q6": "EVO 补充解析 · D段指出读写能力差异最早在学龄前显现。\n原文：shows up as early as preschool",
+      "q7": "EVO 补充解析 · E段对比欧洲裔女孩与太平洋岛裔男孩的成绩分布。\n原文：New Zealand European girls most represented at the top",
+      "q8": "EVO 补充解析 · Lashlie认为教育部门仍不愿采取行动，对应H。\n原文：there is still resistance within the Education Ministry",
+      "q9": "EVO 补充解析 · Benson认为多数课程差距不明显，但读写能力不同，对应E。\n原文：But literacy is a different matter",
+      "q10": "EVO 补充解析 · Moses指出新考试的书面要求高于旧制度，对应G。\n原文：the written content of NCEA papers is more demanding",
+      "q11": "EVO 补充解析 · Burroughs认为表现差异与教学质量有关，对应C。\n原文：the difference was, instead, to do with the quality of instruction",
+      "q12": "EVO 补充解析 · Martin认为男孩在较高年级竞争动机增强，对应F。\n原文：Boys' competitive instinct tends to come out later in their schooling years",
+      "q13": "EVO 补充解析 · Baker认为男校的活动不会被女孩主导，更有助于提高男孩表现，对应B。\n原文：it is easier in a boys' school"
+    }
+  },
+  "p2-low-62": {
+    "sourceHash": "18ba28b127998f27d3cff2be67ab6998554754d2201d1e4f380cf160eaeab84b",
+    "items": {
+      "q1": "EVO 补充解析 · E段承认面部表情并非始终可靠地反映情绪。\n原文：it is not reliable one hundred percent of the time",
+      "q2": "EVO 补充解析 · B段举例说明表情如何促使他人接近或远离。\n原文：a smile may prompt people to approach, a scowl may warn them to stay away",
+      "q3": "EVO 补充解析 · F段提到人们可能因不适或不便而不愿表露情绪。\n原文：it may be uncomfortable or inconvenient for us to let others know our emotions",
+      "q4": "EVO 补充解析 · C段说表情在社交互动的关键时刻尤其频繁。\n原文：expressions occur most often during pivotal points",
+      "q5": "EVO 补充解析 · A段列举情绪出现时心率和血压的变化。\n原文：such as increased or decreased heart rate or heightened blood pressure",
+      "q6": "EVO 补充解析 · Campos将只研究面部比作只研究汽车的一个部件，对应E。\n原文：it's only part of an entire system",
+      "q7": "EVO 补充解析 · Fridlund认为表情进化的作用是引发他人特定行为，对应B。\n原文：Expressions evolved to set off certain behaviors in other people",
+      "q8": "EVO 补充解析 · Campos指出不同研究者在预测他人行为等问题上有重要共识，对应E。\n原文：there is profound agreement that the face, along with the voice",
+      "q9": "EVO 补充解析 · Camras认为情绪与表情有时可以分别出现，对应D。\n原文：there are many situations where emotion is experienced, yet no basic facial expression is displayed",
+      "q10": "EVO 补充解析 · Russell认为支持表情与情绪关联的证据很少，对应C。\n原文：there is very little evidence supporting such a connection",
+      "q11": "EVO 补充解析 · 微笑可能促使他人接近，填 smile。\n原文：a smile may prompt people to approach",
+      "q12": "EVO 补充解析 · 独处时人们仍可能在内心与他人对话，填 dialog。\n原文：they are holding a dialog with another person internally",
+      "q13": "EVO 补充解析 · Fridlund把表情看作影响社交互动的工具，填 tools。\n原文：facial expressions as tools for influencing social interactions"
+    }
+  },
+  "p2-low-65": {
+    "sourceHash": "4e39ad970f45bd93ee9f1ba83c0c9b14ff5ce11b2291d51144986633bab7a215",
+    "items": {
+      "q1": "EVO 补充解析 · F段介绍赫斯特大厦如何使通勤者和员工感到振奋。\n原文：From the outside, the facade jolts city dwellers from their daily commutes",
+      "q2": "EVO 补充解析 · A段讨论建筑环境对人们尤其在工作中的表现的影响。\n原文：people respond to their built surroundings, particularly at work",
+      "q3": "EVO 补充解析 · B段比较单调商店外墙与热闹餐厅街区引起的不同兴奋程度。\n原文：Passing the monolithic Whole Foods Market, people",
+      "q4": "EVO 补充解析 · D段实验显示看到令人敬畏的画面后，参与者感觉时间压力减轻。\n原文：those who said they were awed also felt less pressed for time",
+      "q5": "EVO 补充解析 · C段认为建筑和游乐园中的复杂性都可令人兴奋。\n原文：Complexity is thrilling whether in an amusement park or architecture",
+      "q6": "EVO 补充解析 · Ellard认为城市设计应不断提供新意，对应A。\n原文：the main objective of urban design should be to produce some kind of novelty",
+      "q7": "EVO 补充解析 · Montgomery发现较杂乱、活跃的街区行人更愿意帮助他人，对应D。\n原文：Pedestrians at active sites were nearly five times more likely to offer assistance",
+      "q8": "EVO 补充解析 · Rudd等人的实验发现产生敬畏感的人更倾向体验而非物品，对应C。\n原文：were more likely to choose an experience over a possession",
+      "q9": "EVO 补充解析 · Montgomery认为令人愉悦的地方不一定外观整洁漂亮，对应D。\n原文：People often confuse successful architecture with whether an area looks pleasant",
+      "q10": "EVO 补充解析 · Ellard研究的超市外墙单调，不能提供足够视觉刺激，对应A。\n原文：the long, blank facade of the Whole Foods Market building",
+      "q11": "EVO 补充解析 · 外立面给通勤者带来强烈感受，填 facade。\n原文：the facade jolts city dwellers from their daily commutes",
+      "q12": "EVO 补充解析 · 员工乘坐斜向自动扶梯上楼，填 escalators。\n原文：workers travel upon diagonal escalators",
+      "q13": "EVO 补充解析 · 自动扶梯经过采光充足的历史中庭，填 atrium。\n原文：through the tower's historic atrium, flooded with light"
+    }
+  },
+  "p2-low-75": {
+    "sourceHash": "ee9935da190347a913e714a66e9d9e27c320a092ed7ed0496a07314832705851",
+    "items": {
+      "q1": "EVO 补充解析 · A段回顾手工生产、批量生产和精益生产的发展背景。\n原文：moved world manufacturing from centuries of craft production into the age of mass production",
+      "q2": "EVO 补充解析 · B段比较手工、批量及精益生产的优缺点。\n原文：compare it with the two other major manufacturing systems",
+      "q3": "EVO 补充解析 · C段说明精益生产名称源于它消耗更少资源。\n原文：Lean production is so called because, compared with mass production",
+      "q4": "EVO 补充解析 · D段对比两种制度对质量标准的要求。\n原文：the most striking contrast between mass and lean production systems lies in their production standards",
+      "q5": "EVO 补充解析 · E段指出降低成本所需的三个目标相互依存。\n原文：none of these three objectives can be achieved separately",
+      "q6": "EVO 补充解析 · F段解释准时制如何按需要控制零件供应。\n原文：employees go to the preceding process to withdraw the necessary quantity of units",
+      "q7": "EVO 补充解析 · G段说明自动化检测异常与防止缺陷的质量控制。\n原文：Autonomation is the automatic checking for abnormalities in the production process",
+      "q8": "EVO 补充解析 · 文中以少量特殊跑车为仍使用手工生产的例子。\n原文：a few exotic sports cars",
+      "q9": "EVO 补充解析 · 精益生产使用多技能工人团队，填 multi-skilled。\n原文：companies appoint teams of multi-skilled workers",
+      "q10": "EVO 补充解析 · 精益生产使用较少制造空间，填 manufacturing space。\n原文：half the manufacturing space",
+      "q11": "EVO 补充解析 · 准时制充分实施可消除多余库存，不再需要仓储设施。\n原文：superfluous inventories are completely eliminated from the factory",
+      "q12": "EVO 补充解析 · 自动化检查生产过程中的异常，对应 abnormalities。\n原文：automatic checking for abnormalities in the production process",
+      "q13": "EVO 补充解析 · 高悬灯光用于标示生产线问题位置，填 lights。\n原文：lights, which are hung so high in the factory that they are visible to everyone"
+    }
+  },
+  "p3-low-078": {
+    "sourceHash": "5d3430584890842b62c94b38d206c242be30cb61974ce446fa61b03725b1fee3",
+    "items": {
+      "q1": "EVO 补充解析 · Pinker将音乐形容为进化中非必要的“听觉奶酪蛋糕”，对应A。\n原文：music is generally treated as an evolutionary frippery",
+      "q2": "EVO 补充解析 · Schwartz认为音乐偏好根植于生物学与真实生活中的声音，尤其是语言，对应B。\n原文：Human musical preferences are fundamentally shaped",
+      "q3": "EVO 补充解析 · Schwartz、Howe与Purves认为音乐与语言声音紧密相关，对应C。\n原文：the sounds of music and the sounds of language are intricately connected",
+      "q4": "EVO 补充解析 · Rosen讨论音乐脱离现实世界的传统观念，对应D。\n原文：music is entirely abstracted from the world in which we live",
+      "q5": "EVO 补充解析 · 毕达哥拉斯发现音程和谐程度与发声物体尺寸有关，对应E。\n原文：a direct relationship between the harmoniousness of a tone combination",
+      "q6": "EVO 补充解析 · Hauser和McDermott认为动物创造与感知音乐的方式不同于人类，对应F。\n原文：animals don't create or perceive music the way we do",
+      "q7": "EVO 补充解析 · Trehub认为婴儿的音乐与语言处于连续体上，母亲用音乐化语言调节情绪，对应G。\n原文：For babies, music and speech are on a continuum",
+      "q8": "EVO 补充解析 · 文章对比音乐并非日常必需与语言在实际活动中的广泛用途。\n原文：music isn't necessary for getting through the day",
+      "q9": "EVO 复核提示 · virtually all 表示几乎全部，题干用 all 扩大了范围。Atlas 判 TRUE，复习时注意这个限定词。\n原文：in virtually all cultures, sound is divided",
+      "q10": "EVO 补充解析 · 团队分析超过十万段语言声音，其频率分布与半音音阶相近。\n原文：Using a database of over 100,000 brief segments of speech",
+      "q11": "EVO 补充解析 · 文章说鸟类不像人类那样创造新旋律，与题干相反。\n原文：don't generate novel melodies like we do",
+      "q12": "EVO 补充解析 · Trehub称无论说何种语言，母亲对婴儿使用的语调都相似。\n原文：Regardless of what language they speak",
+      "q13": "EVO 补充解析 · Schwartz及同事质疑音乐主要由数学关系决定的观念，与从未受挑战相反。\n原文：Neither idea is right, according to David Schwartz and his colleagues",
+      "q14": "EVO 复核提示 · 原文提出验证动物音乐反应所需的证据，尚未给出实验证明。Atlas 判 FALSE，但该句本身不构成直接反证。\n原文：we'd need evidence that they don't respond",
+      "q15": "EVO 补充解析 · 新的神经科学研究改变了将音乐视为次要的传统看法，对应B。\n原文：thanks to a decade-long wave of neuroscience research",
+      "q16": "EVO 补充解析 · Schwartz认为人们偏好熟悉的、类似自身声音的音乐，对应C。\n原文：we like the sounds that are familiar to us",
+      "q17": "EVO 补充解析 · Trehub认为母亲使用音乐化语言调节婴儿情绪，对应B。\n原文：Mothers use musical speech to",
+      "q18": "EVO 补充解析 · Schwartz认为应测试动物对源自自身声音环境的音乐的反应，对应B。\n原文：constructed from their own sound environment",
+      "q19": "EVO 补充解析 · 音乐过去被视为进化中的无足轻重之物，填 evolutionary frippery。\n原文：music is generally treated as an evolutionary frippery",
+      "q20": "EVO 补充解析 · 研究认为音乐与语言声音紧密相关，填 are intricately connected。\n原文：the sounds of music and the sounds of language are intricately connected",
+      "q21": "EVO 补充解析 · 传统观点把和谐归因于声音的数学性质；mathematical ratios概括其比例关系。\n原文：the mathematical properties of sound itself",
+      "q22": "EVO 补充解析 · 传统观点认为音乐脱离现实世界，填 abstracted。\n原文：music is entirely abstracted from the world in which we live",
+      "q23": "EVO 补充解析 · 研究认为音乐的基本元素存在于语言中，填 speech。\n原文：the building blocks of music are to be found in speech",
+      "q24": "EVO 补充解析 · 语言声音频率与半音音阶相近，填 chromatic scale。\n原文：corresponded closely to the chromatic scale",
+      "q25": "EVO 补充解析 · 婴儿的音乐与语言处于连续体上，填 continuum。\n原文：For babies, music and speech are on a continuum",
+      "q26": "EVO 补充解析 · 母亲用音乐化语言调节婴儿的情绪状态，填 emotional states。\n原文：regulate infants' emotional states"
+    }
+  },
+  "p3-low-100": {
+    "sourceHash": "bbf068a2a17b571eea187c717f4e8f0298ebeb54c26f7589d55078260ee47655",
+    "items": {
+      "q1": "EVO 补充解析 · 文章称镜子适合研究感知和认知，与题干说不适合相反。\n原文：make them effective and accessible tools for exploring questions about perception and cognition",
+      "q2": "EVO 补充解析 · 文章讨论大脑重建三维世界，但未说明人是否难以区分两种物体的镜像。\n原文：how it reconstructs the richly three-dimensional quality of the outside world",
+      "q3": "EVO 补充解析 · 镜像疗法已用于治疗慢性疼痛和瘫痪，支持题干。\n原文：Mirror therapy has been successful in treating chronic pain and paralysis",
+      "q4": "EVO 补充解析 · 文章说镜子是易用的研究工具，但未给出实验镜子的精确制造规格。\n原文：mirrors make them effective and accessible tools",
+      "q5": "EVO 补充解析 · 镜子在场时受试者更努力且较少作弊，对应B。\n原文：work harder and to be less inclined to cheat",
+      "q6": "EVO 补充解析 · 镜中自我观察与较少依据负面刻板印象判断他人有关，对应A。\n原文：less likely to make judgements about others based on negative social stereotypes",
+      "q7": "EVO 补充解析 · 动物借镜子检查自己身上的标记，说明它们认识到标记在自身，对应C。\n原文：scrutinize marks that have been applied to their faces or bodies",
+      "q8": "EVO 补充解析 · 全文主要讨论镜像对认知、自我认识和行为的影响，对应B。\n原文：mirrors can subtly affect human behaviour",
+      "q9": "EVO 补充解析 · 美化后的自拍照被更快认出，对应H。\n原文：identified their personal photographs significantly quicker when their faces had been computer-enhanced",
+      "q10": "EVO 补充解析 · 识别陌生人时，参与者更擅长认出未美化的照片，对应F。\n原文：best at spotting unenhanced faces",
+      "q11": "EVO 补充解析 · 人们在每天不同情境下看见不同样貌，因此没有单一不变的镜像，对应B。\n原文：we don't look exactly the same every time",
+      "q12": "EVO 补充解析 · 人们用自己最好看的不同侧面拼成积极的自我形象，对应I。\n原文：a mental representation formed from different aspects of themselves when they are looking their best",
+      "q13": "EVO 补充解析 · 人们以为镜中脸部轮廓与真实脸一样大，实际只有一半，对应E。\n原文：exactly half the size of your real face",
+      "q14": "EVO 补充解析 · 受访者以为后退会使镜像逐渐缩小，对应C。\n原文：the size of my image will shrink with each step"
+    }
+  },
+  "p3-low-240": {
+    "sourceHash": "1f300fd50fbb5671c390e704d5ecd8e7e3f630025ccdf1b347f81fe4522fdaa8",
+    "items": {
+      "q1": "EVO 补充解析 · 翼龙被描述为曾在天空生活的已灭绝爬行动物，对应D。\n原文：extinct reptiles that once spent their lives in the skies",
+      "q2": "EVO 补充解析 · 部分身体覆盖毛发，填 hair，对应L。\n原文：at least part of their bodies was covered in hair",
+      "q3": "EVO 补充解析 · 陆地行动的一种理论是只用后肢行走，对应F。\n原文：walking on their hind legs, like birds",
+      "q4": "EVO 补充解析 · 研究者疑惑如此沉重的动物如何起飞，填 weight，对应J。\n原文：such a heavy creature ever manage to take off",
+      "q5": "EVO 补充解析 · 翅膀由纤细中空骨骼支撑，题干概括为力量有限，对应I。\n原文：supported by fine, hollow bones",
+      "q6": "EVO 补充解析 · 食鱼的翼龙亚种主要以鱼为食，对应B。\n原文：a fish-eating subspecies of pterosaur",
+      "q7": "EVO 补充解析 · 找到立体保存的翼龙化石概率很低，支持题干。\n原文：The probability of finding three-dimensional pterosaur fossils anywhere is slim",
+      "q8": "EVO 复核提示 · 模型的明确用途是研究翼龙如何起飞。题干把研究目的改成证明长距离飞行，Atlas 据此判 NO。原文没有直接讨论模型是否还用于研究航程。\n原文：to find out how this prehistoric predator ever got off the ground",
+      "q9": "EVO 复核提示 · 翼骨带来的升力可能有助于翼龙演化出更大的体型。Atlas 将这一推测延伸到翼展，但原文只明确提到体型。\n原文：may have been instrumental in the evolution of large size by the pterosaurs",
+      "q10": "EVO 补充解析 · 文中提到头部造成稳定性问题，但未说制作过多个失败的头部复制品。\n原文：the model is stabilised by its head",
+      "q11": "EVO 补充解析 · Wilkinson要解决大型翼龙如何起飞的问题，对应D。\n原文：how did such heavy animals manage to launch themselves into the sky",
+      "q12": "EVO 补充解析 · 化石显示翼骨可能朝向与原先预期相反，对应A。\n原文：the pteroid possibly faced the opposite way",
+      "q13": "EVO 补充解析 · 模型带头部时可能旋转，因此目前只能卸下头部试飞，对应B。\n原文：We've had to take it flying without the head so far",
+      "q14": "EVO 补充解析 · 作者希望Wilkinson停留在较小模型的计划，不再建更大的翼龙模型，对应C。\n原文：it's more likely we'll start off with one of the smaller, flapping pterosaurs"
+    }
+  },
+  "p3-low-54": {
+    "sourceHash": "496ee8eac531e3747ec8b4b66a092edaa96474a2da82bd5abca6b5904fc93419",
+    "items": {
+      "q1": "EVO 补充解析 · D段浮游生物黎明下沉以躲避捕食者。\n原文：At dawn, they sink back down in an effort to escape predators",
+      "q2": "EVO 补充解析 · C段说明鱼鳔帮助鱼维持中性浮力。\n原文：Most fishes have swim bladders to help them offset the density of their bodies",
+      "q3": "EVO 补充解析 · G段说明肌肉依次收缩形成波动，推动身体前进。\n原文：creating a traveling horizontal wave",
+      "q4": "EVO 补充解析 · A段列出觅食、避敌、繁殖和迁徙等移动原因。\n原文：finding food, avoiding predation, seeking a mate",
+      "q5": "EVO 补充解析 · B段指出水增加阻力，但其浮力也帮助生物保持漂浮。\n原文：there is much more resistance to movement than on land",
+      "q6": "EVO 补充解析 · 剑鱼擅长快速稳定巡游，表格填 speed。\n原文：Tuna, swordfish, and mackerel all specialize in fast, steady cruising",
+      "q7": "EVO 补充解析 · 梭鱼擅长迅速加速，填 acceleration。\n原文：This formidable predator specializes in swift acceleration",
+      "q8": "EVO 补充解析 · 淡水狗鱼潜伏后迅速攻击，填 freshwater pike。\n原文：The freshwater pike, which lurks in the shadows",
+      "q9": "EVO 补充解析 · 蝴蝶鱼擅长灵活改变方向，填 butterfly fishes。\n原文：The third specialization is maneuverability, best demonstrated by the butterfly fishes",
+      "q10": "EVO 补充解析 · 文中将水流绕过运动物体造成的阻力称为 turbulent drag。\n原文：To reduce the turbulent drag created as water flows around the moving shape",
+      "q11": "EVO 补充解析 · 胸鳍和腹鳍控制上下运动，填 up-and-down。\n原文：up-and-down motion is controlled by the pectoral and pelvic fins",
+      "q12": "EVO 补充解析 · 背部和腹部鳍控制侧向运动，填 sideways。\n原文：dorsal and ventral fins on the back and belly control sideways motion",
+      "q13": "EVO 补充解析 · 其他鳍的形态和排列影响机动性，填 maneuverability。\n原文：the style and arrangement of the other fins are crucial for maneuverability",
+      "q14": "EVO 补充解析 · 缩小身体横截面积可减少形状阻力，填 form。\n原文：To reduce form drag, the cross-sectional area of the body should be minimal"
+    }
+  },
+  "p3-low-56": {
+    "sourceHash": "d32f4c4700df0ff1cf2f00a39b27067ece4946c664878cde061981e87afd228e",
+    "items": {
+      "q1": "EVO 补充解析 · 家长认识到家庭环境对儿童学习两种语言的重要性，对应B。\n原文：They understand that the family setting they create is central to this",
+      "q2": "EVO 补充解析 · 作者认为应始终避免混合语言这一普遍观念是误区，对应C。\n原文：this received wisdom is just that: a myth",
+      "q3": "EVO 补充解析 · 母亲增加日语交流时间，以弥补英语环境更强的情况，对应A。\n原文：the mothers were careful to carve out additional space for more sustained Japanese language learning",
+      "q4": "EVO 补充解析 · 孩子运用语言的方式超出通常与语言相关的行为范围，对应D。\n原文：they adopted a broader behavioural repertoire than that which is usually associated with a language",
+      "q5": "EVO 补充解析 · 孩子对纠正感到恼怒时，父母更重视维持有意义的交流，对应A。\n原文：children show annoyance at being corrected",
+      "q6": "EVO 补充解析 · 孩子结合日语发音和英语复数形式创造新词，对应C。\n原文：The child had created something in between",
+      "q7": "EVO 补充解析 · 弟弟拒绝让姐姐玩玩具，对应H。\n原文：Following firm rejections by her brother",
+      "q8": "EVO 补充解析 · 女孩运用沟通策略来说服弟弟，对应C。\n原文：the girl drew on her communicative repertoire to convince him",
+      "q9": "EVO 补充解析 · 她将要求改成更温和礼貌的请求，对应A。\n原文：shifted from an authoritative demand to a softer and humbler appeal",
+      "q10": "EVO 补充解析 · 她利用弟弟应当照顾姐姐的责任感，对应E。\n原文：an assumed obligation to care on the part of the brother",
+      "q11": "EVO 补充解析 · 作者认为无论是否双语，人都会按沟通目的选择表达方式。\n原文：Whether bilingual or not, we all constantly select from our repertoire",
+      "q12": "EVO 补充解析 · 文章讨论OPOL对家庭语言的影响，但没有说这些孩子将来也会采用它。\n原文：The use of OPOL in the family brings specific meaning to language used at home",
+      "q13": "EVO 补充解析 · 作者说OPOL受欢迎是因为坚持一致的简明主张，与鼓励按需切换相反。\n原文：The popularity of OPOL amongst parents rests on the simplicity of its message",
+      "q14": "EVO 补充解析 · 作者认为混合语言可能展示灵活性，但未说孩子最终会偏爱某一种语言。\n原文：it casts doubt on the belief that it's bad for children to mix languages"
+    }
+  },
+  "p3-low-74": {
+    "sourceHash": "ba0f95887aeaea108545eb57c0c5166ff6ed917e46b7e3149a4d7da0d0892fb5",
+    "items": {
+      "q1": "EVO 补充解析 · 作者设想的替代疗法要求每次治疗至少半小时，对应D。\n原文：each session with your patients should take at least half an hour",
+      "q2": "EVO 补充解析 · 治疗说明应使用熟悉易懂的词语，对应A。\n原文：Describe your treatment in familiar words",
+      "q3": "EVO 补充解析 · 作者称充分令人信服或相信疗法的治疗者可能获得高收入，对应H。\n原文：a very good living if you are sufficiently convincing",
+      "q4": "EVO 补充解析 · 许多疾病会自行好转，对应B。\n原文：Many illnesses get better on their own",
+      "q5": "EVO 补充解析 · 作者认为安慰剂作用常被忽视和误解，应得到更多重视，对应G。\n原文：its role is often neglected and misunderstood",
+      "q6": "EVO 补充解析 · 安慰剂作用存在于传统及替代医疗中，对应D。\n原文：the placebo is a powerful part of all medical care, orthodox or otherwise",
+      "q7": "EVO 补充解析 · 愤怒和悲伤的例子说明心理状态能影响身体，对应A。\n原文：our state of mind can influence our physiology",
+      "q8": "EVO 复核提示 · complaints 在医疗语境中指病症或主诉。疼痛常见又便于实验，选项 D 的前半句与此相符，后半句“喜欢抱怨”缺少依据。\n原文：one of the commonest complaints and lends itself to experimental study",
+      "q9": "EVO 补充解析 · 文章说安慰剂如何发挥作用仍很大程度未知，与题干相反。\n原文：exactly how placebos work their medical magic is still largely unknown",
+      "q10": "EVO 补充解析 · 文章介绍止痛研究，但未说有止痛药因此被撤市。\n原文：Most of the scant research to date has focused on the control of pain",
+      "q11": "EVO 补充解析 · 偏好的品牌可能比化学成分相同的仿制药更有效，支持题干。\n原文：their chemically identical generic equivalents may be less effective",
+      "q12": "EVO 补充解析 · 医生在新药引入时有热衷、怀疑和观望等不同态度。\n原文：whether they were keen on it, openly sceptical of its benefits",
+      "q13": "EVO 补充解析 · 文章报告Ernst调查的发现，但未说明调查改变了医生行为。\n原文：A recent survey by Ernst on doctors' bedside manners",
+      "q14": "EVO 补充解析 · 作者认为替代疗法常采用有助触发安慰剂作用的方式。\n原文：complementary practitioners are generally best at mobilising the placebo effect"
+    }
+  },
+  "p3-low-83": {
+    "sourceHash": "88b4691d07f7f0888fad77239b8039f9f494af3b78e204ccb411ddeacd1adec3",
+    "items": {
+      "q1": "EVO 补充解析 · Peterson认为有创造力的人更容易接收外界信息，对应D。\n原文：the brains of creative people are more open to incoming stimuli",
+      "q2": "EVO 补充解析 · Claxton认为创造性综合需要多个脑区同时活跃，对应F。\n原文：many areas are simultaneously active",
+      "q3": "EVO 补充解析 · Runco认为创造性人格兴趣广泛，拥有多样知识资源，对应B。\n原文：have broad interests, providing lots of resources to draw on",
+      "q4": "EVO 补充解析 · Jamison发现知名艺术家更可能有情绪障碍，对应C。\n原文：established artists are significantly more likely to have mood disorders",
+      "q5": "EVO 补充解析 · Runco指出有创造力的人会强烈自我激励以实现目标，对应B。\n原文：They are also highly self-motivated",
+      "q6": "EVO 补充解析 · John-Steiner强调创造力需要社会支持和信任关系，对应G。\n原文：you need strong social networks and trusting relationships",
+      "q7": "EVO 补充解析 · Martindale用头皮电极记录脑电波，填 scalp electrodes。\n原文：he used a network of scalp electrodes to record the pattern of brain waves",
+      "q8": "EVO 补充解析 · 他把创造过程分为灵感和精加工两个阶段。\n原文：Creativity, he showed, has two stages: inspiration and elaboration",
+      "q9": "EVO 补充解析 · 灵感阶段占主导的脑活动是阿尔法波，填 alpha waves。\n原文：The dominant activity was alpha waves",
+      "q10": "EVO 补充解析 · 两阶段脑活动差异最大的人写出最有创意的故事，填 difference。\n原文：the biggest difference in brain activity between the two stages",
+      "q11": "EVO 补充解析 · 智商超过一定水平后不会进一步提升创造力，与题干相反。\n原文：having beyond a certain level IQ does not help boost creativity",
+      "q12": "EVO 补充解析 · 文章说有创造力的人重视审美，未说整个社会都高度重视审美技能。\n原文：the creative personality tends to place a high value on aesthetic qualities",
+      "q13": "EVO 补充解析 · 文章指出创造性人格可能有代价，支持题干。\n原文：there may be a price to pay for having a creative personality",
+      "q14": "EVO 补充解析 · 文章列举语言与空间意识等技能，但未比较哪一种在所有创造活动中更重要。\n原文：whatever the skill, it is localised to some extent"
+    }
+  },
+  "p3-low-85": {
+    "sourceHash": "f00ff75113b10adc50a402a36510f9a982a900e6a8c242ddebe00198291befa6",
+    "items": {
+      "q1": "EVO 补充解析 · Ellsey三十三岁，文章说他最近几年才发现通过音乐表达自己的方式，与自幼如此相反。\n原文：In the last few years, Ellsey, who was born with cerebral palsy, has discovered",
+      "q2": "EVO 补充解析 · 文章说音乐能鼓舞军队，却未说明音乐必须响亮且有节奏。\n原文：It can rouse armies to battle",
+      "q3": "EVO 补充解析 · 文章说人类为何对音乐如此敏感仍不清楚，与研究者已确定原因相反。\n原文：It's unclear why humans are so uniquely sensitive to music",
+      "q4": "EVO 补充解析 · 音乐和语言都包含快速的音调及声音片段，支持题干。\n原文：the rapid tones and segments of sound that are common to both",
+      "q5": "EVO 复核提示 · 原文讨论语言与歌唱出现的先后，并未比较发展速度。Atlas 判 NO，但原文没有明确反驳题干所说的速度差异。\n原文：Other researchers debate which came first in evolution, speech or song",
+      "q6": "EVO 补充解析 · 脑部扫描为听音乐产生的强烈情绪反应提供证据。\n原文：dramatic evidence on brain scans that the chills",
+      "q7": "EVO 补充解析 · 喜欢的音乐会激活大脑高级思维中心，对应D。\n原文：Music that a person likes, but not music that is disliked, activates the higher thinking centers",
+      "q8": "EVO 补充解析 · 音乐治疗通过唱两个音高相近的音，有些病人随后能恢复语言，对应A。\n原文：singing using two tones relatively close in pitch",
+      "q9": "EVO 补充解析 · 综述认为音乐止痛的总体效果较小，对应B。\n原文：the benefit, overall, was small",
+      "q10": "EVO 补充解析 · 烧伤患者音乐治疗研究显示疼痛可减轻，对应F。\n原文：music therapy can reduce pain, such as a 2001 study on burn patients",
+      "q11": "EVO 补充解析 · 音乐治疗可能改善精神分裂症患者的精神状态，对应D。\n原文：Music therapy may improve mental state and functioning in people with schizophrenia",
+      "q12": "EVO 补充解析 · 音乐治疗可能改善自闭症谱系儿童的沟通，对应C。\n原文：communication in children with autistic spectrum disorders",
+      "q13": "EVO 补充解析 · 听摇篮曲的早产儿体重增加更多，对应B。\n原文：Premature infants who listen to lullabies learn to suck better and gain more weight",
+      "q14": "EVO 补充解析 · 参与音乐活动的住院儿童免疫反应改善，对应H。\n原文：an improvement in immune response among hospitalized children"
+    }
+  },
+  "p3-low-88": {
+    "sourceHash": "30211ebb38c08fc271397906f1e2f2da34f2cf9ec0889e078fe4ded9373a1f9f",
+    "items": {
+      "q1": "EVO 补充解析 · E段说明翻译目的和接收者需求决定译文的要求。\n原文：The success of translation depends on the purpose for which it was made",
+      "q2": "EVO 补充解析 · H段对比不同国家对译者工作的不同评价。\n原文：Some countries view translation as a menial, clerical task",
+      "q3": "EVO 补充解析 · B段列出译者需要掌握的领域知识及文化背景。\n原文：have a thorough understanding of the field of knowledge covered by the source text",
+      "q4": "EVO 补充解析 · 翻译旨在实现源语言与目标语言的语义等值，填 semantic equivalence。\n原文：provide semantic equivalence between source and target languages",
+      "q5": "EVO 补充解析 · 译文成效取决于用途，填 purpose。\n原文：The success of translation depends on the purpose",
+      "q6": "EVO 补充解析 · 科学文章翻译较少关注文体特征，填 stylistic。\n原文：little attention to stylistic features",
+      "q7": "EVO 补充解析 · 电影配音可能为了口型同步而牺牲内容，填 content。\n原文：often at the expense of content",
+      "q8": "EVO 补充解析 · 实用翻译强调准确性和专业知识，对应E。\n原文：A pragmatic translation emphasises accuracy and knowledge of the subject",
+      "q9": "EVO 补充解析 · 民族志翻译关注语言和生活方式的文化差异，对应B。\n原文：take into account differences between source and target languages, and the ways of life",
+      "q10": "EVO 补充解析 · 直译遵循源文结构，同时按目标语言规则调整，对应D。\n原文：the linguistic structure of the source text is followed",
+      "q11": "EVO 补充解析 · 意译不必沿用源语言结构，而是传达其意义，对应C。\n原文：the linguistic structure of the source language is ignored",
+      "q12": "EVO 补充解析 · 译者需要考虑文化内涵及目标语言读者，对应B。\n原文：any social, cultural, or emotional connotations",
+      "q13": "EVO 补充解析 · 不同目的需要不同译文，难以确定唯一最佳译文，对应D。\n原文：there is no such thing as a 'best' translation",
+      "q14": "EVO 补充解析 · 译文应读起来像用目标语言写成的原作，对应F。\n原文：reads as if it were written originally in the target language"
+    }
+  },
+  "p3-low-97": {
+    "sourceHash": "5b46fa3d9ceec480a940a201e272054ac826dbd23c0c6083b0efb6931d681a7e",
+    "items": {
+      "q1": "EVO 补充解析 · A段介绍少数语言当前面临的消失风险。\n原文：half the 6,000 or so languages spoken in the world would disappear within a century",
+      "q2": "EVO 补充解析 · B段说明少数社群改用多数语言可能带来社会或经济收益。\n原文：they believe it will boost their social or economic status",
+      "q3": "EVO 补充解析 · C段解释保留多种语言对语言研究的价值。\n原文：the wider the range of languages you study, the more likely you are to get the right answers",
+      "q4": "EVO 补充解析 · E段说明保存项目能延长语言寿命，为记录争取时间。\n原文：we prolong the survival of the language",
+      "q5": "EVO 补充解析 · F段介绍统一研究数据格式和名称的努力。\n原文：the projects use non-standardised data formats, terminology and even names of languages",
+      "q6": "EVO 补充解析 · G段指出保护策略并不总能成功，语言仍可能消失。\n原文：Almost every strategy to keep people speaking a language has succeeded in some places but failed in others",
+      "q7": "EVO 补充解析 · H段强调多数语言使用者应包容少数语言。\n原文：allow the minorities among them to speak with their own voices",
+      "q8": "EVO 补充解析 · Hinton认为年长使用者的流失会超过年轻人的加入，对应E。\n原文：the death rate of elderly speakers will always be greater than the recruitment rate of young speakers",
+      "q9": "EVO 补充解析 · Thomason呼吁确定可挽救和应优先记录的语言，对应D。\n原文：which languages can be saved and which should be documented before they disappear",
+      "q10": "EVO 补充解析 · Krauss预测许多现用语言将在一个世纪内消失，对应A。\n原文：half the 6,000 or so languages spoken in the world would disappear within a century",
+      "q11": "EVO 补充解析 · Matisoff认为多语言使用是应对语言消亡的办法，对应C。\n原文：the answer to the problem of language extinction is multilingualism",
+      "q12": "EVO 补充解析 · Sasse认为语言使用者贬低自己的语言是语言消亡的征兆，对应G。\n原文：speakers start regarding their own language as inferior to the majority language",
+      "q13": "EVO 补充解析 · 中心的目的是尽可能保存阿拉斯加原住民语言，对应C。\n原文：to preserve as much as possible of the 20 tongues",
+      "q14": "EVO 补充解析 · 作者呼吁多数群体容许少数群体使用自己的语言，对应D。\n原文：allow the minorities among them to speak with their own voices"
+    }
+  },
+  "p3-medium-169": {
+    "sourceHash": "134c8bfeee35830fb54ae195f0deebb5075f8025e487bdc06003bd28dcb2abff",
+    "items": {
+      "q1": "EVO 补充解析 · A段对比语言和音乐在人类生活与科学研究中的地位。\n原文：words and melody have acquired a vastly different status",
+      "q2": "EVO 补充解析 · B段回顾毕达哥拉斯及音乐与数学关系的历史理论。\n原文：This link between simple ratios and harmony has influenced music theory ever since",
+      "q3": "EVO 补充解析 · C段介绍研究者分析语言声音并探讨其与音乐关系的近期研究。\n原文：Schwartz, Howe and Purves analysed a vast selection of speech sounds",
+      "q4": "EVO 复核提示 · D 段讨论动物能否理解或欣赏音乐。标题 i 涉及动物与音乐，但“用音乐与动物沟通”的说法超出了这段的直接结论。\n原文：whether animals understand or appreciate music",
+      "q5": "EVO 补充解析 · E段说明音乐与语言对婴儿情绪和交流的作用。\n原文：For babies, music and speech are on a continuum",
+      "q6": "EVO 补充解析 · Pinker所代表的观点将音乐视为次要，和长期受重视的语言形成对比，对应F。\n原文：music is generally treated as an evolutionary frippery",
+      "q7": "EVO 补充解析 · 音乐学家认为音乐受文化影响但仍有共通特征，对应B。\n原文：music itself has some universal qualities",
+      "q8": "EVO 补充解析 · 毕达哥拉斯发现和谐音程与物体尺寸比例有关，对应E。\n原文：a direct relationship between the harmoniousness of a tone combination and the physical dimensions",
+      "q9": "EVO 补充解析 · Schwartz等认为人的音乐偏好受周围声音、尤其语言影响，对应D。\n原文：Human musical preferences are fundamentally shaped",
+      "q10": "EVO 补充解析 · Hauser和McDermott认为人类与猴子共享听觉系统特征，对应G。\n原文：shared general features of the auditory system",
+      "q11": "EVO 补充解析 · Rosen讨论音乐独立于其产生世界的传统观点，对应A。\n原文：music is entirely abstracted from the world in which we live",
+      "q12": "EVO 补充解析 · Trehub认为音乐可能比人们意识到的更不可或缺，对应C。\n原文：music may be even more of a necessity than we realise",
+      "q13": "EVO 补充解析 · 实验主要播放人类音乐，尚需测试动物自身声音环境构成的音乐，对应B。\n原文：what's been played to animals, Schwartz notes, is human music",
+      "q14": "EVO 补充解析 · 文章通过语言、音乐与生物学关系讨论音乐的起源和演化，对应B。\n原文：our sense of music, even our love for it"
+    }
+  },
+  "p3-medium-183": {
+    "sourceHash": "02f601c0ab08f8e17abca710cd4d76e5ea9342b779de11a49e3a207011d2ebe6",
+    "repairRange": {
+      "start": 35,
+      "end": 39
+    },
+    "items": {
+      "q12": "题目 37–38：If any \\___\\___ in the hippocampus are affected, people may have problems with storing \\___\\___（若海马体中的任何_\\___\\__受影响，人们可能在储存_\\___\\__方面有困难）\n答案：cells（细胞）；new memories（新记忆）\n解析：定位 Paragraph 7 中 “this stress can also affect brain cells in another region, the hippocampus, which is important for forming new memories”，“海马体细胞受影响，影响新记忆形成”，因此依次填 “cells”“new memories”。",
+      "q13": "题目 39：as well as learning \\___\\___（以及学习_\\___\\__方面有困难）\n答案：new skills（新技能）\n解析：定位 Paragraph 7 中 “damage in that area also makes it difficult for a person to acquire new skills”，“学习新技能困难”，因此答案为 “new skills”。"
+    }
+  }
+}

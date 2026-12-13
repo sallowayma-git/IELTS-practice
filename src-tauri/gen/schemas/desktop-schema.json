@@ -1875,6 +1875,12 @@
           "markdownDescription": "Enables the soul_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the study_plan_day command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-study-plan-day",
+          "markdownDescription": "Enables the study_plan_day command without any pre-configured scope."
+        },
+        {
           "description": "Enables the study_plan_get_latest command without any pre-configured scope.",
           "type": "string",
           "const": "allow-study-plan-get-latest",
@@ -3619,6 +3625,12 @@
           "type": "string",
           "const": "deny-soul-update",
           "markdownDescription": "Denies the soul_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the study_plan_day command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-study-plan-day",
+          "markdownDescription": "Denies the study_plan_day command without any pre-configured scope."
         },
         {
           "description": "Denies the study_plan_get_latest command without any pre-configured scope.",

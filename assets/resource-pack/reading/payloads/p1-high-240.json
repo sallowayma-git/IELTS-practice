@@ -9,7 +9,7 @@
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "240. P1 - The Origins of Weather Forecasting 天气预报.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -66,7 +66,19 @@
     "q13": "book"
   },
   "sourceRefs": {
-    "pdf": "ReadingPractice/PDF/240. P1 - The Origins of Weather Forecasting 天气预报.pdf"
+    "pdf": "ReadingPractice/PDF/240. P1 - The Origins of Weather Forecasting 天气预报.pdf",
+    "passageRelease": {
+      "passageId": "passage.b002.p1-026.weather-forecasting",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b002.p1-026.weather-forecasting.v2.wave3b",
+        "contentVersion": "1.0.0-b002.wave3b.t76r1.instructions-20261007-r1.9e91ff53c6d9a481b8e039e3d6c5af36eb025de7fc98aebfff05f0698fd4a095.official-instructions-20261007-r2.86f67c9ace7123b45d3587f749f6154cdc2ee9168d058e801364f36bc859088a.catalog-20261201-r1",
+        "partId": "part.b002.p1-026",
+        "sourcePackageSha256": "e5ef7130b9a629abdb091d3cb032365e9c31e125512b179484003b19c15e5259"
+      },
+      "semanticSha256": "ba975ea38a6056a69d4de38f7f86d497941078c3fbbff6972e7a307befe11c08"
+    }
   },
   "audit": {
     "matchStatus": "manual",
@@ -115,7 +127,40 @@
       "noteType": "详解",
       "matchedTitle": "The Origins of Weather Forecasting 天气预报"
     },
-    "passageNotes": [],
+    "passageNotes": [
+      {
+        "label": "Paragraph 1",
+        "text": "1861年，英国《泰晤士报》刊出了首份面向公众的天气预报，开启了公共预报服务。"
+      },
+      {
+        "label": "Paragraph 2",
+        "text": "首份预报以简短标题发布，却引发关于预报准确性的长期争论：人们更容易记住出错的预报。"
+      },
+      {
+        "label": "Paragraph 3",
+        "text": "气象部门负责人菲茨罗伊提出预报构想；当时天气预测常被视作占卜，尝试者也因失准而遭嘲笑。"
+      },
+      {
+        "label": "Paragraph 4",
+        "text": "菲茨罗伊曾任贝格尔号船长，退役后进入气象部门。该部门原为规划安全航线而设，政府起初不看好公共天气预报。"
+      },
+      {
+        "label": "Paragraph 5",
+        "text": "菲茨罗伊厌倦抄录船舶报告，转而关注风暴造成的海难；皇家特许号沉没后，他指出风暴本可预见。"
+      },
+      {
+        "label": "Paragraph 6",
+        "text": "英国海岸一年有大量船员遇难，菲茨罗伊持续呼吁风暴预警；气象知识、气压计和电报技术为全国预报创造条件。"
+      },
+      {
+        "label": "Paragraph 7",
+        "text": "菲茨罗伊统一船舶观测工具，以电报收集数据、绘制天气图并向港口发旗号预警，之后英国海难死亡人数显著下降。"
+      },
+      {
+        "label": "Paragraph 8",
+        "text": "风暴预警成功后，菲茨罗伊推出公众预报，受到女王和渔民欢迎，却因误报及延误遭批评；他后来获得气象学界认可。"
+      }
+    ],
     "questionExplanations": [
       {
         "sectionTitle": "1. TRUE / FALSE / NOT GIVEN（Questions 1–5）",

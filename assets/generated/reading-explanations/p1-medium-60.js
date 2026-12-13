@@ -47,7 +47,7 @@
       "items": [
         {
           "questionNumber": 1,
-          "text": "题目：Before attending college, Jacob was capable of recognising people he knew well.\n题目翻译：在上大学前，Jacob 能识别他熟悉的人。\n答案：FALSE\n解析：第一段说他“all his life”都存在识人困难，连亲友打招呼都可能认不出，题干与原文相反。", 
+          "text": "题目：Before attending college, Jacob was capable of recognising people he knew well.\n题目翻译：在上大学前，Jacob 能识别他熟悉的人。\n答案：FALSE\n解析：第一段说他“all his life”都存在识人困难，连亲友打招呼都可能认不出，题干与原文相反。",
           "questionId": "q1"
         },
         {

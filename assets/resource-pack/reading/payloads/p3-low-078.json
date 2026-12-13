@@ -4,7 +4,8 @@
   "meta": {
     "title": "P3 (ds做出来的) - Music Language We All Speak 音乐语言",
     "category": "P3",
-    "frequency": "low"
+    "frequency": "medium",
+    "frequencyMonth": "2026-11"
   },
   "passage": {
     "blocks": [
@@ -188,6 +189,143 @@
         "text": "无论语言与音乐之间的联系如何被剖析，显而易见的是，我们对音乐的感觉，甚至我们对音乐的热爱，如同语言一样深深植根于我们的生物学和大脑之中。多伦多大学的Sandra Trehub说，这一点在婴儿身上最为明显。她也在《自然-神经科学》特刊上发表了一篇论文。\n\n对婴儿来说，音乐和语言处在一个连续体上。Trehub说，母亲们使用音乐化的语言来\"调节婴儿的情绪状态\"。无论她们说什么语言，所有母亲对婴儿说话时使用的声音都是一样的：\"介于说话和唱歌之间的东西\"。这种交流方式\"使婴儿进入一种类似恍惚的状态，这种状态可能发展为睡眠或长时间的狂喜\"。因此，如果全世界的婴儿能够理解关于语言和音乐的最新研究，他们可能不会感到太惊讶。Trehub说，结论是，音乐可能比我们意识到的更为必要。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 1,
+            "text": "EVO 补充解析 · Pinker将音乐形容为进化中非必要的“听觉奶酪蛋糕”，对应A。\n原文：music is generally treated as an evolutionary frippery"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 2,
+            "text": "EVO 补充解析 · Schwartz认为音乐偏好根植于生物学与真实生活中的声音，尤其是语言，对应B。\n原文：Human musical preferences are fundamentally shaped"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 3,
+            "text": "EVO 补充解析 · Schwartz、Howe与Purves认为音乐与语言声音紧密相关，对应C。\n原文：the sounds of music and the sounds of language are intricately connected"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 4,
+            "text": "EVO 补充解析 · Rosen讨论音乐脱离现实世界的传统观念，对应D。\n原文：music is entirely abstracted from the world in which we live"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 5,
+            "text": "EVO 补充解析 · 毕达哥拉斯发现音程和谐程度与发声物体尺寸有关，对应E。\n原文：a direct relationship between the harmoniousness of a tone combination"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 6,
+            "text": "EVO 补充解析 · Hauser和McDermott认为动物创造与感知音乐的方式不同于人类，对应F。\n原文：animals don't create or perceive music the way we do"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 7,
+            "text": "EVO 补充解析 · Trehub认为婴儿的音乐与语言处于连续体上，母亲用音乐化语言调节情绪，对应G。\n原文：For babies, music and speech are on a continuum"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 8,
+            "text": "EVO 补充解析 · 文章对比音乐并非日常必需与语言在实际活动中的广泛用途。\n原文：music isn't necessary for getting through the day"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 9,
+            "text": "EVO 复核提示 · virtually all 表示几乎全部，题干用 all 扩大了范围。Atlas 判 TRUE，复习时注意这个限定词。\n原文：in virtually all cultures, sound is divided"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 10,
+            "text": "EVO 补充解析 · 团队分析超过十万段语言声音，其频率分布与半音音阶相近。\n原文：Using a database of over 100,000 brief segments of speech"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 11,
+            "text": "EVO 补充解析 · 文章说鸟类不像人类那样创造新旋律，与题干相反。\n原文：don't generate novel melodies like we do"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 12,
+            "text": "EVO 补充解析 · Trehub称无论说何种语言，母亲对婴儿使用的语调都相似。\n原文：Regardless of what language they speak"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 13,
+            "text": "EVO 补充解析 · Schwartz及同事质疑音乐主要由数学关系决定的观念，与从未受挑战相反。\n原文：Neither idea is right, according to David Schwartz and his colleagues"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 14,
+            "text": "EVO 复核提示 · 原文提出验证动物音乐反应所需的证据，尚未给出实验证明。Atlas 判 FALSE，但该句本身不构成直接反证。\n原文：we'd need evidence that they don't respond"
+          },
+          {
+            "questionId": "q15",
+            "questionNumber": 15,
+            "text": "EVO 补充解析 · 新的神经科学研究改变了将音乐视为次要的传统看法，对应B。\n原文：thanks to a decade-long wave of neuroscience research"
+          },
+          {
+            "questionId": "q16",
+            "questionNumber": 16,
+            "text": "EVO 补充解析 · Schwartz认为人们偏好熟悉的、类似自身声音的音乐，对应C。\n原文：we like the sounds that are familiar to us"
+          },
+          {
+            "questionId": "q17",
+            "questionNumber": 17,
+            "text": "EVO 补充解析 · Trehub认为母亲使用音乐化语言调节婴儿情绪，对应B。\n原文：Mothers use musical speech to"
+          },
+          {
+            "questionId": "q18",
+            "questionNumber": 18,
+            "text": "EVO 补充解析 · Schwartz认为应测试动物对源自自身声音环境的音乐的反应，对应B。\n原文：constructed from their own sound environment"
+          },
+          {
+            "questionId": "q19",
+            "questionNumber": 19,
+            "text": "EVO 补充解析 · 音乐过去被视为进化中的无足轻重之物，填 evolutionary frippery。\n原文：music is generally treated as an evolutionary frippery"
+          },
+          {
+            "questionId": "q20",
+            "questionNumber": 20,
+            "text": "EVO 补充解析 · 研究认为音乐与语言声音紧密相关，填 are intricately connected。\n原文：the sounds of music and the sounds of language are intricately connected"
+          },
+          {
+            "questionId": "q21",
+            "questionNumber": 21,
+            "text": "EVO 补充解析 · 传统观点把和谐归因于声音的数学性质；mathematical ratios概括其比例关系。\n原文：the mathematical properties of sound itself"
+          },
+          {
+            "questionId": "q22",
+            "questionNumber": 22,
+            "text": "EVO 补充解析 · 传统观点认为音乐脱离现实世界，填 abstracted。\n原文：music is entirely abstracted from the world in which we live"
+          },
+          {
+            "questionId": "q23",
+            "questionNumber": 23,
+            "text": "EVO 补充解析 · 研究认为音乐的基本元素存在于语言中，填 speech。\n原文：the building blocks of music are to be found in speech"
+          },
+          {
+            "questionId": "q24",
+            "questionNumber": 24,
+            "text": "EVO 补充解析 · 语言声音频率与半音音阶相近，填 chromatic scale。\n原文：corresponded closely to the chromatic scale"
+          },
+          {
+            "questionId": "q25",
+            "questionNumber": 25,
+            "text": "EVO 补充解析 · 婴儿的音乐与语言处于连续体上，填 continuum。\n原文：For babies, music and speech are on a continuum"
+          },
+          {
+            "questionId": "q26",
+            "questionNumber": 26,
+            "text": "EVO 补充解析 · 母亲用音乐化语言调节婴儿的情绪状态，填 emotional states。\n原文：regulate infants' emotional states"
+          }
+        ]
+      }
+    ]
   }
 }

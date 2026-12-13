@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/101. P3 - Yawning 打呵欠【高】/",
     "legacyFilename": "101. P3 - Yawning 打呵欠【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/101. P3 - Yawning 打呵欠【高】/101. P3 - Yawning 打呵欠【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/101. P3 - Yawning 打呵欠【高】/101. P3 - Yawning 打呵欠【高】.pdf",
-    "ieltsHtml": "IELTS/P3/Yawning.html"
+    "ieltsHtml": "IELTS/P3/Yawning.html",
+    "passageRelease": {
+      "passageId": "passage.b008.p3-068.yawning",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p3-068.yawning.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.instructions-20261007-r1.188f161d6f70ff3fcba78e1a4e5a322603621556b1ea57229fbee0399033e44d.official-instructions-20261007-r2.f2dc35092c6086417cf709552cc2b4d27c788373df258f7ba8e23ea06762f515",
+        "partId": "part.b008.p3-068",
+        "sourcePackageSha256": "cd193f0fe94dd6858b557f8b5f9d48f1dccf30dbc7512a358580ff0c5ecaa547"
+      },
+      "semanticSha256": "9964ebab7d2b12d54c47b1ac52c98f71967ae3f86618b4f49e53dbb02b82d6f5"
+    }
   },
   "audit": {
     "matchStatus": "matched",

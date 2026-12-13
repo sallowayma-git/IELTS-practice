@@ -306,14 +306,14 @@ def compose_manifest(
 
 # ------------------------------------------------------------------ sources
 
-def add_mirror_source(sources_path: Path, template: str, label: str = "国内镜像") -> dict:
-    """Release builds bake an S3/COS/OSS mirror into the bundled source list."""
+def add_mirror_source(sources_path: Path, template: str, label: str = "国内镜像", *, source_id: str = "mirror") -> dict:
+    """Release builds can include multiple independent file mirrors."""
     require_https(template, "mirror template")
     if template.count("{file}") != 1 or "{url}" in template:
         raise ValueError("mirror template must contain exactly one {file}")
     config = json.loads(sources_path.read_text(encoding="utf-8"))
-    sources = [source for source in config["sources"] if source["id"] != "mirror"]
-    sources.insert(1, {"id": "mirror", "label": label, "template": template})
+    sources = [source for source in config["sources"] if source["id"] != source_id]
+    sources.insert(1, {"id": source_id, "label": label, "template": template})
     config["sources"] = sources
     sources_path.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return config

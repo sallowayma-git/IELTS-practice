@@ -132,7 +132,7 @@ if ($LASTEXITCODE -eq 0) { git push --no-follow-tags origin "refs/tags/$tag" }
 | --- | --- | --- |
 | `shipping-gate`、`rust-test` | Windows 静态、原生 WebView、视觉回归、Rust 工作区 | 均通过。失败时先看对应步骤和 `release-gate-evidence` |
 | `release-preflight` | 分支历史、版本一致、已有草稿或冻结状态 | 新版进入构建。恢复冻结发布时构建矩阵可能跳过 |
-| `tauri-release` | Windows x64、macOS arm64、Linux x64 | 三平台分别通过运行时验证、打包和更新签名检查。macOS 还验证 DMG 指引和首次打开脚本 |
+| `tauri-release` | Windows x64、macOS arm64、Linux x64 | 三平台分别通过运行时验证、打包和更新签名检查。macOS 还验证 DMG 内的应用标识、启动助手、安装说明和 Applications 链接 |
 | `publish-release` | 锁内复查、签名清单、附件发布、最后的 **Publish OTA channel** | 两份版本 Release 可下载，固定通道已更新，EVO 正式版成为 Latest |
 
 **客户端验收。** 用保存有示例历史、未完成草稿和设置的旧版测试环境，先做备份。点击 **设置 → 检查更新**，确认新版本号和说明，选择 **下载更新 → 安装并重启**。确认重启后版本为 `0.1.1`、外观已变、题库正确、历史和草稿能打开，重复检查不再提示同版。应用更新会继承通道已有内容条目，不会自动把内置题库另发成独立热更新包。
@@ -211,7 +211,9 @@ if len(results) != len(config["sources"]) or len(set(results)) != 1:
 '@ | python -B -
 ```
 
-全新安装与旧版升级分开记录。Windows x64 检查社区版的未知发布者提示和启动。Apple 芯片 Mac 将应用拖入“应用程序”，运行镜像中的 `2-首次打开.command`，按系统提示确认，推出镜像再打开。Linux x64 检查 AppImage 执行权限和启动，涉及 DEB/RPM 的变更还要验证对应安装路径。每个平台记录实测或未测，CI 通过不能代替实机结果。
+全新安装与旧版升级分开记录。Windows x64 检查社区版的未知发布者提示和启动。Apple 芯片 Mac 使用此前未授权过该版本的测试账户，通过浏览器下载公开 DMG。确认镜像中有 IELTS EVO、Applications、「2-首次打开.command」和「首次打开必读.txt」。按[首次打开指南](../../assets/release/macos/mac-first-launch-guide.txt)分别测试双击助手自动复制、已安装匹配版本、旧版不覆盖、脚本受阻后手动拖入、应用受阻后前往设置确认。启动后推出镜像并从安装位置再打开。记录 macOS 版本、提示原文、是否出现「仍要打开」、确认后是否进入主界面，以及退出后能否再次启动。明确报恶意软件或损坏时停止。CI 挂载镜像并执行校验程序无法覆盖此流程。
+
+Linux x64 检查 AppImage 执行权限和启动，涉及 DEB/RPM 的变更还要验证对应安装路径。每个平台记录实测或未测，CI 通过不能代替实机结果。
 
 ## 失败恢复
 

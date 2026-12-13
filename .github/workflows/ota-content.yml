@@ -126,3 +126,10 @@ jobs:
       - name: Publish to GitHub and mirror
         if: steps.channel.outputs.state == 'new'
         run: ./developer/tests/ci/ota_channel_release.sh publish dist/ota/content-*.tar.gz
+      - name: Sync verified GitHub OTA channel to GitCode
+        if: vars.OTA_GITCODE_REPOSITORY != ''
+        env:
+          OTA_GITCODE_REPOSITORY: ${{ vars.OTA_GITCODE_REPOSITORY }}
+          OTA_GITCODE_TOKEN: ${{ secrets.OTA_GITCODE_TOKEN }}
+        run: |
+          timeout 20m python developer/tests/ci/gitcode_mirror.py sync || echo "::warning::GitCode sync failed. GitHub OTA is published."

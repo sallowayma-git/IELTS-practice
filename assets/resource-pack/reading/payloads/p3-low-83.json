@@ -172,6 +172,83 @@
         "text": "创造力的另一个常被忽视的方面是社会性。新墨西哥大学的Vera John-Steiner说，要真正具有创造力，你需要强大的社交网络和信任关系，而不仅仅是活跃的神经网络。她说，\"创造者\"的一个重要特征是，他们生活中至少有一个人不认为他们完全疯了！"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 27,
+            "text": "EVO 补充解析 · Peterson认为有创造力的人更容易接收外界信息，对应D。\n原文：the brains of creative people are more open to incoming stimuli"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 28,
+            "text": "EVO 补充解析 · Claxton认为创造性综合需要多个脑区同时活跃，对应F。\n原文：many areas are simultaneously active"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 29,
+            "text": "EVO 补充解析 · Runco认为创造性人格兴趣广泛，拥有多样知识资源，对应B。\n原文：have broad interests, providing lots of resources to draw on"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 30,
+            "text": "EVO 补充解析 · Jamison发现知名艺术家更可能有情绪障碍，对应C。\n原文：established artists are significantly more likely to have mood disorders"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 31,
+            "text": "EVO 补充解析 · Runco指出有创造力的人会强烈自我激励以实现目标，对应B。\n原文：They are also highly self-motivated"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 32,
+            "text": "EVO 补充解析 · John-Steiner强调创造力需要社会支持和信任关系，对应G。\n原文：you need strong social networks and trusting relationships"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 33,
+            "text": "EVO 补充解析 · Martindale用头皮电极记录脑电波，填 scalp electrodes。\n原文：he used a network of scalp electrodes to record the pattern of brain waves"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 34,
+            "text": "EVO 补充解析 · 他把创造过程分为灵感和精加工两个阶段。\n原文：Creativity, he showed, has two stages: inspiration and elaboration"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 35,
+            "text": "EVO 补充解析 · 灵感阶段占主导的脑活动是阿尔法波，填 alpha waves。\n原文：The dominant activity was alpha waves"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 36,
+            "text": "EVO 补充解析 · 两阶段脑活动差异最大的人写出最有创意的故事，填 difference。\n原文：the biggest difference in brain activity between the two stages"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 37,
+            "text": "EVO 补充解析 · 智商超过一定水平后不会进一步提升创造力，与题干相反。\n原文：having beyond a certain level IQ does not help boost creativity"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 38,
+            "text": "EVO 补充解析 · 文章说有创造力的人重视审美，未说整个社会都高度重视审美技能。\n原文：the creative personality tends to place a high value on aesthetic qualities"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 39,
+            "text": "EVO 补充解析 · 文章指出创造性人格可能有代价，支持题干。\n原文：there may be a price to pay for having a creative personality"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 40,
+            "text": "EVO 补充解析 · 文章列举语言与空间意识等技能，但未比较哪一种在所有创造活动中更重要。\n原文：whatever the skill, it is localised to some extent"
+          }
+        ]
+      }
+    ]
   }
 }

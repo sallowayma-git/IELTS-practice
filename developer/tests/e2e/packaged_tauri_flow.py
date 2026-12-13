@@ -376,6 +376,18 @@ def start_tauri_driver(driver: "Driver", tauri: str, native: str, ports: tuple[i
     raise RuntimeError(f"tauri-driver was not ready after 30s: {log_tail(DRIVER_LOG)}")
 
 
+DAILY_NOTE = "下次先圈出题干的限定词，再对照原文。"
+
+
+def daily_request_day(body: dict) -> str | None:
+    messages = body.get("messages") or []
+    if not any(m.get("role") == "system" and "札记短评" in str(m.get("content")) for m in messages):
+        return None
+    data = json.loads(messages[-1]["content"])
+    require(set(data) == {"day", "findings"} and data["findings"], "invalid daily reflection input")
+    return data["day"]
+
+
 def is_weekly_request(body: dict) -> bool:
     messages = body.get("messages") if isinstance(body, dict) else None
     if not isinstance(messages, list):
@@ -579,13 +591,15 @@ def weekly_answer(body: dict) -> str:
     }, ensure_ascii=False)
 
 
-def send_weekly_completion(handler: http.server.BaseHTTPRequestHandler, body: dict, model: str) -> None:
-    payload = json.dumps({"id": "chatcmpl-packaged-weekly", "model": model,
-                          "choices": [{"message": {"role": "assistant", "content": weekly_answer(body)}}],
+def send_journal_completion(handler: http.server.BaseHTTPRequestHandler, body: dict, model: str) -> None:
+    daily = daily_request_day(body)
+    kind = "daily" if daily else "weekly"
+    payload = json.dumps({"id": f"chatcmpl-packaged-{kind}", "model": model,
+                          "choices": [{"message": {"role": "assistant", "content": DAILY_NOTE if daily else weekly_answer(body)}}],
                           "usage": {"prompt_tokens": 13, "completion_tokens": 9}}).encode("utf-8")
     handler.send_response(200)
     handler.send_header("Content-Type", "application/json")
-    handler.send_header("x-request-id", "packaged-request-weekly")
+    handler.send_header("x-request-id", f"packaged-request-{kind}")
     handler.send_header("Content-Length", str(len(payload)))
     handler.end_headers()
     handler.wfile.write(payload)
@@ -619,8 +633,8 @@ class FakeAgentProvider:
                 length = int(self.headers.get("Content-Length", "0"))
                 body = json.loads(self.rfile.read(length) or b"{}")
                 owner.requests.append(body)
-                if is_weekly_request(body):
-                    send_weekly_completion(self, body, "packaged-fake-model-actual")
+                if is_weekly_request(body) or daily_request_day(body):
+                    send_journal_completion(self, body, "packaged-fake-model-actual")
                     return
                 messages = body.get("messages") or []
                 tool_results = [message for message in messages if message.get("role") == "tool"]
@@ -706,8 +720,8 @@ class FakeCoachProvider:
                     return
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
                 owner.requests.append(body)
-                if is_weekly_request(body):
-                    send_weekly_completion(self, body, owner.MODEL)
+                if is_weekly_request(body) or daily_request_day(body):
+                    send_journal_completion(self, body, owner.MODEL)
                     return
                 content = json.dumps({"answer": 17 if owner.invalid_answer else "Check the canonical passage qualifier."})
                 owner.responses.append(content)
@@ -1455,6 +1469,122 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
             "nativeVoiceEvents": voice_events, "nativeAudioFrames": native_audio_frames}
 
 
+def check_reading_recall(driver: Driver) -> dict:
+    driver.script("location.hash = '#/?view=more'")
+    wait_for_value(driver, """return !!document.querySelector('[data-reading-more].active [data-action="open-reading-memorize"]')""")
+    driver.script("""document.querySelector('[data-action="open-reading-memorize"]').click()""")
+    wait_for_value(driver, "return !!document.querySelector('[data-reading-recall] .catalog a')")
+    driver.script("""
+        const input = document.querySelector('[data-reading-recall] input[type=search]');
+        input.value = 'p1-medium-63';
+        input.dispatchEvent(new Event('input', {bubbles:true}));
+    """)
+    wait_for_value(driver, "return document.querySelectorAll('[data-reading-recall] .catalog li').length === 1")
+    driver.script("document.querySelector('.recall .catalog a').click()")
+    wait_for_value(driver, "return document.querySelectorAll('.recall .reveal').length === 13")
+    require(driver.script("return !document.querySelector('.recall .answer')"), "answers started revealed")
+    driver.script("document.querySelector('.recall .reveal').click()")
+    wait_for_value(driver, """return document.querySelector('.recall .answer strong')?.textContent === 'FALSE'""")
+    driver.script("document.querySelector('.recall .answer .link').click()")
+    wait_for_value(driver, """return document.querySelector('.recall .passage .highlight')?.textContent.includes('Darwin')""")
+    driver.script("document.querySelector('.recall .tabs .link').click()")
+    wait_for_value(driver, "return !!document.querySelector('.recall .answer')")
+    driver.script("document.querySelectorAll('.recall .tabs .choices button')[1].click()")
+    wait_for_value(driver, "return !!document.querySelector('.recall .language dt') && !!document.querySelector('.recall .sentences article')")
+    driver.script("location.hash = '#/reading-recall/p1-high-254'")
+    wait_for_value(driver, """return document.querySelector('.recall h1')?.textContent.includes('Maori') &&
+        document.querySelectorAll('.recall .reveal').length === 13""")
+    return {"answer": True, "passage": True, "language": True, "atlasVersion": True}
+
+
+def start_daily_task(driver: Driver) -> str:
+    driver.script("location.hash = '#/'")
+    wait_for_value(driver, "return !!document.querySelector('[data-today-study] header button:enabled')")
+    driver.script("document.querySelector('[data-today-study] header button').click()")
+    wait_for_value(driver, "return !!document.querySelector('[data-today-study] dialog[open] form input')")
+    driver.script("""
+        const input = document.querySelector('[data-today-study] dialog form input');
+        input.value = 'Packaged reading';
+        input.dispatchEvent(new Event('input', {bubbles:true}));
+    """)
+    driver.script("document.querySelector('[data-today-study] dialog form .btn-primary').click()")
+    task_id = wait_for_value(driver, """
+        return [...document.querySelectorAll('[data-study-id]')]
+          .find(row => row.textContent.includes('Packaged reading'))?.dataset.studyId;
+    """, label="persist reading task")
+    for done in (True, False):
+        driver.script("""document.querySelector('[data-study-id="' + arguments[0] + '"] input').click()""", [task_id])
+        wait_for_value(driver, """
+            const row = document.querySelector('[data-study-id="' + arguments[0] + '"]');
+            return row?.classList.contains('done') === arguments[1] &&
+                row.querySelector('input:enabled')?.checked === arguments[1];
+        """, args=[task_id, done], label="manual task toggle")
+    driver.script("""document.querySelector('[data-study-id="' + arguments[0] + '"] .subject').click()""",
+                  [task_id])
+    wait_for_reading_view(driver)
+    reset_reading_route(driver)
+    require(not daily_task(driver, task_id)["done"], "opening practice completed the task")
+    return task_id
+
+
+def daily_task(driver: Driver, task_id: str) -> dict:
+    items = invoke_data(driver, "study_plan_day", {"day": date.today().isoformat(), "action": {"kind": "read"}})
+    return next(row for row in items if row["id"] == task_id)
+
+
+def verify_daily_task(driver: Driver, task_id: str) -> dict:
+    task = daily_task(driver, task_id)
+    require(task["done"] and task["result"]["attemptId"] == "packaged-mistake-book",
+            f"expected the first nonblank submission to complete the task: {task}")
+    driver.script("location.hash = '#/history?study=1'")
+    wait_for_value(driver, """
+        const row = document.querySelector('.history-study [data-study-id="' + arguments[0] + '"]');
+        return row?.classList.contains('done') && !!row.querySelector('.receipt');
+    """, args=[task_id], label="automatic receipt in history")
+    day = date.today().isoformat()
+    items = invoke_data(driver, "study_plan_day", {"day": day, "action": {
+        "kind": "edit", "id": task_id, "title": "Another reading", "activity": "reading", "minutes": 10}})
+    require(not next(row for row in items if row["id"] == task_id)["done"], "old work counted after editing")
+    invoke_data(driver, "study_plan_day", {"day": day, "action": {"kind": "remove", "id": task_id}})
+    items = invoke_data(driver, "study_plan_day", {"day": day, "action": {"kind": "today"}})
+    require(all(row["id"] != task_id for row in items), "removed task reappeared")
+    return {"autoCompleted": True, "history": True, "editAndRemove": True}
+
+
+def check_companion_composer(driver: Driver) -> dict:
+    driver.script("location.hash = '#/coach'")
+    wait_for_value(driver, "return !!document.querySelector('.co-composer__input:enabled')", label="Nina composer")
+    driver.script("""
+        const input = document.querySelector('.co-composer__input');
+        input.focus();
+        input.value = '马梓恒';
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+    """)
+    driver.script("document.querySelector('.co-composer').requestSubmit()")
+    wait_for_value(driver, """
+        return document.querySelectorAll('.nina-shower .mood-mascot').length === 10
+            && !document.querySelector('.co-note') && !document.querySelector('.co-composer__input').value;
+    """, label="local heart shower")
+    driver.script("""
+        const input = document.querySelector('.co-composer__input');
+        input.value = '讲解 @p1-high-24';
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+    """)
+    wait_for_value(driver, """
+        return document.querySelector('.co-mentions [role=option]')?.textContent.includes('p1-high-24');
+    """, label="local question search")
+    driver.script("document.querySelector('.co-mentions [role=option]').click()")
+    wait_for_value(driver, """
+        return document.querySelector('.co-attachments button')?.textContent.includes('p1-high-24')
+          && document.querySelector('.co-composer__input').value.trim() === '讲解';
+    """, label="attach reading paper")
+    driver.script("document.querySelector('.co-attachments button').click()")
+    wait_for_value(driver, """
+        return !document.querySelector('.co-attachments, .nina-shower, .co-note');
+    """, label="remove reference and finish shower")
+    return {"localShower": True, "readingReference": True}
+
+
 def check_mistake_book(driver: Driver) -> dict:
     attempt_id, asset_id, question_id = "packaged-mistake-book", "p1-low-11", "q1"
     invoke_data(driver, "reading_submit_attempt", {"cmd": {
@@ -1463,12 +1593,12 @@ def check_mistake_book(driver: Driver) -> dict:
     }})
     reason = invoke_data(driver, "mistake_book_save_reason", {"cmd": {"label": "Packaged reason"}})
     invoke_data(driver, "mistake_book_save_entry", {"cmd": {
-        "attemptId": attempt_id, "questionId": question_id, "reasonId": reason["id"], "note": "Packaged note",
+        "attemptId": attempt_id, "questionId": question_id, "reasonIds": [reason["id"], "misread"], "note": "Packaged note",
     }})
     book = invoke_data(driver, "mistake_book_get", {})
     wrong = next((row for row in book["occurrences"]
                   if row["attemptId"] == attempt_id and row["questionId"] == question_id), {})
-    require(wrong.get("reasonId") == reason["id"] and wrong.get("note") == "Packaged note",
+    require(set(wrong["reasonIds"]) == {reason["id"], "misread"} and wrong.get("note") == "Packaged note",
             "wrong-question annotations did not survive a fresh IPC read")
     route = "#/history?" + urllib.parse.urlencode({
         "section": "mistake-book", "mistakeAttempt": attempt_id, "mistakeQuestion": question_id,
@@ -1480,6 +1610,7 @@ def check_mistake_book(driver: Driver) -> dict:
         const dialog = document.querySelector('dialog[aria-labelledby="mistake-reason-title"]');
         return Boolean(stem?.textContent.includes('biggest range of bovids')
           && dialog && getComputedStyle(dialog).display === 'none'
+          && detail.querySelectorAll('[data-mistake-reason][aria-pressed=true]').length === 2
           && detail.textContent.includes('Packaged reason')
           && (detail.textContent.includes('Packaged note')
             || detail.querySelector('[data-mistake-note]')?.value === 'Packaged note'));
@@ -1488,7 +1619,7 @@ def check_mistake_book(driver: Driver) -> dict:
     updated = invoke_data(driver, "mistake_book_get", {})
     entry = next(row for row in updated["occurrences"]
                  if row["attemptId"] == attempt_id and row["questionId"] == question_id)
-    require(entry.get("reasonId") is None and entry["note"] == "Packaged note",
+    require(entry["reasonIds"] == ["misread"] and entry["note"] == "Packaged note",
             "removing a reason should keep the user's question note")
     screenshot = REPORT.parent / "mistake-book-current.png"
     driver.screenshot(screenshot)
@@ -1825,6 +1956,8 @@ def check_notebook_day(driver: Driver, day: str, sparse_day: str):
         wait_for_value(driver, f"return Boolean(document.querySelector({selector!r}))")
         driver.script("document.querySelector(arguments[0]).click(); return true", [selector])
         wait_for_value(driver, "return Boolean(document.querySelector('[data-notebook-daily]'))")
+        require(driver.script("return document.querySelector('[data-notebook-daily]').textContent.includes(arguments[0])", [DAILY_NOTE]),
+                "saved AI reflection missing from notebook")
         if displayed_day == day:
             wait_for_value(driver, """
                 const panel = document.querySelector('[data-notebook-daily]');
@@ -1848,7 +1981,7 @@ def model_calls(provider) -> int:
 
 
 def daily_receipts(app_data: Path, day: str, today: str):
-    """The automatic daily pass is a deterministic summary: one `daily_journal`
+    """The automatic daily pass publishes facts and optional commentary: one `daily_journal`
     job closed against exactly one journal version. No dream run, no candidate,
     no `daily_dream` job and no model audit row may exist for it."""
     with closing(database_connection(app_data)) as conn:
@@ -1970,6 +2103,17 @@ def ensure_weekly_evidence(driver: Driver, app_data: Path, asset_ids: list[str],
         invoke_data(driver, "reading_submit_attempt", {"cmd": {
             "attemptId": f"packaged-weekly-attempt-{index}", "assetId": asset_id, "answers": answers,
             "markedQuestions": [], "questionTimeline": [], "idempotencyKey": f"packaged-weekly-submit-{index}"}})
+
+    # Isolate verification from ranking. Give the surviving daily plan one
+    # known probe, then use the normal submit command and weekly worker.
+    skill = {"true_false_not_given": "tfng", "yes_no_not_given": "yng"}.get(kind, kind)
+    probe = {"skillKey": f"reading.{skill}", "probeKind": "novel_item", "avoidAssetIds": []}
+    with closing(database_connection(app_data, writable=True)) as conn:
+        conn.execute(
+            "INSERT INTO study_plan_items(id,plan_id,skill_probe,why_text,estimated_minutes,created_at) "
+            "VALUES('weekly-probe',?,?, 'private-fixture-title',15,?)",
+            (f"daily:{date.today().isoformat()}", json.dumps(probe), datetime.now(timezone.utc).isoformat()))
+        conn.commit()
 
     submitted = 0
     for asset_id, payload in selected:
@@ -2501,6 +2645,37 @@ def wait_for_listening_draft(driver: Driver, asset_id: str, expected_answers: di
     """, 20, label="listening open draft", args=[asset_id, expected_answers])
 
 
+def check_listening_highlights(driver: Driver):
+    for button, color in (("btnHL", "rgb(99, 64, 70)"), ("btnHL", "rgb(187, 51, 159)"),
+                          ("btnNote", "rgb(29, 53, 173)")):
+        driver.script("""
+            const lead = document.querySelector('#question-groups .listening-group__lead p')
+            const node = lead.querySelector('.hl')?.firstChild || lead.firstChild
+            const start = node.data.indexOf('booking form')
+            const range = new Range()
+            range.setStart(node, start)
+            range.setEnd(node, start + 'booking form'.length)
+            getSelection().removeAllRanges()
+            getSelection().addRange(range)
+            document.dispatchEvent(new Event('selectionchange'))
+        """)
+        wait_for_value(driver, "return !!document.querySelector('#selbar.is-open')")
+        driver.script("document.getElementById(arguments[0]).click()", [button])
+        wait_for_value(driver, """
+            const marks = document.querySelectorAll('#question-groups .hl')
+            return marks.length === 1 && marks[0].textContent === 'booking form' &&
+                getComputedStyle(marks[0]).backgroundColor === arguments[0]
+        """, args=[color], label=f"listening selection {color}")
+    wait_for_value(driver, "return document.querySelector('#reading-note-editor textarea').value.includes('booking form')")
+    driver.script("document.querySelector('#reading-note-editor .reading-note-close').click()")
+    select_listening_section(driver, 2)
+    wait_for_listening_control(driver, "q3", "radio")
+    require(not driver.script("return !!document.querySelector('#question-groups .hl')"), "mark leaked across parts")
+    select_listening_section(driver, 1)
+    wait_for_value(driver, """return document.querySelector('#question-groups .hl[data-hl-type=note]')?.textContent
+        === 'booking form'""", label="listening note restored from the first part")
+
+
 def check_listening_view(driver: Driver) -> dict:
     """Answer every control family in the fixture, submit, then read the review.
 
@@ -2570,6 +2745,7 @@ def check_listening_view(driver: Driver) -> dict:
     require(second.get("found") is True and second.get("value") == "cotton",
             f"listening q2 input did not take the answer: {second}")
     wait_for_listening_progress(driver, 2, total_questions)
+    check_listening_highlights(driver)
 
     # Section 2: single_choice is a radio.
     select_listening_section(driver, 2)
@@ -3209,14 +3385,19 @@ def main() -> int:
         if isinstance(payload_data.get("payload"), dict) and "asset" in payload_data["payload"] and "payload" in payload_data["payload"]:
             raise RuntimeError("reading payload is double wrapped")
         checks["bundledResources"] = "passed"
+        metadata["readingRecall"] = check_reading_recall(driver)
+        daily_id = start_daily_task(driver)
         metadata["coachReceipts"] = check_coach(
             driver, Path(isolated_app_data.name), str(asset_id), payload_data["payload"], fake_coach_provider, checks,
             runtime_app.parent,
         )
         require(model_calls(fake_agent_provider) == 2, "Coach requests contaminated Agent provider")
         checks["coachReceipts"] = "passed"
+        require(not daily_task(driver, daily_id)["done"], "blank coach submission counted as practice")
         metadata["mistakeBook"] = check_mistake_book(driver)
+        metadata["todayStudy"] = verify_daily_task(driver, daily_id)
         checks["mistakeBook"] = "passed"
+        metadata["companionComposer"] = check_companion_composer(driver)
         navigation_samples = []
         encoded_asset_id = urllib.parse.quote(str(asset_id), safe="")
         for sample_index in range(5):
@@ -3412,8 +3593,24 @@ def main() -> int:
         driver.create(str(runtime_app))
         wait_for_vue(driver)
         daily = wait_daily_receipts(Path(isolated_app_data.name), yesterday, today)
-        require(provider_counts == (model_calls(fake_agent_provider), model_calls(fake_coach_provider)),
-                f"Daily called a model provider: {provider_counts} -> {(model_calls(fake_agent_provider), model_calls(fake_coach_provider))}")
+        previous = (local_day - timedelta(days=3)).isoformat()
+        providers = (fake_agent_provider, fake_coach_provider)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            with closing(database_connection(Path(isolated_app_data.name))) as conn:
+                ready = conn.execute(
+                    "SELECT COUNT(*) FROM daily_journals WHERE journal_date IN (?,?) AND status='published' "
+                    "AND rendered_markdown=?", (yesterday, previous, DAILY_NOTE)).fetchone()[0]
+            if ready == 2:
+                break
+            time.sleep(0.25)
+        require(ready == 2, "both closed days must retain model commentary")
+        requested = [day for provider in providers for body in provider.requests if (day := daily_request_day(body))]
+        require(sorted(requested) == [previous, yesterday], f"unexpected daily model requests: {requested}")
+        after = tuple(model_calls(provider) for provider in providers)
+        require(sum(after) == sum(provider_counts) + 2, "unexpected non-weekly provider requests")
+        provider_counts = after
+        daily = wait_daily_receipts(Path(isolated_app_data.name), yesterday, today)
         metadata["automaticDaily"] = daily
         checks["automaticDaily"] = "passed"
         close_native_app(driver, runtime_app)
@@ -3454,6 +3651,13 @@ def main() -> int:
         weekly_requests = sum(is_weekly_request(body) for provider in (fake_agent_provider, fake_coach_provider)
                               for body in provider.requests)
         require(weekly_requests == 1, f"expected exactly one weekly provider request, got {weekly_requests}")
+        pack = next(weekly_pack(body) for provider in (fake_agent_provider, fake_coach_provider)
+                    for body in provider.requests if is_weekly_request(body))
+        outcomes = (pack or {}).get("taskOutcomes", [])
+        require(any(row.get("execution") == "submitted" and row.get("result", {}).get("total", 0) > 0
+                    and row.get("baseline") is not None for row in outcomes),
+                f"weekly model did not receive a measured task outcome: {outcomes}")
+        require("private-fixture-title" not in str(outcomes), "task title leaked into verification")
         metadata["weeklyReport"] = {**weekly_run, "fakeNow": weekly_now, "scoredOutcomes": scored,
                                     "providerRequests": weekly_requests, "notebookWeek": week,
                                     "screenshot": str(NOTEBOOK_WEEKLY_SCREENSHOT.resolve())}

@@ -57,6 +57,12 @@ function matchNote(note, notes, paragraphs, anchors) {
     const found = candidates.filter(p => p.node.id === note.paragraphId)
     return found.length === 1 ? found : []
   }
+  if (normalizeText(note.sourceText)) {
+    const text = normalizeText(note.sourceText)
+    const found = anchors.filter(p => (!note.blockId || p.blockId === note.blockId)
+      && normalizeText(p.node.textContent) === text)
+    if (found.length) return found.length === 1 ? found : []
+  }
   const range = passageNoteRange(note.label)
   if (!range) return []
   const scopedNotes = note.blockId ? notes.filter(n => n.blockId === note.blockId) : notes
@@ -85,7 +91,7 @@ export function mountPassageNotes(root, notes) {
   const paragraphs = passageParagraphs(root)
   // Explicit source anchors also address subtitles and footnotes. Keep them out
   // of legacy ordinal matching, where they would shift every following paragraph.
-  const anchors = [...root.querySelectorAll('p[id], h4[id], h5[id], .paragraph-wrapper[id]')]
+  const anchors = [...root.querySelectorAll('p, h4, h5, .paragraph-wrapper[id]')]
     .filter(node => !node.closest('[data-study-extra]'))
     .map(node => ({ node, blockId: node.closest('.passage-block')?.dataset.blockId }))
   const matches = notes.map(note => matchNote(note, notes, paragraphs, anchors))

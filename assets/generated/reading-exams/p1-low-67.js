@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/159. P1 - Scented Plants 植物的味道/",
     "legacyFilename": "159. P1 - Scented Plants 植物的味道.html",
     "questionIntroHtml": "",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -79,7 +79,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/159. P1 - Scented Plants 植物的味道/159. P1 - Scented Plants 植物的味道.html",
     "pdf": "ReadingPractice/PDF/159. P1 - Scented Plants 植物的味道.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b008.p1-063.scented-plants",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p1-063.scented-plants.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.review-v0310.instructions-20261007-r1.a6d33f80ca0cba837ead7528cd003f536f7c0642d0b066c3c3fbadc307fdd95c.official-instructions-20261007-r2.f4163734f7369400248087fc1cf4d9956d01be43e3dc3c8a66a0613805b48da4",
+        "partId": "part.b008.p1-063",
+        "sourcePackageSha256": "ba4b4408ac6b2e2f52840942283bc3cb8727cd303b2e8f34457ffb092dee5d22"
+      },
+      "semanticSha256": "652614677a0d820c73a62af63b3a3853611f6efcf727aa0f558a9e40cac2a906"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

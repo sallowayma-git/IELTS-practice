@@ -9,8 +9,10 @@
 | 系统 | 选择的文件 | 首次使用 |
 | --- | --- | --- |
 | Windows x64 | `Setup.exe` | 运行安装程序。社区版没有 Authenticode 签名，Windows 可能提示“未知发布者”。 |
-| macOS（Apple 芯片） | `.dmg` | 将应用拖入“应用程序”，再双击镜像内的 `2-首次打开.command`。社区版未经 Apple 公证，如遇拦截，请按[系统提示](https://support.apple.com/zh-cn/102445)确认来源。 |
+| macOS（Apple 芯片） | `.dmg` | 双击镜像内的 `2-首次打开.command`，助手会尝试安装并打开应用。若脚本被拦，可直接拖入“应用程序”并从那里打开。 |
 | Linux x64 | `.AppImage` | 在文件属性中允许作为程序执行，再双击打开。 |
+
+**Mac 首次打开**　社区版未经 Apple 公证。如果脚本被拦，先手动安装，再尝试打开已安装的 IELTS EVO。若提示 Apple 无法检查应用，即使同时提到“需要更新”，也请先确认来源。仅在信任该应用时关闭提示，立即前往“系统设置 → 隐私与安全性 → 安全性”，找到 **IELTS EVO**，点击“仍要打开”并确认。若系统明确提示会损害电脑或文件损坏，请停止安装。参阅[首次打开指南](assets/release/macos/mac-first-launch-guide.txt)和 [Apple 说明](https://support.apple.com/zh-cn/102445)。
 
 安装后可在应用内使用“检查更新”。EVO 会验证更新清单和安装包签名，题库也能单独更新。GitHub 上标为预发布的 OTA 文件供应用自动读取，无需手动下载安装。
 

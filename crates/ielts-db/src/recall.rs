@@ -17,6 +17,7 @@ pub fn rebuild_recall_index(conn: &Connection) -> DbResult<()> {
     let tx = conn.unchecked_transaction()?;
     tx.execute("DELETE FROM recall_fts", [])?;
     tx.execute("INSERT INTO recall_fts SELECT * FROM recall_sources", [])?;
+    crate::mistake_book::index_reasons(&tx, None)?;
     tx.commit()?;
     Ok(())
 }
@@ -85,28 +86,64 @@ pub fn search_recall(
     let Some(query) = RecallQuery::parse(input) else {
         return Ok(Vec::new());
     };
+    // The FTS projection is shared with older installed builds. Check live
+    // authority before ranking so superseded or expired rows cannot crowd out hits.
+    // A date-only query can also retrieve facts without a generated note.
+    let date = input.trim();
+    let by_day = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok()
+        && (sources.is_empty() || sources.iter().any(|s| s == "journal"));
     let mut stmt = conn.prepare(&format!(
-        "WITH hits AS MATERIALIZED ({}) SELECT source,ref_id,thread_id,COALESCE(title,''),{SNIPPET}
-         FROM hits ORDER BY {RANK}, occurred_at DESC, ref_id DESC LIMIT ?5",
+        "WITH hits AS MATERIALIZED ({}),
+         visible AS (
+           SELECT * FROM hits h WHERE
+             (source <> 'journal' OR EXISTS (
+                SELECT 1 FROM daily_journals j WHERE j.id=h.ref_id
+                  AND j.user_id='local' AND j.status='published'))
+             AND (source <> 'memory' OR EXISTS (
+                SELECT 1 FROM memory_items m WHERE m.id=h.ref_id AND m.user_id='local'
+                  AND m.status='active' AND (m.valid_to IS NULL OR julianday(m.valid_to)>julianday('now'))))
+             AND (source <> 'weekly' OR EXISTS (
+                SELECT 1 FROM dream_runs r WHERE r.id=h.ref_id AND r.user_id='local'
+                  AND r.status='completed' AND r.input_hash LIKE 'weekly:%'))
+           UNION ALL
+           SELECT 'journal',id,NULL,updated_at,journal_date,
+             journal_date || ' · 练习记录 ' || coalesce(json_extract(facts_json,'$.attemptsCount'),0), -1.0
+           FROM daily_journals WHERE user_id='local' AND journal_date=?5
+             AND status='published' AND rendered_markdown IS NULL
+         )
+         SELECT source,ref_id,thread_id,COALESCE(title,''),
+            CASE WHEN source='weekly' THEN body ELSE {SNIPPET} END
+         FROM visible ORDER BY {RANK}, occurred_at DESC, ref_id DESC",
         query.matches_sql()
     ))?;
-    let rows = stmt.query_map(
-        params![
-            query.phrase,
-            query.short_terms,
-            serde_json::json!(sources).to_string(),
-            query.first,
-            limit.clamp(1, 30)
-        ],
-        |row| {
-            Ok(RecallHit {
-                source: row.get(0)?,
-                ref_id: row.get(1)?,
-                thread_id: row.get(2)?,
-                title: row.get(3)?,
-                snippet: super::coach::companion::plain_text(&row.get::<_, String>(4)?),
-            })
-        },
-    )?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    let mut rows = stmt.query(params![
+        query.phrase,
+        query.short_terms,
+        serde_json::json!(sources).to_string(),
+        query.first,
+        by_day.then_some(date)
+    ])?;
+    let mut hits = Vec::new();
+    while hits.len() < limit.clamp(1, 30) {
+        let Some(row) = rows.next()? else { break };
+        let source: String = row.get(0)?;
+        let ref_id: String = row.get(1)?;
+        let text: String = row.get(4)?;
+        let snippet = if source == "weekly" {
+            let Some(line) = crate::weekly_report::store::recall_excerpt(&ref_id, &text, &query.first) else {
+                continue;
+            };
+            line
+        } else {
+            text
+        };
+        hits.push(RecallHit {
+            source,
+            ref_id,
+            thread_id: row.get(2)?,
+            title: row.get(3)?,
+            snippet: super::coach::companion::plain_text(&snippet),
+        });
+    }
+    Ok(hits)
 }

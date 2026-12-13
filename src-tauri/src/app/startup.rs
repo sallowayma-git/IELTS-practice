@@ -7,35 +7,13 @@ use tauri::Manager;
 use super::state::{AppDb, AppPaths};
 use crate::commands;
 
-/// Before the Tauri builder: recover abandoned leases and agent threads.
+/// Before the Tauri builder: recover agent threads. Daily leases and catch-up
+/// are recovered together on the worker's first tick after Ready.
 pub(crate) fn pre_setup_writes(db: &AppDb) {
-    // M7-02/R3: enqueue missing daily journal windows discovered from canonical
-    // activity dates. Business logic runs later, in the in-app consumer. No OS
-    // scheduler is implied, so the app makes no promise about work while closed.
-    recover_background_jobs(db);
     // M12-02: mark threads whose latest checkpoint is non-terminal as
     // interrupted. Write tools are never auto-replayed; the user must retry.
     if let Err(err) = db.with_conn(ielts_db::restart_recovery) {
         tracing::warn!(error = %err, "agent thread startup recovery failed");
-    }
-}
-
-fn recover_background_jobs(db: &AppDb) {
-    let now = chrono::Utc::now().to_rfc3339();
-    let recovered = db.with_conn(|conn| {
-        let report = ielts_db::background_jobs::startup_recovery_with_catch_up(conn, &now, 300)?;
-        if report.journal_jobs_enqueued > 0 {
-            tracing::info!(
-                requeued = report.requeued_jobs,
-                journal_jobs = report.journal_jobs_enqueued,
-                "background job startup recovery enqueued canonical catch-up windows"
-            );
-        }
-        Ok::<(), ielts_db::DbError>(())
-    });
-    if let Err(err) = recovered {
-        tracing::warn!(error = %err, "background job startup recovery failed; the daily worker will rescan");
-        super::request_daily_rescan();
     }
 }
 

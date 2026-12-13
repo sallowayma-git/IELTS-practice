@@ -143,6 +143,7 @@ fn run_with_database(
             commands::agent_thread::agent_approval_decide,
             commands::agent_thread::study_plan_list_items,
             commands::agent_thread::study_plan_get_latest,
+            commands::agent_thread::study_plan_day,
             commands::agent_thread::study_plan_mark_done,
             commands::diagnostics::get_app_info,
             commands::diagnostics::open_author_profile,

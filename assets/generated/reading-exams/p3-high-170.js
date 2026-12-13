@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/79. P3 - Pacific Navigation and Voyaging 太平洋航海【高】/",
     "legacyFilename": "79. P3 - Pacific Navigation and Voyaging 太平洋航海【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/79. P3 - Pacific Navigation and Voyaging 太平洋航海【高】/79. P3 - Pacific Navigation and Voyaging 太平洋航海【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/79. P3 - Pacific Navigation and Voyaging 太平洋航海【高】/79. P3 - Pacific Navigation and Voyaging 太平洋航海【高】.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b008.p3-065.pacific-navigation-and-voyaging",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b008.p3-065.pacific-navigation-and-voyaging.v2",
+        "contentVersion": "1.0.0-b008.user-reviewed.instructions-20261007-r1.111e7a1eb67a131b1a2f248951b857146fe1a92ef37a08c2074d2009ba2c71f7.official-instructions-20261007-r2.99f0667444e84c89dc23b0384ae90f2e0911eafac4dc35e34a335fe012632621",
+        "partId": "part.b008.p3-065",
+        "sourcePackageSha256": "50f746896f367ca1116a15d79b72f62015658b389adfc73903bef0175bd7e375"
+      },
+      "semanticSha256": "36978db743c9b0c8343db804f4b545434d152e848b698f7ec8be76a0a2a26744"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

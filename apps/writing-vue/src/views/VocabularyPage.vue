@@ -416,7 +416,8 @@ async function initialize() {
     ])
     if (!alive || !rows) return
     savedStudyPlan.value = savedPlan
-    learningMode.value = globalPlan.value.defaultMode
+    learningMode.value = route.query.mode === 'dictation' ? 'dictation' : globalPlan.value.defaultMode
+    if (route.query.mode === 'dictation') dictationTab.value = 'practice'
     if (managing.value) resetPlanDraft()
     const requested = typeof savedList === 'string' && savedList ? savedList : 'default'
     customLists.value = lists

@@ -189,6 +189,11 @@ pub(crate) fn weekly_pack_value(
             .map_err(|error| ielts_db::DbError::Message(error.to_string()))?;
         pack["soul"] = Value::Object(ielts_db::soul::soul_profile(conn, "local")?);
         pack["persona"] = json!(ielts_db::soul::weekly_persona());
+        if let Ok(checks) = ielts_db::daily_plan::weekly_checks(conn, window) {
+            if !checks.is_empty() {
+                pack["taskOutcomes"] = Value::Array(checks);
+            }
+        }
         pack["previousDigest"] =
             ielts_db::previous_weekly_digest(conn, "local", window.start)?.unwrap_or(Value::Null);
         Ok(pack)

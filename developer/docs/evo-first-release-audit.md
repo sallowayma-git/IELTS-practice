@@ -40,6 +40,6 @@ IELTS Atlas `v0.6.4` 的[公开验收报告](https://github.com/sallowayma-git/I
 
 - [x] 已核对提交、版本号、[分支检查](https://github.com/sallowayma-git/IELTS-practice/actions/runs/48917255176)、[三平台发布](https://github.com/sallowayma-git/IELTS-practice/actions/runs/48917255068)和公开附件清单。
 - [ ] Windows 在干净账户完成安装、首次启动、重启、恢复练习、备份还原和卸载。核对「未知发布者」提示与发布说明。
-- [ ] Apple Silicon 从浏览器下载后拖入应用程序，双击「2-首次打开.command」。若被拦截，核对[系统确认步骤](https://support.apple.com/zh-cn/102445)。推出镜像后再次启动，验证可写目录内的更新及失败保留旧版。
+- [ ] Apple Silicon 从浏览器下载后拖入应用程序，推出镜像，从「应用程序」直接启动。首发版脚本仅尝试打开已安装的副本，脚本受阻时可跳过。若无法验证开发者，核对[系统确认步骤](https://support.apple.com/zh-cn/102445)。再次启动，验证可写目录内的更新及失败保留旧版。
 - [ ] Linux 桌面验证 AppImage 的执行权限和 FUSE、DEB/RPM 的安装与卸载、密钥环跨登录持久化和升级后的数据库路径。
 - [ ] 确认可跨机器恢复 OTA 密钥，核对标签冲突、目标提交、发布权限及同版本的发布说明。

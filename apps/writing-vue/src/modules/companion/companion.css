@@ -274,6 +274,7 @@
 .atlas-paper .co-dock { display: grid; gap: var(--anth-space-2); padding: var(--anth-space-3) var(--anth-space-4) var(--anth-space-4); border-top: var(--co-line); background: var(--bg-surface); }
 .atlas-paper .co-dock > * { inline-size: min(760px, 100%); margin-inline: auto; }
 .atlas-paper .co-aibar { display: flex; align-items: center; justify-content: space-between; gap: var(--anth-space-3); margin: 0; padding: 8px 12px; border: var(--co-line); border-radius: var(--co-radius-control); background: var(--co-wash-mustard); font-size: 13px; }
+.atlas-paper .co-reference-label { display: block; margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; }
 .atlas-paper .co-composer__box { border: var(--border-width-thick) solid var(--border-ink); border-radius: var(--co-radius); background: var(--bg-surface-raised); }
 .atlas-paper .co-composer__box:focus-within { box-shadow: var(--anth-focus-ring); }
 .atlas-paper .co-composer__input {

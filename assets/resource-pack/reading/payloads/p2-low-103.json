@@ -5,6 +5,7 @@
     "title": "The economic effect of climate 气候对经济的影响",
     "category": "P2",
     "frequency": "low",
+    "frequencyMonth": "2026-11",
     "pdfFilename": "191. P2 - The economic effect of climate 气候对经济的影响.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/191. P2 - The economic effect of climate 气候对经济的影响/",
     "legacyFilename": "191. P2 - The economic effect of climate 气候对经济的影响.html",
@@ -147,6 +148,78 @@
         "text": "他坚持认为，这并不意味着热带国家在经济上无药可救，注定要一直贫穷下去。与其将援助用于改善行政体系，不如将资金花在改善农业和对抗疾病的技术上。马斯特斯举了一个例子：“印度有些地区获得了灌溉设施——农业生产力提高了，健康状况也有所改善。”提供热带疾病疫苗和培育能在热带生长的作物品种将打破贫困的恶性循环。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 14,
+            "text": "EVO 补充解析 · A段介绍Masters研究灵感来自一本关于蚊子的书。\n原文：Dr William Masters was reading a book about mosquitoes when an idea struck him"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 15,
+            "text": "EVO 补充解析 · B段介绍霜冻减少农作物害虫及病原体的好处。\n原文：they freeze pests that would otherwise destroy crops"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 16,
+            "text": "EVO 补充解析 · C段对照气候与收入数据，提出霜冻天数和财富的关联。\n原文：Countries having five or more frosty days in the winter months are uniformly rich"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 17,
+            "text": "EVO 补充解析 · D段比较相近纬度和其他地区的作物传播速度。\n原文：crops could move quickly across latitudes because climates are similar"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 18,
+            "text": "EVO 补充解析 · E段指出财富还受政府机构和贸易通道等因素影响。\n原文：climate will never be the overriding factor"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 19,
+            "text": "EVO 补充解析 · F段回顾并重新审视机构决定财富的传统看法。\n原文：economists thought that institutions had the biggest effect on the economy"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 20,
+            "text": "EVO 补充解析 · G段提出援助资金应用于农业技术和防治疾病。\n原文：it should be spent on technology to improve agriculture and to combat disease"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 21,
+            "text": "EVO 补充解析 · A段说明寒冷使费城从黄热病流行中恢复。\n原文：the yellow fever epidemic that hit Philadelphia in 1793"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 22,
+            "text": "EVO 补充解析 · 文中将芬兰列为经济快速增长的小国。\n原文：Finland is a small country that is growing quickly"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 23,
+            "text": "EVO 补充解析 · 文中比较单粒小麦从中东与从墨西哥传播的速度。\n原文：einkorn wheat, extended quickly from the Middle East into Europe"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 24,
+            "text": "EVO 补充解析 · 欧亚大陆相近纬度之间传播便利，也促进技术扩散。\n原文：This easy movement along similar latitudes in Eurasia"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 25,
+            "text": "EVO 补充解析 · 新加坡被列为气候炎热但富裕的例外。\n原文：well-heeled tropical countries such as Singapore"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 26,
+            "text": "EVO 补充解析 · 作者建议援助转向农业和疾病防治，而非改善行政体系。\n原文：Instead of aid being geared towards improving administrative systems"
+          }
+        ]
+      }
+    ]
   }
 }

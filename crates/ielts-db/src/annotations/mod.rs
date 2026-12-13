@@ -28,6 +28,9 @@ pub struct TextAnchor {
     /// Optional content fingerprint of the host HTML/text at save time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_fingerprint: Option<String>,
+    /// A repeated highlight. Stored in the existing anchor JSON.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub secondary: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -302,7 +305,8 @@ pub fn revalidate_annotations(
 
 fn normalize_scope(raw: &str) -> String {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "passage" | "questions" | "note" => raw.trim().to_ascii_lowercase(),
+        "passage" | "questions" | "note" | "listening-1" | "listening-2" | "listening-3"
+        | "listening-4" => raw.trim().to_ascii_lowercase(),
         _ => "unknown".into(),
     }
 }
@@ -317,6 +321,7 @@ fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AnnotationRecord> {
         start_offset: None,
         end_offset: None,
         content_fingerprint: None,
+        secondary: false,
     });
     Ok(AnnotationRecord {
         id: row.get(0)?,
@@ -348,6 +353,7 @@ mod tests {
             start_offset: None,
             end_offset: None,
             content_fingerprint: None,
+            secondary: false,
         };
         let (s, e) = resolve_anchor(doc, &anchor).unwrap();
         assert!(s < e);

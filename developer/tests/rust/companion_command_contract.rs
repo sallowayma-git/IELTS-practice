@@ -1,5 +1,42 @@
 mod tests {
     use super::*;
+
+    #[test]
+    fn references_are_turn_scoped_and_survive_retry() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(dir.path());
+        let mut items = vec![store::CompanionReference {
+            label: "essay.md".into(),
+            kind: "file".into(),
+            id: None,
+            text: Some(format!("{}Reference only", "文".repeat(1500))),
+        }];
+        assert!(validate_references(&items).is_ok());
+        db.with_conn(|conn| {
+            let turn = store::start_request(conn, None, "修改", None, Some(store::TurnRequest {
+                client_request_id: "ref-request",
+                references: &items,
+                run_id: "ref-run",
+                soul_version: SOUL_VERSION,
+            }))?;
+            let prompt = referenced_prompt(&turn.user);
+            assert!(!prompt.contains("Reference only") && !prompt.contains('文'));
+            assert!(prompt.contains("essay.md"));
+            let emit = |_: Event<'_>| {};
+            let tools = tools::CompanionTools::new(&db, "修改", "test", &emit)
+                .with_references(turn_references(&turn.user));
+            use ielts_application::AgentToolExecutor;
+            assert!(tools.definitions().iter().any(|tool| tool.name == "read_reference"));
+            let saved = store::finish_turn(conn, turn, "", "failed", json!({}))?;
+            assert_eq!(saved.user_message.content, "修改");
+            assert_eq!(saved.user_message.reference_labels.unwrap(), ["essay.md"]);
+            let retry = store::start_turn(conn, Some(&saved.thread.id), "修改", Some(&saved.user_message.id))?;
+            assert_eq!(referenced_prompt(&retry.user), prompt);
+            Ok(())
+        }).unwrap();
+        items[0].text = Some("a".repeat(256 * 1024 + 1));
+        assert!(validate_references(&items).is_err());
+    }
     use std::{sync::Mutex, time::Duration};
 
     #[tokio::test]
@@ -19,6 +56,7 @@ mod tests {
             SendRequest {
                 thread_id: None,
                 content: "你好".into(),
+                references: None,
                 retry_user_message_id: None,
                 client_request_id: "first-request".into(),
             },
@@ -60,6 +98,7 @@ mod tests {
             SendRequest {
                 thread_id: None,
                 content: "下一步该怎么复习？".into(),
+                references: None,
                 retry_user_message_id: None,
                 client_request_id: "unconfigured".into(),
             },
@@ -202,6 +241,48 @@ mod model_tests {
                 max_tool_calls: 12,
             },
         }
+    }
+
+    #[tokio::test]
+    async fn indexed_reads_are_scoped_to_the_selected_source_and_part() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        db.with_conn(|conn| {
+            let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../assets/resource-pack/reading");
+            ielts_db::seed_builtin_reading_pack(conn, &dir)?;
+            conn.execute_batch("INSERT INTO attempts(id,activity,asset_id,mode,status,started_at,completed_at,schema_version,created_at,updated_at)
+                VALUES('a1','reading','p1-high-24','single','completed','2026-12-10','2026-12-10',1,'now','now'),
+                      ('a2','reading','p1-low-11','single','completed','2026-12-11','2026-12-11',1,'now','now');
+                INSERT INTO attempt_answers(attempt_id, question_id, answer_json, is_correct)
+                VALUES ('a1','q1','123',0),('a2','q2','456',0);")?;
+            Ok(())
+        }).unwrap();
+        let items = [json!({"kind":"reading","id":"p1-high-24"}),
+                     json!({"kind":"file","text":format!("{}needle", "文".repeat(1500))})];
+        let emit = |_: Event<'_>| {};
+        let tools = tools::CompanionTools::new(&db, "查错题", "ref", &emit).with_references(&items);
+        let read = |args| call("ref", "read_reference", args);
+        for part in ["mistakes", "attempts"] {
+            let out = tools.execute(&read(json!({"ref":1,"part":part}))).await;
+            assert_eq!(out.status, AgentToolStatus::Succeeded);
+            assert!(out.model_content.contains("a1") && !out.model_content.contains("a2"));
+            assert!(!out.model_content.contains("READING PASSAGE"));
+        }
+        for part in ["questions", "passage"] {
+            let out = tools.execute(&read(json!({"ref":1,"part":part}))).await;
+            let value: Value = serde_json::from_str(&out.model_content).unwrap();
+            let text = value["items"][0]["data"]["text"].as_str().unwrap();
+            assert!(!text.is_empty() && text.chars().count() <= 1200);
+        }
+        let key = tools.execute(&read(json!({"ref":1,"part":"answer","questionId":"q1"}))).await;
+        assert!(key.model_content.contains("FALSE"));
+        let first = tools.execute(&read(json!({"ref":2,"part":"file"}))).await;
+        assert!(!first.model_content.contains("needle") && first.model_content.contains("1200"));
+        let second = tools.execute(&read(json!({"ref":2,"part":"file","offset":1200}))).await;
+        assert!(second.model_content.contains("needle"));
+        let missing = tools.execute(&read(json!({"ref":3,"part":"file"}))).await;
+        assert_ne!(missing.status, AgentToolStatus::Succeeded);
     }
 
     #[tokio::test]
@@ -390,6 +471,7 @@ mod model_tests {
         let draft = |id: &str, thread_id: Option<String>| SendRequest {
             thread_id,
             content: "测试一轮".into(),
+            references: None,
             retry_user_message_id: None,
             client_request_id: id.into(),
         };
@@ -459,6 +541,7 @@ async fn companion_duplicate_original_request_waits_for_the_active_retry() {
     let key = |id| store::TurnRequest {
         client_request_id: id,
         run_id: id,
+        references: &[],
         soul_version: SOUL_VERSION,
     };
     let (thread, user, assistant) = db
@@ -487,6 +570,7 @@ async fn companion_duplicate_original_request_waits_for_the_active_retry() {
         SendRequest {
             thread_id: None,
             content: "问题".into(),
+            references: None,
             retry_user_message_id: None,
             client_request_id: "first".into(),
         },

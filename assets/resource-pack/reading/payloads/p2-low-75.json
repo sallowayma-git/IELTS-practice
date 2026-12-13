@@ -5,6 +5,7 @@
     "title": "Lean Production Innovation 精益生产",
     "category": "P2",
     "frequency": "low",
+    "frequencyMonth": "2026-11",
     "pdfFilename": "166. P2 - Lean Production Innovation 精益生产.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/166. P2 - Lean Production Innovation 精益生产/",
     "legacyFilename": "166. P2 - Lean Production Innovation 精益生产.html",
@@ -150,6 +151,78 @@
         "text": "自动化是对生产过程中异常情况的自动检查。为了完美地实现准时生产，只有处于完美状态的单元才被允许流向下一个工序，并且这种流动必须是规律和不间断的。换句话说，质量控制必须在整个系统中与准时生产程序共存。自动化涉及内置一种机制来防止机器或生产线中缺陷的倍增。例如，在丰田工厂，几乎所有机器都安装了停止装置，自动化的概念已经扩展到手动生产线。如果那里发生异常情况，工人按下按钮停止整条生产线，高高悬挂在工厂中所有人都能看到的指示灯会显示问题所在的位置。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 14,
+            "text": "EVO 补充解析 · A段回顾手工生产、批量生产和精益生产的发展背景。\n原文：moved world manufacturing from centuries of craft production into the age of mass production"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 15,
+            "text": "EVO 补充解析 · B段比较手工、批量及精益生产的优缺点。\n原文：compare it with the two other major manufacturing systems"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 16,
+            "text": "EVO 补充解析 · C段说明精益生产名称源于它消耗更少资源。\n原文：Lean production is so called because, compared with mass production"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 17,
+            "text": "EVO 补充解析 · D段对比两种制度对质量标准的要求。\n原文：the most striking contrast between mass and lean production systems lies in their production standards"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 18,
+            "text": "EVO 补充解析 · E段指出降低成本所需的三个目标相互依存。\n原文：none of these three objectives can be achieved separately"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 19,
+            "text": "EVO 补充解析 · F段解释准时制如何按需要控制零件供应。\n原文：employees go to the preceding process to withdraw the necessary quantity of units"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 20,
+            "text": "EVO 补充解析 · G段说明自动化检测异常与防止缺陷的质量控制。\n原文：Autonomation is the automatic checking for abnormalities in the production process"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 21,
+            "text": "EVO 补充解析 · 文中以少量特殊跑车为仍使用手工生产的例子。\n原文：a few exotic sports cars"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 22,
+            "text": "EVO 补充解析 · 精益生产使用多技能工人团队，填 multi-skilled。\n原文：companies appoint teams of multi-skilled workers"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 23,
+            "text": "EVO 补充解析 · 精益生产使用较少制造空间，填 manufacturing space。\n原文：half the manufacturing space"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 24,
+            "text": "EVO 补充解析 · 准时制充分实施可消除多余库存，不再需要仓储设施。\n原文：superfluous inventories are completely eliminated from the factory"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 25,
+            "text": "EVO 补充解析 · 自动化检查生产过程中的异常，对应 abnormalities。\n原文：automatic checking for abnormalities in the production process"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 26,
+            "text": "EVO 补充解析 · 高悬灯光用于标示生产线问题位置，填 lights。\n原文：lights, which are hung so high in the factory that they are visible to everyone"
+          }
+        ]
+      }
+    ]
   }
 }

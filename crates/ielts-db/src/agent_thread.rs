@@ -249,7 +249,7 @@ pub fn create_study_plan(
     })
 }
 
-fn create_study_plan_item_inner(
+pub(crate) fn create_study_plan_item_inner(
     tx: &rusqlite::Transaction<'_>,
     plan_id: &str,
     item: &CreateStudyPlanItemCommand,
@@ -278,12 +278,23 @@ pub fn list_study_plan_items(
     conn: &Connection,
     plan_id: &str,
 ) -> DbResult<Vec<StudyPlanItem>> {
+    let mut items = stored_plan_items(conn, plan_id)?;
+    if let Some(day) = plan_id.strip_prefix("daily:") {
+        let results = crate::daily_plan::matches(conn, day, &items)?;
+        for item in &mut items {
+            item.done |= results.contains_key(&item.id);
+        }
+    }
+    Ok(items)
+}
+
+pub(crate) fn stored_plan_items(conn: &Connection, plan_id: &str) -> DbResult<Vec<StudyPlanItem>> {
     require_text(plan_id, "planId")?;
     let mut statement = conn.prepare(
         "SELECT id, plan_id, skill_probe, why_text, estimated_minutes, done, created_at
          FROM study_plan_items
          WHERE plan_id = ?1
-         ORDER BY created_at ASC",
+         ORDER BY created_at ASC, rowid",
     )?;
     let rows = statement.query_map(params![plan_id], |row| {
         let done: i64 = row.get(5)?;

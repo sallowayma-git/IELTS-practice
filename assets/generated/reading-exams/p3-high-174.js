@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/82. P3 - Some views on the use of headphones 耳机使用【高】/",
     "legacyFilename": "82. P3 - Some views on the use of headphones 耳机使用【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/82. P3 - Some views on the use of headphones 耳机使用【高】/82. P3 - Some views on the use of headphones 耳机使用【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/82. P3 - Some views on the use of headphones 耳机使用【高】/82. P3 - Some views on the use of headphones 耳机使用【高】.pdf",
-    "ieltsHtml": "IELTS/P3/Some views on the use of headphones.html"
+    "ieltsHtml": "IELTS/P3/Some views on the use of headphones.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-012.headphones",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-012.headphones.v2.wave4",
+        "contentVersion": "1.0.0-b006.wave4.instructions-20261007-r1.f41935c4ad40e60cbb7ea8514b3bde7958609c734835f666989a88c82891b0a6.official-instructions-20261007-r2.a8eacb5a55f5eef9596079fa684ced43125ed59ad7980838aaf928e14f5f2a26",
+        "partId": "part.b006.p3-012",
+        "sourcePackageSha256": "ce0746c749d65f343947a6a31658b991cd540f047fc953c60f6241261926ff20"
+      },
+      "semanticSha256": "92dca284a486762930cf9e4862aaea3d7ba612481bd8500bcaf3dbc4f047ad8d"
+    }
   },
   "audit": {
     "matchStatus": "matched",

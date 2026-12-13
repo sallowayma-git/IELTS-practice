@@ -74,12 +74,42 @@ checkpoint starts from its verified `ota.json` and `ota.json.sig` pair.
 `src-tauri/ota/sources.json` lists URL templates: `{file}` for a mirror that
 hosts files under their bare names, `{url}` for a proxy that wraps the GitHub
 URL. The client probes every source for `ota.json` in parallel, keeps the
-newest valid manifest (waiting 1.5 s after the first answer so a stale mirror
-cannot hide a release), and downloads from the fastest source first, falling
+newest valid manifest (allowing 1.5 s after the canonical probe completes
+and a valid answer is available), and downloads from the fastest source first, falling
 back down the list. Self-hosters can drop an override at
 `<app data>/ota/sources.json`.
 
-Recommended mainland mirror: an S3-compatible bucket (Tencent COS, Aliyun OSS)
+### Free distribution
+
+Production builds include GitHub and the ghproxy.net, ghfast.top and
+gh-proxy.com proxies. Proxies wrap the original release URLs and depend on
+GitHub upstream. Manual reinstall links remain on GitHub.
+
+To enable an independent GitCode replica without a custom domain:
+
+1. Create a public GitCode repository with a commit, tag and published
+   release named `ielts-evo-ota-stable`. Reserve that release for this tool.
+2. Set GitHub Actions secret `OTA_GITCODE_TOKEN` to a GitCode token with
+   permission to manage that release. Set repository variable
+   `OTA_GITCODE_REPOSITORY` to `owner/repo` before building the next app.
+   Only the public URL is compiled into the client. Existing installations
+   need an app update to discover a new source.
+3. Check the GitCode sync step in the app or content workflow. Under the
+   channel lock it reads the signed live GitHub channel, verifies and copies
+   referenced packs and updater payloads, then replaces changed
+   `latest.json`, `ota.json.sig` and `ota.json` in that order. It checks
+   anonymous downloads against SHA-256. No DMG or separate download page
+   is published. The installer URLs in `latest.json` remain unchanged.
+4. GitCode errors do not fail the GitHub publication. During replacement
+   clients may temporarily reject an incomplete manifest pair and fall
+   back to another source. Rerun the publication job from a build with
+   these steps to retry the live channel. Old immutable assets are retained.
+   Check account quotas and file limits before enabling. Unset the variable
+   to stop syncing and omit GitCode from future builds.
+
+### Optional object storage
+
+An alternative is an S3-compatible bucket (Tencent COS, Aliyun OSS)
 behind a CDN domain. Configure once:
 
 | Kind | Name | Example |
@@ -103,8 +133,7 @@ and forward the origin's object length and SHA-256 metadata on HEAD requests.
 When the CDN strips the metadata, verification reads and hashes the object at
 the public URL.
 
-Without the mirror variables the channel still works through GitHub and the
-public GitHub proxies in the bundled list.
+The object storage settings are independent of GitCode.
 
 ## Runbooks
 

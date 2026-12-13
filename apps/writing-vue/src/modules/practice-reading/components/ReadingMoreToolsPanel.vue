@@ -9,13 +9,13 @@
         </div>
         <span class="list-row-trail tool-card-arrow" aria-hidden="true"><DoodleIcon name="right" tone="sky" /></span>
       </button>
-      <button class="card is-interactive tool-card" type="button" data-action="open-reading-memorize" @click="$emit('open-reading-memorize', $event)">
+      <router-link class="card is-interactive tool-card" data-action="open-reading-memorize" :to="{ name: 'ReadingRecall' }">
         <div class="list-row-main tool-card-content">
           <h2>{{ t('reading.reading-memorisation') }}</h2>
           <p>{{ t('reading.view-answers-explanations-and-evidence-highlights') }}</p>
         </div>
         <span class="list-row-trail tool-card-arrow" aria-hidden="true"><DoodleIcon name="right" /></span>
-      </button>
+      </router-link>
       <router-link class="card is-interactive tool-card" data-action="open-idictation-speaking" :to="{ name: 'IdictationSpeaking' }">
         <div class="list-row-main tool-card-content">
           <h2>{{ t('reading.idictation-speaking-library') }}</h2>
@@ -36,7 +36,6 @@ defineProps({
 })
 
 defineEmits([
-  'open-clock-tool',
-  'open-reading-memorize'
+  'open-clock-tool'
 ])
 </script>

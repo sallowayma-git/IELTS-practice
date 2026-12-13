@@ -1218,6 +1218,7 @@ const officialPassageNotes = computed(() => {
         .map((note, index) => ({
           paragraphId: note?.paragraphId,
           blockId: note?.blockId,
+          sourceText: note?.sourceText,
           label: String(note?.label || t('reading.paragraph', { p0: (index + 1) })).trim(),
           text: String(note?.text || '').trim()
         }))

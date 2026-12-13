@@ -52,7 +52,7 @@ function markerIds(node) {
 }
 
 function readOptions(container) {
-  const nodes = container.querySelectorAll('label, option, [draggable="true"], li')
+  const nodes = container.querySelectorAll('label, option, [draggable="true"], li, .options-pool > p')
   const options = [...nodes].flatMap(node => {
     if (node.parentElement?.closest('label, [draggable="true"], li')) return []
     const value = node.querySelector('input')?.value || node.dataset.value || node.dataset.optionValue || node.dataset.heading || node.getAttribute('value')
@@ -74,7 +74,7 @@ export function questionContent(payload, questionId) {
   const id = normalizeQuestionId(questionId)
   const group = questionGroup(payload, id)
   if (!group) return {}
-  const body = markup(group.bodyHtml)
+  const body = markup(group.bodyHtml || group.leadHtml || payload.meta?.questionIntroHtml)
   const allMarkers = [...body.querySelectorAll(markerSelector)]
   const aliases = new Set(resolveAnswerAliases(id, payload.questionDisplayMap).map(normalizeQuestionId))
   const primaryMarkers = allMarkers.filter(node => markerIds(node).includes(id))
@@ -86,9 +86,16 @@ export function questionContent(payload, questionId) {
   const row = choice?.closest(questionRowSelector) || marker?.closest(rowSelector)
   const localOptions = marker?.closest('select') || row?.querySelector(optionsSelector) || choice?.closest(optionsSelector)
   const sharedOptions = [...body.querySelectorAll(optionsSelector)]
-    .find(node => !node.closest(questionRowSelector) && !node.querySelector('input[type="radio"]'))
+    .find(node => !node.matches('select') && !node.closest(questionRowSelector) && !node.querySelector('input[type="radio"]'))
   const optionRoot = localOptions || (choice && row) || sharedOptions
   const options = optionRoot ? readOptions(optionRoot) : []
+  // Atlas summary gaps use letter-only selects with a separate phrase bank.
+  if (optionRoot?.matches('select') && sharedOptions?.matches('.options-pool')) {
+    const phrases = new Map(readOptions(sharedOptions).map(o => [o.label, o.text]))
+    for (const option of options) {
+      if (option.label === option.text && phrases.has(option.label)) option.text = phrases.get(option.label)
+    }
+  }
   const outer = body.firstElementChild
   const lead = sourceText(markup(group.leadHtml))
   const instructions = [
@@ -117,7 +124,7 @@ export function questionContent(payload, questionId) {
   return { instructions, stem, options, images }
 }
 
-function explanationFor(payload, explanations, id) {
+export function explanationFor(payload, explanations, id) {
   const displayNumber = Number(String(payload?.questionDisplayMap?.[id] || id).match(/\d+/)?.[0])
   const sections = Array.isArray(explanations?.questionExplanations) ? explanations.questionExplanations : []
   for (const section of sections) {

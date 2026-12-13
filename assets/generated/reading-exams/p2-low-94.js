@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/183. P2 - The importance of being playful 玩耍的重要性/",
     "legacyFilename": "183. P2 - The importance of being playful 玩耍的重要性.html",
     "questionIntroHtml": "<h3>Questions 14–18</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/183. P2 - The importance of being playful 玩耍的重要性/183. P2 - The importance of being playful 玩耍的重要性.html",
     "pdf": "ReadingPractice/PDF/183. P2 - The importance of being playful 玩耍的重要性.pdf",
-    "ieltsHtml": "IELTS/P2/The importance of being playful.html"
+    "ieltsHtml": "IELTS/P2/The importance of being playful.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-048.importance-being-playful",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-048.importance-being-playful.v2.wave3",
+        "contentVersion": "1.0.0-b005.wave3.t76r1.instructions-20261007-r1.0af21c291e8a12a652ba219d32c133162e16ae23a51acc522839df18412d68b6.official-instructions-20261007-r2.a82b6fe40904c4f3d53bb6742573f7de111e2e2754e1e2f6b38d778cb2d76c39",
+        "partId": "part.b005.p2-048",
+        "sourcePackageSha256": "120d96b8f968f8b26c64f04ee7de349f5aa59e01f2801d342b5dbed7fdafb1b0"
+      },
+      "semanticSha256": "c91b551ed81bc79facac73bf6b9b19a6608552fd16a99333b73d83c3bd752b4e"
+    }
   },
   "audit": {
     "matchStatus": "matched",

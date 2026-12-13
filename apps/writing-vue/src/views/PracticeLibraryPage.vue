@@ -172,7 +172,6 @@
       :active-view="activeView"
       :icons="icons"
       @open-clock-tool="clockOpen = true"
-      @open-reading-memorize="openReadingMemorize"
     />
 
     <ReadingSuiteSelector
@@ -233,7 +232,7 @@ import { QUESTION_KIND_LABELS } from '@/modules/practice-reading/readingTags.js'
 import { LIBRARY_LOAD_FAILURE, libraryFailureMessage } from '@/modules/practice-reading/libraryFailure'
 import { useReadingLibrary } from '@/modules/practice-reading/useReadingLibrary'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
-import { cancelEndless, createEndless, createMemorize, listActiveEndless } from '@/api/modes-repository.js'
+import { cancelEndless, createEndless, listActiveEndless } from '@/api/modes-repository.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { getReadingPdfDataUrl, pickReadingPracticeAsset, searchReadingLibrary } from '@/api/reading-repository.js'
 import { getPracticeLibraryProgress, updatePracticeLibraryFlags } from '@/api/practice-library-progress.js'
@@ -812,35 +811,6 @@ async function endSavedEndless(sessionId) {
     endlessCancelErrors.value[sessionId] = libraryFailureMessage(t('reading.could-not-end-endless-practice'), failure)
   } finally {
     endingEndless.value = false
-  }
-}
-
-async function openReadingMemorize() {
-  const asset = filteredReadingAssets.value.find((entry) => entry?.id && hasReadingPracticePayload(entry))
-    || readingAssets.value.find((entry) => entry?.id && hasReadingPracticePayload(entry))
-  if (!asset) {
-    showLocalMessage(t('reading.load-the-reading-library-before-starting'))
-    return
-  }
-  try {
-    const { session } = await createMemorize({
-      assetId: String(asset.id),
-      titleSnapshot: asset.title || null
-    })
-    const attemptId = String(session?.attempt?.id || '').trim()
-    if (!attemptId) throw new Error(t('reading.memorisation-did-not-return-a-valid'))
-    router.push({
-      name: 'PracticeReading',
-      params: { assetId: asset.id },
-      query: {
-        mode: 'memorize',
-        practiceMode: 'memorize',
-        memorizeAttemptId: attemptId
-      }
-    })
-  } catch (error) {
-    console.error('创建背题会话失败:', error)
-    showLocalMessage(libraryFailureMessage(t('reading.could-not-start-reading-memorisation'), error))
   }
 }
 

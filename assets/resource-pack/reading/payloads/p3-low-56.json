@@ -164,6 +164,83 @@
         "text": "成为双语者并不仅仅是会说两种语言那么简单。在OPOL方法中严格地执行一致性，实际上可能会抑制双语儿童的语言能力和创造力。同样，这也可能限制他们的父母展示自身双语技能、运用自己语言库的能力。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 27,
+            "text": "EVO 补充解析 · 家长认识到家庭环境对儿童学习两种语言的重要性，对应B。\n原文：They understand that the family setting they create is central to this"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 28,
+            "text": "EVO 补充解析 · 作者认为应始终避免混合语言这一普遍观念是误区，对应C。\n原文：this received wisdom is just that: a myth"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 29,
+            "text": "EVO 补充解析 · 母亲增加日语交流时间，以弥补英语环境更强的情况，对应A。\n原文：the mothers were careful to carve out additional space for more sustained Japanese language learning"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 30,
+            "text": "EVO 补充解析 · 孩子运用语言的方式超出通常与语言相关的行为范围，对应D。\n原文：they adopted a broader behavioural repertoire than that which is usually associated with a language"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 31,
+            "text": "EVO 补充解析 · 孩子对纠正感到恼怒时，父母更重视维持有意义的交流，对应A。\n原文：children show annoyance at being corrected"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 32,
+            "text": "EVO 补充解析 · 孩子结合日语发音和英语复数形式创造新词，对应C。\n原文：The child had created something in between"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 33,
+            "text": "EVO 补充解析 · 弟弟拒绝让姐姐玩玩具，对应H。\n原文：Following firm rejections by her brother"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 34,
+            "text": "EVO 补充解析 · 女孩运用沟通策略来说服弟弟，对应C。\n原文：the girl drew on her communicative repertoire to convince him"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 35,
+            "text": "EVO 补充解析 · 她将要求改成更温和礼貌的请求，对应A。\n原文：shifted from an authoritative demand to a softer and humbler appeal"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 36,
+            "text": "EVO 补充解析 · 她利用弟弟应当照顾姐姐的责任感，对应E。\n原文：an assumed obligation to care on the part of the brother"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 37,
+            "text": "EVO 补充解析 · 作者认为无论是否双语，人都会按沟通目的选择表达方式。\n原文：Whether bilingual or not, we all constantly select from our repertoire"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 38,
+            "text": "EVO 补充解析 · 文章讨论OPOL对家庭语言的影响，但没有说这些孩子将来也会采用它。\n原文：The use of OPOL in the family brings specific meaning to language used at home"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 39,
+            "text": "EVO 补充解析 · 作者说OPOL受欢迎是因为坚持一致的简明主张，与鼓励按需切换相反。\n原文：The popularity of OPOL amongst parents rests on the simplicity of its message"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 40,
+            "text": "EVO 补充解析 · 作者认为混合语言可能展示灵活性，但未说孩子最终会偏爱某一种语言。\n原文：it casts doubt on the belief that it's bad for children to mix languages"
+          }
+        ]
+      }
+    ]
   }
 }

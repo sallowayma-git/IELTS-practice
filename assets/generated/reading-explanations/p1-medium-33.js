@@ -43,7 +43,7 @@
       "items": [
         {
           "questionNumber": 1,
-          "text": "题目：The Pyramid of Cestius has always been one of Rome's most popular tourist attractions.\n题目翻译：塞斯提乌斯金字塔一直是罗马最受欢迎的景点之一。\n答案：FALSE\n解析：开篇明确说这座纪念物长期“never attracted nearly as much interest”，并非一直热门。", 
+          "text": "题目：The Pyramid of Cestius has always been one of Rome's most popular tourist attractions.\n题目翻译：塞斯提乌斯金字塔一直是罗马最受欢迎的景点之一。\n答案：FALSE\n解析：开篇明确说这座纪念物长期“never attracted nearly as much interest”，并非一直热门。",
           "questionId": "q1"
         },
         {

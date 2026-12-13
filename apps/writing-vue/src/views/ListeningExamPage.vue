@@ -8,6 +8,10 @@
     <UnifiedExamHeader :title="pageTitle" :subtitle="headerMeta" :show-timer="false" :reading-controls="false"
       :part-index="activeSection" :instruction="headerMeta" :options-open="optionsOpen" @toggle-options="toggleOptions">
       <template #heading><h1 class="listening-exam__title">{{ pageTitle }}</h1></template>
+      <template #extra-controls>
+        <button v-if="payload && !isPreview && !loading" type="button" class="header-btn reading-notes-btn"
+          aria-controls="reading-note-editor" :aria-expanded="notesPanelOpen" @click="toggleNotesPanel">Notes</button>
+      </template>
     </UnifiedExamHeader>
     <UnifiedOptionsPanel v-if="optionsOpen" :reading-controls="false" @close="toggleOptions">
       <template #actions>
@@ -159,6 +163,14 @@
         <p v-if="!reviewMode" class="listening-practice__progress sr-only" role="status">{{ t('listening.answered') }} {{ answeredCount }} / {{ questionCount }} {{ t('listening.questions') }}</p>
       </template>
     </main>
+    <div v-if="!isPreview" ref="notesPanel" @keydown="handleNotesDialogKeydown">
+      <UnifiedNotes v-model:text="notesText" :editor-open="notesPanelOpen" :error="notesError"
+        @close-editor="closeFloatingPanels" />
+    </div>
+    <UnifiedSelectionBar v-if="!reviewMode && !isPreview && !submitted"
+      :visible="selectionToolbarVisible" :position="selectionToolbarStyle" :can-remove="selectionHasMark"
+      @hold="keepSelectionToolbar = $event" @highlight="applySelectionHighlight('highlight')"
+      @note="applySelectionNote" @remove="removeSelectionHighlight" />
     <ReadingDictionaryBubble v-if="transcriptVisible && dictionaryBubble.visible" :bubble="dictionaryBubble"
       @close="closeDictionaryBubble" @save="saveDictionaryBubbleWord" />
     <dialog v-if="transcriptVisible && visibleParagraphs.length" ref="coreWordDialog"
@@ -230,6 +242,9 @@ import ReadingDictionaryBubble from '@/modules/practice-reading/components/Readi
 import PassageVocabularyPicker from '@/modules/vocabulary/components/PassageVocabularyPicker.vue'
 import { mergeVocabularyWordList } from '@/api/vocabulary-books.js'
 import { useReadingHighlights } from '@/modules/practice-reading/useReadingHighlights'
+import { useReadingUiPreferences } from '@/modules/practice-reading/useReadingUiPreferences'
+import UnifiedNotes from '@/modules/reading-unified/components/UnifiedNotes.vue'
+import UnifiedSelectionBar from '@/modules/reading-unified/components/UnifiedSelectionBar.vue'
 import { vocabularyTerm } from '@/modules/vocabulary/vocabularyTerm.js'
 import { useReadingCoach } from '@/modules/practice-reading/useReadingCoach'
 import { jiufen, isJiufenAsset } from '@/api/jiufen.js'
@@ -335,9 +350,25 @@ const transcriptWord = ref(null)
 const coreWordDialog = ref(null)
 const savedTranscriptTerms = ref(new Set())
 const transcriptWordScope = computed(() => JSON.stringify([props.assetId, props.attemptId, activeSection.value]))
-const { dictionaryBubble, closeDictionaryBubble, lookupVocabularyAt, saveDictionaryBubbleWord } = useReadingHighlights({
+const {
+  notesPanel, notesText, notesError, notesPanelOpen, toggleNotesPanel, closeFloatingPanels,
+  handleNotesDialogKeydown, loadReadingNotes, flushReadingNotes
+} = useReadingUiPreferences({ assetSource: () => asset.value, persistenceEnabled: () => !isPreview.value })
+const {
+  dictionaryBubble, closeDictionaryBubble, lookupVocabularyAt, saveDictionaryBubbleWord,
+  selectionToolbarVisible, selectionToolbarStyle, selectionHasMark, keepSelectionToolbar,
+  applySelectionHighlight, applySelectionNote, removeSelectionHighlight, flushHighlightWrites,
+  attachHighlightDocumentListeners, detachHighlightDocumentListeners, resetHighlightUiState,
+  loadPersistedHighlights, restoreHighlightsFromRecords, highlightSnapshot
+} = useReadingHighlights({
   assetIdSource: () => props.assetId,
-  getAttemptId: () => props.attemptId,
+  getAttemptId: () => attemptId.value,
+  ensureAttemptId: () => (attemptId.value ||= listeningAttempt.newAttemptId()),
+  onAttemptEnsured: () => draftQueue.save(),
+  reviewModeSource: () => reviewMode.value,
+  dictionaryLookupEnabled: () => reviewMode.value,
+  getHighlightScope: () => `listening-${activeSection.value}`,
+  notesText, toggleNotesPanel,
   vocabularyActivity: 'listening'
 })
 
@@ -626,7 +657,7 @@ async function locateAnswer(questionId) {
   const location = payload.value?.studyMaterial?.questions?.[questionId]
   const part = payload.value?.studyMaterial?.parts?.find(part => part.id === location?.partId)
   if (!part) return
-  selectSection(Number(part.section))
+  await selectSection(Number(part.section))
   activeQuestionId.value = questionId
   locatedSentences.value = location.sentenceIds || []
   await nextTick()
@@ -716,7 +747,7 @@ async function focusReviewRouteQuestion() {
   const id = route.query.question
   const section = navSections.value.find(item => item.questionIds.includes(id))
   if (!section) return
-  selectSection(section.section)
+  await selectSection(section.section)
   await focusQuestion(id)
 }
 
@@ -742,9 +773,10 @@ function syncDomAnswers() {
   if (!reviewMode.value) nativeControls.syncDomAnswers()
 }
 
-function selectSection(section) {
+async function selectSection(section) {
   const target = sectionNav.value.find((entry) => entry.section === section)
   if (!target || target.disabled) return
+  if (section !== activeSection.value && !await flushHighlightWrites()) return
   // Opening a section is navigation: it ends the previous question's elapsed
   // clock and starts the section's first question, exactly like scrolling to a
   // question on the reading page.
@@ -929,6 +961,7 @@ async function submitAnswers() {
   pauseDraftPlayback()
   try {
     if (!await draftQueue.save()) return
+    if (!await flushHighlightWrites() || !await flushReadingNotes()) return
     if (!attemptId.value) attemptId.value = listeningAttempt.newAttemptId()
     if (!submitKey) submitKey = listeningAttempt.newIdempotencyKey('submit')
     // Flush first: the open question's elapsed time belongs to this submit.
@@ -1090,9 +1123,29 @@ async function initialize() {
   }
 }
 
+// Each part replaces the question DOM. Only restore marks belonging to the
+// current attempt and part, after Vue has mounted the new question pane.
+watch([loading, activeSection, blindReview, submitted, error], async (_, __, onCleanup) => {
+  resetHighlightUiState()
+  if (loading.value || error.value || !payload.value || isPreview.value || submitted.value) return
+  loadReadingNotes()
+  if (reviewMode.value && !blindReview.value) return
+  let active = true
+  onCleanup(() => {
+    active = false
+    detachHighlightDocumentListeners()
+  })
+  const records = await loadPersistedHighlights(props.assetId, attemptId.value, null, ['highlight', 'note'])
+  if (!active) return
+  highlightSnapshot.value = records
+  restoreHighlightsFromRecords(records)
+  if (!reviewMode.value) attachHighlightDocumentListeners()
+}, { flush: 'post' })
+
 onMounted(initialize)
 
 useDraftLeaveGuard(async () => {
+  if (!await flushReadingNotes() || !await flushHighlightWrites()) return false
   if (!canWriteDraft()) return
   if (submitting.value) return false
   draftClock.pause()

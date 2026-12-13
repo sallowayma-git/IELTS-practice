@@ -9,7 +9,7 @@
     "legacyPath": "ReadingPractice/PDF/",
     "legacyFilename": "229. P1 - New Understanding of Giraffes in the Wild 野生长颈鹿.pdf",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -47,7 +47,8 @@
         "q12",
         "q13"
       ],
-      "bodyHtml": "<div class=\"group\" id=\"q8-9-10-11-12-13-anchor\"><h4>Questions 8-13</h4><p>Complete the table below.</p><p>Choose <strong>ONE WORD ONLY</strong> from the passage for each answer.</p>\n<table><thead><tr><th>Physical features</th><th>Study findings</th></tr></thead><tbody>\n<tr><td>Skin/coat</td><td>provides <strong>8</strong> <input class=\"blank\" name=\"q8\" type=\"text\"> when standing near trees</td></tr>\n<tr><td>Eyes</td><td>allow them to look out for lions</td></tr>\n<tr><td>Mouth</td><td>can be used like <strong>9</strong> <input class=\"blank\" name=\"q9\" type=\"text\"> to get leaves</td></tr>\n<tr><td>Neck</td><td>about equal in length to the legs; length develops in childhood to provide an easier <strong>10</strong> <input class=\"blank\" name=\"q10\" type=\"text\"> for mothers</td></tr>\n<tr><td>Cardiovascular system</td><td>extra-strong <strong>11</strong> <input class=\"blank\" name=\"q11\" type=\"text\"> keep blood from spilling into other tissues</td></tr>\n<tr><td><strong>12</strong> <input class=\"blank\" name=\"q12\" type=\"text\"></td><td>normal size for such a large animal</td></tr>\n<tr><td>Nerves</td><td>slower reaction time because <strong>13</strong> <input class=\"blank\" name=\"q13\" type=\"text\"> need to go farther to the brain</td></tr>\n</tbody></table></div>"
+      "bodyHtml": "<div class=\"group\"><h4>Questions 8–13</h4><p>Complete the table. Write ONE WORD ONLY from the text for each answer.</p><table><caption>Giraffes: body structure</caption><tr><th colspan=\"1\" rowspan=\"1\">Physical features</th><th colspan=\"1\" rowspan=\"1\">Study findings</th></tr><tr><th colspan=\"1\" rowspan=\"1\">Skin/coat</th><td colspan=\"1\" rowspan=\"1\">provides <strong>8</strong> <input type=\"text\" name=\"q8\" id=\"q8\" aria-label=\"Question 8\" autocomplete=\"off\"> when standing near trees</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Eyes</th><td colspan=\"1\" rowspan=\"1\">allow them to look out for lions</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Mouth</th><td colspan=\"1\" rowspan=\"1\">can be used like <strong>9</strong> <input type=\"text\" name=\"q9\" id=\"q9\" aria-label=\"Question 9\" autocomplete=\"off\"> to get leaves</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Neck</th><td colspan=\"1\" rowspan=\"1\">• about equal in length to the legs\n• length develops in childhood to provide an easier <strong>10</strong> <input type=\"text\" name=\"q10\" id=\"q10\" aria-label=\"Question 10\" autocomplete=\"off\"> for mothers</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Cardiovascular system</th><td colspan=\"1\" rowspan=\"1\">extra-strong <strong>11</strong> <input type=\"text\" name=\"q11\" id=\"q11\" aria-label=\"Question 11\" autocomplete=\"off\"> keep blood from spilling into other tissues</td></tr><tr><th colspan=\"1\" rowspan=\"1\"><strong>12</strong> <input type=\"text\" name=\"q12\" id=\"q12\" aria-label=\"Question 12\" autocomplete=\"off\"></th><td colspan=\"1\" rowspan=\"1\">normal size for such a large animal</td></tr><tr><th colspan=\"1\" rowspan=\"1\">Nerves</th><td colspan=\"1\" rowspan=\"1\">slower reaction time because <strong>13</strong> <input type=\"text\" name=\"q13\" id=\"q13\" aria-label=\"Question 13\" autocomplete=\"off\"> need to go farther to the brain</td></tr></table></div>",
+      "allowOptionReuse": false
     }
   ],
   "answerKey": {
@@ -68,7 +69,19 @@
   "sourceRefs": {
     "shuiHtml": null,
     "pdf": "ReadingPractice/PDF/229. P1 - New Understanding of Giraffes in the Wild 野生长颈鹿.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.giraffe",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b001.giraffes.p1.v2.wave2",
+        "contentVersion": "1.0.0-b001.wave2.t76r1.instructions-20261007-r1.0a80ae4054aa7192dcb6128660a73a2ad7138191f5cbb620f2f1a51d8e65384c.official-instructions-20261007-r2.0d90ca520954780bbc76c0593174972289d73f8424b13cf0a0206674773110ef",
+        "partId": "part.b001.giraffes.p1",
+        "sourcePackageSha256": "a2f4af31e8ab4333bbfd069692207f420a87232ad64a1c0b6bdfdfaecd092145"
+      },
+      "semanticSha256": "107a5f08f1c6755239d887ca7dc988579200e7e34850a64443be28dcc3c92eae"
+    }
   },
   "audit": {
     "matchStatus": "pdf_text_rebuilt",
@@ -115,7 +128,13 @@
       "category": "P1",
       "sourceDoc": "",
       "noteType": "总结",
-      "matchedTitle": ""
+      "matchedTitle": "",
+      "passageReleaseSource": {
+        "packageId": "package.b001.giraffes.p1.v2.wave2",
+        "contentVersion": "1.0.0-b001.wave2.t76r1.instructions-20261007-r1.0a80ae4054aa7192dcb6128660a73a2ad7138191f5cbb620f2f1a51d8e65384c.official-instructions-20261007-r2.0d90ca520954780bbc76c0593174972289d73f8424b13cf0a0206674773110ef",
+        "partId": "part.b001.giraffes.p1",
+        "sourcePackageSha256": "a2f4af31e8ab4333bbfd069692207f420a87232ad64a1c0b6bdfdfaecd092145"
+      }
     },
     "passageNotes": [
       {
@@ -169,8 +188,11 @@
     ],
     "questionExplanations": [
       {
-        "sectionTitle": "1. TRUE / FALSE / NOT GIVEN（Questions 1–7）",
-        "mode": "group",
+        "sectionTitle": "Questions 1–7",
+        "questionRange": {
+          "start": 1,
+          "end": 7
+        },
         "items": [
           {
             "questionNumber": 1,
@@ -208,52 +230,47 @@
             "text": "（7）题目 7：Male giraffes have been observed fighting.\n题目翻译：人们曾观察到雄性长颈鹿打斗。\n答案：TRUE\n定位：第6段，第2句\n原文：Clashes have been witnessed between adults when each bull repeatedly ‘necks’ the other, using his massive neck to slam his head against his rival.\n译文：人们曾目睹成年雄性之间发生冲突：双方反复用脖子攻击对方，以巨大的脖子将头猛撞向对手。\n\n解析：have been observed fighting 对应原文的 Clashes have been witnessed between adults。clashes 即打斗或冲突，且 each bull 明确指雄性长颈鹿，因此答案为 TRUE。"
           }
         ],
-        "questionRange": {
-          "start": 1,
-          "end": 7
-        },
         "text": "（1）题目 1：The amount of research on giraffes in their natural environment has increased lately.\n题目翻译：关于野外环境中长颈鹿的研究数量近来增加了。\n答案：TRUE\n定位：第1段，第2句\n原文：Despite being a favorite in zoos, until recently almost nobody studied giraffes in the wild.\n译文：尽管长颈鹿在动物园里很受欢迎，但直到最近，几乎没有人研究野外的长颈鹿。\n定位：第1段，末句\n原文：All that is changing fast, as a growing number of researchers seek to understand the biology and complex behavior of this graceful giant in its native habitat.\n译文：这一切正在迅速改变，越来越多的研究人员开始研究这种优雅巨兽在原生栖息地中的生物学特征和复杂行为。\n\n解析：until recently 表示“直到最近以前”，后文又用 changing fast 和 a growing number of researchers 说明研究者正在增多。题干的 has increased lately 是对这组信息的同义概括，因此答案为 TRUE。\n\n（2）题目 2：Megan Strauss disapproves of keeping giraffes in zoos.\n题目翻译：Megan Strauss 不赞成长颈鹿被饲养在动物园里。\n答案：NOT GIVEN\n定位：第1段，第2句\n原文：Despite being a favorite in zoos, until recently almost nobody studied giraffes in the wild.\n译文：尽管长颈鹿在动物园里很受欢迎，但直到最近，几乎没有人研究野外的长颈鹿。\n定位：第1段，第3句\n原文：‘When I first became interested in giraffes in 2008 and started looking through the scientific literature, I was really surprised to see how little had been done,’ said Megan Strauss, an animal researcher at the University of Minnesota, USA.\n译文：Megan Strauss 说，她在2008年开始关注长颈鹿并查阅文献时，很惊讶地发现相关研究如此之少。\n\n解析：原文分别提到长颈鹿在动物园受欢迎，以及 Strauss 对野外研究太少感到惊讶，却没有说明她是否反对动物园饲养。缺少明确态度信息，不能凭常识推断，所以答案为 NOT GIVEN。\n\n（3）题目 3：The number of giraffes in Africa has nearly doubled.\n题目翻译：非洲的长颈鹿数量几乎翻了一番。\n答案：FALSE\n定位：第2段，末句\n原文：The giraffe is listed as endangered, but researchers point to evidence that in the past 15 years, the population has fallen some 40 percent.\n译文：长颈鹿被列为濒危物种；研究人员指出，有证据表明其数量在过去15年中下降了约40%。\n\n解析：题干说数量“几乎翻倍”，即大幅上升；原文明确说 population has fallen some 40 percent，即下降约40%，方向相反，所以答案为 FALSE。\n\n（4）题目 4：Female giraffes tend to live longer than males.\n题目翻译：雌性长颈鹿往往比雄性长颈鹿寿命更长。\n答案：NOT GIVEN\n定位：第3段，第4句\n原文：Female giraffes can live 20 years or more, and it makes sense they might rely on each other for clues to the best feeding grounds, help with taking care of their young, or the reduction of stress, by staying in groups.\n译文：雌性长颈鹿可以活20年或更久；群居可能让它们互相获得觅食、照顾幼崽和减轻压力方面的帮助。\n\n解析：原文只给出雌性长颈鹿的寿命，没有提供雄性的寿命，也没有进行雌雄比较。题干的“比雄性更长寿”无法从原文确认或否定，所以答案为 NOT GIVEN。\n\n（5）题目 5：Mother giraffes sometimes use their legs to defend their young.\n题目翻译：母长颈鹿有时会用腿保护幼崽。\n答案：TRUE\n定位：第4段，末句\n原文：Giraffe calves are extremely vulnerable to predators, and though mothers will fight valiantly to keep their young alive — kicking forward and backward — half of all calves are killed in their first year of life.\n译文：长颈鹿幼崽极易受到捕食者攻击；母亲会勇敢战斗以保护幼崽存活，向前和向后踢击。\n\n解析：题干中的 use their legs to defend their young 对应原文的 keep their young alive — kicking forward and backward。kick 即用腿踢，信息一致，所以答案为 TRUE。\n\n（6）题目 6：Younger bulls hold their necks higher in the presence of more powerful males.\n题目翻译：年轻雄性长颈鹿在更强大的雄性面前会把脖子抬得更高。\n答案：FALSE\n定位：第5段，末两句\n原文：Recent observations show young bulls, when left on their own, mimicking their elders: head held high and neck puffed out. But should a dominant older bull come into view, the younger males instantly try to make themselves look small and innocent.\n译文：观察显示，年轻雄性独处时会模仿长者，昂着头、鼓起脖子；但一旦强势的年长雄性出现，它们会立刻设法让自己显得弱小而无害。\n\n解析：年轻雄性只有独处时才昂头鼓颈；强势年长雄性出现后，它们反而让自己显得更小。题干把这种姿态放在强者面前，关系与原文相反，所以答案为 FALSE。\n\n（7）题目 7：Male giraffes have been observed fighting.\n题目翻译：人们曾观察到雄性长颈鹿打斗。\n答案：TRUE\n定位：第6段，第2句\n原文：Clashes have been witnessed between adults when each bull repeatedly ‘necks’ the other, using his massive neck to slam his head against his rival.\n译文：人们曾目睹成年雄性之间发生冲突：双方反复用脖子攻击对方，以巨大的脖子将头猛撞向对手。\n\n解析：have been observed fighting 对应原文的 Clashes have been witnessed between adults。clashes 即打斗或冲突，且 each bull 明确指雄性长颈鹿，因此答案为 TRUE。"
       },
       {
-        "sectionTitle": "2. Table Completion（Questions 8–13）",
-        "mode": "group",
-        "items": [
-          {
-            "questionNumber": 8,
-            "questionId": "q8",
-            "text": "（1）题目 8：provides ________ when standing near trees\n题目翻译：皮肤或皮毛：站在树旁时能提供什么？\n答案：camouflage\n定位：第7段，第2句\n原文：The coat has dark patches separated by light hair, which serves as camouflage, allowing them to blend in with the light and shade patterns of the acacia trees from which they feed.\n译文：长颈鹿的皮毛上有深色斑块，中间夹着浅色毛发，这能起到伪装作用，使它们融入取食的金合欢树所形成的明暗图案中。\n\n解析：题干的 when standing near trees 对应原文在金合欢树的明暗图案中 blend in；皮毛产生的作用被直接命名为 camouflage，因此答案是 camouflage。"
-          },
-          {
-            "questionNumber": 9,
-            "questionId": "q9",
-            "text": "（2）题目 9：can be used like ________ to get leaves\n题目翻译：嘴部：可以像什么一样获取树叶？\n答案：hands\n定位：第8段，第2句\n原文：In addition, a giraffe’s extraordinary mouth has lips and tongue that can together grasp a branch and then pluck away the leaves while avoiding thorns, almost as humans would grab with their hands.\n译文：此外，长颈鹿非凡的嘴部拥有嘴唇和舌头，可以一起抓住树枝，在避开刺的同时摘下叶子，就像人类用手抓取一样。\n\n解析：题干的 can be used like 对应原文 almost as humans would grab with their hands；长颈鹿用嘴唇和舌头取叶子的方式像人用 hands 抓取，因此答案是 hands。"
-          },
-          {
-            "questionNumber": 10,
-            "questionId": "q10",
-            "text": "（3）题目 10：• about equal in length to the legs\n• length develops in childhood to provide an easier ________ for mothers\n题目翻译：脖子：其长度在幼年时期发育，从而让母长颈鹿更容易完成什么？\n答案：birth\n定位：第9段，第3句\n原文：The growth of the neck largely takes place during early childhood, as giraffe mothers would have a difficult time giving birth to young with longer necks.\n译文：长颈鹿脖子的生长主要发生在幼年时期，因为如果幼崽出生时脖子更长，母长颈鹿分娩会很困难。\n\n解析：原文说明，脖子主要在幼年生长，是因为母长颈鹿若要生下脖子更长的幼崽会很困难。表格把 giving birth 压缩成名词 birth，形成 an easier birth for mothers，所以答案只取 birth。"
-          },
-          {
-            "questionNumber": 11,
-            "questionId": "q11",
-            "text": "（4）题目 11：extra-strong ________ keep blood from spilling into other tissues\n题目翻译：心血管系统：特别强韧的什么能防止血液渗入其他组织？\n答案：veins\n定位：第10段，第2句\n原文：The outside of a giraffe’s veins are extremely thick, to prevent blood leaking into surrounding tissue.\n译文：长颈鹿静脉的外壁极其厚实，以防止血液渗漏到周围组织中。\n\n解析：extra-strong 对应原文 extremely thick；keep blood from spilling 对应 prevent blood leaking。原文句子的主语是 veins；tissue 是血液可能渗入的对象，不是防止渗漏的结构。"
-          },
-          {
-            "questionNumber": 12,
-            "questionId": "q12",
-            "text": "（5）题目 12：________\n题目翻译：哪一身体部位对于这样大的动物来说大小正常？\n答案：heart\n定位：第11段，第1—2句\n原文：Researchers were also surprised to find that a giraffe does not have an unusually large heart. It is half a percent of body mass, the same as in a mouse.\n译文：研究人员还惊讶地发现，长颈鹿的心脏并没有异常大；它只占体重的0.5%，比例与老鼠相同。\n\n解析：表格左列要求填写身体部位，右列说它对如此大的动物而言大小正常。原文明确说长颈鹿没有异常大的 heart，所以答案是 heart。"
-          },
-          {
-            "questionNumber": 13,
-            "questionId": "q13",
-            "text": "（6）题目 13：slower reaction time because ________ need to go farther to the brain\n题目翻译：神经：反应较慢，是因为哪些东西需要传播更远才能到达大脑？\n答案：signals\n定位：第11段，第6—7句\n原文：This is because signals from the nerves travel at about the same speed in giraffes as in rats or other mammals. Given the greater distance they have to travel in the giraffe to reach the brain, it is possible the giraffe faces real challenges in reacting quickly to a rock beneath its hoof or a bite to its ankle.\n译文：这是因为神经信号在长颈鹿体内传播的速度与在老鼠或其他哺乳动物体内大致相同；但在长颈鹿体内，它们必须传播更远的距离才能到达大脑。\n\n解析：原文的语法主语是 signals from the nerves，随后 they 指代 signals；需要传播更远距离到达大脑的是信号，而不是神经本身，所以答案是 signals。"
-          }
-        ],
+        "sectionTitle": "Questions 8–13",
         "questionRange": {
           "start": 8,
           "end": 13
         },
-        "text": "（1）题目 8：provides ________ when standing near trees\n题目翻译：皮肤或皮毛：站在树旁时能提供什么？\n答案：camouflage\n定位：第7段，第2句\n原文：The coat has dark patches separated by light hair, which serves as camouflage, allowing them to blend in with the light and shade patterns of the acacia trees from which they feed.\n译文：长颈鹿的皮毛上有深色斑块，中间夹着浅色毛发，这能起到伪装作用，使它们融入取食的金合欢树所形成的明暗图案中。\n\n解析：题干的 when standing near trees 对应原文在金合欢树的明暗图案中 blend in；皮毛产生的作用被直接命名为 camouflage，因此答案是 camouflage。\n\n（2）题目 9：can be used like ________ to get leaves\n题目翻译：嘴部：可以像什么一样获取树叶？\n答案：hands\n定位：第8段，第2句\n原文：In addition, a giraffe’s extraordinary mouth has lips and tongue that can together grasp a branch and then pluck away the leaves while avoiding thorns, almost as humans would grab with their hands.\n译文：此外，长颈鹿非凡的嘴部拥有嘴唇和舌头，可以一起抓住树枝，在避开刺的同时摘下叶子，就像人类用手抓取一样。\n\n解析：题干的 can be used like 对应原文 almost as humans would grab with their hands；长颈鹿用嘴唇和舌头取叶子的方式像人用 hands 抓取，因此答案是 hands。\n\n（3）题目 10：• about equal in length to the legs\n• length develops in childhood to provide an easier ________ for mothers\n题目翻译：脖子：其长度在幼年时期发育，从而让母长颈鹿更容易完成什么？\n答案：birth\n定位：第9段，第3句\n原文：The growth of the neck largely takes place during early childhood, as giraffe mothers would have a difficult time giving birth to young with longer necks.\n译文：长颈鹿脖子的生长主要发生在幼年时期，因为如果幼崽出生时脖子更长，母长颈鹿分娩会很困难。\n\n解析：原文说明，脖子主要在幼年生长，是因为母长颈鹿若要生下脖子更长的幼崽会很困难。表格把 giving birth 压缩成名词 birth，形成 an easier birth for mothers，所以答案只取 birth。\n\n（4）题目 11：extra-strong ________ keep blood from spilling into other tissues\n题目翻译：心血管系统：特别强韧的什么能防止血液渗入其他组织？\n答案：veins\n定位：第10段，第2句\n原文：The outside of a giraffe’s veins are extremely thick, to prevent blood leaking into surrounding tissue.\n译文：长颈鹿静脉的外壁极其厚实，以防止血液渗漏到周围组织中。\n\n解析：extra-strong 对应原文 extremely thick；keep blood from spilling 对应 prevent blood leaking。原文句子的主语是 veins；tissue 是血液可能渗入的对象，不是防止渗漏的结构。\n\n（5）题目 12：________\n题目翻译：哪一身体部位对于这样大的动物来说大小正常？\n答案：heart\n定位：第11段，第1—2句\n原文：Researchers were also surprised to find that a giraffe does not have an unusually large heart. It is half a percent of body mass, the same as in a mouse.\n译文：研究人员还惊讶地发现，长颈鹿的心脏并没有异常大；它只占体重的0.5%，比例与老鼠相同。\n\n解析：表格左列要求填写身体部位，右列说它对如此大的动物而言大小正常。原文明确说长颈鹿没有异常大的 heart，所以答案是 heart。\n\n（6）题目 13：slower reaction time because ________ need to go farther to the brain\n题目翻译：神经：反应较慢，是因为哪些东西需要传播更远才能到达大脑？\n答案：signals\n定位：第11段，第6—7句\n原文：This is because signals from the nerves travel at about the same speed in giraffes as in rats or other mammals. Given the greater distance they have to travel in the giraffe to reach the brain, it is possible the giraffe faces real challenges in reacting quickly to a rock beneath its hoof or a bite to its ankle.\n译文：这是因为神经信号在长颈鹿体内传播的速度与在老鼠或其他哺乳动物体内大致相同；但在长颈鹿体内，它们必须传播更远的距离才能到达大脑。\n\n解析：原文的语法主语是 signals from the nerves，随后 they 指代 signals；需要传播更远距离到达大脑的是信号，而不是神经本身，所以答案是 signals。"
+        "items": [
+          {
+            "questionId": "q8",
+            "questionNumber": 8,
+            "text": "第8题\n答案：camouflage\n对应内容：camouflage\n定位：第7段，第2句\n原文：The coat has dark patches separated by light hair, which serves as camouflage, allowing them to blend in with the light and shade patterns of the acacia trees from which they feed.\n译文：长颈鹿的皮毛上有深色斑块，中间夹着浅色毛发，这能起到伪装作用，使它们融入取食的金合欢树所形成的明暗图案中。\n解析：题干的 when standing near trees 对应原文在金合欢树的明暗图案中 blend in；皮毛产生的作用被直接命名为 camouflage，因此答案是 camouflage。"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 9,
+            "text": "第9题\n答案：hands\n对应内容：hands\n定位：第8段，第2句\n原文：In addition, a giraffe’s extraordinary mouth has lips and tongue that can together grasp a branch and then pluck away the leaves while avoiding thorns, almost as humans would grab with their hands.\n译文：此外，长颈鹿非凡的嘴部拥有嘴唇和舌头，可以一起抓住树枝，在避开刺的同时摘下叶子，就像人类用手抓取一样。\n解析：题干的 can be used like 对应原文 almost as humans would grab with their hands；长颈鹿用嘴唇和舌头取叶子的方式像人用 hands 抓取，因此答案是 hands。"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 10,
+            "text": "第10题\n答案：birth\n对应内容：birth\n定位：第9段，第3句\n原文：The growth of the neck largely takes place during early childhood, as giraffe mothers would have a difficult time giving birth to young with longer necks.\n译文：长颈鹿脖子的生长主要发生在幼年时期，因为如果幼崽出生时脖子更长，母长颈鹿分娩会很困难。\n解析：原文说明，脖子主要在幼年生长，是因为母长颈鹿若要生下脖子更长的幼崽会很困难。表格把 giving birth 压缩成名词 birth，形成 an easier birth for mothers，所以答案只取 birth。"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 11,
+            "text": "第11题\n答案：veins\n对应内容：veins\n定位：第10段，第2句\n原文：The outside of a giraffe’s veins are extremely thick, to prevent blood leaking into surrounding tissue.\n译文：长颈鹿静脉的外壁极其厚实，以防止血液渗漏到周围组织中。\n解析：extra-strong 对应原文 extremely thick；keep blood from spilling 对应 prevent blood leaking。原文句子的主语是 veins；tissue 是血液可能渗入的对象，不是防止渗漏的结构。"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 12,
+            "text": "第12题\n答案：heart\n对应内容：heart\n定位：第11段，第1—2句\n原文：Researchers were also surprised to find that a giraffe does not have an unusually large heart. It is half a percent of body mass, the same as in a mouse.\n译文：研究人员还惊讶地发现，长颈鹿的心脏并没有异常大；它只占体重的0.5%，比例与老鼠相同。\n解析：表格左列要求填写身体部位，右列说它对如此大的动物而言大小正常。原文明确说长颈鹿没有异常大的 heart，所以答案是 heart。"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 13,
+            "text": "第13题\n答案：signals\n对应内容：signals\n定位：第11段，第6—7句\n原文：This is because signals from the nerves travel at about the same speed in giraffes as in rats or other mammals. Given the greater distance they have to travel in the giraffe to reach the brain, it is possible the giraffe faces real challenges in reacting quickly to a rock beneath its hoof or a bite to its ankle.\n译文：这是因为神经信号在长颈鹿体内传播的速度与在老鼠或其他哺乳动物体内大致相同；但在长颈鹿体内，它们必须传播更远的距离才能到达大脑。\n解析：原文的语法主语是 signals from the nerves，随后 they 指代 signals；需要传播更远距离到达大脑的是信号，而不是神经本身，所以答案是 signals。"
+          }
+        ],
+        "text": "第8题\n答案：camouflage\n对应内容：camouflage\n定位：第7段，第2句\n原文：The coat has dark patches separated by light hair, which serves as camouflage, allowing them to blend in with the light and shade patterns of the acacia trees from which they feed.\n译文：长颈鹿的皮毛上有深色斑块，中间夹着浅色毛发，这能起到伪装作用，使它们融入取食的金合欢树所形成的明暗图案中。\n解析：题干的 when standing near trees 对应原文在金合欢树的明暗图案中 blend in；皮毛产生的作用被直接命名为 camouflage，因此答案是 camouflage。\n\n第9题\n答案：hands\n对应内容：hands\n定位：第8段，第2句\n原文：In addition, a giraffe’s extraordinary mouth has lips and tongue that can together grasp a branch and then pluck away the leaves while avoiding thorns, almost as humans would grab with their hands.\n译文：此外，长颈鹿非凡的嘴部拥有嘴唇和舌头，可以一起抓住树枝，在避开刺的同时摘下叶子，就像人类用手抓取一样。\n解析：题干的 can be used like 对应原文 almost as humans would grab with their hands；长颈鹿用嘴唇和舌头取叶子的方式像人用 hands 抓取，因此答案是 hands。\n\n第10题\n答案：birth\n对应内容：birth\n定位：第9段，第3句\n原文：The growth of the neck largely takes place during early childhood, as giraffe mothers would have a difficult time giving birth to young with longer necks.\n译文：长颈鹿脖子的生长主要发生在幼年时期，因为如果幼崽出生时脖子更长，母长颈鹿分娩会很困难。\n解析：原文说明，脖子主要在幼年生长，是因为母长颈鹿若要生下脖子更长的幼崽会很困难。表格把 giving birth 压缩成名词 birth，形成 an easier birth for mothers，所以答案只取 birth。\n\n第11题\n答案：veins\n对应内容：veins\n定位：第10段，第2句\n原文：The outside of a giraffe’s veins are extremely thick, to prevent blood leaking into surrounding tissue.\n译文：长颈鹿静脉的外壁极其厚实，以防止血液渗漏到周围组织中。\n解析：extra-strong 对应原文 extremely thick；keep blood from spilling 对应 prevent blood leaking。原文句子的主语是 veins；tissue 是血液可能渗入的对象，不是防止渗漏的结构。\n\n第12题\n答案：heart\n对应内容：heart\n定位：第11段，第1—2句\n原文：Researchers were also surprised to find that a giraffe does not have an unusually large heart. It is half a percent of body mass, the same as in a mouse.\n译文：研究人员还惊讶地发现，长颈鹿的心脏并没有异常大；它只占体重的0.5%，比例与老鼠相同。\n解析：表格左列要求填写身体部位，右列说它对如此大的动物而言大小正常。原文明确说长颈鹿没有异常大的 heart，所以答案是 heart。\n\n第13题\n答案：signals\n对应内容：signals\n定位：第11段，第6—7句\n原文：This is because signals from the nerves travel at about the same speed in giraffes as in rats or other mammals. Given the greater distance they have to travel in the giraffe to reach the brain, it is possible the giraffe faces real challenges in reacting quickly to a rock beneath its hoof or a bite to its ankle.\n译文：这是因为神经信号在长颈鹿体内传播的速度与在老鼠或其他哺乳动物体内大致相同；但在长颈鹿体内，它们必须传播更远的距离才能到达大脑。\n解析：原文的语法主语是 signals from the nerves，随后 they 指代 signals；需要传播更远距离到达大脑的是信号，而不是神经本身，所以答案是 signals。"
       }
     ]
   }

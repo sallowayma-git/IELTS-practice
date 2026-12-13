@@ -12,7 +12,13 @@
     "category": "P1",
     "sourceDoc": "P1 1-32之_副本.md",
     "noteType": "总结",
-    "matchedTitle": "What Lucy Taught Us 露西化石"
+    "matchedTitle": "What Lucy Taught Us 露西化石",
+    "passageReleaseSource": {
+      "packageId": "package.b002.p1-018.what-lucy-taught-us.v2.wave2c",
+      "contentVersion": "1.0.0-b002.wave2c.t76r1.instructions-20261007-r1.12ec283f3ecff43f299a1f2ae60b0c493ce83da903e858f0de8baeed928a30c7.official-instructions-20261007-r2.2aa75813febbae2db01ea932e6c1419ed1f8adacda8719b278a1738478acd5f0",
+      "partId": "part.b002.p1-018",
+      "sourcePackageSha256": "29547561939d5462ac6a1459cada7852ced5bb1e34cd0471a597852047b747cd"
+    }
   },
   "passageNotes": [
     {
@@ -54,91 +60,89 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 判断题（Questions 1–5：TRUE/FALSE/NOT GIVEN）",
-      "mode": "per_question",
-      "items": [
-        {
-          "questionNumber": 1,
-          "text": "（1）题目 1：Donald Johanson was uncertain about the nature of the elbow bone he found in Afar.\n题目翻译：唐纳德・约翰森不确定在阿法尔地区发现的肘部骨骼的性质。\n答案：FALSE（错误）\n解析：定位 Paragraph 1 中 “Straight away, he recognised that it came from the elbow of a human ancestor”，“straight away recognised” 对应 “uncertain” 的反义，明确提到约翰森立刻认出骨骼性质，与题干描述矛盾，因此判定为 FALSE。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 2,
-          "text": "（2）题目 2：Several bones were found by Donald Johanson at the same site in Afar.\n题目翻译：唐纳德・约翰森在阿法尔地区的同一地点发现了多块骨骼。\n答案：TRUE（正确）\n解析：定位 Paragraph 1 中 “As I looked up the slopes to my left, I saw bits of the skull, a chunk of jaw, a couple of vertebrae”，明确提到在同一地点发现头骨、下颌骨、椎骨等多块骨骼，与题干描述一致，因此判定为 TRUE。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 3,
-          "text": "（3）题目 3：The experts realised the importance of the discovery at Afar.\n题目翻译：专家们意识到在阿法尔地区发现的重要性。\n答案：TRUE（正确）\n解析：定位 Paragraph 2 中 “It was immediately obvious that the skeleton was a significant find, because the sediments at the site were known to be 3.5 million years old”，“immediately obvious”“significant find” 对应 “realised the importance”，明确提到专家立刻意识到发现的重要性，与题干描述一致，因此判定为 TRUE。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 4,
-          "text": "（4）题目 4：It was the upper part of the skeleton that had suffered the least damage.\n题目翻译：骨骼的上半身受损最少。\n答案：NOT GIVEN（未提及）\n解析：Paragraph 2 仅提到 “40% 的骨骼得以保留”，Paragraph 5 提到 “骨盆、膝盖、脚踝、足部骨骼保留”，未比较 “上半身与其他部位的受损程度”，无相关信息，因此判定为 NOT GIVEN。",
-          "questionId": "q4"
-        },
-        {
-          "questionNumber": 5,
-          "text": "（5）题目 5：The skeleton’s measurements helped Johanson’s team to decide if it was male or female.\n题目翻译：骨骼尺寸帮助约翰森团队判断其性别。\n答案：TRUE（正确）\n解析：定位 Paragraph 3 中 “as the feeling was that the skeleton was female due to its size, someone suggested calling it Lucy”，“due to its size” 对应 “measurements helped decide”，明确提到通过尺寸判断为雌性，与题干描述一致，因此判定为 TRUE。",
-          "questionId": "q5"
-        }
-      ],
+      "sectionTitle": "Questions 1–5",
       "questionRange": {
         "start": 1,
         "end": 5
       },
-      "text": "题目翻译：唐纳德・约翰森不确定在阿法尔地区发现的肘部骨骼的性质。\n答案：FALSE（错误）\n解析：定位 Paragraph 1 中 “Straight away, he recognised that it came from the elbow of a human ancestor”，“straight away recognised” 对应 “uncertain” 的反义，明确提到约翰森立刻认出骨骼性质，与题干描述矛盾，因此判定为 FALSE。\n题目翻译：唐纳德・约翰森在阿法尔地区的同一地点发现了多块骨骼。\n答案：TRUE（正确）\n解析：定位 Paragraph 1 中 “As I looked up the slopes to my left, I saw bits of the skull, a chunk of jaw, a couple of vertebrae”，明确提到在同一地点发现头骨、下颌骨、椎骨等多块骨骼，与题干描述一致，因此判定为 TRUE。\n题目翻译：专家们意识到在阿法尔地区发现的重要性。\n答案：TRUE（正确）\n解析：定位 Paragraph 2 中 “It was immediately obvious that the skeleton was a significant find, because the sediments at the site were known to be 3.5 million years old”，“immediately obvious”“significant find” 对应 “realised the importance”，明确提到专家立刻意识到发现的重要性，与题干描述一致，因此判定为 TRUE。\n题目翻译：骨骼的上半身受损最少。\n答案：NOT GIVEN（未提及）\n解析：Paragraph 2 仅提到 “40% 的骨骼得以保留”，Paragraph 5 提到 “骨盆、膝盖、脚踝、足部骨骼保留”，未比较 “上半身与其他部位的受损程度”，无相关信息，因此判定为 NOT GIVEN。\n题目翻译：骨骼尺寸帮助约翰森团队判断其性别。\n答案：TRUE（正确）\n解析：定位 Paragraph 3 中 “as the feeling was that the skeleton was female due to its size, someone suggested calling it Lucy”，“due to its size” 对应 “measurements helped decide”，明确提到通过尺寸判断为雌性，与题干描述一致，因此判定为 TRUE。"
-    },
-    {
-      "sectionTitle": "2. 笔记填空题（Questions 6–13：ONE WORD ONLY）",
-      "mode": "group",
       "items": [
         {
-          "questionNumber": 6,
-          "text": "（1）题目 6：Movement - upright movement possibly started among the \\___\\____ of trees\n题目翻译：移动方式 - 直立行走可能起源于树的_\\___\\___之间\n答案：branches（树枝）\n解析：定位 Paragraph 6 中 “It may be that upright walking evolved in the trees, as a way to walk along branches that would otherwise be too flexible”，明确提到直立行走可能起源于在树枝间行走，因此答案为 “branches”。",
-          "questionId": "q6"
+          "questionNumber": 1,
+          "text": "（1）题目 1：Donald Johanson was uncertain about the nature of the elbow bone he found in Afar.\n题目翻译：唐纳德・约翰森不确定在阿法尔地区发现的肘部骨骼的性质。\n答案：FALSE\n解析：定位 Paragraph 1 中 “Straight away, he recognised that it came from the elbow of a human ancestor”，“straight away recognised” 对应 “uncertain” 的反义，明确提到约翰森立刻认出骨骼性质，与题干描述矛盾，因此判定为 FALSE。",
+          "questionId": "q1"
         },
         {
-          "questionNumber": 7,
-          "text": "（2）题目 7：Movement - probably moved to the \\___\\____ in search of food\n题目翻译：移动方式 - 可能为寻找食物走向_\\___\\___\n答案：ground（地面）\n解析：定位 Paragraph 6 中 “hunting for food may have been the real reason for heading to the ground”，明确提到为寻找食物走向地面，因此答案为 “ground”。",
-          "questionId": "q7"
+          "questionNumber": 2,
+          "text": "（2）题目 2：Several bones were found by Donald Johanson at the same site in Afar.\n题目翻译：唐纳德・约翰森在阿法尔地区的同一地点发现了多块骨骼。\n答案：TRUE\n解析：定位 Paragraph 1 中 “As I looked up the slopes to my left, I saw bits of the skull, a chunk of jaw, a couple of vertebrae”，明确提到在同一地点发现头骨、下颌骨、椎骨等多块骨骼，与题干描述一致，因此判定为 TRUE。",
+          "questionId": "q2"
         },
         {
-          "questionNumber": 8,
-          "text": "（3）题目 8：Diet and eating habits - analysis of food in the \\___\\____ of the skeletons of early humans shows changes in their diet\n题目翻译：饮食习性 - 对早期人类骨骼_\\___\\___中食物的分析显示其饮食变化\n答案：teeth（牙齿）\n解析：定位 Paragraph 7 中 “Studies of the remains of food trapped on preserved human teeth indicate that several species, including Lucy’s, were expanding their diet”，明确提到分析牙齿上的食物残留，因此答案为 “teeth”。",
-          "questionId": "q8"
+          "questionNumber": 3,
+          "text": "（3）题目 3：The experts realised the importance of the discovery at Afar.\n题目翻译：专家们意识到在阿法尔地区发现的重要性。\n答案：TRUE\n解析：定位 Paragraph 2 中 “It was immediately obvious that the skeleton was a significant find, because the sediments at the site were known to be 3.5 million years old”，“immediately obvious”“significant find” 对应 “realised the importance”，明确提到专家立刻意识到发现的重要性，与题干描述一致，因此判定为 TRUE。",
+          "questionId": "q3"
         },
         {
-          "questionNumber": 9,
-          "text": "（4）题目 9：Diet and eating habits - it is likely that meat and grasses were substituted for \\___\\____\n题目翻译：饮食习性 - 肉类和草类可能取代了_\\___\\___\n答案：fruit（水果）\n解析：定位 Paragraph 7 中 “Instead of mostly eating fruit from trees, they began to include grasses and possibly meat”，明确提到肉类和草类取代了水果，因此答案为 “fruit”。",
-          "questionId": "q9"
+          "questionNumber": 4,
+          "text": "（4）题目 4：It was the upper part of the skeleton that had suffered the least damage.\n题目翻译：骨骼的上半身受损最少。\n答案：NOT GIVEN\n解析：Paragraph 2 仅提到 “40% 的骨骼得以保留”，Paragraph 5 提到 “骨盆、膝盖、脚踝、足部骨骼保留”，未比较 “上半身与其他部位的受损程度”，无相关信息，因此判定为 NOT GIVEN。",
+          "questionId": "q4"
         },
         {
-          "questionNumber": 10,
-          "text": "（5）题目 10：Diet and eating habits - \\___\\____ that were located close to Lucy suggest these were also part of her diet\n题目翻译：饮食习性 - 露西附近发现的_\\___\\___表明这也是她的食物\n答案：eggs（卵）\n解析：定位 Paragraph 7 中 “Fossilised crocodile and turtle eggs were found near her skeleton, suggesting that Lucy died while foraging for them”，明确提到附近发现的卵是她的食物，因此答案为 “eggs”。",
-          "questionId": "q10"
-        },
-        {
-          "questionNumber": 11,
-          "text": "（6）题目 11：Diet and eating habits - \\___\\____ that were found had marks on them, possibly made by tools used for eating\n题目翻译：饮食习性 - 发现的_\\___\\___上有痕迹，可能由取食工具造成\n答案：bones（骨骼）\n解析：定位 Paragraph 8 中 “in 2010 archaeologists uncovered animal bones with scratches that seem to have been made by stone tools”，明确提到带有痕迹的动物骨骼，因此答案为 “bones”。",
-          "questionId": "q11"
-        },
-        {
-          "questionNumber": 12,
-          "text": "（7）题目 12：Comparisons with modern-day humans - modern-day humans have a longer \\___\\____ than Lucy did\n题目翻译：与现代人对比 - 现代人的_\\___\\___比露西长\n答案：childhood（童年）\n解析：定位 Paragraph 9 中 “Lucy’s childhood was much briefer than ours”，明确提到现代人童年比露西长，因此答案为 “childhood”。",
-          "questionId": "q12"
-        },
-        {
-          "questionNumber": 13,
-          "text": "（8）题目 13：Comparisons with modern-day humans - the \\___\\____ of modern-day humans appear to develop later than Lucy’s did\n题目翻译：与现代人对比 - 现代人的_\\___\\___发育似乎比露西晚\n答案：brains（大脑）\n解析：定位 Paragraph 9 中 “a recent study of a 3-year-old early human suggested that their brains matured much earlier than ours do”，明确提到现代人的大脑发育比露西晚，因此答案为 “brains”。",
-          "questionId": "q13"
+          "questionNumber": 5,
+          "text": "（5）题目 5：The skeleton’s measurements helped Johanson’s team to decide if it was male or female.\n题目翻译：骨骼尺寸帮助约翰森团队判断其性别。\n答案：TRUE\n解析：定位 Paragraph 3 中 “as the feeling was that the skeleton was female due to its size, someone suggested calling it Lucy”，“due to its size” 对应 “measurements helped decide”，明确提到通过尺寸判断为雌性，与题干描述一致，因此判定为 TRUE。",
+          "questionId": "q5"
         }
       ],
+      "text": "（1）题目 1：Donald Johanson was uncertain about the nature of the elbow bone he found in Afar.\n题目翻译：唐纳德・约翰森不确定在阿法尔地区发现的肘部骨骼的性质。\n答案：FALSE\n解析：定位 Paragraph 1 中 “Straight away, he recognised that it came from the elbow of a human ancestor”，“straight away recognised” 对应 “uncertain” 的反义，明确提到约翰森立刻认出骨骼性质，与题干描述矛盾，因此判定为 FALSE。\n\n（2）题目 2：Several bones were found by Donald Johanson at the same site in Afar.\n题目翻译：唐纳德・约翰森在阿法尔地区的同一地点发现了多块骨骼。\n答案：TRUE\n解析：定位 Paragraph 1 中 “As I looked up the slopes to my left, I saw bits of the skull, a chunk of jaw, a couple of vertebrae”，明确提到在同一地点发现头骨、下颌骨、椎骨等多块骨骼，与题干描述一致，因此判定为 TRUE。\n\n（3）题目 3：The experts realised the importance of the discovery at Afar.\n题目翻译：专家们意识到在阿法尔地区发现的重要性。\n答案：TRUE\n解析：定位 Paragraph 2 中 “It was immediately obvious that the skeleton was a significant find, because the sediments at the site were known to be 3.5 million years old”，“immediately obvious”“significant find” 对应 “realised the importance”，明确提到专家立刻意识到发现的重要性，与题干描述一致，因此判定为 TRUE。\n\n（4）题目 4：It was the upper part of the skeleton that had suffered the least damage.\n题目翻译：骨骼的上半身受损最少。\n答案：NOT GIVEN\n解析：Paragraph 2 仅提到 “40% 的骨骼得以保留”，Paragraph 5 提到 “骨盆、膝盖、脚踝、足部骨骼保留”，未比较 “上半身与其他部位的受损程度”，无相关信息，因此判定为 NOT GIVEN。\n\n（5）题目 5：The skeleton’s measurements helped Johanson’s team to decide if it was male or female.\n题目翻译：骨骼尺寸帮助约翰森团队判断其性别。\n答案：TRUE\n解析：定位 Paragraph 3 中 “as the feeling was that the skeleton was female due to its size, someone suggested calling it Lucy”，“due to its size” 对应 “measurements helped decide”，明确提到通过尺寸判断为雌性，与题干描述一致，因此判定为 TRUE。"
+    },
+    {
+      "sectionTitle": "Questions 6–13",
       "questionRange": {
         "start": 6,
         "end": 13
       },
-      "text": "题目翻译：移动方式 - 直立行走可能起源于树的_\\___\\___之间\n答案：branches（树枝）\n解析：定位 Paragraph 6 中 “It may be that upright walking evolved in the trees, as a way to walk along branches that would otherwise be too flexible”，明确提到直立行走可能起源于在树枝间行走，因此答案为 “branches”。\n题目翻译：移动方式 - 可能为寻找食物走向_\\___\\___\n答案：ground（地面）\n解析：定位 Paragraph 6 中 “hunting for food may have been the real reason for heading to the ground”，明确提到为寻找食物走向地面，因此答案为 “ground”。\n题目翻译：饮食习性 - 对早期人类骨骼_\\___\\___中食物的分析显示其饮食变化\n答案：teeth（牙齿）\n解析：定位 Paragraph 7 中 “Studies of the remains of food trapped on preserved human teeth indicate that several species, including Lucy’s, were expanding their diet”，明确提到分析牙齿上的食物残留，因此答案为 “teeth”。\n题目翻译：饮食习性 - 肉类和草类可能取代了_\\___\\___\n答案：fruit（水果）\n解析：定位 Paragraph 7 中 “Instead of mostly eating fruit from trees, they began to include grasses and possibly meat”，明确提到肉类和草类取代了水果，因此答案为 “fruit”。\n题目翻译：饮食习性 - 露西附近发现的_\\___\\___表明这也是她的食物\n答案：eggs（卵）\n解析：定位 Paragraph 7 中 “Fossilised crocodile and turtle eggs were found near her skeleton, suggesting that Lucy died while foraging for them”，明确提到附近发现的卵是她的食物，因此答案为 “eggs”。\n题目翻译：饮食习性 - 发现的_\\___\\___上有痕迹，可能由取食工具造成\n答案：bones（骨骼）\n解析：定位 Paragraph 8 中 “in 2010 archaeologists uncovered animal bones with scratches that seem to have been made by stone tools”，明确提到带有痕迹的动物骨骼，因此答案为 “bones”。\n题目翻译：与现代人对比 - 现代人的_\\___\\___比露西长\n答案：childhood（童年）\n解析：定位 Paragraph 9 中 “Lucy’s childhood was much briefer than ours”，明确提到现代人童年比露西长，因此答案为 “childhood”。\n题目翻译：与现代人对比 - 现代人的_\\___\\___发育似乎比露西晚\n答案：brains（大脑）\n解析：定位 Paragraph 9 中 “a recent study of a 3-year-old early human suggested that their brains matured much earlier than ours do”，明确提到现代人的大脑发育比露西晚，因此答案为 “brains”。"
+      "items": [
+        {
+          "questionId": "q6",
+          "questionNumber": 6,
+          "text": "第6题\n答案：branches\n对应内容：branches\n定位：第6段，第2句\n原文：upright walking evolved in the trees, as a way to walk along branches\n译文：直立行走可能在树上演化出来，作为沿树枝行走的一种方式。\n解析：题干 among the ______ of trees 把原文 walk along branches 改写为名词结构；原文复数名词 branches 能直接补全。"
+        },
+        {
+          "questionId": "q7",
+          "questionNumber": 7,
+          "text": "第7题\n答案：ground\n对应内容：ground\n定位：第6段，第5句\n原文：hunting for food may have been the real reason for heading to the ground\n译文：寻找食物可能才是她走向地面的真正原因。\n解析：in search of food 对应 hunting for food，moved to 对应 heading to，目的地是 ground。food 已由题干给出；原文也没有把 savannahs 明确说成她前往的目的地。"
+        },
+        {
+          "questionId": "q8",
+          "questionNumber": 8,
+          "text": "第8题\n答案：teeth\n对应内容：teeth\n定位：第7段，第1句\n原文：Studies of the remains of food trapped on preserved human teeth indicate\n译文：对保存在人类牙齿上的食物残留物的研究表明。\n解析：题干问食物残留位于骨骼的什么部位，原文明确是 preserved human teeth，因此填 teeth。"
+        },
+        {
+          "questionId": "q9",
+          "questionNumber": 9,
+          "text": "第9题\n答案：fruit\n对应内容：fruit\n定位：第7段，第2句\n原文：Instead of mostly eating fruit from trees, they began to include grasses and possibly meat.\n译文：他们不再主要吃树上的水果，而开始摄入草类，可能还有肉类。\n解析：substituted for 对应 Instead of，肉和草取代的是此前主要食用的 fruit。"
+        },
+        {
+          "questionId": "q10",
+          "questionNumber": 10,
+          "text": "第10题\n答案：eggs\n对应内容：eggs\n定位：第7段，末句\n原文：Fossilised crocodile and turtle eggs were found near her skeleton, suggesting that Lucy died while foraging for them\n译文：在她的骨架附近发现了鳄鱼蛋和龟蛋化石，这表明 Lucy 可能在觅食这些蛋时死亡。\n解析：located close 对应 found near，代词 them 指向 eggs；题干空格需要可作为食物的复数名词 eggs。"
+        },
+        {
+          "questionId": "q11",
+          "questionNumber": 11,
+          "text": "第11题\n答案：bones\n对应内容：bones\n定位：第8段，第3句\n原文：archaeologists uncovered animal bones with scratches that seem to have been made by stone tools\n译文：考古学家发现了带有划痕的动物骨骼，这些划痕似乎由石器造成。\n解析：had marks on them 对应 bones with scratches，带有痕迹的对象是 bones；scratches 是痕迹本身，tools 是可能的成因。"
+        },
+        {
+          "questionId": "q12",
+          "questionNumber": 12,
+          "text": "第12题\n答案：childhood\n对应内容：childhood\n定位：第9段，第1句\n原文：Lucy’s childhood was much briefer than ours\n译文：Lucy 的童年比我们的短得多。\n解析：题干把 much briefer than ours 反向改写为 modern-day humans have a longer，比较对象仍是 childhood。"
+        },
+        {
+          "questionId": "q13",
+          "questionNumber": 13,
+          "text": "第13题\n答案：brains\n对应内容：brains\n定位：第9段，末句\n原文：their brains matured much earlier than ours do\n译文：他们的大脑成熟得比我们的早得多。\n解析：原文说早期人类的 brains 比现代人更早成熟；反向表达即现代人的 brains 发育更晚。题干动词 appear 也要求复数主语。"
+        }
+      ],
+      "text": "第6题\n答案：branches\n对应内容：branches\n定位：第6段，第2句\n原文：upright walking evolved in the trees, as a way to walk along branches\n译文：直立行走可能在树上演化出来，作为沿树枝行走的一种方式。\n解析：题干 among the ______ of trees 把原文 walk along branches 改写为名词结构；原文复数名词 branches 能直接补全。\n\n第7题\n答案：ground\n对应内容：ground\n定位：第6段，第5句\n原文：hunting for food may have been the real reason for heading to the ground\n译文：寻找食物可能才是她走向地面的真正原因。\n解析：in search of food 对应 hunting for food，moved to 对应 heading to，目的地是 ground。food 已由题干给出；原文也没有把 savannahs 明确说成她前往的目的地。\n\n第8题\n答案：teeth\n对应内容：teeth\n定位：第7段，第1句\n原文：Studies of the remains of food trapped on preserved human teeth indicate\n译文：对保存在人类牙齿上的食物残留物的研究表明。\n解析：题干问食物残留位于骨骼的什么部位，原文明确是 preserved human teeth，因此填 teeth。\n\n第9题\n答案：fruit\n对应内容：fruit\n定位：第7段，第2句\n原文：Instead of mostly eating fruit from trees, they began to include grasses and possibly meat.\n译文：他们不再主要吃树上的水果，而开始摄入草类，可能还有肉类。\n解析：substituted for 对应 Instead of，肉和草取代的是此前主要食用的 fruit。\n\n第10题\n答案：eggs\n对应内容：eggs\n定位：第7段，末句\n原文：Fossilised crocodile and turtle eggs were found near her skeleton, suggesting that Lucy died while foraging for them\n译文：在她的骨架附近发现了鳄鱼蛋和龟蛋化石，这表明 Lucy 可能在觅食这些蛋时死亡。\n解析：located close 对应 found near，代词 them 指向 eggs；题干空格需要可作为食物的复数名词 eggs。\n\n第11题\n答案：bones\n对应内容：bones\n定位：第8段，第3句\n原文：archaeologists uncovered animal bones with scratches that seem to have been made by stone tools\n译文：考古学家发现了带有划痕的动物骨骼，这些划痕似乎由石器造成。\n解析：had marks on them 对应 bones with scratches，带有痕迹的对象是 bones；scratches 是痕迹本身，tools 是可能的成因。\n\n第12题\n答案：childhood\n对应内容：childhood\n定位：第9段，第1句\n原文：Lucy’s childhood was much briefer than ours\n译文：Lucy 的童年比我们的短得多。\n解析：题干把 much briefer than ours 反向改写为 modern-day humans have a longer，比较对象仍是 childhood。\n\n第13题\n答案：brains\n对应内容：brains\n定位：第9段，末句\n原文：their brains matured much earlier than ours do\n译文：他们的大脑成熟得比我们的早得多。\n解析：原文说早期人类的 brains 比现代人更早成熟；反向表达即现代人的 brains 发育更晚。题干动词 appear 也要求复数主语。"
     }
   ]
 }

@@ -156,6 +156,83 @@
         "text": "在一系列其他研究中，心理学家就人们认为镜子向他们展示了什么进行了访谈。他们提出了诸如\"想象你站在浴室镜子前；你认为你的面部影像在镜面上有多大？如果你稳步后退远离镜面，那个影像的大小会发生什么变化？\"之类的问题。对于第一个问题，绝大多数人回答\"我的面部轮廓在镜子上的大小与我的面部大小基本相同。至于第二个问题，答案显而易见：如果我远离镜子，我的影像大小会随着每一步而缩小。\"事实证明，两个答案都是错误的。在镜子上勾勒出你的面部轮廓，你会发现它恰好是你真实面部大小的一半。无论你后退多少步，那个椭圆形轮廓的大小都不会改变：它始终保持为你面部大小的一半，即使镜子中反射的背景场景在持续变化。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 27,
+            "text": "EVO 补充解析 · 文章称镜子适合研究感知和认知，与题干说不适合相反。\n原文：make them effective and accessible tools for exploring questions about perception and cognition"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 28,
+            "text": "EVO 补充解析 · 文章讨论大脑重建三维世界，但未说明人是否难以区分两种物体的镜像。\n原文：how it reconstructs the richly three-dimensional quality of the outside world"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 29,
+            "text": "EVO 补充解析 · 镜像疗法已用于治疗慢性疼痛和瘫痪，支持题干。\n原文：Mirror therapy has been successful in treating chronic pain and paralysis"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 30,
+            "text": "EVO 补充解析 · 文章说镜子是易用的研究工具，但未给出实验镜子的精确制造规格。\n原文：mirrors make them effective and accessible tools"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 31,
+            "text": "EVO 补充解析 · 镜子在场时受试者更努力且较少作弊，对应B。\n原文：work harder and to be less inclined to cheat"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 32,
+            "text": "EVO 补充解析 · 镜中自我观察与较少依据负面刻板印象判断他人有关，对应A。\n原文：less likely to make judgements about others based on negative social stereotypes"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 33,
+            "text": "EVO 补充解析 · 动物借镜子检查自己身上的标记，说明它们认识到标记在自身，对应C。\n原文：scrutinize marks that have been applied to their faces or bodies"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 34,
+            "text": "EVO 补充解析 · 全文主要讨论镜像对认知、自我认识和行为的影响，对应B。\n原文：mirrors can subtly affect human behaviour"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 35,
+            "text": "EVO 补充解析 · 美化后的自拍照被更快认出，对应H。\n原文：identified their personal photographs significantly quicker when their faces had been computer-enhanced"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 36,
+            "text": "EVO 补充解析 · 识别陌生人时，参与者更擅长认出未美化的照片，对应F。\n原文：best at spotting unenhanced faces"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 37,
+            "text": "EVO 补充解析 · 人们在每天不同情境下看见不同样貌，因此没有单一不变的镜像，对应B。\n原文：we don't look exactly the same every time"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 38,
+            "text": "EVO 补充解析 · 人们用自己最好看的不同侧面拼成积极的自我形象，对应I。\n原文：a mental representation formed from different aspects of themselves when they are looking their best"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 39,
+            "text": "EVO 补充解析 · 人们以为镜中脸部轮廓与真实脸一样大，实际只有一半，对应E。\n原文：exactly half the size of your real face"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 40,
+            "text": "EVO 补充解析 · 受访者以为后退会使镜像逐渐缩小，对应C。\n原文：the size of my image will shrink with each step"
+          }
+        ]
+      }
+    ]
   }
 }

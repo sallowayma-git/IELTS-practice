@@ -20,17 +20,8 @@ pub fn classify_question_kinds(payload: &Value) -> Vec<String> {
         .flatten()
     {
         let kind = super::assets::group_kind(group);
-        let tag = match kind.as_str() {
-            "single_choice" => "single_choice",
-            "multi_choice" => "multi_choice",
-            "true_false_not_given" | "yes_no_not_given" | "tfng" | "ynng" => "judgement",
-            "matching_headings" => "heading_match",
-            "matching_information" => "paragraph_match",
-            "matching" | "classification" | "matching_features" | "matching_sentence_endings" => {
-                "matching"
-            }
-            other if other == "short_answer" || other.ends_with("_completion") => "completion",
-            _ => continue,
+        let Some(tag) = library_tag(&kind) else {
+            continue;
         };
         found.insert(tag);
     }
@@ -68,4 +59,19 @@ mod tests {
         );
         assert!(classify_question_kinds(&json!({"pdfOnly":true})).is_empty());
     }
+}
+
+pub(crate) fn library_tag(kind: &str) -> Option<&'static str> {
+    Some(match kind {
+        "single_choice" => "single_choice",
+        "multi_choice" => "multi_choice",
+        "true_false_not_given" | "yes_no_not_given" | "tfng" | "ynng" => "judgement",
+        "matching_headings" => "heading_match",
+        "matching_information" => "paragraph_match",
+        "matching" | "classification" | "matching_features" | "matching_sentence_endings" => {
+            "matching"
+        }
+        other if other == "short_answer" || other.ends_with("_completion") => "completion",
+        _ => return None,
+    })
 }

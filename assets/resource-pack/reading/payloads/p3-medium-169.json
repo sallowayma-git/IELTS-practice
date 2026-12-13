@@ -8,7 +8,8 @@
     "pdfFilename": "78. P3 (仅原文无题) - Music Language We All Speak 音乐语言【次】.pdf",
     "legacyPath": "睡着过项目组/1.11月高频文章[94篇+18背景]/P3 （29高+6次高）/2. P3次高频 (6篇)/78. P3 (仅原文无题) - Music Language We All Speak 音乐语言【次】/",
     "legacyFilename": "78. P3 (仅原文无题) - Music Language We All Speak 音乐语言【次】.html",
-    "questionIntroHtml": "<h3>Questions</h3>"
+    "questionIntroHtml": "<h3>Questions</h3>",
+    "frequencyMonth": "2026-11"
   },
   "passage": {
     "blocks": [
@@ -151,6 +152,83 @@
         "text": "无论语言与音乐之间的联系如何被解析，显而易见的是，我们的音乐感，甚至我们对音乐的热爱，就像语言一样，深深植根于我们的生物学和大脑之中。多伦多大学的桑德拉·特雷赫布说，这一点在婴儿身上表现得最为明显，她也在《自然神经科学》特刊上发表了一篇论文。\n\n对于婴儿来说，音乐和语音是一个连续体。特雷赫布说，母亲们使用音乐性的语音来“调节婴儿的情绪状态”。无论她们说什么语言，所有母亲对婴儿说话时使用的声音都是一样的：“介于说话和歌唱之间的东西”。这种交流方式“使婴儿进入一种类似恍惚的状态，随后可能入睡或进入长时间的极度愉悦状态”。因此，如果全世界的婴儿能够理解关于语言和音乐的最新研究，他们大概不会感到太惊讶。特雷赫布说，结论是，音乐可能比我们所意识到的更加不可或缺。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 27,
+            "text": "EVO 补充解析 · A段对比语言和音乐在人类生活与科学研究中的地位。\n原文：words and melody have acquired a vastly different status"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 28,
+            "text": "EVO 补充解析 · B段回顾毕达哥拉斯及音乐与数学关系的历史理论。\n原文：This link between simple ratios and harmony has influenced music theory ever since"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 29,
+            "text": "EVO 补充解析 · C段介绍研究者分析语言声音并探讨其与音乐关系的近期研究。\n原文：Schwartz, Howe and Purves analysed a vast selection of speech sounds"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 30,
+            "text": "EVO 复核提示 · D 段讨论动物能否理解或欣赏音乐。标题 i 涉及动物与音乐，但“用音乐与动物沟通”的说法超出了这段的直接结论。\n原文：whether animals understand or appreciate music"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 31,
+            "text": "EVO 补充解析 · E段说明音乐与语言对婴儿情绪和交流的作用。\n原文：For babies, music and speech are on a continuum"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 32,
+            "text": "EVO 补充解析 · Pinker所代表的观点将音乐视为次要，和长期受重视的语言形成对比，对应F。\n原文：music is generally treated as an evolutionary frippery"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 33,
+            "text": "EVO 补充解析 · 音乐学家认为音乐受文化影响但仍有共通特征，对应B。\n原文：music itself has some universal qualities"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 34,
+            "text": "EVO 补充解析 · 毕达哥拉斯发现和谐音程与物体尺寸比例有关，对应E。\n原文：a direct relationship between the harmoniousness of a tone combination and the physical dimensions"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 35,
+            "text": "EVO 补充解析 · Schwartz等认为人的音乐偏好受周围声音、尤其语言影响，对应D。\n原文：Human musical preferences are fundamentally shaped"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 36,
+            "text": "EVO 补充解析 · Hauser和McDermott认为人类与猴子共享听觉系统特征，对应G。\n原文：shared general features of the auditory system"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 37,
+            "text": "EVO 补充解析 · Rosen讨论音乐独立于其产生世界的传统观点，对应A。\n原文：music is entirely abstracted from the world in which we live"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 38,
+            "text": "EVO 补充解析 · Trehub认为音乐可能比人们意识到的更不可或缺，对应C。\n原文：music may be even more of a necessity than we realise"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 39,
+            "text": "EVO 补充解析 · 实验主要播放人类音乐，尚需测试动物自身声音环境构成的音乐，对应B。\n原文：what's been played to animals, Schwartz notes, is human music"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 40,
+            "text": "EVO 补充解析 · 文章通过语言、音乐与生物学关系讨论音乐的起源和演化，对应B。\n原文：our sense of music, even our love for it"
+          }
+        ]
+      }
+    ]
   }
 }

@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/169. P3 - The Costs of Brand Loyalty 品牌忠诚的代价/",
     "legacyFilename": "169. P3 - The Costs of Brand Loyalty 品牌忠诚的代价.html",
     "questionIntroHtml": "",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/169. P3 - The Costs of Brand Loyalty 品牌忠诚的代价/169. P3 - The Costs of Brand Loyalty 品牌忠诚的代价.html",
     "pdf": "ReadingPractice/PDF/169. P3 - The Costs of Brand Loyalty 品牌忠诚的代价.pdf",
-    "ieltsHtml": "IELTS/P3/The Costs of Brand Loyalty.html"
+    "ieltsHtml": "IELTS/P3/The Costs of Brand Loyalty.html",
+    "passageRelease": {
+      "passageId": "passage.b007.p3-049.the-costs-of-brand-loyalty",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b007.p3-049.the-costs-of-brand-loyalty.v2.wave5",
+        "contentVersion": "1.0.0-b007.wave5.review-v0310.instructions-20261007-r1.9be5a320bc2c90ec8778ef7bb518439cb00df9f9efd8ffe4f5ab1a0e07a0e1fc.official-instructions-20261007-r2.aea6734f6cd16475afb53908d0e791e2df1798a9b23988bab59b9e5cb4700374",
+        "partId": "part.b007.p3-049",
+        "sourcePackageSha256": "12ca45489b1c9f0b2797308d764e19d144a27a519455e3678bc010e644cf76c7"
+      },
+      "semanticSha256": "56a90c2095aaf59b9202a0ae87be4091ffecc0b6152803915aff8d28f0995eaf"
+    }
   },
   "audit": {
     "matchStatus": "matched",

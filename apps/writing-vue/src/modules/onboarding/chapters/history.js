@@ -48,8 +48,8 @@ export default {
       target: '[data-tour="history-mistake-bar"]',
       title: ['错题本筛选条', 'Mistake book filters'],
       body: [
-        '按日期、科目、题型和主错因来缩小范围，这一栏滚动时会一直停在顶部。听力填空错题有单独的视图。',
-        'Narrow down by date, subject, question type and main reason. The bar stays on top as you scroll, and listening fill-in mistakes have their own view.'
+        '按日期、科目、题型和错因来缩小范围，这一栏滚动时会一直停在顶部。听力填空错题有单独的视图。',
+        'Narrow down by date, subject, question type and reason. The bar stays on top as you scroll, and listening fill-in mistakes have their own view.'
       ],
       placement: 'bottom'
     },
@@ -57,8 +57,8 @@ export default {
       id: 'history-mistake-detail',
       title: ['错题详情', 'Mistake details'],
       body: [
-        '点开一张错题卡片，会看到原题、你的答案和正确答案、来源解析。你还可以选一个主错因并写下笔记。',
-        'Open a card to see the original question, your answer versus the correct one, and the source explanation. Pick a main reason and add a note.'
+        '点开一张错题卡片，会看到原题、你的答案和正确答案、来源解析。你还可以标记多个错因并写下笔记。',
+        'Open a card to see the original question, your answer versus the correct one, and the source explanation. Select one or more reasons and add a note.'
       ],
       placement: 'center'
     },

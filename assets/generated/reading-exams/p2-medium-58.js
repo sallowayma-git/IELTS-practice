@@ -9,12 +9,12 @@
   "meta": {
     "title": "Insect Decision-Making 昆虫决策",
     "category": "P2",
-    "frequency": "low",
+    "frequency": "medium",
     "pdfFilename": "150. P2 - Insect Decision-Making 昆虫决策【次】.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/150. P2 - Insect Decision-Making 昆虫决策【次】/",
     "legacyFilename": "150. P2 - Insect Decision-Making 昆虫决策【次】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/150. P2 - Insect Decision-Making 昆虫决策【次】/150. P2 - Insect Decision-Making 昆虫决策【次】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/150. P2 - Insect Decision-Making 昆虫决策【次】/150. P2 - Insect Decision-Making 昆虫决策【次】.pdf",
-    "ieltsHtml": null
+    "ieltsHtml": null,
+    "passageRelease": {
+      "passageId": "passage.b005.p2-053.insect-decision-making",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-053.insect-decision-making.v2.wave2",
+        "contentVersion": "1.0.0-b005.wave2.review-v039.t76r1.instructions-20261007-r1.8c633fd10016d370a6b8f7cccbe306eec41a3d11adb6c81046180462b21adc65.official-instructions-20261007-r2.7539223bf214993ae3e0c94ce978ef668fbe7cbbe0bba6a4447b968f9558747f.catalog-20261201-r1",
+        "partId": "part.b005.p2-053",
+        "sourcePackageSha256": "95530d8733c2dc40bd952eed81149280a97433d45f709542a4a802b59fb1ec8b"
+      },
+      "semanticSha256": "28681daaaf07707e69c666ebae6700a714eeed5c212b41ecfab274c5a9eb92ce"
+    }
   },
   "audit": {
     "matchStatus": "shui_only",

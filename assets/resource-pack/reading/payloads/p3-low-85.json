@@ -161,6 +161,83 @@
         "text": "然而，许多研究表明音乐疗法可以减轻疼痛，例如2001年对烧伤患者的一项研究，这些患者的烧伤需要经常刮除以减少坏死组织。根据Cochrane综述，音乐疗法可以改善精神分裂症患者的精神状态和功能，以及自闭症谱系障碍儿童的沟通能力。正如任何父母所知，婴儿显然对音乐有反应。听摇篮曲的早产儿比没有接受音乐疗法的早产儿学会更好地吮吸，体重增加更多。克利夫兰大学医院爱尔兰癌症中心音乐疗法主任Deforia Lane发现，与没有接受音乐疗法的儿童相比，演奏、歌唱和创作音乐的住院儿童的免疫反应有所改善。事实上，音乐疗法的潜在益处清单似乎很长。对于像Ellsey这样的人来说，这些益处简直是解放性的。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 27,
+            "text": "EVO 补充解析 · Ellsey三十三岁，文章说他最近几年才发现通过音乐表达自己的方式，与自幼如此相反。\n原文：In the last few years, Ellsey, who was born with cerebral palsy, has discovered"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 28,
+            "text": "EVO 补充解析 · 文章说音乐能鼓舞军队，却未说明音乐必须响亮且有节奏。\n原文：It can rouse armies to battle"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 29,
+            "text": "EVO 补充解析 · 文章说人类为何对音乐如此敏感仍不清楚，与研究者已确定原因相反。\n原文：It's unclear why humans are so uniquely sensitive to music"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 30,
+            "text": "EVO 补充解析 · 音乐和语言都包含快速的音调及声音片段，支持题干。\n原文：the rapid tones and segments of sound that are common to both"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 31,
+            "text": "EVO 复核提示 · 原文讨论语言与歌唱出现的先后，并未比较发展速度。Atlas 判 NO，但原文没有明确反驳题干所说的速度差异。\n原文：Other researchers debate which came first in evolution, speech or song"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 32,
+            "text": "EVO 补充解析 · 脑部扫描为听音乐产生的强烈情绪反应提供证据。\n原文：dramatic evidence on brain scans that the chills"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 33,
+            "text": "EVO 补充解析 · 喜欢的音乐会激活大脑高级思维中心，对应D。\n原文：Music that a person likes, but not music that is disliked, activates the higher thinking centers"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 34,
+            "text": "EVO 补充解析 · 音乐治疗通过唱两个音高相近的音，有些病人随后能恢复语言，对应A。\n原文：singing using two tones relatively close in pitch"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 35,
+            "text": "EVO 补充解析 · 综述认为音乐止痛的总体效果较小，对应B。\n原文：the benefit, overall, was small"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 36,
+            "text": "EVO 补充解析 · 烧伤患者音乐治疗研究显示疼痛可减轻，对应F。\n原文：music therapy can reduce pain, such as a 2001 study on burn patients"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 37,
+            "text": "EVO 补充解析 · 音乐治疗可能改善精神分裂症患者的精神状态，对应D。\n原文：Music therapy may improve mental state and functioning in people with schizophrenia"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 38,
+            "text": "EVO 补充解析 · 音乐治疗可能改善自闭症谱系儿童的沟通，对应C。\n原文：communication in children with autistic spectrum disorders"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 39,
+            "text": "EVO 补充解析 · 听摇篮曲的早产儿体重增加更多，对应B。\n原文：Premature infants who listen to lullabies learn to suck better and gain more weight"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 40,
+            "text": "EVO 补充解析 · 参与音乐活动的住院儿童免疫反应改善，对应H。\n原文：an improvement in immune response among hospitalized children"
+          }
+        ]
+      }
+    ]
   }
 }

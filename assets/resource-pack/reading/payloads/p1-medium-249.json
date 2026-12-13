@@ -5,7 +5,7 @@
     "title": "Mystery Drawing 达芬奇画作",
     "category": "P1",
     "frequency": "medium",
-    "frequencyMonth": "2026-10",
+    "frequencyMonth": "2026-12",
     "questionIntroHtml": "<h3>Questions</h3>"
   },
   "passage": {
@@ -111,7 +111,19 @@
         "role": "combined",
         "authority": "user-designated"
       }
-    ]
+    ],
+    "passageRelease": {
+      "passageId": "passage.b009.p1-070.mystery-drawing",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b009.p1-070.mystery-drawing.v2",
+        "contentVersion": "1.0.1-two-article-docx-20260922-r1.instructions-20261007-r1.8b85ded2ccf660c3bbff231244f69b6a3c78e143aaaa5568f5b4b9a8f4fb7b5e.official-instructions-20261007-r2.7c12ea731e1c096fd238c2d051f44958ea4c50699633387a39dab6e3ea676c73",
+        "partId": "part.b009.p1-070",
+        "sourcePackageSha256": "b318870b7060f610016693d8f27d82e871f1d267277bbfc3daaac90f2221342a"
+      },
+      "semanticSha256": "72fb5e753fb223967082868d10dc5aa224398a9cac984a7919d96a038eed17bb"
+    }
   },
   "audit": {
     "matchStatus": "imported",
@@ -128,7 +140,44 @@
       "matchedTitle": "Mystery Drawing",
       "noteType": "题目解析"
     },
-    "passageNotes": [],
+    "passageNotes": [
+      {
+        "label": "Paragraph 1",
+        "text": "一幅被当作十九世纪德国作品出售的少女肖像引起收藏家西尔弗曼怀疑；若真是达·芬奇作品，其数百年流传史便成谜。"
+      },
+      {
+        "label": "Paragraph 2",
+        "text": "肯普借助多光谱扫描观察画作的色调、线条和笔触，发现多项特征与达·芬奇的肖像风格相符。"
+      },
+      {
+        "label": "Paragraph 3",
+        "text": "材料测年、米兰宫廷发型和可能的婚礼纪念册针孔都与达·芬奇在米兰生活的年代相合。"
+      },
+      {
+        "label": "Paragraph 4",
+        "text": "肯普将肖像认作比安卡·斯福尔扎；学界有人赞同，也有人质疑其突然出现是否意味着高水平伪作。"
+      },
+      {
+        "label": "Paragraph 5",
+        "text": "艺术史学者赖特推测答案可能在波兰国家图书馆的一本婚礼纪念册《斯福尔扎家谱》中。"
+      },
+      {
+        "label": "Paragraph 6",
+        "text": "肯普和科特在华沙发现书中恰有一页被移除；比安卡肖像复制件与空缺位置完全吻合，成为肯普的重要证据。"
+      },
+      {
+        "label": "Paragraph 7",
+        "text": "这本书可能随斯福尔扎家族婚姻于十六世纪初进入波兰，肖像页或在后世装订时被拆下，之后由意大利修复师遗孀出售。"
+      },
+      {
+        "label": "Paragraph 8",
+        "text": "其他失而复得的达·芬奇作品也受新技术研究，但佛罗伦萨壁画是否藏在墙后仍未有定论。"
+      },
+      {
+        "label": "Paragraph 9",
+        "text": "古画鉴定受声誉、审美和法律顾虑影响，难以客观定论；肯普相信研究结果，但承认形成广泛共识需要时间。"
+      }
+    ],
     "questionExplanations": [
       {
         "sectionTitle": "Questions 1–7",

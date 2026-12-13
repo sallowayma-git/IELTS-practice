@@ -690,6 +690,7 @@ function mockOnlineSuites(state) {
 }
 
 export function createHandlers(state, host) {
+  const dailyPlans = new Map()
   const notebook = state.notebook
   const soul = state.soul
   const preferences = []
@@ -1386,6 +1387,17 @@ export function createHandlers(state, host) {
     agent_get_run: ({ runId }) => ({ runId, status: 'completed', steps: [], output: null }),
     agent_cancel_run: ({ runId }) => ({ runId, status: 'cancelled' }),
     study_plan_run: () => ({ planId: notebook.plan.plan.id, status: 'completed' }),
+    study_plan_day: ({ day, action }) => {
+      const tasks = dailyPlans.get(day) || []
+      dailyPlans.set(day, tasks)
+      if (action.kind === 'launch') return null
+      const index = tasks.findIndex(item => item.id === action.id)
+      if (action.kind === 'add') tasks.push({ ...action, id: idFrom('study'), done: false })
+      if (index >= 0 && action.kind === 'edit') tasks[index] = { ...action, done: false }
+      if (index >= 0 && action.kind === 'remove') tasks.splice(index, 1)
+      if (index >= 0 && action.kind === 'check') Object.assign(tasks[index], { done: action.done, manual: action.done })
+      return clone(tasks)
+    },
     study_plan_get_latest: () => clone(notebook.plan),
     study_plan_list_items: () => clone(notebook.plan.items),
     study_plan_mark_done: ({ itemId }) => {

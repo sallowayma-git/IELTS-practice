@@ -79,8 +79,11 @@
             </template>
             <template v-else>
               <span v-if="materials.get(occurrenceKey(row.current))?.stem" class="mistake-book__excerpt">{{ materials.get(occurrenceKey(row.current)).stem }}</span>
-              <span class="section-meta">{{ reasonLabel(row.current.reasonId) }} · {{ row.attempts.length }} {{ t('history.wrong-answers-2') }} {{ kindLabel(row.current) }}</span>
+              <span class="section-meta">{{ row.attempts.length }} {{ t('history.wrong-answers-2') }} {{ kindLabel(row.current) }}</span>
             </template>
+            <span v-if="row.current.reasonIds.length" class="mistake-book__tags">
+              <span v-for="id in row.current.reasonIds" :key="id">{{ reasonLabels.get(id) }}</span>
+            </span>
             <span v-if="row.current.note" class="mistake-book__excerpt">{{ row.current.note }}</span>
           </button>
         </li>
@@ -102,18 +105,11 @@
       <MistakeDetail v-if="detailOpen" :occurrence="selected" :attempts="selectedRow.attempts" :reasons="reasons" :draft="draft" :listening-fill="listeningFills"
         :detail="materials.get(occurrenceKey(selected)) || null" :detail-loading="!materials.has(occurrenceKey(selected))" :review-to="reviewTo"
         :dirty="dirty" :busy="busy" :copying="copying" @close="detailDialog.close()" @attempt="switchAttempt" @retry="retryDetail"
-        @reason="draft.reasonId = $event" @note="draft.note = $event" @save="saveEntry(selected, draft)" @copy="copySelected" />
+        @reason="draft.reasonIds = $event" @note="draft.note = $event" @save="saveEntry(selected, draft)" @copy="copySelected" />
     </dialog>
 
-    <dialog ref="reasonDialog" class="atlas-paper dialog dialog-sm mistake-book__reasons" aria-labelledby="mistake-reason-title" @close="resetReasonEditor">
+    <dialog ref="reasonDialog" class="dialog dialog-sm mistake-book__reasons" aria-labelledby="mistake-reason-title" @close="resetReasonEditor">
       <h2 id="mistake-reason-title">{{ t('history.manage-reasons') }}</h2>
-      <ul v-if="reasons.length" class="mistake-book__reason-list">
-        <li v-for="reason in reasons" :key="reason.id">
-          <span>{{ reason.label }}</span>
-          <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" :aria-label="t('history.edit', { p0: (reason.label) })" @click="editReason(reason)">{{ t('history.edit-2') }}</button>
-          <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" :aria-label="t('history.delete', { p0: (reason.label) })" @click="confirmReason = reason">{{ t('reading.delete') }}</button>
-        </li>
-      </ul>
       <div v-if="confirmReason" class="inline-message inline-message-warning">
         {{ t('history.delete-reason-confirm', { reason: confirmReason.label }) }}
         <div class="mistake-book__actions">
@@ -123,8 +119,16 @@
       </div>
       <form class="mistake-book__reason-form" @submit.prevent="saveReason">
         <label class="field"><span class="field-label">{{ editingReasonId ? t('history.edit-reason-name') : t('history.new-reason') }}</span>
-          <input ref="reasonInput" v-model.trim="reasonText" class="input" required :disabled="busy" />
+          <input ref="reasonInput" v-model.trim="reasonText" maxlength="60" class="input" required :disabled="busy" />
         </label>
+        <ul v-if="reasons.length" class="mistake-book__reason-list">
+          <li v-for="reason in reasons" :key="reason.id">
+            <button type="button" :disabled="busy" :aria-label="t('history.edit', { p0: reason.label })"
+              :aria-pressed="editingReasonId === reason.id" @click="editReason(reason)">{{ reason.label }}</button>
+            <button type="button" :disabled="busy" :aria-label="t('history.delete', { p0: reason.label })"
+              @click="confirmReason = reason">×</button>
+          </li>
+        </ul>
         <div class="mistake-book__actions">
           <button class="btn btn-primary btn-sm" type="submit" :disabled="busy || !reasonText">{{ editingReasonId ? t('history.save-name') : t('history.add-reason') }}</button>
           <button v-if="editingReasonId" class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="resetReasonEditor">{{ t('history.cancel-editing') }}</button>
@@ -206,14 +210,15 @@ const selectedRow = computed(() => {
 })
 const selected = computed(() => selectedRow.value?.attempts.find(item => item.attemptId === routeValue(SELECTION.attempt) && item.questionId === routeValue(SELECTION.question)))
 const draft = computed(() => selected.value ? drafts.get(occurrenceKey(selected.value)) : null)
-const dirty = computed(() => draft.value && (draft.value.note !== selected.value.note || draft.value.reasonId !== selected.value.reasonId))
+const dirty = computed(() => draft.value && (draft.value.note !== selected.value.note || draft.value.reasonIds.length !== selected.value.reasonIds.length
+  || draft.value.reasonIds.some(id => !selected.value.reasonIds.includes(id))))
 const detailOpen = computed(() => Boolean(selected.value && draft.value))
 const reviewTo = computed(() => selected.value ? props.reviewLocation(selected.value) : null)
 
 watch(selected, occurrence => {
   if (!occurrence) return
   const key = occurrenceKey(occurrence)
-  if (!drafts.has(key)) drafts.set(key, { note: occurrence.note || '', reasonId: occurrence.reasonId ?? null })
+  if (!drafts.has(key)) drafts.set(key, { note: occurrence.note || '', reasonIds: [...occurrence.reasonIds] })
   void fetchDetail(occurrence)
 })
 
@@ -236,8 +241,8 @@ function isLocal(occurrence) {
     && !isIdictationListeningPreview(id) && !isIdictationMaterial(id)
 }
 
-function reasonLabel(id) {
-  return reasonLabels.value.get(id) || t('history.uncategorised')
+function reasonLabel(ids) {
+  return ids.map(id => reasonLabels.value.get(id)).filter(Boolean).join(' · ') || t('history.uncategorised')
 }
 
 function command(name, args) {
@@ -366,13 +371,13 @@ async function saveEntry(occurrence, values) {
   const key = occurrenceKey(occurrence)
   clearNotice()
   busy.value = true
-  const cmd = { attemptId: occurrence.attemptId, questionId: occurrence.questionId, reasonId: values.reasonId, note: values.note.trim() }
+  const cmd = { attemptId: occurrence.attemptId, questionId: occurrence.questionId, reasonIds: values.reasonIds, note: values.note.trim() }
   try {
     await command('mistake_book_save_entry', { cmd })
     const saved = occurrences.value.find(item => occurrenceKey(item) === key)
-    if (saved) Object.assign(saved, { reasonId: cmd.reasonId, note: cmd.note })
+    if (saved) Object.assign(saved, { reasonIds: cmd.reasonIds, note: cmd.note })
     drafts.delete(key)
-    if (selected.value && occurrenceKey(selected.value) === key) drafts.set(key, { reasonId: cmd.reasonId, note: cmd.note })
+    if (selected.value && occurrenceKey(selected.value) === key) drafts.set(key, { reasonIds: cmd.reasonIds, note: cmd.note })
     notice.value = { type: 'success', text: t('history.saved-the-reason-and-note') }
   } catch (failure) {
     notice.value = { type: 'error', text: failure.message || t('history.could-not-save-the-mistake-details') }
@@ -424,8 +429,9 @@ async function deleteReason(id) {
   try {
     await command('mistake_book_delete_reason', { cmd: { id } })
     reasons.value = reasons.value.filter(reason => reason.id !== id)
-    for (const occurrence of occurrences.value) if (occurrence.reasonId === id) occurrence.reasonId = null
-    for (const values of drafts.values()) if (values.reasonId === id) values.reasonId = null
+    for (const item of [...occurrences.value, ...drafts.values()]) {
+      item.reasonIds = item.reasonIds.filter(key => key !== id)
+    }
     if (filters.value.reason === id) await setFilter('reason', '')
     resetReasonEditor()
   } catch (failure) {
@@ -445,7 +451,7 @@ async function copyEntries(entries) {
   if (copying.value || !entries.length) return
   clearNotice()
   copying.value = true
-  const snapshot = entries.map(({ occurrence, count }) => ({ occurrence: { ...occurrence }, count, reason: reasonLabel(occurrence.reasonId) }))
+  const snapshot = entries.map(({ occurrence, count }) => ({ occurrence: { ...occurrence }, count, reason: reasonLabel(occurrence.reasonIds) }))
   const prepared = prepareMarkdown(snapshot)
   // Reserve the clipboard write inside the click gesture while details load.
   const deferredWrite = beginMistakeClipboardWrite(prepared)
@@ -544,10 +550,20 @@ onBeforeUnmount(() => {
 .mistake-book__modal:not([open]) { display: none; }
 .mistake-book__reasons { max-width: min(480px, calc(100vw - 32px)); }
 .mistake-book__reasons:not([open]) { display: none; }
-.mistake-book__reasons[open] { display: grid; gap: var(--anth-space-3); }
+.mistake-book__reasons[open] { display: grid; align-content: start; height: fit-content; min-height: 0; gap: var(--anth-space-3); }
 .mistake-book__reason-form { display: grid; gap: var(--anth-space-3); min-width: 0; }
-.mistake-book__reason-list li { display: flex; align-items: center; gap: var(--anth-space-2); }
-.mistake-book__reason-list li > span { flex: 1; overflow-wrap: anywhere; }
+.mistake-book__reasons h2 { margin: 0; }
+.mistake-book__reason-list, .mistake-book__tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.mistake-book__reason-list { max-height: 32vh; overflow-y: auto; padding: 3px; }
+.mistake-book__reason-list li, .mistake-book__tags span {
+  display: inline-flex; align-items: center; border: 1px solid var(--anth-rule); border-radius: 999px;
+  background: var(--anth-accent-soft); max-width: 100%; font-size: 13px;
+}
+.mistake-book__tags span { padding: 3px 10px; overflow-wrap: anywhere; }
+.mistake-book__reason-list button { border: none; background: transparent; color: inherit; cursor: pointer; font: inherit; padding: 6px 4px 6px 11px; overflow-wrap: anywhere; }
+.mistake-book__reason-list button:last-child { padding: 4px 10px 4px 5px; font-size: 17px; }
+.mistake-book__reason-list button:hover, .mistake-book__reason-list button[aria-pressed=true] { color: var(--anth-accent-ink); text-decoration: underline; }
+
 @media (max-width: 760px) {
   .mistake-book__list { grid-template-columns: minmax(0, 1fr); }
   .mistake-book__bar .mistake-book__actions { margin-inline-start: 0; }

@@ -9,12 +9,12 @@
   "meta": {
     "title": "The Power of Smell 嗅觉的力量",
     "category": "P2",
-    "frequency": "low",
+    "frequency": "medium",
     "pdfFilename": "164. P2 - The Power of Smell 嗅觉的力量.pdf",
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/164. P2 - The Power of Smell 嗅觉的力量/",
     "legacyFilename": "164. P2 - The Power of Smell 嗅觉的力量.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -81,7 +81,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/164. P2 - The Power of Smell 嗅觉的力量/164. P2 - The Power of Smell 嗅觉的力量.html",
     "pdf": "ReadingPractice/PDF/164. P2 - The Power of Smell 嗅觉的力量.pdf",
-    "ieltsHtml": "IELTS/P2/The Power of Smell.html"
+    "ieltsHtml": "IELTS/P2/The Power of Smell.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-036.power-of-smell",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-036.power-of-smell.v2.wave1",
+        "contentVersion": "1.0.0-b005.wave1.t76r1.instructions-20261007-r1.af9debcd89d491504fe82d58217375b657bbbb7cb9027585f2e3ae2eec5132d3.official-instructions-20261007-r2.b892e3d1ab9bf473721ca6661830a1b205c02e353f13aefa44e16126da26417d.catalog-20261201-r1",
+        "partId": "part.b005.p2-036",
+        "sourcePackageSha256": "b7b08d10fedd1cd641a19b1dff87596ebd6d7ca45ae3a3301cbc0509c32a4705"
+      },
+      "semanticSha256": "b21384c4ab90a3aa14f50aa37fdb8717b277cf23de93ce9a559e314f4e653781"
+    }
   },
   "audit": {
     "matchStatus": "matched",

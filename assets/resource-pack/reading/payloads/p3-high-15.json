@@ -9,7 +9,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/111. P3 - Whale Culture 鲸鱼文化【高】/",
     "legacyFilename": "111. P3 - Whale Culture 鲸鱼文化【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -84,7 +84,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/111. P3 - Whale Culture 鲸鱼文化【高】/111. P3 - Whale Culture 鲸鱼文化【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/111. P3 - Whale Culture 鲸鱼文化【高】/111. P3 - Whale Culture 鲸鱼文化【高】.pdf",
-    "ieltsHtml": "IELTS/P3/Whale Culture.html"
+    "ieltsHtml": "IELTS/P3/Whale Culture.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-033.whale-culture",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-033.whale-culture.v2.wave5",
+        "contentVersion": "1.0.0-b006.wave5.t76r1.instructions-20261007-r1.f74bd0d193d05e4cfa1a0f16917b8d789bebc082eeaa7d90035e7550357bb3df.official-instructions-20261007-r2.ef03314fe5c0966e5c5bb03b23e5d4f6099def5dd1b9f3e20489de296bb7be24",
+        "partId": "part.b006.p3-033",
+        "sourcePackageSha256": "328ed704924b426a50345770dfb2679c55cdcbee74f10101f2ade4f9d612d96b"
+      },
+      "semanticSha256": "2ab90711e0ced61f48d4bd9e050c70101988c9e560d9f54bacd676fb855d1691"
+    }
   },
   "audit": {
     "matchStatus": "matched",
@@ -235,7 +247,23 @@
       {
         "sectionTitle": "3. 多选题（Questions 35–37）",
         "mode": "per_question",
-        "items": [],
+        "items": [
+          {
+            "questionId": "q9",
+            "questionNumber": 35,
+            "text": "题目：Which THREE of the following features of whales are mentioned in the passage? （文章提到了鲸鱼的哪三个特征？）\n答案 35：A intelligence\n解析：定位第6段（F段）。原文：\"Apart from their advanced mental abilities\"（除了它们先进的心智能力），对应 intelligence。"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 36,
+            "text": "题目：Which THREE of the following features of whales are mentioned in the passage? （文章提到了鲸鱼的哪三个特征？）\n答案 36：C sensitivity to sound\n解析：定位第6段（F段）。原文：\"they are adept at recognising sounds\"（它们擅长识别声音），对应 sensitivity to sound。"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 37,
+            "text": "题目：Which THREE of the following features of whales are mentioned in the passage? （文章提到了鲸鱼的哪三个特征？）\n答案 37：D prolonged life span\n解析：定位第8段（H段）。原文：\"they live up to a quarter of a century after they have had their descendants\"（它们在有了后代后还能生活长达四分之一个世纪），对应 prolonged life span。\n_(排除项：B 体力未提及；E 生育期长短未提及；F 适应多种食物未提及，只提到了食物供应的变化)_"
+          }
+        ],
         "questionRange": {
           "start": 35,
           "end": 37

@@ -9,7 +9,7 @@
     "legacyPath": "/Users/hissin/工程/lelts-new/",
     "legacyFilename": "P2 - Coins.docx",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -74,7 +74,19 @@
     "q13": "inflation"
   },
   "sourceRefs": {
-    "docx": "/Users/hissin/工程/lelts-new/P2 - Coins.docx"
+    "docx": "/Users/hissin/工程/lelts-new/P2 - Coins.docx",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-045.coins-first-money",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-045.coins-first-money.v2.wave1",
+        "contentVersion": "1.0.0-b005.wave1.review-v039.t76r1.instructions-20261007-r1.ddb3076862a2c1ae5c93ef5dc33d7461ac4e70553e45e7e7b470f29b30df83b6.official-instructions-20261007-r2.447c04e8b490bd14f54d4467939bed081578f6f5266cbaba57ccbfffe4b2f92e",
+        "partId": "part.b005.p2-045",
+        "sourcePackageSha256": "2a1bb76309503d7983641874f093e4e69579b89235041d01ca8feabf1e9dbb0a"
+      },
+      "semanticSha256": "e7d9eda8eac0cf2a4f1f5e4210e28459aff1effbb3c3a3b414139bfd01c7d42a"
+    }
   },
   "audit": {
     "matchStatus": "extracted",
@@ -123,7 +135,36 @@
       "noteType": "详解",
       "matchedTitle": "Coins - the first form of money 硬币起源"
     },
-    "passageNotes": [],
+    "passageNotes": [
+      {
+        "label": "Paragraph A",
+        "text": "硬币如今常被视为找零，作者也提到一种未来货币完全电子化、数学化的设想。"
+      },
+      {
+        "label": "Paragraph B",
+        "text": "硬币经久耐用且承载价值与意义，是考古学家了解古代事件和文化态度的重要实物证据。"
+      },
+      {
+        "label": "Paragraph C",
+        "text": "欧洲硬币可能起源于吕底亚；与易腐且不便携的物物交换相比，硬币更易携带但可能被盗，希腊人看到了其贸易价值。"
+      },
+      {
+        "label": "Paragraph D",
+        "text": "早期硬币价值取决于金属本身；矿产增加可能推高货币量，而阿基米德利用排水测体积来判断金币是否掺银。"
+      },
+      {
+        "label": "Paragraph E",
+        "text": "手工模具反复重制造成同类硬币图案多样；希腊人还把硬币视为城市身份象征和展示城邦竞争力的媒介。"
+      },
+      {
+        "label": "Paragraph F",
+        "text": "雅典硬币长期重复雅典娜头像，或因稳定设计能建立诚信形象，正如现代国际货币的统一样式。"
+      },
+      {
+        "label": "Paragraph G",
+        "text": "硬币头像从神祇发展为君主或共和国领袖；罗马人沿用希腊设计传统，保存了许多历史人物形象。"
+      }
+    ],
     "questionExplanations": [
       {
         "sectionTitle": "1. 匹配题（Questions 14–20）",

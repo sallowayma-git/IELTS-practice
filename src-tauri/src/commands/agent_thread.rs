@@ -118,6 +118,20 @@ pub fn study_plan_mark_done(
     respond(AgentThreadService::new(&store).mark_plan_item_done(&command))
 }
 
+#[tauri::command]
+pub async fn study_plan_day(
+    app: tauri::AppHandle,
+    day: String,
+    action: ielts_db::daily_plan::Action,
+) -> CommandResponse<serde_json::Value> {
+    use tauri::Manager;
+    let db = app.state::<AppDb>();
+    match db.with_conn(|conn| ielts_db::daily_plan::apply(conn, &day, action)) {
+        Ok(value) => CommandResponse::success(value),
+        Err(error) => CommandResponse::failure(ErrorEnvelope::new("plan.daily", error.to_string(), false)),
+    }
+}
+
 fn respond<T>(
     result: Result<T, ielts_application::ApplicationError>,
 ) -> CommandResponse<T> {

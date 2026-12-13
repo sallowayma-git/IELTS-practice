@@ -1003,6 +1003,7 @@ pub(crate) fn active_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<
                 improvement_state, recall_count
            FROM memory_items
           WHERE user_id = ?1 AND status = 'active'
+            AND (valid_to IS NULL OR julianday(valid_to) > julianday('now'))
             AND source_class != 'user_explicit'
             AND namespace IN ('knowledge','language','strategy')
             AND scope IN ('activity:reading','activity:writing') AND trim(content) != ''

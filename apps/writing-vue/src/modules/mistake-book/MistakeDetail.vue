@@ -13,7 +13,7 @@
       <span class="field-label">{{ t('history.wrong-answer-record') }}</span>
       <select class="select" :value="occurrenceKey(occurrence)" @change="$emit('attempt', $event.target.value)">
         <option v-for="item in attempts" :key="occurrenceKey(item)" :value="occurrenceKey(item)">
-          {{ formatMistakeTime(item.completedAt) }} · {{ reasonLabel(item.reasonId) }}
+          {{ formatMistakeTime(item.completedAt) }} · {{ reasonLabel(item.reasonIds) }}
         </option>
       </select>
     </label>
@@ -82,13 +82,15 @@
 
     <form class="mistake-detail__review" aria-labelledby="mistake-review-heading" @submit.prevent="$emit('save')">
       <h3 id="mistake-review-heading">{{ t('history.my-review') }}</h3>
-      <label class="field">
+      <div class="mistake-detail__tags" role="group" :aria-label="t('history.primary-reason')">
         <span class="field-label">{{ t('history.primary-reason') }}</span>
-        <select class="select" :value="draft.reasonId || ''" :disabled="busy" data-mistake-reason @change="$emit('reason', $event.target.value || null)">
-          <option value="">{{ t('history.uncategorised') }}</option>
-          <option v-for="reason in reasons" :key="reason.id" :value="reason.id">{{ reason.label }}</option>
-        </select>
-      </label>
+        <button v-for="reason in reasons" :key="reason.id" type="button" :disabled="busy"
+          :data-mistake-reason="reason.id" :aria-pressed="draft.reasonIds.includes(reason.id)"
+          @click="$emit('reason', draft.reasonIds.includes(reason.id)
+            ? draft.reasonIds.filter(id => id !== reason.id) : [...draft.reasonIds, reason.id])">
+          {{ reason.label }}
+        </button>
+      </div>
       <label class="field">
         <span class="field-label">{{ t('history.note-for-this-mistake') }}</span>
         <textarea class="input" rows="4" :value="draft.note" :disabled="busy" data-mistake-note @input="$emit('note', $event.target.value)" />
@@ -144,8 +146,8 @@ const explanationLines = computed(() => String(props.detail?.explanation || '').
     return { label: match[1], text: match[2], quote: match[1].includes('定位句') && mostlyLatin(match[2]) }
   }))
 
-function reasonLabel(id) {
-  return props.reasons.find(reason => reason.id === id)?.label || t('history.uncategorised')
+function reasonLabel(ids) {
+  return props.reasons.filter(reason => ids.includes(reason.id)).map(reason => reason.label).join(' · ') || t('history.uncategorised')
 }
 </script>
 
@@ -180,6 +182,10 @@ function reasonLabel(id) {
 .mistake-detail__note--bare { grid-column: 1 / -1; }
 .mistake-detail__quote { padding: var(--anth-space-1) var(--anth-space-3); border-inline-start: 3px solid var(--anth-accent); background: var(--anth-accent-soft); border-radius: 0 var(--anth-radius-md) var(--anth-radius-md) 0; font-style: italic; }
 .mistake-detail__review { display: grid; gap: var(--anth-space-3); padding: var(--anth-space-4); border: 1px solid var(--anth-rule); border-radius: var(--anth-radius-md); background: var(--anth-surface-sunken); }
+.mistake-detail__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mistake-detail__tags button { border: 1px solid var(--anth-rule); background: var(--anth-surface-raised); border-radius: 999px; color: inherit; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+.mistake-detail__tags button:hover, .mistake-detail__tags button[aria-pressed=true] { border-color: var(--anth-accent-ink); color: var(--anth-accent-ink); background: var(--anth-accent-soft); }
+.mistake-detail__tags button[aria-pressed=true]::before { content: '✓ '; }
 .mistake-detail__review textarea { width: 100%; resize: vertical; }
 @media (max-width: 560px) {
   .mistake-detail { padding: var(--anth-space-4); }

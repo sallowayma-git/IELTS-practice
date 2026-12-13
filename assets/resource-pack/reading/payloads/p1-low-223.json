@@ -4,15 +4,15 @@
   "meta": {
     "title": "Effect and Cause 湖泊海啸研究",
     "category": "P1",
-    "frequency": "high",
-    "frequencyMonth": "2026-10"
+    "frequency": "medium",
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
       {
         "blockId": "passage-main",
-        "kind": "text",
-        "bodyHtml": "<h2>READING PASSAGE 1 <span id=\"timer\">00:00</span></h2>\n        <p>You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.</p>\n        <h3>Effect and Cause</h3>\n        <p><em>A chance finding by a Swiss research team explains an event that happened centuries ago around Lake Geneva</em></p>\n        <p>In the sixth century Gregory of Tours, a chronicler of the Germanic people known as the Franks, told of an extraordinary event in what is now Switzerland, where the Rhone River spills into Lake Geneva. He wrote of a big rockfall in the year 563 AD in the vicinity of a place called Tauredunum. The debris plunged into the river, and a great mass of water 'overwhelmed with a sudden and violent flood all that was on the banks as far as the city of Geneva,' more than 64 kilometres across the lake. The Geneva bridge was demolished, and several people inside the city walls of Geneva were killed. Historians and scientists have long believed that Gregory and another chronicler, Marius of Avenches, who told a similar tale, were describing a tsunami that raced across the lake. But there has not been any direct evidence of it until now.</p>\n        <p>Researchers at the University of Geneva now say they have found that evidence, in the form of a large deposit of sediment in the middle of the lake. In a study published in the journal Nature Geoscience, they also propose the sequence of events that caused the deadly surge. The researchers think that large boulders crashed down onto soft sediments which had accumulated at the river mouth because of the slowing of the river's flow when it enters the lake. These sediments formed an underwater delta that had several canyon-like channels. When the falling rocks hit the delta they destabilised the sediments and caused the canyons to collapse. It was this collapse that created the tsunami. The sediments from this collapse would have been propelled towards the lake's centre.</p>\n        <p>Guy Simpson, a lecturer in the University of Geneva's Department of Geology and Paleontology, says the thick layer of sediment, which has the same curved shape as a lens, lies more than 305 metres down in the deepest part of the lake, and was found largely by chance. Katrina Kremer, a University of Geneva doctoral student and the study's lead author, had been conducting seismic soundings, searching for thin sediment layers that might be evidence of major floods that had taken place in pre-historic times, long before the event described by Gregory of Tours. 'But we came across this enormous deposit,' Simpson says. 'We didn't know straight away that it was the deposit that caused the [sixthcentury] tsunami. But it was a jumbled mess of sediment. It was quite obvious that it was deposited rapidly.'</p>\n        <p>The researchers then took samples of the sediments and used carbon-dating techniques on remains of leaves and other organic matter they found to determine when the deposit formed. This narrowed the range to a period between the late fourth century and the early seventh century. Other than the rockfall, there is no record of any special event during that period, Simpson says.</p>\n        <p>The researchers estimated that the deposit, which is at least 9.6 kilometres long by 4.8 kilometres wide, and averages about five metres thick, contains more than 248 million cubic metres of material. They ran multiple computer simulations showing that the collapse of that much sediment at the mouth of the Rhone would have caused a tsunami with an estimated height of 7.9 metres at Geneva - where it would have arrived in about 70 minutes. The rockfall itself may have been set off by a major earthquake, as some scientists have speculated.</p>\n        <p>Lake tsunami, although unusual, are not unknown, says Richard Schweickert, an Emeritus Professor of Geology at the University of Nevada in Reno, in the United States. He cites evidence that the collapse of part of the shoreline of Lake Tahoe in northern California within the past 20,000 years caused a tsunami with wave heights of about 30 metres. There are two faults under the lake that could have caused an earthquake, he says and that the collapse of the Rhone delta sediments, as calculated by the Swiss researchers, 'would certainly be capable of moving a large amount of material into the lake.' He suggests that the findings could be corroborated by careful mapping of the shoreline to look for unusual deposits or erosion left behind by the giant waves.</p>\n        <p>Simpson says the Rhone delta sediments might collapse again, perhaps from an earthquake or even their own weight. In the sixth century, Geneva was a small community, mostly behind walls on a hill, whereas today it is home to international organisations and about 200,000 people, many living in low-lying areas near the water. Testing the stability of nearby slopes, and creating more detailed models of how a tsunami could affect Geneva today, would provide a more accurate assessment of whether or not this is something the lakeside city should be concerned about.</p>\n        <p>Most tsunamis occur in oceans and are generated by earthquakes. However, the study is a reminder that even a landlocked nation like Switzerland is not immune to catastrophic waves.</p>\n    </section>\n    <div id=\"divider\" title=\"Drag to resize\"></div>"
+        "kind": "html",
+        "html": "<h2>READING PASSAGE 1</h2><h3>Effect and Cause</h3><p class=\"passage-lead\"><em>A chance finding by a Swiss research team explains an event that happened centuries ago around Lake Geneva</em></p><p>In the sixth century Gregory of Tours, a chronicler* of the Germanic people known as the Franks, told of an extraordinary event in what is now Switzerland, where the Rhone River spills into Lake Geneva. He wrote of a big rockfall in the year 563 AD in the vicinity of a place called Tauredunum. The debris plunged into the river, and a great mass of water &#x27;overwhelmed with a sudden and violent flood all that was on the banks as far as the city of Geneva,&#x27; more than 64 kilometres across the lake. The Geneva bridge was demolished, and several people inside the city walls of Geneva were killed. Historians and scientists have long believed that Gregory and another chronicler, Marius of Avenches, who told a similar tale, were describing a tsunami that raced across the lake. But there has not been any direct evidence of it until now.</p><p>Researchers at the University of Geneva now say they have found that evidence, in the form of a large deposit of sediment in the middle of the lake. In a study published in the journal Nature Geoscience, they also propose the sequence of events that caused the deadly surge. The researchers think that large boulders crashed down onto soft sediments which had accumulated at the river mouth because of the slowing of the river&#x27;s flow when it enters the lake. These sediments formed an underwater delta that had several canyon-like channels. When the falling rocks hit the delta they destabilised the sediments and caused the canyons to collapse. It was this collapse that created the tsunami. The sediments from this collapse would have been propelled towards the lake&#x27;s centre.</p><p>Guy Simpson, a lecturer in the University of Geneva&#x27;s Department of Geology and Paleontology, says the thick layer of sediment, which has the same curved shape as a lens, lies more than 305 metres down in the deepest part of the lake, and was found largely by chance. Katrina Kremer, a University of Geneva doctoral student and the study&#x27;s lead author, had been conducting seismic soundings, searching for thin sediment layers that might be evidence of major floods that had taken place in pre-historic times, long before the event described by Gregory of Tours. &#x27;But we came across this enormous deposit,&#x27; Simpson says. &#x27;We didn&#x27;t know straight away that it was the deposit that caused the [sixth-century] tsunami. But it was a jumbled mess of sediment. It was quite obvious that it was deposited rapidly.&#x27;</p><p>*Chronicler: a person who writes an account of important or historical events</p><p>The researchers then took samples of the sediments and used carbon-dating techniques on remains of leaves and other organic matter they found to determine when the deposit formed. This narrowed the range to a period between the late fourth century and the early seventh century. Other than the rockfall, there is no record of any special event during that period, Simpson says.</p><p>The researchers estimated that the deposit, which is at least 9.6 kilometres long by 4.8 kilometres wide, and averages about five metres thick, contains more than 248 million cubic metres of material. They ran multiple computer simulations showing that the collapse of that much sediment at the mouth of the Rhone would have caused a tsunami with an estimated height of 7.9 metres at Geneva - where it would have arrived in about 70 minutes. The rockfall itself may have been set off by a major earthquake, as some scientists have speculated.</p><p>Lake tsunamis, although unusual, are not unknown, says Richard Schweickert, an Emeritus Professor of Geology at the University of Nevada in Reno, in the United States. He cites evidence that the collapse of part of the shoreline of Lake Tahoe in northern California within the past 20,000 years caused a tsunami with wave heights of about 30 metres. There are two faults under the lake that could have caused an earthquake, he says and that the collapse of the Rhone delta sediments, as calculated by the Swiss researchers, &#x27;would certainly be capable of moving a large amount of material into the lake.&#x27; He suggests that the findings could be corroborated by careful mapping of the shoreline to look for unusual deposits or erosion left behind by the giant waves.</p><p>Simpson says the Rhone delta sediments might collapse again, perhaps from an earthquake or even their own weight. In the sixth century, Geneva was a small community, mostly behind walls on a hill, whereas today it is home to international organisations and about 200,000 people, many living in low-lying areas near the water. Testing the stability of nearby slopes, and creating more detailed models of how a tsunami could affect Geneva today, would provide a more accurate assessment of whether or not this is something the lakeside city should be concerned about.</p><p>Most tsunamis occur in oceans and are generated by earthquakes. However, the study is a reminder that even a landlocked nation like Switzerland is not immune to catastrophic waves.</p>"
       }
     ]
   },
@@ -90,6 +90,20 @@
     "q12",
     "q13"
   ],
+  "sourceRefs": {
+    "passageRelease": {
+      "passageId": "passage.b003.p1-051.effect-and-cause",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b003.p1-051.effect-and-cause.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.7fde0f764c3edad3bb648c7bce66455ccc560d7ef8d4db700e49a50a6cb2b9db.official-instructions-20261007-r2.baccdb5f677f806e9b135f5cdbfc4813db71e48e0202f1689a60ea022d16f856",
+        "partId": "part.b003.p1-051",
+        "sourcePackageSha256": "2727601cc13c0d793578431d5360d337f07e1ed3cffee7e90f0c6a809faa6c43"
+      },
+      "semanticSha256": "b71bfbc74451b3ed0102aacfcbb83bdb1595313ab805f8b3ee1964ca140b28ff"
+    }
+  },
   "reviewExplanations": {
     "schemaVersion": "ReadingExplanationV1",
     "examId": "p1-low-223",
@@ -99,7 +113,13 @@
       "category": "P1",
       "sourceDoc": "",
       "noteType": "总结",
-      "matchedTitle": ""
+      "matchedTitle": "",
+      "passageReleaseSource": {
+        "packageId": "package.b003.p1-051.effect-and-cause.v2.wave1",
+        "contentVersion": "1.0.0-b003.wave1.t76r1.instructions-20261007-r1.7fde0f764c3edad3bb648c7bce66455ccc560d7ef8d4db700e49a50a6cb2b9db.official-instructions-20261007-r2.baccdb5f677f806e9b135f5cdbfc4813db71e48e0202f1689a60ea022d16f856",
+        "partId": "part.b003.p1-051",
+        "sourcePackageSha256": "2727601cc13c0d793578431d5360d337f07e1ed3cffee7e90f0c6a809faa6c43"
+      }
     },
     "passageNotes": [
       {
@@ -137,91 +157,89 @@
     ],
     "questionExplanations": [
       {
-        "sectionTitle": "1. TRUE / FALSE / NOT GIVEN（Questions 1–7）",
-        "mode": "group",
-        "items": [
-          {
-            "questionNumber": 1,
-            "questionId": "q1",
-            "text": "（1）题目 1：According to Gregory of Tours, the landslide which caused the flood happened near Tauredunum.\n题目翻译：据 Gregory of Tours 记载，引发洪水的山体滑坡发生在 Tauredunum 附近。\n答案：TRUE\n定位：正文第1段，第2至3句\n原文：a big rockfall in the year 563 AD in the vicinity of a place called Tauredunum. The debris plunged into the river\n译文：公元563年，Tauredunum 附近发生巨大岩崩，碎石坠入河中。\n\n解析：landslide 对应 big rockfall，near 对应 in the vicinity of；岩崩碎石入河并引发水灾，题干与原文一致，因此答案为 TRUE。"
-          },
-          {
-            "questionNumber": 2,
-            "questionId": "q2",
-            "text": "（2）题目 2：The city of Geneva was undamaged by the tsunami that Gregory described.\n题目翻译：Gregory 描述的海啸没有对日内瓦市造成破坏。\n答案：FALSE\n定位：正文第1段，第4句\n原文：The Geneva bridge was demolished, and several people inside the city walls of Geneva were killed.\n译文：日内瓦大桥被毁，城墙内还有数人遇难。\n\n解析：undamaged 与 bridge was demolished、people were killed 直接矛盾，因此答案为 FALSE。"
-          },
-          {
-            "questionNumber": 3,
-            "questionId": "q3",
-            "text": "（3）题目 3：The work of Marius of Avenches supported the idea that there was a tsunami.\n题目翻译：Marius of Avenches 的记载支持发生过海啸的观点。\n答案：TRUE\n定位：正文第1段，第5句\n原文：Marius of Avenches, who told a similar tale, were describing a tsunami that raced across the lake\n译文：Marius of Avenches 讲述了相似事件，被认为描述的是横穿湖面的海啸。\n\n解析：Marius told a similar tale，且科学家长期认为两位记录者描述的是 tsunami，因此他的记载支持这一解释，答案为 TRUE。"
-          },
-          {
-            "questionNumber": 4,
-            "questionId": "q4",
-            "text": "（4）题目 4：The rocks which fell into the delta were very hard and dense.\n题目翻译：坠入三角洲的岩石非常坚硬且密度很高。\n答案：NOT GIVEN\n定位：正文第2段，第3至4句\n原文：large boulders crashed down onto soft sediments which had accumulated at the river mouth\n译文：巨石坠落到河口积累的松软沉积物上。\n\n解析：原文的 soft 修饰 sediments，不是 rocks；岩石只被称为 large boulders，没有说明硬度或密度。因此答案为 NOT GIVEN。"
-          },
-          {
-            "questionNumber": 5,
-            "questionId": "q5",
-            "text": "（5）题目 5：Richard Schweickert has published studies on lake tsunamis that have occurred in several countries.\n题目翻译：Richard Schweickert 发表过关于多个国家湖啸的研究。\n答案：NOT GIVEN\n定位：正文第6段，第1至2句\n原文：Lake tsunamis, although unusual, are not unknown, says Richard Schweickert\n译文：Richard Schweickert 表示，湖啸虽然少见，但并非没有发生过。\n\n解析：原文只引用 Schweickert 的观点和 Lake Tahoe 例子，没有说明他是否发表过研究，也没有列出 several countries。因此答案为 NOT GIVEN。"
-          },
-          {
-            "questionNumber": 6,
-            "questionId": "q6",
-            "text": "（6）题目 6：The shoreline of Lake Tahoe has remained unchanged for 20,000 years.\n题目翻译：太浩湖岸线在两万年中一直没有变化。\n答案：FALSE\n定位：正文第6段，第2句\n原文：the collapse of part of the shoreline of Lake Tahoe in northern California within the past 20,000 years caused a tsunami\n译文：过去两万年内，北加州太浩湖部分岸线发生坍塌并引发海啸。\n\n解析：remained unchanged 与 part of the shoreline ... collapse 直接矛盾；岸线在该时段内发生过显著变化，因此答案为 FALSE。"
-          },
-          {
-            "questionNumber": 7,
-            "questionId": "q7",
-            "text": "（7）题目 7：Parts of the population of Geneva now live closer to the lake than was the case in the sixth century.\n题目翻译：如今有些日内瓦居民比六世纪时住得更靠近湖边。\n答案：TRUE\n定位：正文第7段，第2句\n原文：In the sixth century, Geneva was a small community, mostly behind walls on a hill, whereas today it is home to international organisations and about 200,000 people, many living in low-lying areas near the water.\n译文：六世纪的日内瓦主要位于山丘城墙后；如今约有二十万人，其中很多住在近水的低洼地区。\n\n解析：过去 mostly ... on a hill，与现在 many living ... near the water 形成对比，说明部分居民如今更靠近湖边，因此答案为 TRUE。"
-          }
-        ],
+        "sectionTitle": "Questions 1–7",
         "questionRange": {
           "start": 1,
           "end": 7
         },
-        "text": "（1）题目 1：According to Gregory of Tours, the landslide which caused the flood happened near Tauredunum.\n题目翻译：据 Gregory of Tours 记载，引发洪水的山体滑坡发生在 Tauredunum 附近。\n答案：TRUE\n定位：正文第1段，第2至3句\n原文：a big rockfall in the year 563 AD in the vicinity of a place called Tauredunum. The debris plunged into the river\n译文：公元563年，Tauredunum 附近发生巨大岩崩，碎石坠入河中。\n\n解析：landslide 对应 big rockfall，near 对应 in the vicinity of；岩崩碎石入河并引发水灾，题干与原文一致，因此答案为 TRUE。\n\n（2）题目 2：The city of Geneva was undamaged by the tsunami that Gregory described.\n题目翻译：Gregory 描述的海啸没有对日内瓦市造成破坏。\n答案：FALSE\n定位：正文第1段，第4句\n原文：The Geneva bridge was demolished, and several people inside the city walls of Geneva were killed.\n译文：日内瓦大桥被毁，城墙内还有数人遇难。\n\n解析：undamaged 与 bridge was demolished、people were killed 直接矛盾，因此答案为 FALSE。\n\n（3）题目 3：The work of Marius of Avenches supported the idea that there was a tsunami.\n题目翻译：Marius of Avenches 的记载支持发生过海啸的观点。\n答案：TRUE\n定位：正文第1段，第5句\n原文：Marius of Avenches, who told a similar tale, were describing a tsunami that raced across the lake\n译文：Marius of Avenches 讲述了相似事件，被认为描述的是横穿湖面的海啸。\n\n解析：Marius told a similar tale，且科学家长期认为两位记录者描述的是 tsunami，因此他的记载支持这一解释，答案为 TRUE。\n\n（4）题目 4：The rocks which fell into the delta were very hard and dense.\n题目翻译：坠入三角洲的岩石非常坚硬且密度很高。\n答案：NOT GIVEN\n定位：正文第2段，第3至4句\n原文：large boulders crashed down onto soft sediments which had accumulated at the river mouth\n译文：巨石坠落到河口积累的松软沉积物上。\n\n解析：原文的 soft 修饰 sediments，不是 rocks；岩石只被称为 large boulders，没有说明硬度或密度。因此答案为 NOT GIVEN。\n\n（5）题目 5：Richard Schweickert has published studies on lake tsunamis that have occurred in several countries.\n题目翻译：Richard Schweickert 发表过关于多个国家湖啸的研究。\n答案：NOT GIVEN\n定位：正文第6段，第1至2句\n原文：Lake tsunamis, although unusual, are not unknown, says Richard Schweickert\n译文：Richard Schweickert 表示，湖啸虽然少见，但并非没有发生过。\n\n解析：原文只引用 Schweickert 的观点和 Lake Tahoe 例子，没有说明他是否发表过研究，也没有列出 several countries。因此答案为 NOT GIVEN。\n\n（6）题目 6：The shoreline of Lake Tahoe has remained unchanged for 20,000 years.\n题目翻译：太浩湖岸线在两万年中一直没有变化。\n答案：FALSE\n定位：正文第6段，第2句\n原文：the collapse of part of the shoreline of Lake Tahoe in northern California within the past 20,000 years caused a tsunami\n译文：过去两万年内，北加州太浩湖部分岸线发生坍塌并引发海啸。\n\n解析：remained unchanged 与 part of the shoreline ... collapse 直接矛盾；岸线在该时段内发生过显著变化，因此答案为 FALSE。\n\n（7）题目 7：Parts of the population of Geneva now live closer to the lake than was the case in the sixth century.\n题目翻译：如今有些日内瓦居民比六世纪时住得更靠近湖边。\n答案：TRUE\n定位：正文第7段，第2句\n原文：In the sixth century, Geneva was a small community, mostly behind walls on a hill, whereas today it is home to international organisations and about 200,000 people, many living in low-lying areas near the water.\n译文：六世纪的日内瓦主要位于山丘城墙后；如今约有二十万人，其中很多住在近水的低洼地区。\n\n解析：过去 mostly ... on a hill，与现在 many living ... near the water 形成对比，说明部分居民如今更靠近湖边，因此答案为 TRUE。"
-      },
-      {
-        "sectionTitle": "2. Diagram Completion（Questions 8–13）",
-        "mode": "group",
         "items": [
           {
-            "questionNumber": 8,
-            "questionId": "q8",
-            "text": "（1）题目 8：Katrina Kremer was looking for indications of prehistoric ________ that had occurred before the sixth-century event.\n题目翻译：Katrina Kremer 原本在寻找六世纪事件之前哪类史前事件的迹象？\n答案：floods\n定位：正文第3段，第2句\n原文：searching for thin sediment layers that might be evidence of major floods that had taken place in pre-historic times\n译文：寻找可能证明史前重大洪水的薄沉积层。\n\n解析：Kremer 原本 searching for 的对象是 major floods；tsunami 是研究后来确认的事件，不是最初寻找的对象。"
+            "questionId": "q1",
+            "questionNumber": 1,
+            "text": "第1题\n答案：TRUE\n对应内容：TRUE\n定位：正文第1段，第2至3句\n原文：a big rockfall in the year 563 AD in the vicinity of a place called Tauredunum. The debris plunged into the river\n译文：公元563年，Tauredunum 附近发生巨大岩崩，碎石坠入河中。\n解析：landslide 对应 big rockfall，near 对应 in the vicinity of；岩崩碎石入河并引发水灾，题干与原文一致，因此答案为 TRUE。"
           },
           {
-            "questionNumber": 9,
-            "questionId": "q9",
-            "text": "（2）题目 9：Researchers extracted samples from the deposit and dated organic material such as ________.\n题目翻译：研究人员为沉积物样本测年时，使用了哪一种有机材料？\n答案：leaves\n定位：正文第4段，第1句\n原文：used carbon-dating techniques on remains of leaves and other organic matter\n译文：对树叶残骸及其他有机物采用碳定年技术。\n\n解析：such as 要求填具体实例；原文列出的实例是 leaves，organic matter 是上位类别。"
+            "questionId": "q2",
+            "questionNumber": 2,
+            "text": "第2题\n答案：FALSE\n对应内容：FALSE\n定位：正文第1段，第4句\n原文：The Geneva bridge was demolished, and several people inside the city walls of Geneva were killed.\n译文：日内瓦大桥被毁，城墙内还有数人遇难。\n解析：undamaged 与 bridge was demolished、people were killed 直接矛盾，因此答案为 FALSE。"
           },
           {
-            "questionNumber": 10,
-            "questionId": "q10",
-            "text": "（3）题目 10：Carbon-dating confirmed that the deposit was present in the lake by the beginning of the ________ century.\n题目翻译：碳定年确认，到哪个世纪初，沉积物已存在于湖中？\n答案：seventh\n定位：正文第4段，第2句\n原文：between the late fourth century and the early seventh century\n译文：介于四世纪末和七世纪初之间。\n\n解析：by the beginning of 对应 early；第四世纪是区间起点，题干问最晚形成界限，对应 seventh century。"
+            "questionId": "q3",
+            "questionNumber": 3,
+            "text": "第3题\n答案：TRUE\n对应内容：TRUE\n定位：正文第1段，第5句\n原文：Marius of Avenches, who told a similar tale, were describing a tsunami that raced across the lake\n译文：Marius of Avenches 讲述了相似事件，被认为描述的是横穿湖面的海啸。\n解析：Marius told a similar tale，且科学家长期认为两位记录者描述的是 tsunami，因此他的记载支持这一解释，答案为 TRUE。"
           },
           {
-            "questionNumber": 11,
-            "questionId": "q11",
-            "text": "（4）题目 11：The volume of the deposit was then ________ by the scientists.\n题目翻译：随后科学家对沉积物的体积做了什么处理？\n答案：estimated\n定位：正文第5段，第1句\n原文：The researchers estimated that the deposit\n译文：研究人员估算了该沉积物。\n\n解析：题干被动结构 was ______ by the scientists 对应原文 The researchers estimated。"
+            "questionId": "q4",
+            "questionNumber": 4,
+            "text": "第4题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：正文第2段，第3至4句\n原文：large boulders crashed down onto soft sediments which had accumulated at the river mouth\n译文：巨石坠落到河口积累的松软沉积物上。\n解析：原文的 soft 修饰 sediments，不是 rocks；岩石只被称为 large boulders，没有说明硬度或密度。因此答案为 NOT GIVEN。"
           },
           {
-            "questionNumber": 12,
-            "questionId": "q12",
-            "text": "（5）题目 12：The researchers established the approximate ________ and speed of the tsunami through extensive computer modelling.\n题目翻译：研究人员通过大量计算机建模确定了海啸的大致速度和哪项指标？\n答案：height\n定位：正文第5段，第2句\n原文：multiple computer simulations showing that the collapse of that much sediment at the mouth of the Rhone would have caused a tsunami with an estimated height of 7.9 metres at Geneva - where it would have arrived in about 70 minutes\n译文：多次计算机模拟显示，该沉积物坍塌会在日内瓦造成约7.9米高的海啸，并在约70分钟后到达。\n\n解析：题干并列 approximate ______ and speed；7.9 metres 是高度的具体数值，空格与 speed 并列需要指标名称 height。"
+            "questionId": "q5",
+            "questionNumber": 5,
+            "text": "第5题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：正文第6段，第1至2句\n原文：Lake tsunamis, although unusual, are not unknown, says Richard Schweickert\n译文：Richard Schweickert 表示，湖啸虽然少见，但并非没有发生过。\n解析：原文只引用 Schweickert 的观点和 Lake Tahoe 例子，没有说明他是否发表过研究，也没有列出 several countries。因此答案为 NOT GIVEN。"
           },
           {
-            "questionNumber": 13,
-            "questionId": "q13",
-            "text": "（6）题目 13：A likely cause of the rockfall was a significant ________.\n题目翻译：岩崩的一个可能原因是什么重大事件？\n答案：earthquake\n定位：正文第5段，末句\n原文：The rockfall itself may have been set off by a major earthquake\n译文：岩崩本身可能由一次大地震引发。\n\n解析：likely cause 对应 may have been set off by；significant 改写 major，事件是 earthquake。"
+            "questionId": "q6",
+            "questionNumber": 6,
+            "text": "第6题\n答案：FALSE\n对应内容：FALSE\n定位：正文第6段，第2句\n原文：the collapse of part of the shoreline of Lake Tahoe in northern California within the past 20,000 years caused a tsunami\n译文：过去两万年内，北加州太浩湖部分岸线发生坍塌并引发海啸。\n解析：remained unchanged 与 part of the shoreline ... collapse 直接矛盾；岸线在该时段内发生过显著变化，因此答案为 FALSE。"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 7,
+            "text": "第7题\n答案：TRUE\n对应内容：TRUE\n定位：正文第7段，第2句\n原文：In the sixth century, Geneva was a small community, mostly behind walls on a hill, whereas today it is home to international organisations and about 200,000 people, many living in low-lying areas near the water.\n译文：六世纪的日内瓦主要位于山丘城墙后；如今约有二十万人，其中很多住在近水的低洼地区。\n解析：过去 mostly ... on a hill，与现在 many living ... near the water 形成对比，说明部分居民如今更靠近湖边，因此答案为 TRUE。"
           }
         ],
+        "text": "第1题\n答案：TRUE\n对应内容：TRUE\n定位：正文第1段，第2至3句\n原文：a big rockfall in the year 563 AD in the vicinity of a place called Tauredunum. The debris plunged into the river\n译文：公元563年，Tauredunum 附近发生巨大岩崩，碎石坠入河中。\n解析：landslide 对应 big rockfall，near 对应 in the vicinity of；岩崩碎石入河并引发水灾，题干与原文一致，因此答案为 TRUE。\n\n第2题\n答案：FALSE\n对应内容：FALSE\n定位：正文第1段，第4句\n原文：The Geneva bridge was demolished, and several people inside the city walls of Geneva were killed.\n译文：日内瓦大桥被毁，城墙内还有数人遇难。\n解析：undamaged 与 bridge was demolished、people were killed 直接矛盾，因此答案为 FALSE。\n\n第3题\n答案：TRUE\n对应内容：TRUE\n定位：正文第1段，第5句\n原文：Marius of Avenches, who told a similar tale, were describing a tsunami that raced across the lake\n译文：Marius of Avenches 讲述了相似事件，被认为描述的是横穿湖面的海啸。\n解析：Marius told a similar tale，且科学家长期认为两位记录者描述的是 tsunami，因此他的记载支持这一解释，答案为 TRUE。\n\n第4题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：正文第2段，第3至4句\n原文：large boulders crashed down onto soft sediments which had accumulated at the river mouth\n译文：巨石坠落到河口积累的松软沉积物上。\n解析：原文的 soft 修饰 sediments，不是 rocks；岩石只被称为 large boulders，没有说明硬度或密度。因此答案为 NOT GIVEN。\n\n第5题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：正文第6段，第1至2句\n原文：Lake tsunamis, although unusual, are not unknown, says Richard Schweickert\n译文：Richard Schweickert 表示，湖啸虽然少见，但并非没有发生过。\n解析：原文只引用 Schweickert 的观点和 Lake Tahoe 例子，没有说明他是否发表过研究，也没有列出 several countries。因此答案为 NOT GIVEN。\n\n第6题\n答案：FALSE\n对应内容：FALSE\n定位：正文第6段，第2句\n原文：the collapse of part of the shoreline of Lake Tahoe in northern California within the past 20,000 years caused a tsunami\n译文：过去两万年内，北加州太浩湖部分岸线发生坍塌并引发海啸。\n解析：remained unchanged 与 part of the shoreline ... collapse 直接矛盾；岸线在该时段内发生过显著变化，因此答案为 FALSE。\n\n第7题\n答案：TRUE\n对应内容：TRUE\n定位：正文第7段，第2句\n原文：In the sixth century, Geneva was a small community, mostly behind walls on a hill, whereas today it is home to international organisations and about 200,000 people, many living in low-lying areas near the water.\n译文：六世纪的日内瓦主要位于山丘城墙后；如今约有二十万人，其中很多住在近水的低洼地区。\n解析：过去 mostly ... on a hill，与现在 many living ... near the water 形成对比，说明部分居民如今更靠近湖边，因此答案为 TRUE。"
+      },
+      {
+        "sectionTitle": "Questions 8–13",
         "questionRange": {
           "start": 8,
           "end": 13
         },
-        "text": "（1）题目 8：Katrina Kremer was looking for indications of prehistoric ________ that had occurred before the sixth-century event.\n题目翻译：Katrina Kremer 原本在寻找六世纪事件之前哪类史前事件的迹象？\n答案：floods\n定位：正文第3段，第2句\n原文：searching for thin sediment layers that might be evidence of major floods that had taken place in pre-historic times\n译文：寻找可能证明史前重大洪水的薄沉积层。\n\n解析：Kremer 原本 searching for 的对象是 major floods；tsunami 是研究后来确认的事件，不是最初寻找的对象。\n\n（2）题目 9：Researchers extracted samples from the deposit and dated organic material such as ________.\n题目翻译：研究人员为沉积物样本测年时，使用了哪一种有机材料？\n答案：leaves\n定位：正文第4段，第1句\n原文：used carbon-dating techniques on remains of leaves and other organic matter\n译文：对树叶残骸及其他有机物采用碳定年技术。\n\n解析：such as 要求填具体实例；原文列出的实例是 leaves，organic matter 是上位类别。\n\n（3）题目 10：Carbon-dating confirmed that the deposit was present in the lake by the beginning of the ________ century.\n题目翻译：碳定年确认，到哪个世纪初，沉积物已存在于湖中？\n答案：seventh\n定位：正文第4段，第2句\n原文：between the late fourth century and the early seventh century\n译文：介于四世纪末和七世纪初之间。\n\n解析：by the beginning of 对应 early；第四世纪是区间起点，题干问最晚形成界限，对应 seventh century。\n\n（4）题目 11：The volume of the deposit was then ________ by the scientists.\n题目翻译：随后科学家对沉积物的体积做了什么处理？\n答案：estimated\n定位：正文第5段，第1句\n原文：The researchers estimated that the deposit\n译文：研究人员估算了该沉积物。\n\n解析：题干被动结构 was ______ by the scientists 对应原文 The researchers estimated。\n\n（5）题目 12：The researchers established the approximate ________ and speed of the tsunami through extensive computer modelling.\n题目翻译：研究人员通过大量计算机建模确定了海啸的大致速度和哪项指标？\n答案：height\n定位：正文第5段，第2句\n原文：multiple computer simulations showing that the collapse of that much sediment at the mouth of the Rhone would have caused a tsunami with an estimated height of 7.9 metres at Geneva - where it would have arrived in about 70 minutes\n译文：多次计算机模拟显示，该沉积物坍塌会在日内瓦造成约7.9米高的海啸，并在约70分钟后到达。\n\n解析：题干并列 approximate ______ and speed；7.9 metres 是高度的具体数值，空格与 speed 并列需要指标名称 height。\n\n（6）题目 13：A likely cause of the rockfall was a significant ________.\n题目翻译：岩崩的一个可能原因是什么重大事件？\n答案：earthquake\n定位：正文第5段，末句\n原文：The rockfall itself may have been set off by a major earthquake\n译文：岩崩本身可能由一次大地震引发。\n\n解析：likely cause 对应 may have been set off by；significant 改写 major，事件是 earthquake。"
+        "items": [
+          {
+            "questionId": "q8",
+            "questionNumber": 8,
+            "text": "第8题\n答案：floods\n对应内容：floods\n定位：正文第3段，第2句\n原文：searching for thin sediment layers that might be evidence of major floods that had taken place in pre-historic times\n译文：寻找可能证明史前重大洪水的薄沉积层。\n解析：Kremer 原本 searching for 的对象是 major floods；tsunami 是研究后来确认的事件，不是最初寻找的对象。"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 9,
+            "text": "第9题\n答案：leaves\n对应内容：leaves\n定位：正文第4段，第1句\n原文：used carbon-dating techniques on remains of leaves and other organic matter\n译文：对树叶残骸及其他有机物采用碳定年技术。\n解析：such as 要求填具体实例；原文列出的实例是 leaves，organic matter 是上位类别。"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 10,
+            "text": "第10题\n答案：seventh\n对应内容：seventh\n定位：正文第4段，第2句\n原文：between the late fourth century and the early seventh century\n译文：介于四世纪末和七世纪初之间。\n解析：by the beginning of 对应 early；第四世纪是区间起点，题干问最晚形成界限，对应 seventh century。"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 11,
+            "text": "第11题\n答案：estimated\n对应内容：estimated\n定位：正文第5段，第1句\n原文：The researchers estimated that the deposit, which is at least 9.6 kilometres long by 4.8 kilometres wide, and averages about five metres thick, contains more than 248 million cubic metres of material.\n译文：研究人员估计，这片沉积物至少长9.6千米、宽4.8千米，平均厚约5米，所含物质超过2.48亿立方米。\n解析：定位句不仅有 The researchers estimated，后面还给出沉积物的长、宽、厚度和超过2.48亿立方米的估计体积，正好对应题干所问的 volume。题干 was ___ by the scientists 改为被动语态，填 estimated。"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 12,
+            "text": "第12题\n答案：height\n对应内容：height\n定位：正文第5段，第2句\n原文：multiple computer simulations showing that the collapse of that much sediment at the mouth of the Rhone would have caused a tsunami with an estimated height of 7.9 metres at Geneva - where it would have arrived in about 70 minutes\n译文：多次计算机模拟显示，该沉积物坍塌会在日内瓦造成约7.9米高的海啸，并在约70分钟后到达。\n解析：题干并列 approximate ______ and speed；7.9 metres 是高度的具体数值，空格与 speed 并列需要指标名称 height。"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 13,
+            "text": "第13题\n答案：earthquake\n对应内容：earthquake\n定位：正文第5段，末句\n原文：The rockfall itself may have been set off by a major earthquake\n译文：岩崩本身可能由一次大地震引发。\n解析：likely cause 对应 may have been set off by；significant 改写 major，事件是 earthquake。"
+          }
+        ],
+        "text": "第8题\n答案：floods\n对应内容：floods\n定位：正文第3段，第2句\n原文：searching for thin sediment layers that might be evidence of major floods that had taken place in pre-historic times\n译文：寻找可能证明史前重大洪水的薄沉积层。\n解析：Kremer 原本 searching for 的对象是 major floods；tsunami 是研究后来确认的事件，不是最初寻找的对象。\n\n第9题\n答案：leaves\n对应内容：leaves\n定位：正文第4段，第1句\n原文：used carbon-dating techniques on remains of leaves and other organic matter\n译文：对树叶残骸及其他有机物采用碳定年技术。\n解析：such as 要求填具体实例；原文列出的实例是 leaves，organic matter 是上位类别。\n\n第10题\n答案：seventh\n对应内容：seventh\n定位：正文第4段，第2句\n原文：between the late fourth century and the early seventh century\n译文：介于四世纪末和七世纪初之间。\n解析：by the beginning of 对应 early；第四世纪是区间起点，题干问最晚形成界限，对应 seventh century。\n\n第11题\n答案：estimated\n对应内容：estimated\n定位：正文第5段，第1句\n原文：The researchers estimated that the deposit, which is at least 9.6 kilometres long by 4.8 kilometres wide, and averages about five metres thick, contains more than 248 million cubic metres of material.\n译文：研究人员估计，这片沉积物至少长9.6千米、宽4.8千米，平均厚约5米，所含物质超过2.48亿立方米。\n解析：定位句不仅有 The researchers estimated，后面还给出沉积物的长、宽、厚度和超过2.48亿立方米的估计体积，正好对应题干所问的 volume。题干 was ___ by the scientists 改为被动语态，填 estimated。\n\n第12题\n答案：height\n对应内容：height\n定位：正文第5段，第2句\n原文：multiple computer simulations showing that the collapse of that much sediment at the mouth of the Rhone would have caused a tsunami with an estimated height of 7.9 metres at Geneva - where it would have arrived in about 70 minutes\n译文：多次计算机模拟显示，该沉积物坍塌会在日内瓦造成约7.9米高的海啸，并在约70分钟后到达。\n解析：题干并列 approximate ______ and speed；7.9 metres 是高度的具体数值，空格与 speed 并列需要指标名称 height。\n\n第13题\n答案：earthquake\n对应内容：earthquake\n定位：正文第5段，末句\n原文：The rockfall itself may have been set off by a major earthquake\n译文：岩崩本身可能由一次大地震引发。\n解析：likely cause 对应 may have been set off by；significant 改写 major，事件是 earthquake。"
       }
     ]
   }

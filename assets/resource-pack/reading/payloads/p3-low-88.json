@@ -168,6 +168,83 @@
         "text": "译者的目标是生成一个尽可能忠实于原文（在情况要求或允许的范围内）的文本，同时读起来像是最初用目标语言写成的。他们的目标是成为\"隐形人\"——在不引起人们对过程中涉及的相当大的艺术和技术技能注意的情况下传递内容。任务的复杂性显而易见，但其重要性常常被低估，从业者的社会地位和法律权利也被低估。一些国家将翻译视为卑微的文书工作，并相应地支付译者报酬，而另一些国家则将其视为一门重要的独立学科。地位问题目前在欧洲备受争议，那里对译者的需求正在飙升，尤其是与欧盟相关的需求。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 27,
+            "text": "EVO 补充解析 · E段说明翻译目的和接收者需求决定译文的要求。\n原文：The success of translation depends on the purpose for which it was made"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 28,
+            "text": "EVO 补充解析 · H段对比不同国家对译者工作的不同评价。\n原文：Some countries view translation as a menial, clerical task"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 29,
+            "text": "EVO 补充解析 · B段列出译者需要掌握的领域知识及文化背景。\n原文：have a thorough understanding of the field of knowledge covered by the source text"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 30,
+            "text": "EVO 补充解析 · 翻译旨在实现源语言与目标语言的语义等值，填 semantic equivalence。\n原文：provide semantic equivalence between source and target languages"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 31,
+            "text": "EVO 补充解析 · 译文成效取决于用途，填 purpose。\n原文：The success of translation depends on the purpose"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 32,
+            "text": "EVO 补充解析 · 科学文章翻译较少关注文体特征，填 stylistic。\n原文：little attention to stylistic features"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 33,
+            "text": "EVO 补充解析 · 电影配音可能为了口型同步而牺牲内容，填 content。\n原文：often at the expense of content"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 34,
+            "text": "EVO 补充解析 · 实用翻译强调准确性和专业知识，对应E。\n原文：A pragmatic translation emphasises accuracy and knowledge of the subject"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 35,
+            "text": "EVO 补充解析 · 民族志翻译关注语言和生活方式的文化差异，对应B。\n原文：take into account differences between source and target languages, and the ways of life"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 36,
+            "text": "EVO 补充解析 · 直译遵循源文结构，同时按目标语言规则调整，对应D。\n原文：the linguistic structure of the source text is followed"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 37,
+            "text": "EVO 补充解析 · 意译不必沿用源语言结构，而是传达其意义，对应C。\n原文：the linguistic structure of the source language is ignored"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 38,
+            "text": "EVO 补充解析 · 译者需要考虑文化内涵及目标语言读者，对应B。\n原文：any social, cultural, or emotional connotations"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 39,
+            "text": "EVO 补充解析 · 不同目的需要不同译文，难以确定唯一最佳译文，对应D。\n原文：there is no such thing as a 'best' translation"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 40,
+            "text": "EVO 补充解析 · 译文应读起来像用目标语言写成的原作，对应F。\n原文：reads as if it were written originally in the target language"
+          }
+        ]
+      }
+    ]
   }
 }

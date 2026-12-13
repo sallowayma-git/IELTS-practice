@@ -153,6 +153,78 @@
         "text": "当然，房屋不仅仅是居住的机器。它们也是社会和心理空间。未来的房屋可能不会完全像甘榜、风塔或任何其他传统模型。但要为我们和我们的环境服务，它们必须像这些传统形式一样适合我们。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 14,
+            "text": "EVO 补充解析 · G段说明黏土成本较低、能创造就业且隔热可回收。\n原文：Clay blocks cost only half as much as ordinary bricks"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 15,
+            "text": "EVO 补充解析 · E段说庭院设计促进家人共同活动。\n原文：focusing attention on the courtyard, where family members spend time together"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 16,
+            "text": "EVO 补充解析 · A段的高脚屋让凉风从地板下进入。\n原文：a cooling breeze comes up through the floorboards"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 17,
+            "text": "EVO 补充解析 · J段举例说明家庭可用太阳能板和蓄电池自行供电。\n原文：Every home can do its own thing with the help of a solar panel and a storage battery"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 18,
+            "text": "EVO 补充解析 · C段建议屋顶涂白、植树并采用浅色路面降低城市温度。\n原文：painted its roofs white, planted trees to shade buildings"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 19,
+            "text": "EVO 补充解析 · Davis称赞传统住宅设计，说明传统知识有时优于现代做法。\n原文：had no knowledge of modern science or engineering but they came up with the perfect design"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 20,
+            "text": "EVO 补充解析 · Rosenfeld提出屋顶涂白等简单措施以降低空调费用。\n原文：what California needs is white paint"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 21,
+            "text": "EVO 补充解析 · van der Ley指出黏土建材可以创造工作，具有社会经济影响。\n原文：Clay also generates work because people can find it, mould it, bake it and work it themselves"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 22,
+            "text": "EVO 补充解析 · Lovins介绍可调节热辐射的超级窗，目的是帮助建筑达到适宜温度并节能。\n原文：which let in invisible light but can be"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 23,
+            "text": "EVO 补充解析 · 现代马来西亚住宅比室外高5°C，与题干所说更低相反。\n原文：typical modern Malaysian houses are 5°C hotter than the air outside"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 24,
+            "text": "EVO 补充解析 · 文中同时称建筑业占31%，高于交通运输的22%。\n原文：transportation is responsible for just 22 per cent of carbon dioxide emissions"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 25,
+            "text": "EVO 补充解析 · 文中说如今风塔多成博物馆展品，与仍广泛使用相反。\n原文：wind towers are often little more than museum pieces"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 26,
+            "text": "EVO 补充解析 · 文章介绍超级窗调节温度，但没有说明安装成本，因此无法判断是否低廉。\n原文：Buildings with large expanses of window (and big energy bills)"
+          }
+        ]
+      }
+    ]
   }
 }

@@ -150,6 +150,78 @@
         "text": "幸运的是，这不一定是非此即彼的——新建筑可以达到嘈杂与美丽的最佳平衡。以2006年位于曼哈顿中城的赫斯特大厦（Hearst Tower）为例。赫斯特大厦由建筑师诺曼·福斯特（Norman Foster）设计，是一座玻璃和钢铁摩天大楼，其中40层采用三角形图案设计，与20世纪20年代装饰艺术风格的底座在风格上形成对比。从外观上看，立面将城市居民从日常通勤中惊醒，同时为每天早晨进入大楼的员工注入活力。对于许多路过的人来说，赫斯特大厦的设计可能不是最容易理解的；它既时尚又古老。顶部看起来像是从未来穿越而来。在内部，员工乘坐对角线自动扶梯，经过三层楼高的水景雕塑，穿过塔楼历史悠久的中庭，阳光充足。路过的纽约人中很少有人会觉得这栋建筑无聊。而且他们可能会因此更快乐——甚至可能对彼此更友善。"
       }
     ],
-    "questionExplanations": []
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 14,
+            "text": "EVO 补充解析 · F段介绍赫斯特大厦如何使通勤者和员工感到振奋。\n原文：From the outside, the facade jolts city dwellers from their daily commutes"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 15,
+            "text": "EVO 补充解析 · A段讨论建筑环境对人们尤其在工作中的表现的影响。\n原文：people respond to their built surroundings, particularly at work"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 16,
+            "text": "EVO 补充解析 · B段比较单调商店外墙与热闹餐厅街区引起的不同兴奋程度。\n原文：Passing the monolithic Whole Foods Market, people"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 17,
+            "text": "EVO 补充解析 · D段实验显示看到令人敬畏的画面后，参与者感觉时间压力减轻。\n原文：those who said they were awed also felt less pressed for time"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 18,
+            "text": "EVO 补充解析 · C段认为建筑和游乐园中的复杂性都可令人兴奋。\n原文：Complexity is thrilling whether in an amusement park or architecture"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 19,
+            "text": "EVO 补充解析 · Ellard认为城市设计应不断提供新意，对应A。\n原文：the main objective of urban design should be to produce some kind of novelty"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 20,
+            "text": "EVO 补充解析 · Montgomery发现较杂乱、活跃的街区行人更愿意帮助他人，对应D。\n原文：Pedestrians at active sites were nearly five times more likely to offer assistance"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 21,
+            "text": "EVO 补充解析 · Rudd等人的实验发现产生敬畏感的人更倾向体验而非物品，对应C。\n原文：were more likely to choose an experience over a possession"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 22,
+            "text": "EVO 补充解析 · Montgomery认为令人愉悦的地方不一定外观整洁漂亮，对应D。\n原文：People often confuse successful architecture with whether an area looks pleasant"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 23,
+            "text": "EVO 补充解析 · Ellard研究的超市外墙单调，不能提供足够视觉刺激，对应A。\n原文：the long, blank facade of the Whole Foods Market building"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 24,
+            "text": "EVO 补充解析 · 外立面给通勤者带来强烈感受，填 facade。\n原文：the facade jolts city dwellers from their daily commutes"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 25,
+            "text": "EVO 补充解析 · 员工乘坐斜向自动扶梯上楼，填 escalators。\n原文：workers travel upon diagonal escalators"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 26,
+            "text": "EVO 补充解析 · 自动扶梯经过采光充足的历史中庭，填 atrium。\n原文：through the tower's historic atrium, flooded with light"
+          }
+        ]
+      }
+    ]
   }
 }

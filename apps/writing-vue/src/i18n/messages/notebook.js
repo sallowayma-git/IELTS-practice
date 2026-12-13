@@ -1,4 +1,8 @@
 export const notebookMessages = {
+  "notebook.daily-reflection": [
+    "AI 短评",
+    "AI reflection"
+  ],
   "notebook.incorrect-answers": [
     "错题",
     "Incorrect answers"
@@ -1824,8 +1828,8 @@ export const notebookMessages = {
     "Coach feedback"
   ],
   "notebook.this-week-is-in-progress-the-full": [
-    "本周进行中，周末会整理成完整周记",
-    "This week is in progress. The full review is prepared at the end of the week."
+    "本周进行中。练习记录足够时，周末或之后首次打开应用时会自动整理。",
+    "With enough practice, your review is prepared over the weekend or when you next open the app."
   ],
   "notebook.this-week-has-practice-data-only-set": [
     "没有配置 AI，这一周只有数据部分",

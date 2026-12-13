@@ -4,12 +4,12 @@
   "meta": {
     "title": "The internal body clock",
     "category": "P2",
-    "frequency": "low",
+    "frequency": "medium",
     "pdfFilename": "",
     "legacyPath": "",
     "legacyFilename": "",
     "questionIntroHtml": "<h3>Questions 14–26</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
     "q13": "D"
   },
   "sourceRefs": {
-    "pdf": ""
+    "pdf": "",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-054.internal-body-clock",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-054.internal-body-clock.v2.wave1",
+        "contentVersion": "1.0.0-b005.wave1.t76r1.instructions-20261007-r1.ec8e3b623bd1b2a0cdf05e654e212107b9c3de246b03aa0b15f16a291975531a.official-instructions-20261007-r2.7261807db3879631bc0a27ce083876b02ba78c9ddba544de3a7c83174b75b13f.catalog-20261201-r1",
+        "partId": "part.b005.p2-054",
+        "sourcePackageSha256": "089ab666409c1f271b33cd72db6dd97ba9a844b360286df7fe0f4c5668cf5f85"
+      },
+      "semanticSha256": "b03e7a61d872be3d110013ed98ba4eb672b3ece344089661308ec4ebc30db900"
+    }
   },
   "audit": {
     "matchStatus": "matched",
@@ -129,7 +141,40 @@
       "noteType": "详解",
       "matchedTitle": "The internal body clock 生物钟"
     },
-    "passageNotes": [],
+    "passageNotes": [
+      {
+        "label": "Paragraph A",
+        "text": "德迈朗把向日葵放入暗室后，叶片仍按日常节律开合，挑战了生命节律完全由太阳驱动的看法。"
+      },
+      {
+        "label": "Paragraph B",
+        "text": "生物钟的机制尚未明了；节律失调会影响思考行动，而警觉性低谷也与交通事故高峰相关。"
+      },
+      {
+        "label": "Paragraph C",
+        "text": "二十世纪七十年代流行的生物节律说声称，三个周期会影响体能、情绪和智力，并产生所谓关键日。"
+      },
+      {
+        "label": "Paragraph D",
+        "text": "对一百三十多项研究的综述发现，生物节律说缺乏证据，许多研究还有数学或统计错误。"
+      },
+      {
+        "label": "Paragraph E",
+        "text": "不受阳光提示时，生物仍会形成接近但通常不等于二十四小时的自由运行周期；人类昼夜节律约为二十四点五小时。"
+      },
+      {
+        "label": "Paragraph F",
+        "text": "研究者曾把视交叉上核视为主时钟，但果蝇和离体神经细胞研究显示细胞也有节律基因，哺乳动物中发现了调节日常活动的基因。"
+      },
+      {
+        "label": "Paragraph G",
+        "text": "全身细胞都存在节律时钟，未来或有助于应对轮班和时差；这些时钟如何同步以及为何与阳光相连仍未解。"
+      },
+      {
+        "label": "Paragraph H",
+        "text": "蓝藻蛋白质反应呈二十四小时周期，暗示细胞时钟已有三十多亿年历史，且不同生物可能独立演化出时钟系统。"
+      }
+    ],
     "questionExplanations": [
       {
         "sectionTitle": "1. 匹配题（Questions 14–18）",

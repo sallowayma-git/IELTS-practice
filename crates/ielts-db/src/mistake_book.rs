@@ -7,7 +7,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, Transact
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::settings::{delete_setting, get_setting, list_settings, upsert_setting};
+use crate::settings::{delete_setting, list_settings, upsert_setting};
 use crate::sqlite::{DbError, DbResult};
 use crate::reading::scoring::normalize_question_id;
 
@@ -58,15 +58,13 @@ WITH mistakes AS (
       AND (?2 IS NULL OR slot.submission_id = ?2)
 )
 SELECT m.attempt_id, m.asset_id, m.question_id, m.activity, m.title, m.completed_at, m.question_kind,
-       m.answer, m.correct_answer, m.asset_fingerprint, m.native_suite_id, m.online_suite_id, m.part, reason.key,
+       m.answer, m.correct_answer, m.asset_fingerprint, m.native_suite_id, m.online_suite_id, m.part,
+       COALESCE(json_extract(entry.value_json, '$.reasonIds'), '[]'),
        CASE WHEN json_type(entry.value_json, '$.note') = 'text'
             THEN json_extract(entry.value_json, '$.note') ELSE '' END
 FROM mistakes m
 LEFT JOIN settings entry ON entry.namespace = 'mistake_entries'
     AND entry.key = json_array(m.attempt_id, m.question_id)
-LEFT JOIN settings reason ON reason.namespace = 'mistake_reasons'
-    AND reason.key = json_extract(entry.value_json, '$.reasonId')
-    AND json_type(reason.value_json) = 'text'
 WHERE (?3 IS NULL OR m.question_id = ?3)
 ORDER BY m.completed_at DESC, m.attempt_id DESC, m.question_id";
 
@@ -91,7 +89,7 @@ pub struct MistakeOccurrence {
     pub question_label: Option<String>,
     pub answer: Value,
     pub correct_answer: Value,
-    pub reason_id: Option<String>,
+    pub reason_ids: Vec<String>,
     pub note: String,
     pub asset_fingerprint: Option<String>,
     pub asset_revision: Option<u32>,
@@ -122,21 +120,45 @@ pub struct DeleteMistakeReason {
 pub struct SaveMistakeEntry {
     pub attempt_id: String,
     pub question_id: String,
-    pub reason_id: Option<String>,
+    pub reason_ids: Vec<String>,
     pub note: String,
 }
 
-fn list_reasons(conn: &Connection) -> DbResult<Vec<MistakeReason>> {
-    Ok(list_settings(conn, Some(REASONS))?
-        .into_iter()
-        .filter_map(|entry| {
-            let label = entry.value.as_str()?.trim();
-            (!label.is_empty()).then(|| MistakeReason {
-                id: entry.key,
-                label: label.to_owned(),
-            })
-        })
-        .collect())
+const PRESETS: &[(&str, &str)] = &[
+    ("misread", "审题不清"), ("translation", "翻译不当"), ("location", "定位错误"),
+    ("vocabulary", "词义不熟"), ("paraphrase", "漏看同义替换"), ("distractor", "干扰项误导"),
+    ("spelling", "拼写错误"), ("timing", "时间不足"),
+];
+
+pub fn list_reasons(conn: &Connection) -> DbResult<Vec<MistakeReason>> {
+    let mut labels: HashMap<String, String> = PRESETS.iter()
+        .map(|&(id, label)| (id.into(), label.into())).collect();
+    for entry in list_settings(conn, Some(REASONS))? {
+        let label = entry.value.as_str().unwrap_or_default().trim();
+        if label.is_empty() {
+            labels.remove(&entry.key);
+        } else {
+            labels.insert(entry.key, label.to_owned());
+        }
+    }
+    Ok(labels.into_iter().map(|(id, label)| MistakeReason { id, label }).collect())
+}
+
+// The existing settings triggers index the note. Project every selected label
+// into the same search row on edits and after a backup restore.
+pub(crate) fn index_reasons(conn: &Connection, key: Option<&str>) -> DbResult<()> {
+    let labels: HashMap<_, _> = list_reasons(conn)?.into_iter().map(|r| (r.id, r.label)).collect();
+    conn.execute(
+        "UPDATE recall_fts SET body = (
+            SELECT coalesce(entry.value_json->>'$.note', '') || ' ' ||
+                coalesce((SELECT group_concat(label.value, ' ')
+                    FROM json_each(entry.value_json, '$.reasonIds') id
+                    JOIN json_each(?1) label ON label.key=id.value), '')
+            FROM settings entry WHERE entry.namespace='mistake_entries' AND entry.key=recall_fts.ref_id)
+         WHERE source='mistake' AND (?2 IS NULL OR ref_id=?2)",
+        params![json!(labels).to_string(), key],
+    )?;
+    Ok(())
 }
 
 fn json_column(row: &Row<'_>, col: usize) -> rusqlite::Result<Value> {
@@ -171,7 +193,7 @@ fn occurrence(row: &Row<'_>) -> rusqlite::Result<MistakeOccurrence> {
         suite_id: row.get(10)?,
         online_suite_id: row.get(11)?,
         online_suite_part: row.get(12)?,
-        reason_id: row.get(13)?,
+        reason_ids: serde_json::from_value(json_column(row, 13)?).unwrap_or_default(),
         note: row.get(14)?,
     })
 }
@@ -200,6 +222,15 @@ fn list_occurrences(
 
 pub fn get(conn: &Connection, online_owner: Option<&str>) -> DbResult<MistakeBook> {
     book(conn, list_occurrences(conn, online_owner, false)?)
+}
+
+pub fn for_asset(conn: &Connection, activity: &str, id: &str, offset: i64) -> DbResult<Vec<MistakeOccurrence>> {
+    let mut statement = conn.prepare(&format!(
+        "SELECT * FROM ({OCCURRENCES}) WHERE activity=?5 AND asset_id=?6
+         ORDER BY completed_at DESC, attempt_id DESC, question_id LIMIT 6 OFFSET ?7"
+    ))?;
+    let rows = statement.query_map(params![None::<String>, None::<String>, None::<String>, false, activity, id, offset], occurrence)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn recent_for_companion(
@@ -328,6 +359,9 @@ pub fn save_reason(conn: &Connection, cmd: SaveMistakeReason) -> DbResult<Mistak
     }
     let id = cmd.id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     upsert_setting(&tx, REASONS, &id, &json!(label))?;
+    if reasons.iter().any(|reason| reason.id == id) {
+        index_reasons(&tx, None)?;
+    }
     tx.commit()?;
     Ok(MistakeReason {
         id,
@@ -337,17 +371,23 @@ pub fn save_reason(conn: &Connection, cmd: SaveMistakeReason) -> DbResult<Mistak
 
 pub fn delete_reason(conn: &Connection, cmd: DeleteMistakeReason) -> DbResult<bool> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
-    delete_setting(&tx, REASONS, &cmd.id)?;
+    if PRESETS.iter().any(|&(id, _)| id == cmd.id) {
+        upsert_setting(&tx, REASONS, &cmd.id, &Value::Null)?;
+    } else {
+        delete_setting(&tx, REASONS, &cmd.id)?;
+    }
     tx.execute(
-        "DELETE FROM settings WHERE namespace = ?1 AND json_extract(value_json, '$.reasonId') = ?2
-         AND COALESCE(json_extract(value_json, '$.note'), '') = ''",
+        "DELETE FROM settings WHERE namespace=?1 AND json_array_length(value_json,'$.reasonIds')=1
+         AND value_json->>'$.reasonIds[0]'=?2 AND coalesce(value_json->>'$.note','')=''",
         params![ENTRIES, cmd.id],
     )?;
     tx.execute(
-        "UPDATE settings SET value_json = json_set(value_json, '$.reasonId', NULL), updated_at = ?3
-         WHERE namespace = ?1 AND json_extract(value_json, '$.reasonId') = ?2",
+        "UPDATE settings SET value_json=json_set(value_json,'$.reasonIds',
+            (SELECT json_group_array(value) FROM json_each(value_json,'$.reasonIds') WHERE value<>?2)),
+            updated_at=?3 WHERE namespace=?1 AND ?2 IN (SELECT value FROM json_each(value_json,'$.reasonIds'))",
         params![ENTRIES, cmd.id, chrono::Utc::now().to_rfc3339()],
     )?;
+    index_reasons(&tx, None)?;
     tx.commit()?;
     Ok(true)
 }
@@ -372,30 +412,28 @@ pub fn save_entry(
     if matched.is_none() {
         return Err(DbError::Validation("该错题已不存在".into()));
     }
-    if let Some(id) = cmd.reason_id.as_deref() {
-        if !get_setting(&tx, REASONS, id)?.is_some_and(|reason| {
-            reason
-                .value
-                .as_str()
-                .is_some_and(|label| !label.trim().is_empty())
-        }) {
-            return Err(DbError::Validation("错因已不存在".into()));
-        }
+    let mut ids = cmd.reason_ids;
+    ids.sort();
+    ids.dedup();
+    let reasons = list_reasons(&tx)?;
+    if ids.iter().any(|id| !reasons.iter().any(|reason| &reason.id == id)) {
+        return Err(DbError::Validation("错因已不存在".into()));
     }
     let key: String = tx.query_row(
         "SELECT json_array(?1, ?2)",
         params![cmd.attempt_id, cmd.question_id],
         |row| row.get(0),
     )?;
-    if cmd.reason_id.is_none() && note.trim().is_empty() {
+    if ids.is_empty() && note.trim().is_empty() {
         delete_setting(&tx, ENTRIES, &key)?;
     } else {
         upsert_setting(
             &tx,
             ENTRIES,
             &key,
-            &json!({ "attemptId": cmd.attempt_id, "reasonId": cmd.reason_id, "note": note }),
+            &json!({ "attemptId": cmd.attempt_id, "reasonIds": ids, "note": note }),
         )?;
+        index_reasons(&tx, Some(&key))?;
     }
     tx.commit()?;
     Ok(true)

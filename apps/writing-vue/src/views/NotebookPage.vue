@@ -179,6 +179,9 @@
       </template>
       <template v-if="sheet.entry?.dailyReview" #daily>
         <div :key="sheet.entry.day" class="notebook-daily" data-notebook-daily>
+          <p v-if="sheet.entry.reflection" class="notebook-prose">
+            <strong>{{ t('notebook.daily-reflection') }}</strong> {{ sheet.entry.reflection }}
+          </p>
           <DailyFinding
             v-if="sheet.entry.dailyReview.findings.length"
             :finding="sheet.entry.dailyReview.findings[0]"
@@ -243,7 +246,9 @@ import DoodleIcon from '@/components/DoodleIcon.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
 import { dayMood, moodLabel } from '@/components/mascot/moodFor.js'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watchEffect } from 'vue'
+import { listen } from '@tauri-apps/api/event'
+import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { MAX_PREFERENCE_CHARS, preferenceDraftProblem } from '@/modules/notebook/preferences.js'
 import agentRepository from '@/api/agent-repository.js'
 import { getMemoryEvidence } from '@/api/learning-repository.js'
@@ -368,8 +373,7 @@ async function readEntries(memoriesById, plan) {
     await readBatch(days.slice(next, next + ENTRY_LIMIT))
     if (!unanswered() && !inNotebookMoodWindow(days[next + ENTRY_LIMIT], shown.at(-1))) break
   }
-  moodSamples = samples
-  return shown
+  const sources = shown
     .map((day, index) => journals.get(day)
       ? {
         journal: journals.get(day),
@@ -382,6 +386,7 @@ async function readEntries(memoriesById, plan) {
       }
       : null)
     .filter(Boolean)
+  return { sources, samples }
 }
 
 // Weekly reports are an addition: a host without them (or a failed read)
@@ -406,7 +411,9 @@ async function load() {
       agentRepository.getLatestStudyPlan('local').catch(() => null)
     ])
     practice.value = nextPractice(plan)
-    entrySources.value = await readEntries(memoriesById, practice.value)
+    const { sources, samples } = await readEntries(memoriesById, practice.value)
+    entrySources.value = sources
+    moodSamples = samples
     weekReports.value = await readWeeks()
     if (weeks.value.length) selectedMonth.value = weeklyMonth(weeks.value[0])
   } catch {
@@ -680,7 +687,59 @@ function emptySheet() {
   }
 }
 
-onMounted(load)
+// Subscribe before the first read so a job finishing during startup is visible.
+// Coalesce bursts of catch-up jobs and never replace a sheet under the reader.
+const pendingUpdates = ref(0)
+let weeklyPending = false
+let listeners = []
+let disposed = false
+function stopListening() {
+  listeners.forEach(stop => stop?.())
+  listeners = []
+}
+onMounted(async () => {
+  if (isTauriRuntime()) {
+    listeners = await Promise.all(['daily-journal-updated', 'weekly-journal-updated'].map(name =>
+      listen(name, () => {
+        if (name === 'weekly-journal-updated') weeklyPending = true
+        pendingUpdates.value++
+      }).catch(() => null)
+    ))
+  }
+  if (disposed) return stopListening()
+  await load()
+})
+onUnmounted(() => {
+  disposed = true
+  stopListening()
+})
+
+watchEffect((onCleanup) => {
+  if (loading.value || tidying.value || sheetOpen.value || !pendingUpdates.value) return
+  let cancelled = false
+  const timer = setTimeout(async () => {
+    try {
+      const byId = weeklyPending ? await readMemories() : new Map(memories.value.map(memory => [memory.id, memory]))
+      const { sources, samples } = await readEntries(byId, practice.value)
+      const refreshed = weeklyPending ? await readWeeks() : null
+      if (cancelled) return
+      if (refreshed) {
+        weekReports.value = refreshed
+        weeklyPending = false
+      }
+      entrySources.value = sources
+      moodSamples = samples
+    } catch {
+      // Keep the last successful view if a background read fails.
+    } finally {
+      if (!cancelled) pendingUpdates.value = 0
+    }
+  }, 250)
+  onCleanup(() => {
+    cancelled = true
+    clearTimeout(timer)
+  })
+})
 </script>
 
 <style scoped>

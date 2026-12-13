@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/50. P2 - The conquest of malaria in Italy 意大利疟疾防治【高】/",
     "legacyFilename": "50. P2 - The conquest of malaria in Italy 意大利疟疾防治【高】.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -80,7 +80,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/50. P2 - The conquest of malaria in Italy 意大利疟疾防治【高】/50. P2 - The conquest of malaria in Italy 意大利疟疾防治【高】.html",
     "pdf": "睡着过项目组/2. 所有文章(11.20)[192篇]/50. P2 - The conquest of malaria in Italy 意大利疟疾防治【高】/50. P2 - The conquest of malaria in Italy 意大利疟疾防治【高】.pdf",
-    "ieltsHtml": "IELTS/P2/The conquest of malaria in Italy.html"
+    "ieltsHtml": "IELTS/P2/The conquest of malaria in Italy.html",
+    "passageRelease": {
+      "passageId": "passage.b005.p2-033.malaria-italy",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b005.p2-033.malaria-italy.v2.wave4",
+        "contentVersion": "1.0.0-b005.wave4.t76r1.instructions-20261007-r1.cc9b33f712ac2f39378a98d9ddc2331ca0dc3550c335c3edc5916bbfa2fd58ea.official-instructions-20261007-r2.aaeac5dae48999060e86131031c483fba6f3ce1824b17e32bd7da34fb2ec3271",
+        "partId": "part.b005.p2-033",
+        "sourcePackageSha256": "dd08ce649ecfb510d9843d59d7075c369aea15e54f2c86533a40b6c0ec2b4e88"
+      },
+      "semanticSha256": "b27f456169319271d83437c0d98443729c8d2e177f5fe52a3a7b941f9b2ca5c6"
+    }
   },
   "audit": {
     "matchStatus": "matched",

@@ -59,9 +59,9 @@ class WeeklyEvidenceTests(unittest.TestCase):
         with sqlite3.connect(":memory:") as conn:
             conn.execute("CREATE TABLE learner_observations (user_id, projector_key, projector_version, "
                          "observation_type, polarity, observed_at)")
-            row = ["local", "learning_observation_v1", 2, "reading.question.outcome", 1, "2026-10-20T10:00:00Z"]
+            row = ["local", "learning_observation_v1", 3, "reading.question.outcome", 1, "2026-10-20T10:00:00Z"]
             rows = [row, row[:4] + [-1, row[5]], row[:4] + [None, row[5]]]
-            for index, value in [(0, "other"), (1, "old"), (2, 1), (3, "reading.attempt.score"),
+            for index, value in [(0, "other"), (1, "old"), (2, 2), (3, "reading.attempt.score"),
                                  (5, "2026-10-01T00:00:00Z"), (5, "2026-10-26T00:00:00Z")]:
                 changed = row.copy()
                 changed[index] = value

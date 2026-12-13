@@ -38,6 +38,10 @@
         :load-detail="loadMistakeDetail" :review-location="mistakeReviewLocation" />
 
       <div v-show="!mistakeBookOpen" class="history-records-section">
+      <details class="history-study" :open="$route.query.study === '1'" @toggle="studyOpen = $event.target.open">
+        <summary>学习打卡</summary>
+        <TodayStudy v-if="studyOpen" archive />
+      </details>
       <HistoryTrends
         :series-list="trendSeries"
         :records="scopeReady ? scope.records : []"
@@ -244,6 +248,7 @@ import HistoryFilterPanel from '@/modules/history/components/HistoryFilterPanel.
 import HistoryRecordList from '@/modules/history/components/HistoryRecordList.vue'
 import HistorySelectionBar from '@/modules/history/components/HistorySelectionBar.vue'
 import HistoryToolbar from '@/modules/history/components/HistoryToolbar.vue'
+import TodayStudy from '@/modules/dashboard/components/TodayStudy.vue'
 import HistoryTrends from '@/modules/history/components/HistoryTrends.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import { csvFilename, downloadTextFile } from '@/modules/history/export.js'
@@ -273,6 +278,7 @@ import {
   viewScopeKey
 } from '@/modules/history/view-state.js'
 
+const studyOpen = ref(false)
 const route = useRoute()
 const router = useRouter()
 const mistakeBookOpen = computed(() => route.query.section === 'mistake-book')
@@ -788,4 +794,9 @@ onBeforeUnmount(() => {
   color: var(--anth-ink-soft);
   font-size: var(--anth-text-small-size);
 }
+</style>
+
+<style scoped>
+.history-study { margin-block:0 16px; }
+.history-study summary { cursor:pointer; font-weight:700; padding-block:10px; }
 </style>

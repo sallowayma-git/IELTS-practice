@@ -3,8 +3,8 @@
 set -euo pipefail
 bundle=target/aarch64-apple-darwin/release/bundle
 app="IELTS EVO.app"
+guide="首次打开必读.txt"
 helper="2-首次打开.command"
-guide="1-安装说明.txt"
 assets=assets/release/macos
 shopt -s nullglob
 images=("$bundle"/dmg/*.dmg)
@@ -27,11 +27,22 @@ install -m 644 "$assets/mac-first-launch-guide.txt" "$work/source/$guide"
 hdiutil create -volname "IELTS EVO" -srcfolder "$work/source" -format UDZO -fs HFS+ "$work/release.dmg"
 hdiutil verify "$work/release.dmg"
 hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$work/release.dmg"
-[[ "$(readlink "$mount/Applications")" == /Applications && -x "$mount/$helper" ]]
+[[ "$(readlink "$mount/Applications")" == /Applications ]]
+entries=("$mount"/*)
+[[ ${#entries[@]} -eq 4 && -f "$mount/$guide" && ! -L "$mount/$guide" ]]
+[[ -x "$mount/$helper" && ! -L "$mount/$helper" ]]
 cmp "$assets/mac-first-launch.command" "$mount/$helper"
-cmp "$assets/mac-first-launch-guide.txt" "$mount/$guide"
 bash -n "$mount/$helper"
+cmp "$assets/mac-first-launch-guide.txt" "$mount/$guide"
+[[ "$(plutil -extract CFBundleIdentifier raw "$mount/$app/Contents/Info.plist")" == com.sallowayma.ieltsevo ]]
 codesign --verify --deep --strict --verbose=2 "$mount/$app"
 "$mount/$app/Contents/MacOS/ielts-evo-tauri" --verify-sidecar
+mkdir "$work/installed"
+ditto --qtn "$mount/$app" "$work/installed/$app"
+"$mount/$helper" --verify-copy "$work/installed/$app"
+if "$mount/$helper" --verify-copy "$work/absent.app"; then
+  echo "First-launch helper accepted a missing app" >&2
+  exit 1
+fi
 hdiutil detach "$mount"
 mv -f "$work/release.dmg" "${images[0]}"

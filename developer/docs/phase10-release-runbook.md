@@ -194,11 +194,14 @@ publication was interrupted, rerun the original tagged workflow first.
    its sidecar identity. The gate compares the
    configured resources with the source bytes and smokes each sidecar. The macOS
    job also verifies the OTA archive and mounts the rebuilt DMG read-only. It
-   checks the Applications link, executable helper, guide, strict code signature
-   and host identity. The helper compares the installed executable with the DMG
-   and asks macOS to open it. If blocked, use the
-   [Apple first-launch instructions](https://support.apple.com/zh-cn/102445)
-   only for a trusted download.
+   checks the Applications link, plain-text guide, executable first-launch
+   helper, bundle identifier, strict code signature and host identity. The
+   helper checks a separate copy without launching UI in CI. On Apple silicon,
+   test a browser download, automatic installation via `2-首次打开.command`
+   and manual installation if the helper itself is blocked. After launch,
+   eject the image and reopen the installed copy
+   in Finder. Follow the [Apple first-launch instructions](https://support.apple.com/zh-cn/102445)
+   only for a trusted download. Record the alert, first launch and relaunch.
 6. After verifying the updater signatures, CI stages the `evo-vX.Y.Z` desktop
    release with three files and links each one directly from the release body.
 

@@ -9,6 +9,11 @@
       "template": "https://github.com/sallowayma-git/IELTS-practice/releases/download/ielts-evo-ota-stable/{file}"
     },
     {
+      "id": "ghproxy-net",
+      "label": "GitHub 加速（ghproxy.net）",
+      "template": "https://ghproxy.net/{url}"
+    },
+    {
       "id": "ghfast",
       "label": "GitHub 加速（ghfast）",
       "template": "https://ghfast.top/{url}"

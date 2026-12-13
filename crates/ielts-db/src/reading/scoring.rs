@@ -286,6 +286,53 @@ pub fn compare_answer(
     (Some(ok), actual, expected, mode)
 }
 
+/// Shared checkbox banks spread their selections over separate mark slots.
+/// Align each selected letter to its own explanation before scoring. A single
+/// array-valued answer and independent radios must keep their normal semantics.
+pub(crate) fn align_checkbox_answers(
+    payload: &Value,
+    key: &serde_json::Map<String, Value>,
+    answers: &mut serde_json::Map<String, Value>,
+) {
+    for group in payload["questionGroups"].as_array().into_iter().flatten() {
+        if group["kind"] != "multi_choice"
+            || !group["bodyHtml"]
+                .as_str()
+                .is_some_and(|html| html.contains(r#"type="checkbox""#))
+        {
+            continue;
+        }
+        let ids: Vec<_> = group["questionIds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(normalize_question_id)
+            .collect();
+        if ids.len() < 2
+            || !ids
+                .iter()
+                .all(|id| key.get(id).is_some_and(Value::is_string))
+        {
+            continue;
+        }
+        let mut selected: Vec<_> = ids.iter().filter_map(|id| answers.remove(id)).collect();
+        let mut unmatched = Vec::new();
+        for id in &ids {
+            let expected = &key[id];
+            let hit = selected
+                .iter()
+                .position(|value| compare_answer(value, expected, None).0 == Some(true));
+            if let Some(index) = hit {
+                answers.insert(id.clone(), selected.remove(index));
+            } else {
+                unmatched.push(id.clone());
+            }
+        }
+        answers.extend(unmatched.into_iter().zip(selected));
+    }
+}
+
 /// Score a map of user answers against answer key.
 /// `answer_key`: question_id -> correct value
 /// `controls`: optional question_id -> control ("checkbox" etc.)
@@ -407,3 +454,6 @@ mod tests {
         assert_eq!(summary.correct, 1.0); // only q1
     }
 }
+
+#[cfg(test)]
+include!("../../../../developer/tests/rust/atlas_reading.rs");

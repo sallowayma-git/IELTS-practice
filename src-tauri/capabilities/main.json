@@ -228,6 +228,7 @@
     "allow-soul-get",
     "allow-soul-undo",
     "allow-soul-update",
+    "allow-study-plan-day",
     "allow-study-plan-get-latest",
     "allow-study-plan-list-items",
     "allow-study-plan-mark-done",

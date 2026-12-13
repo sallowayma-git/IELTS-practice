@@ -14,7 +14,7 @@
     "legacyPath": "睡着过项目组/2. 所有文章(11.20)[192篇]/104. P3 - Star Performers 明星员工/",
     "legacyFilename": "104. P3 - Star Performers 明星员工.html",
     "questionIntroHtml": "<h3>Questions</h3>",
-    "frequencyMonth": "2026-10"
+    "frequencyMonth": "2026-12"
   },
   "passage": {
     "blocks": [
@@ -82,7 +82,19 @@
   "sourceRefs": {
     "shuiHtml": "睡着过项目组/2. 所有文章(11.20)[192篇]/104. P3 - Star Performers 明星员工/104. P3 - Star Performers 明星员工.html",
     "pdf": "ReadingPractice/PDF/104. P3 - Star Performers 明星员工.pdf",
-    "ieltsHtml": "IELTS/P3/Star Performers.html"
+    "ieltsHtml": "IELTS/P3/Star Performers.html",
+    "passageRelease": {
+      "passageId": "passage.b006.p3-038.star-performers",
+      "month": "2026-12",
+      "htmlSha256": "be8b3aa9f13c0a48d30f3ebdf5269010e5bbbdae20fc00adacb75b6f8b1ed899",
+      "source": {
+        "packageId": "package.b006.p3-038.star-performers.v2.wave6",
+        "contentVersion": "1.0.0-b006.wave6.t76r1.instructions-20261007-r1.9ffb0857c90816ae0adb9cc1a80bfe2b2abbaf3acb935ee770e3e7d0e4d93f4b.official-instructions-20261007-r2.02603b3e8c4bb9cc1fba1b6cf9ca026fad5af2f88887c0ab38fee3df94202c38.difficulty-20261201-r2",
+        "partId": "part.b006.p3-038",
+        "sourcePackageSha256": "0829ef1b31ae9b6e92828e56ea019f33e53b31a25b08197001e5901ff5129291"
+      },
+      "semanticSha256": "e1d340d205e596155abbb98960ed85532ea68ec1567ebc82c6635246d1864edd"
+    }
   },
   "audit": {
     "matchStatus": "matched",

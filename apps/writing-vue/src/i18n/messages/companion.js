@@ -1,4 +1,19 @@
 export const companionMessages = {
+  "companion.attach": ["引用文件或题目", "Attach a file or question"],
+  "companion.file": ["选择本地文件", "Choose local file"],
+  "companion.reading": ["阅读", "Reading"],
+  "companion.listening": ["听力", "Listening"],
+  "companion.writing": ["写作", "Writing"],
+  "companion.find": ["输入题名、编号或关键词", "Type a title, ID or keyword"],
+  "companion.empty-results": ["没有匹配的本地题目", "No matching local questions"],
+  "companion.unavailable": ["部分题库暂时无法查询", "Some question banks are unavailable"],
+  "companion.loading-ref": ["正在读取…", "Loading…"],
+  "companion.bad-file": ["请选择 256 KB 以内的 UTF-8 文本文件", "Choose a UTF-8 text file up to 256 KB"],
+  "companion.ref-error": ["无法读取正文，请重新选择", "No readable text. Choose another item."],
+  "companion.ref-limit": ["每条消息最多引用 4 项。", "Attach up to 4 items per message."],
+  "companion.ref-duplicate": ["已经引用了这份资料", "Already attached"],
+  "companion.remove-ref": ["移除 {label}", "Remove {label}"],
+  "companion.ref-notice": ["先发送引用名称，模型按需读取片段。所选文件内容保存在本地对话中。", "Names are sent first. The model can request excerpts. File contents are saved in this local chat."],
   "companion.default-name": [
     "Nina",
     "Nina"

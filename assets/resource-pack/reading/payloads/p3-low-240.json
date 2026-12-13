@@ -113,5 +113,122 @@
     "q12": "38",
     "q13": "39",
     "q14": "40"
+  },
+  "reviewExplanations": {
+    "schemaVersion": "ReadingExplanationV1",
+    "examId": "p3-low-240",
+    "meta": {
+      "title": "How a prehistoric predator took to the skies 翼龙飞行",
+      "category": "P3",
+      "frequency": "low",
+      "pdfFilename": "P3 - How a prehistoric predator took to the skies.pdf",
+      "legacyPath": "ReadingPractice/PDF/",
+      "legacyFilename": "P3 - How a prehistoric predator took to the skies.pdf",
+      "questionIntroHtml": "<h3>Questions</h3>"
+    },
+    "passageNotes": [
+      {
+        "label": "Paragraph 1",
+        "text": "翼龙生活于三叠纪至白垩纪末，外形可能有毛、或为温血动物；科学家仍争论它们如何在地面移动。"
+      },
+      {
+        "label": "Paragraph 2",
+        "text": "巴西发现的保存完好化石促使威尔金森重建鱼食性翼龙安杭格拉，并制作遥控模型以研究其起飞方式。"
+      },
+      {
+        "label": "Paragraph 3",
+        "text": "翼龙翅膀由柔韧皮膜构成，较小种类会拍翼起飞；威尔金森团队继续研究大型翼龙如何离地。"
+      },
+      {
+        "label": "Paragraph 4",
+        "text": "化石显示翼龙的翼骨可能朝向与旧说相反的方向，形成更大的前翼；风洞模型证明这种结构利于滑翔和起飞。"
+      },
+      {
+        "label": "Paragraph 5",
+        "text": "机器人翼膜能平稳起降，但模型依赖头部保持稳定，容易旋转；团队仍在解决带头飞行的问题。"
+      },
+      {
+        "label": "Paragraph 6",
+        "text": "威尔金森希望最终建造更大的翼龙模型，但预计会先制作较小、能拍翼飞行的种类。"
+      }
+    ],
+    "questionExplanations": [
+      {
+        "sectionTitle": "EVO 补充解析",
+        "mode": "per_question",
+        "items": [
+          {
+            "questionId": "q1",
+            "questionNumber": 27,
+            "text": "EVO 补充解析 · 翼龙被描述为曾在天空生活的已灭绝爬行动物，对应D。\n原文：extinct reptiles that once spent their lives in the skies"
+          },
+          {
+            "questionId": "q2",
+            "questionNumber": 28,
+            "text": "EVO 补充解析 · 部分身体覆盖毛发，填 hair，对应L。\n原文：at least part of their bodies was covered in hair"
+          },
+          {
+            "questionId": "q3",
+            "questionNumber": 29,
+            "text": "EVO 补充解析 · 陆地行动的一种理论是只用后肢行走，对应F。\n原文：walking on their hind legs, like birds"
+          },
+          {
+            "questionId": "q4",
+            "questionNumber": 30,
+            "text": "EVO 补充解析 · 研究者疑惑如此沉重的动物如何起飞，填 weight，对应J。\n原文：such a heavy creature ever manage to take off"
+          },
+          {
+            "questionId": "q5",
+            "questionNumber": 31,
+            "text": "EVO 补充解析 · 翅膀由纤细中空骨骼支撑，题干概括为力量有限，对应I。\n原文：supported by fine, hollow bones"
+          },
+          {
+            "questionId": "q6",
+            "questionNumber": 32,
+            "text": "EVO 补充解析 · 食鱼的翼龙亚种主要以鱼为食，对应B。\n原文：a fish-eating subspecies of pterosaur"
+          },
+          {
+            "questionId": "q7",
+            "questionNumber": 33,
+            "text": "EVO 补充解析 · 找到立体保存的翼龙化石概率很低，支持题干。\n原文：The probability of finding three-dimensional pterosaur fossils anywhere is slim"
+          },
+          {
+            "questionId": "q8",
+            "questionNumber": 34,
+            "text": "EVO 复核提示 · 模型的明确用途是研究翼龙如何起飞。题干把研究目的改成证明长距离飞行，Atlas 据此判 NO。原文没有直接讨论模型是否还用于研究航程。\n原文：to find out how this prehistoric predator ever got off the ground"
+          },
+          {
+            "questionId": "q9",
+            "questionNumber": 35,
+            "text": "EVO 复核提示 · 翼骨带来的升力可能有助于翼龙演化出更大的体型。Atlas 将这一推测延伸到翼展，但原文只明确提到体型。\n原文：may have been instrumental in the evolution of large size by the pterosaurs"
+          },
+          {
+            "questionId": "q10",
+            "questionNumber": 36,
+            "text": "EVO 补充解析 · 文中提到头部造成稳定性问题，但未说制作过多个失败的头部复制品。\n原文：the model is stabilised by its head"
+          },
+          {
+            "questionId": "q11",
+            "questionNumber": 37,
+            "text": "EVO 补充解析 · Wilkinson要解决大型翼龙如何起飞的问题，对应D。\n原文：how did such heavy animals manage to launch themselves into the sky"
+          },
+          {
+            "questionId": "q12",
+            "questionNumber": 38,
+            "text": "EVO 补充解析 · 化石显示翼骨可能朝向与原先预期相反，对应A。\n原文：the pteroid possibly faced the opposite way"
+          },
+          {
+            "questionId": "q13",
+            "questionNumber": 39,
+            "text": "EVO 补充解析 · 模型带头部时可能旋转，因此目前只能卸下头部试飞，对应B。\n原文：We've had to take it flying without the head so far"
+          },
+          {
+            "questionId": "q14",
+            "questionNumber": 40,
+            "text": "EVO 补充解析 · 作者希望Wilkinson停留在较小模型的计划，不再建更大的翼龙模型，对应C。\n原文：it's more likely we'll start off with one of the smaller, flapping pterosaurs"
+          }
+        ]
+      }
+    ]
   }
 }

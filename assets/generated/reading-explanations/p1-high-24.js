@@ -12,7 +12,13 @@
     "category": "P1",
     "sourceDoc": "12. P1 - Rubber 橡胶.pdf",
     "noteType": "翻译+解析",
-    "matchedTitle": "Rubber 橡胶"
+    "matchedTitle": "Rubber 橡胶",
+    "passageReleaseSource": {
+      "packageId": "package.b011.new-006.b011-wave1-new-006-rubber.202609-r1",
+      "contentVersion": "1.0.0-202609.integration-r1.t76r1.fidelity20260920r1.instructions-20261007-r1.5ddeef5aeac61ff351ed3669f67dfafc19d41a7b5f6179b48d827af9bfa60f82.official-instructions-20261007-r2.a28da5791e179d7bf9164801d60d05e61a4d7b7d60f5107a4020a5bcbd2f010f",
+      "partId": "part.b011.new-006",
+      "sourcePackageSha256": "bdc5ad2b0ed40524bd5e6cab3bf8a786362be6b933629d573a54c62fa9dc30e0"
+    }
   },
   "passageNotes": [
     {
@@ -42,49 +48,51 @@
   ],
   "questionExplanations": [
     {
-      "sectionTitle": "1. 判断正误（Questions 1–6）",
-      "mode": "group",
-      "items": [
-        {
-          "questionNumber": 1,
-          "text": "题目：Rubber plants grow only in certain regions of the world.\n题目翻译：橡胶树只生长在世界上某些特定地区。\n答案：FALSE\n解析：开头明确写橡胶树分布在全球不同栖息地，不是“只在少数地区生长”。",
-          "questionId": "q1"
-        },
-        {
-          "questionNumber": 2,
-          "text": "题目：Rubber was extracted in Mexico as early as the sixth century.\n题目翻译：早在 6 世纪，墨西哥就已开始提取橡胶。\n答案：NOT GIVEN\n解析：文章提到 6 世纪壁画记录了生橡胶进贡和使用，但没有直接说明“提取工艺”已在当时墨西哥实施到题干所述程度。",
-          "questionId": "q2"
-        },
-        {
-          "questionNumber": 3,
-          "text": "题目：Rubber from the Castilla elastica plant is of poorer quality than that from the Para plant.\n题目翻译：Castilla elastica 树产出的橡胶质量低于 Para 橡胶树。\n答案：NOT GIVEN\n解析：文中仅说明中美洲制品来自 Castilla elastica，且 Para 树不生长于墨西哥，没有质量优劣比较信息。",
-          "questionId": "q3"
-        },
-        {
-          "questionNumber": 4,
-          "text": "题目：A French mathematician inspired real interest in rubber amongst Europeans.\n题目翻译：一位法国数学家激发了欧洲人对橡胶的真正兴趣。\n答案：TRUE\n解析：拉孔达明 1735 年发表南美见闻后，法国科学界开始系统研究橡胶，题干与原文一致。",
-          "questionId": "q4"
-        },
-        {
-          "questionNumber": 5,
-          "text": "题目：The process of vulcanisation was discovered by accident.\n题目翻译：硫化工艺是偶然发现的。\n答案：NOT GIVEN\n解析：文章只写古德伊尔在 1839 年发现硫化工艺，没有交代发现过程是否“偶然”。",
-          "questionId": "q5"
-        },
-        {
-          "questionNumber": 6,
-          "text": "题目：Imports of crude rubber into Britain fell during the nineteenth century.\n题目翻译：19 世纪英国进口生橡胶数量下降。\n答案：FALSE\n解析：文末给出数据是持续增长：1830 年 211 公斤，1857 年 10000 公斤，1874 年接近其 6 倍。",
-          "questionId": "q6"
-        }
-      ],
+      "sectionTitle": "Questions 1–6",
       "questionRange": {
         "start": 1,
         "end": 6
       },
-      "text": "题目 1：橡胶树是否只在少数地区生长。答案：FALSE。解析：原文说分布广泛。\n题目 2：6 世纪墨西哥是否已明确提取橡胶。答案：NOT GIVEN。解析：只提到使用与进贡记录。\n题目 3：Castilla 与 Para 橡胶质量比较。答案：NOT GIVEN。解析：文中未做质量对比。\n题目 4：法国数学家是否推动欧洲兴趣。答案：TRUE。解析：拉孔达明报告后研究热度上升。\n题目 5：硫化是否偶然发现。答案：NOT GIVEN。解析：未说明发现方式。\n题目 6：19 世纪英国橡胶进口是否下降。答案：FALSE。解析：数据体现显著上升。"
+      "items": [
+        {
+          "questionId": "q1",
+          "questionNumber": 1,
+          "text": "第1题\n答案：FALSE\n对应内容：FALSE\n定位：原文第 1 段\n原文：The plants that produce rubber are spread right across the globe, and grow in many different habitats.\n译文：产橡胶的植物遍布全球，并生长在许多不同的栖息地。\n解析：题干的 only in certain regions 与原文 right across the globe 直接矛盾，因此为 FALSE。"
+        },
+        {
+          "questionId": "q2",
+          "questionNumber": 2,
+          "text": "第2题\n答案：TRUE\n对应内容：TRUE\n定位：原文第 1 段\n原文：a wall painting dating back to the sixth century depicts a scene of a tribute offering of crude rubber.\n译文：一幅可追溯到六世纪的壁画描绘了进献粗橡胶的场景。\n解析：原文说明六世纪墨西哥壁画已描绘粗橡胶进贡场景，与题干所述时间和地点一致，因此选 TRUE。"
+        },
+        {
+          "questionId": "q3",
+          "questionNumber": 3,
+          "text": "第3题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：原文第 1 段\n原文：all of which must have been made from the indigenous Castilla elastica, as the Para rubber plant now favoured for rubber cultivation does not grow in the Mexican region.\n译文：这些物品必定由当地 Castilla elastica 制成，因为如今种植青睐的 Para 橡胶树不生长在墨西哥地区。\n解析：原文只比较产地和当前种植偏好，没有比较两者质量，故为 NOT GIVEN。"
+        },
+        {
+          "questionId": "q4",
+          "questionNumber": 4,
+          "text": "第4题\n答案：TRUE\n对应内容：TRUE\n定位：原文第 2 段\n原文：no real interest in rubber was shown by any European until Charles de la Condamine, a French mathematician, published an account of his journey to South America in 1735.\n译文：直到法国数学家 Charles de la Condamine 于 1735 年发表南美旅行记，欧洲人才真正表现出对橡胶的兴趣。\n解析：题干与原文的 French mathematician 和 real interest 完整对应，故为 TRUE。"
+        },
+        {
+          "questionId": "q5",
+          "questionNumber": 5,
+          "text": "第5题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：原文第 4 段\n原文：Then in 1839 the American Charles Goodyear discovered that it was possible to stabilise rubber by mixing it with sulphur while exposing it to heat — a process he called vulcanisation — and the full versatility of this extraordinary substance became apparent.\n译文：Charles Goodyear 发现把橡胶与硫混合并加热可以使其稳定。\n解析：原文说明发现了什么，却没有说明是否偶然，因此为 NOT GIVEN。"
+        },
+        {
+          "questionId": "q6",
+          "questionNumber": 6,
+          "text": "第6题\n答案：FALSE\n对应内容：FALSE\n定位：原文第 6 段\n原文：In 1830 Britain had imported just 211 kg of crude rubber. This had risen to 10,000 kg in 1857, and by 1874 levels were just under six times as much again.\n译文：1830 年英国仅进口 211 千克粗橡胶；1857 年升至 10,000 千克，1874 年又接近其六倍。\n解析：数字显示进口量大幅上升，与 fell 直接矛盾，故为 FALSE。"
+        }
+      ],
+      "text": "第1题\n答案：FALSE\n对应内容：FALSE\n定位：原文第 1 段\n原文：The plants that produce rubber are spread right across the globe, and grow in many different habitats.\n译文：产橡胶的植物遍布全球，并生长在许多不同的栖息地。\n解析：题干的 only in certain regions 与原文 right across the globe 直接矛盾，因此为 FALSE。\n\n第2题\n答案：TRUE\n对应内容：TRUE\n定位：原文第 1 段\n原文：a wall painting dating back to the sixth century depicts a scene of a tribute offering of crude rubber.\n译文：一幅可追溯到六世纪的壁画描绘了进献粗橡胶的场景。\n解析：原文说明六世纪墨西哥壁画已描绘粗橡胶进贡场景，与题干所述时间和地点一致，因此选 TRUE。\n\n第3题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：原文第 1 段\n原文：all of which must have been made from the indigenous Castilla elastica, as the Para rubber plant now favoured for rubber cultivation does not grow in the Mexican region.\n译文：这些物品必定由当地 Castilla elastica 制成，因为如今种植青睐的 Para 橡胶树不生长在墨西哥地区。\n解析：原文只比较产地和当前种植偏好，没有比较两者质量，故为 NOT GIVEN。\n\n第4题\n答案：TRUE\n对应内容：TRUE\n定位：原文第 2 段\n原文：no real interest in rubber was shown by any European until Charles de la Condamine, a French mathematician, published an account of his journey to South America in 1735.\n译文：直到法国数学家 Charles de la Condamine 于 1735 年发表南美旅行记，欧洲人才真正表现出对橡胶的兴趣。\n解析：题干与原文的 French mathematician 和 real interest 完整对应，故为 TRUE。\n\n第5题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：原文第 4 段\n原文：Then in 1839 the American Charles Goodyear discovered that it was possible to stabilise rubber by mixing it with sulphur while exposing it to heat — a process he called vulcanisation — and the full versatility of this extraordinary substance became apparent.\n译文：Charles Goodyear 发现把橡胶与硫混合并加热可以使其稳定。\n解析：原文说明发现了什么，却没有说明是否偶然，因此为 NOT GIVEN。\n\n第6题\n答案：FALSE\n对应内容：FALSE\n定位：原文第 6 段\n原文：In 1830 Britain had imported just 211 kg of crude rubber. This had risen to 10,000 kg in 1857, and by 1874 levels were just under six times as much again.\n译文：1830 年英国仅进口 211 千克粗橡胶；1857 年升至 10,000 千克，1874 年又接近其六倍。\n解析：数字显示进口量大幅上升，与 fell 直接矛盾，故为 FALSE。"
     },
     {
-      "sectionTitle": "2. 笔记填空（Questions 7–13）",
-      "mode": "group",
+      "sectionTitle": "Questions 7–13",
+      "questionRange": {
+        "start": 7,
+        "end": 13
+      },
       "items": [
         {
           "questionNumber": 7,
@@ -122,11 +130,7 @@
           "questionId": "q13"
         }
       ],
-      "questionRange": {
-        "start": 7,
-        "end": 13
-      },
-      "text": "题目 7：1818 年橡胶制成何物。答案：waterproof cloth。解析：直接对应 James Syme 叙述。\n题目 8：1820 年机器回收何种橡胶材料。答案：waste strips。解析：masticator 用于废条再利用。\n题目 9：橡胶温度变化后的另一状态。答案：rigid。解析：冷时变硬。\n题目 10：新工艺的作用。答案：stabilise。解析：硫化让性质稳定。\n题目 11：工业革命中关联行业。答案：steam engines。解析：蒸汽机应用场景明确。\n题目 12：1888 年开发成果。答案：pneumatic tyre。解析：邓禄普发明充气轮胎。\n题目 13：随后开始的汽车阶段。答案：mass production。解析：文末指向汽车量产。"
+      "text": "题目：In 1818, ____ was produced using rubber.\n题目翻译：1818 年，利用橡胶制成了 ____。\n答案：waterproof cloth\n解析：原文写 James Syme 在 1818 年首次用橡胶制作 waterproof cloth。\n\n题目：In 1820 a machine was invented for recycling ____ of rubber.\n题目翻译：1820 年发明了一台机器，用于回收橡胶 ____。\n答案：waste strips\n解析：汉考克的 masticator 用于重新处理橡胶废条，答案对应 waste strips。\n\n题目：Rubber could turn either soft or ____ depending on the temperature.\n题目翻译：橡胶会随温度变化而变软或变得 ____。\n答案：rigid\n解析：文中指出橡胶遇热变软、遇冷变硬，空格应为 rigid。\n\n题目：In 1839 a new process to ____ the substance greatly increased its potential.\n题目翻译：1839 年，一种用于 ____ 这种材料的新工艺大幅提升了其潜力。\n答案：stabilise\n解析：硫化工艺核心就是让橡胶性质稳定，文意对应 stabilise。\n\n题目：Rubber was used in the creation of the ____ industry during the Industrial Revolution.\n题目翻译：工业革命期间，橡胶被用于 ____ 产业/系统的构建。\n答案：steam engines\n解析：文章明确写橡胶被用于工厂、矿山和铁路的 steam engines。\n\n题目：Then in 1888 the ____ was developed.\n题目翻译：随后在 1888 年，____ 被开发出来。\n答案：pneumatic tyre\n解析：文中说 Dunlop 于 1888 年发明首个充气轮胎，即 pneumatic tyre。\n\n题目：A few years later the ____ of the motor car began.\n题目翻译：几年后，汽车的 ____ 开始了。\n答案：mass production\n解析：文章结尾指出汽车量产时代到来，对应 mass production。"
     }
   ]
 });
