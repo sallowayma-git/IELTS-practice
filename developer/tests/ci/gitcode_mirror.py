@@ -53,10 +53,12 @@ class ReleaseMirror:
             raise ValueError("unexpected mirror release")
         self.assets = self.attachments(release)
 
-    def request(self, route: str, method: str = "GET", data=None, content_type=None):
+    def request(self, route: str, method: str = "GET", data=None, content_type=None, length=None):
         request = Request(f"{self.api}/{route}" if route else self.api, method=method, data=data)
         if content_type:
             request.add_header("Content-Type", content_type)
+        if length is not None:
+            request.add_header("Content-Length", str(length))
         request.add_unredirected_header("Authorization", f"Bearer {self.token}")
         with urlopen(request, timeout=180 if data else 30) as response:
             if method == "GET":
@@ -130,6 +132,9 @@ class GiteeMirror(ReleaseMirror):
 
     def attachments(self, release):
         self.attachment_route = f"{int(release['id'])}/attach_files"
+        return self.list_attachments()
+
+    def list_attachments(self):
         assets = {}
         page = 1
         while True:
@@ -149,8 +154,28 @@ class GiteeMirror(ReleaseMirror):
         boundary = uuid.uuid4().hex
         header = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
                   'Content-Type: application/octet-stream\r\n\r\n').encode()
-        data = header + path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
-        self.request(self.attachment_route, "POST", data, f"multipart/form-data; boundary={boundary}")
+        footer = f"\r\n--{boundary}--\r\n".encode()
+        length = len(header) + path.stat().st_size + len(footer)
+
+        # Keep Content-Length, but bound each socket write on slow cross-border links.
+        def parts():
+            yield header
+            with path.open("rb") as stream:
+                yield from iter(lambda: stream.read(256 * 1024), b"")
+            yield footer
+
+        for attempt in range(2):
+            print(f"Uploading {name} to Gitee (attempt {attempt + 1})", flush=True)
+            try:
+                self.request(self.attachment_route, "POST", parts(), f"multipart/form-data; boundary={boundary}", length)
+                return
+            except (URLError, TimeoutError, ConnectionError) as error:
+                if attempt or (isinstance(error, HTTPError) and error.code < 500):
+                    raise
+                time.sleep(5)
+                # A lost response can mean the upload succeeded. The caller verifies the bytes.
+                if name in self.list_attachments():
+                    return
 
 
 def sync(remote: ReleaseAssets, mirror: ReleaseMirror) -> None:

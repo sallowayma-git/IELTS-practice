@@ -848,6 +848,10 @@ class SourcesTest(unittest.TestCase):
 
         def respond(request, **kwargs):
             self.assertEqual(request.get_header("Authorization"), "Bearer test")
+            if request.full_url.endswith("/attach_files") and request.get_method() == "POST":
+                self.assertEqual(int(request.get_header("Content-length")), len(payload := b"".join(request.data)))
+                self.assertIn(b'name="file"; filename="ota.json"', payload)
+                self.assertIn(b"\r\n\r\nnew\r\n", payload)
             calls.append(request)
             return io.BytesIO(json.dumps(next(responses)).encode())
 
@@ -859,8 +863,16 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(json.loads(calls[1].data)["tag_name"], tag)
         self.assertTrue(calls[4].full_url.endswith("/12/attach_files/42"))
         self.assertTrue(calls[5].full_url.endswith("/12/attach_files"))
-        self.assertIn(b'name="file"; filename="ota.json"', calls[5].data)
-        self.assertIn(b"\r\n\r\nnew\r\n", calls[5].data)
+
+    def test_gitee_rechecks_after_interrupted_upload(self):
+        release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
+        for existing in ([], [{"name": "pack", "id": 42}]):
+            responses = [release, [], TimeoutError(), existing, None]
+            with patch.object(gitcode.GiteeMirror, "request", side_effect=responses) as api, \
+                    patch.object(gitcode.time, "sleep"), redirect_stdout(io.StringIO()):
+                mirror = gitcode.GiteeMirror("org/project", "test")
+                mirror.upload("pack", Path(__file__))
+                self.assertEqual(api.call_count, 4 if existing else 5)
 
     def test_gitee_reuses_verified_bytes_and_skips_only_oversized_files(self):
         release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
