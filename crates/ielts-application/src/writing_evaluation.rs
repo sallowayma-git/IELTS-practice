@@ -2137,6 +2137,7 @@ mod tests {
             ielts_db::save_writing_draft(
                 &conn,
                 &SaveDraftCommand {
+                    duration_ms: None,
                     attempt_id: "ceiling-evidence".into(),
                     activity: Activity::Writing,
                     mode: AttemptMode::Freeform,

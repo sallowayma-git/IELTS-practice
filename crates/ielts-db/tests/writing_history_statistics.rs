@@ -25,6 +25,7 @@ fn complete(conn: &rusqlite::Connection, id: &str, task_type: WritingTaskType, e
     save_writing_draft(
         conn,
         &SaveDraftCommand {
+            duration_ms: None,
             attempt_id: id.into(),
             activity: Activity::Writing,
             mode: AttemptMode::Freeform,

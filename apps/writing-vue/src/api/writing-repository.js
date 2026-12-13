@@ -24,6 +24,7 @@ export async function saveDraft(payload) {
     promptSnapshot: payload.promptSnapshot || null,
     chartFacts: payload.chartFacts || null,
     taskType,
+    durationMs: payload.durationMs ?? null,
     idempotencyKey: payload.idempotencyKey || newIdempotencyKey('draft')
   }
   const args = { cmd }

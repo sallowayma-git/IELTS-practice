@@ -2,6 +2,7 @@
 use super::*;
 
 const MAX_OPEN: i64 = 500;
+const DAY_MINUTES: u32 = 24 * 60;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Origin {
@@ -35,6 +36,7 @@ pub struct NewTask {
     pub list_id: Option<String>,
     pub parent_id: Option<String>,
     pub due_date: Option<String>,
+    pub start_minute: Option<u32>,
     pub repeat: Option<Repeat>,
     pub repeat_until: Option<String>,
     pub priority: u8,
@@ -130,8 +132,9 @@ pub(super) fn add(
             stamp
         ],
     )?;
-    if new.repeat.is_some() {
+    if new.repeat.is_some() || new.start_minute.is_some() {
         let patch = TaskPatch {
+            start_minute: Some(new.start_minute),
             repeat: Some(new.repeat),
             repeat_until: Some(new.repeat_until),
             ..TaskPatch::default()
@@ -157,6 +160,7 @@ pub(super) fn update(
     task.pinned = patch.pinned.unwrap_or(task.pinned);
     task.minutes = patch.minutes.unwrap_or(task.minutes);
     check_numbers(task.priority, task.minutes)?;
+    set_start(&mut task, patch.start_minute, now)?;
     let stamp = now.to_rfc3339();
     if let Some(auto_check) = patch.auto_check {
         task.armed_at = auto_check.then(|| task.armed_at.unwrap_or_else(|| stamp.clone()));
@@ -173,7 +177,7 @@ pub(super) fn update(
     conn.execute(
         "UPDATE checklist_tasks SET list_id=?2, parent_id=?3, title=?4, note=?5, due_date=?6, repeat_days=?7,
             priority=?8, pinned=?9, estimated_minutes=?10, origin=?11, skill_probe=?12, why_text=?13,
-            armed_at=?14, updated_at=?15, repeat_until=?16 WHERE id=?1",
+            armed_at=?14, updated_at=?15, repeat_until=?16, start_minute=?17 WHERE id=?1",
         params![
             id,
             task.list_id,
@@ -190,7 +194,8 @@ pub(super) fn update(
             task.why,
             task.armed_at,
             stamp,
-            task.repeat_until
+            task.repeat_until,
+            task.start_minute
         ],
     )?;
     conn.execute(
@@ -289,6 +294,24 @@ fn set_schedule(
     Ok(())
 }
 
+/// A start time needs a day, and the task ends by that day's midnight.
+fn set_start(task: &mut Task, start: Option<Option<u32>>, now: &DateTime<Utc>) -> DbResult<()> {
+    if let Some(start) = start {
+        task.start_minute = start;
+        if start.is_some() {
+            task.due_date.get_or_insert_with(|| local_day(now));
+        }
+    }
+    if task.due_date.is_none() {
+        task.start_minute = None;
+    }
+    let Some(start) = task.start_minute else { return Ok(()) };
+    if start >= DAY_MINUTES || start + task.minutes.unwrap_or(0) > DAY_MINUTES {
+        return Err(rejected("任务时间不能超过当天 24:00"));
+    }
+    Ok(())
+}
+
 fn set_repeat_end(task: &mut Task, until: Option<Option<String>>) -> DbResult<()> {
     if let Some(until) = until {
         if let Some(until) = &until {
@@ -330,9 +353,9 @@ pub(super) fn complete(
         return Ok(None);
     };
     conn.execute(
-        "INSERT INTO checklist_tasks (id, list_id, position, title, note, due_date, priority, estimated_minutes, origin,
+        "INSERT INTO checklist_tasks (id, list_id, position, title, note, due_date, start_minute, priority, estimated_minutes, origin,
             status, closed_at, armed_at, receipt_id, focus_seconds, created_at, updated_at)
-         SELECT ?1, list_id, position, title, note, due_date, priority, estimated_minutes, origin,
+         SELECT ?1, list_id, position, title, note, due_date, start_minute, priority, estimated_minutes, origin,
             'done', ?2, armed_at, ?3, focus_seconds, created_at, ?2 FROM checklist_tasks WHERE id = ?4",
         params![
             format!("task-{}", uuid::Uuid::new_v4()),

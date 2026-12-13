@@ -5,11 +5,17 @@ import { addDays, localDayOf, nextDate } from '../../../apps/writing-vue/src/mod
 const LISTS = [['inbox', '收集箱', 'stone'], ['reading', '阅读', 'cobalt'], ['listening', '听力', 'grass'],
   ['writing', '写作', 'vermilion'], ['speaking', '口语', 'pink'], ['vocabulary', '词汇', 'mustard']]
 const CLOSED_DAYS = 7
-const BLANK = { listId: 'inbox', parentId: null, title: '', note: '', dueDate: null, repeat: null, repeatUntil: null, priority: 0, pinned: false,
+const BLANK = { listId: 'inbox', parentId: null, title: '', note: '', dueDate: null, startMinute: null, repeat: null, repeatUntil: null, priority: 0, pinned: false,
   minutes: null, origin: 'user', skill: '', why: '', status: 'open', closedAt: null, autoCheck: false, automatic: false,
   receipt: null, focusSeconds: 0 }
 
 const today = () => localDayOf(Date.now())
+/** No day, no time; a timed task belongs to a day and ends by midnight. */
+function settleTime(task, fail) {
+  if (!task.dueDate) task.startMinute = null
+  if (task.startMinute !== null && task.startMinute + (task.minutes || 1) > 1440) throw fail('invalid_schedule', '任务不能跨过午夜')
+  return task
+}
 const clone = (value) => JSON.parse(JSON.stringify(value))
 
 function seed(id) {
@@ -18,11 +24,11 @@ function seed(id) {
   const parent = id()
   return [
     { title: '判断题', listId: 'reading', dueDate: day, minutes: 15, origin: 'rule', skill: 'reading.tfng', why: '已有 6 条练习证据，检查这项技能能否稳定发挥。', autoCheck: true },
-    { title: 'Task 2 论证展开', listId: 'writing', dueDate: day, minutes: 40, priority: 3, origin: 'nina', why: '上次的第二段缺少例子。', autoCheck: true, pinned: true },
+    { title: 'Task 2 论证展开', listId: 'writing', dueDate: day, startMinute: 840, minutes: 40, priority: 3, origin: 'nina', why: '上次的第二段缺少例子。', autoCheck: true, pinned: true },
     { id: parent, title: '整理 Section 3 的笔记缩写', listId: 'listening', dueDate: day, priority: 2, note: '先听一遍，再对照原文。' },
     { title: '常用连接词', listId: 'listening', parentId: parent },
     { title: '数字与单位', listId: 'listening', parentId: parent, status: 'done', closedAt: ago(1) },
-    { title: '听写 40 个单词', listId: 'vocabulary', dueDate: addDays(day, -2), repeat: '1234567', minutes: 10, autoCheck: true },
+    { title: '听写 40 个单词', listId: 'vocabulary', dueDate: addDays(day, -2), startMinute: 450, repeat: '1234567', minutes: 10, autoCheck: true },
     { title: 'Part 2：描述一次旅行', listId: 'speaking', dueDate: addDays(day, 1) },
     { title: '预约考试', dueDate: addDays(day, 4) },
     { title: '剑 18 Test 2 Passage 1', listId: 'reading', dueDate: day, status: 'done', closedAt: ago(0.2), automatic: true,
@@ -30,8 +36,8 @@ function seed(id) {
   ].map((task, index) => ({ ...BLANK, id: id(), createdAt: ago(48 - index), position: index + 1, ...task }))
 }
 
-/** `fail(code, message)` builds the rejection the real command would send. */
-export function createChecklist(fail) {
+/** `fail(code, message)` builds the rejection the real command would send; `history()` lists the practice records. */
+export function createChecklist(fail, history = () => []) {
   let count = 0
   const id = () => `task-${++count}`
   const last = () => Math.max(0, ...tasks.map((task) => task.position)) + 1
@@ -58,16 +64,20 @@ export function createChecklist(fail) {
     read: () => ({}),
     add: ({ task }) => {
       const listId = task.parentId ? find(task.parentId).listId : task.listId || 'inbox'
-      const row = { ...BLANK, ...task, listId, id: id(), createdAt: new Date().toISOString(), position: last() }
+      const day = task.dueDate || (task.startMinute != null ? today() : null)
+      const row = settleTime({ ...BLANK, ...task, dueDate: day, listId, id: id(), createdAt: new Date().toISOString(), position: last() }, fail)
       tasks.push(row)
       return { createdId: row.id }
     },
     update: ({ id: key, patch }) => {
       const task = find(key)
+      settleTime({ ...task, ...patch }, fail)
+      if (patch.startMinute != null && !task.dueDate && !patch.dueDate) task.dueDate = today()
       if (patch.listId && patch.listId !== task.listId) task.parentId = null
       if (patch.repeat && !task.dueDate) task.dueDate = today()
       if (patch.dueDate === null || patch.repeat === null) Object.assign(task, { repeat: null, repeatUntil: null })
       Object.assign(task, patch, patch.parentId ? { listId: find(patch.parentId).listId, repeat: null, repeatUntil: null } : {})
+      settleTime(task, fail)
       for (const child of tasks) if (child.parentId === key) child.listId = task.listId
     },
     move: ({ id: key, patch, anchor }) => {
@@ -94,9 +104,19 @@ export function createChecklist(fail) {
   }
 
   function run({ action }) {
-    if (action.kind === 'day') {
-      return clone({ day: action.day, lists, tasks: tasks.filter((task) => !task.parentId
-        && (task.closedAt ? localDayOf(task.closedAt) === action.day : task.dueDate === action.day)) })
+    if (action.kind === 'range') {
+      const { from, to } = action
+      if (to < from || addDays(from, 41) < to) throw fail('invalid_schedule', '日期范围不正确')
+      const inside = (day) => day >= from && day <= to
+      const sessions = history().filter((item) => item.submittedAt && inside(localDayOf(item.submittedAt))).map((record) => {
+        const end = new Date(record.submittedAt)
+        const spent = record.durationMs || 0
+        return { start: spent > 0 && spent <= 4 * 3600000 ? new Date(end - spent).toISOString() : null, end: end.toISOString(), record }
+      })
+      return clone({ from, to, sessions, tasks: tasks.filter((task) => {
+        const day = task.dueDate || (task.closedAt && localDayOf(task.closedAt))
+        return day && (inside(day) || (task.repeat && task.status === 'open' && day <= to))
+      }) })
     }
     const extra = actions[action.kind](action)
     const since = addDays(today(), 1 - CLOSED_DAYS)

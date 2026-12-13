@@ -21,6 +21,8 @@ CREATE TABLE checklist_tasks (
   title TEXT NOT NULL,
   note TEXT NOT NULL DEFAULT '',
   due_date TEXT CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  -- Minute of the local day it starts at; it runs for estimated_minutes.
+  start_minute INTEGER CHECK (start_minute BETWEEN 0 AND 1439),
   -- The weekdays it returns on, Monday = 1: '1234567' is daily, '135' Mon/Wed/Fri.
   repeat_days TEXT CHECK (repeat_days <> '' AND repeat_days NOT GLOB '*[^1-7]*'),
   -- The last day it may return; NULL = never ends.
@@ -44,6 +46,7 @@ CREATE TABLE checklist_tasks (
   updated_at TEXT NOT NULL,
   CHECK (trim(title) <> '' OR skill_probe IS NOT NULL),
   CHECK (repeat_days IS NULL OR due_date IS NOT NULL),
+  CHECK (start_minute IS NULL OR due_date IS NOT NULL),
   CHECK (repeat_until IS NULL OR repeat_days IS NOT NULL),
   CHECK ((status = 'open') = (closed_at IS NULL)),
   CHECK (receipt_id IS NULL OR status = 'done')

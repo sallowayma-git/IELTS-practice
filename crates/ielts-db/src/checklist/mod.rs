@@ -9,6 +9,7 @@
 mod evidence;
 mod lists;
 mod nina;
+mod sessions;
 mod suggest;
 mod tasks;
 
@@ -27,6 +28,8 @@ pub use tasks::{NewTask, Origin};
 const INBOX: &str = "inbox";
 /// Closed tasks stay in the snapshot for this many local days.
 const CLOSED_DAYS: i64 = 7;
+/// Six weeks, the most a month view spans.
+const RANGE_DAYS: i64 = 42;
 
 #[derive(Deserialize)]
 #[serde(
@@ -38,8 +41,9 @@ const CLOSED_DAYS: i64 = 7;
 pub enum Action {
     /// The snapshot, after adding today's suggestions if they are due.
     Read,
-    /// What one day held. Writes nothing but automatic check-ins.
-    Day { day: String },
+    /// What the calendar shows from `from` to `to`, both included. Writes
+    /// nothing but automatic check-ins.
+    Range { from: String, to: String },
     Add { task: NewTask },
     Update { id: String, patch: TaskPatch },
     /// Drag and drop: a new place among its neighbours, perhaps under another
@@ -82,6 +86,8 @@ pub struct TaskPatch {
     pub parent_id: Option<Option<String>>,
     #[serde(deserialize_with = "present")]
     pub due_date: Option<Option<String>>,
+    #[serde(deserialize_with = "present")]
+    pub start_minute: Option<Option<u32>>,
     #[serde(deserialize_with = "present")]
     pub repeat: Option<Option<Repeat>>,
     #[serde(deserialize_with = "present")]
@@ -145,6 +151,7 @@ struct Task {
     title: String,
     note: String,
     due_date: Option<String>,
+    start_minute: Option<u32>,
     repeat: Option<Repeat>,
     repeat_until: Option<String>,
     priority: u8,
@@ -163,7 +170,7 @@ struct Task {
 }
 
 const TASK_COLUMNS: &str = "id,list_id,parent_id,title,note,due_date,repeat_days,priority,pinned,\
-    estimated_minutes,origin,skill_probe,why_text,status,closed_at,armed_at,receipt_id,focus_seconds,created_at,position,repeat_until";
+    estimated_minutes,origin,skill_probe,why_text,status,closed_at,armed_at,receipt_id,focus_seconds,created_at,position,repeat_until,start_minute";
 
 impl Task {
     fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
@@ -179,6 +186,7 @@ impl Task {
             due_date: row.get(5)?,
             repeat: repeat.and_then(|days| Repeat::try_from(days).ok()),
             repeat_until: row.get(20)?,
+            start_minute: row.get(21)?,
             priority: row.get(7)?,
             pinned: row.get(8)?,
             minutes: row.get(9)?,
@@ -224,7 +232,7 @@ impl Task {
     fn view(&self, receipt: Option<&Value>) -> Value {
         json!({
             "id": self.id, "listId": self.list_id, "parentId": self.parent_id,
-            "title": self.display_title(), "note": self.note, "dueDate": self.due_date,
+            "title": self.display_title(), "note": self.note, "dueDate": self.due_date, "startMinute": self.start_minute,
             "repeat": self.repeat.map(Repeat::text), "repeatUntil": self.repeat_until, "priority": self.priority, "pinned": self.pinned,
             "minutes": self.minutes, "origin": self.origin.as_str(), "skill": self.skill(), "why": self.why,
             "status": self.status, "closedAt": self.closed_at, "autoCheck": self.armed_at.is_some(),
@@ -298,9 +306,9 @@ pub fn apply(conn: &Connection, action: Action) -> DbResult<Value> {
     let mut extra = None;
     match action {
         Action::Read => suggest::plant(&tx, suggestions, &now)?,
-        Action::Day { day } => {
+        Action::Range { from, to } => {
             evidence::reconcile(&tx, &now)?;
-            let result = day_view(&tx, &day)?;
+            let result = range_view(&tx, &from, &to)?;
             tx.commit()?;
             return Ok(result);
         }
@@ -357,17 +365,24 @@ fn snapshot(conn: &Connection, now: &DateTime<Utc>) -> DbResult<Value> {
     Ok(json!({"today": today, "lists": lists::all(conn)?, "tasks": views(conn, &tasks)?}))
 }
 
-fn day_view(conn: &Connection, day: &str) -> DbResult<Value> {
-    date(day)?;
-    let (start, end) = crate::local_day::day_bounds(day)?;
+/// Tasks planned in these days, undated ones finished in them, and repeating
+/// ones that may still reach them, beside the practice that was really done.
+fn range_view(conn: &Connection, from: &str, to: &str) -> DbResult<Value> {
+    if !(0..RANGE_DAYS).contains(&(date(to)? - date(from)?).num_days()) {
+        return Err(rejected("日期范围无效"));
+    }
+    let (start, _) = crate::local_day::day_bounds(from)?;
+    let (_, end) = crate::local_day::day_bounds(to)?;
     let tasks = select_tasks(
         conn,
-        "(t.status = 'done' AND julianday(t.closed_at) >= julianday(?1)
-            AND julianday(t.closed_at) < julianday(?2))
-         OR (t.status <> 'done' AND t.due_date = ?3)",
-        params![start, end, day],
+        "t.due_date BETWEEN ?1 AND ?2
+         OR (t.repeat_days IS NOT NULL AND t.status = 'open' AND t.due_date < ?1)
+         OR (t.due_date IS NULL AND t.status = 'done' AND julianday(t.closed_at) >= julianday(?3)
+            AND julianday(t.closed_at) < julianday(?4))",
+        params![from, to, start, end],
     )?;
-    Ok(json!({"day": day, "lists": lists::all(conn)?, "tasks": views(conn, &tasks)?}))
+    Ok(json!({"from": from, "to": to, "tasks": views(conn, &tasks)?,
+        "sessions": sessions::between(conn, &start, &end)?}))
 }
 
 fn views(conn: &Connection, tasks: &[Task]) -> DbResult<Vec<Value>> {

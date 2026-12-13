@@ -690,7 +690,7 @@ function mockOnlineSuites(state) {
 }
 
 export function createHandlers(state, host) {
-  const checklist = createChecklist(fail)
+  const checklist = createChecklist(fail, () => state.history.items)
   const notebook = state.notebook
   const soul = state.soul
   const preferences = []
@@ -1134,6 +1134,7 @@ export function createHandlers(state, host) {
         chartFacts: cmd.taskType === 'task1' && !cmd.assetId ? chartFacts : null,
         taskType: cmd.taskType ?? null,
         wordCount: String(cmd.contentText || '').trim().split(/\s+/).filter(Boolean).length,
+        durationMs: cmd.durationMs ?? ownOf(state.writing.drafts, cmd.attemptId)?.durationMs ?? 0,
         updatedAt: new Date().toISOString(),
       }
       state.writing.drafts[cmd.attemptId] = draft

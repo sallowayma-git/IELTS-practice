@@ -33,6 +33,7 @@ fn list_query(task_type: Option<WritingTaskType>) -> ListHistoryQuery {
 
 fn draft_command(id: &str, task_type: WritingTaskType, key: &str) -> SaveDraftCommand {
     SaveDraftCommand {
+        duration_ms: None,
         attempt_id: id.into(),
         activity: Activity::Writing,
         mode: AttemptMode::Freeform,

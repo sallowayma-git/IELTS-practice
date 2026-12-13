@@ -32,6 +32,7 @@ fn open_db() -> (tempfile::TempDir, rusqlite::Connection) {
 
 fn draft_cmd(id: &str, text: &str, key: &str) -> SaveDraftCommand {
     SaveDraftCommand {
+        duration_ms: None,
         attempt_id: id.into(),
         activity: Activity::Writing,
         mode: AttemptMode::Bank,
@@ -42,6 +43,18 @@ fn draft_cmd(id: &str, text: &str, key: &str) -> SaveDraftCommand {
         task_type: Some(WritingTaskType::Task2),
         idempotency_key: key.into(),
     }
+}
+
+#[test]
+fn writing_time_survives_autosave_and_submission() {
+    let (_dir, conn) = open_db();
+    let mut cmd = draft_cmd("timed", "One idea.", "t-1");
+    cmd.duration_ms = Some(90_000);
+    assert_eq!(save_writing_draft(&conn, &cmd).unwrap().duration_ms, 90_000);
+    save_writing_draft(&conn, &draft_cmd("timed", "Two ideas.", "t-2")).unwrap();
+    assert_eq!(get_writing_draft(&conn, "timed").unwrap().unwrap().duration_ms, 90_000);
+    let submit = SubmitAttemptCommand { attempt_id: "timed".into(), idempotency_key: "t-3".into() };
+    assert_eq!(submit_writing_attempt(&conn, &submit).unwrap().duration_ms, 90_000);
 }
 
 #[test]

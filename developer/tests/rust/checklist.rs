@@ -120,6 +120,74 @@ mod tests {
     }
 
     #[test]
+    fn a_start_time_needs_a_day_and_ends_by_midnight() {
+        let (_dir, conn) = db();
+        let id = add(&conn, json!({"title": "精读", "startMinute": 540, "minutes": 60}));
+        let task = read(&conn, &id);
+        assert_eq!((&task["dueDate"], &task["startMinute"], &task["minutes"]), (&json!(day(0)), &json!(540), &json!(60)));
+        assert!(patch(&conn, &id, json!({"startMinute": 1410})).is_err(), "would run past midnight");
+        assert!(patch(&conn, &id, json!({"startMinute": 1440, "minutes": null})).is_err());
+        patch(&conn, &id, json!({"startMinute": 1380})).unwrap();
+        assert!(patch(&conn, &id, json!({"minutes": 61})).is_err());
+        patch(&conn, &id, json!({"dueDate": null})).unwrap();
+        assert!(read(&conn, &id)["startMinute"].is_null(), "no day, no time");
+
+        patch(&conn, &id, json!({"dueDate": day(0), "startMinute": 600, "repeat": "1234567"})).unwrap();
+        let done = act(&conn, json!({"kind": "complete", "id": id})).unwrap();
+        for task in done["tasks"].as_array().unwrap() {
+            assert_eq!(task["startMinute"], 600, "the record and the next round keep the time");
+        }
+    }
+
+    #[test]
+    fn a_range_holds_its_tasks_and_the_practice_done_in_it() {
+        let (_dir, conn) = db();
+        let range = |from: i64, to: i64| act(&conn, json!({"kind": "range", "from": day(from), "to": day(to)}));
+        let titles = |result: &Value| {
+            let mut titles: Vec<_> = result["tasks"].as_array().unwrap().iter().map(|t| t["title"].as_str().unwrap().to_string()).collect();
+            titles.sort();
+            titles.join(",")
+        };
+        add(&conn, json!({"title": "a", "dueDate": day(1)}));
+        add(&conn, json!({"title": "b", "dueDate": day(9)}));
+        add(&conn, json!({"title": "c", "dueDate": day(0), "repeat": "1234567"}));
+        add(&conn, json!({"title": "someday"}));
+        let finished = add(&conn, json!({"title": "d"}));
+        act(&conn, json!({"kind": "complete", "id": finished})).unwrap();
+        assert_eq!(titles(&range(0, 6).unwrap()), "a,c,d");
+        assert_eq!(titles(&range(7, 13).unwrap()), "b,c", "a repeating task reaches later weeks");
+        assert!(range(1, 0).is_err());
+        assert!(range(0, 42).is_err());
+
+        let (midnight, _) = crate::local_day::day_bounds(&day(-1)).unwrap();
+        let at = |minutes: i64| (instant(&midnight).unwrap() + Duration::minutes(minutes)).to_rfc3339();
+        submit(&conn, "timed", "p1", &at(600), "T", "tfng");
+        submit(&conn, "untimed", "p2", &at(700), "T", "tfng");
+        submit(&conn, "left-open", "p3", &at(1200), "T", "tfng");
+        submit(&conn, "before", "p4", &at(-1), "T", "tfng");
+        conn.execute("UPDATE attempts SET duration_ms=1200000 WHERE id='timed'", []).unwrap();
+        conn.execute("UPDATE attempts SET started_at=?1 WHERE id='untimed'", [at(660)]).unwrap();
+        conn.execute("UPDATE attempts SET started_at=?1 WHERE id='left-open'", [at(60)]).unwrap();
+        conn.execute("INSERT INTO vocabulary_items(id,term,normalized_term,created_at,updated_at) VALUES('w','a','a','x','x')", []).unwrap();
+        for (id, minutes, grade) in [("1", 800, 3), ("2", 805, 1), ("3", 900, 3)] {
+            conn.execute("INSERT INTO vocabulary_answer_log(id,item_id,answered_at,recognition,grade,answer_mode,practice_mode)
+                VALUES(?1,'w',?2,3,?3,'dictation','dictation')", params![id, at(minutes), grade]).unwrap();
+        }
+        let result = range(-1, -1).unwrap();
+        let seen: Vec<_> = result["sessions"].as_array().unwrap().iter()
+            .map(|s| (s["record"]["id"].as_str().map(str::to_owned), s["start"].as_str().map(|raw| instant(raw).unwrap().to_rfc3339())))
+            .collect();
+        assert_eq!(seen, [
+            (Some("timed".into()), Some(at(580))),
+            (Some("untimed".into()), Some(at(660))),
+            (None, Some(at(800))),
+            (None, None),
+            (Some("left-open".into()), None),
+        ]);
+        assert_eq!(result["sessions"][2]["words"], json!({"mode": "dictation", "count": 2, "correct": 1}));
+    }
+
+    #[test]
     fn subtasks_are_one_level_and_follow_their_parent() {
         let (_dir, conn) = db();
         let parent = add(&conn, json!({"title": "套题", "listId": "reading"}));
@@ -222,7 +290,7 @@ mod tests {
         assert_eq!(row(&moved, &later)["dueDate"], day(3));
         assert_eq!(row(&moved, "old-rule"), Value::Null);
         // The day it belonged to still shows it.
-        let past = act(&conn, json!({"kind":"day","day":day(-1)})).unwrap();
+        let past = act(&conn, json!({"kind":"range","from":day(-1),"to":day(-1)})).unwrap();
         assert_eq!(row(&past, "old-rule")["status"], "open");
     }
 
@@ -341,7 +409,7 @@ mod tests {
                    ('fresh','q4','null',0,'matching',1),
                    ('fresh','q5','null',NULL,'tfng',1),
                    ('fresh','q6','null',0,'tfng',0)", []).unwrap();
-        let view = act(&conn, json!({"kind":"day","day":day})).unwrap();
+        let view = act(&conn, json!({"kind":"range","from":day,"to":day})).unwrap();
         let probe = row(&view, "probe");
         assert_eq!(probe["receipt"]["attemptId"], "fresh");
         assert_eq!((&probe["receipt"]["correct"], &probe["receipt"]["total"]), (&json!(1), &json!(3)));
@@ -351,7 +419,7 @@ mod tests {
         let (_restored_dir, restored) = db();
         let report = crate::import_backup(&restored, &package, false).unwrap();
         assert!(report.ok, "{:?}", report.errors);
-        assert_eq!(act(&restored, json!({"kind":"day","day":day})).unwrap(), view);
+        assert_eq!(act(&restored, json!({"kind":"range","from":day,"to":day})).unwrap(), view);
         delete_attempt(&restored, "fresh");
         let unproven = weekly_checks(&restored, &window).unwrap();
         assert_eq!(unproven[0]["execution"], "unknown", "a deleted attempt is no evidence");
