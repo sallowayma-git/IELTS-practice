@@ -19,18 +19,17 @@ const ANSWER = [
   ['memoryProposal', { card: { id: 'm1', text: '判断题里 False 与 Not Given 容易混，需要对照原文逐句确认', state: 'pending' } }],
 ]
 
-// Asking her to plan something adds these to the mock checklist.
+// Asking her to plan something changes the mock schedule: one add, one retime.
 const PLAN = [
-  ['toolStart', { callId: 'p1', tool: 'add_checklist_tasks', label: '写进清单' }],
-  ['tasksAdded', { tasks: [
-    { title: '做一篇判断题为主的阅读', listId: 'reading', minutes: 20, autoCheck: true },
-    { title: '复盘上次的 Not Given 错题', listId: 'reading', minutes: 15, autoCheck: false }
-  ] }],
-  ['toolEnd', { callId: 'p1', ok: true, summary: '写进了清单' }],
-  ['delta', { text: '明天先做一篇判断题为主的阅读，再花 15 分钟复盘上次的 Not Given 错题，已经放进清单了。' }],
+  ['toolStart', { callId: 'p0', tool: 'get_study_plan', label: '查看日程' }],
+  ['toolEnd', { callId: 'p0', ok: true, summary: '查看了日程' }],
+  ['toolStart', { callId: 'p1', tool: 'edit_schedule', label: '改日程' }],
+  ['scheduleEdits', {}],
+  ['toolEnd', { callId: 'p1', ok: true, summary: '改了日程' }],
+  ['delta', { text: '明天上午 10:00 安排了一篇判断题为主的阅读，今天的写作练习往后挪了两个小时，已经改好了。' }],
 ]
 
-export function createCompanionHandlers(host, { feedbackFor, cardStateFor, addTasks } = {}) {
+export function createCompanionHandlers(host, { feedbackFor, cardStateFor, planEdits, undoEdits } = {}) {
   const scenario = new URLSearchParams(globalThis.window?.location?.search).get('mockCompanion')
   let profile = {
     name: 'Nina',
@@ -72,9 +71,9 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor, addTa
         const [, start] = steps.find(([kind, item]) => kind === 'toolStart' && item.callId === data.callId)
         result.toolTrail.push({ ...data, tool: start.tool, label: data.summary.split(' · ')[0] })
       }
-      if (event === 'tasksAdded') {
-        result.taskIds = addTasks(data.tasks)
-        emit(event, { taskIds: result.taskIds })
+      if (event === 'scheduleEdits') {
+        result.scheduleEdits = planEdits()
+        emit(event, { edits: result.scheduleEdits })
         continue
       }
       if (event === 'memoryProposal') {
@@ -113,6 +112,14 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor, addTa
     companion_thread_rename: ({ threadId, title }) => Object.assign(find(threadId), { title }),
     companion_thread_pin: ({ threadId, pinned }) => Object.assign(find(threadId), { pinned }),
     companion_thread_delete: ({ threadId }) => { threads.splice(threads.indexOf(find(threadId)), 1); return true },
+    companion_schedule_undo: ({ messageId }) => {
+      const message = Object.values(messages).flat().find((row) => row.id === messageId)
+      if (!message?.scheduleEdits) throw fail('companion.invalid_request', '这条回复没有日程改动')
+      if (message.scheduleEdits.every((edit) => !edit.undo)) {
+        undoEdits(message.scheduleEdits).forEach((outcome, index) => { message.scheduleEdits[index].undo = outcome })
+      }
+      return JSON.parse(JSON.stringify(message.scheduleEdits))
+    },
     companion_cancel: ({ clientRequestId }) => {
       const turn = active.get(clientRequestId)
       if (!turn) return false
@@ -157,8 +164,8 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor, addTa
       reply.error = error.envelope
     } else {
       const planning = /安排|清单/.test(request.content)
-      const { text, toolTrail, card, taskIds } = await stream(emit, turn, reply.id, planning ? PLAN : ANSWER)
-      Object.assign(reply, { content: text, toolTrail, taskIds, status: turn.cancelled ? 'cancelled' : 'completed' })
+      const { text, toolTrail, card, scheduleEdits } = await stream(emit, turn, reply.id, planning ? PLAN : ANSWER)
+      Object.assign(reply, { content: text, toolTrail, scheduleEdits, status: turn.cancelled ? 'cancelled' : 'completed' })
       if (!turn.cancelled && !planning) Object.assign(reply, { citations: [readingRef], memoryCard: card })
     }
     list.splice(userMessage.sequence, Number(!!request.retryUserMessageId), reply)

@@ -122,6 +122,32 @@ export function createChecklist(fail, history = () => []) {
     const since = addDays(today(), 1 - CLOSED_DAYS)
     return clone({ today: today(), lists, tasks: tasks.filter((task) => !task.closedAt || localDayOf(task.closedAt) >= since), ...extra })
   }
-  /** Nina's tool writes through the same store. */
-  return { run, addForNina: (rows, inDays) => rows.map((task) => actions.add({ task: { ...task, dueDate: addDays(today(), inDays), origin: 'nina' } }).createdId) }
+  const matches = (task, fields) => Object.entries(fields).every(([key, value]) => task[key] === value)
+  /** Nina's edit_schedule: one new task tomorrow and one open task of today moved two hours later. */
+  function planForNina() {
+    const day = addDays(today(), 1)
+    const added = { title: '做一篇判断题为主的阅读', listId: 'reading', dueDate: day, startMinute: 600, minutes: 60 }
+    const id = actions.add({ task: { ...added, origin: 'nina', autoCheck: true } }).createdId
+    const edits = [{ taskId: id, kind: 'added', title: added.title, before: {}, after: { ...added, status: 'open' } }]
+    const moved = tasks.find((task) => task.status === 'open' && task.dueDate === today() && task.startMinute != null && task.startMinute < 1200)
+    if (moved) {
+      const to = moved.startMinute + 120
+      edits.push({ taskId: moved.id, kind: 'changed', title: moved.title, before: { startMinute: moved.startMinute }, after: { startMinute: to } })
+      actions.update({ id: moved.id, patch: { startMinute: to } })
+    }
+    return clone(edits)
+  }
+  /** Newest first; a task the learner changed since stays as it is. */
+  function undoForNina(edits) {
+    const outcomes = edits.map(() => 'skipped')
+    edits.forEach((edit, index) => {
+      const task = tasks.find((row) => row.id === edit.taskId)
+      if (!task || !matches(task, edit.after)) return
+      if (edit.kind === 'added') tasks = tasks.filter((row) => row.id !== edit.taskId)
+      else Object.assign(task, edit.before)
+      outcomes[index] = 'undone'
+    })
+    return outcomes
+  }
+  return { run, planForNina, undoForNina: (edits) => undoForNina([...edits].reverse()).reverse() }
 }

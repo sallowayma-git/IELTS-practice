@@ -2019,7 +2019,8 @@ export function createHandlers(state, host) {
     }
   }
   Object.assign(handlers, createCompanionHandlers(host, {
-    addTasks: (rows) => checklist.addForNina(rows, 1),
+    planEdits: checklist.planForNina,
+    undoEdits: checklist.undoForNina,
     feedbackFor: (id) => coachFeedback.find(({ record }) => record.coachMessageId === id
       && ['thumbs_up', 'thumbs_down'].includes(record.feedbackKind))?.record.feedbackKind,
     cardStateFor: (id) => ownOf(memoryCards, `${id}:0`)?.state

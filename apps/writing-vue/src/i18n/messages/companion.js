@@ -229,21 +229,53 @@ export const companionMessages = {
     "这次没有成功，请稍后重试。",
     "That did not go through. Please try again."
   ],
-  "companion.tasks-added": [
-    "已加入清单",
-    "Added to your checklist"
-  ],
-  "companion.tasks-undo": [
-    "撤销",
-    "Undo"
-  ],
   "companion.tasks-open": [
     "打开清单",
     "Open checklist"
   ],
-  "companion.tasks-gone": [
-    "这 {count} 条任务已不在清单里。",
-    "These {count} tasks are no longer on the checklist."
+  "companion.edits-title": [
+    "改了你的日程",
+    "Changed your schedule"
+  ],
+  "companion.edits-undo": [
+    "撤销",
+    "Undo"
+  ],
+  "companion.edits-calendar": [
+    "在日历中查看",
+    "View in calendar"
+  ],
+  "companion.edits-add": [
+    "新增 {title} · {place}",
+    "Added {title} · {place}"
+  ],
+  "companion.edits-abandon": [
+    "放弃 {title}",
+    "Dropped {title}"
+  ],
+  "companion.edits-no-time": [
+    "未定时间",
+    "no time"
+  ],
+  "companion.edits-minutes": [
+    "{count} 分钟",
+    "{count} min"
+  ],
+  "companion.edits-skipped": [
+    "已被你改过，没有撤销",
+    "You changed it since, so it was not undone"
+  ],
+  "companion.edits-undone": [
+    "已撤销 {count} 项",
+    "Undid {count} change(s)"
+  ],
+  "companion.edits-undone-some": [
+    "已撤销 {undone} 项，{skipped} 项已被你改过，没有撤销",
+    "Undid {undone}; {skipped} changed by you since, left alone"
+  ],
+  "companion.edits-undo-failed": [
+    "撤销没有成功，请稍后重试。",
+    "Could not undo. Please try again."
   ],
   "companion.memory-lead": [
     "{name} 想记住：",

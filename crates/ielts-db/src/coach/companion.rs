@@ -16,6 +16,8 @@ use serde_json::{json, Value};
 use std::sync::LazyLock;
 
 const NAMESPACE: &str = "companion";
+/// What the frozen global memories may cost in every request.
+pub const MEMORY_TOKEN_BUDGET: u32 = 800;
 
 pub use ielts_domain::companion::*;
 
@@ -263,6 +265,39 @@ pub fn set_name(conn: &Connection, name: &str) -> DbResult<()> {
     Ok(())
 }
 
+/// The edits a message stored, each with what the learner's undo did to it.
+fn schedule_edits(payload: &Value) -> Option<Vec<ScheduleEdit>> {
+    let mut edits: Vec<ScheduleEdit> = serde_json::from_value(payload["scheduleEdits"].clone()).ok()?;
+    for (edit, outcome) in edits.iter_mut().zip(payload["scheduleUndo"].as_array().into_iter().flatten()) {
+        edit.undo = outcome.as_str().map(str::to_owned);
+    }
+    Some(edits)
+}
+
+/// Take back what the answer `id` changed on the schedule. Done once: a second
+/// call changes nothing and returns the same outcome.
+pub fn undo_schedule(conn: &Connection, id: &str) -> DbResult<Vec<ScheduleEdit>> {
+    let tx = conn.unchecked_transaction()?;
+    let (raw, thread_id): (Option<String>, String) = tx.query_row(
+        "SELECT structured_payload, thread_id FROM coach_messages WHERE id=?1 AND role='assistant'",
+        [id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    if get_thread(&tx, &thread_id)?.kind != "companion" {
+        return Err(DbError::Validation("companion.read_only_thread".into()));
+    }
+    let mut payload: Value = raw.and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or(Value::Null);
+    let mut edits = schedule_edits(&payload).ok_or_else(|| DbError::Validation("这条回复没有日程改动".into()))?;
+    if payload["scheduleUndo"].is_null() {
+        let outcomes = crate::checklist::undo_edits(&tx, &edits, &chrono::Utc::now())?;
+        payload["scheduleUndo"] = json!(outcomes);
+        tx.execute("UPDATE coach_messages SET structured_payload=?2 WHERE id=?1", params![id, payload.to_string()])?;
+        edits = schedule_edits(&payload).unwrap_or_default();
+    }
+    tx.commit()?;
+    Ok(edits)
+}
+
 fn message_view(message: CoachMessage, feedback: Option<String>) -> ConversationMessage {
     let payload = message.structured_payload.unwrap_or(Value::Null);
     let memory_card = (payload["memoryCard"]["noteIndex"].as_u64() == Some(0))
@@ -305,6 +340,7 @@ fn message_view(message: CoachMessage, feedback: Option<String>) -> Conversation
         citations: (!citations.is_empty()).then_some(citations),
         memory_card,
         task_ids: serde_json::from_value(payload["taskIds"].clone()).ok(),
+        schedule_edits: schedule_edits(&payload),
         feedback,
         error: serde_json::from_value(payload["error"].clone()).ok(),
     }
@@ -480,7 +516,19 @@ pub fn load_frozen_profile(conn: &Connection, id: &str) -> DbResult<Value> {
         params![id, chrono::Utc::now().to_rfc3339()],
         |row| row.get(0),
     )?;
-    serde_json::from_str(&raw).map_err(|error| DbError::Message(error.to_string()))
+    let mut profile: Value = serde_json::from_str(&raw).map_err(|error| DbError::Message(error.to_string()))?;
+    cap_memories(&mut profile);
+    Ok(profile)
+}
+
+/// Memories are stored best first, so the cut drops the lowest ranked.
+fn cap_memories(profile: &mut Value) {
+    let Some(memories) = profile["global_memories"].as_array_mut() else { return };
+    let mut spent = 0;
+    memories.retain(|memory| {
+        spent += ielts_domain::estimate_tokens(&memory.to_string());
+        spent <= MEMORY_TOKEN_BUDGET
+    });
 }
 
 fn new_turn(

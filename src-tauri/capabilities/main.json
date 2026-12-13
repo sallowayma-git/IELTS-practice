@@ -79,6 +79,7 @@
     "allow-companion-thread-delete",
     "allow-companion-send",
     "allow-companion-cancel",
+    "allow-companion-schedule-undo",
     "allow-suite-run-ai-review",
     "allow-create-backup",
     "allow-db-recovery-open-directory",

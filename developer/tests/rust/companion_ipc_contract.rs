@@ -20,6 +20,7 @@ fn companion_ipc_is_available_only_to_the_local_main_view() {
             json!({"request":{"content":"","clientRequestId":"test"}}),
         ),
         ("companion_cancel", json!({"clientRequestId":"test"})),
+        ("companion_schedule_undo", json!({"messageId":"missing"})),
     ] {
         let result = invoke(command, InvokeBody::Json(body.clone()));
         assert!(result.is_ok(), "{command}: {result:?}");

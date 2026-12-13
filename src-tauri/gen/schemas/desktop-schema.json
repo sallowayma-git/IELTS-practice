@@ -873,6 +873,12 @@
           "markdownDescription": "Enables the companion_profile_set_name command without any pre-configured scope."
         },
         {
+          "description": "Enables the companion_schedule_undo command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-schedule-undo",
+          "markdownDescription": "Enables the companion_schedule_undo command without any pre-configured scope."
+        },
+        {
           "description": "Enables the companion_send command without any pre-configured scope.",
           "type": "string",
           "const": "allow-companion-send",
@@ -2623,6 +2629,12 @@
           "type": "string",
           "const": "deny-companion-profile-set-name",
           "markdownDescription": "Denies the companion_profile_set_name command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_schedule_undo command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-schedule-undo",
+          "markdownDescription": "Denies the companion_schedule_undo command without any pre-configured scope."
         },
         {
           "description": "Denies the companion_send command without any pre-configured scope.",

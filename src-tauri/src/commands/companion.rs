@@ -1,7 +1,7 @@
 use chrono::{Datelike, Timelike};
 use ielts_application::{
     companion::{context, SOUL_VERSION},
-    lock_coach_thread, AgentCancelToken, AgentLimits, AgentService, RunAgentCommand,
+    lock_coach_thread, AgentCancelToken, AgentLimits, AgentService, AgentToolExecutor, RunAgentCommand,
 };
 use ielts_db::coach::companion::{
     self as store, CompanionEvent as Event, CompanionProfile as Profile,
@@ -195,6 +195,18 @@ pub async fn companion_thread_delete(
         db.with_conn(|conn| store::delete_thread(conn, &thread_id))
             .map_err(db_error),
     ))
+}
+
+/// Take back what an answer changed on the schedule, once; later calls return the same outcome.
+#[tauri::command]
+pub fn companion_schedule_undo(
+    db: State<'_, AppDb>,
+    message_id: String,
+) -> CommandResponse<Vec<store::ScheduleEdit>> {
+    respond(
+        db.with_conn(|conn| store::undo_schedule(conn, &message_id))
+            .map_err(db_error),
+    )
 }
 
 #[tauri::command]
@@ -401,9 +413,9 @@ async fn send(
     payload["runId"] = json!(run_id);
     payload["toolTrail"] = json!(trace.trail);
     payload["citations"] = json!(trace.citations);
-    // Already on the checklist, whatever became of the answer.
-    if !trace.tasks.is_empty() {
-        payload["taskIds"] = json!(trace.tasks);
+    // Already on the schedule, whatever became of the answer.
+    if !trace.edits.is_empty() {
+        payload["scheduleEdits"] = json!(trace.edits);
     }
     let result = db
         .with_conn(|conn| store::finish_turn(conn, turn, &text, status, payload))
@@ -464,6 +476,7 @@ async fn generate(
         }
     })?;
     let prompt = referenced_prompt(&turn.user);
+    let tool_tokens = ielts_application::companion::tool_tokens(&tools.definitions());
     let context = db
         .with_conn(|conn| {
             let name = store::name(conn)?;
@@ -481,6 +494,7 @@ async fn generate(
                 history,
                 count,
                 &prompt,
+                tool_tokens,
             ))
         })
         .map_err(db_error)?;

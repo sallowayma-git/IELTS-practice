@@ -9,7 +9,7 @@
       <ToolLine v-else :step="segment" />
     </template>
     <p v-if="waiting" class="co-answer__thinking">{{ t('companion.thinking') }}<span class="co-dots" aria-hidden="true"></span></p>
-    <AddedTasksCard v-if="draft.taskIds.length" :ids="draft.taskIds" />
+    <AddedTasksCard v-if="draft.scheduleEdits.length" :edits="draft.scheduleEdits" />
     <MemoryProposalCard v-if="draft.memoryCard" :card="draft.memoryCard" :name="name" busy />
   </article>
 </template>

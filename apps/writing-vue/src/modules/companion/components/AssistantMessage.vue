@@ -11,7 +11,13 @@
       <p>{{ failureText }}</p>
       <button v-if="canRetry" class="btn btn-secondary btn-sm" type="button" @click="$emit('retry')">{{ t('companion.retry') }}</button>
     </div>
-    <AddedTasksCard v-if="message.taskIds?.length" :ids="message.taskIds" />
+    <AddedTasksCard
+      v-if="message.scheduleEdits?.length || message.taskIds?.length"
+      :edits="message.scheduleEdits ?? []"
+      :ids="message.taskIds ?? []"
+      :message-id="message.id"
+      @update="emit('update', $event)"
+    />
     <MemoryProposalCard
       v-if="message.memoryCard"
       :card="message.memoryCard"

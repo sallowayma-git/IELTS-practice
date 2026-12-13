@@ -407,6 +407,7 @@ fn run_with_database(
             commands::companion::companion_thread_delete,
             commands::companion::companion_send,
             commands::companion::companion_cancel,
+            commands::companion::companion_schedule_undo,
             commands::enrichment::suite_run_ai_review,
             commands::enrichment::coach_forget_preference,
             commands::coach_feedback::coach_record_feedback,

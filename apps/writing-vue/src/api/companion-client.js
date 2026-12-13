@@ -35,6 +35,7 @@
  *   delta           { text }
  *   memoryProposal  { card }
  *   title           { threadId, title }
+ *   scheduleEdits   { edits }
  *
  * @typedef {{ event: string, data: any }} CompanionEvent
  */
@@ -77,6 +78,13 @@ export function send(request, onEvent) {
 
 /** @returns {Promise<boolean>} */
 export const cancel = (clientRequestId) => call('companion_cancel', { clientRequestId })
+
+/**
+ * Takes back what an answer changed on the schedule. Done once: asking again
+ * returns the same outcome.
+ * @returns {Promise<import('@/types/generated/ScheduleEdit').ScheduleEdit[]>}
+ */
+export const undoSchedule = (messageId) => call('companion_schedule_undo', { messageId })
 
 /** @returns {Promise<ThreadSummary>} */
 export const renameThread = (threadId, title) => call('companion_thread_rename', { threadId, title })

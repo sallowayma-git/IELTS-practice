@@ -35,14 +35,14 @@ impl AgentToolExecutor for LearningReadTools<'_> {
         vec![
             AgentToolDefinition {
                 name: "get_attempt_detail".into(),
-                description: "Read a compact canonical evidence view for one completed Reading attempt. Raw answers and passage content are excluded.".into(),
+                description: "Evidence view of one completed Reading attempt, without raw answers or passage.".into(),
                 parameters: object_schema(json!({
                     "attemptId": {"type":"string","minLength":1,"maxLength":256}
                 }), &["attemptId"]),
             },
             AgentToolDefinition {
                 name: "compare_attempts_for_asset".into(),
-                description: "Compare up to ten completed attempts for one Reading asset using deterministic score, timing, and question-transition metrics.".into(),
+                description: "Compare up to ten completed attempts of one Reading asset: score, timing, question transitions.".into(),
                 parameters: object_schema(json!({
                     "assetId": {"type":"string","minLength":1,"maxLength":256},
                     "limit": {"type":"integer","minimum":1,"maximum":10,"default":5},
@@ -51,7 +51,7 @@ impl AgentToolExecutor for LearningReadTools<'_> {
             },
             AgentToolDefinition {
                 name: "get_question_history".into(),
-                description: "Read bounded canonical outcome and timeline evidence for one question across attempts of one Reading asset.".into(),
+                description: "One question's outcomes and timeline across attempts of one Reading asset.".into(),
                 parameters: object_schema(json!({
                     "assetId": {"type":"string","minLength":1,"maxLength":256},
                     "questionId": {"type":"string","minLength":1,"maxLength":256},
@@ -60,7 +60,7 @@ impl AgentToolExecutor for LearningReadTools<'_> {
             },
             AgentToolDefinition {
                 name: "search_learning_events".into(),
-                description: "Search the append-only learning evidence ledger using bounded structured filters. This tool is read-only.".into(),
+                description: "Search the learning-event ledger with structured filters.".into(),
                 parameters: object_schema(json!({
                     "eventType": {"type":"string","maxLength":128},
                     "skillKey": {"type":"string","maxLength":256},
@@ -74,7 +74,7 @@ impl AgentToolExecutor for LearningReadTools<'_> {
             },
             AgentToolDefinition {
                 name: "get_learner_skill_state".into(),
-                description: "Read a bounded learner skill-state snapshot for the current user. Returns mastery, uncertainty, trend, and review scheduling for requested skills. This tool is read-only.".into(),
+                description: "Learner skill state: mastery, uncertainty, trend, review schedule.".into(),
                 parameters: object_schema(json!({
                     "skillKeys": {"type":"array","items":{"type":"string","maxLength":256},"maxItems":100},
                     "afterSkillKey": {"type":"string","maxLength":256},
@@ -83,7 +83,7 @@ impl AgentToolExecutor for LearningReadTools<'_> {
             },
             AgentToolDefinition {
                 name: "search_active_memories".into(),
-                description: "Read a bounded active-memory preview for one activity. Returns only currently-active memories and explicit preferences relevant to the activity. This tool is read-only.".into(),
+                description: "Active memories and explicit preferences relevant to one activity.".into(),
                 parameters: object_schema(json!({
                     "activity": {"type":"string","enum":["reading","writing","listening","vocabulary"]},
                     "currentInstruction": {"type":"string","maxLength":2048},
@@ -92,14 +92,14 @@ impl AgentToolExecutor for LearningReadTools<'_> {
             },
             AgentToolDefinition {
                 name: "get_memory_evidence".into(),
-                description: "Read canonical learning-event evidence by stable IDs. Returns the upstream ledger events that ground observations and memory candidates. This tool is read-only.".into(),
+                description: "Learning events behind memory observations, by stable IDs.".into(),
                 parameters: object_schema(json!({
                     "observationIds": {"type":"array","items":{"type":"string","minLength":1,"maxLength":160},"minItems":1,"maxItems":100}
                 }), &["observationIds"]),
             },
             AgentToolDefinition {
                 name: "search_practice_library".into(),
-                description: "Find current local exercise titles, passages, questions, or prompts without answers. Supply English keywords or an assetId; questionId requires assetId. Results are partial previews with source locators and coverage, not historical attempt evidence.".into(),
+                description: "Find local exercise titles, passages, questions or prompts (no answers) by English keywords or assetId; questionId needs assetId. Partial previews, not attempt evidence.".into(),
                 parameters: object_schema(json!({
                     "query": {"type":"string","minLength":1,"maxLength":PRACTICE_LIBRARY_MAX_QUERY_CHARS},
                     "activity": {"type":"string","enum":["reading","listening","writing"]},
@@ -110,7 +110,7 @@ impl AgentToolExecutor for LearningReadTools<'_> {
             },
             AgentToolDefinition {
                 name: "get_vocabulary_state".into(),
-                description: "Read the learner's vocabulary knowledge in a bounded form. Use `terms` to check specific words (e.g. words from the passage or essay you are explaining): status tells you whether the learner has never seen, is learning, has mastered, or keeps failing the word. Use `dimension` to list the learner's words in one dimension (e.g. \"topic:1\" environment, \"long\", \"mode:spelling\"). Use `summary: true` for overall counts and weakest dimensions. Provide exactly one of terms, dimension, or summary per call. This tool is read-only.".into(),
+                description: "Learner's vocabulary state. Give exactly one of: terms (check words: unseen, learning, mastered or failing), dimension (list words, e.g. \"topic:1\", \"long\", \"mode:spelling\"), summary:true (counts, weakest dimensions).".into(),
                 parameters: object_schema(json!({
                     "terms": {"type":"array","items":{"type":"string","minLength":1,"maxLength":VOCAB_MAX_TERM_CHARS},"minItems":1,"maxItems":VOCAB_MAX_TERMS},
                     "dimension": {"type":"string","minLength":1,"maxLength":VOCAB_MAX_DIMENSION_CHARS},

@@ -293,6 +293,9 @@
 .atlas-paper .co-tasks__head { display: flex; align-items: center; gap: 4px; padding: 0 4px 4px 6px; font-size: 13px; }
 .atlas-paper .co-tasks__head b { margin-inline-end: auto; }
 .atlas-paper .co-tasks__gone { margin: 4px 6px; font-size: 13px; color: var(--ink-secondary); }
+.atlas-paper .co-tasks__list { margin: 0; padding: 0 6px 2px; list-style: none; font-size: 13.5px; line-height: 1.7; }
+.atlas-paper .co-tasks__list li.is-undone span { color: var(--ink-secondary); text-decoration: line-through; }
+.atlas-paper .co-tasks__list em { margin-inline-start: 8px; font-size: 12.5px; font-style: normal; color: var(--ink-secondary); }
 .atlas-paper .co-memory__error { font-size: 12.5px; color: var(--accent-vermilion); }
 
 /* Welcome */

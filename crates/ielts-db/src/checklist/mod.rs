@@ -6,6 +6,7 @@
 //! leaves the task done but without a score, and proves nothing to the weekly
 //! report.
 
+mod edits;
 mod evidence;
 mod lists;
 mod nina;
@@ -22,7 +23,8 @@ use crate::weekly_report::skills::next_week_plan::skill_label;
 use crate::{DbError, DbResult};
 
 pub use evidence::weekly_checks;
-pub use nina::{add_for_nina, agenda, TASKS_PER_TURN};
+pub use edits::{edit_schedule, undo_edits, Edited, EDITS_PER_TURN};
+pub use nina::agenda;
 pub use tasks::{NewTask, Origin};
 
 const INBOX: &str = "inbox";
@@ -131,6 +133,14 @@ impl TryFrom<String> for Repeat {
 impl Repeat {
     fn text(self) -> String {
         (0..7).filter(|day| self.0 & 1 << day != 0).map(|day| char::from(b'1' + day)).collect()
+    }
+
+    fn on(day: NaiveDate) -> Self {
+        Self(1 << day.weekday().num_days_from_monday())
+    }
+
+    fn includes(self, day: NaiveDate) -> bool {
+        self.0 & 1 << day.weekday().num_days_from_monday() != 0
     }
 
     /// The first day on this rule after both `due` and `today`.
@@ -395,3 +405,6 @@ fn views(conn: &Connection, tasks: &[Task]) -> DbResult<Vec<Value>> {
 
 #[cfg(test)]
 include!("../../../../developer/tests/rust/checklist.rs");
+
+#[cfg(test)]
+include!("../../../../developer/tests/rust/checklist_schedule.rs");
