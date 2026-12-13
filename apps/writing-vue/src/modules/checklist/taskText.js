@@ -1,6 +1,6 @@
 import { t, formatUiDate } from '@/i18n/index.js'
 import { coachDisplayName } from '@/modules/companion/coach-name.js'
-import { daysBetween } from './checklistCore.js'
+import { EVERY_DAY, WORKDAYS, daysBetween } from './checklistCore.js'
 
 export function dayText(day, today) {
   const near = { '-1': 'checklist.yesterday', 0: 'checklist.today', 1: 'checklist.tomorrow' }[daysBetween(today, day)]
@@ -12,6 +12,12 @@ export function dayText(day, today) {
 export function lateText(day, today) {
   const days = daysBetween(day, today)
   return days > 0 ? t('checklist.overdue-days', { date: dayText(day, today), days }) : dayText(day, today)
+}
+
+export function repeatText(days) {
+  if (days === EVERY_DAY) return t('checklist.repeat-daily')
+  if (days === WORKDAYS) return t('checklist.repeat-weekdays')
+  return t('checklist.repeat-weekly', { days: [...days].map((day) => t(`checklist.weekday-${day}`)).join(t('checklist.repeat-joiner')) })
 }
 
 /** How a closed task was closed. */

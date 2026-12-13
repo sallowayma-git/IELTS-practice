@@ -8,17 +8,10 @@
       <div ref="dateBox" class="cl-pop" @keydown.esc.stop="dating = false">
         <button class="cl-detail__date" type="button" :class="{ 'is-late': late }" :disabled="closed" :aria-expanded="dating" data-detail-date @click="dating = !dating">
           <ChecklistIcon name="calendar" />{{ dateLabel }}
-          <ChecklistIcon v-if="task.repeat" name="repeat" />
+          <template v-if="task.repeat"><ChecklistIcon name="repeat" />{{ repeatText(task.repeat) }}</template>
         </button>
         <div v-if="dating" class="cl-pop__panel">
-          <MonthPicker :model-value="task.dueDate" :today="store.today" @update:model-value="setDate" />
-          <label v-if="!task.parentId" class="cl-field"><span>{{ t('checklist.repeat') }}</span>
-            <select :value="task.repeat || ''" @change="save({ repeat: $event.target.value || null })">
-              <option value="">{{ t('checklist.repeat-none') }}</option>
-              <option v-for="rule in REPEATS" :key="rule" :value="rule">{{ t(`checklist.repeat-${rule}`) }}</option>
-            </select>
-          </label>
-          <button v-if="task.dueDate" type="button" class="btn btn-ghost btn-sm" @click="setDate(null)">{{ t('checklist.clear-date') }}</button>
+          <SchedulePicker :value="task" :today="store.today" :repeatable="!task.parentId" @save="setSchedule" />
         </div>
       </div>
       <button class="cl-more" type="button" aria-haspopup="menu" :aria-label="t('checklist.more', { title: task.title })" @click="store.openMenu($event, task)"><ChecklistIcon name="more" /></button>
@@ -69,12 +62,12 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n/index.js'
 import { openFocusClock } from '@/modules/focus-clock/focusClock.js'
-import { AUTO_CHECK_LISTS, PRACTICE_LISTS, REPEATS, subtasksOf } from '../checklistCore.js'
-import { dayText, lateText, originText, receiptText } from '../taskText.js'
+import { AUTO_CHECK_LISTS, PRACTICE_LISTS, subtasksOf } from '../checklistCore.js'
+import { dayText, lateText, originText, receiptText, repeatText } from '../taskText.js'
 import { useChecklist } from '../useChecklist.js'
 import { useOutsidePress } from '../useOutsidePress.js'
 import ChecklistIcon from './ChecklistIcon.vue'
-import MonthPicker from './MonthPicker.vue'
+import SchedulePicker from './SchedulePicker.vue'
 import TaskRow from './TaskRow.vue'
 
 // Mounted with :key="task.id", so the drafts below always belong to this task.
@@ -130,9 +123,9 @@ function saveMinutes(event) {
   else event.target.value = props.task.minutes ?? ''
 }
 
-function setDate(dueDate) {
+function setSchedule(schedule) {
   dating.value = false
-  void save({ dueDate })
+  void save(schedule)
 }
 
 async function addSubtask() {

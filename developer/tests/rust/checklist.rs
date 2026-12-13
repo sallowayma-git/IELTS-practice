@@ -129,7 +129,7 @@ mod tests {
         let other = add(&conn, json!({"title": "另一个"}));
         assert!(patch(&conn, &parent, json!({"parentId": other})).is_err(), "a parent cannot become a child");
         assert!(patch(&conn, &other, json!({"parentId": other})).is_err());
-        assert!(patch(&conn, &child, json!({"repeat": "daily"})).is_err());
+        assert!(patch(&conn, &child, json!({"repeat": "1234567"})).is_err());
         patch(&conn, &other, json!({"parentId": parent})).unwrap();
         patch(&conn, &parent, json!({"listId": "listening"})).unwrap();
         assert_eq!(read(&conn, &other)["listId"], "listening");
@@ -145,21 +145,45 @@ mod tests {
 
     #[test]
     fn repeating_dates_skip_the_past_and_the_weekend() {
-        let next = |rule: Repeat, due: &str, today: &str| day_text(rule.next(date(due).unwrap(), date(today).unwrap()));
-        assert_eq!(next(Repeat::Daily, "2026-12-13", "2026-12-13"), "2026-12-14");
-        assert_eq!(next(Repeat::Daily, "2026-12-08", "2026-12-13"), "2026-12-14");
-        assert_eq!(next(Repeat::Daily, "2026-12-20", "2026-12-13"), "2026-12-21");
+        let next = |days: &str, due: &str, today: &str| day_text(Repeat::try_from(days.to_string()).unwrap().next(date(due).unwrap(), date(today).unwrap()));
+        assert_eq!(next("1234567", "2026-12-13", "2026-12-13"), "2026-12-14");
+        assert_eq!(next("1234567", "2026-12-08", "2026-12-13"), "2026-12-14");
+        assert_eq!(next("1234567", "2026-12-20", "2026-12-13"), "2026-12-21");
         // 2026-12-11 is a Friday.
-        assert_eq!(next(Repeat::Weekdays, "2026-12-11", "2026-12-11"), "2026-12-14");
-        assert_eq!(next(Repeat::Weekly, "2026-12-01", "2026-12-13"), "2026-12-15");
-        assert_eq!(next(Repeat::Weekly, "2026-12-13", "2026-12-13"), "2026-12-20");
+        assert_eq!(next("12345", "2026-12-11", "2026-12-11"), "2026-12-14");
+        assert_eq!(next("2", "2026-12-01", "2026-12-13"), "2026-12-15");
+        assert_eq!(next("7", "2026-12-13", "2026-12-13"), "2026-12-20");
+        assert_eq!(next("135", "2026-12-14", "2026-12-14"), "2026-12-16");
+        assert_eq!(Repeat::try_from("5315".to_string()).unwrap().text(), "135");
+        for bad in ["", "0", "18", "daily"] {
+            assert!(Repeat::try_from(bad.to_string()).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_repeat_ends_after_its_last_day() {
+        let (_dir, conn) = db();
+        let new = |until: i64| json!({"kind": "add", "task": {"title": "听写", "dueDate": day(0), "repeat": "1234567", "repeatUntil": day(until)}});
+        assert!(act(&conn, new(-1)).is_err(), "cannot end before it starts");
+        assert_eq!(act(&conn, json!({"kind": "read"})).unwrap()["tasks"], json!([]));
+        let id = act(&conn, new(1)).unwrap()["createdId"].as_str().unwrap().to_string();
+        assert_eq!((&read(&conn, &id)["repeat"], &read(&conn, &id)["repeatUntil"]), (&json!("1234567"), &json!(day(1))));
+        act(&conn, json!({"kind": "complete", "id": id})).unwrap();
+        assert_eq!((&read(&conn, &id)["status"], &read(&conn, &id)["dueDate"]), (&json!("open"), &json!(day(1))));
+        assert!(act(&conn, json!({"kind": "skipCycle", "id": id})).is_err(), "there is no next one");
+        let last = act(&conn, json!({"kind": "complete", "id": id})).unwrap();
+        assert_eq!(row(&last, &id)["status"], "done");
+        assert_eq!(last["tasks"].as_array().unwrap().len(), 2);
+        act(&conn, json!({"kind": "reopen", "id": id})).unwrap();
+        patch(&conn, &id, json!({"repeat": null})).unwrap();
+        assert!(read(&conn, &id)["repeatUntil"].is_null());
     }
 
     #[test]
     fn completing_a_repeating_task_keeps_a_record_and_moves_on() {
         let (_dir, conn) = db();
         let id = add(&conn, json!({"title": "背单词", "listId": "vocabulary"}));
-        patch(&conn, &id, json!({"repeat": "daily"})).unwrap();
+        patch(&conn, &id, json!({"repeat": "1234567"})).unwrap();
         assert_eq!(read(&conn, &id)["dueDate"], day(0), "a repeating task needs a date");
         let child = add(&conn, json!({"title": "第一组", "parentId": id}));
         act(&conn, json!({"kind":"complete","id":child})).unwrap();
@@ -276,7 +300,7 @@ mod tests {
             instant(&start).unwrap() + Duration::hours(12)
         };
         let id = add(&conn, json!({"title": "每天一篇", "listId": "reading", "dueDate": day(-3), "autoCheck": true}));
-        conn.execute("UPDATE checklist_tasks SET repeat_rule='daily', armed_at=?1 WHERE id=?2", params![noon(-4).to_rfc3339(), id]).unwrap();
+        conn.execute("UPDATE checklist_tasks SET repeat_days='1234567', armed_at=?1 WHERE id=?2", params![noon(-4).to_rfc3339(), id]).unwrap();
         submit(&conn, "d3", "a", &noon(-3).to_rfc3339(), "x", "tfng");
         submit(&conn, "d3-again", "b", &(noon(-3) + Duration::hours(1)).to_rfc3339(), "x", "tfng");
         submit(&conn, "d1", "c", &noon(-1).to_rfc3339(), "x", "tfng");

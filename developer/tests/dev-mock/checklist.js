@@ -1,24 +1,16 @@
 // The `checklist` command for the browser preview: same actions and snapshot as
 // crates/ielts-db/src/checklist, kept in memory. Automatic check-ins are not simulated.
-import { addDays, localDayOf } from '../../../apps/writing-vue/src/modules/checklist/checklistCore.js'
+import { addDays, localDayOf, nextDate } from '../../../apps/writing-vue/src/modules/checklist/checklistCore.js'
 
 const LISTS = [['inbox', '收集箱', 'stone'], ['reading', '阅读', 'cobalt'], ['listening', '听力', 'grass'],
   ['writing', '写作', 'vermilion'], ['speaking', '口语', 'pink'], ['vocabulary', '词汇', 'mustard']]
 const CLOSED_DAYS = 7
-const BLANK = { listId: 'inbox', parentId: null, title: '', note: '', dueDate: null, repeat: null, priority: 0, pinned: false,
+const BLANK = { listId: 'inbox', parentId: null, title: '', note: '', dueDate: null, repeat: null, repeatUntil: null, priority: 0, pinned: false,
   minutes: null, origin: 'user', skill: '', why: '', status: 'open', closedAt: null, autoCheck: false, automatic: false,
   receipt: null, focusSeconds: 0 }
 
 const today = () => localDayOf(Date.now())
 const clone = (value) => JSON.parse(JSON.stringify(value))
-
-function nextDate(rule, from) {
-  const weekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay()
-  let next = from
-  do next = addDays(next, rule === 'weekly' ? 7 : 1)
-  while (next <= today() || (rule === 'weekdays' && [0, 6].includes(weekday(next))))
-  return next
-}
 
 function seed(id) {
   const day = today()
@@ -30,7 +22,7 @@ function seed(id) {
     { id: parent, title: '整理 Section 3 的笔记缩写', listId: 'listening', dueDate: day, priority: 2, note: '先听一遍，再对照原文。' },
     { title: '常用连接词', listId: 'listening', parentId: parent },
     { title: '数字与单位', listId: 'listening', parentId: parent, status: 'done', closedAt: ago(1) },
-    { title: '听写 40 个单词', listId: 'vocabulary', dueDate: addDays(day, -2), repeat: 'daily', minutes: 10, autoCheck: true },
+    { title: '听写 40 个单词', listId: 'vocabulary', dueDate: addDays(day, -2), repeat: '1234567', minutes: 10, autoCheck: true },
     { title: 'Part 2：描述一次旅行', listId: 'speaking', dueDate: addDays(day, 1) },
     { title: '预约考试', dueDate: addDays(day, 4) },
     { title: '剑 18 Test 2 Passage 1', listId: 'reading', dueDate: day, status: 'done', closedAt: ago(0.2), automatic: true,
@@ -54,9 +46,10 @@ export function createChecklist(fail) {
     const task = find(key)
     if (task.status !== 'open') return
     const closedAt = new Date().toISOString()
-    if (task.repeat && status === 'done') {
-      tasks.push({ ...task, id: id(), repeat: null, status, closedAt })
-      task.dueDate = nextDate(task.repeat, task.dueDate)
+    const next = nextDate(task, today())
+    if (next && status === 'done') {
+      tasks.push({ ...task, id: id(), repeat: null, repeatUntil: null, status, closedAt })
+      task.dueDate = next
       return
     }
     for (const row of [task, ...tasks.filter((child) => child.parentId === key && child.status === 'open')]) Object.assign(row, { status, closedAt })
@@ -73,8 +66,8 @@ export function createChecklist(fail) {
       const task = find(key)
       if (patch.listId && patch.listId !== task.listId) task.parentId = null
       if (patch.repeat && !task.dueDate) task.dueDate = today()
-      if (patch.dueDate === null) task.repeat = null
-      Object.assign(task, patch, patch.parentId ? { listId: find(patch.parentId).listId, repeat: null } : {})
+      if (patch.dueDate === null || patch.repeat === null) Object.assign(task, { repeat: null, repeatUntil: null })
+      Object.assign(task, patch, patch.parentId ? { listId: find(patch.parentId).listId, repeat: null, repeatUntil: null } : {})
       for (const child of tasks) if (child.parentId === key) child.listId = task.listId
     },
     move: ({ id: key, patch, anchor }) => {
@@ -87,7 +80,7 @@ export function createChecklist(fail) {
     complete: ({ id: key }) => close(key, 'done'),
     abandon: ({ id: key }) => close(key, 'abandoned'),
     reopen: ({ id: key }) => { Object.assign(find(key), { status: 'open', closedAt: null, automatic: false, receipt: null }) },
-    skipCycle: ({ id: key }) => { const task = find(key); task.dueDate = nextDate(task.repeat, task.dueDate) },
+    skipCycle: ({ id: key }) => { const task = find(key); task.dueDate = nextDate(task, today()) },
     postponeOverdue: () => { for (const task of tasks) if (task.status === 'open' && task.dueDate && task.dueDate < today()) task.dueDate = today() },
     remove: ({ id: key }) => { tasks = tasks.filter((task) => task.id !== key && task.parentId !== key) },
     launch: ({ id: key }) => { find(key).autoCheck = true; return { assetId: null } },

@@ -103,8 +103,19 @@
 .atlas-paper .cl-more { display: grid; place-items: center; flex: none; inline-size: 26px; block-size: 26px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--anth-ink-muted); opacity: 0; cursor: pointer; }
 .atlas-paper .cl-more:hover { background: color-mix(in srgb, var(--ink-primary) 10%, transparent); color: var(--ink-primary); }
 .atlas-paper .cl-row:is(:hover, :focus-within, .is-selected) :is(.cl-more, .cl-start),
-.atlas-paper .study .cl-start,
 .atlas-paper .cl-detail__bar .cl-more { opacity: 1; }
+
+/* ── Date, repeat and end ─────────────────────────────── */
+.atlas-paper .cl-schedule { display: grid; gap: 8px; inline-size: 252px; }
+.atlas-paper .cl-schedule__rows { display: grid; gap: 2px; padding-block-start: 6px; border-top: 1px solid var(--anth-rule); }
+.atlas-paper .cl-schedule .cl-menu__item { inline-size: 100%; }
+.atlas-paper .cl-schedule .cl-menu__item.is-set { color: var(--accent-cobalt); }
+.atlas-paper .cl-schedule .cl-menu__item.cl-schedule__back { font-weight: 700; }
+.atlas-paper .cl-schedule__days { display: flex; justify-content: space-between; padding: 2px 4px 6px; }
+.atlas-paper .cl-schedule__days button { display: grid; min-height: 0; place-items: center; block-size: 32px; inline-size: 32px; padding: 0; border: 1px solid var(--anth-rule-strong); border-radius: 50%; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.atlas-paper .cl-schedule__days button:hover { background: color-mix(in srgb, var(--ink-primary) 8%, transparent); }
+.atlas-paper .cl-schedule__days button[aria-pressed="true"] { border-color: var(--accent-cobalt); background: var(--accent-cobalt); color: var(--anth-ink-inverse); }
+.atlas-paper .cl-schedule__foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* The overview card is a glance: one line per task, details live in the checklist. */
 .atlas-paper .study .cl-add { min-height: 36px; }
@@ -175,8 +186,12 @@
 .atlas-paper .cl-month__weekday { color: var(--anth-ink-muted); font-size: 12px; line-height: 24px; }
 .atlas-paper .cl-month button:hover { background: color-mix(in srgb, var(--ink-primary) 8%, transparent); }
 .atlas-paper .cl-month button.is-outside { color: var(--anth-ink-faint); }
+.atlas-paper .cl-month__head strong { flex: 1; }
+.atlas-paper .cl-month__today i { inline-size: 9px; block-size: 9px; border: 1.5px solid currentColor; border-radius: 50%; }
+.atlas-paper .cl-month button.is-next { background: color-mix(in srgb, var(--accent-cobalt) 14%, transparent); }
+.atlas-paper .cl-month button:disabled { opacity: 0.35; cursor: default; }
 .atlas-paper .cl-month button.is-today { color: var(--accent-cobalt); font-weight: 800; }
-.atlas-paper .cl-month button[aria-pressed="true"] { background: var(--ink-primary); color: var(--bg-surface-raised); }
+.atlas-paper .cl-month .cl-month__grid button[aria-pressed="true"] { background: var(--ink-primary); color: var(--bg-surface-raised); }
 
 /* ── Notice, list form, day record ────────────────────── */
 .atlas-paper .cl-toast { position: fixed; inset-block-end: 28px; inset-inline-start: 50%; z-index: calc(var(--anth-z-overlay) + 10); display: flex; align-items: center; gap: 16px; max-inline-size: min(420px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 10px; background: var(--ink-primary); color: var(--bg-surface-raised); font-size: 14px; transform: translateX(-50%); }

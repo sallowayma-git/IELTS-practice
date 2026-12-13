@@ -8,7 +8,9 @@ export const AUTO_CHECK_LISTS = Object.freeze(['reading', 'listening', 'writing'
 export const LIST_COLORS = Object.freeze(['cobalt', 'vermilion', 'grass', 'mustard', 'pink', 'sky', 'olive', 'stone'])
 /** Highest first, as the flags are drawn. */
 export const PRIORITIES = Object.freeze([3, 2, 1, 0])
-export const REPEATS = Object.freeze(['daily', 'weekdays', 'weekly'])
+/** Repeat rules are weekday numbers, Monday = 1. */
+export const EVERY_DAY = '1234567'
+export const WORKDAYS = '12345'
 
 const DAY_MS = 86400000
 
@@ -18,6 +20,44 @@ export function addDays(day, count) {
 
 export function daysBetween(from, to) {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
+}
+
+// ── Repeating ──────────────────────────────────────────
+
+export function weekdayOf(day) {
+  return String((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7 + 1)
+}
+
+/** The first day on the rule, starting with `day` itself. */
+export function firstOn(repeat, day) {
+  let date = day
+  while (!repeat.includes(weekdayOf(date))) date = addDays(date, 1)
+  return date
+}
+
+/** The date after this one, or null when the repeat has ended. */
+export function nextDate({ dueDate, repeat, repeatUntil }, today) {
+  if (!repeat) return null
+  const next = firstOn(repeat, addDays(dueDate > today ? dueDate : today, 1))
+  return repeatUntil && next > repeatUntil ? null : next
+}
+
+export const repeatChoices = (day) => [EVERY_DAY, WORKDAYS, weekdayOf(day)]
+
+const keepEnd = ({ dueDate, repeat, repeatUntil }) => (repeat && repeatUntil >= dueDate ? repeatUntil : null)
+
+/** A schedule on another date. "Every Sunday" moved to a Monday becomes every Monday. */
+export function withDate(schedule, dueDate) {
+  if (!dueDate) return { dueDate: null, repeat: null, repeatUntil: null }
+  const { repeat } = schedule
+  const next = { ...schedule, dueDate, repeat: repeat?.length === 1 ? weekdayOf(dueDate) : repeat }
+  return { ...next, repeatUntil: keepEnd(next) }
+}
+
+/** A schedule on another rule; its date moves to the first day that fits. */
+export function withRepeat(schedule, repeat) {
+  const next = { ...schedule, repeat, dueDate: repeat ? firstOn(repeat, schedule.dueDate) : schedule.dueDate }
+  return { ...next, repeatUntil: keepEnd(next) }
 }
 
 /** The learner's calendar day of an instant. */

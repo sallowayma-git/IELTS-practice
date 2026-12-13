@@ -1,7 +1,7 @@
 <template>
   <div class="atlas-paper cl-menu-layer" @contextmenu.prevent @keydown="onKey">
     <div ref="root" class="cl-menu" role="menu" :aria-label="t('checklist.menu')" :style="place(position)" data-task-menu>
-      <MonthPicker v-if="picking" :model-value="task.dueDate" :today="store.today" @update:model-value="patch({ dueDate: $event })" />
+      <SchedulePicker v-if="picking" :value="task" :today="store.today" :repeatable="!task.parentId" @save="patch" />
       <template v-else>
         <template v-if="open">
           <p class="cl-menu__label">{{ t('checklist.date') }}</p>
@@ -45,11 +45,12 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n/index.js'
 import { openFocusClock } from '@/modules/focus-clock/focusClock.js'
-import { PRIORITIES, addDays, parentCandidates } from '../checklistCore.js'
+import { PRIORITIES, addDays, nextDate, parentCandidates, repeatChoices, withRepeat } from '../checklistCore.js'
+import { repeatText } from '../taskText.js'
 import { useChecklist } from '../useChecklist.js'
 import { useOutsidePress } from '../useOutsidePress.js'
 import ChecklistIcon from './ChecklistIcon.vue'
-import MonthPicker from './MonthPicker.vue'
+import SchedulePicker from './SchedulePicker.vue'
 
 const EDGE = 8
 const props = defineProps({ menu: { type: Object, required: true } })
@@ -75,12 +76,12 @@ const then = (change) => () => { store.closeMenu(); void change() }
 const patch = (fields) => then(() => store.update(task.value.id, fields))()
 
 const dates = computed(() => {
-  const { dueDate, repeat } = task.value
+  const { dueDate } = task.value
   const tomorrow = addDays(store.today, 1)
   return [
     { name: 'today', label: t('checklist.today'), on: dueDate === store.today, run: () => patch({ dueDate: store.today }) },
     { name: 'tomorrow', label: t('checklist.tomorrow'), on: dueDate === tomorrow, run: () => patch({ dueDate: tomorrow }) },
-    { name: 'skip', label: t('checklist.skip-cycle'), disabled: !repeat, run: then(() => store.act('skipCycle', task.value.id)) },
+    { name: 'skip', label: t('checklist.skip-cycle'), disabled: !nextDate(task.value, store.today), run: then(() => store.act('skipCycle', task.value.id)) },
     { name: 'calendar', label: t('checklist.pick-date'), on: dueDate && dueDate !== store.today && dueDate !== tomorrow, run: pickDate },
     { name: 'clear', label: t('checklist.clear-date'), disabled: !dueDate, run: () => patch({ dueDate: null }) }
   ]
@@ -98,6 +99,7 @@ const items = computed(() => {
     child
       ? { id: 'detach', icon: 'parent', label: t('checklist.unlink-parent'), run: () => patch({ parentId: null }) }
       : { id: 'parent', icon: 'parent', label: t('checklist.link-parent'), disabled: hasSubtasks.value, hint: hasSubtasks.value ? t('checklist.has-subtasks') : undefined, sub: parents },
+    !child && { id: 'repeat', icon: 'repeat', label: t('checklist.repeat'), sub: repeats },
     { id: 'pin', icon: 'pin', label: t(task.value.pinned ? 'checklist.unpin' : 'checklist.pin'), run: () => patch({ pinned: !task.value.pinned }) },
     { id: 'abandon', icon: 'abandon', label: t('checklist.abandon'), run: then(() => store.act('abandon', task.value.id)) },
     { id: 'move', icon: 'move', label: t('checklist.move-to'), sub: targets },
@@ -109,6 +111,14 @@ const items = computed(() => {
 })
 const subItem = computed(() => items.value.find((item) => item.id === sub.value))
 
+const repeats = () => {
+  const { repeat, repeatUntil } = task.value
+  const dueDate = task.value.dueDate || store.today
+  return [...['', ...repeatChoices(dueDate)].map((days) => ({
+    id: days || 'none', label: days ? repeatText(days) : t('checklist.repeat-none'), on: (repeat || '') === days,
+    run: () => patch(withRepeat({ dueDate: days ? dueDate : task.value.dueDate, repeatUntil }, days || null))
+  })), { id: 'custom', label: t('checklist.repeat-more'), run: pickDate }]
+}
 const parents = () => parentCandidates(store.tasks, task.value, query.value)
   .map((parent) => ({ id: parent.id, label: parent.title, tone: store.findList(parent.listId)?.color, run: () => patch({ parentId: parent.id }) }))
 const targets = () => store.lists

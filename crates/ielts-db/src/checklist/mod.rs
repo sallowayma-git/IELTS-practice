@@ -12,7 +12,7 @@ mod nina;
 mod suggest;
 mod tasks;
 
-use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc, Weekday};
+use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Deserializer};
 use serde_json::{json, Value};
@@ -84,6 +84,8 @@ pub struct TaskPatch {
     pub due_date: Option<Option<String>>,
     #[serde(deserialize_with = "present")]
     pub repeat: Option<Option<Repeat>>,
+    #[serde(deserialize_with = "present")]
+    pub repeat_until: Option<Option<String>>,
     pub priority: Option<u8>,
     pub pinned: Option<bool>,
     #[serde(deserialize_with = "present")]
@@ -99,42 +101,40 @@ where
     T::deserialize(deserializer).map(Some)
 }
 
+/// The weekdays a task returns on, one bit each from Monday. Written as their
+/// numbers: "1234567" is daily, "12345" the working week.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Repeat {
-    Daily,
-    Weekdays,
-    Weekly,
+#[serde(try_from = "String")]
+pub struct Repeat(u8);
+
+impl TryFrom<String> for Repeat {
+    type Error = &'static str;
+
+    fn try_from(raw: String) -> Result<Self, Self::Error> {
+        raw.chars()
+            .try_fold(0, |days, digit| match digit {
+                '1'..='7' => Some(days | 1 << (digit as u8 - b'1')),
+                _ => None,
+            })
+            .filter(|days| *days != 0)
+            .map(Self)
+            .ok_or("repeat days must be digits from 1 to 7")
+    }
 }
 
 impl Repeat {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Daily => "daily",
-            Self::Weekdays => "weekdays",
-            Self::Weekly => "weekly",
-        }
+    fn text(self) -> String {
+        (0..7).filter(|day| self.0 & 1 << day != 0).map(|day| char::from(b'1' + day)).collect()
     }
 
-    fn parse(raw: &str) -> Option<Self> {
-        [Self::Daily, Self::Weekdays, Self::Weekly]
-            .into_iter()
-            .find(|rule| rule.as_str() == raw)
-    }
-
-    /// The first date after `due` on this rule that also lies after `today`.
+    /// The first day on this rule after both `due` and `today`.
     fn next(self, due: NaiveDate, today: NaiveDate) -> NaiveDate {
-        let step = Duration::days(if self == Self::Weekly { 7 } else { 1 });
-        let mut date = due + step;
-        while date <= today || (self == Self::Weekdays && is_weekend(date)) {
-            date += step;
+        let mut day = due.max(today) + Duration::days(1);
+        while self.0 & 1 << day.weekday().num_days_from_monday() == 0 {
+            day += Duration::days(1);
         }
-        date
+        day
     }
-}
-
-fn is_weekend(date: NaiveDate) -> bool {
-    matches!(date.weekday(), Weekday::Sat | Weekday::Sun)
 }
 
 #[derive(Clone)]
@@ -146,6 +146,7 @@ struct Task {
     note: String,
     due_date: Option<String>,
     repeat: Option<Repeat>,
+    repeat_until: Option<String>,
     priority: u8,
     pinned: bool,
     minutes: Option<u32>,
@@ -161,8 +162,8 @@ struct Task {
     position: i64,
 }
 
-const TASK_COLUMNS: &str = "id,list_id,parent_id,title,note,due_date,repeat_rule,priority,pinned,\
-    estimated_minutes,origin,skill_probe,why_text,status,closed_at,armed_at,receipt_id,focus_seconds,created_at,position";
+const TASK_COLUMNS: &str = "id,list_id,parent_id,title,note,due_date,repeat_days,priority,pinned,\
+    estimated_minutes,origin,skill_probe,why_text,status,closed_at,armed_at,receipt_id,focus_seconds,created_at,position,repeat_until";
 
 impl Task {
     fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
@@ -176,7 +177,8 @@ impl Task {
             title: row.get(3)?,
             note: row.get(4)?,
             due_date: row.get(5)?,
-            repeat: repeat.as_deref().and_then(Repeat::parse),
+            repeat: repeat.and_then(|days| Repeat::try_from(days).ok()),
+            repeat_until: row.get(20)?,
             priority: row.get(7)?,
             pinned: row.get(8)?,
             minutes: row.get(9)?,
@@ -223,7 +225,7 @@ impl Task {
         json!({
             "id": self.id, "listId": self.list_id, "parentId": self.parent_id,
             "title": self.display_title(), "note": self.note, "dueDate": self.due_date,
-            "repeat": self.repeat.map(Repeat::as_str), "priority": self.priority, "pinned": self.pinned,
+            "repeat": self.repeat.map(Repeat::text), "repeatUntil": self.repeat_until, "priority": self.priority, "pinned": self.pinned,
             "minutes": self.minutes, "origin": self.origin.as_str(), "skill": self.skill(), "why": self.why,
             "status": self.status, "closedAt": self.closed_at, "autoCheck": self.armed_at.is_some(),
             "automatic": self.receipt_id.is_some(), "receipt": receipt, "focusSeconds": self.focus_seconds,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, buildGroups, dropAction, resolveDrop, wantsNesting, withoutBlock, countOpen, dayProgress, daysBetween, draftFor, monthGrid, parentCandidates, shiftMonth, subtasksOf
+  addDays, buildGroups, dropAction, nextDate, resolveDrop, withDate, withRepeat, wantsNesting, withoutBlock, countOpen, dayProgress, daysBetween, draftFor, monthGrid, parentCandidates, shiftMonth, subtasksOf
 } from '../../../apps/writing-vue/src/modules/checklist/checklistCore.js'
 
 const TODAY = '2026-12-13'
@@ -125,6 +125,27 @@ test('a drop changes the date only when the group asks for it', () => {
   assert.deepEqual(patch(a1, 'today', 'today'), { parentId: null, dueDate: TODAY }, 'a detached subtask stays in view')
   assert.deepEqual(patch(a1, 'open', 'inbox'), { parentId: null })
   assert.deepEqual(patch(task('x'), 'open', 'inbox', 'A'), { parentId: 'A' })
+})
+
+test('a repeat returns on its weekdays until its last day', () => {
+  // 2026-12-13 is a Sunday.
+  const next = (repeat, dueDate, repeatUntil = null) => nextDate({ dueDate, repeat, repeatUntil }, TODAY)
+  assert.equal(next('1234567', '2026-12-08'), '2026-12-14')
+  assert.equal(next('12345', '2026-12-18'), '2026-12-21')
+  assert.equal(next('135', TODAY), '2026-12-14')
+  assert.equal(next('7', TODAY, '2026-12-19'), null)
+  assert.equal(next('7', TODAY, '2026-12-20'), '2026-12-20')
+  assert.equal(next(null, TODAY), null)
+})
+
+test('date, rule and end stay consistent while picking', () => {
+  const plan = { dueDate: TODAY, repeat: null, repeatUntil: null }
+  assert.deepEqual(withRepeat(plan, '12345'), { dueDate: '2026-12-14', repeat: '12345', repeatUntil: null })
+  const weekly = { dueDate: TODAY, repeat: '7', repeatUntil: '2026-12-31' }
+  assert.deepEqual(withDate(weekly, '2026-12-15'), { dueDate: '2026-12-15', repeat: '2', repeatUntil: '2026-12-31' })
+  assert.equal(withDate(weekly, '2027-01-03').repeatUntil, null, 'a date past the end drops the end')
+  assert.deepEqual(withRepeat(weekly, null), plan)
+  assert.deepEqual(withDate(weekly, null), { dueDate: null, repeat: null, repeatUntil: null })
 })
 
 test('a new task takes the day or the list it is typed into', () => {

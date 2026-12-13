@@ -35,6 +35,8 @@ pub struct NewTask {
     pub list_id: Option<String>,
     pub parent_id: Option<String>,
     pub due_date: Option<String>,
+    pub repeat: Option<Repeat>,
+    pub repeat_until: Option<String>,
     pub priority: u8,
     pub minutes: Option<u32>,
     /// Let a later submission in this category complete the task.
@@ -128,6 +130,14 @@ pub(super) fn add(
             stamp
         ],
     )?;
+    if new.repeat.is_some() {
+        let patch = TaskPatch {
+            repeat: Some(new.repeat),
+            repeat_until: Some(new.repeat_until),
+            ..TaskPatch::default()
+        };
+        update(conn, &id, patch, now)?;
+    }
     Ok(id)
 }
 
@@ -142,6 +152,7 @@ pub(super) fn update(
     set_text(&mut task, patch.title, patch.note)?;
     set_place(conn, &mut task, patch.list_id, patch.parent_id)?;
     set_schedule(&mut task, patch.due_date, patch.repeat, now)?;
+    set_repeat_end(&mut task, patch.repeat_until)?;
     task.priority = patch.priority.unwrap_or(task.priority);
     task.pinned = patch.pinned.unwrap_or(task.pinned);
     task.minutes = patch.minutes.unwrap_or(task.minutes);
@@ -160,9 +171,9 @@ pub(super) fn update(
         }
     }
     conn.execute(
-        "UPDATE checklist_tasks SET list_id=?2, parent_id=?3, title=?4, note=?5, due_date=?6, repeat_rule=?7,
+        "UPDATE checklist_tasks SET list_id=?2, parent_id=?3, title=?4, note=?5, due_date=?6, repeat_days=?7,
             priority=?8, pinned=?9, estimated_minutes=?10, origin=?11, skill_probe=?12, why_text=?13,
-            armed_at=?14, updated_at=?15 WHERE id=?1",
+            armed_at=?14, updated_at=?15, repeat_until=?16 WHERE id=?1",
         params![
             id,
             task.list_id,
@@ -170,7 +181,7 @@ pub(super) fn update(
             task.title,
             task.note,
             task.due_date,
-            task.repeat.map(Repeat::as_str),
+            task.repeat.map(Repeat::text),
             task.priority,
             task.pinned,
             task.minutes,
@@ -178,7 +189,8 @@ pub(super) fn update(
             task.probe.map(|probe| probe.to_string()),
             task.why,
             task.armed_at,
-            stamp
+            stamp,
+            task.repeat_until
         ],
     )?;
     conn.execute(
@@ -277,8 +289,24 @@ fn set_schedule(
     Ok(())
 }
 
+fn set_repeat_end(task: &mut Task, until: Option<Option<String>>) -> DbResult<()> {
+    if let Some(until) = until {
+        if let Some(until) = &until {
+            date(until)?;
+            if task.due_date.as_ref().is_some_and(|due| until < due) {
+                return Err(rejected("结束日期不能早于任务日期"));
+            }
+        }
+        task.repeat_until = until;
+    }
+    if task.repeat.is_none() {
+        task.repeat_until = None;
+    }
+    Ok(())
+}
+
 /// Close a task at `at`. A repeating task leaves a closed copy behind and moves
-/// on to its next date, which is returned.
+/// on to its next date, which is returned; past its last day it just closes.
 pub(super) fn complete(
     conn: &Connection,
     task: &Task,
@@ -289,7 +317,7 @@ pub(super) fn complete(
         return Err(invalid());
     }
     let stamp = at.to_rfc3339();
-    let (Some(rule), Some(due)) = (task.repeat, &task.due_date) else {
+    let Some(next) = next_date(task, at)? else {
         conn.execute(
             "UPDATE checklist_tasks SET status='done', closed_at=?1, updated_at=?1, receipt_id=?2 WHERE id=?3",
             params![stamp, receipt, task.id],
@@ -313,7 +341,6 @@ pub(super) fn complete(
             task.id
         ],
     )?;
-    let next = next_date(rule, due, at)?;
     advance(conn, &task.id, &next, &stamp)?;
     conn.execute(
         "UPDATE checklist_tasks SET focus_seconds=0 WHERE id=?1",
@@ -322,8 +349,13 @@ pub(super) fn complete(
     Ok(Some(next))
 }
 
-fn next_date(rule: Repeat, due: &str, at: &DateTime<Utc>) -> DbResult<String> {
-    Ok(day_text(rule.next(date(due)?, date(&local_day(at))?)))
+fn next_date(task: &Task, at: &DateTime<Utc>) -> DbResult<Option<String>> {
+    let (Some(rule), Some(due)) = (task.repeat, &task.due_date) else {
+        return Ok(None);
+    };
+    let next = day_text(rule.next(date(due)?, date(&local_day(at))?));
+    let ended = task.repeat_until.as_ref().is_some_and(|until| next > *until);
+    Ok((!ended).then_some(next))
 }
 
 /// Move a repeating task to `next` and open its subtasks for the new round.
@@ -342,10 +374,10 @@ fn advance(conn: &Connection, id: &str, next: &str, stamp: &str) -> DbResult<()>
 
 pub(super) fn skip_cycle(conn: &Connection, id: &str, now: &DateTime<Utc>) -> DbResult<()> {
     let task = find(conn, id)?;
-    let (Some(rule), Some(due), true) = (task.repeat, &task.due_date, task.is_open()) else {
+    let Some(next) = next_date(&task, now)?.filter(|_| task.is_open()) else {
         return Err(invalid());
     };
-    advance(conn, id, &next_date(rule, due, now)?, &now.to_rfc3339())
+    advance(conn, id, &next, &now.to_rfc3339())
 }
 
 pub(super) fn abandon(conn: &Connection, id: &str, now: &DateTime<Utc>) -> DbResult<()> {

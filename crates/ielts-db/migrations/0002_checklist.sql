@@ -21,7 +21,10 @@ CREATE TABLE checklist_tasks (
   title TEXT NOT NULL,
   note TEXT NOT NULL DEFAULT '',
   due_date TEXT CHECK (due_date IS NULL OR due_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-  repeat_rule TEXT CHECK (repeat_rule IN ('daily', 'weekdays', 'weekly')),
+  -- The weekdays it returns on, Monday = 1: '1234567' is daily, '135' Mon/Wed/Fri.
+  repeat_days TEXT CHECK (repeat_days <> '' AND repeat_days NOT GLOB '*[^1-7]*'),
+  -- The last day it may return; NULL = never ends.
+  repeat_until TEXT CHECK (repeat_until GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
   priority INTEGER NOT NULL DEFAULT 0 CHECK (priority BETWEEN 0 AND 3),
   pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)),
   -- The learner's own order, across every list. Only comparisons matter.
@@ -40,7 +43,8 @@ CREATE TABLE checklist_tasks (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   CHECK (trim(title) <> '' OR skill_probe IS NOT NULL),
-  CHECK (repeat_rule IS NULL OR due_date IS NOT NULL),
+  CHECK (repeat_days IS NULL OR due_date IS NOT NULL),
+  CHECK (repeat_until IS NULL OR repeat_days IS NOT NULL),
   CHECK ((status = 'open') = (closed_at IS NULL)),
   CHECK (receipt_id IS NULL OR status = 'done')
 );
