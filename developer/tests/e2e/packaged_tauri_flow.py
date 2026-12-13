@@ -3466,7 +3466,7 @@ def main() -> int:
         )
         require(model_calls(fake_agent_provider) == 2, "Coach requests contaminated Agent provider")
         checks["coachReceipts"] = "passed"
-        require(not daily_task(driver, daily_id)["done"], "blank coach submission counted as practice")
+        require(daily_task(driver, daily_id)["status"] == "open", "blank coach submission counted as practice")
         metadata["mistakeBook"] = check_mistake_book(driver)
         metadata["todayStudy"] = verify_daily_task(driver, daily_id)
         checks["mistakeBook"] = "passed"
