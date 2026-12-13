@@ -233,7 +233,14 @@ function restore() {
   font-size: var(--anth-text-xs);
 }
 
+/* Five rows at a time; the rest scroll. Moving a row keeps its button focused, and so in view. */
 .appearance-nav {
+  max-height: calc(48px * 5);
+  overflow-y: auto;
+  /* Scrollbars are hidden app-wide; exactly five rows would hide that there are more. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--anth-scrollbar-thumb) transparent;
+  overscroll-behavior: contain;
   inline-size: 100%;
   margin: 0;
   padding: 0;
