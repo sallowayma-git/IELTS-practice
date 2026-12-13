@@ -43,7 +43,7 @@ class PackagedReceiptTests(unittest.TestCase):
         # join the packaged gate. The blocked baseline and the live run both read
         # this one list, so a check cannot be dropped or invented at report time.
         expected = [
-            "launch", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
+            "launch", "databaseUpgrade", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
             "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
             "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
             "historyWidgets", "mistakeBook", "readingView", "readingPerformance", "notesDialog",
