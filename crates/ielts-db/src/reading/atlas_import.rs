@@ -58,6 +58,7 @@ fn normalize(row: &Value) -> Value {
             "recordId",
             "examId",
             "sessionId",
+            "suiteEntrySessionId",
             "submissionId",
             "title",
             "examTitle",

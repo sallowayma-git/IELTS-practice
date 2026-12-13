@@ -255,6 +255,33 @@ fn source_suite_children_keep_provenance_and_do_not_duplicate_standalone_work() 
 }
 
 #[test]
+fn suite_entry_session_id_alone_matches_pre_normalization_imports() {
+    let conn = db();
+    let legacy = changed(SUITE_FIXTURE, |snapshot| {
+        let entities = &mut snapshot["entities"];
+        let part = &mut entities["practiceDetails"][1]["data"]["suiteEntries"][1];
+        part["suiteEntrySessionId"] = part["sessionId"].take();
+        part["submissionId"] = Value::Null;
+        entities["practiceSummaries"][1]["data"]["suiteEntrySummaries"][1]["sessionId"] = Value::Null;
+    });
+
+    // Seed the record_<session> identity produced by the previous importer.
+    let old = plan(&conn, SUITE_FIXTURE).unwrap();
+    let id = format!(
+        "zyz-reading:{}",
+        hex::encode(Sha256::digest(b"record_zyz-fixture-suite-session-2"))
+    );
+    let previous = old.inserts.iter().find(|a| a.id == id).unwrap();
+    upsert_attempt(&conn, previous).unwrap();
+    for preview in [preview(&conn, &legacy), preview_history(&conn, &legacy)] {
+        let plan = preview.unwrap();
+        let part = plan.rows.iter().find(|r| r.part_index == Some(2)).unwrap();
+        assert_eq!(part.record_id, "record_zyz-fixture-suite-session-2");
+        assert!(matches!(part.status, ZyzImportStatus::Duplicate));
+    }
+}
+
+#[test]
 fn separate_files_dedupe_source_aliases_and_conflicting_submissions_do_not_overwrite() {
     let conn = db();
     let original = preview(&conn, FIXTURE).unwrap();
