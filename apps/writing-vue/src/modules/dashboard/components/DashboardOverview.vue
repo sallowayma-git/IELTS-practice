@@ -92,7 +92,7 @@
           type="button"
           class="list-row dash-record"
           :data-record-id="item.record.id"
-          :disabled="!item.record.detailRoute"
+          :disabled="!item.record.detailRoute && !item.record.savedDetail"
           @click="openRecord(item.record)"
         >
           <span class="dash-tag list-row-lead" :data-activity="item.record.activity">{{ activityLabel(item.record.activity) }}</span>
@@ -198,10 +198,12 @@
         </div>
       </div>
     </Teleport>
+    <AtlasHistoryDialog v-if="importedRecord" :record="importedRecord" @close="importedRecord = null" />
   </div>
 </template>
 
 <script setup>
+import AtlasHistoryDialog from '@/modules/history/components/AtlasHistoryDialog.vue'
 import TodayStudy from './TodayStudy.vue'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
@@ -358,9 +360,10 @@ const tiles = computed(() => [
   streakTile()
 ])
 
+const importedRecord = ref(null)
 function openRecord(record) {
-  if (!record.detailRoute) return
-  router.push(record.detailRoute).catch(() => {})
+  if (record.savedDetail) importedRecord.value = record
+  else if (record.detailRoute) router.push(record.detailRoute).catch(() => {})
 }
 
 const WRITING_ENTRIES = Object.freeze([

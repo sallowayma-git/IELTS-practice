@@ -44,6 +44,7 @@ function sessionView({ start, end, record, words }) {
   const score = row.score.display
   return {
     id: row.id, start, end, tone: row.activity, route: row.detailRoute, title: row.title,
+    savedRecord: row.savedDetail ? row : null,
     score: score && score !== '—' ? score : row.status === 'completed' ? '' : row.subtitle
   }
 }

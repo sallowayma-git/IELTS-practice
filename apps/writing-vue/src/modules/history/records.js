@@ -184,7 +184,7 @@ const fallbackAdapter = (item) => ({
 })
 
 export function toRecord(item) {
-  const adapt = adapters[item.activity] || fallbackAdapter
+  const adapted = (adapters[item.activity] || fallbackAdapter)(item)
   return {
     id: item.id,
     status: item.status,
@@ -198,7 +198,8 @@ export function toRecord(item) {
       label: ACTIVITIES[item.activity]?.scoreLabel || item.scoreLabel,
       display: item.scoreDisplay
     },
-    ...adapt(item),
+    ...adapted,
+    savedDetail: !adapted.detailRoute && /^(zyz-reading|atlas-listening):/.test(item.id),
     raw: item
   }
 }

@@ -570,7 +570,7 @@ watch(canClearHistory, (canClear) => { if (!canClear) selecting.value = false })
 const importedRecord = ref(null)
 function openRecord(record) {
   if (!record.detailRoute) {
-    if (/^(zyz-reading|atlas-listening):/.test(record.id)) {
+    if (record.savedDetail) {
       importedRecord.value = record
       return
     }

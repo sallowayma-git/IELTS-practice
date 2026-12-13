@@ -34,6 +34,7 @@
       <TimeView v-else :days="cal.days" :items="items" :today="cal.store.today" :layers="cal.layers" :held-key="drag?.key" :selected-id="cal.task?.id" @go="goToDay" @open="openItem" />
     </main>
 
+    <AtlasHistoryDialog v-if="importedRecord" :record="importedRecord" @close="importedRecord = null" />
     <TaskDetail v-if="cal.task" :key="cal.task.id" :task="cal.task" @close="cal.nav.show({})" @select="cal.nav.show({ task: $event })" />
     <Teleport v-if="slot" to="body"><div class="atlas-paper cl-menu-layer"><NewTask :key="`${slot.day}${slot.start}`" :at="slot" @close="slot = null" /></div></Teleport>
   </div>
@@ -46,6 +47,7 @@ import { t, formatUiDate } from '@/i18n/index.js'
 import ChecklistIcon from '@/modules/checklist/components/ChecklistIcon.vue'
 import MonthPicker from '@/modules/checklist/components/MonthPicker.vue'
 import TaskDetail from '@/modules/checklist/components/TaskDetail.vue'
+import AtlasHistoryDialog from '@/modules/history/components/AtlasHistoryDialog.vue'
 import CalendarItem from './components/CalendarItem.vue'
 import MonthView from './components/MonthView.vue'
 import NewTask from './components/NewTask.vue'
@@ -57,6 +59,7 @@ import './calendar.css'
 
 const router = useRouter()
 const cal = useCalendar()
+const importedRecord = shallowRef(null)
 /** The time a new task is being typed for. */
 const slot = shallowRef(null)
 
@@ -93,6 +96,7 @@ function addOn(event) {
 
 function openItem({ kind, task, session }) {
   if (kind === 'task') cal.nav.show({ task: task.id })
+  else if (session?.savedRecord) importedRecord.value = session.savedRecord
   else if (session?.route) router.push(session.route).catch(() => {})
 }
 </script>
