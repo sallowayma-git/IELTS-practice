@@ -230,7 +230,7 @@ def main() -> int:
         ),
         run_command(
             "Checklist views and focus timer",
-            ["node", "--test", "developer/tests/js/checklistCore.test.mjs", "developer/tests/js/focusTimer.test.mjs", "developer/tests/js/activeTime.test.mjs", "developer/tests/js/calendarCore.test.mjs"],
+            ["node", "--test", "developer/tests/js/checklistCore.test.mjs", "developer/tests/js/focusTimer.test.mjs", "developer/tests/js/activeTime.test.mjs", "developer/tests/js/calendarCore.test.mjs", "developer/tests/js/companionScheduleEdits.test.mjs"],
         ),
         run_command(
             "Reading explanation resource export",
