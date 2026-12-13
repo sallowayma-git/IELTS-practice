@@ -584,6 +584,19 @@ mod tests {
     }
 
     #[test]
+    fn schedule_undo_preserves_new_task_after_auto_check_changes() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let turn = start_turn(&conn, None, "安排阅读", None).unwrap();
+        edit_schedule(&conn, &turn.assistant_id, &json!({"add":[{"title":"阅读","list":"阅读"}]})).unwrap();
+        let saved = finish_turn(&conn, turn, "好了", "completed", json!({})).unwrap();
+        assert_eq!(conn.execute("UPDATE checklist_tasks SET armed_at=created_at WHERE armed_at IS NULL", []).unwrap(), 1);
+        let result = undo_schedule(&conn, &saved.assistant_message.id).unwrap();
+        assert_eq!(result[0].undo.as_deref(), Some("skipped"));
+        assert_eq!(conn.query_row("SELECT count(*) FROM checklist_tasks WHERE armed_at IS NOT NULL", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    }
+
+    #[test]
     fn schedule_undo_is_stored_once_and_old_task_ids_still_load() {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();

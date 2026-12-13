@@ -478,9 +478,7 @@ fn source_inputs<'a>(
         singles.push(SourceInput {
             origin: Origin {
                 record_id: id.into(),
-                session_id: text(&summary["sessionId"])
-                    .filter(|session| *session != id)
-                    .map(str::to_owned),
+                session_id: text(&summary["sessionId"]).map(str::to_owned),
                 submission_id: first_text([
                     &detail["submissionId"],
                     &detail["metadata"]["submissionId"],
@@ -711,6 +709,7 @@ fn build_attempt(
 struct PlannedImport {
     preview: ZyzImportPreview,
     inserts: Vec<AttemptRecord>,
+    history_origins: Vec<(String, Origin)>,
 }
 
 fn estimate_status(conn: &Connection, attempt: &AttemptRecord) -> DbResult<ZyzImportStatus> {
@@ -802,7 +801,9 @@ impl SourceOwners {
 fn source_owners(conn: &Connection) -> DbResult<SourceOwners> {
     let mut query = conn.prepare(
         "SELECT attempt_id, anchor_json FROM attempt_annotations
-        WHERE attempt_id IS NOT NULL AND scope = ?1 AND kind = ?2",
+        WHERE attempt_id IS NOT NULL AND scope = ?1 AND kind = ?2
+        UNION ALL
+        SELECT attempt_id, response_json FROM attempt_idempotency WHERE scope = 'atlas.import'",
     )?;
     let origins = query.query_map(params![ORIGIN_SCOPE, ORIGIN_KIND], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
@@ -850,6 +851,7 @@ fn plan_for(conn: &Connection, payload: &str, all_history: bool) -> DbResult<Pla
     digest.update(Sha256::digest(payload.as_bytes()));
     let mut rows = Vec::new();
     let mut inserts = Vec::new();
+    let mut history_origins = Vec::new();
     let mut counts = ZyzImportCounts {
         skipped: records.skipped,
         ..Default::default()
@@ -919,6 +921,7 @@ fn plan_for(conn: &Connection, payload: &str, all_history: bool) -> DbResult<Pla
                                 .annotations
                                 .insert(0, origin.annotation(&attempt, fingerprint));
                         } else {
+                            history_origins.push((attempt.id.clone(), origin.clone()));
                             counts.history_only += 1;
                         }
                         planned.insert(attempt.id.clone(), inserts.len());
@@ -962,6 +965,7 @@ fn plan_for(conn: &Connection, payload: &str, all_history: bool) -> DbResult<Pla
             rows,
         },
         inserts,
+        history_origins,
     })
 }
 
@@ -999,6 +1003,16 @@ fn commit_for(
     let imported = planned.inserts.len();
     for attempt in planned.inserts {
         upsert_attempt(&tx, &attempt)?;
+    }
+    // Unbound attempts cannot own an asset annotation. These receipts follow
+    // the attempt through backup/restore and cascade on history deletion.
+    for (id, origin) in planned.history_origins {
+        tx.execute(
+            "INSERT INTO attempt_idempotency
+             (scope, idempotency_key, attempt_id, response_json, created_at)
+             VALUES ('atlas.import', ?1, ?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+            params![id, json!(origin).to_string()],
+        )?;
     }
     tx.commit()?;
     let counts = planned.preview.counts;

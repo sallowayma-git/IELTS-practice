@@ -12,8 +12,8 @@ pub const EDITS_PER_TURN: usize = 8;
 /// The task fields a change may touch and an undo puts back.
 const CHANGED: [&str; 6] = ["title", "dueDate", "startMinute", "minutes", "repeat", "repeatUntil"];
 /// The task fields an undo compares before it removes an added task.
-const ADDED: [&str; 12] = [
-    "title", "note", "listId", "parentId", "dueDate", "startMinute", "minutes", "repeat", "priority", "pinned", "focusSeconds", "status",
+const ADDED: [&str; 13] = [
+    "title", "note", "listId", "parentId", "dueDate", "startMinute", "minutes", "repeat", "priority", "pinned", "focusSeconds", "status", "autoCheck",
 ];
 
 #[derive(Deserialize)]

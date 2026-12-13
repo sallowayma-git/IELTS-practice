@@ -284,6 +284,30 @@ fn separate_files_dedupe_source_aliases_and_conflicting_submissions_do_not_overw
     assert_eq!((preview.counts.ready, preview.counts.conflict), (0, 1));
 }
 
+#[test]
+fn history_only_aliases_survive_restore_and_expire_with_the_attempt() {
+    for activity in ["reading", "listening"] {
+        let conn = db();
+        let record = |id: &str, submission: &str| json!([{
+            "id":id, "sessionId":"same-session", "submissionId":submission,
+            "type":activity, "date":"2024-09-30", "answers":{"1":"A"}
+        }]).to_string();
+        let raw = record("first", "original");
+        let plan = preview_history(&conn, &raw).unwrap();
+        assert_eq!(plan.counts.history_only, 1);
+        commit_history(&conn, &raw, &plan.plan_id).unwrap();
+        let package = crate::create_backup_package(&conn, "test").unwrap();
+        let restored = db();
+        assert!(crate::import_backup(&restored, &package, false).unwrap().ok);
+        let next = record("second", "original");
+        assert_eq!(preview_history(&restored, &next).unwrap().counts.duplicate, 1);
+        let other = record("third", "changed");
+        assert_eq!(preview_history(&restored, &other).unwrap().counts.conflict, 1);
+        assert_eq!(crate::clear_history(&restored, None).unwrap(), 1);
+        assert_eq!(preview_history(&restored, &next).unwrap().counts.ready, 1);
+    }
+}
+
 const LEGACY: &str = include_str!("../e2e/fixtures/data-integrity-import-sample.json");
 
 #[test]
