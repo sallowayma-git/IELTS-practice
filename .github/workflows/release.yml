@@ -237,6 +237,13 @@ jobs:
         env:
           OTA_MIRROR_TEMPLATE: ${{ vars.IELTS_EVO_OTA_MIRROR_TEMPLATE }}
         run: python developer/tests/ci/ota_channel.py add-mirror --template "$OTA_MIRROR_TEMPLATE"
+      - name: Include the optional Gitee OTA source
+        if: vars.OTA_GITEE_REPOSITORY != ''
+        shell: bash
+        env:
+          OTA_GITEE_REPOSITORY: ${{ vars.OTA_GITEE_REPOSITORY }}
+        run: |
+          python developer/tests/ci/gitcode_mirror.py bake --provider gitee || echo "::warning::Gitee source could not be included"
       - name: Include the optional GitCode OTA source
         if: vars.OTA_GITCODE_REPOSITORY != ''
         shell: bash
@@ -411,3 +418,10 @@ jobs:
           OTA_GITCODE_TOKEN: ${{ secrets.OTA_GITCODE_TOKEN }}
         run: |
           timeout 20m python developer/tests/ci/gitcode_mirror.py sync || echo "::warning::GitCode sync failed. GitHub OTA is published."
+      - name: Sync verified GitHub OTA channel to Gitee
+        if: vars.OTA_GITEE_REPOSITORY != ''
+        env:
+          OTA_GITEE_REPOSITORY: ${{ vars.OTA_GITEE_REPOSITORY }}
+          OTA_GITEE_TOKEN: ${{ secrets.OTA_GITEE_TOKEN }}
+        run: |
+          timeout 20m python developer/tests/ci/gitcode_mirror.py sync --provider gitee || echo "::warning::Gitee sync failed. GitHub OTA is published."

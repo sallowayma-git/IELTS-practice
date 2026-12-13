@@ -840,6 +840,49 @@ class WinningReadingPackTest(unittest.TestCase):
 
 
 class SourcesTest(unittest.TestCase):
+    def test_gitee_creates_missing_release_and_uses_attachment_ids(self):
+        calls = []
+        tag = ota_channel.OTA_CHANNEL
+        release = {"id": 12, "tag_name": tag}
+        responses = iter([None, None, release, [{"id": 42, "name": "ota.json"}], None, None])
+
+        def respond(request, **kwargs):
+            self.assertEqual(request.get_header("Authorization"), "Bearer test")
+            calls.append(request)
+            return io.BytesIO(json.dumps(next(responses)).encode())
+
+        with patch.object(gitcode, "urlopen", side_effect=respond):
+            mirror = gitcode.GiteeMirror("org/project", "test")
+            with patch.object(mirror, "public_digest", side_effect=[publisher.digest(b"old"), publisher.digest(b"new")]):
+                mirror.publish_alias("ota.json", b"new")
+        self.assertEqual([r.get_method() for r in calls], ["GET", "POST", "GET", "GET", "DELETE", "POST"])
+        self.assertEqual(json.loads(calls[1].data)["tag_name"], tag)
+        self.assertTrue(calls[4].full_url.endswith("/12/attach_files/42"))
+        self.assertTrue(calls[5].full_url.endswith("/12/attach_files"))
+        self.assertIn(b'name="file"; filename="ota.json"', calls[5].data)
+        self.assertIn(b"\r\n\r\nnew\r\n", calls[5].data)
+
+    def test_gitee_reuses_verified_bytes_and_skips_only_oversized_files(self):
+        release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
+        with patch.object(gitcode.GiteeMirror, "request", side_effect=[release, [{"name": "pack", "id": 2}]]):
+            mirror = gitcode.GiteeMirror("org/project", "test")
+        expected = publisher.Fingerprint(1, publisher.digest(b"x"))
+        with patch.object(mirror, "public_digest", return_value=expected.sha256) as check, redirect_stdout(io.StringIO()):
+            mirror.ensure("large.AppImage", publisher.Fingerprint(146237944, "0" * 64), None)
+            mirror.ensure("pack", expected, None)
+            check.assert_called_once_with("pack")
+
+    def test_gitcode_bootstrap_on_404_only(self):
+        missing = gitcode.HTTPError("url", 404, "missing", {}, None)
+        release = {"tag_name": ota_channel.OTA_CHANNEL, "assets": []}
+        with patch.object(gitcode.GitCodeMirror, "request", side_effect=[missing, None, release]) as api:
+            gitcode.GitCodeMirror("org/project", "test")
+            self.assertEqual(json.loads(api.call_args_list[1].args[2])["release_status"], "pre")
+        with patch.object(gitcode.GitCodeMirror, "request", side_effect=gitcode.HTTPError("url", 403, "", {}, None)) as api:
+            with self.assertRaises(gitcode.HTTPError):
+                gitcode.GitCodeMirror("org/project", "test")
+            self.assertEqual(api.call_count, 1)
+
     def test_gitcode_only_replaces_changed_alias_and_keeps_token_on_api(self):
         data = b"verified manifest"
         release = {"tag_name": ota_channel.OTA_CHANNEL, "assets": [
@@ -873,14 +916,27 @@ class SourcesTest(unittest.TestCase):
                 mirror.ensure("pack.tar.gz", publisher.Fingerprint(1, "0" * 64), None)
         self.assertEqual(calls, ["GET", "DELETE", "GET", "PUT"])
 
+    def test_manual_mirror_refresh_cannot_publish_or_sign(self):
+        workflow = (ROOT / ".github/workflows/ota-content.yml").read_text(encoding="utf-8")
+        refresh, publish = workflow.split("  publish:\n")
+        self.assertIn("if: inputs.packs == 'mirrors-only'", refresh)
+        self.assertIn("&& inputs.packs != 'mirrors-only'", publish)
+        self.assertIn("provider: [gitcode, gitee]", refresh)
+        self.assertIn("contents: read", refresh.split("  sync-mirrors:")[1])
+        self.assertNotIn("TAURI_SIGNING_PRIVATE_KEY", refresh)
+        self.assertNotIn("ota_channel_release.sh", refresh)
+
     def test_gitcode_sync_is_optional_after_both_publications(self):
         for filename in ("release.yml", "ota-content.yml"):
             workflow = (ROOT / ".github/workflows" / filename).read_text(encoding="utf-8")
-            before, after = workflow.split("- name: Sync verified GitHub OTA channel to GitCode")
+            before, after = workflow.split("  publish:\n")[-1].split("- name: Sync verified GitHub OTA channel to GitCode")
             self.assertIn("ota_channel_release.sh publish", before)
             self.assertNotIn("OTA_GITCODE_TOKEN", before)
             self.assertIn("if: vars.OTA_GITCODE_REPOSITORY != ''", after)
             self.assertIn('gitcode_mirror.py sync || echo "::warning::', after)
+            self.assertNotIn("OTA_GITEE_TOKEN", before)
+            self.assertIn("if: vars.OTA_GITEE_REPOSITORY != ''", after)
+            self.assertIn('gitcode_mirror.py sync --provider gitee || echo "::warning::', after)
 
     def test_gitcode_coexists_with_other_mirrors_and_free_proxies(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -888,9 +944,12 @@ class SourcesTest(unittest.TestCase):
             path.write_bytes((ROOT / "src-tauri/ota/sources.json").read_bytes())
             ota_channel.add_mirror_source(path, "https://example.org/{file}")
             for _ in range(2):
+                ota_channel.add_mirror_source(path, gitcode.template("org/project", "gitee"), source_id="gitee")
                 config = ota_channel.add_mirror_source(path, gitcode.template("org/project"), source_id="gitcode")
             ids = [source["id"] for source in config["sources"]]
-            self.assertEqual(ids, ["github", "gitcode", "mirror", "ghproxy-net", "ghfast", "gh-proxy"])
+            self.assertEqual(ids, ["github", "gitcode", "gitee", "mirror", "ghproxy-net", "ghfast", "gh-proxy"])
+            self.assertEqual(config["sources"][2]["template"],
+                             "https://gitee.com/org/project/releases/download/ielts-evo-ota-stable/{file}")
             self.assertEqual(config["sources"][1]["template"],
                              "https://gitcode.com/org/project/releases/download/ielts-evo-ota-stable/{file}")
             for invalid in ("org/..", "org/repo?token=x", "https://example.org", "org"):

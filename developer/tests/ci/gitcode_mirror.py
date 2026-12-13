@@ -1,4 +1,4 @@
-"""Optional replica of the signed GitHub channel in a public GitCode Release."""
+"""Replicate the signed GitHub channel to GitCode or Gitee Releases."""
 from __future__ import annotations
 
 import argparse
@@ -7,8 +7,9 @@ import json
 import os
 import tempfile
 import time
+import uuid
 from pathlib import Path
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
@@ -17,67 +18,80 @@ from ota_channel_publish import ReleaseAssets, ensure_mirror_dependencies, verif
 from release_mirror import Fingerprint
 
 
-def template(repository: str) -> str:
+def template(repository: str, provider: str = "gitcode") -> str:
     parts = repository.split("/")
     if len(parts) != 2 or not all(SAFE_NAME.fullmatch(part) for part in parts):
-        raise ValueError("OTA_GITCODE_REPOSITORY must be owner/repo")
-    return f"https://gitcode.com/{repository}/releases/download/{OTA_CHANNEL}/{{file}}"
+        raise ValueError("mirror repository must be owner/repo")
+    host = {"gitcode": "gitcode.com", "gitee": "gitee.com"}[provider]
+    return f"https://{host}/{repository}/releases/download/{OTA_CHANNEL}/{{file}}"
 
 
-class GitCodeMirror:
+class ReleaseMirror:
+    provider: str
+    api_host: str
+    release_options: dict
+
     def __init__(self, repository: str, token: str):
-        self.public = template(repository)
-        self.api = f"https://api.gitcode.com/api/v5/repos/{repository}/releases"
+        self.public = template(repository, self.provider)
+        self.api = f"https://{self.api_host}/api/v5/repos/{repository}/releases"
         if not token:
-            raise ValueError("missing OTA_GITCODE_TOKEN")
+            raise ValueError(f"missing OTA_{self.provider.upper()}_TOKEN")
         self.token = token
-        release = self.request(f"tags/{OTA_CHANNEL}")
-        if release["tag_name"] != OTA_CHANNEL:
-            raise ValueError("unexpected GitCode release")
-        self.assets = {a["name"]: a for a in release["assets"] if a.get("type") == "attach"}
+        try:
+            release = self.request(f"tags/{OTA_CHANNEL}")
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+            release = None
+        # Gitee returns HTTP 200 with JSON null for a missing release.
+        if release is None:
+            fields = dict(tag_name=OTA_CHANNEL, name=OTA_CHANNEL, body="IELTS EVO signed OTA mirror",
+                          **self.release_options)
+            self.request("", "POST", json.dumps(fields).encode(), "application/json")
+            release = self.request(f"tags/{OTA_CHANNEL}")
+        if not release or release["tag_name"] != OTA_CHANNEL:
+            raise ValueError("unexpected mirror release")
+        self.assets = self.attachments(release)
 
-    def request(self, route: str, method: str = "GET"):
-        request = Request(f"{self.api}/{route}", method=method)
+    def request(self, route: str, method: str = "GET", data=None, content_type=None):
+        request = Request(f"{self.api}/{route}" if route else self.api, method=method, data=data)
+        if content_type:
+            request.add_header("Content-Type", content_type)
         request.add_unredirected_header("Authorization", f"Bearer {self.token}")
-        with urlopen(request, timeout=30) as response:
+        with urlopen(request, timeout=180 if data else 30) as response:
             if method == "GET":
                 return json.load(response)
 
-    def upload(self, name: str, path: Path) -> None:
-        target = self.request(f"{OTA_CHANNEL}/upload_url?file_name={quote(name)}")
-        if urlsplit(target["url"]).scheme != "https":
-            raise ValueError("expected an HTTPS upload URL")
-        headers = {**target["headers"], "Content-Length": str(path.stat().st_size)}
-        with path.open("rb") as stream:
-            request = Request(target["url"], data=stream, headers=headers, method="PUT")
-            with urlopen(request, timeout=180) as response:
-                response.read()
+    def public_digest(self, name: str) -> str:
+        with urlopen(self.public.replace("{file}", name), timeout=90) as response:
+            return hashlib.file_digest(response, "sha256").hexdigest()
 
     def verify_public(self, name: str, expected: Fingerprint) -> None:
         # Check exactly what the unauthenticated desktop client receives.
         for delay in (0, 2, 5):
             time.sleep(delay)
             try:
-                with urlopen(self.public.replace("{file}", name), timeout=90) as response:
-                    if hashlib.file_digest(response, "sha256").hexdigest() == expected.sha256:
-                        return
+                if self.public_digest(name) == expected.sha256:
+                    return
             except (URLError, TimeoutError):
                 pass
-        raise ValueError(f"GitCode anonymous download failed verification for {name}")
+        raise ValueError(f"{self.provider} anonymous download failed verification for {name}")
 
     def ensure(self, name: str, expected: Fingerprint, source, *, mutable: bool = False) -> None:
         asset = self.assets.get(name)
-        if asset and asset.get("digest") == f"sha256:{expected.sha256}":
+        if asset and (not mutable or asset.get("digest") == f"sha256:{expected.sha256}"):
+            if asset.get("digest") and asset["digest"] != f"sha256:{expected.sha256}":
+                raise ValueError(f"refusing to replace immutable asset {name}")
             self.verify_public(name, expected)
             return
-        if asset and not mutable:
-            raise ValueError(f"refusing to replace immutable GitCode asset {name}")
+        if asset and not asset.get("digest") and self.public_digest(name) == expected.sha256:
+            return
         with tempfile.TemporaryDirectory() as directory:
             path = source(Path(directory) / name)
             if Fingerprint.file(path) != expected:
                 raise ValueError(f"unexpected source bytes for {name}")
             if asset:
-                self.request(f"{OTA_CHANNEL}/attach_files/{int(asset['id'])}", "DELETE")
+                self.request(f"{self.attachment_route}/{int(asset['id'])}", "DELETE")
             self.upload(name, path)
         self.verify_public(name, expected)
 
@@ -89,7 +103,57 @@ class GitCodeMirror:
         self.ensure(name, Fingerprint(len(data), hashlib.sha256(data).hexdigest()), write, mutable=True)
 
 
-def sync(remote: ReleaseAssets, mirror: GitCodeMirror) -> None:
+class GitCodeMirror(ReleaseMirror):
+    provider = "gitcode"
+    api_host = "api.gitcode.com"
+    release_options = {"release_status": "pre"}
+    attachment_route = f"{OTA_CHANNEL}/attach_files"
+
+    def attachments(self, release):
+        return {a["name"]: a for a in release["assets"] if a.get("type") == "attach"}
+
+    def upload(self, name: str, path: Path) -> None:
+        target = self.request(f"{OTA_CHANNEL}/upload_url?file_name={quote(name)}")
+        if urlsplit(target["url"]).scheme != "https":
+            raise ValueError("expected an HTTPS upload URL")
+        headers = {**target["headers"], "Content-Length": str(path.stat().st_size)}
+        with path.open("rb") as stream:
+            request = Request(target["url"], data=stream, headers=headers, method="PUT")
+            with urlopen(request, timeout=180) as response:
+                response.read()
+
+
+class GiteeMirror(ReleaseMirror):
+    provider = "gitee"
+    api_host = "gitee.com"
+    release_options = {"target_commitish": "main", "prerelease": True}
+
+    def attachments(self, release):
+        self.attachment_route = f"{int(release['id'])}/attach_files"
+        assets = {}
+        page = 1
+        while True:
+            batch = self.request(f"{self.attachment_route}?page={page}&per_page=100")
+            assets.update((item["name"], item) for item in batch)
+            if len(batch) < 100:
+                return assets
+            page += 1
+
+    def ensure(self, name: str, expected: Fingerprint, source, *, mutable: bool = False) -> None:
+        if not mutable and expected.size > 100_000_000:
+            print(f"::warning::Gitee attachment limit exceeded for {name}. Other sources remain available.")
+            return
+        super().ensure(name, expected, source, mutable=mutable)
+
+    def upload(self, name: str, path: Path) -> None:
+        boundary = uuid.uuid4().hex
+        header = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+                  'Content-Type: application/octet-stream\r\n\r\n').encode()
+        data = header + path.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+        self.request(self.attachment_route, "POST", data, f"multipart/form-data; boundary={boundary}")
+
+
+def sync(remote: ReleaseAssets, mirror: ReleaseMirror) -> None:
     # Read the live channel even on reruns of older builds.
     assets = remote.assets()
     publication = verified_publication(remote.get("ota.json"), remote.get("ota.json.sig"), remote.get("latest.json"))
@@ -103,10 +167,15 @@ def sync(remote: ReleaseAssets, mirror: GitCodeMirror) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=("bake", "sync"))
+    parser.add_argument("--provider", choices=("gitcode", "gitee"), default="gitcode")
     args = parser.parse_args()
-    repository = os.environ["OTA_GITCODE_REPOSITORY"]
+    prefix = f"OTA_{args.provider.upper()}"
+    repository = os.environ[f"{prefix}_REPOSITORY"]
+    factory = GitCodeMirror if args.provider == "gitcode" else GiteeMirror
     if args.action == "bake":
-        add_mirror_source(ROOT / "src-tauri/ota/sources.json", template(repository), "GitCode", source_id="gitcode")
+        label = "GitCode" if args.provider == "gitcode" else "Gitee"
+        add_mirror_source(ROOT / "src-tauri/ota/sources.json", template(repository, args.provider),
+                          label, source_id=args.provider)
     else:
-        mirror = GitCodeMirror(repository, os.environ.get("OTA_GITCODE_TOKEN", ""))
+        mirror = factory(repository, os.environ.get(f"{prefix}_TOKEN", ""))
         sync(ReleaseAssets(OTA_CHANNEL), mirror)
