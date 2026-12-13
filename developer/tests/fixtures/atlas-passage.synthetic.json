@@ -1,0 +1,237 @@
+{
+  "schemaVersion": "passage-self-contained-backup.v1",
+  "learning": {
+    "schemaVersion": "passage-recovery-transfer.v1",
+    "backup": {
+      "schemaVersion": "zyz-reading-personal-backup.v1",
+      "recordSchemaVersion": "zyz-reading-student-records.v1",
+      "attemptSnapshotSchemaVersion": "zyz-reading-private-attempt-snapshot.v1",
+      "records": [
+        {
+          "recordId": "sample",
+          "type": "submitted",
+          "mode": "mock",
+          "snapshotHash": "submission-hash",
+          "passageIds": [
+            "passage.b011.new-005.a-brief-history-of-tea",
+            "passage.b007.p2-060.seeing-in-the-sea"
+          ],
+          "submittedAt": "2026-12-02T12:00:00Z",
+          "elapsedSeconds": 385,
+          "score": {
+            "earnedMarks": 2.5,
+            "availableMarks": 4,
+            "correct": 2
+          },
+          "passageResults": [
+            {
+              "passageId": "passage.b011.new-005.a-brief-history-of-tea",
+              "part": 1,
+              "earnedMarks": 0.5,
+              "availableMarks": 2
+            },
+            {
+              "passageId": "passage.b007.p2-060.seeing-in-the-sea",
+              "part": 2,
+              "earnedMarks": 2,
+              "availableMarks": 2
+            }
+          ],
+          "questionOutcomes": [
+            {
+              "passageId": "passage.b011.new-005.a-brief-history-of-tea",
+              "part": 1,
+              "taskId": "task.a",
+              "questionNumber": "1",
+              "status": "partial"
+            },
+            {
+              "passageId": "passage.b007.p2-060.seeing-in-the-sea",
+              "part": 2,
+              "taskId": "task.b",
+              "questionNumber": "3",
+              "status": "correct"
+            }
+          ]
+        },
+        {
+          "recordId": "deleted",
+          "type": "submitted",
+          "mode": "mock",
+          "snapshotHash": "submission-hash",
+          "passageIds": [
+            "passage.b011.new-005.a-brief-history-of-tea",
+            "passage.b007.p2-060.seeing-in-the-sea"
+          ],
+          "submittedAt": "2026-12-02T12:00:00Z",
+          "elapsedSeconds": 385,
+          "score": {
+            "earnedMarks": 2.5,
+            "availableMarks": 4,
+            "correct": 2
+          },
+          "passageResults": [
+            {
+              "passageId": "passage.b011.new-005.a-brief-history-of-tea",
+              "part": 1,
+              "earnedMarks": 0.5,
+              "availableMarks": 2
+            },
+            {
+              "passageId": "passage.b007.p2-060.seeing-in-the-sea",
+              "part": 2,
+              "earnedMarks": 2,
+              "availableMarks": 2
+            }
+          ],
+          "questionOutcomes": [
+            {
+              "passageId": "passage.b011.new-005.a-brief-history-of-tea",
+              "part": 1,
+              "taskId": "task.a",
+              "questionNumber": "1",
+              "status": "partial"
+            },
+            {
+              "passageId": "passage.b007.p2-060.seeing-in-the-sea",
+              "part": 2,
+              "taskId": "task.b",
+              "questionNumber": "3",
+              "status": "correct"
+            }
+          ]
+        },
+        {
+          "type": "started"
+        }
+      ],
+      "attemptSnapshots": [
+        {
+          "schemaVersion": "zyz-reading-private-attempt-snapshot.v1",
+          "snapshotId": "sample",
+          "payload": {
+            "snapshotHash": "submission-hash",
+            "packageContentVersion": "1",
+            "mode": "mock",
+            "runtimeState": {
+              "submitted": true,
+              "submissionId": "sample",
+              "answers": {
+                "response.original.q14": "red",
+                "response.unpaired": "blue"
+              },
+              "notes": [
+                {
+                  "part": 2,
+                  "text": "previous note"
+                }
+              ]
+            },
+            "annotationOverlay": {
+              "schemaVersion": "zyz-reading-attempt-annotation-overlay.v1",
+              "submissionId": "sample",
+              "snapshotHash": "submission-hash",
+              "packageContentVersion": "1",
+              "notes": [
+                {
+                  "part": 2,
+                  "text": "updated note"
+                }
+              ],
+              "highlights": {
+                "2": [
+                  {
+                    "quote": "ocean"
+                  }
+                ]
+              },
+              "questionFlags": {
+                "response.original.q14": true
+              }
+            }
+          }
+        }
+      ],
+      "repairFences": {
+        "schemaVersion": "passage-repair-fences.v1",
+        "attemptSessionIds": [],
+        "recordIds": [
+          "deleted"
+        ]
+      },
+      "manualPractice": {
+        "schemaVersion": "zyz-reading-manual-practice.v1",
+        "entries": [
+          {
+            "passageId": "passage.b011.new-005.a-brief-history-of-tea",
+            "active": true,
+            "updatedAt": 1000
+          },
+          {
+            "passageId": "passage.b007.p2-060.seeing-in-the-sea",
+            "active": false,
+            "updatedAt": 1000
+          }
+        ]
+      },
+      "manualScores": {
+        "schemaVersion": "zyz-reading-manual-scores.v1",
+        "entries": [
+          {
+            "passageId": "passage.b011.new-005.a-brief-history-of-tea",
+            "correct": 0,
+            "total": 13,
+            "updatedAt": 2000,
+            "markUpdatedAt": 1000
+          }
+        ]
+      }
+    },
+    "evidence": {
+      "ignored": true
+    }
+  },
+  "historyArchive": {
+    "schemaVersion": "passage-history-archive.v1",
+    "attempts": {
+      "sample": {
+        "root": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "snapshotHash": "submission-hash",
+        "packageContentVersion": "1"
+      }
+    },
+    "objects": {
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+        "type": "json",
+        "value": {
+          "package": {
+            "manifest": {
+              "contentVersion": "1",
+              "extensions": {
+                "homeworkSnapshot": {
+                  "snapshotHash": "submission-hash"
+                }
+              }
+            },
+            "candidate": {
+              "$historyRef": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            },
+            "html": "<script>ignored()</script>"
+          }
+        }
+      },
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+        "type": "json",
+        "value": {
+          "responseSlots": [
+            {
+              "taskId": "task.b",
+              "displayNumber": 3,
+              "responseSlotId": "response.original.q14"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

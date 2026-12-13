@@ -317,6 +317,9 @@ def main() -> int:
         run_command("Rust vocabulary book membership and backup", ["cargo", "test", "-p", "ielts-db", "--lib", "vocab::books", "--locked", "--offline"]),
         run_command("Rust vocabulary dictation receipts and backup compatibility", ["cargo", "test", "-p", "ielts-db", "--lib", "vocab::answer_log::dictation_tests", "--locked", "--offline"]),
         run_command("Rust remote provider cache isolation", ["cargo", "test", "-p", "ielts-db", "--lib", "transient_assets", "--locked", "--offline"]),
+        run_command("Atlas history import", ["cargo", "test", "-p", "ielts-db", "--lib", "zyz_import", "--locked", "--offline"]),
+        run_command("Atlas and EVO import confirmation", ["node", "--test", "developer/tests/js/atlasImport.test.mjs"]),
+        run_command("Checklist migration and recurring tasks", ["cargo", "test", "-p", "ielts-db", "--lib", "checklist", "--locked", "--offline"]),
         run_command("Vue production build", [NPM, "--prefix", "apps/writing-vue", "run", "build"]),
         run_command("Rust workspace check", ["cargo", "check", "--workspace", "--locked"]),
         run_command(
@@ -357,6 +360,8 @@ def main() -> int:
                 "test",
                 "-p",
                 "ielts-db",
+                "--test",
+                "phase3_migration",
                 "--test",
                 "phase4_history_settings",
                 "--test",

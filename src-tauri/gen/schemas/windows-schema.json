@@ -1707,6 +1707,12 @@
           "markdownDescription": "Enables the ota_open_download_page command without any pre-configured scope."
         },
         {
+          "description": "Enables the pause_update_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-pause-update-download",
+          "markdownDescription": "Enables the pause_update_download command without any pre-configured scope."
+        },
+        {
           "description": "Enables the pick_backup_import_path command without any pre-configured scope.",
           "type": "string",
           "const": "allow-pick-backup-import-path",
@@ -3475,6 +3481,12 @@
           "type": "string",
           "const": "deny-ota-open-download-page",
           "markdownDescription": "Denies the ota_open_download_page command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the pause_update_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-pause-update-download",
+          "markdownDescription": "Denies the pause_update_download command without any pre-configured scope."
         },
         {
           "description": "Denies the pick_backup_import_path command without any pre-configured scope.",

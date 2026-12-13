@@ -1,5 +1,5 @@
 //! Linking tasks to real submissions, and what that proves.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ielts_domain::domain::Activity;
 
@@ -143,6 +143,41 @@ fn overall_score(submission: &Submission) -> SkillScore {
     overall
 }
 
+/// In v9 only manual check-ins had a stored flag. Replay each daily plan
+/// against its own local day, including dates outside the live lookback.
+pub(crate) fn restore_daily_receipts(conn: &Connection) -> DbResult<()> {
+    let tasks = select_tasks(conn, "t.status='open' AND t.armed_at IS NOT NULL", [])?;
+    let mut days = BTreeMap::<String, Vec<_>>::new();
+    for task in tasks {
+        let day = task.due_date.clone().ok_or_else(invalid)?;
+        let armed = instant(task.armed_at.as_deref().ok_or_else(invalid)?)?;
+        days.entry(day).or_default().push((armed, task));
+    }
+    let mut used = HashSet::new();
+    for (day, mut pending) in days {
+        let (from, to) = crate::local_day::day_bounds(&day)?;
+        pending.sort_by_key(|(_, task)| task.probe.is_none());
+        for submission in submissions(conn, &instant(&from)?, &instant(&to)?)? {
+            let hit = pending.iter().position(|(armed, task)| {
+                submission.at > *armed && outcome(task, &submission).is_some()
+            });
+            let Some(index) = hit else { continue };
+            // A dictation session can span midnight, but has only one receipt.
+            if used.insert(submission.id.clone()) {
+                let (_, task) = pending.remove(index);
+                tasks::complete(conn, &task, &submission.at, Some(&submission.id))?;
+            }
+        }
+    }
+    // Unfinished past plans stay editable, without claiming later work.
+    conn.execute(
+        "UPDATE checklist_tasks SET armed_at=NULL
+         WHERE status='open' AND origin='user' AND due_date<?1 AND armed_at IS NOT NULL",
+        [local_day(&Utc::now())],
+    )?;
+    Ok(())
+}
+
 /// Not before its day; a suggestion only on its day.
 fn counts_on(task: &Task, day: &str) -> bool {
     match task.due_date.as_deref() {
@@ -152,26 +187,31 @@ fn counts_on(task: &Task, day: &str) -> bool {
     }
 }
 
-/// Close armed tasks whose practice has been submitted: one submission, one
-/// task, suggestions first.
-pub(super) fn reconcile(conn: &Connection, now: &DateTime<Utc>) -> DbResult<()> {
-    let floor = *now - Duration::days(LOOKBACK_DAYS);
+fn pending_tasks(conn: &Connection, floor: &DateTime<Utc>) -> DbResult<Vec<(DateTime<Utc>, Task)>> {
     let mut pending = select_tasks(
         conn,
         "t.status='open' AND t.armed_at IS NOT NULL
          AND t.list_id IN ('reading','listening','writing','vocabulary')
          AND (t.origin<>'rule' OR t.due_date IS NULL OR t.due_date>=?1)",
-        [local_day(&floor)],
+        [local_day(floor)],
     )?
     .into_iter()
     .map(|task| Ok((instant(task.armed_at.as_deref().unwrap_or_default())?, task)))
     .collect::<DbResult<Vec<_>>>()?;
-    let Some(first) = pending.iter().map(|(armed, _)| *armed).min() else {
-        return Ok(());
-    };
     pending.sort_by_key(|(_, task)| {
         (task.probe.is_none(), task.due_date.is_none(), task.due_date.clone())
     });
+    Ok(pending)
+}
+
+/// Close armed tasks whose practice has been submitted: one submission, one
+/// task, suggestions first.
+pub(super) fn reconcile(conn: &Connection, now: &DateTime<Utc>) -> DbResult<()> {
+    let floor = *now - Duration::days(LOOKBACK_DAYS);
+    let mut pending = pending_tasks(conn, &floor)?;
+    let Some(first) = pending.iter().map(|(armed, _)| *armed).min() else {
+        return Ok(());
+    };
     let used = used_receipts(conn)?;
     let until = *now + Duration::days(1);
     for submission in submissions(conn, &first.max(floor), &until)? {
@@ -184,10 +224,13 @@ pub(super) fn reconcile(conn: &Connection, now: &DateTime<Utc>) -> DbResult<()> 
         });
         let Some(index) = hit else { continue };
         let task = &pending[index].1;
-        match tasks::complete(conn, task, &submission.at, Some(&submission.id))? {
-            // A repeating task waits for a submission on its next date.
-            Some(next) => pending[index].1.due_date = Some(next),
-            None => drop(pending.remove(index)),
+        let next = tasks::complete(conn, task, &submission.at, Some(&submission.id))?;
+        if next.is_some() {
+            // Advancing a cycle can reopen children with a new lower bound.
+            pending = pending_tasks(conn, &floor)?;
+        } else {
+            let (_, closed) = pending.remove(index);
+            pending.retain(|(_, t)| t.parent_id.as_ref() != Some(&closed.id));
         }
     }
     Ok(())

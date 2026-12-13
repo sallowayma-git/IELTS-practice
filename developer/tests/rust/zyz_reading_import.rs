@@ -283,3 +283,147 @@ fn separate_files_dedupe_source_aliases_and_conflicting_submissions_do_not_overw
     let preview = preview(&conn, &conflict).unwrap();
     assert_eq!((preview.counts.ready, preview.counts.conflict), (0, 1));
 }
+
+const LEGACY: &str = include_str!("../e2e/fixtures/data-integrity-import-sample.json");
+
+#[test]
+fn atlas_full_export_survives_evo_backup_and_recognizes_the_original_v1() {
+    // Atlas app.practice.completeAttempt(LEGACY record) -> app.backups.export().
+    let payload = include_str!("../fixtures/atlas-export-v2.synthetic.json");
+    let conn = db();
+    let plan = plan_for(&conn, payload, true).unwrap();
+    assert_eq!(plan.preview.counts.history_only, 1);
+    commit_history(&conn, payload, &plan.preview.plan_id).unwrap();
+    let package = crate::create_backup_package(&conn, "test").unwrap();
+    let restored = db();
+    let report = crate::import_backup(&restored, &package, false).unwrap();
+    assert!(report.ok, "{:?}", report.errors);
+    let saved = crate::get_history_detail(&restored, &plan.inserts[0].id).unwrap();
+    assert_eq!(saved.attempt, plan.inserts[0]);
+    assert_eq!(preview_history(&restored, LEGACY).unwrap().counts.duplicate, 1);
+}
+
+#[test]
+fn legacy_listening_wrappers_share_one_attempt_and_keep_the_original_score() {
+    let conn = db();
+    let plan = plan_for(&conn, LEGACY, true).unwrap();
+    assert_eq!(plan.preview.counts.history_only, 1);
+    let id = &plan.inserts[0].id;
+    assert!(id.starts_with("atlas-listening:"));
+    commit_history(&conn, LEGACY, &plan.preview.plan_id).unwrap();
+    let saved = crate::get_history_detail(&conn, id).unwrap().attempt;
+    assert_eq!(saved.asset_id, None);
+    assert_eq!(saved.duration_ms, 600000);
+    assert_eq!(saved.score_value, Some(0.7));
+    assert_eq!(saved.answers.len(), 10);
+    assert_eq!(
+        saved.submitted_at.as_deref(),
+        Some("2024-09-30T09:25:00.000Z")
+    );
+    let rows = &serde_json::from_str::<Value>(LEGACY).unwrap()["data"]["practice_records"];
+    for body in [
+        rows.clone(),
+        json!({"records":rows}),
+        json!({"practiceRecords":rows}),
+        json!({"practice_records":rows}),
+        json!({"data":{"practiceRecords":{"data":rows}}}),
+        json!({"exam_system_practice_records":{"data":rows}}),
+        json!({"data":{"exam_system_practice_records":{"data":rows}}}),
+    ] {
+        assert_eq!(
+            preview_history(&conn, &body.to_string())
+                .unwrap()
+                .counts
+                .duplicate,
+            1
+        );
+    }
+}
+
+#[test]
+fn wrapped_v2_validates_before_import_and_deduplicates_against_the_reading_entry() {
+    let conn = db();
+    let data = serde_json::from_str::<Value>(FIXTURE).unwrap();
+    let mut backup = json!({"version":2,"data":data,"checksum":data["checksum"]});
+    let raw = backup.to_string();
+    let plan = preview_history(&conn, &raw).unwrap();
+    assert_eq!(
+        commit_history(&conn, &raw, &plan.plan_id).unwrap().imported,
+        2
+    );
+    assert_eq!(preview(&conn, FIXTURE).unwrap().counts.duplicate, 2);
+    backup["checksum"] = json!("bad");
+    assert!(preview_history(&conn, &backup.to_string()).is_err());
+    assert!(preview_history(&conn, &raw.replace("合成错答 😀", "broken")).is_err());
+}
+
+#[test]
+fn passage_records_personal_and_recovery_imports_respect_repair_fences() {
+    let conn = db();
+    let row = json!({"recordId":"a","type":"submitted","submittedAt":"2024-09-30T09:25:00Z",
+        "passageIds":["unknown"],"elapsedSeconds":9,"score":{"correct":0,"total":1},
+        "questionOutcomes":[{"questionNumber":1,"status":"incorrect"}]});
+    let student = json!({"schemaVersion":"zyz-reading-student-records.v1","records":[row]});
+    let mut removed = row.clone();
+    removed["recordId"] = json!("b");
+    let backup = json!({"schemaVersion":"zyz-reading-personal-backup.v1",
+        "recordSchemaVersion":student["schemaVersion"],"records":[row,removed],
+        "attemptSnapshotSchemaVersion":"zyz-reading-private-attempt-snapshot.v1","attemptSnapshots":[],
+        "repairFences":{"schemaVersion":"passage-repair-fences.v1","attemptSessionIds":[],"recordIds":["b"]}});
+    let transfer = json!({"schemaVersion":"passage-recovery-transfer.v1","backup":backup});
+    let container = json!({"schemaVersion":"passage-self-contained-backup.v1","learning":transfer});
+    for body in [student, backup, transfer, container] {
+        let plan = plan_for(&conn, &body.to_string(), true).unwrap();
+        assert_eq!(plan.inserts.len(), 1);
+        assert_eq!(plan.inserts[0].score_value, Some(0.));
+        assert_eq!(plan.inserts[0].duration_ms, 9000);
+        assert_eq!(plan.inserts[0].answers.len(), 1);
+    }
+}
+
+#[test]
+fn second_insert_failure_rolls_back_all_history() {
+    let conn = db();
+    let raw=json!([{"recordId":"one","examType":"reading","date":"2024-01-01","answers":{"1":"A"}},
+        {"sessionId":"two","type":"listening","date":"2024-01-01","realData":{"answerMap":{"2":"B"}}}]).to_string();
+    let plan = preview_history(&conn, &raw).unwrap();
+    assert_eq!(plan.counts.ready, 2);
+    conn.execute_batch(
+        "CREATE TRIGGER fail_second BEFORE INSERT ON attempts
+        WHEN EXISTS(SELECT 1 FROM attempts) BEGIN SELECT RAISE(ABORT, 'test'); END;",
+    )
+    .unwrap();
+    assert!(commit_history(&conn, &raw, &plan.plan_id).is_err());
+    assert_eq!(preview_history(&conn, &raw).unwrap().counts.ready, 2);
+}
+
+// Synthetic self-contained backup from Atlas appDataV2.test.js.
+#[test]
+fn passage_mock_uses_verified_slots_and_the_latest_annotations() {
+    let conn = db();
+    let raw = include_str!("../fixtures/atlas-passage.synthetic.json");
+    let plan = plan_for(&conn, raw, true).unwrap();
+    assert_eq!(plan.preview.counts.history_only, 3);
+    assert_eq!(plan.preview.counts.skipped, 2);
+    assert_eq!(
+        commit_history(&conn, raw, &plan.preview.plan_id)
+            .unwrap()
+            .imported,
+        3
+    );
+    assert_eq!(preview_history(&conn, raw).unwrap().counts.duplicate, 3);
+    let find = |score| {
+        plan.inserts
+            .iter()
+            .find(|a| a.score_value == Some(score))
+            .unwrap()
+    };
+    assert_eq!(find(0.).question_count, Some(13));
+    assert!(find(0.25).content_text.as_ref().unwrap().contains("blue"));
+    let ocean = find(1.);
+    assert_eq!(ocean.answers[0].answer, "red");
+    assert!(ocean.answers[0].marked);
+    let notes = ocean.content_text.as_ref().unwrap();
+    assert!(notes.contains("updated note") && notes.contains("ocean"));
+    assert!(!notes.contains("previous note"));
+}

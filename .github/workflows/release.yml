@@ -356,10 +356,10 @@ jobs:
         run: >-
           python developer/tests/ci/stage_release_assets.py --artifacts dist/artifacts
           --out dist/release --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
-      - name: Recover previously staged installer metadata
+      - name: Recover verified installers and metadata for chunk hashing
         if: steps.channel.outputs.state == 'new' && steps.release.outputs.staged == 'true'
         run: >-
-          python developer/tests/ci/publish_release_assets.py --out dist/release --read-manifest
+          python developer/tests/ci/publish_release_assets.py --out dist/release --read-manifest --download-installers
           --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
       - name: Verify cross-platform updater manifest
         if: steps.channel.outputs.state == 'new'
@@ -386,6 +386,7 @@ jobs:
           python developer/tests/ci/ota_channel.py manifest --previous dist/ota/previous/ota.json \
             --publication-id "$GITHUB_RUN_ID" \
             --app-version "$APP_VERSION" --updater-manifest dist/release/latest.json \
+            --installer-dir dist/release \
             --repository "$GITHUB_REPOSITORY" \
             --out dist/ota/ota.json
           cp dist/release/latest.json dist/ota/latest.json

@@ -54,7 +54,7 @@ export interface BackupImportGrant {
 }
 
 export function pickBackupImportPath(): Promise<BackupImportGrant | null>
-export function importBackupPath(grantId: string, dryRun?: boolean): Promise<{ source: 'tauri'; report: unknown }>
+export function importBackupPath(grantId: string, dryRun?: boolean, atlasPlanId?: string | null): Promise<{ source: 'tauri'; report: unknown }>
 
 export interface BackupSnapshotRef {
   path: string

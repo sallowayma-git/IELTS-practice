@@ -151,6 +151,7 @@ fn run_with_database(
             commands::diagnostics::open_author_profile,
             commands::diagnostics::open_project_repository,
             commands::diagnostics::install_update,
+            commands::diagnostics::pause_update_download,
             commands::diagnostics::restart_after_update,
             commands::ota::ota_check,
             commands::ota::ota_install_content,

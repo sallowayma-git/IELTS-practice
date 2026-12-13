@@ -433,7 +433,7 @@ export const readingMessages = {
   "reading.no-dictionary-entries-are-available": ["暂无可展示的词条。","No dictionary entries are available."],
   "reading.added-to-vocabulary": ["已加入生词本","Added to vocabulary"],
   "reading.save-failed-retry": ["保存失败，重试","Save failed. Retry"],
-  "reading.export-json-from-the-zyz-practice": ["在 ZYZ 的练习记录页导出 JSON。选中文件后，可以先核对哪些记录能导入。","Export JSON from the ZYZ practice records page. Select the file to preview the records you can import."],
+  "reading.export-json-from-the-zyz-practice": ["此处仅导入匹配本地题卷的阅读记录。要导入 Atlas 听力、未匹配的阅读或 PASSAGE 备份，请使用设置中的「导入数据」。","Only reading records matching local papers are imported here. For Atlas listening, unmatched reading or PASSAGE backups, use Import Data in Settings."],
   "reading.select-json": ["选择 JSON","Select JSON"],
   "reading.new": ["新增","New:"],
   "reading.records-duplicate": ["条，重复","records, duplicate:"],

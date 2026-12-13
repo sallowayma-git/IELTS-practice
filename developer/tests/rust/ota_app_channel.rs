@@ -167,6 +167,18 @@ async fn exercise_appimage_selection(
     }
     assert_eq!(update.signature, appimage["signature"].as_str().unwrap());
     assert_eq!(responses_served, 2, "expected a request to each update source");
+    update.verify_download(b"Inert AppImage test payload").unwrap();
+    assert!(update.verify_download(b"Inert DEB test payload").is_err());
+    // A mirror that ignores Range must still work through the signed whole-file path.
+    let cache = tempfile::tempdir().unwrap();
+    let progress = tauri::ipc::Channel::new(|_| Ok(()));
+    let mut update = update;
+    let (bytes, requests) = with_updater_fixture(
+        [("/wrong", b"Inert DEB test payload"), ("/correct", b"Inert AppImage test payload")],
+        |urls| super::download_installer(&mut update, urls, None, cache.path(), &progress),
+    ).await;
+    assert_eq!(requests, 2);
+    assert_eq!(bytes.unwrap(), b"Inert AppImage test payload");
     Ok(())
 }
 
@@ -281,6 +293,7 @@ async fn refresh_signed_fixture(
         current_version: current.to_string(),
         app: Some(decide_app(&current, &manifest.app)),
         installer_signatures: manifest.app.installer_signatures.clone(),
+        installer_chunks: manifest.app.installer_chunks.clone(),
         updater_sha256: manifest.updater_sha256().map(str::to_owned),
         prepared_version: None,
         notes: None,

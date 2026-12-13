@@ -1,7 +1,7 @@
 //! Every write to a task.
 use super::*;
 
-const MAX_OPEN: i64 = 500;
+const MAX_OPEN: usize = 500;
 const DAY_MINUTES: u32 = 24 * 60;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -81,6 +81,17 @@ fn open_parent(conn: &Connection, id: &str) -> DbResult<Task> {
     Ok(task)
 }
 
+/// Expired suggestions remain visible on their original calendar day only.
+pub(super) fn available_slots(conn: &Connection, today: &str) -> DbResult<usize> {
+    let open = conn.query_row(
+        "SELECT count(*) FROM checklist_tasks WHERE status='open'
+         AND (origin<>'rule' OR due_date IS NULL OR due_date>=?1)",
+        [today],
+        |row| row.get(0),
+    )?;
+    Ok(MAX_OPEN.saturating_sub(open))
+}
+
 pub(super) fn add(
     conn: &Connection,
     new: NewTask,
@@ -102,12 +113,7 @@ pub(super) fn add(
         None => new.list_id.unwrap_or_else(|| INBOX.into()),
     };
     lists::require(conn, &list_id)?;
-    let open: i64 = conn.query_row(
-        "SELECT count(*) FROM checklist_tasks WHERE status = 'open'",
-        [],
-        |row| row.get(0),
-    )?;
-    if open >= MAX_OPEN {
+    if available_slots(conn, &local_day(now))? == 0 {
         return Err(rejected("未完成的任务太多了，请先清理一些"));
     }
     let id = format!("task-{}", uuid::Uuid::new_v4());
@@ -352,24 +358,31 @@ pub(super) fn complete(
         )?;
         return Ok(None);
     };
-    conn.execute(
-        "INSERT INTO checklist_tasks (id, list_id, position, title, note, due_date, start_minute, priority, estimated_minutes, origin,
-            status, closed_at, armed_at, receipt_id, focus_seconds, created_at, updated_at)
-         SELECT ?1, list_id, position, title, note, due_date, start_minute, priority, estimated_minutes, origin,
-            'done', ?2, armed_at, ?3, focus_seconds, created_at, ?2 FROM checklist_tasks WHERE id = ?4",
-        params![
-            format!("task-{}", uuid::Uuid::new_v4()),
-            stamp,
-            receipt,
-            task.id
-        ],
-    )?;
-    advance(conn, &task.id, &next, &stamp)?;
+    let closed = copy_closed(conn, &task.id, &stamp, receipt, None)?;
+    advance(conn, &task.id, &next, &stamp, Some(&closed))?;
     conn.execute(
         "UPDATE checklist_tasks SET focus_seconds=0 WHERE id=?1",
         [&task.id],
     )?;
     Ok(Some(next))
+}
+
+fn copy_closed(
+    conn: &Connection,
+    id: &str,
+    stamp: &str,
+    receipt: Option<&str>,
+    parent: Option<&str>,
+) -> DbResult<String> {
+    let copy = format!("task-{}", uuid::Uuid::new_v4());
+    conn.execute(
+        "INSERT INTO checklist_tasks (id, list_id, parent_id, position, title, note, due_date, start_minute, priority,
+            estimated_minutes, origin, skill_probe, why_text, status, closed_at, armed_at, receipt_id, focus_seconds, created_at, updated_at)
+         SELECT ?1, list_id, ?5, position, title, note, due_date, start_minute, priority, estimated_minutes, origin,
+            skill_probe, why_text, 'done', ?2, armed_at, ?3, focus_seconds, created_at, ?2 FROM checklist_tasks WHERE id = ?4",
+        params![copy, stamp, receipt, id, parent],
+    )?;
+    Ok(copy)
 }
 
 fn next_date(task: &Task, at: &DateTime<Utc>) -> DbResult<Option<String>> {
@@ -382,15 +395,28 @@ fn next_date(task: &Task, at: &DateTime<Utc>) -> DbResult<Option<String>> {
 }
 
 /// Move a repeating task to `next` and open its subtasks for the new round.
-fn advance(conn: &Connection, id: &str, next: &str, stamp: &str) -> DbResult<()> {
+fn advance(conn: &Connection, id: &str, next: &str, stamp: &str, closed: Option<&str>) -> DbResult<()> {
+    // Move each consumed receipt to its finished copy before reusing the
+    // child id. On a skip there is no completed parent to attach the copy to.
+    let linked = select_tasks(conn, "t.parent_id=?1 AND t.receipt_id IS NOT NULL", [id])?;
+    for child in linked {
+        conn.execute("UPDATE checklist_tasks SET receipt_id=NULL WHERE id=?1", [&child.id])?;
+        let at = child.closed_at.as_deref().ok_or_else(invalid)?;
+        copy_closed(conn, &child.id, at, child.receipt_id.as_deref(), closed)?;
+        conn.execute("UPDATE checklist_tasks SET focus_seconds=0 WHERE id=?1", [&child.id])?;
+    }
     conn.execute(
         "UPDATE checklist_tasks SET due_date=?1, updated_at=?2 WHERE id=?3",
         params![next, stamp, id],
     )?;
+    // Matching is strictly after armed_at. Midnight itself belongs to the next cycle.
+    let (start, _) = crate::local_day::day_bounds(next)?;
+    let boundary = instant(&start)? - Duration::nanoseconds(1);
     conn.execute(
-        "UPDATE checklist_tasks SET status='open', closed_at=NULL, receipt_id=NULL, updated_at=?1
-         WHERE parent_id=?2 AND status='done'",
-        params![stamp, id],
+        "UPDATE checklist_tasks SET status='open', closed_at=NULL, updated_at=?1,
+            armed_at=CASE WHEN julianday(armed_at)<julianday(?3) THEN ?3 ELSE armed_at END
+         WHERE parent_id=?2 AND status IN ('open','done')",
+        params![stamp, id, boundary.to_rfc3339()],
     )?;
     Ok(())
 }
@@ -400,7 +426,7 @@ pub(super) fn skip_cycle(conn: &Connection, id: &str, now: &DateTime<Utc>) -> Db
     let Some(next) = next_date(&task, now)?.filter(|_| task.is_open()) else {
         return Err(invalid());
     };
-    advance(conn, id, &next, &now.to_rfc3339())
+    advance(conn, id, &next, &now.to_rfc3339(), None)
 }
 
 pub(super) fn abandon(conn: &Connection, id: &str, now: &DateTime<Utc>) -> DbResult<()> {

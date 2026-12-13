@@ -1,4 +1,6 @@
-//! Preview and append verified ZYZ reading history without overwriting local work.
+//! Preview and append Atlas, PASSAGE and ZYZ practice without overwriting local work.
+#[path = "atlas_import.rs"]
+mod atlas;
 
 #[path = "zyz_checksum.rs"]
 mod checksum;
@@ -66,11 +68,13 @@ pub struct ZyzImportCounts {
     pub duplicate: usize,
     pub conflict: usize,
     pub skipped: usize,
+    pub history_only: usize,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ZyzImportPreview {
+    pub format: &'static str,
     pub plan_id: String,
     pub counts: ZyzImportCounts,
     pub rows: Vec<ZyzImportRow>,
@@ -90,7 +94,9 @@ fn invalid(message: &str) -> DbError {
 }
 
 fn object(value: &Value) -> DbResult<&Map<String, Value>> {
-    value.as_object().ok_or_else(|| invalid("ZYZ 备份结构无效"))
+    value
+        .as_object()
+        .ok_or_else(|| invalid("Atlas V2 备份结构无效"))
 }
 
 fn text(value: &Value) -> Option<&str> {
@@ -105,27 +111,22 @@ fn valid_revision(value: &Value) -> bool {
 
 fn verify_checksum(expected: &Value, computed: String) -> DbResult<()> {
     if expected.as_str() != Some(computed.as_str()) {
-        return Err(invalid("ZYZ 备份校验和不一致，请在原应用重新导出"));
+        return Err(invalid("Atlas V2 备份校验和不一致，请在原应用重新导出"));
     }
     Ok(())
 }
 
-fn parse_snapshot(payload: &str) -> DbResult<Value> {
-    if payload.len() > MAX_PAYLOAD_BYTES {
-        return Err(invalid("ZYZ 备份超过 64 MiB，请导出练习记录 JSON"));
-    }
-    let snapshot: Value = serde_json::from_str(payload.trim_start_matches('\u{feff}'))
-        .map_err(|_| invalid("无法读取 ZYZ 备份 JSON"))?;
+fn validate_snapshot(snapshot: &Value) -> DbResult<()> {
     if snapshot["format"] != "ielts-atlas-data-v2"
         || snapshot["schemaVersion"].as_u64() != Some(2)
         || !matches!(snapshot["scope"].as_str(), Some("partial" | "full"))
     {
-        return Err(invalid("请选择 ZYZ 历史记录页导出的 v2 JSON"));
+        return Err(invalid("请选择有效的 Atlas V2 JSON"));
     }
     let envelopes = object(&snapshot["envelopes"])?;
     let entities = object(&snapshot["entities"])?;
     if entities.len() != STORES.len() || STORES.iter().any(|store| !entities.contains_key(*store)) {
-        return Err(invalid("ZYZ 备份缺少完整的练习记录层"));
+        return Err(invalid("Atlas V2 备份缺少完整的练习记录层"));
     }
     verify_checksum(
         &snapshot["checksum"],
@@ -140,24 +141,24 @@ fn parse_snapshot(payload: &str) -> DbResult<Value> {
             || envelope.get("data").is_none()
             || envelope["state"] == "cleared" && !envelope["data"].is_null()
         {
-            return Err(invalid("ZYZ 备份的封装记录无效"));
+            return Err(invalid("Atlas V2 备份的封装记录无效"));
         }
         verify_checksum(
             &envelope["checksum"],
             checksum::value_checksum(&envelope["data"]),
         )?;
     }
-    Ok(snapshot)
+    Ok(())
 }
 
 fn record_layer<'a>(snapshot: &'a Value, store: &str) -> DbResult<BTreeMap<&'a str, &'a Value>> {
     let Some(rows) = snapshot["entities"][store].as_array() else {
-        return Err(invalid("ZYZ 备份的练习记录层无效"));
+        return Err(invalid("Atlas V2 备份的练习记录层无效"));
     };
     let identity = if store == STORES[0] { "id" } else { "recordId" };
     let mut records = BTreeMap::new();
     for row in rows {
-        let id = text(&row["recordId"]).ok_or_else(|| invalid("ZYZ 备份有记录缺少编号"))?;
+        let id = text(&row["recordId"]).ok_or_else(|| invalid("Atlas V2 备份有记录缺少编号"))?;
         let data = &row["data"];
         if data[identity].as_str() != Some(id)
             || !valid_revision(&row["revision"])
@@ -392,13 +393,14 @@ fn child_summary(entry: &Value, light: &Value) -> Value {
 }
 
 fn source_inputs<'a>(
-    summaries: BTreeMap<&'a str, &'a Value>,
-    details: &BTreeMap<&str, &'a Value>,
+    items: &'a BTreeMap<String, Value>,
+    include_listening: bool,
 ) -> Vec<SourceInput<'a>> {
     let mut suites = Vec::new();
     let mut singles = Vec::new();
-    for (id, summary) in summaries {
-        let detail = details[id];
+    for (key, summary) in items {
+        let id = key.as_str();
+        let detail = summary;
         let activity = summary["type"].as_str();
         let suite = matches!(activity, Some("reading" | "reading-suite"))
             && (activity == Some("reading-suite")
@@ -465,6 +467,11 @@ fn source_inputs<'a>(
         }
         let skip = match activity {
             Some("reading") if !suite && supported_record(summary) => None,
+            Some("listening" | "listening-suite")
+                if include_listening && supported_record(summary) =>
+            {
+                None
+            }
             Some("reading" | "reading-suite") => Some(ZyzImportStatus::UnsupportedRecord),
             _ => Some(ZyzImportStatus::OtherActivity),
         };
@@ -611,6 +618,17 @@ fn to_attempt(
     if !rows.iter().any(|row| answer_value_is_given(&row.answer)) {
         return Err(UnsupportedRecord);
     }
+    build_attempt(record_id, summary, Some(paper), rows)
+}
+
+fn build_attempt(
+    record_id: &str,
+    summary: &Value,
+    paper: Option<&LocalPaper>,
+    rows: Vec<AttemptAnswer>,
+) -> Result<AttemptRecord, ZyzImportStatus> {
+    use ZyzImportStatus::UnsupportedRecord;
+    let ungraded = summary["graded"] == false || summary["gradable"] == false;
     let completed = [
         &summary["browseScore"]["submittedAt"],
         &summary["completedAt"],
@@ -637,7 +655,8 @@ fn to_attempt(
         (Some(n), Some(total))
             if !ungraded
                 && (0.0..=f64::from(total)).contains(&n)
-                && rows.iter().map(|row| row.weight).sum::<f64>() == f64::from(total) =>
+                && (paper.is_none()
+                    || rows.iter().map(|row| row.weight).sum::<f64>() == f64::from(total)) =>
         {
             (Some(n), Some(total))
         }
@@ -646,18 +665,32 @@ fn to_attempt(
     let score_value = correct_count
         .zip(question_count)
         .map(|(right, total)| right / f64::from(total));
-    let title = text(&summary["title"]).map(str::to_owned);
+    let title =
+        first_text([&summary["title"], &summary["examId"]]).or_else(|| Some(record_id.into()));
+    let listening = matches!(
+        summary["type"].as_str(),
+        Some("listening" | "listening-suite")
+    );
     Ok(AttemptRecord {
         schema_version: AttemptRecord::SCHEMA_VERSION,
         id: format!(
-            "zyz-reading:{}",
+            "{}:{}",
+            if listening {
+                "atlas-listening"
+            } else {
+                "zyz-reading"
+            },
             hex::encode(Sha256::digest(record_id.as_bytes()))
         ),
-        activity: Activity::Reading,
+        activity: if listening {
+            Activity::Listening
+        } else {
+            Activity::Reading
+        },
         mode: AttemptMode::Single,
         suite_id: None,
         status: AttemptStatus::Completed,
-        asset_id: Some(paper.id.clone()),
+        asset_id: paper.map(|p| p.id.clone()),
         started_at: iso(started),
         submitted_at: Some(iso(completed)),
         completed_at: Some(iso(completed)),
@@ -808,21 +841,23 @@ fn estimate_with_origin(
 }
 
 fn plan(conn: &Connection, payload: &str) -> DbResult<PlannedImport> {
-    let snapshot = parse_snapshot(payload)?;
-    let [summaries, details, annotations] = STORES.map(|store| record_layer(&snapshot, store));
-    let (summaries, details, annotations) = (summaries?, details?, annotations?);
-    if summaries.keys().ne(details.keys()) || summaries.keys().ne(annotations.keys()) {
-        return Err(invalid("ZYZ 练习记录的三层编号必须完全对应"));
-    }
+    plan_for(conn, payload, false)
+}
+
+fn plan_for(conn: &Connection, payload: &str, all_history: bool) -> DbResult<PlannedImport> {
+    let records = atlas::parse(payload)?;
     let mut digest = Sha256::new();
     digest.update(Sha256::digest(payload.as_bytes()));
     let mut rows = Vec::new();
     let mut inserts = Vec::new();
-    let mut counts = ZyzImportCounts::default();
+    let mut counts = ZyzImportCounts {
+        skipped: records.skipped,
+        ..Default::default()
+    };
     let mut papers = BTreeMap::new();
     let mut owners = source_owners(conn)?;
     let mut planned = BTreeMap::new();
-    for input in source_inputs(summaries, &details) {
+    for input in source_inputs(&records.items, all_history) {
         let summary = &input.summary;
         let origin = &input.origin;
         let exam_id = text(&summary["examId"]);
@@ -838,51 +873,62 @@ fn plan(conn: &Connection, payload: &str) -> DbResult<PlannedImport> {
         };
         let mut fingerprint = "";
         let mut bound_attempt_id = None;
-        if let Some(exam_id) = exam_id.filter(|_| input.skip.is_none()) {
-            if !papers.contains_key(exam_id) {
-                papers.insert(exam_id.to_owned(), load_local_paper(conn, exam_id)?);
+        if input.skip.is_none() {
+            let reading = summary["type"] == "reading";
+            if let Some(id) = exam_id.filter(|id| reading && !papers.contains_key(*id)) {
+                papers.insert(id.to_owned(), load_local_paper(conn, id)?);
             }
-            if let Some(paper) = papers.get(exam_id).and_then(Option::as_ref) {
-                fingerprint = &paper.fingerprint;
-                match to_attempt(&origin.record_id, summary, input.detail, paper) {
-                    Ok(mut attempt) => {
-                        row.score_available = attempt.score_value.is_some();
-                        row.unknown_question_grades = attempt
-                            .answers
-                            .iter()
-                            .any(|answer| answer.is_answered() && answer.is_correct.is_none());
-                        row.status = estimate_with_origin(
-                            conn,
-                            &mut attempt,
-                            origin,
-                            &owners,
-                            &planned,
-                            &inserts,
-                        )?;
-                        bound_attempt_id = Some(attempt.id.clone());
-                        if matches!(
-                            row.status,
-                            ZyzImportStatus::Ready | ZyzImportStatus::Duplicate
-                        ) {
-                            owners.insert(&attempt.id, origin);
-                        }
-                        if row.status == ZyzImportStatus::Ready {
+            let paper = exam_id
+                .filter(|_| reading)
+                .and_then(|id| papers.get(id))
+                .and_then(Option::as_ref);
+            let matched = paper
+                .ok_or(ZyzImportStatus::UnknownAsset)
+                .and_then(|p| to_attempt(&origin.record_id, summary, input.detail, p));
+            let candidate = match matched {
+                Err(_) if all_history => atlas::historical(origin, summary, input.detail),
+                other => other,
+            };
+            match candidate {
+                Ok(mut attempt) => {
+                    fingerprint = paper.map_or("", |p| p.fingerprint.as_str());
+                    atlas::add_annotations(&mut attempt, input.detail);
+                    row.score_available = attempt.score_value.is_some();
+                    row.unknown_question_grades = attempt
+                        .answers
+                        .iter()
+                        .any(|answer| answer.is_answered() && answer.is_correct.is_none());
+                    row.status = estimate_with_origin(
+                        conn,
+                        &mut attempt,
+                        origin,
+                        &owners,
+                        &planned,
+                        &inserts,
+                    )?;
+                    bound_attempt_id = Some(attempt.id.clone());
+                    if matches!(
+                        row.status,
+                        ZyzImportStatus::Ready | ZyzImportStatus::Duplicate
+                    ) {
+                        owners.insert(&attempt.id, origin);
+                    }
+                    if row.status == ZyzImportStatus::Ready {
+                        if attempt.asset_id.is_some() {
                             attempt
                                 .annotations
-                                .push(origin.annotation(&attempt, fingerprint));
-                            planned.insert(attempt.id.clone(), inserts.len());
-                            inserts.push(attempt);
+                                .insert(0, origin.annotation(&attempt, fingerprint));
+                        } else {
+                            counts.history_only += 1;
                         }
+                        planned.insert(attempt.id.clone(), inserts.len());
+                        inserts.push(attempt);
                     }
-                    Err(ZyzImportStatus::UnsupportedRecord)
-                        if origin.parent_record_id.is_some() =>
-                    {
-                        row.status = ZyzImportStatus::IncompleteSuiteChild;
-                    }
-                    Err(status) => row.status = status,
                 }
-            } else {
-                row.status = ZyzImportStatus::UnknownAsset;
+                Err(ZyzImportStatus::UnsupportedRecord) if origin.parent_record_id.is_some() => {
+                    row.status = ZyzImportStatus::IncompleteSuiteChild;
+                }
+                Err(status) => row.status = status,
             }
         }
         let stable_status = match row.status {
@@ -910,6 +956,7 @@ fn plan(conn: &Connection, payload: &str) -> DbResult<PlannedImport> {
     }
     Ok(PlannedImport {
         preview: ZyzImportPreview {
+            format: records.format,
             plan_id: hex::encode(digest.finalize()),
             counts,
             rows,
@@ -923,8 +970,29 @@ pub fn preview(conn: &Connection, payload: &str) -> DbResult<ZyzImportPreview> {
 }
 
 pub fn commit(conn: &Connection, payload: &str, plan_id: &str) -> DbResult<ZyzImportResult> {
+    commit_for(conn, payload, plan_id, false)
+}
+
+pub fn preview_history(conn: &Connection, payload: &str) -> DbResult<ZyzImportPreview> {
+    Ok(plan_for(conn, payload, true)?.preview)
+}
+
+pub fn commit_history(
+    conn: &Connection,
+    payload: &str,
+    plan_id: &str,
+) -> DbResult<ZyzImportResult> {
+    commit_for(conn, payload, plan_id, true)
+}
+
+fn commit_for(
+    conn: &Connection,
+    payload: &str,
+    plan_id: &str,
+    all_history: bool,
+) -> DbResult<ZyzImportResult> {
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
-    let planned = plan(&tx, payload)?;
+    let planned = plan_for(&tx, payload, all_history)?;
     if planned.preview.plan_id != plan_id {
         return Err(invalid("记录或本机题库已改变，请重新预览后导入"));
     }

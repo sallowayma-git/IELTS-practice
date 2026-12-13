@@ -231,6 +231,7 @@
         <button type="button" class="btn btn-secondary btn-sm" :disabled="view.page >= totalPages" @click="update({ page: view.page + 1 })">{{ t('history.next-page') }} <DoodleIcon name="right" /></button>
       </nav>
 
+      <AtlasHistoryDialog v-if="importedRecord" :record="importedRecord" @close="importedRecord = null" />
       <HistoryDeleteDialog
         v-if="deleteMode"
         :key="deleteMode"
@@ -263,6 +264,7 @@ import { onlineReadingSuite } from '@/api/online-reading-suite.js'
 import { debounce } from '@/utils/debounce.js'
 import { createRequestGate } from '@/utils/request-gate.js'
 import HistoryDeleteDialog from '@/modules/history/components/HistoryDeleteDialog.vue'
+import AtlasHistoryDialog from '@/modules/history/components/AtlasHistoryDialog.vue'
 import HistoryExportMenu from '@/modules/history/components/HistoryExportMenu.vue'
 import HistoryFilterPanel from '@/modules/history/components/HistoryFilterPanel.vue'
 import HistoryRecordList from '@/modules/history/components/HistoryRecordList.vue'
@@ -565,8 +567,13 @@ function keepVisibleSelections() {
 watch(selecting, (on) => { if (!on) selectedIds.value = [] })
 watch(canClearHistory, (canClear) => { if (!canClear) selecting.value = false })
 
+const importedRecord = ref(null)
 function openRecord(record) {
   if (!record.detailRoute) {
+    if (/^(zyz-reading|atlas-listening):/.test(record.id)) {
+      importedRecord.value = record
+      return
+    }
     setPageNotice('error', t('history.this-record-is-missing-information-needed'))
     return
   }

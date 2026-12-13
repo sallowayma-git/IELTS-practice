@@ -11,7 +11,7 @@ struct Step {
     schema: &'static str,
     /// Fills this step's tables from the rows of the version before it. Also run
     /// when a backup of that version is restored, so both paths agree.
-    carry: &'static str,
+    carry: fn(&Connection) -> DbResult<()>,
     /// Backed-up tables that first exist in this version.
     tables: &'static [&'static str],
 }
@@ -22,17 +22,22 @@ const STEPS: &[Step] = &[
         version: 9,
         name: "baseline",
         schema: include_str!("../../migrations/0001_baseline.sql"),
-        carry: "",
+        carry: |_| Ok(()),
         tables: &[],
     },
     Step {
         version: 10,
         name: "checklist",
         schema: include_str!("../../migrations/0002_checklist.sql"),
-        carry: include_str!("../../migrations/0002_checklist_carry.sql"),
+        carry: carry_daily_plans,
         tables: &["checklist_lists", "checklist_tasks"],
     },
 ];
+
+fn carry_daily_plans(conn: &Connection) -> DbResult<()> {
+    conn.execute_batch(include_str!("../../migrations/0002_checklist_carry.sql"))?;
+    crate::checklist::restore_daily_receipts(conn)
+}
 
 /// What opening a database would have to do to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,7 +92,7 @@ pub(crate) fn canonical_tables(version: i64) -> impl Iterator<Item = &'static st
 /// Fill the tables newer than `version` from rows of that version.
 pub(crate) fn carry_rows_from(conn: &Connection, version: i64) -> DbResult<()> {
     for step in STEPS.iter().filter(|step| step.version > version) {
-        conn.execute_batch(step.carry)?;
+        (step.carry)(conn)?;
     }
     Ok(())
 }
@@ -171,7 +176,7 @@ pub fn initialize_schema(conn: &mut Connection) -> DbResult<Vec<i64>> {
     let mut applied = Vec::new();
     for step in STEPS.iter().filter(|step| step.version > version) {
         tx.execute_batch(step.schema)?;
-        tx.execute_batch(step.carry)?;
+        (step.carry)(&tx)?;
         tx.execute(
             "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?1, ?2, ?3)",
             rusqlite::params![step.version, step.name, chrono::Utc::now().to_rfc3339()],

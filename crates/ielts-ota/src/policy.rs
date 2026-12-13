@@ -103,6 +103,7 @@ mod tests {
         AppRelease {
             version: version.into(),
             installer_signatures: Vec::new(),
+            installer_chunks: Vec::new(),
             min_ota_version: min_ota.map(Into::into),
             min_supported_version: min_supported.map(Into::into),
             notes: None,

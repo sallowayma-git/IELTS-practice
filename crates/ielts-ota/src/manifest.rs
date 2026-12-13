@@ -35,8 +35,9 @@ use serde::{Deserialize, Serialize};
 use crate::OtaError;
 
 pub const SCHEMA_VERSION: u32 = 1;
-/// A manifest is a few KiB; anything larger is not ours.
+/// Keep the signed channel readable by every released client.
 pub const MAX_MANIFEST_BYTES: u64 = 256 * 1024;
+pub const MAX_INSTALLER_BYTES: u64 = 512 * 1024 * 1024;
 /// Hard ceiling for one content pack download.
 pub const MAX_PACK_BYTES: u64 = 256 * 1024 * 1024;
 
@@ -103,6 +104,9 @@ pub struct AppRelease {
     /// from selecting a different installer under an allowed version label.
     #[serde(default)]
     pub installer_signatures: Vec<String>,
+    /// Optional, keyed by installer signature so platform aliases share one map.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub installer_chunks: Vec<InstallerChunks>,
     /// Installs older than this cannot reach `version` in place (the release
     /// restructured something an in-place installer cannot migrate): the
     /// client guides the user to download and reinstall instead.
@@ -116,6 +120,16 @@ pub struct AppRelease {
     /// Human download pages for the reinstall tier, in display order.
     #[serde(default)]
     pub download_pages: Vec<DownloadPage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallerChunks {
+    pub signature: String,
+    pub size: u64,
+    pub sha256: String,
+    pub chunk_size: u64,
+    pub chunk_hashes: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,6 +191,20 @@ fn validate(manifest: &OtaManifest) -> Result<(), OtaError> {
     }
     let app = &manifest.app;
     parse_version(&app.version)?;
+    let mut signatures = HashSet::new();
+    for chunks in &app.installer_chunks {
+        if chunks.signature.trim().is_empty()
+            || !app.installer_signatures.contains(&chunks.signature)
+            || !signatures.insert(&chunks.signature)
+            || !(1..=MAX_INSTALLER_BYTES).contains(&chunks.size)
+            || !(1..=8 * 1024 * 1024).contains(&chunks.chunk_size)
+            || chunks.chunk_hashes.len() as u64 != chunks.size.div_ceil(chunks.chunk_size)
+            || !is_sha256_hex(&chunks.sha256)
+            || !chunks.chunk_hashes.iter().all(|hash| is_sha256_hex(hash))
+        {
+            return Err(OtaError::Manifest("invalid installer chunk map".into()));
+        }
+    }
     for version in [&app.min_ota_version, &app.min_supported_version]
         .into_iter()
         .flatten()
@@ -283,7 +311,37 @@ mod tests {
     fn parses_and_ignores_unknown_fields() {
         let manifest = parse_manifest(sample().to_string().as_bytes()).unwrap();
         assert_eq!(manifest.app.version, "0.2.0");
+        assert!(manifest.app.installer_chunks.is_empty());
         assert_eq!(manifest.content[0].version, 202611021530_u64);
+    }
+
+    #[test]
+    fn installer_chunks_bind_one_bounded_complete_map_to_a_known_signature() {
+        let mut doc = sample();
+        doc["app"]["installerSignatures"] = json!(["signed"]);
+        let map = json!({
+            "signature": "signed", "size": 2097153, "sha256": "a".repeat(64),
+            "chunkSize": 2097152, "chunkHashes": ["b".repeat(64), "c".repeat(64)]
+        });
+        doc["app"]["installerChunks"] = json!([map]);
+        let parsed = parse_manifest(doc.to_string().as_bytes()).unwrap();
+        assert_eq!(parsed.app.installer_chunks[0].chunk_hashes.len(), 2);
+        for (key, value) in [
+            ("signature", json!("other")),
+            ("size", json!(0)),
+            ("size", json!(MAX_INSTALLER_BYTES + 1)),
+            ("size", json!(2097152)),
+            ("sha256", json!("A".repeat(64))),
+            ("chunkSize", json!(0)),
+            ("chunkSize", json!(u64::MAX)),
+            ("chunkHashes", json!(["b".repeat(64), "invalid"])),
+        ] {
+            let mut invalid = doc.clone();
+            invalid["app"]["installerChunks"][0][key] = value;
+            assert!(parse_manifest(invalid.to_string().as_bytes()).is_err(), "{key}");
+        }
+        doc["app"]["installerChunks"] = json!([map, map]);
+        assert!(parse_manifest(doc.to_string().as_bytes()).is_err());
     }
 
     #[test]

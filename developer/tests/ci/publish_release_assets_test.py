@@ -16,6 +16,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
+import ota_channel
 import publish_release_assets as publisher
 import release_mirror
 from stage_release_assets import PUBLIC_NOTES, release_layout
@@ -229,6 +230,19 @@ class PublishReleaseTests(unittest.TestCase):
         self.assertLess(freeze, next(index for index, event in enumerate(events) if event[0] == "mirror"))
         self.assertTrue(all(event[0] != "mirror" for event in events[marker:]))
         self.assertEqual(events[marker + 1:], [("promote", MACHINE_TAG), ("promote", TAG)])
+
+    def test_recovered_installers_produce_the_same_six_verified_chunk_maps(self) -> None:
+        publisher.publish(self.remote, self.output, TAG)
+        expected = ota_channel.staged_chunk_maps(self.output, self.document["platforms"])
+        self.assertEqual(len(expected), 6)
+        retry = self.output.parent / "retry"
+        self.run_cli("--read-manifest", "--download-installers", output=retry)
+        latest = json.loads((retry / "latest.json").read_bytes())
+        self.assertEqual(ota_channel.staged_chunk_maps(retry, latest["platforms"]), expected)
+        name = self.document["platforms"]["windows-x86_64"]["url"].rsplit("/", 1)[-1]
+        self.commands.payloads[TAG, name] = b"stale installer"
+        with self.assertRaisesRegex(ValueError, "frozen installer digest mismatch"):
+            publisher.recover(self.remote, retry.parent / "bad", TAG, read_only=True, download_installers=True)
 
     def test_failed_marker_upload_is_replaced_on_frozen_retry(self) -> None:
         self.commands.fail_once = ("upload", MACHINE_TAG, "latest.json")

@@ -1441,6 +1441,7 @@ export function createHandlers(state, host) {
     }),
     get_app_info: () => clone(APP_INFO),
     install_update: () => null,
+    pause_update_download: () => null,
     restart_after_update: () => null,
     ota_check: () => ({ configured: false, currentVersion: APP_INFO.version, app: null, notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。' }),
     ota_install_content: () => [],

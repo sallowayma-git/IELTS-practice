@@ -32,7 +32,7 @@ env:
 
 jobs:
   sync-mirrors:
-    if: inputs.packs == 'mirrors-only'
+    if: github.ref == 'refs/heads/IELTS-EVO' && inputs.packs == 'mirrors-only'
     permissions:
       contents: read
     runs-on: ubuntu-latest

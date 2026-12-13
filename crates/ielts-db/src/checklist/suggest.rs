@@ -35,13 +35,18 @@ pub(super) fn plant(conn: &Connection, tasks: Vec<NewTask>, now: &DateTime<Utc>)
     .iter()
     .map(|task| task.skill().to_string())
     .collect();
+    let mut remaining = tasks::available_slots(conn, &today)?;
     for mut task in tasks {
+        if remaining == 0 {
+            break;
+        }
         let skill = task.probe.as_ref().and_then(|probe| probe["skillKey"].as_str());
         if skill.is_some_and(|skill| planned.contains(skill)) {
             continue;
         }
         task.due_date = Some(today.clone());
         tasks::add(conn, task, Origin::Rule, now)?;
+        remaining -= 1;
     }
     crate::upsert_setting(conn, NAMESPACE, SEEDED_DAY, &json!(today))?;
     Ok(())

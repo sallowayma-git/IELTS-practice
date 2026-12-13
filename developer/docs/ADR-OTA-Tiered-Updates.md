@@ -69,6 +69,31 @@ before composing another release. Rerunning a recorded publication resumes it
 or leaves the newer checkpoint in effect. A legacy channel without a
 checkpoint starts from its verified `ota.json` and `ota.json.sig` pair.
 
+## Installer transfers
+
+App publication adds optional `app.installerChunks[]` to the signed policy.
+Each entry binds an installer signature to the total byte count, SHA-256,
+chunk size and ordered SHA-256 hashes. Release jobs use 2 MiB chunks. A
+retry hashes the frozen, verified assets. The ordinary `latest.json` and
+whole-file signatures remain compatible with existing clients. A content
+publication preserves the app entry.
+
+Only a user-initiated download of at least 8 MiB with a matching map uses
+parallel ranges. The client schedules up to three distinct sources from the
+configured list. The first requests fetch useful ranges. Their throughput
+includes connection and first-byte latency. Faster sources take more work.
+Only an exact 206 range with the expected hash advances progress. A failed
+source releases its range. If all range sources fail, the client retries
+the complete installer using the original signed download path.
+
+The client stores verified ranges in `ota/downloads/<sha256>/<index>.part`.
+Pause or exit keeps finished ranges. Resume (Download after a restart)
+refreshes the policy, selects the platform signature and rehashes cached
+ranges. Checks and downloads prune parts older than seven days. Successful
+assembly requires the whole-file digest and Tauri signature. The installer
+is staged separately. Install and Restart rechecks authorization online and
+verifies the staged bytes. A cache entry alone can never authorize install.
+
 ## Sources and mainland China
 
 `src-tauri/ota/sources.json` lists URL templates: `{file}` for a mirror that
@@ -88,7 +113,8 @@ GitHub upstream. Manual reinstall links remain on GitHub.
 GitCode and Gitee can independently replicate the channel without a custom domain.
 
 For initial setup or retry, run `gh workflow run ota-content.yml --ref IELTS-EVO -f packs=mirrors-only`
-on a ref containing the mirror job. This copies the current signed GitHub
+on the IELTS-EVO branch. The job checks this ref before checkout and before
+receiving mirror tokens. This copies the current signed GitHub
 release with read-only GitHub access, without signing or publishing content.
 The two jobs report errors independently. The default branch's workflow
 form may still show the older description for the packs input.

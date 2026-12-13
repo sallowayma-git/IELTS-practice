@@ -947,8 +947,59 @@ fn expected_tasks() -> Vec<CarriedTask> {
         task("probe", "reading", "", "2026-12-12", "rule", "open", true),
         task("words", "vocabulary", "听写一组", "2026-12-12", "user", "done", true),
         task("chore", "inbox", "整理错题", "2026-12-12", "user", "open", false),
-        task("essay", "writing", "写一篇", "2026-12-13", "user", "open", true),
+        task("essay", "writing", "写一篇", "2026-12-13", "user", "open",
+            ielts_db::local_day::local_day_of(&chrono::Utc::now()).as_str() <= "2026-12-13"),
     ]
+}
+
+#[test]
+fn v9_upgrade_and_restore_recover_same_day_receipts_beyond_the_live_lookback() {
+    let dir = tempdir().unwrap();
+    let mut source = open_v9(dir.path().join("v9.db"));
+    let today = chrono::Local::now().date_naive();
+    for (offset, id) in [(35, "old"), (2, "missed"), (1, "recent")] {
+        let date = (today - chrono::Duration::days(offset)).to_string();
+        let (start, _) = ielts_db::local_day::day_bounds(&date).unwrap();
+        let plan = format!("daily:{date}");
+        source.execute(
+            "INSERT INTO study_plans(id,user_id,goal,available_minutes,created_at,updated_at)
+             VALUES(?1,'local','plan',15,?2,?2)",
+            [&plan, &start],
+        ).unwrap();
+        source.execute(
+            "INSERT INTO study_plan_items(id,plan_id,skill_probe,why_text,estimated_minutes,created_at)
+             VALUES(?1,?2,'writing','essay',15,?3)",
+            [id, &plan, &start],
+        ).unwrap();
+        if id == "missed" {
+            continue;
+        }
+        let at = (chrono::DateTime::parse_from_rfc3339(&start).unwrap() + chrono::Duration::hours(2)).to_rfc3339();
+        source.execute(
+            "INSERT INTO attempts(id,activity,mode,status,started_at,submitted_at,content_text,schema_version,created_at,updated_at)
+             VALUES(?1,'writing','practice','submitted',?2,?3,'essay',1,?2,?3)",
+            [id, &start, &at],
+        ).unwrap();
+    }
+    let backup = create_backup_package(&source, "0.1.2").unwrap();
+    let restored = open_v2(dir.path().join("restored.db"));
+    assert!(import_backup(&restored, &backup, false).unwrap().ok);
+    migrate(&mut source).unwrap();
+    for conn in [&source, &restored] {
+        let check = || conn.query_row(
+            "SELECT count(*) FROM checklist_tasks t JOIN attempts a ON a.id=t.receipt_id
+             WHERE t.id=a.id AND t.status='done' AND t.closed_at=a.submitted_at",
+            [], |row| row.get::<_, usize>(0),
+        ).unwrap();
+        assert_eq!(check(), 2);
+        ielts_db::checklist::apply(conn, ielts_db::checklist::Action::Read).unwrap();
+        assert_eq!(check(), 2);
+        let missed: bool = conn.query_row(
+            "SELECT status='open' AND receipt_id IS NULL AND armed_at IS NULL FROM checklist_tasks WHERE id='missed'",
+            [], |row| row.get(0),
+        ).unwrap();
+        assert!(missed);
+    }
 }
 
 #[test]

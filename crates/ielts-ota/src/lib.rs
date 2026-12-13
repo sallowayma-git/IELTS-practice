@@ -19,6 +19,8 @@ pub mod publication_store;
 pub mod signature;
 pub mod sources;
 
+pub use manifest::InstallerChunks;
+
 #[derive(Debug, thiserror::Error)]
 pub enum OtaError {
     #[error("manifest: {0}")]

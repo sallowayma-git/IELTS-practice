@@ -23,6 +23,7 @@ use crate::weekly_report::skills::next_week_plan::skill_label;
 use crate::{DbError, DbResult};
 
 pub use evidence::weekly_checks;
+pub(crate) use evidence::restore_daily_receipts;
 pub use edits::{edit_schedule, undo_edits, Edited, EDITS_PER_TURN};
 pub use nina::agenda;
 pub use tasks::{NewTask, Origin};

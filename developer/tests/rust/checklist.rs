@@ -278,6 +278,44 @@ mod tests {
     }
 
     #[test]
+    fn advancing_a_parent_preserves_consumed_work_and_waits_for_the_next_cycle() {
+        for action in ["complete", "skipCycle"] {
+            let (_dir, conn) = db();
+            let parent = add(&conn, json!({"title":"daily","listId":"reading","repeat":"1234567"}));
+            let child = add(&conn, json!({"title":"first","parentId":parent,"autoCheck":true}));
+            let other = add(&conn, json!({"title":"other","listId":"reading","autoCheck":true}));
+            submit(&conn, "previous", "one", &Utc::now().to_rfc3339(), "x", "tfng");
+            assert_eq!(read_after(&conn, &child)["receipt"]["attemptId"], "previous");
+            let result = act(&conn, json!({"kind":action,"id":parent})).unwrap();
+            assert_eq!(row(&result, &child)["status"], "open");
+            assert_eq!(row(&result, &other)["status"], "open", "the old receipt remains taken");
+            let copies: Vec<_> = result["tasks"].as_array().unwrap().iter()
+                .filter(|t| t["receipt"]["attemptId"] == "previous").collect();
+            assert_eq!(copies.len(), 1);
+            assert_ne!(copies[0]["id"], child);
+            act(&conn, json!({"kind":"remove","id":other})).unwrap();
+            submit(&conn, "today", "two", &Utc::now().to_rfc3339(), "x", "tfng");
+            assert_eq!(read_after(&conn, &child)["status"], "open");
+            let (next, _) = crate::local_day::day_bounds(&day(1)).unwrap();
+            submit(&conn, "next", "three", &next, "x", "tfng");
+            evidence::reconcile(&conn, &instant(&next).unwrap()).unwrap();
+            assert_eq!(read(&conn, &child)["receipt"]["attemptId"], "next");
+        }
+    }
+
+    #[test]
+    fn automatic_parent_advancement_rearms_open_children_before_the_next_submission() {
+        let (_dir, conn) = db();
+        let parent = add(&conn, json!({"title":"daily","listId":"reading","repeat":"1234567","autoCheck":true}));
+        let child = add(&conn, json!({"title":"child","parentId":parent,"autoCheck":true}));
+        let stamp = Utc::now().to_rfc3339();
+        submit(&conn, "one", "one", &stamp, "x", "tfng");
+        submit(&conn, "two", "two", &stamp, "x", "tfng");
+        assert_eq!(read_after(&conn, &child)["status"], "open");
+        assert_eq!(read(&conn, &parent)["dueDate"], day(1));
+    }
+
+    #[test]
     fn overdue_work_stays_until_postponed_but_unused_suggestions_expire() {
         let (_dir, conn) = db();
         let late = add(&conn, json!({"title": "听力", "dueDate": day(-5)}));
@@ -453,8 +491,8 @@ mod tests {
             Ok(())
         })
         .unwrap();
-        crate::migrate::carry_rows_from(&conn, 9).unwrap();
         submit(&conn, "attempt", "asset", &stamp(9), "TRUE", "tfng");
+        crate::migrate::carry_rows_from(&conn, 9).unwrap();
         let task = read_after(&conn, "old");
         assert_eq!((&task["status"], &task["receipt"]["attemptId"]), (&json!("done"), &json!("attempt")));
         assert!(crate::load_latest_study_plan(&conn, "local").unwrap().is_none());
@@ -480,9 +518,7 @@ mod tests {
         assert_eq!(row(&result, &more)["status"], "open");
     }
 
-    #[test]
-    fn learning_events_seed_once_even_after_removing_every_suggestion() {
-        let (_dir, conn) = db();
+    fn seed_review_need(conn: &Connection) {
         let now = Utc::now();
         for index in 0..4 {
             let id = format!("ev-{index}");
@@ -494,6 +530,40 @@ mod tests {
                 VALUES (?1,'local','reading_question_outcome','test',?1,?1,'reading',?1,'q1',?2,?3,1,'pending','normal',?2,?2)",
                 params![id,stamp,payload.to_string()]).unwrap();
         }
+    }
+
+    #[test]
+    fn expired_suggestions_take_no_slots_and_full_checklists_still_load() {
+        let (_dir, conn) = db();
+        seed_review_need(&conn);
+        let now = Utc::now();
+        conn.execute(
+            "WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<500)
+             INSERT INTO checklist_tasks(id,list_id,title,due_date,origin,created_at,updated_at)
+             SELECT x,'reading','old',?1,'rule',?2,?2 FROM n",
+            params![day(-1), now.to_rfc3339()],
+        ).unwrap();
+        assert_eq!(tasks::available_slots(&conn, &day(0)).unwrap(), 500);
+        add(&conn, json!({"title":"mine"}));
+        conn.execute("UPDATE checklist_tasks SET due_date=?1 WHERE origin='rule' AND id<>'1'", [day(0)]).unwrap();
+        assert_eq!(tasks::available_slots(&conn, &day(0)).unwrap(), 0);
+        let result = act(&conn, json!({"kind":"read"})).unwrap();
+        assert_eq!(result["tasks"].as_array().unwrap().len(), 500);
+        assert!(act(&conn, json!({"kind":"add","task":{"title":"overflow"}})).is_err());
+        act(&conn, json!({"kind":"remove","id":"2"})).unwrap();
+        let suggestion = |skill: &str| NewTask {
+            list_id: Some("reading".into()),
+            probe: Some(json!({"skillKey":skill})),
+            ..NewTask::default()
+        };
+        suggest::plant(&conn, vec![suggestion("reading.tfng"), suggestion("reading.matching")], &now).unwrap();
+        assert_eq!(tasks::available_slots(&conn, &day(0)).unwrap(), 0);
+    }
+
+    #[test]
+    fn learning_events_seed_once_even_after_removing_every_suggestion() {
+        let (_dir, conn) = db();
+        seed_review_need(&conn);
         let result = act(&conn, json!({"kind": "read"})).unwrap();
         let task = &result["tasks"][0];
         assert_eq!((&task["skill"], &task["listId"], &task["origin"]), (&json!("reading.tfng"), &json!("reading"), &json!("rule")), "{result}");

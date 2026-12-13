@@ -47,6 +47,8 @@ SEMVER = re.compile(
 )
 MAX_MANIFEST_BYTES = 256 * 1024
 MAX_PACK_BYTES = 256 * 1024 * 1024
+MAX_INSTALLER_BYTES = 512 * 1024 * 1024
+INSTALLER_CHUNK_SIZE = 2 * 1024 * 1024
 MARKER_FILE = "ota-pack.json"
 KNOWN_SLOTS = {"reading", "writing-topics"}
 POLICY_PATH = ROOT / "src-tauri/ota/release-policy.json"
@@ -210,6 +212,40 @@ def read_release_notes(app_version: str, directory: Path = RELEASE_NOTES_DIR) ->
         return ""
 
 
+def installer_chunks(path: Path, signature: str) -> dict:
+    """Hash the verified installer once, including any short final range."""
+    size = path.stat().st_size
+    if not 0 < size <= MAX_INSTALLER_BYTES:
+        raise ValueError(f"invalid installer size: {path.name}")
+    digest = hashlib.sha256()
+    chunks = []
+    with path.open("rb") as stream:
+        while block := stream.read(INSTALLER_CHUNK_SIZE):
+            chunks.append(hashlib.sha256(block).hexdigest())
+            digest.update(block)
+        if stream.tell() != size:
+            raise ValueError(f"installer changed while hashing: {path.name}")
+    return {"signature": signature, "size": size, "sha256": digest.hexdigest(),
+            "chunkSize": INSTALLER_CHUNK_SIZE, "chunkHashes": chunks}
+
+
+def staged_chunk_maps(directory: Path, platforms: dict) -> list[dict]:
+    # Windows and Linux each have a default target alias. Hash each file once.
+    files = {(entry["signature"].strip(), entry["url"].rsplit("/", 1)[-1]) for entry in platforms.values()}
+    if len({sig for sig, _ in files}) != len(files) or len({name for _, name in files}) != len(files):
+        raise ValueError("ambiguous installer signatures or file names")
+    maps = []
+    for signature, name in sorted(files):
+        if not SAFE_NAME.fullmatch(name):
+            raise ValueError(f"invalid installer name: {name}")
+        candidates = [directory / folder / name for folder in ("installers", "machine")]
+        matches = [path for path in candidates if path.is_file()]
+        if len(matches) != 1:
+            raise ValueError(f"expected exactly one staged installer: {name}")
+        maps.append(installer_chunks(matches[0], signature))
+    return maps
+
+
 def compose_manifest(
     previous: dict | None,
     *,
@@ -223,6 +259,7 @@ def compose_manifest(
     publication_id: str | None = None,
     updater_bytes: bytes | None = None,
     previous_updater_bytes: bytes | None = None,
+    installer_dir: Path | None = None,
 ) -> dict:
     """Merge into the previous manifest: packs replace same-id packs, an app
     release replaces the app section. Nothing ever moves backwards."""
@@ -249,6 +286,8 @@ def compose_manifest(
                 raise ValueError("updater platform is missing its installer signature")
             signatures.append(signature.strip())
         app = {"version": version, "installerSignatures": sorted(set(signatures))}
+        if installer_dir is not None:
+            app["installerChunks"] = staged_chunk_maps(installer_dir, platforms)
         for key in ("minOtaVersion", "minSupportedVersion"):
             if policy.get(key):
                 floor = require_semver(policy[key], key)
@@ -416,6 +455,7 @@ def main() -> int:
     manifest.add_argument("--previous", type=Path)
     manifest.add_argument("--app-version")
     manifest.add_argument("--updater-manifest", type=Path)
+    manifest.add_argument("--installer-dir", type=Path, help="verified release staging directory")
     manifest.add_argument("--repository", default=RELEASE_REPOSITORY)
     manifest.add_argument("--policy", type=Path, default=POLICY_PATH)
     manifest.add_argument("--publication-id")
@@ -468,6 +508,7 @@ def main() -> int:
                 publication_id=args.publication_id,
                 updater_bytes=updater_bytes,
                 previous_updater_bytes=previous_updater_bytes,
+                installer_dir=args.installer_dir,
             )
             args.out.parent.mkdir(parents=True, exist_ok=True)
             data = (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode("utf-8")

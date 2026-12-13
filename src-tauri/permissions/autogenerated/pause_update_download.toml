@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pause-update-download"
+description = "Enables the pause_update_download command without any pre-configured scope."
+commands.allow = ["pause_update_download"]
+
+[[permission]]
+identifier = "deny-pause-update-download"
+description = "Denies the pause_update_download command without any pre-configured scope."
+commands.deny = ["pause_update_download"]

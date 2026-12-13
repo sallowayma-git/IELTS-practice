@@ -166,6 +166,30 @@ fn a_shipped_database_upgrades_on_open_and_its_snapshot_stays_restorable() {
 }
 
 #[test]
+fn a_downgrade_does_not_switch_to_an_older_database_or_replace_a_snapshot() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = crate::app::state::test_support::test_paths(dir.path());
+    paths.ensure_layout().unwrap();
+    shipped_database(&paths.v2_db_path());
+    let staged = stage_backup(&paths, &json_backup(dir.path())).unwrap();
+    let active = paths.restored_database_path(staged.id);
+    activate_backup(&paths, staged).unwrap();
+    let next = ielts_db::latest_version() + 1;
+    let conn = open_connection(&DbOpenOptions::create(&active)).unwrap();
+    conn.execute("INSERT INTO schema_migrations VALUES (?1,'future','2026-12-13')", [next]).unwrap();
+    drop(conn);
+    let locator = fs::read(paths.database_locator()).unwrap();
+    assert!(matches!(AppDb::open(&paths), Err(DbError::Migration(_))));
+    assert_eq!(fs::read(paths.database_locator()).unwrap(), locator);
+    assert!(migrate_snapshots(&paths).is_empty());
+    for (path, version) in [(active, next), (paths.v2_db_path(), 9)] {
+        let conn = open_connection(&DbOpenOptions::read_only(path)).unwrap();
+        assert_eq!(ielts_db::current_version(&conn).unwrap(), version);
+        assert!(ielts_db::get_setting(&conn, "app", "recovery-fixture").unwrap().is_some());
+    }
+}
+
+#[test]
 fn without_a_snapshot_a_shipped_database_is_not_upgraded() {
     let dir = tempfile::tempdir().unwrap();
     let mut paths = crate::app::state::test_support::test_paths(dir.path());

@@ -148,6 +148,53 @@ class ManifestTest(unittest.TestCase):
         second = ota_channel.compose_manifest(first, packs=[self.pack])
         self.assertEqual(second["app"], first["app"])
 
+    def test_signed_chunk_maps_include_the_short_tail_and_survive_content_updates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            installers = root / "installers"
+            installers.mkdir()
+            payload = installers / "desktop.exe"
+            first = b"x" * ota_channel.INSTALLER_CHUNK_SIZE
+            payload.write_bytes(first + b"tail")
+            entry = {"url": "https://example.org/desktop.exe", "signature": "signed"}
+            updater_path = root / "latest.json"
+            updater_path.write_text(json.dumps({"version": "0.2.0", "platforms": {
+                "windows-x86_64": entry, "windows-x86_64-nsis": entry,
+            }}), encoding="utf-8")
+            output = root / "ota.json"
+            argv = ["ota_channel.py", "manifest", "--app-version", "0.2.0", "--publication-id", "1",
+                    "--updater-manifest", str(updater_path), "--installer-dir", str(root), "--out", str(output)]
+            with patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()):
+                self.assertEqual(ota_channel.main(), 0)
+            manifest = json.loads(output.read_bytes())
+            self.assertEqual(manifest["publication"]["updaterSha256"], publisher.digest(updater_path.read_bytes()))
+            self.assertEqual(manifest["app"]["installerChunks"], [{
+                "signature": "signed", "size": len(first) + 4, "sha256": publisher.digest(first + b"tail"),
+                "chunkSize": len(first), "chunkHashes": [publisher.digest(first), publisher.digest(b"tail")],
+            }])
+            next_release = ota_channel.compose_manifest(manifest, packs=[self.pack], publication_id="2")
+            self.assertEqual(next_release["app"], manifest["app"])
+            payload.write_bytes(first)
+            self.assertEqual(ota_channel.installer_chunks(payload, "signed")["chunkHashes"], [publisher.digest(first)])
+            payload.write_bytes(b"")
+            with self.assertRaisesRegex(ValueError, "invalid installer size"):
+                ota_channel.installer_chunks(payload, "signed")
+            with self.assertRaisesRegex(ValueError, "exactly one staged"):
+                ota_channel.staged_chunk_maps(root, {"missing": dict(entry, url="missing.exe")})
+            for other in [dict(entry, url="other.exe"), dict(entry, signature="other")]:
+                with self.assertRaisesRegex(ValueError, "ambiguous installer"):
+                    ota_channel.staged_chunk_maps(root, {"original": entry, "alias": other})
+
+    def test_six_maximum_installers_fit_the_existing_signed_manifest_limit(self) -> None:
+        signatures = [str(n) * 512 for n in range(6)]
+        count = ota_channel.MAX_INSTALLER_BYTES // ota_channel.INSTALLER_CHUNK_SIZE
+        maps = [{"signature": sig, "size": ota_channel.MAX_INSTALLER_BYTES, "sha256": "a" * 64,
+                 "chunkSize": ota_channel.INSTALLER_CHUNK_SIZE, "chunkHashes": ["b" * 64] * count}
+                for sig in signatures]
+        app = {"version": "0.2.0", "installerChunks": maps, "installerSignatures": signatures, "notes": "文" * 4000}
+        body = json.dumps({"app": app, "content": [self.pack]}, indent=2, ensure_ascii=False).encode()
+        self.assertLess(len(body), ota_channel.MAX_MANIFEST_BYTES)
+
     def test_app_release_rejects_missing_mismatched_or_unsigned_installers(self) -> None:
         cases = [None, updater("0.3.0"), {"version": "0.2.0", "platforms": {}},
                  {"version": "0.2.0", "platforms": {"windows-x86_64": {"signature": " "}}},
@@ -931,7 +978,7 @@ class SourcesTest(unittest.TestCase):
     def test_manual_mirror_refresh_cannot_publish_or_sign(self):
         workflow = (ROOT / ".github/workflows/ota-content.yml").read_text(encoding="utf-8")
         refresh, publish = workflow.split("  publish:\n")
-        self.assertIn("if: inputs.packs == 'mirrors-only'", refresh)
+        self.assertIn("if: github.ref == 'refs/heads/IELTS-EVO' && inputs.packs == 'mirrors-only'", refresh)
         self.assertIn("&& inputs.packs != 'mirrors-only'", publish)
         self.assertIn("provider: [gitcode, gitee]", refresh)
         self.assertIn("contents: read", refresh.split("  sync-mirrors:")[1])

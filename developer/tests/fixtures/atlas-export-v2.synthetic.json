@@ -1,0 +1,327 @@
+{
+  "format": "ielts-atlas-data-v2",
+  "schemaVersion": 2,
+  "scope": "full",
+  "envelopes": {
+    "practice.reviewPlans": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "settings.values": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "library.configurations": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "library.importedIndexes": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "library.activeConfigurationId": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "recovery.activeSessions": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "recovery.drafts": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "recovery.readingTiming": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "recovery.interrupted": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "recovery.rejectedCompletions": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "backups.settings": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "vocab.words": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "migrate-reading-1",
+      "updatedAt": "2026-12-13T22:46:11.302Z",
+      "state": "present",
+      "data": [],
+      "checksum": "fnv1a-741638a5"
+    },
+    "vocab.userConfig": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "vocab.lists": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "migrate-reading-1",
+      "updatedAt": "2026-12-13T22:46:11.303Z",
+      "state": "present",
+      "data": {},
+      "checksum": "fnv1a-5465b825"
+    },
+    "vocab.studySessions": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "vocab.readingState": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "migrate-reading-1",
+      "updatedAt": "2026-12-13T22:46:11.303Z",
+      "state": "present",
+      "data": {
+        "schemaVersion": 1,
+        "generation": "initial",
+        "reading": {
+          "schemaVersion": 1,
+          "sources": [],
+          "articles": [],
+          "terms": [],
+          "associations": [],
+          "occurrences": [],
+          "visits": []
+        },
+        "tombstones": {
+          "articles": {},
+          "visits": {},
+          "terms": {},
+          "canonicalTerms": {},
+          "associations": {},
+          "occurrences": {},
+          "all": null
+        },
+        "allowDefaultWordSeed": true
+      },
+      "checksum": "fnv1a-6399082f"
+    },
+    "vocab.readingVocabWords": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "migrate-reading-1",
+      "updatedAt": "2026-12-13T22:46:11.303Z",
+      "state": "present",
+      "data": [],
+      "checksum": "fnv1a-741638a5"
+    },
+    "vocab.readingBookshelfExams": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "migrate-reading-1",
+      "updatedAt": "2026-12-13T22:46:11.303Z",
+      "state": "present",
+      "data": [],
+      "checksum": "fnv1a-741638a5"
+    },
+    "preferences.values": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "goals.items": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "achievements.manual": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    },
+    "achievements.progress": {
+      "schemaVersion": 2,
+      "revision": 1,
+      "operationId": "snapshot-default",
+      "updatedAt": "2026-12-13T22:46:11.306Z",
+      "state": "cleared",
+      "data": null,
+      "checksum": "fnv1a-77074ba4"
+    }
+  },
+  "entities": {
+    "practiceSummaries": [
+      {
+        "recordId": "fixture_record_1",
+        "revision": 1,
+        "operationId": "synthetic-import",
+        "updatedAt": "2026-12-13T22:46:11.305Z",
+        "data": {
+          "status": null,
+          "browseScore": {
+            "earned": 7,
+            "possible": 10,
+            "submittedAt": 1727688300000
+          },
+          "readingAnalytics": {
+            "version": 1,
+            "category": null,
+            "questionTypes": {},
+            "isSuite": false,
+            "expectedPassages": null,
+            "parentSessionId": null
+          },
+          "id": "fixture_record_1",
+          "sessionId": "fixture_record_1",
+          "examId": "listening-fixture-01",
+          "title": "Listening Fixture 01",
+          "type": "listening",
+          "mode": null,
+          "timestamp": "2024-09-30T09:15:00.000Z",
+          "completedAt": "2024-09-30T09:15:00.000Z",
+          "date": "2024-09-30T09:15:00.000Z",
+          "startTime": "2024-09-30T09:15:00.000Z",
+          "endTime": "2024-09-30T09:25:00.000Z",
+          "duration": 600,
+          "totalQuestions": 10,
+          "correctAnswers": 7,
+          "accuracy": 0.7,
+          "percentage": 70,
+          "score": 7,
+          "questionTypeErrorCounts": {},
+          "metadata": {
+            "examId": "listening-fixture-01",
+            "libraryConfigurationId": null
+          },
+          "suite": null,
+          "suiteEntrySummaries": []
+        },
+        "checksum": "fnv1a-8e41ad8a"
+      }
+    ],
+    "practiceDetails": [
+      {
+        "recordId": "fixture_record_1",
+        "revision": 1,
+        "operationId": "synthetic-import",
+        "updatedAt": "2026-12-13T22:46:11.305Z",
+        "data": {
+          "recordId": "fixture_record_1",
+          "category": "practice",
+          "browseScore": {
+            "earned": 7,
+            "possible": 10,
+            "submittedAt": 1727688300000
+          },
+          "answers": {
+            "q1": "a",
+            "q2": "b",
+            "q3": "c",
+            "q4": "d",
+            "q5": "e",
+            "q6": "f",
+            "q7": "g",
+            "q8": "h",
+            "q9": "i",
+            "q10": "j"
+          },
+          "correctAnswerMap": {},
+          "answerComparison": {},
+          "answerDetails": {},
+          "scoreInfo": {},
+          "questionTypePerformance": {},
+          "readingTiming": {}
+        },
+        "checksum": "fnv1a-61884ae4"
+      }
+    ],
+    "practiceAnnotations": [
+      {
+        "recordId": "fixture_record_1",
+        "revision": 1,
+        "operationId": "synthetic-import",
+        "updatedAt": "2026-12-13T22:46:11.305Z",
+        "data": {
+          "recordId": "fixture_record_1"
+        },
+        "checksum": "fnv1a-77e7def8"
+      }
+    ]
+  },
+  "checksum": "fnv1a-a7c71ce2"
+}

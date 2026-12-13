@@ -528,8 +528,8 @@ export const shellPageMessages = {
     "Current version"
   ],
   "settings.source": [
-    "· 线路：",
-    "· Source: "
+    "· 清单来源 ",
+    "· Manifest source "
   ],
   "settings.reading-practices-to-resolve": [
     "待处理的阅读练习",
@@ -575,6 +575,9 @@ export const shellPageMessages = {
     "下载中...",
     "Downloading…"
   ],
+  "updates.download-paused": ["下载已暂停。继续时会重新验证已保存的分片。", "Download paused. Saved parts will be verified when you resume."],
+  "settings.pause-download": ["暂停下载", "Pause download"],
+  "settings.resume-download": ["继续下载", "Resume download"],
   "settings.download-update": [
     "下载更新",
     "Download update"
@@ -1248,9 +1251,14 @@ export const shellPageMessages = {
     "Import data"
   ],
   "settings.restore-an-export-to-replace-all-current": [
-    "从导出的文件恢复，会替换当前全部数据",
-    "Restore an export to replace all current data"
+    "EVO 备份会替换全部数据。Atlas V1、V2 和 PASSAGE JSON 只追加练习记录，确认前可预览。",
+    "EVO backups replace all data. Atlas V1, V2 and PASSAGE JSON files only add practice history. Preview before confirming."
   ],
+  "settings.atlas-title": ["追加 {format} 练习记录", "Add {format} practice history"],
+  "settings.atlas-counts": ["可新增 {ready} 条（其中 {historyOnly} 条仅保留历史详情）· 重复 {duplicate} 条 · 冲突 {conflict} 条 · 跳过 {skipped} 条", "{ready} new ({historyOnly} history only) · {duplicate} duplicates · {conflict} conflicts · {skipped} skipped"],
+  "settings.atlas-append": ["导入阅读和听力记录，套题按篇保存。未匹配的题卷仅显示历史详情。不会覆盖已有记录，也不会导入设置、词库或未完成的进度。导入前会创建恢复点。", "Adds reading and listening history, splitting reading sets by passage. Unmatched tests show saved details only. Existing records, settings, vocabulary and unfinished work will not change. A restore point will be created first."],
+  "settings.atlas-confirm": ["追加 {ready} 条", "Add {ready} records"],
+  "settings.atlas-success": ["已新增 {count} 条练习记录，原有数据已保留。", "Added {count} practice records. Existing data was preserved."],
   "settings.choose-a-file": [
     "选择文件…",
     "Choose a file…"

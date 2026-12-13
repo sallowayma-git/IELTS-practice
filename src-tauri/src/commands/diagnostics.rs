@@ -57,6 +57,7 @@ pub struct UpdaterProgressEvent {
 #[derive(Default)]
 pub struct UpdaterRuntimeState {
     pending: tokio::sync::Mutex<Option<PreparedUpdate>>,
+    pause: tokio::sync::watch::Sender<()>,
 }
 
 impl UpdaterRuntimeState {
@@ -66,6 +67,8 @@ impl UpdaterRuntimeState {
         // A policy refresh and the operation it gates share this lock. In
         // particular, a check cannot finish while a package is being staged.
         let mut pending = self.pending.lock().await;
+        let cache = paths.app_data.join("ota/downloads");
+        let _ = tokio::task::spawn_blocking(move || super::chunk_download::prune(&cache)).await;
         refresh_policy(app, paths, ota, &mut pending).await
     }
 }
@@ -87,6 +90,7 @@ impl PreparedUpdate {
         self.file.rewind().map_err(|error| error.to_string())?;
         let mut bytes = Vec::new();
         self.file.read_to_end(&mut bytes).map_err(|error| error.to_string())?;
+        self.update.verify_download(&bytes).map_err(|error| error.to_string())?;
         self.update.install(bytes).map_err(|error| {
             format!("无法启动更新安装，已保留安装包。请稍后重试安装。{error}")
         })
@@ -331,6 +335,12 @@ async fn refresh_policy(
 }
 
 #[tauri::command]
+pub fn pause_update_download(runtime: State<'_, UpdaterRuntimeState>) {
+    // Only the current transfer subscribes. A late click cannot pause the next one.
+    let _ = runtime.pause.send(());
+}
+
+#[tauri::command]
 pub async fn install_update(
     app: tauri::AppHandle,
     paths: State<'_, AppPaths>,
@@ -375,16 +385,56 @@ pub async fn install_update(
     update.body = status.notes;
     update.signature = update.signature.trim().to_owned();
     update.timeout = Some(INSTALLER_TIMEOUT);
+    let urls = installer_candidates(&paths, &ota, &update.download_url);
+    let meta = status.installer_chunks.iter().find(|entry| {
+        entry.signature.trim() == update.signature && entry.size >= 8 * 1024 * 1024
+    });
+    let mut pause = runtime.pause.subscribe();
+    let cache = paths.app_data.join("ota/downloads");
+    let bytes = tokio::select! {
+        result = download_installer(&mut update, urls, meta, &cache, &on_event) => result?,
+        _ = pause.changed() => {
+            return Ok(updater_status(&app, true, true, false, Some(update.version.clone()),
+                None, "paused", "更新下载已暂停。"));
+        }
+    };
+    let mut file = tempfile::tempfile().map_err(|error| error.to_string())?;
+    file.write_all(&bytes).map_err(|error| error.to_string())?;
+    let status = prepared_status(&app, &update);
+    *pending = Some(PreparedUpdate { update, updater_sha256, file });
+    Ok(status)
+}
+
+async fn download_installer(
+    update: &mut tauri_plugin_updater::Update,
+    urls: Vec<tauri::Url>,
+    meta: Option<&ielts_ota::InstallerChunks>,
+    cache: &std::path::Path,
+    on_event: &Channel<UpdaterProgressEvent>,
+) -> Result<Vec<u8>, String> {
+    if let Some(meta) = meta {
+        let progress = |done| send_update_event(
+            on_event, "chunks", done, Some(meta.size), "正在下载并验证更新分片。",
+        );
+        progress(0);
+        let sources = urls.iter().map(ToString::to_string).collect();
+        match super::chunk_download::download(sources, meta, cache, progress).await {
+            Ok(bytes) => {
+                update.verify_download(&bytes).map_err(|error| error.to_string())?;
+                return Ok(bytes);
+            }
+            Err(error) => tracing::warn!(%error, "range download unavailable, trying whole installer"),
+        }
+    }
     let downloaded = Arc::new(AtomicU64::new(0));
     let mut errors = Vec::new();
-    let mut bytes = None;
     // Same signed bytes from any source: `download` verifies the minisign
     // signature from the updater manifest before returning.
-    for url in installer_candidates(&paths, &ota, &update.download_url.clone()) {
+    for url in urls {
         let host = url.host_str().unwrap_or_default().to_string();
         update.download_url = url;
         downloaded.store(0, Ordering::Release);
-        send_update_event(&on_event, "downloading", 0, None, &format!("正在从 {host} 下载并验证更新签名。"));
+        send_update_event(on_event, "downloading", 0, None, &format!("正在从 {host} 下载并验证更新签名。"));
         let chunk_downloaded = Arc::clone(&downloaded);
         let chunk_channel = on_event.clone();
         let result = update
@@ -404,19 +454,11 @@ pub async fn install_update(
             )
             .await;
         match result {
-            Ok(data) => {
-                bytes = Some(data);
-                break;
-            }
+            Ok(data) => return Ok(data),
             Err(error) => errors.push(format!("{host}: {error}")),
         }
     }
-    let bytes = bytes.ok_or_else(|| format!("所有下载源都失败了：{}", errors.join("; ")))?;
-    let mut file = tempfile::tempfile().map_err(|error| error.to_string())?;
-    file.write_all(&bytes).map_err(|error| error.to_string())?;
-    let status = prepared_status(&app, &update);
-    *pending = Some(PreparedUpdate { update, updater_sha256, file });
-    Ok(status)
+    Err(format!("所有下载源都失败了：{}", errors.join("; ")))
 }
 
 fn prepared_status(app: &tauri::AppHandle, update: &tauri_plugin_updater::Update) -> UpdaterStatus {
@@ -532,6 +574,7 @@ mod tests {
         let mut release = AppRelease {
             version: "0.2.0".into(),
             installer_signatures: vec!["signed-package".into()],
+            installer_chunks: Vec::new(),
             min_ota_version: Some("0.1.0".into()),
             min_supported_version: None,
             notes: None,
@@ -543,6 +586,7 @@ mod tests {
             current_version: current.to_string(),
             app: Some(decide_app(&current, release)),
             installer_signatures: release.installer_signatures.clone(),
+            installer_chunks: release.installer_chunks.clone(),
             updater_sha256: Some(FIXTURE_DIGEST.into()),
             prepared_version: None,
             notes: None,

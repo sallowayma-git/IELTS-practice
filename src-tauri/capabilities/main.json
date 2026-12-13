@@ -115,6 +115,7 @@
     "allow-practice-library-update-flags",
     "allow-import-backup-path",
     "allow-install-update",
+    "allow-pause-update-download",
     "allow-journal-get-daily",
     "allow-learner-model-get-review-needs",
     "allow-learner-model-get-state",
