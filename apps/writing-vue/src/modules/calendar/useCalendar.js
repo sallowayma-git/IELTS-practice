@@ -6,6 +6,7 @@ import { onlineReadingSuite } from '@/api/online-reading-suite.js'
 import { t, formatUiError } from '@/i18n/index.js'
 import { toRecord } from '@/modules/history/records.js'
 import { useChecklist } from '@/modules/checklist/useChecklist.js'
+import { useDayMoods } from '@/modules/day-mood/useDayMoods.js'
 import { VIEWS, daysIn, isDay, rangeOf, sessionItems, taskItems } from './calendarCore.js'
 
 const KEYS = ['calendar', 'date', 'task']
@@ -90,6 +91,7 @@ export function useCalendar() {
   }
   // Every change to the checklist may move something on the calendar.
   watch([() => `${range.value.from} ${range.value.to}`, () => store.tasks], load, { immediate: true })
+  watch(range, ({ from, to }) => { void useDayMoods().load(from, to) }, { immediate: true })
   // A deleted task stays hidden until the stored page has caught up; an undo brings it back.
   watch(() => store.removal, (now, before) => {
     if (now) gone.value = new Set([...gone.value, now.id])

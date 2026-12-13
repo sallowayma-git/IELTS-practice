@@ -107,14 +107,6 @@ export function tomorrowView({ rows, plan = [] }) {
   return { facts: { key: 'readingDown', name: slipping.zh }, link: link ? { label: link.label } : null }
 }
 
-/** Up and down movements for the mood. */
-export function moodSignals(rows) {
-  return {
-    up: rows.filter((row) => row.trend === 'up').length,
-    down: rows.filter((row) => row.trend === 'down').length
-  }
-}
-
 /** Chinese names of the skills that went up / down, for the pills. */
 export function changedNames(rows) {
   const names = (trend) => rows.filter((row) => row.trend === trend).map((row) => row.zh)

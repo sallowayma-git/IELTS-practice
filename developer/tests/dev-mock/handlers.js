@@ -9,6 +9,7 @@
  */
 import { createCompanionHandlers } from './companion-mock.js'
 import { createChecklist } from './checklist.js'
+import { createDayMoods } from './day-moods.js'
 import {
   APP_INFO,
   EVAL_EVENT_TEMPLATE,
@@ -692,6 +693,7 @@ function mockOnlineSuites(state) {
 export function createHandlers(state, host) {
   const checklist = createChecklist(fail, () => state.history.items)
   const notebook = state.notebook
+  const dayMoods = createDayMoods(fail, notebook.journals, () => state.history.items)
   const soul = state.soul
   const preferences = []
   const reports = weeklyReports()
@@ -1461,6 +1463,8 @@ export function createHandlers(state, host) {
     agent_cancel_run: ({ runId }) => ({ runId, status: 'cancelled' }),
     study_plan_run: () => ({ planId: notebook.plan.plan.id, status: 'completed' }),
     checklist: checklist.run,
+    day_moods: dayMoods.read,
+    day_mood_set: dayMoods.set,
     study_plan_get_latest: () => clone(notebook.plan),
     study_plan_list_items: () => clone(notebook.plan.items),
     study_plan_mark_done: ({ itemId }) => {

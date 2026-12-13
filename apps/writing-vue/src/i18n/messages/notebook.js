@@ -2243,10 +2243,6 @@ export const notebookMessages = {
     "{p0}月 · {p1}",
     "Month {p0} · {p1}"
   ],
-  "notebook.status-in-the-last-five-days": [
-    "近 5 天状态：{p0}",
-    "Status in the last five days: {p0}"
-  ],
   "notebook.practice-entry-empty-help": [
     "练习过的日子，系统会在第二天把它整理成一篇札记放在这里；想提前看，可以点「整理今天」。先去读一篇文章或写一篇作文吧。",
     "After practice, your entry will appear here the next day. Select Generate today’s entry to see it sooner. Start with a reading practice or an essay."

@@ -22,8 +22,11 @@ function pickFrom(names, seed) {
   return names[hashText(seed) % names.length]
 }
 
+// A random smile or frown would contradict the day's monster.
+const NEUTRAL_ICONS = ICON_NAMES.filter((name) => !['smile-face', 'frown-face'].includes(name))
+
 export function pickIcon(seed) {
-  return pickFrom(ICON_NAMES, seed)
+  return pickFrom(NEUTRAL_ICONS, seed)
 }
 
 export function pickObject(seed) {

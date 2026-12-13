@@ -7,13 +7,7 @@
           <p v-if="headerKicker" class="page-header-kicker">{{ headerKicker }}</p>
           <div class="library-workspace-header__title-row">
             <h1 class="library-workspace-header__title">{{ headerTitle }}</h1>
-            <MoodMascot
-              v-if="activeView === 'overview' && overviewMood"
-              class="overview-mood"
-              :mood="overviewMood"
-              :size="48"
-              :label="t('reading.recent-status', { p0: (moodLabel(overviewMood)) })"
-            />
+            <DayMood v-if="activeView === 'overview'" class="overview-mood" :day="dayMoods.today" :size="48" />
           </div>
         </div>
         <div v-if="activeView === 'overview'" class="page-header-actions">
@@ -86,7 +80,6 @@
     <DashboardOverview
       v-if="activeView === 'overview'"
       ref="dashboardOverviewRef"
-      @mood="overviewMood = $event"
       :reading-category-entries="readingCategoryEntries"
       :error="error"
       :suite-error="suiteError"
@@ -227,9 +220,9 @@ import { combineJiufenReading, matchesReadingSource } from '../../../../plug/jiu
 import ReaderFilters from '../../../../plug/idictation/ReaderFilters.vue'
 import { readerBusy, readerCards, openReader } from '../../../../plug/idictation/readerLibrary.js'
 import { examCards, openReading, loadReadingCatalog, readingBusy, readingError } from '../../../../plug/idictation/readingLibrary.js'
-import MoodMascot from '@/components/mascot/MoodMascot.vue'
+import DayMood from '@/modules/day-mood/DayMood.vue'
+import { useDayMoods } from '@/modules/day-mood/useDayMoods.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
-import { moodLabel } from '@/components/mascot/moodFor.js'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ReadingBrowsePanel from '@/modules/practice-reading/components/ReadingBrowsePanel.vue'
@@ -469,7 +462,7 @@ const customSuiteOnline = computed(() => Object.values(customSuitePickedByCatego
 const todayLabel = formatTodayLabel()
 const headerKicker = computed(() => activeView.value === 'overview' ? todayLabel : '')
 const headerTitle = computed(() => activeView.value === 'overview' ? t('reading.overview') : t('reading.more-tools'))
-const overviewMood = ref('')
+const dayMoods = useDayMoods()
 
 onMounted(async () => {
   await preferences.hydrate()

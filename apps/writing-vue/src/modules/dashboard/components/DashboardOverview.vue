@@ -213,7 +213,6 @@ import ReadingOverviewPanel from '@/modules/practice-reading/components/ReadingO
 import { useDashboard } from '@/modules/dashboard/useDashboard.js'
 import { formatAverage, formatDelta } from '@/modules/dashboard/dashboardCore.js'
 import { activityLabel, recordDetail } from '@/modules/history/records.js'
-import { trendMood } from '@/components/mascot/moodFor.js'
 
 defineProps({
   readingCategoryEntries: { type: Array, required: true },
@@ -221,11 +220,10 @@ defineProps({
   suiteError: { type: String, default: '' }
 })
 
-const emit = defineEmits([
+defineEmits([
   'browse-category',
   'start-random-practice',
-  'retry-load',
-  'mood'
+  'retry-load'
 ])
 
 const labels = { tasks:'今日学习', trend:'成绩走势', start:'开始练习', recent:'最近练习' }
@@ -306,14 +304,6 @@ const activeSeries = computed(() => {
 })
 
 const recent = computed(() => dashboard.value.recent)
-
-// Overview mood is only shown when the numbers are real; the header reads it via @mood.
-const trend = computed(() => trendMood({
-  delta: { reading: dashboard.value.reading.delta, writing: dashboard.value.writing.delta },
-  streak: dashboard.value.streak,
-  count: dashboard.value.reading.count + dashboard.value.writing.count
-}))
-watch(() => (ready.value ? trend.value : ''), (mood) => emit('mood', mood), { immediate: true })
 
 function weekTile() {
   const { week } = dashboard.value

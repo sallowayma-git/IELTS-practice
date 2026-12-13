@@ -230,6 +230,8 @@
     "allow-soul-undo",
     "allow-soul-update",
     "allow-checklist",
+    "allow-day-moods",
+    "allow-day-mood-set",
     "allow-study-plan-get-latest",
     "allow-study-plan-list-items",
     "allow-study-plan-mark-done",

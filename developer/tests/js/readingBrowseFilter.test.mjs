@@ -63,7 +63,8 @@ async function browseState(t, {
     suiteWorkflow: { active: async () => [] },
     isTauriRuntime: () => true, listActiveEndless: async () => [],
     onlineReadingSuite: { list: async () => [] },
-    formatTodayLabel: () => 'Today'
+    formatTodayLabel: () => 'Today',
+    useDayMoods: () => ({ today: '2026-12-13' })
   }
   const state = scope.run(() => new Function(...Object.keys(deps), `${script}
     return { readingAssets, filteredReadingAssets, questionKind, questionKindLabel,

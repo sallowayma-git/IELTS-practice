@@ -1,12 +1,19 @@
 <template>
   <div class="cal-time" :style="{ '--cal-columns': columns.length }">
     <header class="cal-time__head">
-      <span></span>
-      <component :is="columns.length > 2 ? 'button' : 'div'" v-for="column in columns" :key="column.key" class="cal-time__day"
-        :class="{ 'is-today': column.day === today && columns.length > 2 }" :type="columns.length > 2 ? 'button' : null" @click="columns.length > 2 && $emit('go', column.day)">
-        <template v-if="column.label">{{ column.label }}</template>
-        <template v-else><span>{{ formatUiDate(`${column.day}T12:00:00`, { weekday: 'short' }) }}</span><b class="t-num">{{ Number(column.day.slice(8)) }}</b></template>
-      </component>
+      <template v-if="days.length > 1">
+        <span></span>
+        <div v-for="column in columns" :key="column.key" class="cal-time__slot">
+          <button type="button" class="cal-time__day" :class="{ 'is-today': column.day === today }" @click="$emit('go', column.day)" @contextmenu.prevent="column.day <= today && moods.openPicker($event, column.day)">
+            <span>{{ formatUiDate(`${column.day}T12:00:00`, { weekday: 'short' }) }}</span><b class="t-num">{{ Number(column.day.slice(8)) }}</b>
+          </button>
+          <CalendarMood :day="column.day" />
+        </div>
+      </template>
+      <template v-else>
+        <span class="cal-time__corner"><DayMood :day="days[0]" :size="30" /></span>
+        <div v-for="column in columns" :key="column.key" class="cal-time__day">{{ column.label }}</div>
+      </template>
     </header>
     <div class="cal-time__untimed">
       <span class="cal-time__note">{{ t('calendar.no-time') }}</span>
@@ -36,7 +43,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t, formatUiDate } from '@/i18n/index.js'
 import { DAY_MINUTES, clock, fit, itemsOn, layout } from '../calendarCore.js'
+import DayMood from '@/modules/day-mood/DayMood.vue'
+import { useDayMoods } from '@/modules/day-mood/useDayMoods.js'
 import CalendarItem from './CalendarItem.vue'
+import CalendarMood from './CalendarMood.vue'
 
 const props = defineProps({
   days: { type: Array, required: true },
@@ -47,6 +57,7 @@ const props = defineProps({
   selectedId: { type: String, default: '' }
 })
 defineEmits(['go', 'open'])
+const moods = useDayMoods()
 
 const at = (minute) => `${minute / DAY_MINUTES * 100}%`
 const UNTIMED_ROOM = 3

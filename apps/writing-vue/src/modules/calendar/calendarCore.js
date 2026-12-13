@@ -163,3 +163,13 @@ export function patchFor(before, after) {
   if (before.start !== null && span !== null && span !== before.end - before.start) patch.minutes = span
   return patch
 }
+
+/** Where a day's monster sits in its header: scattered, yet the same spot every time. */
+export function moodSpot(day) {
+  let seed = 7
+  for (const char of day) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619) >>> 0
+  // Neighbouring dates differ in one digit; stir until that changes every part.
+  for (const shift of [15, 13, 16]) seed = Math.imul(seed ^ (seed >>> shift), 2246822519) >>> 0
+  const part = (shift) => ((seed >>> shift) & 255) / 255
+  return { right: part(3) > 0.5, style: { '--mood-x': part(8).toFixed(2), '--mood-y': part(16).toFixed(2), '--mood-turn': `${Math.round(part(24) * 24 - 12)}deg` } }
+}

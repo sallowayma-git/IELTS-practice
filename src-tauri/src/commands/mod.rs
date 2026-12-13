@@ -4,6 +4,7 @@ pub mod ai;
 pub mod backup;
 pub mod backup_status;
 pub mod checklist;
+pub mod day_mood;
 pub mod coach_feedback;
 pub mod diagnostics;
 pub mod enrichment;

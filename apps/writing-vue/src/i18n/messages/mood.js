@@ -1,0 +1,23 @@
+export const moodMessages = {
+  "mood.excited": ["兴奋", "Excited"],
+  "mood.joyful": ["开心", "Joyful"],
+  "mood.grateful": ["感恩", "Grateful"],
+  "mood.energized": ["元气满满", "Energized"],
+  "mood.calm": ["平静", "Calm"],
+  "mood.focused": ["专注", "Focused"],
+  "mood.sensitive": ["敏感", "Sensitive"],
+  "mood.confused": ["困惑", "Confused"],
+  "mood.bored": ["无聊", "Bored"],
+  "mood.stressed": ["压力大", "Stressed"],
+  "mood.tired": ["疲惫", "Tired"],
+  "mood.angry": ["生气", "Angry"],
+  "mood.insecure": ["不安", "Insecure"],
+  "mood.hurt": ["受伤", "Hurt"],
+  "mood.guilty": ["内疚", "Guilty"],
+  "mood.proud": ["骄傲", "Proud"],
+  "mood.tip": ["{mood} · 右键更换", "{mood} · right-click to change"],
+  "mood.of-day": ["{date}的情绪：{mood}", "Mood on {date}: {mood}"],
+  "mood.pick": ["{date}的情绪", "Mood on {date}"],
+  "mood.automatic": ["恢复自动", "Back to automatic"],
+  "mood.failed": ["情绪没有保存成功，请重试。", "The mood could not be saved. Please try again."]
+}

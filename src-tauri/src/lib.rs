@@ -144,6 +144,8 @@ fn run_with_database(
             commands::agent_thread::study_plan_list_items,
             commands::agent_thread::study_plan_get_latest,
             commands::checklist::checklist,
+            commands::day_mood::day_moods,
+            commands::day_mood::day_mood_set,
             commands::agent_thread::study_plan_mark_done,
             commands::diagnostics::get_app_info,
             commands::diagnostics::open_author_profile,

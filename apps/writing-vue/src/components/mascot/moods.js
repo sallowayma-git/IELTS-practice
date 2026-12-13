@@ -2,10 +2,12 @@
  * Mood mascots: global brand characters (coloured blobs with ink faces).
  * viewBox 0 0 64 64, explicit fills. Rendered by MoodMascot.vue (soft crayon).
  *
- * Intended use (placements not decided yet, do not add without a design call):
- *   - empty states      e.g. "no notes yet" -> calm / sensitive
- *   - onboarding        first-run welcome -> excited / joyful
- *   - feedback moments  result / streak / error -> proud, grateful, confused
+ * Where they appear:
+ *   - the day          one per calendar day, decided by the host (modules/day-mood)
+ *   - page states      empty, no results, error (moodFor.js)
+ *   - companions       welcome and feedback moments
+ *
+ * The host knows the same names (crates/ielts-db/src/day_mood.rs, MOODS).
  */
 export const MOODS = {
   'excited': `
@@ -106,23 +108,3 @@ export const MOODS = {
 }
 
 export const MOOD_NAMES = Object.keys(MOODS)
-
-/** Chinese name per mood; the tooltip pairs it with the English key. */
-export const MOOD_LABELS = {
-  excited: '兴奋',
-  joyful: '开心',
-  grateful: '感恩',
-  energized: '元气满满',
-  calm: '平静',
-  focused: '专注',
-  sensitive: '敏感',
-  confused: '困惑',
-  bored: '无聊',
-  stressed: '压力大',
-  tired: '疲惫',
-  angry: '生气',
-  insecure: '不安',
-  hurt: '受伤',
-  guilty: '内疚',
-  proud: '骄傲'
-}

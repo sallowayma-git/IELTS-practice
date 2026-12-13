@@ -197,7 +197,6 @@ export const readingMessages = {
   "reading.unanswered": ["未作答","Unanswered"],
   "reading.other-attempts": ["其他作答记录","Other attempts"],
   "reading.review-2": ["回顾","Review"],
-  "reading.recent-status": ["最近状态：{p0}","Recent status: {p0}"],
   "reading.write-an-essay": ["写一篇","Write an essay"],
   "reading.endless-mode": ["无尽模式","Endless mode"],
   "reading.creating": ["创建中","Creating"],

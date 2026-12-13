@@ -17,7 +17,6 @@ import {
   changeRows,
   changedNames,
   headlineFacts,
-  moodSignals,
   readingRows,
   shortSkill,
   tomorrowView,
@@ -76,32 +75,6 @@ export function isPracticed(journal) {
   return review ? review.findings.length > 0 : Boolean(facts && factSheet(facts, '').practiced)
 }
 
-/** Match the entry date and its four preceding calendar days. */
-export function inNotebookMoodWindow(sampleDay, entryDay) {
-  const gap = daysBetween(sampleDay, entryDay)
-  return gap >= 0 && gap < 5
-}
-
-export function notebookMoodSample(journal) {
-  if (!isPracticed(journal)) return null
-  const facts = journal.facts
-  const rows = changeRows(facts)
-  const hasComparison = rows.some(({ trend }) => ['up', 'down', 'flat'].includes(trend))
-  return hasComparison ? moodSignals(rows) : null
-}
-
-export function recentNotebookMood(entryDay, samples, streak = 0) {
-  let total = 0
-  let count = 0
-  for (const [day, { up, down }] of samples) {
-    if (!inNotebookMoodWindow(day, entryDay)) continue
-    total += up - down
-    count++
-  }
-  const average = count ? total / count : 0
-  return { up: Math.max(average, 0), down: Math.max(-average, 0), streak }
-}
-
 /**
  * The newest practiced day before `days[index]`, read from `practiced` (a Map of
  * day -> boolean, or undefined when that journal could not be read).
@@ -123,19 +96,6 @@ export function weekdayName(day) {
   const number = dayNumber(day)
   if (!Number.isFinite(number)) return ''
   return t('notebook.message', { p0: (weekdays()[new Date(number * 86_400_000).getUTCDay()]) })
-}
-
-/**
- * Consecutive practiced days ending at `days[index]` (itself included). A day
- * that is unknown or unpracticed, or a calendar gap, ends the run.
- */
-export function streakLength(days, index, practiced) {
-  let length = 0
-  for (let at = index; at < days.length && practiced.get(days[at]) === true; at += 1) {
-    if (at > index && daysBetween(days[at], days[at - 1]) !== 1) break
-    length += 1
-  }
-  return length
 }
 
 export function formatEntryDate(day) {
@@ -266,7 +226,7 @@ function headlineFor(rows, day) {
 /**
  * One dated notebook entry from a persisted daily journal. `context` says where
  * the day sits among the finished days: `previousDay` (see previousPracticedDay),
- * `streak` (see streakLength), `plan` (today's open suggestions, see nextPractice).
+ * `plan` (today's open suggestions, see nextPractice).
  */
 export function buildNotebookEntry(journal, memoriesById = new Map(), context = {}) {
   const facts = journal?.facts && typeof journal.facts === 'object' ? journal.facts : null
@@ -279,7 +239,7 @@ export function buildNotebookEntry(journal, memoriesById = new Map(), context = 
       title: dailyTitle(dailyReview.findings[0]), dailyReview,
       reflection: String(journal.renderedMarkdown ?? '').trim(),
       observations: [], notes: [], summaryLines: [], changes: { improved: [], recurring: [] },
-      changeLead: '', mood: context.mood ?? {}
+      changeLead: ''
     }
   }
   const readingRowsList = readingRows(facts)
@@ -313,8 +273,7 @@ export function buildNotebookEntry(journal, memoriesById = new Map(), context = 
     tomorrow: { line: tomorrowLine, link: tomorrowLink },
     summaryLines: summaryLines.length ? summaryLines : observations.slice(0, 2),
     changes: names,
-    changeLead,
-    mood: context.mood ?? { ...moodSignals(rows), streak: context.streak ?? 0 }
+    changeLead
   }
 }
 
