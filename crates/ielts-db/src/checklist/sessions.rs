@@ -3,6 +3,8 @@ use super::*;
 
 /// A longer span means the learner left and came back, not that they worked.
 const LONGEST: i64 = 4 * 3600;
+/// Without a recorded duration, a shorter span only marks the save before submitting.
+const SHORTEST: i64 = 60;
 /// A pause this long starts another word session.
 const WORD_GAP: i64 = 30 * 60;
 
@@ -11,11 +13,13 @@ const WORD_GAP: i64 = 30 * 60;
 pub(super) fn between(conn: &Connection, from: &str, to: &str) -> DbResult<Vec<Value>> {
     let mut sessions = Vec::new();
     for (record, first_saved) in crate::history::finished_between(conn, from, to)? {
-        let end = instant(record.submitted_at.as_deref().unwrap_or_default())?;
+        let Ok(end) = instant(record.submitted_at.as_deref().unwrap_or_default()) else {
+            continue;
+        };
         let timed = i64::try_from(record.duration_ms).ok().filter(|ms| *ms > 0);
         let start = match timed {
             Some(ms) => end.checked_sub_signed(Duration::milliseconds(ms)),
-            None => instant(&first_saved).ok(),
+            None => instant(&first_saved).ok().filter(|start| (end - *start).num_seconds() >= SHORTEST),
         };
         sessions.push((end, json!({"start": plausible(start, end), "end": end.to_rfc3339(), "record": record})));
     }

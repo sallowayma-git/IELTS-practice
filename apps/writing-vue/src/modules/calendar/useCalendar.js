@@ -6,7 +6,7 @@ import { onlineReadingSuite } from '@/api/online-reading-suite.js'
 import { t, formatUiError } from '@/i18n/index.js'
 import { toRecord } from '@/modules/history/records.js'
 import { useChecklist } from '@/modules/checklist/useChecklist.js'
-import { VIEWS, daysIn, rangeOf, sessionItems, taskItems } from './calendarCore.js'
+import { VIEWS, daysIn, isDay, rangeOf, sessionItems, taskItems } from './calendarCore.js'
 
 const KEYS = ['calendar', 'date', 'task']
 const LONGEST_MS = 4 * 3600000
@@ -68,7 +68,7 @@ export function useCalendar() {
   const gone = shallowRef(new Set())
 
   const view = computed(() => nav.view || 'week')
-  const date = computed(() => (/^\d{4}-\d\d-\d\d$/.test(route.query.date) ? route.query.date : store.today))
+  const date = computed(() => (isDay(route.query.date) ? route.query.date : store.today))
   const range = computed(() => rangeOf(view.value, date.value))
   const days = computed(() => daysIn(range.value))
 

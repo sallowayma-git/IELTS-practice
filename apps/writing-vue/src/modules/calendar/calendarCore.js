@@ -12,6 +12,12 @@ const MIN_SPAN = 24
 
 // ── Days ───────────────────────────────────────────────
 
+/** A real calendar day, not just digits in the right places. */
+export function isDay(text) {
+  const at = /^\d{4}-\d\d-\d\d$/.test(text) ? Date.parse(`${text}T00:00:00Z`) : NaN
+  return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === text
+}
+
 /** First and last day `view` shows around `date`. Weeks start on Monday. */
 export function rangeOf(view, date) {
   if (view === 'day') return { from: date, to: date }

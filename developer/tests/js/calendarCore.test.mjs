@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  clock, daysIn, drawn, fit, itemsOn, layout, movedTo, patchFor, rangeOf, resized, sessionItems, taskItems, turnPage
+  clock, daysIn, drawn, fit, isDay, itemsOn, layout, movedTo, patchFor, rangeOf, resized, sessionItems, taskItems, turnPage
 } from '../../../apps/writing-vue/src/modules/calendar/calendarCore.js'
 
 const TODAY = '2026-12-13' // a Sunday
@@ -229,6 +229,11 @@ test('fit: the last row makes way for "N more"', () => {
   assert.deepEqual(fit([1, 2, 3, 4, 5], 3), { shown: [1, 2], more: 3 })
   assert.deepEqual(fit([1, 2], 3), { shown: [1, 2], more: 0 })
   assert.equal(fit([1, 2, 3, 4], Infinity).more, 0)
+})
+
+test('only a real day is a day', () => {
+  assert.equal(isDay('2026-12-13'), true)
+  for (const text of ['2026-02-30', '2026-99-99', '13', undefined]) assert.equal(isDay(text), false)
 })
 
 test('clock', () => {

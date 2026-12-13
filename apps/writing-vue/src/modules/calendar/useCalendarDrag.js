@@ -103,6 +103,8 @@ export function useCalendarDrag({ find, save, draw }) {
     if (event.key !== 'Escape') return
     event.preventDefault()
     event.stopPropagation()
+    // The button is still down; letting go must not open the task.
+    if (drag.value) window.addEventListener('pointerup', swallowClick, { once: true })
     cancel()
   }
 

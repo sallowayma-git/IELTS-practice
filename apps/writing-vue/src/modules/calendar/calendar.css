@@ -74,6 +74,10 @@
 .atlas-paper .cal-item.is-block .cal-item__title { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 .atlas-paper .cal-item.is-block.is-short .cal-item__main { flex-direction: row; align-items: center; padding-block: 0; }
 .atlas-paper .cal-item.is-block.is-short .cal-item__title { flex: 1 1 auto; display: block; white-space: nowrap; }
+.atlas-paper .cal-item { container-type: inline-size; }
+@container (max-width: 84px) {
+  .atlas-paper .cal-item .cal-item__detail { display: none; }
+}
 .atlas-paper .cal-item__edge { position: absolute; z-index: 1; inset-inline: 0; block-size: 6px; cursor: ns-resize; }
 .atlas-paper .cal-item__edge.is-start { inset-block-start: -2px; }
 .atlas-paper .cal-item__edge.is-end { inset-block-end: -2px; }
@@ -153,8 +157,10 @@
   .atlas-paper .cal-page > .cl-detail { position: absolute; inset-block: 56px 0; inset-inline-end: 0; z-index: 20; inline-size: min(360px, 100%); box-shadow: -12px 0 32px rgb(0 0 0 / 14%); }
 }
 @media (max-width: 768px) {
-  .atlas-paper .cal-page.workspace, .atlas-paper .cal-page.has-detail { --cal-gutter: 40px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "main"; }
-  .atlas-paper .cal-rail { display: none; }
+  .atlas-paper .cal-page.workspace, .atlas-paper .cal-page.has-detail { --cal-gutter: 40px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "bar" "rail" "main"; }
+  .atlas-paper .cal-rail { padding: 6px 12px; border-inline-end: 0; border-block-end: 1px solid var(--anth-rule); }
+  .atlas-paper .cal-rail > :not(.cal-layers) { display: none; }
+  .atlas-paper .cal-layers { margin: 0; padding: 0; border: 0; }
   .atlas-paper .cal-bar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 12px; }
   .atlas-paper .cal-bar h1 { order: 5; flex-basis: 100%; font-size: 17px; }
   .atlas-paper .cal-bar .segmented { margin-inline-start: auto; }
@@ -162,6 +168,7 @@
   .atlas-paper .cal-time__day b { min-width: 26px; block-size: 26px; font-size: 15px; }
   .atlas-paper .cal-cell { padding: 3px; }
   .atlas-paper .cal-item__main { padding-inline: 5px; }
+  .atlas-paper .cal-time__note { padding-inline: 6px 4px; white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) {
   .atlas-paper .cal-entry button { transition: none; }

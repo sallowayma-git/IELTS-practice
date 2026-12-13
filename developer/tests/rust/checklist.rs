@@ -164,9 +164,11 @@ mod tests {
         submit(&conn, "timed", "p1", &at(600), "T", "tfng");
         submit(&conn, "untimed", "p2", &at(700), "T", "tfng");
         submit(&conn, "left-open", "p3", &at(1200), "T", "tfng");
+        submit(&conn, "instant", "p5", &at(1300), "T", "tfng");
         submit(&conn, "before", "p4", &at(-1), "T", "tfng");
         conn.execute("UPDATE attempts SET duration_ms=1200000 WHERE id='timed'", []).unwrap();
         conn.execute("UPDATE attempts SET started_at=?1 WHERE id='untimed'", [at(660)]).unwrap();
+        conn.execute("UPDATE attempts SET started_at=?1 WHERE id='instant'", [(instant(&at(1300)).unwrap() - Duration::seconds(1)).to_rfc3339()]).unwrap();
         conn.execute("UPDATE attempts SET started_at=?1 WHERE id='left-open'", [at(60)]).unwrap();
         conn.execute("INSERT INTO vocabulary_items(id,term,normalized_term,created_at,updated_at) VALUES('w','a','a','x','x')", []).unwrap();
         for (id, minutes, grade) in [("1", 800, 3), ("2", 805, 1), ("3", 900, 3)] {
@@ -183,6 +185,7 @@ mod tests {
             (None, Some(at(800))),
             (None, None),
             (Some("left-open".into()), None),
+            (Some("instant".into()), None),
         ]);
         assert_eq!(result["sessions"][2]["words"], json!({"mode": "dictation", "count": 2, "correct": 1}));
     }
@@ -496,7 +499,7 @@ mod tests {
         assert_eq!((&task["skill"], &task["listId"], &task["origin"]), (&json!("reading.tfng"), &json!("reading"), &json!("rule")), "{result}");
         assert_eq!(task["dueDate"], day(0));
         assert_eq!(result, act(&conn, json!({"kind": "read"})).unwrap());
-        let listed = agenda(&conn).unwrap();
+        let listed = agenda(&conn, None, None, &Utc::now()).unwrap();
         assert_eq!(listed["tasks"][0]["list"], "阅读");
         for task in result["tasks"].as_array().unwrap() {
             act(&conn, json!({"kind": "remove", "id": task["id"]})).unwrap();

@@ -14,12 +14,12 @@ test('only time in use counts, over every visit', () => {
   assert.equal(clock.read(), 4 * MINUTE, 'reading changes nothing')
   clock.touch()
   time += 30 * MINUTE
-  assert.equal(clock.read(), 4 * MINUTE, 'stepping away does not count')
+  assert.equal(clock.read(), 9 * MINUTE, 'stepping away counts five minutes at most')
   clock.touch()
   time += MINUTE
   clock.pause()
   time += 2 * MINUTE
-  assert.equal(clock.read(), 5 * MINUTE, 'a hidden page does not count')
+  assert.equal(clock.read(), 10 * MINUTE, 'a hidden page does not count')
   clock.reset(10 * MINUTE)
   clock.touch()
   time += MINUTE

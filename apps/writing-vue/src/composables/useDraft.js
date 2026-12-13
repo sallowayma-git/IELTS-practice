@@ -74,6 +74,9 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
             topic_text: payload.topic_text,
             category: payload.category
         }
+        // Nothing written yet and another topic: the time so far was not for this one.
+        const sameTopic = ['task_type', 'topic_id', 'topic_text'].every((key) => lastSnapshot?.[key] === payload[key])
+        if (lastSnapshot && !sameTopic && !lastSnapshot.content.trim()) activeTime.reset()
         const { draft } = await persistDraft({
             attemptId,
             mode: writingTopicModeToAttemptMode(payload.topic_mode),

@@ -4,15 +4,14 @@ import { onBeforeUnmount, onMounted } from 'vue'
 const IDLE_MS = 5 * 60_000
 const ACTIVITY = ['keydown', 'pointerdown', 'pointermove', 'wheel']
 
-/** Time spent on a page: the gaps between signs of activity, but not long ones. */
+/** Time spent on a page: the gaps between signs of activity, long ones cut short. */
 export function createActiveTime(now = Date.now) {
   let total = 0
   let last = null
 
   function read() {
     if (last === null) return total
-    const gap = now() - last
-    return total + (gap > IDLE_MS ? 0 : Math.max(0, gap))
+    return total + Math.min(IDLE_MS, Math.max(0, now() - last))
   }
 
   function touch() {

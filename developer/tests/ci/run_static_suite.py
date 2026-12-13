@@ -74,7 +74,7 @@ def run_command(name: str, command: list[str], cwd: Path = ROOT) -> dict[str, An
 
 # A plain `#[tauri::command] fn` runs on the main thread.
 MAIN_THREAD_COMMAND = re.compile(
-    r"#\[tauri::command\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)(.*?)^\}", re.S | re.M
+    r"#\[tauri::command(?:\((?!async\b)[^)]*\))?\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)(.*?)^\}", re.S | re.M
 )
 
 

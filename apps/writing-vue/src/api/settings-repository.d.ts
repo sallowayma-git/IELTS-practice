@@ -70,8 +70,7 @@ export interface BackupStatus {
   /** null when no mirror is configured; false when its folder is unreadable now. */
   mirrorReachable: boolean | null
   mirrorLatest: BackupSnapshotRef | null
-  latestDaily: BackupSnapshotRef | null
-  latestWeekly: BackupSnapshotRef | null
+  latestAuto: BackupSnapshotRef | null
 }
 
 export function getBackupStatus(): Promise<BackupStatus>
