@@ -65,7 +65,7 @@ export const getThread = (threadId, { beforeSequence, limit } = {}) =>
 /**
  * Sends one turn. `onEvent` receives the streamed events in arrival order; the
  * resolved value is the authoritative final result.
- * @param {{ threadId?: string|null, content: string, retryUserMessageId?: string, clientRequestId: string }} request
+ * @param {{ threadId?: string|null, content: string, references?: { kind: string, label: string, id?: string, text?: string }[], retryUserMessageId?: string, clientRequestId: string }} request
  * @param {(event: CompanionEvent) => void} onEvent
  * @returns {Promise<SendResult>}
  */

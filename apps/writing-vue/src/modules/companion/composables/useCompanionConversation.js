@@ -122,7 +122,7 @@ export function useCompanionConversation(hooks = {}) {
   }
 
   /** The backend persists failed turns; re-read them. Fall back to a local failed note. */
-  async function recover(error, content) {
+  async function recover(error, content, references) {
     const known = activeThreadId
     messages.value = withoutLocal(messages.value)
     if (known) {
@@ -136,14 +136,14 @@ export function useCompanionConversation(hooks = {}) {
         if (last?.role === 'user') return failOrphan(content, error, last.id)
       } catch { /* the failed note below still tells the truth */ }
     }
-    failOrphan(content, error)
+    failOrphan(content, error, null, references)
   }
 
-  const failOrphan = (content, error, retryUserMessageId = null) => {
-    orphan.value = { content, error: failure(error), retryUserMessageId }
+  const failOrphan = (content, error, retryUserMessageId = null, references) => {
+    orphan.value = { content, error: failure(error), retryUserMessageId, references }
   }
 
-  async function run(content, { retryUserMessageId } = {}) {
+  async function run(content, { retryUserMessageId, references } = {}) {
     const clientRequestId = newClientRequestId()
     activeRequestId = clientRequestId
     sending.value = true
@@ -153,11 +153,12 @@ export function useCompanionConversation(hooks = {}) {
       commit(await sendTurn({
         threadId: thread.value?.id ?? null,
         content,
+        references,
         retryUserMessageId,
         clientRequestId
       }, onEvent))
     } catch (error) {
-      await recover(error, content)
+      await recover(error, content, references)
     } finally {
       activeRequestId = null
       sending.value = false
@@ -165,11 +166,11 @@ export function useCompanionConversation(hooks = {}) {
     }
   }
 
-  function send(content) {
+  function send(content, references) {
     const text = String(content ?? '').trim()
     if (!text || sending.value || sendBlocked.value) return Promise.resolve()
-    messages.value = [...messages.value, localUserMessage(text)]
-    return run(text)
+    messages.value = [...messages.value, localUserMessage(text, references)]
+    return run(text, { references })
   }
 
   function retry(userMessage) {
@@ -182,8 +183,8 @@ export function useCompanionConversation(hooks = {}) {
     const failed = orphan.value
     if (!failed || sending.value || sendBlocked.value) return Promise.resolve()
     if (failed.retryUserMessageId) return run(failed.content, { retryUserMessageId: failed.retryUserMessageId })
-    messages.value = [...messages.value, localUserMessage(failed.content)]
-    return run(failed.content)
+    messages.value = [...messages.value, localUserMessage(failed.content, failed.references)]
+    return run(failed.content, { references: failed.references })
   }
 
   const stop = async () => {
@@ -200,8 +201,9 @@ export function useCompanionConversation(hooks = {}) {
   }
 }
 
-function localUserMessage(content) {
+function localUserMessage(content, references) {
   return {
+    referenceLabels: references?.map(item => item.label),
     id: `local-${newClientRequestId()}`,
     threadId: '',
     role: 'user',

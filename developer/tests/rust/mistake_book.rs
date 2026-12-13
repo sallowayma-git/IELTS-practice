@@ -49,7 +49,7 @@ fn listening_fills_keep_completed_nonempty_attempts_and_use_matching_controls() 
     assert_eq!(rows[4].answer, json!("previous attempt"));
     assert!(get(&conn, None).unwrap().occurrences.iter().any(|row| row.question_id == "q2"));
     assert!(save_entry(&conn, None, SaveMistakeEntry {
-        attempt_id: "lost".into(), question_id: "q1".into(), reason_id: None, note: "Keep this".into()
+        attempt_id: "lost".into(), question_id: "q1".into(), reason_ids: vec![], note: "Keep this".into()
     }).unwrap());
 
     conn.execute("UPDATE practice_assets SET fingerprint='new-version' WHERE id='fill-paper'", []).unwrap();
@@ -160,7 +160,7 @@ fn native_and_online_mistakes_link_to_their_source_and_keep_notes() {
             SaveMistakeEntry {
                 attempt_id: attempt_id.into(),
                 question_id: "q1".into(),
-                reason_id: Some(reason.id.clone()),
+                reason_ids: vec![reason.id.clone(), "location".into(), reason.id.clone()],
                 note: "我写的笔记".into(),
             },
         )
@@ -168,9 +168,8 @@ fn native_and_online_mistakes_link_to_their_source_and_keep_notes() {
     }
     assert_eq!(
         get(&conn, Some("owner")).unwrap().occurrences[0]
-            .reason_id
-            .as_deref(),
-        Some(reason.id.as_str())
+            .reason_ids.len(),
+        2
     );
     assert!(save_entry(
         &conn,
@@ -178,7 +177,7 @@ fn native_and_online_mistakes_link_to_their_source_and_keep_notes() {
         SaveMistakeEntry {
             attempt_id: "online-submission".into(),
             question_id: "q1".into(),
-            reason_id: None,
+            reason_ids: vec![],
             note: "overwrite attempt".into(),
         }
     )
@@ -191,13 +190,21 @@ fn native_and_online_mistakes_link_to_their_source_and_keep_notes() {
     assert!(report.ok, "{:?}", report.errors);
     let restored_book = get(&restored, Some("owner")).unwrap();
     assert_eq!(restored_book.occurrences[0].note, "我写的笔记");
-    assert_eq!(restored_book.reasons[0].id, reason.id);
+    assert!(restored_book.reasons.iter().any(|r| r.id == reason.id));
+    assert_eq!(restored_book.occurrences[0].reason_ids.len(), 2);
+    crate::recall::rebuild_recall_index(&restored).unwrap();
+    let matched: i64 = restored.query_row(
+        "SELECT count(*) FROM recall_fts WHERE source='mistake' AND body LIKE '%定位错误%' AND body LIKE '%同义替换%'",
+        [], |row| row.get(0)).unwrap();
+    assert_eq!(matched, 2);
 
     delete_reason(&conn, DeleteMistakeReason { id: reason.id }).unwrap();
     let book = get(&conn, Some("owner")).unwrap();
-    assert!(book.reasons.is_empty());
+    assert_eq!(book.reasons.len(), PRESETS.len());
     assert_eq!(book.occurrences[0].note, "我写的笔记");
-    assert!(book.occurrences[0].reason_id.is_none());
+    assert_eq!(book.occurrences[0].reason_ids, ["location"]);
+    delete_reason(&conn, DeleteMistakeReason { id: "location".into() }).unwrap();
+    assert!(get(&conn, Some("owner")).unwrap().occurrences[0].reason_ids.is_empty());
     crate::delete_history_attempts(&conn, &["native".into()]).unwrap();
     assert_eq!(list_settings(&conn, Some(ENTRIES)).unwrap().len(), 1);
     assert_eq!(
@@ -211,7 +218,7 @@ fn native_and_online_mistakes_link_to_their_source_and_keep_notes() {
     );
     assert!(list_settings(&conn, Some(ENTRIES)).unwrap().is_empty());
     assert!(
-        get_setting(&conn, "jiufen.online", "suite-submit-v1-online-submission")
+        crate::get_setting(&conn, "jiufen.online", "suite-submit-v1-online-submission")
             .unwrap()
             .is_none()
     );

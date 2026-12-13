@@ -40,7 +40,7 @@
           <span>{{ t('companion.ai-missing') }}</span>
           <router-link class="btn btn-secondary btn-sm" :to="{ name: 'Settings', hash: '#settings-ai' }">{{ t('companion.ai-settings') }}</router-link>
         </p>
-        <Composer :sending="conversation.sending.value" :disabled="conversation.sendBlocked.value" :name="coachName" @send="conversation.send($event)" @stop="conversation.stop()" />
+        <Composer :key="activeId" :sending="conversation.sending.value" :disabled="conversation.sendBlocked.value" :name="coachName" @send="conversation.send" @stop="conversation.stop()" />
       </div>
     </section>
   </div>

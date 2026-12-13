@@ -109,6 +109,9 @@ pub struct MemoryCard {
     ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
 )]
 pub struct ConversationMessage {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub reference_labels: Option<Vec<String>>,
     pub id: String,
     pub thread_id: String,
     #[cfg_attr(feature = "ts-export", ts(type = "'user' | 'assistant'"))]
@@ -211,6 +214,21 @@ pub struct CompanionProfile {
     pub ai_configured: bool,
 }
 
+#[derive(Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct CompanionReference {
+    pub kind: String,
+    pub label: String,
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub id: Option<String>,
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub text: Option<String>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -219,6 +237,8 @@ pub struct CompanionProfile {
     ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
 )]
 pub struct CompanionSendRequest {
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub references: Option<Vec<CompanionReference>>,
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub thread_id: Option<String>,
     pub content: String,

@@ -194,6 +194,7 @@ mod tests {
             Some(TurnRequest {
                 client_request_id: "first",
                 run_id: "first-run",
+                references: &[],
                 soul_version: "nina-v1",
             }),
         )
@@ -225,6 +226,7 @@ mod tests {
             Some(TurnRequest {
                 client_request_id: "second",
                 run_id: "second-run",
+                references: &[],
                 soul_version: "nina-v1",
             }),
         )

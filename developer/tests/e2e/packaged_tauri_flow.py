@@ -1551,6 +1551,40 @@ def verify_daily_task(driver: Driver, task_id: str) -> dict:
     return {"autoCompleted": True, "history": True, "editAndRemove": True}
 
 
+def check_companion_composer(driver: Driver) -> dict:
+    driver.script("location.hash = '#/coach'")
+    wait_for_value(driver, "return !!document.querySelector('.co-composer__input:enabled')", label="Nina composer")
+    driver.script("""
+        const input = document.querySelector('.co-composer__input');
+        input.focus();
+        input.value = '马梓恒';
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+    """)
+    driver.script("document.querySelector('.co-composer').requestSubmit()")
+    wait_for_value(driver, """
+        return document.querySelectorAll('.nina-shower .mood-mascot').length === 10
+            && !document.querySelector('.co-note') && !document.querySelector('.co-composer__input').value;
+    """, label="local heart shower")
+    driver.script("""
+        const input = document.querySelector('.co-composer__input');
+        input.value = '讲解 @p1-high-24';
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+    """)
+    wait_for_value(driver, """
+        return document.querySelector('.co-mentions [role=option]')?.textContent.includes('p1-high-24');
+    """, label="local question search")
+    driver.script("document.querySelector('.co-mentions [role=option]').click()")
+    wait_for_value(driver, """
+        return document.querySelector('.co-attachments button')?.textContent.includes('p1-high-24')
+          && document.querySelector('.co-composer__input').value.trim() === '讲解';
+    """, label="attach reading paper")
+    driver.script("document.querySelector('.co-attachments button').click()")
+    wait_for_value(driver, """
+        return !document.querySelector('.co-attachments, .nina-shower, .co-note');
+    """, label="remove reference and finish shower")
+    return {"localShower": True, "readingReference": True}
+
+
 def check_mistake_book(driver: Driver) -> dict:
     attempt_id, asset_id, question_id = "packaged-mistake-book", "p1-low-11", "q1"
     invoke_data(driver, "reading_submit_attempt", {"cmd": {
@@ -1559,12 +1593,12 @@ def check_mistake_book(driver: Driver) -> dict:
     }})
     reason = invoke_data(driver, "mistake_book_save_reason", {"cmd": {"label": "Packaged reason"}})
     invoke_data(driver, "mistake_book_save_entry", {"cmd": {
-        "attemptId": attempt_id, "questionId": question_id, "reasonId": reason["id"], "note": "Packaged note",
+        "attemptId": attempt_id, "questionId": question_id, "reasonIds": [reason["id"], "misread"], "note": "Packaged note",
     }})
     book = invoke_data(driver, "mistake_book_get", {})
     wrong = next((row for row in book["occurrences"]
                   if row["attemptId"] == attempt_id and row["questionId"] == question_id), {})
-    require(wrong.get("reasonId") == reason["id"] and wrong.get("note") == "Packaged note",
+    require(set(wrong["reasonIds"]) == {reason["id"], "misread"} and wrong.get("note") == "Packaged note",
             "wrong-question annotations did not survive a fresh IPC read")
     route = "#/history?" + urllib.parse.urlencode({
         "section": "mistake-book", "mistakeAttempt": attempt_id, "mistakeQuestion": question_id,
@@ -1576,6 +1610,7 @@ def check_mistake_book(driver: Driver) -> dict:
         const dialog = document.querySelector('dialog[aria-labelledby="mistake-reason-title"]');
         return Boolean(stem?.textContent.includes('biggest range of bovids')
           && dialog && getComputedStyle(dialog).display === 'none'
+          && detail.querySelectorAll('[data-mistake-reason][aria-pressed=true]').length === 2
           && detail.textContent.includes('Packaged reason')
           && (detail.textContent.includes('Packaged note')
             || detail.querySelector('[data-mistake-note]')?.value === 'Packaged note'));
@@ -1584,7 +1619,7 @@ def check_mistake_book(driver: Driver) -> dict:
     updated = invoke_data(driver, "mistake_book_get", {})
     entry = next(row for row in updated["occurrences"]
                  if row["attemptId"] == attempt_id and row["questionId"] == question_id)
-    require(entry.get("reasonId") is None and entry["note"] == "Packaged note",
+    require(entry["reasonIds"] == ["misread"] and entry["note"] == "Packaged note",
             "removing a reason should keep the user's question note")
     screenshot = REPORT.parent / "mistake-book-current.png"
     driver.screenshot(screenshot)
@@ -3362,6 +3397,7 @@ def main() -> int:
         metadata["mistakeBook"] = check_mistake_book(driver)
         metadata["todayStudy"] = verify_daily_task(driver, daily_id)
         checks["mistakeBook"] = "passed"
+        metadata["companionComposer"] = check_companion_composer(driver)
         navigation_samples = []
         encoded_asset_id = urllib.parse.quote(str(asset_id), safe="")
         for sample_index in range(5):

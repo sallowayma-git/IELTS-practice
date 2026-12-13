@@ -23,21 +23,22 @@ function mistake(attemptId, attrs = {}) {
     title: 'Urban transport',
     completedAt: '2026-11-20T12:00:00',
     answer: 'B',
-    reasonId: null,
+    reasonIds: [],
     note: '',
     ...attrs
   }
 }
 
 test('represents each question by the latest distinct miss within dates, and keeps the reason denominator fixed', () => {
-  const older = mistake('older', { completedAt: '2026-11-19T12:00:00', reasonId: 'vocab', note: 'Earlier answer' })
-  const newest = mistake('newest', { reasonId: 'synonym', note: 'Later answer' })
-  const uncategorized = mistake('newest', { questionId: 'q2', reasonId: 'removed' })
-  const outOfScope = mistake('out-of-scope', { completedAt: '2026-11-21T12:00:00', reasonId: 'vocab' })
-  const listening = mistake('listening', { activity: 'listening', reasonId: 'vocab' })
+  const older = mistake('older', { completedAt: '2026-11-19T12:00:00', reasonIds: ['vocab'], note: 'Earlier answer' })
+  const newest = mistake('newest', { reasonIds: ['synonym', 'vocab', 'vocab'], note: 'Later answer' })
+  const uncategorized = mistake('newest', { questionId: 'q2', reasonIds: ['removed'] })
+  const outOfScope = mistake('out-of-scope', { completedAt: '2026-11-21T12:00:00', reasonIds: ['vocab'] })
+  const listening = mistake('listening', { activity: 'listening', reasonIds: ['vocab'] })
   const rows = [older, newest, uncategorized, { ...newest }, outOfScope, listening]
   const filtered = mistakeScope(rows, reasons, { ...filters, activity: 'reading', end: '2026-11-20', reason: 'synonym' })
 
+  assert.equal(filtered.categories.find(group => group.id === 'vocab').count, 1)
   assert.equal(filtered.total, 2)
   assert.equal(filtered.attempts, 3)
   assert.deepEqual(filtered.rows.map(row => row.current), [newest])

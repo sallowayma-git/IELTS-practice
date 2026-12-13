@@ -17,6 +17,7 @@ pub fn rebuild_recall_index(conn: &Connection) -> DbResult<()> {
     let tx = conn.unchecked_transaction()?;
     tx.execute("DELETE FROM recall_fts", [])?;
     tx.execute("INSERT INTO recall_fts SELECT * FROM recall_sources", [])?;
+    crate::mistake_book::index_reasons(&tx, None)?;
     tx.commit()?;
     Ok(())
 }

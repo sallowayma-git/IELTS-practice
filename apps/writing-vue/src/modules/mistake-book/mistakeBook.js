@@ -60,8 +60,9 @@ export function questionLabel(occurrence, detail) {
   return label ? t('listening.question-2', { p0: (label) }) : t('history.question', { p0: (occurrence.questionId) })
 }
 
-export function reasonKey(occurrence, reasons) {
-  return reasons.has(occurrence.reasonId) ? occurrence.reasonId : UNCATEGORIZED
+function reasonKeys(occurrence, reasons) {
+  const ids = [...new Set(occurrence.reasonIds.filter(id => reasons.has(id)))]
+  return ids.length ? ids : [UNCATEGORIZED]
 }
 
 export function mistakeScope(occurrences, reasons, filters, { byOccurrence = false } = {}) {
@@ -94,8 +95,7 @@ export function mistakeScope(occurrences, reasons, filters, { byOccurrence = fal
   const rows = [...groups.values()]
   const counts = new Map([[UNCATEGORIZED, 0], ...[...reasons.keys()].map(id => [id, 0])])
   for (const row of rows) {
-    const id = reasonKey(row.current, reasons)
-    counts.set(id, counts.get(id) + 1)
+    for (const id of reasonKeys(row.current, reasons)) counts.set(id, counts.get(id) + 1)
   }
 
   return {
@@ -105,7 +105,7 @@ export function mistakeScope(occurrences, reasons, filters, { byOccurrence = fal
       id, label: reasons.get(id) || t('history.uncategorised'), count, ratio: rows.length ? count / rows.length : 0
     })).sort((a, b) => b.count - a.count),
     attempts: rows.reduce((total, row) => total + row.attempts.length, 0),
-    rows: filters.reason ? rows.filter(row => reasonKey(row.current, reasons) === filters.reason) : rows
+    rows: filters.reason ? rows.filter(row => reasonKeys(row.current, reasons).includes(filters.reason)) : rows
   }
 }
 

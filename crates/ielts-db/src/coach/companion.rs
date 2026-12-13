@@ -288,6 +288,12 @@ fn message_view(message: CoachMessage, feedback: Option<String>) -> Conversation
         })
         .collect();
     ConversationMessage {
+        reference_labels: payload["references"].as_array().map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item["label"].as_str().map(str::to_owned))
+                .collect()
+        }),
         id: message.id,
         thread_id: message.thread_id,
         role: message.role,
@@ -343,6 +349,7 @@ pub struct Turn {
 }
 
 pub struct TurnRequest<'a> {
+    pub references: &'a [ielts_domain::companion::CompanionReference],
     pub client_request_id: &'a str,
     pub run_id: &'a str,
     pub soul_version: &'a str,
@@ -404,7 +411,12 @@ pub fn start_request(
     }
     let (user, assistant, mut request_ids) = match retry_user {
         Some(retry_id) => retry_turn(&tx, &id, retry_id)?,
-        None => new_turn(&tx, &id, content)?,
+        None => new_turn(
+            &tx,
+            &id,
+            content,
+            request.as_ref().map_or(&[], |r| r.references),
+        )?,
     };
     let mut metadata = json!({"userMessageId":user.id});
     if let Some(request) = request {
@@ -474,14 +486,19 @@ fn new_turn(
     conn: &rusqlite::Transaction<'_>,
     id: &str,
     content: &str,
+    references: &[ielts_domain::companion::CompanionReference],
 ) -> DbResult<(CoachMessage, CoachMessage, Vec<String>)> {
+    let mut payload = json!({"promptKind":"freeform"});
+    if !references.is_empty() {
+        payload["references"] = json!(references);
+    }
     let user = append_coach_message_in_transaction(
         conn,
         &AppendCoachMessageCommand {
             thread_id: id.into(),
             role: "user".into(),
             content: content.into(),
-            structured_payload: Some(json!({"promptKind":"freeform"})),
+            structured_payload: Some(payload),
             status: "completed".into(),
         },
     )?;

@@ -186,6 +186,13 @@ fn materials(
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
+/// Resolve only local materials, using the same exclusions as library search.
+pub fn reference_segments(conn: &Connection, activity: Activity, id: &str) -> DbResult<Vec<PracticeLibrarySegment>> {
+    let material = materials(conn, Some(activity), Some(id), None)?.pop()
+        .ok_or_else(|| DbError::Validation("未找到本地题目".into()))?;
+    Ok(material.exercise_text(conn))
+}
+
 impl Material {
     fn exercise_text(&self, conn: &Connection) -> Vec<Evidence> {
         if let Some(raw) = &self.writing_title {
