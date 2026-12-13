@@ -11,7 +11,7 @@
       <span class="cl-row__title">{{ task.title }}</span>
       <span v-if="closed" class="cl-row__sub receipt">{{ receiptText(task) }}</span>
       <span v-else-if="row.parent && !row.depth" class="cl-row__sub">{{ t('checklist.part-of', { title: row.parent.title }) }}</span>
-      <span v-else-if="task.why" class="cl-row__sub" :title="task.why">{{ task.why }}</span>
+      <span v-else-if="task.why" class="cl-row__sub cl-row__why" :title="task.why">{{ task.why }}</span>
     </component>
     <span class="cl-row__meta">
       <button v-if="startable" class="cl-start" type="button" data-task-practice @click="start">{{ t('checklist.practice') }}</button>

@@ -42,6 +42,13 @@ pub enum Action {
     Day { day: String },
     Add { task: NewTask },
     Update { id: String, patch: TaskPatch },
+    /// Drag and drop: a new place among its neighbours, perhaps under another
+    /// parent or on another day.
+    Move {
+        id: String,
+        patch: TaskPatch,
+        anchor: Option<Anchor>,
+    },
     Complete { id: String },
     Abandon { id: String },
     Reopen { id: String },
@@ -53,6 +60,15 @@ pub enum Action {
     AddList { name: String, color: String },
     UpdateList { id: String, name: String, color: String },
     RemoveList { id: String },
+}
+
+/// The task to land next to.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Anchor {
+    pub id: String,
+    /// Below the anchor; otherwise above it.
+    pub after: bool,
 }
 
 /// Absent fields stay as they are; an explicit null clears.
@@ -142,10 +158,11 @@ struct Task {
     receipt_id: Option<String>,
     focus_seconds: u32,
     created_at: String,
+    position: i64,
 }
 
 const TASK_COLUMNS: &str = "id,list_id,parent_id,title,note,due_date,repeat_rule,priority,pinned,\
-    estimated_minutes,origin,skill_probe,why_text,status,closed_at,armed_at,receipt_id,focus_seconds,created_at";
+    estimated_minutes,origin,skill_probe,why_text,status,closed_at,armed_at,receipt_id,focus_seconds,created_at,position";
 
 impl Task {
     fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
@@ -172,6 +189,7 @@ impl Task {
             receipt_id: row.get(16)?,
             focus_seconds: row.get(17)?,
             created_at: row.get(18)?,
+            position: row.get(19)?,
         })
     }
 
@@ -209,7 +227,7 @@ impl Task {
             "minutes": self.minutes, "origin": self.origin.as_str(), "skill": self.skill(), "why": self.why,
             "status": self.status, "closedAt": self.closed_at, "autoCheck": self.armed_at.is_some(),
             "automatic": self.receipt_id.is_some(), "receipt": receipt, "focusSeconds": self.focus_seconds,
-            "createdAt": self.created_at,
+            "createdAt": self.created_at, "position": self.position,
         })
     }
 }
@@ -289,6 +307,12 @@ pub fn apply(conn: &Connection, action: Action) -> DbResult<Value> {
             extra = Some(("createdId", json!(id)));
         }
         Action::Update { id, patch } => tasks::update(&tx, &id, patch, &now)?,
+        Action::Move { id, patch, anchor } => {
+            tasks::update(&tx, &id, patch, &now)?;
+            if let Some(anchor) = anchor {
+                tasks::place(&tx, &id, &anchor)?;
+            }
+        }
         Action::Complete { id } => {
             tasks::complete(&tx, &find(&tx, &id)?, &now, None)?;
         }

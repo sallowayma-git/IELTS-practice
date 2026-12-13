@@ -43,11 +43,10 @@ export function shiftMonth(day, count) {
 
 const open = (task) => task.status === 'open'
 
+/** Pinned first, then the order the learner dragged them into. */
 function compareTasks(a, b) {
   return Number(b.pinned) - Number(a.pinned)
-    || b.priority - a.priority
-    || (a.dueDate || '9999').localeCompare(b.dueDate || '9999')
-    || a.createdAt.localeCompare(b.createdAt)
+    || a.position - b.position
     || a.id.localeCompare(b.id)
 }
 
@@ -94,6 +93,69 @@ export function buildGroups(tasks, view, today) {
     .sort((a, b) => b.closedAt.localeCompare(a.closedAt))
   if (closed.length) ordered.push({ key: 'closed', rows: closed.map((task) => ({ task, depth: 0, parent: null })) })
   return ordered
+}
+
+// ── Drag and drop ──────────────────────────────────────
+
+/** How far a subtask sits to the right of its parent. Matches `.cl-row.is-child`. */
+export const CHILD_INDENT = 26
+const SNAP_IN = 18
+const SNAP_OUT = 8
+
+/** Leaning right snaps to the subtask level; it takes a clear move back left to let go. */
+export function wantsNesting(travelled, nested) {
+  return travelled >= (nested ? SNAP_OUT : SNAP_IN)
+}
+
+/** `rows` without a task and the subtasks that travel with it. */
+export function withoutBlock(rows, id) {
+  return rows.filter((row) => row.task.id !== id && !(row.depth && row.parent?.id === id))
+}
+
+/**
+ * Where a drop at `gap` (before `rows[gap]`) really lands. A spot among
+ * subtasks is always theirs; pinned tasks keep to the top of their level.
+ * `rows` excludes the dragged block. Returns `{ gap, depth, parentId, anchor }`.
+ */
+export function resolveDrop({ rows, gap, task, nested, hasChildren }) {
+  const childrenEnd = (from) => {
+    let end = from
+    while (rows[end]?.depth) end += 1
+    return end
+  }
+  const hostAt = rows.slice(0, gap).findLastIndex((row) => !row.depth)
+  const host = rows[hostAt]
+  // One level only: a task with subtasks, or one that is a subtask itself, stays out.
+  const nestable = Boolean(host) && !hasChildren && !host.task.parentId
+  const depth = nestable && (nested || rows[gap]?.depth) ? 1 : 0
+  const start = depth ? hostAt + 1 : 0
+  const end = depth ? childrenEnd(start) : rows.length
+  let pinnedEnd = start
+  while (pinnedEnd < end && (rows[pinnedEnd].depth > depth || rows[pinnedEnd].task.pinned)) pinnedEnd += 1
+  let at = Math.min(Math.max(gap, start), end)
+  at = task.pinned ? Math.min(at, pinnedEnd) : Math.max(at, pinnedEnd)
+  if (!depth) at = childrenEnd(at)
+
+  const above = rows.slice(start, at).findLast((row) => row.depth === depth)
+  const below = rows.slice(at, end).find((row) => row.depth === depth)
+  const neighbour = above || below
+  return {
+    gap: at, depth, parentId: depth ? host.task.id : null,
+    anchor: neighbour ? { id: neighbour.task.id, after: Boolean(above) } : null
+  }
+}
+
+/** The checklist action for a drop into group `key` of `view`; the date changes only when the group asks for it. */
+export function dropAction({ task, drop, key, view, today, rows }) {
+  const patch = {}
+  const parent = rows.find((row) => row.task.id === (drop.parentId || task.parentId))?.task
+  if (drop.parentId !== task.parentId) patch.parentId = drop.parentId
+  const placed = { ...task, listId: drop.parentId ? parent.listId : task.listId }
+  const follows = drop.parentId && !task.dueDate
+  if (!follows && groupKey(placed, view, today) !== key) {
+    patch.dueDate = { overdue: parent?.dueDate, today, open: today }[key] || key
+  }
+  return { kind: 'move', id: task.id, patch, anchor: drop.anchor }
 }
 
 /** Open tasks a view leads with; nested subtasks are not counted twice. */

@@ -22,7 +22,7 @@ WITH item AS (
   FROM study_plan_items i JOIN study_plans p ON p.id = i.plan_id
   WHERE i.plan_id GLOB 'daily:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
 )
-INSERT INTO checklist_tasks (id, list_id, title, due_date, estimated_minutes, origin, skill_probe,
+INSERT INTO checklist_tasks (id, list_id, position, title, due_date, estimated_minutes, origin, skill_probe,
                              why_text, status, closed_at, armed_at, created_at, updated_at)
 SELECT id,
        CASE
@@ -32,6 +32,7 @@ SELECT id,
          WHEN skill = 'writing' OR skill LIKE 'writing.%' THEN 'writing'
          ELSE 'inbox'
        END,
+       row_number() OVER (ORDER BY seq),
        CASE WHEN is_probe THEN '' ELSE why_text END,
        day, estimated_minutes,
        CASE WHEN is_probe THEN 'rule' ELSE 'user' END,

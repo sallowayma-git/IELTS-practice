@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  addDays, buildGroups, countOpen, dayProgress, daysBetween, draftFor, monthGrid, parentCandidates, shiftMonth, subtasksOf
+  addDays, buildGroups, dropAction, resolveDrop, wantsNesting, withoutBlock, countOpen, dayProgress, daysBetween, draftFor, monthGrid, parentCandidates, shiftMonth, subtasksOf
 } from '../../../apps/writing-vue/src/modules/checklist/checklistCore.js'
 
 const TODAY = '2026-12-13'
 let count = 0
 const task = (title, fields = {}) => ({
   id: title, title, listId: 'inbox', parentId: null, dueDate: null, priority: 0, pinned: false, minutes: null,
-  status: 'open', closedAt: null, createdAt: `2026-12-01T00:00:${String(count++).padStart(2, '0')}Z`, ...fields
+  status: 'open', closedAt: null, position: count++, ...fields
 })
 const shape = (groups) => groups.map(({ key, rows }) => [key, rows.map((row) => `${'  '.repeat(row.depth)}${row.task.title}`)])
 
@@ -24,7 +24,7 @@ test('today shows what is late, due and closed today, and nothing else', () => {
     task('done before', { status: 'done', closedAt: new Date('2026-12-12T10:00:00').toISOString() })
   ]
   assert.deepEqual(shape(buildGroups(tasks, 'today', TODAY)), [
-    ['overdue', ['late']], ['today', ['pinned', 'urgent', 'plain']], ['closed', ['done now']]
+    ['overdue', ['late']], ['today', ['pinned', 'plain', 'urgent']], ['closed', ['done now']]
   ])
   assert.equal(countOpen(tasks, 'today', TODAY), 4)
   assert.deepEqual(dayProgress(tasks, TODAY), { done: 1, total: 5, minutes: 0 })
@@ -61,7 +61,7 @@ test('a subtask stays under its parent unless its own date moves it', () => {
   assert.equal(groups[0].rows[0].parent.title, 'parent')
   assert.equal(countOpen(tasks, 'week', TODAY), 2)
   assert.deepEqual(shape(buildGroups(tasks, 'today', TODAY)), [['today', ['early']]])
-  assert.deepEqual(subtasksOf(tasks, 'parent').map((row) => row.id), ['early', 'undated'])
+  assert.deepEqual(subtasksOf(tasks, 'parent').map((row) => row.id), ['undated', 'early'])
 })
 
 test('a parent may be any open top-level task, and a task with subtasks stays on top', () => {
@@ -70,6 +70,61 @@ test('a parent may be any open top-level task, and a task with subtasks stays on
   assert.deepEqual(parentCandidates(tasks, tasks[2]).map((row) => row.id), ['b'])
   assert.deepEqual(parentCandidates(tasks, tasks[0]), [])
   assert.deepEqual(parentCandidates(tasks, tasks[1], 'zzz'), [])
+})
+
+test('leaning right snaps in, and it takes a clear move back to let go', () => {
+  assert.deepEqual([17, 18].map((x) => wantsNesting(x, false)), [false, true])
+  assert.deepEqual([8, 7].map((x) => wantsNesting(x, true)), [true, false])
+})
+
+// Rows A, its subtasks a1 a2, B; X is dragged in from elsewhere.
+const A = task('A')
+const a1 = task('a1', { parentId: 'A' })
+const a2 = task('a2', { parentId: 'A' })
+const B = task('B')
+const ROWS = [[A, 0], [a1, 1], [a2, 1], [B, 0]].map(([item, depth]) => ({ task: item, depth, parent: depth ? A : null }))
+const land = (gap, nested, fields = {}) => {
+  const { hasChildren = false, rows = ROWS, ...own } = fields
+  const drop = resolveDrop({ rows, gap, nested, hasChildren, task: task('X', own) })
+  return [drop.gap, drop.parentId, drop.anchor && `${drop.anchor.after ? 'after' : 'before'} ${drop.anchor.id}`]
+}
+
+test('a drop lands on the level the pointer leans to', () => {
+  assert.deepEqual(land(0, true), [0, null, 'before A'])
+  assert.deepEqual(land(1, false), [1, 'A', 'before a1'], 'between a parent and its subtasks')
+  assert.deepEqual(land(2, false), [2, 'A', 'after a1'])
+  assert.deepEqual(land(3, false), [3, null, 'after A'])
+  assert.deepEqual(land(3, true), [3, 'A', 'after a2'])
+  assert.deepEqual(land(4, true), [4, 'B', null], 'the first subtask has no neighbour')
+  assert.deepEqual(land(0, true, { rows: [] }), [0, null, null])
+})
+
+test('a task with subtasks, or a lone subtask, never gains a second level', () => {
+  assert.deepEqual(land(2, true, { hasChildren: true }), [3, null, 'after A'])
+  const lone = [{ task: a1, depth: 0, parent: A }]
+  assert.deepEqual(land(1, true, { rows: lone }), [1, null, 'after a1'])
+})
+
+test('pinned tasks stay on top of their level', () => {
+  const rows = [{ task: task('P', { pinned: true }), depth: 0 }, ...ROWS]
+  assert.deepEqual(land(0, false, { rows }), [1, null, 'after P'])
+  assert.deepEqual(land(5, false, { rows, pinned: true }), [1, null, 'after P'])
+})
+
+test('the dragged block leaves the list as one piece', () => {
+  assert.deepEqual(withoutBlock(ROWS, 'A').map((row) => row.task.id), ['B'])
+  assert.deepEqual(withoutBlock(ROWS, 'a1').map((row) => row.task.id), ['A', 'a2', 'B'])
+})
+
+test('a drop changes the date only when the group asks for it', () => {
+  const drop = (parentId = null) => ({ parentId, anchor: null })
+  const patch = (item, key, view, parentId) => dropAction({ task: item, drop: drop(parentId), key, view, today: TODAY, rows: ROWS }).patch
+  assert.deepEqual(patch(task('x', { dueDate: TODAY }), 'today', 'today'), {})
+  assert.deepEqual(patch(task('x', { dueDate: '2026-12-01' }), 'today', 'today'), { dueDate: TODAY })
+  assert.deepEqual(patch(task('x', { dueDate: TODAY }), '2026-12-15', 'week'), { dueDate: '2026-12-15' })
+  assert.deepEqual(patch(a1, 'today', 'today'), { parentId: null, dueDate: TODAY }, 'a detached subtask stays in view')
+  assert.deepEqual(patch(a1, 'open', 'inbox'), { parentId: null })
+  assert.deepEqual(patch(task('x'), 'open', 'inbox', 'A'), { parentId: 'A' })
 })
 
 test('a new task takes the day or the list it is typed into', () => {

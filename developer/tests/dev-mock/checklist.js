@@ -35,13 +35,14 @@ function seed(id) {
     { title: '预约考试', dueDate: addDays(day, 4) },
     { title: '剑 18 Test 2 Passage 1', listId: 'reading', dueDate: day, status: 'done', closedAt: ago(0.2), automatic: true,
       receipt: { correct: 11, total: 13, band: null, attemptId: 'mock', assetId: 'mock' } }
-  ].map((task, index) => ({ ...BLANK, id: id(), createdAt: ago(48 - index), ...task }))
+  ].map((task, index) => ({ ...BLANK, id: id(), createdAt: ago(48 - index), position: index + 1, ...task }))
 }
 
 /** `fail(code, message)` builds the rejection the real command would send. */
 export function createChecklist(fail) {
   let count = 0
   const id = () => `task-${++count}`
+  const last = () => Math.max(0, ...tasks.map((task) => task.position)) + 1
   const lists = LISTS.map(([key, name, color]) => ({ id: key, name, color, builtin: true }))
   let tasks = seed(id)
   const find = (key) => {
@@ -64,7 +65,7 @@ export function createChecklist(fail) {
     read: () => ({}),
     add: ({ task }) => {
       const listId = task.parentId ? find(task.parentId).listId : task.listId || 'inbox'
-      const row = { ...BLANK, ...task, listId, id: id(), createdAt: new Date().toISOString() }
+      const row = { ...BLANK, ...task, listId, id: id(), createdAt: new Date().toISOString(), position: last() }
       tasks.push(row)
       return { createdId: row.id }
     },
@@ -75,6 +76,13 @@ export function createChecklist(fail) {
       if (patch.dueDate === null) task.repeat = null
       Object.assign(task, patch, patch.parentId ? { listId: find(patch.parentId).listId, repeat: null } : {})
       for (const child of tasks) if (child.parentId === key) child.listId = task.listId
+    },
+    move: ({ id: key, patch, anchor }) => {
+      actions.update({ id: key, patch })
+      if (!anchor) return
+      const target = find(anchor.id).position + Number(anchor.after)
+      for (const task of tasks) if (task.position >= target) task.position += 1
+      find(key).position = target
     },
     complete: ({ id: key }) => close(key, 'done'),
     abandon: ({ id: key }) => close(key, 'abandoned'),

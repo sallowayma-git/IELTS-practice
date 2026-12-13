@@ -8,7 +8,7 @@
         {{ store.error }} <button type="button" class="btn btn-ghost btn-sm" @click="store.load">{{ t('checklist.retry') }}</button>
       </p>
       <div class="cl-scroll scroll-region">
-        <TaskGroups :groups="groups" :selected-id="task?.id" :show-list="smart" @select="select" />
+        <TaskGroups :groups="groups" :view="view" :selected-id="task?.id" :show-list="smart" @select="select" />
         <MascotState v-if="store.loaded && !groups.length" kind="empty" class="cl-empty" :desc="emptyText" />
         <p v-else-if="!store.loaded && !store.error" class="cl-loading">{{ t('checklist.loading') }}</p>
       </div>

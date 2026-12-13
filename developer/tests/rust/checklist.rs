@@ -93,6 +93,33 @@ mod tests {
     }
 
     #[test]
+    fn a_dragged_task_keeps_its_place_day_and_parent() {
+        let (_dir, conn) = db();
+        let [a, b, c] = ["a", "b", "c"].map(|title| add(&conn, json!({"title": title, "listId": "reading"})));
+        let order = |result: &Value| {
+            let mut tasks = result["tasks"].as_array().unwrap().clone();
+            tasks.sort_by_key(|task| task["position"].as_i64());
+            tasks.iter().map(|task| task["title"].as_str().unwrap().to_string()).collect::<String>()
+        };
+        let drag = |id: &str, patch: Value, anchor: Value| {
+            act(&conn, json!({"kind": "move", "id": id, "patch": patch, "anchor": anchor}))
+        };
+        assert_eq!(order(&drag(&c, json!({}), json!({"id": a, "after": false})).unwrap()), "cab");
+        assert_eq!(order(&drag(&c, json!({}), json!({"id": a, "after": true})).unwrap()), "acb");
+        let d = add(&conn, json!({"title": "d"}));
+        let moved = drag(&d, json!({"parentId": a, "dueDate": day(1)}), json!({"id": a, "after": true})).unwrap();
+        assert_eq!(order(&moved), "adcb");
+        let task = row(&moved, &d);
+        assert_eq!((&task["parentId"], &task["listId"], &task["dueDate"]), (&json!(a), &json!("reading"), &json!(day(1))));
+        // A refused move changes neither the parent nor the order.
+        assert!(drag(&a, json!({"parentId": b}), json!({"id": b, "after": true})).is_err());
+        assert!(drag(&b, json!({"dueDate": day(1)}), json!({"id": "gone", "after": true})).is_err());
+        let result = act(&conn, json!({"kind": "read"})).unwrap();
+        assert_eq!(order(&result), "adcb");
+        assert!(row(&result, &b)["dueDate"].is_null());
+    }
+
+    #[test]
     fn subtasks_are_one_level_and_follow_their_parent() {
         let (_dir, conn) = db();
         let parent = add(&conn, json!({"title": "套题", "listId": "reading"}));

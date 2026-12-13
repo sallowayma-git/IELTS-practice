@@ -53,6 +53,7 @@
         <LineChart
           v-if="activeSeries"
           compact
+          fill
           :history-data="activeSeries.data"
           :min-score="activeSeries.minScore"
           :max-score="activeSeries.maxScore"
@@ -617,6 +618,9 @@ function randomWriting(type) {
 .dash-recent {
   min-width: 0;
 }
+
+.dash-trend { display: flex; flex-direction: column; }
+.dash-trend > .panel-header { flex: none; }
 
 .dash .panel-header h3 {
   font-family: var(--anth-font-serif);

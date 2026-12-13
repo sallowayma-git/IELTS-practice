@@ -24,6 +24,8 @@ CREATE TABLE checklist_tasks (
   repeat_rule TEXT CHECK (repeat_rule IN ('daily', 'weekdays', 'weekly')),
   priority INTEGER NOT NULL DEFAULT 0 CHECK (priority BETWEEN 0 AND 3),
   pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1)),
+  -- The learner's own order, across every list. Only comparisons matter.
+  position INTEGER NOT NULL DEFAULT 0,
   estimated_minutes INTEGER CHECK (estimated_minutes IS NULL OR estimated_minutes >= 0),
   origin TEXT NOT NULL CHECK (origin IN ('user', 'rule', 'nina')),
   skill_probe TEXT CHECK (skill_probe IS NULL OR json_valid(skill_probe)),

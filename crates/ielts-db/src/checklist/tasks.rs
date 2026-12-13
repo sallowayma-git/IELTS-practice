@@ -110,8 +110,9 @@ pub(super) fn add(
     let stamp = now.to_rfc3339();
     conn.execute(
         "INSERT INTO checklist_tasks (id, list_id, parent_id, title, due_date, priority, estimated_minutes,
-            origin, skill_probe, why_text, armed_at, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)",
+            origin, skill_probe, why_text, armed_at, created_at, updated_at, position)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, COALESCE(max(position), 0) + 1
+         FROM checklist_tasks",
         params![
             id,
             list_id,
@@ -185,6 +186,22 @@ pub(super) fn update(
         params![task.list_id, stamp, id],
     )?;
     Ok(())
+}
+
+/// Put a task right above or below `anchor`, making room by shifting the rest.
+pub(super) fn place(conn: &Connection, id: &str, anchor: &Anchor) -> DbResult<()> {
+    if anchor.id == id {
+        return Err(invalid());
+    }
+    let target = find(conn, &anchor.id)?.position + i64::from(anchor.after);
+    conn.execute(
+        "UPDATE checklist_tasks SET position = position + 1 WHERE position >= ?1",
+        [target],
+    )?;
+    require_one(conn.execute(
+        "UPDATE checklist_tasks SET position = ?1 WHERE id = ?2",
+        params![target, id],
+    )?)
 }
 
 fn set_text(task: &mut Task, title: Option<String>, note: Option<String>) -> DbResult<()> {
@@ -285,9 +302,9 @@ pub(super) fn complete(
         return Ok(None);
     };
     conn.execute(
-        "INSERT INTO checklist_tasks (id, list_id, title, note, due_date, priority, estimated_minutes, origin,
+        "INSERT INTO checklist_tasks (id, list_id, position, title, note, due_date, priority, estimated_minutes, origin,
             status, closed_at, armed_at, receipt_id, focus_seconds, created_at, updated_at)
-         SELECT ?1, list_id, title, note, due_date, priority, estimated_minutes, origin,
+         SELECT ?1, list_id, position, title, note, due_date, priority, estimated_minutes, origin,
             'done', ?2, armed_at, ?3, focus_seconds, created_at, ?2 FROM checklist_tasks WHERE id = ?4",
         params![
             format!("task-{}", uuid::Uuid::new_v4()),
