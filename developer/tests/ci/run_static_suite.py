@@ -72,6 +72,17 @@ def run_command(name: str, command: list[str], cwd: Path = ROOT) -> dict[str, An
     }
 
 
+# A plain `#[tauri::command] fn` runs on the main thread.
+MAIN_THREAD_COMMAND = re.compile(
+    r"#\[tauri::command\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)(.*?)^\}", re.S | re.M
+)
+
+
+def main_thread_dialogs(source: str) -> list[str]:
+    """Commands that wait for a native dialog on the thread macOS draws it from."""
+    return [name for name, body in MAIN_THREAD_COMMAND.findall(source) if ".blocking_" in body]
+
+
 def check_tauri_contract() -> dict[str, Any]:
     config_path = ROOT / "src-tauri/tauri.conf.json"
     try:
@@ -149,6 +160,9 @@ def check_tauri_contract() -> dict[str, Any]:
     for command in ("install_update", "restart_after_update"):
         if command not in diagnostics or command not in rust_shell:
             failures.append(f"native updater command is not registered: {command}")
+    for path in sorted((ROOT / "src-tauri/src").rglob("*.rs")):
+        for name in main_thread_dialogs(path.read_text(encoding="utf-8")):
+            failures.append(f"{name} blocks the main thread on a native dialog; use #[tauri::command(async)]")
     evaluating_page = (ROOT / "apps/writing-vue/src/views/EvaluatingPage.vue").read_text(encoding="utf-8")
     if "Math.random" in evaluating_page:
         failures.append("evaluation progress animation must not use random timing")

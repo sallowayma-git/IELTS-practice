@@ -1,4 +1,8 @@
 //! Backup create / dry-run import / import commands (Phase 4).
+//!
+//! They read and write whole files, so none runs on the main thread. The picker
+//! must not: macOS shows its panel from that thread, and waiting there for the
+//! answer freezes the app before the panel opens.
 
 use std::{
     collections::HashMap,
@@ -160,7 +164,7 @@ fn backup_path_error(message: impl Into<String>) -> ErrorEnvelope {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_backup(
     app: tauri::AppHandle,
     db: State<'_, AppDb>,
@@ -192,7 +196,7 @@ pub fn create_backup(
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn list_backups(
     paths: State<'_, AppPaths>,
     grants: State<'_, BackupImportGrants>,
@@ -256,7 +260,7 @@ fn backup_entries(dir: &Path, grants: &BackupImportGrants) -> io::Result<Vec<Bac
     Ok(entries)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn pick_backup_import_path(
     app: tauri::AppHandle,
     grants: State<'_, BackupImportGrants>,
@@ -296,7 +300,7 @@ fn import_backup_package(
     ielts_db::import_backup(&conn, package, false).map_err(map_db_err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn import_backup_path(
     db: State<'_, AppDb>,
     paths: State<'_, AppPaths>,
