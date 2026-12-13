@@ -140,6 +140,30 @@ mod tests {
     }
 
     #[test]
+    fn calendar_includes_overlapping_attempts_without_leaking_next_day_points() {
+        let (_dir, conn) = db();
+        let (midnight, _) = crate::local_day::day_bounds(&day(0)).unwrap();
+        let at = |minutes| (instant(&midnight).unwrap() + Duration::minutes(minutes)).to_rfc3339();
+        for (id, end, minutes) in [
+            ("overnight", 20, 50), ("at-midnight", 0, 10), ("next-day", 30, 30),
+            ("point", 1, 0), ("too-long", 40, 300),
+        ] {
+            submit(&conn, id, id, &at(end), "T", "tfng");
+            conn.execute("UPDATE attempts SET duration_ms=?1 WHERE id=?2", params![minutes * 60_000, id]).unwrap();
+        }
+        submit(&conn, "first-save", "p1", &at(10), "T", "tfng");
+        conn.execute("UPDATE attempts SET started_at=?1 WHERE id='first-save'", [at(-15)]).unwrap();
+        let range = |n| act(&conn, json!({"kind":"range", "from":day(n), "to":day(n)})).unwrap();
+        let yesterday = range(-1);
+        let ids = |result: &Value| result["sessions"].as_array().unwrap().iter()
+            .map(|item| item["record"]["id"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+        assert_eq!(ids(&yesterday), ["at-midnight", "first-save", "overnight"]);
+        assert_eq!(yesterday["sessions"][2]["start"], at(-30));
+        assert_eq!(yesterday["sessions"][2]["end"], at(20));
+        assert_eq!(ids(&range(0)), ["point", "first-save", "overnight", "next-day", "too-long"]);
+    }
+
+    #[test]
     fn a_range_holds_its_tasks_and_the_practice_done_in_it() {
         let (_dir, conn) = db();
         let range = |from: i64, to: i64| act(&conn, json!({"kind": "range", "from": day(from), "to": day(to)}));

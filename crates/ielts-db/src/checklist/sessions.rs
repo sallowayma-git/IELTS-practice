@@ -11,8 +11,20 @@ const WORD_GAP: i64 = 30 * 60;
 /// Practice that ended within `[from, to)`, oldest first. `start` is null when
 /// only the end is known.
 pub(super) fn between(conn: &Connection, from: &str, to: &str) -> DbResult<Vec<Value>> {
+    collect(conn, from, to, None)
+}
+
+/// A calendar day also contains the part of a practice submitted the next day.
+/// Return its original endpoints so day/week/month can all split it identically.
+pub(super) fn overlapping(conn: &Connection, from: &str, to: &str) -> DbResult<Vec<Value>> {
+    collect(conn, from, to, Some((instant(from)?, instant(to)?)))
+}
+
+fn collect(conn: &Connection, from: &str, to: &str, window: Option<(DateTime<Utc>, DateTime<Utc>)>) -> DbResult<Vec<Value>> {
     let mut sessions = Vec::new();
-    for (record, first_saved) in crate::history::finished_between(conn, from, to)? {
+    // No duration longer than LONGEST can produce a calendar block.
+    let until = window.map(|(_, right)| (right + Duration::seconds(LONGEST)).to_rfc3339());
+    for (record, first_saved) in crate::history::finished_between(conn, from, until.as_deref().unwrap_or(to))? {
         let Ok(end) = instant(record.submitted_at.as_deref().unwrap_or_default()) else {
             continue;
         };
@@ -21,17 +33,25 @@ pub(super) fn between(conn: &Connection, from: &str, to: &str) -> DbResult<Vec<V
             Some(ms) => end.checked_sub_signed(Duration::milliseconds(ms)),
             None => instant(&first_saved).ok().filter(|start| (end - *start).num_seconds() >= SHORTEST),
         };
-        sessions.push((end, json!({"start": plausible(start, end), "end": end.to_rfc3339(), "record": record})));
+        let start = plausible(start, end);
+        if let Some((left, right)) = window {
+            let overlaps = match start {
+                Some(at) => at < right && end > left,
+                None => left <= end && end < right,
+            };
+            if !overlaps {
+                continue;
+            }
+        }
+        sessions.push((end, json!({"start": start.map(|at| at.to_rfc3339()), "end": end.to_rfc3339(), "record": record})));
     }
     sessions.extend(words(conn, from, to)?);
     sessions.sort_by_key(|(end, _)| *end);
     Ok(sessions.into_iter().map(|(_, view)| view).collect())
 }
 
-fn plausible(start: Option<DateTime<Utc>>, end: DateTime<Utc>) -> Option<String> {
-    start
-        .filter(|start| *start < end && (end - *start).num_seconds() <= LONGEST)
-        .map(|start| start.to_rfc3339())
+fn plausible(start: Option<DateTime<Utc>>, end: DateTime<Utc>) -> Option<DateTime<Utc>> {
+    start.filter(|start| *start < end && end - *start <= Duration::seconds(LONGEST))
 }
 
 struct Words {
@@ -50,7 +70,7 @@ impl Words {
 
     fn view(self) -> (DateTime<Utc>, Value) {
         let words = json!({"mode": self.mode, "count": self.words, "correct": self.correct});
-        (self.end, json!({"start": plausible(Some(self.start), self.end), "end": self.end.to_rfc3339(), "words": words}))
+        (self.end, json!({"start": plausible(Some(self.start), self.end).map(|at| at.to_rfc3339()), "end": self.end.to_rfc3339(), "words": words}))
     }
 }
 

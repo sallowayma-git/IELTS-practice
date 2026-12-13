@@ -393,7 +393,7 @@ fn range_view(conn: &Connection, from: &str, to: &str) -> DbResult<Value> {
         params![from, to, start, end],
     )?;
     Ok(json!({"from": from, "to": to, "tasks": views(conn, &tasks)?,
-        "sessions": sessions::between(conn, &start, &end)?}))
+        "sessions": sessions::overlapping(conn, &start, &end)?}))
 }
 
 fn views(conn: &Connection, tasks: &[Task]) -> DbResult<Vec<Value>> {
