@@ -16,7 +16,7 @@
           :class="{ 'is-active': isNavActive(item), 'nav-item--settings': item.key === 'settings' }"
           :aria-current="isNavActive(item) ? 'page' : undefined"
         >
-          <DoodleIcon :name="item.key" :tone="item.key === 'settings' ? 'pink' : 'plain'" />
+          <DoodleIcon :name="item.key" tone="plain" />
           <span class="nav-label">{{ item.label }}</span>
         </router-link>
       </div>

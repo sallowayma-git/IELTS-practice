@@ -1,20 +1,25 @@
 <template>
-  <section class="card history-trends" data-tour="history-widgets" aria-labelledby="history-trends-title">
+  <section class="card history-trends" :class="{ 'is-collapsed': collapsed }" data-tour="history-widgets" aria-labelledby="history-trends-title">
     <div class="panel-header history-trends__head">
       <div class="history-trends__title">
+        <span class="history-trends__dot" aria-hidden="true"></span>
         <h2 id="history-trends-title">{{ t('history.practice-widgets') }}</h2>
-        <button type="button" class="btn btn-ghost btn-sm history-trends__settings"
+      </div>
+      <div class="history-trends__head-actions">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          :aria-expanded="!collapsed ? 'true' : 'false'"
+          @click="collapsed = !collapsed"
+        >{{ collapsed ? '展开图表' : '收起图表' }}</button>
+        <button type="button" class="btn-icon-tactile history-trends__settings"
           :aria-label="t('history.configure-widgets')" :title="t('history.configure-widgets')" aria-haspopup="dialog" :disabled="!preferences.ready.value || saving" @click="openSettings">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M10 3h4l.6 2.6 2 .9 2.3-.9 2 3.4-1.8 1.8.1 2.3 1.7 1.9-2 3.4-2.4-.8-2 .9L14 21h-4l-.6-2.5-2-.9-2.4.8-2-3.4 1.7-1.9.1-2.3L3 9l2-3.4 2.3.9 2-.9L10 3Z" />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
+          <DoodleIcon name="settings" tone="plain" />
         </button>
       </div>
     </div>
 
-    <div v-if="widgets.length" class="history-trends__grid">
+    <div v-if="!collapsed && widgets.length" class="history-trends__grid">
       <article v-for="widget in widgets" :key="widget.id" class="history-widget"
         :class="{ 'history-widget--wide': widget.width === 'wide' }" :data-widget="widget.id">
         <header class="history-widget__head">
@@ -36,10 +41,10 @@
           :class="{ 'history-score-grid--wide': widget.width === 'wide' }">
           <section v-for="{ subject, series } in widget.charts" :key="subject" :data-trend-scale="subject" class="history-score-series">
             <header class="history-widget__head">
-              <h4>{{ ACTIVITIES[subject].trend.title }}</h4>
+              <h4 class="history-score-series__title"><span class="history-score-series__dot" :data-subject="subject" aria-hidden="true"></span>{{ ACTIVITIES[subject].trend.title }}</h4>
               <span v-if="series?.data.length" class="history-widget__caption">{{ caption(series) }}</span>
             </header>
-            <LineChart v-if="series?.data.length" v-bind="chartProps(series)" compact :plot-height="300" :point-limit="config.limit" />
+            <LineChart v-if="series?.data.length" v-bind="chartProps(series)" compact :plot-height="190" :point-limit="config.limit" />
             <p v-else class="history-widget__empty">{{ t('history.no-scores-in-this-range') }}</p>
           </section>
         </div>
@@ -68,7 +73,7 @@
         </table>
       </article>
     </div>
-    <p v-else class="history-trends__empty">{{ t('history.use-the-settings-button-to-add') }}</p>
+    <p v-else-if="!collapsed" class="history-trends__empty">{{ t('history.use-the-settings-button-to-add') }}</p>
 
     <Teleport to="#app > .app-shell" defer>
       <dialog ref="dialog" class="atlas-paper history-widget-settings" aria-labelledby="history-widget-settings-title" @cancel="cancelDialog">
@@ -178,6 +183,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['criteria-enabled'])
+const collapsed = ref(false)
 
 const catalog = {
   'score-trends': { label: t('history.accuracy-band-score'), preview: 'reading' },
@@ -420,31 +426,44 @@ async function save() {
 </script>
 
 <style scoped>
-.atlas-paper .history-trends { display: grid; gap: var(--anth-space-4); padding-inline: var(--anth-space-4); }
-.history-trends__head { margin-bottom: 0; }
-.history-trends__title, .history-widget__head { display: flex; align-items: center; gap: var(--anth-space-2); }
-.history-trends__settings { display: grid; place-items: center; min-width: 36px; min-height: 36px; color: var(--anth-ink-muted); }
+.atlas-paper .history-trends { display: grid; gap: var(--anth-space-3); padding: var(--anth-space-4) var(--anth-space-5); }
+.atlas-paper .history-trends.is-collapsed { gap: 0; }
+.atlas-paper .history-trends.is-collapsed .panel-header { border-bottom: 0; padding-bottom: 0; }
+.history-trends__head { margin-bottom: 0; padding-bottom: var(--anth-space-3); }
+.history-trends__title, .history-widget__head { display: flex; align-items: center; gap: 9px; }
+.history-trends__dot { width: 11px; height: 11px; border: 1.5px solid var(--border-ink); border-radius: 50%; background: var(--accent-cobalt); flex: none; }
+.history-trends__head-actions { display: inline-flex; align-items: center; gap: 8px; }
+.history-trends__settings { width: 34px; min-width: 34px; min-height: 34px; height: 34px; padding: 0; }
 .history-trends__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--anth-space-3); }
 .history-widget {
   min-width: 0;
-  padding: var(--anth-space-4);
-  border: 1px solid var(--anth-card-border);
-  border-radius: var(--anth-radius-card);
-  background: var(--anth-surface-raised);
+  padding: var(--anth-space-3);
+  border: 1.5px dashed var(--anth-rule-strong);
+  border-radius: 14px;
+  background: var(--bg-surface-raised);
+}
+.history-widget:only-child {
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 .history-widget--wide, .history-widget:only-child { grid-column: 1 / -1; }
 .history-widget__head { justify-content: space-between; flex-wrap: wrap; margin-bottom: var(--anth-space-2); }
-.history-widget__head :is(h3, h4) { margin: 0; font-size: var(--anth-text-body-size); }
+.history-widget__head :is(h3, h4) { margin: 0; font-size: var(--anth-text-body-size); font-weight: 800; }
 .history-score-grid { display: grid; gap: var(--anth-space-3); }
 .history-score-grid--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .history-score-series {
   min-width: 0;
-  padding: var(--anth-space-3);
-  border: 1px solid var(--anth-rule);
-  border-radius: var(--anth-radius-card);
+  padding: var(--anth-space-3) var(--anth-space-4);
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: 14px;
+  background: var(--bg-surface-raised);
 }
 .history-score-series:only-child { grid-column: 1 / -1; }
-.history-score-series h4 { font-weight: var(--anth-weight-medium); }
+.history-score-series__title { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; }
+.history-score-series__dot { width: 9px; height: 9px; border: 1.5px solid var(--border-ink); border-radius: 50%; background: var(--accent-cobalt); flex: none; }
+.history-score-series__dot[data-subject="writing"] { background: var(--accent-vermilion); }
+.history-score-series__dot[data-subject="listening"] { background: var(--accent-grass); }
 .history-widget__filters { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); margin-bottom: var(--anth-space-3); }
 .history-widget__caption, .history-widget__empty, .history-trends__empty { color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
 .history-widget__empty { margin: 0; min-height: 9rem; display: grid; place-items: center; }

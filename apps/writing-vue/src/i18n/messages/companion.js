@@ -13,7 +13,6 @@ export const companionMessages = {
   "companion.ref-limit": ["每条消息最多引用 4 项。", "Attach up to 4 items per message."],
   "companion.ref-duplicate": ["已经引用了这份资料", "Already attached"],
   "companion.remove-ref": ["移除 {label}", "Remove {label}"],
-  "companion.ref-notice": ["先发送引用名称，模型按需读取片段。所选文件内容保存在本地对话中。", "Names are sent first. The model can request excerpts. File contents are saved in this local chat."],
   "companion.default-name": [
     "Nina",
     "Nina"
@@ -67,12 +66,12 @@ export const companionMessages = {
     "All"
   ],
   "companion.filter-companion": [
-    "和 {name} 的对话",
-    "Chats with {name}"
+    "日常对话",
+    "Coach"
   ],
   "companion.filter-practice": [
-    "练习中的提问",
-    "Practice questions"
+    "练习提问",
+    "Practice"
   ],
   "companion.group-pinned": [
     "置顶",

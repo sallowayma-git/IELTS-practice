@@ -17,6 +17,16 @@
           </div>
         </div>
         <div v-if="activeView === 'overview'" class="page-header-actions">
+          <button
+            class="btn-icon-tactile"
+            type="button"
+            data-action="overview-layout-settings"
+            aria-label="自定义总览"
+            title="自定义总览"
+            @click="dashboardOverviewRef?.openLayoutModal()"
+          >
+            <DoodleIcon name="settings" tone="plain" />
+          </button>
           <button class="btn btn-secondary" type="button" data-action="write-essay" @click="startCompose">
             {{ t('reading.write-an-essay') }}
           </button>
@@ -75,6 +85,7 @@
     </Teleport>
     <DashboardOverview
       v-if="activeView === 'overview'"
+      ref="dashboardOverviewRef"
       @mood="overviewMood = $event"
       :reading-category-entries="readingCategoryEntries"
       :error="error"
@@ -138,15 +149,24 @@
     >
       <LibraryFilters v-if="!customSuiteDraft" v-model:part="selectedCategory" v-model:source="sourceFilter" :parts="customSuiteCategories" :extra-sources="readingSources" />
       <template v-if="!customSuiteDraft && libraryProgress">
-        <label>
-          <select v-model="readingCompletionFilter" class="select" :aria-label="t('reading.practice-progress-filters')" data-reading-completion-filter>
+        <label class="reading-progress-filter">
+          <select v-model="readingCompletionFilter" class="select reading-progress-select" :aria-label="t('reading.practice-progress-filters')" data-reading-completion-filter>
             <option value="all">{{ t('reading.all-progress') }}</option>
             <option value="done">{{ t('reading.practised') }}</option>
             <option value="new">{{ t('reading.not-practised') }}</option>
           </select>
         </label>
-        <button class="btn btn-ghost btn-sm" type="button" :aria-pressed="favoriteOnly" data-reading-favorite-filter
-          @click="favoriteOnly = !favoriteOnly">{{ t('reading.favourites-only') }}</button>
+        <button
+          class="btn btn-secondary btn-sm reading-favorite-filter"
+          :class="{ 'is-active': favoriteOnly }"
+          type="button"
+          :aria-pressed="favoriteOnly"
+          data-reading-favorite-filter
+          @click="favoriteOnly = !favoriteOnly"
+        >
+          <span class="reading-favorite-filter__star" aria-hidden="true">{{ favoriteOnly ? '★' : '☆' }}</span>
+          {{ t('reading.favourites-only') }}
+        </button>
       </template>
       <button v-else-if="!customSuiteDraft && libraryProgressError" class="btn btn-ghost btn-sm" type="button" @click="loadLibraryProgress">{{ t('reading.retry-loading-practice-progress') }}</button>
       <div v-if="customSuiteDraft" class="suite-library-filters">
@@ -210,6 +230,7 @@ import ReaderFilters from '../../../../plug/idictation/ReaderFilters.vue'
 import { readerBusy, readerCards, openReader } from '../../../../plug/idictation/readerLibrary.js'
 import { examCards, openReading, loadReadingCatalog, readingBusy, readingError } from '../../../../plug/idictation/readingLibrary.js'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
+import DoodleIcon from '@/components/DoodleIcon.vue'
 import { moodLabel } from '@/components/mascot/moodFor.js'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -240,6 +261,7 @@ import { mergeLibraryProgress } from '@/modules/practice-library/libraryProgress
 
 const router = useRouter()
 const route = useRoute()
+const dashboardOverviewRef = ref(null)
 const preferences = useTauriPreferences()
 const { loadReadingAssets } = useReadingLibrary()
 const SUITE_FLOW_MODE_STORAGE_KEY = 'suite_flow_mode'
@@ -1244,6 +1266,36 @@ function updateSegmentedIndicators() {
   z-index: var(--anth-z-toast);
   max-width: min(420px, calc(100vw - 40px));
 }
+.atlas-paper [data-practice-reading-home] .reading-progress-select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: auto;
+  min-width: 108px;
+  height: 34px;
+  padding: 0 34px 0 14px;
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-surface-raised);
+  font-size: var(--anth-text-small-size);
+  font-weight: 600;
+}
+.atlas-paper [data-practice-reading-home] .reading-favorite-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+}
+.atlas-paper [data-practice-reading-home] .reading-favorite-filter.is-active {
+  --btn-bg: var(--accent-mustard);
+  --btn-fg: var(--ink-primary);
+  --btn-bg-hover: var(--accent-mustard);
+  box-shadow: var(--shadow-active);
+}
+.atlas-paper [data-practice-reading-home] .reading-favorite-filter__star {
+  font-size: 14px;
+  line-height: 1;
+}
+
 .atlas-paper [data-practice-reading-home] .ui-emoji-icon { display: inline-flex; width: 1em; height: 1em; vertical-align: -0.14em; }
 .atlas-paper [data-practice-reading-home] .ui-emoji-icon svg { width: 100%; height: 100%; }
 

@@ -1,7 +1,7 @@
 <template>
   <section class="card study" data-today-study>
     <header class="panel-header">
-      <h3>{{ archive ? '学习打卡' : '今日学习' }} <small>{{ completed }} / {{ tasks.length }}</small></h3>
+      <h3 class="study-title"><span class="study-dot" aria-hidden="true"></span>{{ archive ? '学习打卡' : '今日学习' }} <span class="study-count t-num">{{ completed }} / {{ tasks.length }}</span></h3>
       <input v-if="archive" type="date" aria-label="查看学习日" :value="day" :max="today" :disabled="busy" @change="changeDay" />
       <button v-else class="btn btn-secondary btn-sm" :disabled="busy" @click="edit()">＋ 添加任务</button>
     </header>
@@ -30,8 +30,7 @@
         <label>任务名称<input v-model.trim="draft.title" maxlength="80" required placeholder="例如，练习一篇阅读" autofocus /></label>
         <label>完成方式<select v-model="draft.activity"><option v-for="(name,id) in names" :key="id" :value="id">{{ name }}</option></select></label>
         <label>预计分钟<input type="number" v-model.number="draft.minutes" min="1" max="180" required /></label>
-        <small>{{ draft.activity === 'manual' ? '完成后手动打卡。' : '提交一份对应练习后自动打卡，也可以手动完成。' }}</small>
-        <small v-if="draft.id">保存修改后将作为自定任务重新开始，原建议不再用于验证。</small>
+        <small>{{ draft.activity === 'manual' ? '完成后手动打卡。' : '提交对应练习后自动打卡，也可以手动完成。' }}</small>
         <p v-if="error" role="alert">{{ error }}</p>
         <div class="actions">
           <button v-if="draft.id" type="button" class="btn btn-ghost btn-sm remove" :disabled="busy" @click="remove">{{ confirming ? '确认删除' : '删除' }}</button>
@@ -143,10 +142,14 @@ onUnmounted(() => {
 <style scoped>
 .study { min-width:0; display:flex; flex-direction:column; gap:12px; }
 .study .panel-header,.study h3,.study p { margin:0; }
-.study h3 { font-size:20px; font-weight:800; }
+.study h3 { font-family:var(--anth-font-sans); font-size:20px; font-weight:800; letter-spacing:-0.02em; }
+.study-title { display:inline-flex; align-items:center; gap:9px; }
+.study-dot { width:11px; height:11px; border:1.5px solid var(--border-ink); border-radius:50%; background:var(--accent-mustard); flex:none; }
+.study-count { display:inline-flex; align-items:center; padding:2px 9px; border:1.5px solid var(--border-ink); border-radius:999px; background:var(--wash-mustard); color:var(--ink-primary); font-size:12px; font-weight:800; line-height:1.3; }
 .study small,.reason,footer,.empty { color:var(--anth-ink-muted); font-size:13px; font-weight:500; }
-.meter { background:var(--bg-surface-muted,#e7e3dc); border-radius:8px; height:6px; overflow:hidden; }
-.meter span { display:block; height:100%; background:var(--accent-cobalt); }
+.empty { margin:4px 0; padding:18px 16px; border:1.5px dashed var(--anth-field-border); border-radius:14px; background:var(--wash-stone); line-height:1.65; }
+.meter { background:var(--bg-surface-muted,#e7e3dc); border:1.5px solid var(--border-ink); border-radius:999px; height:10px; overflow:hidden; }
+.meter span { display:block; height:100%; background:var(--accent-cobalt); border-radius:999px; }
 .tasks { max-height:286px; overflow:auto; overscroll-behavior:contain; }
 .task { display:flex; gap:12px; align-items:center; padding:13px 0; }
 .task + .task { border-top:1px solid var(--anth-border,#d9d4cb); }
@@ -160,7 +163,7 @@ onUnmounted(() => {
 .receipt { font-size:13px; }
 .edit { letter-spacing:2px; min-height:32px; }
 footer { margin-top:auto; }
-.study dialog { width:min(400px,90vw); border:2px solid var(--border-ink); border-radius:16px; color:inherit; background:var(--bg-surface); padding:24px; }
+.study dialog { width:min(420px,90vw); border:2px solid var(--border-ink); border-radius:var(--radius-window, 18px); box-shadow:var(--shadow-md); color:inherit; background:var(--bg-surface-raised); padding:24px; }
 .study dialog::backdrop { background:#15151555; }
 form,label { display:grid; gap:8px; }
 form { gap:16px; }

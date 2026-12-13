@@ -40,14 +40,14 @@
           <div v-for="(value, i) in digits" :key="i" class="leaf">
             <span class="half top">{{ value }}</span>
             <span class="half bottom">{{ value }}</span>
-            <template v-if="previous[i] !== value" :key="value">
+            <div v-if="previous[i] !== value" :key="`${i}-${value}`" class="flap-group">
               <span class="half bottom waiting">{{ previous[i] }}</span>
               <span class="half top folding">{{ previous[i] }}</span>
               <span class="half bottom falling">{{ value }}</span>
-            </template>
+            </div>
           </div>
         </div>
-        <span v-else class="digital">{{ (face === 'dim' ? digits.slice(0, 2) : digits).join(':') }}</span>
+        <span v-else class="digital">{{ digits.join(':') }}</span>
       </time>
       <button class="clock-close-btn" type="button" :aria-label="t('reading.close-clock')" @click="close">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
@@ -87,9 +87,14 @@ let tickTimer
 let idleTimer
 
 function tick() {
-  previous.value = digits.value
-  now.value = new Date()
-  tickTimer = window.setTimeout(tick, 1000 - now.value.getMilliseconds())
+  const next = new Date()
+  const nextDigits = [next.getHours(), next.getMinutes(), next.getSeconds()]
+    .map(value => String(value).padStart(2, '0'))
+  if (nextDigits.some((value, i) => value !== digits.value[i])) {
+    previous.value = digits.value
+    now.value = next
+  }
+  tickTimer = window.setTimeout(tick, Math.max(16, 1000 - next.getMilliseconds() + 15))
 }
 
 function wake() {
@@ -155,9 +160,15 @@ text { font-size: 34px; font-weight: 500; }
   position: relative;
   width: 1.29em;
   height: 1.28em;
-  perspective: 4em;
+  perspective: 4.5em;
   color: #f5f4ef;
   letter-spacing: -.045em;
+}
+.flap-group {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
 }
 .half {
   display: block;
@@ -187,18 +198,19 @@ text { font-size: 34px; font-weight: 500; }
   position: absolute;
   top: 50%;
   left: 0;
+  z-index: 5;
   width: 100%;
   height: max(2px, .014em);
   transform: translateY(-50%);
   background: #050505;
   box-shadow: 0 1px #ffffff17;
 }
-.waiting { animation: conceal .2s step-end forwards; }
-.folding { animation: fold .2s ease-in forwards; }
-.falling { animation: unfold .26s .2s ease-out both; }
+.waiting { z-index: 2; animation: conceal .22s step-end forwards; }
+.folding { z-index: 3; animation: fold .22s ease-in forwards; will-change: transform; }
+.falling { z-index: 4; animation: unfold .26s .22s ease-out both; will-change: transform; }
 @keyframes conceal { to { visibility: hidden; } }
-@keyframes fold { to { transform: rotateX(-90deg); filter: brightness(.45); } }
-@keyframes unfold { from { transform: rotateX(90deg); filter: brightness(.45); } }
+@keyframes fold { from { transform: rotateX(0deg); } to { transform: rotateX(-90deg); filter: brightness(.4); } }
+@keyframes unfold { from { transform: rotateX(90deg); filter: brightness(.4); } to { transform: rotateX(0deg); filter: brightness(1); } }
 
 .focus-clock button {
   padding: 0;

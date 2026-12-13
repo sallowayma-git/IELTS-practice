@@ -17,7 +17,7 @@
       </span>
       <button
         type="button"
-        class="btn btn-ghost btn-sm"
+        class="btn btn-secondary btn-sm"
         aria-controls="history-filter-panel"
         :aria-expanded="filtersOpen ? 'true' : 'false'"
         data-history-toggle="filters"

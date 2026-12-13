@@ -25,10 +25,10 @@ defineProps({ searchLabel: { type: String, required: true } })
   display: grid;
   gap: var(--anth-space-3);
   min-width: 0;
-  padding: var(--anth-space-3) var(--anth-space-4);
-  border: 1px solid var(--anth-card-border);
+  padding: var(--anth-space-4) var(--anth-space-5);
+  border: var(--border-width-thin) solid var(--border-ink);
   border-radius: var(--anth-radius-card);
-  background: var(--anth-surface-raised);
+  background: var(--anth-surface);
   box-shadow: var(--anth-shadow-1);
 }
 
@@ -38,6 +38,8 @@ defineProps({ searchLabel: { type: String, required: true } })
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--anth-space-2) var(--anth-space-4);
+  padding-bottom: var(--anth-space-3);
+  border-bottom: 1.5px dashed var(--anth-rule-strong);
 }
 
 .library-search-card__heading {

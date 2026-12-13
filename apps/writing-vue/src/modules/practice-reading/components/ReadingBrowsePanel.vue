@@ -111,11 +111,6 @@
             <option value="frequency-desc">{{ t('reading.frequency-high-to-low') }}</option>
             <option value="difficulty-desc">{{ t('reading.difficulty-high-to-low') }}</option>
           </select>
-          <div class="browse-sort-icon" aria-hidden="true">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M3.5 5.25L7 8.75L10.5 5.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </div>
         </div>
       </div>
 
@@ -160,6 +155,8 @@
           class="reading-card exam-item"
           :data-exam-id="asset.id"
           :data-reading-asset-id="asset.id"
+          :data-category="categoryOf(asset)"
+          :data-pdf-only="asset.pdfOnly ? 'true' : undefined"
         >
           <div class="reading-card__body">
             <div class="reading-card__tags">
@@ -174,7 +171,7 @@
                 :item-title="asset.title"
                 @toggle="$emit('set-library-flag', asset.id, { isManuallyDone: !libraryProgress.get(asset.id)?.isManuallyDone })"
               />
-              <span class="tag tag-neutral">{{ categoryOf(asset) }}</span>
+              <span class="tag reading-card__part" :data-part="categoryOf(asset)">{{ categoryOf(asset) }}</span>
               <span v-if="asset.provider" class="tag tag-info">{{ asset.source || t('reading.online-source') }}</span>
               <span v-if="asset.hotlist?.length" class="tag tag-accent" :title="t('listening.jiufen-trending-over-7-days')" data-hotlist-tag>{{ t('listening.trending') }}</span>
               <span v-for="tag in asset.sourceTags || []" :key="tag" class="tag tag-neutral reading-card__source" data-source-tag>{{ tag }}</span>
@@ -240,7 +237,7 @@
             </div>
             <button
               v-if="asset.pdfOnly && !customSuiteDraft"
-              class="btn btn-primary btn-sm"
+              class="btn btn-secondary btn-sm reading-card__cta"
               type="button"
               data-action="pdf"
               :data-exam-id="asset.id"
@@ -262,7 +259,8 @@
                 PDF
               </button>
               <button
-                class="btn btn-primary btn-sm"
+                class="btn btn-sm reading-card__cta"
+                :class="customSuiteDraft ? 'btn-primary' : 'btn-secondary'"
                 type="button"
                 :disabled="asset.available === false"
                 data-action="start"
@@ -484,7 +482,7 @@ function handleBrowseRememberPositionChange(event) {
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--anth-card-border);
+  border: var(--border-width-thin) solid var(--border-ink);
   border-radius: var(--anth-radius-card);
   background: var(--anth-surface-raised);
   box-shadow: var(--anth-shadow-1);
@@ -492,32 +490,47 @@ function handleBrowseRememberPositionChange(event) {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .reading-card:hover { transform: translateY(-2px); box-shadow: var(--anth-shadow-2); }
+  .reading-card:hover { transform: translate(-2px, -2px); box-shadow: var(--shadow-press); }
+  .reading-card:hover .reading-card__cta.btn-secondary:not(:disabled) {
+    --btn-bg: var(--ink-primary);
+    --btn-fg: var(--bg-surface-raised);
+  }
 }
 
 .reading-card__body {
   display: grid;
   flex: 1 1 auto;
   align-content: start;
-  gap: var(--anth-space-3);
+  gap: 10px;
   min-width: 0;
-  padding: var(--anth-space-4) var(--anth-space-4) var(--anth-space-3);
+  padding: 16px 16px 12px;
 }
 
-.reading-card__tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-1); min-width: 0; padding-inline-end: 28px; }
-.reading-card__star { position: absolute; top: var(--anth-space-3); right: var(--anth-space-3); }
+.reading-card__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; padding-inline-end: 28px; }
+.reading-card__part {
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--radius-pill);
+  background: var(--accent-cobalt);
+  color: #FFF;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.reading-card__part[data-part="P2"] { background: var(--accent-grass); }
+.reading-card__part[data-part="P3"] { background: var(--accent-mustard); color: var(--ink-primary); }
+.reading-card__star { position: absolute; top: 14px; right: var(--anth-space-3); }
 .reading-card__source { max-width: 100%; min-height: 20px; height: auto; padding: 2px 8px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
 
-/* Serif prose, two lines at most; the title is the only thing that grows. */
+/* Bold crisp sans title as the clear focal anchor of each card. */
 .reading-card__title {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
   color: var(--anth-ink);
-  font-family: var(--anth-font-serif);
-  font-size: var(--anth-text-body-lg-size);
-  font-weight: var(--anth-weight-medium);
-  line-height: var(--anth-text-body-lg-line);
+  font-family: var(--anth-font-sans);
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.015em;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -571,8 +584,21 @@ function handleBrowseRememberPositionChange(event) {
   justify-content: flex-end;
   gap: var(--anth-space-2) var(--anth-space-3);
   margin-top: auto;
-  padding: var(--anth-space-3) var(--anth-space-4);
-  border-top: 1px solid var(--anth-rule);
+  padding: 11px 16px;
+  border-top: 1.5px dashed var(--anth-rule-strong);
+  background: var(--bg-surface);
+}
+
+.browse-sort-select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 34px;
+  padding: 0 34px 0 14px;
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-surface-raised);
+  font-size: var(--anth-text-small-size);
+  font-weight: 600;
 }
 
 /* PDF stays a quiet secondary action next to the primary select/start button. */
@@ -580,16 +606,19 @@ function handleBrowseRememberPositionChange(event) {
 
 .reading-card__stats {
   margin-inline-end: auto;
-  color: var(--anth-ink-muted);
-  font-size: var(--anth-text-tag-size);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
   display: flex;
   flex-wrap: wrap;
-  gap: 2px var(--anth-space-2);
+  align-items: center;
+  gap: 4px 10px;
 }
 
 .reading-card__stats span { white-space: nowrap; }
 .reading-card__stats strong {
-  color: var(--anth-ink);
+  color: var(--ink-primary);
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 </style>

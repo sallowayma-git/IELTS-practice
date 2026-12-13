@@ -365,7 +365,7 @@ export const readingMessages = {
   "reading.a-full-screen-clock-that-displays": ["在指针、翻页、数字和暗光时钟之间切换，按 Esc 退出。","Switch between analog, flip, digital and dim clocks. Press Esc to exit."],
   "reading.reading-memorisation": ["阅读速记","Reading recall"],
   "reading.view-answers-explanations-and-evidence-highlights": ["按篇回想答案，回到原文找依据，复习同义替换和长难句。","Recall answers, check the passage and review paraphrases and sentence structure."],
-  "reading.idictation-speaking-library": ["爱听写口语题库","iDictation speaking library"],
+  "reading.idictation-speaking-library": ["口语题库","Speaking library"],
   "reading.browse-part-1-3-questions-prompts": ["查看 Part 1–3 题目、提示和示例思路。","Browse Part 1–3 questions, prompts and sample ideas."],
   "reading.reading-by-passage-writing-by-task": ["阅读按篇章，写作按任务","Reading by passage · Writing by task"],
   "reading.passages": ["{p0} 篇题目","{p0} passages"],

@@ -11,8 +11,11 @@
       <button class="btn btn-link btn-sm" type="button" @click="$emit('reload')">{{ t('companion.retry') }}</button>
     </p>
     <ul v-if="suggestions.length" class="co-suggest" :aria-label="t('companion.suggestions')">
-      <li v-for="text in suggestions" :key="text">
-        <button class="co-chip co-chip--suggest" type="button" :disabled="disabled" @click="$emit('pick', text)">{{ text }}</button>
+      <li v-for="(text, index) in suggestions" :key="text">
+        <button class="co-chip co-chip--suggest" :data-tone="tones[index % tones.length]" type="button" :disabled="disabled" @click="$emit('pick', text)">
+          <span class="co-suggest__dot" aria-hidden="true"></span>
+          <span>{{ text }}</span>
+        </button>
       </li>
     </ul>
   </section>
@@ -32,5 +35,6 @@ const props = defineProps({
 })
 defineEmits(['pick', 'reload'])
 
+const tones = ['cobalt', 'vermilion', 'grass', 'mustard']
 const suggestions = computed(() => props.profile?.suggestions ?? [])
 </script>

@@ -11,14 +11,26 @@
             <p class="page-header-kicker">{{ t('history.history') }}</p>
             <h1>{{ mistakeBookOpen ? t('history.mistake-book') : t('history.practice-records') }}</h1>
           </div>
-          <nav class="segmented" data-tour="history-sections" :aria-label="t('history.history-2')">
-            <RouterLink v-slot="{ href, navigate }" :to="recordsLocation" custom>
-              <a class="segmented-item" data-history-section="records" :href="href" :aria-current="!mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.practice-records') }}</a>
-            </RouterLink>
-            <RouterLink v-slot="{ href, navigate }" :to="mistakeBookLocation" custom>
-              <a class="segmented-item" data-history-section="mistake-book" :href="href" :aria-current="mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.mistake-book') }}</a>
-            </RouterLink>
-          </nav>
+          <div class="history-head__actions">
+            <button
+              v-if="!mistakeBookOpen"
+              type="button"
+              class="btn btn-secondary btn-sm history-study-trigger"
+              data-history-study-trigger
+              @click="studyOpen = true"
+            >
+              <span class="history-study-dot" aria-hidden="true"></span>
+              学习打卡
+            </button>
+            <nav class="segmented" data-tour="history-sections" :aria-label="t('history.history-2')">
+              <RouterLink v-slot="{ href, navigate }" :to="recordsLocation" custom>
+                <a class="segmented-item" data-history-section="records" :href="href" :aria-current="!mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.practice-records') }}</a>
+              </RouterLink>
+              <RouterLink v-slot="{ href, navigate }" :to="mistakeBookLocation" custom>
+                <a class="segmented-item" data-history-section="mistake-book" :href="href" :aria-current="mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.mistake-book') }}</a>
+              </RouterLink>
+            </nav>
+          </div>
         </div>
         <div
           v-if="!mistakeBookOpen"
@@ -27,9 +39,16 @@
           role="group"
           :aria-label="summary || t('history.practice-statistics')"
         >
-          <span v-for="stat in statChips" :key="stat.key" class="history-stat" data-history-stat>
-            <span>{{ stat.label }}</span>
-            <span v-if="stat.detail" class="history-stat__detail"> · {{ stat.detail }}</span>
+          <span
+            v-for="stat in statChips"
+            :key="stat.key"
+            class="history-stat"
+            :data-stat-key="stat.key"
+            data-history-stat
+          >
+            <span class="history-stat__dot" aria-hidden="true"></span>
+            <span class="history-stat__label">{{ stat.label }}</span>
+            <span v-if="stat.detail" class="history-stat__detail">{{ stat.detail }}</span>
           </span>
         </div>
       </header>
@@ -38,10 +57,6 @@
         :load-detail="loadMistakeDetail" :review-location="mistakeReviewLocation" />
 
       <div v-show="!mistakeBookOpen" class="history-records-section">
-      <details class="history-study" :open="$route.query.study === '1'" @toggle="studyOpen = $event.target.open">
-        <summary>学习打卡</summary>
-        <TodayStudy v-if="studyOpen" archive />
-      </details>
       <HistoryTrends
         :series-list="trendSeries"
         :records="scopeReady ? scope.records : []"
@@ -93,7 +108,7 @@
           >
             <button
               type="button"
-              class="btn btn-ghost btn-sm"
+              class="btn btn-secondary btn-sm"
               :aria-pressed="selecting ? 'true' : 'false'"
               :disabled="loading || !canClearHistory"
               data-history-toggle="selection"
@@ -225,6 +240,22 @@
         @confirm="executeDelete"
       />
       </div>
+
+      <Teleport to="body">
+        <div v-if="studyOpen" class="atlas-paper">
+          <div class="dialog-overlay" role="presentation" @click.self="studyOpen = false">
+            <div class="dialog history-study-dialog" role="dialog" aria-modal="true" aria-label="学习打卡">
+              <header class="dialog-header">
+                <h3>学习打卡记录</h3>
+                <button type="button" class="btn-icon-tactile history-study-dialog__close" aria-label="关闭" @click="studyOpen = false">×</button>
+              </header>
+              <div class="dialog-body history-study-dialog__body">
+                <TodayStudy archive />
+              </div>
+            </div>
+          </div>
+        </div>
+      </Teleport>
     </div>
   </div>
 </template>
@@ -278,9 +309,12 @@ import {
   viewScopeKey
 } from '@/modules/history/view-state.js'
 
-const studyOpen = ref(false)
 const route = useRoute()
 const router = useRouter()
+const studyOpen = ref(route.query.study === '1')
+watch(() => route.query.study, (val) => {
+  if (val === '1') studyOpen.value = true
+})
 const mistakeBookOpen = computed(() => route.query.section === 'mistake-book')
 const mistakeBookView = computed(() => route.query.mistakeView === 'listening-fills' ? 'listening-fills' : 'overview')
 const recordsLocation = computed(() => ({ query: { ...route.query, section: undefined } }))
@@ -680,33 +714,105 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-/* Stat chips: reserve their row so the list does not jump when they arrive. */
+.history-head__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--anth-space-2);
+}
+
+.history-study-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.history-study-dot {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--border-ink);
+  border-radius: 50%;
+  background: var(--accent-mustard);
+  flex: none;
+}
+
+/* Stat tickets: compact color-coded retro pills echoing Overview KPI tickets. */
 .history-stats {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--anth-space-2);
-  min-height: 28px;
+  gap: 10px;
+  min-height: 34px;
 }
 
 .history-stat {
   display: inline-flex;
   align-items: center;
-  gap: var(--anth-space-1);
-  min-height: 26px;
-  padding: 0 var(--anth-space-3);
-  border: 1px solid var(--anth-card-border);
-  border-radius: var(--anth-radius-pill);
-  background: var(--anth-surface-raised);
-  box-shadow: var(--anth-shadow-xs);
-  color: var(--anth-ink);
+  gap: 7px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-raised);
+  box-shadow: var(--shadow-active);
+  color: var(--ink-primary);
   font-size: var(--anth-text-small-size);
+  font-weight: 700;
   white-space: nowrap;
 }
 
+.history-stat[data-stat-key="total"] {
+  background: var(--ink-primary);
+  color: var(--bg-surface-raised);
+}
+.history-stat[data-stat-key="reading"] { background: var(--wash-cobalt); }
+.history-stat[data-stat-key="writing"] { background: var(--wash-vermilion); }
+.history-stat[data-stat-key="listening"] { background: var(--wash-grass); }
+
+.history-stat__dot {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: var(--accent-mustard);
+  flex: none;
+}
+
+.history-stat[data-stat-key="total"] .history-stat__dot { border-color: var(--accent-mustard); }
+.history-stat[data-stat-key="reading"] .history-stat__dot { background: var(--accent-cobalt); border-color: var(--border-ink); }
+.history-stat[data-stat-key="writing"] .history-stat__dot { background: var(--accent-vermilion); border-color: var(--border-ink); }
+.history-stat[data-stat-key="listening"] .history-stat__dot { background: var(--accent-grass); border-color: var(--border-ink); }
+
 .history-stat__detail {
-  color: var(--anth-ink-soft);
+  padding-left: 7px;
+  border-left: 1.5px dashed color-mix(in srgb, currentColor 35%, transparent);
+  opacity: 0.85;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.history-study-dialog {
+  --dialog-width: 520px;
+}
+
+.history-study-dialog__close {
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.history-study-dialog__body {
+  padding-top: var(--anth-space-4);
+  padding-bottom: var(--anth-space-5);
+}
+
+.history-study-dialog__body :deep(.study) {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  background: transparent;
 }
 
 /* One floating rounded bar, not a full-width band: it sticks with a gap from the top. */
@@ -794,9 +900,4 @@ onBeforeUnmount(() => {
   color: var(--anth-ink-soft);
   font-size: var(--anth-text-small-size);
 }
-</style>
-
-<style scoped>
-.history-study { margin-block:0 16px; }
-.history-study summary { cursor:pointer; font-weight:700; padding-block:10px; }
 </style>

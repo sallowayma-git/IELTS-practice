@@ -27,24 +27,36 @@ defineEmits(['toggle'])
 
 <style>
 .favorite-star {
-  --favorite-star-fill: #e6b42e;
-  --favorite-star-stroke: #b98a14;
+  --favorite-star-fill: var(--accent-mustard, #f3b733);
+  --favorite-star-stroke: var(--border-ink, #1d1b18);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  flex: none;
   padding: 0;
-  border: 0;
+  border: 1.5px solid transparent;
   border-radius: 50%;
   background: transparent;
   color: var(--anth-ink-muted, #8a8478);
   cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
-.favorite-star svg { fill: none; stroke: currentColor; }
-.favorite-star:hover:not(:disabled) { color: var(--favorite-star-stroke); background: color-mix(in srgb, var(--favorite-star-fill) 14%, transparent); }
+.favorite-star svg { fill: none; stroke: currentColor; stroke-width: 1.9; }
+.favorite-star:hover:not(:disabled) {
+  color: var(--favorite-star-stroke);
+  border-color: var(--favorite-star-stroke);
+  background: var(--wash-mustard, color-mix(in srgb, var(--favorite-star-fill) 24%, transparent));
+  transform: scale(1.06);
+}
 .favorite-star:focus-visible { outline: 2px solid var(--favorite-star-stroke); outline-offset: 1px; }
 .favorite-star:disabled { opacity: 0.5; cursor: default; }
-.favorite-star[aria-pressed='true'] { color: var(--favorite-star-stroke); }
+.favorite-star[aria-pressed='true'] {
+  color: var(--favorite-star-stroke);
+  background: var(--wash-mustard, color-mix(in srgb, var(--favorite-star-fill) 24%, transparent));
+}
 .favorite-star[aria-pressed='true'] svg { fill: var(--favorite-star-fill); stroke: var(--favorite-star-stroke); }
 </style>

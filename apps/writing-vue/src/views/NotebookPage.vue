@@ -289,7 +289,7 @@ import { dailyCount, dailySubject } from '@/modules/notebook/daily.js'
 const PALETTE = ['tomato', 'mustard', 'mint', 'pink', 'sky', 'cream']
 const ROTATIONS = [-9, -5, -1, 3, 7, 11]
 const WEEK_CARD_WIDTH = 220
-const WEEK_CARD_OVERLAP = 0.18
+const WEEK_CARD_OVERLAP = 0.06
 
 const loading = ref(true)
 const loadError = ref('')
@@ -750,8 +750,8 @@ watchEffect((onCleanup) => {
 .notebook-daily details[open] summary { margin-bottom: 12px; }
 /* 1940s rubber-hose print flavour, scoped to the notebook page only. */
 .notebook-page {
-  /* Full-bleed paper: background spans the whole main area; the percentage
-     padding centres the content in the shell width (--anth-shell-max-width). */
+  /* Full-bleed paper: editorial serif for all journal titles, excerpts & observations. */
+  --anth-font-serif: var(--anth-font-editorial);
   flex: 1;
   position: relative;
   box-sizing: border-box;
@@ -888,8 +888,23 @@ button.notebook-week-card:active {
 
 .notebook-week-card--dense .notebook-week-card__num { font-size: 28px; }
 .notebook-week-card--dense .notebook-week-card__title { font-size: 15px; line-height: 1.4; -webkit-line-clamp: 2; }
-.notebook-week-card__excerpt { margin: 0; font-size: 12px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.notebook-week-card__points { margin: 0; padding-left: 14px; font-size: 11px; line-height: 1.4; }
+.notebook-week-card__excerpt {
+  margin: 0;
+  font-family: var(--anth-font-editorial);
+  font-size: 13px;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.notebook-week-card__points {
+  margin: 0;
+  padding-left: 14px;
+  font-family: var(--anth-font-editorial);
+  font-size: 12px;
+  line-height: 1.55;
+}
 .notebook-week-card__points li { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* --------------------------------------------------------------- board --- */
@@ -970,7 +985,9 @@ button.notebook-week-card:active {
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  font-family: var(--anth-font-editorial);
   font-size: var(--anth-text-sm);
+  line-height: 1.65;
 }
 
 .notebook-day-card__tags {

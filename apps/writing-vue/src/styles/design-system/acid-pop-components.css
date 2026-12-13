@@ -83,16 +83,77 @@
 .atlas-paper :is([data-trend-activity="writing"], [data-trend-scale="writing"]) { --chart-tone: var(--accent-vermilion); }
 .atlas-paper :is([data-trend-activity="listening"], [data-trend-scale="listening"]) { --chart-tone: var(--accent-grass); }
 
-/* Static containers: flat paper with an ink line. */
-.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(.card, .panel, .dialog) {
+/* Static containers: tactile stationery card with ink line and subtle grounding. */
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(.card, .panel) {
   border-width: var(--border-width-thin);
+  box-shadow: var(--anth-shadow-1);
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) .panel-header {
+  border-bottom: 1.5px dashed var(--anth-rule-strong);
 }
 
 .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) .dialog {
-  border-color: var(--border-ink);
+  border: var(--border-width-thick) solid var(--border-ink);
+  box-shadow: var(--shadow-md);
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) .dialog-header {
+  border-bottom: 1.5px dashed var(--anth-rule-strong);
+  padding-bottom: var(--anth-space-4);
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) .dialog-header h3 {
+  font-family: var(--anth-font-sans);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) .dialog-footer {
+  border-top: 1.5px dashed var(--anth-rule-strong);
+}
+
+/* Tactile icon-only button for toolbars and modal triggers. */
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) .btn-icon-tactile {
+  --doodle-size: 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 38px;
+  min-height: 38px;
+  height: 38px;
+  padding: 0 10px;
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-raised);
+  color: var(--ink-primary);
+  font-size: var(--anth-text-small-size);
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform var(--anth-duration-fast) var(--anth-ease),
+    box-shadow var(--anth-duration-fast) var(--anth-ease),
+    background-color var(--anth-duration-fast) var(--anth-ease);
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) .btn-icon-tactile:hover:not(:disabled) {
+  background: var(--wash-mustard);
+  box-shadow: var(--shadow-sm);
+  transform: translate(-1px, -1px);
+}
+
+.atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) .btn-icon-tactile:active:not(:disabled) {
+  box-shadow: none;
+  transform: translate(1px, 1px);
 }
 
 .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :where(select) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%231f1d1a' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
   background-size: 16px 16px;
 }

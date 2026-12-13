@@ -139,6 +139,7 @@ watch(() => props.open, async (isOpen) => {
 
 <style scoped>
 .notebook-sheet-backdrop {
+  --anth-font-serif: var(--anth-font-editorial);
   position: fixed;
   inset: 0;
   z-index: var(--anth-z-overlay);
@@ -221,6 +222,8 @@ watch(() => props.open, async (isOpen) => {
   display: grid;
   gap: 20px;
   padding: 22px 24px 28px;
+  font-family: var(--anth-font-editorial);
+  line-height: 1.7;
 }
 
 @media (max-width: 600px) {

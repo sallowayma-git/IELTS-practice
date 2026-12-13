@@ -801,7 +801,79 @@ export function createHandlers(state, host) {
     return item
   }
 
+  const libraryFlags = new Map()
+  const seedReadingAssets = state.reading.assets.slice(0, 3)
+  if (seedReadingAssets[0]) libraryFlags.set(`reading:${seedReadingAssets[0].id}`, { isFavorite: true, isManuallyDone: false })
+  if (seedReadingAssets[2]) libraryFlags.set(`reading:${seedReadingAssets[2].id}`, { isFavorite: false, isManuallyDone: true })
+
+  function buildLibraryProgress(activity) {
+    const byAsset = new Map()
+    const ensure = (assetId) => {
+      if (!byAsset.has(assetId)) {
+        const flags = libraryFlags.get(`${activity}:${assetId}`) || { isFavorite: false, isManuallyDone: false }
+        byAsset.set(assetId, {
+          assetId,
+          attemptCount: 0,
+          timedAttemptCount: 0,
+          totalDurationMs: 0,
+          accuracySum: 0,
+          accuracyCount: 0,
+          isFavorite: Boolean(flags.isFavorite),
+          isManuallyDone: Boolean(flags.isManuallyDone),
+        })
+      }
+      return byAsset.get(assetId)
+    }
+
+    for (const item of state.history.items) {
+      if (item.activity !== activity || !item.assetId) continue
+      const row = ensure(item.assetId)
+      row.attemptCount += 1
+      const durationMs = Number(item.durationMs ?? item.elapsedMs ?? 0)
+      if (durationMs > 0) {
+        row.timedAttemptCount += 1
+        row.totalDurationMs += durationMs
+      }
+      const total = Number(item.totalCount ?? item.total ?? 0)
+      const correct = Number(item.correctCount ?? item.correct ?? 0)
+      if (item.scoreScale === 'ratio' && Number.isFinite(Number(item.scoreValue))) {
+        row.accuracySum += Number(item.scoreValue)
+        row.accuracyCount += 1
+      } else if (total > 0) {
+        row.accuracySum += correct / total
+        row.accuracyCount += 1
+      }
+    }
+
+    for (const [key] of libraryFlags) {
+      if (!key.startsWith(`${activity}:`)) continue
+      ensure(key.slice(activity.length + 1))
+    }
+
+    return [...byAsset.values()].map((row) => ({
+      assetId: row.assetId,
+      attemptCount: row.attemptCount,
+      averageDurationMs: row.timedAttemptCount > 0 ? Math.round(row.totalDurationMs / row.timedAttemptCount) : null,
+      timedAttemptCount: row.timedAttemptCount,
+      totalDurationMs: row.totalDurationMs,
+      averageAccuracy: row.accuracyCount > 0 ? row.accuracySum / row.accuracyCount : null,
+      isFavorite: row.isFavorite,
+      isManuallyDone: row.isManuallyDone,
+    }))
+  }
+
   const handlers = {
+    practice_library_progress: ({ activity }) => buildLibraryProgress(activity),
+    practice_library_update_flags: ({ cmd }) => {
+      const key = `${cmd.activity}:${cmd.assetId}`
+      const prev = libraryFlags.get(key) || { isFavorite: false, isManuallyDone: false }
+      const next = {
+        isFavorite: cmd.isFavorite ?? prev.isFavorite,
+        isManuallyDone: cmd.isManuallyDone ?? prev.isManuallyDone,
+      }
+      libraryFlags.set(key, next)
+      return { ...next }
+    },
     // plug/jiufen commands. Rust returns bare values (Result<bool, String>,
     // Catalog) and src/api/jiufen.js consumes core invoke directly without
     // unwrapping the CommandResponse envelope, so these payloads must go out
