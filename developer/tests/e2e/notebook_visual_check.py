@@ -407,7 +407,7 @@ def check_week(browser):
 
 
 STATE_LINES = {
-    "live": "本周进行中，周末会整理成完整周记",
+    "live": "本周进行中。练习记录足够时，周末或之后首次打开应用时会自动整理。",
     "final_no_ai": "没有配置 AI，这一周只有数据部分",
     "narrative_failed": "AI 总结这次没写成，会自动重试；下面的数据已经是这一周的最终结果",
 }
