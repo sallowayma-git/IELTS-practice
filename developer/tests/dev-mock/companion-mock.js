@@ -19,7 +19,18 @@ const ANSWER = [
   ['memoryProposal', { card: { id: 'm1', text: '判断题里 False 与 Not Given 容易混，需要对照原文逐句确认', state: 'pending' } }],
 ]
 
-export function createCompanionHandlers(host, { feedbackFor, cardStateFor } = {}) {
+// Asking her to plan something adds these to the mock checklist.
+const PLAN = [
+  ['toolStart', { callId: 'p1', tool: 'add_checklist_tasks', label: '写进清单' }],
+  ['tasksAdded', { tasks: [
+    { title: '做一篇判断题为主的阅读', listId: 'reading', minutes: 20, autoCheck: true },
+    { title: '复盘上次的 Not Given 错题', listId: 'reading', minutes: 15, autoCheck: false }
+  ] }],
+  ['toolEnd', { callId: 'p1', ok: true, summary: '写进了清单' }],
+  ['delta', { text: '明天先做一篇判断题为主的阅读，再花 15 分钟复盘上次的 Not Given 错题，已经放进清单了。' }],
+]
+
+export function createCompanionHandlers(host, { feedbackFor, cardStateFor, addTasks } = {}) {
   const scenario = new URLSearchParams(globalThis.window?.location?.search).get('mockCompanion')
   let profile = {
     name: 'Nina',
@@ -51,15 +62,20 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor } = {}
   const find = (id) => threads.find((thread) => thread.id === id) || (() => { throw fail('companion.not_found', '对话不存在') })()
   const assistant = (threadId, sequence, content, status) => ({ id: `${threadId}-a-${sequence}`, threadId, role: 'assistant', content, status, sequence, createdAt: new Date().toISOString() })
 
-  async function stream(emit, turn, replyId) {
+  async function stream(emit, turn, replyId, steps) {
     const result = { text: '', toolTrail: [] }
-    for (const [event, data] of ANSWER) {
+    for (const [event, data] of steps) {
       await new Promise((resolve) => setTimeout(resolve, 650))
       if (turn.cancelled) break
       if (event === 'delta') result.text += data.text
       if (event === 'toolEnd') {
-        const [, start] = ANSWER.find(([kind, item]) => kind === 'toolStart' && item.callId === data.callId)
+        const [, start] = steps.find(([kind, item]) => kind === 'toolStart' && item.callId === data.callId)
         result.toolTrail.push({ ...data, tool: start.tool, label: data.summary.split(' · ')[0] })
+      }
+      if (event === 'tasksAdded') {
+        result.taskIds = addTasks(data.tasks)
+        emit(event, { taskIds: result.taskIds })
+        continue
       }
       if (event === 'memoryProposal') {
         result.card = { ...data.card, id: `${replyId}:0` }
@@ -140,9 +156,10 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor } = {}
       reply.status = 'failed'
       reply.error = error.envelope
     } else {
-      const { text, toolTrail, card } = await stream(emit, turn, reply.id)
-      Object.assign(reply, { content: text, toolTrail, status: turn.cancelled ? 'cancelled' : 'completed' })
-      if (!turn.cancelled) Object.assign(reply, { citations: [readingRef], memoryCard: card })
+      const planning = /安排|清单/.test(request.content)
+      const { text, toolTrail, card, taskIds } = await stream(emit, turn, reply.id, planning ? PLAN : ANSWER)
+      Object.assign(reply, { content: text, toolTrail, taskIds, status: turn.cancelled ? 'cancelled' : 'completed' })
+      if (!turn.cancelled && !planning) Object.assign(reply, { citations: [readingRef], memoryCard: card })
     }
     list.splice(userMessage.sequence, Number(!!request.retryUserMessageId), reply)
     Object.assign(thread, { messageCount: list.length, lastMessageAt: reply.createdAt, preview: plainText(reply.content || userMessage.content).slice(0, 40) })

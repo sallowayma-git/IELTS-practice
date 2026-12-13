@@ -229,6 +229,22 @@ export const companionMessages = {
     "这次没有成功，请稍后重试。",
     "That did not go through. Please try again."
   ],
+  "companion.tasks-added": [
+    "已加入清单",
+    "Added to your checklist"
+  ],
+  "companion.tasks-undo": [
+    "撤销",
+    "Undo"
+  ],
+  "companion.tasks-open": [
+    "打开清单",
+    "Open checklist"
+  ],
+  "companion.tasks-gone": [
+    "这 {count} 条任务已不在清单里。",
+    "These {count} tasks are no longer on the checklist."
+  ],
   "companion.memory-lead": [
     "{name} 想记住：",
     "{name} wants to remember: "

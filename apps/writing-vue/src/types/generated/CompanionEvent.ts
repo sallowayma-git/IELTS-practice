@@ -2,4 +2,4 @@
 import type { MemoryCard } from "./MemoryCard";
 import type { ThreadSummary } from "./ThreadSummary";
 
-export type CompanionEvent = { "event": "thread", "data": { thread: ThreadSummary, } } | { "event": "delta", "data": { text: string, } } | { "event": "toolStart", "data": { callId: string, tool: string, label: string, } } | { "event": "toolEnd", "data": { callId: string, ok: boolean, summary: string, } } | { "event": "title", "data": { threadId: string, title: string, } } | { "event": "memoryProposal", "data": { card: MemoryCard, } };
+export type CompanionEvent = { "event": "thread", "data": { thread: ThreadSummary, } } | { "event": "delta", "data": { text: string, } } | { "event": "toolStart", "data": { callId: string, tool: string, label: string, } } | { "event": "toolEnd", "data": { callId: string, ok: boolean, summary: string, } } | { "event": "title", "data": { threadId: string, title: string, } } | { "event": "memoryProposal", "data": { card: MemoryCard, } } | { "event": "tasksAdded", "data": { taskIds: Array<string>, } };

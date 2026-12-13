@@ -304,6 +304,7 @@ fn message_view(message: CoachMessage, feedback: Option<String>) -> Conversation
         tool_trail: serde_json::from_value(payload["toolTrail"].clone()).ok(),
         citations: (!citations.is_empty()).then_some(citations),
         memory_card,
+        task_ids: serde_json::from_value(payload["taskIds"].clone()).ok(),
         feedback,
         error: serde_json::from_value(payload["error"].clone()).ok(),
     }

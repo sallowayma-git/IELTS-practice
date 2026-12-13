@@ -102,5 +102,5 @@ export function createChecklist(fail) {
     return clone({ today: today(), lists, tasks: tasks.filter((task) => !task.closedAt || localDayOf(task.closedAt) >= since), ...extra })
   }
   /** Nina's tool writes through the same store. */
-  return { run, addForNina: (rows) => rows.map((task) => actions.add({ task: { autoCheck: true, ...task, origin: 'nina' } }).createdId) }
+  return { run, addForNina: (rows, inDays) => rows.map((task) => actions.add({ task: { ...task, dueDate: addDays(today(), inDays), origin: 'nina' } }).createdId) }
 }

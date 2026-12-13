@@ -133,6 +133,10 @@ pub struct ConversationMessage {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub memory_card: Option<MemoryCard>,
+    /// Checklist tasks this answer added. Their state lives in the checklist.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub task_ids: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(
         feature = "ts-export",
@@ -280,6 +284,11 @@ pub enum CompanionEvent<'a> {
     },
     MemoryProposal {
         card: &'a MemoryCard,
+    },
+    /// Checklist tasks this answer has added so far.
+    TasksAdded {
+        #[serde(rename = "taskIds")]
+        task_ids: &'a [String],
     },
 }
 

@@ -3,4 +3,8 @@ import type { MemoryCard } from "./MemoryCard";
 import type { Reference } from "./Reference";
 import type { ToolStep } from "./ToolStep";
 
-export type ConversationMessage = { referenceLabels?: Array<string>, id: string, threadId: string, role: 'user' | 'assistant', content: string, status: 'completed' | 'failed' | 'cancelled', sequence: number, createdAt: string, toolTrail?: Array<ToolStep>, citations?: Array<Reference>, memoryCard?: MemoryCard, feedback?: 'thumbs_up' | 'thumbs_down', error?: { code: string; message: string; retryable: boolean; context?: unknown; causeId?: string }, };
+export type ConversationMessage = { referenceLabels?: Array<string>, id: string, threadId: string, role: 'user' | 'assistant', content: string, status: 'completed' | 'failed' | 'cancelled', sequence: number, createdAt: string, toolTrail?: Array<ToolStep>, citations?: Array<Reference>, memoryCard?: MemoryCard, 
+/**
+ * Checklist tasks this answer added. Their state lives in the checklist.
+ */
+taskIds?: Array<string>, feedback?: 'thumbs_up' | 'thumbs_down', error?: { code: string; message: string; retryable: boolean; context?: unknown; causeId?: string }, };

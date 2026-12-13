@@ -8,6 +8,7 @@
 
 mod evidence;
 mod lists;
+mod nina;
 mod suggest;
 mod tasks;
 
@@ -20,13 +21,12 @@ use crate::weekly_report::skills::next_week_plan::skill_label;
 use crate::{DbError, DbResult};
 
 pub use evidence::weekly_checks;
+pub use nina::{add_for_nina, agenda, TASKS_PER_TURN};
 pub use tasks::{NewTask, Origin};
 
 const INBOX: &str = "inbox";
 /// Closed tasks stay in the snapshot for this many local days.
 const CLOSED_DAYS: i64 = 7;
-/// How many tasks Nina reads at once.
-const AGENDA_LIMIT: usize = 40;
 
 #[derive(Deserialize)]
 #[serde(
@@ -317,11 +317,6 @@ pub fn apply(conn: &Connection, action: Action) -> DbResult<Value> {
     Ok(result)
 }
 
-/// Put a task on the list for Nina. Returns its id.
-pub fn add_for_nina(conn: &Connection, task: NewTask) -> DbResult<String> {
-    tasks::add(conn, task, Origin::Nina, &Utc::now())
-}
-
 fn snapshot(conn: &Connection, now: &DateTime<Utc>) -> DbResult<Value> {
     let today = local_day(now);
     let first_closed_day = day_text(date(&today)? - Duration::days(CLOSED_DAYS - 1));
@@ -355,34 +350,6 @@ fn views(conn: &Connection, tasks: &[Task]) -> DbResult<Vec<Value>> {
         .iter()
         .map(|task| task.view(receipts.get(&task.id)))
         .collect())
-}
-
-/// Nina's read of the plan: overdue, the coming week, undated, and what was
-/// finished today. Read-only.
-pub fn agenda(conn: &Connection) -> DbResult<Value> {
-    let today = local_day(&Utc::now());
-    let until = day_text(date(&today)? + Duration::days(6));
-    let (start, _) = crate::local_day::day_bounds(&today)?;
-    let names = lists::names(conn)?;
-    let mut tasks = select_tasks(
-        conn,
-        "(t.status = 'open' AND (t.due_date IS NULL OR t.due_date <= ?1))
-         OR (t.status = 'done' AND julianday(t.closed_at) >= julianday(?2))",
-        params![until, start],
-    )?;
-    tasks.retain(|task| !task.expired(&today));
-    // Dated work first: the cut must not hide what is due.
-    tasks.sort_by_key(|task| (task.due_date.is_none(), task.due_date.clone()));
-    let rows: Vec<Value> = tasks
-        .iter()
-        .take(AGENDA_LIMIT)
-        .map(|task| {
-            json!({"title": task.display_title(), "list": names.get(&task.list_id),
-                "dueDate": task.due_date, "minutes": task.minutes, "done": !task.is_open(), "why": task.why})
-        })
-        .collect();
-    let omitted = tasks.len() - rows.len();
-    Ok(json!({"today": today, "tasks": rows, "omitted": omitted}))
 }
 
 #[cfg(test)]

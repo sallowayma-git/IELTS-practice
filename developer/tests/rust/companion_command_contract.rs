@@ -286,6 +286,48 @@ mod model_tests {
     }
 
     #[tokio::test]
+    async fn tasks_go_straight_to_the_checklist_five_a_turn_and_are_remembered_by_id() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let events = Mutex::new(Vec::new());
+        let emit = |event: Event<'_>| events.lock().unwrap().push(json!(event));
+        let tools = tools::CompanionTools::new(&db, "帮我安排明天", "a1", &emit);
+        let add = |tasks| call("t", "add_checklist_tasks", json!({ "tasks": tasks }));
+        let two = json!([{"title":"做一篇阅读","list":"阅读","autoCheck":true},{"title":"背单词","list":"vocabulary"}]);
+        for _ in 0..2 {
+            // A repeated call plans nothing twice.
+            assert_eq!(tools.execute(&add(two.clone())).await.status, AgentToolStatus::Succeeded);
+        }
+        let wrong = tools.execute(&add(json!([{"title":"x","list":"数学"}]))).await;
+        assert!(wrong.model_content.contains("阅读"), "{}", wrong.model_content);
+        let late = tools.execute(&add(json!([{"title":"x","list":"阅读","dueDate":"2020-01-01"}]))).await;
+        assert_ne!(late.status, AgentToolStatus::Succeeded);
+        let many: Vec<_> = (0..4).map(|n| json!({"title":format!("{n}"),"list":"收集箱"})).collect();
+        assert_ne!(tools.execute(&add(json!(many))).await.status, AgentToolStatus::Succeeded);
+        let ids = tools.into_trace().tasks;
+        assert_eq!(ids.len(), 2);
+        let last = events.into_inner().unwrap().into_iter().rfind(|event| event["event"] == "tasksAdded").unwrap();
+        assert_eq!(last["data"]["taskIds"], json!(ids));
+        db.with_conn(|conn| {
+            let rows: Vec<(String, String, String, bool)> = conn
+                .prepare("SELECT title, list_id, origin, armed_at IS NOT NULL FROM checklist_tasks ORDER BY rowid")?
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+                .collect::<std::result::Result<_, _>>()?;
+            assert_eq!(rows, [
+                ("做一篇阅读".into(), "reading".into(), "nina".into(), true),
+                ("背单词".into(), "vocabulary".into(), "nina".into(), false),
+            ]);
+            // The saved message keeps the ids, also when the answer itself failed.
+            let turn = store::start_turn(conn, None, "帮我安排明天", None)?;
+            let saved = store::finish_turn(conn, turn, "", "failed", json!({ "taskIds": ids }))?;
+            assert_eq!(saved.assistant_message.task_ids, Some(ids));
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[tokio::test]
     async fn model_calls_real_tool_without_keyword_and_returns_only_grounded_refs() {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::app::state::test_support::test_db(temp.path());
