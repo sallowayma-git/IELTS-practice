@@ -13,14 +13,18 @@ use ielts_domain::dto::{
     ImportBackupReport, RestoreDelta,
 };
 
-use crate::migrate::{current_version, latest_version};
+use crate::migrate::{
+    canonical_tables, carry_rows_from, current_version, is_supported_version, latest_version,
+    oldest_supported_version,
+};
 use crate::safety::with_delete_gate;
 use crate::settings::{list_secret_refs, list_settings, NS_AI, NS_AI_SUB, NS_SECRET_REFS};
 use crate::sqlite::{DbError, DbResult};
 
 /// The only backup format this build reads and writes. Attempts are carried
 /// once, in `database`; the top-level `attempts` array is always empty. A
-/// package of any other format, or of another database schema, is rejected.
+/// package of any other format is rejected. Packages of every shipped database
+/// schema are accepted; older rows are carried forward during the restore.
 pub const BACKUP_SCHEMA_VERSION: u32 = 29;
 /// Settings namespace that describes this machine (e.g. the snapshot mirror
 /// folder). It is neither exported nor restored: a backup from another PC must
@@ -104,6 +108,8 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "agent_checkpoints",
     "study_plans",
     "study_plan_items",
+    "checklist_lists",
+    "checklist_tasks",
     "agent_action_approvals",
     "vocabulary_items",
     "vocabulary_review_state",
@@ -121,12 +127,12 @@ pub const CANONICAL_TABLES: &[&str] = &[
 
 pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<BackupPackage> {
     let database_schema_version = current_version(conn)?;
-    require_current_schema(database_schema_version)?;
+    require_supported_schema(database_schema_version)?;
     let attempt_count: u32 = conn.query_row("SELECT COUNT(*) FROM attempts", [], |row| row.get(0))?;
     let mut settings = list_settings(conn, None)?;
     settings.retain(|setting| setting.namespace != LOCAL_ONLY_NAMESPACE);
     let secret_refs = list_secret_refs(conn)?;
-    let database = snapshot_database(conn)?;
+    let database = snapshot_database(conn, database_schema_version)?;
     let database_rows = database
         .iter()
         .map(|table| table.rows.len() as u64)
@@ -194,10 +200,11 @@ pub fn read_backup_file(path: &Path) -> DbResult<BackupPackage> {
     serde_json::from_str(&raw).map_err(|e| DbError::Validation(format!("backup parse: {e}")))
 }
 
-fn require_current_schema(version: i64) -> DbResult<()> {
-    if version != latest_version() {
+fn require_supported_schema(version: i64) -> DbResult<()> {
+    if !is_supported_version(version) {
         return Err(DbError::Validation(format!(
-            "unsupported backup database schema {version}; this build reads schema {}",
+            "unsupported backup database schema {version}; this build reads schema {} to {}",
+            oldest_supported_version(),
             latest_version()
         )));
     }
@@ -213,7 +220,8 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
             package.manifest.schema_version
         )));
     }
-    require_current_schema(i64::from(package.manifest.database_schema_version))?;
+    let version = i64::from(package.manifest.database_schema_version);
+    require_supported_schema(version)?;
     if package.manifest.includes_secrets {
         return Err(DbError::Validation(
             "backup claims includes_secrets=true; refuse ordinary import".into(),
@@ -223,7 +231,7 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
     validate_secret_policy(package)?;
 
     validate_snapshot_counts(package)?;
-    let tables = table_map(&package.database)?;
+    let tables = table_map(&package.database, version)?;
     validate_json_cells(&tables)?;
     validate_chart_image_snapshots(tables["attempts"])?;
     validate_logical_references(&tables)?;
@@ -331,9 +339,9 @@ fn empty_report(dry_run: bool) -> ImportBackupReport {
     }
 }
 
-fn snapshot_database(conn: &Connection) -> DbResult<Vec<BackupTable>> {
+fn snapshot_database(conn: &Connection, version: i64) -> DbResult<Vec<BackupTable>> {
     let mut out = Vec::with_capacity(CANONICAL_TABLES.len());
-    for &table in CANONICAL_TABLES {
+    for table in canonical_tables(version) {
         let columns = table_columns(conn, table)?;
         let projection = columns
             .iter()
@@ -412,9 +420,7 @@ fn sql_value(value: &BackupSqlValue) -> SqlValue {
 
 fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResult<()> {
     let target_version = current_version(conn)?;
-    if target_version != latest_version()
-        || i64::from(package.manifest.database_schema_version) != target_version
-    {
+    if target_version != latest_version() {
         return Err(DbError::Validation(format!(
             "backup database schema {} does not match target schema {}",
             package.manifest.database_schema_version, target_version
@@ -443,7 +449,8 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     // this connection.
     tx.execute_batch("PRAGMA defer_foreign_keys = ON;")?;
 
-    let tables = table_map(&package.database)?;
+    let version = i64::from(package.manifest.database_schema_version);
+    let tables = table_map(&package.database, version)?;
     // A restore replaces the user's raw data: the only place these deletes run,
     // and it is an explicit user action (Settings -> restore).
     with_delete_gate(tx, || {
@@ -456,10 +463,10 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
         }
         Ok(())
     })?;
-    for table_name in CANONICAL_TABLES {
-        // table_map guarantees every canonical table is present.
+    for table_name in canonical_tables(version) {
+        // table_map guarantees every canonical table of this version is present.
         let table = tables[table_name];
-        if *table_name == "settings" {
+        if table_name == "settings" {
             restore_settings(tx, table)?;
             continue;
         }
@@ -483,6 +490,7 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
             stmt.execute(params_from_iter(values))?;
         }
     }
+    carry_rows_from(tx, version)?;
     // References are stored separately in the package. A local refId can still
     // resolve to the current key even when a backup has an older one for that name.
     let local_ref_ids: HashSet<_> = list_secret_refs(tx)?
@@ -607,10 +615,10 @@ fn assert_no_foreign_key_violations(conn: &Connection) -> DbResult<()> {
     Ok(())
 }
 
-fn table_map(tables: &[BackupTable]) -> DbResult<HashMap<&str, &BackupTable>> {
+fn table_map(tables: &[BackupTable], version: i64) -> DbResult<HashMap<&str, &BackupTable>> {
     let mut out = HashMap::new();
     for table in tables {
-        if !CANONICAL_TABLES.contains(&table.name.as_str()) {
+        if !canonical_tables(version).any(|name| name == table.name) {
             return Err(DbError::Validation(format!(
                 "backup contains unsupported table: {}",
                 table.name
@@ -646,7 +654,7 @@ fn table_map(tables: &[BackupTable]) -> DbResult<HashMap<&str, &BackupTable>> {
             )));
         }
     }
-    for required in CANONICAL_TABLES {
+    for required in canonical_tables(version) {
         if !out.contains_key(required) {
             return Err(DbError::Validation(format!(
                 "backup is incomplete; missing canonical table: {required}"
@@ -854,6 +862,11 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_optional_refs(tables["agent_action_approvals"], "thread_id", &agent_thread_ids)?;
     let plan_ids = text_set(tables["study_plans"], "id")?;
     require_refs(tables["study_plan_items"], "plan_id", &plan_ids)?;
+    if let Some(tasks) = tables.get("checklist_tasks") {
+        let lists = text_set(tables["checklist_lists"], "id")?;
+        require_refs(tasks, "list_id", &lists)?;
+        require_optional_refs(tasks, "parent_id", &text_set(tasks, "id")?)?;
+    }
     let message_ids = text_set(tables["coach_messages"], "id")?;
     require_refs(tables["coach_feedback"], "coach_message_id", &message_ids)?;
     let reask = tables["coach_reask_links"];

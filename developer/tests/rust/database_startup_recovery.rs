@@ -90,7 +90,8 @@ fn selecting_an_unsupported_sqlite_schema_reports_the_version_before_staging() {
     let error = stage_backup(&paths, &source).err().unwrap();
     assert!(
         error.to_string().contains(&format!(
-            "unsupported backup database schema 2; this build reads schema {}",
+            "unsupported backup database schema 2; this build reads schema {} to {}",
+            ielts_db::oldest_supported_version(),
             ielts_db::latest_version()
         )),
         "{error}"
@@ -115,4 +116,65 @@ fn invalid_backup_and_missing_active_database_never_initialize_a_replacement() {
     assert!(AppDb::open(&paths).is_err());
     assert!(!paths.restored_database_path(missing).exists());
     assert!(!paths.v2_db_path().exists());
+}
+
+/// The database file releases 0.1.0 to 0.1.2 left behind.
+fn shipped_database(path: &Path) {
+    let conn = open_connection(&DbOpenOptions::create(path)).unwrap();
+    conn.execute_batch(include_str!("../../../crates/ielts-db/migrations/0001_baseline.sql"))
+        .unwrap();
+    conn.execute_batch(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, applied_at TEXT NOT NULL);
+         INSERT INTO schema_migrations VALUES (9, 'baseline', '2026-12-12');
+         INSERT INTO settings(namespace, key, value_json, updated_at) VALUES ('app', 'recovery-fixture', 'true', '2026-12-10');",
+    )
+    .unwrap();
+}
+
+fn migrate_snapshots(paths: &AppPaths) -> Vec<PathBuf> {
+    fs::read_dir(&paths.backups)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.file_name().unwrap().to_string_lossy().starts_with("pre-migrate-"))
+        .collect()
+}
+
+#[test]
+fn a_shipped_database_upgrades_on_open_and_its_snapshot_stays_restorable() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = crate::app::state::test_support::test_paths(dir.path());
+    paths.ensure_layout().unwrap();
+    shipped_database(&paths.v2_db_path());
+
+    for _ in 0..2 {
+        let db = AppDb::open(&paths).unwrap();
+        assert!(db.writable());
+        assert_eq!(db.with_conn(ielts_db::current_version).unwrap(), ielts_db::latest_version());
+        let kept = db.with_conn(|conn| ielts_db::get_setting(conn, "app", "recovery-fixture")).unwrap();
+        assert_eq!(kept.unwrap().value, serde_json::json!(true));
+    }
+    let snapshots = migrate_snapshots(&paths);
+    assert_eq!(snapshots.len(), 1, "only the upgrade itself takes a snapshot");
+    let original = open_connection(&DbOpenOptions::read_only(&snapshots[0])).unwrap();
+    assert_eq!(ielts_db::current_version(&original).unwrap(), 9);
+    drop(original);
+
+    let staged = stage_backup(&paths, &snapshots[0]).unwrap();
+    activate_backup(&paths, staged).unwrap();
+    assert!(AppDb::open(&paths).unwrap().writable());
+}
+
+#[test]
+fn without_a_snapshot_a_shipped_database_is_not_upgraded() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut paths = crate::app::state::test_support::test_paths(dir.path());
+    paths.ensure_layout().unwrap();
+    shipped_database(&paths.v2_db_path());
+    // An illegal snapshot directory: layout succeeds, the snapshot does not.
+    let blocked = dir.path().join("blocked");
+    fs::write(&blocked, b"a file").unwrap();
+    paths.backups = blocked;
+    assert!(AppDb::open(&paths).is_err());
+    let conn = open_connection(&DbOpenOptions::read_only(paths.v2_db_path())).unwrap();
+    assert_eq!(ielts_db::current_version(&conn).unwrap(), 9);
 }

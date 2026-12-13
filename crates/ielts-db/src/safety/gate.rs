@@ -43,6 +43,8 @@ pub const RAW_TRUTH_TABLES: &[&str] = &[
     "daily_journals",
     "study_plans",
     "study_plan_items",
+    "checklist_lists",
+    "checklist_tasks",
     "soul_revisions",
     // Provider book index; entries also cascade from vocabulary_items.
     "vocabulary_books",
