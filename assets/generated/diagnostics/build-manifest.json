@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "appVersion": "0.6.4",
-  "buildId": "sha256:54561b85cf3f97d5ec4eb2cd419b2afdda6c5f8ba00e00c310439a04c155818a",
+  "buildId": "sha256:c8228e8793f69ee4f8664f2e3f5a403abda13e48ac63a7de85f3b49f6428cfb8",
   "mappingPath": "assets/generated/diagnostics/build-manifest.json",
   "readingResources": [
     "assets/generated/reading-exams/p1-high-01.js",
@@ -452,6 +452,7 @@
     "assets/generated/reading-explanations/p3-low-190.js",
     "assets/generated/reading-explanations/p3-low-198.js",
     "assets/generated/reading-explanations/p3-low-219.js",
+    "assets/generated/reading-explanations/p3-low-240.js",
     "assets/generated/reading-explanations/p3-low-28.js",
     "assets/generated/reading-explanations/p3-low-36.js",
     "assets/generated/reading-explanations/p3-low-38.js",
@@ -598,7 +599,7 @@
     },
     {
       "path": "assets/generated/reading-explanations/manifest.js",
-      "sha256": "5dfd98742264526915389633b409ec5c331f7a93068e1dac37c6b5d9d07ac43e"
+      "sha256": "0e490d3e91caf6156faf433167be14a6d2b092543f3eebb9c32996debab1c1cb"
     },
     {
       "path": "assets/images/favicon.svg",
