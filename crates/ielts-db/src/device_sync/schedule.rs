@@ -134,14 +134,20 @@ pub(super) fn body(c: &Connection, id: &str) -> DbResult<Option<Value>> {
         serde_json::to_value(Schedule::load(c, id, Some(state))?).map_err(|_| invalid())?,
     ))
 }
+/// A join of two devices' histories: the later baseline, then every day either
+/// side reviewed. One day counts once, at its lower grade.
 pub(super) fn merge(a: &Value, b: &Value) -> Option<Value> {
-    let mut x: Schedule = serde_json::from_value(a.clone()).ok()?;
-    let y: Schedule = serde_json::from_value(b.clone()).ok()?;
-    if x.algorithm != y.algorithm || x.baseline != y.baseline || x.day != y.day {
+    let (x, y): (Schedule, Schedule) = (
+        serde_json::from_value(a.clone()).ok()?,
+        serde_json::from_value(b.clone()).ok()?,
+    );
+    if x.algorithm != y.algorithm {
         return None;
     }
-    for (day, event) in y.days {
-        let slot = x.days.entry(day).or_insert_with(|| Outcome {
+    let rank = |s: &Schedule| (s.day, super::merge::canonical(&serde_json::json!(s.baseline)));
+    let (mut joined, other) = if rank(&x) >= rank(&y) { (x, y) } else { (y, x) };
+    for (day, event) in other.days {
+        let slot = joined.days.entry(day).or_insert_with(|| Outcome {
             grade: event.grade,
             at: event.at.clone(),
             offset: event.offset,
@@ -150,7 +156,11 @@ pub(super) fn merge(a: &Value, b: &Value) -> Option<Value> {
             *slot = event
         }
     }
-    serde_json::to_value(x).ok()
+    if let Some(floor) = joined.day {
+        joined.days.retain(|day, _| *day > floor);
+    }
+    joined.replay().ok()?;
+    serde_json::to_value(joined).ok()
 }
 pub(super) fn apply(c: &Connection, id: &str, value: &Value) -> DbResult<()> {
     let schedule: Schedule = serde_json::from_value(value.clone()).map_err(|_| invalid())?;

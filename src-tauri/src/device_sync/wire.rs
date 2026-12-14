@@ -16,6 +16,9 @@ use std::{
 
 const MAX: usize = 16 * 1024 * 1024;
 const NAME: &str = "sync.ielts-evo.local";
+/// Builds speak the same protocol or not at all. Raise it whenever the bytes
+/// on the wire change; the greeting is the first thing exchanged after TLS.
+pub const PROTOCOL: u32 = 3;
 pub trait Channel: Read + Write {}
 impl<T: Read + Write> Channel for T {}
 
@@ -86,9 +89,18 @@ impl Identity {
 
     pub fn connect(
         &self,
+        socket: TcpStream,
+        client: bool,
+        pin: &str,
+    ) -> Result<(Box<dyn Channel>, String)> {
+        self.connect_as(socket, client, pin, PROTOCOL)
+    }
+    pub(super) fn connect_as(
+        &self,
         mut socket: TcpStream,
         client: bool,
         pin: &str,
+        protocol: u32,
     ) -> Result<(Box<dyn Channel>, String)> {
         // Windows can inherit nonblocking mode from the polling listener.
         socket.set_nonblocking(false)?;
@@ -145,7 +157,7 @@ impl Identity {
             }
             Box::new(StreamOwned::new(tls, socket))
         };
-        let hello = String::from("evo-sync/1");
+        let hello = format!("evo-sync/{protocol}");
         if exchange(&mut *stream, client, &hello)? != hello {
             return Err("protocol mismatch".into());
         }

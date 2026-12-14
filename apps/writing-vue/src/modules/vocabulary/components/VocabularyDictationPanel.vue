@@ -37,7 +37,7 @@ import {
   listVocabDictationKnownIds, listVocabDictationMistakes, recordVocabDictationAnswer, setVocabDictationKnown
 } from '@/api/vocab-dictation-repository.js'
 import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
-import { loadCustomVocabLists, VOCAB_CUSTOM_LISTS_KEY } from '@/modules/vocabulary/vocabStudyLists.js'
+import { loadCustomVocabLists, updateCustomVocabLists } from '@/modules/vocabulary/vocabStudyLists.js'
 import { DICTATION_FAVORITES_ID, changeDictationFavorite } from '@/modules/vocabulary/vocabDictationCore.js'
 import { ackAnswer, createRound, currentEntry, DICTATION_SNAPSHOT_KEY, failAnswer, hasNextBatch, isFinished, markKnown, restoreRound, selectBatch, serializeRound, summarize } from '../dictation/dictationQueue.js'
 import { flushOutbox } from '../dictation/answerOutbox.js'
@@ -350,11 +350,11 @@ function markCurrentKnown(itemId) {
 function toggleFavorite(itemId) {
   if (!itemId) return
   return guarded(async () => {
-    const lists = await loadCustomVocabLists()
+    const updated = await updateCustomVocabLists(lists => {
+      const members = lists.find(list => list.id === DICTATION_FAVORITES_ID)?.members || []
+      return changeDictationFavorite(lists, itemId, !members.includes(itemId))
+    })
     if (!alive) return
-    const members = lists.find(list => list.id === DICTATION_FAVORITES_ID)?.members || []
-    const updated = changeDictationFavorite(lists, itemId, !members.includes(itemId))
-    await preferences.setDurable(VOCAB_CUSTOM_LISTS_KEY, updated)
     favorites.value = updated.find(list => list.id === DICTATION_FAVORITES_ID).members
     emit('favorites-changed', updated)
   })

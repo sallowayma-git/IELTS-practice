@@ -1,5 +1,6 @@
 import { t } from '../../i18n/index.js'
 import { listSettings } from '@/api/settings-repository.js'
+import { setPreferenceDurable } from '@/composables/useTauriPreferences.js'
 import { listBooks, listBookUnits, listBookWords } from '@/api/vocabulary-books.js'
 import { loadVocabulary } from './loadVocabulary.js'
 import { indexCoreVocabulary, orderCoreVocabulary, projectLegacyReadingPhonetic } from './vocabFileIO.js'
@@ -41,9 +42,36 @@ export const dataListId = listId => viewScopeOf(listId)?.base ?? listId
 export async function loadCustomVocabLists() {
   const { items } = await listSettings('frontend-preferences')
   const saved = items.find(item => item.key === VOCAB_CUSTOM_LISTS_KEY)?.value
+  return validCustomVocabLists(saved)
+}
+
+function validCustomVocabLists(saved) {
   return Array.isArray(saved) ? saved.filter(list =>
     typeof list?.id === 'string' && list.id.startsWith('list:') &&
     typeof list.title === 'string' && Array.isArray(list.members)) : []
+}
+
+let customListsTail = Promise.resolve()
+
+/**
+ * Apply one change to the stored custom lists. Every write re-reads the stored
+ * value first, so a list that arrived by device sync is never erased by a page
+ * that loaded before it. Writes run one after another; return the same array
+ * from `update` to skip the write.
+ */
+export function updateCustomVocabLists(update) {
+  const task = customListsTail.then(async () => {
+    const { items } = await listSettings('frontend-preferences')
+    const stored = items.find(item => item.key === VOCAB_CUSTOM_LISTS_KEY)?.value
+    // A stored value we cannot read is a failed read: writing over it would wipe it.
+    if (stored !== undefined && !Array.isArray(stored)) throw new Error('Custom vocabulary lists are unreadable; refusing to overwrite them.')
+    const current = validCustomVocabLists(stored)
+    const next = update(current)
+    if (next !== current) await setPreferenceDurable(VOCAB_CUSTOM_LISTS_KEY, next)
+    return next
+  })
+  customListsTail = task.catch(() => undefined)
+  return task
 }
 
 export function builtInVocabulary(list, items) {

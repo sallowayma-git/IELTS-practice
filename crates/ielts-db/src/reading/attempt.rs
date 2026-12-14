@@ -196,7 +196,7 @@ pub(crate) fn save_reading_draft_in_scope(
     };
     upsert_attempt(conn, &attempt)?;
     conn.execute(
-        "UPDATE attempts SET submitted_asset_fingerprint = ?1 WHERE id = ?2",
+        "UPDATE attempts SET submitted_asset_fingerprint = ?1 WHERE id = ?2 AND submitted_asset_fingerprint IS NOT ?1",
         params![asset.fingerprint, attempt.id],
     )?;
     if mode == AttemptMode::Single {
@@ -330,8 +330,9 @@ pub(crate) fn submit_reading_attempt_in_scope(
         single_attempt_analysis: None,
     }
     .with_analysis();
-    let response_json =
-        serde_json::to_string(&result).map_err(|e| DbError::Message(e.to_string()))?;
+    let response_json = crate::attempts::receipt::encode(&attempt, serde_json::json!({
+        "score": summary, "comparisons": comparisons,
+    }));
     conn.execute(
         "INSERT INTO attempt_idempotency (scope, idempotency_key, attempt_id, evaluation_id, response_json, created_at)
          VALUES ('reading.submit', ?1, ?2, NULL, ?3, ?4)",
@@ -496,11 +497,23 @@ pub fn get_selected_open_reading_draft(
     } else {
         (AttemptMode::Single, None)
     };
-    let Some(attempt) = load_open_reading_draft(
+    // A suite or endless passage keeps its answers in the owner's document.
+    if let Some(owner) = owner_id {
+        let kind = if mode == AttemptMode::Suite { "suite" } else { "endless" };
+        let _ = crate::device_sync::adopt_on_open(conn, &format!("v:{kind}:{owner}"));
+    }
+    let Some(mut attempt) = load_open_reading_draft(
         conn, asset_id, attempt_mode_name(mode), owner_id, false, attempt_id,
     )? else {
         return Ok(None);
     };
+    // Opening is when what another device saved for this draft is merged in.
+    if crate::device_sync::adopt_on_open(conn, &format!("v:draft:{}", attempt.id)).unwrap_or(false) {
+        attempt = load_open_reading_draft(
+            conn, asset_id, attempt_mode_name(mode), owner_id, false, Some(&attempt.id),
+        )?
+        .unwrap_or(attempt);
+    }
     let timer = match mode {
         AttemptMode::Single => {
             load_reading_timer_state(conn, TimerOwnerScope::Attempt, &attempt.id)?
@@ -658,6 +671,14 @@ fn load_open_reading_draft(
     Ok(Some(attempt))
 }
 
+pub(crate) fn replay_mode_submission(conn: &Connection, key: &str, id: &str) -> DbResult<ReadingSubmitResult> {
+    let raw: String = conn.query_row(
+        "SELECT response_json FROM attempt_idempotency WHERE scope='reading.submit'
+         AND idempotency_key=?1 AND attempt_id=?2", params![key,id], |r| r.get(0))?;
+    let result: ReadingSubmitResult = crate::attempts::receipt::decode(conn, id, &raw)?;
+    Ok(result.with_analysis())
+}
+
 fn lookup_submit_response(
     conn: &Connection,
     key: &str,
@@ -665,13 +686,13 @@ fn lookup_submit_response(
     asset_id: &str,
 ) -> DbResult<Option<ReadingSubmitResult>> {
     let mut stmt = conn.prepare(
-        "SELECT response_json FROM attempt_idempotency WHERE scope = 'reading.submit' AND idempotency_key = ?1",
+        "SELECT response_json,attempt_id FROM attempt_idempotency WHERE scope = 'reading.submit' AND idempotency_key = ?1",
     )?;
     let mut rows = stmt.query(params![key])?;
     if let Some(row) = rows.next()? {
         let json: String = row.get(0)?;
-        let mut result: ReadingSubmitResult = serde_json::from_str(&json)
-            .map_err(|e| DbError::Message(format!("idempotency parse: {e}")))?;
+        let mut result: ReadingSubmitResult =
+            crate::attempts::receipt::decode(conn, &row.get::<_, String>(1)?, &json)?;
         if result.attempt.id != attempt_id || result.attempt.asset_id.as_deref() != Some(asset_id) {
             return Err(DbError::Validation(
                 "idempotency key belongs to another reading submission".into(),

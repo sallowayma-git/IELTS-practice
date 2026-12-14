@@ -772,7 +772,7 @@ fn old_format_package_is_rejected_without_touching_the_database() {
     seed_complete_user_state(&source);
     let target = open_v2(dir.path().join("target.db"));
     let before = create_backup_package(&target, "before").unwrap().database;
-    for format in [0, 1, 22, BACKUP_SCHEMA_VERSION - 1, BACKUP_SCHEMA_VERSION + 1] {
+    for format in [0, 1, 22, 28, BACKUP_SCHEMA_VERSION + 1] {
         let mut package = create_backup_package(&source, "old-format").unwrap();
         package.manifest.schema_version = format;
         rechecksum(&mut package);

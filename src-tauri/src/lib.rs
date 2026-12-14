@@ -235,6 +235,8 @@ fn run_with_database(
             commands::settings::list_secret_refs,
             commands::backup::create_backup,
             commands::backup_status::backup_status_get,
+            commands::storage::storage_usage_get,
+            commands::storage::storage_compact,
             commands::backup_status::backup_mirror_dir_set,
             commands::backup_status::backup_mirror_dir_pick,
             commands::backup::list_backups,

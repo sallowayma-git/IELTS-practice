@@ -261,9 +261,7 @@ import { ref, reactive, computed, defineAsyncComponent, watch, onMounted, onBefo
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi, resolveApiErrorMessage } from '@/api/client.js'
 import { historyRepository } from '@/api/history-repository.js'
-import { isTauriRuntime } from '@/api/tauri-bridge.js'
-import { isLanMode } from '@/utils/lan-mode.js'
-import { listen } from '@tauri-apps/api/event'
+import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-detail.js'
 import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
 import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
@@ -692,20 +690,15 @@ async function start() {
   })
 }
 
-let stopSync
-onMounted(() => {
-  if (!calendar.view) void start()
-  if (!isTauriRuntime() || isLanMode()) return
-  stopSync = listen('device-sync-applied', () => {
-    if (calendar.view) return
-    void loadPresentActivities()
-    void loadRecords(true)
-  }).catch(() => null)
-})
+onMounted(() => { if (!calendar.view) void start() })
+// Reload at once, and not at all while the calendar covers the list.
+useDeviceSyncRefresh(() => {
+  void loadPresentActivities()
+  void loadRecords(true)
+}, { busy: () => Boolean(calendar.view), debounceMs: 0, defer: false })
 watch(() => calendar.view, (open) => { if (!open && !started) void start() })
 
 onBeforeUnmount(() => {
-  stopSync?.then(off => off?.())
   listGate.invalidate()
   scopeGate.invalidate()
   presentGate.invalidate()

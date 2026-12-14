@@ -59,6 +59,8 @@
     "allow-backup-mirror-dir-pick",
     "allow-backup-mirror-dir-set",
     "allow-backup-status-get",
+    "allow-storage-usage-get",
+    "allow-storage-compact",
     "allow-clear-history",
     "allow-coach-confirm-memory-card",
     "allow-coach-notebook-preference-queue",

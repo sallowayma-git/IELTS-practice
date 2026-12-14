@@ -101,6 +101,7 @@ import { lanHides } from '@/utils/lan-mode.js'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { t } from '../../../i18n/index.js'
 import { useVocabularyLibrary } from '../useVocabularyLibrary.js'
+import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import VocabularyScopeSelect from './VocabularyScopeSelect.vue'
 
 const props = defineProps({
@@ -115,6 +116,7 @@ const library = useVocabularyLibrary({
   onChanged: () => emit('changed'), onRestored: listId => emit('restored', listId)
 })
 const lib = reactive(library)
+useDeviceSyncRefresh(() => library.load({ silent: true }), { busy: () => library.busy.value })
 const { importDialog, progressDialog } = library
 const titleEl = ref(null)
 const modeTitle = computed(() => props.mode === 'import' ? t('vocabulary.import-word-list') : t('vocabulary.export-progress'))

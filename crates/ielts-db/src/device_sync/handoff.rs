@@ -18,7 +18,7 @@ fn scope(kind: &str) -> TimerOwnerScope {
 fn asset(c: &Connection, id: &str) -> DbResult<String> {
     c.query_row("SELECT fingerprint FROM practice_assets WHERE id=?1
         AND json_extract(metadata_json,'$.jiufenOwner') IS NULL AND json_extract(metadata_json,'$.idictationTestId') IS NULL",
-        [id],|r|r.get(0)).optional()?.filter(|s:&String|!s.is_empty()).ok_or_else(invalid)
+        [id],|r|r.get(0)).optional()?.filter(|s:&String|!s.is_empty()).ok_or_else(unavailable)
 }
 fn draft(c: &Connection, id: &str, v: &mut Value) -> DbResult<()> {
     if c.query_row("SELECT EXISTS(SELECT 1 FROM writing_simulations WHERE task1_attempt_id=?1 OR task2_attempt_id=?1)",[id],|r|r.get::<_,bool>(0))?{return Err(invalid())}
@@ -30,10 +30,13 @@ fn draft(c: &Connection, id: &str, v: &mut Value) -> DbResult<()> {
         v["fingerprint"] = hash.into();
     }
     if let Some(s) = v["chart_image_snapshot"].as_str() {
-        crate::writing::topics::validate_inline_chart_image(s)?
+        let data = crate::charts::expand(c,s.to_owned())?;
+        crate::writing::topics::validate_inline_chart_image(&data)?;
+        v["chart_image_snapshot"] = data.into();
     }
     if v["activity"] == "writing" {
         let d = crate::writing::get_writing_draft(c, id)?.ok_or_else(invalid)?;
+        v["updated_at"] = d.updated_at.into();
         v["content_text"] = d.content_text.into();
         v["prompt_snapshot"] = json!(d.prompt_snapshot);
     }
@@ -147,10 +150,20 @@ fn store_attempt(c: &Connection, spec: &Spec, id: &str, v: &Value, replace: bool
     }
     if let Some(a) = v["asset_id"].as_str() {
         if v["fingerprint"] != asset(c, a)? {
-            return Err(invalid());
+            return Err(unavailable());
         }
     }
-    spec.write(c, id, v, replace)?;
+    if v["activity"] == "writing" {
+        let mut local = v.clone();
+        local["content_text"] = Value::Null;
+        local["prompt_snapshot"] = Value::Null;
+        if let Some(s) = v["chart_image_snapshot"].as_str() {
+            local["chart_image_snapshot"] = crate::charts::store(c,s)?.into();
+        }
+        spec.write(c,id,&local,replace)?;
+    } else {
+        spec.write(c, id, v, replace)?;
+    }
     let answers = v["answers"].as_object().ok_or_else(invalid)?;
     if answers.len() > 500 {
         return Err(invalid());
@@ -220,7 +233,7 @@ pub(super) fn project(
         for part in parts {
             let a = part["asset"].as_str().ok_or_else(invalid)?;
             if asset(c, a)? != part["hash"] {
-                return Err(invalid());
+                return Err(unavailable());
             }
             let child = &part["attempt"];
             if let Some(attempt) = child["id"].as_str() {
@@ -251,10 +264,10 @@ pub(super) fn project(
         save_reading_timer_state(c, scope(spec.0), id, &t)?;
     }
     if spec.0 == "suite" {
-        crate::modes::get_suite_session(c, id)?;
+        crate::modes::suite_session(c, id)?;
     }
     if spec.0 == "endless" {
-        crate::modes::get_endless_session(c, id)?;
+        crate::modes::endless_session(c, id)?;
     }
     Ok(())
 }

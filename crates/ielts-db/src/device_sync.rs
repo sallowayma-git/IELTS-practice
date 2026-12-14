@@ -1,12 +1,18 @@
 //! Portable aggregates and revision-aware documents.
 //! SQL identifiers are protocol constants. A peer can only supply scalar values.
+mod attempts;
+mod drafts;
 mod entities;
 mod handoff;
+pub mod merge;
 mod revisions;
 pub(crate) mod schedule;
+mod words;
 use crate::sqlite::{DbError, DbResult};
-pub use entities::{attachment, install_watchers, sensitive};
-pub use revisions::{published, resolve, review};
+pub use drafts::adopt_on_open;
+pub(crate) use entities::drop_triggers;
+pub use entities::{attachment, sensitive};
+pub use revisions::{copy_text, counts, prune, published, resolve, restore, review, settled, Counts};
 use rusqlite::{
     params_from_iter,
     types::{Value as Sql, ValueRef},
@@ -19,6 +25,27 @@ use std::collections::BTreeMap;
 
 const FLAGS: &str = "practice_library_flags";
 pub type Index = BTreeMap<String, String>;
+/// What became of a revision a peer sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// Live data changed.
+    Applied,
+    /// Nothing to do, held for later, or declined: do not send this revision again.
+    Settled,
+    /// A missing asset or dependency: try again in a later round.
+    Unavailable,
+}
+pub(crate) fn unavailable() -> DbError {
+    DbError::Validation("sync.unavailable".into())
+}
+pub(crate) fn waits(e: &DbError) -> bool {
+    let foreign_key = |f: &rusqlite::ffi::Error| f.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY;
+    match e {
+        DbError::Validation(m) => m == "sync.unavailable",
+        DbError::Sqlite(rusqlite::Error::SqliteFailure(f, _)) => foreign_key(f),
+        _ => false,
+    }
+}
 pub const REMOVED: &str = "-";
 type Row = Vec<Value>;
 #[derive(Clone, Serialize, Deserialize, Debug)]
@@ -87,13 +114,11 @@ impl Table {
         }
         Ok(result)
     }
-    fn insert(&self, c: &Connection, id: &str, row: &Row) -> DbResult<()> {
-        let n = self.1.split(',').count();
-        if row.len() != n || row[0] != id {
+    fn bind(&self, id: &str, row: &Row) -> DbResult<Vec<Sql>> {
+        if row.len() != self.1.split(',').count() || row[0] != id {
             return Err(invalid());
         }
-        let args = row
-            .iter()
+        row.iter()
             .map(|v| match v {
                 Value::Null => Ok(Sql::Null),
                 Value::String(s) => Ok(Sql::Text(s.clone())),
@@ -104,12 +129,29 @@ impl Table {
                     .ok_or_else(invalid),
                 _ => Err(invalid()),
             })
-            .collect::<DbResult<Vec<_>>>()?;
+            .collect()
+    }
+    fn insert(&self, c: &Connection, id: &str, row: &Row) -> DbResult<()> {
+        let args = self.bind(id, row)?;
         let sql = format!(
             "INSERT INTO {} ({}) VALUES ({})",
             self.0,
             self.1,
-            vec!["?"; n].join(",")
+            vec!["?"; args.len()].join(",")
+        );
+        c.prepare_cached(&sql)?.execute(params_from_iter(args))?;
+        Ok(())
+    }
+    /// Insert, or replace the row with the same `key` column.
+    fn upsert(&self, c: &Connection, id: &str, row: &Row, key: &str) -> DbResult<()> {
+        let args = self.bind(id, row)?;
+        let sets = self.1.split(',').filter(|col| *col != key).map(|col| format!("{col}=excluded.{col}"));
+        let sql = format!(
+            "INSERT INTO {} ({}) VALUES ({}) ON CONFLICT({key}) DO UPDATE SET {}",
+            self.0,
+            self.1,
+            vec!["?"; args.len()].join(","),
+            sets.collect::<Vec<_>>().join(",")
         );
         c.prepare_cached(&sql)?.execute(params_from_iter(args))?;
         Ok(())
@@ -169,12 +211,14 @@ pub fn export(c: &Connection, key: &str) -> DbResult<Option<Record>> {
         return Ok(favorite.then_some(Record::Favorite));
     }
     let id = key.strip_prefix("a:").ok_or_else(invalid)?;
-    let Some(attempt) = ATTEMPT.read(c, id)?.pop() else {
+    let Some(mut attempt) = ATTEMPT.read(c, id)?.pop() else {
         return Ok(None);
     };
     let fingerprint = asset_hash(c, &attempt)?;
     if let Some(image) = attempt[22].as_str() {
-        crate::writing::topics::validate_inline_chart_image(image)?
+        let data = crate::charts::expand(c,image.to_owned())?;
+        crate::writing::topics::validate_inline_chart_image(&data)?;
+        attempt[22] = data.into();
     }
     let mut events = EVENT.read(c, id)?;
     for event in &mut events {
@@ -386,7 +430,7 @@ pub fn prepare<'a>(
     key: &'a str,
     expected: &'a str,
     record: &'a Record,
-) -> DbResult<impl FnOnce(&Connection, &str) -> DbResult<()> + 'a> {
+) -> DbResult<impl FnOnce(&Connection, &str) -> DbResult<Outcome> + 'a> {
     prepare_signed(key, expected, record, None)
 }
 pub fn prepare_signed<'a>(
@@ -394,7 +438,7 @@ pub fn prepare_signed<'a>(
     expected: &'a str,
     record: &'a Record,
     origin: Option<(&'a str, &'a str)>,
-) -> DbResult<impl FnOnce(&Connection, &str) -> DbResult<()> + 'a> {
+) -> DbResult<impl FnOnce(&Connection, &str) -> DbResult<Outcome> + 'a> {
     validate(key, record)?;
     if digest(record)? != expected {
         return Err(invalid());
@@ -404,8 +448,8 @@ pub fn prepare_signed<'a>(
     })
 }
 
-/// Strictly additive. Re-export inside the transaction to verify parent links,
-/// allowed states, asset identity and the exact agreed digest before commit.
+/// Re-export inside the transaction to verify parent links, allowed states,
+/// asset identity and the exact agreed digest before commit.
 fn insert_verified(
     c: &Connection,
     generation: &str,
@@ -413,11 +457,10 @@ fn insert_verified(
     expected: &str,
     record: &Record,
     origin: Option<(&str, &str)>,
-) -> DbResult<()> {
+) -> DbResult<Outcome> {
     let tx = c.unchecked_transaction()?;
     check_binding(&tx, generation)?;
-    // A single attempt changes its wire key when submitted. A local deletion
-    // blocks both the old checkpoint and the final result.
+    // A deletion here blocks both stages of one attempt: its checkpoint and its result.
     let sibling = key
         .strip_prefix("a:")
         .map(|id| format!("v:draft:{id}"))
@@ -428,71 +471,51 @@ fn insert_verified(
         |r| r.get(0),
     )?;
     if removed {
-        return Err(invalid());
+        return Ok(Outcome::Settled);
     }
-    let receipt = |tx: &Connection| -> DbResult<()> {
-        if let Some((signer, sig)) = origin {
-            tx.execute("INSERT INTO sync_origins VALUES(?1,?2,?3,?4) ON CONFLICT(object_key) DO UPDATE SET revision=excluded.revision,signer=excluded.signer,signature=excluded.signature", [key,expected,signer,sig])?;
-        }
-        Ok(())
+    let outcome = match apply_record(&tx, key, expected, record) {
+        Ok(outcome) => outcome,
+        // Dropping the transaction takes back whatever the attempt wrote.
+        Err(e) if waits(&e) => return Ok(Outcome::Unavailable),
+        Err(e) => return Err(e),
     };
-    if matches!(record, Record::Document { .. } | Record::Removal { .. }) {
-        let applied = revisions::apply(&tx, key, record)?;
-        if applied
-            && export(&tx, key)?
-                .as_ref()
-                .map(digest)
-                .transpose()?
-                .as_deref()
-                == Some(expected)
-        {
-            receipt(&tx)?;
-        }
-        tx.commit()?;
-        return if applied {
-            Ok(())
-        } else {
-            Err(DbError::Validation("sync.pending".into()))
-        };
+    if outcome == Outcome::Settled && !settled(&tx, key, expected)? {
+        // Dealt with and not kept anywhere: remember it, so it is not sent again.
+        revisions::see(&tx, key, expected)?;
     }
-    if let Record::Attempt { attempt, .. } = record {
-        let id = attempt[0].as_str().ok_or_else(invalid)?;
-        let exists: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM attempts WHERE id=?1)",
-            [id],
-            |r| r.get(0),
-        )?;
-        if exists {
-            if export(&tx, key)?
-                .as_ref()
-                .map(digest)
-                .transpose()?
-                .as_deref()
-                == Some(expected)
-            {
-                return Ok(());
-            }
-            let state = if export(&tx, &format!("v:draft:{id}"))?.is_some() {
-                "pending"
-            } else {
-                "kept"
-            };
-            revisions::save(&tx, key, record, state)?;
-            tx.commit()?;
-            return Err(DbError::Validation("sync.pending".into()));
-        }
+    let agreed = export(&tx, key)?.as_ref().map(digest).transpose()?.as_deref() == Some(expected);
+    if let (true, Some((signer, sig))) = (agreed, origin) {
+        tx.execute("INSERT INTO sync_origins VALUES(?1,?2,?3,?4) ON CONFLICT(object_key) DO UPDATE SET revision=excluded.revision,signer=excluded.signer,signature=excluded.signature", [key,expected,signer,sig])?;
     }
-    if let Some(existing) = export(&tx, key)? {
-        return if digest(&existing)? == expected {
-            Ok(())
-        } else {
-            Err(invalid())
-        };
-    }
-    write_new(&tx, key, expected, record, false)?;
-    receipt(&tx)?;
     tx.commit()?;
-    Ok(())
+    Ok(outcome)
+}
+fn apply_record(tx: &Connection, key: &str, expected: &str, record: &Record) -> DbResult<Outcome> {
+    match record {
+        Record::Document { .. } | Record::Removal { .. } => revisions::apply(tx, key, record),
+        Record::Attempt { .. } => attempts::apply(tx, key, expected, record),
+        Record::Favorite => {
+            if export(tx, key)?.is_some() {
+                return Ok(Outcome::Settled);
+            }
+            write_new(tx, key, expected, record, false)?;
+            Ok(Outcome::Applied)
+        }
+    }
+}
+/// Finish submissions that waited because the learner was still editing here.
+pub fn release_held(c: &Connection, generation: &str) -> DbResult<usize> {
+    let mut q = c.prepare("SELECT object_key,revision,payload FROM sync_revisions WHERE state='pending' AND object_key LIKE 'a:%'")?;
+    let held = q
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut applied = 0;
+    for (key, revision, payload) in held {
+        let record: Record = serde_json::from_str(&payload).map_err(|_| invalid())?;
+        let outcome = insert_verified(c, generation, &key, &revision, &record, None)?;
+        applied += usize::from(outcome == Outcome::Applied);
+    }
+    Ok(applied)
 }
 
 fn write_new(
@@ -529,6 +552,12 @@ fn write_new(
                 .strip_prefix("a:")
                 .filter(|id| !id.is_empty() && id.len() <= 256)
                 .ok_or_else(invalid)?;
+            let mut stored;
+            let attempt = if let Some(image) = attempt.get(22).and_then(Value::as_str) {
+                stored = attempt.clone();
+                stored[22] = crate::charts::store(tx,image)?.into();
+                &stored
+            } else { attempt };
             if finish {
                 let current = entities::read(tx, &format!("v:draft:{id}"))?.ok_or_else(invalid)?;
                 if attempt[1] != current["activity"]

@@ -83,9 +83,9 @@ impl Scope {
         let (version, ai, files, mut allowed) = exchange(
             s,
             client,
-            &(2u8, cfg.options.ai, cfg.options.files, trusted.clone()),
+            &(wire::PROTOCOL, cfg.options.ai, cfg.options.files, trusted.clone()),
         )?;
-        if version != 2 {
+        if version != wire::PROTOCOL {
             return Err("protocol".into());
         }
         // Cache only direct TLS declarations. A peer dropping a destination

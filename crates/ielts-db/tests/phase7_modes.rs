@@ -698,6 +698,7 @@ fn suite_draft_recovers_answers_progress_and_timer_after_reopen() {
     timer.pause(timer.anchor_ms + 8_000);
 
     let mut draft = SaveSuitePassageDraftCommand {
+        position: None,
         suite_id: session.session_id.clone(),
         asset_id: "p1".into(),
         asset_revision: None,
@@ -1272,3 +1273,5 @@ fn draft_is_rejected_for_a_stub_row_without_content() {
     let err = save_reading_draft(&conn, &draft_cmd("r-stub", "stub-1")).unwrap_err();
     assert!(err.to_string().contains("not answerable"), "{err}");
 }
+
+include!("../../../developer/tests/rust/storage_growth.rs");

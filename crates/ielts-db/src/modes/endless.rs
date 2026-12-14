@@ -231,7 +231,14 @@ pub fn create_endless_session(
     Ok(session)
 }
 
+/// Opening a session first takes in what another device saved for it meanwhile.
 pub fn get_endless_session(conn: &Connection, id: &str) -> DbResult<EndlessSession> {
+    let _ = crate::device_sync::adopt_on_open(conn, &format!("v:endless:{id}"));
+    load(conn, id)
+}
+
+/// The session as stored, for readers that must not trigger a merge.
+pub(crate) fn endless_session(conn: &Connection, id: &str) -> DbResult<EndlessSession> {
     load(conn, id)
 }
 
@@ -330,10 +337,11 @@ pub fn save_endless_passage_draft(
 /// opt out created a contradictory state where `current_asset_id` could point
 /// back at an already completed asset.
 pub fn remaining_pool(session: &EndlessSession) -> Vec<String> {
+    let done: std::collections::HashSet<_> = session.completed_asset_ids.iter().collect();
     session
         .pool
         .iter()
-        .filter(|id| !session.completed_asset_ids.iter().any(|c| c == *id))
+        .filter(|id| !done.contains(id))
         .cloned()
         .collect()
 }
@@ -531,7 +539,9 @@ fn persist(conn: &Connection, session: &EndlessSession) -> DbResult<()> {
             current_asset_id = excluded.current_asset_id,
             current_attempt_id = excluded.current_attempt_id,
             completed_asset_ids_json = excluded.completed_asset_ids_json,
-            updated_at = excluded.updated_at",
+            updated_at = excluded.updated_at
+         WHERE (status,pool_policy_json,pool_json,current_asset_id,current_attempt_id,completed_asset_ids_json)
+            IS NOT (?2,?3,?4,?5,?6,?7)",
         params![
             session.id,
             status_str(session.status),
@@ -617,7 +627,26 @@ fn store_submit_idempotent(
     key: &str,
     result: &SubmitEndlessResult,
 ) -> DbResult<()> {
-    let json = serde_json::to_string(result).map_err(|e| DbError::Message(e.to_string()))?;
+    use sha2::{Digest, Sha256};
+    let mut session = result.session.clone();
+    let pool = std::mem::take(&mut session.pool);
+    // Imported or merged sessions may not have followed pool order. Freeze
+    // that exceptional order too, never infer it from a later live session.
+    let completed = std::mem::take(&mut session.completed_asset_ids);
+    let order = if pool.starts_with(&completed) {
+        None
+    } else {
+        let visited: std::collections::HashSet<_> = completed.iter().collect();
+        Some(completed.iter().chain(pool.iter().filter(|id| !visited.contains(id))).collect::<Vec<_>>())
+    };
+    let pool_json = serde_json::json!({"pool": pool, "order": order}).to_string();
+    let digest = hex::encode(Sha256::digest(pool_json.as_bytes()));
+    conn.execute("INSERT INTO receipt_pools(session_id,digest,pool_json) VALUES(?1,?2,?3)
+                  ON CONFLICT(session_id,digest) DO NOTHING", params![session.id, digest, pool_json])?;
+    let json = serde_json::json!({
+        "endlessV1": session, "poolDigest": digest, "completed": completed.len(),
+        "nextAssetId": result.next_asset_id,
+    }).to_string();
     conn.execute(
         "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at, attempt_id)
          VALUES ('endless.submit', ?1, ?2, ?3, ?4, ?5)
@@ -635,14 +664,31 @@ fn store_submit_idempotent(
 
 fn load_submit_idempotent(conn: &Connection, key: &str) -> DbResult<Option<SubmitEndlessResult>> {
     let mut stmt = conn.prepare(
-        "SELECT response_json FROM mode_idempotency WHERE scope = 'endless.submit' AND idempotency_key = ?1",
+        "SELECT response_json,attempt_id FROM mode_idempotency WHERE scope = 'endless.submit' AND idempotency_key = ?1",
     )?;
     let mut rows = stmt.query(params![key])?;
     if let Some(row) = rows.next()? {
         let json: String = row.get(0)?;
-        Ok(Some(
-            serde_json::from_str(&json).map_err(|e| DbError::Message(e.to_string()))?,
-        ))
+        let invalid = || DbError::Validation("invalid endless replay".into());
+        let mut v: Value = serde_json::from_str(&json).map_err(|_| invalid())?;
+        if v.get("endlessV1").is_none() {
+            return Ok(Some(serde_json::from_value(v).map_err(|_| invalid())?));
+        }
+        let mut session: EndlessSession = serde_json::from_value(v["endlessV1"].take()).map_err(|_| invalid())?;
+        let raw: String = conn.query_row(
+            "SELECT pool_json FROM receipt_pools WHERE session_id=?1 AND digest=?2",
+            params![session.id, v["poolDigest"].as_str().ok_or_else(invalid)?], |r| r.get(0))?;
+        let mut frozen: Value = serde_json::from_str(&raw).map_err(|_| invalid())?;
+        session.pool = serde_json::from_value(frozen["pool"].take()).map_err(|_| invalid())?;
+        let n: usize = serde_json::from_value(v["completed"].take()).map_err(|_| invalid())?;
+        let order: Option<Vec<String>> = serde_json::from_value(frozen["order"].take()).map_err(|_| invalid())?;
+        session.completed_asset_ids = order.as_ref().unwrap_or(&session.pool)
+            .get(..n).ok_or_else(invalid)?.to_vec();
+        let submission = crate::reading::attempt::replay_mode_submission(
+            conn, &format!("endless-{key}"), &row.get::<_, String>(1)?)?;
+        Ok(Some(SubmitEndlessResult {
+            session, submission, next_asset_id: serde_json::from_value(v["nextAssetId"].take()).map_err(|_| invalid())?,
+        }))
     } else {
         Ok(None)
     }

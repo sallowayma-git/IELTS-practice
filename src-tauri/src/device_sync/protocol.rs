@@ -4,16 +4,16 @@ use super::{
 };
 use ielts_db::device_sync::{self as db, Index, REMOVED};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default, Clone, Serialize, Deserialize, Debug)]
 pub struct Preview {
     pub incoming: usize,
     pub outgoing: usize,
     pub same: usize,
-    pub conflicts: usize,
     pub skipped: usize,
-    pub pending: Vec<String>,
+    /// Records here that wait for something this machine lacks (an asset package).
+    pub waiting: usize,
 }
 
 type Buckets = BTreeMap<u8, Index>;
@@ -22,6 +22,7 @@ pub struct Plan {
     pub preview: Preview,
     incoming: Index,
     outgoing: Index,
+    dropped: BTreeSet<String>,
 }
 fn buckets(index: &Index) -> Buckets {
     use sha2::{Digest, Sha256};
@@ -55,6 +56,7 @@ pub fn compare(s: &mut dyn Channel, client: bool, catalog: &db::Catalog) -> Resu
         },
         incoming: Index::new(),
         outgoing: Index::new(),
+        dropped: BTreeSet::new(),
     };
     for n in 0..=255u8 {
         if hashes.get(&n) == other.get(&n) {
@@ -83,13 +85,11 @@ pub fn compare(s: &mut dyn Channel, client: bool, catalog: &db::Catalog) -> Resu
                         && h != REMOVED
                         && hash != REMOVED =>
                 {
-                    if key.starts_with("a:") {
-                        plan.preview.hold(key)
-                    }
                     plan.incoming.insert(key.clone(), hash.clone());
                     plan.outgoing.insert(key.clone(), h.clone());
                 }
-                Some(_) => plan.preview.hold(key),
+                // Removed on one side: deletions stay where they happened.
+                Some(_) => (),
                 None if hash != REMOVED => {
                     plan.incoming.insert(key.clone(), hash.clone());
                 }
@@ -102,26 +102,48 @@ pub fn compare(s: &mut dyn Channel, client: bool, catalog: &db::Catalog) -> Resu
             }
         }
     }
-    plan.preview.incoming = plan.incoming.len();
-    plan.preview.outgoing = plan.outgoing.len();
+    plan.tally();
     Ok(plan)
 }
-impl Preview {
-    fn hold(&mut self, key: &str) {
-        self.conflicts += 1;
-        if self.pending.len() < 8 {
-            self.pending.push(key.chars().take(100).collect())
-        }
-    }
-}
 impl Plan {
+    fn tally(&mut self) {
+        self.preview.incoming = self.incoming.len();
+        self.preview.outgoing = self.outgoing.len();
+    }
+    /// Both sides name the planned incoming records they do not need (already
+    /// settled here, or paused after a failure). Neither side sends those.
+    pub fn trim(
+        &mut self,
+        s: &mut dyn Channel,
+        client: bool,
+        unneeded: impl Fn(&str, &str) -> bool,
+    ) -> Result<()> {
+        let mine: Vec<String> = self
+            .incoming
+            .iter()
+            .filter(|(k, h)| unneeded(k, h))
+            .map(|(k, _)| k.clone())
+            .collect();
+        let theirs: Vec<String> = exchange(s, client, &mine)?;
+        for key in mine {
+            self.incoming.remove(&key);
+            self.dropped.insert(key);
+        }
+        for key in theirs {
+            if self.outgoing.remove(&key).is_some() {
+                self.dropped.insert(key);
+            }
+        }
+        self.tally();
+        Ok(())
+    }
     pub fn shared(&self, k: &str) -> bool {
-        !self.incoming.contains_key(k) && !self.outgoing.contains_key(k)
+        !self.incoming.contains_key(k) && !self.outgoing.contains_key(k) && !self.dropped.contains(k)
     }
     // Stop-and-wait per aggregate. A lost reply is harmless: the next manifest
     // compares committed digests, never a speculative sender cursor.
     pub fn transfer<Record: Serialize + serde::de::DeserializeOwned>(
-        &mut self,
+        &self,
         s: &mut dyn Channel,
         client: bool,
         mut get: impl FnMut(&str) -> Result<Option<Record>>,
@@ -141,7 +163,7 @@ impl Plan {
                 _ => 1,
             });
             for (key, hash) in ordered {
-                let ok = if sending {
+                if sending {
                     let item = get(key)?;
                     let data = serde_json::to_vec(&item)?;
                     if data.len() > 16 * 1024 * 1024 {
@@ -149,18 +171,13 @@ impl Plan {
                     } else {
                         send(s, &item)?
                     }
-                    recv::<bool>(s)?
+                    recv::<bool>(s)?;
                 } else {
-                    let item = recv::<Option<Record>>(s)?;
-                    let ok = match item {
+                    let ok = match recv::<Option<Record>>(s)? {
                         Some(record) => put(key, hash, &record)?,
                         None => false,
                     };
                     send(s, &ok)?;
-                    ok
-                };
-                if !ok && !self.preview.pending.iter().any(|p| p == key) {
-                    self.preview.hold(key)
                 }
             }
         }

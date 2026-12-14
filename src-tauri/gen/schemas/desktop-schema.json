@@ -1947,6 +1947,18 @@
           "markdownDescription": "Enables the soul_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the storage_compact command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-storage-compact",
+          "markdownDescription": "Enables the storage_compact command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the storage_usage_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-storage-usage-get",
+          "markdownDescription": "Enables the storage_usage_get command without any pre-configured scope."
+        },
+        {
           "description": "Enables the study_plan_get_latest command without any pre-configured scope.",
           "type": "string",
           "const": "allow-study-plan-get-latest",
@@ -3757,6 +3769,18 @@
           "type": "string",
           "const": "deny-soul-update",
           "markdownDescription": "Denies the soul_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the storage_compact command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-storage-compact",
+          "markdownDescription": "Denies the storage_compact command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the storage_usage_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-storage-usage-get",
+          "markdownDescription": "Denies the storage_usage_get command without any pre-configured scope."
         },
         {
           "description": "Denies the study_plan_get_latest command without any pre-configured scope.",

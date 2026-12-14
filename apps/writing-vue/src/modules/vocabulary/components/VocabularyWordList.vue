@@ -204,6 +204,7 @@ import WordbookMistakes from './WordbookMistakes.vue'
 import SynonymMatch from './SynonymMatch.vue'
 import ReadingVocabularySources from './ReadingVocabularySources.vue'
 import { lanHides } from '@/utils/lan-mode.js'
+import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import VocabularyTraining from '../../../../../../plug/idictation/VocabularyTraining.vue'
 import SynonymStudy from '../../../../../../plug/idictation/SynonymStudy.vue'
 import VocabularyWalkman from '../../../../../../plug/idictation/VocabularyWalkman.vue'
@@ -232,6 +233,10 @@ const cardsChanged = ref(false)
 const storyTerms = ref(null)
 const mistakeBookOpen = ref(false)
 const matchRound = ref(null)
+
+useDeviceSyncRefresh(() => library.load({ silent: true }), {
+  busy: () => library.busy.value || Boolean(tool.value || cardRound.value || storyTerms.value || mistakeBookOpen.value || matchRound.value)
+})
 
 const menuItems = computed(() => [
   { key: 'dictate', label: t('vocabulary.dictate-this-list'), disabled: lib.loading || !lib.scopedItems.length || Boolean(lib.loadError || lib.mutating) },

@@ -178,6 +178,8 @@ pub struct SubmitSuitePassageResult {
 #[serde(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct SaveSuitePassageDraftCommand {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<Value>,
     pub suite_id: String,
     pub asset_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -735,7 +737,14 @@ mod pick_tests {
     }
 }
 
+/// Opening a suite first takes in what another device saved for it meanwhile.
 pub fn get_suite_session(conn: &Connection, suite_id: &str) -> DbResult<ReadingSuiteSession> {
+    let _ = crate::device_sync::adopt_on_open(conn, &format!("v:suite:{suite_id}"));
+    suite_session(conn, suite_id)
+}
+
+/// The suite as stored, for readers that must not trigger a merge.
+pub(crate) fn suite_session(conn: &Connection, suite_id: &str) -> DbResult<ReadingSuiteSession> {
     let mut session = load_suite(conn, suite_id)?;
     if session.status == SuiteStatus::Active {
         if let Some(workflow) = &session.workflow {
@@ -803,6 +812,9 @@ pub fn save_suite_passage_draft(
     super::suite_workflow::checkpoint(&mut session, cmd.timer_snapshot.as_ref(), passage_index)?;
     if let Some(workflow) = session.workflow.as_mut() {
         let progress = &mut workflow.passages[passage_index];
+        if let Some(position) = &cmd.position {
+            progress.position = position.clone();
+        }
         progress.answered_count = attempt
             .answers
             .iter()
@@ -1012,7 +1024,9 @@ pub(crate) fn persist_suite_row(conn: &Connection, session: &ReadingSuiteSession
             updated_at = excluded.updated_at,
             frequency_scope = excluded.frequency_scope,
             completed_at = excluded.completed_at,
-            workflow_json = excluded.workflow_json",
+            workflow_json = excluded.workflow_json
+         WHERE (flow_mode,status,current_index,frequency_scope,completed_at,workflow_json)
+            IS NOT (?2,?3,?4,?7,?8,?9)",
         params![
             session.session_id,
             flow_str(session.flow_mode),
@@ -1242,7 +1256,7 @@ fn store_idempotent_submit(
     entity_id: &str,
     result: &SubmitSuitePassageResult,
 ) -> DbResult<()> {
-    let json = serde_json::to_string(result).map_err(|e| DbError::Message(e.to_string()))?;
+    let json = json!({"suiteV1": &result.suite_session}).to_string();
     conn.execute(
         "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at, attempt_id)
          VALUES ('suite.submit', ?1, ?2, ?3, ?4, ?5)
@@ -1257,12 +1271,21 @@ fn load_idempotent_submit(
     key: &str,
 ) -> DbResult<Option<SubmitSuitePassageResult>> {
     let mut stmt = conn.prepare(
-        "SELECT response_json FROM mode_idempotency WHERE scope = 'suite.submit' AND idempotency_key = ?1",
+        "SELECT response_json,attempt_id FROM mode_idempotency WHERE scope = 'suite.submit' AND idempotency_key = ?1",
     )?;
     let mut rows = stmt.query(params![key])?;
     if let Some(row) = rows.next()? {
         let json: String = row.get(0)?;
-        let s = serde_json::from_str(&json).map_err(|e| DbError::Message(e.to_string()))?;
+        let mut value: Value = serde_json::from_str(&json).map_err(|e| DbError::Message(e.to_string()))?;
+        if let Some(session) = value.get_mut("suiteV1") {
+            let submission = crate::reading::attempt::replay_mode_submission(
+                conn, &format!("suite-pass-{key}"), &row.get::<_, String>(1)?)?;
+            return Ok(Some(SubmitSuitePassageResult {
+                suite_session: serde_json::from_value(session.take()).map_err(|e| DbError::Message(e.to_string()))?,
+                submission,
+            }));
+        }
+        let s = serde_json::from_value(value).map_err(|e| DbError::Message(e.to_string()))?;
         Ok(Some(s))
     } else {
         Ok(None)

@@ -5,8 +5,9 @@ import {
   dismissVocabDictationMistakes, listVocabDictationMistakes, setVocabDictationKnown
 } from '@/api/vocab-dictation-repository.js'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
+import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import { changeDictationFavorite } from '../vocabDictationCore.js'
-import { VOCAB_CUSTOM_LISTS_KEY, loadCustomVocabLists } from '../vocabStudyLists.js'
+import { updateCustomVocabLists } from '../vocabStudyLists.js'
 import { buildMistakeCsv, downloadCsv } from './mistakeExport.js'
 import {
   EMPTY_FILTERS, applyFilters, buildFacets, buildRows, dateLabel, groupByDate, hasFilters, localDate, pruneFilters
@@ -75,9 +76,7 @@ export function useMistakeBook(props, emit) {
 
   async function favorite() {
     const ids = chosenIds()
-    let lists = await loadCustomVocabLists()
-    for (const id of ids) lists = changeDictationFavorite(lists, id, true)
-    await preferences.setDurable(VOCAB_CUSTOM_LISTS_KEY, lists)
+    const lists = await updateCustomVocabLists(current => ids.reduce((all, id) => changeDictationFavorite(all, id, true), current))
     emit('favorites-changed', lists)
     announce(t('dictation-mistakes.favorited', { n: ids.length }))
   }
@@ -122,6 +121,7 @@ export function useMistakeBook(props, emit) {
   watch(preferences.ready, () => { view.value = normalizeMistakeView(preferences.get(MISTAKE_VIEW_KEY, null)) })
   watch(flat, list => { if (!list.some(row => row.itemId === currentId.value)) currentId.value = '' })
   watch(facets, value => { filters.value = pruneFilters(filters.value, value) })
+  useDeviceSyncRefresh(reload, { busy: () => busy.value || selected.value.size > 0 })
   onMounted(() => {
     reload()
     document.addEventListener('visibilitychange', refreshDay)

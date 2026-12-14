@@ -395,3 +395,5 @@ fn activity_scope_accepts_listening_and_rejects_unknown_activities() {
         )
         .is_err());
 }
+
+include!("../../../developer/tests/rust/storage_listening.rs");

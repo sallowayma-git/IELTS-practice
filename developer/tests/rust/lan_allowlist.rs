@@ -70,6 +70,8 @@ fn upsert(namespace: &str, key: &str) -> bool {
 fn upsert_setting_is_limited_to_tablet_preferences() {
     assert!(upsert("frontend-preferences", "reading-font-size"));
     assert!(upsert("app", "practice.readingCoach.enabled"));
+    assert!(upsert("vocabulary-list-content", "custom"));
+    assert!(!upsert("vocabulary-list-order", "custom"));
     assert!(!upsert("frontend-preferences", "ui-appearance"));
     assert!(!upsert("frontend-preferences", "otaAutoCheck"));
     assert!(!upsert("app", "theme"));

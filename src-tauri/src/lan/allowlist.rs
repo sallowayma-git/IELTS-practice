@@ -202,6 +202,8 @@ fn may_upsert_setting(args: &Value) -> bool {
     match (text(cmd, "namespace"), text(cmd, "key")) {
         (Some("frontend-preferences"), Some(key)) => !DESKTOP_PREFERENCES.contains(&key),
         (Some("app"), Some(key)) => key == READING_COACH_KEY,
+        // Word edits; the host command checks their shape.
+        (Some("vocabulary-list-content"), Some(_)) => true,
         _ => false,
     }
 }

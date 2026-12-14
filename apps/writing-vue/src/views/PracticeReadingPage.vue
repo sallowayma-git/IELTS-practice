@@ -2063,6 +2063,7 @@ async function writeTauriDraft() {
   flushActiveQuestionVisit()
   if (activeSuiteSessionId.value) {
     const { result } = await saveSuitePassageDraft({
+      position: suiteSession.value?.workflow ? suitePosition() : undefined,
       suiteId: activeSuiteSessionId.value,
       assetId: asset.value.id,
       assetRevision: asset.value.schemaVersion ?? null,
@@ -2075,9 +2076,6 @@ async function writeTauriDraft() {
     })
     suiteSession.value = result?.suiteSession || suiteSession.value
     tauriAttemptId = String(result?.attempt?.id || tauriAttemptId || '')
-    if (suiteSession.value?.workflow) {
-      suiteSession.value = await suiteWorkflow.progress({ suiteId: activeSuiteSessionId.value, assetId: asset.value.id, timerSnapshot: getPracticeTimerSnapshot(), position: suitePosition() })
-    }
     return
   }
   if (isEndlessMode.value && activeEndlessSessionId.value) {

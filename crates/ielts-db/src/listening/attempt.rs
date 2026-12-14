@@ -151,7 +151,10 @@ fn save_listening_draft_in_transaction(
         {
             return Err(DbError::Validation("听力草稿位置与试题不匹配".into()));
         }
-        crate::settings::upsert_setting(conn, DRAFT_POSITION_NS, &attempt.id, &serde_json::json!(position))?;
+        let value = serde_json::json!(position);
+        if !crate::settings::get_setting(conn, DRAFT_POSITION_NS, &attempt.id)?.is_some_and(|old| old.value == value) {
+            crate::settings::upsert_setting(conn, DRAFT_POSITION_NS, &attempt.id, &value)?;
+        }
     }
     Ok(attempt)
 }
@@ -160,9 +163,13 @@ pub fn get_open_listening_draft_with_position(
     conn: &Connection,
     asset_id: &str,
 ) -> DbResult<Option<OpenListeningDraft>> {
-    let Some(attempt) = get_open_listening_draft(conn, asset_id)? else {
+    let Some(mut attempt) = get_open_listening_draft(conn, asset_id)? else {
         return Ok(None);
     };
+    // Opening is when what another device saved for this draft is merged in.
+    if crate::device_sync::adopt_on_open(conn, &format!("v:draft:{}", attempt.id)).unwrap_or(false) {
+        attempt = get_open_listening_draft(conn, asset_id)?.unwrap_or(attempt);
+    }
     let resume_position = crate::settings::get_setting(conn, DRAFT_POSITION_NS, &attempt.id)?
         .and_then(|row| serde_json::from_value(row.value).ok());
     Ok(Some(OpenListeningDraft { attempt, resume_position }))
@@ -337,8 +344,9 @@ fn submit_listening_attempt_in_transaction(
         question_count: total as u32,
         idempotent_replay: false,
     };
-    let response_json =
-        serde_json::to_string(&result).map_err(|error| DbError::Message(error.to_string()))?;
+    let response_json = crate::attempts::receipt::encode(&attempt, serde_json::json!({
+        "scoreValue": score_value, "correctCount": correct, "questionCount": total as u32,
+    }));
     conn.execute(
         "INSERT INTO attempt_idempotency (scope, idempotency_key, attempt_id, evaluation_id, response_json, created_at)
          VALUES ('listening.submit', ?1, ?2, NULL, ?3, ?4)",
@@ -470,15 +478,15 @@ fn lookup_submit_response(
     asset_id: &str,
 ) -> DbResult<Option<ListeningSubmitResult>> {
     let mut statement = conn.prepare(
-        "SELECT response_json FROM attempt_idempotency WHERE scope = 'listening.submit' AND idempotency_key = ?1",
+        "SELECT response_json,attempt_id FROM attempt_idempotency WHERE scope = 'listening.submit' AND idempotency_key = ?1",
     )?;
     let mut rows = statement.query(params![key])?;
     let Some(row) = rows.next()? else {
         return Ok(None);
     };
     let json: String = row.get(0)?;
-    let mut result: ListeningSubmitResult = serde_json::from_str(&json)
-        .map_err(|error| DbError::Message(format!("idempotency parse: {error}")))?;
+    let mut result: ListeningSubmitResult =
+        crate::attempts::receipt::decode(conn, &row.get::<_, String>(1)?, &json)?;
     if result.attempt.id != attempt_id || result.attempt.asset_id.as_deref() != Some(asset_id) {
         return Err(DbError::Validation(
             "idempotency key belongs to another listening submission".into(),

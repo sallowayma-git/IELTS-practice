@@ -13,7 +13,7 @@ import { buildShareableWordList, buildVocabularyProgress, readVocabularyImport, 
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from './vocabNotes.js'
 import { vocabStudyPlanForList } from './vocabStudyPlan.js'
 import { changeDictationFavorite, dictationListTitle, DICTATION_FAVORITES_ID } from './vocabDictationCore.js'
-import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, dataListId, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, viewScopeOf, withListContent, studyWordStatus } from './vocabStudyLists.js'
+import { VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, dataListId, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, updateCustomVocabLists, viewScopeOf, withListContent, studyWordStatus } from './vocabStudyLists.js'
 import { lanBlocksProvider, lanHides } from '@/utils/lan-mode.js'
 import { WORD_SORTERS, matchesBin, sortVocabRows, vocabStatus } from './vocabListView.js'
 
@@ -109,6 +109,10 @@ export function useVocabularyLibrary({
   const scopeTitle = computed(() => unitTitle.value || selectedBook.value?.title || viewScope.value?.title
     || dictationListTitle(namedList.value) || builtInList.value?.title || t('vocabulary.all-saved-words'))
   const listCounts = computed(() => studyListCounts(allItems.value, namedLists.value))
+  // True while the learner is in the middle of something a background reload must not disturb.
+  const busy = computed(() => Boolean(mutating.value || loading.value || wordEdit.value || removing.value
+    || pendingImport.value || pendingProgress.value || picked.value.size
+    || listName.value || manualTerm.value || manualMeaning.value || pastedWords.value || copyTitle.value))
 
   const listItems = computed(() => {
     if (bookId.value) return bookItems.value
@@ -241,12 +245,15 @@ export function useVocabularyLibrary({
     return true
   }
 
-  async function load() {
+  // `silent` refreshes in place for device sync: no loading state, and a failure keeps what is shown.
+  async function load({ silent = false } = {}) {
     const generation = ++loadGeneration
     const book = bookId.value
     const unit = unitId.value
-    loading.value = true
-    loadError.value = ''
+    if (!silent) {
+      loading.value = true
+      loadError.value = ''
+    }
     try {
       const [catalogue, personal, sections, scoped, savedLists, savedNotes, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder, mistakes] = await Promise.all([
         listBooks(),
@@ -286,9 +293,9 @@ export function useVocabularyLibrary({
         .map(row => [row.itemId, row.attempts - row.correct]))
       now.value = Date.now()
     } catch {
-      if (generation === loadGeneration) loadError.value = t('vocabulary.could-not-load-the-word-list-try')
+      if (generation === loadGeneration && !silent) loadError.value = t('vocabulary.could-not-load-the-word-list-try')
     } finally {
-      if (generation === loadGeneration) loading.value = false
+      if (generation === loadGeneration && !silent) loading.value = false
     }
   }
 
@@ -452,9 +459,9 @@ export function useVocabularyLibrary({
     }
   }
 
-  async function persistLists(next) {
-    await preferences.setDurable(VOCAB_CUSTOM_LISTS_KEY, next)
-    namedLists.value = next
+  // Each change is applied to the stored lists, not to this page's copy of them.
+  async function persistLists(update) {
+    namedLists.value = await updateCustomVocabLists(update)
     onChanged()
   }
 
@@ -462,7 +469,7 @@ export function useVocabularyLibrary({
     if (!startMutation('dictation-favorite')) return
     try {
       const added = !dictationFavorites.value.has(item.id)
-      await persistLists(changeDictationFavorite(namedLists.value, item.id, added))
+      await persistLists(lists => changeDictationFavorite(lists, item.id, added))
       notice.value = added ? t('vocabulary.saved-2', { p0: (item.term) }) : t('vocabulary.removed-from-favourites', { p0: (item.term) })
     } catch {
       actionError.value = t('vocabulary.could-not-save-dictation-favourites-try-again')
@@ -472,7 +479,7 @@ export function useVocabularyLibrary({
   }
 
   function addListMember(listId, itemId) {
-    return persistLists(namedLists.value.map(list => list.id === listId
+    return persistLists(lists => lists.map(list => list.id === listId
       ? { ...list, members: [...new Set([...list.members, itemId])] }
       : list))
   }
@@ -486,7 +493,7 @@ export function useVocabularyLibrary({
         return
       }
       const id = `list:${crypto.randomUUID()}`
-      await persistLists([...namedLists.value, { id, title, members: [] }])
+      await persistLists(lists => [...lists, { id, title, members: [] }])
       scope.value = id
       unitId.value = ''
       resetFilters()
@@ -754,7 +761,7 @@ export function useVocabularyLibrary({
   }
 
   return {
-    PAGE_SIZE, start, load, chooseScope, chooseUnit, resetFilters, notifyChanged, refreshSourceItems,
+    PAGE_SIZE, busy, start, load, chooseScope, chooseUnit, resetFilters, notifyChanged, refreshSourceItems,
     allItems, namedLists, books, units, scope, unitId, keyword, bin, page, importance, risk, minimumMisses, sortBy, topic,
     practiceScope, shuffle, mapView, picking, picked, copyTo, copyTitle, now, notes, loading, loadError, actionError, notice, mutating,
     listName, manualTerm, manualMeaning, pastedWords, pendingImport, importError, importCounts, wordEdit, editError,

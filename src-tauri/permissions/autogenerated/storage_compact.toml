@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-storage-compact"
+description = "Enables the storage_compact command without any pre-configured scope."
+commands.allow = ["storage_compact"]
+
+[[permission]]
+identifier = "deny-storage-compact"
+description = "Denies the storage_compact command without any pre-configured scope."
+commands.deny = ["storage_compact"]

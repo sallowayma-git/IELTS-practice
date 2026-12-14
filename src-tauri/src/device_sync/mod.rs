@@ -19,8 +19,11 @@ use ielts_db::{
 use ielts_domain::CommandResponse;
 use protocol::Preview;
 use rusqlite::{Connection, OptionalExtension};
+use db::Counts;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::{
+    collections::BTreeMap,
     net::{Ipv4Addr, TcpListener, TcpStream},
     sync::{Arc, Mutex},
     thread,
@@ -44,6 +47,10 @@ pub struct Status {
     members: Vec<Member>,
     options: Options,
     review: Option<serde_json::Value>,
+    /// What waits for the learner; recomputed after a round, a decision and a prune.
+    counts: db::Counts,
+    /// The words of a copy that can only be copied, never reopened.
+    text: Option<String>,
     failed: bool,
 }
 #[derive(Default)]
@@ -55,6 +62,7 @@ struct Control {
     options: Option<Options>,
     stop: bool,
     now: bool,
+    prune: bool,
     join: Option<Ipv4Addr>,
     confirmed: String,
     approved: String,
@@ -68,6 +76,10 @@ impl SyncService {
     }
     fn phase(&self, p: &'static str) {
         self.state().view.phase = p
+    }
+    /// Bound what sync keeps soon, for example after a backup was restored.
+    pub fn prune_soon(&self) {
+        self.state().prune = true
     }
     fn active(&self) -> Result<()> {
         if self.state().stop {
@@ -84,45 +96,8 @@ pub async fn device_sync(
 ) -> CommandResponse<Status> {
     let service = app.state::<SyncService>();
     let value = value.unwrap_or_default();
-    if matches!(action.as_str(), "review" | "resolve") {
-        let mut view = service.state().view.clone();
-        let decide = action == "resolve";
-        if decide && app.state::<crate::lan::Lan>().status().await.running {
-            view.failed = true;
-            return CommandResponse::success(view);
-        }
-        let path = app.state::<AppDb>().path.clone();
-        let backups = app.state::<AppPaths>().backups.clone();
-        let writer = app.state::<AppDb>().shared_connection();
-        let result = tauri::async_runtime::spawn_blocking(move || -> Result<serde_json::Value> {
-            let read = open_connection(&DbOpenOptions::read_only(path))?;
-            let request: serde_json::Value = serde_json::from_str(&value)?;
-            if decide {
-                let generation: String = read.query_row(
-                    "SELECT generation FROM sync_binding WHERE paired=1",
-                    [],
-                    |r| r.get(0),
-                )?;
-                ielts_db::snapshot_before(&read, &backups, "sync")?;
-                let guard = writer.try_lock().map_err(|_| "busy")?;
-                db::resolve(&guard, &generation, &request)?;
-            }
-            Ok(db::review(
-                &read,
-                request["page"].as_u64().unwrap_or(0) as u32,
-            )?)
-        })
-        .await;
-        if let Ok(Ok(items)) = result {
-            view.review = Some(items);
-            if decide {
-                service.state().now = true;
-                let _ = app.emit("device-sync-applied", ());
-            }
-        } else {
-            view.failed = true
-        }
-        return CommandResponse::success(view);
+    if matches!(action.as_str(), "review" | "text" | "resolve" | "restore") {
+        return review_or_decide(&app, &service, action, value).await;
     }
     let mut state = service.state();
     match action.as_str() {
@@ -182,6 +157,84 @@ pub async fn device_sync(
     CommandResponse::success(state.view.clone())
 }
 
+/// Words only a person decides: the review list, reading a copy as text, and
+/// what a learner answers in it. Only answers rewrite data.
+async fn review_or_decide(
+    app: &AppHandle,
+    service: &SyncService,
+    action: String,
+    value: String,
+) -> CommandResponse<Status> {
+    let mut view = service.state().view.clone();
+    let decide = matches!(action.as_str(), "resolve" | "restore");
+    if decide && app.state::<crate::lan::Lan>().status().await.running {
+        view.failed = true;
+        return CommandResponse::success(view);
+    }
+    let path = app.state::<AppDb>().path.clone();
+    let backups = app.state::<AppPaths>().backups.clone();
+    let writer = app.state::<AppDb>().shared_connection();
+    let result = tauri::async_runtime::spawn_blocking(move || -> Result<(Value, Option<String>, Counts)> {
+        let read = open_connection(&DbOpenOptions::read_only(path))?;
+        let request: Value = serde_json::from_str(&value)?;
+        if decide {
+            decide_in(&read, &writer, &backups, &action, &request)?;
+        }
+        let text = if action == "text" { Some(text_in(&read, &request)?) } else { None };
+        let page = request["page"].as_u64().unwrap_or(0) as u32;
+        Ok((db::review(&read, page)?, text, db::counts(&read)?))
+    })
+    .await;
+    let Ok(Ok((items, text, counts))) = result else {
+        view.failed = true;
+        return CommandResponse::success(view);
+    };
+    view.review = Some(items);
+    view.text = text;
+    view.counts = counts.clone();
+    if decide {
+        let mut state = service.state();
+        state.view.counts = counts;
+        state.now = true;
+        drop(state);
+        let _ = app.emit("device-sync-applied", ());
+    }
+    CommandResponse::success(view)
+}
+/// Deleting here and restoring a version rewrite learning data: they get a
+/// verified snapshot of their own, so the pre-sync one is never rotated out.
+fn decide_in(
+    read: &Connection,
+    writer: &Mutex<Connection>,
+    backups: &std::path::Path,
+    action: &str,
+    request: &Value,
+) -> Result<()> {
+    let generation = generation_of(read)?;
+    let rewrites = action == "restore" || request["choice"] == "delete";
+    if rewrites {
+        ielts_db::snapshot_before(read, backups, "sync-decision")?;
+    }
+    let guard = writer.try_lock().map_err(|_| "busy")?;
+    if action != "restore" {
+        db::resolve(&guard, &generation, request)?;
+        return Ok(());
+    }
+    let (key, revision) = copy_of(request);
+    Ok(db::restore(&guard, &generation, key, revision)?)
+}
+/// The writing of a copy. Changes nothing, so it needs no snapshot and no round.
+fn text_in(read: &Connection, request: &Value) -> Result<String> {
+    let (key, revision) = copy_of(request);
+    Ok(db::copy_text(read, &generation_of(read)?, key, revision)?)
+}
+fn generation_of(read: &Connection) -> Result<String> {
+    Ok(read.query_row("SELECT generation FROM sync_binding WHERE paired=1", [], |r| r.get(0))?)
+}
+fn copy_of(request: &Value) -> (&str, &str) {
+    (request["key"].as_str().unwrap_or_default(), request["revision"].as_str().unwrap_or_default())
+}
+
 #[derive(Serialize, Deserialize)]
 struct Config {
     identity: Identity,
@@ -197,6 +250,15 @@ struct Config {
 fn vault(id: &str) -> Result<keyring::Entry> {
     Ok(keyring::Entry::new("IELTS EVO Device Sync", id)?)
 }
+/// How long a record that failed here is not offered again (`now` clears it).
+const RETRY_PAUSE: Duration = Duration::from_secs(600);
+const PRUNE_FIRST: Duration = Duration::from_secs(20);
+const PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
+const PRUNE_RETRY: Duration = Duration::from_secs(3600);
+const RELEASE_EVERY: Duration = Duration::from_secs(30);
+
+/// A failed record: when, and whether it waits for something missing here.
+type Failed = (Instant, bool);
 struct Worker {
     writer: Arc<Mutex<Connection>>,
     backups: std::path::PathBuf,
@@ -204,8 +266,89 @@ struct Worker {
     credentials: fn(&str) -> Result<keyring::Entry>,
     service: SyncService,
     read: Connection,
+    retry: Mutex<BTreeMap<(String, String), Failed>>,
+    pause: Duration,
+    next_prune: Mutex<Instant>,
 }
 impl Worker {
+    fn new(
+        writer: Arc<Mutex<Connection>>,
+        read: Connection,
+        backups: std::path::PathBuf,
+        notify: Box<dyn Fn() + Send>,
+        credentials: fn(&str) -> Result<keyring::Entry>,
+        service: SyncService,
+    ) -> Self {
+        Self {
+            writer,
+            backups,
+            notify,
+            credentials,
+            service,
+            read,
+            retry: Mutex::default(),
+            pause: RETRY_PAUSE,
+            next_prune: Mutex::new(Instant::now() + PRUNE_FIRST),
+        }
+    }
+    fn failures(&self) -> std::sync::MutexGuard<'_, BTreeMap<(String, String), Failed>> {
+        self.retry.lock().unwrap_or_else(|p| p.into_inner())
+    }
+    fn paused(&self, key: &str, hash: &str) -> bool {
+        let pause = self.pause;
+        let failed = self.failures().get(&(key.to_owned(), hash.to_owned())).map(|f| f.0);
+        failed.is_some_and(|at| at.elapsed() < pause)
+    }
+    /// Records still in their pause that wait for something missing here.
+    fn waiting(&self) -> usize {
+        let pause = self.pause;
+        let mut failures = self.failures();
+        failures.retain(|_, (at, _)| at.elapsed() < pause);
+        failures.values().filter(|(_, missing)| *missing).count()
+    }
+    /// The learner asked to try again now.
+    fn forget_failures(&self) {
+        self.failures().clear()
+    }
+    fn remember(&self, key: &str, hash: &str, outcome: Option<db::Outcome>) {
+        let id = (key.to_owned(), hash.to_owned());
+        match outcome {
+            Some(db::Outcome::Applied | db::Outcome::Settled) => self.failures().remove(&id),
+            other => self.failures().insert(id, (Instant::now(), other.is_some())),
+        };
+    }
+    fn recount(&self) {
+        if let Ok(counts) = db::counts(&self.read) {
+            self.service.state().view.counts = counts;
+        }
+    }
+    /// Finish submissions that waited for the learner, tell open pages if
+    /// anything changed (`applied` counts what a round just wrote).
+    fn settle_held(&self, generation: &str, applied: usize) {
+        let released = match self.writer.try_lock() {
+            Ok(guard) => db::release_held(&guard, generation).unwrap_or(0),
+            Err(_) => 0,
+        };
+        if applied + released > 0 {
+            (self.notify)();
+        }
+        self.recount();
+    }
+    /// Bound what sync keeps. Never blocks: a busy writer means try again soon.
+    fn maintain(&self) {
+        let asked = self.service.state().prune;
+        let due = *self.next_prune.lock().unwrap_or_else(|p| p.into_inner());
+        if !asked && Instant::now() < due {
+            return;
+        }
+        let Ok(guard) = self.writer.try_lock() else { return };
+        let done = db::prune(&guard, chrono::Utc::now());
+        drop(guard);
+        let wait = if done.is_ok() { PRUNE_EVERY } else { PRUNE_RETRY };
+        *self.next_prune.lock().unwrap_or_else(|p| p.into_inner()) = Instant::now() + wait;
+        self.service.state().prune = false;
+        self.recount();
+    }
     fn load(&self) -> Result<Option<Config>> {
         let generation: Option<String> = self
             .read
@@ -279,8 +422,10 @@ impl Worker {
     }
     #[cfg(test)]
     fn receive(&self, cfg: &Config, key: &str, hash: &str, item: &db::Record) -> Result<bool> {
-        self.apply(cfg, key, hash, item, None)
+        let outcome = self.apply(cfg, key, hash, item, None)?;
+        Ok(matches!(outcome, Some(db::Outcome::Applied | db::Outcome::Settled)))
     }
+    /// What became of a record a peer sent; `None` when it was not valid.
     fn apply(
         &self,
         cfg: &Config,
@@ -288,19 +433,31 @@ impl Worker {
         hash: &str,
         item: &db::Record,
         origin: Option<(&str, &str)>,
-    ) -> Result<bool> {
+    ) -> Result<Option<db::Outcome>> {
         self.service.active()?;
+        let outcome = self.write(cfg, key, hash, item, origin)?;
+        self.remember(key, hash, outcome);
+        Ok(outcome)
+    }
+    fn write(
+        &self,
+        cfg: &Config,
+        key: &str,
+        hash: &str,
+        item: &db::Record,
+        origin: Option<(&str, &str)>,
+    ) -> Result<Option<db::Outcome>> {
         let Ok(apply) = db::prepare_signed(key, hash, item, origin) else {
-            return Ok(false);
+            return Ok(None);
         };
         let guard = self.writer.try_lock().map_err(|_| "busy")?;
         match apply(&guard, &cfg.generation) {
-            Ok(()) => Ok(true),
-            Err(DbError::Validation(_)) => Ok(false),
+            Ok(outcome) => Ok(Some(outcome)),
+            Err(DbError::Validation(_)) => Ok(None),
             Err(DbError::Sqlite(rusqlite::Error::SqliteFailure(e, _)))
                 if e.code == rusqlite::ErrorCode::ConstraintViolation =>
             {
-                Ok(false)
+                Ok(None)
             }
             Err(e) => Err(e.into()),
         }
@@ -349,6 +506,9 @@ impl Worker {
         catalog.refresh(&self.read, &cfg.generation)?;
         let visible = catalog.filtered(|k, h| scope.permits(k, h));
         let mut plan = protocol::compare(s, client, &visible)?;
+        plan.trim(s, client, |key, hash| {
+            self.paused(key, hash) || db::settled(&self.read, key, hash).unwrap_or(false)
+        })?;
         let approved = {
             let mut state = self.service.state();
             state.view.preview = plan.preview.clone();
@@ -415,6 +575,7 @@ impl Worker {
         }
         self.service.state().view.paired = true;
         self.service.phase("syncing");
+        let mut applied = 0;
         plan.transfer(
             s,
             client,
@@ -433,9 +594,16 @@ impl Worker {
                 }
                 Ok(Some(scope.envelope(key,item)?))
             },
-            |key, hash, item:&Signed| {
-                if !scope.permits(key,hash)||!scope.accepts(&item.item)||item.verify(cfg,key,hash).is_err(){return Ok(false)}
-                self.apply(cfg,key,hash,&item.item,Some((&item.signer,&item.proof)))
+            |key, hash, item: &Signed| {
+                let allowed = scope.permits(key, hash) && scope.accepts(&item.item) && item.verify(cfg, key, hash).is_ok();
+                let outcome = if allowed {
+                    self.apply(cfg, key, hash, &item.item, Some((&item.signer, &item.proof)))?
+                } else {
+                    self.remember(key, hash, None);
+                    None
+                };
+                applied += usize::from(outcome == Some(db::Outcome::Applied));
+                Ok(matches!(outcome, Some(db::Outcome::Applied | db::Outcome::Settled)))
             },
         )?;
         if !exchange(s, client, &true)? {
@@ -446,11 +614,10 @@ impl Worker {
             cfg.watermark = serial;
             cfg.persist(self)?;
         }
-        if plan.preview.incoming > 0 {
-            (self.notify)();
-        }
+        plan.preview.waiting = self.waiting();
+        self.settle_held(&cfg.generation, applied);
         let mut state = self.service.state();
-        state.view.phase = if plan.preview.conflicts > 0 {
+        state.view.phase = if plan.preview.waiting > 0 {
             "pending"
         } else {
             "done"
@@ -473,6 +640,7 @@ impl Worker {
         let mut catalog = db::Catalog::default();
         let mut network = None;
         let mut next = Instant::now();
+        let mut released = Instant::now();
         let mut failures = 0usize;
         {
             let mut state = self.service.state();
@@ -485,6 +653,11 @@ impl Worker {
             thread::sleep(Duration::from_millis(250));
             self.service.active()?;
             db::check_binding(&self.read, &cfg.generation)?;
+            self.maintain();
+            if released.elapsed() > RELEASE_EVERY {
+                released = Instant::now();
+                self.settle_held(&cfg.generation, 0);
+            }
             let (add, revoke, options) = {
                 let mut state = self.service.state();
                 (
@@ -562,6 +735,7 @@ impl Worker {
                 if state.now {
                     next = Instant::now();
                     state.now = false;
+                    self.forget_failures();
                 }
             }
             let paired = self.service.state().view.paired;
@@ -641,8 +815,10 @@ impl Worker {
     fn run(&self) {
         let mut pending = self.load();
         self.service.phase("off");
+        self.recount();
         loop {
             thread::sleep(Duration::from_millis(250));
+            self.maintain();
             if self.service.state().stop {
                 if self.clear().is_err() {
                     continue;
@@ -684,15 +860,7 @@ pub fn start(app: AppHandle) {
                     let notify = Box::new(move || {
                         let _ = app.emit("device-sync-applied", ());
                     });
-                    Worker {
-                        writer,
-                        backups,
-                        notify,
-                        credentials: vault,
-                        service,
-                        read,
-                    }
-                    .run()
+                    Worker::new(writer, read, backups, notify, vault, service).run()
                 }
                 Err(_) => service.phase("unavailable"),
             }

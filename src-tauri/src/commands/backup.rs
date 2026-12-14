@@ -403,6 +403,7 @@ pub fn import_backup_path(
     paths: State<'_, AppPaths>,
     vault: State<'_, AppVault>,
     grants: State<'_, BackupImportGrants>,
+    sync: State<'_, crate::device_sync::SyncService>,
     grant_id: String,
     dry_run: bool,
     atlas_plan_id: Option<String>,
@@ -460,6 +461,7 @@ pub fn import_backup_path(
         Ok(report) => {
             if report.ok && !dry_run {
                 crate::app::request_daily_rescan();
+                sync.prune_soon();
             }
             CommandResponse::success(FileImportReport::Restore(report))
         }

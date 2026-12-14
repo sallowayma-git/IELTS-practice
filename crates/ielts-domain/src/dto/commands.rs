@@ -503,6 +503,8 @@ pub struct BackupPackage {
     /// explicitly supported legacy v1 packages.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub database: Vec<BackupTable>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub chart_files: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

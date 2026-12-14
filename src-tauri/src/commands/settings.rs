@@ -36,7 +36,9 @@ pub fn list_settings(
 /// Namespaces the webview writes (see `apps/writing-vue/src`, `upsertSetting`).
 /// Everything else is host state: `secret_refs` (keychain references),
 /// `weekly_digest` (model output), `reading_draft`, `features`, and so on.
-const WEBVIEW_WRITABLE_NAMESPACES: &[&str] = &["app", "frontend-preferences"];
+/// `vocabulary-list-order` stays host-owned: membership goes through vocab commands.
+const WEBVIEW_WRITABLE_NAMESPACES: &[&str] =
+    &["app", "frontend-preferences", "vocabulary-list-content"];
 const MAX_SETTING_KEY_CHARS: usize = 200;
 
 /// The host's allow-list for interface writes. Pure, so it is unit-tested.
@@ -111,6 +113,16 @@ fn validate_history_widgets(value: &serde_json::Value) -> Result<(), &'static st
     Ok(())
 }
 
+/// List content is one object per list: item id -> that item's fields.
+fn validate_list_content(value: &serde_json::Value) -> Result<(), &'static str> {
+    let items = value.as_object().ok_or("list content must be an object")?;
+    if items.values().all(serde_json::Value::is_object) {
+        Ok(())
+    } else {
+        Err("each list content entry must be an object")
+    }
+}
+
 #[tauri::command]
 pub fn upsert_setting(
     db: State<'_, AppDb>,
@@ -129,6 +141,17 @@ pub fn upsert_setting(
         if let Err(message) = validate_history_widgets(&cmd.value) {
             return CommandResponse::failure(ErrorEnvelope {
                 code: "settings.invalid_history_widgets".into(),
+                message: message.into(),
+                retryable: false,
+                context: None,
+                cause_id: None,
+            });
+        }
+    }
+    if cmd.namespace == "vocabulary-list-content" {
+        if let Err(message) = validate_list_content(&cmd.value) {
+            return CommandResponse::failure(ErrorEnvelope {
+                code: "settings.invalid_list_content".into(),
                 message: message.into(),
                 retryable: false,
                 context: None,
@@ -249,7 +272,9 @@ mod tests {
     fn the_interface_may_write_only_its_own_namespaces() {
         assert!(check_webview_setting("app", "temperature_mode").is_ok());
         assert!(check_webview_setting("frontend-preferences", "theme").is_ok());
+        assert!(check_webview_setting("vocabulary-list-content", "list:1").is_ok());
         for namespace in [
+            "vocabulary-list-order",
             "secret_refs",
             "weekly_digest",
             "reading_draft",
@@ -262,6 +287,16 @@ mod tests {
                 check_webview_setting(namespace, "anything").is_err(),
                 "{namespace:?} must be host-owned"
             );
+        }
+    }
+
+    #[test]
+    fn list_content_is_an_object_of_objects() {
+        use serde_json::json;
+        assert!(super::validate_list_content(&json!({})).is_ok());
+        assert!(super::validate_list_content(&json!({"a": {"definition": null}})).is_ok());
+        for bad in [json!([]), json!(null), json!("x"), json!({"a": 1}), json!({"a": {}, "b": null}), json!({"a": []})] {
+            assert!(super::validate_list_content(&bad).is_err(), "{bad}");
         }
     }
 

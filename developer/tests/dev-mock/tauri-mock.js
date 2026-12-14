@@ -43,6 +43,8 @@ function install() {
   const host = {
     // ?mockCoach=card|cards|... seeds a coach thread (coach-scenarios.js); absent means empty.
     coachScenario: urlParams.get('mockCoach') || '',
+    // ?mockSync=off|quiet|busy|pending shows the device-sync card in that state.
+    syncScene: urlParams.get('mockSync') || 'quiet',
     jiufenCatalogDemo,
     loadCoreVocabulary: async () => (await import('../../../assets/wordlists/ielts_core.json')).default,
     send(channel, index, message) {

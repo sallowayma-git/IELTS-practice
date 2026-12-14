@@ -148,7 +148,7 @@ pub(crate) fn adapt_suite_links(conn:&Connection,report:&mut WeeklyReport)->DbRe
             if link.name!="PracticeReadingReview" {continue;}
             let Some(attempt)=link.params.get("sessionId") else {continue;};
             let Some(id)=crate::suite_for_attempt(conn,attempt)? else {continue;};
-            let suite=crate::get_suite_session(conn,&id)?;
+            let suite=crate::modes::suite_session(conn,&id)?;
             if let Some(entry)=suite.sequence.iter().find(|e|e.attempt_id.as_ref()==Some(attempt)) {
                 *link=ielts_domain::PracticeLink::new("PracticeReadingSuiteReview",&[("sessionId",&id)]);
                 link.query.insert("part".into(),entry.index.to_string());

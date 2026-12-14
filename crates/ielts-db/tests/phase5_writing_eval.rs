@@ -1170,3 +1170,5 @@ fn events_have_monotonic_sequence() {
         assert!(e.revision >= 1 || e.event_type == "completed");
     }
 }
+
+include!("../../../developer/tests/rust/storage_writing.rs");

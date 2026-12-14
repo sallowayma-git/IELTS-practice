@@ -1,12 +1,21 @@
+//! Revisions of portable documents: what this machine holds, how a peer's
+//! revision joins it, and what a learner can look at afterwards.
+//!
+//! One row per (object, revision, role). Roles: `head` (what this machine
+//! last agreed on), `prior` (older heads, merge ancestors), `pending` (one
+//! draft revision waiting for the learner to open it), `kept` (a conflict
+//! copy), `request` / `archive` / `forget` (see the caller).
+use super::merge::{self, Side};
 use super::*;
+use chrono::{DateTime, Duration, Utc};
 use rusqlite::params;
 use serde_json::json;
 use Record::{Document, Removal};
 
-fn stored(c: &Connection, k: &str, state: &str) -> DbResult<Option<Record>> {
+pub(super) fn stored(c: &Connection, k: &str, state: &str) -> DbResult<Option<Record>> {
     let raw: Option<String> = c
         .query_row(
-            "SELECT payload FROM sync_revisions WHERE object_key=?1 AND state=?2",
+            "SELECT payload FROM sync_revisions WHERE object_key=?1 AND state=?2 ORDER BY saved_at DESC,rowid DESC",
             [k, state],
             |r| r.get(0),
         )
@@ -20,30 +29,77 @@ fn touch(c: &Connection, k: &str) -> DbResult<()> {
 }
 pub(super) fn save(c: &Connection, k: &str, r: &Record, state: &str) -> DbResult<()> {
     let hash = digest(r)?;
-    if state == "head" {
-        c.execute("UPDATE sync_revisions SET state='prior' WHERE object_key=?1 AND state='head' AND revision<>?2",[k,&hash])?;
-        c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND state='prior' AND rowid NOT IN (SELECT rowid FROM sync_revisions WHERE object_key=?1 AND state='prior' ORDER BY saved_at DESC,rowid DESC LIMIT 8)",[k])?;
+    if state == "kept" && sensitive(k) {
+        // Read-only archives are never offered back as copies.
+        return see(c, k, &hash);
     }
-    c.execute("INSERT INTO sync_revisions VALUES(?1,?2,?3,?4,datetime('now')) ON CONFLICT(object_key,revision) DO UPDATE SET state=excluded.state WHERE excluded.state<>'pending'",
-        params![k,hash,serde_json::to_string(r).map_err(|_|invalid())?,state])?;
+    match state {
+        "head" => {
+            c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND state='prior' AND revision IN
+                (SELECT revision FROM sync_revisions WHERE object_key=?1 AND state='head' AND revision<>?2)", [k, &hash])?;
+            c.execute("UPDATE sync_revisions SET state='prior' WHERE object_key=?1 AND state='head' AND revision<>?2", [k, &hash])?;
+            c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND state='prior' AND revision=?2", [k, &hash])?;
+        }
+        "pending" => retire(c, k, Some(&hash))?,
+        "prior" if held(c, k, &hash, &["head"])? => return Ok(()),
+        _ => (),
+    }
+    c.execute(
+        "INSERT INTO sync_revisions VALUES(?1,?2,?3,?4,datetime('now')) ON CONFLICT(object_key,revision,state) DO NOTHING",
+        params![k, hash, serde_json::to_string(r).map_err(|_| invalid())?, state],
+    )?;
     if matches!(state, "head" | "request") {
         touch(c, k)?
     }
+    if state == "kept" {
+        // A copy supersedes the memory of having seen the same revision.
+        c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='seen'", [k, &hash])?;
+    }
     Ok(())
 }
-fn parents(r: &Record) -> &[String] {
+/// A pending revision that leaves the queue is remembered as seen, so peers
+/// do not send it again.
+pub(super) fn retire(c: &Connection, k: &str, except: Option<&str>) -> DbResult<()> {
+    let except = except.unwrap_or("");
+    c.execute("INSERT OR IGNORE INTO sync_revisions SELECT object_key,revision,'null','seen',datetime('now') FROM sync_revisions WHERE object_key=?1 AND state='pending' AND revision<>?2", [k, except])?;
+    c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND state='pending' AND revision<>?2", [k, except])?;
+    trim_seen(c, k)
+}
+pub(super) fn drop_pending(c: &Connection, k: &str) -> DbResult<()> {
+    retire(c, k, None)
+}
+const SEEN_PER_OBJECT: i64 = 8;
+fn trim_seen(c: &Connection, k: &str) -> DbResult<()> {
+    c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND state='seen' AND rowid NOT IN (SELECT rowid FROM sync_revisions WHERE object_key=?1 AND state='seen' ORDER BY saved_at DESC,rowid DESC LIMIT ?2)", params![k, SEEN_PER_OBJECT])?;
+    Ok(())
+}
+/// Remember that this machine has dealt with a revision without keeping it.
+pub(super) fn see(c: &Connection, k: &str, revision: &str) -> DbResult<()> {
+    c.execute("INSERT OR IGNORE INTO sync_revisions VALUES(?1,?2,'null','seen',datetime('now'))", [k, revision])?;
+    trim_seen(c, k)
+}
+/// This machine already has this exact revision, in one of `states`.
+fn held(c: &Connection, k: &str, rev: &str, states: &[&str]) -> DbResult<bool> {
+    let list = states.iter().map(|s| format!("'{s}'")).collect::<Vec<_>>().join(",");
+    Ok(c.query_row(
+        &format!("SELECT EXISTS(SELECT 1 FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state IN ({list}))"),
+        [k, rev],
+        |r| r.get(0),
+    )?)
+}
+pub(super) fn parents(r: &Record) -> &[String] {
     match r {
         Document { parents, .. } => parents,
         _ => &[],
     }
 }
-fn body(r: &Record) -> &Value {
+pub(super) fn body(r: &Record) -> &Value {
     match r {
         Document { body, .. } => body,
         _ => &Value::Null,
     }
 }
-fn successor(value: Value, records: &[&Record]) -> DbResult<Record> {
+pub(super) fn successor(value: Value, records: &[&Record]) -> DbResult<Record> {
     let mut ids = records
         .iter()
         .map(|r| digest(*r))
@@ -89,9 +145,12 @@ pub(super) fn export(c: &Connection, k: &str) -> DbResult<Option<Record>> {
         }));
     }
     let head = stored(c, k, "head")?;
-    let Some(v) = entities::read(c, k)? else {
+    let Some(mut v) = entities::read(c, k)? else {
         return Ok(head.filter(|_| sensitive(k)));
     };
+    if let Some(h) = &head {
+        entities::overlay(c, k, &mut v, body(h))?;
+    }
     match head {
         Some(r) if body(&r) == &v => Ok(Some(r)),
         Some(r) => Ok(Some(successor(v, &[&r])?)),
@@ -117,131 +176,71 @@ pub fn published(c: &Connection, generation: &str, k: &str, r: &Record) -> DbRes
     Ok(())
 }
 
-fn lines(base: &str, a: &str, b: &str) -> Option<Value> {
-    let parts = |s: &str| s.split('\n').map(str::to_owned).collect::<Vec<_>>();
-    let (old, x, y) = (parts(base), parts(a), parts(b));
-    if old.len() != x.len() || x.len() != y.len() {
-        return None;
-    }
-    let mut out = vec![];
-    for ((o, l), r) in old.into_iter().zip(x).zip(y) {
-        out.push(if o == l {
-            r
-        } else if o == r || l == r {
-            l
-        } else {
-            return None;
-        });
-    }
-    Some(out.join("\n").into())
-}
-fn fields(field: &str, old: &Value, a: &Value, b: &Value) -> Option<Value> {
-    if a == b || old == b {
-        return Some(a.clone());
-    }
-    if old == a {
-        return Some(b.clone());
-    }
-    match field {
-        "updated_at" | "closed_at" | "created_at" if a.is_string() && b.is_string() => {
-            return Some(a.as_str()?.max(b.as_str()?).into())
-        }
-        "duration_ms" | "revision" => return Some(a.as_u64()?.max(b.as_u64()?).into()),
-        "note" | "note_text" | "body" | "content_text" => {
-            return lines(old.as_str()?, a.as_str()?, b.as_str()?)
-        }
-        "timer" => return None,
-        _ => (),
-    }
-    let (x, y) = (a.as_object()?, b.as_object()?);
-    let mut out = serde_json::Map::new();
-    for name in x
-        .keys()
-        .chain(y.keys())
-        .collect::<std::collections::BTreeSet<_>>()
-    {
-        let v = match (old.get(name), x.get(name), y.get(name)) {
-            (Some(o), Some(l), Some(r)) => fields(name, o, l, r)?,
-            (None, Some(l), Some(r)) if l == r => l.clone(),
-            (None, Some(v), None) | (None, None, Some(v)) => v.clone(),
-            (Some(o), Some(v), None) | (Some(o), None, Some(v)) if o == v => continue,
-            _ => return None,
-        };
-        out.insert(name.clone(), v);
-    }
-    Some(Value::Object(out))
-}
-fn focus(v: &Value) -> Option<u64> {
-    v["segments"]
-        .as_object()?
-        .values()
-        .try_fold(0u64, |s, n| s.checked_add(n.as_u64()?))
-}
-fn combine(k: &str, base: &Value, a: &Value, b: &Value) -> Option<Value> {
-    if k.starts_with("v:schedule:") {
-        return schedule::merge(a, b);
-    }
-    if !base.is_object() {
-        return None;
-    }
-    if !k.starts_with("v:task:") {
-        return fields("", base, a, b);
-    }
-    let mut left = a.clone();
-    let mut right = b.clone();
-    for v in [&mut left, &mut right] {
-        v["focus_seconds"] = v["focus_seconds"].as_u64()?.checked_sub(focus(v)?)?.into();
-    }
-    if left["focus_seconds"] != right["focus_seconds"] {
-        return None;
-    }
-    let mut out = fields("", base, &left, &right)?;
-    out["focus_seconds"] = out["focus_seconds"]
-        .as_u64()?
-        .checked_add(focus(&out)?)?
-        .into();
-    Some(out)
-}
-fn ancestor(c: &Connection, k: &str, a: &Record, b: &Record) -> DbResult<Value> {
+/// The nearest revision both sides descend from that this machine still has.
+pub(super) fn ancestor(c: &Connection, k: &str, a: &Record, b: &Record) -> DbResult<Value> {
+    let mut best: Option<((usize, String), Value)> = None;
     for id in parents(a).iter().filter(|id| parents(b).contains(id)) {
         let raw: Option<String> = c
             .query_row(
-                "SELECT payload FROM sync_revisions WHERE object_key=?1 AND revision=?2",
+                "SELECT payload FROM sync_revisions WHERE object_key=?1 AND revision=?2 LIMIT 1",
                 [k, id],
                 |r| r.get(0),
             )
             .optional()?;
-        if let Some(s) = raw {
-            let r: Record = serde_json::from_str(&s).map_err(|_| invalid())?;
-            return Ok(body(&r).clone());
+        let Some(s) = raw else { continue };
+        let r: Record = serde_json::from_str(&s).map_err(|_| invalid())?;
+        let rank = (parents(&r).len(), id.clone());
+        if best.as_ref().is_none_or(|(old, _)| rank > *old) {
+            best = Some((rank, body(&r).clone()));
         }
     }
-    Ok(Value::Null)
+    Ok(best.map_or(Value::Null, |(_, v)| v))
 }
-fn candidate(c: &Connection, k: &str, a: &Record, b: &Record) -> DbResult<Option<Record>> {
-    if parents(b).contains(&digest(a)?) {
-        return Ok(Some(b.clone()));
-    }
-    let value = if body(a) == body(b) {
-        Some(body(a).clone())
-    } else {
-        combine(k, &ancestor(c, k, a, b)?, body(a), body(b))
-    };
-    value.map(|v| successor(v, &[a, b])).transpose()
-}
-fn project(c: &Connection, k: &str, r: &Record, replace: bool) -> DbResult<()> {
+pub(super) fn project(c: &Connection, k: &str, r: &Record, replace: bool) -> DbResult<()> {
     if !sensitive(k) {
         entities::project(c, k, body(r), replace)?
     }
     save(c, k, r, "head")
 }
-pub(super) fn apply(c: &Connection, k: &str, r: &Record) -> DbResult<bool> {
+/// The word a document is about, for kinds that hang off a word.
+fn term_of(spec: &str, id: &str, b: &Value) -> Option<String> {
+    match spec {
+        "wordLog" => b["term"].as_str().map(str::to_owned),
+        "wordList" => serde_json::from_str::<(String, String)>(id).ok().map(|p| p.1),
+        "wordKnown" | "wordDismiss" | "schedule" => Some(id.to_owned()),
+        _ => None,
+    }
+}
+fn removal(c: &Connection, k: &str, r: &Record, target: &str) -> DbResult<Outcome> {
+    let answered = stored(c, k, "kept")?.is_some();
+    if answered || super::export(c, target)?.is_none() {
+        return Ok(Outcome::Settled);
+    }
+    // Only a learner may delete something because another device did.
+    save(c, k, r, "pending")?;
+    Ok(Outcome::Settled)
+}
+fn absent(c: &Connection, k: &str, kind: &str, id: &str, r: &Record) -> DbResult<Outcome> {
+    let forgotten = c.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sync_revisions WHERE object_key=?1 AND state='forget')",
+        [k],
+        |row| row.get::<_, bool>(0),
+    )?;
+    let attempt_here = kind == "draft"
+        && c.query_row("SELECT EXISTS(SELECT 1 FROM attempts WHERE id=?1)", [id], |row| row.get::<_, bool>(0))?;
+    let word_gone = match term_of(kind, id, body(r)) {
+        Some(t) => words::gone(c, &t)?,
+        None => false,
+    };
+    if (sensitive(k) && forgotten) || attempt_here || word_gone {
+        return Ok(Outcome::Settled);
+    }
+    project(c, k, r, false)?;
+    Ok(Outcome::Applied)
+}
+pub(super) fn apply(c: &Connection, k: &str, r: &Record) -> DbResult<Outcome> {
     if let Removal { target } = r {
-        if stored(c, k, "kept")?.is_some() || super::export(c, target)?.is_none() {
-            return Ok(true);
-        }
-        save(c, k, r, "pending")?;
-        return Ok(false);
+        return removal(c, k, r, target);
     }
     let (spec, id) = entities::split(k)?;
     if spec.0 == "aiMemory" && body(r)["status"] == "deleted" {
@@ -254,158 +253,372 @@ pub(super) fn apply(c: &Connection, k: &str, r: &Record) -> DbResult<bool> {
             [k],
         )?;
         touch(c, k)?;
-        return Ok(true);
+        return Ok(Outcome::Applied);
+    }
+    let hash = digest(r)?;
+    if held(c, k, &hash, &["head", "prior", "kept", "pending", "seen"])? {
+        return Ok(Outcome::Settled);
     }
     let Some(local) = export(c, k)? else {
-        if sensitive(k) && c.query_row(
-            "SELECT EXISTS(SELECT 1 FROM sync_revisions WHERE object_key=?1 AND state='forget')",
-            [k], |r|r.get::<_,bool>(0),
-        )? { return Ok(true) }
-        if spec.0 == "draft"
-            && c.query_row(
-                "SELECT EXISTS(SELECT 1 FROM attempts WHERE id=?1)",
-                [id],
-                |row| row.get::<_, bool>(0),
-            )?
-        {
-            save(c, k, r, "kept")?;
-            return Ok(true);
-        }
-        project(c, k, r, false)?;
-        return Ok(true);
+        return absent(c, k, spec.0, id, r);
     };
-    if digest(&local)? == digest(r)?
-        || parents(&local).contains(&digest(r)?)
-        || body(&local)["status"] == "deleted"
-    {
-        return Ok(true);
+    if digest(&local)? == hash || parents(&local).contains(&hash) || body(&local)["status"] == "deleted" {
+        return Ok(Outcome::Settled);
     }
-    if let Some(next) = candidate(c, k, &local, r)? {
-        if body(&local) == body(&next)
-            || !matches!(spec.0, "draft" | "suite" | "endless" | "wordLog")
-        {
-            if sensitive(k) && entities::read(c, k)?.is_some() && body(&local) != body(&next) {
-                save(c, k, r, "kept")?;
-                return Ok(false);
-            }
-            save(c, k, &local, "head")?;
-            project(c, k, &next, true)?;
-            return Ok(true);
-        }
+    if matches!(spec.0, "draft" | "suite" | "endless") {
+        return drafts::hold(c, k, spec.0, &local, r);
     }
-    save(c, k, r, "pending")?;
-    Ok(false)
+    merged(c, k, &local, r)
+}
+fn merged(c: &Connection, k: &str, local: &Record, r: &Record) -> DbResult<Outcome> {
+    let (next, loser) = if parents(r).contains(&digest(local)?) {
+        (r.clone(), None)
+    } else {
+        let m = merge::merge(k, &ancestor(c, k, local, r)?, body(local), body(r));
+        (successor(m.body, &[local, r])?, m.loser)
+    };
+    if sensitive(k) && entities::read(c, k)?.is_some() && body(local) != body(&next) {
+        // An archive never overwrites what this machine produced itself.
+        see(c, k, &digest(r)?)?;
+        return Ok(Outcome::Settled);
+    }
+    if let Some(side) = loser {
+        save(c, k, if side == Side::A { local } else { r }, "kept")?;
+    }
+    save(c, k, local, "head")?;
+    if digest(&next)? != digest(r)? {
+        save(c, k, r, "prior")?;
+    }
+    if body(local) == body(&next) {
+        save(c, k, &next, "head")?;
+        return Ok(Outcome::Settled);
+    }
+    project(c, k, &next, true)?;
+    Ok(Outcome::Applied)
 }
 
-fn current(c: &Connection, k: &str) -> DbResult<Option<Record>> {
-    if let Some(id) = k.strip_prefix("a:") {
-        return super::export(c, &format!("v:draft:{id}"));
-    }
-    super::export(c, k.strip_prefix("x:").unwrap_or(k))
+/// This machine already holds, or has declined, exactly this revision: there is
+/// nothing to gain from sending it again.
+pub fn settled(c: &Connection, key: &str, revision: &str) -> DbResult<bool> {
+    let sibling = key
+        .strip_prefix("a:")
+        .map(|id| format!("v:draft:{id}"))
+        .or_else(|| key.strip_prefix("v:draft:").map(|id| format!("a:{id}")))
+        .unwrap_or_default();
+    Ok(c.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sync_revisions WHERE object_key=?1 AND revision=?2
+             AND state IN ('head','prior','pending','kept','request','seen'))
+         OR EXISTS(SELECT 1 FROM sync_changes WHERE object_key IN (?1,?3) AND removed=1)",
+        params![key, revision, sibling],
+        |r| r.get(0),
+    )?)
 }
+
+// ---- what the learner sees ---------------------------------------------------
+
+const PAGE: u32 = 10;
+fn first_line(s: &str) -> String {
+    let line = s.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+    line.chars().take(60).collect()
+}
+fn text<'a>(v: &'a Value, field: &str) -> Option<&'a str> {
+    v[field].as_str().filter(|s| !s.trim().is_empty())
+}
+fn lists_title(v: &Value) -> String {
+    let titles = v["value"].as_array().into_iter().flatten().filter_map(|l| text(l, "title"));
+    titles.collect::<Vec<_>>().join(", ")
+}
+fn title_of(c: &Connection, k: &str, r: &Record) -> String {
+    let attempt_title = |id: &str| -> Option<String> {
+        c.query_row("SELECT coalesce(title_snapshot,substr(content_text,1,60)) FROM attempts WHERE id=?1", [id], |r| r.get(0)).ok().flatten()
+    };
+    let named = match r {
+        Record::Attempt { attempt, .. } => attempt[13].as_str().map(str::to_owned).or_else(|| attempt[15].as_str().map(first_line)),
+        Removal { target } => target.strip_prefix("a:").and_then(attempt_title),
+        Record::Favorite => None,
+        Document { body, .. } => {
+            let kind = entities::kind_of(k).unwrap_or("");
+            match kind {
+                "list" => text(body, "name").map(str::to_owned),
+                "task" => text(body, "title").or_else(|| text(body, "why_text")).map(str::to_owned),
+                "mark" => text(body, "note_text").map(first_line),
+                "note" if body["key"] == "vocabulary-custom-lists" => Some(lists_title(body)),
+                "draft" if body["activity"] == "writing" => text(body, "content_text").map(first_line).or_else(|| text(body, "title_snapshot").map(str::to_owned)),
+                "draft" => text(body, "title_snapshot").map(str::to_owned),
+                "suite" => Some("Reading suite".into()),
+                "endless" => Some("Endless practice".into()),
+                "essay" => text(body, "title_json").map(first_line),
+                _ => text(body, "term").map(str::to_owned),
+            }
+        }
+    };
+    named.filter(|s| !s.is_empty()).unwrap_or_else(|| k.to_owned())
+}
+fn kind_name(k: &str) -> String {
+    if k.starts_with("x:") {
+        return "removal".into();
+    }
+    match k.split(':').next() {
+        Some("a") => "practice".into(),
+        Some("f") => "favorite".into(),
+        _ => entities::kind_of(k).unwrap_or("document").into(),
+    }
+}
+/// Removal requests first, then conflict copies, then own removals, newest
+/// first. Drafts that wait for the learner to open them are only counted.
 pub fn review(c: &Connection, page: u32) -> DbResult<Value> {
     let tx = c.unchecked_transaction()?;
-    let mut stmt=tx.prepare("SELECT object_key,revision,payload,state,saved_at FROM sync_revisions
-        WHERE state IN ('pending','kept') OR (state='head' AND object_key LIKE 'v:ai%')
-        UNION ALL SELECT object_key,'-','null','removed','' FROM sync_changes WHERE removed=1 AND
-        (object_key LIKE 'a:%' OR object_key LIKE 'f:%') AND NOT EXISTS(SELECT 1 FROM sync_revisions WHERE object_key='x:'||sync_changes.object_key)
-        ORDER BY 4 DESC,5 DESC,1,2 LIMIT 6 OFFSET ?1")?;
-    let mut rows = stmt.query([u64::from(page) * 6])?;
-    let mut result = vec![];
+    let mut stmt = tx.prepare(
+        "SELECT object_key,revision,payload,rank,saved_at FROM (
+           SELECT object_key,revision,payload,0 AS rank,saved_at FROM sync_revisions WHERE state='pending' AND object_key LIKE 'x:%'
+           UNION ALL SELECT object_key,revision,payload,1,saved_at FROM sync_revisions WHERE state='kept' AND object_key NOT LIKE 'x:%'
+           UNION ALL SELECT object_key,'-','null',2,'' FROM sync_changes WHERE removed=1 AND (object_key LIKE 'a:%' OR object_key LIKE 'f:%')
+             AND NOT EXISTS(SELECT 1 FROM sync_revisions WHERE object_key='x:'||sync_changes.object_key))
+         ORDER BY rank,saved_at DESC,object_key,revision LIMIT ?1 OFFSET ?2",
+    )?;
+    let mut rows = stmt.query(params![PAGE + 1, u64::from(page) * u64::from(PAGE)])?;
+    let mut items = vec![];
     while let Some(row) = rows.next()? {
-        let k: String = row.get(0)?;
-        let state: String = row.get(3)?;
-        let remote: Option<Record> =
-            serde_json::from_str(&row.get::<_, String>(2)?).map_err(|_| invalid())?;
-        let local = if state == "pending" {
-            current(&tx, &k)?
-        } else {
-            None
+        let (k, rank): (String, i64) = (row.get(0)?, row.get(3)?);
+        let record: Record = match rank {
+            2 => Removal { target: k.clone() },
+            _ => serde_json::from_str(&row.get::<_, String>(2)?).map_err(|_| invalid())?,
         };
-        let (base, merged) = match (&local, &remote) {
-            (Some(a), Some(b)) if k.starts_with("v:") => {
-                (ancestor(&tx, &k, a, b)?, candidate(&tx, &k, a, b)?)
-            }
-            _ => (Value::Null, None),
+        let target = match &record {
+            Removal { target } => target.clone(),
+            _ => k.clone(),
         };
-        result.push(json!({"key":k,"revision":row.get::<_,String>(1)?,"state":state,"date":row.get::<_,String>(4)?,
-            "expected":local.as_ref().map(digest).transpose()?,"local":local,"remote":remote,"base":base,"merged":merged}));
+        let kind = ["request", "copy", "removed"][rank as usize];
+        let restore = if rank == 1 { capability(&tx, &k, &record)? } else { "none" };
+        items.push(json!({"key":k,"revision":row.get::<_,String>(1)?,"kind":kind,"restore":restore,
+            "type":kind_name(&k),"title":title_of(&tx, &target, &record),"savedAt":row.get::<_,String>(4)?}));
     }
-    Ok(json!(result))
+    let more = items.len() > PAGE as usize;
+    items.truncate(PAGE as usize);
+    let waiting = counts(&tx)?.drafts;
+    Ok(json!({"items":items,"more":more,"waiting":waiting}))
 }
 
+/// What waits for the learner, without listing it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Counts {
+    /// Deletions other devices ask for.
+    pub requests: i64,
+    /// Earlier versions kept after a merge.
+    pub copies: i64,
+    /// Drafts with a newer version from another device, merged on open.
+    pub drafts: i64,
+}
+pub fn counts(c: &Connection) -> DbResult<Counts> {
+    let n = |sql: &str| c.query_row(sql, [], |r| r.get::<_, i64>(0));
+    Ok(Counts {
+        requests: n("SELECT count(*) FROM sync_revisions WHERE state='pending' AND object_key LIKE 'x:%'")?,
+        copies: n("SELECT count(*) FROM sync_revisions WHERE state='kept' AND object_key NOT LIKE 'x:%'")?,
+        drafts: n("SELECT count(*) FROM sync_revisions WHERE state='pending' AND (object_key LIKE 'v:draft:%' OR object_key LIKE 'v:suite:%' OR object_key LIKE 'v:endless:%')")?,
+    })
+}
+
+/// What the learner decides: ask the other devices to remove something this
+/// one removed (`request`), or answer such a request here (`delete` / `keep`).
 pub fn resolve(c: &Connection, generation: &str, request: &Value) -> DbResult<()> {
     let tx = c.unchecked_transaction()?;
     check_binding(&tx, generation)?;
     let k = request["key"].as_str().ok_or_else(invalid)?;
-    let rev = request["revision"].as_str().ok_or_else(invalid)?;
     let choice = request["choice"].as_str().ok_or_else(invalid)?;
     if choice == "request" {
         let name = format!("x:{k}");
         let r = Removal { target: k.into() };
         validate(&name, &r)?;
-        if !tx.query_row(
-            "SELECT removed FROM sync_changes WHERE object_key=?1",
-            [k],
-            |row| row.get::<_, bool>(0),
-        )? {
+        if !tx.query_row("SELECT removed FROM sync_changes WHERE object_key=?1", [k], |row| row.get::<_, bool>(0))? {
             return Err(invalid());
         }
         save(&tx, &name, &r, "request")?;
         tx.commit()?;
         return Ok(());
     }
-    let raw:String=tx.query_row("SELECT payload FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='pending'",[k,rev],|r|r.get(0))?;
-    let other: Record = serde_json::from_str(&raw).map_err(|_| invalid())?;
-    validate(k, &other)?;
-    if digest(&other)? != rev {
+    let rev = request["revision"].as_str().ok_or_else(invalid)?;
+    let raw: String = tx.query_row(
+        "SELECT payload FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='pending'",
+        [k, rev],
+        |r| r.get(0),
+    )?;
+    let Removal { target } = serde_json::from_str::<Record>(&raw).map_err(|_| invalid())? else {
+        return Err(invalid());
+    };
+    if !matches!(choice, "delete" | "keep") || !k.starts_with("x:") {
         return Err(invalid());
     }
-    let local = current(&tx, &k)?;
-    if json!(local.as_ref().map(digest).transpose()?) != request["expected"] {
-        return Err(invalid());
+    let asked: Record = Removal { target: target.clone() };
+    if choice == "delete" && super::export(&tx, &target)?.is_some() {
+        remove_target(&tx, &target)?;
     }
-    save(&tx, k, &other, "kept")?;
-    if matches!(other, Record::Attempt { .. }) {
-        if choice == "remote" {
-            let draft = local.ok_or_else(invalid)?;
-            save(&tx, &format!("v:draft:{}", &k[2..]), &draft, "kept")?;
-            write_new(&tx, k, rev, &other, true)?;
-        } else if choice != "both" {
-            return Err(invalid());
-        }
-    } else if let Removal { target } = other {
-        if choice == "delete" && local.is_some() {
-            if let Some(id) = target.strip_prefix("a:") {
-                crate::history::delete_attempt_graph_in_transaction(&tx, id)?;
-                crate::learning_observations::learning_observations_rebuild_in_transaction(&tx)?;
-            } else {
-                let key = target.strip_prefix("f:").ok_or_else(invalid)?;
-                let mut flag = crate::settings::get_setting(&tx, FLAGS, key)?
-                    .ok_or_else(invalid)?
-                    .value;
-                flag["isFavorite"] = false.into();
-                crate::settings::upsert_setting(&tx, FLAGS, key, &flag)?;
-            }
-        }
-    } else if let Some(a) = local {
-        let value = match choice {
-            "both" | "local" => body(&a).clone(),
-            "remote" => body(&other).clone(),
-            "merge" => body(&candidate(&tx, k, &a, &other)?.ok_or_else(invalid)?).clone(),
-            "edit" if body(&a)["content_text"].is_string() => {
-                let mut value = body(&a).clone();
-                value["content_text"] = request["text"].as_str().ok_or_else(invalid)?.into();
-                value
-            }
-            _ => return Err(invalid()),
-        };
-        let next = successor(value, &[&a, &other])?;
-        save(&tx, k, &a, "head")?;
-        project(&tx, k, &next, true)?;
-    } else if choice != "both" {
-        return Err(invalid());
-    }
+    save(&tx, k, &asked, "kept")?;
+    drop_pending(&tx, k)?;
     tx.commit()?;
+    Ok(())
+}
+fn remove_target(tx: &Connection, target: &str) -> DbResult<()> {
+    if let Some(id) = target.strip_prefix("a:") {
+        crate::history::delete_attempt_graph_in_transaction(tx, id)?;
+        crate::learning_observations::learning_observations_rebuild_in_transaction(tx)?;
+        return Ok(());
+    }
+    let key = target.strip_prefix("f:").ok_or_else(invalid)?;
+    let mut flag = crate::settings::get_setting(tx, FLAGS, key)?.ok_or_else(invalid)?.value;
+    flag["isFavorite"] = false.into();
+    crate::settings::upsert_setting(tx, FLAGS, key, &flag)?;
+    Ok(())
+}
+
+/// What restoring a copy can do: `live` makes it the current version, `text`
+/// only hands back writing the attempt has since submitted, `none` cannot be
+/// restored at all.
+fn capability(c: &Connection, key: &str, copy: &Record) -> DbResult<&'static str> {
+    if sensitive(key) {
+        return Ok("none");
+    }
+    let text_or_none = |writing: bool| if writing { "text" } else { "none" };
+    match copy {
+        Record::Attempt { attempt, .. } => Ok(text_or_none(attempt[1] == "writing")),
+        Document { body, .. } if key.starts_with("v:draft:") => {
+            let id = &key["v:draft:".len()..];
+            let open: bool = c.query_row(
+                "SELECT coalesce((SELECT status IN ('draft','active') FROM attempts WHERE id=?1),1)", [id], |r| r.get(0))?;
+            Ok(if open { "live" } else { text_or_none(body["activity"] == "writing") })
+        }
+        Document { .. } => Ok("live"),
+        _ => Ok("none"),
+    }
+}
+fn text_of(copy: &Record) -> String {
+    let field = match copy {
+        Record::Attempt { attempt, .. } => attempt[15].as_str(),
+        Document { body, .. } => body["content_text"].as_str(),
+        _ => None,
+    };
+    field.unwrap_or("").to_owned()
+}
+/// A conflict copy and what can be done with it (see `capability`).
+fn copy_of(c: &Connection, key: &str, revision: &str) -> DbResult<(Record, &'static str)> {
+    if sensitive(key) {
+        return Err(invalid());
+    }
+    let raw: String = c.query_row(
+        "SELECT payload FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='kept'",
+        [key, revision],
+        |r| r.get(0),
+    )?;
+    let copy: Record = serde_json::from_str(&raw).map_err(|_| invalid())?;
+    if digest(&copy)? != revision {
+        return Err(invalid());
+    }
+    let can = capability(c, key, &copy)?;
+    Ok((copy, can))
+}
+/// The writing of a submitted attempt's copy. It may be copied, never
+/// reopened. Reads only.
+pub fn copy_text(c: &Connection, generation: &str, key: &str, revision: &str) -> DbResult<String> {
+    check_binding(c, generation)?;
+    match copy_of(c, key, revision)? {
+        (copy, "text") => Ok(text_of(&copy)),
+        _ => Err(invalid()),
+    }
+}
+/// Make a conflict copy the live version, as a successor of the current one.
+/// The current version is kept as a copy, so this can be undone.
+pub fn restore(c: &Connection, generation: &str, key: &str, revision: &str) -> DbResult<()> {
+    let tx = c.unchecked_transaction()?;
+    check_binding(&tx, generation)?;
+    let (copy, "live") = copy_of(&tx, key, revision)? else {
+        return Err(invalid());
+    };
+    let Document { body: old, .. } = &copy else {
+        return Err(invalid());
+    };
+    let local = super::export(&tx, key)?;
+    if local.as_ref().map(digest).transpose()?.as_deref() == Some(revision) {
+        return Ok(());
+    }
+    if let Some(l) = &local {
+        save(&tx, key, l, "kept")?;
+    }
+    let mut from = vec![&copy];
+    from.extend(local.as_ref());
+    let next = successor(old.clone(), &from)?;
+    project(&tx, key, &next, true)?;
+    tx.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='kept'", [key, revision])?;
+    tx.commit()?;
+    Ok(())
+}
+
+// ---- retention ----------------------------------------------------------------
+
+/// Conflict copies. Answered removal requests are not copies and stay.
+const COPIES: &str = "AND object_key NOT LIKE 'x:%'";
+const STAMP: &str = "%Y-%m-%d %H:%M:%S";
+const COPY_AGE_DAYS: i64 = 30;
+const COPIES_PER_OBJECT: i64 = 3;
+const COPIES_TOTAL: i64 = 300;
+const COPY_BYTES: i64 = 50 * 1024 * 1024;
+const PRIORS_PER_OBJECT: i64 = 8;
+const PRIORS_NEWEST: i64 = 2;
+
+/// Rows of `state` beyond the newest `n` per object.
+fn beyond(state: &str, n: i64, extra: &str) -> String {
+    format!("SELECT rowid FROM (SELECT rowid,row_number() OVER (PARTITION BY object_key ORDER BY saved_at DESC,rowid DESC) AS n
+        FROM sync_revisions WHERE state='{state}' {extra}) WHERE n>{n}")
+}
+/// Copies beyond the total count or size, oldest first.
+fn beyond_total() -> String {
+    format!("SELECT rowid FROM (
+        SELECT rowid,row_number() OVER (ORDER BY saved_at DESC,rowid DESC) AS n,
+               sum(length(CAST(payload AS BLOB))) OVER (ORDER BY saved_at DESC,rowid DESC) AS bytes
+          FROM sync_revisions WHERE state='kept' {COPIES}) WHERE n>{COPIES_TOTAL} OR bytes>{COPY_BYTES}")
+}
+/// Drop copies selected by `rows`, remembering their revisions as seen so a
+/// peer does not deliver them again.
+fn expire(c: &Connection, rows: &str, now: &str) -> DbResult<()> {
+    c.execute(&format!("INSERT OR IGNORE INTO sync_revisions SELECT object_key,revision,'null','seen',?1 FROM sync_revisions WHERE rowid IN ({rows})"), [now])?;
+    c.execute(&format!("DELETE FROM sync_revisions WHERE rowid IN ({rows})"), [])?;
+    Ok(())
+}
+fn trim(c: &Connection, state: &str, n: i64, extra: &str) -> DbResult<()> {
+    c.execute(&format!("DELETE FROM sync_revisions WHERE rowid IN ({})", beyond(state, n, extra)), [])?;
+    Ok(())
+}
+/// Bound what this machine keeps. Never touches live rows, heads, forget and
+/// request markers, answered requests, pending drafts or read-only AI
+/// archives. Works without a pairing: copies must expire after unpairing.
+pub fn prune(c: &Connection, now: DateTime<Utc>) -> DbResult<()> {
+    let cutoff = (now - Duration::days(COPY_AGE_DAYS)).format(STAMP).to_string();
+    let stamp = now.format(STAMP).to_string();
+    c.execute_batch("SAVEPOINT sync_prune")?;
+    let done = (|| -> DbResult<()> {
+        let copies = COPIES;
+        expire(c, &format!("SELECT rowid FROM sync_revisions WHERE state='kept' {copies} AND saved_at<'{cutoff}'"), &stamp)?;
+        expire(c, &beyond("kept", COPIES_PER_OBJECT, copies), &stamp)?;
+        expire(c, &beyond_total(), &stamp)?;
+        // A removal request means nothing without a pairing. Pending drafts
+        // may be the only copy of a change and stay until they are opened.
+        c.execute(
+            "DELETE FROM sync_revisions WHERE state='pending' AND object_key LIKE 'x:%'
+             AND NOT EXISTS(SELECT 1 FROM sync_binding)",
+            [],
+        )?;
+        c.execute(
+            &format!("DELETE FROM sync_revisions WHERE state='prior' AND object_key NOT LIKE 'v:ai%' AND saved_at<'{cutoff}' AND rowid IN ({})",
+                beyond("prior", PRIORS_NEWEST, "")),
+            [],
+        )?;
+        trim(c, "prior", PRIORS_PER_OBJECT, "AND object_key NOT LIKE 'v:ai%'")?;
+        trim(c, "seen", SEEN_PER_OBJECT, "")
+    })();
+    match done {
+        Ok(()) => c.execute_batch("RELEASE sync_prune")?,
+        Err(e) => {
+            c.execute_batch("ROLLBACK TO sync_prune; RELEASE sync_prune")?;
+            return Err(e);
+        }
+    }
     Ok(())
 }

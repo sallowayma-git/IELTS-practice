@@ -384,7 +384,7 @@ pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<Histo
         evaluation,
         evaluation_provider,
         chart_facts,
-        chart_image,
+        chart_image: chart_image.map(|s| crate::charts::expand(conn,s)).transpose()?,
         analysis_signals,
         single_attempt_analysis,
     })
@@ -1064,6 +1064,14 @@ pub(crate) fn load_attempt(conn: &Connection, id: &str) -> DbResult<AttemptRecor
         map_attempt_row,
     )?;
 
+    if attempt.activity == Activity::Writing && matches!(attempt.status, ielts_domain::AttemptStatus::Draft | ielts_domain::AttemptStatus::Active) {
+        if let Some((body,prompt)) = conn.query_row(
+            "SELECT content_text,prompt_snapshot FROM writing_drafts WHERE attempt_id=?1", [id],
+            |r| Ok((r.get(0)?,r.get(1)?))).optional()? {
+            attempt.content_text = Some(body);
+            attempt.prompt_snapshot = prompt;
+        }
+    }
     let mut stmt = conn.prepare(
         "SELECT question_id, answer_json, is_correct, weight, question_kind, change_count, visit_count,
                 elapsed_ms, marked, answered_at

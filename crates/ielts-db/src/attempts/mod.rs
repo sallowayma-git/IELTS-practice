@@ -2,6 +2,8 @@
 //!
 //! Lives outside `import/` — product writes must not go through "legacy import".
 
+pub(crate) mod receipt;
+
 use rusqlite::{params, Connection, OptionalExtension};
 
 use ielts_domain::domain::{Activity, AttemptMode, ScoreScale, WritingTaskType};
@@ -43,7 +45,7 @@ pub fn upsert_attempt(conn: &Connection, attempt: &AttemptRecord) -> DbResult<()
     ensure_attempt_identity(conn, attempt)?;
     ensure_task_type_scope(attempt)?;
     let now = chrono::Utc::now().to_rfc3339();
-    conn.execute(
+    let header = conn.execute(
         "INSERT INTO attempts (
             id, activity, asset_id, mode, suite_id, status, started_at, submitted_at, completed_at,
             duration_ms, score_value, score_scale, correct_count, question_count, title_snapshot,
@@ -67,6 +69,9 @@ pub fn upsert_attempt(conn: &Connection, attempt: &AttemptRecord) -> DbResult<()
             content_text=excluded.content_text,
             task_type=excluded.task_type,
             updated_at=excluded.updated_at
+        WHERE (status,submitted_at,completed_at,duration_ms,score_value,score_scale,
+               correct_count,question_count,title_snapshot,prompt_snapshot,content_text,task_type)
+           IS NOT (?6,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)
         ",
         params![
             attempt.id,
@@ -96,21 +101,39 @@ pub fn upsert_attempt(conn: &Connection, attempt: &AttemptRecord) -> DbResult<()
         ],
     )?;
 
-    // The record is the whole truth about this attempt's answers: a saved
-    // draft replaces the stored set (an answer the learner cleared must go),
-    // and the replacement is inserted right below in the same transaction.
-    with_delete_gate(conn, || {
-        Ok(conn.execute(
-            "DELETE FROM attempt_answers WHERE attempt_id = ?1",
-            params![attempt.id],
-        )?)
-    })?;
+    // The incoming set is authoritative, including cleared answers. Only
+    // remove missing IDs so unchanged rows never fire sync triggers.
+    let ids: std::collections::HashSet<_> = attempt.answers.iter()
+        .map(|a| a.question_id.as_str()).collect();
+    if ids.len() != attempt.answers.len() {
+        return Err(DbError::Validation("duplicate question id".into()));
+    }
+    let mut query = conn.prepare_cached(
+        "SELECT question_id FROM attempt_answers WHERE attempt_id=?1")?;
+    let mut changed = false;
+    let previous = query.query_map([&attempt.id], |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for id in previous {
+        if !ids.contains(id.as_str()) {
+            with_delete_gate(conn, || Ok(conn.execute(
+                "DELETE FROM attempt_answers WHERE attempt_id=?1 AND question_id=?2",
+                params![attempt.id, id],
+            )?))?;
+            changed = true;
+        }
+    }
+    let mut save = conn.prepare_cached(
+        "INSERT INTO attempt_answers (
+            attempt_id, question_id, answer_json, is_correct, weight, question_kind,
+            change_count, visit_count, elapsed_ms, marked, answered_at
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+        ON CONFLICT(attempt_id,question_id) DO UPDATE SET
+            (answer_json,is_correct,weight,question_kind,change_count,visit_count,elapsed_ms,marked,answered_at)
+            = (?3,?4,?5,?6,?7,?8,?9,?10,?11)
+        WHERE (answer_json,is_correct,weight,question_kind,change_count,visit_count,elapsed_ms,marked,answered_at)
+            IS NOT (?3,?4,?5,?6,?7,?8,?9,?10,?11)")?;
     for answer in &attempt.answers {
-        conn.execute(
-            "INSERT INTO attempt_answers (
-                attempt_id, question_id, answer_json, is_correct, weight, question_kind,
-                change_count, visit_count, elapsed_ms, marked, answered_at
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        changed |= save.execute(
             params![
                 attempt.id,
                 answer.question_id,
@@ -124,7 +147,10 @@ pub fn upsert_attempt(conn: &Connection, attempt: &AttemptRecord) -> DbResult<()
                 if answer.marked { 1 } else { 0 },
                 answer.answered_at,
             ],
-        )?;
+        )? > 0;
+    }
+    if changed && header == 0 {
+        conn.execute("UPDATE attempts SET updated_at=?1 WHERE id=?2", params![now, attempt.id])?;
     }
 
     for ann in &attempt.annotations {

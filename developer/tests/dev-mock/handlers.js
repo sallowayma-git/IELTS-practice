@@ -18,6 +18,7 @@ import {
   writingDetail,
 } from './seed.js'
 import { coachScenarioMessages } from './coach-scenarios.js'
+import { createDeviceSync } from './device-sync.js'
 import { buildWritingReviewFixture } from './writing-review-fixtures.mjs'
 import { mockWritingReviewFields } from './mock-writing-review.mjs'
 import { weeklyReports } from './weekly-reports.js'
@@ -1343,6 +1344,8 @@ export function createHandlers(state, host) {
     pick_backup_import_path: () => null,
     // Same camelCase shape as src-tauri/src/app/backup_safety.rs BackupStatus.
     backup_status_get: () => backupStatus(),
+    storage_usage_get: () => ({database:0,wal:0,attachments:0,snapshots:0,operational:0,free:0,attempts:0,maintained:null,canCompact:false}),
+    storage_compact: () => false,
     backup_mirror_dir_pick: () => { mirrorDir = 'C:/atlas/mirror'; return backupStatus() },
     backup_mirror_dir_set: ({ path }) => { mirrorDir = path || null; return backupStatus() },
     import_backup_path: ({ dryRun }) => ({
@@ -1378,6 +1381,7 @@ export function createHandlers(state, host) {
     agent_run_attempt_review: ({ request }) => ({ runId: idFrom('run'), attemptId: request?.attemptId, status: 'completed' }),
     agent_get_run: ({ runId }) => ({ runId, status: 'completed', steps: [], output: null }),
     agent_cancel_run: ({ runId }) => ({ runId, status: 'cancelled' }),
+    device_sync: createDeviceSync(host.syncScene),
     study_plan_run: () => ({ planId: notebook.plan.plan.id, status: 'completed' }),
     checklist: checklist.run,
     day_moods: dayMoods.read,

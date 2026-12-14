@@ -301,8 +301,8 @@ fn create_slot(conn: &Connection, id: &str, topic: &WritingTopicDto, now: &str) 
             correct_count: None,
             question_count: None,
             title_snapshot: Some(title),
-            prompt_snapshot: Some(prompt.into()),
-            content_text: Some(String::new()),
+            prompt_snapshot: None,
+            content_text: None,
             task_type: Some(topic.task_type),
             answers: Vec::new(),
             annotations: Vec::new(),
@@ -315,7 +315,7 @@ fn create_slot(conn: &Connection, id: &str, topic: &WritingTopicDto, now: &str) 
             .filter(|value| validate_inline_chart_image(value).is_ok());
         conn.execute(
             "UPDATE attempts SET chart_facts_snapshot=?1,chart_image_snapshot=?2 WHERE id=?3",
-            params![topic.chart_facts, image, id],
+            params![topic.chart_facts, image.map(|v| crate::charts::store(conn,v)).transpose()?, id],
         )?;
     }
     conn.execute(
@@ -431,8 +431,8 @@ fn save_slot(
         params![draft.content_text, count, now, id],
     )?;
     conn.execute(
-        "UPDATE attempts SET content_text=?1,updated_at=?2 WHERE id=?3",
-        params![draft.content_text, now, id],
+        "UPDATE attempts SET content_text=NULL,prompt_snapshot=NULL,updated_at=?1 WHERE id=?2",
+        params![now, id],
     )?;
     let revision = match task {
         WritingTaskType::Task1 => &mut session.task1_revision,
@@ -474,7 +474,8 @@ fn freeze(
             |row| row.get(0),
         )?;
         let changed = conn.execute(
-            "UPDATE attempts SET status='submitted', submitted_at=?1, content_text=?2, updated_at=?3
+            "UPDATE attempts SET status='submitted', submitted_at=?1, content_text=?2, updated_at=?3,
+             prompt_snapshot=(SELECT prompt_snapshot FROM writing_drafts WHERE attempt_id=?4)
              WHERE id=?4 AND status IN ('active','draft') AND submitted_at IS NULL",
             params![ended_at, draft, now, attempt_id],
         )?;
@@ -560,7 +561,7 @@ fn load_slot(
     let Some(id) = id else { return Ok(None) };
     let include_content = !matches!(payload, Payload::Summary);
     let include_chart = matches!(payload, Payload::Detail);
-    conn.query_row(
+    let mut task = conn.query_row(
         &format!(
             "SELECT COALESCE(a.title_snapshot,''),a.status,d.word_count,
                 (SELECT e.id FROM writing_evaluations e WHERE e.attempt_id=a.id ORDER BY {LATEST_EVALUATION_ORDER} LIMIT 1),
@@ -596,7 +597,13 @@ fn load_slot(
                 content,
             })
         },
-    ).map(Some).map_err(Into::into)
+    )?;
+    if let Some(content) = &mut task.content {
+        if let Some(Some(image)) = &mut content.chart_image {
+            *image = crate::charts::expand(conn, std::mem::take(image))?;
+        }
+    }
+    Ok(Some(task))
 }
 
 /// The ordinary single-essay write and submit entry points must leave these

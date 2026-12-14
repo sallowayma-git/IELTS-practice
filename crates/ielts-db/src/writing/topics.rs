@@ -311,7 +311,7 @@ pub fn list_writing_topics(
     )?;
     let mut items = Vec::new();
     for row in rows {
-        items.push(raw_topic_into_dto(row?)?);
+        items.push(raw_topic_into_dto(conn, row?)?);
     }
 
     Ok(WritingTopicPage {
@@ -567,7 +567,11 @@ fn upsert_writing_topic_inner(
             id,
             task_type,
             normalized.title_json,
-            normalized.image_path,
+            match normalized.image_path.as_deref() {
+                Some(s) if s.starts_with("data:") => Some(crate::charts::store(conn,s)?),
+                Some(s) if s.starts_with(crate::charts::PREFIX) => return Err(DbError::Validation("reserved image identifier".into())),
+                _ => normalized.image_path,
+            },
             normalized.chart_facts,
             if is_official { 1 } else { 0 },
             now,
@@ -693,7 +697,7 @@ fn load_writing_topic(conn: &Connection, id: &str) -> DbResult<Option<WritingTop
             raw_topic_from_row,
         )
         .optional()?;
-    raw.map(raw_topic_into_dto).transpose()
+    raw.map(|t| raw_topic_into_dto(conn,t)).transpose()
 }
 
 fn raw_topic_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawTopic> {
@@ -712,7 +716,7 @@ fn raw_topic_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawTopic> {
     })
 }
 
-fn raw_topic_into_dto(raw: RawTopic) -> DbResult<WritingTopicDto> {
+fn raw_topic_into_dto(conn: &Connection, raw: RawTopic) -> DbResult<WritingTopicDto> {
     let task_type = WritingTaskType::parse_loose(&raw.task_type).ok_or_else(|| {
         DbError::Validation(format!(
             "stored writing topic has invalid task type: {}",
@@ -736,7 +740,7 @@ fn raw_topic_into_dto(raw: RawTopic) -> DbResult<WritingTopicDto> {
         category: raw.category,
         difficulty,
         title_json: raw.title_json,
-        image_path: raw.image_path,
+        image_path: raw.image_path.map(|s| crate::charts::expand(conn,s)).transpose()?,
         chart_facts: raw.chart_facts,
         is_official: raw.is_official != 0,
         usage_count: raw.usage_count.clamp(0, i64::from(u32::MAX)) as u32,
