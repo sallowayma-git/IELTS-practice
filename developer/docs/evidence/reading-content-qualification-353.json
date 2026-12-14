@@ -1,0 +1,551 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-14T13:15:29.679103+00:00",
+  "issue": 353,
+  "scope": "Content acceptance inherited from #351; shared intensive-reader visibility/toggle remains deferred.",
+  "package": {
+    "revision": "08e5ed77d874c19b4bcc27d72085264ad80a599f",
+    "archive": "ielts-practice-issue-353-08e5ed77.zip",
+    "archiveSha256": "2a64a7f7bb07c6f71ebd54785af2b2a799a6ffa785baacd6777b89479a691be3",
+    "archiveBytes": 8962508,
+    "matchedTrackedFiles": 565,
+    "assetManifestSha256": "8bf580a3758626de8ac4b0d1ebe5f812bee025271a62196ed5ec3af383c94cc1",
+    "runtimeChangesFromRevision": [],
+    "localListeningIncluded": false
+  },
+  "checks": {
+    "pythonPassed": 82,
+    "javascriptPassed": 1030,
+    "javascriptFailed": 0,
+    "javascriptSkipped": 0,
+    "readingExamAssets": 245,
+    "currentBundles": 19,
+    "controlledNegativeCases": 61,
+    "requiredDiagnosticAssets": 28,
+    "mappedDiagnosticSections": 228
+  },
+  "integratedCommitCI": {
+    "url": "https://github.com/sallowayma-git/IELTS-practice/actions/runs/49290743125",
+    "conclusion": "success",
+    "jobs": [
+      "verify",
+      "Release qualification (ubuntu-latest)",
+      "Release qualification (windows-latest)"
+    ]
+  },
+  "baselineDebt": {
+    "answerKeyMismatches": 49,
+    "placeholderHits": 2,
+    "conclusionMismatches": 0,
+    "nonPdfSourceDocs": 113,
+    "missingExamFiles": 0,
+    "parseFailures": 0,
+    "missingExplanationFiles": 0,
+    "filesWithIncompleteQuestionCoverage": 29,
+    "missingExplanationItems": 317,
+    "duplicateExplanationItems": 0,
+    "unknownExplanationItems": 0,
+    "blockingFiles": 115,
+    "repairedPassagesInFindings": []
+  },
+  "browserReports": [
+    {
+      "revision": "08e5ed77d874c19b4bcc27d72085264ad80a599f",
+      "buildId": "sha256:c8228e8793f69ee4f8664f2e3f5a403abda13e48ac63a7de85f3b49f6428cfb8",
+      "manifestSha256": "668e0c0671c87b417d13298058cb50f6b5ecabe938b945aed53479c80e0c13ee",
+      "browser": "151.0.7922.34",
+      "browserName": "Chromium",
+      "platform": "win32",
+      "headless": true,
+      "mode": "http",
+      "storage": "real IndexedDB",
+      "sync": "disabled",
+      "fileJournal": false,
+      "repetition": 1,
+      "scope": "Integrated content; shared intensive-reader visibility control deferred",
+      "cases": [
+        {
+          "examId": "p3-low-240",
+          "score": "14/14",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "displayNumbers": [
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40
+          ],
+          "exactExplanationMapping": true,
+          "visiblePassageTranslations": 0,
+          "savedRecordPreserved": true,
+          "reopenAttempts": 2,
+          "reviewReloads": 2,
+          "hostReload": true,
+          "duplicateCards": 0
+        },
+        {
+          "examId": "p1-medium-247",
+          "score": "13/13",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "exactExplanationMapping": true,
+          "visiblePassageTranslations": 9,
+          "savedRecordPreserved": true,
+          "reopenAttempts": 2,
+          "reviewReloads": 2,
+          "hostReload": true,
+          "duplicateCards": 0
+        }
+      ],
+      "resourceFailures": [],
+      "optionalListeningAbsences": [
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "status": 404
+        },
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "status": 404
+        },
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "status": 404
+        },
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "error": "net::ERR_ABORTED"
+        },
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "status": 404
+        },
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "error": "net::ERR_ABORTED"
+        }
+      ],
+      "pageErrors": [],
+      "loadedResources": [
+        "assets/generated/reading-exams/manifest.js",
+        "assets/generated/reading-exams/p1-medium-247.js",
+        "assets/generated/reading-exams/p3-low-240.js",
+        "assets/generated/reading-exams/reading-practice-unified.html",
+        "assets/generated/reading-explanations/manifest.js",
+        "assets/generated/reading-explanations/p1-medium-247.js",
+        "assets/generated/reading-explanations/p3-low-240.js",
+        "assets/images/floral-bloom.webp",
+        "assets/images/logo.svg",
+        "css/folder-sync.css",
+        "css/heroui-bridge.css",
+        "css/incident-center.css",
+        "css/main.css",
+        "css/onboarding.css",
+        "css/theme-switcher-scroll.css",
+        "css/vocab-reader.css",
+        "js/bundles/browse.bundle.js",
+        "js/bundles/core-foundation.bundle.js",
+        "js/bundles/legacy-app.bundle.js",
+        "js/bundles/practice.bundle.js",
+        "js/bundles/reading-page.bundle.js",
+        "js/bundles/reading-tools.bundle.js",
+        "js/bundles/runtime-entry.bundle.js",
+        "js/bundles/session.bundle.js",
+        "js/bundles/ui-shell.bundle.js"
+      ],
+      "assets": [
+        {
+          "path": "assets/generated/reading-exams/p3-low-240.js",
+          "sha256": "b59ac941cc1aceeb3d10962222c0987cf8edba973fed221965305081008f324f"
+        },
+        {
+          "path": "assets/generated/reading-explanations/p3-low-240.js",
+          "sha256": "bf65c10d8d5508dcf1a57981896e2e22a6e183921dd05f2b77a021e32e5c2345"
+        },
+        {
+          "path": "assets/generated/reading-exams/p1-medium-247.js",
+          "sha256": "854a46d40c273a89ff140319e39f074e85aeedec0ed7c7364ebbeceb18680e23"
+        },
+        {
+          "path": "assets/generated/reading-explanations/p1-medium-247.js",
+          "sha256": "940cf5ac4283d96c4f46476373f55426c2a4029d50d470f199b320f091e30eed"
+        },
+        {
+          "path": "assets/generated/reading-explanations/manifest.js",
+          "sha256": "8e5fae0337086f3b30db5d1354d818270b24a590ea305ab4f3069566a72964fd"
+        }
+      ],
+      "reader": [
+        {
+          "id": "p-1",
+          "letter": "A",
+          "sourceSha256": "4a6946843d0470cd6cdff5965ad52022dd19fc853b334c66b70b301753c584b0",
+          "translationSha256": "3f5eea65f69d9a5ca44aa8e8137f92a2d024084a78f749b2a23977cff4f080aa",
+          "visible": false
+        },
+        {
+          "id": "p-2",
+          "letter": "B",
+          "sourceSha256": "7a0c158cb34510fd72c40ec71f1863b95e639e43d01cfc4b50b83272cb1715ba",
+          "translationSha256": "2db19f3f444c83f949d4d76d266a77e6303032e039047ccb2836174165f60632",
+          "visible": false
+        },
+        {
+          "id": "p-3",
+          "letter": "C",
+          "sourceSha256": "1cb23322f5a84605ce4a8e56ecb682a4a705090db389ed8e2640616473b51a1b",
+          "translationSha256": "3007601aa87598a12ae89b87f4de082e09a87a02e977f9f099f449edfd48f91a",
+          "visible": false
+        },
+        {
+          "id": "p-4",
+          "letter": "D",
+          "sourceSha256": "c671bdafa3af5675485279f915f132df576707d9fe0dba1ed88448e833a826b4",
+          "translationSha256": "83e4ce20264801af83494717e617d64174f8140f522e66dd531b430c3bff1f17",
+          "visible": false
+        },
+        {
+          "id": "p-5",
+          "letter": "E",
+          "sourceSha256": "d20f17f2b555990f1d2ade3b4108bd7d4afee5793711aa441853afa22656fc03",
+          "translationSha256": "d1579c79272453b0ad65aa143aa0ec1e6b8609d6e5ba9f50c596a5929cb8df8d",
+          "visible": false
+        },
+        {
+          "id": "p-6",
+          "letter": "F",
+          "sourceSha256": "c9eac31c3ade0efb3f6c3abefdc173117741c07dc13d1211fe5575e7180e220c",
+          "translationSha256": "79fbac49905ff5ca637d0ca2e6249c7cc22612797fd076f994eb8aa11b8b7b9b",
+          "visible": false
+        },
+        {
+          "id": "p-7",
+          "letter": "G",
+          "sourceSha256": "0387946554c4ec154ec76092b3ebd3ee5f7ef328bcaaa47a2b684ddb1c7c7303",
+          "translationSha256": "9b5b2b5d7eaea8e786787a70cee3910113ec146ea00494344ff25e768b5966a6",
+          "visible": false
+        },
+        {
+          "id": "p-8",
+          "letter": "H",
+          "sourceSha256": "19ab35964010c63f31d62e261d79ae92c6005a3163535c3296fb34d96e1b80c7",
+          "translationSha256": "6a307c201ceb61862d548977a4e877d1b137af71416ab392099408b99e4bb5f2",
+          "visible": false
+        },
+        {
+          "id": "p-9",
+          "letter": "I",
+          "sourceSha256": "52f50e2ca9ff3d0524d0b78d59262060822963b0b4725ae38bbefc68f75ec14d",
+          "translationSha256": "61beedbe831d370817fce6fe71faac03f9fe5d9bfc0c77b5f8d19591228a9e6e",
+          "visible": false
+        }
+      ],
+      "readerReopenAndReload": true,
+      "readerVisibleTranslations": 0,
+      "deferred": [
+        "Shared intensive-reader translation visibility/toggle, inherited from #351"
+      ],
+      "status": "pass"
+    },
+    {
+      "revision": "08e5ed77d874c19b4bcc27d72085264ad80a599f",
+      "buildId": "sha256:c8228e8793f69ee4f8664f2e3f5a403abda13e48ac63a7de85f3b49f6428cfb8",
+      "manifestSha256": "668e0c0671c87b417d13298058cb50f6b5ecabe938b945aed53479c80e0c13ee",
+      "browser": "151.0.7922.34",
+      "browserName": "Chromium",
+      "platform": "win32",
+      "headless": true,
+      "mode": "file",
+      "storage": "real IndexedDB",
+      "sync": "disabled",
+      "fileJournal": false,
+      "repetition": 1,
+      "scope": "Integrated content; shared intensive-reader visibility control deferred",
+      "cases": [
+        {
+          "examId": "p3-low-240",
+          "score": "14/14",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "displayNumbers": [
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40
+          ],
+          "exactExplanationMapping": true,
+          "visiblePassageTranslations": 0,
+          "savedRecordPreserved": true,
+          "reopenAttempts": 2,
+          "reviewReloads": 2,
+          "hostReload": true,
+          "duplicateCards": 0
+        },
+        {
+          "examId": "p1-medium-247",
+          "score": "13/13",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "exactExplanationMapping": true,
+          "visiblePassageTranslations": 9,
+          "savedRecordPreserved": true,
+          "reopenAttempts": 2,
+          "reviewReloads": 2,
+          "hostReload": true,
+          "duplicateCards": 0
+        }
+      ],
+      "resourceFailures": [],
+      "optionalListeningAbsences": [
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "error": "net::ERR_FILE_NOT_FOUND"
+        },
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "error": "net::ERR_FILE_NOT_FOUND"
+        },
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "error": "net::ERR_FILE_NOT_FOUND"
+        },
+        {
+          "path": "assets/generated/listening-exams/manifest.js",
+          "error": "net::ERR_FILE_NOT_FOUND"
+        }
+      ],
+      "pageErrors": [],
+      "loadedResources": [
+        "assets/generated/reading-exams/manifest.js",
+        "assets/generated/reading-exams/p1-medium-247.js",
+        "assets/generated/reading-exams/p3-low-240.js",
+        "assets/generated/reading-exams/reading-practice-unified.html",
+        "assets/generated/reading-explanations/manifest.js",
+        "assets/generated/reading-explanations/p1-medium-247.js",
+        "assets/generated/reading-explanations/p3-low-240.js",
+        "assets/images/floral-bloom.webp",
+        "assets/images/logo.svg",
+        "css/folder-sync.css",
+        "css/heroui-bridge.css",
+        "css/incident-center.css",
+        "css/main.css",
+        "css/onboarding.css",
+        "css/theme-switcher-scroll.css",
+        "css/vocab-reader.css",
+        "js/bundles/browse.bundle.js",
+        "js/bundles/core-foundation.bundle.js",
+        "js/bundles/legacy-app.bundle.js",
+        "js/bundles/practice.bundle.js",
+        "js/bundles/reading-page.bundle.js",
+        "js/bundles/reading-tools.bundle.js",
+        "js/bundles/runtime-entry.bundle.js",
+        "js/bundles/session.bundle.js",
+        "js/bundles/ui-shell.bundle.js"
+      ],
+      "assets": [
+        {
+          "path": "assets/generated/reading-exams/p3-low-240.js",
+          "sha256": "b59ac941cc1aceeb3d10962222c0987cf8edba973fed221965305081008f324f"
+        },
+        {
+          "path": "assets/generated/reading-explanations/p3-low-240.js",
+          "sha256": "bf65c10d8d5508dcf1a57981896e2e22a6e183921dd05f2b77a021e32e5c2345"
+        },
+        {
+          "path": "assets/generated/reading-exams/p1-medium-247.js",
+          "sha256": "854a46d40c273a89ff140319e39f074e85aeedec0ed7c7364ebbeceb18680e23"
+        },
+        {
+          "path": "assets/generated/reading-explanations/p1-medium-247.js",
+          "sha256": "940cf5ac4283d96c4f46476373f55426c2a4029d50d470f199b320f091e30eed"
+        },
+        {
+          "path": "assets/generated/reading-explanations/manifest.js",
+          "sha256": "8e5fae0337086f3b30db5d1354d818270b24a590ea305ab4f3069566a72964fd"
+        }
+      ],
+      "reader": [
+        {
+          "id": "p-1",
+          "letter": "A",
+          "sourceSha256": "4a6946843d0470cd6cdff5965ad52022dd19fc853b334c66b70b301753c584b0",
+          "translationSha256": "3f5eea65f69d9a5ca44aa8e8137f92a2d024084a78f749b2a23977cff4f080aa",
+          "visible": false
+        },
+        {
+          "id": "p-2",
+          "letter": "B",
+          "sourceSha256": "7a0c158cb34510fd72c40ec71f1863b95e639e43d01cfc4b50b83272cb1715ba",
+          "translationSha256": "2db19f3f444c83f949d4d76d266a77e6303032e039047ccb2836174165f60632",
+          "visible": false
+        },
+        {
+          "id": "p-3",
+          "letter": "C",
+          "sourceSha256": "1cb23322f5a84605ce4a8e56ecb682a4a705090db389ed8e2640616473b51a1b",
+          "translationSha256": "3007601aa87598a12ae89b87f4de082e09a87a02e977f9f099f449edfd48f91a",
+          "visible": false
+        },
+        {
+          "id": "p-4",
+          "letter": "D",
+          "sourceSha256": "c671bdafa3af5675485279f915f132df576707d9fe0dba1ed88448e833a826b4",
+          "translationSha256": "83e4ce20264801af83494717e617d64174f8140f522e66dd531b430c3bff1f17",
+          "visible": false
+        },
+        {
+          "id": "p-5",
+          "letter": "E",
+          "sourceSha256": "d20f17f2b555990f1d2ade3b4108bd7d4afee5793711aa441853afa22656fc03",
+          "translationSha256": "d1579c79272453b0ad65aa143aa0ec1e6b8609d6e5ba9f50c596a5929cb8df8d",
+          "visible": false
+        },
+        {
+          "id": "p-6",
+          "letter": "F",
+          "sourceSha256": "c9eac31c3ade0efb3f6c3abefdc173117741c07dc13d1211fe5575e7180e220c",
+          "translationSha256": "79fbac49905ff5ca637d0ca2e6249c7cc22612797fd076f994eb8aa11b8b7b9b",
+          "visible": false
+        },
+        {
+          "id": "p-7",
+          "letter": "G",
+          "sourceSha256": "0387946554c4ec154ec76092b3ebd3ee5f7ef328bcaaa47a2b684ddb1c7c7303",
+          "translationSha256": "9b5b2b5d7eaea8e786787a70cee3910113ec146ea00494344ff25e768b5966a6",
+          "visible": false
+        },
+        {
+          "id": "p-8",
+          "letter": "H",
+          "sourceSha256": "19ab35964010c63f31d62e261d79ae92c6005a3163535c3296fb34d96e1b80c7",
+          "translationSha256": "6a307c201ceb61862d548977a4e877d1b137af71416ab392099408b99e4bb5f2",
+          "visible": false
+        },
+        {
+          "id": "p-9",
+          "letter": "I",
+          "sourceSha256": "52f50e2ca9ff3d0524d0b78d59262060822963b0b4725ae38bbefc68f75ec14d",
+          "translationSha256": "61beedbe831d370817fce6fe71faac03f9fe5d9bfc0c77b5f8d19591228a9e6e",
+          "visible": false
+        }
+      ],
+      "readerReopenAndReload": true,
+      "readerVisibleTranslations": 0,
+      "deferred": [
+        "Shared intensive-reader translation visibility/toggle, inherited from #351"
+      ],
+      "status": "pass"
+    }
+  ]
+}
