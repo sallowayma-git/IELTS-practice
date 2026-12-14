@@ -107,6 +107,11 @@ TAURI_AGENT_MOCK = """
       return { ok: true, data: { name: 'Nina', greeting: '', suggestions: [], aiConfigured: false }, error: null };
     }
     if (command === 'day_moods') return { ok: true, data: { today: '2026-08-11', moods: {} }, error: null };
+    // The desktop shell polls tablet status independently of Agent actions.
+    if (command === 'lan_status') {
+      if (Object.keys(args).length) throw new Error('unexpected LAN status arguments');
+      return { ok: true, data: { running: false }, error: null };
+    }
     window.__agentCommandLog.push({ command, args });
     if (command === 'jiufen_restore' || command === 'jiufen_is_connected') {
       if (Object.keys(args).length) throw new Error('unexpected account startup arguments');

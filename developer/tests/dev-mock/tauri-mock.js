@@ -56,6 +56,9 @@ function install() {
   const handlers = createHandlers(state, host)
 
   async function invoke(cmd, args = {}) {
+    // Tauri event commands return raw callback IDs, outside the app envelope.
+    if (cmd === 'plugin:event|listen') return args.handler
+    if (cmd === 'plugin:event|unlisten') return unregisterCallback(args.eventId)
     const handler = handlers[cmd]
     if (!handler) {
       console.warn('[dev-mock] unhandled', cmd, args)
@@ -84,6 +87,9 @@ function install() {
     metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
   }
 
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
+    unregisterListener: (_event, id) => unregisterCallback(id),
+  }
   window.__TAURI_INTERNALS__ = internals
   window.__TAURI__ = { core: { invoke } }
   console.info('[dev-mock] active: Tauri commands are served from developer/tests/dev-mock (in-memory, reset on reload)')
