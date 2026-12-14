@@ -82,6 +82,26 @@
       </div>
     </div>
 
+    <div class="setting-row" data-storage-usage>
+      <div class="setting-row__copy" aria-live="polite">
+        <strong>{{ t('storage.title') }}</strong>
+        <span v-if="!usage">{{ t('storage.help') }}</span>
+        <template v-else>
+          <span>{{ t('storage.attempts') }} {{ usage.attempts }}</span>
+          <span v-for="key in storageKeys" :key="key">{{ t('storage.' + key) }} {{ formatBytes(usage[key]) }}</span>
+          <span>{{ t('storage.maintained') }} {{ usage.maintained ? new Date(usage.maintained).toLocaleString() : '—' }}</span>
+          <button v-if="usage.canCompact && !backupStatus?.readOnly" class="btn btn-link btn-sm" type="button"
+            :disabled="storageBusy || transfer.busy.value" @click="refreshStorage(true)">{{ t('storage.compact') }}</button>
+        </template>
+        <span v-if="storageError" class="inline-message inline-message-error">{{ t('storage.error') }}</span>
+      </div>
+      <div class="setting-row__control">
+        <button type="button" class="btn btn-secondary" :disabled="storageBusy || damaged" @click="refreshStorage(false)">
+          {{ storageBusy ? t('settings.working') : t('storage.refresh') }}
+        </button>
+      </div>
+    </div>
+
     <div id="settings-reading" class="setting-row" data-reading-settings>
       <div class="setting-row__copy">
         <strong>{{ t('settings.question-banks-and-practice-records') }}</strong>
@@ -120,6 +140,29 @@ const props = defineProps({
   appVersion: { type: String, default: '' }
 })
 const emit = defineEmits(['restored'])
+
+import { getStorageUsage, compactStorage } from '@/api/settings-repository.js'
+
+const usage = ref(null)
+const storageBusy = ref(false)
+const storageError = ref(false)
+const storageKeys = ['database', 'wal', 'attachments', 'snapshots', 'operational', 'free']
+function formatBytes(bytes) {
+  return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(1) + ' KiB' : (bytes / 1048576).toFixed(2) + ' MiB'
+}
+async function refreshStorage(compact) {
+  if (storageBusy.value || (compact && !window.confirm(t('storage.confirm')))) return
+  storageBusy.value = true
+  storageError.value = false
+  try {
+    if (compact) await compactStorage()
+    usage.value = await getStorageUsage()
+  } catch {
+    storageError.value = true
+  } finally {
+    storageBusy.value = false
+  }
+}
 
 const timeMachineOpen = ref(false)
 const libraryOpen = ref(false)

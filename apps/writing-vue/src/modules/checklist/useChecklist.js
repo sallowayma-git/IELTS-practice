@@ -3,6 +3,8 @@ import { checklistAction } from '@/api/checklist-repository.js'
 import { t, formatUiError } from '@/i18n/index.js'
 import { weeklyTarget } from '@/modules/notebook/weekly.js'
 import { localDayOf } from './checklistCore.js'
+import { lanHides, lanRefusalMessage } from '@/utils/lan-mode.js'
+import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 
 // One checklist for the whole app: the page, the overview card and Nina's cards
 // read this state, and every change goes through run().
@@ -16,6 +18,8 @@ const removal = ref(null)
 /** Right-click menu: the task, where it opens, and what to focus afterwards. */
 const menu = shallowRef(null)
 let removalTimer
+/** Changes sent and not yet answered; a background reload waits for them. */
+const working = ref(0)
 let queue = Promise.resolve()
 
 const lists = computed(() => snapshot.value.lists)
@@ -27,6 +31,8 @@ const tasks = computed(() => {
 
 /** Send one action. Calls are queued, so a later snapshot never loses to an earlier one. */
 function run(action) {
+  const reading = action.kind === 'read'
+  if (!reading) working.value++
   const sent = queue.then(async () => {
     try {
       const result = await checklistAction(action)
@@ -37,6 +43,8 @@ function run(action) {
     } catch (failure) {
       error.value = formatUiError(failure, 'checklist.failed')
       return null
+    } finally {
+      if (!reading) working.value--
     }
   })
   queue = sent
@@ -75,7 +83,13 @@ function undoRemove() {
 
 /** Where practising a task happens. Starting it also binds the next submission to it. */
 async function practiceRoute(task) {
-  if (task.listId === 'speaking') return { name: 'IdictationSpeaking' }
+  if (task.listId === 'speaking') {
+    if (lanHides('idictation')) {
+      error.value = lanRefusalMessage()
+      return null
+    }
+    return { name: 'IdictationSpeaking' }
+  }
   const result = await act('launch', task.id)
   if (!result) return null
   if (task.listId === 'writing') return { name: 'Compose' }
@@ -122,9 +136,17 @@ const store = reactive({
   openMenu, closeMenu, findTask, findList, listName
 })
 
+/** A change in flight, an undo window, a menu or dialog, or a field being typed in. */
+function learnerIsBusy() {
+  const field = document.activeElement
+  const typing = Boolean(field?.matches?.('input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]'))
+  return Boolean(working.value || removal.value || menu.value || typing || document.querySelector('dialog[open]'))
+}
+
 /** Shared state. `live` keeps it fresh while the caller is mounted. */
 export function useChecklist({ live = false } = {}) {
   if (live) {
+    useDeviceSyncRefresh(() => load(), { busy: learnerIsBusy })
     let timer
     const refresh = () => { void load() }
     const onDayChange = () => { if (localDayOf(Date.now()) !== today.value) refresh() }

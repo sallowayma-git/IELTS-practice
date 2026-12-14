@@ -43,6 +43,7 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
             #[cfg(feature = "developer-tools")]
             commands::learning::learning_events_verify,
             commands::settings::upsert_setting,
+            commands::settings::list_settings,
             commands::soul::soul_get,
             commands::soul::soul_update,
             commands::soul::soul_undo,
@@ -174,6 +175,42 @@ fn vocabulary_wordlist_is_merged_through_the_local_ipc() {
         ielts_db::get_vocab(&conn, id.as_str().unwrap()).unwrap().term
     }).collect();
     assert_eq!(terms, ["orchard", "vineyard"]);
+}
+
+#[test]
+fn list_content_is_saved_through_upsert_setting_and_read_back() {
+    use serde_json::json;
+    let directory = tempfile::tempdir().unwrap();
+    let call = |cmd: &str, body: serde_json::Value| {
+        invoke_with_db(cmd, InvokeBody::Json(body), "main", LOCAL_ORIGIN, test_db(directory.path()))
+            .unwrap_or_else(|error| panic!("{cmd} passes the ACL: {error}"))
+    };
+    let save = |value: serde_json::Value| call("upsert_setting",
+        json!({ "cmd": { "namespace": "vocabulary-list-content", "key": "custom", "value": value } }));
+
+    let first = json!({ "w1": { "importance": 2, "phonetic": "/a/" }, "w2": { "definition": "old" } });
+    assert_eq!(save(first)["ok"], json!(true));
+    // saveListContent rewrites the whole object with one item patched.
+    let next = json!({ "w1": { "importance": 2, "phonetic": "/a/" }, "w2": { "definition": "new", "example": null } });
+    assert_eq!(save(next.clone())["ok"], json!(true));
+
+    let listed = call("list_settings", json!({ "namespace": "vocabulary-list-content" }));
+    let rows = listed["data"].as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["key"], json!("custom"));
+    assert_eq!(rows[0]["value"], next);
+    assert_eq!(rows[0]["value"]["w1"], json!({ "importance": 2, "phonetic": "/a/" }));
+
+    for bad in [json!([]), json!({ "w1": "text" }), json!({ "w1": null })] {
+        let refused = save(bad);
+        assert_eq!(refused["ok"], json!(false));
+        assert_eq!(refused["error"]["code"], json!("settings.invalid_list_content"));
+    }
+    let order = call("upsert_setting",
+        json!({ "cmd": { "namespace": "vocabulary-list-order", "key": "custom", "value": ["w1"] } }));
+    assert_eq!(order["error"]["code"], json!("settings.forbidden"));
+    let kept = call("list_settings", json!({ "namespace": "vocabulary-list-content" }));
+    assert_eq!(kept["data"][0]["value"], next);
 }
 
 #[test]

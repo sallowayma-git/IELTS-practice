@@ -1,0 +1,119 @@
+/* Pairing page: standalone, so the app's design tokens are copied here (tokens.css, .atlas-paper). */
+:root {
+  --ink: #1F1D1A;
+  --ink-soft: #46423B;
+  --ink-muted: #6E685E;
+  --canvas: #EEEAE1;
+  --surface-raised: #FFFDF8;
+  --surface-sunken: #E6E1D6;
+  --rule: rgba(31, 29, 26, 0.13);
+  --accent: #DF5830;
+  --accent-fill: #CE4B26;
+  --accent-hover: #C2481F;
+  --accent-ink: #B9421E;
+  --accent-ring: rgba(223, 88, 48, 0.45);
+  --danger: #9B3A32;
+  --font-serif: "Source Serif 4 Variable", "Atlas Noto Serif SC", "Songti SC", "Noto Serif SC", Georgia, serif;
+  --font-sans: "Inter Variable", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.pair {
+  width: min(100%, 440px);
+  padding: 32px 28px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  box-shadow: 0 2px 6px rgba(34, 32, 28, 0.07), 0 12px 28px rgba(34, 32, 28, 0.10);
+}
+
+.pair__brand {
+  margin: 0 0 4px;
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pair__title {
+  margin: 0 0 8px;
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.pair__lead { margin: 0 0 24px; color: var(--ink-soft); }
+
+.pair__form { display: grid; gap: 10px; }
+
+.pair__label { color: var(--ink-muted); font-size: 0.875rem; font-weight: 500; }
+
+.pair__code {
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+.pair__code::placeholder { color: var(--ink-muted); opacity: 0.45; }
+
+.pair__code:focus-visible,
+.pair__button:focus-visible {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 2px;
+}
+
+.pair__button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent-fill);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pair__button:hover { background: var(--accent-hover); }
+.pair__button:disabled { opacity: 0.6; cursor: default; }
+
+.pair__status { min-height: 1.6em; margin: 14px 0 0; color: var(--ink-soft); font-size: 0.9375rem; }
+.pair__status[data-kind="error"] { color: var(--danger); }
+
+.pair__note {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+}
+
+.pair--hidden { display: none; }

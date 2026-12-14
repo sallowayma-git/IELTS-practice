@@ -8,6 +8,7 @@ import { installPageTransitions } from './composables/usePageTransition.js'
 import { installRoutePrefetch } from './composables/useRoutePrefetch.js'
 import { featureFlags } from './config/feature-flags.js'
 import { installContextMenuPolicy } from './utils/context-menu.js'
+import { lanBlocksRoute } from './utils/lan-mode.js'
 import './styles/design-system/fonts.css'
 import './styles/main.css'
 import './styles/design-system/appearance-dark.css'
@@ -208,6 +209,7 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+    if (lanBlocksRoute(to.name)) return { name: 'PracticeLibrary', replace: true }
     if (to.name === 'PracticeLibrary') {
         const view = Array.isArray(to.query.view) ? to.query.view[0] : to.query.view
         if (view === 'practice' || view === 'records') {

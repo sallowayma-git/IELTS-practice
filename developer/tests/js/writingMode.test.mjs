@@ -48,7 +48,9 @@ console.log('writing mode: ok')
 const draftSource = fs.readFileSync(path.join(repoRoot, 'apps/writing-vue/src/composables/useDraft.js'), 'utf8')
 assert.doesNotMatch(composeSource, /@click="scheduleSave"/)
 assert.match(draftSource, /function isDraftOverride\(value\)/)
-assert.match(composeSource, /:inert="!draftReady \|\| showDraftNotification"/)
+// Inert behind the recover banner and after a failed draft read; typing while the read is pending is
+// allowed (writingDraftHydration.test.mjs: held until the read finishes, never over a stored draft).
+assert.match(composeSource, /:inert="showDraftNotification \|\| \(!draftReady && !!draftLoadError\)"/)
 assert.match(draftSource, /if \(isDraftOverride\(override\)\) return normalizeDraft\(override\)/)
 const submitSource = composeSource.slice(composeSource.indexOf('async function submitEssay()'))
 assert.match(submitSource, /await discardDraft\(\)\.catch\(/)

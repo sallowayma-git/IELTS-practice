@@ -232,7 +232,7 @@ FLOW_CHECKS = (
     "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
     "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
     "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
-    "vocabularyDictation", "writingStreamingEvaluation", "databaseStartupRecovery",
+    "vocabularyDictation", "passageReview", "writingStreamingEvaluation", "databaseStartupRecovery",
     "writingDraftNativeClose",
 )
 
@@ -1477,6 +1477,47 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
             "nativeVoiceEvents": voice_events, "nativeAudioFrames": native_audio_frames}
 
 
+def check_passage_review(driver: Driver) -> dict:
+    """Rate a passage from the review queue in the real window, then take it back."""
+    queue = invoke_data(driver, "review_queue", {})
+    entry = next((item for item in queue["items"] if item["activity"] == "reading"), None)
+    require(entry is not None, f"finished reading practice never reached the review queue: {queue}")
+    asset_id = entry["assetId"]
+
+    def current():
+        items = invoke_data(driver, "review_queue", {})["items"]
+        return next(item for item in items if item["assetId"] == asset_id)
+
+    def press(label: str):
+        wait_for_value(driver, """
+            const button = [...document.querySelectorAll('[data-review-rating] button')]
+                .find(button => button.textContent.trim() === arguments[0] && !button.disabled);
+            button?.click();
+            return Boolean(button);
+        """, label=f"{label} in the rating bar", args=[label])
+
+    driver.script("location.hash = '#/history?section=review'")
+    wait_for_value(driver, "return document.querySelectorAll('[data-memory-bin]').length >= 4", label="review overview")
+    last = entry["last"]["attemptId"]
+    review_page = f"#/reading/{urllib.parse.quote(asset_id)}/review/{urllib.parse.quote(last)}"
+    driver.script("location.hash = arguments[0]", [review_page])
+    wait_for_value(driver, "return Boolean(document.querySelector('.review-panel'))", label="ordinary record")
+    require(not driver.script("return Boolean(document.querySelector('[data-review-rating]'))"),
+            "an ordinary record shows the review rating")
+    driver.script("location.hash = arguments[0]", [f"{review_page}?review=1"])
+    press("模糊")
+    wait_for_value(driver, "return document.querySelector('[data-review-rating]')?.textContent.includes('已记为')",
+                   label="saved rating")
+    rated = current()
+    require(rated["ratedToday"] == 1 and rated["review"]["lastGrade"] == 1 and rated["review"]["intervalDays"] >= 3,
+            f"the rating did not schedule the passage: {rated}")
+    press("撤销")
+    wait_for_value(driver, "return !document.querySelector('[data-review-rating]')?.textContent.includes('已记为')",
+                   label="undone rating")
+    require(current() == entry, "taking the rating back did not restore the schedule")
+    return {"queued": len(queue["items"]), "rated": rated["review"]["intervalDays"]}
+
+
 def check_reading_recall(driver: Driver) -> dict:
     driver.script("location.hash = '#/?view=more'")
     wait_for_value(driver, """return !!document.querySelector('[data-reading-more].active [data-action="open-reading-memorize"]')""")
@@ -1534,7 +1575,7 @@ def check_silent_upgrade(driver: Driver, app_data: Path, before: dict) -> dict:
     require(previous_release_rows(path) == before, "the upgrade changed rows of the previous release")
     with closing(database_connection(app_data)) as conn:
         versions = [row[0] for row in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
-        require(versions == [9, 10], f"unexpected schema versions: {versions}")
+        require(versions == [9, 10, 11], f"unexpected schema versions: {versions}")
     copies = list((app_data / "IELTS EVO/backups").glob("pre-migrate-*.db"))
     require(len(copies) == 1 and previous_release_rows(copies[0]) == before,
             f"the copy taken before the upgrade is missing or incomplete: {copies}")
@@ -3266,6 +3307,14 @@ def main() -> int:
         wait_for_vue(driver)
         metadata["databaseUpgrade"] = check_silent_upgrade(driver, Path(isolated_app_data.name), previous_rows)
         checks["databaseUpgrade"] = "passed"
+        # Opening settings on an upgraded profile must not implicitly enroll it.
+        driver.script("location.hash='#/settings'; return true")
+        wait_for_value(driver, "return !!document.querySelector('#settings-sync button.btn-primary')",
+                       label="desktop sync settings ready")
+        sync = driver.script("return window.__TAURI_INTERNALS__.invoke('device_sync', {action:'status'})")
+        require(sync.get("ok") and sync["data"]["phase"] == "off" and not sync["data"]["paired"],
+                "device sync must stay off after upgrade")
+        metadata["syncDefaultOff"] = True
         for route in ("#/writing", "#/topics", "#/settings", "#/history", "#/notebook", "#/listening", "#/"):
             reached = driver.script("location.hash=arguments[0]; return location.hash === arguments[0]", [route])
             if not reached: raise RuntimeError(f"Vue hash route failed: {route}")
@@ -3749,6 +3798,8 @@ def main() -> int:
         checks["libraryProgressAndZyz"] = "passed"
         metadata["vocabularyDictation"] = check_vocabulary_dictation(driver, app_data)
         checks["vocabularyDictation"] = "passed"
+        metadata["passageReview"] = check_passage_review(driver)
+        checks["passageReview"] = "passed"
         metadata["writingStreamingEvaluation"] = check_writing_streaming_evaluation(driver)
         checks["writingStreamingEvaluation"] = "passed"
         metadata["writingDraftNativeClose"] = check_writing_draft_native_close(driver, runtime_app, app_data)

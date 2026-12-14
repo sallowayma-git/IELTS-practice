@@ -315,6 +315,7 @@ def check_suite_restart(driver, invoke, wait, require, receipts):
     wait(driver, """
         const text = document.querySelector('#question-groups input[type=text][name=q5]');
         const choice = document.querySelector('#question-groups input[type=radio][name=q1][value=A]');
-        return text?.value === '' && choice?.checked === true;
-    """, label='restart clears the persisted fill-in and restores the choice')
+        return text?.value === arguments[0] && choice?.checked === true;
+    """, args=[receipt.get('autosavedFillIn', 'RESTART-SUITE')],
+         label='restart restores both the acknowledged fill-in and the choice')
     receipt['status']='passed'

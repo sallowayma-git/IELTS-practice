@@ -82,8 +82,7 @@
                 aria-haspopup="dialog" @click="coreWordDialog?.showModal()">{{ t('vocabulary.transcript-vocabulary') }}</button>
               <label v-if="transcriptVisible && hasTranslation" class="listening-transcript__toggle"><input v-model="showTranslation" type="checkbox"> {{ t('listening.sentence-translations') }}</label>
             </header>
-            <div class="listening-exam__pane-body" tabindex="0" :aria-label="blindReview ? t('listening.listening-evidence-and-incorrect-answers') : t('listening.transcript-and-sentence-translations')"
-              @mouseup="captureTranscriptWord" @keyup="captureTranscriptWord">
+            <div ref="transcriptBodyRef" class="listening-exam__pane-body" tabindex="0" @click="clearTranscriptWordOnClick" :aria-label="blindReview ? t('listening.listening-evidence-and-incorrect-answers') : t('listening.transcript-and-sentence-translations')">
               <div v-if="blindReview" class="listening-blind" data-listening-blind-review>
                 <p v-if="activeQuestionId">{{ t('listening.question') }} {{ displayMap[activeQuestionId] || activeQuestionId.replace(/^q/i, '') }} {{ t('listening.questions') }}</p>
                 <div class="listening-blind__actions">
@@ -246,6 +245,7 @@ import { useReadingHighlights } from '@/modules/practice-reading/useReadingHighl
 import { useReadingUiPreferences } from '@/modules/practice-reading/useReadingUiPreferences'
 import UnifiedNotes from '@/modules/reading-unified/components/UnifiedNotes.vue'
 import UnifiedSelectionBar from '@/modules/reading-unified/components/UnifiedSelectionBar.vue'
+import { nextTranscriptWord } from '@/modules/practice-listening/transcriptWord.js'
 import { vocabularyTerm } from '@/modules/vocabulary/vocabularyTerm.js'
 import { useReadingCoach } from '@/modules/practice-reading/useReadingCoach'
 import { jiufen, isJiufenAsset } from '@/api/jiufen.js'
@@ -289,7 +289,7 @@ import { recordListeningSpelling } from '@/api/vocabulary-books.js'
 import { listeningSpellingTerms, loadListeningSpellingLexicon, spellingPayloadFromReceipt } from '@/modules/vocabulary/listeningSpelling.js'
 import { useReadingAnswers } from '@/modules/practice-reading/useReadingAnswers'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
-import { clearDraftFillIns, useNativeAnswerControls } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
+import { useNativeAnswerControls } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
 import { useUnifiedDivider } from '@/modules/reading-unified/composables/useUnifiedDivider.js'
 
 const props = defineProps({
@@ -349,6 +349,7 @@ const submitError = ref('')
 const draftRestored = ref(false)
 const activeSection = ref(1)
 const transcriptWord = ref(null)
+const transcriptBodyRef = ref(null)
 const coreWordDialog = ref(null)
 const savedTranscriptTerms = ref(new Set())
 const transcriptWordScope = computed(() => JSON.stringify([props.assetId, props.attemptId, activeSection.value]))
@@ -395,19 +396,30 @@ async function saveTranscriptTerms(entries) {
   }
 }
 
-function captureTranscriptWord(event) {
-  if (!transcriptVisible.value) return
+// selectionchange covers mouse, keyboard and touch handles alike. Selections made
+// elsewhere on the page are none of the transcript's business.
+function captureTranscriptWord() {
+  const pane = transcriptBodyRef.value
   const selection = window.getSelection()
-  transcriptWord.value = null
-  if (!selection?.rangeCount || selection.isCollapsed) return
+  if (!pane || !transcriptVisible.value || !selection?.rangeCount) return
+  if (!pane.contains(selection.anchorNode)) return
+  const collapsed = selection.isCollapsed
+  transcriptWord.value = nextTranscriptWord(transcriptWord.value, { type: 'selection', collapsed, candidate: collapsed ? null : transcriptCandidate(pane, selection) })
+}
+
+function transcriptCandidate(pane, selection) {
   const range = selection.getRangeAt(0)
   const ancestor = range.commonAncestorContainer
   const element = ancestor.nodeType === Node.ELEMENT_NODE ? ancestor : ancestor.parentElement
   const sentence = element?.closest('[data-transcript-english]')
   const term = vocabularyTerm(range.toString())
-  if (term && sentence && event.currentTarget.contains(sentence)) {
-    transcriptWord.value = { term, rect: range.getBoundingClientRect(), context: sentence.textContent.trim() }
-  }
+  if (!term || !sentence || !pane.contains(sentence)) return null
+  return { term, rect: range.getBoundingClientRect(), context: sentence.textContent.trim() }
+}
+
+function clearTranscriptWordOnClick() {
+  const collapsed = !window.getSelection()?.rangeCount || window.getSelection().isCollapsed
+  transcriptWord.value = nextTranscriptWord(transcriptWord.value, { type: 'click', collapsed })
 }
 
 function lookupTranscriptWord() {
@@ -897,7 +909,7 @@ async function restoreDraft(savedDraft = null) {
     // Restore the timeline before answers: assigning a hydrated answer must
     // never look like a learner edit, and the saved change/visit counts own
     // that question from here on.
-    const answers = clearDraftFillIns(payload.value, draft.answers)
+    const answers = draft.answers || []
     timeline.hydrateFromDraftAnswers(answers)
     for (const entry of answers) {
       const questionId = String(entry?.questionId ?? entry?.question_id ?? '').trim()
@@ -1145,6 +1157,8 @@ watch([loading, activeSection, blindReview, submitted, error], async (_, __, onC
 }, { flush: 'post' })
 
 onMounted(initialize)
+onMounted(() => document.addEventListener('selectionchange', captureTranscriptWord))
+onBeforeUnmount(() => document.removeEventListener('selectionchange', captureTranscriptWord))
 
 useDraftLeaveGuard(async () => {
   if (!await flushReadingNotes() || !await flushHighlightWrites()) return false

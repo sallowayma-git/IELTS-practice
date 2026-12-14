@@ -1,4 +1,5 @@
 import { t } from '../../../apps/writing-vue/src/i18n/index.js'
+import { lanBlocksSource, lanSources } from '../../../apps/writing-vue/src/utils/lan-mode.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -8,7 +9,7 @@ import { createListeningDraftClock, readListeningDraftPosition } from '../../../
 import { mergeListeningStudyMaterial } from '../../../apps/writing-vue/src/modules/practice-listening/listeningStudyMaterial.js'
 
 const require = createRequire(new URL('../../../apps/writing-vue/package.json', import.meta.url))
-const { computed, ref } = require('vue')
+const { computed, ref, watch } = require('vue')
 const ts = require('typescript')
 const read = path => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const script = path => read(path).split('<script setup>')[1].split('</script>')[0].replace(/^import .*$/gm, '')
@@ -293,7 +294,7 @@ test('listening hotlist filter composes with source, Part and frequency', async 
   ])
   const listeningExamCards = ref([{id:'academic',title:'剑雅21 Test 1',provider:'idictation-exam',parts:['P1','P2','P3','P4']}])
   const useIncrementalList = items => ({ visibleItems: items, hasMore: ref(false), sentinel: ref(null) })
-  const deps = { computed,ref,onMounted:()=>{},useRouter:()=>({}),useRoute:()=>({}),remoteCards:()=>remote,articleCards:ref([]),listeningExamCards,useIncrementalList }
+  const deps = { computed,ref,watch,t,lanBlocksSource,lanSources,onMounted:()=>{},useRouter:()=>({}),useRoute:()=>({}),remoteCards:()=>remote,articleCards:ref([]),listeningExamCards,useIncrementalList }
   const state = new Function(...Object.keys(deps), `${source}; return {assets,hotlistOnly,sourceFilter,partFilter,frequencyFilter,filteredAssets}`)(...Object.values(deps))
   state.assets.value = [{id:'local',title:'Local',category:'P4',frequency:'high'}]
   const ids = () => state.filteredAssets.value.map(item => item.id)

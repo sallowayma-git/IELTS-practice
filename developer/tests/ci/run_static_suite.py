@@ -225,6 +225,14 @@ def main() -> int:
             ["node", "developer/tests/js/readingAssetPayloadShape.test.mjs"],
         ),
         run_command(
+            "Touch long-press and context-menu policy",
+            ["node", "--test", "developer/tests/js/longPress.test.mjs", "developer/tests/js/contextMenuPolicy.test.mjs", "developer/tests/js/transcriptWord.test.mjs"],
+        ),
+        run_command(
+            "LAN tablet shim and mode gating",
+            ["node", "--test", "developer/tests/js/lanShim.test.mjs", "developer/tests/js/lanMode.test.mjs", "developer/tests/js/lanGatingStatic.test.mjs"],
+        ),
+        run_command(
             "Navigation layout preferences",
             ["node", "--test", "developer/tests/js/navLayout.test.mjs"],
         ),
@@ -259,6 +267,10 @@ def main() -> int:
         run_command(
             "Reading suite submission recovery",
             ["node", "--test", "developer/tests/js/readingSuiteRecovery.test.mjs"],
+        ),
+        run_command(
+            "Draft restore keeps typed answers and writing early text",
+            ["node", "--test", "developer/tests/js/draftRestoreFillIns.test.mjs", "developer/tests/js/writingDraftHydration.test.mjs"],
         ),
         run_command(
             "Reading Library truth contract",

@@ -35,7 +35,7 @@
       </div>
     </section>
 
-    <div class="practice-shell" :inert="!draftReady || showDraftNotification">
+    <div class="practice-shell" :inert="showDraftNotification || (!draftReady && !!draftLoadError)">
       <aside class="practice-left">
         <div class="config-toolbar" data-tour="writing-config">
           <div class="config-section">
@@ -166,7 +166,7 @@
             </p>
 
             <div class="editor-actions">
-              <button class="btn btn-ghost" @click="scheduleSave()">
+              <button class="btn btn-ghost" :disabled="!draftReady" @click="scheduleSave()">
                 {{ t('writing.save-draft') }}
               </button>
               <button
@@ -288,6 +288,7 @@ const {
   clearDraft,
   discardDraft,
   hasDraft,
+  releaseAutoSave,
   stopAutoSave
 } = useDraft('compose-essay', () => ({
   task_type: taskType.value,
@@ -453,7 +454,9 @@ async function hydrateEntryState(options = {}) {
   draftReady.value = false
   draftLoadError.value = ''
   try {
-    const hasExistingDraft = await hasDraft()
+    // Holds autosave while a stored draft waits behind the banner: text typed
+    // meanwhile is kept in the editor but never written over it.
+    const hasExistingDraft = await hasDraft({ hold: true })
     if (getRouteTopicId()) {
       await hydrateFromPracticeAssetQuery({ preserveExistingDraft: hasExistingDraft })
     } else if (options.resetDefault && !hasExistingDraft) {
@@ -646,6 +649,7 @@ async function recoverDraft() {
   restoreNotice.value = nextRestoreNotice
   isRestoringDraft.value = false
   showDraftNotification.value = false
+  releaseAutoSave()
   scheduleSave()
 }
 
@@ -654,6 +658,9 @@ async function handleDiscardDraft() {
     await clearDraft()
     showDraftNotification.value = false
     restoreNotice.value = ''
+    // Whatever was typed while the banner was open is now the learner's draft.
+    releaseAutoSave()
+    scheduleSave()
   })
 }
 

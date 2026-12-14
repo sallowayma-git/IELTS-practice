@@ -286,14 +286,15 @@ def run(browser, base):
     ]}
     with practice(browser, base, 'p1-medium-57', draft) as page:
         fill_in = page.locator('#question-groups input[name=q5]')
-        expect(fill_in).to_have_value('')
+        expect(fill_in).to_have_value('old fill-in')
+        expect(page.locator('#question-groups input[name=q6]')).to_have_value('another old fill-in')
         expect(fill_in).to_have_attribute('autocomplete', 'off')
         assert selected(page, 'q11') == ['C', 'E', 'G']
         fill_in.fill('new fill-in')
         page.locator('#submit-btn').click()
         expect(page.locator('#results')).to_be_visible()
         submitted = calls(page, 'reading_submit_attempt')[-1]['cmd']['answers']
-        assert submitted['q5'] == 'new fill-in' and submitted['q6'] == ''
+        assert submitted['q5'] == 'new fill-in' and submitted['q6'] == 'another old fill-in'
 
     with practice(browser, base, 'p3-low-219') as page:
         page.locator('.header #timer').click()

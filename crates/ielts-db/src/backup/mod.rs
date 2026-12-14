@@ -15,17 +15,20 @@ use ielts_domain::dto::{
 
 use crate::migrate::{
     canonical_tables, carry_rows_from, current_version, is_supported_version, latest_version,
-    oldest_supported_version,
+    oldest_supported_version, STORAGE_TABLES,
 };
 use crate::safety::{check_integrity, with_delete_gate};
 use crate::settings::{list_secret_refs, list_settings, NS_AI, NS_AI_SUB, NS_SECRET_REFS};
 use crate::sqlite::{open_connection, DbError, DbOpenOptions, DbResult};
 
-/// The only backup format this build reads and writes. Attempts are carried
-/// once, in `database`; the top-level `attempts` array is always empty. A
-/// package of any other format is rejected. Packages of every shipped database
-/// schema are accepted; older rows are carried forward during the restore.
-pub const BACKUP_SCHEMA_VERSION: u32 = 29;
+/// The format of a package taken from a database of the final structure: schema
+/// 11 with chart files and receipt pools. Format 29 is every older package
+/// (schemas 9, 10 and development builds of 11); it has neither and no
+/// attachments. Attempts are carried once, in `database`; the top-level
+/// `attempts` array is always empty. A package of any other format is
+/// rejected. Older rows are carried forward during the restore.
+pub const BACKUP_SCHEMA_VERSION: u32 = 30;
+const LEGACY_FORMAT: u32 = 29;
 /// Settings namespace that describes this machine (e.g. the snapshot mirror
 /// folder). It is neither exported nor restored: a backup from another PC must
 /// not point this one at a folder it cannot reach, and a restore must not
@@ -36,6 +39,11 @@ const LOCAL_ONLY_NAMESPACE: &str = "backup";
 /// `every_table_is_classified_for_backup` enforces it.
 #[cfg(test)]
 const BACKUP_EXCLUDED_TABLES: &[(&str, &str)] = &[
+    ("sync_layout", "schema-owned marker of the sync table layout"),
+    ("sync_binding", "local replica generation, invalidated by restore"),
+    ("sync_changes", "local change index, rebuilt on pairing"),
+    ("sync_grants", "trusted destinations learned directly from each peer"),
+    ("sync_origins", "local peer authentication receipts, invalid after restore"),
     ("delete_gate", "schema-owned singleton; always created closed"),
     ("schema_migrations", "migration-owned bookkeeping"),
     ("skill_catalog", "versioned configuration seeded by migrations"),
@@ -125,6 +133,11 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "vocabulary_book_entries",
     "dictionary_entries",
     "settings",
+    "sync_revisions",
+    "sync_schedules",
+    "sync_focus",
+    "receipt_pools",
+    "chart_files",
 ];
 
 pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<BackupPackage> {
@@ -134,7 +147,13 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
     let mut settings = list_settings(conn, None)?;
     settings.retain(|setting| setting.namespace != LOCAL_ONLY_NAMESPACE);
     let secret_refs = list_secret_refs(conn)?;
-    let database = snapshot_database(conn, database_schema_version)?;
+    let layout = if database_schema_version == 11 && crate::migrate::early_sync_preview(conn)? {
+        10
+    } else {
+        database_schema_version
+    };
+    let format = if crate::charts::has_manifest(conn)? { BACKUP_SCHEMA_VERSION } else { LEGACY_FORMAT };
+    let database = snapshot_database(conn, format, layout)?;
     let database_rows = database
         .iter()
         .map(|table| table.rows.len() as u64)
@@ -142,7 +161,7 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
 
     let mut package = BackupPackage {
         manifest: BackupManifest {
-            schema_version: BACKUP_SCHEMA_VERSION,
+            schema_version: format,
             database_schema_version: database_schema_version as u32,
             created_at: chrono::Utc::now().to_rfc3339(),
             app_version: app_version.to_string(),
@@ -158,6 +177,7 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
         settings,
         secret_refs,
         database,
+        chart_files: crate::charts::export(conn)?,
     };
     package.manifest.checksum_sha256 = checksum_package(&package)?;
     // Creating a file is already an export boundary. Refuse to return a
@@ -227,14 +247,20 @@ fn require_supported_schema(version: i64) -> DbResult<()> {
 /// Validate format, counts, checksum, JSON payloads, secret policy and logical
 /// references without touching the target database.
 pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
-    if package.manifest.schema_version != BACKUP_SCHEMA_VERSION {
+    let format = package.manifest.schema_version;
+    if format != BACKUP_SCHEMA_VERSION && format != LEGACY_FORMAT {
         return Err(DbError::Validation(format!(
-            "unsupported backup format {}; this build reads format {BACKUP_SCHEMA_VERSION}",
-            package.manifest.schema_version
+            "unsupported backup format {format}; this build reads formats {LEGACY_FORMAT} and {BACKUP_SCHEMA_VERSION}"
         )));
     }
     let version = i64::from(package.manifest.database_schema_version);
     require_supported_schema(version)?;
+    if format == BACKUP_SCHEMA_VERSION && version != latest_version() {
+        return Err(DbError::Validation(format!(
+            "backup format {format} carries database schema {}, not {version}",
+            latest_version()
+        )));
+    }
     if package.manifest.includes_secrets {
         return Err(DbError::Validation(
             "backup claims includes_secrets=true; refuse ordinary import".into(),
@@ -244,9 +270,27 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
     validate_secret_policy(package)?;
 
     validate_snapshot_counts(package)?;
-    let tables = table_map(&package.database, version)?;
+    let tables = table_map(package)?;
     validate_json_cells(&tables)?;
-    validate_chart_image_snapshots(tables["attempts"])?;
+    if let Some(files) = tables.get("chart_files") {
+        let hashes = text_set(files, "digest")?;
+        if hashes.len() != package.chart_files.len() || !package.chart_files.keys().all(|k| hashes.contains(k)) {
+            return Err(DbError::Validation("chart manifest mismatch".into()));
+        }
+    } else if !package.chart_files.is_empty() {
+        return Err(DbError::Validation(format!("attachments require backup format {BACKUP_SCHEMA_VERSION}")));
+    }
+    validate_chart_image_snapshots(tables["attempts"], package)?;
+    let topics = tables["writing_topics"];
+    if let Some(i) = topics.columns.iter().position(|s| s == "image_path") {
+        for row in &topics.rows {
+            if let BackupSqlValue::Text(value) = &row[i] {
+                if value.starts_with(crate::charts::PREFIX) {
+                    validate_file_reference(package, value)?;
+                }
+            }
+        }
+    }
     validate_logical_references(&tables)?;
     validate_redundant_views(package, &tables)?;
     Ok(Vec::new())
@@ -281,7 +325,7 @@ pub fn import_backup(
     // the transaction. This verifies CHECK/UNIQUE/FK constraints without
     // leaving any persistent mutation.
     let tx = conn.unchecked_transaction()?;
-    match restore_snapshot(&tx, package) {
+    match restore_snapshot(&tx, package).and_then(|()| crate::charts::install(&tx, &package.chart_files, dry_run)) {
         Ok(()) => {
             // Report the package payload, including rows skipped for local settings.
             report.attempt_imported = package.manifest.attempt_count;
@@ -352,9 +396,15 @@ fn empty_report(dry_run: bool) -> ImportBackupReport {
     }
 }
 
-fn snapshot_database(conn: &Connection, version: i64) -> DbResult<Vec<BackupTable>> {
+/// Tables a package of `format` carries for a database of `version`.
+fn package_tables(format: u32, version: i64) -> impl Iterator<Item = &'static str> {
+    canonical_tables(version)
+        .filter(move |table| format == BACKUP_SCHEMA_VERSION || !STORAGE_TABLES.contains(table))
+}
+
+fn snapshot_database(conn: &Connection, format: u32, version: i64) -> DbResult<Vec<BackupTable>> {
     let mut out = Vec::with_capacity(CANONICAL_TABLES.len());
-    for table in canonical_tables(version) {
+    for table in package_tables(format, version) {
         let columns = table_columns(conn, table)?;
         let projection = columns
             .iter()
@@ -461,9 +511,12 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     // automatically when the transaction ends, so it cannot leak to later work on
     // this connection.
     tx.execute_batch("PRAGMA defer_foreign_keys = ON;")?;
+    // A replacement must never look like a series of local edits to a peer.
+    tx.execute_batch("DELETE FROM sync_binding; DELETE FROM sync_changes; DELETE FROM sync_origins; DELETE FROM sync_grants;")?;
 
     let version = i64::from(package.manifest.database_schema_version);
-    let tables = table_map(&package.database, version)?;
+    let tables = table_map(package)?;
+    let legacy = package.manifest.schema_version == LEGACY_FORMAT;
     // A restore replaces the user's raw data: the only place these deletes run,
     // and it is an explicit user action (Settings -> restore).
     with_delete_gate(tx, || {
@@ -476,7 +529,7 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
         }
         Ok(())
     })?;
-    for table_name in canonical_tables(version) {
+    for table_name in package_tables(package.manifest.schema_version, backup_layout(package)) {
         // table_map guarantees every canonical table of this version is present.
         let table = tables[table_name];
         if table_name == "settings" {
@@ -504,6 +557,18 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
         }
     }
     carry_rows_from(tx, version)?;
+    // What a backup agreed with other devices is no base for anything now:
+    // the pairing is gone. Copies, markers and AI archives stay. A waiting
+    // draft may be the only copy of a change and stays too; the pairing can
+    // be rebuilt, that draft cannot. Format 29 named words by local id.
+    tx.execute(
+        "DELETE FROM sync_revisions WHERE object_key NOT LIKE 'v:ai%'
+         AND (state IN ('head','prior','seen') OR (state='pending' AND ?1))",
+        [legacy],
+    )?;
+    if legacy {
+        tx.execute("DELETE FROM sync_revisions WHERE state='kept' AND (object_key LIKE 'v:word%' OR object_key LIKE 'v:schedule:%' OR object_key LIKE 'v:note:%vocabulary%')", [])?;
+    }
     // References are stored separately in the package. A local refId can still
     // resolve to the current key even when a backup has an older one for that name.
     let local_ref_ids: HashSet<_> = list_secret_refs(tx)?
@@ -628,10 +693,20 @@ fn assert_no_foreign_key_violations(conn: &Connection) -> DbResult<()> {
     Ok(())
 }
 
-fn table_map(tables: &[BackupTable], version: i64) -> DbResult<HashMap<&str, &BackupTable>> {
+// Early development backups marked 11 contained precisely the v10 tables.
+// Never accept a partial set of revision tables.
+fn backup_layout(package: &BackupPackage) -> i64 {
+    let version = i64::from(package.manifest.database_schema_version);
+    let early = !package.database.iter().any(|t| t.name.starts_with("sync_"));
+    if version == 11 && package.manifest.schema_version == LEGACY_FORMAT && early { 10 } else { version }
+}
+
+fn table_map(package: &BackupPackage) -> DbResult<HashMap<&str, &BackupTable>> {
+    let format = package.manifest.schema_version;
+    let version = backup_layout(package);
     let mut out = HashMap::new();
-    for table in tables {
-        if !canonical_tables(version).any(|name| name == table.name) {
+    for table in &package.database {
+        if !package_tables(format, version).any(|name| name == table.name) {
             return Err(DbError::Validation(format!(
                 "backup contains unsupported table: {}",
                 table.name
@@ -667,7 +742,7 @@ fn table_map(tables: &[BackupTable], version: i64) -> DbResult<HashMap<&str, &Ba
             )));
         }
     }
-    for required in canonical_tables(version) {
+    for required in package_tables(format, version) {
         if !out.contains_key(required) {
             return Err(DbError::Validation(format!(
                 "backup is incomplete; missing canonical table: {required}"
@@ -763,13 +838,22 @@ fn validate_json_cells(tables: &HashMap<&str, &BackupTable>) -> DbResult<()> {
     Ok(())
 }
 
-fn validate_chart_image_snapshots(attempts: &BackupTable) -> DbResult<()> {
+fn validate_file_reference(package: &BackupPackage, value: &str) -> DbResult<()> {
+    let (_, hash) = crate::charts::reference(value)?;
+    if !package.chart_files.contains_key(hash) {
+        return Err(DbError::Validation("missing chart attachment".into()));
+    }
+    Ok(())
+}
+
+fn validate_chart_image_snapshots(attempts: &BackupTable, package: &BackupPackage) -> DbResult<()> {
     let Some(column) = attempts.columns.iter().position(|name| name == "chart_image_snapshot") else {
         return Ok(());
     };
     for (index, row) in attempts.rows.iter().enumerate() {
         let validation = match &row[column] {
             BackupSqlValue::Null => Ok(()),
+            BackupSqlValue::Text(value) if value.starts_with(crate::charts::PREFIX) => validate_file_reference(package,value),
             BackupSqlValue::Text(value) => crate::writing::topics::validate_inline_chart_image(value),
             _ => Err(DbError::Validation("expected inline chart image text or NULL".into())),
         };
@@ -1065,7 +1149,8 @@ fn validate_writing_simulations(
                 || (!matches!(&attempt[asset_id], BackupSqlValue::Null)
                     && attempt[asset_id] != row[topic])
                 || attempt[attempt_submitted] != row[submitted]
-                || &attempt[attempt_content] != *draft_body
+                || (&attempt[attempt_content] != *draft_body
+                    && !(is_open && matches!(&attempt[attempt_content], BackupSqlValue::Null)))
                 || is_open == frozen
             {
                 return Err(invalid());

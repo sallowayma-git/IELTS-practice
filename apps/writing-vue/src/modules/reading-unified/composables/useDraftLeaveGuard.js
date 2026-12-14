@@ -2,6 +2,7 @@ import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { onMounted, onBeforeUnmount } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+import { isLanMode } from '@/utils/lan-mode.js'
 
 const closeGuards = new Set()
 let closeListener
@@ -28,7 +29,13 @@ export function useDraftLeaveGuard(flush, changesDraft = () => true) {
   onBeforeRouteLeave(flush)
   onBeforeRouteUpdate((to, from) => changesDraft(to, from) ? flush(to, from) : undefined)
 
+  // A tablet browser has no close request; backgrounding the tab is the last chance to save.
+  const flushWhenHidden = () => {
+    if (document.visibilityState === 'hidden') void Promise.resolve(flush()).catch(() => {})
+  }
+
   onMounted(() => {
+    if (isLanMode()) document.addEventListener('visibilitychange', flushWhenHidden)
     if (!isTauri()) return
     closeGuards.add(flush)
     closeListener ??= getCurrentWindow().onCloseRequested(flushBeforeClose).catch(failure => {
@@ -36,5 +43,8 @@ export function useDraftLeaveGuard(flush, changesDraft = () => true) {
       console.warn('无法监听窗口关闭以保存草稿', failure)
     })
   })
-  onBeforeUnmount(() => closeGuards.delete(flush))
+  onBeforeUnmount(() => {
+    closeGuards.delete(flush)
+    document.removeEventListener('visibilitychange', flushWhenHidden)
+  })
 }

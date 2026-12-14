@@ -394,6 +394,9 @@ pub fn prepare_evaluation(
         .map_err(|error| DbError::Message(error.to_string()))?;
 
     persist_attempt_task_type(&tx, &cmd.attempt_id, task_type)?;
+    tx.execute("UPDATE attempts SET content_text=?2,prompt_snapshot=?3
+                WHERE id=?1 AND status IN ('draft','active')",
+               params![cmd.attempt_id,draft.content_text,draft.prompt_snapshot])?;
     // The ordinary submit command already captured the snapshot. Direct starts
     // can also evaluate an open draft, so capture its topic before queuing.
     let chart_facts = if task_type == Some(WritingTaskType::Task1) {
@@ -779,14 +782,20 @@ fn finalize_completed(
         ),
     )?;
 
-    events.push(append_event(
-        conn,
-        evaluation_id,
-        0,
-        "completed",
-        Some(EvaluationStage::Finalizing),
-        json!({ "status": status_str(evaluation.status), "evaluation": &evaluation }),
-    )?);
+    let mut completed = append_event(
+        conn, evaluation_id, 0, "completed", Some(EvaluationStage::Finalizing),
+        json!({ "$resultV1": "completed" }),
+    )?;
+    completed.payload = json!({ "status": status_str(evaluation.status), "evaluation": &evaluation });
+    events.push(completed);
+    // Only replace byte-identical events from this run. Partial progress,
+    // errors and older producer formats remain independently replayable.
+    for event in events.iter().filter(|event| matches!(event.event_type.as_str(), "score" | "review")) {
+        conn.execute("UPDATE evaluation_events SET payload_json=?1
+                      WHERE evaluation_id=?2 AND sequence=?3 AND payload_json=?4",
+            params![json!({"$resultV1": event.event_type}).to_string(), evaluation_id,
+                    event.sequence, event.payload.to_string()])?;
+    }
 
     Ok(EvaluationRunResult {
         session: require_evaluation_state(conn, evaluation_id)?,
@@ -955,8 +964,22 @@ pub fn list_events(
         })
     })?;
     let mut out = Vec::new();
+    let mut source = None;
     for r in rows {
-        out.push(r?);
+        let mut event = r?;
+        if event.payload.get("$resultV1").and_then(Value::as_str) == Some(event.event_type.as_str()) {
+            if source.is_none() {
+                source = load_evaluation_result(conn, evaluation_id)?;
+            }
+            let result = source.as_ref().ok_or_else(|| DbError::Validation("missing evaluation result".into()))?;
+            event.payload = match event.event_type.as_str() {
+                "score" => json!(result.score),
+                "review" => json!(result.feedback),
+                "completed" => json!({"status": status_str(result.status), "evaluation": result}),
+                _ => return Err(DbError::Validation("invalid evaluation receipt".into())),
+            };
+        }
+        out.push(event);
     }
     Ok(out)
 }
@@ -1434,6 +1457,14 @@ pub fn replace_lexical_for_attempt(
         .as_ref()
         .filter(|_| lexical.source == LexicalSource::Ai);
     let prompt_version = restamp_lexical_version(&old_version, guidance);
+    // A lexical regeneration creates a new result. Freeze the original
+    // terminal response before replacing it so past event replay stays exact.
+    let original = load_evaluation_result(&tx, &prepared.evaluation_id)?
+        .ok_or_else(|| DbError::Validation("missing evaluation result".into()))?;
+    tx.execute("UPDATE evaluation_events SET payload_json=?1
+                WHERE evaluation_id=?2 AND event_type='completed' AND payload_json=?3",
+        params![json!({"status":status_str(original.status),"evaluation":original}).to_string(),
+            prepared.evaluation_id, json!({"$resultV1":"completed"}).to_string()])?;
     let count = tx.execute(
         "UPDATE writing_evaluations SET result_json = ?1, degradation_json = ?2, prompt_version = ?5
          WHERE id = ?3 AND result_json = ?4",

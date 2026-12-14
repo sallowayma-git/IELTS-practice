@@ -130,8 +130,8 @@ pub fn save_writing_draft_with_chart_selection(
         correct_count: None,
         question_count: None,
         title_snapshot,
-        prompt_snapshot: prompt_snapshot.clone(),
-        content_text: Some(content.clone()),
+        prompt_snapshot: None,
+        content_text: None,
         task_type: Some(task_type),
         answers: vec![],
         annotations: vec![],
@@ -147,7 +147,7 @@ pub fn save_writing_draft_with_chart_selection(
         chart_facts
     };
 
-    tx.execute(
+    let saved = tx.execute(
         "INSERT INTO writing_drafts (
             attempt_id, content_text, prompt_snapshot, word_count, idempotency_key, updated_at
          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -156,7 +156,8 @@ pub fn save_writing_draft_with_chart_selection(
             prompt_snapshot = excluded.prompt_snapshot,
             word_count = excluded.word_count,
             idempotency_key = excluded.idempotency_key,
-            updated_at = excluded.updated_at",
+            updated_at = excluded.updated_at
+         WHERE (content_text,prompt_snapshot,word_count) IS NOT (?2,?3,?4)",
         params![
             cmd.attempt_id,
             content,
@@ -167,6 +168,12 @@ pub fn save_writing_draft_with_chart_selection(
         ],
     )?;
 
+    if saved == 0 {
+        let unchanged = get_writing_draft(&tx, &cmd.attempt_id)?
+            .ok_or_else(|| DbError::Validation("missing draft".into()))?;
+        tx.commit()?;
+        return Ok(unchanged);
+    }
     tx.commit()?;
 
     Ok(WritingDraft {
@@ -182,6 +189,13 @@ pub fn save_writing_draft_with_chart_selection(
         duration_ms,
         updated_at: now,
     })
+}
+
+/// The draft as the learner opens it: what another device saved meanwhile is
+/// merged in first. Sync itself reads through `get_writing_draft`.
+pub fn open_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option<WritingDraft>> {
+    let _ = crate::device_sync::adopt_on_open(conn, &format!("v:draft:{attempt_id}"));
+    get_writing_draft(conn, attempt_id)
 }
 
 pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option<WritingDraft>> {
@@ -296,8 +310,8 @@ pub fn clone_writing_draft(
         correct_count: None,
         question_count: None,
         title_snapshot: title_from_prompt(source_draft.prompt_snapshot.as_deref()),
-        prompt_snapshot: source_draft.prompt_snapshot.clone(),
-        content_text: Some(source_draft.content_text.clone()),
+        prompt_snapshot: None,
+        content_text: None,
         task_type: Some(task_type),
         answers: vec![],
         annotations: vec![],
@@ -605,7 +619,8 @@ fn snapshot_chart_source_at_revision(
     let (facts, image, _) = topic.unwrap_or_default();
     // Current uploads are self-contained data URLs. Opaque legacy paths
     // cannot identify immutable content and are not displayed by the client.
-    let image = image.filter(|value| validate_inline_chart_image(value).is_ok());
+    let image = image.map(|s| crate::charts::expand(conn,s)).transpose()?
+        .filter(|value| validate_inline_chart_image(value).is_ok());
     set_chart_snapshot(conn, &draft.attempt_id, facts.as_deref(), image.as_deref())?;
     Ok(facts)
 }
@@ -616,8 +631,10 @@ fn set_chart_snapshot(
     facts: Option<&str>,
     image: Option<&str>,
 ) -> DbResult<()> {
+    let image = image.map(|v| crate::charts::store(conn,v)).transpose()?;
     conn.execute(
-        "UPDATE attempts SET chart_facts_snapshot = ?1, chart_image_snapshot = ?2 WHERE id = ?3",
+        "UPDATE attempts SET chart_facts_snapshot = ?1, chart_image_snapshot = ?2 WHERE id = ?3
+         AND (chart_facts_snapshot,chart_image_snapshot) IS NOT (?1,?2)",
         params![facts, image, attempt_id],
     )?;
     Ok(())

@@ -167,8 +167,8 @@
           <option value="all">{{ t('reading.all-local') }}</option><option value="builtin">{{ t('reading.built-in-library') }}</option><option value="imported">{{ t('reading.imported-library') }}</option>
           <option value="zjia-reading">{{ t('reading.zyz-reading-matched') }}</option><option value="mixed">{{ t('reading.local-and-jiufen') }}</option><option value="jiufen">{{ t('reading.jiufen-online') }}</option>
         </select></label>
-        <router-link v-if="['mixed', 'jiufen'].includes(customSuiteSource) && !jiufenConnected"
-          class="btn btn-ghost btn-sm" :to="{ name: 'Settings' }">{{ t('reading.connect-jiufen') }}</router-link>
+        <SettingsLink v-if="['mixed', 'jiufen'].includes(customSuiteSource) && !jiufenConnected"
+          class="btn btn-ghost btn-sm" :to="{ name: 'Settings' }">{{ t('reading.connect-jiufen') }}</SettingsLink>
         <button v-for="part in ['all', ...customSuiteCategories]" :key="part" class="btn btn-ghost btn-sm" :aria-pressed="selectedCategory === part" @click="selectedCategory = part">{{ part === 'all' ? t('history.all') : part }}</button>
       </div>
       <button v-if="!customSuiteDraft" class="btn btn-secondary btn-sm" data-tour="library-suite" @click="openSuiteModeSelector">{{ t('reading.build-a-set-2') }}</button>
@@ -211,6 +211,8 @@
 </template>
 
 <script setup>
+import SettingsLink from '@/components/SettingsLink.vue'
+import { lanBlocksSource, lanSources } from '@/utils/lan-mode.js'
 import { t, formatUiDate } from '../i18n/index.js'
 import LibraryFilters from '../../../../plug/jiufen/LibraryFilters.vue'
 import JiufenDrafts from '@/components/JiufenDrafts.vue'
@@ -275,10 +277,12 @@ const LIBRARY_VIEWS = new Set(['overview', 'browse', 'more'])
 const onlineReading = remoteCards('reading')
 const activeOnlineSuites = ref([])
 const sourceFilter = ref('all')
-const readingSources = [
+const readingSources = lanSources([
   { value: 'idictation', get label() { return t('reading.idictation-intensive-reading') } },
   { value: 'idictation-exam', get label() { return t('listening.idictation-past-papers') } }
-]
+])
+// A source the tablet cannot use falls back to the default one.
+watch(sourceFilter, (value) => { if (lanBlocksSource(value)) sourceFilter.value = 'all' })
 
 const frequencyFilters = [
   { value: 'high', get label() { return t('reading.high-frequency') } },

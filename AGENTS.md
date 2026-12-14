@@ -18,6 +18,11 @@
 - When a step replaces old rows, keep the originals for about a month and remove them in a later release. `developer/docs/data-durability.md` lists what is waiting for removal.
 - Schemas older than 9 were never distributed; they stay unsupported. Never reset or delete local data without the developer's authorization.
 
+## 增量构建与测试后清理
+- 新功能、修复、优化和复测一律采用增量构建。沿用现有构建目录和配置，优先复用与当前源码、依赖、目标平台及构建参数匹配的产物，只构建缺失或已失效的部分。
+- 构建前先检查已有产物、正在运行的构建和测试脚本自带的构建步骤。同一目标只构建一次，避免并行重复编译。不要例行执行 `cargo clean`、清空整个 `target/` 或重新安装未变化的依赖。复用构建产物仍须执行下方规定的测试。
+- 本轮测试全部结束且相关进程退出后，清理本轮产生的 Debug 缓存和其他测试缓存，包括临时测试库、浏览器临时配置目录和 Python 字节码缓存。删除前核实路径和归属，保留可复用的依赖及构建产物、验收报告、截图和必要的失败日志。不得清理用户数据、备份或其他任务的文件。
+
 ## Test & CI expectations
 - The repo ships with a static E2E harness; **after every优化或功能改动 / after every optimization or feature change, run the following commands in order**:
   ```bash

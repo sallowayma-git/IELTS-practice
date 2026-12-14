@@ -888,8 +888,16 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     selectionToolbarVisible.value = true
   }
 
+  // Dragging touch selection handles fires selectionchange continuously; wait for the
+  // handles to settle instead of re-positioning the bar on every step.
+  const COARSE_SETTLE_MS = 250
+  let selectionTimer: number | undefined
+  const isCoarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches === true
+
   function handleSelectionChange() {
-    window.setTimeout(() => {
+    const coarse = isCoarsePointer()
+    if (coarse) window.clearTimeout(selectionTimer)
+    selectionTimer = window.setTimeout(() => {
       if (keepSelectionToolbar.value) return
       const selection = window.getSelection?.()
       if (!selection || !selection.rangeCount || selection.isCollapsed) {
@@ -917,7 +925,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       currentHighlightNode = highlightNode
       selectionHasMark.value = Boolean(highlightNode || marksInSelection(range).length)
       positionSelectionToolbar(range.getBoundingClientRect())
-    }, 10)
+    }, coarse ? COARSE_SETTLE_MS : 10)
   }
 
   // Right-click on a passage/question selection opens the toolbar at the pointer.
@@ -1224,6 +1232,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   function detachHighlightDocumentListeners() {
     if (!listenersAttached || typeof document === 'undefined') return
     document.removeEventListener('selectionchange', handleSelectionChange)
+    window.clearTimeout(selectionTimer)
     document.removeEventListener('click', handleDocumentClick, true)
     document.removeEventListener('contextmenu', handleSelectionContextMenu, true)
     document.removeEventListener('keydown', handleHighlightKeydown, true)

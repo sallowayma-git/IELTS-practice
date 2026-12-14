@@ -104,8 +104,8 @@ export const shellPageMessages = {
     "Choose the most recent pre-daily-*.db file."
   ],
   "settings.replace-the-app-database-file": [
-    "复制并覆盖 db 目录下的 ielts-evo-v2.db",
-    "Copy it over ielts-evo-v2.db in the db folder."
+    "优先使用应用内恢复。手工恢复时，请同时复制快照旁的 chart-files 文件夹到 db 目录，保留已有题图。",
+    "Prefer in-app recovery. For manual recovery, restore the database and merge the adjacent chart-files folder into db, keeping existing charts."
   ],
   "settings.delete-the-wal-and-shm-files-from": [
     "删除同目录的 -wal 和 -shm 文件",
@@ -1559,6 +1559,20 @@ export const shellPageMessages = {
     "AI 配置分类",
     "AI configuration sections"
   ],
+  "storage.title": ["本地存储", "Local storage"],
+  "storage.help": ["查看练习记录、题图和自动备份占用的空间。", "Check space used by practice, charts and automatic backups."],
+  "storage.refresh": ["查看占用", "Check usage"],
+  "storage.attempts": ["历史练习数", "Practice records"],
+  "storage.database": ["数据库", "Database"],
+  "storage.wal": ["事务日志", "Write-ahead log"],
+  "storage.attachments": ["题图附件", "Chart files"],
+  "storage.snapshots": ["本机自动与安全备份", "Local automatic and safety backups"],
+  "storage.operational": ["库内主要运维记录（估算）", "Operational payload in database (estimate)"],
+  "storage.free": ["库内可复用空间", "Reusable database space"],
+  "storage.maintained": ["最近一次日志维护", "Last log maintenance"],
+  "storage.compact": ["备份并压缩数据库", "Back up and compact database"],
+  "storage.confirm": ["先创建安全备份，再回收空闲空间。期间请暂停练习。继续吗？", "Create a safety backup and reclaim free space? Pause practice until this finishes."],
+  "storage.error": ["存储操作未完成，请检查磁盘空间后重试。", "Storage operation failed. Check free disk space and try again."],
   "settings.snapshot-folder-4": [
     "保存点目录：",
     "Auto-save folder: "

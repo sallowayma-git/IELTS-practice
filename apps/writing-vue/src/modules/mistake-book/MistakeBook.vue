@@ -148,6 +148,7 @@ import { isJiufenAsset } from '@/api/jiufen.js'
 import { isIdictationListeningPreview, isIdictationMaterial, isIdictationReading } from '@/api/idictation.js'
 import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
 import MistakeDetail from './MistakeDetail.vue'
+import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import { SUBJECTS, answerText, beginMistakeClipboardWrite, formatMistakeTime, kindLabel, mistakeMarkdown, mistakeScope, occurrenceKey, questionLabel } from './mistakeBook.js'
 
 const props = defineProps({
@@ -249,17 +250,33 @@ function command(name, args) {
   return invokeCommand(name, args).then(result => unwrapCommandResponse(result, name))
 }
 
-async function fetchBook() {
-  loading.value = true
-  error.value = ''
+// `silent` refreshes in place for device sync: no loading state, and a failure keeps what is shown.
+async function fetchBook({ silent = false } = {}) {
+  if (!silent) {
+    loading.value = true
+    error.value = ''
+  }
   try {
     const payload = await command('mistake_book_get', props.listeningFills ? { listeningFills: true } : undefined)
+    refreshUntouchedDrafts(payload.occurrences)
     occurrences.value = payload.occurrences
     reasons.value = payload.reasons
   } catch (failure) {
-    error.value = failure.message || t('history.could-not-load-the-mistake-book')
+    if (!silent) error.value = failure.message || t('history.could-not-load-the-mistake-book')
   } finally {
-    loading.value = false
+    if (!silent) loading.value = false
+  }
+}
+
+// A draft the learner has not edited follows the stored entry; saving it must not revert a synced change.
+function refreshUntouchedDrafts(next) {
+  for (const [key, entry] of drafts) {
+    const before = occurrences.value.find(item => occurrenceKey(item) === key)
+    const after = next.find(item => occurrenceKey(item) === key)
+    if (!before || !after) continue
+    const untouched = entry.note === (before.note || '') && entry.reasonIds.length === before.reasonIds.length
+      && entry.reasonIds.every(id => before.reasonIds.includes(id))
+    if (untouched) drafts.set(key, { note: after.note || '', reasonIds: [...after.reasonIds] })
   }
 }
 
@@ -480,6 +497,11 @@ function copyAll() {
 function copySelected() {
   if (selected.value) return copyEntries([{ occurrence: selected.value, count: selectedRow.value.attempts.length }])
 }
+
+useDeviceSyncRefresh(() => fetchBook({ silent: true }), {
+  busy: () => Boolean(loading.value || busy.value || copying.value || detailOpen.value || reasonText.value
+    || editingReasonId.value || confirmReason.value || reasonDialog.value?.open)
+})
 
 onMounted(() => {
   void fetchBook()

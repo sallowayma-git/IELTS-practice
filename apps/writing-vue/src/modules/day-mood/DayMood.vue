@@ -1,15 +1,16 @@
 <template>
   <span v-if="entry" class="day-mood" :data-day-mood="day" :data-mood="entry.mood" :title="tip"
-    @contextmenu.prevent.stop="store.openPicker($event, day)" @pointerdown.stop>
+    @contextmenu.prevent.stop="store.openPicker($event, day)" v-long-press="(event) => store.openPicker(event, day)" @pointerdown.stop>
     <MoodMascot plain :mood="entry.mood" :size="size" :label="label" />
   </span>
 </template>
 
 <script setup>
-// The monster of one day, the same on every page. Right-click changes it.
+// The monster of one day, the same on every page. Right-click, or a touch long-press, changes it.
 import { computed } from 'vue'
 import { t, formatUiDate } from '@/i18n/index.js'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
+import { vLongPress } from '@/utils/long-press.js'
 import { useDayMoods } from './useDayMoods.js'
 
 const props = defineProps({

@@ -41,7 +41,7 @@ fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
 
 /// The bundled pack root. A missing resource directory is a command error,
 /// never a panic: a rebuild without the pack keeps the app usable.
-pub(crate) fn pack_root(app: &tauri::AppHandle) -> Result<PathBuf, ErrorEnvelope> {
+pub(crate) fn pack_root<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<PathBuf, ErrorEnvelope> {
     app.path()
         .resource_dir()
         .map(|dir| dir.join(PACK_DIR))

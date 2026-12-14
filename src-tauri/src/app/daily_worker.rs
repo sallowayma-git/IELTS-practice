@@ -317,6 +317,7 @@ fn weekly_report_without_narrative(
 /// outgrown memories are forgotten first (`weekly_due_after_forgetting`), model or
 /// not. Returns whether a sidecar run was started.
 pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> DbResult<bool> {
+    if crate::device_sync::secondary(app) { return Ok(false) }
     use ielts_db::{BeginAgentRunCommand, StoredAgentRunStatus};
 
     let db = app.state::<AppDb>();
@@ -522,10 +523,20 @@ fn record_daily_failure(db: &AppDb, job: &BackgroundJob, worker: &str, error: &D
     }
 }
 
+fn checkpoint_idle(db: &AppDb) -> bool {
+    let connection = db.shared_connection();
+    let Ok(guard) = connection.try_lock() else { return false };
+    let checkpoint = guard.query_row("PRAGMA wal_checkpoint(PASSIVE)", [], |r| {
+        Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?))
+    });
+    matches!(checkpoint, Ok((0,frames,done)) if frames == done)
+}
+
 async fn maintenance_loop(app: &tauri::AppHandle, worker: &str) {
     let db = app.state::<AppDb>();
     let mut weekly_check: Option<(chrono::NaiveDate, Instant)> = None;
     let mut last_prune: Option<Instant> = None;
+    let mut checkpoint_due = false;
     let mut snapshots = SnapshotSchedule::default();
     loop {
         crate::commands::memory_card::save_due_notebook_preferences(db.inner(), chrono::Utc::now());
@@ -533,6 +544,12 @@ async fn maintenance_loop(app: &tauri::AppHandle, worker: &str) {
         if last_prune.is_none_or(|last| last.elapsed() >= OPERATIONAL_PRUNE_INTERVAL) {
             last_prune = Some(Instant::now());
             prune_operational(&db);
+            checkpoint_due = true;
+        }
+        if checkpoint_due && checkpoint_idle(&db) {
+            let file = app.state::<AppPaths>().diagnostics.join("storage-maintained");
+            let _ = std::fs::write(file, chrono::Utc::now().to_rfc3339());
+            checkpoint_due = false;
         }
         let today = crate::app::clock::now().date_naive();
         if weekly_check.is_none_or(|(day, last)| day != today || last.elapsed() >= WEEKLY_CHECK_INTERVAL) {

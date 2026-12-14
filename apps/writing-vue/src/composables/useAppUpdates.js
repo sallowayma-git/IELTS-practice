@@ -9,6 +9,7 @@ import { t, formatUiError, uiLocale } from '@/i18n/index.js'
 import { computed, reactive, watch } from 'vue'
 import { Channel } from '@tauri-apps/api/core'
 import { invokeCommand, isTauriRuntime } from '@/api/tauri-bridge.js'
+import { isLanMode } from '@/utils/lan-mode.js'
 
 const STARTUP_DELAY_MS = 8000
 const STARTUP_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -221,7 +222,7 @@ let startupScheduled = false
 let snoozeUntil = 0
 
 function scheduleStartupCheck(isEnabled = async () => true) {
-  if (startupScheduled || !isTauriRuntime()) return
+  if (startupScheduled || !isTauriRuntime() || isLanMode()) return
   startupScheduled = true
   async function tick() {
     let delay = STARTUP_INTERVAL_MS

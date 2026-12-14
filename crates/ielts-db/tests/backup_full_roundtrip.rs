@@ -772,7 +772,7 @@ fn old_format_package_is_rejected_without_touching_the_database() {
     seed_complete_user_state(&source);
     let target = open_v2(dir.path().join("target.db"));
     let before = create_backup_package(&target, "before").unwrap().database;
-    for format in [0, 1, 22, BACKUP_SCHEMA_VERSION - 1, BACKUP_SCHEMA_VERSION + 1] {
+    for format in [0, 1, 22, 28, BACKUP_SCHEMA_VERSION + 1] {
         let mut package = create_backup_package(&source, "old-format").unwrap();
         package.manifest.schema_version = format;
         rechecksum(&mut package);
@@ -1030,7 +1030,7 @@ fn upgrading_a_shipped_database_keeps_every_row_and_carries_daily_tasks() {
     let before = dump(&conn, &tables);
     assert_eq!(ielts_db::schema_state(&conn).unwrap(), ielts_db::SchemaState::Upgradable(9));
 
-    assert_eq!(migrate(&mut conn).unwrap(), [10]);
+    assert_eq!(migrate(&mut conn).unwrap(), [10, 11]);
     assert_eq!(carried_tasks(&conn), expected_tasks());
     let seeded = ielts_db::get_setting(&conn, "checklist", "seeded_day").unwrap().unwrap();
     assert_eq!(seeded.value, serde_json::json!("2026-12-13"));
@@ -1060,7 +1060,7 @@ fn a_failed_upgrade_leaves_the_shipped_database_as_it_was() {
     assert_eq!(dump(&conn, &tables), before);
 
     conn.execute_batch("DROP TABLE checklist_tasks;").unwrap();
-    assert_eq!(migrate(&mut conn).unwrap(), [10]);
+    assert_eq!(migrate(&mut conn).unwrap(), [10, 11]);
     assert_eq!(carried_tasks(&conn), expected_tasks());
 }
 
@@ -1146,7 +1146,7 @@ fn upgrading_folds_a_words_lists_into_one_memory_and_leaves_the_old_rows() {
     let tables = table_names(&conn);
     let before = dump(&conn, &tables);
 
-    assert_eq!(migrate(&mut conn).unwrap(), [10]);
+    assert_eq!(migrate(&mut conn).unwrap(), [10, 11]);
     assert_eq!(carried_memory(&conn), expected_memory());
     conn.execute("DELETE FROM settings WHERE namespace = 'checklist'", []).unwrap();
     for ((table, old), (_, new)) in before.iter().zip(dump(&conn, &tables)) {

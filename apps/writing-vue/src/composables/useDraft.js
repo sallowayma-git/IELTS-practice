@@ -16,6 +16,9 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
     // Autosave stays off until the stored draft has been read successfully once.
     // A pending or failed load must never let an empty editor overwrite it.
     let hydrated = false
+    // A stored draft that the learner has not yet chosen to recover or discard.
+    // Text typed in the meantime stays in the editor; nothing is written over it.
+    let held = false
     const activeTime = useActiveTime()
 
     function normalizeDraft(raw = {}) {
@@ -102,19 +105,27 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
 
     function scheduleSave(override = null) {
         pendingSnapshot = snapshot(override)
-        if (hydrated) queue.schedule()
+        if (hydrated && !held) queue.schedule()
     }
 
     function flushScheduled() {
-        if (!hydrated) return Promise.resolve(!pendingSnapshot)
+        if (!hydrated || held) return Promise.resolve(!pendingSnapshot)
         return queue.flush()
     }
 
-    async function loadDraft() {
+    // Edits made before the stored draft was read are written once it is read,
+    // unless that draft is meaningful and awaits the learner's choice.
+    function releaseAutoSave() {
+        held = false
+        if (hydrated && pendingSnapshot) queue.schedule()
+    }
+
+    async function loadDraft({ hold = false } = {}) {
         const { draft } = await getDraft(attemptId)
         hydrated = true
         if (!draft) {
-            if (pendingSnapshot) queue.schedule()
+            if (hold) held = false
+            if (pendingSnapshot && !held) queue.schedule()
             return null
         }
         activeTime.reset(draft.durationMs)
@@ -139,8 +150,10 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         })
         lastSnapshot = payload
         lastPersistedSignature = signature(payload)
-        if (pendingSnapshot) queue.schedule()
-        return hasMeaningfulContent(payload) ? payload : null
+        const meaningful = hasMeaningfulContent(payload)
+        if (hold) held = meaningful
+        if (pendingSnapshot && !held) queue.schedule()
+        return meaningful ? payload : null
     }
 
     async function clearDraft() {
@@ -159,8 +172,8 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         }))
     }
 
-    async function hasDraft() {
-        return (await loadDraft()) !== null
+    async function hasDraft(options) {
+        return (await loadDraft(options)) !== null
     }
 
     function stopAutoSave() {
@@ -181,6 +194,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         clearDraft,
         discardDraft: clearDraft,
         hasDraft,
+        releaseAutoSave,
         stopAutoSave
     }
 }

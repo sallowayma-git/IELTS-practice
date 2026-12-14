@@ -12,7 +12,7 @@
       {{ t('history.export') }}
     </button>
     <div v-if="menuOpen" class="list history-menu__list" role="menu" :aria-label="t('history.export-format')">
-      <button type="button" role="menuitem" class="btn btn-ghost" data-history-export="csv" @click="pick('csv')">CSV</button>
+      <button v-if="!lanHides('history-bulk')" type="button" role="menuitem" class="btn btn-ghost" data-history-export="csv" @click="pick('csv')">CSV</button>
       <button type="button" role="menuitem" class="btn btn-ghost" data-history-export="markdown" @click="pick('markdown')">Markdown</button>
     </div>
   </div>
@@ -20,6 +20,7 @@
 
 <script setup>
 import { t } from '../../../i18n/index.js'
+import { lanHides } from '@/utils/lan-mode.js'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 defineProps({

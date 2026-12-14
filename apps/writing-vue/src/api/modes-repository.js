@@ -109,6 +109,7 @@ export async function saveEndlessPassageDraft(payload) {
 export async function saveSuitePassageDraft(payload) {
   const response = await invokeCommand('suite_save_passage_draft', {
     cmd: {
+      position: payload.position,
       suiteId: payload.suiteId,
       assetId: payload.assetId,
       assetRevision: payload.assetRevision ?? null,

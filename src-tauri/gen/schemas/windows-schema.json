@@ -969,6 +969,12 @@
           "markdownDescription": "Enables the delete_history_attempts command without any pre-configured scope."
         },
         {
+          "description": "Enables the device_sync command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-device-sync",
+          "markdownDescription": "Enables the device_sync command without any pre-configured scope."
+        },
+        {
           "description": "Enables the dictionary_lookup command without any pre-configured scope.",
           "type": "string",
           "const": "allow-dictionary-lookup",
@@ -1423,6 +1429,30 @@
           "type": "string",
           "const": "allow-journal-get-daily",
           "markdownDescription": "Enables the journal_get_daily command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the lan_disconnect command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lan-disconnect",
+          "markdownDescription": "Enables the lan_disconnect command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the lan_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lan-start",
+          "markdownDescription": "Enables the lan_start command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the lan_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lan-status",
+          "markdownDescription": "Enables the lan_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the lan_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lan-stop",
+          "markdownDescription": "Enables the lan_stop command without any pre-configured scope."
         },
         {
           "description": "Enables the learner_model_get_review_needs command without any pre-configured scope.",
@@ -1915,6 +1945,18 @@
           "type": "string",
           "const": "allow-soul-update",
           "markdownDescription": "Enables the soul_update command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the storage_compact command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-storage-compact",
+          "markdownDescription": "Enables the storage_compact command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the storage_usage_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-storage-usage-get",
+          "markdownDescription": "Enables the storage_usage_get command without any pre-configured scope."
         },
         {
           "description": "Enables the study_plan_get_latest command without any pre-configured scope.",
@@ -2751,6 +2793,12 @@
           "markdownDescription": "Denies the delete_history_attempts command without any pre-configured scope."
         },
         {
+          "description": "Denies the device_sync command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-device-sync",
+          "markdownDescription": "Denies the device_sync command without any pre-configured scope."
+        },
+        {
           "description": "Denies the dictionary_lookup command without any pre-configured scope.",
           "type": "string",
           "const": "deny-dictionary-lookup",
@@ -3205,6 +3253,30 @@
           "type": "string",
           "const": "deny-journal-get-daily",
           "markdownDescription": "Denies the journal_get_daily command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lan_disconnect command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lan-disconnect",
+          "markdownDescription": "Denies the lan_disconnect command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lan_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lan-start",
+          "markdownDescription": "Denies the lan_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lan_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lan-status",
+          "markdownDescription": "Denies the lan_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lan_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lan-stop",
+          "markdownDescription": "Denies the lan_stop command without any pre-configured scope."
         },
         {
           "description": "Denies the learner_model_get_review_needs command without any pre-configured scope.",
@@ -3697,6 +3769,18 @@
           "type": "string",
           "const": "deny-soul-update",
           "markdownDescription": "Denies the soul_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the storage_compact command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-storage-compact",
+          "markdownDescription": "Denies the storage_compact command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the storage_usage_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-storage-usage-get",
+          "markdownDescription": "Denies the storage_usage_get command without any pre-configured scope."
         },
         {
           "description": "Denies the study_plan_get_latest command without any pre-configured scope.",

@@ -1,0 +1,158 @@
+//! A submission arrives for an attempt this machine already has. A draft is
+//! finished by it once the learner has stopped editing; two submissions of the
+//! same work are joined; two different ones stay as they are, one beside the other.
+use super::drafts::blank_draft;
+use super::merge::{canonical, instant};
+use super::revisions::{body, drop_pending, save};
+use super::*;
+use std::collections::BTreeMap;
+
+/// A draft edited more recently than this is the learner's, not a leftover.
+const IDLE_MS: i64 = 120_000;
+/// Columns that follow the evaluation: score, grading counts, last change.
+const DERIVED: [usize; 5] = [9, 10, 11, 12, 18];
+
+pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record) -> DbResult<Outcome> {
+    let Record::Attempt { attempt, .. } = record else {
+        return Err(invalid());
+    };
+    let id = attempt[0].as_str().ok_or_else(invalid)?;
+    let status: Option<String> = tx
+        .query_row("SELECT status FROM attempts WHERE id=?1", [id], |r| r.get(0))
+        .optional()?;
+    match status.as_deref() {
+        None => {
+            write_new(tx, key, expected, record, false)?;
+            Ok(Outcome::Applied)
+        }
+        Some("completed") => completed(tx, key, record, id),
+        Some("draft" | "active") => open(tx, key, expected, record, id),
+        Some(_) => {
+            save(tx, key, record, "kept")?;
+            Ok(Outcome::Settled)
+        }
+    }
+}
+
+fn same_submission(a: &Record, b: &Record) -> bool {
+    let (Record::Attempt { attempt: x, answers: p, .. }, Record::Attempt { attempt: y, answers: q, .. }) = (a, b) else {
+        return false;
+    };
+    let core = |r: &Row| r.iter().enumerate().filter(|(i, _)| !DERIVED.contains(i)).map(|(_, v)| v.clone()).collect::<Vec<_>>();
+    core(x) == core(y) && p == q
+}
+/// Rows of both sides by id; on the same id the later `stamp` column wins.
+fn union_rows(a: &[Row], b: &[Row], stamp: usize) -> Vec<Row> {
+    let mut by_id: BTreeMap<String, Row> = BTreeMap::new();
+    for row in a.iter().chain(b) {
+        let id = row[1].as_str().unwrap_or("").to_owned();
+        let rank = |r: &Row| (r[stamp].as_str().and_then(instant), canonical(&Value::Array(r.clone())));
+        match by_id.get(&id) {
+            Some(old) if rank(old) >= rank(row) => (),
+            _ => {
+                by_id.insert(id, row.clone());
+            }
+        }
+    }
+    by_id.into_values().collect()
+}
+fn join(local: &Record, remote: &Record) -> Option<Record> {
+    let (Record::Attempt { fingerprint, attempt: x, answers, evaluations: e1, events: v1 },
+        Record::Attempt { attempt: y, evaluations: e2, events: v2, .. }) = (local, remote) else {
+        return None;
+    };
+    let rank = |r: &Row| (r[18].as_str().and_then(instant), canonical(&Value::Array(r.clone())));
+    Some(Record::Attempt {
+        fingerprint: fingerprint.clone(),
+        attempt: if rank(x) >= rank(y) { x.clone() } else { y.clone() },
+        answers: answers.clone(),
+        evaluations: union_rows(e1, e2, 9),
+        events: union_rows(v1, v2, 14),
+    })
+}
+fn completed(tx: &Connection, key: &str, record: &Record, id: &str) -> DbResult<Outcome> {
+    drop_pending(tx, key)?;
+    let Some(local) = export(tx, key)? else {
+        save(tx, key, record, "kept")?;
+        return Ok(Outcome::Settled);
+    };
+    if digest(&local)? == digest(record)? {
+        return Ok(Outcome::Settled);
+    }
+    let joined = match join(&local, record).filter(|_| same_submission(&local, record)) {
+        Some(joined) => joined,
+        None => {
+            // Different work under one name: this machine's stays, the other is a copy.
+            save(tx, key, record, "kept")?;
+            return Ok(Outcome::Settled);
+        }
+    };
+    if digest(&joined)? == digest(&local)? {
+        return Ok(Outcome::Settled);
+    }
+    let Record::Attempt { attempt, evaluations, events, .. } = &joined else {
+        return Err(invalid());
+    };
+    let derived = DERIVED.iter().map(|i| format!("{}=json_extract(?1,'$[{i}]')", ATTEMPT.1.split(',').nth(*i).unwrap_or("id")));
+    tx.execute(
+        &format!("UPDATE attempts SET {} WHERE id=?2", derived.collect::<Vec<_>>().join(",")),
+        [&serde_json::json!(attempt).to_string(), id],
+    )?;
+    for row in evaluations {
+        EVALUATION.upsert(tx, id, row, "id")?;
+    }
+    for row in events {
+        EVENT.upsert(tx, id, row, "id")?;
+    }
+    Ok(Outcome::Applied)
+}
+
+/// Milliseconds since the learner last touched the draft. Unreadable stamps
+/// count as long ago.
+fn idle_ms(tx: &Connection, id: &str) -> DbResult<i64> {
+    let stamps: Vec<Option<String>> = {
+        let mut q = tx.prepare("SELECT updated_at FROM attempts WHERE id=?1 UNION ALL SELECT updated_at FROM writing_drafts WHERE attempt_id=?1")?;
+        let rows = q.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        rows
+    };
+    let last = stamps.iter().flatten().filter_map(|s| instant(s)).max().unwrap_or(0);
+    Ok(chrono::Utc::now().timestamp_millis() - last)
+}
+/// Did the learner write something here that the submission does not contain?
+fn differs(draft: &Value, record: &Record) -> bool {
+    let Record::Attempt { attempt, answers, .. } = record else {
+        return false;
+    };
+    if blank_draft(draft) {
+        return false;
+    }
+    if attempt[1] == "writing" {
+        let text = |v: &Value| v.as_str().unwrap_or("").trim().to_owned();
+        return text(&draft["content_text"]) != text(&attempt[15]);
+    }
+    let given = |rows: Vec<(&Value, &Value)>| {
+        rows.into_iter().map(|(q, a)| (q.to_string(), a.to_string())).collect::<BTreeMap<_, _>>()
+    };
+    let mine = draft["answers"].as_object().into_iter().flatten().map(|(_, r)| (&r[1], &r[2])).collect();
+    let theirs = answers.iter().map(|r| (&r[1], &r[2])).collect();
+    given(mine) != given(theirs)
+}
+fn open(tx: &Connection, key: &str, expected: &str, record: &Record, id: &str) -> DbResult<Outcome> {
+    let draft_key = format!("v:draft:{id}");
+    let Some(draft) = export(tx, &draft_key)? else {
+        save(tx, key, record, "kept")?;
+        return Ok(Outcome::Settled);
+    };
+    if idle_ms(tx, id)? < IDLE_MS {
+        // Still being edited here: not a conflict, try again in a later round.
+        save(tx, key, record, "pending")?;
+        return Ok(Outcome::Settled);
+    }
+    if differs(body(&draft), record) {
+        save(tx, &draft_key, &draft, "kept")?;
+    }
+    write_new(tx, key, expected, record, true)?;
+    crate::settings::delete_setting(tx, "listening_draft", id)?;
+    drop_pending(tx, key)?;
+    Ok(Outcome::Applied)
+}

@@ -113,6 +113,7 @@
             @clear="clearAllFilters"
           >
             <button
+              v-if="!lanHides('history-bulk')"
               type="button"
               class="btn btn-secondary btn-sm"
               :aria-pressed="selecting ? 'true' : 'false'"
@@ -260,6 +261,7 @@ import { ref, reactive, computed, defineAsyncComponent, watch, onMounted, onBefo
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi, resolveApiErrorMessage } from '@/api/client.js'
 import { historyRepository } from '@/api/history-repository.js'
+import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-detail.js'
 import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
 import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
@@ -279,6 +281,7 @@ import HistoryToolbar from '@/modules/history/components/HistoryToolbar.vue'
 import HistoryTrends from '@/modules/history/components/HistoryTrends.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import { csvFilename, downloadTextFile } from '@/modules/history/export.js'
+import { lanHides } from '@/utils/lan-mode.js'
 import { buildHistoryMarkdown, markdownFilename } from '@/modules/history/markdown.js'
 import {
   ACTIVITIES,
@@ -688,6 +691,11 @@ async function start() {
 }
 
 onMounted(() => { if (!calendar.view) void start() })
+// Reload at once, and not at all while the calendar covers the list.
+useDeviceSyncRefresh(() => {
+  void loadPresentActivities()
+  void loadRecords(true)
+}, { busy: () => Boolean(calendar.view), debounceMs: 0, defer: false })
 watch(() => calendar.view, (open) => { if (!open && !started) void start() })
 
 onBeforeUnmount(() => {

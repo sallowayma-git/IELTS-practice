@@ -25,7 +25,7 @@ pub fn get_suite_review(conn: &Connection, id: &str) -> DbResult<Value> {
         None
     };
     let conn = snapshot.as_deref().unwrap_or(conn);
-    let suite = get_suite_session(conn, id)?;
+    let suite = suite_session(conn, id)?;
     let mut offset = 0u32;
     let mut passages = Vec::new();
     for entry in &suite.sequence {
@@ -113,13 +113,13 @@ pub fn restart_suite(
 ) -> DbResult<ReadingSuiteSession> {
     let tx = conn.unchecked_transaction()?;
     let conn = &tx;
-    let source = get_suite_session(conn, &cmd.suite_id)?;
+    let source = suite_session(conn, &cmd.suite_id)?;
     if source.status != SuiteStatus::Completed {
         return Err(DbError::Validation("完成整套后才能重做".into()));
     }
     let replay:Option<String>=conn.query_row("SELECT entity_id FROM mode_idempotency WHERE scope='suite.create' AND idempotency_key=?1",[&cmd.idempotency_key],|r|r.get(0)).optional()?;
     if let Some(id) = replay {
-        let prior = get_suite_session(conn, &id)?;
+        let prior = suite_session(conn, &id)?;
         if prior
             .workflow
             .as_ref()
@@ -190,7 +190,7 @@ pub fn restart_suite(
 }
 
 pub fn compare_suites(conn: &Connection, id: &str) -> DbResult<Value> {
-    let current = get_suite_session(conn, id)?;
+    let current = suite_session(conn, id)?;
     let mut stmt=conn.prepare("SELECT s.id FROM reading_suites s WHERE s.status='completed' AND (SELECT COUNT(*) FROM reading_suite_items i JOIN reading_suite_items j ON j.suite_id=?1 AND j.item_index=i.item_index AND j.asset_id=i.asset_id WHERE i.suite_id=s.id)=3 ORDER BY s.completed_at DESC,s.id DESC LIMIT 100")?;
     let ids = stmt
         .query_map([id], |r| r.get::<_, String>(0))?
@@ -198,7 +198,7 @@ pub fn compare_suites(conn: &Connection, id: &str) -> DbResult<Value> {
     let expected = get_suite_review(conn, id)?;
     let mut matches = Vec::new();
     for candidate in ids {
-        let other = get_suite_session(conn, &candidate)?;
+        let other = suite_session(conn, &candidate)?;
         if !other
             .sequence
             .iter()
@@ -246,7 +246,7 @@ pub fn compare_suites(conn: &Connection, id: &str) -> DbResult<Value> {
 }
 
 pub fn suite_ai_review(conn: &Connection, id: &str) -> DbResult<Value> {
-    let suite = get_suite_session(conn, id)?;
+    let suite = suite_session(conn, id)?;
     if suite.status != SuiteStatus::Completed {
         return Err(DbError::Validation("整套完成后才能生成 AI 复盘".into()));
     }

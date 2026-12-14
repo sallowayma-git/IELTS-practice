@@ -3,6 +3,7 @@ pub mod agent_thread;
 pub mod ai;
 pub mod backup;
 pub mod backup_status;
+pub mod storage;
 pub mod checklist;
 mod chunk_download;
 pub mod day_mood;

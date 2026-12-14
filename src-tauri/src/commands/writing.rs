@@ -26,7 +26,7 @@ use crate::commands::enrichment::BundledDictionaryState;
 use ielts_db::{
     delete_writing_feedback_entry, list_writing_feedback_entries, save_writing_feedback_entry,
     SaveWritingFeedbackEntry, WritingFeedbackEntry,
-    clone_writing_draft, delete_writing_topic, get_writing_draft, get_writing_topic,
+    clone_writing_draft, delete_writing_topic, open_writing_draft, get_writing_topic,
     import_writing_topics, list_writing_topics, load_evaluation_for_attempt,
     prepare_lexical_replacement, replace_lexical_for_attempt, save_writing_draft_with_chart_selection,
     submit_writing_attempt_with_catalog_chart, upsert_writing_topic,
@@ -167,7 +167,7 @@ pub fn writing_get_draft(
     db: State<'_, AppDb>,
     attempt_id: String,
 ) -> CommandResponse<Option<WritingDraft>> {
-    match db.with_conn(|conn| get_writing_draft(conn, &attempt_id)) {
+    match db.with_conn(|conn| open_writing_draft(conn, &attempt_id)) {
         Ok(d) => CommandResponse::success(d),
         Err(e) => CommandResponse::failure(map_err(e)),
     }

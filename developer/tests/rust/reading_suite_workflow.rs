@@ -22,6 +22,7 @@ fn save(conn: &rusqlite::Connection, session: &ielts_db::ReadingSuiteSession, as
     timer.running = false;
     timer.paused_at_ms = Some(timer.anchor_ms + seconds * 1000);
     save_suite_passage_draft(conn, &SaveSuitePassageDraftCommand {
+        position: None,
         suite_id: session.session_id.clone(), asset_id: asset_id.into(), asset_revision: None, asset_fingerprint: None,
         answers: json!({ "q1":"TRUE", "q2":"A" }), marked_questions: vec!["q1".into()], question_timeline: vec![],
         title_snapshot: None, timer_snapshot: Some(timer), idempotency_key: format!("draft-{asset_id}"),

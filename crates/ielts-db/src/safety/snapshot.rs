@@ -14,8 +14,8 @@
 //! newest [`SNAPSHOT_KEEP`] of each other operation are kept, with future-dated copies
 //! ranked after copies at or before the current time. User-made JSON
 //! backups in the same directory are never touched (the pattern does not match
-//! them). A snapshot is a plain SQLite database, restorable by copying it over
-//! the live file while the app is closed.
+//! them). A database with chart files: restore the SQLite file together with its sibling
+//! chart-files directory, or use the in-app restore flow.
 //!
 //! The snapshot is written to `<name>.db.tmp`, verified, flushed and then
 //! renamed, so a `pre-*.db` file is always a complete database.
@@ -98,6 +98,7 @@ fn write_snapshot(conn: &Connection, temp: &Path, target: &Path) -> DbResult<()>
         .ok_or_else(|| DbError::Message("snapshot path is not valid UTF-8".into()))?;
     conn.execute("VACUUM INTO ?1", [temp_str])?;
     verify(conn, temp)?;
+    crate::charts::copy(conn, target.parent().ok_or_else(|| DbError::Validation("invalid backup folder".into()))?)?;
     // The data must be on disk before the name says it is a snapshot.
     fs::OpenOptions::new().write(true).open(temp)?.sync_all()?;
     remove_sidecars(temp);
@@ -263,7 +264,19 @@ pub fn snapshot_daily(
             return Ok(None);
         }
     }
-    snapshot_at(conn, dir, AUTO_SNAPSHOT, now_ms).map(Some)
+    let saved = snapshot_at(conn, dir, AUTO_SNAPSHOT, now_ms)?;
+    if crate::charts::has_manifest(conn)? {
+        let result = crate::charts::prune_manifest(conn).and_then(|()| {
+            if let Some(root) = conn.path().and_then(|p| Path::new(p).parent()) {
+                crate::charts::collect(root)?;
+            }
+            crate::charts::collect(dir)
+        });
+        if let Err(error) = result {
+            tracing::warn!(%error, "chart maintenance deferred");
+        }
+    }
+    Ok(Some(saved))
 }
 
 const MIRROR_FOLDER: &str = "IELTS EVO Snapshots";
@@ -320,7 +333,8 @@ fn sync_mirror_as(dir: &Path, root: &Path, now: DateTime<Local>, computer: &str)
     if let Some((_, file)) = latest_snapshot(dir, AUTO_SNAPSHOT)? {
         copy_if_absent(&file, &sub)?;
     }
-    rotate(&sub, now.timestamp_millis())
+    rotate(&sub, now.timestamp_millis())?;
+    crate::charts::collect(&sub)
 }
 
 fn copy_if_absent(file: &Path, into: &Path) -> DbResult<()> {
@@ -328,6 +342,9 @@ fn copy_if_absent(file: &Path, into: &Path) -> DbResult<()> {
         .file_name()
         .ok_or_else(|| DbError::Message("snapshot has no file name".into()))?;
     let target = into.join(name);
+    let source = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    crate::charts::copy(&source, into)?;
+    drop(source);
     if !target.exists() {
         copy_atomic(file, &target)?;
     }

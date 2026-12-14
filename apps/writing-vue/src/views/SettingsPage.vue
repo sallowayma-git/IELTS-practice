@@ -17,6 +17,8 @@
         <AiCard :reload-token="restoreCount" />
         <AppearanceCard />
         <DataCard :app-version="appVersion" @restored="restoreCount += 1" />
+        <LanAccessCard />
+        <DeviceSyncCard />
         <GeneralCard @onboarding="startTour()" />
         <AboutCard @version="appVersion = $event" @updates="updateDialogOpen = true" />
       </div>
@@ -38,6 +40,8 @@ import AppearanceCard from '@/modules/settings/AppearanceCard.vue'
 import ConfirmDialog from '@/modules/settings/ConfirmDialog.vue'
 import DataCard from '@/modules/settings/DataCard.vue'
 import GeneralCard from '@/modules/settings/GeneralCard.vue'
+import LanAccessCard from '@/modules/settings/LanAccessCard.vue'
+import DeviceSyncCard from '@/modules/settings/DeviceSyncCard.vue'
 import { startTour } from '@/modules/onboarding/useGuidedTour.js'
 import UpdateManagerDialog from '@/modules/settings/UpdateManagerDialog.vue'
 import { provideSettingsConfirm } from '@/modules/settings/useSettingsConfirm.js'
@@ -49,6 +53,8 @@ const RAIL = [
   { id: 'settings-ai', get label() { return t('settings.ai-and-evaluation') } },
   { id: 'settings-appearance', get label() { return t('settings.appearance') } },
   { id: 'settings-data', get label() { return t('settings.data') } },
+  { id: 'settings-lan', get label() { return t('lan.title') } },
+  { id: 'settings-sync', get label() { return t('sync.title') } },
   { id: 'settings-general', get label() { return t('settings.general') } },
   { id: 'settings-info', get label() { return t('settings.about') } }
 ]

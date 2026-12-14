@@ -10,7 +10,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::PathBuf;
 
 use tauri::http::{header, Request, Response, StatusCode};
-use tauri::{Manager, UriSchemeContext, UriSchemeResponder};
+use tauri::{AppHandle, Manager, Runtime, UriSchemeContext, UriSchemeResponder};
 
 use crate::app::state::AppDb;
 
@@ -95,19 +95,19 @@ fn percent_decode(raw: &str) -> Option<String> {
 }
 
 /// The asset id carried by the request path (`/<encoded id>`).
-fn asset_id_from_path(path: &str) -> Option<String> {
+pub(crate) fn asset_id_from_path(path: &str) -> Option<String> {
     let id = percent_decode(path.strip_prefix('/')?)?;
     (!id.is_empty() && !id.contains('/')).then_some(id)
 }
 
-fn reply(status: StatusCode) -> Response<Vec<u8>> {
+pub(crate) fn reply(status: StatusCode) -> Response<Vec<u8>> {
     Response::builder()
         .status(status)
         .body(Vec::new())
         .expect("static response")
 }
 
-fn serve(path: PathBuf, mime: &'static str, range: Option<String>) -> Response<Vec<u8>> {
+pub(crate) fn serve(path: PathBuf, mime: &'static str, range: Option<String>) -> Response<Vec<u8>> {
     let Ok(mut file) = File::open(&path) else {
         return reply(StatusCode::NOT_FOUND);
     };
@@ -146,6 +146,14 @@ fn serve(path: PathBuf, mime: &'static str, range: Option<String>) -> Response<V
     builder.body(body).expect("static response")
 }
 
+/// The file and MIME type behind an asset id. The database lock covers the
+/// lookup only; callers do the file IO after it is released.
+pub(crate) fn resolve<R: Runtime>(app: &AppHandle<R>, asset_id: &str) -> Option<(PathBuf, &'static str)> {
+    let root = crate::commands::listening::pack_root(app).ok()?;
+    let db = app.state::<AppDb>();
+    db.with_conn(|conn| ielts_db::resolve_listening_audio(conn, asset_id, &root)).ok()
+}
+
 pub fn handle(
     ctx: UriSchemeContext<'_, tauri::Wry>,
     request: Request<Vec<u8>>,
@@ -161,15 +169,7 @@ pub fn handle(
         .map(str::to_owned);
     let app = ctx.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let resolved = crate::commands::listening::pack_root(&app)
-            .ok()
-            .and_then(|root| {
-                // The lock covers the lookup only; file IO runs after it is released.
-                let db = app.state::<AppDb>();
-                db.with_conn(|conn| ielts_db::resolve_listening_audio(conn, &asset_id, &root))
-                    .ok()
-            });
-        responder.respond(match resolved {
+        responder.respond(match resolve(&app, &asset_id) {
             Some((path, mime)) => serve(path, mime, range),
             None => reply(StatusCode::NOT_FOUND),
         });

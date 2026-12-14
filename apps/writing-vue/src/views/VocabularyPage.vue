@@ -196,6 +196,7 @@ import VocabularyDictationPanel from '@/modules/vocabulary/components/Vocabulary
 import DictationMistakeBook from '@/modules/vocabulary/dictation-mistakes/DictationMistakeBook.vue'
 import DictationStatsPanel from '@/modules/vocabulary/dictation-stats/DictationStatsPanel.vue'
 import { listVocabDictationMistakes } from '@/api/vocab-dictation-repository.js'
+import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
 
 const dailyStudy = () => t('vocabulary.today-s-study')
@@ -273,6 +274,8 @@ const studyPlan = computed(() => vocabStudyPlanForList(savedStudyPlan.value, stu
 const requestedListId = ref('')
 const initialImportFile = ref(null)
 const customLists = ref([])
+// Lists another device changed show up without leaving the page.
+useDeviceSyncRefresh(async () => { customLists.value = await loadCustomVocabLists() }, { busy: () => managing.value })
 const libraryItems = ref([])
 const listCounts = computed(() => studyListCounts(libraryItems.value, customLists.value))
 const studyLists = computed(() => {

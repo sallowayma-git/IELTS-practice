@@ -36,6 +36,19 @@ const STEPS: &[Step] = &[
         carry: carry_version_9,
         tables: &["checklist_lists", "checklist_tasks", "vocabulary_memory", "practice_review_ratings"],
     },
+    Step {
+        version: 11,
+        name: "device_sync",
+        schema: concat!(
+            include_str!("../../migrations/0003_device_sync.sql"),
+            include_str!("../../migrations/0003_sync_revisions.sql"),
+            include_str!("../../migrations/0003_sync_layout.sql"),
+            include_str!("../../migrations/0003_sync_triggers.sql"),
+            include_str!("../../migrations/0003_storage.sql")
+        ),
+        carry: |_| Ok(()),
+        tables: &["sync_revisions", "sync_schedules", "sync_focus", "receipt_pools", "chart_files"],
+    },
 ];
 
 fn carry_version_9(conn: &Connection) -> DbResult<()> {
@@ -142,22 +155,61 @@ pub(crate) fn carry_rows_from(conn: &Connection, version: i64) -> DbResult<()> {
     Ok(())
 }
 
+/// Development builds left three earlier structures at version 11: the two
+/// below and layout 2, which lacks only the storage tables. Opening such a
+/// database brings it to the final one.
+const LAYOUT_PREVIEW: i64 = 0; // just the two local sync tables
+const LAYOUT_LOCAL_IDS: i64 = 1; // all sync tables, words named by local id, no marker
+const LAYOUT_FINAL: i64 = 3;
+/// Created by schema 11, absent from every other layout.
+pub(crate) const STORAGE_TABLES: &[&str] = &["receipt_pools", "chart_files"];
+
+/// The structure of a database of `version`: only schema 11 has more than one.
+fn layout_of(conn: &Connection, version: i64) -> DbResult<i64> {
+    if version != 11 {
+        return Ok(LAYOUT_FINAL);
+    }
+    if early_sync_preview(conn)? {
+        return Ok(LAYOUT_PREVIEW);
+    }
+    if !has_layout(conn)? {
+        return Ok(LAYOUT_LOCAL_IDS);
+    }
+    Ok(conn.query_row("SELECT layout FROM sync_layout", [], |row| row.get(0))?)
+}
+
+// The branch's early schema 11 had just the two local sync tables. Only
+// recognize that exact layout. A partially missing release is still an error.
+pub(crate) fn early_sync_preview(conn: &Connection) -> DbResult<bool> {
+    Ok(conn.query_row(
+        "SELECT count(*)=2 AND sum(name IN ('sync_binding','sync_changes'))=2
+         FROM sqlite_schema WHERE type='table' AND name GLOB 'sync_*'",
+        [], |row| row.get(0),
+    )?)
+}
+
+fn has_layout(conn: &Connection) -> DbResult<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='sync_layout')",
+        [],
+        |row| row.get(0),
+    )?)
+}
+
 /// Classify the schema marker without writing, even when the file is old.
 pub fn schema_state(conn: &Connection) -> DbResult<SchemaState> {
     let version = current_version(conn)?;
-    if is_supported_version(version) {
-        check_tables(conn, version)?;
-        return Ok(if version == latest_version() {
-            SchemaState::Current
-        } else {
-            SchemaState::Upgradable(version)
-        });
-    }
     if version > latest_version() {
-        return Err(DbError::Migration(format!(
-            "database schema version {version} is newer than this build ({})",
-            latest_version()
-        )));
+        return Err(newer(version));
+    }
+    if is_supported_version(version) {
+        let layout = layout_of(conn, version)?;
+        if layout > LAYOUT_FINAL {
+            return Err(newer(version));
+        }
+        check_tables(conn, version, layout)?;
+        let current = version == latest_version() && layout == LAYOUT_FINAL;
+        return Ok(if current { SchemaState::Current } else { SchemaState::Upgradable(version) });
     }
     if version != 0 {
         return Err(DbError::Migration(format!(
@@ -178,22 +230,81 @@ pub fn schema_state(conn: &Connection) -> DbResult<SchemaState> {
     Ok(SchemaState::Empty)
 }
 
-fn check_tables(conn: &Connection, version: i64) -> DbResult<()> {
+fn newer(version: i64) -> DbError {
+    DbError::Migration(format!(
+        "database schema version {version} is newer than this build ({})",
+        latest_version()
+    ))
+}
+
+fn check_tables(conn: &Connection, version: i64, layout: i64) -> DbResult<()> {
     let mut query = conn.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'")?;
     let names = query
         .query_map([], |row| row.get::<_, String>(0))?
         .collect::<Result<HashSet<_>, _>>()?;
-    let mut required = canonical_tables(version).chain([
+    let mut required = canonical_tables(if layout == LAYOUT_PREVIEW { 10 } else { version })
+        .filter(|table| layout == LAYOUT_FINAL || !STORAGE_TABLES.contains(table))
+        .chain([
         "delete_gate",
         "skill_catalog",
         "learning_ledger_epoch",
         "recall_fts",
     ]);
-    if let Some(missing) = required.find(|name| !names.contains(*name)) {
+    let local = ["sync_binding", "sync_changes", "sync_origins", "sync_grants"];
+    let missing = required.find(|name| !names.contains(*name)).or_else(|| {
+        local.into_iter().find(|name| layout != LAYOUT_PREVIEW && version >= 11 && !names.contains(*name))
+    });
+    if let Some(missing) = missing {
         return Err(DbError::Validation(format!(
             "current database schema is missing table {missing}"
         )));
     }
+    Ok(())
+}
+
+/// Bring a development build of schema 11 to the final structure without
+/// touching a learning row. Only a database that named words by local id
+/// pairs again: what it agreed with other devices means nothing now.
+fn upgrade_development_layout(tx: &Connection) -> DbResult<()> {
+    match layout_of(tx, 11)? {
+        LAYOUT_PREVIEW => add_sync_tables(tx)?,
+        LAYOUT_LOCAL_IDS => rekey_words(tx)?,
+        _ => {
+            // Layout 2: only the marker and the storage tables are missing.
+            tx.execute("UPDATE sync_layout SET layout=?1", [LAYOUT_FINAL])?;
+        }
+    }
+    tx.execute_batch(include_str!("../../migrations/0003_storage.sql"))?;
+    Ok(())
+}
+
+fn add_sync_tables(tx: &Connection) -> DbResult<()> {
+    tx.execute_batch(concat!(
+        include_str!("../../migrations/0003_sync_revisions.sql"),
+        include_str!("../../migrations/0003_sync_layout.sql"),
+        include_str!("../../migrations/0003_sync_triggers.sql")
+    ))?;
+    Ok(())
+}
+
+fn rekey_words(tx: &Connection) -> DbResult<()> {
+    crate::device_sync::drop_triggers(tx)?;
+    tx.execute_batch(
+        "DROP INDEX IF EXISTS sync_one_head; DROP INDEX IF EXISTS sync_review_queue;
+         ALTER TABLE sync_revisions RENAME TO sync_revisions_old;",
+    )?;
+    tx.execute_batch(include_str!("../../migrations/0003_sync_layout.sql"))?;
+    // Copies, forget markers, removal requests and read-only AI archives stay.
+    // Copies of words and vocabulary settings name words by local id, which
+    // means nothing now; the pre-migrate backup still has them.
+    tx.execute_batch(
+        "INSERT INTO sync_revisions SELECT * FROM sync_revisions_old
+           WHERE (state IN ('kept','forget','request','archive') OR (state='head' AND object_key LIKE 'v:ai%'))
+             AND NOT (state='kept' AND (object_key LIKE 'v:word%' OR object_key LIKE 'v:schedule:%' OR object_key LIKE 'v:note:%vocabulary%'));
+         DROP TABLE sync_revisions_old;
+         DELETE FROM sync_binding; DELETE FROM sync_changes; DELETE FROM sync_grants; DELETE FROM sync_origins;",
+    )?;
+    tx.execute_batch(include_str!("../../migrations/0003_sync_triggers.sql"))?;
     Ok(())
 }
 
@@ -219,6 +330,9 @@ pub fn initialize_schema(conn: &mut Connection) -> DbResult<Vec<i64>> {
         );",
     )?;
     let mut applied = Vec::new();
+    if version == 11 {
+        upgrade_development_layout(&tx)?;
+    }
     for step in STEPS.iter().filter(|step| step.version > version) {
         tx.execute_batch(step.schema)?;
         (step.carry)(&tx)?;

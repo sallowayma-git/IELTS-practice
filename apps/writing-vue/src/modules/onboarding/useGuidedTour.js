@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
+import { lanHides } from '@/utils/lan-mode.js'
 import { readPreferenceStrict, setPreferenceDurable } from '@/composables/useTauriPreferences.js'
 
 // frontend-preferences key; value is { status: 'completed' | 'skipped', version }.
@@ -10,6 +11,7 @@ export const TOUR_VERSION = 1
 export const tour = reactive({ open: false, startAt: 0 })
 
 export function startTour(startAt = 0) {
+  if (lanHides('tour')) return
   tour.startAt = startAt
   tour.open = true
 }

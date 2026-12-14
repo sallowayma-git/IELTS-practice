@@ -1,4 +1,5 @@
 <script setup>
+import SettingsLink from '@/components/SettingsLink.vue'
 import { t, formatUiError } from '../i18n/index.js'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -341,7 +342,7 @@ const writeNew = () => router.push({ name: 'Compose' })
         </details>
         <div v-if="view.reviewDegraded" class="inline-message inline-message-warning degraded-note">
           <p>{{ t('writing.detailed-feedback-is-incomplete-the-scores-are') }}</p>
-          <router-link v-if="view.reviewSuggestApiKey" class="btn btn-link btn-sm" :to="apiKeySettingsRoute">{{ t('writing.configure-an-api-key') }}</router-link>
+          <SettingsLink v-if="view.reviewSuggestApiKey" class="btn btn-link btn-sm" :to="apiKeySettingsRoute">{{ t('writing.configure-an-api-key') }}</SettingsLink>
         </div>
         <div v-if="strengths || priority || plan.length || practice" class="summary-grid">
           <section v-if="strengths"><h3>{{ t('writing.strengths') }}</h3><p>{{ strengths }}</p></section>

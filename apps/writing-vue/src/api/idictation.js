@@ -1,4 +1,13 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke as tauriInvoke } from '@tauri-apps/api/core'
+import { isLanMode, lanRefusalMessage } from '@/utils/lan-mode.js'
+
+// idictation runs in a hidden desktop window and plays through the computer's
+// speakers: on the tablet every call fails at once, with the usual error shape,
+// so saved idictation items open into the existing error states.
+function invoke(command, args) {
+  if (!isLanMode()) return tauriInvoke(command, args)
+  return Promise.reject(Object.assign(new Error(lanRefusalMessage()), { code: 'lan.forbidden', retryable: false }))
+}
 
 export const isIdictationMaterial = id => String(id || '').startsWith('idictation-material-')
 export const isIdictationArticle = id => String(id || '').startsWith('idictation-article-')

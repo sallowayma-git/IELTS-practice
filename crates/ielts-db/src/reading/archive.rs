@@ -96,7 +96,7 @@ pub fn export_reading_archive(conn: &Connection) -> DbResult<ReadingArchiveSnaps
         submissions.push(load_attempt(&tx, &id)?);
     }
     let suite_ids: HashSet<_> = submissions.iter().filter_map(|a| a.suite_id.as_deref()).collect();
-    let suites = suite_ids.into_iter().filter_map(|id| crate::modes::get_suite_session(&tx, id).ok())
+    let suites = suite_ids.into_iter().filter_map(|id| crate::modes::suite_session(&tx, id).ok())
         .filter(|suite| suite.status == ielts_domain::domain::SuiteStatus::Completed
             && suite.sequence.iter().all(|entry| entry.attempt_id.as_ref().is_some_and(|id| submissions.iter().any(|a| &a.id == id))))
         .collect::<Vec<_>>();
@@ -301,7 +301,7 @@ fn validate_archive_suites(conn: &Connection, doc: &Value, attempts: &[AttemptRe
                 return Err(DbError::Validation("套题子记录身份不一致".into()));
             }
         }
-        if let Ok(existing) = crate::modes::get_suite_session(conn, &suite.session_id) {
+        if let Ok(existing) = crate::modes::suite_session(conn, &suite.session_id) {
             if existing.status != ielts_domain::domain::SuiteStatus::Completed || existing.sequence.iter().map(|e| (&e.asset_id, &e.attempt_id)).ne(suite.sequence.iter().map(|e| (&e.asset_id, &e.attempt_id))) {
                 return Err(DbError::Validation("导入套题与现有会话冲突".into()));
             }

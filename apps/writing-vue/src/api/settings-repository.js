@@ -126,3 +126,11 @@ export async function setBackupMirrorDir(path) {
   const response = await invokeCommand('backup_mirror_dir_set', { path })
   return unwrapCommandResponse(response, 'backup_mirror_dir_set')
 }
+
+export async function getStorageUsage() {
+  return unwrapCommandResponse(await invokeCommand('storage_usage_get'), 'storage_usage_get')
+}
+
+export async function compactStorage() {
+  return unwrapCommandResponse(await invokeCommand('storage_compact', { confirmed: true }), 'storage_compact')
+}

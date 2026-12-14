@@ -6,6 +6,8 @@
 
 ## 已落地
 
+[多设备同步设计与当前范围](multi-device-sync.md) 记录多台桌面端的后台配对、草稿接力、冲突处理、签名转发与结构 11 的恢复边界。
+
 | 范围 | 当前状态 | 工程入口 |
 |---|---|---|
 | M0–M4 · 学习数据与记忆 | 练习事件、观察投影、Rust 读网关、记忆校验和学习者模型已接入。Sidecar 按需启动，候选生成仅开发构建可用，“技能”页默认关闭。 | [读网关 ADR](ADR-M2.1-Cognitive-Read-Gateway.md) · [M3 Gate](M3_STAGE_GATE_REPORT.md) · [M4 Gate](M4_STAGE_GATE_REPORT.md) |

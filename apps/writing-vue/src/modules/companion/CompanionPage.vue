@@ -38,7 +38,7 @@
         <p v-if="notice" class="co-error" role="alert">{{ notice }}</p>
         <p v-if="needsAi" class="co-aibar" role="status">
           <span>{{ t('companion.ai-missing') }}</span>
-          <router-link class="btn btn-secondary btn-sm" :to="{ name: 'Settings', hash: '#settings-ai' }">{{ t('companion.ai-settings') }}</router-link>
+          <SettingsLink class="btn btn-secondary btn-sm" :to="{ name: 'Settings', hash: '#settings-ai' }">{{ t('companion.ai-settings') }}</SettingsLink>
         </p>
         <Composer :key="activeId" :sending="conversation.sending.value" :disabled="conversation.sendBlocked.value" :name="coachName" @send="conversation.send" @stop="conversation.stop()" />
       </div>
@@ -47,6 +47,7 @@
 </template>
 
 <script setup>
+import SettingsLink from '@/components/SettingsLink.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { t, formatUiError } from '@/i18n/index.js'

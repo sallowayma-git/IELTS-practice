@@ -33,7 +33,7 @@ fn a_fresh_database_applies_the_initial_schema_once() {
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("m.db"))).unwrap();
     assert_eq!(schema_state(&conn).unwrap(), SchemaState::Empty);
     let applied = migrate(&mut conn).unwrap();
-    assert_eq!(applied, [9, 10]);
+    assert_eq!(applied, [9, 10, 11]);
     assert!(migrate(&mut conn).unwrap().is_empty());
 }
 

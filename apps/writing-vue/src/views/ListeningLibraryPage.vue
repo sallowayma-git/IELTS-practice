@@ -18,7 +18,7 @@
 
       <div class="listening-library__controls">
         <LibraryFilters v-model:source="sourceFilter" v-model:part="partFilter" :parts="listeningParts"
-          :extra-sources="[{ value: 'idictation', label: t('listening.idictation-intensive-listening') }, { value: 'idictation-exam', label: t('listening.idictation-past-papers') }, { value: 'idictation-jijing', label: t('listening.idictation-recalled-questions') }]" />
+          :extra-sources="extraSources" />
         <div v-if="!loading && !error && allAssets.length && !sourceFilter.startsWith('idictation')" class="listening-library__toolbar" role="group" :aria-label="t('listening.listening-filters')">
           <label class="listening-library__filter">
             <span>{{ t('listening.scenario') }}</span>
@@ -165,7 +165,8 @@
 <script setup>
 import { t } from '../i18n/index.js'
 import { useRoute, useRouter } from 'vue-router'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { lanBlocksSource, lanSources } from '@/utils/lan-mode.js'
 import LibraryAccuracyDot from '@/components/library/LibraryAccuracyDot.vue'
 import LibraryFavoriteStar from '@/components/library/LibraryFavoriteStar.vue'
 import LibrarySearchCard from '@/components/library/LibrarySearchCard.vue'
@@ -206,6 +207,13 @@ const jijingScope = ref('suite')
 const onlineListening = remoteCards('listening')
 const listeningParts = ['P1','P2','P3','P4']
 const sourceFilter = ref('all'), partFilter = ref('all')
+const extraSources = lanSources([
+  { value: 'idictation', get label() { return t('listening.idictation-intensive-listening') } },
+  { value: 'idictation-exam', get label() { return t('listening.idictation-past-papers') } },
+  { value: 'idictation-jijing', get label() { return t('listening.idictation-recalled-questions') } }
+])
+// A source the tablet cannot use falls back to the default one.
+watch(sourceFilter, (value) => { if (lanBlocksSource(value)) sourceFilter.value = 'all' })
 const allAssets = computed(() => [...assets.value, ...onlineListening.value, ...articleCards.value, ...listeningExamCards.value].sort((a,b)=>a.title.localeCompare(b.title)))
 const providerPrompt = computed(() => {
   const source = sourceFilter.value

@@ -23,7 +23,7 @@
         </div>
         <span class="list-row-trail tool-card-arrow" aria-hidden="true"><DoodleIcon name="right" /></span>
       </router-link>
-      <router-link class="card is-interactive tool-card" data-action="open-idictation-speaking" :to="{ name: 'IdictationSpeaking' }">
+      <router-link v-if="!lanHides('idictation')" class="card is-interactive tool-card" data-action="open-idictation-speaking" :to="{ name: 'IdictationSpeaking' }">
         <div class="list-row-main tool-card-content">
           <h2>{{ t('reading.idictation-speaking-library') }}</h2>
           <p>{{ t('reading.browse-part-1-3-questions-prompts') }}</p>
@@ -36,6 +36,7 @@
 
 <script setup>
 import { t } from '../../../i18n/index.js'
+import { lanHides } from '@/utils/lan-mode.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import { openFocusClock } from '@/modules/focus-clock/focusClock.js'
 defineProps({

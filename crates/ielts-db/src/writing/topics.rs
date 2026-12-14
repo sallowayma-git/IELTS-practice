@@ -311,7 +311,7 @@ pub fn list_writing_topics(
     )?;
     let mut items = Vec::new();
     for row in rows {
-        items.push(raw_topic_into_dto(row?)?);
+        items.push(raw_topic_into_dto(conn, row?)?);
     }
 
     Ok(WritingTopicPage {
@@ -334,6 +334,26 @@ pub fn upsert_writing_topic(
     let (topic, _) = upsert_writing_topic_inner(&tx, command, TopicSource::User)?;
     tx.commit()?;
     Ok(topic)
+}
+
+/// A personal topic never changes an official or unrelated asset.
+pub(crate) fn import_synced_topic(c:&Connection,id:&str,v:&Value)->DbResult<()>{
+    let invalid=||DbError::Validation("sync.invalid_topic".into());
+    if v["asset_id"]!=id || v["is_official"]!=0 || c.query_row(
+        "SELECT EXISTS(SELECT 1 FROM writing_topics WHERE asset_id=?1 AND is_official=1)",[id],|r|r.get::<_,bool>(0))?{return Err(invalid())}
+    let image=v["image_path"].as_str();
+    if let Some(value)=image { validate_inline_chart_image(value)?; }
+    let cmd=UpsertWritingTopicCommand{
+        id:Some(id.to_owned()),task_type:WritingTaskType::parse_loose(v["task_type"].as_str().ok_or_else(invalid)?).ok_or_else(invalid)?,
+        category:v["category"].as_str().ok_or_else(invalid)?.into(),
+        difficulty:v["difficulty"].as_str().ok_or_else(invalid)?.parse().map_err(|_|invalid())?,
+        title_json:v["title_json"].as_str().ok_or_else(invalid)?.into(),
+        image_path:image.map(str::to_owned),chart_facts:v["chart_facts"].as_str().map(str::to_owned),is_official:Some(false)
+    };
+    upsert_writing_topic_inner(c,&cmd,TopicSource::User)?;
+    c.execute("UPDATE writing_topics SET created_at=?1, updated_at=?2 WHERE asset_id=?3 AND is_official=0",
+        params![v["created_at"].as_str(),v["updated_at"].as_str(),id])?;
+    Ok(())
 }
 
 pub fn import_writing_topics(
@@ -547,7 +567,11 @@ fn upsert_writing_topic_inner(
             id,
             task_type,
             normalized.title_json,
-            normalized.image_path,
+            match normalized.image_path.as_deref() {
+                Some(s) if s.starts_with("data:") => Some(crate::charts::store(conn,s)?),
+                Some(s) if s.starts_with(crate::charts::PREFIX) => return Err(DbError::Validation("reserved image identifier".into())),
+                _ => normalized.image_path,
+            },
             normalized.chart_facts,
             if is_official { 1 } else { 0 },
             now,
@@ -673,7 +697,7 @@ fn load_writing_topic(conn: &Connection, id: &str) -> DbResult<Option<WritingTop
             raw_topic_from_row,
         )
         .optional()?;
-    raw.map(raw_topic_into_dto).transpose()
+    raw.map(|t| raw_topic_into_dto(conn,t)).transpose()
 }
 
 fn raw_topic_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawTopic> {
@@ -692,7 +716,7 @@ fn raw_topic_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawTopic> {
     })
 }
 
-fn raw_topic_into_dto(raw: RawTopic) -> DbResult<WritingTopicDto> {
+fn raw_topic_into_dto(conn: &Connection, raw: RawTopic) -> DbResult<WritingTopicDto> {
     let task_type = WritingTaskType::parse_loose(&raw.task_type).ok_or_else(|| {
         DbError::Validation(format!(
             "stored writing topic has invalid task type: {}",
@@ -716,7 +740,7 @@ fn raw_topic_into_dto(raw: RawTopic) -> DbResult<WritingTopicDto> {
         category: raw.category,
         difficulty,
         title_json: raw.title_json,
-        image_path: raw.image_path,
+        image_path: raw.image_path.map(|s| crate::charts::expand(conn,s)).transpose()?,
         chart_facts: raw.chart_facts,
         is_official: raw.is_official != 0,
         usage_count: raw.usage_count.clamp(0, i64::from(u32::MAX)) as u32,

@@ -109,7 +109,7 @@
         </form>
       </details>
 
-      <div v-if="lib.selectedBook?.provider === 'idictation'" class="vwords__tools online-tools" :aria-label="t('vocabulary.idictation-online-practice')">
+      <div v-if="lib.selectedBook?.provider === 'idictation' && !lanHides('idictation')" class="vwords__tools online-tools" :aria-label="t('vocabulary.idictation-online-practice')">
         <label>{{ t('vocabulary.practice-mode') }}
           <select v-model.number="onlineMode" class="input">
             <option :value="1">{{ t('vocabulary.dictation') }}</option><option :value="2">{{ t('vocabulary.listen-and-choose-the-meaning') }}</option>
@@ -203,6 +203,8 @@ import WordbookStory from './WordbookStory.vue'
 import WordbookMistakes from './WordbookMistakes.vue'
 import SynonymMatch from './SynonymMatch.vue'
 import ReadingVocabularySources from './ReadingVocabularySources.vue'
+import { lanHides } from '@/utils/lan-mode.js'
+import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import VocabularyTraining from '../../../../../../plug/idictation/VocabularyTraining.vue'
 import SynonymStudy from '../../../../../../plug/idictation/SynonymStudy.vue'
 import VocabularyWalkman from '../../../../../../plug/idictation/VocabularyWalkman.vue'
@@ -232,12 +234,16 @@ const storyTerms = ref(null)
 const mistakeBookOpen = ref(false)
 const matchRound = ref(null)
 
+useDeviceSyncRefresh(() => library.load({ silent: true }), {
+  busy: () => library.busy.value || Boolean(tool.value || cardRound.value || storyTerms.value || mistakeBookOpen.value || matchRound.value)
+})
+
 const menuItems = computed(() => [
   { key: 'dictate', label: t('vocabulary.dictate-this-list'), disabled: lib.loading || !lib.scopedItems.length || Boolean(lib.loadError || lib.mutating) },
   { key: 'core', label: t('vocabulary.view-core-vocabulary'), disabled: lib.loading },
-  { key: 'synonym', label: t('vocabulary.synonyms') },
+  ...(lanHides('idictation') ? [] : [{ key: 'synonym', label: t('vocabulary.synonyms') }]),
   { key: 'reading-sources', label: t('vocabulary.reading-vocabulary-sources'), disabled: lib.loading },
-  ...(lib.canEditScope && lib.scopedItems.length ? [{ key: 'clear', label: t('vocabulary.clear-this-list'), disabled: Boolean(lib.mutating) }] : [])
+  ...(lib.canEditScope && lib.scopedItems.length && !lanHides('vocab-clear-list') ? [{ key: 'clear', label: t('vocabulary.clear-this-list'), disabled: Boolean(lib.mutating) }] : [])
 ])
 
 const mappedWords = computed(() => {
