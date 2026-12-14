@@ -3,6 +3,7 @@ import { checklistAction } from '@/api/checklist-repository.js'
 import { t, formatUiError } from '@/i18n/index.js'
 import { weeklyTarget } from '@/modules/notebook/weekly.js'
 import { localDayOf } from './checklistCore.js'
+import { lanHides, lanRefusalMessage } from '@/utils/lan-mode.js'
 
 // One checklist for the whole app: the page, the overview card and Nina's cards
 // read this state, and every change goes through run().
@@ -75,7 +76,13 @@ function undoRemove() {
 
 /** Where practising a task happens. Starting it also binds the next submission to it. */
 async function practiceRoute(task) {
-  if (task.listId === 'speaking') return { name: 'IdictationSpeaking' }
+  if (task.listId === 'speaking') {
+    if (lanHides('idictation')) {
+      error.value = lanRefusalMessage()
+      return null
+    }
+    return { name: 'IdictationSpeaking' }
+  }
   const result = await act('launch', task.id)
   if (!result) return null
   if (task.listId === 'writing') return { name: 'Compose' }

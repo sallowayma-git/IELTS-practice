@@ -1,13 +1,16 @@
 <template>
   <!-- Selection toolbar over the passage: mirrors #selbar (Note / Remove /
-       Highlight). mousedown is swallowed so the text selection survives. -->
+       Highlight). mousedown is swallowed so the text selection survives; pointerdown
+       holds the bar open, which also covers touch (no mouse events until release). -->
   <div
     id="selbar"
     ref="barEl"
     :class="{ 'is-open': visible, 'is-above': Boolean(position.isAbove) }"
     :style="barStyle"
-    @mousedown.prevent="$emit('hold', true)"
-    @mouseup="$emit('hold', false)"
+    @mousedown.prevent
+    @pointerdown="$emit('hold', true)"
+    @pointerup="release"
+    @pointercancel="release"
   >
     <button type="button" id="btnNote" data-role="note" @click="$emit('note')">Note</button>
     <!-- Remove only applies when the selection covers an existing highlight/note. -->
@@ -37,6 +40,14 @@ const props = defineProps({
   canAskCoach: { type: Boolean, default: false },
   canAnalyzeSentence: { type: Boolean, default: false }
 })
+
+// A touch tap delivers its trailing selectionchange and click after pointerup, so
+// the hold outlives the release; a mouse releases at once.
+const TOUCH_RELEASE_MS = 400
+function release(event) {
+  if (event.pointerType === 'mouse') return emit('hold', false)
+  setTimeout(() => emit('hold', false), TOUCH_RELEASE_MS)
+}
 
 const barEl = ref(null)
 const measured = ref(null) // { left, arrowX } in viewport px, derived from the real bar width
@@ -82,5 +93,5 @@ watch(
   { flush: 'post', immediate: true }
 )
 
-defineEmits(['hold', 'note', 'remove', 'highlight', 'lookup', 'ask-coach', 'sentence-analysis'])
+const emit = defineEmits(['hold', 'note', 'remove', 'highlight', 'lookup', 'ask-coach', 'sentence-analysis'])
 </script>

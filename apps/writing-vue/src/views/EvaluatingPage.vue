@@ -28,9 +28,12 @@
           <h2>{{ isComplete ? t('writing.completed') : error ? t('writing.assessment-incomplete') : t('writing.assessing') }}</h2>
           <div v-if="error" class="evaluation-error" role="alert">
             <p>{{ error.message }}</p>
-            <router-link v-if="suggestsApiKey(error)" v-slot="{ href }" :to="apiKeySettingsRoute" custom>
-              <a class="btn btn-link btn-sm" :href="href" @click.exact.left.prevent="openApiKeySettings">{{ t('writing.configure-an-api-key') }}</a>
-            </router-link>
+            <template v-if="suggestsApiKey(error)">
+              <span v-if="lanOnly" class="settings-link-hint" style="color: var(--anth-ink-muted)">{{ lanSettingsHint() }}</span>
+              <router-link v-else v-slot="{ href }" :to="apiKeySettingsRoute" custom>
+                <a class="btn btn-link btn-sm" :href="href" @click.exact.left.prevent="openApiKeySettings">{{ t('writing.configure-an-api-key') }}</a>
+              </router-link>
+            </template>
             <p class="status-meta">
               {{ simulationBack ? t('writing.your-response-was-saved-with-the-simulation') : t('writing.your-essay-is-saved-locally-retry-or') }}
             </p>
@@ -103,6 +106,9 @@ import { evaluate, getErrorMessage, resolveApiErrorMessage } from '@/api/client.
 import { getDraft } from '@/api/writing-repository.js'
 import { returnToWritingSimulation } from '@/modules/writing/writingSimulationRoutes.js'
 import { apiKeySettingsRoute, suggestsApiKey } from '@/utils/api-key-recovery.js'
+import { lanBlocksRoute, lanSettingsHint } from '@/utils/lan-mode.js'
+
+const lanOnly = lanBlocksRoute('Settings')
 
 const props = defineProps({
   sessionId: {

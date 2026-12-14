@@ -1575,7 +1575,7 @@ def check_silent_upgrade(driver: Driver, app_data: Path, before: dict) -> dict:
     require(previous_release_rows(path) == before, "the upgrade changed rows of the previous release")
     with closing(database_connection(app_data)) as conn:
         versions = [row[0] for row in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
-        require(versions == [9, 10], f"unexpected schema versions: {versions}")
+        require(versions == [9, 10, 11], f"unexpected schema versions: {versions}")
     copies = list((app_data / "IELTS EVO/backups").glob("pre-migrate-*.db"))
     require(len(copies) == 1 and previous_release_rows(copies[0]) == before,
             f"the copy taken before the upgrade is missing or incomplete: {copies}")
@@ -3307,6 +3307,14 @@ def main() -> int:
         wait_for_vue(driver)
         metadata["databaseUpgrade"] = check_silent_upgrade(driver, Path(isolated_app_data.name), previous_rows)
         checks["databaseUpgrade"] = "passed"
+        # Opening settings on an upgraded profile must not implicitly enroll it.
+        driver.script("location.hash='#/settings'; return true")
+        wait_for_value(driver, "return !!document.querySelector('#settings-sync button.btn-primary')",
+                       label="desktop sync settings ready")
+        sync = driver.script("return window.__TAURI_INTERNALS__.invoke('device_sync', {action:'status'})")
+        require(sync.get("ok") and sync["data"]["phase"] == "off" and not sync["data"]["paired"],
+                "device sync must stay off after upgrade")
+        metadata["syncDefaultOff"] = True
         for route in ("#/writing", "#/topics", "#/settings", "#/history", "#/notebook", "#/listening", "#/"):
             reached = driver.script("location.hash=arguments[0]; return location.hash === arguments[0]", [route])
             if not reached: raise RuntimeError(f"Vue hash route failed: {route}")

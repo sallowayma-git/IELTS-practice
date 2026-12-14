@@ -105,6 +105,10 @@
 .atlas-paper .cl-more:hover { background: color-mix(in srgb, var(--ink-primary) 10%, transparent); color: var(--ink-primary); }
 .atlas-paper .cl-row:is(:hover, :focus-within, .is-selected) :is(.cl-more, .cl-start),
 .atlas-paper .cl-detail__bar .cl-more { opacity: 1; }
+@media (hover: none) {
+  .atlas-paper :is(.cl-row .cl-more, .cl-row .cl-start, .cl-nav-wrap > .cl-more) { opacity: 1; }
+  .atlas-paper .cl-nav-wrap.is-own .cl-count { visibility: hidden; }
+}
 
 /* ── Date, repeat and end ─────────────────────────────── */
 .atlas-paper .cl-schedule { display: grid; gap: 8px; inline-size: 252px; }

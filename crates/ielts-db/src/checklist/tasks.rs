@@ -374,7 +374,13 @@ fn copy_closed(
     receipt: Option<&str>,
     parent: Option<&str>,
 ) -> DbResult<String> {
-    let copy = format!("task-{}", uuid::Uuid::new_v4());
+    // The same scheduled occurrence completed offline on two devices has one identity.
+    let due: Option<String> = conn.query_row("SELECT due_date FROM checklist_tasks WHERE id=?1", [id], |row| row.get(0))?;
+    let copy = match (parent, due) {
+        (None, Some(day)) => format!("task-cycle-{}", crate::device_sync::digest(&(id, day))?),
+        (Some(parent), _) => format!("task-cycle-{}", crate::device_sync::digest(&(parent, id))?),
+        _ => format!("task-{}", uuid::Uuid::new_v4()),
+    };
     conn.execute(
         "INSERT INTO checklist_tasks (id, list_id, parent_id, position, title, note, due_date, start_minute, priority,
             estimated_minutes, origin, skill_probe, why_text, status, closed_at, armed_at, receipt_id, focus_seconds, created_at, updated_at)
@@ -382,6 +388,7 @@ fn copy_closed(
             skill_probe, why_text, 'done', ?2, armed_at, ?3, focus_seconds, created_at, ?2 FROM checklist_tasks WHERE id = ?4",
         params![copy, stamp, receipt, id, parent],
     )?;
+    conn.execute("UPDATE sync_focus SET task_id=?1 WHERE task_id=?2", params![copy, id])?;
     Ok(copy)
 }
 
@@ -479,5 +486,8 @@ pub(super) fn add_focus(
     require_one(conn.execute(
         "UPDATE checklist_tasks SET focus_seconds=focus_seconds+?1, updated_at=?2 WHERE id=?3",
         params![seconds, now.to_rfc3339(), id],
-    )?)
+    )?)?;
+    conn.execute("INSERT INTO sync_focus(task_id,segment,seconds) VALUES(?1,?2,?3)",
+        params![id, uuid::Uuid::new_v4().to_string(), seconds])?;
+    Ok(())
 }

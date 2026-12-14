@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { lanBlocksSource, lanSources } from '../../../apps/writing-vue/src/utils/lan-mode.js'
 import * as browseFilters from '../../../apps/writing-vue/src/modules/practice-reading/browseFilters.js'
 import * as jiufenReading from '../../../plug/jiufen/readingCatalog.js'
 import { QUESTION_KIND_LABELS } from '../../../apps/writing-vue/src/modules/practice-reading/readingTags.js'
@@ -43,7 +44,7 @@ async function browseState(t, {
     remoteCards: () => ref(remote),
     readerCards: ref(readers),
     examCards: ref(exams),
-    QUESTION_KIND_LABELS,
+    QUESTION_KIND_LABELS, lanBlocksSource, lanSources,
     ref, computed, watch, nextTick,
     onMounted: callback => { mounted = callback }, onBeforeUnmount: () => {},
     document: { querySelectorAll: () => [], querySelector: () => null },

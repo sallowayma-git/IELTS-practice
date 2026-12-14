@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-device-sync"
+description = "Enables the device_sync command without any pre-configured scope."
+commands.allow = ["device_sync"]
+
+[[permission]]
+identifier = "deny-device-sync"
+description = "Denies the device_sync command without any pre-configured scope."
+commands.deny = ["device_sync"]

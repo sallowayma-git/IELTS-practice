@@ -19,29 +19,32 @@
     </main>
     <div v-if="apiKeyRecovery && route.name !== 'Evaluating'" class="inline-message inline-message-error api-key-recovery" role="alert">
       <span>{{ apiKeyRecovery }}</span>
-      <router-link class="btn btn-link btn-sm" :to="apiKeySettingsRoute" @click="apiKeyRecovery = ''">{{ t('shell.use-api-key-configuration') }}</router-link>
+      <SettingsLink class="btn btn-link btn-sm" :to="apiKeySettingsRoute" @click="apiKeyRecovery = ''">{{ t('shell.use-api-key-configuration') }}</SettingsLink>
       <button class="btn btn-ghost btn-sm" type="button" @click="apiKeyRecovery = ''">{{ t('settings.close') }}</button>
     </div>
     <div v-if="dbDamage" class="inline-message inline-message-error db-damage" role="alert">
       <span>{{ CORRUPT_WARNING }}</span>
-      <router-link class="btn btn-link btn-sm" to="/settings">{{ t('shell.go-to-settings-data') }}</router-link>
+      <SettingsLink class="btn btn-link btn-sm" to="/settings">{{ t('shell.go-to-settings-data') }}</SettingsLink>
     </div>
     <ChecklistHost />
     <DayMoodHost />
     <FocusClock v-if="focusSession" :session="focusSession" />
     <GuidedTour />
+    <LanTakeoverOverlay />
     <UpdatePrompt :can-prompt="route.meta.allowUpdatePrompt === true" />
   </div>
 </template>
 
 <script setup>
 import { t } from '@/i18n/index.js'
-import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { syncLibrary } from '../../../plug/jiufen/library.js'
 import { useRoute, useRouter } from 'vue-router'
 import NavBar from './components/NavBar.vue'
+import SettingsLink from './components/SettingsLink.vue'
 import ShuiBackground from './components/ShuiBackground.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
+import LanTakeoverOverlay from './modules/settings/LanTakeoverOverlay.vue'
 import GuidedTour from './modules/onboarding/GuidedTour.vue'
 import ChecklistHost from './modules/checklist/components/ChecklistHost.vue'
 import DayMoodHost from './modules/day-mood/DayMoodHost.vue'
@@ -51,6 +54,7 @@ import { startTourOnFirstRun } from './modules/onboarding/useGuidedTour.js'
 import CrayonDefs from './modules/notebook/components/CrayonDefs.vue'
 import { apiKeyRecoveryEvent, apiKeySettingsRoute } from './utils/api-key-recovery.js'
 import { getBackupStatus } from './api/settings-repository.js'
+import { isLanMode } from './utils/lan-mode.js'
 import { CORRUPT_WARNING, isDamaged } from './composables/useBackupStatus.js'
 import { supportsViewTransitions } from './composables/usePageTransition.js'
 import { framelessRouteNames } from './config/frameless-routes.js'
@@ -62,7 +66,8 @@ const showApiKeyRecovery = (event) => { apiKeyRecovery.value = event.detail }
 onMounted(() => {
   void syncLibrary()
   void startTourOnFirstRun(router)
-  getBackupStatus().then((status) => { dbDamage.value = isDamaged(status) }).catch(() => {})
+  // The damage banner is a desktop concern: the host refuses backup commands on the tablet.
+  if (!isLanMode()) getBackupStatus().then((status) => { dbDamage.value = isDamaged(status) }).catch(() => {})
   renewTimer = window.setInterval(syncLibrary, 30 * 60 * 1000)
   window.addEventListener(apiKeyRecoveryEvent, showApiKeyRecovery)
 })
@@ -72,10 +77,6 @@ onUnmounted(() => {
 })
 const route = useRoute()
 const router = useRouter()
-// Suite passages render on separate routes, but belong to the same sitting.
-const savedSuitePassages = new Set()
-provide('savedSuitePassages', savedSuitePassages)
-watch(() => route.query.suiteSessionId, () => savedSuitePassages.clear(), { flush: 'sync' })
 // The reading exam routes own their whole viewport under the unified IELTS
 // skin; neither shell skin applies, so they run under a neutral root class.
 const unifiedExamRouteNames = new Set(['PracticeReading', 'OnlineReadingSuite', 'PracticeReadingReview', 'PracticeReadingSuiteReview', 'PracticeListening', 'PracticeListeningReview'])

@@ -46,6 +46,15 @@ tauri-plugin-shell = "2"
 tauri-plugin-opener = "2"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 tokio = { version = "1", features = ["macros", "rt", "time", "sync", "io-util", "net"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+futures-util = { version = "0.3", default-features = false }
+getrandom = "0.3"
+if-addrs = "0.15"
+ring = "0.17"
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+mdns-sd = "0.17"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 [target.'cfg(windows)'.dependencies]
 base64 = "0.22"

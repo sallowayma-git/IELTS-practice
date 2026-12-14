@@ -36,6 +36,16 @@ const STEPS: &[Step] = &[
         carry: carry_version_9,
         tables: &["checklist_lists", "checklist_tasks", "vocabulary_memory", "practice_review_ratings"],
     },
+    Step {
+        version: 11,
+        name: "device_sync",
+        schema: concat!(
+            include_str!("../../migrations/0003_device_sync.sql"),
+            include_str!("../../migrations/0003_sync_revisions.sql")
+        ),
+        carry: crate::device_sync::install_watchers,
+        tables: &["sync_revisions", "sync_schedules", "sync_focus"],
+    },
 ];
 
 fn carry_version_9(conn: &Connection) -> DbResult<()> {
@@ -142,10 +152,24 @@ pub(crate) fn carry_rows_from(conn: &Connection, version: i64) -> DbResult<()> {
     Ok(())
 }
 
+// The branch's early schema 11 had just the two local sync tables. Only
+// recognize that exact layout. A partially missing release is still an error.
+pub(crate) fn early_sync_preview(conn: &Connection) -> DbResult<bool> {
+    Ok(conn.query_row(
+        "SELECT count(*)=2 AND sum(name IN ('sync_binding','sync_changes'))=2
+         FROM sqlite_schema WHERE type='table' AND name GLOB 'sync_*'",
+        [], |row| row.get(0),
+    )?)
+}
+
 /// Classify the schema marker without writing, even when the file is old.
 pub fn schema_state(conn: &Connection) -> DbResult<SchemaState> {
     let version = current_version(conn)?;
     if is_supported_version(version) {
+        if version == 11 && early_sync_preview(conn)? {
+            check_tables(conn, 10)?;
+            return Ok(SchemaState::Upgradable(11));
+        }
         check_tables(conn, version)?;
         return Ok(if version == latest_version() {
             SchemaState::Current
@@ -189,7 +213,11 @@ fn check_tables(conn: &Connection, version: i64) -> DbResult<()> {
         "learning_ledger_epoch",
         "recall_fts",
     ]);
-    if let Some(missing) = required.find(|name| !names.contains(*name)) {
+    let local = ["sync_binding", "sync_changes", "sync_origins", "sync_grants"];
+    let missing = required.find(|name| !names.contains(*name)).or_else(|| {
+        local.into_iter().find(|name| version >= 11 && !names.contains(*name))
+    });
+    if let Some(missing) = missing {
         return Err(DbError::Validation(format!(
             "current database schema is missing table {missing}"
         )));
@@ -219,6 +247,10 @@ pub fn initialize_schema(conn: &mut Connection) -> DbResult<Vec<i64>> {
         );",
     )?;
     let mut applied = Vec::new();
+    if version == 11 && early_sync_preview(&tx)? {
+        tx.execute_batch(include_str!("../../migrations/0003_sync_revisions.sql"))?;
+        crate::device_sync::install_watchers(&tx)?;
+    }
     for step in STEPS.iter().filter(|step| step.version > version) {
         tx.execute_batch(step.schema)?;
         (step.carry)(&tx)?;

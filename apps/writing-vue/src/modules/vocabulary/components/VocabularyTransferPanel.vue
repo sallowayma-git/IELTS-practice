@@ -7,7 +7,7 @@
 
     <section class="card vtransfer__tools" :aria-label="modeTitle">
       <template v-if="mode === 'import'">
-        <button class="btn btn-secondary" type="button" :disabled="lib.mutating" @click="lib.importMistakes">
+        <button v-if="!lanHides('idictation')" class="btn btn-secondary" type="button" :disabled="lib.mutating" @click="lib.importMistakes">
           {{ lib.mutating === 'mistakes' ? t('vocabulary.importing-missed-words') : t('vocabulary.import-idictation-mistakes') }}
         </button>
         <label class="btn btn-secondary file-import" :class="{ 'is-disabled': !lib.canPickImport }">
@@ -15,7 +15,7 @@
             :aria-label="t('vocabulary.import-vocabulary-file')" :disabled="!lib.canPickImport" @change="lib.importFile">
           {{ t('vocabulary.import-vocabulary-file') }}
         </label>
-        <label class="btn btn-secondary file-import" :class="{ 'is-disabled': Boolean(lib.mutating || lib.loading) }">
+        <label v-if="!lanHides('vocab-restore')" class="btn btn-secondary file-import" :class="{ 'is-disabled': Boolean(lib.mutating || lib.loading) }">
           <input class="sr-only" type="file" accept=".json,application/json" :aria-label="t('vocabulary.restore-learning-progress')"
             :disabled="Boolean(lib.mutating || lib.loading)" @change="lib.prepareProgressRestore">
           {{ t('vocabulary.restore-learning-progress') }}
@@ -97,6 +97,7 @@
 </template>
 
 <script setup>
+import { lanHides } from '@/utils/lan-mode.js'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { t } from '../../../i18n/index.js'
 import { useVocabularyLibrary } from '../useVocabularyLibrary.js'

@@ -314,9 +314,11 @@ pub fn review_word(conn: &Connection, item_id: &str, grade: Grade, at: DateTime<
         .optional()?;
     let (normalized_term, asset_id) =
         word.ok_or_else(|| DbError::Message(format!("vocab not found: {item_id}")))?;
-    let Some(review) = review_schedule::advance(read_memory(conn, item_id)?.as_ref(), grade, at, 1)? else {
+    let previous = read_memory(conn, item_id)?;
+    let Some(review) = review_schedule::advance(previous.as_ref(), grade, at, 1)? else {
         return Ok(false);
     };
+    crate::device_sync::schedule::record(conn, item_id, previous, grade, at)?;
     store_memory(conn, item_id, &review)?;
     let source_id = format!("{item_id}:{}", at.timestamp_millis());
     append_learning_event(

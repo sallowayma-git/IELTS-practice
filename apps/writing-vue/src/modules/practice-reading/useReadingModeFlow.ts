@@ -76,7 +76,6 @@ export interface ReadingModeFlowOptions {
   flushActiveQuestionVisit: () => void
   stopPracticeTimer: () => void
   flushDraft?: () => Promise<boolean>
-  beforeSubmitSimulation?: () => Promise<void>
   startPracticeTimer: () => void
   setPracticeTimerElapsedSeconds: (seconds: number) => void
   assignAnswer: (questionId: string, value: unknown) => void
@@ -382,7 +381,6 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
       const suite = resolveSource(options.suiteSession)
       if (suite?.workflow && suite.flowMode === 'simulation') {
         const sessionId = activeSuiteSessionId()
-        await options.beforeSubmitSimulation?.()
         const completed = await suiteWorkflow.submit(sessionId)
         if (completed?.status !== 'completed') throw new Error(t('reading.full-set-submission-has-not-finished'))
         options.suiteSession.value = completed

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lan-disconnect"
+description = "Enables the lan_disconnect command without any pre-configured scope."
+commands.allow = ["lan_disconnect"]
+
+[[permission]]
+identifier = "deny-lan-disconnect"
+description = "Denies the lan_disconnect command without any pre-configured scope."
+commands.deny = ["lan_disconnect"]

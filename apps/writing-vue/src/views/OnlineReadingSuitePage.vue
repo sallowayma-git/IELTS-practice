@@ -55,7 +55,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { onlineReadingSuite as api } from '@/api/online-reading-suite.js'
 import OnlineSuitePassage from '@/modules/practice-reading/components/OnlineSuitePassage.vue'
 import { suiteDisplayQuestionCount } from '@/modules/practice-reading/suiteNumbering.js'
-import { getFillInQuestionIds } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
 import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
 import '@/modules/reading-unified/styles/unified.css'
 
@@ -96,12 +95,7 @@ const isLocked = slot => ['submitting', 'completed'].includes(slot.status)
 const editedAnswers = part => drafts.get(part)?.answers ?? savedDrafts.get(part)?.answers
 function answersFor(slot) {
   if (isLocked(slot)) return slot.answers || {}
-  const current = editedAnswers(slot.part)
-  if (current) return current
-  const saved = Object.entries(slot.answers || {})
-  if (!saved.length) return {}
-  const fillIns = getFillInQuestionIds(slot.payload)
-  return Object.fromEntries(saved.filter(([id]) => !fillIns.has(id)))
+  return editedAnswers(slot.part) ?? slot.answers ?? {}
 }
 
 function slotLabel(slot) {
@@ -216,15 +210,6 @@ async function submit(part) {
   ++requestVersion
   try {
     captureSelected()
-    if (!part) {
-      for (const slot of suite.value.slots) {
-        if (isLocked(slot) || editedAnswers(slot.part)) continue
-        const answers = answersFor(slot)
-        if (Object.keys(answers).length === Object.keys(slot.answers || {}).length) continue
-        const checkpoint = drafts.get(slot.part) || savedDrafts.get(slot.part)
-        drafts.set(slot.part, { answers, durationMs: checkpoint?.durationMs ?? slot.durationMs ?? 0 })
-      }
-    }
     if (!await flush()) return
     const slot = suite.value.slots.find(item => item.part === part)
     const next = await api.submit(props.suiteId, part, slot ? answersFor(slot) : null,

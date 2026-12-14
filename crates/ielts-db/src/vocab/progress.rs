@@ -122,6 +122,7 @@ fn import_memory(conn: &Connection, item_id: &str, review: &ReviewState) -> DbRe
         None => true,
     };
     if later {
+        conn.execute("DELETE FROM sync_schedules WHERE item_id=?1", [item_id])?;
         store_memory(conn, item_id, review)?;
     }
     Ok(())

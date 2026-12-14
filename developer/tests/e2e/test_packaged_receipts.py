@@ -20,7 +20,7 @@ MIGRATIONS = flow.ROOT / "crates/ielts-db/migrations"
 
 def replay_migrations(schema: sqlite3.Connection) -> None:
     """Apply every schema step without the host-owned version receipt."""
-    for name in ("0001_baseline.sql", "0002_checklist.sql", "0002_checklist_carry.sql", "0002_memory.sql"):
+    for name in ("0001_baseline.sql", "0002_checklist.sql", "0002_checklist_carry.sql", "0002_memory.sql", "0003_device_sync.sql", "0003_sync_revisions.sql"):
         schema.executescript((MIGRATIONS / name).read_text(encoding="utf-8"))
 
 

@@ -1,0 +1,260 @@
+//! Portable checkpoints. Never execute a submit command, restore a running
+//! timer, attach to somebody else's account or overwrite a terminal attempt.
+use super::entities::Spec;
+use super::*;
+use crate::modes::{
+    load_reading_timer_state, save_reading_timer_state, TimerOwnerScope, TimerState,
+};
+use rusqlite::params;
+use serde_json::json;
+
+fn scope(kind: &str) -> TimerOwnerScope {
+    match kind {
+        "suite" => TimerOwnerScope::Suite,
+        "endless" => TimerOwnerScope::Endless,
+        _ => TimerOwnerScope::Attempt,
+    }
+}
+fn asset(c: &Connection, id: &str) -> DbResult<String> {
+    c.query_row("SELECT fingerprint FROM practice_assets WHERE id=?1
+        AND json_extract(metadata_json,'$.jiufenOwner') IS NULL AND json_extract(metadata_json,'$.idictationTestId') IS NULL",
+        [id],|r|r.get(0)).optional()?.filter(|s:&String|!s.is_empty()).ok_or_else(invalid)
+}
+fn draft(c: &Connection, id: &str, v: &mut Value) -> DbResult<()> {
+    if c.query_row("SELECT EXISTS(SELECT 1 FROM writing_simulations WHERE task1_attempt_id=?1 OR task2_attempt_id=?1)",[id],|r|r.get::<_,bool>(0))?{return Err(invalid())}
+    if let Some(a) = v["asset_id"].as_str() {
+        let hash = asset(c, a)?;
+        if !v["submitted_asset_fingerprint"].is_null() && v["submitted_asset_fingerprint"] != hash {
+            return Err(invalid());
+        }
+        v["fingerprint"] = hash.into();
+    }
+    if let Some(s) = v["chart_image_snapshot"].as_str() {
+        crate::writing::topics::validate_inline_chart_image(s)?
+    }
+    if v["activity"] == "writing" {
+        let d = crate::writing::get_writing_draft(c, id)?.ok_or_else(invalid)?;
+        v["content_text"] = d.content_text.into();
+        v["prompt_snapshot"] = json!(d.prompt_snapshot);
+    }
+    let mut answers = BTreeMap::new();
+    for row in ANSWER.read(c, id)? {
+        answers.insert(row[1].as_str().ok_or_else(invalid)?.to_owned(), row);
+    }
+    v["answers"] = json!(answers);
+    if v["status"] == "completed" {
+        v["events"] = json!(EVENT.read(c, id)?);
+    }
+    if v["activity"] == "listening" {
+        v["position"] = crate::settings::get_setting(c, "listening_draft", id)?
+            .map(|r| r.value)
+            .unwrap_or_default();
+    }
+    Ok(())
+}
+
+fn passage() -> Spec {
+    let s = entities::split("v:draft:x").expect("draft projection").0;
+    Spec(
+        s.0,
+        s.1,
+        s.2,
+        s.3,
+        "mode='suite' AND activity='reading' AND suite_id IS NOT NULL",
+    )
+}
+
+pub(super) fn extend(c: &Connection, kind: &str, id: &str, v: &mut Value) -> DbResult<()> {
+    if kind == "draft" {
+        draft(c, id, v)?;
+    }
+    if kind == "suite" {
+        let mut stmt=c.prepare_cached("SELECT item_index,asset_id,attempt_id,status,fingerprint FROM reading_suite_items WHERE suite_id=?1 ORDER BY item_index")?;
+        let mut rows = stmt.query([id])?;
+        let mut parts = Vec::new();
+        while let Some(row) = rows.next()? {
+            let asset_id: String = row.get(1)?;
+            let hash = asset(c, &asset_id)?;
+            let fp: Option<String> = row.get(4)?;
+            if fp.as_ref().is_some_and(|s| s != &hash) {
+                return Err(invalid());
+            }
+            let mut child = Value::Null;
+            if let Some(attempt) = row.get::<_, Option<String>>(2)? {
+                child = passage().one(c, &attempt)?.ok_or_else(invalid)?;
+                draft(c, &attempt, &mut child)?;
+            }
+            parts.push(json!({"index":row.get::<_,i64>(0)?,"asset":asset_id,"hash":hash,"fingerprint":fp,"status":row.get::<_,String>(3)?,"attempt":child}));
+        }
+        if parts.len() != 3 {
+            return Err(invalid());
+        }
+        v["parts"] = Value::Array(parts);
+    }
+    if kind == "endless" {
+        let pool: Vec<String> =
+            serde_json::from_value(json_field(&v["pool_json"])?).map_err(|_| invalid())?;
+        v["fingerprints"] = json!(pool
+            .iter()
+            .map(|a| asset(c, a))
+            .collect::<DbResult<Vec<_>>>()?);
+    }
+    if let Some(mut t) = load_reading_timer_state(c, scope(kind), id)? {
+        if t.running {
+            if t.limit_seconds.is_some() {
+                return Err(invalid());
+            }
+            let stamp = v["updated_at"]
+                .as_str()
+                .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+                .ok_or_else(invalid)?;
+            t.pause(stamp.timestamp_millis().max(t.anchor_ms));
+        }
+        v["timer"] = json!(t);
+    }
+    Ok(())
+}
+
+fn store_attempt(c: &Connection, spec: &Spec, id: &str, v: &Value, replace: bool) -> DbResult<()> {
+    let old: Option<(String, String, Option<String>, Option<String>)> = c
+        .query_row(
+            "SELECT status,activity,asset_id,suite_id FROM attempts WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()?;
+    if let Some((state, activity, asset_id, suite)) = old {
+        if state == "completed" {
+            let mut existing = passage().one(c, id)?.ok_or_else(invalid)?;
+            draft(c, id, &mut existing)?;
+            return if existing == *v {
+                Ok(())
+            } else {
+                Err(invalid())
+            };
+        }
+        if !replace
+            || !matches!(state.as_str(), "active" | "draft")
+            || v["activity"] != activity
+            || json!(asset_id) != v["asset_id"]
+            || json!(suite) != v["suite_id"]
+        {
+            return Err(invalid());
+        }
+    }
+    if v["duration_ms"].as_u64().is_none() {
+        return Err(invalid());
+    }
+    if let Some(a) = v["asset_id"].as_str() {
+        if v["fingerprint"] != asset(c, a)? {
+            return Err(invalid());
+        }
+    }
+    spec.write(c, id, v, replace)?;
+    let answers = v["answers"].as_object().ok_or_else(invalid)?;
+    if answers.len() > 500 {
+        return Err(invalid());
+    }
+    if replace {
+        crate::safety::with_delete_gate(c, || {
+            c.execute("DELETE FROM attempt_answers WHERE attempt_id=?1", [id])?;
+            Ok(())
+        })?;
+    }
+    for (question, raw) in answers {
+        let row: Row = serde_json::from_value(raw.clone()).map_err(|_| invalid())?;
+        if row.get(1) != Some(&json!(question)) {
+            return Err(invalid());
+        }
+        json_field(row.get(2).ok_or_else(invalid)?)?;
+        ANSWER.insert(c, id, &row)?;
+    }
+    if v["status"] == "completed" {
+        let events: Vec<Row> =
+            serde_json::from_value(v["events"].clone()).map_err(|_| invalid())?;
+        for row in events {
+            if row.get(6) != Some(&json!("reading")) {
+                return Err(invalid());
+            }
+            json_field(row.get(11).ok_or_else(invalid)?)?;
+            EVENT.insert(c, id, &row)?;
+        }
+    }
+    if v["activity"] == "writing" {
+        let text = v["content_text"].as_str().ok_or_else(invalid)?;
+        c.execute("INSERT INTO writing_drafts(attempt_id,content_text,prompt_snapshot,word_count,updated_at)
+            VALUES(?1,?2,?3,?4,?5) ON CONFLICT(attempt_id) DO UPDATE SET content_text=excluded.content_text,
+            prompt_snapshot=excluded.prompt_snapshot,word_count=excluded.word_count,updated_at=excluded.updated_at,idempotency_key=NULL",
+            params![id,text,v["prompt_snapshot"].as_str(),text.split_whitespace().count() as i64,v["updated_at"].as_str()])?;
+    }
+    if v["activity"] == "listening" && !v["position"].is_null() {
+        let pos: crate::listening::attempt::ListeningDraftPosition =
+            serde_json::from_value(v["position"].clone()).map_err(|_| invalid())?;
+        if !(1..=4).contains(&pos.part) || pos.audio_position_ms > 86_400_000 {
+            return Err(invalid());
+        }
+        crate::settings::upsert_setting(c, "listening_draft", id, &v["position"])?;
+    }
+    Ok(())
+}
+pub(super) fn project(
+    c: &Connection,
+    spec: &Spec,
+    id: &str,
+    v: &Value,
+    replace: bool,
+) -> DbResult<()> {
+    if spec.0 == "draft" {
+        if !matches!(v["status"].as_str(), Some("active" | "draft")) || !v["suite_id"].is_null() {
+            return Err(invalid());
+        }
+        store_attempt(c, spec, id, v, replace)?;
+    } else {
+        spec.write(c, id, v, replace)?;
+    }
+    if spec.0 == "suite" {
+        let parts = v["parts"]
+            .as_array()
+            .filter(|a| a.len() == 3)
+            .ok_or_else(invalid)?;
+        for part in parts {
+            let a = part["asset"].as_str().ok_or_else(invalid)?;
+            if asset(c, a)? != part["hash"] {
+                return Err(invalid());
+            }
+            let child = &part["attempt"];
+            if let Some(attempt) = child["id"].as_str() {
+                if child["suite_id"] != id
+                    || child["asset_id"] != a
+                    || child["mode"] != "suite"
+                    || child["activity"] != "reading"
+                {
+                    return Err(invalid());
+                }
+                store_attempt(c, &passage(), attempt, child, replace)?;
+            }
+            c.execute("INSERT INTO reading_suite_items(suite_id,item_index,asset_id,attempt_id,status,fingerprint)
+                VALUES (?1,?2,?3,?4,?5,?6) ON CONFLICT(suite_id,item_index) DO UPDATE SET
+                attempt_id=excluded.attempt_id,status=excluded.status,fingerprint=excluded.fingerprint WHERE asset_id=excluded.asset_id",
+                params![id,part["index"].as_i64(),a,child["id"].as_str(),part["status"].as_str(),part["fingerprint"].as_str()])?;
+        }
+    }
+    if !v["timer"].is_null() {
+        let t: TimerState = serde_json::from_value(v["timer"].clone()).map_err(|_| invalid())?;
+        if t.running
+            || t.anchor_ms <= 0
+            || t.paused_at_ms.is_none_or(|p| p < t.anchor_ms)
+            || t.paused_offset_ms > i64::MAX as u64
+        {
+            return Err(invalid());
+        }
+        save_reading_timer_state(c, scope(spec.0), id, &t)?;
+    }
+    if spec.0 == "suite" {
+        crate::modes::get_suite_session(c, id)?;
+    }
+    if spec.0 == "endless" {
+        crate::modes::get_endless_session(c, id)?;
+    }
+    Ok(())
+}

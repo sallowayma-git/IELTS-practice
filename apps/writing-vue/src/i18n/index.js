@@ -21,6 +21,8 @@ import { focusClockMessages } from './messages/focus-clock.js'
 import { calendarMessages } from './messages/calendar.js'
 import { moodMessages } from './messages/mood.js'
 import { memoryMessages } from './messages/memory.js'
+import { lanMessages } from './messages/lan.js'
+import { syncMessages } from './messages/sync.js'
 
 export const UI_LOCALES = ['zh-CN', 'en-US']
 const locale = ref(UI_LOCALES[0])
@@ -50,7 +52,9 @@ export const messageModules = {
   focusClockMessages,
   calendarMessages,
   moodMessages,
-  memoryMessages
+  memoryMessages,
+  lanMessages,
+  syncMessages
 }
 const messages = Object.assign(Object.create(null), ...Object.values(messageModules))
 

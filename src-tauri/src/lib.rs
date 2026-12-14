@@ -8,6 +8,8 @@ pub(crate) mod ai;
 pub(crate) mod cognitive_runtime;
 pub mod app;
 pub mod commands;
+pub mod lan;
+mod device_sync;
 #[path = "../../plug/jiufen/host.rs"]
 mod jiufen;
 #[allow(dead_code)]
@@ -107,7 +109,15 @@ fn run_with_database(
         .manage(commands::diagnostics::UpdaterRuntimeState::default())
         .manage(commands::ota::OtaState::default())
         .manage(cognitive_runtime::RuntimeManager::default())
+        .manage(lan::Lan::default())
+        .manage(device_sync::SyncService::default())
+        .channel_interceptor(lan::interceptor)
         .invoke_handler(tauri::generate_handler![
+            device_sync::device_sync,
+            lan::commands::lan_status,
+            lan::commands::lan_start,
+            lan::commands::lan_stop,
+            lan::commands::lan_disconnect,
             app::recovery::db_recovery_status,
             app::recovery::db_recovery_open_directory,
             app::recovery::db_recovery_retry,
@@ -461,9 +471,11 @@ fn run_with_database(
             && daily_worker.is_none()
             && app.state::<app::state::AppDb>().writable()
         {
+            device_sync::start(app.clone());
             daily_worker = Some(app::daily_worker::start(app.clone()));
         }
         if matches!(event, tauri::RunEvent::Exit) {
+            lan::shutdown(app);
             if let Some(worker) = daily_worker.take() {
                 worker.abort();
             }

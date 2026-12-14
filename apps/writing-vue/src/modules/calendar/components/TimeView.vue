@@ -4,7 +4,7 @@
       <template v-if="days.length > 1">
         <span></span>
         <div v-for="column in columns" :key="column.key" class="cal-time__slot">
-          <button type="button" class="cal-time__day" :class="{ 'is-today': column.day === today }" @click="$emit('go', column.day)" @contextmenu.prevent="column.day <= today && moods.openPicker($event, column.day)">
+          <button type="button" class="cal-time__day" :class="{ 'is-today': column.day === today }" @click="$emit('go', column.day)" @contextmenu.prevent="column.day <= today && moods.openPicker($event, column.day)" v-long-press="(event) => column.day <= today && moods.openPicker(event, column.day)">
             <span>{{ formatUiDate(`${column.day}T12:00:00`, { weekday: 'short' }) }}</span><b class="t-num">{{ Number(column.day.slice(8)) }}</b>
           </button>
           <CalendarMood :day="column.day" />
@@ -44,6 +44,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t, formatUiDate } from '@/i18n/index.js'
 import { DAY_MINUTES, clock, fit, itemsOn, layout } from '../calendarCore.js'
 import DayMood from '@/modules/day-mood/DayMood.vue'
+import { vLongPress } from '@/utils/long-press.js'
 import { useDayMoods } from '@/modules/day-mood/useDayMoods.js'
 import CalendarItem from './CalendarItem.vue'
 import CalendarMood from './CalendarMood.vue'

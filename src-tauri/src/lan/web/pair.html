@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>IELTS EVO</title>
+  <link rel="stylesheet" href="/__lan/pair.css">
+</head>
+<body>
+  <main class="pair">
+    <p class="pair__brand">IELTS EVO</p>
+    <h1 id="title" class="pair__title">连接电脑端</h1>
+    <p id="lead" class="pair__lead">在电脑端「设置 → 平板访问」中查看 6 位配对码，输入后即可使用。</p>
+
+    <form id="form" class="pair__form" autocomplete="off" novalidate>
+      <label id="label" class="pair__label" for="code">配对码</label>
+      <input id="code" class="pair__code" name="code" type="text" inputmode="numeric" pattern="[0-9]*"
+        maxlength="6" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" placeholder="000000">
+      <button id="submit" class="pair__button" type="submit">连接</button>
+    </form>
+
+    <p id="status" class="pair__status" role="status" aria-live="polite"></p>
+    <p id="note" class="pair__note">此连接未加密，请只在你信任的网络（如家里的 Wi-Fi）中使用。</p>
+  </main>
+  <script src="/__lan/pair.js"></script>
+</body>
+</html>

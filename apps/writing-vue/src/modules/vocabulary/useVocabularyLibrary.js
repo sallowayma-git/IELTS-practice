@@ -14,6 +14,7 @@ import { readVocabNotes, saveVocabNote, vocabNoteFor } from './vocabNotes.js'
 import { vocabStudyPlanForList } from './vocabStudyPlan.js'
 import { changeDictationFavorite, dictationListTitle, DICTATION_FAVORITES_ID } from './vocabDictationCore.js'
 import { VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, dataListId, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, viewScopeOf, withListContent, studyWordStatus } from './vocabStudyLists.js'
+import { lanBlocksProvider, lanHides } from '@/utils/lan-mode.js'
 import { WORD_SORTERS, matchesBin, sortVocabRows, vocabStatus } from './vocabListView.js'
 
 const PAGE_SIZE = 40
@@ -276,7 +277,7 @@ export function useVocabularyLibrary({
       spellingEvidence.value = new Map(spellingSettings.items.map(entry => [entry.key, entry.value]))
       progressMetadata.value = savedMetadata
       plan.value = savedPlan || {}
-      books.value = catalogue || []
+      books.value = (catalogue || []).filter(book => !lanBlocksProvider(book.provider))
       units.value = sections || []
       allItems.value = personal
       coreOrder.value = lexiconOrder
@@ -545,7 +546,7 @@ export function useVocabularyLibrary({
   }
 
   function askClearList() {
-    if (!canEditScope.value) return
+    if (!canEditScope.value || lanHides('vocab-clear-list')) return
     removing.value = { clear: true, listId: dataId.value, title: scopeTitle.value }
     removeDialog.value?.showModal()
   }
@@ -672,6 +673,7 @@ export function useVocabularyLibrary({
   }
 
   async function prepareProgressRestore(event) {
+    if (lanHides('vocab-restore')) return
     const input = event.target
     const file = input.files?.[0]
     input.value = ''

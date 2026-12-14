@@ -36,6 +36,10 @@ const LOCAL_ONLY_NAMESPACE: &str = "backup";
 /// `every_table_is_classified_for_backup` enforces it.
 #[cfg(test)]
 const BACKUP_EXCLUDED_TABLES: &[(&str, &str)] = &[
+    ("sync_binding", "local replica generation, invalidated by restore"),
+    ("sync_changes", "local change index, rebuilt on pairing"),
+    ("sync_grants", "trusted destinations learned directly from each peer"),
+    ("sync_origins", "local peer authentication receipts, invalid after restore"),
     ("delete_gate", "schema-owned singleton; always created closed"),
     ("schema_migrations", "migration-owned bookkeeping"),
     ("skill_catalog", "versioned configuration seeded by migrations"),
@@ -125,6 +129,9 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "vocabulary_book_entries",
     "dictionary_entries",
     "settings",
+    "sync_revisions",
+    "sync_schedules",
+    "sync_focus",
 ];
 
 pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<BackupPackage> {
@@ -134,7 +141,12 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
     let mut settings = list_settings(conn, None)?;
     settings.retain(|setting| setting.namespace != LOCAL_ONLY_NAMESPACE);
     let secret_refs = list_secret_refs(conn)?;
-    let database = snapshot_database(conn, database_schema_version)?;
+    let layout = if database_schema_version == 11 && crate::migrate::early_sync_preview(conn)? {
+        10
+    } else {
+        database_schema_version
+    };
+    let database = snapshot_database(conn, layout)?;
     let database_rows = database
         .iter()
         .map(|table| table.rows.len() as u64)
@@ -461,6 +473,8 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     // automatically when the transaction ends, so it cannot leak to later work on
     // this connection.
     tx.execute_batch("PRAGMA defer_foreign_keys = ON;")?;
+    // A replacement must never look like a series of local edits to a peer.
+    tx.execute_batch("DELETE FROM sync_binding; DELETE FROM sync_changes; DELETE FROM sync_origins; DELETE FROM sync_grants;")?;
 
     let version = i64::from(package.manifest.database_schema_version);
     let tables = table_map(&package.database, version)?;
@@ -476,7 +490,7 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
         }
         Ok(())
     })?;
-    for table_name in canonical_tables(version) {
+    for table_name in canonical_tables(backup_layout(&package.database, version)) {
         // table_map guarantees every canonical table of this version is present.
         let table = tables[table_name];
         if table_name == "settings" {
@@ -628,7 +642,14 @@ fn assert_no_foreign_key_violations(conn: &Connection) -> DbResult<()> {
     Ok(())
 }
 
+// Early development backups marked 11 contained precisely the v10 tables.
+// Never accept a partial set of revision tables.
+fn backup_layout(tables: &[BackupTable], version: i64) -> i64 {
+    if version == 11 && !tables.iter().any(|t| t.name.starts_with("sync_")) { 10 } else { version }
+}
+
 fn table_map(tables: &[BackupTable], version: i64) -> DbResult<HashMap<&str, &BackupTable>> {
+    let version = backup_layout(tables, version);
     let mut out = HashMap::new();
     for table in tables {
         if !canonical_tables(version).any(|name| name == table.name) {

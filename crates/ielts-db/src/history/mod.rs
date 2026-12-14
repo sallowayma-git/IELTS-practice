@@ -833,7 +833,7 @@ fn ensure_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<()> {
 /// otherwise make a backup or idempotent replay lie about an erased record.
 /// The caller owns the transaction. This is the one place raw attempts are
 /// erased: explicit history deletion and clearing both use this delete gate.
-fn delete_attempt_graph_in_transaction(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
+pub(crate) fn delete_attempt_graph_in_transaction(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
     with_delete_gate(conn, || delete_attempt_graph_gated(conn, attempt_id))
 }
 

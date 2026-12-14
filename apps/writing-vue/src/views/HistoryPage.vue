@@ -113,6 +113,7 @@
             @clear="clearAllFilters"
           >
             <button
+              v-if="!lanHides('history-bulk')"
               type="button"
               class="btn btn-secondary btn-sm"
               :aria-pressed="selecting ? 'true' : 'false'"
@@ -260,6 +261,9 @@ import { ref, reactive, computed, defineAsyncComponent, watch, onMounted, onBefo
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi, resolveApiErrorMessage } from '@/api/client.js'
 import { historyRepository } from '@/api/history-repository.js'
+import { isTauriRuntime } from '@/api/tauri-bridge.js'
+import { isLanMode } from '@/utils/lan-mode.js'
+import { listen } from '@tauri-apps/api/event'
 import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-detail.js'
 import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
 import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
@@ -279,6 +283,7 @@ import HistoryToolbar from '@/modules/history/components/HistoryToolbar.vue'
 import HistoryTrends from '@/modules/history/components/HistoryTrends.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import { csvFilename, downloadTextFile } from '@/modules/history/export.js'
+import { lanHides } from '@/utils/lan-mode.js'
 import { buildHistoryMarkdown, markdownFilename } from '@/modules/history/markdown.js'
 import {
   ACTIVITIES,
@@ -687,10 +692,20 @@ async function start() {
   })
 }
 
-onMounted(() => { if (!calendar.view) void start() })
+let stopSync
+onMounted(() => {
+  if (!calendar.view) void start()
+  if (!isTauriRuntime() || isLanMode()) return
+  stopSync = listen('device-sync-applied', () => {
+    if (calendar.view) return
+    void loadPresentActivities()
+    void loadRecords(true)
+  }).catch(() => null)
+})
 watch(() => calendar.view, (open) => { if (!open && !started) void start() })
 
 onBeforeUnmount(() => {
+  stopSync?.then(off => off?.())
   listGate.invalidate()
   scopeGate.invalidate()
   presentGate.invalidate()

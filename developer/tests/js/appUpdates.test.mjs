@@ -8,7 +8,7 @@ const source = readFileSync(new URL('../../../apps/writing-vue/src/composables/u
   .replace(/^import .*$/gm, '')
   .replace(/^export /gm, '')
 
-function harness(invokeCommand, storage = new Map()) {
+function harness(invokeCommand, storage = new Map(), lan = false) {
   const timers = []
   const events = []
   const delays = []
@@ -19,12 +19,12 @@ function harness(invokeCommand, storage = new Map()) {
   }
   const updates = new Function(
     'computed', 'reactive', 'watch', 'Channel', 'invokeCommand', 'isTauriRuntime', 'window',
-    'CustomEvent', 't', 'formatUiError', 'uiLocale', source + '\nreturn useAppUpdates()'
+    'CustomEvent', 't', 'formatUiError', 'uiLocale', 'isLanMode', source + '\nreturn useAppUpdates()'
   )(
     (fn) => ({ get value() { return fn() } }),
     (value) => value, () => {}, class {}, invokeCommand, () => true, window,
     class { constructor(type, options) { this.type = type; this.detail = options.detail } },
-    t, formatUiError, uiLocale
+    t, formatUiError, uiLocale, () => lan
   )
   return { updates, timers, delays, events }
 }
@@ -258,4 +258,10 @@ test('content installation blocks applying a prepared application package', asyn
   updates.state.content.installing = true
   await updates.restart()
   assert.equal(calls, 0)
+})
+
+test('LAN mode never schedules the startup update check', () => {
+  const { updates, timers } = harness(() => { throw new Error('no network call expected') }, new Map(), true)
+  updates.scheduleStartupCheck()
+  assert.equal(timers.length, 0)
 })

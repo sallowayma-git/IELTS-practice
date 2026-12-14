@@ -1,6 +1,7 @@
 import { t } from '../i18n/index.js'
 import { featureFlags } from './feature-flags.js'
 import { coachDisplayName } from '../modules/companion/coach-name.js'
+import { lanBlocksNavKey } from '../utils/lan-mode.js'
 
 // Top-nav catalog. Array order is the default order; users may reorder and
 // hide entries via useNavLayout. `pinned` entries can be reordered but never hidden.
@@ -44,4 +45,4 @@ export const NAV_ITEMS = [
   { key: 'history', to: '/history', get label() { return t('shell.history') }, match: ['/history'] },
   { key: 'more', to: libraryView('more'), get label() { return t('shell.more') }, match: ['/'], view: 'more' },
   { key: 'settings', to: '/settings', get label() { return t('settings.settings') }, match: ['/settings'], pinned: true }
-]
+].filter((item) => !lanBlocksNavKey(item.key))

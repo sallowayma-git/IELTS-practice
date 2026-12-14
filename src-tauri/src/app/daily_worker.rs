@@ -317,6 +317,7 @@ fn weekly_report_without_narrative(
 /// outgrown memories are forgotten first (`weekly_due_after_forgetting`), model or
 /// not. Returns whether a sidecar run was started.
 pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> DbResult<bool> {
+    if crate::device_sync::secondary(app) { return Ok(false) }
     use ielts_db::{BeginAgentRunCommand, StoredAgentRunStatus};
 
     let db = app.state::<AppDb>();

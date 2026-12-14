@@ -71,6 +71,7 @@
 .runified #left h2, .runified #left h3, .runified #left h4 { margin: 20px 0 8px; font-size: 17px; line-height: 1.4; }
 .runified #divider { position: relative; z-index: 8; grid-column: 2; width: var(--splitter-width); min-width: var(--splitter-width); min-height: 0; touch-action: none; user-select: none; outline: none; border: 0; background: #7f7f7f; cursor: col-resize; }
 .runified #divider::before { position: absolute; top: 0; bottom: 0; left: -7px; width: 16px; content: ""; }
+@media (pointer: coarse) { .runified #divider::before { left: -11px; width: 24px; } }
 .runified #divider::after { position: absolute; top: 50%; left: 50%; display: grid; width: 36px; height: 36px; place-items: center; border: 2px solid #535353; background: #f9f9f9; color: #535353; content: "\2194"; font-size: 16px; line-height: 1; transform: translate(-50%, calc(-50% + 2px)); pointer-events: none; }
 .runified #divider:hover, .runified #divider:focus-visible, .runified #divider.is-dragging { background: #5d5d5d; }
 .runified.reading-pane-resizing, .runified.reading-pane-resizing * { cursor: col-resize !important; user-select: none !important; }

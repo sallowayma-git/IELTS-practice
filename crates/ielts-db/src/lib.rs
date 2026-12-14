@@ -21,6 +21,7 @@ pub mod dictionary;
 pub mod dream;
 pub mod history;
 pub mod practice_library;
+pub mod device_sync;
 pub mod prompt_profiles;
 pub mod mistake_book;
 pub mod journal;

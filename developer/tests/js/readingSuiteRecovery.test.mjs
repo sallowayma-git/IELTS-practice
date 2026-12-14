@@ -23,7 +23,6 @@ function mountOnlineSuite(suite, api, { query = {}, push = async () => {} } = {}
     const useDraftLeaveGuard = leave
     const t = key => key
     const onBeforeUnmount = () => {}
-    const getFillInQuestionIds = payload => new Set(payload.fillIns)
     const setTimeout = () => 1
     const clearTimeout = () => {}
     ${onlineSuitePage}
@@ -40,12 +39,12 @@ function mountOnlineSuite(suite, api, { query = {}, push = async () => {} } = {}
 
 function onlineSuiteFixture() {
   return { status: 'active', slots: ['P1', 'P2'].map(part => ({
-    part, status: 'ready', payload: { fillIns: ['q2'] },
+    part, status: 'ready', payload: {},
     answers: { q1: 'A', q2: 'stored answer' }, durationMs: 99
   })) }
 }
 
-test('online suite switches and closes without replacing hidden fill-ins', async () => {
+test('online suite switches and closes keeping typed fill-ins and without replacing stored answers', async () => {
   const suite = onlineSuiteFixture()
   const writes = []
   const api = {
@@ -58,12 +57,12 @@ test('online suite switches and closes without replacing hidden fill-ins', async
   }
   const page = mountOnlineSuite(suite, api)
   await Promise.resolve()
-  assert.deepEqual(page.answersForSelected(), { q1: 'A' })
+  assert.deepEqual(page.answersForSelected(), { q1: 'A', q2: 'stored answer' })
   page.elapse(200)
   await page.selectPart('P2')
   page.elapse(300)
   await page.selectPart('P1')
-  assert.deepEqual(page.answersForSelected(), { q1: 'A' })
+  assert.deepEqual(page.answersForSelected(), { q1: 'A', q2: 'stored answer' })
   page.elapse(50)
   assert.equal(await page.guard(), true)
   assert.deepEqual(writes, [
@@ -74,7 +73,7 @@ test('online suite switches and closes without replacing hidden fill-ins', async
   assert.ok(suite.slots.every(slot => slot.answers.q2 === 'stored answer'))
   const reopened = mountOnlineSuite(suite, api)
   await Promise.resolve()
-  assert.deepEqual(reopened.answersForSelected(), { q1: 'A' })
+  assert.deepEqual(reopened.answersForSelected(), { q1: 'A', q2: 'stored answer' })
 })
 
 test('online suite close waits for edits arriving while a timing checkpoint saves', async () => {
@@ -98,7 +97,7 @@ test('online suite close waits for edits arriving while a timing checkpoint save
   assert.deepEqual(page.answersForSelected(), { q1: 'A', q2: 'new edit' })
 })
 
-test('online suite full submission excludes reopened blanks even after timing checkpoints', async () => {
+test('online suite full submission keeps every stored answer even after timing checkpoints', async () => {
   const suite = onlineSuiteFixture()
   const snapshots = []
   const page = mountOnlineSuite(suite, {
@@ -115,10 +114,10 @@ test('online suite full submission excludes reopened blanks even after timing ch
   await Promise.resolve()
   await page.selectPart('P2')
   await page.submit(null)
-  assert.deepEqual(snapshots, [{ part: null, answers: null, stored: [{ q1: 'A' }, { q1: 'A' }] }])
+  assert.deepEqual(snapshots, [{ part: null, answers: null, stored: [{ q1: 'A', q2: 'stored answer' }, { q1: 'A', q2: 'stored answer' }] }])
 })
 
-test('online suite single submission sends filtered answers and restart allows its own route update', async () => {
+test('online suite single submission sends the full saved answers and restart allows its own route update', async () => {
   const suite = onlineSuiteFixture()
   const submissions = []
   const routed = []
@@ -139,7 +138,7 @@ test('online suite single submission sends filtered answers and restart allows i
   } })
   await Promise.resolve()
   await page.submit('P1')
-  assert.deepEqual(submissions, [['suite', 'P1', { q1: 'A' }, 99]])
+  assert.deepEqual(submissions, [['suite', 'P1', { q1: 'A', q2: 'stored answer' }, 99]])
   await page.restart()
   assert.deepEqual(routed, [{ name: 'OnlineReadingSuite', params: next.params }])
 })

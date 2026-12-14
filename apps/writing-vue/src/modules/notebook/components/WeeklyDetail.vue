@@ -41,7 +41,7 @@
 
     <template v-else>
       <p v-if="entry.stateLine" class="section-meta weekly-state-line" data-week-state-line>
-        {{ entry.stateLine.text }}<template v-if="entry.stateLine.settings">。<router-link class="text-link" :to="{ name: 'Settings' }">{{ t('notebook.open-settings') }}</router-link></template>
+        {{ entry.stateLine.text }}<template v-if="entry.stateLine.settings">。<SettingsLink class="text-link" :to="{ name: 'Settings' }">{{ t('notebook.open-settings') }}</SettingsLink></template>
       </p>
       <section class="weekly-data" data-weekly-data>
         <WeeklyReportBody :week="entry" />
@@ -60,6 +60,7 @@
 </template>
 
 <script setup>
+import SettingsLink from '@/components/SettingsLink.vue'
 import { t, formatUiError } from '../../../i18n/index.js'
 import { computed, onMounted, ref } from 'vue'
 import { getSoul, tomorrowDate, updateSoul } from '@/api/soul-repository.js'
