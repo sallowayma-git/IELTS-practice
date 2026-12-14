@@ -126,8 +126,16 @@ assert.equal(Object.keys(writingUnknown).some((key) => key.includes('_')), false
 // ── Unified record shape: every activity goes through the same adapter table ──
 const readingRecord = toRecord(reading)
 assert.deepEqual(Object.keys(readingRecord).sort(), [
-  'activity', 'detailRoute', 'durationSec', 'id', 'kind', 'meta', 'occurredAt', 'raw', 'score', 'status', 'subtitle', 'title'
+  'activity', 'detailRoute', 'durationSec', 'id', 'kind', 'meta', 'occurredAt', 'raw', 'savedDetail', 'score', 'status', 'subtitle', 'title'
 ])
+assert.equal(readingRecord.savedDetail, false)
+assert.equal(toRecord({ ...reading, id: 'zyz-reading:matched' }).savedDetail, false)
+for (const [activity, prefix] of [['reading', 'zyz-reading'], ['listening', 'atlas-listening']]) {
+  const archived = toRecord(normalizeHistoryViewModel({ id: prefix + ':archived', activity }))
+  assert.equal(archived.detailRoute, null)
+  assert.equal(archived.savedDetail, true)
+  assert.equal(toRecord(normalizeHistoryViewModel({ id: 'orphan', activity })).savedDetail, false)
+}
 assert.equal(readingRecord.subtitle, '阅读 · 套题')
 assert.equal(readingRecord.durationSec, 305)
 assert.deepEqual(readingRecord.score, { value: 0.8, scale: 'ratio', label: '正确率', display: '80%' })

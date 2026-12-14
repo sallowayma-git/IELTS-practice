@@ -8,6 +8,7 @@ import { t, formatUiDate, formatUiNumber, uiLocale } from '../../i18n/index.js'
  *     durationSec,                     // whole seconds, 0 when unknown
  *     score: { value, scale, label, display },
  *     detailRoute,                     // vue-router location, or null
+ *     savedDetail,                     // show archived answers when no paper route exists
  *     meta,                            // [[label, value], …] for exports
  *     raw                              // the normalized view model, untouched
  *   }
