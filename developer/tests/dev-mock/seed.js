@@ -605,17 +605,20 @@ function buildAiConfigs() {
 }
 
 function buildBackups(now) {
-  const entry = (name, daysAgo, sizeBytes) => ({
-    name,
-    grantId: `grant-${name}`,
-    displayPath: `C:/atlas/backups/${name}`,
-    modifiedAt: new Date(now - daysAgo * DAY_MS).toISOString(),
-    sizeBytes,
-  })
+  const entry = (source, daysAgo, sizeBytes) => {
+    const at = now - daysAgo * DAY_MS
+    const name = source === 'export' ? `ielts-evo-backup-${at}.json` : `pre-${source}-${at}.db`
+    const createdAt = new Date(at).toISOString()
+    return { name, source, grantId: `grant-${name}`, displayPath: `C:/atlas/backups/${name}`, createdAt, modifiedAt: createdAt, sizeBytes }
+  }
   return [
-    entry('ielts-evo-backup-2026-10-12.zip', 7, 2_481_920),
-    entry('ielts-evo-backup-2026-10-05.zip', 14, 2_310_144),
-    entry('ielts-evo-backup-2026-09-28.zip', 21, 1_998_336),
+    entry('daily', 0, 3_330_048),
+    entry('restore', 0.3, 3_321_856),
+    entry('daily', 1, 2_977_792),
+    entry('export', 2, 2_481_920),
+    entry('daily', 3, 2_801_664),
+    entry('clear-history', 5, 2_764_800),
+    entry('daily', 9, 1_998_336),
   ]
 }
 
@@ -790,8 +793,8 @@ export function createSeedState(now = Date.now(), { jiufenCatalogDemo = false } 
     promptProfiles: { activeId: null, profiles: [] },
     writing: { drafts: {}, attempts: {}, evaluations: {}, events: {}, timers: {} },
     settings: buildSettings(now),
-    // Per-list vocabulary stores (tables in the real app), keyed by list+word or request id.
-    vocabLists: { reviews: {}, metadata: {}, receipts: {} },
+    // Imported word details, keyed by list+word.
+    vocabLists: { metadata: {} },
     soul: buildSoulSeed(now),
     aiConfigs: buildAiConfigs(),
     subscriptions: {

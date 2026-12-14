@@ -582,6 +582,10 @@ pub struct SaveDraftCommand {
     /// error instead of a serde decode failure.
     #[serde(default, skip_serializing_if = "Option::is_none", alias = "task_type")]
     pub task_type: Option<WritingTaskType>,
+    /// Time spent writing so far, over every visit. Absent keeps what is stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(type = "number | null"))]
+    pub duration_ms: Option<u64>,
     /// Client-generated idempotency key.
     pub idempotency_key: String,
 }

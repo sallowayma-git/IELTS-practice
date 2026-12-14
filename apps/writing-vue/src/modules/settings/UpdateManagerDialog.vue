@@ -52,14 +52,17 @@
           :aria-label="t('settings.update-download-progress')"
         />
         <p v-if="updates.state.app.installing && updates.appProgressPercent.value != null">{{ updates.appProgressPercent.value }}%</p>
+        <button v-if="updates.state.app.canPause" class="btn btn-secondary" type="button" @click="updates.pauseDownload()">
+          {{ t('settings.pause-download') }}
+        </button>
         <button
-          v-if="!updates.state.app.preparedVersion"
+          v-else-if="!updates.state.app.preparedVersion"
           class="btn btn-primary"
           type="button"
           :disabled="updateBusy"
           @click="updates.installApp()"
         >
-          {{ updates.state.app.installing ? t('settings.downloading') : t('settings.download-update') }}
+          {{ updates.state.app.installing ? t('settings.downloading') : updates.state.app.pausedVersion ? t('settings.resume-download') : t('settings.download-update') }}
         </button>
         <button
           v-else

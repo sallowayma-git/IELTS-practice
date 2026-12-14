@@ -544,8 +544,8 @@ export const idictationMessages = {
     "Delete note"
   ],
   "providers.idictation.idictation-speaking-question-bank": [
-    "爱听写口语题库",
-    "iDictation speaking question bank"
+    "口语题库",
+    "Speaking question bank"
   ],
   "providers.idictation.back-to-question-bank": [
     "返回题库",

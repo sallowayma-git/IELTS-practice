@@ -11,12 +11,9 @@ import {
   journalDaysFromJobs,
   journalWindow,
   nextPractice,
-  notebookMoodSample,
   practiceLead,
   previousPracticedDay,
-  recentNotebookMood,
   rememberedSentences,
-  streakLength,
   weekdayName
 } from '../../../apps/writing-vue/src/modules/notebook/compose.js'
 import {
@@ -27,32 +24,11 @@ import {
   changeRows,
   changedNames,
   headlineFacts,
-  moodSignals,
   readingRows,
   shortSkill,
   tomorrowView,
   writingView
 } from '../../../apps/writing-vue/src/modules/notebook/insight.js'
-import { dayMood } from '../../../apps/writing-vue/src/components/mascot/moodFor.js'
-
-test('notebook mood averages only comparable practice in the entry date window', () => {
-  const sample = (trend) => notebookMoodSample({ facts: {
-    attemptsCount: 1, skillDeltas: [{ skillKey: 'reading.tfng', delta: 0.3, trend }]
-  } })
-  assert.equal(sample(undefined), null, 'old raw deltas do not count as comparisons')
-  assert.equal(notebookMoodSample({ facts: { attemptsCount: 0 } }), null)
-  const samples = new Map([
-    ['2026-10-11', sample('recurring')],
-    ['2026-10-12', sample('improving')],
-    ['2026-10-14', sample('improving')],
-    ['2026-10-16', sample('recurring')],
-    ['2026-10-17', sample('recurring')]
-  ])
-  const mood = recentNotebookMood('2026-10-16', samples, 2)
-  assert.deepEqual(mood, { up: 1 / 3, down: 0, streak: 2 })
-  assert.equal(dayMood({ mood }), 'joyful')
-  assert.equal(dayMood({ mood: recentNotebookMood('2026-10-17', samples) }), 'focused')
-})
 
 // ----- a mixed day as the host writes it: classified skill deltas and a writing summary
 const MIXED_DAY = {
@@ -145,8 +121,6 @@ test('a day: host-classified reading and writing deltas become the headline and 
   assert.match(entry.observations.join(''), /52 分钟/)
   assert.equal(entry.notes.length, 1, 'inactive candidates stay invisible')
   assert.equal(entry.notes[0].statement, '判断题常把未提及判为错误')
-  assert.deepEqual(entry.mood, { up: 2, down: 1, streak: 0 })
-  assert.equal(dayMood(entry), 'focused')
   const prose = JSON.stringify(entry)
   for (const forbidden of ['0.41', 'deadbeef', 'candidate', '新候选', '4 ', '逐句']) {
     assert.ok(!prose.includes(forbidden), `entry leaks ${forbidden}`)
@@ -226,7 +200,6 @@ test('quiet day: no practice, no comparison, no tomorrow sentence; the entry is 
   assert.equal(quiet.tomorrow.link, '')
   assert.deepEqual(quiet.changes, { improved: [], recurring: [] })
   assert.deepEqual(quiet.summaryLines, quiet.observations.slice(0, 2))
-  assert.equal(dayMood(quiet), 'calm')
   assert.equal(buildNotebookEntry({ journalDate: '2026-10-01' }), null)
 })
 
@@ -247,7 +220,7 @@ test('a day with only memory events is titled as a note, not as a quiet or coach
 })
 
 test('a mixed day: the headline names both moves, the writing line is in half bands, tomorrow targets the slipping kind', () => {
-  const entry = buildNotebookEntry(MIXED_DAY, new Map(), { plan: PLAN, previousDay: '2026-10-17', streak: 1 })
+  const entry = buildNotebookEntry(MIXED_DAY, new Map(), { plan: PLAN, previousDay: '2026-10-17' })
   assert.ok(titlesIn(BANK.insightTitle.both, { up: '判断题', down: '段落信息配对' }).includes(entry.title), entry.title)
   assert.match(entry.writing.lines.join(''), /Band 6\.5/, 'the average is shown in half bands')
   assert.ok(!entry.writing.lines.join('').includes('6.6'))
@@ -255,8 +228,6 @@ test('a mixed day: the headline names both moves, the writing line is in half ba
   assert.match(entry.tomorrow.link, /段落信息配对 · 对照练习/)
   assert.equal(entry.summaryLines.length, 2)
   assert.deepEqual(entry.changes, { improved: ['判断题'], recurring: ['段落信息配对'] })
-  assert.deepEqual(entry.mood, { up: 1, down: 1, streak: 1 })
-  assert.equal(dayMood(entry), 'focused')
   assert.match(entry.observations.join(''), /52 分钟/)
 })
 
@@ -266,18 +237,6 @@ test('nothing in an entry says stressed, hurt or tired; no decimal accuracy, no 
   assert.ok(!/\+\d/.test(text), 'no plus-signed numbers')
   assert.ok(!/\d\.\d+%/.test(text), 'no decimal percentages')
   assert.ok(!/教练|反馈|追问/.test(text), 'no coach bookkeeping')
-  assert.ok(!['stressed', 'hurt', 'tired'].includes(dayMood(entry)))
-})
-
-test('a day with comparisons only one way: proud for two gains, joyful for one, energized on a streak', () => {
-  const gains = (...keys) => buildNotebookEntry({
-    journalDate: '2026-10-13',
-    facts: { skillDeltas: keys.map((skillKey) => ({ skillKey, delta: 0.3, trend: 'improving' })), memoryEvents: [] }
-  }, new Map(), { streak: 2 })
-  assert.equal(dayMood(gains('reading.tfng', 'reading.single_choice')), 'proud')
-  const joyful = gains('reading.tfng')
-  assert.equal(dayMood(joyful), 'joyful')
-  assert.equal(dayMood({ ...joyful, mood: { ...joyful.mood, streak: 7 } }), 'energized')
 })
 
 test('a steady day names no change and makes no headline claim', () => {
@@ -287,7 +246,6 @@ test('a steady day names no change and makes no headline claim', () => {
   })
   assert.deepEqual(entry.changes, { improved: [], recurring: [] })
   assert.ok(BANK.title.single.includes(entry.title), entry.title)
-  assert.equal(dayMood(entry), 'calm')
 })
 
 test('a day with unclassified deltas still gets a title, a writing line and a plan, without errors', () => {
@@ -344,16 +302,21 @@ test('memories are active plain sentences; plan shows open items only, with the 
     { id: 'c', statement: '归档的', status: 'archived' }
   ] })
   assert.deepEqual(sentences.map((memory) => memory.statement), ['新的', '旧的'])
-  const practice = nextPractice({ items: [
-    { id: '1', skillProbe: { skillKey: 'reading.tfng', probeKind: 'contrastive_pair' }, whyText: '对照', estimatedMinutes: 15, done: false },
-    { id: '2', skillProbe: 'reading.tfng', whyText: '已完成', done: true }
-  ] })
-  assert.deepEqual(practice, [{ id: '1', skillKey: 'reading.tfng', label: '判断题 · 对照练习', why: '对照', minutes: 15 }])
-  const sub = nextPractice({ items: [
-    { id: 's', skillProbe: { skillKey: 'reading.tfng.false_vs_not_given', probeKind: 'contrastive_pair' }, whyText: '对照', estimatedMinutes: 10, done: false },
-    { id: 'w', skillProbe: { skillKey: 'writing.coherence', probeKind: 'writing_rewrite' }, whyText: '重写', estimatedMinutes: 20, done: false }
-  ] })
-  assert.deepEqual(sub.map((item) => item.label), ['判断题·错误与未提及 · 对照练习', '连贯与衔接 · 改写练习'])
+  const rule = { origin: 'rule', status: 'open', dueDate: '2026-10-07', listId: 'reading', title: '判断题', why: '', minutes: 15 }
+  const read = (tasks) => nextPractice({ today: '2026-10-07', tasks })
+  const practice = read([
+    { ...rule, id: '1', skill: 'reading.tfng', why: '对照' },
+    { ...rule, id: '2', skill: 'reading.tfng', status: 'done' },
+    { ...rule, id: '3', skill: 'reading.tfng', dueDate: '2026-10-06' },
+    { ...rule, id: '4', skill: '', origin: 'user' }
+  ])
+  assert.deepEqual(practice, [{ id: '1', skillKey: 'reading.tfng', label: '判断题 · 新题', why: '对照', minutes: 15 }])
+  assert.deepEqual(nextPractice(null), [])
+  const sub = read([
+    { ...rule, id: 's', skill: 'reading.tfng.false_vs_not_given' },
+    { ...rule, id: 'w', skill: 'writing.coherence', listId: 'writing' }
+  ])
+  assert.deepEqual(sub.map((item) => item.label), ['判断题·错误与未提及 · 新题', '连贯与衔接 · 改写练习'])
   assert.ok(BANK.practice.single.map((text) => fill(text, { label: practice[0].label })).includes(practiceLead(practice, '2026-10-07')))
   assert.ok(BANK.practice.several.map((text) => fill(text, { count: sub.length })).includes(practiceLead(sub, '2026-10-07')))
 })
@@ -363,11 +326,6 @@ test('practiced days: practice facts count, memory events alone do not; the stre
   assert.equal(isPracticed({ facts: { attemptsCount: 0, memoryEvents: [{ memoryId: 'x' }] } }), false)
   assert.equal(isPracticed({ facts: { writingEvalSummary: { completed: 1, averageBand: 6 } } }), true)
   assert.equal(isPracticed(null), false)
-  const days = ['2026-10-05', '2026-10-04', '2026-10-03', '2026-10-01', '2026-09-30']
-  const practiced = new Map([['2026-10-05', true], ['2026-10-04', true], ['2026-10-03', true], ['2026-10-01', true], ['2026-09-30', true]])
-  assert.equal(streakLength(days, 0, practiced), 3, 'the gap on 10-02 ends the run')
-  assert.equal(streakLength(days, 3, practiced), 2)
-  assert.equal(streakLength(days, 0, new Map([['2026-10-05', true]])), 1)
 })
 
 test('weekday comes from the day itself; the date label carries it once', () => {
@@ -510,7 +468,6 @@ test('insight helpers: rows, bands and names are the app-wide, whole-number shap
   assert.equal(writingView({ writingEvalSummary: { completed: 0, averageBand: 6 } }), null)
   assert.deepEqual(changedNames(changeRows(facts)), { improved: ['判断题', '任务回应'], recurring: ['单选题'] })
   assert.deepEqual(headlineFacts(rows), { up: '判断题', down: '单选题' })
-  assert.deepEqual(moodSignals(changeRows(facts)), { up: 2, down: 1 })
   const slipping = tomorrowView({ rows, plan: [{ skillKey: 'reading.single_choice', label: '单选题 · 对照练习' }] })
   assert.deepEqual(slipping.facts, { key: 'readingDown', name: '单选题' })
   assert.deepEqual(slipping.link, { label: '单选题 · 对照练习' })

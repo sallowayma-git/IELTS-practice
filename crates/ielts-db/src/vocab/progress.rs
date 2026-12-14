@@ -1,9 +1,11 @@
-use super::{list_membership::delete_list_reviews, list_metadata, read_review, store_review, ReviewState};
+use super::{list_metadata, read_memory, store_memory, ReviewState};
+use crate::review_schedule::parse_instant;
 use crate::{
     get_setting, normalize_term, upsert_setting, upsert_vocab, DbError, DbResult,
     UpsertVocabCommand,
 };
 use chrono::DateTime;
+use ielts_domain::srs::{Grade, Memory};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -44,12 +46,13 @@ struct Word {
     phonetic: Option<String>,
     example: Option<String>,
     note: Option<String>,
+    // SM-2 exports carry ease, interval and repetitions; newer ones the memory itself.
     ease_factor: Option<f64>,
     interval: Option<f64>,
     repetitions: Option<u32>,
-    intra_cycles: Option<u32>,
-    #[serde(rename = "box")]
-    legacy_box: Option<u32>,
+    stability: Option<f64>,
+    difficulty: Option<f64>,
+    last_grade: Option<u8>,
     correct_count: Option<u32>,
     lapses: Option<u32>,
     #[serde(default)]
@@ -80,19 +83,48 @@ fn review_date(value: &Value) -> DbResult<Option<String>> {
     }
 }
 
-fn word_review(word: &Word) -> DbResult<ReviewState> {
-    Ok(ReviewState {
-        ease: word.ease_factor.unwrap_or(2.5).clamp(1.3, 3.0),
-        initialized: word.ease_factor.is_some(),
-        interval_days: word.interval.filter(|interval| *interval >= 0.0).unwrap_or(1.0).floor(),
-        repetitions: word.repetitions.unwrap_or_default(),
-        intra_cycles: word.intra_cycles.unwrap_or_default(),
+/// The memory an exported word stands for; `None` for a word never reviewed.
+fn word_review(word: &Word) -> DbResult<Option<ReviewState>> {
+    let last_reviewed = review_date(&word.last_reviewed)?;
+    let due = review_date(&word.next_review)?;
+    let Some(last_reviewed_at) = last_reviewed else {
+        return Ok(None);
+    };
+    let interval = word.interval.filter(|interval| *interval >= 0.0);
+    let memory = match (word.stability, word.difficulty) {
+        (Some(stability), Some(difficulty)) => {
+            Memory { stability: stability.max(0.001), difficulty: difficulty.clamp(1.0, 10.0) }
+        }
+        _ => Memory::from_sm2(word.ease_factor.unwrap_or(2.5).clamp(1.3, 3.0), interval.unwrap_or(1.0)),
+    };
+    // Like the schema upgrade: only a failed review leaves no repetitions.
+    let last_grade = match word.last_grade {
+        Some(grade) => Grade::try_from(grade).map_err(|error| validation(&error))?,
+        None if word.repetitions.unwrap_or_default() == 0 => Grade::Forgot,
+        None => Grade::Good,
+    };
+    Ok(Some(ReviewState {
+        stability: memory.stability,
+        difficulty: memory.difficulty,
+        interval_days: interval.map_or_else(|| memory.interval_days(), |days| days.round().max(1.0) as u32),
+        due_at: due.unwrap_or_else(|| last_reviewed_at.clone()),
+        last_reviewed_at,
+        last_grade,
         correct_count: word.correct_count.unwrap_or_default(),
         lapses: word.lapses.unwrap_or_default(),
-        legacy_box: Some(word.legacy_box.unwrap_or(1).clamp(1, 5)),
-        last_reviewed_at: review_date(&word.last_reviewed)?,
-        due_at: review_date(&word.next_review)?,
-    })
+    }))
+}
+
+/// A word has one memory: an import replaces it only with a later review.
+fn import_memory(conn: &Connection, item_id: &str, review: &ReviewState) -> DbResult<()> {
+    let later = match read_memory(conn, item_id)? {
+        Some(current) => parse_instant(&review.last_reviewed_at)? > parse_instant(&current.last_reviewed_at)?,
+        None => true,
+    };
+    if later {
+        store_memory(conn, item_id, review)?;
+    }
+    Ok(())
 }
 
 pub(super) fn list_tag(id: &str) -> Option<&'static str> {
@@ -338,7 +370,6 @@ fn detach_polluted_default_extras(conn: &Connection, ids: &HashSet<&str>) -> DbR
         conn.execute(
             "UPDATE vocabulary_items SET tags_json=(SELECT json_group_array(value) FROM json_each(tags_json) WHERE value!='ielts-core') WHERE id=?1", [id],
         )?;
-        delete_list_reviews(conn, "default", Some(id))?;
         list_metadata::clear_item(conn, "default", id)?;
     }
     super::list_membership::clear_list_notes(conn, "default", ids)?;
@@ -404,15 +435,6 @@ fn retain_reading_owners(
              WHERE id=?1 AND NOT EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value='reading')",
             [id],
         )?;
-        if read_review(conn, id, READING_LIST)?.is_none() {
-            let source = read_review(conn, id, "default")?.or(
-                read_review(conn, id, "")?.filter(|row| row.initialized || row.last_reviewed_at.is_some()),
-            );
-            if let Some(mut review) = source {
-                review.lapses = 0;
-                store_review(conn, id, READING_LIST, &review)?;
-            }
-        }
         list_metadata::copy_missing(conn, "default", READING_LIST, id)?;
     }
     Ok(())
@@ -468,7 +490,6 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
     }
 
     if !preserve_membership {
-        delete_list_reviews(tx, id, None)?;
         list_metadata::clear_list(tx, id)?;
         if let Some(tag) = tag {
             super::listening_spelling::clear_list_evidence(tx, id, tag)?;
@@ -594,7 +615,9 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
             }
         }
         content.insert(item_id.clone(), Value::Object(text));
-        store_review(tx, &item_id, id, &word_review(word)?)?;
+        if let Some(review) = word_review(word)? {
+            import_memory(tx, &item_id, &review)?;
+        }
         let metadata: Map<String, Value> = [
             "freq",
             "source",
@@ -730,7 +753,7 @@ mod tests {
         restore_as_old_default(
             &conn,
             json!([
-                {"word": "storedreader", "meaning": "你曾拼写为: stordreader", "correctCount": 6, "box": 3, "note": "original note"}
+                {"word": "storedreader", "meaning": "你曾拼写为: stordreader", "correctCount": 6, "lastReviewed": "2026-01-05T10:00:00.000Z", "note": "original note"}
             ]),
             RestoreMode::Replace,
         );
@@ -748,7 +771,6 @@ mod tests {
         .unwrap();
         assert!(super::super::core_lexicon::initialize_core_words(&conn).is_err());
         assert_eq!(load_value(&conn, READING_SOURCES).unwrap(), snapshots);
-        assert!(read_review(&conn, &id, READING_LIST).unwrap().is_none());
         conn.execute_batch("DROP TRIGGER repair_failure;").unwrap();
 
         super::super::core_lexicon::initialize_core_words(&conn).unwrap();
@@ -765,9 +787,8 @@ mod tests {
             .unwrap()
             .tags
             .contains(&"reading".into()));
-        let review = read_review(&conn, &id, READING_LIST).unwrap().unwrap();
-        assert_eq!(review.correct_count, 6);
-        assert_eq!(review.legacy_box, Some(3));
+        // The repair moves the word between lists; its memory stays.
+        assert_eq!(read_memory(&conn, &id).unwrap().unwrap().correct_count, 6);
         assert_eq!(
             load_value(&conn, NOTES).unwrap()[READING_LIST][&id],
             "original note"
@@ -786,7 +807,7 @@ mod tests {
             json!([
                 {"word":"emperor", "meaning":"你曾拼写为: empror", "correctCount":5},
                 {"word":"straypollution", "meaning":"你曾拼写为: straypolution"},
-                {"word":"exact", "meaning":"my exact definition", "correctCount":8}
+                {"word":"exact", "meaning":"my exact definition", "correctCount":8, "lastReviewed":"2026-01-05T10:00:00.000Z"}
             ]),
             RestoreMode::UpdateFromBackup,
         );
@@ -803,7 +824,7 @@ mod tests {
         assert_eq!(content[id_of("emperor")]["definition"], "n. 皇帝；君主");
         let exact = id_of("exact");
         assert_eq!(content[&exact]["definition"], "my exact definition");
-        assert_eq!(read_review(&conn, &exact, "default").unwrap().unwrap().correct_count, 8);
+        assert_eq!(read_memory(&conn, &exact).unwrap().unwrap().correct_count, 8);
         assert!(!crate::get_vocab(&conn, &id_of("straypollution"))
             .unwrap()
             .tags
@@ -900,12 +921,9 @@ mod tests {
         let items = crate::list_vocab(&conn, 10, 0).unwrap();
         assert_eq!(items.len(), 1);
         let item_id = &items[0].id;
-        let first_state = read_review(&conn, item_id, "list:first").unwrap().unwrap();
-        let second_state = read_review(&conn, item_id, "list:second").unwrap().unwrap();
-        assert_eq!(first_state.legacy_box, Some(4));
-        assert_eq!(first_state.correct_count, 3);
-        assert_eq!(second_state.legacy_box, Some(2));
-        assert_eq!(second_state.correct_count, 1);
+        // One memory per word: the second list's export has no review and leaves it alone.
+        let memory = read_memory(&conn, item_id).unwrap().unwrap();
+        assert_eq!(memory.correct_count, 3);
         let metadata = list_metadata::load(&conn, "list:first", item_id).unwrap().unwrap();
         assert_eq!(metadata["freq"], 0.23);
         assert_eq!(metadata["source"], "P1 听力练习");
@@ -924,21 +942,25 @@ mod tests {
             "first"
         );
 
+        let older_or_newer = |last: &str, correct: u32| {
+            restore_payload(&conn, json!({
+                "type":"progress","version":"0.6.2-fix","listId":"list:second","name":"Second","config":{},
+                "words":[{"word":"receive","meaning":"收到","correctCount":correct,"lastReviewed":last}]
+            })).unwrap();
+            read_memory(&conn, item_id).unwrap().unwrap().correct_count
+        };
+        assert_eq!(older_or_newer("2025-12-01T10:00:00.000Z", 9), 3);
+        assert_eq!(older_or_newer("2026-02-01T10:00:00.000Z", 7), 7);
+        let memory = read_memory(&conn, item_id).unwrap().unwrap();
+
         let mut invalid = first;
         invalid["words"][0]["nextReview"] = json!("invalid");
         assert!(restore(&conn, serde_json::from_value(invalid).unwrap()).is_err());
-        assert_eq!(
-            read_review(&conn, &items[0].id, "list:first").unwrap(),
-            Some(first_state)
-        );
+        assert_eq!(read_memory(&conn, item_id).unwrap(), Some(memory.clone()));
         restore_payload(&conn, json!({
             "type": "progress", "version": "0.6.2-fix", "listId": "list:first",
             "config": {}, "words": [], "cleared": true
         })).unwrap();
-        assert!(read_review(&conn, &items[0].id, "list:first").unwrap().is_none());
-        assert_eq!(
-            read_review(&conn, &items[0].id, "list:second").unwrap(),
-            Some(second_state)
-        );
+        assert_eq!(read_memory(&conn, item_id).unwrap(), Some(memory));
     }
 }

@@ -286,8 +286,9 @@
         @question-input="handleQuestionInput"
         @locate-answer="locateAnswer"
       >
-        <template v-if="reviewSubmission?.attemptId && asset?.sourceKind === 'builtin'" #review-tools>
-          <ReadingSimilarPractice :key="reviewSubmission.attemptId" :attempt-id="reviewSubmission.attemptId" />
+        <template v-if="reviewSubmission?.attemptId" #review-tools>
+          <ReviewRatingBar v-if="route.query.review === '1' && !embeddedSuiteReview" :asset-id="asset?.id || props.assetId" />
+          <ReadingSimilarPractice v-if="asset?.sourceKind === 'builtin'" :key="reviewSubmission.attemptId" :attempt-id="reviewSubmission.attemptId" />
         </template>
         <ReadingReviewPanel
           :submission="reviewSubmission"
@@ -419,6 +420,7 @@ import ReadingCoachPanel from '@/modules/practice-reading/components/ReadingCoac
 import ReadingPassagePane from '@/modules/practice-reading/components/ReadingPassagePane.vue'
 import ReadingQuestionPane from '@/modules/practice-reading/components/ReadingQuestionPane.vue'
 import ReadingReviewPanel from '@/modules/practice-reading/components/ReadingReviewPanel.vue'
+import ReviewRatingBar from '@/modules/review-queue/ReviewRatingBar.vue'
 import ReadingSimilarPractice from '@/modules/practice-reading/components/ReadingSimilarPractice.vue'
 import ReadingDictionaryBubble from '@/modules/practice-reading/components/ReadingDictionaryBubble.vue'
 import SuitePassageNav from '@/modules/reading-unified/components/SuitePassageNav.vue'

@@ -1,7 +1,7 @@
 //! Bounded vocabulary projection for the AI coach.
 //!
-//! The coach never reads the vocabulary tables. This module folds review
-//! state, the answer log and hit locations into small, size-limited aggregates
+//! The coach never reads the vocabulary tables. This module folds each word's
+//! memory, the answer log and hit locations into small, size-limited aggregates
 //! keyed by the static word dimensions of `assets/wordlists/word_dimensions.json`.
 //! Pure reads: nothing here writes.
 
@@ -262,7 +262,7 @@ impl Status {
     }
 }
 
-/// Answer-log facts of one word in the recent window.
+/// Answer-log facts of one word in the recent window: the first answer of each round.
 #[derive(Clone, Copy, Default)]
 struct AnswerStats {
     total: u32,
@@ -281,7 +281,7 @@ impl AnswerStats {
     }
 }
 
-/// The collapsed review state of one item, whatever list it was reviewed in.
+/// The memory of one item.
 struct Word {
     id: String,
     term: String,
@@ -342,20 +342,12 @@ fn weakness_order(a: &Entry, b: &Entry) -> Ordering {
 
 // ---- storage reads -------------------------------------------------------------------
 
-/// One row per item: the latest-reviewed row's interval, the max lapses of all rows.
+/// One row per item; `join` is `JOIN` for reviewed words only, `LEFT JOIN` for all.
 fn word_sql(join: &str, filter: &str) -> String {
     format!(
-        "WITH latest AS (
-           SELECT item_id, interval_days, last_reviewed_at,
-                  MAX(lapses) OVER (PARTITION BY item_id) AS lapses,
-                  ROW_NUMBER() OVER (
-                    PARTITION BY item_id ORDER BY julianday(last_reviewed_at) DESC, list_id DESC
-                  ) AS rank
-             FROM vocabulary_review_state WHERE last_reviewed_at IS NOT NULL
-         )
-         SELECT v.id, v.term, v.normalized_term, v.source_asset_id,
-                latest.item_id IS NOT NULL, COALESCE(latest.lapses, 0), COALESCE(latest.interval_days, 0)
-           FROM vocabulary_items v {join} latest ON latest.item_id = v.id AND latest.rank = 1 {filter}"
+        "SELECT v.id, v.term, v.normalized_term, v.source_asset_id,
+                m.item_id IS NOT NULL, COALESCE(m.lapses, 0), CAST(COALESCE(m.interval_days, 0) AS REAL)
+           FROM vocabulary_items v {join} vocabulary_memory m ON m.item_id = v.id {filter}"
     )
 }
 
@@ -389,7 +381,7 @@ fn answer_stats(conn: &Connection, now: DateTime<Utc>) -> DbResult<HashMap<Strin
         "SELECT item_id, COUNT(*), COALESCE(SUM(grade = 0), 0),
                 MAX(recognition = 0), MAX(spelling_misses > 0 OR skipped = 1)
            FROM vocabulary_answer_log
-          WHERE answer_mode = 'review' AND julianday(answered_at) >= julianday(?1)
+          WHERE answer_mode = 'review' AND cycle_type IS NULL AND julianday(answered_at) >= julianday(?1)
           GROUP BY item_id",
     )?;
     let rows = query.query_map([from], |row| {
@@ -426,7 +418,7 @@ fn last_answer(conn: &Connection, item_id: &str) -> DbResult<Option<LastAnswer>>
     Ok(conn
         .query_row(
             "SELECT answered_at, grade FROM vocabulary_answer_log
-              WHERE item_id = ?1 AND answer_mode = 'review'
+              WHERE item_id = ?1 AND answer_mode = 'review' AND cycle_type IS NULL
               ORDER BY answered_at DESC, id DESC LIMIT 1",
             [item_id],
             |row| Ok(LastAnswer { answered_at: row.get(0)?, grade: row.get(1)? }),
@@ -856,15 +848,14 @@ mod tests {
         upsert_vocab(conn, &cmd).unwrap();
     }
 
-    /// A reviewed word: one global review-state row, as a final answer would leave it.
+    /// A reviewed word: its memory row, reviewed just now.
     fn review(conn: &Connection, term: &str, interval_days: f64, lapses: u32) {
         add_word(conn, term);
         conn.execute(
-            "INSERT INTO vocabulary_review_state (item_id, list_id, interval_days, lapses, last_reviewed_at)
-             VALUES (?1, '', ?2, ?3, ?4)
-             ON CONFLICT(item_id, list_id) DO UPDATE SET interval_days = excluded.interval_days,
-               lapses = excluded.lapses, last_reviewed_at = excluded.last_reviewed_at",
-            rusqlite::params![term, interval_days, lapses, Utc::now().to_rfc3339()],
+            "INSERT INTO vocabulary_memory (item_id, stability, difficulty, interval_days, due_at,
+                                            last_reviewed_at, last_grade, lapses)
+             VALUES (?1, ?2, 5, ?3, ?4, ?4, 2, ?5)",
+            rusqlite::params![term, interval_days, interval_days as i64, Utc::now().to_rfc3339(), lapses],
         )
         .unwrap();
     }
@@ -880,7 +871,7 @@ mod tests {
             spelling_answer: None,
             spelling_misses: 0,
             skipped: false,
-            cycle_type: Some("normal".into()),
+            cycle_type: None,
             intra_cycles: 1,
             answered_at: None,
             is_final: false,

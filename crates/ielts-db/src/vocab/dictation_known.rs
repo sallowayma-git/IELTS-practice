@@ -56,8 +56,8 @@ pub fn list_vocab_dictation_known_ids(conn: &Connection) -> DbResult<Vec<String>
 
 /// Delete words from the dictation mistake book. Misses up to now stop
 /// counting; a later miss reopens the word. With `also_remove_from_review` the
-/// word's global review state is deleted too, so it leaves the due queue and
-/// starts over as a new word. Unknown IDs reject the whole call.
+/// word's memory is deleted too, so it leaves the due queue and starts over as
+/// a new word. Unknown IDs reject the whole call.
 pub fn dismiss_vocab_dictation_mistakes(
     conn: &Connection,
     item_ids: &[String],
@@ -77,19 +77,16 @@ pub fn dismiss_vocab_dictation_mistakes(
         )?;
     }
     if also_remove_from_review {
-        remove_global_review_state(&tx, item_ids)?;
+        remove_memory(&tx, item_ids)?;
     }
     tx.commit()?;
     Ok(())
 }
 
-fn remove_global_review_state(conn: &Connection, item_ids: &[String]) -> DbResult<()> {
+fn remove_memory(conn: &Connection, item_ids: &[String]) -> DbResult<()> {
     with_delete_gate(conn, || {
         for id in item_ids {
-            conn.execute(
-                "DELETE FROM vocabulary_review_state WHERE item_id = ?1 AND list_id = ''",
-                [id],
-            )?;
+            conn.execute("DELETE FROM vocabulary_memory WHERE item_id = ?1", [id])?;
         }
         Ok(())
     })

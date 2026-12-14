@@ -16,7 +16,7 @@
         <button class="notebook-sheet__close" type="button" :aria-label="t('notebook.close')" @click="close"><DoodleIcon name="close" tone="paper" /></button>
 
         <header class="notebook-sheet__head">
-          <MoodMascot v-if="mood" class="notebook-sheet__doodle" :mood="mood" :size="56" :label="moodLabel" />
+          <DayMood v-if="day" class="notebook-sheet__doodle" :day="day" :size="56" />
           <Doodle v-else class="notebook-sheet__doodle" :name="doodleName" :size="56" />
           <div class="notebook-sheet__headtext">
             <p class="notebook-kicker">{{ kicker }}</p>
@@ -85,15 +85,15 @@
 <script setup>
 import { t } from '../../../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
-import MoodMascot from '@/components/mascot/MoodMascot.vue'
+import DayMood from '@/modules/day-mood/DayMood.vue'
 import { nextTick, ref, watch } from 'vue'
 import Doodle from './Doodle.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   doodleName: { type: String, default: 'open-book' },
-  mood: { type: String, default: '' },
-  moodLabel: { type: String, default: '' },
+  /** A daily page shows that day's monster, a weekly one its doodle. */
+  day: { type: String, default: '' },
   numeral: { type: String, default: '' },
   kicker: { type: String, default: '' },
   title: { type: String, default: '' },
@@ -139,6 +139,7 @@ watch(() => props.open, async (isOpen) => {
 
 <style scoped>
 .notebook-sheet-backdrop {
+  --anth-font-serif: var(--anth-font-editorial);
   position: fixed;
   inset: 0;
   z-index: var(--anth-z-overlay);
@@ -221,6 +222,8 @@ watch(() => props.open, async (isOpen) => {
   display: grid;
   gap: 20px;
   padding: 22px 24px 28px;
+  font-family: var(--anth-font-editorial);
+  line-height: 1.7;
 }
 
 @media (max-width: 600px) {

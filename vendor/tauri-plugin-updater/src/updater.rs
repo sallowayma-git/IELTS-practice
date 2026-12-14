@@ -740,9 +740,15 @@ impl Update {
         }
         on_download_finish();
 
-        verify_signature(&buffer, &self.signature, &self.config.pubkey)?;
+        self.verify_download(&buffer)?;
 
         Ok(buffer)
+    }
+
+    /// Apply the same signature check to a package assembled by a range transport.
+    pub fn verify_download(&self, bytes: &[u8]) -> Result<()> {
+        verify_signature(bytes, &self.signature, &self.config.pubkey)?;
+        Ok(())
     }
 
     /// Installs the updater package downloaded by [`Update::download`]

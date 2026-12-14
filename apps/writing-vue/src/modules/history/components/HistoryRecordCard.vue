@@ -34,13 +34,13 @@
       </div>
 
       <h3 class="history-row__title">{{ record.title }}</h3>
-      <p class="history-row__meta t-num">{{ timeLine }}</p>
+      <div class="history-row__bottom">
+        <p class="history-row__meta t-num">{{ timeLine }}</p>
+        <span v-if="!selecting" class="history-card__open">
+          {{ record.raw?.suiteId && record.id === record.raw.suiteId ? (record.status === 'active' ? t('history.continue-practice') : t('history.review-full-set-2')) : t('history.view-details') }} →
+        </span>
+      </div>
     </div>
-
-    <footer v-if="!selecting" class="history-card__footer">
-      <!-- No handler of its own: the click (or Enter/Space) bubbles to the card. -->
-      <button type="button" class="btn btn-ghost btn-sm history-card__open">{{ record.raw?.suiteId && record.id === record.raw.suiteId ? (record.status === 'active' ? t('history.continue-practice') : t('history.review-full-set-2')) : t('history.view-details') }}</button>
-    </footer>
   </div>
 </template>
 
@@ -74,23 +74,34 @@ function activate() {
 <style scoped>
 /* Record cards mirror the library cards (ReadingBrowsePanel .reading-card). */
 .atlas-paper .history-card.history-row {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--anth-card-border);
+  border: var(--border-width-thin) solid var(--border-ink);
   border-radius: var(--anth-radius-card);
   background: var(--anth-surface-raised);
   box-shadow: var(--anth-shadow-1);
   cursor: pointer;
-  transition: transform var(--anth-duration-fast) var(--anth-ease), box-shadow var(--anth-duration-fast) var(--anth-ease);
+  transition: transform var(--anth-duration-fast) var(--anth-ease), box-shadow var(--anth-duration-fast) var(--anth-ease), background-color var(--anth-duration-fast) var(--anth-ease);
 }
+
+.atlas-paper .history-card.history-row::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: var(--accent-cobalt);
+  content: "";
+}
+.atlas-paper .history-card.history-row[data-history-activity="writing"]::before { background: var(--accent-vermilion); }
+.atlas-paper .history-card.history-row[data-history-activity="listening"]::before { background: var(--accent-grass); }
 
 @media (hover: hover) and (pointer: fine) {
   .atlas-paper .history-card.history-row:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--anth-shadow-2);
+    transform: translate(-2px, -2px);
+    box-shadow: var(--shadow-press);
   }
 }
 
@@ -109,9 +120,9 @@ function activate() {
   display: grid;
   flex: 1 1 auto;
   align-content: start;
-  gap: var(--anth-space-3);
+  gap: 10px;
   min-width: 0;
-  padding: var(--anth-space-4) var(--anth-space-4) var(--anth-space-3);
+  padding: 14px 16px 14px 20px;
 }
 
 .history-card__top {
@@ -126,9 +137,19 @@ function activate() {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--anth-space-1);
+  gap: 6px;
   min-width: 0;
 }
+
+.history-row__kind {
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--radius-pill);
+  background: var(--accent-cobalt);
+  color: #FFF;
+  font-weight: 700;
+}
+.history-card[data-history-activity="writing"] .history-row__kind { background: var(--accent-vermilion); }
+.history-card[data-history-activity="listening"] .history-row__kind { background: var(--accent-grass); }
 
 .history-card__check {
   width: 16px;
@@ -149,10 +170,11 @@ function activate() {
 
 .history-row__score-value {
   color: var(--anth-ink-strong);
-  font-family: var(--anth-font-serif);
-  font-size: 24px;
-  font-weight: var(--anth-weight-semibold);
-  line-height: 1.1;
+  font-family: var(--anth-font-sans);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
 }
 
 .history-row__score-value.is-success { color: var(--anth-success); }
@@ -172,33 +194,42 @@ function activate() {
   margin: 0;
   overflow: hidden;
   color: var(--anth-ink);
-  font-family: var(--anth-font-serif);
-  font-size: var(--anth-text-body-lg-size);
-  font-weight: var(--anth-weight-medium);
-  line-height: var(--anth-text-body-lg-line);
+  font-family: var(--anth-font-sans);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.45;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-.history-row__meta {
-  margin: 0;
-  color: var(--anth-ink-soft);
-  font-size: var(--anth-text-small-size);
-}
-
-.history-card__footer {
+.history-row__bottom {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--anth-space-2);
+  justify-content: space-between;
+  gap: 8px;
   margin-top: auto;
-  padding: var(--anth-space-3) var(--anth-space-4);
-  border-top: 1px solid var(--anth-rule);
+  padding-top: 8px;
+  border-top: 1.5px dashed var(--anth-rule);
+}
+
+.history-row__meta {
+  margin: 0;
+  color: var(--anth-ink-muted);
+  font-size: 12.5px;
 }
 
 .history-card__open {
-  color: var(--anth-accent-strong);
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color 120ms ease, transform 120ms ease;
+}
+
+.history-card.history-row:hover .history-card__open {
+  color: var(--accent-vermilion);
+  transform: translateX(2px);
 }
 
 @media (prefers-reduced-motion: reduce) {

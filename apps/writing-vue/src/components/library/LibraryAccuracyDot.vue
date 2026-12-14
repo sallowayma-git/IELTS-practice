@@ -60,16 +60,22 @@ const label = computed(() => {
 }
 .accuracy-dot::before {
   content: '';
-  width: 10px;
-  height: 10px;
-  border: 1.5px solid var(--accuracy-dot-color, var(--anth-ink-muted, #8a8478));
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--border-ink, #1d1b18);
   border-radius: 50%;
   box-sizing: border-box;
   background: var(--accuracy-dot-color, transparent);
+  transition: transform 120ms ease, background-color 120ms ease;
 }
+.accuracy-dot:hover:not(:disabled)::before { transform: scale(1.15); }
 .accuracy-dot:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .accuracy-dot:disabled { cursor: default; }
-.accuracy-dot[data-accuracy-band='none']::before { opacity: 0.55; }
+.accuracy-dot[data-accuracy-band='none']::before {
+  border-style: dashed;
+  border-color: var(--anth-ink-muted, #8a8478);
+  opacity: 0.7;
+}
 .accuracy-dot[data-accuracy-band='manual'] { --accuracy-dot-color: var(--accuracy-band-5); }
 .accuracy-dot[data-accuracy-band='done'] { --accuracy-dot-color: var(--accuracy-band-done); }
 .accuracy-dot[data-accuracy-band='1'] { --accuracy-dot-color: var(--accuracy-band-1); }

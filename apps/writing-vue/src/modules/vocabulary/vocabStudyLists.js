@@ -20,6 +20,24 @@ export const VOCAB_STUDY_LISTS = Object.freeze([
   { id: 'all', get title() { return t('vocabulary.all-saved-words') } }
 ])
 
+const LISTENING_TAGS = ['listening', 'listening-spelling', 'listening-spelling-p1', 'listening-spelling-p4']
+const hasTag = (item, tags) => (item.tags || []).some(tag => tags.includes(tag))
+
+/**
+ * The three quick filters of the word list page. They select words across the
+ * built-in lists; `base` is the list whose notes, edits and evidence they use.
+ */
+export const VOCAB_VIEW_SCOPES = Object.freeze([
+  { id: 'view:listening', get title() { return t('vocabulary.scope-listening') }, base: 'spelling-errors-master', match: item => hasTag(item, LISTENING_TAGS) },
+  { id: 'view:dictated', get title() { return t('vocabulary.scope-dictated') }, base: 'all', match: item => item.dictated === true },
+  { id: 'view:reading', get title() { return t('vocabulary.scope-reading') }, base: 'reading-highlights', match: item => hasTag(item, ['reading']) }
+])
+
+export const viewScopeOf = listId => VOCAB_VIEW_SCOPES.find(scope => scope.id === listId)
+
+/** Id under which a list keeps its content patches, notes and imported metadata. */
+export const dataListId = listId => viewScopeOf(listId)?.base ?? listId
+
 export async function loadCustomVocabLists() {
   const { items } = await listSettings('frontend-preferences')
   const saved = items.find(item => item.key === VOCAB_CUSTOM_LISTS_KEY)?.value
@@ -41,6 +59,7 @@ export function studyListCounts(items, customLists = []) {
   }
   return Object.fromEntries([
     ...VOCAB_STUDY_LISTS.map(list => [list.id, list.tag ? tags.get(list.tag) ?? 0 : items.length]),
+    ...VOCAB_VIEW_SCOPES.map(scope => [scope.id, items.filter(scope.match).length]),
     ...customLists.map(list => [list.id, [...new Set(list.members)].filter(id => ids.has(id)).length])
   ])
 }
@@ -83,6 +102,8 @@ export async function loadStudyVocabulary(listId, allItems) {
     if (builtin.id === 'default') return defaultVocabulary(allItems)
     return { items: builtInVocabulary(builtin, allItems), title: builtin.title, listId: builtin.id }
   }
+  const view = viewScopeOf(listId)
+  if (view) return { items: allItems.filter(view.match), title: view.title, listId: view.id }
   if (typeof listId === 'string' && listId.startsWith('list:')) {
     const list = (await loadCustomVocabLists()).find(entry => entry.id === listId)
     if (list) {
@@ -106,13 +127,14 @@ export async function loadStudyVocabulary(listId, allItems) {
   return defaultVocabulary(allItems)
 }
 
-export function withStudyReviews(items, listId, reviews, contentRows = [], notes = {}) {
-  const progress = new Map(reviews.filter(row => row.listId === listId).map(row => [row.itemId, row.review]))
-  const content = contentRows.find(row => row.key === listId)?.value || {}
-  if (listId === 'all' && !Object.keys(content).length) return items
+/** Applies a list's own edits (definition, example, flags) over the shared word records. */
+export function withListContent(items, listId, contentRows = [], notes = {}) {
+  const base = dataListId(listId)
+  const content = contentRows.find(row => row.key === base)?.value || {}
+  if (base === 'all' && !Object.keys(content).length) return items
   return items.map(item => {
     const patch = Object.hasOwn(content, item.id) ? content[item.id] : null
-    const selected = { ...item, review: progress.get(item.id) ?? (['default', 'all'].includes(listId) ? item.review : null) }
+    const selected = { ...item }
     if (patch) {
       for (const field of ['definition', 'example', 'phonetic', 'freq', 'importance',
         'pronunciationRisk', 'spellingRisk', 'topic', 'synonymGroup']) {
@@ -120,17 +142,18 @@ export function withStudyReviews(items, listId, reviews, contentRows = [], notes
       }
     }
     if (patch && Object.hasOwn(patch, 'phonetic')) return selected
-    return projectLegacyReadingPhonetic(selected, listId, vocabNoteFor(notes, listId, item.id))
+    return projectLegacyReadingPhonetic(selected, base, vocabNoteFor(notes, base, item.id))
   })
 }
 
 /** `vocab_list_metadata` rows of one list, as a Map of word id to its metadata. */
 export function scopedVocabularyMetadata(rows, listId) {
-  return new Map(rows.filter(row => row.listId === listId).map(row => [row.itemId, row.metadata]))
+  const base = dataListId(listId)
+  return new Map(rows.filter(row => row.listId === base).map(row => [row.itemId, row.metadata]))
 }
 
 export function orderRestoredVocabulary(items, rows, listId) {
-  const ids = rows.find(row => row.key === listId)?.value
+  const ids = rows.find(row => row.key === dataListId(listId))?.value
   if (!Array.isArray(ids)) return items
   const rank = new Map(ids.map((id, index) => [id, index]))
   return [...items].sort((left, right) => (rank.get(left.id) ?? ids.length) - (rank.get(right.id) ?? ids.length))
@@ -138,7 +161,7 @@ export function orderRestoredVocabulary(items, rows, listId) {
 
 export function spellingEvidenceForList(evidence, listId) {
   if (!evidence) return null
-  const field = VOCAB_STUDY_LISTS.find(list => list.id === listId)?.spellingField
+  const field = VOCAB_STUDY_LISTS.find(list => list.id === dataListId(listId))?.spellingField
   if (!field || !evidence[field]) return null
   const latest = { p1: evidence.lastP1, p4: evidence.lastP4 }[field]
   const current = field === 'count' || Number(evidence.last?.section) === Number(field.slice(1))

@@ -29,6 +29,7 @@ fn a_retry_beats_the_original_call_that_finishes_after_it() {
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
     migrate(&mut conn).unwrap();
     let draft = SaveDraftCommand {
+        duration_ms: None,
         attempt_id: "essay".into(),
         activity: Activity::Writing,
         mode: AttemptMode::Bank,
@@ -130,6 +131,7 @@ fn a_late_original_in_the_next_week_is_not_that_week_s_essay() {
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
     migrate(&mut conn).unwrap();
     let draft = SaveDraftCommand {
+        duration_ms: None,
         attempt_id: "essay".into(),
         activity: Activity::Writing,
         mode: AttemptMode::Bank,

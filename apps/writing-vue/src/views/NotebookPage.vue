@@ -106,12 +106,7 @@
                 </div>
                 <div class="notebook-day-card__foot">
                   <p v-if="entry.notes.length" class="notebook-kicker notebook-day-card__footer">{{ entry.notes.length }} {{ t('notebook.evidence-items') }}</p>
-                  <MoodMascot
-                    class="notebook-day-card__mood"
-                    :mood="dayMood(entry)"
-                    :size="36"
-                    :label="dayMoodLabel(entry)"
-                  />
+                  <DayMood class="notebook-day-card__mood" :day="entry.day" :size="36" />
                 </div>
               </article>
             </div>
@@ -161,8 +156,7 @@
     <NotebookSheet
       :open="sheetOpen"
       :doodle-name="sheet.doodleName"
-      :mood="sheet.mood"
-      :mood-label="sheet.moodLabel"
+      :day="sheet.entry?.day"
       :numeral="sheet.numeral"
       :kicker="sheet.kicker"
       :title="sheet.title"
@@ -244,13 +238,13 @@
 import { t, formatUiDate, formatUiError } from '../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
-import MoodMascot from '@/components/mascot/MoodMascot.vue'
-import { dayMood, moodLabel } from '@/components/mascot/moodFor.js'
-import { computed, nextTick, onMounted, onUnmounted, ref, watchEffect } from 'vue'
+import DayMood from '@/modules/day-mood/DayMood.vue'
+import { useDayMoods } from '@/modules/day-mood/useDayMoods.js'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import { listen } from '@tauri-apps/api/event'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { MAX_PREFERENCE_CHARS, preferenceDraftProblem } from '@/modules/notebook/preferences.js'
-import agentRepository from '@/api/agent-repository.js'
+import { checklistAction } from '@/api/checklist-repository.js'
 import { getMemoryEvidence } from '@/api/learning-repository.js'
 import {
   forgetMemory,
@@ -265,16 +259,12 @@ import {
 import {
   buildNotebookEntry,
   ENTRY_LIMIT,
-  inNotebookMoodWindow,
   isPracticed,
   journalWindow,
   nextPractice,
-  notebookMoodSample,
   practiceLead,
   previousPracticedDay,
-  recentNotebookMood,
-  rememberedSentences,
-  streakLength
+  rememberedSentences
 } from '@/modules/notebook/compose.js'
 import { localDay } from '@/modules/agent-console/format.js'
 import LearnerPreferences from '@/modules/notebook/LearnerPreferences.vue'
@@ -289,14 +279,16 @@ import { dailyCount, dailySubject } from '@/modules/notebook/daily.js'
 const PALETTE = ['tomato', 'mustard', 'mint', 'pink', 'sky', 'cream']
 const ROTATIONS = [-9, -5, -1, 3, 7, 11]
 const WEEK_CARD_WIDTH = 220
-const WEEK_CARD_OVERLAP = 0.18
+const WEEK_CARD_OVERLAP = 0.06
 
 const loading = ref(true)
 const loadError = ref('')
 const entrySources = ref([])
 const entries = computed(() => entrySources.value.map(({ journal, memories, context }) =>
   buildNotebookEntry(journal, memories, context)).filter(Boolean))
-let moodSamples = new Map()
+// The host decides each day's monster; ask for the days on the page.
+const dayMoods = useDayMoods()
+watch(entries, (shown) => { if (shown.length) void dayMoods.load(shown.at(-1).day, shown[0].day) })
 const weekReports = ref([null, []])
 const weeks = computed(() => weeklySequence(weeklyEntries(...weekReports.value)))
 const selectedMonth = ref(localDay(new Date()).slice(0, 7))
@@ -347,14 +339,12 @@ async function readMemories() {
 
 // Only days the host has already finished are read; see journalWindow.
 // An entry's gap runs back to the previous day with practice. The first
-// ENTRY_LIMIT days are shown. Read enough older days to complete their gaps
-// and five-day mood windows.
+// ENTRY_LIMIT days are shown. Read enough older days to complete their gaps.
 async function readEntries(memoriesById, plan) {
   const { days, cutOff } = journalWindow(await getBackgroundJobStatus())
   const shown = days.slice(0, ENTRY_LIMIT)
   const journals = new Map()
   const practiced = new Map()
-  const samples = new Map()
   const readBatch = async (batch) => {
     const reads = await Promise.allSettled(
       batch.map((day) => getDailyJournal({ userId: 'local', journalDate: day }))
@@ -364,29 +354,25 @@ async function readEntries(memoriesById, plan) {
       const matches = Boolean(journal) && (journal.journalDate || journal.journal_date) === day
       journals.set(day, matches ? journal : null)
       practiced.set(day, matches ? isPracticed(journal) : undefined)
-      const sample = matches ? notebookMoodSample(journal) : null
-      if (sample) samples.set(day, sample)
     })
   }
   const unanswered = () => shown.some((_, index) => previousPracticedDay(days, index, practiced, cutOff) === undefined)
   for (let next = 0; next < days.length; next += ENTRY_LIMIT) {
     await readBatch(days.slice(next, next + ENTRY_LIMIT))
-    if (!unanswered() && !inNotebookMoodWindow(days[next + ENTRY_LIMIT], shown.at(-1))) break
+    if (!unanswered()) break
   }
-  const sources = shown
+  return shown
     .map((day, index) => journals.get(day)
       ? {
         journal: journals.get(day),
         memories: memoriesById,
         context: {
           previousDay: previousPracticedDay(days, index, practiced, cutOff),
-          mood: recentNotebookMood(day, samples, streakLength(days, index, practiced)),
           plan
         }
       }
       : null)
     .filter(Boolean)
-  return { sources, samples }
 }
 
 // Weekly reports are an addition: a host without them (or a failed read)
@@ -406,14 +392,12 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const [memoriesById, plan] = await Promise.all([
+    const [memoriesById, checklist] = await Promise.all([
       readMemories(),
-      agentRepository.getLatestStudyPlan('local').catch(() => null)
+      checklistAction({ kind: 'read' }).catch(() => null)
     ])
-    practice.value = nextPractice(plan)
-    const { sources, samples } = await readEntries(memoriesById, practice.value)
-    entrySources.value = sources
-    moodSamples = samples
+    practice.value = nextPractice(checklist)
+    entrySources.value = await readEntries(memoriesById, practice.value)
     weekReports.value = await readWeeks()
     if (weeks.value.length) selectedMonth.value = weeklyMonth(weeks.value[0])
   } catch {
@@ -434,11 +418,8 @@ async function tidyToday() {
     const journal = await triggerDailyDream({ userId: 'local', day })
     await load()
     let index = entries.value.findIndex(entry => entry.day === day)
-    const sample = notebookMoodSample(journal)
-    if (sample) moodSamples.set(day, sample)
-    const context = { mood: recentNotebookMood(day, moodSamples) }
-    if (index < 0 && buildNotebookEntry(journal, undefined, context)) {
-      entrySources.value = [{ journal, context }, ...entrySources.value].slice(0, ENTRY_LIMIT)
+    if (index < 0 && buildNotebookEntry(journal)) {
+      entrySources.value = [{ journal }, ...entrySources.value].slice(0, ENTRY_LIMIT)
       index = 0
     }
     if (index >= 0) openDay(index)
@@ -606,11 +587,6 @@ function weekCardStyle(index) {
   }
 }
 
-/** Accessible name for a daily entry's mood mascot. */
-function dayMoodLabel(entry) {
-  return t('notebook.status-in-the-last-five-days', { p0: (moodLabel(dayMood(entry))) })
-}
-
 // ----------------------------------------------------------------- sheet ---
 
 const sheetOpen = ref(false)
@@ -640,8 +616,6 @@ const sheet = computed(() => {
     if (!week) return emptySheet()
     return {
       doodleName: weekDoodle(week),
-      mood: '',
-      moodLabel: '',
       numeral: weekNumeral(week),
       kicker: weekRange(week),
       title: week.title,
@@ -662,8 +636,6 @@ const sheet = computed(() => {
   const isNewest = sheetIndex.value === 0 && !entry.dailyReview
   return {
     doodleName: pickObject(entry.day),
-    mood: dayMood(entry),
-    moodLabel: dayMoodLabel(entry),
     numeral: dayNumeral(entry),
     kicker: dayKicker(entry),
     title: entry.title,
@@ -681,7 +653,7 @@ const sheet = computed(() => {
 
 function emptySheet() {
   return {
-    doodleName: 'open-book', mood: '', moodLabel: '', numeral: '', kicker: '', title: '', fill: 'cream',
+    doodleName: 'open-book', numeral: '', kicker: '', title: '', fill: 'cream',
     observations: [], notes: [], entry: null, changeLead: '', changes: null,
     nextPractice: [], practiceLine: '', practiceItems: []
   }
@@ -720,7 +692,7 @@ watchEffect((onCleanup) => {
   const timer = setTimeout(async () => {
     try {
       const byId = weeklyPending ? await readMemories() : new Map(memories.value.map(memory => [memory.id, memory]))
-      const { sources, samples } = await readEntries(byId, practice.value)
+      const sources = await readEntries(byId, practice.value)
       const refreshed = weeklyPending ? await readWeeks() : null
       if (cancelled) return
       if (refreshed) {
@@ -728,7 +700,6 @@ watchEffect((onCleanup) => {
         weeklyPending = false
       }
       entrySources.value = sources
-      moodSamples = samples
     } catch {
       // Keep the last successful view if a background read fails.
     } finally {
@@ -750,8 +721,8 @@ watchEffect((onCleanup) => {
 .notebook-daily details[open] summary { margin-bottom: 12px; }
 /* 1940s rubber-hose print flavour, scoped to the notebook page only. */
 .notebook-page {
-  /* Full-bleed paper: background spans the whole main area; the percentage
-     padding centres the content in the shell width (--anth-shell-max-width). */
+  /* Full-bleed paper: editorial serif for all journal titles, excerpts & observations. */
+  --anth-font-serif: var(--anth-font-editorial);
   flex: 1;
   position: relative;
   box-sizing: border-box;
@@ -888,8 +859,23 @@ button.notebook-week-card:active {
 
 .notebook-week-card--dense .notebook-week-card__num { font-size: 28px; }
 .notebook-week-card--dense .notebook-week-card__title { font-size: 15px; line-height: 1.4; -webkit-line-clamp: 2; }
-.notebook-week-card__excerpt { margin: 0; font-size: 12px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.notebook-week-card__points { margin: 0; padding-left: 14px; font-size: 11px; line-height: 1.4; }
+.notebook-week-card__excerpt {
+  margin: 0;
+  font-family: var(--anth-font-editorial);
+  font-size: 13px;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.notebook-week-card__points {
+  margin: 0;
+  padding-left: 14px;
+  font-family: var(--anth-font-editorial);
+  font-size: 12px;
+  line-height: 1.55;
+}
 .notebook-week-card__points li { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* --------------------------------------------------------------- board --- */
@@ -970,7 +956,9 @@ button.notebook-week-card:active {
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  font-family: var(--anth-font-editorial);
   font-size: var(--anth-text-sm);
+  line-height: 1.65;
 }
 
 .notebook-day-card__tags {

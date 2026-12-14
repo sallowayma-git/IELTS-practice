@@ -1,7 +1,7 @@
 <template>
   <section class="card dash-start" aria-labelledby="dash-start-title" data-reading-overview>
     <div class="panel-header">
-      <h3 id="dash-start-title">{{ t('listening.start-practice') }}</h3>
+      <h3 id="dash-start-title" class="dash-start__title"><span class="dash-start__dot" aria-hidden="true"></span>{{ t('listening.start-practice') }}</h3>
       <span class="section-meta">{{ t('reading.reading-by-passage-writing-by-task') }}</span>
     </div>
     <p class="dash-group-label">{{ t('reading.reading') }}</p>
@@ -116,12 +116,18 @@ defineEmits(['browse-category', 'start-random-practice', 'retry-load', 'browse-w
 .dash-start .category-card {
   grid-template-columns: 44px minmax(0, 1fr) auto;
   min-height: 0;
-  padding: var(--anth-space-3) 0;
+  padding: 10px 10px;
+  border-radius: 14px;
   background: transparent;
+  transition: background-color 140ms ease;
 }
 
 .dash-start .category-card:hover {
-  background: transparent;
+  background: var(--wash-cobalt);
+}
+
+.dash-start [data-writing-card]:hover {
+  background: var(--wash-vermilion);
 }
 
 /* Activity badge: reading = cobalt, writing = vermilion. */
@@ -133,6 +139,7 @@ defineEmits(['browse-category', 'start-random-practice', 'retry-load', 'browse-w
   border: var(--border-width-thin) solid var(--border-ink);
   border-radius: 12px;
   background: var(--accent-cobalt);
+  box-shadow: var(--shadow-sm);
   color: var(--anth-ink-inverse);
   font-size: 15px;
   font-weight: 800;
@@ -147,9 +154,26 @@ defineEmits(['browse-category', 'start-random-practice', 'retry-load', 'browse-w
   font-weight: 700;
 }
 
+.dash-start__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.dash-start__dot {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--border-ink);
+  border-radius: 50%;
+  background: var(--accent-vermilion);
+  flex: none;
+}
+
 .dash-start > .panel-header h3 {
+  font-family: var(--anth-font-sans);
   font-size: 20px;
   font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .dash-start .category-main {

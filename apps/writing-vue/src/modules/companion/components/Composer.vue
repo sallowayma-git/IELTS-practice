@@ -5,10 +5,18 @@
       <MentionMenu v-if="mention" ref="menu" :query="mention.query" @choose="choose" />
       <input ref="picker" hidden type="file" :accept="fileTypes" @change="pickFile" @cancel="field?.focus()" />
       <div v-if="references.length" class="co-attachments">
-        <button v-for="(item, i) in references" :key="item.label" type="button"
+        <button
+          v-for="(item, i) in references"
+          :key="item.label"
+          type="button"
+          class="co-attachment-chip"
+          :data-ref-kind="item.kind"
           :aria-label="t('companion.remove-ref', { label: item.label })"
-          @click="references.splice(i, 1); problem = ''">@{{ item.label }} ×</button>
-        <small>{{ t('companion.ref-notice') }}</small>
+          @click="references.splice(i, 1); problem = ''"
+        >
+          <span class="co-attachment-chip__label">@{{ item.label }}</span>
+          <span class="co-attachment-chip__close" aria-hidden="true">×</span>
+        </button>
       </div>
       <small v-if="problem || busy" role="status">{{ problem || t('companion.loading-ref') }}</small>
       <textarea
@@ -30,8 +38,6 @@
         @keyup.right="syncMention"
       ></textarea>
       <div class="co-composer__bar">
-        <button type="button" class="co-at" :aria-label="t('companion.attach')" :title="t('companion.attach')"
-          :disabled="disabled || busy" @mousedown.prevent @click="openMenu">@</button>
         <span class="co-composer__count" :class="{ 'is-near': text.length > LIMIT - 200 }">{{ text.length }}/{{ LIMIT }}</span>
         <span class="co-composer__hint">{{ t('companion.send-hint') }}</span>
         <button v-if="sending" class="btn btn-secondary btn-sm co-composer__stop" type="button" @click="$emit('stop')">■ {{ t('companion.stop') }}</button>
@@ -101,18 +107,6 @@ function onInput(event) {
   if (!event.isComposing) syncMention()
 }
 
-function openMenu() {
-  const el = field.value
-  el.focus()
-  const start = el.selectionStart
-  const prefix = /[a-zA-Z0-9_@.]$/.test(el.value.slice(0, start)) ? ' @' : '@'
-  if (el.value.length + prefix.length > LIMIT) return
-  el.setRangeText(prefix, start, start, 'end')
-  text.value = el.value
-  syncMention()
-  grow()
-}
-
 function onKey(event) {
   if (event.isComposing || event.keyCode === 229 || event.shiftKey) return
   const key = event.key
@@ -171,10 +165,55 @@ defineExpose({ focus: () => field.value?.focus() })
 
 <style scoped>
 .co-composer__box { position: relative; }
-.co-at, .co-attachments button { border: var(--co-line); background: var(--co-wash-cobalt); color: var(--ink-primary); cursor: pointer; border-radius: 999px; }
-.co-at { width: 28px; height: 28px; font-weight: 700; }
-.co-attachments { padding: 10px 12px 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.co-attachments button { max-width: 100%; padding: 4px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.co-attachments small { width: 100%; color: var(--ink-secondary); }
-small[role=status] { display: block; padding: 8px 14px 0; color: var(--accent-vermilion); }
+.co-attachments {
+  padding: 10px 14px 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.co-attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 10px 4px 12px;
+  border: var(--co-line);
+  border-radius: 999px;
+  background: var(--co-wash-cobalt);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+.co-attachment-chip[data-ref-kind="writing"] { background: var(--co-wash-vermilion); }
+.co-attachment-chip[data-ref-kind="listening"] { background: var(--co-wash-grass); }
+.co-attachment-chip[data-ref-kind="file"] { background: var(--co-wash-mustard); }
+.co-attachment-chip:hover {
+  box-shadow: var(--shadow-sm);
+  transform: translate(-1px, -1px);
+}
+.co-attachment-chip__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.co-attachment-chip__close {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(31, 29, 26, 0.1);
+  font-size: 12px;
+  line-height: 1;
+  flex: none;
+}
+.co-attachment-chip:hover .co-attachment-chip__close {
+  background: var(--ink-primary);
+  color: var(--bg-surface-raised);
+}
+small[role=status] { display: block; padding: 8px 14px 0; color: var(--accent-vermilion); font-size: 12.5px; }
 </style>

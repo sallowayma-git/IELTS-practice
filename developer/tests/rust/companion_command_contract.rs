@@ -168,7 +168,7 @@ mod tests {
         let prompt = db
             .with_conn(|conn| {
                 let name = store::name(conn)?;
-                Ok(context(&name, None, &json!({}), &json!([]), vec![], 0, "你好").system)
+                Ok(context(&name, None, &json!({}), &json!([]), vec![], 0, "你好", 0).system)
             })
             .unwrap();
         assert_eq!(prompt.lines().next(), Some("# 小林"));
@@ -283,6 +283,74 @@ mod model_tests {
         assert!(second.model_content.contains("needle"));
         let missing = tools.execute(&read(json!({"ref":3,"part":"file"}))).await;
         assert_ne!(missing.status, AgentToolStatus::Succeeded);
+    }
+
+    #[tokio::test]
+    async fn schedule_edits_are_one_list_streamed_and_limited_to_eight_a_turn() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let events = Mutex::new(Vec::new());
+        let emit = |event: Event<'_>| events.lock().unwrap().push(json!(event));
+        let turn = db.with_conn(|conn| store::start_turn(conn, None, "帮我安排明天", None)).unwrap();
+        let tools = tools::CompanionTools::new(&db, "帮我安排明天", &turn.assistant_id, &emit);
+        let edit = |args| call("t", "edit_schedule", args);
+        let tomorrow = (chrono::Local::now() + chrono::Duration::days(1)).format("%Y-%m-%d").to_string();
+        let first = tools.execute(&edit(json!({"add":[{"title":"做一篇阅读","list":"阅读","date":tomorrow,"start":"10:00","minutes":60,"autoCheck":true}]}))).await;
+        assert_eq!(first.status, AgentToolStatus::Succeeded, "{}", first.model_content);
+        let id = {
+            let reply: Value = serde_json::from_str(&first.model_content).unwrap();
+            reply["done"][0]["id"].as_str().unwrap().to_owned()
+        };
+        let second = tools.execute(&edit(json!({"change":[{"id":id,"start":"11:00"}],"add":[{"title":"背单词","list":"词汇"}]}))).await;
+        assert_eq!(second.status, AgentToolStatus::Succeeded, "{}", second.model_content);
+        let wrong = tools.execute(&edit(json!({"add":[{"title":"x","list":"数学"}]}))).await;
+        assert!(wrong.model_content.contains("阅读"), "{}", wrong.model_content);
+        let many: Vec<_> = (0..7).map(|n| json!({"title":format!("{n}"),"list":"收集箱"})).collect();
+        let over = tools.execute(&edit(json!({"add":many}))).await;
+        assert_ne!(over.status, AgentToolStatus::Succeeded);
+        assert!(over.model_content.contains("最多 8 项"), "{}", over.model_content);
+        let plan = tools.execute(&call("p", "get_study_plan", json!({}))).await;
+        let plan: Value = serde_json::from_str(&plan.model_content).unwrap();
+        assert_eq!(plan["tasks"].as_array().unwrap().len(), 2);
+        let bad = tools.execute(&call("p", "get_study_plan", json!({"from":"2026-01-01","to":"2026-03-01"}))).await;
+        assert_ne!(bad.status, AgentToolStatus::Succeeded);
+        let last = events.into_inner().unwrap().into_iter().rfind(|event| event["event"] == "scheduleEdits").unwrap();
+        let kinds: Vec<_> = last["data"]["edits"].as_array().unwrap().iter().map(|edit| edit["kind"].clone()).collect();
+        assert_eq!(kinds, ["added", "added", "changed"]);
+        db.with_conn(|conn| {
+            let origins: Vec<(String, String, bool)> = conn
+                .prepare("SELECT title, origin, armed_at IS NOT NULL FROM checklist_tasks ORDER BY rowid")?
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+                .collect::<std::result::Result<_, _>>()?;
+            assert_eq!(origins, [("做一篇阅读".into(), "nina".into(), true), ("背单词".into(), "nina".into(), false)]);
+            // The saved message keeps the edits, also when the answer itself failed.
+            let saved = store::finish_turn(conn, turn, "", "failed", json!({}))?;
+            assert_eq!(json!(saved.assistant_message.schedule_edits), last["data"]["edits"]);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn nina_has_no_evidence_ledger_tools_and_a_small_fixed_prompt() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let emit = |_: Event<'_>| {};
+        let items = [json!({"kind":"file","label":"a","text":"x"})];
+        let tools = tools::CompanionTools::new(&db, "x", "a", &emit).with_references(&items);
+        let defs = tools.definitions();
+        for hidden in ["search_learning_events", "get_memory_evidence", "add_checklist_tasks"] {
+            assert!(!defs.iter().any(|tool| tool.name == hidden), "{hidden}");
+        }
+        assert!(defs.iter().any(|tool| tool.name == "edit_schedule"));
+        let out = tools.execute(&call("h", "get_memory_evidence", json!({"observationIds":["x"]}))).await;
+        assert_ne!(out.status, AgentToolStatus::Succeeded);
+        let tool_tokens = ielts_application::companion::tool_tokens(&defs);
+        let builtin = ielts_domain::estimate_tokens(&ielts_application::companion::builtin_prompt("Nina"));
+        println!("FIXED PROMPT: {} tools, tools {tool_tokens} + soul/policy/rules {builtin} = {}", defs.len(), tool_tokens + builtin);
+        assert!(tool_tokens + builtin <= 4_500);
     }
 
     #[tokio::test]

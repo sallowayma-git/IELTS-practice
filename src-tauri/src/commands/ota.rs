@@ -192,6 +192,8 @@ pub struct OtaStatus {
     #[serde(skip)]
     pub installer_signatures: Vec<String>,
     #[serde(skip)]
+    pub(super) installer_chunks: Vec<ielts_ota::InstallerChunks>,
+    #[serde(skip)]
     pub(super) updater_sha256: Option<String>,
     pub prepared_version: Option<String>,
     pub notes: Option<String>,
@@ -259,6 +261,7 @@ pub async fn check_channel(
             current_version: current.to_string(),
             app: None,
             installer_signatures: Vec::new(),
+            installer_chunks: Vec::new(),
             updater_sha256: None,
             prepared_version: None,
             notes: None,
@@ -297,6 +300,7 @@ pub async fn check_channel(
             .collect(),
         app: Some(decision.clone()),
         installer_signatures: manifest.app.installer_signatures.clone(),
+        installer_chunks: manifest.app.installer_chunks.clone(),
         updater_sha256: manifest.updater_sha256().map(str::to_owned),
         prepared_version: None,
         content,

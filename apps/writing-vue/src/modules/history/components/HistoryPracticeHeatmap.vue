@@ -18,9 +18,11 @@
         <li v-for="day in dayCount" :key="day" :style="day === 1 ? { gridColumn: firstColumn } : null"
           :data-heat="heat(counts.get(day) || 0)" :data-practice-count="counts.get(day) || 0"
           :title="dayLabel(day)">
-          <span aria-hidden="true">{{ day }}</span>
-          <small v-if="counts.has(day)" aria-hidden="true">{{ counts.get(day) }}</small>
-          <span class="sr-only">{{ dayLabel(day) }}</span>
+          <button type="button" data-practice-day @click="calendar.open('day', isoOf(day))">
+            <span aria-hidden="true">{{ day }}</span>
+            <small v-if="counts.has(day)" aria-hidden="true">{{ counts.get(day) }}</small>
+            <span class="sr-only">{{ dayLabel(day) }}</span>
+          </button>
         </li>
       </ol>
       <ul class="practice-heatmap__legend" :aria-label="t('history.daily-practice-count-legend')">
@@ -34,6 +36,7 @@
 import { t, formatUiDate } from '../../../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import { computed, ref, watch } from 'vue'
+import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
 import { listHistoryActivityDays } from '@/api/history-repository.js'
 import { activityDayCounts, dailyPracticeCounts, practiceDayRange, practiceMonth } from '../practiceCalendar.js'
 
@@ -41,6 +44,7 @@ const props = defineProps({
   revision: { type: Number, default: 0 },
   onlineSuites: { type: Array, default: () => [] }
 })
+const calendar = useCalendarRoute()
 const currentMonth = practiceMonth(new Date()).start
 const month = ref(currentMonth)
 const range = computed(() => practiceMonth(month.value))
@@ -70,6 +74,11 @@ function heat(count) {
 function dayLabel(day) {
   const date = new Date(month.value.getFullYear(), month.value.getMonth(), day)
   return t('history.practice-date', { date: formatUiDate(date, { dateStyle: 'long' }), count: counts.value.get(day) || 0 })
+}
+
+function isoOf(day) {
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${month.value.getFullYear()}-${pad(month.value.getMonth() + 1)}-${pad(day)}`
 }
 
 function changeMonth(delta) {
@@ -105,17 +114,28 @@ watch([range, () => props.revision], async ([monthRange], _, onCleanup) => {
 .practice-heatmap__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
 .practice-heatmap__days, .practice-heatmap__legend { margin: 0; padding: 0; list-style: none; }
 .practice-heatmap__days li {
+  border: 1px solid var(--anth-rule);
+  border-radius: var(--anth-radius-xs);
+  font-variant-numeric: tabular-nums;
+}
+.practice-heatmap__days button {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: center;
   gap: 0 4px;
+  inline-size: 100%;
   min-height: 30px;
   padding: 3px;
-  border: 1px solid var(--anth-rule);
-  border-radius: var(--anth-radius-xs);
-  font-variant-numeric: tabular-nums;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
+.practice-heatmap__days button:hover { box-shadow: inset 0 0 0 1.5px var(--anth-accent); }
+.practice-heatmap__days button:focus-visible { outline: 2px solid var(--anth-accent); outline-offset: 1px; }
 .practice-heatmap__days small { font-size: 0.72em; font-weight: var(--anth-weight-semibold); }
 .practice-heatmap__legend { font-size: var(--anth-text-small-size); }
 .practice-heatmap__legend li { display: inline-flex; align-items: center; gap: 4px; }

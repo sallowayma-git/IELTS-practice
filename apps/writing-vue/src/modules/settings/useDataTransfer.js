@@ -9,12 +9,17 @@ export function formatPointTime(point) {
   return formatUiDate(value, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' }) || t('settings.unknown-time')
 }
 
-/** Where a restore point came from, read off the file name the host gave it. */
+/** What saved each restore point, by the source the host names. */
+const POINT_SOURCES = {
+  export: 'settings.manual-export',
+  daily: 'settings.automatically-saved',
+  restore: 'settings.saved-before-import',
+  import: 'settings.saved-before-import',
+  migrate: 'settings.saved-before-update'
+}
+
 export function pointSource(point) {
-  const name = String(point?.name || '')
-  if (name.startsWith('ielts-evo-backup-') || name.startsWith('ielts-backup-')) return t('settings.manual-export')
-  if (name.startsWith('pre-restore-')) return t('settings.saved-before-import')
-  return t('settings.automatically-saved')
+  return t(POINT_SOURCES[point?.source] || 'settings.saved-before-change')
 }
 
 /** "练习 3 → 5，作文 …" from the dry run's per-class counts. */
@@ -32,9 +37,7 @@ function describeRestoreDelta(report) {
 }
 
 /**
- * Export / import / restore points. "Export" writes one file; "import" and
- * "restore to a time point" are the same replace-everything operation and share
- * one preview → typed confirmation → apply path.
+ * EVO restores replace data. Atlas and PASSAGE history imports append only.
  */
 export function useDataTransfer({ appVersion, onRestored }) {
   const confirm = useSettingsConfirm()
@@ -89,9 +92,30 @@ export function useDataTransfer({ appVersion, onRestored }) {
     }, afterRestore)
   }
 
+  function previewHistory(grantId, label, opener, report) {
+    const { ready, duplicate, conflict, skipped, historyOnly } = report.counts
+    const summary = t('settings.atlas-counts', { ready, duplicate, conflict, skipped, historyOnly })
+    if (!ready) return notify('info', summary)
+    confirm({
+      title: t('settings.atlas-title', { format: report.format }),
+      message: [label, summary, t('settings.atlas-append')].join('\n'),
+      danger: false,
+      opener,
+      confirmLabel: t('settings.atlas-confirm', { ready }),
+      onConfirm: async () => {
+        const { report: result } = await importBackupPath(grantId, false, report.atlasPlanId)
+        if (!result?.appended) throw new Error(t('settings.import-failed-2'))
+        await refreshPoints()
+        onRestored?.()
+        notify('success', t('settings.atlas-success', { count: result.appended.imported }))
+      }
+    })
+  }
+
   async function previewAndConfirm({ grantId, label }, opener) {
     if (!grantId) throw new Error(t('settings.file-access-is-unavailable'))
     const { report } = await importBackupPath(grantId, true)
+    if (report?.atlasPlanId) return previewHistory(grantId, label, opener, report)
     if (!report?.ok && (report?.errors || []).length) throw new Error(report.errors.join('; ') || t('settings.file-validation-failed'))
     const secretRefs = report?.secretRefsImported ?? report?.secret_refs_imported ?? 0
     const warnings = Array.isArray(report?.warnings)

@@ -102,6 +102,7 @@ fn linked_chart_facts_freeze_at_submit_and_survive_topic_edits_and_retries() {
         save_writing_draft(
             conn,
             &SaveDraftCommand {
+                duration_ms: None,
                 attempt_id: attempt_id.into(),
                 activity: Activity::Writing,
                 mode: AttemptMode::Bank,
@@ -161,6 +162,7 @@ fn custom_chart_facts_survive_draft_and_direct_evaluation_start() {
     let db = open_db();
     let conn = &db.conn;
     let mut draft = SaveDraftCommand {
+        duration_ms: None,
         attempt_id: "custom-chart".into(),
         activity: Activity::Writing,
         mode: AttemptMode::Freeform,

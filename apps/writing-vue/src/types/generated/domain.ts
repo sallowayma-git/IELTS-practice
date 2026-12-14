@@ -440,6 +440,7 @@ export interface SaveDraftCommand {
   promptSnapshot?: string | null
   chartFacts?: string | null
   taskType?: WritingTaskType | null
+  durationMs?: number | null
   idempotencyKey: string
 }
 

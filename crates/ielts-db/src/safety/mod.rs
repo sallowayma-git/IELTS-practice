@@ -23,11 +23,12 @@ pub mod integrity;
 pub mod operational;
 pub mod snapshot;
 
-pub use integrity::{is_corruption, quick_check};
+pub use integrity::{check_integrity, is_corruption, quick_check};
 pub use gate::{with_delete_gate, DeleteGate, RAW_TRUTH_TABLES};
 pub use operational::{
     prune_operational_records, OperationalPruneReport, OPERATIONAL_RETENTION_DAYS,
 };
 pub use snapshot::{
-    latest_snapshot, mirror_subdir, snapshot_before, snapshot_daily, sync_backups, SNAPSHOT_KEEP,
+    latest_snapshot, mirror_subdir, op_and_stamp_of, snapshot_before, snapshot_daily, sync_mirror,
+    AUTO_SNAPSHOT, SNAPSHOT_KEEP,
 };

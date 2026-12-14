@@ -495,10 +495,6 @@ export const vocabularyMessages = {
     "拼写正确",
     "Correct spelling"
   ],
-  "vocabulary.incorrect-spelling": [
-    "拼写错误",
-    "Incorrect spelling"
-  ],
   "vocabulary.could-not-load-dictation-progress": [
     "无法读取听写进度。",
     "Could not load dictation progress."
@@ -607,18 +603,6 @@ export const vocabularyMessages = {
     "词",
     "words"
   ],
-  "vocabulary.studied": [
-    "已学习",
-    "Studied"
-  ],
-  "vocabulary.mastered": [
-    "· 已掌握",
-    "· Mastered"
-  ],
-  "vocabulary.due": [
-    "· 待复习",
-    "· Due"
-  ],
   "vocabulary.view-core-vocabulary": [
     "查看核心词库",
     "View core vocabulary"
@@ -630,10 +614,6 @@ export const vocabularyMessages = {
   "vocabulary.clear-this-list": [
     "清空当前词表",
     "Clear this list"
-  ],
-  "vocabulary.study-this-list": [
-    "学习当前词表",
-    "Study this list"
   ],
   "vocabulary.dictate-this-list": [
     "听写当前词表",
@@ -659,14 +639,6 @@ export const vocabularyMessages = {
     "全部章节",
     "All chapters"
   ],
-  "vocabulary.review-status": [
-    "复习状态",
-    "Review status"
-  ],
-  "vocabulary.all-statuses": [
-    "全部状态",
-    "All statuses"
-  ],
   "vocabulary.due-2": [
     "待复习",
     "Due"
@@ -675,17 +647,9 @@ export const vocabularyMessages = {
     "新词",
     "New"
   ],
-  "vocabulary.learning": [
-    "学习中",
-    "Learning"
-  ],
   "vocabulary.mastered-2": [
     "已掌握",
     "Mastered"
-  ],
-  "vocabulary.studied-only": [
-    "只看已学",
-    "Studied only"
   ],
   "vocabulary.idictation-online-practice": [
     "爱听写原站练习",
@@ -735,10 +699,6 @@ export const vocabularyMessages = {
     "当前词表共",
     "This list has"
   ],
-  "vocabulary.words-3": [
-    "个单词。",
-    "words."
-  ],
   "vocabulary.this-list-has-no-saved-words-yet": [
     "当前词表还没有生词。",
     "This list has no saved words yet."
@@ -754,10 +714,6 @@ export const vocabularyMessages = {
   "vocabulary.correct-2": [
     "正确",
     "Correct"
-  ],
-  "vocabulary.last-review": [
-    "上次复习",
-    "Last review"
   ],
   "vocabulary.next-review": [
     "下次复习",
@@ -883,14 +839,6 @@ export const vocabularyMessages = {
     "清空「",
     "Clear “"
   ],
-  "vocabulary.this-removes-review-progress-for-the-affected": [
-    "这会删除当前词表内相关单词的复习进度。原单词、笔记和自定义释义会保留。",
-    "This removes review progress for the affected words in this list. The words, notes and custom definitions are kept."
-  ],
-  "vocabulary.this-removes-review-progress-notes-and-custom": [
-    "这会删除当前词表内相关单词的复习进度、笔记和自定义释义。原单词和其他词表的进度会保留。",
-    "This removes review progress, notes and custom definitions in this list. The words and progress in other lists are kept."
-  ],
   "vocabulary.this-removes-the-word-and-its-review": [
     "此单词和它的复习进度会从本地词库移除。",
     "This removes the word and its review progress from local vocabulary."
@@ -899,10 +847,6 @@ export const vocabularyMessages = {
     "确认清空",
     "Confirm clearing"
   ],
-  "vocabulary.view-word-lists": [
-    "查看词表",
-    "View word lists"
-  ],
   "vocabulary.export-progress": [
     "导出进度",
     "Export progress"
@@ -910,10 +854,6 @@ export const vocabularyMessages = {
   "vocabulary.all-saved-words": [
     "全部生词",
     "All saved words"
-  ],
-  "vocabulary.not-studied": [
-    "未学习",
-    "Not studied"
   ],
   "vocabulary.could-not-load-the-word-list-try": [
     "加载词表失败，请重试。",
@@ -1130,38 +1070,6 @@ export const vocabularyMessages = {
   "vocabulary.skip-spelling": [
     "跳过拼写",
     "Skip spelling"
-  ],
-  "vocabulary.recall-rating-2": [
-    "回忆评分 ·",
-    "Recall rating ·"
-  ],
-  "vocabulary.next-review-2": [
-    "下次复习 ·",
-    "Next review ·"
-  ],
-  "vocabulary.review-saved": [
-    "复习结果已保存。",
-    "Review saved."
-  ],
-  "vocabulary.interval": [
-    "间隔",
-    "Interval"
-  ],
-  "vocabulary.days": [
-    "天",
-    "days"
-  ],
-  "vocabulary.ease-factor": [
-    "难度因子",
-    "Ease factor"
-  ],
-  "vocabulary.consecutive-correct-answers": [
-    "连续正确",
-    "Consecutive correct answers"
-  ],
-  "vocabulary.ease-factor-for-this-round": [
-    "本轮难度因子",
-    "Ease factor for this round"
   ],
   "vocabulary.view-summary": [
     "查看小结",
@@ -1447,10 +1355,6 @@ export const vocabularyMessages = {
     "进度备份包含无效词汇数据。",
     "The progress backup contains invalid vocabulary data."
   ],
-  "vocabulary.review-2": [
-    "复习: {p0}",
-    "Review: {p0}"
-  ],
   "vocabulary.core-ielts-vocabulary-2": [
     "IELTS 核心词表",
     "Core IELTS vocabulary"
@@ -1638,5 +1542,35 @@ export const vocabularyMessages = {
   "vocabulary.progress-restored-reopen-vocabulary-to-load-it": [
     "进度已恢复，请重新打开生词页加载。",
     "Progress restored. Reopen vocabulary to load it."
-  ]
+  ],
+  "vocabulary.scope-listening": ["听力", "Listening"],
+  "vocabulary.scope-dictated": ["听写", "Dictated"],
+  "vocabulary.scope-reading": ["阅读", "Reading"],
+  "vocabulary.scope-other": ["其他范围", "Other lists"],
+  "vocabulary.scope-label": ["词表范围", "Word range"],
+  "vocabulary.fb-self": ["自评{grade}", "Rated {grade}"],
+  "vocabulary.fb-peeked": ["先看了释义", "looked at the meaning first"],
+  "vocabulary.fb-misses": ["拼错 {count} 次", "{count} misspellings"],
+  "vocabulary.fb-skipped": ["跳过了拼写", "skipped spelling"],
+  "vocabulary.fb-mistaken": ["标为记错", "marked as misremembered"],
+  "vocabulary.fb-counted": ["按{grade}计", "counted as {grade}"],
+  "vocabulary.fb-counted-plain": ["本次按{grade}计", "Counted as {grade}"],
+  "vocabulary.sched-tomorrow": ["明天再来", "Back tomorrow"],
+  "vocabulary.sched-first": ["第一次学，{days} 天后复习", "First time: review in {days} days"],
+  "vocabulary.sched-shorter": ["间隔由 {from} 天缩短到 {to} 天", "Interval shortened from {from} to {to} days"],
+  "vocabulary.sched-longer": ["间隔由 {from} 天延长到 {to} 天", "Interval extended from {from} to {to} days"],
+  "vocabulary.sched-same": ["间隔保持 {days} 天", "Interval stays at {days} days"],
+  "vocabulary.sched-not-changed": ["今天已经记过，排期不变", "Already counted today, schedule unchanged"],
+  "vocabulary.mistaken-button": ["我记错了", "I misremembered"],
+  "vocabulary.mistaken-done": ["已按不认识计，请继续拼写", "Counted as not known. Keep spelling."],
+  "vocabulary.study-these-words": ["背这些词", "Study these words"],
+  "vocabulary.more-menu": ["更多", "More"],
+  "vocabulary.sort-due": ["按到期", "Soonest due"],
+  "vocabulary.sort-lapses": ["最常忘", "Most forgotten"],
+  "vocabulary.sort-label": ["排序", "Sort"],
+  "vocabulary.show-details": ["展开", "Show details"],
+  "vocabulary.hide-details": ["收起", "Hide details"],
+  "vocabulary.tools-and-filters": ["整理与练习", "Tools and filters"],
+  "vocabulary.removal-keeps-progress-named": ["只是把单词移出这个词表。记忆进度会保留，只有删除单词才会清除进度。", "The word only leaves this list. Memory progress is kept; only deleting the word clears it."],
+  "vocabulary.removal-keeps-progress-captured": ["这会清除该词在此词表里的笔记和自定义释义。记忆进度会保留，只有删除单词才会清除进度。", "This clears notes and custom definitions for the word in this list. Memory progress is kept; only deleting the word clears it."]
 }

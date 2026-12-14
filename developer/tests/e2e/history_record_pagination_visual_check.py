@@ -116,7 +116,9 @@ def read_geometry(page):
             contentInsetRight,
             scoreAlign: style(score)?.justifySelf || '',
             scoreNumerals: style(score?.querySelector('.t-num'))?.fontVariantNumeric || '',
-            rowButtons: item ? item.querySelectorAll('button').length : -1,
+            rowLink: item?.matches('[role="link"][tabindex="0"]'),
+            rowButtons: item ? item.querySelectorAll('button,a,input,[role="link"]').length : -1,
+            openLabel: item?.querySelector('.history-card__open')?.textContent.trim(),
             rowOpenButtons: item ? item.querySelectorAll('.history-card__open').length : -1,
             dayHeads: [...document.querySelectorAll('.list-group-title')].map((node) => node.textContent.trim()),
             badgeKinds: kinds.map((node) => ({
@@ -150,7 +152,7 @@ def assert_geometry(name, data):
     if data["itemRect"]["height"] < 44:
         raise AssertionError(f"{name}: the record row is not a 44px target")
     # The card owns one explicit detail link; mutations stay in the toolbar.
-    if data["rowButtons"] != 1 or data["rowOpenButtons"] != 1:
+    if not data["rowLink"] or data["rowButtons"] or data["rowOpenButtons"] != 1 or data["openLabel"] != "查看详情 →":
         raise AssertionError(f"{name}: rows must carry only their 查看详情 opener outside selection mode")
     if not data["dayHeads"]:
         raise AssertionError(f"{name}: records are not grouped by day")

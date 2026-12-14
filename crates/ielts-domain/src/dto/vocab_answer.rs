@@ -3,10 +3,11 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "ts-export")]
 use ts_rs::TS;
 
-/// One vocabulary answer, sent for every answer of a review session, including
-/// retest answers that do not schedule the word yet.
+/// One vocabulary answer, sent for every answer of a review session. The first
+/// answer of a round (no `cycle_type`) schedules the word; retest answers only
+/// reach the log.
 ///
-/// Grades use the SM-2 scale: 0 wrong, 1 hard, 2 good, 3 easy.
+/// Grades: 0 forgot, 1 vague, 2 good, 3 easy.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -31,7 +32,8 @@ pub struct RecordVocabAnswerCommand {
     pub spelling_answer: Option<String>,
     pub spelling_misses: u32,
     pub skipped: bool,
-    /// Cycle state after this answer: `normal`, `easy_verification` or none.
+    /// The retest this answer belongs to: `normal` or `easy_verification`; none
+    /// for the first answer of a round.
     #[serde(default)]
     pub cycle_type: Option<String>,
     pub intra_cycles: u32,
@@ -40,10 +42,12 @@ pub struct RecordVocabAnswerCommand {
     /// is missing, unparseable, in the future or older than 30 days.
     #[serde(default)]
     pub answered_at: Option<String>,
-    /// True when this answer completed the word and schedules it.
+    /// Set by clients before the upgrade when this answer completed the word.
+    /// It then schedules by the first of `intra_grades`.
     #[serde(rename = "final")]
     pub is_final: bool,
-    /// Grades of the whole in-session loop; required when `final`.
+    /// Grades of the whole in-session loop of a pre-upgrade client; the first
+    /// one is the grade that schedules the word.
     #[serde(default)]
     pub intra_grades: Option<Vec<u8>>,
 }

@@ -8,6 +8,9 @@
  * UI calls that is not in this table is reported as `[dev-mock] unhandled`.
  */
 import { createCompanionHandlers } from './companion-mock.js'
+import { createChecklist } from './checklist.js'
+import { createDayMoods } from './day-moods.js'
+import { advance, createReviewQueue, restoredReview } from './memory.js'
 import {
   APP_INFO,
   EVAL_EVENT_TEMPLATE,
@@ -41,8 +44,7 @@ function backupStatus() {
     mirrorDir,
     mirrorReachable: mirrorDir ? true : null,
     mirrorLatest: mirrorDir ? snapshot('mirror-daily.db') : null,
-    latestDaily: snapshot('pre-daily.db'),
-    latestWeekly: snapshot('pre-weekly.db'),
+    latestAuto: snapshot('pre-daily.db'),
   }
 }
 
@@ -690,8 +692,10 @@ function mockOnlineSuites(state) {
 }
 
 export function createHandlers(state, host) {
-  const dailyPlans = new Map()
+  const checklist = createChecklist(fail, () => state.history.items)
   const notebook = state.notebook
+  const dayMoods = createDayMoods(fail, notebook.journals, () => state.history.items)
+  const reviewQueue = createReviewQueue(fail, () => state.history.items.map(item => ({ ...state.history.details[item.id]?.attempt, ...item })))
   const soul = state.soul
   const preferences = []
   const reports = weeklyReports()
@@ -705,103 +709,89 @@ export function createHandlers(state, host) {
 
   const sessionStub = (kind) => (args) => ({ id: `${kind}-mock`, kind, status: 'active', ...args?.cmd, startedAt: new Date().toISOString() })
 
-  const applyVocabReview = ({ cmd, intraGrades = null, listId = null, requestId = null }) => {
-    const item = vocabulary.get(cmd.itemId)
-    if (!item) return null
-    const signature = JSON.stringify([cmd.itemId, listId, cmd.grade, intraGrades])
-    const receipt = requestId && state.vocabLists.receipts[requestId]
-    if (receipt) {
-      if (receipt.signature !== signature) throw fail('vocab.review_conflict', '此评分请求已使用')
-      return { ...item, review: receipt.review }
-    }
-    const key = listId == null ? null : listKey(listId, item.id)
-    const stored = key && state.vocabLists.reviews[key]
-    const previous = (key ? stored?.review ?? (listId === 'default' ? item.review : null) : item.review) || {}
-    const review = {
-      ...previous,
-      initialized: previous.initialized ?? Boolean(previous.lastReviewedAt),
-      ease: previous.ease ?? 2.5,
-      repetitions: previous.repetitions || 0,
-      intervalDays: previous.intervalDays || 1,
-      intraCycles: previous.intraCycles || 0,
-      correctCount: previous.correctCount || 0,
-      lapses: listId === null || stored ? previous.lapses || 0 : 0,
-    }
-    const now = new Date()
-    const initialize = rating => {
-      review.ease = [2.5, 1.8, 2.5, 2.8][rating]
-      review.initialized = true
-      review.intraCycles = rating === 3 ? 0 : 1
-    }
-    const clampEase = value => Math.min(3, Math.max(1.3, value))
-    const schedule = rating => {
-      if (!review.initialized) {
-        initialize(rating)
-        review.lapses += Number(rating === 0)
-        return
+  const shown = item => ({ ...item, dictated: (state.dictationAnswers ?? []).some(row => row.itemId === item.id) })
+
+  /** The first answer of a word on a local day schedules it. */
+  const reviewWord = (item, grade, at) => {
+    if (![0, 1, 2, 3].includes(grade)) throw fail('vocab.invalid_grade', '无效的复习评分')
+    const review = advance(item.review, grade, at)
+    if (review) vocabulary.set(item.id, { ...item, review })
+    return Boolean(review)
+  }
+
+  const libraryFlags = new Map()
+  const seedReadingAssets = state.reading.assets.slice(0, 3)
+  if (seedReadingAssets[0]) libraryFlags.set(`reading:${seedReadingAssets[0].id}`, { isFavorite: true, isManuallyDone: false })
+  if (seedReadingAssets[2]) libraryFlags.set(`reading:${seedReadingAssets[2].id}`, { isFavorite: false, isManuallyDone: true })
+
+  function buildLibraryProgress(activity) {
+    const byAsset = new Map()
+    const ensure = (assetId) => {
+      if (!byAsset.has(assetId)) {
+        const flags = libraryFlags.get(`${activity}:${assetId}`) || { isFavorite: false, isManuallyDone: false }
+        byAsset.set(assetId, {
+          assetId,
+          attemptCount: 0,
+          timedAttemptCount: 0,
+          totalDurationMs: 0,
+          accuracySum: 0,
+          accuracyCount: 0,
+          isFavorite: Boolean(flags.isFavorite),
+          isManuallyDone: Boolean(flags.isManuallyDone),
+        })
       }
-      review.ease = clampEase(review.ease + [-0.2, -0.14, 0, 0.1][rating])
-      review.repetitions = rating ? review.repetitions + 1 : 0
-      review.correctCount = rating ? review.correctCount + 1 : 0
-      review.intraCycles = rating ? 0 : 1
-      review.lapses += Number(rating === 0)
-      review.intervalDays = review.repetitions === 0 ? 1 : review.repetitions === 1 ? 6 : Math.round(review.intervalDays * review.ease)
-      const due = new Date(now)
-      if (intraGrades == null) due.setTime(due.getTime() + review.intervalDays * 86_400_000)
-      else due.setDate(due.getDate() + review.intervalDays)
-      review.dueAt = due.toISOString()
+      return byAsset.get(assetId)
     }
-    function advance(cycle, rating) {
-      if (!review.initialized) {
-        initialize(rating || 1)
-        if (!rating) schedule(rating)
-      } else if (cycle) {
-        review.ease = clampEase(review.ease + [-0.1, -0.1, 0.05, 0.15][rating])
-        review.intraCycles += 1
-      } else {
-        schedule(rating)
+
+    for (const item of state.history.items) {
+      if (item.activity !== activity || !item.assetId) continue
+      const row = ensure(item.assetId)
+      row.attemptCount += 1
+      const durationMs = Number(item.durationMs ?? item.elapsedMs ?? 0)
+      if (durationMs > 0) {
+        row.timedAttemptCount += 1
+        row.totalDurationMs += durationMs
       }
-      if (cycle === 'verify') {
-        if (rating === 3) schedule(rating)
-        else review.intraCycles = 1
-        return rating === 3 ? null : 'normal'
+      const total = Number(item.totalCount ?? item.total ?? 0)
+      const correct = Number(item.correctCount ?? item.correct ?? 0)
+      if (item.scoreScale === 'ratio' && Number.isFinite(Number(item.scoreValue))) {
+        row.accuracySum += Number(item.scoreValue)
+        row.accuracyCount += 1
+      } else if (total > 0) {
+        row.accuracySum += correct / total
+        row.accuracyCount += 1
       }
-      if (!cycle) {
-        if (rating === 3) schedule(rating)
-        return rating === 1 || rating === 2 ? 'normal' : null
-      }
-      if (rating === 3) {
-        review.intraCycles = 0
-        return 'verify'
-      }
-      if (review.intraCycles < 12) return 'normal'
-      schedule(rating)
-      return null
     }
-    const invalidGrade = grade => ![0, 1, 2, 3].includes(grade)
-    if (invalidGrade(cmd.grade) || (intraGrades || []).some(invalidGrade)) {
-      throw fail('vocab.invalid_grade', '无效的复习评分')
+
+    for (const [key] of libraryFlags) {
+      if (!key.startsWith(`${activity}:`)) continue
+      ensure(key.slice(activity.length + 1))
     }
-    if (intraGrades == null) schedule(cmd.grade)
-    else {
-      let cycle = null
-      for (const rating of intraGrades) {
-        cycle = advance(cycle, rating)
-        if (!cycle) throw fail('vocab.invalid_grade', '轮内成绩超出词汇学习周期')
-      }
-      if (advance(cycle, cmd.grade)) throw fail('vocab.invalid_grade', '这个词还有待复测的项目')
-    }
-    review.lastReviewedAt = now.toISOString()
-    if (requestId) state.vocabLists.receipts[requestId] = { itemId: item.id, signature, review }
-    if (key) {
-      state.vocabLists.reviews[key] = { listId, itemId: item.id, review }
-      return { ...item, review }
-    }
-    item.review = review
-    return item
+
+    return [...byAsset.values()].map((row) => ({
+      assetId: row.assetId,
+      attemptCount: row.attemptCount,
+      averageDurationMs: row.timedAttemptCount > 0 ? Math.round(row.totalDurationMs / row.timedAttemptCount) : null,
+      timedAttemptCount: row.timedAttemptCount,
+      totalDurationMs: row.totalDurationMs,
+      averageAccuracy: row.accuracyCount > 0 ? row.accuracySum / row.accuracyCount : null,
+      isFavorite: row.isFavorite,
+      isManuallyDone: row.isManuallyDone,
+    }))
   }
 
   const handlers = {
+    practice_library_progress: ({ activity }) => buildLibraryProgress(activity),
+    practice_library_update_flags: ({ cmd }) => {
+      const key = `${cmd.activity}:${cmd.assetId}`
+      const prev = libraryFlags.get(key) || { isFavorite: false, isManuallyDone: false }
+      const next = {
+        isFavorite: cmd.isFavorite ?? prev.isFavorite,
+        isManuallyDone: cmd.isManuallyDone ?? prev.isManuallyDone,
+      }
+      libraryFlags.set(key, next)
+      return { ...next }
+    },
     // plug/jiufen commands. Rust returns bare values (Result<bool, String>,
     // Catalog) and src/api/jiufen.js consumes core invoke directly without
     // unwrapping the CommandResponse envelope, so these payloads must go out
@@ -1062,6 +1052,7 @@ export function createHandlers(state, host) {
         chartFacts: cmd.taskType === 'task1' && !cmd.assetId ? chartFacts : null,
         taskType: cmd.taskType ?? null,
         wordCount: String(cmd.contentText || '').trim().split(/\s+/).filter(Boolean).length,
+        durationMs: cmd.durationMs ?? ownOf(state.writing.drafts, cmd.attemptId)?.durationMs ?? 0,
         updatedAt: new Date().toISOString(),
       }
       state.writing.drafts[cmd.attemptId] = draft
@@ -1331,7 +1322,7 @@ export function createHandlers(state, host) {
     },
     create_backup: ({ appVersion }) => {
       const createdAt = new Date().toISOString()
-      const name = `ielts-evo-backup-${createdAt.slice(0, 10)}.zip`
+      const name = `ielts-evo-backup-${createdAt.slice(0, 10)}.json`
       const manifest = {
         schemaVersion: 1,
         databaseSchemaVersion: 2,
@@ -1345,7 +1336,7 @@ export function createHandlers(state, host) {
         rowCount: 1280,
         checksumSha256: '3f9c2a7e1b4d8f60a5c3e9d2b71f04a8c6e5d3b2a1f0e9d8c7b6a5948372615e',
       }
-      state.backups = [{ name, grantId: `grant-${name}`, displayPath: `C:/atlas/backups/${name}`, createdAt, modifiedAt: createdAt, sizeBytes: 2_516_480 }, ...state.backups]
+      state.backups = [{ name, source: 'export', grantId: `grant-${name}`, displayPath: `C:/atlas/backups/${name}`, createdAt, modifiedAt: createdAt, sizeBytes: 2_516_480 }, ...state.backups]
       return { path: `C:/atlas/backups/${name}`, manifest }
     },
     list_backups: () => clone(state.backups),
@@ -1366,6 +1357,7 @@ export function createHandlers(state, host) {
     }),
     get_app_info: () => clone(APP_INFO),
     install_update: () => null,
+    pause_update_download: () => null,
     restart_after_update: () => null,
     ota_check: () => ({ configured: false, currentVersion: APP_INFO.version, app: null, notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。' }),
     ota_install_content: () => [],
@@ -1387,17 +1379,11 @@ export function createHandlers(state, host) {
     agent_get_run: ({ runId }) => ({ runId, status: 'completed', steps: [], output: null }),
     agent_cancel_run: ({ runId }) => ({ runId, status: 'cancelled' }),
     study_plan_run: () => ({ planId: notebook.plan.plan.id, status: 'completed' }),
-    study_plan_day: ({ day, action }) => {
-      const tasks = dailyPlans.get(day) || []
-      dailyPlans.set(day, tasks)
-      if (action.kind === 'launch') return null
-      const index = tasks.findIndex(item => item.id === action.id)
-      if (action.kind === 'add') tasks.push({ ...action, id: idFrom('study'), done: false })
-      if (index >= 0 && action.kind === 'edit') tasks[index] = { ...action, done: false }
-      if (index >= 0 && action.kind === 'remove') tasks.splice(index, 1)
-      if (index >= 0 && action.kind === 'check') Object.assign(tasks[index], { done: action.done, manual: action.done })
-      return clone(tasks)
-    },
+    checklist: checklist.run,
+    day_moods: dayMoods.read,
+    day_mood_set: dayMoods.set,
+    review_queue: reviewQueue.read,
+    review_rate: reviewQueue.rate,
     study_plan_get_latest: () => clone(notebook.plan),
     study_plan_list_items: () => clone(notebook.plan.items),
     study_plan_mark_done: ({ itemId }) => {
@@ -1616,7 +1602,6 @@ export function createHandlers(state, host) {
       }
       const preference = key => setting('frontend-preferences', key)
       if (!preserveMembership) {
-        dropListEntries(state.vocabLists.reviews, listId)
         dropListEntries(state.vocabLists.metadata, listId)
       }
       const known = new Map()
@@ -1646,12 +1631,8 @@ export function createHandlers(state, host) {
         const term = word.word.trim()
         const normalizedTerm = term.toLowerCase()
         const prior = known.get(normalizedTerm)
-        const priorKey = listKey(listId, prior?.id)
-        const priorReview = prior?.review
-        const globalProgress = priorReview && (priorReview.initialized || priorReview.lastReviewedAt
-          || priorReview.dueAt || priorReview.correctCount || priorReview.lapses)
-        if (merge && !updateExisting && prior && memberSet.has(prior.id) && (listId !== 'default' || globalProgress
-          || content[prior.id] || notes[prior.id] || state.vocabLists.reviews[priorKey])) continue
+        if (merge && !updateExisting && prior && memberSet.has(prior.id) && (listId !== 'default' || prior.review
+          || content[prior.id] || notes[prior.id])) continue
         const item = { ...prior, id: prior?.id || idFrom('vocab'), term: prior?.term || term, normalizedTerm, definition: prior?.definition || word.meaning,
           phonetic: prior?.phonetic || word.phonetic, example: prior?.example || word.example,
           tags: [...new Set([...(prior?.tags || []), ...(tag ? [tag] : [])])] }
@@ -1661,14 +1642,8 @@ export function createHandlers(state, host) {
         const phonetic = word.phonetic ?? previousContent[item.id]?.phonetic
         content[item.id] = { definition: word.meaning, ...(word.example && { example: word.example }),
           ...(phonetic != null && { phonetic }), ...(Number.isFinite(word.freq) && { freq: word.freq }) }
-        state.vocabLists.reviews[key] = { listId, itemId: item.id, review: {
-          ease: word.easeFactor ?? 2.5, initialized: word.easeFactor != null,
-          intervalDays: word.interval ?? 0, repetitions: word.repetitions ?? 0,
-          box: Math.min(5, Math.max(1, word.box ?? 1)),
-          intraCycles: word.intraCycles ?? 0, correctCount: word.correctCount ?? 0, lapses: word.lapses ?? 0,
-          dueAt: word.nextReview ? new Date(word.nextReview).toISOString() : null,
-          lastReviewedAt: word.lastReviewed ? new Date(word.lastReviewed).toISOString() : null
-        } }
+        const restored = restoredReview(word)
+        if (restored && !(item.review?.lastReviewedAt >= restored.lastReviewedAt)) item.review = restored
         const metadata = Object.fromEntries(['freq', 'source', 'createdAt', 'examId', 'questionId', 'userInput', 'errorCount', 'spellingNote', 'reviewHistory']
           .filter(key => Object.hasOwn(word, key)).map(key => [key, word[key]]))
         if (Object.keys(metadata).length) state.vocabLists.metadata[key] = { listId, itemId: item.id, metadata }
@@ -1762,7 +1737,6 @@ export function createHandlers(state, host) {
           }
         }
       }
-      dropListEntries(state.vocabLists.reviews, listId, itemId == null ? null : ids)
       dropListEntries(state.vocabLists.metadata, listId, itemId == null ? null : ids)
       if (named) return bare(ids.size)
       for (const row of state.settings) {
@@ -1859,8 +1833,7 @@ export function createHandlers(state, host) {
     },
     vocab_list: ({ limit = 100, offset = 0 }) => [...vocabulary.values()]
       .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.id.localeCompare(b.id))
-      .slice(offset, offset + limit),
-    vocab_list_reviews: () => bare(clone(Object.values(state.vocabLists.reviews))),
+      .slice(offset, offset + limit).map(shown),
     vocab_list_metadata: () => bare(clone(Object.values(state.vocabLists.metadata))),
     vocab_record_answer: ({ cmd }) => {
       const answers = (state.vocabAnswers ||= [])
@@ -1873,9 +1846,10 @@ export function createHandlers(state, host) {
         const { intraGrades: _omit, ...record } = { id: requestId, ...rest, answeredAt: cmd.answeredAt || new Date().toISOString() }
         answers.push(record)
       }
-      if (!cmd.final) return { answerId: requestId, item: null }
-      const item = applyVocabReview({ cmd: { itemId: cmd.itemId, grade: cmd.grade }, intraGrades, listId: cmd.listId ?? null, requestId })
-      return { answerId: requestId, item }
+      const first = answers.find(answer => answer.itemId === cmd.itemId && answer.sessionId === cmd.sessionId)
+      const scheduled = !stored && (cmd.cycleType == null || cmd.final)
+        && reviewWord(vocabulary.get(cmd.itemId), intraGrades?.[0] ?? cmd.grade, first.answeredAt)
+      return { answerId: requestId, item: shown(vocabulary.get(cmd.itemId)), scheduled }
     },
     // Dictation: a deliberately small in-memory model. The Rust rule
     // (spelling_match.rs) is authoritative; this only folds case and spaces.
@@ -1887,7 +1861,9 @@ export function createHandlers(state, host) {
       const typed = cmd.skipped ? '' : fold(cmd.spellingAnswer)
       const correct = typed ? item.term.split('/').some(part => fold(part) === typed) : null
       if (!log.some(row => row.requestId === cmd.requestId)) {
-        log.push({ ...cmd, correct, answeredAt: cmd.answeredAt || new Date().toISOString() })
+        const answeredAt = cmd.answeredAt || new Date().toISOString()
+        log.push({ ...cmd, correct, answeredAt })
+        if (cmd.skipped || correct === false) reviewWord(item, 0, answeredAt)
       }
       return { answerId: cmd.requestId, correct }
     },
@@ -1938,24 +1914,21 @@ export function createHandlers(state, host) {
         byMode: [] }
     },
     vocab_dictation_word_audio: () => null,
-    vocab_answer_history: ({ itemId, listId = null, limit = 20 }) => (state.vocabAnswers || [])
-      .filter(answer => answer.itemId === itemId && (answer.listId ?? null) === listId)
+    vocab_answer_history: ({ itemId, limit = 20 }) => (state.vocabAnswers || [])
+      .filter(answer => answer.itemId === itemId)
       .reverse()
       .slice(0, Math.min(50, Math.max(1, limit))),
     vocab_delete: ({ id }) => {
       if (!vocabulary.delete(id)) return false
-      for (const store of [state.vocabLists.reviews, state.vocabLists.metadata]) {
-        for (const [key, row] of Object.entries(store)) {
-          if (row.itemId === id) delete store[key]
-        }
-      }
-      for (const [key, receipt] of Object.entries(state.vocabLists.receipts)) {
-        if (receipt.itemId === id) delete state.vocabLists.receipts[key]
+      for (const [key, row] of Object.entries(state.vocabLists.metadata)) {
+        if (row.itemId === id) delete state.vocabLists.metadata[key]
       }
       return true
     }
   }
   Object.assign(handlers, createCompanionHandlers(host, {
+    planEdits: checklist.planForNina,
+    undoEdits: checklist.undoForNina,
     feedbackFor: (id) => coachFeedback.find(({ record }) => record.coachMessageId === id
       && ['thumbs_up', 'thumbs_down'].includes(record.feedbackKind))?.record.feedbackKind,
     cardStateFor: (id) => ownOf(memoryCards, `${id}:0`)?.state

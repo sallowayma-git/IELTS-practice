@@ -81,7 +81,7 @@ def assert_geometry(case_name, expected_view, expected_nav, geometry):
     current = geometry["currentNav"]
     if len(current) != 1 or current[0]["label"] != expected_nav:
         raise AssertionError(f"{case_name}: expected one active nav entry {expected_nav!r}, got {current}")
-    if expected_view == "browse":
+    if expected_view == "browse-view":
         if not any(item["label"] == "阅读" for item in geometry["subCurrent"]):
             raise AssertionError(f"{case_name}: 阅读 lost its active secondary entry: {geometry['subCurrent']}")
     if width <= 640 and current[0]["rect"] and current[0]["rect"]["height"] < 44:

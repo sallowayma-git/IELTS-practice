@@ -132,6 +132,7 @@ fn fixes_pair_prompt_and_chart_at_start_and_keeps_single_write_out() {
     assert_eq!(saved.task1.unwrap().revision, 1);
 
     let ordinary_save = SaveDraftCommand {
+        duration_ms: None,
         attempt_id: first.attempt_id.clone(),
         activity: Activity::Writing,
         mode: AttemptMode::Bank,

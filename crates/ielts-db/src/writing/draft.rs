@@ -33,6 +33,7 @@ pub struct WritingDraft {
     pub task_type: Option<WritingTaskType>,
     pub word_count: u32,
     pub idempotency_key: Option<String>,
+    pub duration_ms: u64,
     pub updated_at: String,
 }
 
@@ -105,6 +106,11 @@ pub fn save_writing_draft_with_chart_selection(
     let word_count = count_words(&content);
     let title_snapshot = title_from_prompt(prompt_snapshot.as_deref());
 
+    let stored: Option<u64> = tx
+        .query_row("SELECT duration_ms FROM attempts WHERE id = ?1", [&cmd.attempt_id], |row| row.get(0))
+        .optional()?;
+    let duration_ms = cmd.duration_ms.or(stored).unwrap_or(0);
+
     // A new attempt begins as a draft.  An already-active attempt stays
     // active: autosave changes its content, never its lifecycle direction.
     let attempt = AttemptRecord {
@@ -118,7 +124,7 @@ pub fn save_writing_draft_with_chart_selection(
         started_at: now.clone(),
         submitted_at: None,
         completed_at: None,
-        duration_ms: 0,
+        duration_ms,
         score_value: None,
         score_scale: None,
         correct_count: None,
@@ -173,6 +179,7 @@ pub fn save_writing_draft_with_chart_selection(
         task_type: Some(task_type),
         word_count,
         idempotency_key: Some(cmd.idempotency_key.clone()),
+        duration_ms,
         updated_at: now,
     })
 }
@@ -181,7 +188,7 @@ pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option
     let mut stmt = conn.prepare(
         "SELECT d.attempt_id, a.asset_id, a.mode, d.content_text, d.prompt_snapshot,
                 a.task_type, d.word_count, d.idempotency_key, d.updated_at,
-                a.chart_facts_snapshot
+                a.chart_facts_snapshot, COALESCE(a.duration_ms, 0)
          FROM writing_drafts d
          LEFT JOIN attempts a ON a.id = d.attempt_id
          WHERE d.attempt_id = ?1",
@@ -202,6 +209,7 @@ pub fn get_writing_draft(conn: &Connection, attempt_id: &str) -> DbResult<Option
             task_type: parse_writing_task_type(persisted_task_type),
             word_count: row.get::<_, i64>(6)? as u32,
             idempotency_key: row.get(7)?,
+            duration_ms: row.get(10)?,
             updated_at: row.get(8)?,
         }))
     } else {
@@ -343,6 +351,7 @@ pub fn clone_writing_draft(
         task_type: Some(task_type),
         word_count: source_draft.word_count,
         idempotency_key: Some(cmd.idempotency_key.clone()),
+        duration_ms: 0,
         updated_at: now,
     })
 }

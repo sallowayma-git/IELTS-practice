@@ -3,7 +3,7 @@
 #[path = "../../../developer/tests/rust/annotation_unicode.rs"]
 mod annotation_unicode;
 
-use ielts_domain::SearchLearningEventsQuery;
+use ielts_domain::{srs::Grade, SearchLearningEventsQuery};
 use serde_json::json;
 use tempfile::tempdir;
 
@@ -11,10 +11,10 @@ use ielts_db::{
     append_coach_message, attempt_score_snapshot, delete_annotation, ensure_coach_thread,
     import_asset_payload_file, list_annotations, list_coach_messages,
     list_learning_events_filtered, list_vocab, lookup_term, migrate, open_connection, record_coach_failure,
-    resolve_anchor, revalidate_annotations, review_vocab, submit_reading_attempt,
+    resolve_anchor, revalidate_annotations, review_word, submit_reading_attempt,
     upsert_annotation, upsert_vocab, AppendCoachMessageCommand, DbOpenOptions,
     EnsureCoachThreadCommand, ReadingSubmitCommand,
-    RecordCoachFailureCommand, ReviewVocabCommand, TextAnchor, UpsertAnnotationCommand,
+    RecordCoachFailureCommand, TextAnchor, UpsertAnnotationCommand,
     UpsertVocabCommand,
 };
 
@@ -241,22 +241,15 @@ fn dictionary_and_vocab_review() {
         },
     )
     .unwrap();
-    let reviewed = review_vocab(
-        &conn,
-        &ReviewVocabCommand {
-            item_id: item.id.clone(),
-            grade: 2,
-        },
-    )
-    .unwrap();
-    let first = reviewed.review.unwrap();
-    assert_eq!(first.repetitions, 0);
-    assert_eq!(first.due_at, None);
-    let second = review_vocab(&conn, &ReviewVocabCommand { item_id: item.id.clone(), grade: 2 })
-        .unwrap().review.unwrap();
-    assert_eq!(second.repetitions, 1);
-    assert_eq!(second.interval_days, 6.0);
-    assert!(second.due_at.is_some());
+    assert!(item.review.is_none());
+    let at = |day: &str| format!("{day}T12:00:10Z").parse::<chrono::DateTime<chrono::Utc>>().unwrap();
+    assert!(review_word(&conn, &item.id, Grade::Good, at("2026-12-01")).unwrap());
+    let first = ielts_db::get_vocab(&conn, &item.id).unwrap().review.unwrap();
+    assert_eq!(first.interval_days, 2);
+    assert!(review_word(&conn, &item.id, Grade::Good, at("2026-12-03")).unwrap());
+    let second = ielts_db::get_vocab(&conn, &item.id).unwrap().review.unwrap();
+    assert_eq!(second.correct_count, 2);
+    assert!(second.interval_days > first.interval_days);
     assert_eq!(list_vocab(&conn, 20, 0).unwrap().len(), 1);
 }
 

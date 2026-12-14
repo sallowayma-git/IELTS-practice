@@ -237,6 +237,13 @@ jobs:
         env:
           OTA_MIRROR_TEMPLATE: ${{ vars.IELTS_EVO_OTA_MIRROR_TEMPLATE }}
         run: python developer/tests/ci/ota_channel.py add-mirror --template "$OTA_MIRROR_TEMPLATE"
+      - name: Include the optional Gitee OTA source
+        if: vars.OTA_GITEE_REPOSITORY != ''
+        shell: bash
+        env:
+          OTA_GITEE_REPOSITORY: ${{ vars.OTA_GITEE_REPOSITORY }}
+        run: |
+          python developer/tests/ci/gitcode_mirror.py bake --provider gitee || echo "::warning::Gitee source could not be included"
       - name: Include the optional GitCode OTA source
         if: vars.OTA_GITCODE_REPOSITORY != ''
         shell: bash
@@ -349,10 +356,10 @@ jobs:
         run: >-
           python developer/tests/ci/stage_release_assets.py --artifacts dist/artifacts
           --out dist/release --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
-      - name: Recover previously staged installer metadata
+      - name: Recover verified installers and metadata for chunk hashing
         if: steps.channel.outputs.state == 'new' && steps.release.outputs.staged == 'true'
         run: >-
-          python developer/tests/ci/publish_release_assets.py --out dist/release --read-manifest
+          python developer/tests/ci/publish_release_assets.py --out dist/release --read-manifest --download-installers
           --repository "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
       - name: Verify cross-platform updater manifest
         if: steps.channel.outputs.state == 'new'
@@ -379,6 +386,7 @@ jobs:
           python developer/tests/ci/ota_channel.py manifest --previous dist/ota/previous/ota.json \
             --publication-id "$GITHUB_RUN_ID" \
             --app-version "$APP_VERSION" --updater-manifest dist/release/latest.json \
+            --installer-dir dist/release \
             --repository "$GITHUB_REPOSITORY" \
             --out dist/ota/ota.json
           cp dist/release/latest.json dist/ota/latest.json
@@ -411,3 +419,10 @@ jobs:
           OTA_GITCODE_TOKEN: ${{ secrets.OTA_GITCODE_TOKEN }}
         run: |
           timeout 20m python developer/tests/ci/gitcode_mirror.py sync || echo "::warning::GitCode sync failed. GitHub OTA is published."
+      - name: Sync verified GitHub OTA channel to Gitee
+        if: vars.OTA_GITEE_REPOSITORY != ''
+        env:
+          OTA_GITEE_REPOSITORY: ${{ vars.OTA_GITEE_REPOSITORY }}
+          OTA_GITEE_TOKEN: ${{ secrets.OTA_GITEE_TOKEN }}
+        run: |
+          timeout 20m python developer/tests/ci/gitcode_mirror.py sync --provider gitee || echo "::warning::Gitee sync failed. GitHub OTA is published."

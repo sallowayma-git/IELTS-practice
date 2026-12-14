@@ -22,6 +22,9 @@ pub const HISTORY_DELETE_MAX_IDS: usize = 200;
 const RETAINABLE_TERMINAL_STATUS_SQL: &str =
     "lower(status) IN ('completed', 'cancelled', 'failed', 'interrupted')";
 
+/// The same, over whole papers: a suite also counts while it is under way.
+const RECORD_STATUS_SQL: &str = "(lower(status) IN ('completed','cancelled','failed','interrupted') OR (mode='suite' AND status='active' AND id=suite_id))";
+
 #[derive(Debug, Clone, Default)]
 struct HistoryFilter {
     activity: Option<Activity>,
@@ -205,7 +208,7 @@ fn list_history_capped(
 fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limit: u32, grouped: bool) -> DbResult<ListHistoryPage> {
     let filter = HistoryFilter::from(query);
     let (mut where_sql, binds) = build_where(&filter)?;
-    if grouped { where_sql = where_sql.replace(RETAINABLE_TERMINAL_STATUS_SQL, "(lower(status) IN ('completed','cancelled','failed','interrupted') OR (mode='suite' AND status='active' AND id=suite_id))"); }
+    if grouped { where_sql = where_sql.replace(RETAINABLE_TERMINAL_STATUS_SQL, RECORD_STATUS_SQL); }
     let limit = query.limit.max(1).min(max_limit.max(1));
     let offset = query.offset;
 
@@ -217,41 +220,14 @@ fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limi
         stmt.query_row(params_iter, |r| r.get::<_, i64>(0))? as u32
     };
 
-    // List rows never carry the essay/prompt bodies (no list consumer reads
-    // them; search still filters on them in WHERE). Suite rows take their
-    // progress and elapsed time straight from reading_suites, no per-row load.
-    let (progress_sql, elapsed_sql) = if grouped { (SUITE_PROGRESS_SQL, SUITE_ELAPSED_SQL) } else { ("NULL", "NULL") };
-    let list_sql = format!(
-        "SELECT h.id, h.activity, h.asset_id, h.mode, h.suite_id, h.status, h.started_at, h.submitted_at,
-                h.completed_at, h.duration_ms, h.score_value, h.score_scale, h.correct_count,
-                h.question_count, h.title_snapshot, NULL, NULL, h.schema_version, h.task_type,
-                {progress_sql}, {elapsed_sql}
-         FROM {source} h
-         {where_sql}
-         ORDER BY COALESCE(h.submitted_at, h.started_at) DESC, h.id DESC
-         LIMIT ? OFFSET ?"
-    );
-
     let mut all_binds = binds;
     all_binds.push(Box::new(limit as i64));
     all_binds.push(Box::new(offset as i64));
-
-    let mut stmt = conn.prepare(&list_sql)?;
-    let params_iter = params_from_iter(all_binds.iter().map(|b| b.as_ref()));
-    let rows = stmt.query_map(params_iter, |row| {
-        Ok((map_attempt_row(row)?, row.get::<_, Option<u32>>(19)?, row.get::<_, Option<u64>>(20)?))
-    })?;
-
-    let mut items = Vec::new();
-    for row in rows {
-        let (attempt, progress, elapsed_ms) = row?;
-        let mut item = history_item_from_attempt(&attempt);
-        item.suite_progress = progress;
-        if let Some(elapsed_ms) = elapsed_ms {
-            item.duration_ms = elapsed_ms;
-        }
-        items.push(item);
-    }
+    let tail = format!("{where_sql} ORDER BY COALESCE(h.submitted_at, h.started_at) DESC, h.id DESC LIMIT ? OFFSET ?");
+    let items = select_items(conn, grouped, &tail, params_from_iter(all_binds.iter().map(|b| b.as_ref())))?
+        .into_iter()
+        .map(|(item, _)| item)
+        .collect();
 
     let next_cursor = if offset + limit < total {
         Some(format!("{}", offset + limit))
@@ -266,6 +242,51 @@ fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limi
         offset,
         next_cursor,
     })
+}
+
+/// List rows with the instant each was first saved. They never carry the
+/// essay/prompt bodies (no list consumer reads them; search still filters on
+/// them in `tail`). Suite rows take their progress and elapsed time straight
+/// from reading_suites, no per-row load.
+fn select_items(
+    conn: &Connection,
+    grouped: bool,
+    tail: &str,
+    values: impl rusqlite::Params,
+) -> DbResult<Vec<(HistoryListItemVm, String)>> {
+    let (source, progress_sql, elapsed_sql) = if grouped {
+        (HISTORY_RECORDS_SOURCE, SUITE_PROGRESS_SQL, SUITE_ELAPSED_SQL)
+    } else {
+        ("attempts", "NULL", "NULL")
+    };
+    let mut stmt = conn.prepare(&format!(
+        "SELECT h.id, h.activity, h.asset_id, h.mode, h.suite_id, h.status, h.started_at, h.submitted_at,
+                h.completed_at, h.duration_ms, h.score_value, h.score_scale, h.correct_count,
+                h.question_count, h.title_snapshot, NULL, NULL, h.schema_version, h.task_type,
+                {progress_sql}, {elapsed_sql}
+         FROM {source} h {tail}"
+    ))?;
+    let rows = stmt.query_map(values, |row| {
+        Ok((map_attempt_row(row)?, row.get::<_, Option<u32>>(19)?, row.get::<_, Option<u64>>(20)?))
+    })?;
+    rows.map(|row| {
+        let (attempt, progress, elapsed_ms) = row?;
+        let mut item = history_item_from_attempt(&attempt);
+        item.suite_progress = progress;
+        item.duration_ms = elapsed_ms.unwrap_or(item.duration_ms);
+        Ok((item, attempt.started_at))
+    })
+    .collect()
+}
+
+/// What the records list shows as handed in within `[from, to)`, one row per
+/// paper, with the instant each was first saved.
+pub(crate) fn finished_between(conn: &Connection, from: &str, to: &str) -> DbResult<Vec<(HistoryListItemVm, String)>> {
+    let tail = format!(
+        "WHERE mode != 'memorize' AND {RECORD_STATUS_SQL}
+         AND julianday(submitted_at) >= julianday(?1) AND julianday(submitted_at) < julianday(?2)"
+    );
+    select_items(conn, true, &tail, [from, to])
 }
 
 /// Suite-row columns of the list query: submitted passages and workflow time.

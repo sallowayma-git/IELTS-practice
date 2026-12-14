@@ -16,19 +16,20 @@
           :class="{ 'is-active': isNavActive(item), 'nav-item--settings': item.key === 'settings' }"
           :aria-current="isNavActive(item) ? 'page' : undefined"
         >
-          <DoodleIcon :name="item.key" :tone="item.key === 'settings' ? 'pink' : 'plain'" />
+          <DoodleIcon :name="item.key" tone="plain" />
           <span class="nav-label">{{ item.label }}</span>
         </router-link>
       </div>
     </div>
 
-    <nav v-if="activeSubItems" class="nav-sub" :aria-label="t('shell.question-bank-sections')">
+    <nav v-if="activeSubItems" class="nav-sub" :aria-label="t('shell.sections', { name: activeEntry.label })">
       <div class="nav-sub-inner">
         <router-link
           v-for="sub in activeSubItems"
           :key="sub.key"
           :to="sub.to"
           class="nav-sub-item"
+          :data-tour="`nav-sub-${sub.key}`"
           :class="{ 'is-active': matchesEntry(sub) }"
           :aria-current="matchesEntry(sub) ? 'page' : undefined"
         >
@@ -58,7 +59,8 @@ const { items: navItems } = useNavLayout()
 onMounted(() => { loadCompanionProfile() })
 
 function matchesEntry(entry) {
-  if (entry.view && entry.view !== (route.query.view || 'overview')) return false
+  const view = route.path === '/' && route.query.view === 'overview' ? '' : route.query.view ?? ''
+  if (entry.view !== undefined && entry.view !== view) return false
   return entry.match.some((prefix) => prefix === '/' ? route.path === '/' : route.path.startsWith(prefix))
 }
 
@@ -224,5 +226,9 @@ const activeSubItems = computed(() => activeEntry.value?.sub ?? null)
   .nav-sub-inner {
     padding: 0 16px;
   }
+}
+@media (max-width: 360px) {
+  .nav-item { padding-inline: 2px; }
+  .nav-item--settings .doodle-icon { display: none; }
 }
 </style>

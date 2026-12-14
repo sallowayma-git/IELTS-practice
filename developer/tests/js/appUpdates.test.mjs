@@ -111,6 +111,29 @@ test('downloading pins the offered version and applying needs a separate user ac
   assert.equal(calls[1][0], 'restart_after_update')
 })
 
+test('pausing a range transfer cannot stage an installer and resume pins the same version', async () => {
+  let finish
+  const { updates } = harness(async (command, args) => {
+    if (command === 'pause_update_download') return finish({ stage: 'paused' })
+    assert.equal(command, 'install_update')
+    assert.equal(args.expectedVersion, '1.2.0')
+    if (finish) return { requiresRestart: true, latestVersion: '1.2.0' }
+    args.onEvent.onmessage({ stage: 'chunks', downloadedBytes: 12, contentLength: 24 })
+    return new Promise(resolve => { finish = resolve })
+  })
+  updates.state.status = { app: { tier: 'ota', latestVersion: '1.2.0' } }
+  const transfer = updates.installApp()
+  assert.equal(updates.state.app.canPause, true)
+  await updates.pauseDownload()
+  await transfer
+  assert.equal(updates.state.app.preparedVersion, null)
+  assert.equal(updates.state.app.pausedVersion, '1.2.0')
+  assert.equal(updates.state.app.canPause, false)
+  await updates.installApp()
+  assert.equal(updates.state.app.preparedVersion, '1.2.0')
+  assert.equal(updates.state.app.pausedVersion, null)
+})
+
 test('a periodic check and a concurrent manual check share one request', async () => {
   let resolve
   let calls = 0

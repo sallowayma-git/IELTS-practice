@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-companion-schedule-undo"
+description = "Enables the companion_schedule_undo command without any pre-configured scope."
+commands.allow = ["companion_schedule_undo"]
+
+[[permission]]
+identifier = "deny-companion-schedule-undo"
+description = "Denies the companion_schedule_undo command without any pre-configured scope."
+commands.deny = ["companion_schedule_undo"]

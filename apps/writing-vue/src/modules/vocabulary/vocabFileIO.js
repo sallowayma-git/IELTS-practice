@@ -243,6 +243,8 @@ function normalizeVocabularyProgress(payload) {
     const count = (value, fallback = 0) => typeof value === 'number' && Number.isFinite(value) && value >= 0
       ? Math.min(Math.floor(value), 0xffff_ffff) : fallback
     const date = value => value && Number.isFinite(new Date(value).getTime()) ? new Date(value).toISOString() : null
+    // Backups from older releases carry easeFactor and repetitions; they are read but no longer written.
+    const finite = value => typeof value === 'number' && Number.isFinite(value) ? value : null
     return {
       ...word,
       word: word.word.trim(),
@@ -250,7 +252,10 @@ function normalizeVocabularyProgress(payload) {
       phonetic: phoneticField(word.phonetic),
       example: textField(word.example),
       note: textField(word.note),
-      easeFactor: typeof word.easeFactor === 'number' && Number.isFinite(word.easeFactor) ? word.easeFactor : null,
+      easeFactor: finite(word.easeFactor),
+      stability: finite(word.stability),
+      difficulty: finite(word.difficulty),
+      lastGrade: Number.isInteger(word.lastGrade) && word.lastGrade >= 0 && word.lastGrade <= 3 ? word.lastGrade : null,
       interval: count(word.interval, 1),
       repetitions: count(word.repetitions),
       intraCycles: count(word.intraCycles),
@@ -292,10 +297,11 @@ export function buildVocabularyProgress({ items, listId, title, plan = {}, notes
         ...(Number.isFinite(item.freq) && { freq: item.freq }),
         ...learningFields(item),
         note: notes[item.id] || '',
-        easeFactor: (item.review?.initialized ?? Boolean(item.review?.lastReviewedAt)) ? item.review.ease : null,
+        stability: item.review?.stability ?? null,
+        difficulty: item.review?.difficulty ?? null,
+        lastGrade: item.review?.lastGrade ?? null,
+        // Kept so that older releases can still import this file.
         interval: item.review?.intervalDays ?? 1,
-        repetitions: item.review?.repetitions ?? 0,
-        intraCycles: item.review?.intraCycles ?? 0,
         correctCount: item.review?.correctCount ?? 0,
         lapses: item.review?.lapses ?? 0,
         lastReviewed: item.review?.lastReviewedAt ?? null,

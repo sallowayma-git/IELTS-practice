@@ -19,7 +19,17 @@ const ANSWER = [
   ['memoryProposal', { card: { id: 'm1', text: '判断题里 False 与 Not Given 容易混，需要对照原文逐句确认', state: 'pending' } }],
 ]
 
-export function createCompanionHandlers(host, { feedbackFor, cardStateFor } = {}) {
+// Asking her to plan something changes the mock schedule: one add, one retime.
+const PLAN = [
+  ['toolStart', { callId: 'p0', tool: 'get_study_plan', label: '查看日程' }],
+  ['toolEnd', { callId: 'p0', ok: true, summary: '查看了日程' }],
+  ['toolStart', { callId: 'p1', tool: 'edit_schedule', label: '改日程' }],
+  ['scheduleEdits', {}],
+  ['toolEnd', { callId: 'p1', ok: true, summary: '改了日程' }],
+  ['delta', { text: '明天上午 10:00 安排了一篇判断题为主的阅读，今天的写作练习往后挪了两个小时，已经改好了。' }],
+]
+
+export function createCompanionHandlers(host, { feedbackFor, cardStateFor, planEdits, undoEdits } = {}) {
   const scenario = new URLSearchParams(globalThis.window?.location?.search).get('mockCompanion')
   let profile = {
     name: 'Nina',
@@ -51,15 +61,20 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor } = {}
   const find = (id) => threads.find((thread) => thread.id === id) || (() => { throw fail('companion.not_found', '对话不存在') })()
   const assistant = (threadId, sequence, content, status) => ({ id: `${threadId}-a-${sequence}`, threadId, role: 'assistant', content, status, sequence, createdAt: new Date().toISOString() })
 
-  async function stream(emit, turn, replyId) {
+  async function stream(emit, turn, replyId, steps) {
     const result = { text: '', toolTrail: [] }
-    for (const [event, data] of ANSWER) {
+    for (const [event, data] of steps) {
       await new Promise((resolve) => setTimeout(resolve, 650))
       if (turn.cancelled) break
       if (event === 'delta') result.text += data.text
       if (event === 'toolEnd') {
-        const [, start] = ANSWER.find(([kind, item]) => kind === 'toolStart' && item.callId === data.callId)
+        const [, start] = steps.find(([kind, item]) => kind === 'toolStart' && item.callId === data.callId)
         result.toolTrail.push({ ...data, tool: start.tool, label: data.summary.split(' · ')[0] })
+      }
+      if (event === 'scheduleEdits') {
+        result.scheduleEdits = planEdits()
+        emit(event, { edits: result.scheduleEdits })
+        continue
       }
       if (event === 'memoryProposal') {
         result.card = { ...data.card, id: `${replyId}:0` }
@@ -97,6 +112,14 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor } = {}
     companion_thread_rename: ({ threadId, title }) => Object.assign(find(threadId), { title }),
     companion_thread_pin: ({ threadId, pinned }) => Object.assign(find(threadId), { pinned }),
     companion_thread_delete: ({ threadId }) => { threads.splice(threads.indexOf(find(threadId)), 1); return true },
+    companion_schedule_undo: ({ messageId }) => {
+      const message = Object.values(messages).flat().find((row) => row.id === messageId)
+      if (!message?.scheduleEdits) throw fail('companion.invalid_request', '这条回复没有日程改动')
+      if (message.scheduleEdits.every((edit) => !edit.undo)) {
+        undoEdits(message.scheduleEdits).forEach((outcome, index) => { message.scheduleEdits[index].undo = outcome })
+      }
+      return JSON.parse(JSON.stringify(message.scheduleEdits))
+    },
     companion_cancel: ({ clientRequestId }) => {
       const turn = active.get(clientRequestId)
       if (!turn) return false
@@ -140,9 +163,10 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor } = {}
       reply.status = 'failed'
       reply.error = error.envelope
     } else {
-      const { text, toolTrail, card } = await stream(emit, turn, reply.id)
-      Object.assign(reply, { content: text, toolTrail, status: turn.cancelled ? 'cancelled' : 'completed' })
-      if (!turn.cancelled) Object.assign(reply, { citations: [readingRef], memoryCard: card })
+      const planning = /安排|清单/.test(request.content)
+      const { text, toolTrail, card, scheduleEdits } = await stream(emit, turn, reply.id, planning ? PLAN : ANSWER)
+      Object.assign(reply, { content: text, toolTrail, scheduleEdits, status: turn.cancelled ? 'cancelled' : 'completed' })
+      if (!turn.cancelled && !planning) Object.assign(reply, { citations: [readingRef], memoryCard: card })
     }
     list.splice(userMessage.sequence, Number(!!request.retryUserMessageId), reply)
     Object.assign(thread, { messageCount: list.length, lastMessageAt: reply.createdAt, preview: plainText(reply.content || userMessage.content).slice(0, 40) })

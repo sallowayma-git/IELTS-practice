@@ -72,7 +72,7 @@ def state(page):
             tabRects: [...document.querySelectorAll('[data-history-tab]')].map(rect),
             summary: document.querySelector('[data-history-summary]')?.getAttribute('aria-label') || '',
             summaryChips: [...document.querySelectorAll('[data-history-summary] [data-history-stat]')]
-              .map((node) => node.textContent.trim().replace(/\\s+/g, ' ')),
+              .map(node => [...node.querySelectorAll('.history-stat__label, .history-stat__detail')].map(el => el.textContent.trim()).join(' · ')),
           };
         }
         """
@@ -259,6 +259,26 @@ def run_case(browser, name, width, height, report):
     page.close()
 
 
+def run_archived_attempt(browser, report):
+    page = browser.new_page(viewport={"width": 1280, "height": 900}, timezone_id="UTC")
+    attempt = {**LISTENING, "id": "atlas-listening:archived", "assetId": None}
+    install_history_mock(page, [attempt])
+    for route, selector in [
+        ("history", '[data-history-id="atlas-listening:archived"]'),
+        ("history?calendar=day&date=2026-08-11", '[data-cal-item^="atlas-listening:archived@"] button'),
+        ("?view=overview", '[data-record-id="atlas-listening:archived"]'),
+    ]:
+        page.goto(f"{BASE_URL}/#/{route}", wait_until="networkidle")
+        page.locator(selector).click(timeout=6000)
+        dialog = page.locator('dialog[open][aria-labelledby="atlas-record-title"]')
+        dialog.get_by_text("river", exact=True).wait_for(timeout=5000)
+        dialog.get_by_text("saved note", exact=True).wait_for(timeout=5000)
+        page.keyboard.press("Escape")
+        dialog.wait_for(state="detached", timeout=5000)
+    page.close()
+    report.append({"name": "archived-attempt"})
+
+
 def run_listening(browser, report):
     page = browser.new_page(viewport={"width": 1024, "height": 768})
     install_history_mock(page, items(with_listening=True))
@@ -289,6 +309,7 @@ def main():
             for name, width, height in CASES:
                 run_case(browser, name, width, height, report)
             run_listening(browser, report)
+            run_archived_attempt(browser, report)
         finally:
             browser.close()
     (REPORT_DIR / "history-activity-tabs-visual-report.json").write_text(

@@ -69,6 +69,12 @@ const router = createRouter({
             component: () => import('./modules/companion/CompanionPage.vue')
         },
         {
+            path: '/checklist',
+            name: 'Checklist',
+            meta: { allowUpdatePrompt: true },
+            component: () => import('./modules/checklist/ChecklistPage.vue')
+        },
+        {
             path: '/notebook',
             name: 'Notebook',
             meta: { allowUpdatePrompt: true },

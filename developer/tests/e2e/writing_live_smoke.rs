@@ -504,6 +504,7 @@ fn seed_attempt(
         save_writing_draft(
             conn,
             &SaveDraftCommand {
+                duration_ms: None,
                 attempt_id: attempt_id.clone(),
                 idempotency_key: format!("{attempt_id}-draft"),
                 activity: Activity::Writing,

@@ -72,6 +72,17 @@ def run_command(name: str, command: list[str], cwd: Path = ROOT) -> dict[str, An
     }
 
 
+# A plain `#[tauri::command] fn` runs on the main thread.
+MAIN_THREAD_COMMAND = re.compile(
+    r"#\[tauri::command(?:\((?!async\b)[^)]*\))?\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)(.*?)^\}", re.S | re.M
+)
+
+
+def main_thread_dialogs(source: str) -> list[str]:
+    """Commands that wait for a native dialog on the thread macOS draws it from."""
+    return [name for name, body in MAIN_THREAD_COMMAND.findall(source) if ".blocking_" in body]
+
+
 def check_tauri_contract() -> dict[str, Any]:
     config_path = ROOT / "src-tauri/tauri.conf.json"
     try:
@@ -149,6 +160,9 @@ def check_tauri_contract() -> dict[str, Any]:
     for command in ("install_update", "restart_after_update"):
         if command not in diagnostics or command not in rust_shell:
             failures.append(f"native updater command is not registered: {command}")
+    for path in sorted((ROOT / "src-tauri/src").rglob("*.rs")):
+        for name in main_thread_dialogs(path.read_text(encoding="utf-8")):
+            failures.append(f"{name} blocks the main thread on a native dialog; use #[tauri::command(async)]")
     evaluating_page = (ROOT / "apps/writing-vue/src/views/EvaluatingPage.vue").read_text(encoding="utf-8")
     if "Math.random" in evaluating_page:
         failures.append("evaluation progress animation must not use random timing")
@@ -213,6 +227,10 @@ def main() -> int:
         run_command(
             "Navigation layout preferences",
             ["node", "--test", "developer/tests/js/navLayout.test.mjs"],
+        ),
+        run_command(
+            "Checklist views and focus timer",
+            ["node", "--test", "developer/tests/js/checklistCore.test.mjs", "developer/tests/js/focusTimer.test.mjs", "developer/tests/js/activeTime.test.mjs", "developer/tests/js/calendarCore.test.mjs", "developer/tests/js/companionScheduleEdits.test.mjs"],
         ),
         run_command(
             "Reading explanation resource export",
@@ -292,6 +310,7 @@ def main() -> int:
         run_command("Idictation vocabulary online lifecycle", ["node", "--test", "developer/tests/js/idictationTraining.test.mjs"]),
         run_command("Idictation article playback and lifecycle", ["node", "--test", "developer/tests/js/idictationArticleAudio.test.mjs", "developer/tests/js/idictationArticleLifecycle.test.mjs"]),
         run_command("Vocabulary session queue core", ["node", "developer/tests/js/vocabSessionCore.test.mjs"]),
+        run_command("Memory curve, review feedback and passage review queue", ["node", "--test", "developer/tests/js/memoryModel.test.mjs", "developer/tests/js/reviewQueue.test.mjs", "developer/tests/js/vocabFeedback.test.mjs"]),
         run_command("Vocabulary dictation practice core", ["node", "--test", "developer/tests/js/dictationCore.test.mjs", "developer/tests/js/dictationSettings.test.mjs", "developer/tests/js/dictationStats.test.mjs", "developer/tests/js/dictationMistakes.test.mjs"]),
         run_command("Notebook preference contract", ["node", "--test", "developer/tests/js/notebookPreferences.test.mjs"]),
         run_command("Vocabulary file import/export and list switching", ["node", "--test", "developer/tests/js/vocabFileIO.test.mjs", "developer/tests/js/vocabListSwitch.test.mjs", "developer/tests/js/reading_vocab_shelf.test.mjs"]),
@@ -299,6 +318,9 @@ def main() -> int:
         run_command("Rust vocabulary book membership and backup", ["cargo", "test", "-p", "ielts-db", "--lib", "vocab::books", "--locked", "--offline"]),
         run_command("Rust vocabulary dictation receipts and backup compatibility", ["cargo", "test", "-p", "ielts-db", "--lib", "vocab::answer_log::dictation_tests", "--locked", "--offline"]),
         run_command("Rust remote provider cache isolation", ["cargo", "test", "-p", "ielts-db", "--lib", "transient_assets", "--locked", "--offline"]),
+        run_command("Atlas history import", ["cargo", "test", "-p", "ielts-db", "--lib", "zyz_import", "--locked", "--offline"]),
+        run_command("Atlas and EVO import confirmation", ["node", "--test", "developer/tests/js/atlasImport.test.mjs"]),
+        run_command("Checklist migration and recurring tasks", ["cargo", "test", "-p", "ielts-db", "--lib", "checklist", "--locked", "--offline"]),
         run_command("Vue production build", [NPM, "--prefix", "apps/writing-vue", "run", "build"]),
         run_command("Rust workspace check", ["cargo", "check", "--workspace", "--locked"]),
         run_command(
@@ -339,6 +361,8 @@ def main() -> int:
                 "test",
                 "-p",
                 "ielts-db",
+                "--test",
+                "phase3_migration",
                 "--test",
                 "phase4_history_settings",
                 "--test",

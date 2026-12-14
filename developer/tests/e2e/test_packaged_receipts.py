@@ -15,12 +15,13 @@ from unittest.mock import patch
 
 import packaged_tauri_flow as flow
 
-BASELINE = flow.ROOT / "crates/ielts-db/migrations/0001_baseline.sql"
+MIGRATIONS = flow.ROOT / "crates/ielts-db/migrations"
 
 
 def replay_migrations(schema: sqlite3.Connection) -> None:
-    """Apply the initial schema without the host-owned version receipt."""
-    schema.executescript(BASELINE.read_text(encoding="utf-8"))
+    """Apply every schema step without the host-owned version receipt."""
+    for name in ("0001_baseline.sql", "0002_checklist.sql", "0002_checklist_carry.sql", "0002_memory.sql"):
+        schema.executescript((MIGRATIONS / name).read_text(encoding="utf-8"))
 
 
 class PackagedReceiptTests(unittest.TestCase):
@@ -42,7 +43,7 @@ class PackagedReceiptTests(unittest.TestCase):
         # join the packaged gate. The blocked baseline and the live run both read
         # this one list, so a check cannot be dropped or invented at report time.
         expected = [
-            "launch", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
+            "launch", "databaseUpgrade", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
             "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
             "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
             "historyWidgets", "mistakeBook", "readingView", "readingPerformance", "notesDialog",

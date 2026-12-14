@@ -113,10 +113,10 @@ fn day_stats(
     day
 }
 
-/// Due counts for today (including overdue) and the next days, global scope.
+/// Due counts for today (including overdue) and the next days.
 fn due_buckets(conn: &Connection, zone: FixedOffset, today: NaiveDate) -> DbResult<Vec<VocabDictationDue>> {
     let mut query = conn.prepare(
-        "SELECT due_at FROM vocabulary_review_state WHERE list_id = '' AND due_at IS NOT NULL",
+        "SELECT due_at FROM vocabulary_memory",
     )?;
     let mut counts = [0_u32; DUE_DAYS_AHEAD as usize + 1];
     for due in query.query_map([], |row| row.get::<_, String>(0))? {

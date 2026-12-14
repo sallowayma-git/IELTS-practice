@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  dueLabel,
-  filterVocabRows,
+  WORD_SORTERS,
+  matchesBin,
   sortVocabRows,
   vocabCounts,
   vocabStatus
@@ -16,7 +16,8 @@ function iso(ms) {
   return new Date(ms).toISOString()
 }
 
-function word(id, { term = id, definition = '', createdAt = NOW - DAY, dueAt = null, lastReviewedAt = null, lapses = 0 } = {}) {
+function word(id, { term = id, definition = '', createdAt = NOW - DAY, dueAt = null, lastReviewedAt = null, lapses = 0, lastGrade = 2 } = {}) {
+  const neverReviewed = dueAt === null && lastReviewedAt === null
   return {
     id,
     term,
@@ -25,12 +26,14 @@ function word(id, { term = id, definition = '', createdAt = NOW - DAY, dueAt = n
     tags: [],
     createdAt: iso(createdAt),
     updatedAt: iso(createdAt),
-    review: {
-      ease: 2.5,
+    review: neverReviewed ? null : {
+      stability: 5,
+      difficulty: 5,
       intervalDays: 1,
-      repetitions: 0,
       dueAt: dueAt === null ? null : iso(dueAt),
       lastReviewedAt: lastReviewedAt === null ? null : iso(lastReviewedAt),
+      lastGrade,
+      correctCount: 0,
       lapses
     }
   }
@@ -67,31 +70,46 @@ test('counts split reviewed-due words, never-reviewed words and the full total',
   assert.deepEqual(vocabStatus(items[4], NOW), 'fresh')
 })
 
-test('a reviewed word with no due time is still a new word, not a scheduled one', () => {
-  // The backend leaves due_at NULL after the first review: lastReviewedAt is
-  // set, but the word has no schedule yet, so it must stay reviewable.
-  const stranded = word('stranded', { term: 'abandon', lastReviewedAt: NOW - DAY })
-  assert.equal(vocabStatus(stranded, NOW), 'fresh')
-  assert.equal(dueLabel(stranded, NOW), '新词')
-  assert.deepEqual(vocabCounts([stranded], NOW), { total: 1, due: 0, fresh: 1 })
-  assert.deepEqual(filterVocabRows([stranded], { filter: 'fresh', nowMs: NOW }).map((item) => item.id), ['stranded'])
+test('a word without a review is new and stays reviewable', () => {
+  const unseen = freshWord('unseen', 'abandon')
+  assert.equal(unseen.review, null)
+  assert.equal(vocabStatus(unseen, NOW), 'fresh')
+  assert.deepEqual(vocabCounts([unseen], NOW), { total: 1, due: 0, fresh: 1 })
+})
+
+test('the overview bin keeps new, due and each last grade apart', () => {
+  const items = [
+    freshWord('new', 'a'),
+    word('forgot', { dueAt: NOW - HOUR, lastReviewedAt: NOW - DAY, lastGrade: 0 }),
+    word('vague', { dueAt: NOW + DAY, lastReviewedAt: NOW - DAY, lastGrade: 1 }),
+    word('easy', { dueAt: NOW + 9 * DAY, lastReviewedAt: NOW - DAY, lastGrade: 3 })
+  ]
+  const pick = bin => items.filter(item => matchesBin(item, bin, NOW)).map(item => item.id)
+  assert.deepEqual(pick(''), ['new', 'forgot', 'vague', 'easy'])
+  assert.deepEqual(pick('new'), ['new'])
+  assert.deepEqual(pick('due'), ['forgot'])
+  assert.deepEqual(pick(0), ['forgot'])
+  assert.deepEqual(pick(1), ['vague'])
+  assert.deepEqual(pick(2), [])
+  assert.deepEqual(pick(3), ['easy'])
+})
+
+test('word sorters order by soonest due with new words last, most forgotten, and alphabet', () => {
+  const items = [
+    freshWord('new', 'zebra'),
+    word('later', { term: 'mango', dueAt: NOW + 5 * DAY, lastReviewedAt: NOW - DAY, lapses: 1 }),
+    word('soon', { term: 'apple', dueAt: NOW + DAY, lastReviewedAt: NOW - DAY, lapses: 4 })
+  ]
+  const order = sorter => [...items].sort(WORD_SORTERS[sorter]).map(item => item.id)
+  assert.deepEqual(order('due'), ['soon', 'later', 'new'])
+  assert.deepEqual(order('lapses'), ['soon', 'later', 'new'])
+  assert.deepEqual(order('term'), ['soon', 'later', 'new'])
 })
 
 test('an overdue imported word is classified as due even without a last review date', () => {
   const imported = word('imported', { dueAt: NOW - DAY })
   assert.equal(vocabStatus(imported, NOW), 'due')
   assert.deepEqual(vocabCounts([imported], NOW), { total: 1, due: 1, fresh: 0 })
-})
-
-test('dueLabel returns the trail text and formats the ISO date part without timezone shifts', () => {
-  assert.equal(dueLabel(dueWord('due', NOW - HOUR), NOW), '待复习')
-  assert.equal(dueLabel(freshWord('fresh', 'alpha'), NOW), '新词')
-  const offsetDate = scheduledWord('scheduled', NOW + 6 * DAY)
-  offsetDate.review.dueAt = '2026-11-20T23:30:00.000+08:00'
-  assert.equal(dueLabel(offsetDate, NOW), '复习: 2026-11-20')
-  const invalid = word('invalid', { dueAt: NOW + DAY, lastReviewedAt: NOW - DAY })
-  invalid.review.dueAt = 'not-a-date'
-  assert.equal(dueLabel(invalid, NOW), '复习: —')
 })
 
 test('sortVocabRows orders due first, then fresh newest first, then scheduled, without reordering the input', () => {
@@ -112,33 +130,6 @@ test('sortVocabRows orders due first, then fresh newest first, then scheduled, w
   assert.deepEqual(items, original)
 })
 
-test('filterVocabRows applies the active tab and a trimmed case-insensitive term or definition search', () => {
-  const items = [
-    dueWord('due', NOW - HOUR, 'Abandon'),
-    freshWord('fresh', 'Meticulous'),
-    scheduledWord('later', NOW + DAY, 'Lucid')
-  ]
-  items[0].definition = 'To give up completely.'
-  items[1].definition = 'Very careful and precise.'
-  items[2].definition = 'Clear and easy to understand.'
-  const original = items.slice()
-
-  assert.deepEqual(filterVocabRows(items, { filter: 'due', nowMs: NOW }).map((item) => item.id), ['due'])
-  assert.deepEqual(filterVocabRows(items, { filter: 'fresh', nowMs: NOW }).map((item) => item.id), ['fresh'])
-  assert.deepEqual(filterVocabRows(items, { filter: 'all', nowMs: NOW }).map((item) => item.id), ['due', 'fresh', 'later'])
-  assert.deepEqual(
-    filterVocabRows(items, { filter: 'all', keyword: '  ABANDON ', nowMs: NOW }).map((item) => item.id),
-    ['due']
-  )
-  assert.deepEqual(
-    filterVocabRows(items, { filter: 'all', keyword: 'CLEAR', nowMs: NOW }).map((item) => item.id),
-    ['later']
-  )
-  assert.deepEqual(filterVocabRows(items, { filter: 'all', keyword: 'missing', nowMs: NOW }), [])
-  assert.deepEqual(filterVocabRows(items, { filter: 'all', keyword: '   ', nowMs: NOW }), items)
-  assert.deepEqual(items, original)
-})
-
 test('every helper leaves frozen inputs untouched', () => {
   const items = Object.freeze([
     dueWord('due', NOW - HOUR, 'Abandon'),
@@ -151,11 +142,8 @@ test('every helper leaves frozen inputs untouched', () => {
   const snapshot = structuredClone(items)
 
   assert.deepEqual(vocabCounts(items, NOW), { total: 2, due: 1, fresh: 1 })
-  assert.equal(dueLabel(items[0], NOW), '待复习')
-  assert.equal(dueLabel(items[1], NOW), '新词')
   const sorted = sortVocabRows(items, NOW)
   assert.notEqual(sorted, items)
   assert.deepEqual(sorted.map((item) => item.id), ['due', 'fresh'])
-  assert.deepEqual(filterVocabRows(sorted, { filter: 'fresh', keyword: 'meticulous', nowMs: NOW }).map((item) => item.id), ['fresh'])
   assert.deepEqual(items, snapshot)
 })

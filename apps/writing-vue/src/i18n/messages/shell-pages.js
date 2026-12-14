@@ -528,8 +528,8 @@ export const shellPageMessages = {
     "Current version"
   ],
   "settings.source": [
-    "· 线路：",
-    "· Source: "
+    "· 清单来源 ",
+    "· Manifest source "
   ],
   "settings.reading-practices-to-resolve": [
     "待处理的阅读练习",
@@ -575,6 +575,9 @@ export const shellPageMessages = {
     "下载中...",
     "Downloading…"
   ],
+  "updates.download-paused": ["下载已暂停。继续时会重新验证已保存的分片。", "Download paused. Saved parts will be verified when you resume."],
+  "settings.pause-download": ["暂停下载", "Pause download"],
+  "settings.resume-download": ["继续下载", "Resume download"],
   "settings.download-update": [
     "下载更新",
     "Download update"
@@ -927,9 +930,9 @@ export const shellPageMessages = {
     "主导航",
     "Main navigation"
   ],
-  "shell.question-bank-sections": [
-    "题库分类",
-    "Question bank sections"
+  "shell.sections": [
+    "{name}分类",
+    "{name} sections"
   ],
   "shell.overview": [
     "总览",
@@ -954,6 +957,14 @@ export const shellPageMessages = {
   "shell.vocabulary": [
     "生词",
     "Vocabulary"
+  ],
+  "shell.study-words": [
+    "背词",
+    "Study"
+  ],
+  "shell.word-lists": [
+    "查看词表",
+    "Word lists"
   ],
   "shell.history": [
     "历史",
@@ -1248,9 +1259,14 @@ export const shellPageMessages = {
     "Import data"
   ],
   "settings.restore-an-export-to-replace-all-current": [
-    "从导出的文件恢复，会替换当前全部数据",
-    "Restore an export to replace all current data"
+    "EVO 备份会替换全部数据。Atlas V1、V2 和 PASSAGE JSON 只追加练习记录，确认前可预览。",
+    "EVO backups replace all data. Atlas V1, V2 and PASSAGE JSON files only add practice history. Preview before confirming."
   ],
+  "settings.atlas-title": ["追加 {format} 练习记录", "Add {format} practice history"],
+  "settings.atlas-counts": ["可新增 {ready} 条（其中 {historyOnly} 条仅保留历史详情）· 重复 {duplicate} 条 · 冲突 {conflict} 条 · 跳过 {skipped} 条", "{ready} new ({historyOnly} history only) · {duplicate} duplicates · {conflict} conflicts · {skipped} skipped"],
+  "settings.atlas-append": ["导入阅读和听力记录，套题按篇保存。未匹配的题卷仅显示历史详情。不会覆盖已有记录，也不会导入设置、词库或未完成的进度。导入前会创建恢复点。", "Adds reading and listening history, splitting reading sets by passage. Unmatched tests show saved details only. Existing records, settings, vocabulary and unfinished work will not change. A restore point will be created first."],
+  "settings.atlas-confirm": ["追加 {ready} 条", "Add {ready} records"],
+  "settings.atlas-success": ["已新增 {count} 条练习记录，原有数据已保留。", "Added {count} practice records. Existing data was preserved."],
   "settings.choose-a-file": [
     "选择文件…",
     "Choose a file…"
@@ -1388,12 +1404,12 @@ export const shellPageMessages = {
     "Restore points"
   ],
   "settings.these-include-manual-exports-and-snapshots-saved": [
-    "来自你手动导出的数据，以及导入前自动保存的状态。",
-    "These include manual exports and snapshots saved before imports."
+    "应用每天自动保存一次：最近 7 天各留一份，再往前 4 周每周留一份。手动导出，以及导入、清空前的状态也在这里。",
+    "IELTS EVO saves once a day: one point for each of the last 7 days, then one a week for 4 weeks. Your exports, and the state before an import or a clear, are here too."
   ],
   "settings.no-restore-points-yet-select-export-to": [
-    "暂无时间点。点「导出」生成第一个。",
-    "No restore points yet. Select Export to create one."
+    "暂无时间点。应用每天会自动保存一次，也可以点「导出」立即保存。",
+    "No restore points yet. IELTS EVO saves one every day, or select Export to save one now."
   ],
   "settings.restore-to": [
     "恢复到",
@@ -1410,6 +1426,14 @@ export const shellPageMessages = {
   "settings.saved-before-import": [
     "导入前自动保存",
     "Saved before import"
+  ],
+  "settings.saved-before-update": [
+    "升级前自动保存",
+    "Saved before an app update"
+  ],
+  "settings.saved-before-change": [
+    "删除或替换数据前自动保存",
+    "Saved before data was removed or replaced"
   ],
   "settings.automatically-saved": [
     "自动保存",
@@ -1511,10 +1535,6 @@ export const shellPageMessages = {
     "数据库检测到损坏，已以只读方式打开以保护你的数据。请到 设置 → 数据 按步骤手动恢复。",
     "The database appears damaged. IELTS EVO opened it in read-only mode to protect your data. Follow the recovery instructions under Settings → Data."
   ],
-  "settings.snapshot-folder-3": [
-    "保存点目录",
-    "Auto-save folder"
-  ],
   "settings.provider-default-model-api-key-and-temperature": [
     "供应商、默认模型、API Key 与温度",
     "Provider, default model, API key and temperature"
@@ -1570,26 +1590,6 @@ export const shellPageMessages = {
   "settings.copy-all-instructions-from-the-active-snapshot": [
     "将复制当前快照的全部提示词",
     "Copy all instructions from the active snapshot"
-  ],
-  "settings.automatic-snapshots-2": [
-    "自动保存点",
-    "Auto-save points"
-  ],
-  "settings.atlas-creates-daily-and-weekly-database-snapshots": [
-    "应用每天、每周会自动保存数据库保存点，用于数据库损坏时的手动恢复。保存点不会出现在上面的时间点里。",
-    "IELTS EVO creates daily and weekly database auto-save points for manual recovery. These are separate from the restore points above."
-  ],
-  "settings.latest-daily-snapshot-3": [
-    "最近每日自动保存点",
-    "Latest daily auto-save point"
-  ],
-  "settings.latest-weekly-snapshot-3": [
-    "最近每周自动保存点",
-    "Latest weekly auto-save point"
-  ],
-  "settings.restore-the-app-database-manually": [
-    "手动恢复：关闭应用，打开保存点目录，选最新的 pre-daily-*.db，复制并覆盖 db 目录下的 ielts-evo-v2.db，删除同目录的 -wal 和 -shm 文件，再重新打开应用。",
-    "To restore manually, close IELTS EVO and open the auto-save folder. Copy the newest pre-daily-*.db over ielts-evo-v2.db in the db folder. Delete the matching -wal and -shm files there, then reopen IELTS EVO."
   ],
   "settings.close-named": [
     "关闭{label}",

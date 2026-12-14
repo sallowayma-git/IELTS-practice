@@ -11,6 +11,7 @@ mod tests {
             vec![("user".into(), "前文".into())],
             2,
             "本轮",
+            0,
         );
         assert!(result.system.starts_with(&SOUL.replace("{{name}}", "小林")));
         assert!(result.system.find(POLICY).unwrap() < result.system.find(TOOL_RULES).unwrap());
@@ -39,6 +40,7 @@ mod tests {
             previous,
             19,
             "当前问题",
+            0,
         );
         assert_eq!(result.history.len(), 19);
         assert!(matches!(&result.history[2],AgentMessage::User{content} if content=="消息2"));
@@ -59,6 +61,7 @@ mod tests {
             ],
             3,
             "当前问题",
+            0,
         );
         assert_eq!(result.history.len(), 5);
         assert!(

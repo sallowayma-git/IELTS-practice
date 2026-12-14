@@ -22,7 +22,8 @@ const state = reactive({
   checking: false,
   status: null,
   message: t('updates.no-update-check-yet'),
-  app: { installing: false, restarting: false, preparedVersion: null, downloadedBytes: 0, contentLength: null },
+  app: { installing: false, restarting: false, preparedVersion: null, downloadedBytes: 0, contentLength: null,
+    canPause: false, pausedVersion: null },
   content: { installing: false, downloadedBytes: 0, totalBytes: 0, results: [] },
   promptVisible: false
 })
@@ -73,6 +74,7 @@ function showStatus(status) {
   const retired = state.app.preparedVersion && !status.preparedVersion
   state.status = status
   state.app.preparedVersion = status.preparedVersion || null
+  if (status.app?.latestVersion !== state.app.pausedVersion) state.app.pausedVersion = null
   if (retired) {
     state.app.downloadedBytes = 0
     state.app.contentLength = null
@@ -131,26 +133,44 @@ async function installContent() {
   }
 }
 
+async function pauseDownload() {
+  if (!state.app.canPause) return
+  try {
+    await invokeCommand('pause_update_download')
+  } catch (error) {
+    state.message = errorText(error)
+  }
+}
+
 async function installApp() {
   if (state.app.installing || state.app.preparedVersion) return
   const expectedVersion = state.status?.app?.latestVersion
   if (!expectedVersion) return
   state.app.installing = true
+  state.app.pausedVersion = null
   state.app.downloadedBytes = 0
   state.app.contentLength = null
   const onEvent = new Channel()
   onEvent.onmessage = (event) => {
+    state.app.canPause = event?.stage === 'chunks'
     state.app.downloadedBytes = Number(event?.downloadedBytes || 0)
     state.app.contentLength = event?.contentLength == null ? null : Number(event.contentLength)
     if (event?.message) state.message = formatUiError(event.message, 'native.ota-downloading')
   }
   try {
     const result = await invokeCommand('install_update', { onEvent, expectedVersion })
+    if (result?.stage === 'paused') {
+      state.app.pausedVersion = expectedVersion
+      state.message = t('updates.download-paused')
+      return
+    }
     state.app.preparedVersion = result?.requiresRestart ? result.latestVersion : null
     state.message = result?.message ? formatUiError(result.message, 'native.ota-ready') : state.message
   } catch (error) {
     state.message = t('updates.update-download-failed', { p0: (errorText(error)) })
   } finally {
+    onEvent.onmessage = () => {}
+    state.app.canPause = false
     state.app.installing = false
   }
 }
@@ -252,6 +272,7 @@ export function useAppUpdates() {
     check,
     installContent,
     installApp,
+    pauseDownload,
     restart,
     openDownloadPage,
     scheduleStartupCheck,

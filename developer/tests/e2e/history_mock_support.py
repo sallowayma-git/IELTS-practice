@@ -52,7 +52,17 @@ def install_history_mock(page, items, statistics=None):
           settings.set(entry.key, entry);
           return { ok: true, data: entry };
         }
-        if (command === 'online_suite_list') return { ok: true, data: [] };
+        if (command === 'jiufen_library') return [];
+        if (command === 'checklist') {
+          const today = '2026-08-11';
+          if (args.action.kind !== 'range') return { ok: true, data: { today, tasks: [], lists: [] } };
+          const sessions = window.__historyItems.map(record => ({ record, end: record.submittedAt, start: null }));
+          return { ok: true, data: { ...args.action, tasks: [], sessions } };
+        }
+        if (command === 'get_history_detail' && args.attemptId === 'atlas-listening:archived') {
+          return { ok: true, data: { attempt: { answers: [{ questionId: '1', answer: 'river' }], contentText: 'saved note' } } };
+        }
+        if (['online_suite_list', 'endless_list_active', 'reading_list_assets'].includes(command)) return { ok: true, data: [] };
         if (command === 'history_writing_statistics') {
           return { ok: true, data: window.__historyStatistics };
         }

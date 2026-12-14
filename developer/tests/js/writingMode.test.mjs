@@ -75,6 +75,7 @@ const draftModuleSource = draftSource
     pathToFileURL(path.join(repoRoot, 'apps/writing-vue/src/api/writing-mode.js')).href
   )
   .replace('@/modules/reading-unified/composables/useDraftSaveQueue.js', dataModule(queueModuleSource))
+  .replace("import { useActiveTime } from './useActiveTime.js'", 'let spent = 0\nconst useActiveTime = () => ({ read: () => spent, reset: (ms = 0) => { spent = ms || 0 } })')
 const { useDraft, setDraft, writes } = await import(dataModule(draftModuleSource))
 const resumed = useDraft('compose-essay', null, { attemptId: 'attempt-clone-example' })
 const chartFacts = 'Train usage: 20% in 2000.'
@@ -128,3 +129,18 @@ assert.equal(await closingDraft.flushScheduled(), true)
 assert.deepEqual(writes.map(write => write.contentText), ['latest edit'])
 assert.equal(await closingDraft.flushScheduled(), true)
 assert.equal(writes.length, 1)
+
+// Writing time belongs to the essay: kept with the draft, dropped with an unwritten topic.
+setDraft({ attemptId: 'timed', mode: 'freeform', contentText: '', promptSnapshot: JSON.stringify({ topic_mode: 'free', topic_text: 'A' }), durationMs: 60000 })
+const timed = useDraft('timed')
+await timed.loadDraft()
+assert.equal(timed.activeTime.read(), 60000)
+writes.length = 0
+timed.scheduleSave({ topic_mode: 'free', topic_text: 'A', content: 'First idea.' })
+await timed.flushScheduled()
+assert.equal(writes.at(-1).durationMs, 60000, 'the first words keep the planning time')
+timed.scheduleSave({ topic_mode: 'free', topic_text: 'A', content: '' })
+await timed.flushScheduled()
+timed.scheduleSave({ topic_mode: 'free', topic_text: 'B', content: '' })
+await timed.flushScheduled()
+assert.equal(writes.at(-1).durationMs, 0, 'another topic starts from nothing')

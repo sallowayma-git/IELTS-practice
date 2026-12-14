@@ -5,12 +5,12 @@
         <div class="page-header-top">
           <div class="vocabulary-head">
             <h1>{{ t('vocabulary.vocabulary') }}</h1>
-            <p v-if="!managing && !loading && !error && learningMode === 'review'" class="section-meta">
+            <p v-if="!managing && !wordsView && !loading && !error && learningMode === 'review'" class="section-meta">
               {{ currentStudyTitle }}<template v-if="studyPlan.notify"> · {{ counts.due }} {{ t('vocabulary.due-2') }}</template> · {{ counts.fresh }} {{ t('vocabulary.new-3') }} {{ masteredCount }} {{ t('vocabulary.mastered-2') }}
             </p>
           </div>
           <div v-if="!managing" class="page-header-actions">
-            <div role="group" :aria-label="t('vocabulary.vocabulary-learning-mode')" class="vocabulary-mode" data-tour="vocabulary-modes">
+            <div v-if="!wordsView" role="group" :aria-label="t('vocabulary.vocabulary-learning-mode')" class="vocabulary-mode" data-tour="vocabulary-modes">
               <button v-for="[mode, label] in learningModes" :key="mode"
                 :class="['btn', learningMode === mode ? 'btn-primary' : 'btn-secondary']"
                 type="button" :aria-pressed="learningMode === mode" :disabled="modeChangeDisabled"
@@ -25,14 +25,14 @@
 
       <template v-if="managing">
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
-        <VocabularyManagementPanel :initial-list-id="studyListId" :mode="managementMode" :mastery-count="globalPlan.masteryCount"
-          :initial-tool="readingSourcesRequested ? 'reading-sources' : ''" :initial-import-file="initialImportFile"
-          v-model:keyword="managementKeyword" v-model:learned-only="managementLearnedOnly" v-model:status="managementStatus"
-          @close="returnToSettings" @changed="onManagementChanged" @study="studySelection"
-          @dictate="startDictationFromManagement" @restored="onProgressRestored" />
+        <VocabularyTransferPanel :initial-list-id="dataListId(studyListId)" :mode="managementMode" :mastery-count="globalPlan.masteryCount"
+          :initial-import-file="initialImportFile" @close="returnToSettings" @changed="onWordsChanged" @restored="onProgressRestored" />
       </template>
+      <VocabularyWordList v-else-if="wordsView" :mastery-count="globalPlan.masteryCount"
+        :initial-tool="readingSourcesRequested ? 'reading-sources' : ''" @changed="onWordsChanged" @study="studySelection"
+        @dictate="startDictationFromManagement" />
 
-      <div v-show="!managing" class="vocabulary-study" :inert="adding">
+      <div v-show="!managing && !wordsView" class="vocabulary-study" :inert="adding">
         <p v-if="loading" class="section-meta" role="status">{{ t('vocabulary.preparing-today-s-words') }}</p>
         <section v-else-if="error" class="card vocabulary-state" role="alert">
           <h2>{{ t('vocabulary.could-not-load-vocabulary') }}</h2>
@@ -47,7 +47,7 @@
               :key="sessionKey"
               :items="sessionItems"
               :show-close="false"
-              :active="!managing && !adding && learningMode === 'review'"
+              :active="!managing && !wordsView && !adding && learningMode === 'review'"
               :list-id="reviewListId"
               :prefer-new="preferNew"
               :shortcuts="studyPlan.shortcuts"
@@ -174,11 +174,11 @@
 <script setup>
 import { dictationListTitle } from '../modules/vocabulary/vocabDictationCore.js'
 import { t } from '../i18n/index.js'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { initializeCoreVocabulary, listVocabularyMetadata, listVocabularyReviews } from '@/api/vocabulary-books.js'
+import { initializeCoreVocabulary, listVocabularyMetadata } from '@/api/vocabulary-books.js'
 import { listSettings } from '@/api/settings-repository.js'
-import { loadCustomVocabLists, loadStudyVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, VOCAB_STUDY_LISTS, withStudyReviews } from '@/modules/vocabulary/vocabStudyLists.js'
+import { dataListId, loadCustomVocabLists, loadStudyVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, VOCAB_STUDY_LISTS, withListContent } from '@/modules/vocabulary/vocabStudyLists.js'
 import { listVocab } from '@/api/enrichment-repository.js'
 import { reloadTauriPreferences, readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
@@ -189,7 +189,8 @@ import { normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcu
 import { DEFAULT_VOCAB_STUDY_PLAN as defaultPlan, mergeVocabStudyPlanEdits, normalizeVocabStudyPlan, vocabStudyPlanForList } from '@/modules/vocabulary/vocabStudyPlan.js'
 import { vocabCounts } from '@/modules/vocabulary/vocabListView.js'
 import { createVocabularyListSwitch } from '@/modules/vocabulary/vocabListSwitch.js'
-import VocabularyManagementPanel from '@/modules/vocabulary/components/VocabularyManagementPanel.vue'
+import VocabularyTransferPanel from '@/modules/vocabulary/components/VocabularyTransferPanel.vue'
+import VocabularyWordList from '@/modules/vocabulary/components/VocabularyWordList.vue'
 import VocabularySessionPanel from '@/modules/vocabulary/components/VocabularySessionPanel.vue'
 import VocabularyDictationPanel from '@/modules/vocabulary/components/VocabularyDictationPanel.vue'
 import DictationMistakeBook from '@/modules/vocabulary/dictation-mistakes/DictationMistakeBook.vue'
@@ -206,6 +207,7 @@ const preferences = useTauriPreferences()
 const route = useRoute()
 const router = useRouter()
 const readingSourcesRequested = computed(() => route.query.readingSources === '1')
+const wordsView = computed(() => route.query.view === 'words' || readingSourcesRequested.value)
 const shortcutNames = computed(() => [['easy', t('vocabulary.easy')], ['good', t('vocabulary.good')], ['hard', t('vocabulary.hard')], ['wrong', t('vocabulary.again')]])
 const learningModes = computed(() => [['review', t('vocabulary.review')], ['dictation', t('vocabulary.dictation')]])
 const learningMode = ref('review')
@@ -234,10 +236,9 @@ const hasReviewSession = computed(() => Boolean(sessionItems.value.length || ses
 const settingsButton = ref(null)
 const settingsDialog = ref(null)
 const settingsSection = ref('')
-const managementMode = ref('browse')
+const managementMode = ref('import')
 const settingsEntries = [
   { key: 'switch', get label() { return t('vocabulary.switch-lists') } },
-  { key: 'browse', get label() { return t('vocabulary.view-word-lists') } },
   { key: 'import', get label() { return t('vocabulary.import-word-list') } },
   { key: 'export', get label() { return t('vocabulary.export-progress') } },
   { key: 'study', get label() { return t('vocabulary.study-settings') } }
@@ -249,7 +250,7 @@ function openSettings() {
 }
 
 function openSettingsSection(section) {
-  if (['browse', 'import', 'export'].includes(section)) {
+  if (['import', 'export'].includes(section)) {
     managementMode.value = section
     openManagement()
     return
@@ -265,9 +266,6 @@ async function returnToSettings() {
   await returnToStudy()
   openSettings()
 }
-const managementKeyword = ref('')
-const managementLearnedOnly = ref(false)
-const managementStatus = ref('all')
 const preferNew = ref(false)
 const studyItems = ref([])
 const studyListId = ref('default')
@@ -282,7 +280,8 @@ const studyLists = computed(() => {
   if (!lists.some(list => list.id === studyListId.value)) lists.push({ id: studyListId.value, title: studyTitle.value })
   return lists
 })
-const reviewListId = computed(() => studyListId.value === 'all' ? null : studyListId.value)
+// Quick filters answer and keep notes under the list they are based on.
+const reviewListId = computed(() => dataListId(studyListId.value) === 'all' ? null : dataListId(studyListId.value))
 const sessionKey = ref(0)
 const studyTitle = ref('')
 const currentStudyTitle = computed(() => {
@@ -290,7 +289,7 @@ const currentStudyTitle = computed(() => {
   const list = studyLists.value.find(entry => entry.id === studyListId.value)
   return dictationListTitle(list) || studyTitle.value
 })
-const managing = ref(readingSourcesRequested.value)
+const managing = ref(false)
 const finished = ref(false)
 const loading = ref(true)
 const adding = ref(false)
@@ -376,13 +375,13 @@ async function resumeSession(selection) {
 async function loadStudyList(listId, rows) {
   const selected = await loadStudyVocabulary(listId, rows)
   if (selected.listId === 'all') return selected
-  const [states, { items: content }, { items: order }, metadataRows, notes] = await Promise.all([
-    listVocabularyReviews(), listSettings('vocabulary-list-content'), listSettings('vocabulary-list-order'),
+  const [{ items: content }, { items: order }, metadataRows, notes] = await Promise.all([
+    listSettings('vocabulary-list-content'), listSettings('vocabulary-list-order'),
     listVocabularyMetadata(),
-    selected.listId === 'reading-highlights' ? readVocabNotes() : {}
+    dataListId(selected.listId) === 'reading-highlights' ? readVocabNotes() : {}
   ])
   const metadata = scopedVocabularyMetadata(metadataRows, selected.listId)
-  const reviewed = orderRestoredVocabulary(withStudyReviews(selected.items, selected.listId, states, content, notes), order, selected.listId)
+  const reviewed = orderRestoredVocabulary(withListContent(selected.items, selected.listId, content, notes), order, selected.listId)
     .map(item => {
       const source = metadata.get(item.id)?.source
       return source ? { ...item, restoredSource: source } : item
@@ -444,8 +443,8 @@ async function studySelection(_rows, _title, listId) {
   if (!listId) return
   if (await selectStudyList(listId)) {
     refreshOnClose = false
-    managing.value = false
     changeLearningMode('review')
+    await router.push({ name: 'Vocabulary' })
   }
 }
 
@@ -514,7 +513,7 @@ async function startDictationFromManagement(list) {
   }
   dictationTab.value = 'practice'
   learningMode.value = 'dictation'
-  await returnToStudy()
+  await router.push({ name: 'Vocabulary' })
 }
 
 async function selectStudyList(listId, newOnly) {
@@ -615,43 +614,48 @@ async function saveStudyPlan() {
   }
 }
 
-function onManagementChanged() {
+function onWordsChanged() {
   refreshOnClose = true
 }
 
-async function returnToStudy() {
-  if (refreshOnClose) {
-    try {
-      const rows = await refreshItems()
-      if (!rows) return
-      const selection = await loadStudyList(studyListId.value, rows)
-      customLists.value = await loadCustomVocabLists()
-      const changedList = selection.listId !== studyListId.value
-      if (changedList) {
-        await preferences.setDurable(ACTIVE_LIST_KEY, selection.listId)
-        studyListId.value = selection.listId
-      }
-      const refreshed = new Map(selection.items.map(row => [row.id, row]))
-      const knownReviewIds = sessionPanel.value?.queuedIds ?? sessionItems.value.map(item => item.id)
-      const removedFromQueue = knownReviewIds.some(id => !refreshed.has(id))
-      if (finished.value && !changedList) {
-        beginSession(selection)
-      } else if (changedList || !sessionItems.value.length || removedFromQueue) {
-        await resumeSession(selection)
-      } else {
-        studyItems.value = selection.items
-        sessionItems.value = sessionItems.value.map(row => refreshed.get(row.id)).filter(Boolean)
-      }
-    } catch {
-      actionError.value = t('vocabulary.could-not-refresh-the-study-queue')
-    }
-  }
+// Word edits made in the list view reach the study queue when the learner comes back.
+async function refreshStudyQueue() {
+  if (!refreshOnClose) return
   refreshOnClose = false
+  try {
+    const rows = await refreshItems()
+    if (!rows) return
+    const selection = await loadStudyList(studyListId.value, rows)
+    customLists.value = await loadCustomVocabLists()
+    const changedList = selection.listId !== studyListId.value
+    if (changedList) {
+      await preferences.setDurable(ACTIVE_LIST_KEY, selection.listId)
+      studyListId.value = selection.listId
+    }
+    const refreshed = new Map(selection.items.map(row => [row.id, row]))
+    const knownReviewIds = sessionPanel.value?.queuedIds ?? sessionItems.value.map(item => item.id)
+    const removedFromQueue = knownReviewIds.some(id => !refreshed.has(id))
+    if (finished.value && !changedList) {
+      beginSession(selection)
+    } else if (changedList || !sessionItems.value.length || removedFromQueue) {
+      await resumeSession(selection)
+    } else {
+      studyItems.value = selection.items
+      sessionItems.value = sessionItems.value.map(row => refreshed.get(row.id)).filter(Boolean)
+    }
+  } catch {
+    actionError.value = t('vocabulary.could-not-refresh-the-study-queue')
+  }
+}
+
+async function returnToStudy() {
+  await refreshStudyQueue()
   managing.value = false
-  if (readingSourcesRequested.value) await router.replace({ name: 'Vocabulary' })
   await nextTick()
   settingsButton.value?.focus({ preventScroll: true })
 }
+
+watch(wordsView, view => { if (!view) void refreshStudyQueue() })
 
 async function onProgressRestored() {
   try {

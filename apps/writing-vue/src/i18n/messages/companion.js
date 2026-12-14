@@ -13,7 +13,6 @@ export const companionMessages = {
   "companion.ref-limit": ["每条消息最多引用 4 项。", "Attach up to 4 items per message."],
   "companion.ref-duplicate": ["已经引用了这份资料", "Already attached"],
   "companion.remove-ref": ["移除 {label}", "Remove {label}"],
-  "companion.ref-notice": ["先发送引用名称，模型按需读取片段。所选文件内容保存在本地对话中。", "Names are sent first. The model can request excerpts. File contents are saved in this local chat."],
   "companion.default-name": [
     "Nina",
     "Nina"
@@ -67,12 +66,12 @@ export const companionMessages = {
     "All"
   ],
   "companion.filter-companion": [
-    "和 {name} 的对话",
-    "Chats with {name}"
+    "日常对话",
+    "Coach"
   ],
   "companion.filter-practice": [
-    "练习中的提问",
-    "Practice questions"
+    "练习提问",
+    "Practice"
   ],
   "companion.group-pinned": [
     "置顶",
@@ -229,6 +228,54 @@ export const companionMessages = {
   "companion.send-failed": [
     "这次没有成功，请稍后重试。",
     "That did not go through. Please try again."
+  ],
+  "companion.tasks-open": [
+    "打开清单",
+    "Open checklist"
+  ],
+  "companion.edits-title": [
+    "改了你的日程",
+    "Changed your schedule"
+  ],
+  "companion.edits-undo": [
+    "撤销",
+    "Undo"
+  ],
+  "companion.edits-calendar": [
+    "在日历中查看",
+    "View in calendar"
+  ],
+  "companion.edits-add": [
+    "新增 {title} · {place}",
+    "Added {title} · {place}"
+  ],
+  "companion.edits-abandon": [
+    "放弃 {title}",
+    "Dropped {title}"
+  ],
+  "companion.edits-no-time": [
+    "未定时间",
+    "no time"
+  ],
+  "companion.edits-minutes": [
+    "{count} 分钟",
+    "{count} min"
+  ],
+  "companion.edits-skipped": [
+    "之后又有改动，没有撤销",
+    "Changed since, so left as it is"
+  ],
+  "companion.edits-undone": [
+    "已撤销 {count} 项",
+    "Undid {count} change(s)"
+  ],
+  "companion.edits-undone-some": [
+    "已撤销 {undone} 项，{skipped} 项之后又有改动，没有撤销",
+    "Undid {undone}; {skipped} changed since, left as is"
+  ],
+  "companion.edits-undo-failed": [
+    "撤销没有成功，请稍后重试。",
+    "Could not undo. Please try again."
   ],
   "companion.memory-lead": [
     "{name} 想记住：",

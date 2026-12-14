@@ -280,6 +280,7 @@ function invalidateTopicRequests() {
 }
 
 const {
+  activeTime,
   scheduleSave,
   flushScheduled,
   saveError,
@@ -727,7 +728,8 @@ async function submitEssay() {
         ? { topicId: bankTopic.id, updatedAt: bankTopic.updated_at }
         : undefined,
       content: payload.content,
-      word_count: payload.word_count
+      word_count: payload.word_count,
+      durationMs: activeTime.read()
     })
 
     stopAutoSave()

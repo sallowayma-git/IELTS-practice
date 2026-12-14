@@ -8,6 +8,7 @@ import { t, formatUiDate, formatUiNumber, uiLocale } from '../../i18n/index.js'
  *     durationSec,                     // whole seconds, 0 when unknown
  *     score: { value, scale, label, display },
  *     detailRoute,                     // vue-router location, or null
+ *     savedDetail,                     // show archived answers when no paper route exists
  *     meta,                            // [[label, value], …] for exports
  *     raw                              // the normalized view model, untouched
  *   }
@@ -130,7 +131,7 @@ export function activityLabel(activity) {
   return ACTIVITIES[activity]?.label || String(activity || '')
 }
 
-function readingReviewRoute(item) {
+export function readingReviewRoute(item) {
   if (item.suiteId && item.id === item.suiteId) return { name: item.status === 'completed' ? 'PracticeReadingSuiteReview' : 'PracticeReadingSuite', params: { sessionId: item.suiteId } }
   if (!item.assetId || !item.sessionId) return null
   const route = {
@@ -141,7 +142,7 @@ function readingReviewRoute(item) {
   return route
 }
 
-function listeningReviewRoute(item) {
+export function listeningReviewRoute(item) {
   if (!item.assetId || !item.sessionId) return null
   return {
     name: 'PracticeListeningReview',
@@ -184,7 +185,7 @@ const fallbackAdapter = (item) => ({
 })
 
 export function toRecord(item) {
-  const adapt = adapters[item.activity] || fallbackAdapter
+  const adapted = (adapters[item.activity] || fallbackAdapter)(item)
   return {
     id: item.id,
     status: item.status,
@@ -198,7 +199,8 @@ export function toRecord(item) {
       label: ACTIVITIES[item.activity]?.scoreLabel || item.scoreLabel,
       display: item.scoreDisplay
     },
-    ...adapt(item),
+    ...adapted,
+    savedDetail: !adapted.detailRoute && /^(zyz-reading|atlas-listening):/.test(item.id),
     raw: item
   }
 }

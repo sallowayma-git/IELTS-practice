@@ -69,6 +69,31 @@ before composing another release. Rerunning a recorded publication resumes it
 or leaves the newer checkpoint in effect. A legacy channel without a
 checkpoint starts from its verified `ota.json` and `ota.json.sig` pair.
 
+## Installer transfers
+
+App publication adds optional `app.installerChunks[]` to the signed policy.
+Each entry binds an installer signature to the total byte count, SHA-256,
+chunk size and ordered SHA-256 hashes. Release jobs use 2 MiB chunks. A
+retry hashes the frozen, verified assets. The ordinary `latest.json` and
+whole-file signatures remain compatible with existing clients. A content
+publication preserves the app entry.
+
+Only a user-initiated download of at least 8 MiB with a matching map uses
+parallel ranges. The client schedules up to three distinct sources from the
+configured list. The first requests fetch useful ranges. Their throughput
+includes connection and first-byte latency. Faster sources take more work.
+Only an exact 206 range with the expected hash advances progress. A failed
+source releases its range. If all range sources fail, the client retries
+the complete installer using the original signed download path.
+
+The client stores verified ranges in `ota/downloads/<sha256>/<index>.part`.
+Pause or exit keeps finished ranges. Resume (Download after a restart)
+refreshes the policy, selects the platform signature and rehashes cached
+ranges. Checks and downloads prune parts older than seven days. Successful
+assembly requires the whole-file digest and Tauri signature. The installer
+is staged separately. Install and Restart rechecks authorization online and
+verifies the staged bytes. A cache entry alone can never authorize install.
+
 ## Sources and mainland China
 
 `src-tauri/ota/sources.json` lists URL templates: `{file}` for a mirror that
@@ -85,27 +110,40 @@ Production builds include GitHub and the ghproxy.net, ghfast.top and
 gh-proxy.com proxies. Proxies wrap the original release URLs and depend on
 GitHub upstream. Manual reinstall links remain on GitHub.
 
-To enable an independent GitCode replica without a custom domain:
+GitCode and Gitee can independently replicate the channel without a custom domain.
 
-1. Create a public GitCode repository with a commit, tag and published
-   release named `ielts-evo-ota-stable`. Reserve that release for this tool.
-2. Set GitHub Actions secret `OTA_GITCODE_TOKEN` to a GitCode token with
-   permission to manage that release. Set repository variable
-   `OTA_GITCODE_REPOSITORY` to `owner/repo` before building the next app.
-   Only the public URL is compiled into the client. Existing installations
-   need an app update to discover a new source.
-3. Check the GitCode sync step in the app or content workflow. Under the
+For initial setup or retry, run `gh workflow run ota-content.yml --ref IELTS-EVO -f packs=mirrors-only`
+on the IELTS-EVO branch. The job checks this ref before checkout and before
+receiving mirror tokens. This copies the current signed GitHub
+release with read-only GitHub access, without signing or publishing content.
+The two jobs report errors independently. The default branch's workflow
+form may still show the older description for the packs input.
+
+| GitHub Actions repository variable | Public repository | Actions secret |
+| --- | --- | --- |
+| `OTA_GITCODE_REPOSITORY` | `SINGLE_csdn404/IELTS-practice` | `OTA_GITCODE_TOKEN` |
+| `OTA_GITEE_REPOSITORY` | `SINGLEgitee/IELTS-practice` | `OTA_GITEE_TOKEN` |
+
+1. Reserve the tag and release `ielts-evo-ota-stable` on each public repository.
+   The first sync creates a missing release. Gitee uses `main` as the target.
+2. Configure each token with permission to manage releases on its own mirror.
+   Each repository variable enables a public URL in future release builds.
+   Existing installations need an app update to discover a new source.
+3. Check both sync steps in the app or content workflow. Under the
    channel lock it reads the signed live GitHub channel, verifies and copies
    referenced packs and updater payloads, then replaces changed
    `latest.json`, `ota.json.sig` and `ota.json` in that order. It checks
    anonymous downloads against SHA-256. No DMG or separate download page
    is published. The installer URLs in `latest.json` remain unchanged.
-4. GitCode errors do not fail the GitHub publication. During replacement
+4. Gitee skips payloads above 100,000,000 bytes, including the current Linux
+   AppImage. The unchanged signed metadata lets the client try the other
+   sources for these files. Monitor the [Gitee attachment quota](https://help.gitee.com/repository/release/create)
+   before publication. Neither mirror automatically deletes old payloads.
+5. Mirror errors do not fail the GitHub publication. During replacement
    clients may temporarily reject an incomplete manifest pair and fall
    back to another source. Rerun the publication job from a build with
-   these steps to retry the live channel. Old immutable assets are retained.
-   Check account quotas and file limits before enabling. Unset the variable
-   to stop syncing and omit GitCode from future builds.
+   these steps to retry the live channel. Unset a provider's variable
+   to stop its sync and omit it from future builds.
 
 ### Optional object storage
 

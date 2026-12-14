@@ -11,25 +11,27 @@
     @keydown.space.prevent="play"
   >
     <svg class="mood-mascot__svg" viewBox="0 0 64 64" aria-hidden="true" filter="url(#crayon-wax-soft)" v-html="markup" />
-    <span class="mood-mascot__tip" aria-hidden="true">{{ tooltip }}</span>
+    <span v-if="!plain" class="mood-mascot__tip" aria-hidden="true">{{ moodName }}</span>
   </span>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
-import { MOODS, MOOD_NAMES, MOOD_LABELS } from './moods.js'
+import { t } from '@/i18n/index.js'
+import { MOODS, MOOD_NAMES } from './moods.js'
 import { crayonize } from '../../modules/notebook/crayon.js'
 
 const props = defineProps({
   mood: { type: String, required: true },
   size: { type: Number, default: 64 },
-  label: { type: String, default: '' }
+  label: { type: String, default: '' },
+  /** No tooltip of its own: the owner names it. */
+  plain: { type: Boolean, default: false }
 })
 
 const root = ref(null)
 
-const moodName = computed(() => props.mood.charAt(0).toUpperCase() + props.mood.slice(1))
-const tooltip = computed(() => (MOOD_LABELS[props.mood] ? `${moodName.value} · ${MOOD_LABELS[props.mood]}` : moodName.value))
+const moodName = computed(() => t(`mood.${props.mood}`))
 
 // The first element of every mood source is its body; the rest are face features.
 const BODY_RE = /^\s*<[^>]*\/>/

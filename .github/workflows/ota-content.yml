@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       packs:
-        description: 'Content slots to publish (comma separated: reading, writing-topics)'
+        description: 'Content slots (reading, writing-topics) or mirrors-only to copy the published channel'
         required: true
         default: 'reading'
       min_app_version:
@@ -31,8 +31,37 @@ env:
   OTA_TAG: ielts-evo-ota-stable
 
 jobs:
+  sync-mirrors:
+    if: github.ref == 'refs/heads/IELTS-EVO' && inputs.packs == 'mirrors-only'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [gitcode, gitee]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the OTA signature verifier
+        run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Copy current signed release to the selected mirror
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+          OTA_GITCODE_REPOSITORY: ${{ vars.OTA_GITCODE_REPOSITORY }}
+          OTA_GITEE_REPOSITORY: ${{ vars.OTA_GITEE_REPOSITORY }}
+          OTA_GITCODE_TOKEN: ${{ matrix.provider == 'gitcode' && secrets.OTA_GITCODE_TOKEN || '' }}
+          OTA_GITEE_TOKEN: ${{ matrix.provider == 'gitee' && secrets.OTA_GITEE_TOKEN || '' }}
+        run: python developer/tests/ci/gitcode_mirror.py sync --provider ${{ matrix.provider }}
+
   publish:
-    if: github.ref == 'refs/heads/IELTS-EVO'
+    if: github.ref == 'refs/heads/IELTS-EVO' && inputs.packs != 'mirrors-only'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -133,3 +162,10 @@ jobs:
           OTA_GITCODE_TOKEN: ${{ secrets.OTA_GITCODE_TOKEN }}
         run: |
           timeout 20m python developer/tests/ci/gitcode_mirror.py sync || echo "::warning::GitCode sync failed. GitHub OTA is published."
+      - name: Sync verified GitHub OTA channel to Gitee
+        if: vars.OTA_GITEE_REPOSITORY != ''
+        env:
+          OTA_GITEE_REPOSITORY: ${{ vars.OTA_GITEE_REPOSITORY }}
+          OTA_GITEE_TOKEN: ${{ secrets.OTA_GITEE_TOKEN }}
+        run: |
+          timeout 20m python developer/tests/ci/gitcode_mirror.py sync --provider gitee || echo "::warning::Gitee sync failed. GitHub OTA is published."

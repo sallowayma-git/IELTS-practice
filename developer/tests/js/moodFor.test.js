@@ -1,50 +1,29 @@
 #!/usr/bin/env node
-/** Mascot mood tables: run with `node developer/tests/js/moodFor.test.js`. */
+/** Mascots: page states, the shared list of moods, and where a day's monster sits. */
 import assert from 'node:assert/strict'
-import { dayMood, emptyMood, moodLabel, trendMood } from '../../../apps/writing-vue/src/components/mascot/moodFor.js'
+import { readFileSync } from 'node:fs'
+import { emptyMood } from '../../../apps/writing-vue/src/components/mascot/moodFor.js'
+import { MOOD_NAMES } from '../../../apps/writing-vue/src/components/mascot/moods.js'
+import { moodMessages } from '../../../apps/writing-vue/src/i18n/messages/mood.js'
+import { moodSpot } from '../../../apps/writing-vue/src/modules/calendar/calendarCore.js'
 
-// emptyMood: every kind, plus the fallback.
 assert.equal(emptyMood('empty'), 'calm')
 assert.equal(emptyMood('no-results'), 'confused')
 assert.equal(emptyMood('error'), 'hurt')
 assert.equal(emptyMood('unknown'), 'calm')
 
-// trendMood: no data wins over everything.
-assert.equal(trendMood({ delta: { reading: 0.5, writing: 2 }, streak: 30, count: 0 }), 'calm')
-// Streak of 7+ days.
-assert.equal(trendMood({ delta: { reading: -0.5, writing: -2 }, streak: 7, count: 3 }), 'energized')
-assert.equal(trendMood({ streak: 6, count: 3 }), 'calm')
-// Improvement only.
-assert.equal(trendMood({ delta: { reading: 0.03, writing: null }, streak: 1, count: 3 }), 'excited')
-assert.equal(trendMood({ delta: { reading: null, writing: 0.3 }, streak: 1, count: 3 }), 'excited')
-// Threshold edges: reading must exceed 2 points, writing must reach 0.3.
-assert.equal(trendMood({ delta: { reading: 0.02, writing: 0.2 }, count: 1 }), 'calm')
-// Decline only.
-assert.equal(trendMood({ delta: { reading: -0.03, writing: null }, count: 1 }), 'tired')
-assert.equal(trendMood({ delta: { reading: null, writing: -0.3 }, count: 1 }), 'tired')
-// Mixed signals.
-assert.equal(trendMood({ delta: { reading: 0.1, writing: -0.4 }, count: 1 }), 'focused')
-// Neither moved (flat or no comparison).
-assert.equal(trendMood({ delta: { reading: 0, writing: 0 }, count: 1 }), 'calm')
-assert.equal(trendMood({ delta: { reading: null, writing: null }, count: 1 }), 'calm')
-assert.equal(trendMood({ count: 1 }), 'calm')
+// The host validates picks against its own list; a monster missing on one side could not be chosen or drawn.
+const host = readFileSync(new URL('../../../crates/ielts-db/src/day_mood.rs', import.meta.url), 'utf8')
+const known = host.match(/pub const MOODS[^=]*=\s*\[([^\]]*)\]/)[1].match(/[a-z]+/g)
+assert.deepEqual(known, MOOD_NAMES)
+for (const mood of MOOD_NAMES) assert.ok(moodMessages[`mood.${mood}`], `${mood} has a name`)
 
-// dayMood: real comparisons only; never stressed, hurt or tired.
-const day = (mood) => ({ mood })
-assert.equal(dayMood(day({ up: 0, down: 0, streak: 0 })), 'calm', 'no comparison is calm')
-assert.equal(dayMood(day({ up: 1, down: 0, streak: 0 })), 'joyful')
-assert.equal(dayMood(day({ up: 2, down: 0, streak: 0 })), 'proud')
-assert.equal(dayMood(day({ up: 1, down: 1, streak: 0 })), 'focused', 'mixed is focused')
-assert.equal(dayMood(day({ up: 0, down: 2, streak: 0 })), 'focused', 'regressions are focused, not stressed')
-assert.equal(dayMood(day({ up: 2, down: 0, streak: 7 })), 'energized', 'long streak with improvements')
-assert.equal(dayMood(day({ up: 2, down: 1, streak: 7 })), 'focused', 'a regression beats the streak')
-assert.equal(dayMood(day({ up: 1, down: 0, streak: 6 })), 'joyful')
-assert.equal(dayMood({}), 'calm')
-assert.equal(dayMood(null), 'calm')
+// Scattered, but the same day always lands on the same spot.
+const days = Array.from({ length: 31 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`)
+const spots = days.map(moodSpot)
+assert.deepEqual(spots, days.map(moodSpot))
+const right = spots.filter((spot) => spot.right).length
+assert.ok(right > 7 && right < 24, `both sides are used (${right} of 31 on the right)`)
+assert.ok(new Set(spots.map((spot) => spot.style['--mood-x'])).size > 20)
 
-assert.equal(moodLabel('excited'), '进步中')
-assert.equal(moodLabel('joyful'), '开心')
-assert.equal(moodLabel('proud'), '有成绩')
-assert.equal(moodLabel('nope'), '')
-
-console.log('moodFor tests passed')
+console.log('mood tests passed')

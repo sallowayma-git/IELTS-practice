@@ -411,18 +411,6 @@ export const notebookMessages = {
     "新题",
     "New questions"
   ],
-  "notebook.revisit-the-same-questions": [
-    "回看原题",
-    "Revisit the same questions"
-  ],
-  "notebook.comparison-practice": [
-    "对照练习",
-    "Comparison practice"
-  ],
-  "notebook.coach-practice": [
-    "教练小练习",
-    "Coach practice"
-  ],
   "notebook.rewrite-exercise": [
     "改写练习",
     "Rewrite exercise"
@@ -2254,10 +2242,6 @@ export const notebookMessages = {
   "notebook.month": [
     "{p0}月 · {p1}",
     "Month {p0} · {p1}"
-  ],
-  "notebook.status-in-the-last-five-days": [
-    "近 5 天状态：{p0}",
-    "Status in the last five days: {p0}"
   ],
   "notebook.practice-entry-empty-help": [
     "练习过的日子，系统会在第二天把它整理成一篇札记放在这里；想提前看，可以点「整理今天」。先去读一篇文章或写一篇作文吧。",

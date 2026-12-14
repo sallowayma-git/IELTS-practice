@@ -531,4 +531,104 @@ mod tests {
             assert_eq!(results[0].question_id, id);
         }
     }
+
+    #[test]
+    fn frozen_memories_are_capped_by_rank_without_touching_the_stored_copy() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        for n in 0..20 {
+            let (id, text) = (format!("mem-{n:02}"), format!("偏好{n:02}：{}", "先讲例子再讲规则".repeat(6)));
+            conn.execute(
+                "INSERT INTO memory_items(id,namespace,scope,canonical_key,normalized_label,
+                 content,source_class,created_by,content_hash,created_at,updated_at)
+                 VALUES(?1,'preference','global',?1,?2,?2,'user_explicit','local',?1,'2026-12-10','2026-12-10')",
+                params![id, text],
+            )
+            .unwrap();
+        }
+        let turn = start_turn(&conn, None, "开始", None).unwrap();
+        let stored: Value = conn
+            .query_row("SELECT learner_profile_json FROM coach_threads WHERE id=?1", [&turn.thread.id], |row| {
+                serde_json::from_str(&row.get::<_, String>(0)?).map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))
+            })
+            .unwrap();
+        assert_eq!(stored["global_memories"].as_array().unwrap().len(), 20);
+        let sent = load_frozen_profile(&conn, &turn.thread.id).unwrap();
+        let kept = sent["global_memories"].as_array().unwrap();
+        let tokens: u32 = kept.iter().map(|memory| ielts_domain::estimate_tokens(&memory.to_string())).sum();
+        assert!(tokens <= MEMORY_TOKEN_BUDGET && (4..20).contains(&kept.len()), "{tokens} tokens, {} kept", kept.len());
+        let ids: Vec<_> = kept.iter().map(|memory| memory["id"].as_str().unwrap().to_owned()).collect();
+        let best: Vec<_> = stored["global_memories"].as_array().unwrap().iter().take(kept.len()).map(|m| m["id"].as_str().unwrap().to_owned()).collect();
+        assert_eq!(ids, best, "the lowest ranked go first");
+    }
+
+    #[test]
+    fn schedule_edits_outlive_a_crash_and_a_retry() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let add = |id: &str, title: &str| edit_schedule(&conn, id, &json!({"add": [{"title": title, "list": "阅读"}]})).unwrap();
+        let turn = start_turn(&conn, None, "帮我安排", None).unwrap();
+        let (thread, user, id) = (turn.thread.id.clone(), turn.user.id.clone(), turn.assistant_id.clone());
+        add(&id, "第一次");
+        // The process dies here; the next start marks the answer failed.
+        recover_interrupted(&conn).unwrap();
+        let retry = start_turn(&conn, Some(&thread), "", Some(&user)).unwrap();
+        assert_eq!(retry.assistant_id, id);
+        assert_eq!(add(&id, "第二次").edits.len(), 2);
+        let saved = finish_turn(&conn, retry, "", "failed", json!({})).unwrap();
+        assert_eq!(saved.assistant_message.schedule_edits.unwrap().len(), 2);
+        assert!(undo_schedule(&conn, &id).unwrap().iter().all(|edit| edit.undo.as_deref() == Some("undone")));
+        // What was taken back is settled; another retry starts clean.
+        let again = start_turn(&conn, Some(&thread), "", Some(&user)).unwrap();
+        assert!(finish_turn(&conn, again, "好", "completed", json!({})).unwrap().assistant_message.schedule_edits.is_none());
+    }
+
+    #[test]
+    fn schedule_undo_preserves_new_task_after_auto_check_changes() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let turn = start_turn(&conn, None, "安排阅读", None).unwrap();
+        edit_schedule(&conn, &turn.assistant_id, &json!({"add":[{"title":"阅读","list":"阅读"}]})).unwrap();
+        let saved = finish_turn(&conn, turn, "好了", "completed", json!({})).unwrap();
+        assert_eq!(conn.execute("UPDATE checklist_tasks SET armed_at=created_at WHERE armed_at IS NULL", []).unwrap(), 1);
+        let result = undo_schedule(&conn, &saved.assistant_message.id).unwrap();
+        assert_eq!(result[0].undo.as_deref(), Some("skipped"));
+        assert_eq!(conn.query_row("SELECT count(*) FROM checklist_tasks WHERE armed_at IS NOT NULL", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    }
+
+    #[test]
+    fn schedule_undo_is_stored_once_and_old_task_ids_still_load() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let tomorrow = (chrono::Local::now() + chrono::Duration::days(1)).format("%Y-%m-%d").to_string();
+        let turn = start_turn(&conn, None, "帮我安排", None).unwrap();
+        let thread = turn.thread.id.clone();
+        let request = json!({"add": [{"title": "撤销我", "list": "阅读", "date": tomorrow}, {"title": "我会被改", "list": "写作", "date": tomorrow}]});
+        edit_schedule(&conn, &turn.assistant_id, &request).unwrap();
+        assert!(undo_schedule(&conn, &turn.assistant_id).is_err(), "not while the answer is being written");
+        let saved = finish_turn(&conn, turn, "好了", "completed", json!({})).unwrap();
+        assert!(edit_schedule(&conn, &saved.assistant_message.id, &request).is_err(), "a finished answer changes nothing more");
+        let id = saved.assistant_message.id.clone();
+        assert!(saved.assistant_message.schedule_edits.as_ref().unwrap().iter().all(|edit| edit.undo.is_none()));
+        let titles = || -> Vec<String> {
+            conn.prepare("SELECT title FROM checklist_tasks ORDER BY title").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        };
+        conn.execute("UPDATE checklist_tasks SET title='学生改了名' WHERE title='我会被改'", []).unwrap();
+        let undone = undo_schedule(&conn, &id).unwrap();
+        assert_eq!(undone.iter().map(|edit| edit.undo.as_deref()).collect::<Vec<_>>(), [Some("undone"), Some("skipped")]);
+        assert_eq!(titles(), ["学生改了名"]);
+        // After a reload the card still says so, and a second undo does nothing.
+        let reloaded = get_detail(&conn, &thread, None, None).unwrap().messages.remove(1);
+        assert_eq!(reloaded.schedule_edits.unwrap()[1].undo.as_deref(), Some("skipped"));
+        conn.execute("UPDATE checklist_tasks SET title='我会被改'", []).unwrap();
+        assert_eq!(undo_schedule(&conn, &id).unwrap()[1].undo.as_deref(), Some("skipped"));
+        assert_eq!(titles(), ["我会被改"], "the second undo wrote nothing");
+
+        let next = start_turn(&conn, Some(&thread), "再来", None).unwrap();
+        let old = finish_turn(&conn, next, "旧消息", "completed", json!({"taskIds": ["task-1", "task-2"]})).unwrap();
+        assert_eq!(old.assistant_message.task_ids, Some(vec!["task-1".into(), "task-2".into()]));
+        assert!(old.assistant_message.schedule_edits.is_none());
+        assert!(undo_schedule(&conn, &old.assistant_message.id).is_err());
+        assert!(undo_schedule(&conn, &old.user_message.id).is_err());
+    }
 }

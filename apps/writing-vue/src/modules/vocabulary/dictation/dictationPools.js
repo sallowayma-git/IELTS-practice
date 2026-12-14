@@ -2,7 +2,7 @@
 import { t } from '../../../i18n/index.js'
 import { listVocabDictationMistakes } from '@/api/vocab-dictation-repository.js'
 import { listSettings } from '@/api/settings-repository.js'
-import { loadStudyVocabulary, withStudyReviews } from '../vocabStudyLists.js'
+import { loadStudyVocabulary, withListContent } from '../vocabStudyLists.js'
 import { readVocabNotes } from '../vocabNotes.js'
 import { DICTATION_FAVORITES_ID, DICTATION_SPELLING_LIST_ID, dictationMistakeItems } from '../vocabDictationCore.js'
 
@@ -36,7 +36,7 @@ async function listItems(spec, items, restoring = false) {
   if (!restoring && available.length !== ids.length) throw new Error(t('vocabulary.selected-lists-are-unavailable-choose-them-again'))
   const projected = new Map()
   for (const list of available) {
-    for (const item of withStudyReviews(list.items, list.listId, [], content, notes)) {
+    for (const item of withListContent(list.items, list.listId, content, notes)) {
       if (!projected.has(item.id)) projected.set(item.id, item)
     }
   }

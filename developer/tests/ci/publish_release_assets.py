@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from ota_channel import SAFE_NAME, evo_tag, evo_version
+from ota_channel import MAX_INSTALLER_BYTES, SAFE_NAME, evo_tag, evo_version
 from release_mirror import Fingerprint, Mirror, verify_file_signature
 from stage_release_assets import PUBLIC_NOTES, ReleaseLayout, release_layout, validate_release_manifest
 
@@ -287,13 +287,26 @@ def write_manifest(output: Path, body: bytes) -> Path:
 
 
 def recover(remote: GitHubReleases, output: Path, tag: str, *, read_only: bool = False,
-            sources: dict[str, Path] | None = None) -> None:
+            sources: dict[str, Path] | None = None, download_installers: bool = False) -> None:
     layout = release_layout(remote.repository, tag)
     machine_tag = layout.machine_tag
     public = remote.view(tag)
     machine = remote.view(machine_tag)
     body, ready = staged_manifest(remote, layout, public, machine)
     manifest = write_manifest(output, body)
+    if download_installers:
+        # A retry must hash the exact frozen bytes, never a runner's rebuild.
+        for name, (source_tag, signature) in updater_payloads(body, remote.repository, layout.version).items():
+            is_machine = source_tag == machine_tag
+            assets = inventory(machine if is_machine else public, source_tag, is_machine)
+            path = output / ("machine" if is_machine else "installers") / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if assets[name]["size"] > MAX_INSTALLER_BYTES:
+                raise ValueError(f"oversized frozen installer: {name}")
+            remote.download(source_tag, name, path)
+            if file_digest(path) != assets[name]["digest"]:
+                raise ValueError(f"frozen installer digest mismatch: {name}")
+            verify_file_signature(path, signature)
     if read_only:
         return
     mirror = Mirror.configured()
@@ -352,16 +365,20 @@ def main() -> int:
     mode.add_argument("--recover", action="store_true")
     mode.add_argument("--preflight", action="store_true")
     mode.add_argument("--read-manifest", action="store_true")
+    parser.add_argument("--download-installers", action="store_true")
     args = parser.parse_args()
     if not args.preflight and args.out is None:
         parser.error("--out is required")
+    if args.download_installers and not args.read_manifest:
+        parser.error("--download-installers requires --read-manifest")
     remote = GitHubReleases(args.repository)
     try:
         if args.preflight:
             layout = release_layout(args.repository, args.tag)
             print(str(has_staged_build(remote.view(layout.machine_tag), layout)).lower())
         elif args.recover or args.read_manifest:
-            recover(remote, args.out, args.tag, read_only=args.read_manifest)
+            recover(remote, args.out, args.tag, read_only=args.read_manifest,
+                    download_installers=args.download_installers)
         else:
             publish(remote, args.out, args.tag)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:

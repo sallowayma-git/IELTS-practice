@@ -31,6 +31,8 @@ pub const RAW_TRUTH_TABLES: &[&str] = &[
     "explicit_user_preferences",
     "vocabulary_items",
     "vocabulary_review_state",
+    "vocabulary_memory",
+    "practice_review_ratings",
     "vocabulary_list_metadata",
     // Conditional: the trigger only guards user-authored rows (is_official = 0).
     "writing_topics",
@@ -43,6 +45,8 @@ pub const RAW_TRUTH_TABLES: &[&str] = &[
     "daily_journals",
     "study_plans",
     "study_plan_items",
+    "checklist_lists",
+    "checklist_tasks",
     "soul_revisions",
     // Provider book index; entries also cascade from vocabulary_items.
     "vocabulary_books",

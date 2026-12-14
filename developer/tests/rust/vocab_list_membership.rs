@@ -1,5 +1,6 @@
 use super::*;
-use crate::vocab::{read_review, review_vocab_session, ReviewState, ReviewVocabCommand};
+use crate::vocab::{review_word, ReviewState};
+use ielts_domain::srs::Grade;
 use serde_json::json;
 
 fn fixture() -> Connection {
@@ -26,15 +27,10 @@ fn fixture() -> Connection {
     conn
 }
 
-fn review(conn: &Connection, list_id: Option<&str>) -> ReviewState {
-    let cmd = ReviewVocabCommand {
-        item_id: "shared".into(),
-        grade: 3,
-    };
-    review_vocab_session(conn, &cmd, &[], list_id)
-        .unwrap()
-        .review
-        .unwrap()
+/// The word has one memory, whatever lists it belongs to.
+fn review(conn: &Connection) -> ReviewState {
+    review_word(conn, "shared", Grade::Good, chrono::Utc::now()).unwrap();
+    crate::get_vocab(conn, "shared").unwrap().review.unwrap()
 }
 
 #[test]
@@ -47,8 +43,7 @@ fn removing_spelling_membership_keeps_the_word_other_lists_and_their_counters() 
         &json!({"count":6,"p1":2,"p4":1}),
     )
     .unwrap();
-    review(&conn, Some("spelling-errors-p1"));
-    let other = review(&conn, Some("spelling-errors-master"));
+    let memory = review(&conn);
     upsert_setting(
         &conn,
         "vocabulary-list-content",
@@ -75,11 +70,7 @@ fn removing_spelling_membership_keeps_the_word_other_lists_and_their_counters() 
         crate::get_vocab(&conn, "shared").unwrap().tags,
         ["reading", "listening-spelling", "custom"]
     );
-    assert!(read_review(&conn, "shared", "spelling-errors-p1").unwrap().is_none());
-    assert_eq!(
-        read_review(&conn, "shared", "spelling-errors-master").unwrap(),
-        Some(other)
-    );
+    assert_eq!(crate::get_vocab(&conn, "shared").unwrap().review, Some(memory));
     let content = get_setting(&conn, "vocabulary-list-content", "spelling-errors-p1")
         .unwrap()
         .unwrap();
@@ -112,13 +103,9 @@ fn clearing_reading_scope_purges_only_reading_occurrences_and_preserves_shared_w
         &source,
     )
     .unwrap();
-    review(&conn, Some("reading-highlights"));
-    let unscoped = review(&conn, None);
-    let other = review(&conn, Some("custom"));
+    let memory = review(&conn);
     assert_eq!(remove_items(&conn, "reading-highlights", None).unwrap(), 1);
-    assert!(read_review(&conn, "shared", "reading-highlights").unwrap().is_none());
-    assert_eq!(crate::get_vocab(&conn, "shared").unwrap().review, Some(unscoped));
-    assert_eq!(read_review(&conn, "shared", "custom").unwrap(), Some(other));
+    assert_eq!(crate::get_vocab(&conn, "shared").unwrap().review, Some(memory));
     let entry = get_setting(&conn, PREFERENCES, "reading-vocabulary-occurrences")
         .unwrap()
         .unwrap();
@@ -134,17 +121,15 @@ fn clearing_reading_scope_purges_only_reading_occurrences_and_preserves_shared_w
 
 
 #[test]
-fn clearing_a_named_list_removes_only_its_reviews_and_members() {
+fn clearing_a_named_list_removes_its_members_and_keeps_the_memory() {
     let conn = fixture();
     upsert_setting(&conn, PREFERENCES, CUSTOM_LISTS,
         &serde_json::json!([{"id":"list:test","title":"Test","members":["shared"]}])).unwrap();
-    review(&conn, Some("list:test"));
-    let separate = review(&conn, Some("other"));
+    let memory = review(&conn);
     let definitions = json!({"shared": {"definition": "我的释义"}});
     upsert_setting(&conn, "vocabulary-list-content", "list:test", &definitions).unwrap();
     assert_eq!(remove_items(&conn, "list:test", None).unwrap(), 1);
     assert_eq!(get_setting(&conn, PREFERENCES, CUSTOM_LISTS).unwrap().unwrap().value[0]["members"], serde_json::json!([]));
-    assert!(read_review(&conn, "shared", "list:test").unwrap().is_none());
-    assert_eq!(read_review(&conn, "shared", "other").unwrap(), Some(separate));
+    assert_eq!(crate::get_vocab(&conn, "shared").unwrap().review, Some(memory));
     assert_eq!(get_setting(&conn, "vocabulary-list-content", "list:test").unwrap().unwrap().value, definitions);
 }

@@ -1,5 +1,6 @@
 <template>
-  <div class="workspace history-workspace">
+  <CalendarView v-if="calendar.view" />
+  <div v-else class="workspace history-workspace">
     <div
       ref="historyPage"
       class="history-page scroll-region"
@@ -9,27 +10,49 @@
         <div class="page-header-top">
           <div class="history-head__copy">
             <p class="page-header-kicker">{{ t('history.history') }}</p>
-            <h1>{{ mistakeBookOpen ? t('history.mistake-book') : t('history.practice-records') }}</h1>
+            <h1>{{ sectionTitle }}</h1>
           </div>
-          <nav class="segmented" data-tour="history-sections" :aria-label="t('history.history-2')">
-            <RouterLink v-slot="{ href, navigate }" :to="recordsLocation" custom>
-              <a class="segmented-item" data-history-section="records" :href="href" :aria-current="!mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.practice-records') }}</a>
-            </RouterLink>
-            <RouterLink v-slot="{ href, navigate }" :to="mistakeBookLocation" custom>
-              <a class="segmented-item" data-history-section="mistake-book" :href="href" :aria-current="mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.mistake-book') }}</a>
-            </RouterLink>
-          </nav>
+          <div class="history-head__actions">
+            <button
+              v-if="recordsOpen"
+              type="button"
+              class="btn btn-secondary btn-sm history-calendar-trigger"
+              data-history-calendar
+              @click="calendar.open('month')"
+            >
+              <span class="history-calendar-dot" aria-hidden="true"></span>
+              {{ t('history.calendar') }}
+            </button>
+            <nav class="segmented" data-tour="history-sections" :aria-label="t('history.history-2')">
+              <RouterLink v-slot="{ href, navigate }" :to="recordsLocation" custom>
+                <a class="segmented-item" data-history-section="records" :href="href" :aria-current="recordsOpen ? 'page' : undefined" @click="navigate">{{ t('history.practice-records') }}</a>
+              </RouterLink>
+              <RouterLink v-slot="{ href, navigate }" :to="mistakeBookLocation" custom>
+                <a class="segmented-item" data-history-section="mistake-book" :href="href" :aria-current="mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.mistake-book') }}</a>
+              </RouterLink>
+              <RouterLink v-slot="{ href, navigate }" :to="reviewLocation" custom>
+                <a class="segmented-item" data-history-section="review" :href="href" :aria-current="reviewOpen ? 'page' : undefined" @click="navigate">{{ t('memory.tab-review') }}</a>
+              </RouterLink>
+            </nav>
+          </div>
         </div>
         <div
-          v-if="!mistakeBookOpen"
+          v-if="recordsOpen"
           class="history-stats"
           data-history-summary
           role="group"
           :aria-label="summary || t('history.practice-statistics')"
         >
-          <span v-for="stat in statChips" :key="stat.key" class="history-stat" data-history-stat>
-            <span>{{ stat.label }}</span>
-            <span v-if="stat.detail" class="history-stat__detail"> · {{ stat.detail }}</span>
+          <span
+            v-for="stat in statChips"
+            :key="stat.key"
+            class="history-stat"
+            :data-stat-key="stat.key"
+            data-history-stat
+          >
+            <span class="history-stat__dot" aria-hidden="true"></span>
+            <span class="history-stat__label">{{ stat.label }}</span>
+            <span v-if="stat.detail" class="history-stat__detail">{{ stat.detail }}</span>
           </span>
         </div>
       </header>
@@ -37,11 +60,9 @@
       <MistakeBook v-if="mistakeBookOpen" :key="mistakeBookView" :listening-fills="mistakeBookView === 'listening-fills'"
         :load-detail="loadMistakeDetail" :review-location="mistakeReviewLocation" />
 
-      <div v-show="!mistakeBookOpen" class="history-records-section">
-      <details class="history-study" :open="$route.query.study === '1'" @toggle="studyOpen = $event.target.open">
-        <summary>学习打卡</summary>
-        <TodayStudy v-if="studyOpen" archive />
-      </details>
+      <ReviewQueuePanel v-if="reviewOpen" />
+
+      <div v-show="recordsOpen" class="history-records-section">
       <HistoryTrends
         :series-list="trendSeries"
         :records="scopeReady ? scope.records : []"
@@ -93,7 +114,7 @@
           >
             <button
               type="button"
-              class="btn btn-ghost btn-sm"
+              class="btn btn-secondary btn-sm"
               :aria-pressed="selecting ? 'true' : 'false'"
               :disabled="loading || !canClearHistory"
               data-history-toggle="selection"
@@ -215,6 +236,7 @@
         <button type="button" class="btn btn-secondary btn-sm" :disabled="view.page >= totalPages" @click="update({ page: view.page + 1 })">{{ t('history.next-page') }} <DoodleIcon name="right" /></button>
       </nav>
 
+      <AtlasHistoryDialog v-if="importedRecord" :record="importedRecord" @close="importedRecord = null" />
       <HistoryDeleteDialog
         v-if="deleteMode"
         :key="deleteMode"
@@ -225,30 +247,35 @@
         @confirm="executeDelete"
       />
       </div>
+
     </div>
+    <CalendarEntry view="month" />
   </div>
 </template>
 
 <script setup>
 import { t } from '../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, reactive, computed, defineAsyncComponent, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi, resolveApiErrorMessage } from '@/api/client.js'
 import { historyRepository } from '@/api/history-repository.js'
 import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-detail.js'
+import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
+import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
 import MistakeBook from '@/modules/mistake-book/MistakeBook.vue'
+import ReviewQueuePanel from '@/modules/review-queue/ReviewQueuePanel.vue'
 import { historyPosition, rememberHistoryPosition } from '@/modules/history/return.js'
 import { onlineReadingSuite } from '@/api/online-reading-suite.js'
 import { debounce } from '@/utils/debounce.js'
 import { createRequestGate } from '@/utils/request-gate.js'
 import HistoryDeleteDialog from '@/modules/history/components/HistoryDeleteDialog.vue'
+import AtlasHistoryDialog from '@/modules/history/components/AtlasHistoryDialog.vue'
 import HistoryExportMenu from '@/modules/history/components/HistoryExportMenu.vue'
 import HistoryFilterPanel from '@/modules/history/components/HistoryFilterPanel.vue'
 import HistoryRecordList from '@/modules/history/components/HistoryRecordList.vue'
 import HistorySelectionBar from '@/modules/history/components/HistorySelectionBar.vue'
 import HistoryToolbar from '@/modules/history/components/HistoryToolbar.vue'
-import TodayStudy from '@/modules/dashboard/components/TodayStudy.vue'
 import HistoryTrends from '@/modules/history/components/HistoryTrends.vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import { csvFilename, downloadTextFile } from '@/modules/history/export.js'
@@ -278,22 +305,33 @@ import {
   viewScopeKey
 } from '@/modules/history/view-state.js'
 
-const studyOpen = ref(false)
 const route = useRoute()
 const router = useRouter()
+const CalendarView = defineAsyncComponent(() => import('@/modules/calendar/CalendarView.vue'))
+const calendar = useCalendarRoute()
 const mistakeBookOpen = computed(() => route.query.section === 'mistake-book')
+const reviewOpen = computed(() => route.query.section === 'review')
+const recordsOpen = computed(() => !mistakeBookOpen.value && !reviewOpen.value)
+const sectionTitle = computed(() => {
+  if (mistakeBookOpen.value) return t('history.mistake-book')
+  return reviewOpen.value ? t('memory.review-title') : t('history.practice-records')
+})
 const mistakeBookView = computed(() => route.query.mistakeView === 'listening-fills' ? 'listening-fills' : 'overview')
 const recordsLocation = computed(() => ({ query: { ...route.query, section: undefined } }))
 const mistakeBookLocation = computed(() => ({ query: { ...route.query, section: 'mistake-book' } }))
+const reviewLocation = computed(() => ({ query: { ...route.query, section: 'review' } }))
 
 // ── View state: the URL is the single source of truth ────────────────
 const view = computed(() => parseView(route.query))
 const activityConfig = computed(() => ACTIVITIES[view.value.activity] ?? null)
 const scopeLabel = computed(() => (view.value.activity ? activityLabel(view.value.activity) : t('history.all')))
 
+// The calendar's own address keys ride along with every filter change.
+const CALENDAR_KEYS = ['calendar', 'date', 'task']
+
 function commit(next) {
-  if (mistakeBookOpen.value) return
-  const retained = Object.fromEntries(Object.entries(route.query).filter(([key]) => key.startsWith('mistake')))
+  if (!recordsOpen.value) return
+  const retained = Object.fromEntries(Object.entries(route.query).filter(([key]) => key.startsWith('mistake') || CALENDAR_KEYS.includes(key)))
   router.replace({ query: { ...retained, ...serializeView(next) } }).catch(() => {})
 }
 
@@ -542,8 +580,13 @@ function keepVisibleSelections() {
 watch(selecting, (on) => { if (!on) selectedIds.value = [] })
 watch(canClearHistory, (canClear) => { if (!canClear) selecting.value = false })
 
+const importedRecord = ref(null)
 function openRecord(record) {
   if (!record.detailRoute) {
+    if (record.savedDetail) {
+      importedRecord.value = record
+      return
+    }
     setPageNotice('error', t('history.this-record-is-missing-information-needed'))
     return
   }
@@ -612,7 +655,7 @@ async function exportAs(format) {
 }
 
 // ── Lifecycle ────────────────────────────────────────────────────────
-watch(() => JSON.stringify(view.value), () => loadRecords())
+watch(() => JSON.stringify(view.value), () => { if (started) void loadRecords() })
 
 async function loadOnlineSuites() {
   try {
@@ -626,7 +669,10 @@ onBeforeRouteLeave(() => {
   rememberHistoryPosition(route.fullPath, historyPage.value, Boolean(onlineDetails.value?.open))
 })
 
-onMounted(async () => {
+// The list loads when the page is first seen: a calendar link skips it until the calendar closes.
+let started = false
+async function start() {
+  started = true
   const path = route.fullPath
   loadPresentActivities()
   await Promise.all([loadRecords(), loadOnlineSuites()])
@@ -639,7 +685,10 @@ onMounted(async () => {
     historyPage.value.scrollTop = restorePosition.page
     window.scrollTo({ top: restorePosition.document, behavior: 'instant' })
   })
-})
+}
+
+onMounted(() => { if (!calendar.view) void start() })
+watch(() => calendar.view, (open) => { if (!open && !started) void start() })
 
 onBeforeUnmount(() => {
   listGate.invalidate()
@@ -680,32 +729,80 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-/* Stat chips: reserve their row so the list does not jump when they arrive. */
+.history-head__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--anth-space-2);
+}
+
+.history-calendar-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.history-calendar-dot {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--border-ink);
+  border-radius: 50%;
+  background: var(--accent-mustard);
+  flex: none;
+}
+
+/* Stat tickets: compact color-coded retro pills echoing Overview KPI tickets. */
 .history-stats {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--anth-space-2);
-  min-height: 28px;
+  gap: 10px;
+  min-height: 34px;
 }
 
 .history-stat {
   display: inline-flex;
   align-items: center;
-  gap: var(--anth-space-1);
-  min-height: 26px;
-  padding: 0 var(--anth-space-3);
-  border: 1px solid var(--anth-card-border);
-  border-radius: var(--anth-radius-pill);
-  background: var(--anth-surface-raised);
-  box-shadow: var(--anth-shadow-xs);
-  color: var(--anth-ink);
+  gap: 7px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-raised);
+  box-shadow: var(--shadow-active);
+  color: var(--ink-primary);
   font-size: var(--anth-text-small-size);
+  font-weight: 700;
   white-space: nowrap;
 }
 
+.history-stat[data-stat-key="total"] {
+  background: var(--ink-primary);
+  color: var(--bg-surface-raised);
+}
+.history-stat[data-stat-key="reading"] { background: var(--wash-cobalt); }
+.history-stat[data-stat-key="writing"] { background: var(--wash-vermilion); }
+.history-stat[data-stat-key="listening"] { background: var(--wash-grass); }
+
+.history-stat__dot {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: var(--accent-mustard);
+  flex: none;
+}
+
+.history-stat[data-stat-key="total"] .history-stat__dot { border-color: var(--accent-mustard); }
+.history-stat[data-stat-key="reading"] .history-stat__dot { background: var(--accent-cobalt); border-color: var(--border-ink); }
+.history-stat[data-stat-key="writing"] .history-stat__dot { background: var(--accent-vermilion); border-color: var(--border-ink); }
+.history-stat[data-stat-key="listening"] .history-stat__dot { background: var(--accent-grass); border-color: var(--border-ink); }
+
 .history-stat__detail {
-  color: var(--anth-ink-soft);
+  padding-left: 7px;
+  border-left: 1.5px dashed color-mix(in srgb, currentColor 35%, transparent);
+  opacity: 0.85;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -794,9 +891,4 @@ onBeforeUnmount(() => {
   color: var(--anth-ink-soft);
   font-size: var(--anth-text-small-size);
 }
-</style>
-
-<style scoped>
-.history-study { margin-block:0 16px; }
-.history-study summary { cursor:pointer; font-weight:700; padding-block:10px; }
 </style>

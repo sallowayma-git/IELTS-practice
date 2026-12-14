@@ -11,6 +11,13 @@
       <p>{{ failureText }}</p>
       <button v-if="canRetry" class="btn btn-secondary btn-sm" type="button" @click="$emit('retry')">{{ t('companion.retry') }}</button>
     </div>
+    <AddedTasksCard
+      v-if="message.scheduleEdits?.length || message.taskIds?.length"
+      :edits="message.scheduleEdits ?? []"
+      :ids="message.taskIds ?? []"
+      :message-id="message.id"
+      @update="emit('update', $event)"
+    />
     <MemoryProposalCard
       v-if="message.memoryCard"
       :card="message.memoryCard"
@@ -33,6 +40,7 @@
 import { computed, ref } from 'vue'
 import { t, formatUiError } from '@/i18n/index.js'
 import { confirmCoachMemoryCard, dismissCoachMemoryCard, recordCoachFeedback } from '@/api/memory-repository.js'
+import AddedTasksCard from './AddedTasksCard.vue'
 import CitationChips from './CitationChips.vue'
 import MarkdownView from './MarkdownView.vue'
 import MemoryProposalCard from './MemoryProposalCard.vue'

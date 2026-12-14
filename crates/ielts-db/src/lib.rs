@@ -4,11 +4,12 @@
 
 pub mod agent;
 pub mod agent_thread;
-pub mod daily_plan;
 pub mod annotations;
 pub mod attempts;
 pub mod background_jobs;
 pub mod backup;
+pub mod checklist;
+pub mod day_mood;
 pub mod coach;
 pub mod recall;
 pub mod coach_feedback;
@@ -45,6 +46,8 @@ pub mod transient_assets;
 pub mod reading;
 pub mod reading_similarity;
 pub mod recent_signals;
+pub mod review_queue;
+pub mod review_schedule;
 pub mod safety;
 pub mod secrets;
 pub mod settings;

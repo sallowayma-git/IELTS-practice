@@ -320,7 +320,8 @@ fn built_in_order(conn: &Connection, list_id: &str, tag: &str) -> DbResult<Vec<V
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::vocab::{read_review, store_review, ReviewState};
+    use crate::vocab::{read_memory, store_memory, ReviewState};
+    use ielts_domain::srs::Grade;
 
     fn database() -> Connection {
         let mut db = Connection::open_in_memory().unwrap();
@@ -497,19 +498,17 @@ mod tests {
         let item = crate::list_vocab(&conn, 10, 0).unwrap().pop().unwrap();
         let notes = json!({"custom": { (item.id.clone()): "mine" }});
         let review = ReviewState {
+            stability: 3.0,
+            difficulty: 5.0,
+            interval_days: 3,
+            due_at: "2026-12-04T00:00:00+00:00".into(),
+            last_reviewed_at: "2026-12-01T00:00:00+00:00".into(),
+            last_grade: Grade::Good,
             correct_count: 4,
-            legacy_box: Some(3),
-            ease: 2.5,
-            initialized: false,
-            intra_cycles: 0,
-            interval_days: 1.0,
-            repetitions: 0,
-            due_at: None,
-            last_reviewed_at: None,
             lapses: 0,
         };
         upsert_setting(&conn, PREFERENCES, "vocabulary-notes", &notes).unwrap();
-        store_review(&conn, &item.id, "custom", &review).unwrap();
+        store_memory(&conn, &item.id, &review).unwrap();
         let changed = merge(
             &conn,
             "custom",
@@ -534,7 +533,7 @@ mod tests {
             notes
         );
         assert_eq!(
-            read_review(&conn, &item.id, "custom").unwrap(),
+            read_memory(&conn, &item.id).unwrap(),
             Some(review)
         );
         assert!(merge(

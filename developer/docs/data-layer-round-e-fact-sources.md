@@ -26,7 +26,7 @@
 
 ## E3. 词汇复习状态只存一处
 
-词表内外的复习共用 vocabulary_review_state，以 (item_id, list_id) 区分。空词表标识表示通用复习。前端通过词汇命令读取各词表的进度。删除词条及移除词表成员时同步清理对应行。SM-2 调度沿用同一算法。
+一个词只有一条记忆：`vocabulary_memory` 以 item_id 为主键，没有行就是新词，词表成员关系不影响进度。复习日志（`vocabulary_answer_log`）仍记录 list_id。只有删除词条才清除记忆行，从词表移除不清。旧表 `vocabulary_review_state` 与 `vocabulary_review_receipts` 在结构 10 升级时按最近一次复习换算后停用，只读保留，2027-01-13 之后清理（见 `data-durability.md`）。排期改用 FSRS（`ielts-domain::srs`），不再使用 SM-2。
 
 ## 不做
 
@@ -51,4 +51,4 @@
 
 日报的写作统计以评估记录为单位，周报以作文和可引用的评估为单位。日报用时覆盖作答，周报用时覆盖纳入报告的阅读。保留这两项的现有统计口径。
 
-`VocabularyPage.vue` 和 `VocabularyManagementPanel.vue` 仍直接读取词表复习设置，E3 按本规格的停止条件保留现有存储。
+前端通过词汇命令读取每个词自带的 `review`，不再有按词表读取进度的命令（`vocab_list_reviews` 已删除）。

@@ -46,12 +46,11 @@ export async function deleteVocab(id) {
 
 export async function recordVocabAnswer(answer, { recognitionOnly } = {}) {
   const response = await invokeCommand('vocab_record_answer', { cmd: answer, recognitionOnly })
-  const result = unwrapCommandResponse(response, 'vocab_record_answer')
-  return { answerId: result.answerId, item: result.item ?? null }
+  return unwrapCommandResponse(response, 'vocab_record_answer')
 }
 
-export async function listVocabAnswers(itemId, listId = null, limit = 20) {
-  const response = await invokeCommand('vocab_answer_history', { itemId, listId, limit })
+export async function listVocabAnswers(itemId, limit = 20) {
+  const response = await invokeCommand('vocab_answer_history', { itemId, limit })
   return unwrapCommandResponse(response, 'vocab_answer_history') || []
 }
 

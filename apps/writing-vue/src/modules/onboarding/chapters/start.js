@@ -37,6 +37,17 @@ export default {
       placement: 'bottom'
     },
     {
+      id: 'start-nav-checklist',
+      route,
+      target: '[data-tour="start-nav-checklist"]',
+      title: ['清单', 'Checklist'],
+      body: [
+        '把要做的事放进清单，每天也会有几条针对性建议。完成对应练习会自动打勾；右键任务可以改日期、优先级，或开始专注计时。',
+        'Keep what you plan to do here; a few focused suggestions arrive each day. Finishing the matching practice ticks a task off. Right-click one to change its date or priority, or to start a focus timer.'
+      ],
+      placement: 'bottom'
+    },
+    {
       id: 'start-nav-browse',
       route,
       target: '[data-tour="start-nav-browse"]',
@@ -73,7 +84,7 @@ export default {
       route,
       target: '[data-tour="start-nav-more"]',
       title: ['更多', 'More'],
-      body: ['全屏时钟、阅读背诵、口语题库等辅助工具。', 'Helpers such as a full-screen clock, reading memorisation and the speaking library.'],
+      body: ['全屏时钟、倒计时、阅读背诵、口语题库等辅助工具。', 'Helpers such as a full-screen clock, a countdown, reading memorisation and the speaking library.'],
       placement: 'bottom'
     },
     {

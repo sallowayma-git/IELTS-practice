@@ -100,7 +100,6 @@
     :error="transfer.pointsError.value"
     :busy="transfer.busy.value"
     :message="transfer.message.value"
-    :status="backupStatus"
     @close="timeMachineOpen = false"
     @restore="transfer.restoreToPoint"
   />
@@ -147,15 +146,12 @@ const transfer = useDataTransfer({
 
 const damaged = computed(() => isDamaged(backupStatus.value))
 
-// "数据库完整 · 最近自动保存点 …" — the later of the daily and weekly snapshot.
+// "数据库完整 · 最近自动保存点 …"
 const protectionLine = computed(() => {
   const status = backupStatus.value
   if (!status) return t('settings.checking')
-  const latest = [status.latestDaily, status.latestWeekly]
-    .filter((snapshot) => snapshot?.createdAt)
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0]
   const integrity = status.integrity === 'ok' ? t('settings.database-healthy') : t('settings.database-damaged')
-  return t('settings.latest-automatic-snapshot-2', { p0: (integrity), p1: (formatSnapshotTime(latest)) })
+  return t('settings.latest-automatic-snapshot-2', { p0: (integrity), p1: (formatSnapshotTime(status.latestAuto)) })
 })
 
 onMounted(() => {

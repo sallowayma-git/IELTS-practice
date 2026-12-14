@@ -11,10 +11,12 @@
     - **`developer/tests/ci/`** – static CI checks and release verification.
     - **`developer/tests/e2e/`** – packaged Tauri and Vue flow checks.
 
-## Development-stage data compatibility
-- IELTS EVO is still in development and has not been distributed to users. Changes to local data structures and formats may invalidate data from earlier development builds.
-- Work against the current schema and formats. Do not add upgrade migrations for old SQLite schemas, legacy backup imports, or old session and progress snapshots unless distribution begins and the project explicitly adopts a compatibility requirement.
-- Keep current-build data paths correct, including save and resume, import and export, and backup and restore where those features already exist. Exercise them with current-format data. Reset incompatible development data only with the developer's authorization.
+## Released data compatibility
+- IELTS EVO has shipped (0.1.0 onward) and people hold real data in it. An update must upgrade the local database by itself on first launch, without a prompt, and without losing or rewriting existing rows.
+- Shipped migration files are frozen. `0001_baseline.sql` is schema 9, the one every release up to 0.1.2 created. A schema change is a new step in `crates/ielts-db/src/migrate/mod.rs`, with tests that upgrade a database of the previous release.
+- The app keeps a verified `pre-migrate-*.db` copy before upgrading. If that copy fails, nothing is migrated. Backups made by any shipped schema must still restore.
+- When a step replaces old rows, keep the originals for about a month and remove them in a later release. `developer/docs/data-durability.md` lists what is waiting for removal.
+- Schemas older than 9 were never distributed; they stay unsupported. Never reset or delete local data without the developer's authorization.
 
 ## Test & CI expectations
 - The repo ships with a static E2E harness; **after every优化或功能改动 / after every optimization or feature change, run the following commands in order**:

@@ -759,6 +759,12 @@
           "markdownDescription": "Enables the backup_status_get command without any pre-configured scope."
         },
         {
+          "description": "Enables the checklist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-checklist",
+          "markdownDescription": "Enables the checklist command without any pre-configured scope."
+        },
+        {
           "description": "Enables the clear_history command without any pre-configured scope.",
           "type": "string",
           "const": "allow-clear-history",
@@ -867,6 +873,12 @@
           "markdownDescription": "Enables the companion_profile_set_name command without any pre-configured scope."
         },
         {
+          "description": "Enables the companion_schedule_undo command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-schedule-undo",
+          "markdownDescription": "Enables the companion_schedule_undo command without any pre-configured scope."
+        },
+        {
           "description": "Enables the companion_send command without any pre-configured scope.",
           "type": "string",
           "const": "allow-companion-send",
@@ -907,6 +919,18 @@
           "type": "string",
           "const": "allow-create-backup",
           "markdownDescription": "Enables the create_backup command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the day_mood_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-day-mood-set",
+          "markdownDescription": "Enables the day_mood_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the day_moods command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-day-moods",
+          "markdownDescription": "Enables the day_moods command without any pre-configured scope."
         },
         {
           "description": "Enables the db_recovery_open_directory command without any pre-configured scope.",
@@ -1683,6 +1707,12 @@
           "markdownDescription": "Enables the ota_open_download_page command without any pre-configured scope."
         },
         {
+          "description": "Enables the pause_update_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-pause-update-download",
+          "markdownDescription": "Enables the pause_update_download command without any pre-configured scope."
+        },
+        {
           "description": "Enables the pick_backup_import_path command without any pre-configured scope.",
           "type": "string",
           "const": "allow-pick-backup-import-path",
@@ -1845,6 +1875,18 @@
           "markdownDescription": "Enables the restart_after_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the review_queue command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-review-queue",
+          "markdownDescription": "Enables the review_queue command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the review_rate command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-review-rate",
+          "markdownDescription": "Enables the review_rate command without any pre-configured scope."
+        },
+        {
           "description": "Enables the sentence_analysis_lookup command without any pre-configured scope.",
           "type": "string",
           "const": "allow-sentence-analysis-lookup",
@@ -1873,12 +1915,6 @@
           "type": "string",
           "const": "allow-soul-update",
           "markdownDescription": "Enables the soul_update command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the study_plan_day command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-study-plan-day",
-          "markdownDescription": "Enables the study_plan_day command without any pre-configured scope."
         },
         {
           "description": "Enables the study_plan_get_latest command without any pre-configured scope.",
@@ -2101,12 +2137,6 @@
           "type": "string",
           "const": "allow-vocab-list-metadata",
           "markdownDescription": "Enables the vocab_list_metadata command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the vocab_list_reviews command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-vocab-list-reviews",
-          "markdownDescription": "Enables the vocab_list_reviews command without any pre-configured scope."
         },
         {
           "description": "Enables the vocab_merge_wordlist command without any pre-configured scope.",
@@ -2511,6 +2541,12 @@
           "markdownDescription": "Denies the backup_status_get command without any pre-configured scope."
         },
         {
+          "description": "Denies the checklist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-checklist",
+          "markdownDescription": "Denies the checklist command without any pre-configured scope."
+        },
+        {
           "description": "Denies the clear_history command without any pre-configured scope.",
           "type": "string",
           "const": "deny-clear-history",
@@ -2619,6 +2655,12 @@
           "markdownDescription": "Denies the companion_profile_set_name command without any pre-configured scope."
         },
         {
+          "description": "Denies the companion_schedule_undo command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-schedule-undo",
+          "markdownDescription": "Denies the companion_schedule_undo command without any pre-configured scope."
+        },
+        {
           "description": "Denies the companion_send command without any pre-configured scope.",
           "type": "string",
           "const": "deny-companion-send",
@@ -2659,6 +2701,18 @@
           "type": "string",
           "const": "deny-create-backup",
           "markdownDescription": "Denies the create_backup command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the day_mood_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-day-mood-set",
+          "markdownDescription": "Denies the day_mood_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the day_moods command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-day-moods",
+          "markdownDescription": "Denies the day_moods command without any pre-configured scope."
         },
         {
           "description": "Denies the db_recovery_open_directory command without any pre-configured scope.",
@@ -3435,6 +3489,12 @@
           "markdownDescription": "Denies the ota_open_download_page command without any pre-configured scope."
         },
         {
+          "description": "Denies the pause_update_download command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-pause-update-download",
+          "markdownDescription": "Denies the pause_update_download command without any pre-configured scope."
+        },
+        {
           "description": "Denies the pick_backup_import_path command without any pre-configured scope.",
           "type": "string",
           "const": "deny-pick-backup-import-path",
@@ -3597,6 +3657,18 @@
           "markdownDescription": "Denies the restart_after_update command without any pre-configured scope."
         },
         {
+          "description": "Denies the review_queue command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-review-queue",
+          "markdownDescription": "Denies the review_queue command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the review_rate command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-review-rate",
+          "markdownDescription": "Denies the review_rate command without any pre-configured scope."
+        },
+        {
           "description": "Denies the sentence_analysis_lookup command without any pre-configured scope.",
           "type": "string",
           "const": "deny-sentence-analysis-lookup",
@@ -3625,12 +3697,6 @@
           "type": "string",
           "const": "deny-soul-update",
           "markdownDescription": "Denies the soul_update command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the study_plan_day command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-study-plan-day",
-          "markdownDescription": "Denies the study_plan_day command without any pre-configured scope."
         },
         {
           "description": "Denies the study_plan_get_latest command without any pre-configured scope.",
@@ -3853,12 +3919,6 @@
           "type": "string",
           "const": "deny-vocab-list-metadata",
           "markdownDescription": "Denies the vocab_list_metadata command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the vocab_list_reviews command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-vocab-list-reviews",
-          "markdownDescription": "Denies the vocab_list_reviews command without any pre-configured scope."
         },
         {
           "description": "Denies the vocab_merge_wordlist command without any pre-configured scope.",

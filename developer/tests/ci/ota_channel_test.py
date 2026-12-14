@@ -148,6 +148,53 @@ class ManifestTest(unittest.TestCase):
         second = ota_channel.compose_manifest(first, packs=[self.pack])
         self.assertEqual(second["app"], first["app"])
 
+    def test_signed_chunk_maps_include_the_short_tail_and_survive_content_updates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            installers = root / "installers"
+            installers.mkdir()
+            payload = installers / "desktop.exe"
+            first = b"x" * ota_channel.INSTALLER_CHUNK_SIZE
+            payload.write_bytes(first + b"tail")
+            entry = {"url": "https://example.org/desktop.exe", "signature": "signed"}
+            updater_path = root / "latest.json"
+            updater_path.write_text(json.dumps({"version": "0.2.0", "platforms": {
+                "windows-x86_64": entry, "windows-x86_64-nsis": entry,
+            }}), encoding="utf-8")
+            output = root / "ota.json"
+            argv = ["ota_channel.py", "manifest", "--app-version", "0.2.0", "--publication-id", "1",
+                    "--updater-manifest", str(updater_path), "--installer-dir", str(root), "--out", str(output)]
+            with patch.object(sys, "argv", argv), redirect_stdout(io.StringIO()):
+                self.assertEqual(ota_channel.main(), 0)
+            manifest = json.loads(output.read_bytes())
+            self.assertEqual(manifest["publication"]["updaterSha256"], publisher.digest(updater_path.read_bytes()))
+            self.assertEqual(manifest["app"]["installerChunks"], [{
+                "signature": "signed", "size": len(first) + 4, "sha256": publisher.digest(first + b"tail"),
+                "chunkSize": len(first), "chunkHashes": [publisher.digest(first), publisher.digest(b"tail")],
+            }])
+            next_release = ota_channel.compose_manifest(manifest, packs=[self.pack], publication_id="2")
+            self.assertEqual(next_release["app"], manifest["app"])
+            payload.write_bytes(first)
+            self.assertEqual(ota_channel.installer_chunks(payload, "signed")["chunkHashes"], [publisher.digest(first)])
+            payload.write_bytes(b"")
+            with self.assertRaisesRegex(ValueError, "invalid installer size"):
+                ota_channel.installer_chunks(payload, "signed")
+            with self.assertRaisesRegex(ValueError, "exactly one staged"):
+                ota_channel.staged_chunk_maps(root, {"missing": dict(entry, url="missing.exe")})
+            for other in [dict(entry, url="other.exe"), dict(entry, signature="other")]:
+                with self.assertRaisesRegex(ValueError, "ambiguous installer"):
+                    ota_channel.staged_chunk_maps(root, {"original": entry, "alias": other})
+
+    def test_six_maximum_installers_fit_the_existing_signed_manifest_limit(self) -> None:
+        signatures = [str(n) * 512 for n in range(6)]
+        count = ota_channel.MAX_INSTALLER_BYTES // ota_channel.INSTALLER_CHUNK_SIZE
+        maps = [{"signature": sig, "size": ota_channel.MAX_INSTALLER_BYTES, "sha256": "a" * 64,
+                 "chunkSize": ota_channel.INSTALLER_CHUNK_SIZE, "chunkHashes": ["b" * 64] * count}
+                for sig in signatures]
+        app = {"version": "0.2.0", "installerChunks": maps, "installerSignatures": signatures, "notes": "文" * 4000}
+        body = json.dumps({"app": app, "content": [self.pack]}, indent=2, ensure_ascii=False).encode()
+        self.assertLess(len(body), ota_channel.MAX_MANIFEST_BYTES)
+
     def test_app_release_rejects_missing_mismatched_or_unsigned_installers(self) -> None:
         cases = [None, updater("0.3.0"), {"version": "0.2.0", "platforms": {}},
                  {"version": "0.2.0", "platforms": {"windows-x86_64": {"signature": " "}}},
@@ -840,6 +887,61 @@ class WinningReadingPackTest(unittest.TestCase):
 
 
 class SourcesTest(unittest.TestCase):
+    def test_gitee_creates_missing_release_and_uses_attachment_ids(self):
+        calls = []
+        tag = ota_channel.OTA_CHANNEL
+        release = {"id": 12, "tag_name": tag}
+        responses = iter([None, None, release, [{"id": 42, "name": "ota.json"}], None, None])
+
+        def respond(request, **kwargs):
+            self.assertEqual(request.get_header("Authorization"), "Bearer test")
+            if request.full_url.endswith("/attach_files") and request.get_method() == "POST":
+                self.assertEqual(int(request.get_header("Content-length")), len(payload := b"".join(request.data)))
+                self.assertIn(b'name="file"; filename="ota.json"', payload)
+                self.assertIn(b"\r\n\r\nnew\r\n", payload)
+            calls.append(request)
+            return io.BytesIO(json.dumps(next(responses)).encode())
+
+        with patch.object(gitcode, "urlopen", side_effect=respond):
+            mirror = gitcode.GiteeMirror("org/project", "test")
+            with patch.object(mirror, "public_digest", side_effect=[publisher.digest(b"old"), publisher.digest(b"new")]):
+                mirror.publish_alias("ota.json", b"new")
+        self.assertEqual([r.get_method() for r in calls], ["GET", "POST", "GET", "GET", "DELETE", "POST"])
+        self.assertEqual(json.loads(calls[1].data)["tag_name"], tag)
+        self.assertTrue(calls[4].full_url.endswith("/12/attach_files/42"))
+        self.assertTrue(calls[5].full_url.endswith("/12/attach_files"))
+
+    def test_gitee_rechecks_after_interrupted_upload(self):
+        release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
+        for existing in ([], [{"name": "pack", "id": 42}]):
+            responses = [release, [], TimeoutError(), existing, None]
+            with patch.object(gitcode.GiteeMirror, "request", side_effect=responses) as api, \
+                    patch.object(gitcode.time, "sleep"), redirect_stdout(io.StringIO()):
+                mirror = gitcode.GiteeMirror("org/project", "test")
+                mirror.upload("pack", Path(__file__))
+                self.assertEqual(api.call_count, 4 if existing else 5)
+
+    def test_gitee_reuses_verified_bytes_and_skips_only_oversized_files(self):
+        release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
+        with patch.object(gitcode.GiteeMirror, "request", side_effect=[release, [{"name": "pack", "id": 2}]]):
+            mirror = gitcode.GiteeMirror("org/project", "test")
+        expected = publisher.Fingerprint(1, publisher.digest(b"x"))
+        with patch.object(mirror, "public_digest", return_value=expected.sha256) as check, redirect_stdout(io.StringIO()):
+            mirror.ensure("large.AppImage", publisher.Fingerprint(146237944, "0" * 64), None)
+            mirror.ensure("pack", expected, None)
+            check.assert_called_once_with("pack")
+
+    def test_gitcode_bootstrap_on_404_only(self):
+        missing = gitcode.HTTPError("url", 404, "missing", {}, None)
+        release = {"tag_name": ota_channel.OTA_CHANNEL, "assets": []}
+        with patch.object(gitcode.GitCodeMirror, "request", side_effect=[missing, None, release]) as api:
+            gitcode.GitCodeMirror("org/project", "test")
+            self.assertEqual(json.loads(api.call_args_list[1].args[2])["release_status"], "pre")
+        with patch.object(gitcode.GitCodeMirror, "request", side_effect=gitcode.HTTPError("url", 403, "", {}, None)) as api:
+            with self.assertRaises(gitcode.HTTPError):
+                gitcode.GitCodeMirror("org/project", "test")
+            self.assertEqual(api.call_count, 1)
+
     def test_gitcode_only_replaces_changed_alias_and_keeps_token_on_api(self):
         data = b"verified manifest"
         release = {"tag_name": ota_channel.OTA_CHANNEL, "assets": [
@@ -873,14 +975,27 @@ class SourcesTest(unittest.TestCase):
                 mirror.ensure("pack.tar.gz", publisher.Fingerprint(1, "0" * 64), None)
         self.assertEqual(calls, ["GET", "DELETE", "GET", "PUT"])
 
+    def test_manual_mirror_refresh_cannot_publish_or_sign(self):
+        workflow = (ROOT / ".github/workflows/ota-content.yml").read_text(encoding="utf-8")
+        refresh, publish = workflow.split("  publish:\n")
+        self.assertIn("if: github.ref == 'refs/heads/IELTS-EVO' && inputs.packs == 'mirrors-only'", refresh)
+        self.assertIn("&& inputs.packs != 'mirrors-only'", publish)
+        self.assertIn("provider: [gitcode, gitee]", refresh)
+        self.assertIn("contents: read", refresh.split("  sync-mirrors:")[1])
+        self.assertNotIn("TAURI_SIGNING_PRIVATE_KEY", refresh)
+        self.assertNotIn("ota_channel_release.sh", refresh)
+
     def test_gitcode_sync_is_optional_after_both_publications(self):
         for filename in ("release.yml", "ota-content.yml"):
             workflow = (ROOT / ".github/workflows" / filename).read_text(encoding="utf-8")
-            before, after = workflow.split("- name: Sync verified GitHub OTA channel to GitCode")
+            before, after = workflow.split("  publish:\n")[-1].split("- name: Sync verified GitHub OTA channel to GitCode")
             self.assertIn("ota_channel_release.sh publish", before)
             self.assertNotIn("OTA_GITCODE_TOKEN", before)
             self.assertIn("if: vars.OTA_GITCODE_REPOSITORY != ''", after)
             self.assertIn('gitcode_mirror.py sync || echo "::warning::', after)
+            self.assertNotIn("OTA_GITEE_TOKEN", before)
+            self.assertIn("if: vars.OTA_GITEE_REPOSITORY != ''", after)
+            self.assertIn('gitcode_mirror.py sync --provider gitee || echo "::warning::', after)
 
     def test_gitcode_coexists_with_other_mirrors_and_free_proxies(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -888,9 +1003,12 @@ class SourcesTest(unittest.TestCase):
             path.write_bytes((ROOT / "src-tauri/ota/sources.json").read_bytes())
             ota_channel.add_mirror_source(path, "https://example.org/{file}")
             for _ in range(2):
+                ota_channel.add_mirror_source(path, gitcode.template("org/project", "gitee"), source_id="gitee")
                 config = ota_channel.add_mirror_source(path, gitcode.template("org/project"), source_id="gitcode")
             ids = [source["id"] for source in config["sources"]]
-            self.assertEqual(ids, ["github", "gitcode", "mirror", "ghproxy-net", "ghfast", "gh-proxy"])
+            self.assertEqual(ids, ["github", "gitcode", "gitee", "mirror", "ghproxy-net", "ghfast", "gh-proxy"])
+            self.assertEqual(config["sources"][2]["template"],
+                             "https://gitee.com/org/project/releases/download/ielts-evo-ota-stable/{file}")
             self.assertEqual(config["sources"][1]["template"],
                              "https://gitcode.com/org/project/releases/download/ielts-evo-ota-stable/{file}")
             for invalid in ("org/..", "org/repo?token=x", "https://example.org", "org"):

@@ -1,0 +1,189 @@
+/*
+ * Calendar. One rounded card like the checklist page: top bar, left rail,
+ * the month or the hours, and the task detail as a right column. Tasks are
+ * filled in their list colour, practice is outlined, later rounds of a
+ * repeating task are dashed. Tones come from checklist.css (`data-tone`).
+ */
+.atlas-paper .cal-page.workspace {
+  --cal-hour: 48px;
+  --cal-gutter: 52px;
+  position: relative;
+  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "bar bar" "rail main";
+  gap: 0;
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-raised);
+  overflow: hidden;
+}
+.atlas-paper .cal-page.has-detail { grid-template-columns: 248px minmax(0, 1fr) 340px; grid-template-areas: "bar bar bar" "rail main detail"; }
+.atlas-paper .cal-page > .cl-detail { grid-area: detail; }
+.atlas-paper .cal-page :is(button, .cal-item):focus-visible { outline: 2px solid var(--accent-cobalt); outline-offset: 1px; }
+.atlas-paper .cal-page .cal-main { user-select: none; }
+
+/* ── Top bar ──────────────────────────────────────────── */
+.atlas-paper .cal-bar { grid-area: bar; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 16px; border-bottom: 1px solid var(--anth-rule); }
+.atlas-paper .cal-bar h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 20px; line-height: 1.3; letter-spacing: -0.02em; text-overflow: ellipsis; white-space: nowrap; }
+.atlas-paper .cal-bar__turn { display: flex; gap: 2px; }
+.atlas-paper .cal-icon { display: grid; place-items: center; flex: none; inline-size: 32px; block-size: 32px; min-height: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-primary); cursor: pointer; }
+.atlas-paper .cal-icon:hover { background: color-mix(in srgb, var(--ink-primary) 8%, transparent); }
+.atlas-paper .cal-icon .cl-icon { inline-size: 18px; block-size: 18px; }
+
+/* ── Left rail ────────────────────────────────────────── */
+.atlas-paper .cal-rail { grid-area: rail; display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 14px; border-inline-end: 1px solid var(--anth-rule); background: var(--bg-surface); overflow-y: auto; }
+.atlas-paper .cal-rail .cl-month { inline-size: 100%; }
+.atlas-paper .cal-rail .cl-month button { min-inline-size: 0; block-size: 30px; }
+.atlas-paper .cal-layers { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 12px 4px 0; border: 0; border-top: 1px solid var(--anth-rule); font-size: 13px; }
+.atlas-paper .cal-layers label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.atlas-paper .cal-layers input { inline-size: 16px; block-size: 16px; margin: 0; accent-color: var(--accent-cobalt); }
+.atlas-paper .cal-waiting { display: flex; flex: 1 1 0; flex-direction: column; gap: 4px; min-height: 0; padding-block-start: 12px; border-top: 1px solid var(--anth-rule); overflow-y: auto; overscroll-behavior: contain; }
+.atlas-paper .cal-waiting h2 { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 4px; color: var(--anth-ink-muted); font-family: inherit; font-size: 12.5px; font-weight: 600; }
+.atlas-paper .cal-waiting p { margin: 12px 4px; color: var(--anth-ink-muted); font-size: 13px; line-height: 1.6; }
+.atlas-paper .cal-waiting .cal-item { flex: none; }
+.atlas-paper .cal-waiting .cal-item.is-away { opacity: 0.4; }
+
+/* ── Main area ────────────────────────────────────────── */
+.atlas-paper .cal-main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.atlas-paper .cal-main > .inline-message { flex: none; margin: 8px 16px 0; }
+.atlas-paper .cal-month, .atlas-paper .cal-time { flex: 1 1 0; min-height: 0; }
+
+/* ── Items: a task, a practice record, a later round ──── */
+.atlas-paper .cal-item {
+  position: relative; display: flex; min-width: 0; border: 1px solid transparent; border-radius: 6px;
+  background: color-mix(in srgb, var(--tone, var(--ink-secondary)) 38%, var(--bg-surface-raised));
+  box-shadow: inset 3px 0 0 var(--tone, var(--ink-secondary));
+  color: var(--ink-primary); font-size: 12px; line-height: 1.35;
+}
+.atlas-paper .cal-item.is-movable { cursor: grab; }
+.atlas-paper .cal-item.is-practice { border-color: var(--tone, var(--ink-secondary)); background: color-mix(in srgb, var(--tone, var(--ink-secondary)) 10%, var(--bg-surface-raised)); box-shadow: none; }
+.atlas-paper .cal-item.is-ghost { border-style: dashed; border-color: var(--tone, var(--ink-secondary)); background: color-mix(in srgb, var(--tone, var(--ink-secondary)) 9%, var(--bg-surface-raised)); box-shadow: none; color: var(--anth-ink-muted); }
+.atlas-paper .cal-item.is-done { opacity: 0.55; }
+.atlas-paper .cal-item.is-done .cal-item__title { text-decoration: line-through; }
+.atlas-paper .cal-item.is-draft { border: 1px dashed var(--border-ink); background: color-mix(in srgb, var(--ink-primary) 6%, var(--bg-surface-raised)); box-shadow: none; }
+.atlas-paper .cal-item.is-selected { outline: 2px solid var(--ink-primary); outline-offset: 0; }
+.atlas-paper .cal-item.is-held { z-index: 6; box-shadow: 0 6px 18px rgb(0 0 0 / 22%); cursor: grabbing; }
+.atlas-paper .cal-item__main { display: flex; flex: 1; align-items: baseline; gap: 6px; min-width: 0; min-height: 0; padding: 3px 7px 3px 9px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: inherit; }
+.atlas-paper .cal-item__title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.atlas-paper .cal-item__detail { flex: none; color: var(--anth-ink-muted); font-size: 11.5px; white-space: nowrap; }
+.atlas-paper .cal-item.is-practice .cal-item__detail { color: var(--ink-primary); font-weight: 700; }
+
+.atlas-paper .cal-item.is-block { position: absolute; inset: 0 4px 1px 2px; }
+.atlas-paper .cal-item.is-block .cal-item__main { flex-direction: column; align-items: stretch; gap: 1px; overflow: hidden; }
+.atlas-paper .cal-item.is-block:not(.is-short) .cal-item__detail { overflow: hidden; text-overflow: ellipsis; }
+.atlas-paper .cal-item.is-block .cal-item__title { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.atlas-paper .cal-item.is-block.is-short .cal-item__main { flex-direction: row; align-items: center; padding-block: 0; }
+.atlas-paper .cal-item.is-block.is-short .cal-item__title { flex: 1 1 auto; display: block; white-space: nowrap; }
+.atlas-paper .cal-item { container-type: inline-size; }
+@container (max-width: 84px) {
+  .atlas-paper .cal-item .cal-item__detail { display: none; }
+}
+.atlas-paper .cal-item__edge { position: absolute; z-index: 1; inset-inline: 0; block-size: 6px; cursor: ns-resize; }
+.atlas-paper .cal-item__edge.is-start { inset-block-start: -2px; }
+.atlas-paper .cal-item__edge.is-end { inset-block-end: -2px; }
+
+/* ── Month ────────────────────────────────────────────── */
+.atlas-paper .cal-month { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.atlas-paper .cal-month__names { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--anth-rule); }
+.atlas-paper .cal-month__names span { padding: 8px 10px; color: var(--anth-ink-muted); font-size: 12.5px; }
+.atlas-paper .cal-month__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(88px, 1fr)); min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.atlas-paper .cal-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 0; padding: 4px 5px; overflow: hidden; border-inline-start: 1px solid var(--anth-rule); border-block-end: 1px solid var(--anth-rule); }
+.atlas-paper .cal-cell:nth-child(7n + 1) { border-inline-start: 0; }
+.atlas-paper .cal-cell:nth-last-child(-n + 7) { border-block-end: 0; }
+.atlas-paper .cal-cell.is-outside { background: var(--wash-stone); }
+.atlas-paper .cal-cell.is-outside .cal-cell__day { color: var(--anth-ink-faint); }
+.atlas-paper .cal-cell__day { flex: none; align-self: flex-start; display: grid; place-items: center; min-width: 24px; min-height: 0; block-size: 24px; padding: 0 4px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink-primary); font: inherit; font-size: 12.5px; cursor: pointer; }
+.atlas-paper .cal-cell__day:hover { background: color-mix(in srgb, var(--ink-primary) 8%, transparent); }
+.atlas-paper .cal-cell.is-today .cal-cell__day { background: var(--accent-vermilion); color: var(--anth-ink-inverse); font-weight: 800; }
+.atlas-paper .cal-cell .cal-item { flex: none; }
+.atlas-paper .cal-cell__more { flex: none; align-self: flex-start; min-height: 0; padding: 1px 6px; border: 0; border-radius: 6px; background: none; color: var(--anth-ink-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.atlas-paper .cal-cell__more:hover { background: color-mix(in srgb, var(--ink-primary) 8%, transparent); color: var(--ink-primary); }
+
+/* ── Week and day: header, row without time, scrolling hours ── */
+.atlas-paper .cal-time { display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+.atlas-paper :is(.cal-time__head, .cal-time__untimed, .cal-time__body) { display: grid; grid-template-columns: var(--cal-gutter) repeat(var(--cal-columns), minmax(0, 1fr)); }
+.atlas-paper :is(.cal-time__head, .cal-time__untimed, .cal-scroll) { overflow-y: hidden; scrollbar-gutter: stable; }
+.atlas-paper .cal-time__head { border-bottom: 1px solid var(--anth-rule); }
+.atlas-paper .cal-time__day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 0; padding: 8px 4px; border: 0; border-inline-start: 1px solid var(--anth-rule); border-radius: 0; background: none; color: var(--anth-ink-muted); font: inherit; font-size: 12.5px; }
+.atlas-paper .cal-time__slot { position: relative; display: grid; min-width: 0; border-inline-start: 1px solid var(--anth-rule); }
+.atlas-paper .cal-time__corner { display: grid; place-items: center; padding-block: 4px; }
+.atlas-paper button.cal-time__day { border: 0; cursor: pointer; }
+.atlas-paper button.cal-time__day:hover { background: color-mix(in srgb, var(--ink-primary) 5%, transparent); }
+.atlas-paper div.cal-time__day { color: var(--ink-primary); font-size: 14px; font-weight: 700; }
+.atlas-paper .cal-time__day b { display: grid; place-items: center; min-width: 30px; block-size: 30px; border-radius: var(--radius-pill); color: var(--ink-primary); font-family: var(--font-serif, inherit); font-size: 17px; font-weight: 700; }
+.atlas-paper .cal-time__day.is-today { color: var(--accent-vermilion); }
+.atlas-paper .cal-time__day.is-today b { background: var(--accent-vermilion); color: var(--anth-ink-inverse); }
+.atlas-paper .cal-time__untimed { border-bottom: 1px solid var(--anth-rule); background: var(--bg-surface); }
+.atlas-paper .cal-time__note { align-self: center; padding-inline: 4px 8px; white-space: nowrap; color: var(--anth-ink-muted); font-size: 11px; line-height: 1.3; text-align: end; }
+.atlas-paper .cal-time__chips { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 30px; padding: 3px; border-inline-start: 1px solid var(--anth-rule); }
+.atlas-paper .cal-time__chips .cal-item { flex: none; }
+.atlas-paper .cal-scroll { position: relative; overflow-y: auto; overscroll-behavior: contain; }
+.atlas-paper .cal-time__body { position: relative; block-size: calc(24 * var(--cal-hour)); }
+.atlas-paper .cal-time__hours { position: relative; }
+.atlas-paper .cal-time__hours span { position: absolute; inset-inline: 0 8px; color: var(--anth-ink-muted); font-size: 11px; line-height: 1; text-align: end; transform: translateY(-50%); }
+.atlas-paper .cal-time__column {
+  position: relative; border-inline-start: 1px solid var(--anth-rule);
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--cal-hour) - 1px), var(--anth-rule) calc(var(--cal-hour) - 1px), var(--anth-rule) var(--cal-hour));
+}
+.atlas-paper .cal-time__box { position: absolute; }
+.atlas-paper .cal-time__box.is-held { z-index: 6; }
+.atlas-paper .cal-time__now { position: absolute; inset-inline: 0; z-index: 4; block-size: 0; border-block-start: 2px solid var(--accent-vermilion); pointer-events: none; }
+.atlas-paper .cal-time__now::before { position: absolute; inset-block-start: -5px; inset-inline-start: -4px; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--accent-vermilion); content: ""; }
+
+/* ── The day's monster, scattered beside the date (calendarCore.js moodSpot) ── */
+.atlas-paper .cal-mood { position: absolute; inset-block-start: calc(4px + var(--mood-y) * (100% - 38px)); transform: rotate(var(--mood-turn)); }
+.atlas-paper .cal-time__slot .cal-mood { inset-inline-start: calc(4px + var(--mood-x) * max(0px, 50% - 51px)); }
+.atlas-paper .cal-time__slot .cal-mood.is-right { inset-inline: auto calc(4px + var(--mood-x) * max(0px, 50% - 51px)); }
+.atlas-paper .cal-cell { position: relative; }
+.atlas-paper .cal-cell .cal-mood { inset-block-start: calc(2px + var(--mood-y) * 3px); inset-inline-end: calc(4px + var(--mood-x) * max(0px, 100% - 66px)); }
+
+/* ── New task, typed where it will land ───────────────── */
+.atlas-paper .cal-new { position: fixed; z-index: calc(var(--anth-z-overlay) + 20); display: grid; gap: 8px; inline-size: 280px; padding: 12px; border: 1px solid var(--border-ink); border-radius: 12px; background: var(--bg-surface-raised); box-shadow: 0 12px 32px rgb(0 0 0 / 18%); color: var(--ink-primary); }
+.atlas-paper .cal-new__when { margin: 0; color: var(--anth-ink-muted); font-size: 12.5px; }
+.atlas-paper .cal-new__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.atlas-paper .cal-new__foot select { flex: 1; min-width: 0; max-width: 150px; height: 32px; font-size: 13px; }
+
+/* ── The way in: a strip down the left edge, as tall as the card beside it.
+ * Buttons stack in its middle, so another entry is one more button. ── */
+.atlas-paper .cal-entry {
+  position: fixed; inset-block: calc(57px + var(--anth-space-6)) var(--anth-space-2); inset-inline-start: 0; z-index: calc(var(--anth-z-overlay) - 50);
+  display: flex; flex-direction: column; justify-content: center; gap: 8px; inline-size: 20px; padding-inline-start: 6px;
+}
+.atlas-paper .cal-entry button {
+  flex: none; display: grid; place-items: center; inline-size: 40px; block-size: 40px; min-height: 0; padding: 0;
+  border: 1px solid var(--border-ink); border-radius: var(--radius-pill); background: var(--bg-surface-raised); box-shadow: 0 4px 14px rgb(0 0 0 / 16%); color: var(--ink-primary); cursor: pointer;
+  opacity: 0; pointer-events: none; transform: translateX(-48px); transition: opacity 140ms ease, transform 160ms ease;
+}
+.atlas-paper .cal-entry:hover button, .atlas-paper .cal-entry button:focus-visible { opacity: 1; pointer-events: auto; transform: none; }
+.atlas-paper .cal-entry button:focus-visible { outline: 2px solid var(--accent-cobalt); outline-offset: 2px; }
+.atlas-paper .cal-entry button:hover { background: var(--wash-mustard); }
+.atlas-paper .cal-entry .cl-icon { inline-size: 20px; block-size: 20px; }
+@media (hover: none) {
+  .atlas-paper .cal-entry { pointer-events: none; }
+  .atlas-paper .cal-entry button { opacity: 1; pointer-events: auto; transform: none; }
+}
+
+/* ── Narrow windows: the detail slides over, the rail shrinks ── */
+@media (max-width: 1180px) {
+  .atlas-paper .cal-page.workspace, .atlas-paper .cal-page.has-detail { grid-template-columns: 208px minmax(0, 1fr); grid-template-areas: "bar bar" "rail main"; }
+  .atlas-paper .cal-rail { padding: 12px 8px; }
+  .atlas-paper .cal-page > .cl-detail { position: absolute; inset-block: 56px 0; inset-inline-end: 0; z-index: 20; inline-size: min(360px, 100%); box-shadow: -12px 0 32px rgb(0 0 0 / 14%); }
+}
+@media (max-width: 768px) {
+  .atlas-paper .cal-page.workspace, .atlas-paper .cal-page.has-detail { --cal-gutter: 40px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "bar" "rail" "main"; }
+  .atlas-paper .cal-rail { padding: 6px 12px; border-inline-end: 0; border-block-end: 1px solid var(--anth-rule); }
+  .atlas-paper .cal-rail > :not(.cal-layers) { display: none; }
+  .atlas-paper .cal-layers { margin: 0; padding: 0; border: 0; }
+  .atlas-paper .cal-bar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 12px; }
+  .atlas-paper .cal-bar h1 { order: 5; flex-basis: 100%; font-size: 17px; }
+  .atlas-paper .cal-bar .segmented { margin-inline-start: auto; }
+  .atlas-paper .cal-page > .cl-detail { inset-block-start: 0; inline-size: 100%; }
+  .atlas-paper .cal-time__day b { min-width: 26px; block-size: 26px; font-size: 15px; }
+  .atlas-paper .cal-time__slot .cal-mood { transform: rotate(var(--mood-turn)) scale(0.8); }
+  .atlas-paper .cal-cell { padding: 3px; }
+  .atlas-paper .cal-item__main { padding-inline: 5px; }
+  .atlas-paper .cal-time__note { padding-inline: 6px 4px; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-paper .cal-entry button { transition: none; }
+}

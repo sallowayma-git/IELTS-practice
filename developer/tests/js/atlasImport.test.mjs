@@ -1,0 +1,53 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+const source = readFileSync(new URL('../../../apps/writing-vue/src/modules/settings/useDataTransfer.js', import.meta.url), 'utf8')
+  .replace(/^import .*$/gm, '').replace(/^export /gm, '')
+
+async function preview(report) {
+  const state = { calls: [], preferences: 0, changes: 0 }
+  const deps = {
+    document: {}, ref: value => ({ value }), t: key => key, formatUiError: String,
+    pickBackupImportPath: async () => ({ grantId: 'grant' }),
+    listBackups: async () => ({ items: [] }),
+    useSettingsConfirm: () => config => { state.dialog = config },
+    restoreAppearancePreferences: async (run, after) => {
+      state.preferences++
+      await after(await run())
+    },
+    importBackupPath: async (...args) => {
+      state.calls.push(args)
+      return { report: args[1] ? report : args[2] ? { appended: { imported: 1 } } : { ok: true } }
+    }
+  }
+  const transfer = new Function(...Object.keys(deps), source + '\nreturn useDataTransfer')(...Object.values(deps))
+  state.model = transfer({ onRestored: () => state.changes++ })
+  await state.model.importFromFile()
+  assert.deepEqual(state.calls, [['grant', true]])
+  return state
+}
+
+test('Atlas confirmation appends only the previewed plan without replacing preferences', async () => {
+  const state = await preview({ atlasPlanId: 'token', counts: { ready: 1 } })
+  assert.equal(state.dialog.danger, false)
+  await state.dialog.onConfirm()
+  assert.deepEqual(state.calls[1], ['grant', false, 'token'])
+  assert.equal(state.preferences, 0)
+  assert.equal(state.changes, 1)
+})
+
+test('nothing to append leaves the file untouched', async () => {
+  const state = await preview({ atlasPlanId: 'token', counts: { ready: 0, duplicate: 1 } })
+  assert.equal(state.dialog, undefined)
+  assert.equal(state.model.message.value.type, 'info')
+})
+
+test('EVO restores still require the replacement keyword and reload preferences', async () => {
+  const state = await preview({ ok: true })
+  assert.equal(state.dialog.keyword, 'settings.confirm-import')
+  await state.dialog.onConfirm()
+  assert.deepEqual(state.calls[1], ['grant', false])
+  assert.equal(state.preferences, 1)
+  assert.equal(state.changes, 1)
+})

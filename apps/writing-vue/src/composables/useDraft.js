@@ -1,6 +1,7 @@
 import { onBeforeUnmount } from 'vue'
 import { getDraft, newIdempotencyKey, saveDraft as persistDraft } from '@/api/writing-repository.js'
 import { writingTopicModeToAttemptMode } from '@/api/writing-mode.js'
+import { useActiveTime } from './useActiveTime.js'
 import { useDraftSaveQueue } from '@/modules/reading-unified/composables/useDraftSaveQueue.js'
 
 const VALID_TASK_TYPES = new Set(['task1', 'task2'])
@@ -15,6 +16,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
     // Autosave stays off until the stored draft has been read successfully once.
     // A pending or failed load must never let an empty editor overwrite it.
     let hydrated = false
+    const activeTime = useActiveTime()
 
     function normalizeDraft(raw = {}) {
         const rawTopicId = raw.topic_id ?? raw.topicId
@@ -72,6 +74,9 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
             topic_text: payload.topic_text,
             category: payload.category
         }
+        // Nothing written yet and another topic: the time so far was not for this one.
+        const sameTopic = ['task_type', 'topic_id', 'topic_text'].every((key) => lastSnapshot?.[key] === payload[key])
+        if (lastSnapshot && !sameTopic && !lastSnapshot.content.trim()) activeTime.reset()
         const { draft } = await persistDraft({
             attemptId,
             mode: writingTopicModeToAttemptMode(payload.topic_mode),
@@ -81,6 +86,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
             chartFacts: payload.chart_facts,
             taskType: payload.task_type,
             useCurrentCatalogChart: payload.task_type === 'task1' && payload.topic_mode === 'bank' && payload.topic_id !== null,
+            durationMs: activeTime.read(),
             idempotencyKey: newIdempotencyKey('compose-draft')
         })
         lastSnapshot = { ...payload, last_saved: draft?.updatedAt || draft?.updated_at || null }
@@ -111,6 +117,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
             if (pendingSnapshot) queue.schedule()
             return null
         }
+        activeTime.reset(draft.durationMs)
         const promptSnapshot = draft.promptSnapshot ?? draft.prompt_snapshot ?? ''
         let metadata = {}
         try {
@@ -142,6 +149,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         // The backend pins a draft attempt to its mode/topic, so the blank
         // draft must keep that scope or the write is rejected.
         const scope = lastSnapshot || snapshot()
+        activeTime.reset()
         lastSnapshot = null
         lastPersistedSignature = ''
         await saveDraft(normalizeDraft({
@@ -165,6 +173,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
     })
 
     return {
+        activeTime,
         flushScheduled,
         saveError: queue.error,
         scheduleSave,

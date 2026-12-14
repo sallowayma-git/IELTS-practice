@@ -11,7 +11,7 @@
       <p v-if="thread?.source" class="co-head__sub">
         <span class="co-dot" :class="`co-dot--${thread.source.activity}`" aria-hidden="true"></span>{{ thread.source.label }}
       </p>
-      <p v-else class="co-head__sub">{{ t('companion.subtitle', { name }) }}</p>
+      <p v-else-if="thread" class="co-head__sub">{{ t('companion.subtitle', { name }) }}</p>
     </div>
   </header>
 </template>

@@ -52,7 +52,7 @@ fn at(mut cmd: RecordVocabDictationAnswerCommand, minutes_ago: i64) -> RecordVoc
 }
 
 fn last_reviewed(conn: &Connection) -> Option<String> {
-    get_vocab(conn, "well-being-id").unwrap().review.unwrap().last_reviewed_at
+    get_vocab(conn, "well-being-id").unwrap().review.map(|review| review.last_reviewed_at)
 }
 
 fn review_events(conn: &Connection) -> i64 {
@@ -113,11 +113,12 @@ fn standalone_dictation_only_counts_authoritatively_graded_misses() {
     assert_eq!(mistakes[0].last_wrong_answer, None);
     assert_eq!(mistakes[0].list_id, None);
     assert_eq!(mistakes[0].practice_mode.as_deref(), Some("dictation"));
-    assert!(list_vocab_answers(&conn, "well-being-id", None, 20)
+    assert!(list_vocab_answers(&conn, "well-being-id", 20)
         .unwrap()
         .is_empty());
     // Only the session's first miss scheduled the word.
     assert_eq!(review_events(&conn), 1);
+    assert!(get_vocab(&conn, "well-being-id").unwrap().dictated);
 }
 
 #[test]
@@ -158,7 +159,7 @@ fn original_receipt_is_replayed_across_term_edits_and_both_modes_reject_same_req
     .unwrap();
     assert!(record_vocab_dictation_answer(&conn, &reverse).is_err());
     assert_eq!(
-        list_vocab_answers(&conn, "well-being-id", None, 10)
+        list_vocab_answers(&conn, "well-being-id", 10)
             .unwrap()
             .len(),
         1
@@ -219,7 +220,7 @@ fn new_backup_restores_both_modes() {
     assert!(report.ok, "{:?}", report.errors);
     assert_eq!(receipt(&restored, &request), original);
     assert_eq!(
-        list_vocab_answers(&restored, "well-being-id", None, 10)
+        list_vocab_answers(&restored, "well-being-id", 10)
             .unwrap()
             .len(),
         1
@@ -266,8 +267,10 @@ fn first_miss_in_a_session_schedules_once_and_replay_does_not_repeat_it() {
     receipt(&conn, &in_session("s1", None, true));
     assert_eq!(last_reviewed(&conn), after_first);
     assert_eq!(review_events(&conn), 1);
+    assert_eq!(get_vocab(&conn, "well-being-id").unwrap().review.unwrap().last_grade, Grade::Forgot);
+    // Another session's miss on the same day does not count again.
     receipt(&conn, &in_session("s2", None, true));
-    assert_eq!(review_events(&conn), 2);
+    assert_eq!(review_events(&conn), 1);
 }
 
 #[test]

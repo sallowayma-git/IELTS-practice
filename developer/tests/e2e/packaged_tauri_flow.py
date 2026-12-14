@@ -224,7 +224,7 @@ def executable_version(path: str | None) -> str | None:
 # live run and test_packaged_receipts.py all read this one list, so a check can
 # neither be silently dropped nor invented at report time.
 FLOW_CHECKS = (
-    "launch", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
+    "launch", "databaseUpgrade", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
     "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
     "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
     "historyWidgets", "mistakeBook", "readingView", "readingPerformance", "notesDialog",
@@ -1305,8 +1305,14 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
     def review_state():
         with database_connection(app_data) as conn:
             return [dict(row) for row in conn.execute(
-                "SELECT * FROM vocabulary_review_state WHERE item_id = ? ORDER BY list_id", (item_id,)
+                "SELECT * FROM vocabulary_memory WHERE item_id = ?", (item_id,)
             )]
+
+    def skipped_answers():
+        with database_connection(app_data) as conn:
+            return conn.execute(
+                "SELECT COUNT(*) FROM vocabulary_answer_log WHERE item_id = ? AND skipped = 1", (item_id,)
+            ).fetchone()[0]
 
     commands = [
         {"spellingAnswer": "vernaculer", "skipped": False},
@@ -1322,8 +1328,11 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
         require(result["correct"] is expected and result["answerId"] == args["cmd"]["requestId"],
                 "dictation receipt returned an incorrect grade or ID")
         recorded_review = review_state()
-        require((recorded_review == previous_review) == (expected is True),
-                "only a miss or skip should schedule global review")
+        require(len(recorded_review) == 1 and recorded_review[0]["last_grade"] == 0
+                and recorded_review[0]["interval_days"] == 1,
+                "the first dictation miss should bring the word back tomorrow")
+        require(not previous_review or recorded_review == previous_review,
+                "only the first answer of a day may schedule a word")
         require(invoke_data(driver, "vocab_record_dictation_answer", args) == result,
                 "replaying a dictation request returned a different receipt")
         require(review_state() == recorded_review, "a replay scheduled the same dictation miss twice")
@@ -1430,7 +1439,7 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
     if native_audio_frames:
         require("wave-playing" in voice_events or "start" in voice_events,
                 f"a usable local voice was available but did not play in the packaged UI: {voice_events}")
-    before_skip = review_state()
+    before_skip = skipped_answers()
     driver.script("""
         [...document.querySelectorAll('[data-dictation-prompt] button')]
             .find(button => button.textContent.trim() === '跳过').click();
@@ -1440,10 +1449,10 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
             .some(feedback => feedback.textContent.includes('vernacular'));
     """, label="dictation feedback and revealed spelling")
     deadline = time.monotonic() + 10
-    while time.monotonic() < deadline and review_state() == before_skip:
+    while time.monotonic() < deadline and skipped_answers() == before_skip:
         time.sleep(0.1)
-    require(review_state() != before_skip, "skipping in the Vue dictation path did not schedule global review")
-    global_review = review_state()
+    require(skipped_answers() == before_skip + 1, "skipping in the Vue dictation path was not recorded")
+    memory = review_state()
     list_id = f"list:{uuid.uuid4()}"
     send = "return window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1])"
     merged = driver.script(send, ["vocab_merge_wordlist", {
@@ -1461,8 +1470,7 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
     summary = driver.script(send, ["vocab_wordbook_answer_summary", {"listId": list_id}])
     require(summary == [{"itemId": item_id, "mode": "recognition", "attempts": 1, "correct": 0}],
             "recognition history did not persist exactly once within its own word list")
-    require([row for row in review_state() if row["list_id"] != list_id] == global_review,
-            "word-list recognition changed global review progress")
+    require(review_state() == memory, "a second answer on the same day changed the schedule")
     voice_events = driver.script("return window.__packagedVoiceEvents || []")
     return {"recorded": len(answer_ids), "wrongCount": own_mistakes[0]["wrongCount"], "missSchedulesReview": True,
             "scopedRecognition": summary[0],
@@ -1497,58 +1505,130 @@ def check_reading_recall(driver: Driver) -> dict:
     return {"answer": True, "passage": True, "language": True, "atlasVersion": True}
 
 
+def seed_previous_release(app_data: Path) -> dict:
+    """The database a 0.1.x user has: schema 9 with a day of 「今日学习」."""
+    path = app_data / "IELTS EVO/db/ielts-evo-v2.db"
+    path.parent.mkdir(parents=True)
+    day = (date.today() - timedelta(days=1)).isoformat()
+    stamp = f"{day}T04:00:00+00:00"
+    with closing(sqlite3.connect(path)) as conn:
+        conn.executescript((ROOT / "crates/ielts-db/migrations/0001_baseline.sql").read_text(encoding="utf-8"))
+        conn.execute("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, applied_at TEXT NOT NULL)")
+        conn.execute("INSERT INTO schema_migrations VALUES (9, 'baseline', ?)", (stamp,))
+        conn.execute("INSERT INTO study_plans VALUES (?, 'local', '今日学习', 0, ?, ?, ?)", (f"daily:{day}", day, stamp, stamp))
+        conn.executemany("INSERT INTO study_plan_items VALUES (?, ?, 'manual', ?, 15, ?, ?)", [
+            ("old-done", f"daily:{day}", "Finished before the update", 1, stamp),
+            ("old-open", f"daily:{day}", "Planned before the update", 0, stamp)])
+        conn.commit()
+    return previous_release_rows(path)
+
+
+def previous_release_rows(path: Path) -> dict:
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=5)) as conn:
+        return {table: conn.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
+                for table in ("study_plans", "study_plan_items")}
+
+
+def check_silent_upgrade(driver: Driver, app_data: Path, before: dict) -> dict:
+    path = isolated_database(app_data)
+    require(previous_release_rows(path) == before, "the upgrade changed rows of the previous release")
+    with closing(database_connection(app_data)) as conn:
+        versions = [row[0] for row in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
+        require(versions == [9, 10], f"unexpected schema versions: {versions}")
+    copies = list((app_data / "IELTS EVO/backups").glob("pre-migrate-*.db"))
+    require(len(copies) == 1 and previous_release_rows(copies[0]) == before,
+            f"the copy taken before the upgrade is missing or incomplete: {copies}")
+    driver.script("location.hash = '#/checklist?view=today'")
+    wait_for_value(driver, """
+        return document.querySelector('[data-group="overdue"]')?.textContent.includes('Planned before the update');
+    """, label="earlier task in the checklist")
+    alert = driver.script("return [...document.querySelectorAll('[role=alert]')].map(node => node.textContent.trim()).join()")
+    require(not alert, f"the upgrade showed a message: {alert}")
+    return {"versions": versions, "copy": copies[0].name}
+
+
 def start_daily_task(driver: Driver) -> str:
     driver.script("location.hash = '#/'")
-    wait_for_value(driver, "return !!document.querySelector('[data-today-study] header button:enabled')")
-    driver.script("document.querySelector('[data-today-study] header button').click()")
-    wait_for_value(driver, "return !!document.querySelector('[data-today-study] dialog[open] form input')")
+    wait_for_value(driver, "return document.querySelectorAll('[data-today-study] .cl-add__list option').length >= 6")
     driver.script("""
-        const input = document.querySelector('[data-today-study] dialog form input');
-        input.value = 'Packaged reading';
-        input.dispatchEvent(new Event('input', {bubbles:true}));
+        const form = document.querySelector('[data-today-study] .cl-add');
+        const fill = (field, value, type) => {
+            field.value = value;
+            field.dispatchEvent(new Event(type, {bubbles: true}));
+        };
+        fill(form.querySelector('.cl-add__list'), 'reading', 'change');
+        fill(form.querySelector('[data-checklist-add]'), 'Packaged reading', 'input');
+        form.requestSubmit();
     """)
-    driver.script("document.querySelector('[data-today-study] dialog form .btn-primary').click()")
     task_id = wait_for_value(driver, """
         return [...document.querySelectorAll('[data-study-id]')]
           .find(row => row.textContent.includes('Packaged reading'))?.dataset.studyId;
     """, label="persist reading task")
     for done in (True, False):
-        driver.script("""document.querySelector('[data-study-id="' + arguments[0] + '"] input').click()""", [task_id])
+        driver.script("""document.querySelector('[data-study-id="' + arguments[0] + '"] .cl-check').click()""", [task_id])
         wait_for_value(driver, """
             const row = document.querySelector('[data-study-id="' + arguments[0] + '"]');
-            return row?.classList.contains('done') === arguments[1] &&
-                row.querySelector('input:enabled')?.checked === arguments[1];
+            return row?.classList.contains('done') === arguments[1];
         """, args=[task_id, done], label="manual task toggle")
-    driver.script("""document.querySelector('[data-study-id="' + arguments[0] + '"] .subject').click()""",
+    driver.script("""document.querySelector('[data-study-id="' + arguments[0] + '"] [data-task-practice]').click()""",
                   [task_id])
     wait_for_reading_view(driver)
     reset_reading_route(driver)
-    require(not daily_task(driver, task_id)["done"], "opening practice completed the task")
+    require(daily_task(driver, task_id)["status"] == "open", "opening practice completed the task")
     return task_id
 
 
+def checklist_tasks(driver: Driver, action: dict) -> list:
+    return invoke_data(driver, "checklist", {"action": action})["tasks"]
+
+
 def daily_task(driver: Driver, task_id: str) -> dict:
-    items = invoke_data(driver, "study_plan_day", {"day": date.today().isoformat(), "action": {"kind": "read"}})
-    return next(row for row in items if row["id"] == task_id)
+    return next(row for row in checklist_tasks(driver, {"kind": "read"}) if row["id"] == task_id)
 
 
 def verify_daily_task(driver: Driver, task_id: str) -> dict:
     task = daily_task(driver, task_id)
-    require(task["done"] and task["result"]["attemptId"] == "packaged-mistake-book",
+    require(task["status"] == "done" and task["receipt"]["attemptId"] == "packaged-mistake-book",
             f"expected the first nonblank submission to complete the task: {task}")
-    driver.script("location.hash = '#/history?study=1'")
+    driver.script("location.hash = '#/checklist?view=today'")
     wait_for_value(driver, """
-        const row = document.querySelector('.history-study [data-study-id="' + arguments[0] + '"]');
+        const row = document.querySelector('.cl-row[data-study-id="' + arguments[0] + '"]');
         return row?.classList.contains('done') && !!row.querySelector('.receipt');
-    """, args=[task_id], label="automatic receipt in history")
-    day = date.today().isoformat()
-    items = invoke_data(driver, "study_plan_day", {"day": day, "action": {
-        "kind": "edit", "id": task_id, "title": "Another reading", "activity": "reading", "minutes": 10}})
-    require(not next(row for row in items if row["id"] == task_id)["done"], "old work counted after editing")
-    invoke_data(driver, "study_plan_day", {"day": day, "action": {"kind": "remove", "id": task_id}})
-    items = invoke_data(driver, "study_plan_day", {"day": day, "action": {"kind": "today"}})
-    require(all(row["id"] != task_id for row in items), "removed task reappeared")
-    return {"autoCompleted": True, "history": True, "editAndRemove": True}
+    """, args=[task_id], label="automatic receipt in the checklist")
+    menu = check_checklist_menu(driver, task_id)
+    tasks = checklist_tasks(driver, {"kind": "remove", "id": task_id})
+    tasks += checklist_tasks(driver, {"kind": "read"})
+    require(all(row["id"] != task_id for row in tasks), "removed task reappeared")
+    return {"autoCompleted": True, "history": True, "menu": menu, "remove": True}
+
+
+def check_checklist_menu(driver: Driver, task_id: str) -> dict:
+    """Reopen the task, then change it only through the right-click menu."""
+    driver.script("""document.querySelector('[data-checklist-page] .cl-row.done[data-study-id="' +
+                    arguments[0] + '"] .cl-check').click()""", [task_id])
+    wait_for_value(driver, """return !!document.querySelector('.cl-row:not(.done)[data-study-id="' +
+                   arguments[0] + '"]')""", args=[task_id], label="reopened checklist task")
+    require(daily_task(driver, task_id)["status"] == "open", "old work completed a reopened task again")
+
+    def choose(item: str) -> None:
+        row = """document.querySelector('[data-checklist-page] [data-study-id="' + arguments[0] + '"]:not(.done)')"""
+        wait_for_value(driver, f"return !!{row}", args=[task_id], label="open task row")
+        driver.script(f"""{row}.dispatchEvent(new MouseEvent('contextmenu',
+            {{bubbles: true, cancelable: true, clientX: 400, clientY: 300}}))""", [task_id])
+        wait_for_value(driver, "return !!document.querySelector('[data-task-menu] [data-menu=\"' + arguments[0] + '\"]')",
+                       args=[item], label=f"menu item {item}")
+        driver.script("document.querySelector('[data-task-menu] [data-menu=\"' + arguments[0] + '\"]').click()", [item])
+
+    choose("priority-3")
+    wait_for_value(driver, """return document.querySelector('[data-study-id="' + arguments[0] + '"]')?.dataset.priority === '3'""",
+                   args=[task_id], label="priority from the menu")
+    choose("delete")
+    wait_for_value(driver, "return !!document.querySelector('[data-checklist-toast] button')", label="undo notice")
+    driver.script("document.querySelector('[data-checklist-toast] button').click()")
+    wait_for_value(driver, """return !!document.querySelector('[data-study-id="' + arguments[0] + '"]')""",
+                   args=[task_id], label="undone delete")
+    require(daily_task(driver, task_id)["priority"] == 3, "the menu change was not saved")
+    return {"reopen": True, "priority": True, "undoDelete": True}
 
 
 def check_companion_composer(driver: Driver) -> dict:
@@ -2104,15 +2184,15 @@ def ensure_weekly_evidence(driver: Driver, app_data: Path, asset_ids: list[str],
             "attemptId": f"packaged-weekly-attempt-{index}", "assetId": asset_id, "answers": answers,
             "markedQuestions": [], "questionTimeline": [], "idempotencyKey": f"packaged-weekly-submit-{index}"}})
 
-    # Isolate verification from ranking. Give the surviving daily plan one
+    # Isolate verification from ranking. Give today's checklist one
     # known probe, then use the normal submit command and weekly worker.
     skill = {"true_false_not_given": "tfng", "yes_no_not_given": "yng"}.get(kind, kind)
     probe = {"skillKey": f"reading.{skill}", "probeKind": "novel_item", "avoidAssetIds": []}
     with closing(database_connection(app_data, writable=True)) as conn:
         conn.execute(
-            "INSERT INTO study_plan_items(id,plan_id,skill_probe,why_text,estimated_minutes,created_at) "
-            "VALUES('weekly-probe',?,?, 'private-fixture-title',15,?)",
-            (f"daily:{date.today().isoformat()}", json.dumps(probe), datetime.now(timezone.utc).isoformat()))
+            "INSERT INTO checklist_tasks(id,list_id,title,due_date,estimated_minutes,origin,skill_probe,why_text,armed_at,created_at,updated_at) "
+            "VALUES('weekly-probe','reading','',?,15,'rule',?,'private-fixture-title',?3,?3,?3)",
+            (date.today().isoformat(), json.dumps(probe), datetime.now(timezone.utc).isoformat()))
         conn.commit()
 
     submitted = 0
@@ -3152,6 +3232,7 @@ def main() -> int:
     fake_coach_provider = None
     try:
         isolated_app_data = tempfile.TemporaryDirectory(prefix="ielts-tauri-appdata-", ignore_cleanup_errors=True)
+        previous_rows = seed_previous_release(Path(isolated_app_data.name))
         staged_runtime, runtime_app, sidecar_metadata = stage_test_runtime(
             app, {"listening": LISTENING_FIXTURE})
         metadata["stagedExternalBin"] = sidecar_metadata
@@ -3183,6 +3264,8 @@ def main() -> int:
         driver.create(str(runtime_app))
         checks["launch"] = "passed"
         wait_for_vue(driver)
+        metadata["databaseUpgrade"] = check_silent_upgrade(driver, Path(isolated_app_data.name), previous_rows)
+        checks["databaseUpgrade"] = "passed"
         for route in ("#/writing", "#/topics", "#/settings", "#/history", "#/notebook", "#/listening", "#/"):
             reached = driver.script("location.hash=arguments[0]; return location.hash === arguments[0]", [route])
             if not reached: raise RuntimeError(f"Vue hash route failed: {route}")
@@ -3393,7 +3476,7 @@ def main() -> int:
         )
         require(model_calls(fake_agent_provider) == 2, "Coach requests contaminated Agent provider")
         checks["coachReceipts"] = "passed"
-        require(not daily_task(driver, daily_id)["done"], "blank coach submission counted as practice")
+        require(daily_task(driver, daily_id)["status"] == "open", "blank coach submission counted as practice")
         metadata["mistakeBook"] = check_mistake_book(driver)
         metadata["todayStudy"] = verify_daily_task(driver, daily_id)
         checks["mistakeBook"] = "passed"

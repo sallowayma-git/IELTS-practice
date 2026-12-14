@@ -69,6 +69,10 @@
             {{ t('vocabulary.incorrect-spelling-try-again') }} {{ remainingTries }} {{ t('vocabulary.attempts-left') }}
           </p>
           <div class="vocab-session__footer">
+            <template v-if="session.recognition !== 'wrong'">
+              <span v-if="session.mistaken" class="section-meta" role="status">{{ t('vocabulary.mistaken-done') }}</span>
+              <button v-else class="btn btn-ghost btn-sm vocab-session__mistaken" type="button" @click="markMistakenNow">{{ t('vocabulary.mistaken-button') }}</button>
+            </template>
             <button class="btn btn-ghost" type="button" @click="skipCurrent">{{ t('vocabulary.skip-spelling') }}</button>
           </div>
         </template>
@@ -84,25 +88,21 @@
               <span v-if="phonetic(detailWord)"><span class="sr-only">{{ t('vocabulary.pronunciation') }}</span>/{{ phonetic(detailWord) }}/</span>
               <span v-if="detailWord.partOfSpeech">{{ detailWord.partOfSpeech }}</span>
             </p>
-            <p class="vocab-session__meta">{{ t('vocabulary.recall-rating-2') }} {{ feedback.recognition }}</p>
-            <p v-if="feedback.answer" class="vocab-session__meta">{{ t('vocabulary.your-spelling') }}{{ feedback.answer }}</p>
-            <p v-if="feedback.spellingMisses" class="vocab-session__meta">{{ t('vocabulary.incorrect-spelling') }} {{ feedback.spellingMisses }} {{ t('vocabulary.times') }}</p>
+            <p v-if="feedback.answer && !feedback.correct" class="vocab-session__meta">{{ t('vocabulary.your-spelling') }}{{ feedback.answer }}</p>
+            <p v-if="feedback.result.first" class="vocab-session__verdict">{{ verdictLine(feedback.result, feedback.spellingMisses) }}</p>
+            <template v-if="feedback.result.first">
+              <p v-if="!feedback.saved" class="section-meta" role="status">{{ t('vocabulary.saving-review-progress') }}</p>
+              <template v-else-if="feedback.saved.item.review">
+                <p class="vocab-session__schedule">{{ scheduleLine(feedback.previous, feedback.saved.item.review, feedback.saved.scheduled) }}</p>
+                <MemoryCurve v-if="feedback.saved.scheduled !== false" :review="feedback.saved.item.review" :previous="feedback.previous" />
+              </template>
+            </template>
+            <p v-if="cycleFeedback" class="section-meta">{{ cycleFeedback }}</p>
+            <p v-if="previousLine" class="section-meta">{{ previousLine }}</p>
             <button class="btn btn-ghost btn-sm vocab-session__reveal" type="button" aria-keyshortcuts="F"
               :aria-expanded="detailsOpen" aria-controls="vocab-word-details" @click="toggleMeaning">
               {{ detailsOpen ? t('vocabulary.hide-definition') : t('vocabulary.show-definition') }} <kbd>F</kbd>
             </button>
-            <p v-if="cycleFeedback" class="section-meta">{{ cycleFeedback }}</p>
-            <p v-if="previousLine" class="section-meta">{{ previousLine }}</p>
-            <p v-if="feedback.dueAt" class="section-meta">{{ t('vocabulary.next-review-2') }} {{ feedback.dueAt }}</p>
-            <p v-else-if="feedback.recorded" class="section-meta">{{ t('vocabulary.review-saved') }}</p>
-            <dl v-if="feedback.review" class="vocab-session__review-metrics">
-              <div><dt>{{ t('vocabulary.interval') }}</dt><dd>{{ feedback.review.intervalDays }} {{ t('vocabulary.days') }}</dd></div>
-              <div><dt>{{ t('vocabulary.ease-factor') }}</dt><dd>{{ Number(feedback.review.ease).toFixed(2) }}</dd></div>
-              <div><dt>{{ t('vocabulary.consecutive-correct-answers') }}</dt><dd>{{ feedback.review.repetitions }} {{ t('vocabulary.times') }}</dd></div>
-            </dl>
-            <dl v-else-if="feedback.result.provisionalEase !== null" class="vocab-session__review-metrics">
-              <div><dt>{{ t('vocabulary.ease-factor-for-this-round') }}</dt><dd>{{ feedback.result.provisionalEase.toFixed(2) }}</dd></div>
-            </dl>
           </div>
           <button ref="nextEl" class="btn btn-primary vocab-session__next" type="button" @click="continueAfterFeedback">
             {{ session.stage === 'recall' ? t('vocabulary.next-word') : t('vocabulary.view-summary') }} <kbd>↵</kbd>
@@ -146,7 +146,7 @@
               <span class="vocab-session__answer-time">{{ relativeTime(record.answeredAt) }}</span>
               {{ gradeLabel(record.recognition) }} → {{ gradeLabel(record.grade) }}
               <template v-if="spellingDetail(record)"> · {{ spellingDetail(record) }}</template>
-              <span v-if="record.final" class="tag tag-neutral">{{ t('vocabulary.scheduled') }}</span>
+              <span v-if="!record.cycleType" class="tag tag-neutral">{{ t('vocabulary.scheduled') }}</span>
             </li>
           </ol>
         </div>
@@ -179,11 +179,13 @@ import { t } from '../../../i18n/index.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { listVocabAnswers, recordVocabAnswer } from '@/api/enrichment-repository.js'
 import WordPronunciation from './WordPronunciation.vue'
+import MemoryCurve from '../../memory/MemoryCurve.vue'
+import { scheduleLine, verdictLine } from '../vocabFeedback.js'
 import { gradeLabel, previousAnswerLine, relativeTime, spellingDetail } from '../vocabAnswerHistory.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from '../vocabNotes.js'
 import { DEFAULT_VOCAB_SHORTCUTS, normalizeVocabShortcuts } from '../vocabReviewShortcuts.js'
 import {
-  GRADE, MAX_INTRA_CYCLES, batchProgress, createSession, nextBatch, rateRecall, restoreSession,
+  GRADE, MAX_INTRA_CYCLES, batchProgress, createSession, markMistaken, nextBatch, rateRecall, restoreSession,
   serializeSession, skip, submitSpelling
 } from '../vocabSessionCore.js'
 
@@ -236,6 +238,8 @@ const answerLogFailed = ref(false)
 const saving = ref(false)
 const saveError = ref('')
 const finished = ref(false)
+// True once the definition was opened while recalling; it caps the rating at "vague".
+let peeked = false
 const outcomes = ref({ ...zeroOutcomes(), ...resumed?.outcomes })
 const batchOutcomes = ref({ ...zeroOutcomes(), ...resumed?.batchOutcomes })
 const panel = ref(null)
@@ -296,7 +300,7 @@ const spellingExample = computed(() => {
 })
 
 watch([() => detailWord.value?.id, () => props.listId], syncNote, { immediate: true })
-watch([() => detailsOpen.value && detailWord.value?.id, () => props.listId], () => void loadAnswers(), { immediate: true })
+watch(() => detailsOpen.value && detailWord.value?.id, () => void loadAnswers(), { immediate: true })
 watch(() => props.active, active => { if (active) void loadNotes() }, { immediate: true })
 
 function syncNote() {
@@ -328,7 +332,7 @@ async function loadAnswers() {
   if (!wordId) return
   if (answerLog.value[0]?.itemId !== wordId) answerLog.value = []
   try {
-    const records = await listVocabAnswers(wordId, props.listId, 10)
+    const records = await listVocabAnswers(wordId, 10)
     if (closed || request !== answersRead) return
     answerLog.value = records
     answerLogFailed.value = false
@@ -371,12 +375,20 @@ function meaning(word) {
 
 function toggleMeaning() {
   detailsOpen.value = !detailsOpen.value
+  if (stage.value === 'recall' && detailsOpen.value) peeked = true
 }
 
 function rate(value) {
   if (stage.value !== 'recall' || !current.value) return
   detailsOpen.value = false
-  session.value = rateRecall(session.value, value)
+  session.value = rateRecall(session.value, value, { peeked })
+  peeked = false
+  focusWhenActive(inputEl)
+}
+
+function markMistakenNow() {
+  if (stage.value !== 'spelling') return
+  session.value = markMistaken(session.value)
   focusWhenActive(inputEl)
 }
 
@@ -391,13 +403,14 @@ function showFeedback(next, answer, skipped = false) {
   }
   const correct = !skipped && answer.toLowerCase() === before.current.term.trim().toLowerCase()
   const misses = before.spellingMisses + Number(!skipped && !correct)
-  const outcome = result.grade === 'wrong' ? 'wrong' : (result.grade === 'hard' || misses ? 'near' : 'correct')
+  // Round statistics follow the first answer, the one that schedules the word.
+  const outcome = { wrong: 'wrong', hard: 'near' }[result.firstGrade] ?? 'correct'
   const requestId = crypto.randomUUID()
   feedback.value = {
     word: before.current, result, answer, skipped, correct, outcome, requestId,
-    recognition: RATINGS.find(rating => rating.value === before.recognition)?.label,
+    previous: before.current.review ?? null,
     spellingMisses: misses,
-    dueAt: '', recorded: false
+    saved: null
   }
   detailsOpen.value = true
   focusWhenActive(nextEl)
@@ -418,7 +431,7 @@ function answerCommand(before, result, requestId, answer, spellingMisses, skippe
     spellingAnswer: answer || null,
     spellingMisses,
     skipped,
-    cycleType: result.cycleType,
+    cycleType: result.previousCycleType,
     intraCycles: result.intraCycles,
     final: result.needsReview,
     intraGrades: result.needsReview ? result.intraGrades : null
@@ -473,12 +486,12 @@ async function drainSaves() {
   try {
     while (pendingAnswers.value.length) {
       const answer = pendingAnswers.value[0]
-      const { item } = await recordVocabAnswer(answer)
-      if (answer.final && !item) throw new Error('Missing saved vocabulary item')
+      const { item, scheduled } = await recordVocabAnswer(answer)
+      if (!item) throw new Error('Missing saved vocabulary item')
       pendingAnswers.value = pendingAnswers.value.slice(1)
       emitSnapshot()
       if (closed) continue
-      if (item) applySavedReview(answer, item)
+      applySavedReview(answer, item, scheduled)
       if (detailsOpen.value && detailWord.value?.id === answer.itemId) void loadAnswers()
     }
   } catch (err) {
@@ -491,13 +504,8 @@ async function drainSaves() {
   }
 }
 
-function applySavedReview(answer, item) {
-  if (feedback.value?.requestId === answer.requestId) {
-    const date = new Date(item.review?.dueAt ?? '')
-    feedback.value.dueAt = Number.isFinite(date.getTime()) ? date.toLocaleString() : ''
-    feedback.value.recorded = true
-    feedback.value.review = item.review
-  }
+function applySavedReview(answer, item, scheduled) {
+  if (feedback.value?.requestId === answer.requestId) feedback.value.saved = { item, scheduled }
   emit('updated', item)
 }
 
@@ -598,9 +606,9 @@ onBeforeUnmount(() => {
 .vocab-session__answer-time { color: var(--anth-ink-muted); margin-inline-end: .25rem; }
 .vocab-session__notes { display: grid; justify-items: start; gap: var(--anth-space-2); min-width: 0; }
 .vocab-session__notes textarea { width: 100%; min-height: 5rem; resize: vertical; }
-.vocab-session__review-metrics { display: flex; gap: var(--anth-space-4); flex-wrap: wrap; margin: 0; }
-.vocab-session__review-metrics dt { color: var(--anth-ink-muted); }
-.vocab-session__review-metrics dd { margin: 0; }
+.vocab-session__verdict { margin: 0; color: var(--anth-ink-soft); }
+.vocab-session__schedule { margin: 0; font-size: var(--anth-text-body-lg-size); font-weight: var(--anth-weight-semibold); }
+.vocab-session__mistaken { color: var(--anth-ink-muted); }
 .vocab-session__chips { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); }
 .vocab-session__progress {
   display: flex;

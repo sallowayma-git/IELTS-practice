@@ -19,7 +19,27 @@ const source=defineModel('source',{required:true}),part=defineModel('part',{requ
   gap: var(--anth-space-2) var(--anth-space-3);
   min-width: 0;
 }
-.library-filters label { display: flex; align-items: center; gap: var(--anth-space-2); max-width: 100%; }
-.library-filters label .select { min-width: 0; }
+.library-filters label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: var(--anth-text-small-size);
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+.library-filters label .select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: auto;
+  min-width: 120px;
+  height: 34px;
+  padding: 0 34px 0 14px;
+  border: var(--border-width-thin) solid var(--border-ink);
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-surface-raised);
+  font-size: var(--anth-text-small-size);
+  font-weight: 600;
+}
 .library-filters__status { flex-basis: 100%; margin: 0; }
 </style>

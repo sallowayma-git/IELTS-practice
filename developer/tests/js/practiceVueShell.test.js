@@ -74,11 +74,11 @@ ${read('apps/writing-vue/src/config/nav-items.js')}`
   try {
     applyUiLocale('en-US')
     assert.deepEqual(entries.map(item => item.label), ['Overview', 'Nina', 'Question bank', 'Vocabulary', 'Notebook', 'History', 'More', 'Settings', 'Reading', 'Writing', 'Listening'])
-    assert.equal(t('shell.question-bank-sections'), 'Question bank sections')
+    assert.equal(t('shell.sections', { name: browse.label }), 'Question bank sections')
   } finally {
     applyUiLocale('zh-CN')
   }
-  assert.equal(t('shell.question-bank-sections'), '题库分类')
+  assert.equal(t('shell.sections', { name: browse.label }), '题库分类')
   // 题库 owns a secondary row (阅读 / 写作); 写作 no longer claims /topics.
   assert.deepEqual(browse.sub[0].match, ['/'])
   assert.equal(browse.sub[0].view, 'browse')
@@ -86,7 +86,7 @@ ${read('apps/writing-vue/src/config/nav-items.js')}`
   assert.deepEqual(browse.sub[1].match, ['/topics', '/writing', '/evaluating/', '/result/'])
   has(nav, "key: 'listening', to: '/listening'", 'listening sub-entry under 题库')
   lacks(nav, "key: 'writing', to: '/writing'", 'duplicate primary writing tab')
-  has(nav, "t('shell.question-bank-sections')", 'library sub-row landmark')
+  has(nav, "t('shell.sections', { name: activeEntry.label })", 'sub-row landmark')
   lacks(nav, "'/result/', '/topics'", 'top-level writing must not match /topics')
   lacks(nav, "label: '智能体'", 'agent workbench is not a learner nav entry')
   lacks(nav, 'featureFlags.agentWorkspaceV1', 'agent workbench stays off the learner nav')
@@ -267,7 +267,8 @@ function testSettingsNativeBackupOwnership() {
   }
   has(timeMachine, "t('settings.restore-to-this-point')", 'time machine restores through the shared preview')
   bilingual('settings.restore-to-this-point', '恢复到此时间点', 'Restore to this point')
-  has(timeMachine, 'latestDaily', 'automatic snapshot times are read-only in the time machine')
+  assert.ok(!timeMachine.includes('latestAuto'), 'automatic saves are restore points, not a separate panel')
+  bilingual('settings.automatically-saved', '自动保存', 'Automatically saved')
 
   const general = read(dir + 'GeneralCard.vue')
   has(about, 'class="about-identity__name">{{ APP_NAME }}', 'shared product name in About')

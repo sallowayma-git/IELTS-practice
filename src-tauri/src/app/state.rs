@@ -6,8 +6,8 @@ use ielts_domain::ErrorEnvelope;
 use serde::Serialize;
 
 use ielts_db::{
-    initialize_schema, is_corruption, needs_initial_schema, open_connection, quick_check, DbError,
-    DbOpenOptions, DbResult, SecretVault,
+    initialize_schema, is_corruption, open_connection, quick_check, schema_state, DbError,
+    DbOpenOptions, DbResult, SchemaState, SecretVault,
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -114,7 +114,7 @@ impl AppDb {
         let (path, allow_create) = paths.active_database()?;
         let (mut conn, integrity) = open_checked(&path, allow_create)?;
         if integrity == IntegrityStatus::Ok {
-            initialize_schema(&mut conn)?;
+            upgrade(&mut conn, paths)?;
         }
         let mut db = Self::with_connection(conn, path);
         db.integrity = integrity;
@@ -231,6 +231,17 @@ fn snapshot_error(error: DbError) -> ErrorEnvelope {
     }
 }
 
+/// Silently bring a shipped database up to this build. The untouched original
+/// is kept as `pre-migrate-*.db`; without that copy nothing is migrated.
+fn upgrade(conn: &mut rusqlite::Connection, paths: &AppPaths) -> DbResult<()> {
+    if let SchemaState::Upgradable(from) = schema_state(conn)? {
+        let snapshot = ielts_db::snapshot_before(conn, &paths.backups, "migrate")?;
+        tracing::info!(from, to = ielts_db::latest_version(), snapshot = %snapshot.display(), "upgrading database");
+    }
+    initialize_schema(conn)?;
+    Ok(())
+}
+
 /// Open the database and check it before anything writes to it. A damaged
 /// file (including one SQLite refuses to open for writing) is reopened
 /// read-only so the app can still start and the user can recover the data.
@@ -244,7 +255,7 @@ fn open_checked(
         if let Some(detail) = quick_check(&reader)? {
             return report_corrupt(reader, detail);
         }
-        needs_initial_schema(&reader)?;
+        schema_state(&reader)?;
     }
 
     let mut options = DbOpenOptions::create(path);

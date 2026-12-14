@@ -35,6 +35,7 @@ fn prepare_lexical_attempt(conn: &rusqlite::Connection, essay: &str) -> Prepared
     ielts_db::save_writing_draft(
         conn,
         &SaveDraftCommand {
+            duration_ms: None,
             attempt_id: "lexical-attempt".into(),
             activity: Activity::Writing,
             mode: AttemptMode::Freeform,
@@ -614,6 +615,7 @@ async fn task2_topic_bank_uses_linked_category_in_ai_and_deterministic_runs() {
     ielts_db::save_writing_draft(
         &conn,
         &SaveDraftCommand {
+            duration_ms: None,
             attempt_id: "linked-bank-attempt".into(),
             activity: Activity::Writing,
             mode: AttemptMode::Freeform,
