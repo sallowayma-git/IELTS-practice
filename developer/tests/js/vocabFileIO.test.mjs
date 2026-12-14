@@ -25,10 +25,24 @@ test('wordlist import stages additions separately from changes to the selected l
 test('progress export keeps schedule metadata', () => {
   const word = { reviewHistory: [{ grade: 3 }] }
   const exported = buildVocabularyProgress({ listId: 'default', items: [{ id: 'w', term: 'apple', definition: '苹果',
-    review: { initialized: true, ease: 2.3 } }], metadata: { w: { reviewHistory: word.reviewHistory } } })
-  assert.equal(exported.words[0].box, undefined)
-  assert.equal(exported.words[0].easeFactor, 2.3)
-  assert.deepEqual(exported.words[0].reviewHistory, [{ grade: 3 }])
+    review: { stability: 8.2, difficulty: 4.5, intervalDays: 8, lastGrade: 2, correctCount: 3, lapses: 1 } }],
+    metadata: { w: { reviewHistory: word.reviewHistory } } })
+  const [out] = exported.words
+  assert.equal(out.box, undefined)
+  assert.equal(out.easeFactor, undefined)
+  assert.equal(out.repetitions, undefined)
+  assert.deepEqual([out.stability, out.difficulty, out.lastGrade], [8.2, 4.5, 2])
+  assert.deepEqual([out.interval, out.correctCount, out.lapses], [8, 3, 1], 'older releases can still import the file')
+  assert.deepEqual(out.reviewHistory, [{ grade: 3 }])
+  const [back] = parseVocabularyProgress(JSON.stringify(exported)).words
+  assert.deepEqual([back.stability, back.difficulty, back.lastGrade, back.easeFactor], [8.2, 4.5, 2, null])
+})
+
+test('a backup from an older release still previews with its ease factor and repetitions', () => {
+  const old = { type: 'progress', version: '0.6.2-fix', listId: 'default', config: {}, words: [{
+    word: 'apple', meaning: '苹果', easeFactor: 2.3, repetitions: 4, interval: 15, correctCount: 4 }] }
+  const [word] = parseVocabularyProgress(JSON.stringify(old)).words
+  assert.deepEqual([word.easeFactor, word.repetitions, word.interval, word.stability], [2.3, 4, 15, null])
 })
 
 test('importance and difficulty flags survive word-list import and progress export', () => {

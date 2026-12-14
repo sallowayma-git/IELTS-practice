@@ -24,13 +24,24 @@ export default {
       placement: 'bottom'
     },
     {
+      id: 'vocabulary-words',
+      route: { name: 'Vocabulary' },
+      target: '[data-tour="nav-sub-words"]',
+      title: ['查看词表', 'Word lists'],
+      body: [
+        '在「查看词表」里按听力、听写、阅读或其他词表浏览单词，每个词都能看到记忆曲线、下次复习时间和忘记次数。',
+        'Open Word lists to browse by listening, dictation, reading or any other list, with each word\'s memory curve, next review and lapses.'
+      ],
+      placement: 'bottom'
+    },
+    {
       id: 'vocabulary-settings',
       route: { name: 'Vocabulary' },
       target: '[data-tour="vocabulary-settings"]',
       title: ['词表与学习设置', 'Lists and settings'],
       body: [
-        '在设置里可以切换词表、查看和导入词表、导出进度，还能调整每天的新词量和快捷键。',
-        'Switch lists, browse or import words, export progress, and tune daily limits and shortcuts here.'
+        '在设置里可以切换词表、导入词表、导出进度，还能调整每天的新词量和快捷键。',
+        'Switch lists, import words, export progress, and tune daily limits and shortcuts here.'
       ],
       placement: 'bottom'
     },

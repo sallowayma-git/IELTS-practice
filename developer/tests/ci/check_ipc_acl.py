@@ -24,6 +24,7 @@ CAPABILITY = ROOT / "src-tauri/capabilities/main.json"
 FRONTEND = ROOT / "apps/writing-vue/src"
 FRONTEND_SUFFIXES = {".js", ".mjs", ".ts", ".vue"}
 DELETED_COMMANDS = {
+    "vocab_list_reviews",
     "eval_run_case", "prompt_approve_candidate", "prompt_promote_candidate",
     "prompt_rollback", "prompt_list_versions", "prompt_get_active",
     "prompt_propose_candidate", "skill_list_versions", "teaching_strategy_select",

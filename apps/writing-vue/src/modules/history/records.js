@@ -131,7 +131,7 @@ export function activityLabel(activity) {
   return ACTIVITIES[activity]?.label || String(activity || '')
 }
 
-function readingReviewRoute(item) {
+export function readingReviewRoute(item) {
   if (item.suiteId && item.id === item.suiteId) return { name: item.status === 'completed' ? 'PracticeReadingSuiteReview' : 'PracticeReadingSuite', params: { sessionId: item.suiteId } }
   if (!item.assetId || !item.sessionId) return null
   const route = {
@@ -142,7 +142,7 @@ function readingReviewRoute(item) {
   return route
 }
 
-function listeningReviewRoute(item) {
+export function listeningReviewRoute(item) {
   if (!item.assetId || !item.sessionId) return null
   return {
     name: 'PracticeListeningReview',

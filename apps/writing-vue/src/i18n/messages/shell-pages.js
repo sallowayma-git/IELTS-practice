@@ -930,9 +930,9 @@ export const shellPageMessages = {
     "主导航",
     "Main navigation"
   ],
-  "shell.question-bank-sections": [
-    "题库分类",
-    "Question bank sections"
+  "shell.sections": [
+    "{name}分类",
+    "{name} sections"
   ],
   "shell.overview": [
     "总览",
@@ -957,6 +957,14 @@ export const shellPageMessages = {
   "shell.vocabulary": [
     "生词",
     "Vocabulary"
+  ],
+  "shell.study-words": [
+    "背词",
+    "Study"
+  ],
+  "shell.word-lists": [
+    "查看词表",
+    "Word lists"
   ],
   "shell.history": [
     "历史",

@@ -4,6 +4,7 @@ use chrono::{DateTime, Duration, Utc};
 use ielts_db::learner_dimensions::*;
 use ielts_db::*;
 use ielts_domain::dto::{AttemptAnswer, AttemptRecord};
+use ielts_domain::srs::Grade;
 use ielts_domain::{Activity, AttemptMode, AttemptStatus};
 use rusqlite::{params, Connection};
 use serde_json::json;
@@ -411,27 +412,23 @@ fn word(conn: &Connection, index: usize) -> String {
     upsert_vocab(conn, &cmd).unwrap().id
 }
 
-/// Review through the production path, then pin the due date (None removes it).
-fn review_scoped(conn: &Connection, item: &str, list: &str, due_days_ago: Option<i64>) {
-    review_vocab_session(conn, &ReviewVocabCommand { item_id: item.into(), grade: 3 }, &[], Some(list)).unwrap();
+/// Review through the production path, then pin the due date (negative: still in the future).
+fn review(conn: &Connection, item: &str, due_days_ago: i64) {
+    review_word(conn, item, Grade::Good, now() - Duration::days(3)).unwrap();
     conn.execute(
-        "UPDATE vocabulary_review_state SET due_at=?1,last_reviewed_at=?2 WHERE item_id=?3 AND list_id=?4",
-        params![due_days_ago.map(days_ago), days_ago(1), item, list],
+        "UPDATE vocabulary_memory SET due_at=?1,last_reviewed_at=?2 WHERE item_id=?3",
+        params![days_ago(due_days_ago), days_ago(2), item],
     ).unwrap();
 }
 
-fn review_unscoped(conn: &Connection, item: &str, due_days_ago: i64) {
-    review_vocab(conn, &ReviewVocabCommand { item_id: item.into(), grade: 2 }).unwrap();
-    conn.execute("UPDATE vocabulary_review_state SET due_at=?1,last_reviewed_at=?3 WHERE item_id=?2 AND list_id=''", params![days_ago(due_days_ago), item, days_ago(2)]).unwrap();
-}
-
 #[test]
-fn vocabulary_due_share_reads_list_scoped_rows() {
+fn vocabulary_due_share_counts_overdue_words_and_skips_unreviewed_ones() {
     let (_dir, conn) = open();
     for index in 0..20 {
         let item = word(&conn, index);
-        review_scoped(&conn, &item, "list-a", Some(if index < 8 { 1 } else { -1 }));
+        review(&conn, &item, if index < 8 { 1 } else { -1 });
     }
+    word(&conn, 99); // never reviewed
     let overdue = find(&conn, "vocabulary.overdue_share").unwrap();
     assert_eq!((overdue.value, overdue.n), (0.4, 20));
     assert_eq!(overdue.statement, "Vocabulary: 40% of reviewed words are due for review.");
@@ -439,49 +436,11 @@ fn vocabulary_due_share_reads_list_scoped_rows() {
 }
 
 #[test]
-fn vocabulary_due_share_reads_unscoped_table_rows_and_skips_unreviewed_words() {
-    let (_dir, conn) = open();
-    for index in 0..20 {
-        let item = word(&conn, index);
-        review_unscoped(&conn, &item, if index < 4 { 1 } else { -1 });
-    }
-    word(&conn, 99); // never reviewed
-    let overdue = find(&conn, "vocabulary.overdue_share").unwrap();
-    assert_eq!((overdue.value, overdue.n), (0.2, 20));
-}
-
-#[test]
-fn a_word_reviewed_in_several_lists_and_unscoped_counts_once_with_the_latest_entry() {
-    let (_dir, conn) = open();
-    for index in 0..20 {
-        let item = word(&conn, index);
-        review_unscoped(&conn, &item, 1); // table row says overdue
-        review_scoped(&conn, &item, "list-a", Some(-1));
-        review_scoped(&conn, &item, "list-b", Some(-1)); // the most recent review
-    }
-    let overdue = find(&conn, "vocabulary.overdue_share").unwrap();
-    assert_eq!((overdue.value, overdue.n), (0.0, 20));
-}
-
-#[test]
-fn words_without_a_due_date_are_in_neither_numerator_nor_denominator() {
-    let (_dir, conn) = open();
-    for index in 0..20 {
-        let item = word(&conn, index);
-        review_scoped(&conn, &item, "list-a", Some(1));
-    }
-    let item = word(&conn, 50);
-    review_scoped(&conn, &item, "list-a", None);
-    let overdue = find(&conn, "vocabulary.overdue_share").unwrap();
-    assert_eq!((overdue.value, overdue.n), (1.0, 20));
-}
-
-#[test]
 fn vocabulary_due_share_needs_twenty_words() {
     let (_dir, conn) = open();
     for index in 0..19 {
         let item = word(&conn, index);
-        review_scoped(&conn, &item, "list-a", Some(1));
+        review(&conn, &item, 1);
     }
     assert!(find(&conn, "vocabulary.overdue_share").is_none());
 }
@@ -550,7 +509,7 @@ fn seed_busy_learner(conn: &Connection) {
     done(conn, "old", "reading", 30);
     for index in 0..20 {
         let item = word(conn, index);
-        review_scoped(conn, &item, "list-a", Some(1));
+        review(conn, &item, 1);
     }
 }
 
@@ -622,22 +581,20 @@ fn a_frozen_thread_keeps_its_dimensions_and_dim_ids_are_not_recalls() {
 
 
 #[test]
-fn chronic_vocabulary_combines_lapses_from_production_reviews_across_lists() {
+fn chronic_vocabulary_reads_the_lapses_of_production_reviews() {
     let (_dir, conn) = open();
     for i in 0..20 {
         let item = word(&conn, i);
         if i >= 3 {
-            review_scoped(&conn, &item, "list-a", Some(1));
+            review(&conn, &item, 1);
             continue;
         }
         let asset = if i == 0 { "passage-a" } else { "passage-b" };
         conn.execute("UPDATE vocabulary_items SET source_asset_id=?1 WHERE id=?2", params![asset, item]).unwrap();
-        for (list, misses) in [("list-a", 2), ("list-b", 1)] {
-            for _ in 0..misses {
-                review_vocab_session(&conn, &ReviewVocabCommand { item_id: item.clone(), grade: 0 }, &[], Some(list)).unwrap();
-            }
+        for age in [10, 8, 6] {
+            review_word(&conn, &item, Grade::Forgot, now() - Duration::days(age)).unwrap();
         }
-        conn.execute("UPDATE vocabulary_review_state SET last_reviewed_at=?1 WHERE item_id=?2 AND list_id != ''", params![days_ago(1), item]).unwrap();
+        conn.execute("UPDATE vocabulary_memory SET last_reviewed_at=?1 WHERE item_id=?2", params![days_ago(1), item]).unwrap();
     }
     assert!(find(&conn, "vocabulary.chronic_misses").is_none());
     for asset in ["passage-a", "passage-b"] {
@@ -657,7 +614,7 @@ fn chronic_vocabulary_combines_lapses_from_production_reviews_across_lists() {
 fn vocabulary_profile_renders_a_short_line_and_needs_twenty_learned_words() {
     let (_dir, conn) = open();
     for index in 0..19 {
-        review_unscoped(&conn, &word(&conn, index), 1);
+        review(&conn, &word(&conn, index), 1);
     }
     assert!(find(&conn, "vocabulary.profile").is_none());
     for term in ["aeration", "aridity", "biodiversity"] {
@@ -666,8 +623,8 @@ fn vocabulary_profile_renders_a_short_line_and_needs_twenty_learned_words() {
             part_of_speech: None, example: None, source_asset_id: None, source_attempt_id: None, tags: vec![],
         };
         upsert_vocab(&conn, &cmd).unwrap();
-        review_unscoped(&conn, term, 1);
-        conn.execute("UPDATE vocabulary_review_state SET lapses=4 WHERE item_id=?1", [term]).unwrap();
+        review(&conn, term, 1);
+        conn.execute("UPDATE vocabulary_memory SET lapses=4 WHERE item_id=?1", [term]).unwrap();
     }
     let profile = find(&conn, "vocabulary.profile").unwrap();
     assert_eq!(profile.n, 22);

@@ -98,3 +98,29 @@ fn a_current_version_number_does_not_hide_missing_tables() {
     let error = migrate(&mut conn).unwrap_err().to_string();
     assert!(error.contains("missing table skill_catalog"), "{error}");
 }
+
+#[test]
+fn memory_tables_start_empty_and_refuse_deletes_outside_the_gate() {
+    let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+    migrate(&mut conn).unwrap();
+    conn.execute_batch(
+        "INSERT INTO vocabulary_items (id, term, normalized_term, created_at, updated_at) VALUES ('w', 'w', 'w', 'now', 'now');
+         INSERT INTO practice_assets (id, activity, source_kind, title, schema_version, fingerprint, created_at, updated_at)
+           VALUES ('a', 'reading', 'builtin', 'A', 1, 'fp', 'now', 'now');",
+    )
+    .unwrap();
+    for table in ["vocabulary_memory", "practice_review_ratings"] {
+        let rows: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0)).unwrap();
+        assert_eq!(rows, 0, "{table}");
+    }
+    conn.execute_batch(
+        "INSERT INTO vocabulary_memory (item_id, stability, difficulty, interval_days, due_at, last_reviewed_at, last_grade)
+           VALUES ('w', 2.0, 5.0, 2, '2026-12-03T00:00:00Z', '2026-12-01T00:00:00Z', 2);
+         INSERT INTO practice_review_ratings (asset_id, rated_day, grade, rated_at) VALUES ('a', '2026-12-01', 2, '2026-12-01T00:00:00Z');",
+    )
+    .unwrap();
+    for delete in ["DELETE FROM vocabulary_memory", "DELETE FROM practice_review_ratings"] {
+        let error = conn.execute(delete, []).unwrap_err().to_string();
+        assert!(error.contains("delete_gate"), "{error}");
+    }
+}

@@ -113,6 +113,8 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "agent_action_approvals",
     "vocabulary_items",
     "vocabulary_review_state",
+    "vocabulary_memory",
+    "practice_review_ratings",
     "vocabulary_list_metadata",
     "vocabulary_review_receipts",
     "vocabulary_answer_log",
@@ -852,6 +854,10 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     require_optional_refs(tables["vocabulary_items"], "source_attempt_id", &attempts)?;
     validate_mode_idempotency_refs(tables["mode_idempotency"], &attempts, &suites, &endless)?;
     require_refs(tables["vocabulary_review_state"], "item_id", &vocab)?;
+    if let Some(memory) = tables.get("vocabulary_memory") {
+        require_refs(memory, "item_id", &vocab)?;
+        require_refs(tables["practice_review_ratings"], "asset_id", &assets)?;
+    }
     require_refs(tables["vocabulary_list_metadata"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_review_receipts"], "item_id", &vocab)?;
     require_refs(tables["vocabulary_answer_log"], "item_id", &vocab)?;

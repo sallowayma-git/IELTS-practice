@@ -7,6 +7,7 @@ import {
   batchProgress,
   buildQueue,
   createSession,
+  markMistaken,
   nextBatch,
   rateRecall,
   restoreSession,
@@ -22,13 +23,17 @@ function iso(ms) {
   return new Date(ms).toISOString()
 }
 
+// A word that was never reviewed has no review at all.
 function reviewState({ dueAt = null, lastReviewedAt = null } = {}) {
+  if (dueAt === null && lastReviewedAt === null) return null
   return {
-    ease: 2.5,
+    stability: 5,
+    difficulty: 5,
     intervalDays: 1,
-    repetitions: 0,
     dueAt: dueAt === null ? null : iso(dueAt),
     lastReviewedAt: lastReviewedAt === null ? null : iso(lastReviewedAt),
+    lastGrade: 2,
+    correctCount: 0,
     lapses: 0
   }
 }
@@ -150,7 +155,7 @@ test('good and hard defer persistence until a later easy verification', () => {
     id: 'w1', grade: 'easy', needsReview: true, requeued: false, cycleType: null, intraGrades: [2, 1, 3]
   })
   assert.equal(session.stage, 'complete')
-  assert.equal(session.stats.easy, 1)
+  assert.deepEqual(session.stats, { wrong: 0, hard: 0, good: 1, easy: 0 }, 'round statistics follow the first answer')
 })
 
 test('intra spacing samples both ends of the 3–8 and 20–30 ranges', () => {
@@ -183,51 +188,14 @@ test('a failed verification restarts the normal loop and retains the wrong ratin
   assert.deepEqual(session.lastResult.intraGrades, [1, 3, 0, 3])
 })
 
-test('difficulty feedback follows the original temporary SM-2 values across retests', () => {
-  const item = fresh('w1', 'abandon')
-  let session = createSession([item], { now: NOW })
-  const shown = []
-  for (const grade of ['hard', 'good', 'easy', 'wrong', 'hard', 'easy', 'easy']) {
-    session = grade === 'wrong' ? skip(session) : answerCorrectly(session, grade)
-    shown.push(session.lastResult.provisionalEase?.toFixed(2) ?? null)
-  }
-  assert.deepEqual(shown, ['1.80', '1.85', '2.00', '1.90', '1.80', '1.95', null])
-  assert.equal(item.review.ease, 2.5)
-  assert.equal(session.lastResult.needsReview, true)
-  assert.deepEqual(session.lastResult.intraGrades, [1, 2, 3, 0, 1, 3])
-})
-
-test('first due review uses the standard difficulty adjustment and retests honor both bounds', () => {
-  const due = dueWord('w1', NOW - DAY)
-  due.review.ease = 1.4
-  let low = answerCorrectly(createSession([due], { now: NOW }), 'hard')
-  assert.equal(low.lastResult.provisionalEase, 1.3)
-  low = answerCorrectly(low, 'hard')
-  assert.equal(low.lastResult.provisionalEase, 1.3)
-
-  due.review.ease = 2.95
-  const normal = answerCorrectly(createSession([due], { now: NOW }), 'good')
-  assert.equal(normal.lastResult.provisionalEase, 2.95)
-  const verification = answerCorrectly(normal, 'easy')
-  assert.equal(verification.lastResult.provisionalEase, 3)
-  assert.equal(verification.lastResult.needsReview, false)
-})
-
-test('a reviewed word with no due time stays in the fresh queue until it is scheduled', () => {
-  // The backend writes last_reviewed_at on the first review and due_at NULL.
-  const reviewed = word('w1', 'abandon', { lastReviewedAt: NOW - DAY })
-  const queue = buildQueue([reviewed], NOW)
+test('a word that was never reviewed has no review and is the only kind that counts as new', () => {
+  const unseen = fresh('w1', 'abandon')
+  assert.equal(unseen.review, null)
+  const scheduled = word('w2', 'beta', { dueAt: NOW + DAY, lastReviewedAt: NOW - DAY })
+  const queue = buildQueue([unseen, scheduled], NOW)
   assert.deepEqual(queue.due, [])
-  assert.deepEqual(queue.fresh.map((item) => item.id), ['w1'])
-  assert.deepEqual(queue.backlog.map((item) => item.id), ['w1'])
-
-  const session = createSession([reviewed], { now: NOW })
-  assert.equal(session.stage, 'recall')
-  assert.equal(session.current.id, 'w1')
-  assert.equal(session.freshTotal, 1)
-
-  const done = answerCorrectly(session, 'easy')
-  assert.deepEqual(resultOf(done), { id: 'w1', grade: 'easy', needsReview: true, requeued: false, cycleType: null, intraGrades: [] })
+  assert.deepEqual(queue.fresh.map(item => item.id), ['w1'])
+  assert.deepEqual(queue.backlog.map(item => item.id), ['w1'])
 })
 
 test('a new word graded easy is not requeued in the session', () => {
@@ -237,6 +205,19 @@ test('a new word graded easy is not requeued in the session', () => {
   assert.deepEqual(resultOf(done), { id: 'w1', grade: 'easy', needsReview: true, requeued: false, cycleType: null, intraGrades: [] })
   assert.equal(done.stage, 'complete')
   assert.deepEqual(done.stats, { wrong: 0, hard: 0, good: 0, easy: 1 })
+})
+
+test('a word first answered not known is retested up to the limit and counted by that first answer', () => {
+  let session = createSession([fresh('w1', 'abandon')], { now: NOW })
+  session = answerCorrectly(session, 'wrong')
+  let answers = 1
+  while (session.stage !== 'complete') {
+    session = answerCorrectly(session, 'good')
+    answers += 1
+  }
+  assert.equal(answers, MAX_INTRA_CYCLES)
+  assert.deepEqual(session.stats, { wrong: 1, hard: 0, good: 0, easy: 0 })
+  assert.equal(session.lastResult.intraGrades.length, MAX_INTRA_CYCLES - 1)
 })
 
 test('one spelling miss after an easy recall becomes good', () => {
@@ -261,7 +242,7 @@ test('two spelling misses become hard', () => {
   assert.equal(session.lastResult.grade, 'hard')
 })
 
-test('three spelling misses finalize as wrong immediately', () => {
+test('three spelling misses end the attempt as wrong and bring the word back for a retest', () => {
   let session = rateRecall(createSession([fresh('w1', 'abandon')], { now: NOW }), 'good')
   session = submitSpelling(session, 'a')
   assert.equal(session.stage, 'spelling')
@@ -270,19 +251,70 @@ test('three spelling misses finalize as wrong immediately', () => {
   session = submitSpelling(session, 'c')
 
   assert.equal(session.lastResult.grade, 'wrong')
-  assert.equal(session.lastResult.needsReview, true)
-  assert.equal(session.lastResult.requeued, false)
-  assert.equal(session.stage, 'complete')
+  assert.equal(session.lastResult.needsReview, false)
+  assert.equal(session.lastResult.requeued, true)
+  assert.equal(session.stage, 'recall')
 })
 
-test('skip finalizes as wrong from either the recall or spelling stage', () => {
+test('skip counts as wrong from either stage and the word still gets its retest', () => {
   const fromRecall = skip(createSession([fresh('w1', 'abandon')], { now: NOW }))
-  assert.deepEqual(resultOf(fromRecall), { id: 'w1', grade: 'wrong', needsReview: true, requeued: false, cycleType: null, intraGrades: [] })
+  assert.deepEqual(resultOf(fromRecall), { id: 'w1', grade: 'wrong', needsReview: false, requeued: true, cycleType: 'normal', intraGrades: [] })
 
   const recalled = rateRecall(createSession([fresh('w2', 'beta')], { now: NOW }), 'good')
   const fromSpelling = skip(recalled)
   assert.equal(fromSpelling.lastResult.grade, 'wrong')
-  assert.equal(fromSpelling.stage, 'complete')
+  assert.equal(fromSpelling.stage, 'recall')
+})
+
+test('the final grade is the lowest of the self rating and every piece of evidence', () => {
+  const cases = [
+    // [self, peeked, misses, skipped, mistaken, expected grade, expected reasons]
+    ['easy', false, 0, false, false, 'easy', []],
+    ['easy', true, 0, false, false, 'hard', ['peek']],
+    ['good', true, 0, false, false, 'hard', ['peek']],
+    ['hard', true, 0, false, false, 'hard', []],
+    ['easy', false, 1, false, false, 'good', ['spelling']],
+    ['good', false, 1, false, false, 'good', []],
+    ['easy', false, 2, false, false, 'hard', ['spelling']],
+    ['easy', false, 3, false, false, 'wrong', ['spelling']],
+    ['good', false, 0, false, true, 'wrong', ['mistaken']],
+    ['wrong', false, 0, false, true, 'wrong', []],
+    ['easy', true, 2, true, true, 'wrong', ['peek', 'spelling', 'skip', 'mistaken']]
+  ]
+  for (const [self, peeked, misses, skipped, mistaken, grade, reasons] of cases) {
+    const session = { ...rateRecall(createSession([fresh('w1', 'abandon')], { now: NOW }), self, { peeked }), spellingMisses: misses }
+    const marked = mistaken ? markMistaken(session) : session
+    const done = skipped ? skip(marked) : submitSpelling(marked, 'abandon')
+    const label = JSON.stringify([self, peeked, misses, skipped, mistaken])
+    assert.equal(done.lastResult.grade, grade, label)
+    assert.deepEqual(done.lastResult.reasons, reasons, label)
+    assert.equal(done.lastResult.self, self, label)
+  }
+})
+
+test('every first answer except a clean easy one is retested, including not known', () => {
+  for (const [self, retest] of [['easy', false], ['good', true], ['hard', true], ['wrong', true]]) {
+    const done = answerCorrectly(createSession([fresh('w1', 'abandon')], { now: NOW }), self)
+    assert.equal(done.lastResult.first, true, self)
+    assert.equal(done.lastResult.needsReview, !retest, self)
+    assert.equal(done.lastResult.cycleType, retest ? 'normal' : null, self)
+  }
+  const retest = answerCorrectly(answerCorrectly(createSession([fresh('w1', 'abandon')], { now: NOW }), 'wrong'), 'easy')
+  assert.equal(retest.lastResult.first, false)
+  assert.equal(retest.lastResult.previousCycleType, 'normal')
+  assert.equal(retest.lastResult.cycleType, 'easy_verification')
+})
+
+test('misremembering and peeking only apply to the word being answered', () => {
+  const recalled = rateRecall(createSession([fresh('a', 'alpha'), fresh('b', 'beta')], { now: NOW }), 'easy', { peeked: true })
+  assert.equal(recalled.peeked, true)
+  const marked = markMistaken(recalled)
+  assert.equal(marked.mistaken, true)
+  assert.equal(recalled.mistaken, false, 'the earlier state is never mutated')
+  const next = submitSpelling(marked, 'alpha')
+  assert.equal(next.peeked, false)
+  assert.equal(next.mistaken, false)
+  assert.throws(() => markMistaken(createSession([fresh('a')], { now: NOW })), /requires stage "spelling"/)
 })
 
 test('invalid ratings and wrong stages throw programmer errors', () => {
@@ -381,7 +413,7 @@ test('buildQueue, createSession and every transition leave inputs and sessions u
   session = answerCorrectly(session, 'easy')
   session = answerCorrectly(session, 'easy')
   assert.equal(session.current.id, 'new')
-  assert.deepEqual(session.stats, { wrong: 0, hard: 0, good: 0, easy: 1 })
+  assert.deepEqual(session.stats, { wrong: 0, hard: 0, good: 1, easy: 0 })
   assert.equal(due.requeued, undefined)
   assert.equal(due.grade, undefined)
   assert.equal(newWord.requeued, undefined)
@@ -450,7 +482,7 @@ test('serialize then restore keeps batch order, retest fields and progress sets'
   assert.deepEqual(snapshot.batch.map(entry => entry.id), session.batch.map(item => item.id))
   assert.deepEqual(snapshot.backlog, ['d'])
   assert.ok(snapshot.batch.every(entry => Object.keys(entry).sort().join() ===
-    'cycleType,id,intraCycles,intraGrades,provisionalEase,requeued'), 'ids and retest fields only')
+    'cycleType,id,intraCycles,intraGrades,requeued'), 'ids and retest fields only')
 
   const restored = roundTrip(session, items, { pauseBetweenBatches: true })
   assert.deepEqual(restored.batch.map(item => item.id), session.batch.map(item => item.id))
@@ -459,7 +491,6 @@ test('serialize then restore keeps batch order, retest fields and progress sets'
   assert.equal(retest.requeued, true)
   assert.equal(retest.cycleType, 'normal')
   assert.equal(retest.intraCycles, 1)
-  assert.equal(retest.provisionalEase, 2.5)
   assert.deepEqual(retest.intraGrades, [2])
   assert.equal(restored.batchNumber, session.batchNumber)
   assert.equal(restored.batchTotal, 3)
@@ -470,6 +501,18 @@ test('serialize then restore keeps batch order, retest fields and progress sets'
   assert.equal(restored.stage, 'recall')
   assert.equal(restored.current.id, restored.batch[0].id)
   assert.equal(restored.pauseBetweenBatches, true)
+})
+
+test('a snapshot saved before the schedule change still restores its round', () => {
+  const items = ['a', 'b'].map(id => fresh(id))
+  const session = createSession(items, { now: NOW, batchSize: 2, random: () => 0, pauseBetweenBatches: true })
+  const snapshot = JSON.parse(JSON.stringify(serializeSession(answerCorrectly(session, 'good'))))
+  for (const entry of snapshot.batch) entry.provisionalEase = 2.5
+  const restored = restoreSession(snapshot, items, { pauseBetweenBatches: true })
+  assert.deepEqual(restored.batch.map(item => item.id), ['b', 'a'])
+  const retest = restored.batch.find(item => item.id === 'a')
+  assert.deepEqual([retest.cycleType, retest.intraCycles, retest.intraGrades], ['normal', 1, [2]])
+  assert.equal(Object.hasOwn(retest, 'provisionalEase'), false)
 })
 
 test('restore drops half-finished spelling state and filters ids that no longer exist', () => {

@@ -27,15 +27,25 @@ def seed(folder):
             word_id, term = f'fixture-{i:04}', f'word{i:04}'
             conn.execute("INSERT INTO vocabulary_items(id,term,normalized_term,definition,tags_json,created_at,updated_at) VALUES (?,?,?,?,'[]',?,?)",
                          (word_id, term, term, f'测试释义 {i}', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z'))
-            conn.execute("INSERT INTO vocabulary_review_state(item_id) VALUES (?)", (word_id,))
             unit = 'unit-a' if i < 600 else 'unit-c'
             conn.execute("INSERT INTO vocabulary_book_entries VALUES (?,?,?,?)", (unit, str(i), word_id, i))
         # A repeated source occurrence must not duplicate the whole-book queue.
         conn.execute("INSERT INTO vocabulary_book_entries VALUES ('unit-b','shared','fixture-0000',0)")
 
 
-def select(driver, label, value):
-    driver.script("const el=document.querySelector('select[aria-label=" + label + "]'); el.value=arguments[0]; el.dispatchEvent(new Event('change',{bubbles:true}))", [value])
+def select(driver, value, index=0):
+    wait_for_value(driver, """
+        const el = document.querySelectorAll('.vwords__scope .scope-select select')[arguments[1]];
+        if (!el || !Array.from(el.options).some(o => o.value === arguments[0])) return false;
+        el.value = arguments[0];
+        el.dispatchEvent(new Event('change', {bubbles:true}));
+        return true;
+    """, args=[value, index], label=f'select {value}')
+
+
+def open_words(driver):
+    driver.script("location.hash='#/vocabulary?view=words'")
+    wait_for_value(driver, "return !!document.querySelector('.vwords__scope .scope-select select')")
 
 
 def rows(driver, count):
@@ -55,40 +65,51 @@ def main(binary):
             driver.create(str(runtime))
             wait_for_vue(driver)
             seed(Path(folder))
-            driver.script("location.hash='#/vocabulary'")
-            rows(driver, 601)
+            open_words(driver)
+            select(driver, 'all')
+            rows(driver, 40)
+            driver.script("const el=document.querySelector('.vwords__search'); el.value='word0'; el.dispatchEvent(new Event('input',{bubbles:true}))")
+            wait_for_value(driver, "return document.querySelector('.word-page')?.max === '16'")
             checks['beyond500'] = 'passed'
-            select(driver, '选择词书', 'book-a')
-            rows(driver, 600)
+            select(driver, 'book:book-a')
+            wait_for_value(driver, "return document.querySelector('.word-page')?.max === '15'")
+            driver.script("const el=document.querySelector('.word-page'); el.value=15; el.dispatchEvent(new Event('change',{bubbles:true}))")
+            wait_for_value(driver, "return document.body.innerText.includes('word0599')")
+            rows(driver, 40)
             checks['wholeBookDeduplication'] = 'passed'
-            select(driver, '选择章节', 'unit-b')
+            select(driver, 'unit-b', 1)
             rows(driver, 1)
             require(driver.script("return document.querySelector('[data-vocab-term]').textContent") == 'word0000', 'wrong unit word')
             driver.screenshot(ROOT / 'developer/tests/e2e/reports/vocabulary-books-current.png')
             checks['unitFilter'] = 'passed'
-            driver.script("document.querySelector('.page-header-actions button').click()")
-            wait_for_value(driver, "return !!document.querySelector('.vocab-session__term')")
-            driver.script("[...document.querySelectorAll('.vocab-session__ratings button')].find(e=>e.textContent==='很熟').click()")
+            driver.script("document.querySelector('.vwords__actions button').click()")
+            wait_for_value(driver, "return document.querySelector('.vocab-session__term')?.textContent.trim() === 'word0000' && !document.documentElement.hasAttribute('data-route-motion')")
+            driver.script("[...document.querySelectorAll('.vocab-session__ratings button')].find(e=>e.textContent.includes('很熟')).click()")
             wait_for_value(driver, "return !!document.querySelector('.vocab-session__input')")
             driver.script("const input=document.querySelector('.vocab-session__input'); input.value='word0000'; input.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('.vocab-session__form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))")
-            wait_for_value(driver, "return document.body.innerText.includes('已保存 1 条复习记录')")
+            wait_for_value(driver, "return !!document.querySelector('.vocab-session__next')")
+            driver.script("document.querySelector('.vocab-session__next').click()")
+            wait_for_value(driver, "return !!document.querySelector('.vocab-session__complete button:enabled')")
             driver.script("document.querySelector('.vocab-session__complete button').click()")
-            rows(driver, 1)
+            open_words(driver)
             checks['nativeReview'] = 'passed'
-            select(driver, '选择词书', 'book-b')
+            select(driver, 'book:book-b')
+            wait_for_value(driver, "return document.body.innerText.includes('word0600')")
             rows(driver, 1)
             require(driver.script("return document.querySelector('[data-vocab-term]').textContent") == 'word0600', 'stale book data')
             checks['switchBook'] = 'passed'
             with closing(database_connection(Path(folder))) as conn:
                 reviewed = conn.execute(
-                    "SELECT last_reviewed_at FROM vocabulary_review_state WHERE item_id=? AND list_id=?",
-                    ("fixture-0000", "book:book-a/unit:unit-b"),
+                    "SELECT last_reviewed_at FROM vocabulary_memory WHERE item_id=?", ("fixture-0000",),
                 ).fetchone()
-                require(reviewed is not None and reviewed[0] is not None, 'scoped review was not durable')
+                require(reviewed is not None, 'the review was not durable')
             driver.script('location.reload()')
             wait_for_vue(driver)
-            driver.script("location.hash='#/vocabulary'")
-            rows(driver, 601)
+            open_words(driver)
+            select(driver, 'all')
+            rows(driver, 40)
+            driver.script("const el=document.querySelector('.vwords__search'); el.value='word0'; el.dispatchEvent(new Event('input',{bubbles:true}))")
+            wait_for_value(driver, "return document.querySelector('.word-page')?.max === '16'")
             checks['reload'] = 'passed'
             report.write_text(json.dumps({'checks': checks, 'syntheticData': True, 'remoteProviderValidated': False}, indent=2), 'utf-8')
             print(json.dumps(checks))

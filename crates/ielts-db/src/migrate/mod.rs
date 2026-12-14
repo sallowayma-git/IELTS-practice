@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
-use rusqlite::{Connection, TransactionBehavior};
+use ielts_domain::srs::{Grade, Memory};
+use rusqlite::{params, Connection, TransactionBehavior};
 
 use crate::sqlite::{DbError, DbResult};
 
@@ -28,15 +29,59 @@ const STEPS: &[Step] = &[
     Step {
         version: 10,
         name: "checklist",
-        schema: include_str!("../../migrations/0002_checklist.sql"),
-        carry: carry_daily_plans,
-        tables: &["checklist_lists", "checklist_tasks"],
+        schema: concat!(
+            include_str!("../../migrations/0002_checklist.sql"),
+            include_str!("../../migrations/0002_memory.sql")
+        ),
+        carry: carry_version_9,
+        tables: &["checklist_lists", "checklist_tasks", "vocabulary_memory", "practice_review_ratings"],
     },
 ];
 
-fn carry_daily_plans(conn: &Connection) -> DbResult<()> {
+fn carry_version_9(conn: &Connection) -> DbResult<()> {
     conn.execute_batch(include_str!("../../migrations/0002_checklist_carry.sql"))?;
-    crate::checklist::restore_daily_receipts(conn)
+    crate::checklist::restore_daily_receipts(conn)?;
+    carry_vocabulary_memory(conn)
+}
+
+/// Version 9 kept one SM-2 schedule per word and list. A word's memory is its
+/// latest review in any list. The due date is kept; a reviewed word without one
+/// is due at once.
+fn carry_vocabulary_memory(conn: &Connection) -> DbResult<()> {
+    let mut latest = conn.prepare(
+        "SELECT item_id, COALESCE(ease_factor, 2.5), interval_days, repetitions, correct_count, most_lapses,
+                COALESCE(due_at, last_reviewed_at), last_reviewed_at
+           FROM (SELECT *, MAX(lapses) OVER (PARTITION BY item_id) AS most_lapses,
+                        ROW_NUMBER() OVER (
+                          PARTITION BY item_id ORDER BY julianday(last_reviewed_at) DESC, list_id DESC
+                        ) AS place
+                   FROM vocabulary_review_state WHERE julianday(last_reviewed_at) IS NOT NULL)
+          WHERE place = 1",
+    )?;
+    let mut insert = conn.prepare(
+        "INSERT INTO vocabulary_memory (item_id, stability, difficulty, interval_days, due_at, last_reviewed_at,
+                                        last_grade, correct_count, lapses)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+    )?;
+    let mut rows = latest.query([])?;
+    while let Some(row) = rows.next()? {
+        let interval: f64 = row.get(2)?;
+        let memory = Memory::from_sm2(row.get(1)?, interval);
+        // SM-2 did not store the grade; only a failed review leaves no repetitions.
+        let grade = if row.get::<_, u32>(3)? == 0 { Grade::Forgot } else { Grade::Good };
+        insert.execute(params![
+            row.get::<_, String>(0)?,
+            memory.stability,
+            memory.difficulty,
+            interval.round().max(1.0) as i64,
+            row.get::<_, String>(6)?,
+            row.get::<_, String>(7)?,
+            u8::from(grade),
+            row.get::<_, u32>(4)?,
+            row.get::<_, u32>(5)?,
+        ])?;
+    }
+    Ok(())
 }
 
 /// What opening a database would have to do to it.
@@ -179,7 +224,7 @@ pub fn initialize_schema(conn: &mut Connection) -> DbResult<Vec<i64>> {
         (step.carry)(&tx)?;
         tx.execute(
             "INSERT INTO schema_migrations(version, name, applied_at) VALUES (?1, ?2, ?3)",
-            rusqlite::params![step.version, step.name, chrono::Utc::now().to_rfc3339()],
+            params![step.version, step.name, chrono::Utc::now().to_rfc3339()],
         )?;
         applied.push(step.version);
     }

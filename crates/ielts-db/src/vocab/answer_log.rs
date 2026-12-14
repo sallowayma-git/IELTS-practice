@@ -1,25 +1,30 @@
 //! Answer traces for vocabulary reviews and standalone dictation.
 //!
-//! Only a final review answer schedules the word, inside the same transaction
-//! as its log row. Dictation grades against the authoritative word; only the
-//! first miss (or skip) of a word in a session schedules it, with grade 0.
+//! The first answer of a round schedules the word, inside the same transaction
+//! as its log row; retests only add log rows. One local day counts once, so a
+//! second answer on the same day leaves the schedule alone. Dictation grades
+//! against the authoritative word; only the first miss (or skip) of a word in a
+//! session schedules it, as Forgot.
 
+use chrono::{DateTime, Utc};
 use ielts_domain::dto::{
     RecordVocabAnswerCommand, RecordVocabDictationAnswerCommand, RecordVocabDictationAnswerResult,
     VocabAnswerRecord, VocabDictationMistake,
 };
 use ielts_domain::spelling_match::spelling_matches;
-use ielts_domain::vocab_sm2::MAX_INTRA_CYCLES;
+use ielts_domain::srs::Grade;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::{apply_vocab_review_in, get_vocab, ReviewVocabCommand, VocabularyItem};
+use super::{get_vocab, review_word, VocabularyItem};
+use crate::review_schedule::parse_instant;
 use crate::sqlite::{DbError, DbResult};
 
 const MAX_HISTORY: u32 = 50;
 const MAX_TEXT: usize = 512;
 const MAX_COUNT: u32 = 1000;
+const MAX_INTRA_CYCLES: u32 = 12;
 const MAX_INTRA_GRADES: usize = 256;
 const MAX_CLOCK_SKEW_SECS: i64 = 5 * 60;
 const MAX_ANSWER_AGE_DAYS: i64 = 30;
@@ -32,12 +37,13 @@ const PRACTICE_MODES: [&str; 4] = ["dictation", "recall", "listen_choice", "word
 const COLUMNS: &str = "id, item_id, list_id, session_id, answered_at, recognition, grade, \
     spelling_answer, spelling_misses, skipped, cycle_type, intra_cycles, final";
 
-/// `item` is set only when the answer was final and scheduled the word.
+/// `scheduled`: this answer changed the word's review schedule.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordVocabAnswerResult {
     pub answer_id: String,
-    pub item: Option<VocabularyItem>,
+    pub item: VocabularyItem,
+    pub scheduled: bool,
 }
 
 #[derive(Debug, PartialEq)]
@@ -69,8 +75,7 @@ fn validate(cmd: &RecordVocabAnswerCommand) -> DbResult<()> {
     check(list_ok, "list ID")?;
     let cycle_ok = cmd.cycle_type.as_deref().map_or(true, |cycle| CYCLE_TYPES.contains(&cycle));
     check(cycle_ok, "cycle type")?;
-    if cmd.is_final {
-        let grades = cmd.intra_grades.as_deref().ok_or_else(|| invalid("intra grades required"))?;
+    if let Some(grades) = &cmd.intra_grades {
         check(grades.len() <= MAX_INTRA_GRADES && grades.iter().all(|&g| g <= 3), "intra grades")?;
     }
     Ok(())
@@ -164,34 +169,53 @@ fn request_conflict() -> DbError {
     DbError::Validation("vocabulary answer request ID already used".into())
 }
 
-/// Store the answer once; a replay must carry the identical payload.
-fn store_answer(conn: &Connection, cmd: &RecordVocabAnswerCommand) -> DbResult<()> {
+/// Return the insertion time only for new answers; a replay must carry the identical payload.
+fn store_answer(conn: &Connection, cmd: &RecordVocabAnswerCommand) -> DbResult<Option<String>> {
     let answered_at = resolve_answered_at(cmd.answered_at.as_deref(), chrono::Utc::now());
     let mut fresh = candidate(cmd, answered_at);
     let Some((stored, mode, _)) = find_answer(conn, &cmd.request_id)? else {
-        return insert_answer(conn, &fresh, REVIEW_MODE, None);
+        insert_answer(conn, &fresh, REVIEW_MODE, None)?;
+        return Ok(Some(fresh.answered_at));
     };
     fresh.answered_at.clone_from(&stored.answered_at);
     if mode != REVIEW_MODE || stored != fresh {
         return Err(request_conflict());
     }
-    Ok(())
+    Ok(None)
 }
 
-fn schedule(conn: &Connection, cmd: &RecordVocabAnswerCommand) -> DbResult<VocabularyItem> {
-    let review = ReviewVocabCommand { item_id: cmd.item_id.clone(), grade: cmd.grade };
-    apply_vocab_review_in(
-        conn,
-        &review,
-        cmd.intra_grades.as_deref(),
-        cmd.list_id.as_deref(),
-        None,
-        Some(&cmd.request_id),
-    )
+/// What the answer says about the word: the first grade of the round. A
+/// recognition card answers "known" (2); before the upgrade that was sent as 3.
+fn scheduled_grade(cmd: &RecordVocabAnswerCommand, recognition_only: bool) -> DbResult<Grade> {
+    let grade = if recognition_only {
+        cmd.grade.min(Grade::Good as u8)
+    } else {
+        cmd.intra_grades.as_deref().and_then(<[u8]>::first).copied().unwrap_or(cmd.grade)
+    };
+    Grade::try_from(grade).map_err(|_| invalid("grade"))
 }
 
-/// Persist one answer. A final answer also applies the SRS review in the same
-/// transaction; its replay returns the stored review through the receipt.
+/// When the round began: the word's earliest answer in this session, or this
+/// answer without a session. A final answer of an older client therefore lands
+/// on the day of the first answer, which has already counted.
+fn round_started_at(conn: &Connection, cmd: &RecordVocabAnswerCommand, own: &str) -> DbResult<DateTime<Utc>> {
+    let earliest: Option<String> = match &cmd.session_id {
+        Some(session) => conn
+            .query_row(
+                "SELECT answered_at FROM vocabulary_answer_log
+                  WHERE item_id=?1 AND session_id=?2 AND answer_mode='review'
+                  ORDER BY julianday(answered_at), rowid LIMIT 1",
+                params![cmd.item_id, session],
+                |row| row.get(0),
+            )
+            .optional()?,
+        None => None,
+    };
+    parse_instant(earliest.as_deref().unwrap_or(own))
+}
+
+/// Persist one answer. The first answer of a round (no cycle yet) or a final
+/// one schedules the word in the same transaction.
 pub fn record_vocab_answer(
     conn: &Connection,
     cmd: &RecordVocabAnswerCommand,
@@ -204,7 +228,7 @@ pub fn record_recognition_answer(
     cmd: &RecordVocabAnswerCommand,
 ) -> DbResult<RecordVocabAnswerResult> {
     check(
-        cmd.is_final && !cmd.skipped && cmd.spelling_answer.is_none() && matches!(cmd.grade, 0 | 3)
+        !cmd.skipped && cmd.spelling_answer.is_none() && matches!(cmd.grade, 0 | 2 | 3)
             && cmd.recognition == cmd.grade && cmd.spelling_misses == 0
             && cmd.session_id.as_deref().is_some_and(|id| Uuid::parse_str(id).is_ok()),
         "recognition answer",
@@ -219,16 +243,24 @@ fn record_review_answer(
 ) -> DbResult<RecordVocabAnswerResult> {
     validate(cmd)?;
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
-    get_vocab(&tx, &cmd.item_id)?;
-    store_answer(&tx, cmd)?;
+    let item = get_vocab(&tx, &cmd.item_id)?;
+    let Some(answered_at) = store_answer(&tx, cmd)? else {
+        return Ok(RecordVocabAnswerResult { answer_id: cmd.request_id.clone(), item, scheduled: false });
+    };
     if let Some(session_id) = cmd.session_id.as_deref().filter(|_| recognition_only) {
         if crate::get_setting(&tx, RECOGNITION_SESSIONS, session_id)?.is_none() {
             crate::upsert_setting(&tx, RECOGNITION_SESSIONS, session_id, &serde_json::Value::Bool(true))?;
         }
     }
-    let item = cmd.is_final.then(|| schedule(&tx, cmd)).transpose()?;
+    let scheduled = if cmd.cycle_type.is_none() || cmd.is_final {
+        let at = round_started_at(&tx, cmd, &answered_at)?;
+        review_word(&tx, &cmd.item_id, scheduled_grade(cmd, recognition_only)?, at)?
+    } else {
+        false
+    };
+    let item = get_vocab(&tx, &cmd.item_id)?;
     tx.commit()?;
-    Ok(RecordVocabAnswerResult { answer_id: cmd.request_id.clone(), item })
+    Ok(RecordVocabAnswerResult { answer_id: cmd.request_id.clone(), item, scheduled })
 }
 
 #[derive(Debug, Serialize)]
@@ -246,11 +278,11 @@ pub fn wordbook_answer_summary(conn: &Connection, list_id: Option<&str>) -> DbRe
              WHEN l.answer_mode='dictation' THEN 'dictation'
              WHEN s.key IS NOT NULL THEN 'recognition'
              ELSE 'review' END AS mode,
-             COUNT(*), SUM(l.grade > 0)
+             COUNT(*), SUM(l.grade >= 2)
          FROM vocabulary_answer_log l
          LEFT JOIN settings s ON s.namespace=?2 AND s.key=l.session_id
          WHERE l.list_id=?1 AND (
-             (l.answer_mode='review' AND l.final=1)
+             (l.answer_mode='review' AND l.cycle_type IS NULL)
              OR (l.answer_mode='dictation' AND (l.grade > 0 OR l.spelling_misses > 0 OR l.skipped=1))
          )
          GROUP BY l.item_id, mode ORDER BY l.item_id, mode",
@@ -307,10 +339,9 @@ fn first_in_session(conn: &Connection, cmd: &RecordVocabDictationAnswerCommand) 
     Ok(!earlier)
 }
 
-/// A missed or skipped word comes back in review: grade 0, global scope.
-fn schedule_miss(conn: &Connection, item_id: &str) -> DbResult<()> {
-    let review = ReviewVocabCommand { item_id: item_id.to_owned(), grade: 0 };
-    apply_vocab_review_in(conn, &review, None, None, None, None)?;
+/// A missed or skipped word comes back in review as Forgot.
+fn schedule_miss(conn: &Connection, item_id: &str, answered_at: &str) -> DbResult<()> {
+    review_word(conn, item_id, Grade::Forgot, parse_instant(answered_at)?)?;
     Ok(())
 }
 
@@ -330,12 +361,13 @@ fn store_dictation(
     let correct = typed_answer(cmd.spelling_answer.as_deref(), cmd.skipped)
         .map(|answer| spelling_matches(&term, answer));
     let first = first_in_session(tx, cmd)?;
+    let answered_at = resolve_answered_at(cmd.answered_at.as_deref(), chrono::Utc::now());
     let row = VocabAnswerRecord {
         id: cmd.request_id.clone(),
         item_id: cmd.item_id.clone(),
         list_id: cmd.list_id.clone(),
         session_id: Some(cmd.session_id.clone()),
-        answered_at: resolve_answered_at(cmd.answered_at.as_deref(), chrono::Utc::now()),
+        answered_at: answered_at.clone(),
         recognition: 0,
         grade: if correct == Some(true) { 3 } else { 0 },
         spelling_answer: cmd.spelling_answer.clone(),
@@ -349,7 +381,7 @@ fn store_dictation(
     };
     insert_answer(tx, &row, DICTATION_MODE, Some(&cmd.practice_mode))?;
     if first && (cmd.skipped || correct == Some(false)) {
-        schedule_miss(tx, &cmd.item_id)?;
+        schedule_miss(tx, &cmd.item_id, &answered_at)?;
     }
     Ok(Ok(correct))
 }
@@ -471,19 +503,18 @@ pub(super) fn count_vocab_dictation_mistakes(conn: &Connection) -> DbResult<u32>
     Ok(open + u32::from(tally.is_open()))
 }
 
-/// Newest first. `list_id` `None` is the global scope, like the review state.
+/// The word's review answers in every list, newest first.
 pub fn list_vocab_answers(
     conn: &Connection,
     item_id: &str,
-    list_id: Option<&str>,
     limit: u32,
 ) -> DbResult<Vec<VocabAnswerRecord>> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT {COLUMNS} FROM vocabulary_answer_log WHERE item_id=?1 AND list_id=?2 AND answer_mode='review'
-         ORDER BY answered_at DESC, rowid DESC LIMIT ?3"
+        "SELECT {COLUMNS} FROM vocabulary_answer_log WHERE item_id=?1 AND answer_mode='review'
+         ORDER BY answered_at DESC, rowid DESC LIMIT ?2"
     ))?;
     let limit = limit.clamp(1, MAX_HISTORY);
-    let rows = stmt.query_map(params![item_id, list_id.unwrap_or_default(), limit], map_record)?;
+    let rows = stmt.query_map(params![item_id, limit], map_record)?;
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
@@ -493,7 +524,7 @@ mod dictation_tests;
 
 #[cfg(test)]
 mod tests {
-    use super::super::{review_vocab_session_once, upsert_vocab, UpsertVocabCommand};
+    use super::super::{upsert_vocab, ReviewState, UpsertVocabCommand};
     use super::*;
     use crate::migrate::migrate;
 
@@ -522,48 +553,51 @@ mod tests {
         .unwrap();
     }
 
-    fn answer(item: &str, is_final: bool) -> RecordVocabAnswerCommand {
+    /// One review answer; `cycle` is `None` for the first answer of a round.
+    fn answer(item: &str, cycle: Option<&str>, grade: u8) -> RecordVocabAnswerCommand {
         RecordVocabAnswerCommand {
             request_id: Uuid::new_v4().to_string(),
             item_id: item.into(),
             list_id: None,
             session_id: Some("session-1".into()),
-            recognition: if is_final { 3 } else { 2 },
-            grade: if is_final { 3 } else { 2 },
+            recognition: grade,
+            grade,
             spelling_answer: Some("abandon".into()),
             spelling_misses: 0,
             skipped: false,
-            cycle_type: (!is_final).then(|| "normal".to_string()),
+            cycle_type: cycle.map(Into::into),
             intra_cycles: 1,
             answered_at: None,
-            is_final,
-            intra_grades: is_final.then(|| vec![2, 3]),
+            is_final: false,
+            intra_grades: None,
         }
     }
 
-    fn schedule_of(item: &VocabularyItem) -> (f64, f64, u32, u32, u32, u32) {
-        let r = item.review.as_ref().unwrap();
-        (r.ease, r.interval_days, r.repetitions, r.lapses, r.intra_cycles, r.correct_count)
+    fn review_of(conn: &Connection, id: &str) -> ReviewState {
+        get_vocab(conn, id).unwrap().review.unwrap()
+    }
+
+    fn event_count(conn: &Connection) -> i64 {
+        conn.query_row("SELECT COUNT(*) FROM learning_events", [], |row| row.get(0)).unwrap()
     }
 
     #[test]
-    fn wordbook_summary_separates_modes_and_list_scopes() {
+    fn wordbook_summary_counts_first_answers_per_mode_and_list() {
         let conn = db();
         add_word(&conn, "abandon");
         let scope = Some("list:focus".to_owned());
-        let mut card = answer("abandon", true);
+        let mut card = answer("abandon", None, 0);
         card.list_id = scope.clone();
         card.session_id = Some(Uuid::new_v4().to_string());
-        card.recognition = 0;
-        card.grade = 0;
         card.spelling_answer = None;
-        card.intra_cycles = 0;
-        card.intra_grades = Some(vec![]);
         record_recognition_answer(&conn, &card).unwrap();
         record_recognition_answer(&conn, &card).unwrap();
-        let mut review = answer("abandon", true);
-        review.list_id = scope.clone();
-        record_vocab_answer(&conn, &review).unwrap();
+        let mut first = answer("abandon", None, 3);
+        first.list_id = scope.clone();
+        record_vocab_answer(&conn, &first).unwrap();
+        let mut retest = answer("abandon", Some("normal"), 0);
+        retest.list_id = scope.clone();
+        record_vocab_answer(&conn, &retest).unwrap();
         let typed = RecordVocabDictationAnswerCommand {
             request_id: Uuid::new_v4().to_string(),
             item_id: "abandon".to_owned(),
@@ -582,21 +616,79 @@ mod tests {
     }
 
     #[test]
+    fn the_first_answer_schedules_and_nothing_else_that_day_does() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        let first = record_vocab_answer(&conn, &answer("abandon", None, 2)).unwrap();
+        assert!(first.scheduled);
+        let scheduled = review_of(&conn, "abandon");
+        assert_eq!(scheduled.last_grade, Grade::Good);
+        assert_eq!(first.item.review, Some(scheduled.clone()));
+
+        let second_first = record_vocab_answer(&conn, &answer("abandon", None, 0)).unwrap();
+        let retest = record_vocab_answer(&conn, &answer("abandon", Some("normal"), 0)).unwrap();
+        let mut done = answer("abandon", Some("easy_verification"), 3);
+        done.is_final = true;
+        done.intra_grades = Some(vec![1, 3]);
+        let retest_done = record_vocab_answer(&conn, &done).unwrap();
+        assert!(![second_first.scheduled, retest.scheduled, retest_done.scheduled].contains(&true));
+        assert_eq!(review_of(&conn, "abandon"), scheduled);
+        assert_eq!(event_count(&conn), 1);
+    }
+
+    #[test]
+    fn a_final_answer_from_before_the_upgrade_schedules_by_its_first_grade_and_round_time() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        let early = format_time(chrono::Utc::now() - chrono::Duration::days(2));
+        let mut opening = answer("abandon", Some("normal"), 2);
+        opening.answered_at = Some(early.clone());
+        assert!(!record_vocab_answer(&conn, &opening).unwrap().scheduled);
+        let mut done = answer("abandon", Some("normal"), 3);
+        done.is_final = true;
+        done.intra_grades = Some(vec![1, 3]);
+        assert!(record_vocab_answer(&conn, &done).unwrap().scheduled);
+        let review = review_of(&conn, "abandon");
+        assert_eq!(review.last_grade, Grade::Vague);
+        assert_eq!(parse_instant(&review.last_reviewed_at).unwrap(), parse_instant(&early).unwrap());
+    }
+
+    #[test]
+    fn recognition_cards_grade_known_as_good_and_refuse_other_grades() {
+        let conn = db();
+        add_word(&conn, "abandon");
+        let card = |grade| {
+            let mut card = answer("abandon", None, grade);
+            card.session_id = Some(Uuid::new_v4().to_string());
+            card.spelling_answer = None;
+            card
+        };
+        // 3 is what a card queued before the upgrade carries for "known".
+        record_recognition_answer(&conn, &card(3)).unwrap();
+        assert_eq!(review_of(&conn, "abandon").last_grade, Grade::Good);
+        assert!(record_recognition_answer(&conn, &card(1)).is_err());
+    }
+
+    #[test]
     fn replay_with_same_id_is_idempotent_and_conflict_is_rejected() {
         let conn = db();
         add_word(&conn, "abandon");
-        let cmd = answer("abandon", true);
+        let cmd = answer("abandon", None, 3);
         let first = record_vocab_answer(&conn, &cmd).unwrap();
         let replay = record_vocab_answer(&conn, &cmd).unwrap();
         assert_eq!(first.answer_id, cmd.request_id);
-        assert_eq!(first, replay);
-        assert_eq!(list_vocab_answers(&conn, "abandon", None, 10).unwrap().len(), 1);
-        let mut changed = cmd.clone();
+        assert!(first.scheduled && !replay.scheduled);
+        assert_eq!(first.item, replay.item);
+        crate::safety::with_delete_gate(&conn, || {
+            conn.execute("DELETE FROM vocabulary_memory WHERE item_id = ?1", ["abandon"])?;
+            Ok(())
+        }).unwrap();
+        let after_reset = record_vocab_answer(&conn, &cmd).unwrap();
+        assert!(!after_reset.scheduled && after_reset.item.review.is_none());
+        assert_eq!(list_vocab_answers(&conn, "abandon", 10).unwrap().len(), 1);
+        let mut changed = cmd;
         changed.spelling_misses = 3;
         assert!(matches!(record_vocab_answer(&conn, &changed), Err(DbError::Validation(_))));
-        let mut other_grades = cmd;
-        other_grades.intra_grades = Some(vec![2]);
-        assert!(matches!(record_vocab_answer(&conn, &other_grades), Err(DbError::Validation(_))));
     }
 
     #[test]
@@ -605,16 +697,16 @@ mod tests {
         add_word(&conn, "abandon");
         let now = chrono::Utc::now();
         let past = format_time(now - chrono::Duration::hours(2));
-        let mut early = answer("abandon", false);
+        let mut early = answer("abandon", Some("normal"), 2);
         early.answered_at = Some(past.clone());
         record_vocab_answer(&conn, &early).unwrap();
-        let mut skewed = answer("abandon", false);
+        let mut skewed = answer("abandon", Some("normal"), 2);
         skewed.answered_at = Some(format_time(now + chrono::Duration::minutes(1)));
         record_vocab_answer(&conn, &skewed).unwrap();
-        let mut ancient = answer("abandon", false);
+        let mut ancient = answer("abandon", Some("normal"), 2);
         ancient.answered_at = Some(format_time(now - chrono::Duration::days(31)));
         record_vocab_answer(&conn, &ancient).unwrap();
-        let rows = list_vocab_answers(&conn, "abandon", None, 10).unwrap();
+        let rows = list_vocab_answers(&conn, "abandon", 10).unwrap();
         let time_of = |id: &str| rows.iter().find(|row| row.id == id).unwrap().answered_at.clone();
         assert_eq!(time_of(&early.request_id), past);
         assert!(time_of(&skewed.request_id) <= format_time(chrono::Utc::now()));
@@ -626,71 +718,48 @@ mod tests {
     }
 
     #[test]
-    fn non_final_answer_leaves_review_state_and_events_untouched() {
+    fn a_retest_answer_only_writes_the_log() {
         let conn = db();
         add_word(&conn, "abandon");
         let before = get_vocab(&conn, "abandon").unwrap();
-        let result = record_vocab_answer(&conn, &answer("abandon", false)).unwrap();
-        assert!(result.item.is_none());
-        assert_eq!(get_vocab(&conn, "abandon").unwrap(), before);
-        let events: i64 = conn
-            .query_row("SELECT COUNT(*) FROM learning_events", [], |row| row.get(0))
-            .unwrap();
-        assert_eq!(events, 0);
-    }
-
-    #[test]
-    fn final_answer_matches_the_session_review() {
-        let conn = db();
-        add_word(&conn, "abandon");
-        add_word(&conn, "control");
-        let cmd = answer("abandon", true);
-        let saved = record_vocab_answer(&conn, &cmd).unwrap().item.unwrap();
-        let review = ReviewVocabCommand { item_id: "control".into(), grade: cmd.grade };
-        let request = Uuid::new_v4().to_string();
-        let grades = cmd.intra_grades.as_deref().unwrap();
-        let expected = review_vocab_session_once(&conn, &review, grades, None, &request).unwrap();
-        assert_eq!(schedule_of(&saved), schedule_of(&expected));
-        let logged = list_vocab_answers(&conn, "abandon", None, 10).unwrap();
-        assert!(logged[0].is_final);
+        let result = record_vocab_answer(&conn, &answer("abandon", Some("normal"), 2)).unwrap();
+        assert!(!result.scheduled);
+        assert_eq!(result.item, before);
+        assert_eq!(event_count(&conn), 0);
     }
 
     #[test]
     fn invalid_payloads_are_rejected_before_writing() {
         let conn = db();
         add_word(&conn, "abandon");
-        let mut bad_grade = answer("abandon", false);
+        let mut bad_grade = answer("abandon", Some("normal"), 2);
         bad_grade.grade = 4;
-        let mut bad_cycle = answer("abandon", false);
+        let mut bad_cycle = answer("abandon", Some("other"), 2);
         bad_cycle.cycle_type = Some("other".into());
-        let mut no_grades = answer("abandon", true);
-        no_grades.intra_grades = None;
-        let missing = answer("missing", false);
-        for cmd in [bad_grade, bad_cycle, no_grades, missing] {
+        let mut bad_grades = answer("abandon", None, 2);
+        bad_grades.intra_grades = Some(vec![4]);
+        let missing = answer("missing", Some("normal"), 2);
+        for cmd in [bad_grade, bad_cycle, bad_grades, missing] {
             assert!(record_vocab_answer(&conn, &cmd).is_err());
         }
-        assert!(list_vocab_answers(&conn, "abandon", None, 10).unwrap().is_empty());
+        assert!(list_vocab_answers(&conn, "abandon", 10).unwrap().is_empty());
+        assert_eq!(get_vocab(&conn, "abandon").unwrap().review, None);
     }
 
     #[test]
-    fn history_is_newest_first_scoped_and_limit_clamped() {
+    fn history_covers_every_list_newest_first_and_clamps_the_limit() {
         let conn = db();
         add_word(&conn, "abandon");
         for index in 0..55 {
-            let mut cmd = answer("abandon", false);
+            let mut cmd = answer("abandon", Some("normal"), 2);
             cmd.spelling_misses = index;
+            cmd.list_id = (index % 2 == 0).then(|| "custom".into());
             record_vocab_answer(&conn, &cmd).unwrap();
         }
-        let mut scoped = answer("abandon", false);
-        scoped.list_id = Some("custom".into());
-        record_vocab_answer(&conn, &scoped).unwrap();
-        let newest = list_vocab_answers(&conn, "abandon", None, 3).unwrap();
+        let newest = list_vocab_answers(&conn, "abandon", 3).unwrap();
         let misses: Vec<u32> = newest.iter().map(|row| row.spelling_misses).collect();
         assert_eq!(misses, [54, 53, 52]);
-        assert_eq!(list_vocab_answers(&conn, "abandon", None, 0).unwrap().len(), 1);
-        assert_eq!(list_vocab_answers(&conn, "abandon", None, 500).unwrap().len(), 50);
-        let custom = list_vocab_answers(&conn, "abandon", Some("custom"), 10).unwrap();
-        assert_eq!(custom.len(), 1);
-        assert_eq!(custom[0].list_id.as_deref(), Some("custom"));
+        assert_eq!(list_vocab_answers(&conn, "abandon", 0).unwrap().len(), 1);
+        assert_eq!(list_vocab_answers(&conn, "abandon", 500).unwrap().len(), 50);
     }
 }

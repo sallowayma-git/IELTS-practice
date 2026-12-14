@@ -38,10 +38,14 @@ html[data-route-motion]::view-transition {
   animation: route-rise-in var(--route-enter-duration) var(--anth-ease-out) var(--route-enter-delay) both;
 }
 
-/* Nav: only its changes (active item, sub row) fade; the bar never moves. */
-::view-transition-old(shell-nav),
+/* Nav: swaps to its new state at once. A fading old bar would come back at full
+   opacity when its animation ends, flashing the sub row a second time. */
+::view-transition-old(shell-nav) {
+  display: none;
+}
+
 ::view-transition-new(shell-nav) {
-  animation-duration: var(--anth-duration-fast);
+  animation: none;
 }
 
 /* Same-section switches (library tabs, history sections): fade only. */

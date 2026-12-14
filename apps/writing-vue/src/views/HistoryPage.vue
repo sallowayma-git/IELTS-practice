@@ -10,11 +10,11 @@
         <div class="page-header-top">
           <div class="history-head__copy">
             <p class="page-header-kicker">{{ t('history.history') }}</p>
-            <h1>{{ mistakeBookOpen ? t('history.mistake-book') : t('history.practice-records') }}</h1>
+            <h1>{{ sectionTitle }}</h1>
           </div>
           <div class="history-head__actions">
             <button
-              v-if="!mistakeBookOpen"
+              v-if="recordsOpen"
               type="button"
               class="btn btn-secondary btn-sm history-calendar-trigger"
               data-history-calendar
@@ -25,16 +25,19 @@
             </button>
             <nav class="segmented" data-tour="history-sections" :aria-label="t('history.history-2')">
               <RouterLink v-slot="{ href, navigate }" :to="recordsLocation" custom>
-                <a class="segmented-item" data-history-section="records" :href="href" :aria-current="!mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.practice-records') }}</a>
+                <a class="segmented-item" data-history-section="records" :href="href" :aria-current="recordsOpen ? 'page' : undefined" @click="navigate">{{ t('history.practice-records') }}</a>
               </RouterLink>
               <RouterLink v-slot="{ href, navigate }" :to="mistakeBookLocation" custom>
                 <a class="segmented-item" data-history-section="mistake-book" :href="href" :aria-current="mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.mistake-book') }}</a>
+              </RouterLink>
+              <RouterLink v-slot="{ href, navigate }" :to="reviewLocation" custom>
+                <a class="segmented-item" data-history-section="review" :href="href" :aria-current="reviewOpen ? 'page' : undefined" @click="navigate">{{ t('memory.tab-review') }}</a>
               </RouterLink>
             </nav>
           </div>
         </div>
         <div
-          v-if="!mistakeBookOpen"
+          v-if="recordsOpen"
           class="history-stats"
           data-history-summary
           role="group"
@@ -57,7 +60,9 @@
       <MistakeBook v-if="mistakeBookOpen" :key="mistakeBookView" :listening-fills="mistakeBookView === 'listening-fills'"
         :load-detail="loadMistakeDetail" :review-location="mistakeReviewLocation" />
 
-      <div v-show="!mistakeBookOpen" class="history-records-section">
+      <ReviewQueuePanel v-if="reviewOpen" />
+
+      <div v-show="recordsOpen" class="history-records-section">
       <HistoryTrends
         :series-list="trendSeries"
         :records="scopeReady ? scope.records : []"
@@ -259,6 +264,7 @@ import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-det
 import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
 import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
 import MistakeBook from '@/modules/mistake-book/MistakeBook.vue'
+import ReviewQueuePanel from '@/modules/review-queue/ReviewQueuePanel.vue'
 import { historyPosition, rememberHistoryPosition } from '@/modules/history/return.js'
 import { onlineReadingSuite } from '@/api/online-reading-suite.js'
 import { debounce } from '@/utils/debounce.js'
@@ -304,9 +310,16 @@ const router = useRouter()
 const CalendarView = defineAsyncComponent(() => import('@/modules/calendar/CalendarView.vue'))
 const calendar = useCalendarRoute()
 const mistakeBookOpen = computed(() => route.query.section === 'mistake-book')
+const reviewOpen = computed(() => route.query.section === 'review')
+const recordsOpen = computed(() => !mistakeBookOpen.value && !reviewOpen.value)
+const sectionTitle = computed(() => {
+  if (mistakeBookOpen.value) return t('history.mistake-book')
+  return reviewOpen.value ? t('memory.review-title') : t('history.practice-records')
+})
 const mistakeBookView = computed(() => route.query.mistakeView === 'listening-fills' ? 'listening-fills' : 'overview')
 const recordsLocation = computed(() => ({ query: { ...route.query, section: undefined } }))
 const mistakeBookLocation = computed(() => ({ query: { ...route.query, section: 'mistake-book' } }))
+const reviewLocation = computed(() => ({ query: { ...route.query, section: 'review' } }))
 
 // ── View state: the URL is the single source of truth ────────────────
 const view = computed(() => parseView(route.query))
@@ -317,7 +330,7 @@ const scopeLabel = computed(() => (view.value.activity ? activityLabel(view.valu
 const CALENDAR_KEYS = ['calendar', 'date', 'task']
 
 function commit(next) {
-  if (mistakeBookOpen.value) return
+  if (!recordsOpen.value) return
   const retained = Object.fromEntries(Object.entries(route.query).filter(([key]) => key.startsWith('mistake') || CALENDAR_KEYS.includes(key)))
   router.replace({ query: { ...retained, ...serializeView(next) } }).catch(() => {})
 }

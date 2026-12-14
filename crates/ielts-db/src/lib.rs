@@ -46,6 +46,8 @@ pub mod transient_assets;
 pub mod reading;
 pub mod reading_similarity;
 pub mod recent_signals;
+pub mod review_queue;
+pub mod review_schedule;
 pub mod safety;
 pub mod secrets;
 pub mod settings;

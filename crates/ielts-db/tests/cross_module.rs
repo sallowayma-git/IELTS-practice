@@ -4,7 +4,7 @@ use ielts_db::{
 };
 use ielts_domain::{MemoryArchiveCommand, MemoryForgetCommand};
 use rusqlite::{params, Connection, OptionalExtension};
-use serde_json::{json, Value};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use tempfile::tempdir;
 
@@ -144,7 +144,8 @@ fn insert_vocabulary(
     )
     .unwrap();
     conn.execute(
-        "INSERT INTO vocabulary_review_state (item_id,lapses) VALUES (?1,?2)",
+        "INSERT INTO vocabulary_memory (item_id,stability,difficulty,interval_days,due_at,last_reviewed_at,last_grade,lapses)
+         VALUES (?1,1,5,1,'2026-01-02T00:00:00Z','2026-01-01T00:00:00Z',0,?2)",
         params![id, lapses],
     )
     .unwrap();

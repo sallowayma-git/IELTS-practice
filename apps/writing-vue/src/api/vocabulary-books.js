@@ -12,9 +12,6 @@ export async function loadWordbookAnswerSummary(listId) {
   return unwrapCommandResponse(await invokeCommand(command, { listId }), command) || []
 }
 
-/** Every list's review state: `[{ listId, itemId, review }]`. */
-export const listVocabularyReviews = () => invokeCommand('vocab_list_reviews')
-
 /** Imported source details per list and word: `[{ listId, itemId, metadata }]`. */
 export const listVocabularyMetadata = () => invokeCommand('vocab_list_metadata')
 

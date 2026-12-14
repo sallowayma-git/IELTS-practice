@@ -54,11 +54,12 @@ fn log(conn: &Connection, item: &str, session: &str, at: &str, correct: bool, mo
     .unwrap();
 }
 
-fn review_row(conn: &Connection, item: &str, list: &str, due: Option<&str>) {
+fn review_row(conn: &Connection, item: &str, due: &str) {
     conn.execute(
-        "INSERT INTO vocabulary_review_state (item_id, list_id, due_at) VALUES (?1, ?2, ?3)
-         ON CONFLICT(item_id, list_id) DO UPDATE SET due_at = excluded.due_at",
-        rusqlite::params![item, list, due],
+        "INSERT INTO vocabulary_memory (item_id, stability, difficulty, interval_days, due_at, last_reviewed_at,
+                                        last_grade)
+         VALUES (?1, 1, 5, 1, ?2, '2026-03-01T00:00:00Z', 2)",
+        rusqlite::params![item, due],
     )
     .unwrap();
 }
@@ -85,8 +86,7 @@ fn dismissal_hides_a_word_until_it_is_missed_again() {
 fn dismissal_validates_ids_and_can_drop_the_review_schedule() {
     let conn = db();
     word(&conn, "a");
-    review_row(&conn, "a", "", Some("2026-03-01T00:00:00Z"));
-    review_row(&conn, "a", "unit-1", Some("2026-03-01T00:00:00Z"));
+    review_row(&conn, "a", "2026-03-01T00:00:00Z");
     let ids = vec!["a".to_owned()];
     assert!(matches!(
         dismiss_vocab_dictation_mistakes(&conn, &["missing".to_owned()], false),
@@ -95,12 +95,12 @@ fn dismissal_validates_ids_and_can_drop_the_review_schedule() {
     assert!(dismiss_vocab_dictation_mistakes(&conn, &vec!["a".to_owned(); 5001], false).is_err());
     dismiss_vocab_dictation_mistakes(&conn, &ids, false).unwrap();
     let rows = |conn: &Connection| -> Vec<String> {
-        let mut query = conn.prepare("SELECT list_id FROM vocabulary_review_state ORDER BY list_id").unwrap();
+        let mut query = conn.prepare("SELECT item_id FROM vocabulary_memory").unwrap();
         query.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect()
     };
-    assert_eq!(rows(&conn), ["", "unit-1"]);
+    assert_eq!(rows(&conn), ["a"]);
     dismiss_vocab_dictation_mistakes(&conn, &ids, true).unwrap();
-    assert_eq!(rows(&conn), ["unit-1"]);
+    assert!(rows(&conn).is_empty());
 }
 
 #[test]
@@ -213,19 +213,17 @@ fn open_mistake_count_matches_the_list_across_lists_and_equal_timestamps() {
 }
 
 #[test]
-fn due_buckets_fold_overdue_into_today_and_use_global_scope() {
+fn due_buckets_fold_overdue_into_today_and_skip_new_words() {
     let conn = db();
-    for id in ["a", "b", "c", "d", "e", "f", "g"] {
+    for id in ["a", "b", "c", "d", "e", "f"] {
         word(&conn, id);
     }
-    review_row(&conn, "a", "", Some("2026-03-01T00:00:00Z"));
-    review_row(&conn, "b", "", Some("2026-03-10T14:00:00Z"));
+    review_row(&conn, "a", "2026-03-01T00:00:00Z");
+    review_row(&conn, "b", "2026-03-10T14:00:00Z");
     // Local 03-11 01:00.
-    review_row(&conn, "c", "", Some("2026-03-10T17:00:00Z"));
-    review_row(&conn, "d", "", Some("2026-03-13T02:00:00Z"));
-    review_row(&conn, "e", "", Some("2026-03-20T00:00:00Z"));
-    review_row(&conn, "f", "", None);
-    review_row(&conn, "g", "unit-1", Some("2026-03-10T00:00:00Z"));
+    review_row(&conn, "c", "2026-03-10T17:00:00Z");
+    review_row(&conn, "d", "2026-03-13T02:00:00Z");
+    review_row(&conn, "e", "2026-03-20T00:00:00Z");
     let due: Vec<(String, u32)> = stats(&conn, 1).due.into_iter().map(|due| (due.date, due.count)).collect();
     let expected = [("2026-03-10", 2), ("2026-03-11", 1), ("2026-03-12", 0), ("2026-03-13", 1)];
     let expected: Vec<(String, u32)> = expected.iter().map(|(date, count)| (date.to_string(), *count)).collect();

@@ -348,7 +348,20 @@ fn full_backup_roundtrip_preserves_every_user_truth_table() {
         )
         .unwrap();
 
+    source
+        .execute_batch(
+            "INSERT INTO vocabulary_memory (item_id, stability, difficulty, interval_days, due_at, last_reviewed_at, last_grade, correct_count, lapses)
+             VALUES ('vocab-1', 4.0, 5.0, 4, '2026-01-10T00:00:00Z', '2026-01-06T00:00:00Z', 2, 3, 1);
+             INSERT INTO practice_review_ratings (asset_id, rated_day, grade, rated_at)
+             VALUES ('asset-reading', '2026-01-06', 2, '2026-01-06T09:00:00Z');",
+        )
+        .unwrap();
+
     let package = create_backup_package(&source, "roundtrip-test").unwrap();
+    for name in ["vocabulary_memory", "practice_review_ratings"] {
+        let table = package.database.iter().find(|table| table.name == name).unwrap();
+        assert_eq!(table.rows.len(), 1, "{name}");
+    }
     assert_eq!(package.manifest.schema_version, ielts_db::backup::BACKUP_SCHEMA_VERSION);
     assert!(package.attempts.is_empty(), "attempts are carried once, in the database payload");
     assert_eq!(
@@ -394,6 +407,11 @@ fn full_backup_roundtrip_preserves_every_user_truth_table() {
             .unwrap(),
         1
     );
+
+    for table in ["vocabulary_memory", "practice_review_ratings"] {
+        let rows: i64 = target.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0)).unwrap();
+        assert_eq!(rows, 1, "{table}");
+    }
 
     let target_package = create_backup_package(&target, "after-restore").unwrap();
     assert_eq!(target_package.database, package.database);
@@ -1072,4 +1090,82 @@ fn a_backup_made_by_a_shipped_release_restores_into_this_build() {
     let again = open_v2(dir.path().join("again.db"));
     assert!(import_backup(&again, &restored, false).unwrap().ok);
     assert_eq!(create_backup_package(&again, "now").unwrap().database, restored.database);
+}
+
+/// Version 9 scheduled each word once per list, with SM-2 numbers.
+fn seed_v9_reviews(conn: &Connection) {
+    conn.execute_batch(
+        "INSERT INTO vocabulary_items (id, term, normalized_term, created_at, updated_at) VALUES
+           ('w-lists', 'lists', 'lists', '2026-01-01', '2026-01-01'),
+           ('w-nodue', 'nodue', 'nodue', '2026-01-01', '2026-01-01'),
+           ('w-new', 'new', 'new', '2026-01-01', '2026-01-01'),
+           ('w-long', 'long', 'long', '2026-01-01', '2026-01-01'),
+           ('w-lapsed', 'lapsed', 'lapsed', '2026-01-01', '2026-01-01');
+         INSERT INTO vocabulary_review_state (item_id, list_id, ease_factor, interval_days, repetitions, correct_count, lapses, due_at, last_reviewed_at) VALUES
+           ('w-lists', '', 2.5, 3, 2, 2, 5, '2026-01-04T00:00:00Z', '2026-01-01T00:00:00Z'),
+           ('w-lists', 'core', 2.0, 8, 1, 4, 1, '2026-01-13T00:00:00Z', '2026-01-05T00:00:00Z'),
+           ('w-nodue', '', 2.5, 2, 1, 1, 0, NULL, '2026-02-01T00:00:00Z'),
+           ('w-new', '', NULL, 1, 0, 0, 0, NULL, NULL),
+           ('w-long', '', 3.0, 459, 6, 6, 0, '2027-04-01T00:00:00Z', '2026-01-02T00:00:00Z'),
+           ('w-lapsed', '', 2.5, 1, 0, 0, 2, '2026-01-03T00:00:00Z', '2026-01-02T00:00:00Z');",
+    )
+    .unwrap();
+}
+
+type CarriedMemory = (String, i64, String, String, i64, i64, i64);
+
+fn carried_memory(conn: &Connection) -> Vec<CarriedMemory> {
+    conn.prepare("SELECT item_id, interval_days, due_at, last_reviewed_at, correct_count, lapses, last_grade FROM vocabulary_memory ORDER BY item_id")
+        .unwrap()
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// The latest review of a word in any list, its most lapses, and no row for a word never reviewed.
+fn expected_memory() -> Vec<CarriedMemory> {
+    let word = |id: &str, interval, due: &str, last: &str, correct, lapses, grade| {
+        (id.into(), interval, due.into(), last.into(), correct, lapses, grade)
+    };
+    vec![
+        word("w-lapsed", 1, "2026-01-03T00:00:00Z", "2026-01-02T00:00:00Z", 0, 2, 0),
+        word("w-lists", 8, "2026-01-13T00:00:00Z", "2026-01-05T00:00:00Z", 4, 5, 2),
+        word("w-long", 459, "2027-04-01T00:00:00Z", "2026-01-02T00:00:00Z", 6, 0, 2),
+        word("w-nodue", 2, "2026-02-01T00:00:00Z", "2026-02-01T00:00:00Z", 1, 0, 2),
+    ]
+}
+
+#[test]
+fn upgrading_folds_a_words_lists_into_one_memory_and_leaves_the_old_rows() {
+    let dir = tempdir().unwrap();
+    let mut conn = open_v9(dir.path().join("v9.db"));
+    seed_v9_reviews(&conn);
+    let tables = table_names(&conn);
+    let before = dump(&conn, &tables);
+
+    assert_eq!(migrate(&mut conn).unwrap(), [10]);
+    assert_eq!(carried_memory(&conn), expected_memory());
+    conn.execute("DELETE FROM settings WHERE namespace = 'checklist'", []).unwrap();
+    for ((table, old), (_, new)) in before.iter().zip(dump(&conn, &tables)) {
+        assert_eq!(*old, new, "{table}");
+    }
+}
+
+#[test]
+fn a_shipped_backup_restores_to_the_same_word_memory_as_an_upgrade() {
+    let dir = tempdir().unwrap();
+    let mut source = open_v9(dir.path().join("v9.db"));
+    seed_v9_reviews(&source);
+    let package = create_backup_package(&source, "0.1.2").unwrap();
+    assert!(package.database.iter().all(|table| table.name != "vocabulary_memory"));
+
+    let target = open_v2(dir.path().join("target.db"));
+    let report = import_backup(&target, &package, false).unwrap();
+    assert!(report.ok, "{:?}", report.errors);
+    migrate(&mut source).unwrap();
+    assert_eq!(carried_memory(&target), expected_memory());
+    assert_eq!(carried_memory(&source), carried_memory(&target));
 }

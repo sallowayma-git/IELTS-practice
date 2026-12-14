@@ -101,7 +101,7 @@ DICTATION_MOCK = '''
         }
         case 'vocab_record_answer':
             fixture.ratings.push(args.cmd);
-            return ok({answerId:args.cmd.requestId, item:items.find(item => item.id === args.cmd.itemId)});
+            return ok({answerId:args.cmd.requestId, item:items.find(item => item.id === args.cmd.itemId), scheduled:true});
         case 'vocab_wordbook_answer_summary':
             return fixture.ratings.filter(row => row.listId === args.listId).map(row => ({
                 itemId:row.itemId, mode:'recognition', attempts:1, correct:Number(row.grade > 0)
@@ -109,7 +109,7 @@ DICTATION_MOCK = '''
         case 'vocab_generate_story':
             fixture.storyTerms = args.terms;
             return 'A blueberry grew next to a cedar.';
-        case 'vocab_list_reviews': case 'vocab_list_metadata': case 'vocab_initialize_core': return [];
+        case 'vocab_list_metadata': case 'vocab_initialize_core': return [];
         default: return ok([]);
         }
     };
@@ -286,10 +286,11 @@ def check_management_entry(page, panel, prompt):
     expect(page.get_by_role('status').filter(has_text='下次打开生词本')).to_be_visible()
     assert page.evaluate("dictationTest.preference('vocabulary-study-plan').defaultMode") == 'review'
     expect(panel).to_be_visible()
-    page.get_by_role('button', name='返回设置', exact=True).click()
-    page.get_by_role('button', name='查看词表', exact=True).click()
+    page.get_by_role('button', name='关闭', exact=True).click()
+    page.get_by_role('link', name='查看词表', exact=True).click()
     page.get_by_label('选择词书').select_option('list:test')
-    page.get_by_role('button', name='听写当前词表').click()
+    page.get_by_role('button', name='更多', exact=True).click()
+    page.get_by_role('menuitem', name='听写当前词表').click()
     expect(panel.locator('dialog[open]').get_by_label('专用词表')).to_be_checked()
     start_round(panel)
     assert queue_ids(page) == ['second']
@@ -300,10 +301,9 @@ def check_management_entry(page, panel, prompt):
 
 
 def check_scoped_retry(page, panel, prompt):
-    page.get_by_role('button', name='设置', exact=True).click()
-    page.get_by_role('button', name='查看词表', exact=True).click()
+    page.get_by_role('link', name='查看词表', exact=True).click()
     page.get_by_label('选择词书').select_option('list:test')
-    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_text('整理与练习', exact=True).click()
     page.get_by_role('button', name='听写所选范围').click()
     expect(prompt).to_contain_text('词表专属释义')
     type_answer(prompt, 'wrong')
@@ -337,10 +337,10 @@ def check_favorite_removed(page, panel, prompt):
 
 
 def check_book_practice(page, panel, prompt):
-    page.get_by_role('button', name='设置', exact=True).click()
-    page.get_by_role('button', name='查看词表', exact=True).click()
-    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_role('link', name='查看词表', exact=True).click()
+    page.get_by_text('整理与练习', exact=True).click()
     first = page.locator('[data-vocab-row]').filter(has_text='blueberry')
+    first.locator('.vrow__toggle').click()
     first.get_by_label('blueberry 的重要度').select_option('3')
     expect(first.get_by_label('blueberry 的重要度')).to_be_enabled()
     first.get_by_role('button', name='拼写易错', exact=True).click()
@@ -357,14 +357,14 @@ def check_book_practice(page, panel, prompt):
     expect(cards).to_contain_text('本轮错词 1 个')
     assert page.evaluate('dictationTest.ratings.map(r => [r.itemId, r.grade, r.final])') == [['first', 0, True]]
     cards.get_by_role('button', name='关闭', exact=True).click()
-    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_text('整理与练习', exact=True).click()
     page.get_by_role('button', name='词表错题本').click()
     mistakes = page.get_by_role('region', name='词表错题本')
     mistakes.get_by_role('combobox').select_option('recognition')
     expect(mistakes).to_contain_text('错误 1 次')
     expect(mistakes).to_contain_text('答对 0 / 1')
     mistakes.get_by_role('button', name='关闭', exact=True).click()
-    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_text('整理与练习', exact=True).click()
     page.get_by_role('button', name='听写所选范围').click()
     expect(prompt).to_be_visible()
     assert queue_ids(page) == ['first']
@@ -373,9 +373,8 @@ def check_book_practice(page, panel, prompt):
 
 
 def check_book_tools(page, panel, prompt):
-    page.get_by_role('button', name='设置', exact=True).click()
-    page.get_by_role('button', name='查看词表', exact=True).click()
-    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_role('link', name='查看词表', exact=True).click()
+    page.get_by_text('整理与练习', exact=True).click()
     page.get_by_label('主题', exact=True).select_option(label='场景词')
     page.get_by_role('button', name='单词地图').click()
     expect(page.locator('.word-map')).to_contain_text('场景词')
@@ -385,7 +384,7 @@ def check_book_tools(page, panel, prompt):
     match.get_by_role('button', name='cedar').click()
     expect(match).to_contain_text('本组完成')
     match.get_by_role('button', name='关闭', exact=True).click()
-    page.get_by_text('词库练习与筛选', exact=True).click()
+    page.get_by_text('整理与练习', exact=True).click()
     page.get_by_role('button', name='单词编故事').click()
     story = page.get_by_role('region', name='单词编故事')
     expect(story.get_by_role('list')).to_contain_text('blueberry')
@@ -509,7 +508,9 @@ REVIEW_MOCK = '''
             {id:'list:b', title:'词表 B', members:['other']},
         ]],
     ]);
-    const reviews = new Map([['first', {lastReviewedAt:'2000-01-01', dueAt:'2000-01-02'}]]);
+    const review = {stability:1, difficulty:5, intervalDays:1, lastReviewedAt:'2000-01-01T00:00:00Z',
+        dueAt:'2000-01-02T00:00:00Z', lastGrade:2, correctCount:0, lapses:0};
+    first.review = review;
     const finalAnswer = {requestId:'terminal-request', itemId:'first', listId,
         sessionId:'saved-round', answeredAt:'2000-01-02T12:00:00Z', recognition:3, grade:3,
         spellingAnswer:'blueberry', spellingMisses:0, skipped:false, cycleType:null,
@@ -528,17 +529,17 @@ REVIEW_MOCK = '''
             if (args.cmd.namespace === 'frontend-preferences') store.set(args.cmd.key, args.cmd.value);
             return ok(args.cmd);
         case 'vocab_list': return ok([first, second, other].slice(args.offset, args.offset + args.limit));
-        case 'vocab_list_reviews': return [...reviews].map(([itemId, review]) => ({listId, itemId, review}));
         case 'vocab_list_metadata': case 'vocab_initialize_core': return [];
         case 'vocab_record_answer': {
             const cmd = args.cmd;
             fixture.requests.push(cmd);
             if (terminal && fixture.requests.length === 1) return {ok:false, error:{code:'test.lost_reply'}};
             const accept = () => {
-                if (!cmd.final) return ok({answerId:cmd.requestId, item:null});
-                const review = {lastReviewedAt:'2000-01-02', dueAt:'2100-01-01', correctCount:1};
-                reviews.set(cmd.itemId, review);
-                return ok({answerId:cmd.requestId, item:{...first, review}});
+                const item = [first, second, other].find(entry => entry.id === cmd.itemId);
+                const scheduled = cmd.cycleType === null;
+                if (scheduled) item.review = {...review, lastReviewedAt:'2000-01-02T00:00:00Z',
+                    dueAt:'2100-01-01T00:00:00Z', correctCount:1};
+                return ok({answerId:cmd.requestId, item:{...item}, scheduled});
             };
             if (terminal) return new Promise(resolve => { fixture.acknowledge = () => resolve(accept()); });
             return accept();

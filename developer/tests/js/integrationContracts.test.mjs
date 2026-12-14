@@ -46,47 +46,28 @@ assert.equal(handlers.reading_export_archive().submissions.length, handlers.read
 assert.equal(handlers.reading_import_archive().committed, true)
 assert.ok(handlers.reading_list_assets().filter((asset) => !asset.pdfOnly).every((asset) => asset.payloadRef))
 
-// A word may have distinct review states in two lists and a legacy global grade.
+// A word has one review, whichever list it is answered or viewed under.
+assert.equal(handlers.vocab_list_reviews, undefined, 'the per-list review command is retired')
 const vocabWord = handlers.vocab_upsert({ cmd: { term: 'orchard', tags: ['reading'] } })
-const vocabGrade = { cmd: { itemId: vocabWord.id, grade: 3 }, listId: 'reading-highlights',
-  requestId: '93b331ae-958e-42b7-a7aa-958c3aa26614' }
-const vocabReviews = () => {
-  const result = handlers.vocab_list_reviews()
-  assert.equal(result.__bareInvoke, true)
-  return result.payload
-}
 const vocabMetadata = handlers.vocab_list_metadata()
 assert.equal(vocabMetadata.__bareInvoke, true)
 assert.ok(Array.isArray(vocabMetadata.payload))
-const answerWord = ({ cmd, listId = null, intraGrades = [], requestId = crypto.randomUUID() }) => handlers.vocab_record_answer({ cmd: {
-  requestId, itemId: cmd.itemId, listId, sessionId: null, recognition: cmd.grade, grade: cmd.grade, spellingAnswer: null,
-  spellingMisses: 0, skipped: false, cycleType: null, intraCycles: 0, final: true, intraGrades } }).item
-const globalGrade = answerWord({ cmd: vocabGrade.cmd })
-assert.deepEqual(vocabReviews(), [], 'a grade without a list stays global')
-const scopedGrade = { ...vocabGrade, intraGrades: [] }
-const readingGrade = answerWord(scopedGrade)
-assert.deepEqual(answerWord(scopedGrade), readingGrade)
-assert.throws(() => answerWord({ ...scopedGrade, listId: 'custom' }),
-  error => error.envelope?.code === 'vocab.answer_conflict')
-assert.deepEqual(handlers.list_settings({ namespace: 'vocab-review-receipts' }), [])
-assert.deepEqual(handlers.vocab_list({}).find(row => row.id === vocabWord.id).review, globalGrade.review)
-handlers.vocab_restore_progress({ progress: {
-  type: 'progress', version: '0.6.2-fix', listId: 'custom', config: {},
-  words: [{ word: 'orchard', meaning: 'fruit garden', correctCount: 5, box: 4,
-    nextReview: '2026-10-30T00:00:00Z' }],
-} })
-const scopedRows = vocabReviews()
-assert.deepEqual(scopedRows.map(row => [row.listId, row.itemId, Object.keys(row).sort()]).sort(), [
-  ['custom', vocabWord.id, ['itemId', 'listId', 'review']],
-  ['reading-highlights', vocabWord.id, ['itemId', 'listId', 'review']],
-])
-assert.deepEqual(scopedRows.find(row => row.listId === 'reading-highlights').review, readingGrade.review)
-assert.equal(scopedRows.find(row => row.listId === 'custom').review.correctCount, 5)
-assert.equal(scopedRows.find(row => row.listId === 'custom').review.dueAt, '2026-10-30T00:00:00.000Z')
+const answerWord = ({ itemId, grade, listId = null, requestId = crypto.randomUUID() }) => handlers.vocab_record_answer({ cmd: {
+  requestId, itemId, listId, sessionId: null, recognition: grade, grade, spellingAnswer: null,
+  spellingMisses: 0, skipped: false, cycleType: null, intraCycles: 0, final: true, intraGrades: [] } })
+const reviewOf = id => handlers.vocab_list({}).find(row => row.id === id).review ?? null
+assert.equal(reviewOf(vocabWord.id), null, 'a new word has no review')
+const firstAnswer = answerWord({ itemId: vocabWord.id, grade: 3, listId: 'reading-highlights' })
+assert.equal(firstAnswer.scheduled, true)
+assert.equal(firstAnswer.item.review.lastGrade, 3)
+assert.deepEqual(reviewOf(vocabWord.id), firstAnswer.item.review)
+const sameDay = answerWord({ itemId: vocabWord.id, grade: 0, listId: 'custom' })
+assert.equal(sameDay.scheduled, false, 'only the first answer of a day schedules the word')
+assert.deepEqual(sameDay.item.review, firstAnswer.item.review)
 assert.equal(handlers.vocab_remove_list_items({ listId: 'reading-highlights', itemId: vocabWord.id }).payload, 1)
-assert.deepEqual(vocabReviews().map(row => row.listId), ['custom'])
+assert.deepEqual(reviewOf(vocabWord.id), firstAnswer.item.review, 'leaving a list keeps the memory')
 assert.equal(handlers.vocab_delete({ id: vocabWord.id }), true)
-assert.deepEqual(vocabReviews(), [])
+assert.equal(handlers.vocab_list({}).some(row => row.id === vocabWord.id), false)
 
 const namedWord = handlers.vocab_upsert({ cmd: { term: 'vineyard', tags: ['reading'] } })
 const customListSettings = { namespace: 'frontend-preferences', key: 'vocabulary-custom-lists' }
@@ -96,19 +77,19 @@ handlers.upsert_setting({ cmd: { ...customListSettings, value: [
 ] } })
 const namedMembers = () => handlers.list_settings({ namespace: customListSettings.namespace })
   .find(row => row.key === customListSettings.key).value.map(list => list.members)
-const namedGrade = { cmd: { itemId: namedWord.id, grade: 3 }, intraGrades: [] }
 for (const listId of ['list:mine', 'list:other', 'reading-highlights']) {
-  answerWord({ ...namedGrade, listId })
+  answerWord({ itemId: namedWord.id, grade: 3, listId })
 }
+const namedReview = reviewOf(namedWord.id)
+assert.ok(namedReview, 'answers under any list schedule the one word')
 assert.throws(() => handlers.vocab_remove_list_items({ listId: 'list:missing', itemId: namedWord.id }),
   error => error.envelope?.code === 'vocab.scope')
 assert.equal(handlers.vocab_remove_list_items({ listId: 'list:mine', itemId: namedWord.id }).payload, 1)
 assert.deepEqual(namedMembers(), [[], [namedWord.id]])
-assert.deepEqual(vocabReviews().map(row => row.listId).sort(), ['list:other', 'reading-highlights'])
 assert.equal(handlers.vocab_remove_list_items({ listId: 'list:other', itemId: null }).payload, 1)
 assert.equal(handlers.vocab_remove_list_items({ listId: 'list:other', itemId: null }).payload, 0)
 assert.deepEqual(namedMembers(), [[], []])
-assert.deepEqual(vocabReviews().map(row => row.listId), ['reading-highlights'])
+assert.deepEqual(reviewOf(namedWord.id), namedReview, 'clearing a list keeps the memory')
 assert.ok(handlers.vocab_list({}).find(item => item.id === namedWord.id).tags.includes('reading'))
 
 const month = practiceMonth(new Date(2024, 1, 15))

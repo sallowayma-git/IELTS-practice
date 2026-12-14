@@ -67,15 +67,6 @@ pub fn vocab_restore_progress(
         .map_err(|error| error.to_string())
 }
 
-/// Every list's review state of every word.
-#[tauri::command]
-pub fn vocab_list_reviews(
-    db: State<'_, AppDb>,
-) -> Result<Vec<ielts_db::vocab::ScopedVocabularyReview>, String> {
-    db.with_conn(ielts_db::vocab::list_vocab_reviews)
-        .map_err(|error| error.to_string())
-}
-
 /// Imported source details of every word in every list.
 #[tauri::command]
 pub fn vocab_list_metadata(

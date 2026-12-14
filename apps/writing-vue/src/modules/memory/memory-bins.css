@@ -1,0 +1,10 @@
+/*
+ * The memory bins in the app's own palette, weakest to strongest. Every use
+ * also prints the bin's name. `data-memory-bin` sets `--bin` for whatever
+ * carries the attribute.
+ */
+[data-memory-bin="0"] { --bin: var(--accent-vermilion); }
+[data-memory-bin="1"] { --bin: var(--accent-mustard); }
+[data-memory-bin="2"] { --bin: var(--accent-cobalt); }
+[data-memory-bin="3"] { --bin: var(--accent-grass); }
+[data-memory-bin="new"] { --bin: var(--anth-ink-faint); }

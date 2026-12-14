@@ -1305,8 +1305,14 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
     def review_state():
         with database_connection(app_data) as conn:
             return [dict(row) for row in conn.execute(
-                "SELECT * FROM vocabulary_review_state WHERE item_id = ? ORDER BY list_id", (item_id,)
+                "SELECT * FROM vocabulary_memory WHERE item_id = ?", (item_id,)
             )]
+
+    def skipped_answers():
+        with database_connection(app_data) as conn:
+            return conn.execute(
+                "SELECT COUNT(*) FROM vocabulary_answer_log WHERE item_id = ? AND skipped = 1", (item_id,)
+            ).fetchone()[0]
 
     commands = [
         {"spellingAnswer": "vernaculer", "skipped": False},
@@ -1322,8 +1328,11 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
         require(result["correct"] is expected and result["answerId"] == args["cmd"]["requestId"],
                 "dictation receipt returned an incorrect grade or ID")
         recorded_review = review_state()
-        require((recorded_review == previous_review) == (expected is True),
-                "only a miss or skip should schedule global review")
+        require(len(recorded_review) == 1 and recorded_review[0]["last_grade"] == 0
+                and recorded_review[0]["interval_days"] == 1,
+                "the first dictation miss should bring the word back tomorrow")
+        require(not previous_review or recorded_review == previous_review,
+                "only the first answer of a day may schedule a word")
         require(invoke_data(driver, "vocab_record_dictation_answer", args) == result,
                 "replaying a dictation request returned a different receipt")
         require(review_state() == recorded_review, "a replay scheduled the same dictation miss twice")
@@ -1430,7 +1439,7 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
     if native_audio_frames:
         require("wave-playing" in voice_events or "start" in voice_events,
                 f"a usable local voice was available but did not play in the packaged UI: {voice_events}")
-    before_skip = review_state()
+    before_skip = skipped_answers()
     driver.script("""
         [...document.querySelectorAll('[data-dictation-prompt] button')]
             .find(button => button.textContent.trim() === '跳过').click();
@@ -1440,10 +1449,10 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
             .some(feedback => feedback.textContent.includes('vernacular'));
     """, label="dictation feedback and revealed spelling")
     deadline = time.monotonic() + 10
-    while time.monotonic() < deadline and review_state() == before_skip:
+    while time.monotonic() < deadline and skipped_answers() == before_skip:
         time.sleep(0.1)
-    require(review_state() != before_skip, "skipping in the Vue dictation path did not schedule global review")
-    global_review = review_state()
+    require(skipped_answers() == before_skip + 1, "skipping in the Vue dictation path was not recorded")
+    memory = review_state()
     list_id = f"list:{uuid.uuid4()}"
     send = "return window.__TAURI_INTERNALS__.invoke(arguments[0], arguments[1])"
     merged = driver.script(send, ["vocab_merge_wordlist", {
@@ -1461,8 +1470,7 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
     summary = driver.script(send, ["vocab_wordbook_answer_summary", {"listId": list_id}])
     require(summary == [{"itemId": item_id, "mode": "recognition", "attempts": 1, "correct": 0}],
             "recognition history did not persist exactly once within its own word list")
-    require([row for row in review_state() if row["list_id"] != list_id] == global_review,
-            "word-list recognition changed global review progress")
+    require(review_state() == memory, "a second answer on the same day changed the schedule")
     voice_events = driver.script("return window.__packagedVoiceEvents || []")
     return {"recorded": len(answer_ids), "wrongCount": own_mistakes[0]["wrongCount"], "missSchedulesReview": True,
             "scopedRecognition": summary[0],

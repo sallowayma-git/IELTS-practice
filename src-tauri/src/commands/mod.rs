@@ -6,6 +6,7 @@ pub mod backup_status;
 pub mod checklist;
 mod chunk_download;
 pub mod day_mood;
+pub mod review_queue;
 pub mod coach_feedback;
 pub mod diagnostics;
 pub mod enrichment;

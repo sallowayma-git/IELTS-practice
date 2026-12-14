@@ -29,10 +29,10 @@ pub mod preference;
 pub mod prompt_profile;
 pub mod reading_similarity;
 pub mod spelling_match;
+pub mod srs;
 pub mod teaching_note;
 pub mod text_guard;
 pub mod view;
-pub mod vocab_sm2;
 pub mod weekly_report;
 
 pub use agent_thread::*;

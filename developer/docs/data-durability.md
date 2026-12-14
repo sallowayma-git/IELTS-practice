@@ -91,5 +91,6 @@
 | 最早清理日期 | 内容 | 来源 |
 |------|------|------|
 | 2027-01-13 | `study_plans` / `study_plan_items` 中 id 为 `daily:*` 的计划，数据已复制到 `checklist_tasks` | 结构 10 |
+| 2027-01-13 | `vocabulary_review_state` 与 `vocabulary_review_receipts`，数据已换算到 `vocabulary_memory` | 结构 10 |
 | 2027-01-13 | 结构 9 的 `pre-migrate-*` 快照 | 结构 10 |
 

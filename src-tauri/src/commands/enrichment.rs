@@ -315,10 +315,9 @@ pub async fn vocab_dictation_word_audio(term: String) -> CommandResponse<Option<
 pub fn vocab_answer_history(
     db: State<'_, AppDb>,
     item_id: String,
-    list_id: Option<String>,
     limit: Option<u32>,
 ) -> CommandResponse<Vec<VocabAnswerRecord>> {
-    match db.with_conn(|conn| list_vocab_answers(conn, &item_id, list_id.as_deref(), limit.unwrap_or(20))) {
+    match db.with_conn(|conn| list_vocab_answers(conn, &item_id, limit.unwrap_or(20))) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_err(e)),
     }

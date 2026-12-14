@@ -63,6 +63,7 @@
             data-listening-next-practice @click="openNextQueuedPractice">{{ t('listening.next-listening-set') }}</button>
           <p v-if="nextPracticeError" class="listening-score__note" role="alert">{{ nextPracticeError }}</p>
         </div>
+        <ReviewRatingBar v-if="route.query.review === '1' && reviewMode && review && !blindReview" :asset-id="props.assetId" />
         <p v-if="reviewLoading" class="listening-practice__status" role="status">{{ t('listening.loading-review-material') }}</p>
         <p v-if="review && reviewError" class="listening-practice__error" role="alert">
           {{ reviewError }} <button type="button" :disabled="reviewLoading" @click="loadReview()">{{ t('listening.retry-loading-review-material') }}</button>
@@ -266,6 +267,7 @@ import UnifiedExamHeader from '@/modules/reading-unified/components/UnifiedExamH
 import UnifiedOptionsPanel from '@/modules/reading-unified/components/UnifiedOptionsPanel.vue'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import { returnToHistory } from '@/modules/history/return.js'
+import ReviewRatingBar from '@/modules/review-queue/ReviewRatingBar.vue'
 import UnifiedPracticeNav from '@/modules/reading-unified/components/UnifiedPracticeNav.vue'
 import { useListeningAsset } from '@/modules/practice-listening/useListeningAsset.js'
 import { useListeningAudio } from '@/modules/practice-listening/useListeningAudio.js'

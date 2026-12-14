@@ -153,6 +153,16 @@ fn a_shipped_database_upgrades_on_open_and_its_snapshot_stays_restorable() {
         assert_eq!(db.with_conn(ielts_db::current_version).unwrap(), ielts_db::latest_version());
         let kept = db.with_conn(|conn| ielts_db::get_setting(conn, "app", "recovery-fixture")).unwrap();
         assert_eq!(kept.unwrap().value, serde_json::json!(true));
+        let memory_tables: i64 = db
+            .with_conn(|conn| {
+                Ok(conn.query_row(
+                    "SELECT COUNT(*) FROM sqlite_schema WHERE name IN ('vocabulary_memory', 'practice_review_ratings')",
+                    [],
+                    |row| row.get(0),
+                )?)
+            })
+            .unwrap();
+        assert_eq!(memory_tables, 2);
     }
     let snapshots = migrate_snapshots(&paths);
     assert_eq!(snapshots.len(), 1, "only the upgrade itself takes a snapshot");

@@ -1,7 +1,8 @@
 /**
  * Vocabulary session queue: due words first, then never-scheduled words.
- * Pure state transitions only. The caller owns persistence and must submit a
- * backend review exactly once per item flagged `needsReview`.
+ * Pure state transitions only. The caller submits every answer; the backend
+ * schedules a word from its first answer of the round. Later answers are
+ * same-day retests and never move the schedule.
  *
  * Grades are the numeric backend contract (0 wrong, 1 hard, 2 good, 3 easy).
  */
@@ -19,24 +20,9 @@ export const GRADE = Object.freeze({
 })
 
 const RATINGS = Object.freeze(Object.keys(GRADE))
-const INITIAL_EASE = { good: 2.5, hard: 1.8 }
-const INTRA_EASE_CHANGE = { easy: 0.15, good: 0.05, hard: -0.1, wrong: -0.1 }
 
 function emptyStats() {
   return Object.fromEntries(RATINGS.map((rating) => [rating, 0]))
-}
-
-function hasDueAt(item) {
-  const dueAt = item.review?.dueAt
-  return dueAt !== null && dueAt !== undefined
-}
-
-// The backend writes last_reviewed_at on the first review but leaves due_at
-// NULL until the second one schedules an interval. Checking only
-// lastReviewedAt would strand that word: it is neither due nor fresh, so it
-// leaves the queue forever. A missing due_at is still first contact.
-function isFirstContact(item) {
-  return !item.review?.lastReviewedAt || !hasDueAt(item)
 }
 
 /**
@@ -50,7 +36,7 @@ export function buildQueue(items, nowMs) {
   items.forEach((item, index) => {
     const dueAt = Date.parse(item.review?.dueAt)
     if (Number.isFinite(dueAt) && dueAt <= nowMs) due.push({ item, dueAt, index })
-    else if (isFirstContact(item)) fresh.push(item)
+    else if (!item.review) fresh.push(item)
   })
 
   due.sort((left, right) => left.dueAt - right.dueAt
@@ -94,6 +80,8 @@ export function createSession(items, {
     stage: current ? 'recall' : 'complete',
     recognition: null,
     spellingMisses: 0,
+    peeked: false,
+    mistaken: false,
     stats: emptyStats(),
     dueTotal: dueSelection.length,
     freshTotal: freshSelection.length,
@@ -142,7 +130,6 @@ function retestFields(item) {
     id: item.id,
     cycleType: item.cycleType ?? null,
     intraCycles: item.intraCycles ?? 0,
-    provisionalEase: item.provisionalEase ?? null,
     intraGrades: item.intraGrades ?? [],
     requeued: Boolean(item.requeued)
   }
@@ -202,6 +189,8 @@ export function restoreSession(snapshot, items, { pauseBetweenBatches = false, r
     stage: batch.length ? 'recall' : backlog.length ? 'batch-finished' : 'complete',
     recognition: null,
     spellingMisses: 0,
+    peeked: false,
+    mistaken: false,
     stats: { ...emptyStats(), ...snapshot.stats },
     dueTotal: number(snapshot.dueTotal, 0),
     freshTotal: number(snapshot.freshTotal, 0),
@@ -218,7 +207,8 @@ export function restoreSession(snapshot, items, { pauseBetweenBatches = false, r
   }
 }
 
-export function rateRecall(session, rating) {
+/** `peeked`: the definition was opened before rating, so the answer is not a clean recall. */
+export function rateRecall(session, rating, { peeked = false } = {}) {
   if (!RATINGS.includes(rating)) {
     throw new Error(`invalid vocabulary rating: ${String(rating)}`)
   }
@@ -229,8 +219,18 @@ export function rateRecall(session, rating) {
     ...session,
     stage: 'spelling',
     recognition: rating,
-    spellingMisses: 0
+    spellingMisses: 0,
+    peeked,
+    mistaken: false
   }
+}
+
+/** "I misremembered": the definition showed the recall was wrong. Spelling continues. */
+export function markMistaken(session) {
+  if (session.stage !== 'spelling' || !session.current) {
+    throw new Error(`markMistaken requires stage "spelling" (received "${session.stage}")`)
+  }
+  return { ...session, mistaken: true }
 }
 
 export function submitSpelling(session, typed) {
@@ -255,19 +255,23 @@ export function skip(session) {
   return finalize(session, { skipped: true })
 }
 
-function finalGrade(session, skipped) {
-  if (skipped || session.spellingMisses >= 3) return 'wrong'
-  if (session.spellingMisses >= 2) return 'hard'
-  if (session.spellingMisses === 1 && session.recognition === 'easy') return 'good'
-  return session.recognition || 'wrong'
+const GRADE_NAMES = Object.freeze(RATINGS)
+
+// Evidence can only lower the self rating, so the final grade is the lowest cap.
+function gradeCaps(session, skipped) {
+  const top = GRADE.easy
+  return {
+    self: GRADE[session.recognition] ?? GRADE.wrong,
+    peek: session.peeked ? GRADE.hard : top,
+    spelling: top - Math.min(session.spellingMisses, 3),
+    skip: skipped ? GRADE.wrong : top,
+    mistaken: session.mistaken ? GRADE.wrong : top
+  }
 }
 
 function cycleAfter(item, grade) {
   if (!item.cycleType) {
-    const cycles = hasEase(item)
-      ? (grade === 'wrong' ? 1 : 0)
-      : (grade === 'easy' ? 0 : 1)
-    return { cycleType: grade === 'hard' || grade === 'good' ? 'normal' : null, intraCycles: cycles }
+    return grade === 'easy' ? { cycleType: null, intraCycles: 0 } : { cycleType: 'normal', intraCycles: 1 }
   }
 
   const cycles = item.intraCycles + 1
@@ -280,29 +284,16 @@ function cycleAfter(item, grade) {
   return { cycleType: cycles < MAX_INTRA_CYCLES ? 'normal' : null, intraCycles: cycles }
 }
 
-function hasEase(item) {
-  return item.review?.initialized ?? Boolean(item.review?.lastReviewedAt)
-}
-
-// Only the difficulty shown between retests is projected here. The final
-// score and due date come from the backend's replay of the same grades.
-function provisionalEaseAfter(item, grade) {
-  const clamp = ease => Math.max(1.3, Math.min(3, ease))
-  if (item.cycleType) return clamp(item.provisionalEase + INTRA_EASE_CHANGE[grade])
-  if (!hasEase(item)) return INITIAL_EASE[grade]
-  const ease = item.review.ease || 2.5
-  // The first scheduled Good/Hard answer still uses standard SM-2.
-  const miss = grade === 'hard' ? 2 : 1
-  return clamp(ease + (0.1 - miss * (0.08 + miss * 0.02)))
-}
-
 function finalize(session, { skipped = false } = {}) {
   const item = session.current
-  const grade = finalGrade(session, skipped)
+  const caps = gradeCaps(session, skipped)
+  const grade = GRADE_NAMES[Math.min(...Object.values(caps))]
+  const reasons = Object.keys(caps).filter(key => key !== 'self' && caps[key] < caps.self)
   const intraGrades = item.intraGrades || []
   const { cycleType, intraCycles } = cycleAfter(item, grade)
   const needsReview = cycleType === null
-  const provisionalEase = cycleType ? provisionalEaseAfter(item, grade) : null
+  // The first answer of the round is the one that schedules the word.
+  const firstGrade = intraGrades.length ? GRADE_NAMES[intraGrades[0]] : grade
 
   const batch = session.batch.slice(1)
   if (cycleType) {
@@ -314,7 +305,6 @@ function finalize(session, { skipped = false } = {}) {
       ...item,
       cycleType,
       intraCycles,
-      provisionalEase,
       intraGrades: [...intraGrades, GRADE[grade]],
       requeued: true
     })
@@ -327,21 +317,25 @@ function finalize(session, { skipped = false } = {}) {
     stage: batch.length ? 'recall' : session.backlog.length ? 'batch-finished' : 'complete',
     recognition: null,
     spellingMisses: 0,
+    peeked: false,
+    mistaken: false,
     stats: needsReview
-      ? { ...session.stats, [grade]: session.stats[grade] + 1 }
+      ? { ...session.stats, [firstGrade]: session.stats[firstGrade] + 1 }
       : session.stats,
     batchCompleted: session.batchCompleted + Number(needsReview),
     completedIds: needsReview ? [...session.completedIds, item.id] : session.completedIds,
     lastResult: {
       id: item.id,
       grade,
+      firstGrade,
+      first: !item.cycleType,
       needsReview,
       requeued: !needsReview,
       cycleType,
       previousCycleType: item.cycleType || null,
       intraCycles,
-      provisionalEase,
-      feedbackKind: grade === 'wrong' ? 'wrong' : session.spellingMisses > 0 ? 'near' : 'correct',
+      self: session.recognition,
+      reasons,
       intraGrades
     }
   }

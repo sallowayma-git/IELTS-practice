@@ -13,7 +13,7 @@ register('data:text/javascript,' + encodeURIComponent(`
     return nextResolve(resolved, context)
   }
 `))
-const { withStudyReviews } = await import(new URL('modules/vocabulary/vocabStudyLists.js', src))
+const { dataListId, loadStudyVocabulary, withListContent } = await import(new URL('modules/vocabulary/vocabStudyLists.js', src))
 
 test('the latest list wins even when a previous durable switch is still pending', async () => {
   const activations = []
@@ -52,16 +52,30 @@ test('an unknown or failed target leaves the durable choice intact and the queue
   assert.equal(persisted, 'default')
 })
 
-test('a named list displays its own review state for a shared word', async () => {
-  const listId = 'reading-highlights'
-  const scoped = { lapses: 3 }
-  const items = [{ id: 'shared', review: { lapses: 0 } }, { id: 'new', review: { lapses: 1 } }]
-  const reviews = [
-    { listId, itemId: 'shared', review: scoped },
-    { listId: 'default', itemId: 'shared', review: { lapses: 2 } }
-  ]
+test('every list shows the one review a word has', () => {
+  const review = { lapses: 3 }
+  const items = [{ id: 'shared', review }, { id: 'new', review: null }]
+  const content = [{ key: 'reading-highlights', value: { shared: { definition: 'edited' } } }]
+  const shown = withListContent(items, 'reading-highlights', content)
+  assert.deepEqual(shown.map(item => item.review), [review, null])
+  assert.equal(shown[0].definition, 'edited')
+  assert.equal(withListContent(items, 'default', content)[0].definition, undefined)
+})
 
-  assert.deepEqual(withStudyReviews(items, listId, reviews).map(item => item.review), [scoped, null])
+test('the quick filters select words across lists and keep notes and edits with their base list', async () => {
+  const items = [
+    { id: 'a', tags: ['listening-spelling-p4'] }, { id: 'b', tags: ['reading'] },
+    { id: 'c', tags: [], dictated: true }, { id: 'd', tags: ['ielts-core'] }
+  ]
+  const ids = async listId => (await loadStudyVocabulary(listId, items)).items.map(item => item.id)
+  assert.deepEqual(await ids('view:listening'), ['a'])
+  assert.deepEqual(await ids('view:reading'), ['b'])
+  assert.deepEqual(await ids('view:dictated'), ['c'])
+  assert.equal((await loadStudyVocabulary('view:reading', items)).listId, 'view:reading')
+  assert.deepEqual(['view:listening', 'view:reading', 'view:dictated', 'default'].map(dataListId),
+    ['spelling-errors-master', 'reading-highlights', 'all', 'default'])
+  const content = [{ key: 'reading-highlights', value: { b: { definition: 'edited' } } }]
+  assert.equal(withListContent(items, 'view:reading', content)[1].definition, 'edited')
 })
 
 test('a scoped phonetic clear prevails over an older reading note', () => {
@@ -69,6 +83,6 @@ test('a scoped phonetic clear prevails over an older reading note', () => {
   const notes = { [listId]: { inherited: '音标：ɑː；来源：文章', cleared: '音标：ɑː', edited: '音标：ɑː' } }
   const items = [{ id: 'inherited', phonetic: null }, { id: 'cleared', phonetic: 'ɑː' }, { id: 'edited' }]
   const content = [{ key: listId, value: { inherited: { example: 'note fallback' }, cleared: { phonetic: null }, edited: { phonetic: 'ə' } } }]
-  const selected = withStudyReviews(items, listId, [], content, notes)
+  const selected = withListContent(items, listId, content, notes)
   assert.deepEqual(selected.map(item => item.phonetic), ['ɑː', null, 'ə'])
 })

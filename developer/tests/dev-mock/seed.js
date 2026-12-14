@@ -793,8 +793,8 @@ export function createSeedState(now = Date.now(), { jiufenCatalogDemo = false } 
     promptProfiles: { activeId: null, profiles: [] },
     writing: { drafts: {}, attempts: {}, evaluations: {}, events: {}, timers: {} },
     settings: buildSettings(now),
-    // Per-list vocabulary stores (tables in the real app), keyed by list+word or request id.
-    vocabLists: { reviews: {}, metadata: {}, receipts: {} },
+    // Imported word details, keyed by list+word.
+    vocabLists: { metadata: {} },
     soul: buildSoulSeed(now),
     aiConfigs: buildAiConfigs(),
     subscriptions: {

@@ -310,6 +310,7 @@ def main() -> int:
         run_command("Idictation vocabulary online lifecycle", ["node", "--test", "developer/tests/js/idictationTraining.test.mjs"]),
         run_command("Idictation article playback and lifecycle", ["node", "--test", "developer/tests/js/idictationArticleAudio.test.mjs", "developer/tests/js/idictationArticleLifecycle.test.mjs"]),
         run_command("Vocabulary session queue core", ["node", "developer/tests/js/vocabSessionCore.test.mjs"]),
+        run_command("Memory curve, review feedback and passage review queue", ["node", "--test", "developer/tests/js/memoryModel.test.mjs", "developer/tests/js/reviewQueue.test.mjs", "developer/tests/js/vocabFeedback.test.mjs"]),
         run_command("Vocabulary dictation practice core", ["node", "--test", "developer/tests/js/dictationCore.test.mjs", "developer/tests/js/dictationSettings.test.mjs", "developer/tests/js/dictationStats.test.mjs", "developer/tests/js/dictationMistakes.test.mjs"]),
         run_command("Notebook preference contract", ["node", "--test", "developer/tests/js/notebookPreferences.test.mjs"]),
         run_command("Vocabulary file import/export and list switching", ["node", "--test", "developer/tests/js/vocabFileIO.test.mjs", "developer/tests/js/vocabListSwitch.test.mjs", "developer/tests/js/reading_vocab_shelf.test.mjs"]),

@@ -1,5 +1,6 @@
 use super::*;
-use crate::{backup, migrate::migrate, vocab::{review_vocab, ReviewVocabCommand}};
+use crate::{backup, migrate::migrate, vocab::review_word};
+use ielts_domain::srs::Grade;
 
 fn database() -> Connection {
     let mut conn = Connection::open_in_memory().unwrap();
@@ -28,7 +29,8 @@ fn books_share_words_without_overwriting_user_data_or_reviews() {
         phonetic: None, part_of_speech: None, example: None, source_asset_id: None,
         source_attempt_id: None, tags: vec!["reading".into()],
     }).unwrap();
-    let reviewed = review_vocab(&conn, &ReviewVocabCommand { item_id: item.id.clone(), grade: 2 }).unwrap();
+    review_word(&conn, &item.id, Grade::Good, chrono::Utc::now()).unwrap();
+    let reviewed = get_vocab(&conn, &item.id).unwrap();
     let first = import_unit(&mut conn, &input("1", "1", &["apple", "banana"])).unwrap();
     import_unit(&mut conn, &input("1", "2", &["APPLE"])).unwrap();
     let second = import_unit(&mut conn, &input("2", "1", &["apple"])).unwrap();
@@ -72,7 +74,8 @@ fn membership_and_progress_survive_backup_restore() {
     let mut conn = database();
     let imported = import_unit(&mut conn, &input("1", "1", &["apple"])).unwrap();
     let word = list_words(&conn, &imported.book_id, None, 500, 0).unwrap().remove(0);
-    let reviewed = review_vocab(&conn, &ReviewVocabCommand { item_id: word.id.clone(), grade: 1 }).unwrap();
+    review_word(&conn, &word.id, Grade::Vague, chrono::Utc::now()).unwrap();
+    let reviewed = get_vocab(&conn, &word.id).unwrap();
     let package = backup::create_backup_package(&conn, "test").unwrap();
     backup::validate_backup(&package).unwrap();
     let other = database();

@@ -90,11 +90,6 @@ pub fn initialize_core_words(conn: &rusqlite::Connection) -> crate::DbResult<()>
             }
         }
     }
-    tx.execute(
-        "INSERT OR IGNORE INTO vocabulary_review_state (item_id)
-         SELECT id FROM vocabulary_items WHERE id LIKE 'vocab-core-%'",
-        [],
-    )?;
     crate::upsert_setting(&tx, "vocabulary", KEY, &serde_json::Value::Bool(true))?;
     crate::upsert_setting(
         &tx,
@@ -145,13 +140,14 @@ mod tests {
         let (items, distinct, review_rows): (i64, i64, i64) = conn
             .query_row(
                 "SELECT count(*), count(DISTINCT normalized_term),
-                (SELECT count(*) FROM vocabulary_review_state) FROM vocabulary_items",
+                (SELECT count(*) FROM vocabulary_memory) FROM vocabulary_items",
                 [],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .unwrap();
         assert!(items > 3000);
         assert_eq!(items, distinct);
-        assert_eq!(items, review_rows);
+        // A word nobody has reviewed has no memory.
+        assert_eq!(review_rows, 0);
     }
 }

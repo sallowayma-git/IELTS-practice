@@ -294,17 +294,12 @@ fn writing_weakest_criterion(conn: &Connection, now: DateTime<Utc>) -> DbResult<
 
 // ---- vocabulary ------------------------------------------------------------
 
-/// `(last reviewed, due)` of one word.
+/// Share of reviewed words whose due time has passed.
 fn vocabulary_overdue_share(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
     let (overdue, total): (u32, u32) = conn.query_row(
-        "WITH latest AS (
-           SELECT due_at, ROW_NUMBER() OVER (
-             PARTITION BY item_id ORDER BY julianday(last_reviewed_at) DESC, list_id DESC
-           ) AS rank
-           FROM vocabulary_review_state WHERE julianday(last_reviewed_at) <= julianday(?1)
-         )
-         SELECT COUNT(CASE WHEN julianday(due_at) < julianday(?1) THEN 1 END), COUNT(*)
-           FROM latest WHERE rank=1 AND julianday(due_at) IS NOT NULL",
+        "SELECT COUNT(CASE WHEN julianday(due_at) < julianday(?1) THEN 1 END), COUNT(*)
+           FROM vocabulary_memory
+          WHERE julianday(last_reviewed_at) <= julianday(?1) AND julianday(due_at) IS NOT NULL",
         [now.to_rfc3339()],
         |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
@@ -394,9 +389,8 @@ fn chronic_vocabulary_misses(conn: &Connection, now: DateTime<Utc>) -> DbResult<
     let rows = collect(
         conn,
         "WITH reviewed AS (
-           SELECT item_id, SUM(lapses) AS lapses FROM vocabulary_review_state
+           SELECT item_id, lapses FROM vocabulary_memory
             WHERE julianday(last_reviewed_at) <= julianday(?1)
-            GROUP BY item_id
          )
          SELECT v.term, v.source_asset_id, reviewed.lapses>=3 AND EXISTS (
               SELECT 1 FROM learning_events e

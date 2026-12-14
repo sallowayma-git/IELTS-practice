@@ -1,6 +1,5 @@
 //! Detach words from one captured vocabulary list, leaving shared words intact.
 
-use crate::safety::with_delete_gate;
 use crate::{get_setting, upsert_setting, DbError, DbResult};
 use rusqlite::Connection;
 use serde_json::Value;
@@ -29,9 +28,6 @@ pub fn remove_items(conn: &Connection, list_id: &str, item_id: Option<&str>) -> 
         rows.collect::<Result<_, _>>()?
     };
     let ids: HashSet<&str> = rows.iter().map(|(id, _)| id.as_str()).collect();
-    if item_id.is_none() || !ids.is_empty() {
-        delete_list_reviews(&tx, list_id, item_id)?;
-    }
     if ids.is_empty() {
         tx.commit()?;
         return Ok(0);
@@ -81,7 +77,6 @@ fn remove_custom_items(conn: &Connection, list_id: &str, item_id: Option<&str>) 
         .map(str::to_owned).collect();
     members.retain(|id| !id.as_str().is_some_and(|id| removed.contains(id)));
     if item_id.is_none() || !removed.is_empty() {
-        delete_list_reviews(&tx, list_id, item_id)?;
         if let Some(id) = item_id {
             super::list_metadata::clear_item(&tx, list_id, id)?;
         } else {
@@ -93,21 +88,6 @@ fn remove_custom_items(conn: &Connection, list_id: &str, item_id: Option<&str>) 
     }
     tx.commit()?;
     Ok(removed.len())
-}
-
-pub(super) fn delete_list_reviews(
-    conn: &Connection,
-    list_id: &str,
-    item_id: Option<&str>,
-) -> DbResult<()> {
-    with_delete_gate(conn, || {
-        conn.execute(
-            "DELETE FROM vocabulary_review_state
-             WHERE list_id = ?1 AND (?2 IS NULL OR item_id = ?2)",
-            (list_id, item_id),
-        )?;
-        Ok(())
-    })
 }
 
 pub(super) fn clear_list_content(conn: &Connection, list: &str, ids: &HashSet<&str>) -> DbResult<()> {

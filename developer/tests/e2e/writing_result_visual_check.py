@@ -496,8 +496,7 @@ def check_vocabulary_library(page, attempt):
         assert set(tags) <= set(record["tags"]) and "writing" in record["tags"], record
         assert record["sourceAttemptId"] == attempt, record
 
-    page.get_by_role("button", name="设置", exact=True).click()
-    page.get_by_role("button", name="查看词表", exact=True).click()
+    page.get_by_role("link", name="查看词表", exact=True).click()
     page.get_by_role("combobox", name="选择词书").select_option("all")
     search = page.get_by_role("searchbox", name="搜索单词或释义")
     for term in saved:

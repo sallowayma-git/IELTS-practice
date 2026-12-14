@@ -22,13 +22,14 @@
       </div>
     </div>
 
-    <nav v-if="activeSubItems" class="nav-sub" :aria-label="t('shell.question-bank-sections')">
+    <nav v-if="activeSubItems" class="nav-sub" :aria-label="t('shell.sections', { name: activeEntry.label })">
       <div class="nav-sub-inner">
         <router-link
           v-for="sub in activeSubItems"
           :key="sub.key"
           :to="sub.to"
           class="nav-sub-item"
+          :data-tour="`nav-sub-${sub.key}`"
           :class="{ 'is-active': matchesEntry(sub) }"
           :aria-current="matchesEntry(sub) ? 'page' : undefined"
         >
@@ -58,7 +59,7 @@ const { items: navItems } = useNavLayout()
 onMounted(() => { loadCompanionProfile() })
 
 function matchesEntry(entry) {
-  if (entry.view && entry.view !== (route.query.view || 'overview')) return false
+  if (entry.view !== undefined && entry.view !== (route.query.view ?? '')) return false
   return entry.match.some((prefix) => prefix === '/' ? route.path === '/' : route.path.startsWith(prefix))
 }
 

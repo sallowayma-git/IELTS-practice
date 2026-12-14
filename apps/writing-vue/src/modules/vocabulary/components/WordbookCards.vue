@@ -41,7 +41,7 @@
       <div v-else class="wordbook-cards__actions">
         <button class="btn btn-secondary" :disabled="saving || Boolean(pending)" :aria-pressed="revealed" @click="revealed = !revealed">{{ t('vocabulary.show-card-meaning') }}</button>
         <button class="btn btn-secondary" :disabled="saving || Boolean(pending)" @click="rate(0)">{{ t('vocabulary.card-forgot') }}</button>
-        <button class="btn btn-primary" :disabled="saving || Boolean(pending)" @click="rate(3)">{{ t('vocabulary.card-recognized') }}</button>
+        <button class="btn btn-primary" :disabled="saving || Boolean(pending)" @click="rate(2)">{{ t('vocabulary.card-recognized') }}</button>
         <button v-if="pending && !saving" class="btn btn-secondary" @click="saveRating">{{ t('vocabulary.retry') }}</button>
       </div>
     </template>
@@ -182,7 +182,7 @@ function onKey(event) {
   if (props.mode !== 'recognition' || !current.value || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return
   if (['ArrowLeft', 'ArrowRight'].includes(event.key)) {
     event.preventDefault()
-    rate(event.key === 'ArrowLeft' ? 0 : 3)
+    rate(event.key === 'ArrowLeft' ? 0 : 2)
   }
 }
 
@@ -196,7 +196,7 @@ function endSwipe(event) {
   const x = clientX - swipeStart.clientX
   const y = clientY - swipeStart.clientY
   swipeStart = null
-  if (Math.abs(x) >= 55 && Math.abs(x) > Math.abs(y)) rate(x < 0 ? 0 : 3)
+  if (Math.abs(x) >= 55 && Math.abs(x) > Math.abs(y)) rate(x < 0 ? 0 : 2)
 }
 </script>
 

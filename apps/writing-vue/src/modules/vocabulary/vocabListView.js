@@ -1,6 +1,6 @@
-import { t } from '../../i18n/index.js'
+import { isDue, memoryBin } from '../memory/memoryModel.js'
 /**
- * Vocabulary list view-model: status counts, row labels, order and filtering.
+ * Vocabulary list view-model: status counts, order and filtering.
  * Pure functions only; callers own the data and every input stays untouched.
  */
 
@@ -13,14 +13,13 @@ function parseTime(value) {
 }
 
 /**
- * A word without a schedule (never reviewed, or reviewed once with due_at
- * NULL) is fresh: it still needs its first scheduled review. A malformed due
- * time is scheduled rather than fresh so it never pollutes the queue.
+ * A word without a review is fresh. A malformed due time is scheduled rather
+ * than fresh so it never pollutes the queue.
  */
 export function vocabStatus(item, nowMs) {
   const dueAt = parseTime(item.review?.dueAt)
   if (dueAt !== null && dueAt <= nowMs) return STATUS.due
-  if (!item.review?.lastReviewedAt || item.review.dueAt == null) return STATUS.fresh
+  if (!item.review) return STATUS.fresh
   return STATUS.scheduled
 }
 
@@ -33,16 +32,6 @@ export function vocabCounts(items, nowMs) {
     else if (status === STATUS.fresh) fresh += 1
   }
   return { total: items.length, due, fresh }
-}
-
-/** Trail text: 待复习 / 新词 / 复习: YYYY-MM-DD. */
-export function dueLabel(item, nowMs) {
-  const status = vocabStatus(item, nowMs)
-  if (status === STATUS.due) return t('vocabulary.due-2')
-  if (status === STATUS.fresh) return t('vocabulary.new')
-  const dueAt = String(item.review?.dueAt ?? '')
-  const date = parseTime(dueAt) === null ? '' : dueAt.slice(0, 10)
-  return t('vocabulary.review-2', { p0: (date || '—') })
 }
 
 function sortKey(item, status) {
@@ -69,21 +58,18 @@ export function sortVocabRows(items, nowMs) {
     .map((row) => row.item)
 }
 
-/** `filter` is a tab value (all | due | fresh); `keyword` matches term or definition. */
-export function filterVocabRows(rows, { filter = 'all', keyword = '', nowMs = Date.now() } = {}) {
-  const needle = String(keyword ?? '').trim().toLowerCase()
-  return rows.filter((item) => {
-    if (filter !== 'all' && vocabStatus(item, nowMs) !== filter) return false
-    if (!needle) return true
-    return String(item.term ?? '').toLowerCase().includes(needle)
-      || String(item.definition ?? '').toLowerCase().includes(needle)
-  })
+/** Overview selection: '' (all), 'new', a grade 0..3 or 'due'. */
+export function matchesBin(item, bin, nowMs) {
+  if (bin === '') return true
+  if (bin === 'due') return isDue(item.review, nowMs)
+  return memoryBin(item.review ?? null) === bin
 }
 
-export default {
-  vocabStatus,
-  vocabCounts,
-  dueLabel,
-  sortVocabRows,
-  filterVocabRows
-}
+const dueTime = item => item.review ? Date.parse(item.review.dueAt) : Infinity
+
+/** Sort orders of the word list: soonest due (new last), most forgotten, alphabetical. */
+export const WORD_SORTERS = Object.freeze({
+  due: (left, right) => dueTime(left) - dueTime(right),
+  lapses: (left, right) => (right.review?.lapses ?? 0) - (left.review?.lapses ?? 0),
+  term: (left, right) => left.term.localeCompare(right.term, 'en')
+})
