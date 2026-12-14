@@ -59,7 +59,8 @@ const { items: navItems } = useNavLayout()
 onMounted(() => { loadCompanionProfile() })
 
 function matchesEntry(entry) {
-  if (entry.view !== undefined && entry.view !== (route.query.view ?? '')) return false
+  const view = route.path === '/' && route.query.view === 'overview' ? '' : route.query.view ?? ''
+  if (entry.view !== undefined && entry.view !== view) return false
   return entry.match.some((prefix) => prefix === '/' ? route.path === '/' : route.path.startsWith(prefix))
 }
 
