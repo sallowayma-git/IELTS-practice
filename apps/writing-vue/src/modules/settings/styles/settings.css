@@ -95,7 +95,7 @@
 
 /* Confirm dialog: same rhythm as the settings dialogs. */
 .settings-page .dialog-overlay .dialog-sm { gap: var(--anth-space-3); padding: var(--anth-space-5) var(--anth-space-6); }
-.settings-page .dialog-overlay .dialog-sm h3 { margin: 0; }
+.settings-page .dialog-overlay .dialog-sm h3 { margin: 0; overflow-wrap: anywhere; }
 .settings-page .dialog-overlay .dialog-sm p { margin: 0; color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); line-height: 1.6; }
 .settings-page .dialog-overlay .dialog-sm > .dialog-actions { margin-top: var(--anth-space-2); }
 
@@ -193,4 +193,64 @@
 
 /* Rail jumps and #section deep links stop below the sticky top nav. */
 .settings-page .settings-sections > :is(.settings-card, #settings-soul, #settings-appearance),
-.settings-page #settings-reading { scroll-margin-top: calc(var(--anth-nav-height) + var(--anth-space-4)); }
+.settings-page :is(#settings-reading, #settings-lan, #settings-sync) { scroll-margin-top: calc(var(--anth-nav-height) + var(--anth-space-4)); }
+
+/* The storage total and the three kinds of content have different units. */
+.library-data-dialog .settings-detail-head { align-items: center; gap: var(--anth-space-2); }
+.library-data-dialog .settings-detail-head__copy { flex: 1; min-width: 0; }
+.library-data-dialog .data-tab-short { display: none; }
+.library-data-dialog .settings-tab { flex: 1 1 auto; justify-content: center; gap: var(--anth-space-1); }
+.library-data-dialog .data-value { font-variant-numeric: tabular-nums; font-size: var(--anth-text-small-size); }
+.library-data-dialog .data-stat {
+  min-width: 0;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+.library-data-dialog .data-stat { text-align: start; }
+.library-data-dialog .data-stat .stat-label { text-decoration: underline; text-underline-offset: 3px; }
+.library-data-dialog .data-stat:hover { background: var(--anth-surface); }
+.library-data-dialog .history-layer:last-child { border-color: var(--anth-rule-strong); }
+.library-data-dialog .history-layer .setting-row__control { margin-inline-start: auto; }
+.library-data-dialog .danger-zone .settings-panel__head > div { flex: 1 1 15rem; }
+.settings-page .library-data-dialog .danger-zone h3 { color: var(--anth-ink); }
+@media (max-width: 770px) {
+  .settings-page .library-data-dialog .settings-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--anth-space-1);
+  }
+  .library-data-dialog .data-tab-full { display: none; }
+  .library-data-dialog .data-tab-short { display: inline; }
+  .settings-page .library-data-dialog .settings-tab { padding-inline: 0; }
+}
+
+/* Keep every management destination visible, including on narrow tablets. */
+@media (max-width: 640px) {
+  .settings-page :is(.device-sync-dialog, .library-data-dialog) :is(.settings-detail-chrome, .settings-panel) {
+    padding-inline: var(--anth-space-3);
+  }
+  .settings-page .library-data-dialog .settings-stats {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+  }
+  .settings-page .library-data-dialog .stat {
+    padding-inline: var(--anth-space-2);
+    overflow-wrap: anywhere;
+  }
+  .settings-page .library-data-dialog .stat:first-child { padding-left: 0; }
+  .settings-page .library-data-modal { padding-inline: var(--anth-space-2); }
+  .library-data-dialog .settings-tab { flex-direction: column; min-width: 0; }
+  .library-data-dialog .data-value { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+  .settings-page .library-data-dialog .settings-tab {
+    justify-content: center;
+    height: auto;
+    padding: var(--anth-space-1) 0;
+    font-size: var(--anth-text-small-size);
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

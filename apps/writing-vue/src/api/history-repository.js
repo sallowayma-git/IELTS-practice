@@ -147,15 +147,18 @@ export async function deleteHistoryAttempts(attemptIds) {
  * user typed the confirmation in the dialog that calls this), then the clear
  * that consumes it. The host refuses a second use or a different scope.
  */
-export async function issueClearHistoryToken(activity = null) {
+export async function issueClearHistoryToken(activity = null, expectedVersion = null) {
   const response = await invokeCommand('history_issue_clear_token', {
-    cmd: { activity: activity || null }
+    cmd: { activity: activity || null }, expectedVersion
   })
   return unwrapCommandResponse(response, 'history_issue_clear_token')
 }
 
-export async function clearHistory(activity = null) {
-  const { token } = await issueClearHistoryToken(activity)
+export async function clearHistory(activity = null, expectedCount = null, expectedVersion = null) {
+  const { token, clearableCount } = await issueClearHistoryToken(activity, expectedVersion)
+  if (expectedCount != null && expectedCount !== clearableCount) {
+    throw Object.assign(new Error('history.scope_changed'), { code: 'history.scope_changed' })
+  }
   const response = await invokeCommand('clear_history', {
     cmd: { activity: activity || null, token }
   })

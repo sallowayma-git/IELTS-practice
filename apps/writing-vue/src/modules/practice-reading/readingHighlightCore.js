@@ -82,21 +82,29 @@ export function resolveSupersededAnnotationCleanup({
   return generationCurrent && nodeConnected !== false ? null : String(persistedId)
 }
 
-export function formatDictionaryLookupMeaning(result) {
-  if (!result || typeof result !== 'object') {
-    return ''
+// The host's definition is the display gloss. ECDICT keeps English separately.
+function dictionaryFields(entry) {
+  const translation = normalizeComparableText(entry.zh || entry.meaning)
+  const gloss = normalizeComparableText(entry.definition)
+  const english = normalizeComparableText(entry.payload?.english || entry.en)
+  const meaning = translation || (english && english === gloss ? '' : gloss)
+  const definition = english || (translation && !/\p{Script=Han}/u.test(gloss) ? gloss : '')
+  return {
+    meaning,
+    definition: definition === meaning ? '' : definition,
+    example: normalizeComparableText(entry.example || entry.payload?.example)
   }
+}
+
+export function formatDictionaryLookupMeaning(result) {
+  if (!result || typeof result !== 'object') return ''
   if (Array.isArray(result.parts) && result.parts.length) {
-    return result.parts
-      .map((part) => {
-        const label = normalizeComparableText(part.term || part.lemma || part.requested)
-        const meaning = normalizeComparableText(part.zh || part.meaning || part.en || part.definition)
-        return [label, meaning].filter(Boolean).join(': ')
-      })
-      .filter(Boolean)
+    return result.parts.map(normalizeDictionaryLookupPart).filter(Boolean)
+      .map(part => [part.term, part.meaning || part.definition].filter(Boolean).join(': '))
       .join('；')
   }
-  return normalizeComparableText(result.zh || result.meaning || result.en || result.definition || result.example)
+  const { meaning, definition } = dictionaryFields(result)
+  return meaning || definition
 }
 
 export function formatDictionaryLookupMeta(result) {
@@ -115,8 +123,7 @@ export function normalizeDictionaryLookupPart(part) {
     return null
   }
   const term = normalizeComparableText(part.term || part.lemma || part.requested)
-  const meaning = normalizeComparableText(part.zh || part.meaning)
-  const definition = normalizeComparableText(part.en || part.definition)
+  const { meaning, definition, example } = dictionaryFields(part)
   if (!term && !meaning && !definition) {
     return null
   }
@@ -124,7 +131,8 @@ export function normalizeDictionaryLookupPart(part) {
     term: term || t('reading.highlighted-word'),
     meta: formatDictionaryLookupMeta(part),
     meaning,
-    definition
+    definition,
+    example
   }
 }
 
@@ -153,9 +161,7 @@ export function normalizeDictionaryLookupResult(result, fallbackTerm) {
   return {
     found: Boolean(result.found),
     term: normalizeComparableText(result.term || result.lemma || result.requested || fallbackTerm),
-    meaning: normalizeComparableText(result.zh || result.meaning),
-    definition: normalizeComparableText(result.en || result.definition),
-    example: normalizeComparableText(result.example),
+    ...dictionaryFields(result),
     meta: parts.length ? '' : formatDictionaryLookupMeta({ ...result, sourceLabel }),
     sourceLine: sourceLabel ? [sourceLabel, license].filter(Boolean).join(' · ') : '',
     parts,

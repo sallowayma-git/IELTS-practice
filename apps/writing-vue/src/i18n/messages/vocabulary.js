@@ -1291,17 +1291,9 @@ export const vocabularyMessages = {
     "发音",
     "Pronounce"
   ],
-  "vocabulary.system-speech-is-unavailable-you-can-skip": [
-    "系统语音暂不可用，可以跳过本词。",
-    "System speech is unavailable. You can skip this word."
-  ],
-  "vocabulary.local-english-speech-is-unavailable-retry-or": [
-    "本地英语语音暂不可用，可重试或跳过本词。",
-    "Local English speech is unavailable. Retry or skip this word."
-  ],
-  "vocabulary.system-english-speech-is-unavailable": [
-    "系统英语语音暂不可用。",
-    "System English speech is unavailable."
+  "vocabulary.pronunciation-unavailable": [
+    "暂时无法播放发音，请重试。",
+    "Pronunciation is unavailable. Please try again."
   ],
   "vocabulary.today": [
     "今天 {p0}",

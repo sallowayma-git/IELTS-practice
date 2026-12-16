@@ -8,6 +8,7 @@ const BREAKER_PAUSE_MS = 60000
 
 // Shared by every player: after repeated Youdao failures stay offline for a while.
 const breaker = { failures: 0, until: 0 }
+let activePlayer = null
 
 const online = () => Date.now() >= breaker.until
 
@@ -61,6 +62,7 @@ export function createWordPlayer(settingsSource) {
   const player = { onFinished: null, onUnavailable: null, play, playOnce, stop, preload, speakText, spellLetters }
 
   function stop() {
+    if (activePlayer === player) activePlayer = null
     token++
     const cancel = cancelActive
     cancelActive = null
@@ -69,7 +71,9 @@ export function createWordPlayer(settingsSource) {
   }
 
   function begin() {
+    if (activePlayer !== player) activePlayer?.stop()
     stop()
+    activePlayer = player
     return token
   }
 
@@ -94,21 +98,32 @@ export function createWordPlayer(settingsSource) {
   async function systemFallback(term, settings, run) {
     const lang = accentLang(settings.accent)
     const rate = settings.playbackRate || 1
-    const speak = () => speakWithSystemVoice(term, { lang, rate })
+    const speak = () => speakWithSystemVoice(term, { lang, rate, localOnly: true })
     const native = () => playNativeWord(term, rate)
     const attempts = hasEnglishVoice(lang) ? [speak, native] : [native, speak]
     for (const attempt of attempts) {
       if (run !== token) return false
-      const handle = attempt()
-      cancelActive = handle.cancel
-      if (await handle.done) return true
+      try {
+        const handle = attempt()
+        cancelActive = handle.cancel
+        if (await handle.done) return true
+      } catch {
+        // A missing audio device can throw before the voice starts.
+      }
     }
     return false
   }
 
   async function playRepetition(term, run) {
     const settings = read()
-    const played = online() ? await playAudio(takeAudio(term, settings), (cancel) => { cancelActive = cancel }) : false
+    let played = false
+    if (online()) {
+      try {
+        played = await playAudio(takeAudio(term, settings), cancel => { cancelActive = cancel })
+      } catch {
+        // Some webviews reject media creation or playback synchronously.
+      }
+    }
     if (run !== token) return false
     if (online()) noteOnline(played)
     if (played || await systemFallback(term, settings, run)) return run === token

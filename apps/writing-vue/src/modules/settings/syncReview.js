@@ -6,7 +6,9 @@ export function countNotes(counts) {
   return [
     { id: 'requests', n: c.requests ?? 0, review: true },
     { id: 'copies', n: c.copies ?? 0, review: true },
-    { id: 'drafts', n: c.drafts ?? 0, review: false }
+    { id: 'drafts', n: c.drafts ?? 0, review: false },
+    { id: 'submissions', n: c.submissions ?? 0, review: false },
+    { id: 'removed', n: c.removed ?? 0, review: true }
   ].filter(note => note.n > 0)
 }
 
@@ -31,8 +33,8 @@ export function titleOf(item) {
 }
 
 /** The host stores UTC as `YYYY-MM-DD HH:MM:SS`; own removals have no date. */
-export function savedDate(value) {
+export function savedDate(value, format = date => date.toLocaleString()) {
   if (!value) return ''
   const date = new Date(`${value.replace(' ', 'T')}Z`)
-  return Number.isFinite(date.getTime()) ? date.toLocaleString() : ''
+  return Number.isFinite(date.getTime()) ? format(date) : ''
 }

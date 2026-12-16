@@ -241,8 +241,8 @@ def assert_data_dialog(name, geometry, width):
         raise AssertionError(f"{name}: reading data dialog escapes the viewport: {dialog}")
     if settings["dialogPanels"] != ["library-reading-title", "library-writing-title", "library-danger-title"]:
         raise AssertionError(f"{name}: reading, writing and history management panels changed: {settings['dialogPanels']}")
-    if not (settings["reload"] and settings["exportAction"] and settings["importAction"]):
-        raise AssertionError(f"{name}: reading data actions are missing: {settings}")
+    if not settings["reload"] or settings["exportAction"] or settings["importAction"]:
+        raise AssertionError(f"{name}: reading reload must remain and archive actions belong in Transfer: {settings}")
 
 
 def assert_overlay(name, geometry, key):
@@ -308,6 +308,8 @@ def main():
                 capture_state(page, f'reading-settings-{name}')
                 page.locator("#settings-reading button").first.click()
                 page.wait_for_selector(".library-data-dialog")
+                page.locator(".library-data-dialog [data-section=reading]").click()
+                page.wait_for_selector("[data-action=reload-reading-library]")
                 dialog_geometry = read_geometry(page)
                 assert_data_dialog(f"{name}: data dialog", dialog_geometry, width)
                 assert_flat_surfaces(page, ".library-data-dialog", f'{name}: data dialog')

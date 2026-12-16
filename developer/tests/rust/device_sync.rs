@@ -31,17 +31,21 @@ fn mock_worker(
     backups: std::path::PathBuf,
     notify: Box<dyn Fn() + Send>,
 ) -> Worker {
+    let names_dir = path.parent().unwrap();
+    let service = SyncService::default();
+    service.state().view.names = names::Names::open(names_dir, &[], None);
     Worker::new(
         Arc::new(Mutex::new(writer)),
         open_connection(&DbOpenOptions::read_only(path)).unwrap(),
         backups,
+        names_dir.to_owned(),
         notify,
         |_| {
             Ok(keyring::Entry::new_with_credential(Box::<
                 keyring::mock::MockCredential,
             >::default()))
         },
-        SyncService::default(),
+        service,
     )
 }
 impl Desktop {
@@ -72,6 +76,9 @@ impl Desktop {
             target: None,
             last: None,
         });
+    }
+    fn accept_round(&mut self, listener: &TcpListener, catalog: &mut db::Catalog) -> super::Result<()> {
+        self.worker.round(&mut self.cfg, catalog, listener.accept()?.0)
     }
     fn exchange(&mut self, peer: &mut Desktop) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -685,7 +692,11 @@ fn pairing_requires_both_previews_and_verified_backups() {
             cfg.target = Some(Ipv4Addr::LOCALHOST);
         }
         let mut catalog = db::Catalog::default();
-        for step in 0..5 {
+        // Keep using the original catalog and switch the writing device.
+        for step in 0..17 {
+            if step >= 5 && (step % 2 == 1) == dial {
+                attempt(&w.writer.lock().unwrap(), &format!("switch-{step}"), "new work");
+            }
             let socket = match &listener {
                 Some(l) => l.accept().unwrap().0,
                 None => TcpStream::connect(endpoint).unwrap(),
@@ -700,6 +711,9 @@ fn pairing_requires_both_previews_and_verified_backups() {
                 .unwrap();
             if step < 3 {
                 assert_eq!(count, 1);
+                assert!(state.view.names.peers.is_empty());
+            } else {
+                assert_eq!(state.view.names.peers.len(), 1);
             }
             match step {
                 0 => {
@@ -717,7 +731,7 @@ fn pairing_requires_both_previews_and_verified_backups() {
                     state.approved = state.view.token.clone();
                 }
                 _ => {
-                    assert_eq!(count, 2);
+                    assert_eq!(count, 2 + (step - 4).max(0));
                     assert_eq!(state.view.phase, "done");
                 }
             }
@@ -775,9 +789,9 @@ fn encrypted_bidirectional_reconnect_and_conflicts() {
                 Some(l) => l.accept().unwrap().0,
                 None => TcpStream::connect(endpoint).unwrap(),
             };
-            let (mut s, _) = identity.connect(socket, dial, &pin).unwrap();
+            let (mut s, _, version) = identity.connect(socket, dial, &pin).unwrap();
             catalog.refresh(&c, "test").unwrap();
-            let plan = protocol::compare(&mut *s, dial, &catalog).unwrap();
+            let plan = protocol::compare(&mut *s, dial, &catalog, version).unwrap();
             assert_eq!(plan.preview.incoming, 1 + usize::from(round == 0));
             plan.transfer(
                 &mut *s,
@@ -1645,6 +1659,133 @@ fn pair() -> (Desktop, Desktop) {
     b.trust(&a);
     (a, b)
 }
+
+#[test]
+fn music_names_survive_restart_shuffle_without_collisions_and_keep_identity_on_unpair() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path();
+    let mut members: Vec<_> = (0..members::MAX_MEMBERS).map(|i| Member {
+        id: format!("{i:08x}{}", "a".repeat(56)), ..Default::default()
+    }).collect();
+    let mut names = names::Names::open(path, &members, None);
+    assert_eq!(names::MUSIC.into_iter().collect::<std::collections::BTreeSet<_>>().len(), 22);
+    assert!(names::MUSIC.contains(&names.local.as_str()));
+    for (i, member) in members.iter().enumerate() {
+        assert_eq!(names.peers[&member.id], names::MUSIC[i]);
+    }
+    names.remember(path, &members[0].id, Some("hArDsTyLe"));
+    names.rename(path, Some("  学习电脑 🎶  ")).unwrap();
+    assert_eq!(names.local, "学习电脑 🎶");
+    members.reverse();
+    let mut reopened = names::Names::open(path, &members, Some(&"a".repeat(64)));
+    assert_eq!(names.local, reopened.local);
+    assert_eq!(names.peers, reopened.peers);
+    for _ in 0..48 {
+        let previous = reopened.local.clone();
+        reopened.rename(path, None).unwrap();
+        assert_ne!(previous, reopened.local);
+        assert!(names::MUSIC.contains(&reopened.local.as_str()));
+        assert!(!reopened.peers.values().any(|s| s.eq_ignore_ascii_case(&reopened.local)));
+    }
+    reopened.retain(path, &members[1..]);
+    assert!(!reopened.peers.contains_key(&members[0].id));
+    let cleared = names::Names::open(path, &[], None);
+    assert_eq!(cleared.local, reopened.local);
+    assert!(cleared.peers.is_empty());
+    let mut state = Control::default();
+    state.view.names = cleared;
+    state.reset();
+    assert_eq!(state.view.names.local, reopened.local);
+}
+
+#[test]
+fn names_are_plain_bounded_text_and_a_failed_change_keeps_the_last_good_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path();
+    let member = Member { id: "f".repeat(64), ..Default::default() };
+    let mut book = names::Names::open(path, std::slice::from_ref(&member), None);
+    let name = "🎹".repeat(32);
+    book.rename(path, Some(&name)).unwrap();
+    book.remember(path, &member.id, Some("桌面 🎵"));
+    for bad in ["", "   ", "\n", "a\nb", "a\0b", "\u{200b}", "\u{200d}", "\u{00ad}", "\u{2800}", "\u{3164}", "\u{202e}abc", &"学".repeat(33)] {
+        assert!(book.rename(path, Some(bad)).is_err());
+        book.remember(path, &member.id, Some(bad));
+    }
+    book.remember(path, &member.id, None);
+    assert!(book.rename(&path.join("absent"), Some("Unsaved")).is_err());
+    assert_eq!(book.local, name);
+    assert_eq!(book.peers[&member.id], "桌面 🎵");
+    let saved = names::Names::open(path, std::slice::from_ref(&member), None);
+    assert_eq!(book.local, saved.local);
+    assert_eq!(book.peers, saved.peers);
+}
+
+#[test]
+fn name_cache_survives_failed_binding_and_unreadable_metadata() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path();
+    let file = path.join("device-names.json");
+    let id = "b".repeat(64);
+    let mut book = names::Names::open(path, &[], None);
+    book.rename(path, Some("Piano")).unwrap();
+    book.remember(path, &id, Some("同桌"));
+    let before = std::fs::read(&file).unwrap();
+    let unavailable = names::Names::for_binding(path, &Err("keyring unavailable".into()));
+    assert_eq!(unavailable.peers[&id], "同桌");
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+    std::fs::write(&file, b"unreadable").unwrap();
+    let mut failed = names::Names::for_binding(path, &Ok(None));
+    failed.remember(path, &id, Some("Desk"));
+    assert_eq!(std::fs::read(&file).unwrap(), b"unreadable");
+    std::fs::write(&file, before).unwrap();
+    let unpaired = names::Names::for_binding(path, &Ok(None));
+    assert!(unpaired.peers.is_empty());
+    assert_eq!(unpaired.local, "Piano");
+}
+
+#[test]
+fn a_direct_peer_shares_only_its_own_name_over_tls_without_creating_learning_changes() {
+    let (mut a, mut b) = pair();
+    let mut c = Desktop::new();
+    c.trust(&a);
+    a.trust(&c);
+    let (aid, bid, cid) = (a.cfg.identity.id(), b.cfg.identity.id(), c.cfg.identity.id());
+    let rename = |d: &Desktop, name| {
+        d.worker.service.state().view.names.rename(d.dir.path(), name).unwrap();
+    };
+    let labels = |d: &Desktop| d.worker.service.state().view.names.clone();
+    rename(&a, Some("琴房"));
+    rename(&b, Some("Desk 🎧"));
+    rename(&c, Some("Work"));
+    a.exchange(&mut b);
+    c.exchange(&mut a);
+    assert_eq!(labels(&a).peers[&bid], "Desk 🎧");
+    assert_eq!(labels(&a).peers[&cid], "Work");
+    assert_eq!(labels(&b).peers[&aid], "琴房");
+    assert_eq!(labels(&c).peers[&aid], "琴房");
+    assert!(!labels(&c).peers.contains_key(&bid));
+    rename(&a, None);
+    let shuffled = labels(&a).local;
+    assert!(names::MUSIC.contains(&shuffled.as_str()));
+    b.exchange(&mut a);
+    assert_eq!(labels(&b).peers[&aid], shuffled);
+    assert_eq!(labels(&c).peers[&aid], "琴房");
+    let offline = names::Names::open(c.dir.path(), &c.cfg.members, Some(&cid));
+    assert_eq!(offline.peers[&aid], "琴房");
+    a.exchange(&mut c);
+    assert_eq!(labels(&c).peers[&aid], shuffled);
+    assert_eq!(a.cfg.identity.id(), aid);
+    assert_eq!(a.cfg.members.iter().map(|m| &m.id).collect::<Vec<_>>(), [&bid, &cid]);
+    for d in [&a, &b, &c] {
+        assert_eq!(moved(d), (0, 0, 0));
+        assert_eq!(told(d), 0);
+        assert_eq!(d.worker.watermark().unwrap(), 0);
+        assert!(!d.worker.backups.exists());
+    }
+    a.worker.clear().unwrap();
+    assert!(labels(&a).peers.is_empty());
+    assert_eq!(labels(&a).local, shuffled);
+}
 fn lock(d: &Desktop) -> std::sync::MutexGuard<'_, Connection> {
     d.worker.writer.lock().unwrap()
 }
@@ -1685,10 +1826,13 @@ fn two_versions_of_one_task_are_merged_and_nothing_waits() {
     a.exchange(&mut b);
     lock(&a).execute("UPDATE checklist_tasks SET status='done',closed_at='2026-12-02T00:00:00Z',updated_at='2026-12-02T00:00:00Z'", []).unwrap();
     lock(&b).execute("UPDATE checklist_tasks SET title='new',updated_at='2026-12-03T00:00:00Z'", []).unwrap();
-    for _ in 0..3 {
+    for step in 0..3 {
         a.exchange(&mut b);
         assert_eq!((moved(&a).2, moved(&b).2), (0, 0));
-        assert_eq!((phase(&a), phase(&b)), ("done", "done"));
+        // Applying one side can invalidate a planned return payload. The
+        // next comparison delivers the final merged version to both.
+        let expected = if step == 0 { "catchingUp" } else { "done" };
+        assert_eq!((phase(&a), phase(&b)), (expected, expected));
     }
     for d in [&a, &b] {
         let t: (String, String) = lock(d).query_row("SELECT status,title FROM checklist_tasks", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
@@ -1719,12 +1863,13 @@ fn a_record_missing_its_asset_is_offered_once_and_again_after_the_pause_or_now()
     // The reading attempt needs its asset package; b has none.
     reading_attempt(&lock(&a));
     a.exchange(&mut b);
-    assert_eq!((moved(&b), phase(&b), phase(&a)), ((1, 0, 1), "pending", "done"));
+    assert_eq!((moved(&b), phase(&b), phase(&a)), ((1, 0, 1), "pending", "unconfirmed"));
     assert_eq!(moved(&a).1, 1);
     assert!(db::export(&b.worker.read, "a:r").unwrap().is_none());
     // Inside the pause: not offered, still reported as waiting.
     a.exchange(&mut b);
     assert_eq!((moved(&b), moved(&a).1, phase(&b)), ((0, 0, 1), 0, "pending"));
+    assert_eq!((phase(&a), last(&a).unconfirmed), ("unconfirmed", 1));
     // After the pause it is offered again.
     b.worker.pause = Duration::ZERO;
     a.exchange(&mut b);
@@ -1744,6 +1889,7 @@ fn a_record_missing_its_asset_is_offered_once_and_again_after_the_pause_or_now()
     b.worker.forget_failures();
     a.exchange(&mut b);
     assert_eq!((moved(&b).2, phase(&b), told(&b)), (0, "done", before + 1));
+    assert_eq!((phase(&a), last(&a).unconfirmed), ("done", 0));
     assert!(db::export(&b.worker.read, "a:r").unwrap().is_some());
 }
 
@@ -1829,7 +1975,11 @@ fn decisions_keep_their_own_snapshots_and_never_evict_the_pre_sync_one() {
             assert!(db::export(&a.worker.read, "a:x0").unwrap().is_some());
             continue;
         }
-        decide(json!({"key":key,"revision":revision,"choice":"delete"}));
+        let mut row = db::review_section(&a.worker.read, 0, Some("requests")).unwrap()["items"][0].clone();
+        assert_eq!(row["key"], key);
+        assert_eq!(row["revision"], revision);
+        row["choice"] = "delete".into();
+        assert!(decide(row));
         assert!(db::export(&a.worker.read, &format!("a:{id}")).unwrap().is_none());
     }
     assert_eq!(files("pre-sync-decision-"), ielts_db::SNAPSHOT_KEEP);
@@ -2125,4 +2275,539 @@ fn counts_say_what_waits_without_listing_it() {
     let counts = db::counts(&c).unwrap();
     assert_eq!((counts.requests, counts.copies, counts.drafts), (1, 2, 1));
     assert_eq!(db::review(&c, 0).unwrap()["waiting"], 1);
+}
+
+#[test]
+fn timing_is_per_peer_manual_retry_wakes_offline_and_changes_wake_online() {
+    let mut schedule = Schedule::default();
+    let members: Vec<_> = (1..=3).map(|i| Member {
+        id: format!("{i:064x}"),
+        target: Some(Ipv4Addr::new(10, 0, 0, i)),
+        ..Default::default()
+    }).collect();
+    let start = Instant::now();
+    schedule.update(&members, start);
+    schedule.changed(1, start);
+    let mut blocked = None;
+    let ready = |_: Ipv4Addr| {
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        tx.send(None).unwrap();
+        rx
+    };
+    let result = schedule.poll_with(&members, start, |ip| {
+        if ip == members[0].target.unwrap() {
+            let (tx, rx) = std::sync::mpsc::sync_channel(1);
+            blocked = Some(tx);
+            return rx;
+        }
+        ready(ip)
+    });
+    assert_eq!(result.unwrap().0, 1);
+    schedule.finish(&members[1].id, start, false, false);
+    assert_eq!(schedule.poll_with(&members, start, ready).unwrap().0, 2);
+    schedule.finish(&members[2].id, start, true, false);
+    assert!(schedule.poll_with(&members, start + Duration::from_millis(1000), ready).is_none());
+    let next = start + Duration::from_millis(1100);
+    schedule.changed(2, next);
+    assert_eq!(schedule.poll_with(&members, next, ready).unwrap().0, 2);
+    schedule.finish(&members[2].id, next, true, true);
+    let fast = next + Duration::from_millis(250);
+    assert_eq!(schedule.poll_with(&members, fast, ready).unwrap().0, 2);
+    schedule.finish(&members[2].id, fast, true, false);
+    schedule.wake(fast, true);
+    assert_eq!(schedule.poll_with(&members, fast, ready).unwrap().0, 1);
+    blocked.unwrap().send(None).unwrap();
+    assert_eq!(schedule.poll_with(&members, fast, ready).unwrap().0, 2);
+    assert_eq!(schedule.poll_with(&members, fast, ready).unwrap().0, 0);
+}
+
+#[test]
+fn six_direct_peers_fit_the_vault_and_transfer_directly() {
+    let (mut a, mut b) = pair();
+    for i in 1..members::MAX_MEMBERS {
+        a.cfg.members.push(Member {
+            id: format!("{i:064x}"),
+            signer: format!("{:064x}", 100 + i),
+            target: None,
+            last: None,
+        });
+    }
+    for m in &mut a.cfg.members {
+        m.target = Some("192.168.255.254".parse().unwrap());
+        m.last = Some(1_800_000_000_000);
+    }
+    a.cfg.select(5);
+    a.cfg.watermark = i64::MAX;
+    a.cfg.persist(&a.worker).unwrap();
+    for bytes in [a.cfg.credential().unwrap(), serde_json::to_vec(&a.cfg).unwrap()] {
+        use ring::signature::KeyPair;
+        let recovered = Config::from_credential(&bytes).unwrap();
+        assert_eq!(recovered.members.len(), 6);
+        assert_eq!(recovered.watermark, i64::MAX);
+        assert_eq!(recovered.identity.id(), a.cfg.identity.id());
+        assert_eq!(recovered.identity.signer().unwrap().public_key().as_ref(),
+            a.cfg.identity.signer().unwrap().public_key().as_ref());
+    }
+    attempt(&lock(&a), "six", "shared");
+    a.exchange(&mut b);
+    assert!(db::export(&b.worker.read, "a:six").unwrap().is_some());
+    assert_eq!(phase(&a), "partial");
+    assert_eq!(phase(&b), "done");
+}
+
+#[test]
+fn visits_do_not_win_against_edits_or_invent_a_conflict() {
+    use db::merge::merge;
+    let draft = |text: &str, visits: u32| json!({
+        "answers":{"q":["a","q",json!(text).to_string(),null,1,"choice",1,visits]},
+        "updated_at": format!("2026-12-0{visits}T00:00:00Z")
+    });
+    let base = draft("old", 1);
+    let edit = draft("new", 2);
+    for peer in [draft("old", 3), draft("new", 4)] {
+        for (one, other) in [(&edit, &peer), (&peer, &edit)] {
+            let merged = merge("v:draft:a", &base, one, other);
+            assert_eq!(merged.body["answers"]["q"][2], json!("new").to_string());
+            assert_eq!(merged.loser, None);
+        }
+    }
+}
+
+#[test]
+fn submission_from_another_device_does_not_erase_waiting_work_or_grades() {
+    let (a, b, c, d) = (database(), database(), database(), database());
+    draft(&a);
+    a.execute("UPDATE writing_drafts SET updated_at=?1", [chrono::Utc::now().to_rfc3339()]).unwrap();
+    for (source, text, grade) in [(&b, "first", "g1"), (&c, "second", "g2"), (&d, "first", "g3")] {
+        attempt(source, "d", text);
+        source.execute("INSERT INTO writing_evaluations(id,attempt_id,status,stage,rubric_version,prompt_version,result_json,updated_at) VALUES(?1,'d','completed','done','r','p','{}','2026-12-14T00:00:00Z')", [grade]).unwrap();
+        settle(&a, "a:d", &get(source, "a:d"));
+    }
+    assert_eq!(essay(&a), "one\ntwo");
+    assert_eq!(db::counts(&a).unwrap().submissions, 1);
+    let copy = &db::review_section(&a, 0, Some("copies")).unwrap()["items"][0];
+    assert_eq!(db::copy_text(&a, "test", "a:d", copy["revision"].as_str().unwrap()).unwrap(), "second");
+    a.execute("UPDATE writing_drafts SET updated_at='2020-01-01T00:00:00Z'", []).unwrap();
+    assert_eq!(db::release_held(&a, "test").unwrap(), 1);
+    assert_eq!(essay(&a), "first");
+    assert_eq!(count(&a, "SELECT count(*) FROM writing_evaluations"), 2);
+    assert_eq!(db::counts(&a).unwrap().submissions, 0);
+}
+
+#[test]
+fn copies_and_merge_bases_stay_bounded_during_a_busy_day() {
+    let (a, b) = (database(), database());
+    attempt(&a, "x", "mine");
+    attempt(&b, "x", "other");
+    draft(&a);
+    for i in 0..20 {
+        b.execute("UPDATE attempts SET content_text=?1 WHERE id='x'", [format!("different {i}")]).unwrap();
+        settle(&a, "a:x", &get(&b, "a:x"));
+        write(&a, &format!("draft {i}"));
+        db::published(&a, "test", "v:draft:d", &get(&a, "v:draft:d")).unwrap();
+    }
+    assert_eq!(kept(&a), 3);
+    assert_eq!(count(&a, "SELECT count(*) FROM sync_revisions WHERE state='prior'"), 8);
+    assert_eq!(count(&a, "SELECT count(*) FROM sync_revisions WHERE state='seen'"), 8);
+    assert_eq!(db::review_section(&a, 0, Some("copies")).unwrap()["items"].as_array().unwrap().len(), 3);
+    assert_eq!(db::review_section(&a, 0, Some("requests")).unwrap()["items"], json!([]));
+    assert!(db::review_section(&a, 0, Some("unknown")).is_err());
+}
+
+// Exercise the production tick, async TCP connector, private-address schedule,
+// mutual TLS and both long-lived catalogs. Only the destination is redirected
+// to an ephemeral loopback listener. Nothing is advertised on the LAN.
+#[test]
+fn a_live_pair_catches_both_directions_in_seconds_and_reconnects_without_snapshots() {
+    let (mut a, mut b) = pair();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let std::net::SocketAddr::V4(endpoint) = listener.local_addr().unwrap() else { panic!() };
+    a.cfg.members[0].target = Some(Ipv4Addr::new(192, 168, 1, 2));
+    let mut schedule = Schedule::default();
+    let (mut local, mut remote) = (db::Catalog::default(), db::Catalog::default());
+    let mut exchange = |a: &mut Desktop, b: &mut Desktop| {
+        let started = Instant::now();
+        let (index, socket) = loop {
+            let now = Instant::now();
+            schedule.update(&a.cfg.members, now);
+            schedule.changed(a.worker.watermark().unwrap(), now);
+            if let Some(ready) = schedule.poll_with(&a.cfg.members, now, |_| scheduler::connect(endpoint)) {
+                break ready;
+            }
+            assert!(started.elapsed() < Duration::from_secs(5));
+            thread::sleep(scheduler::TICK);
+        };
+        let socket = socket.unwrap();
+        a.cfg.select(index);
+        b.cfg.target = None;
+        thread::scope(|threads| {
+            let peer = threads.spawn(|| b.accept_round(&listener, &mut remote));
+            a.worker.round(&mut a.cfg, &mut local, socket).unwrap();
+            peer.join().unwrap().unwrap();
+        });
+        let preview = last(a);
+        schedule.finish(&a.cfg.peer, Instant::now(), true, preview.incoming + preview.outgoing > 0);
+        started.elapsed()
+    };
+    exchange(&mut a, &mut b);
+    attempt(&lock(&b), "passive", "edited on the receiving computer");
+    let reverse = exchange(&mut a, &mut b);
+    assert!(db::export(&a.worker.read, "a:passive").unwrap().is_some());
+    exchange(&mut a, &mut b);
+    attempt(&lock(&a), "active", "saved on the dialing computer");
+    let forward = exchange(&mut a, &mut b);
+    assert!(db::export(&b.worker.read, "a:active").unwrap().is_some());
+    for i in 0..5 {
+        attempt(&lock(&a), &format!("aa-{i}"), "offline A");
+        attempt(&lock(&b), &format!("bb-{i}"), "offline B");
+    }
+    let reconnect = exchange(&mut a, &mut b);
+    assert_eq!(moved(&a), (5, 5, 0));
+    assert_eq!(moved(&b), (5, 5, 0));
+    exchange(&mut a, &mut b);
+    assert_eq!(moved(&a), (0, 0, 0));
+    assert_eq!(moved(&b), (0, 0, 0));
+    for d in [&a, &b] {
+        assert_eq!(count(&d.worker.read, "SELECT count(*) FROM attempts"), 12);
+        assert!(!d.worker.backups.exists());
+    }
+    eprintln!("live sync timing: outbound {forward:?}, inbound {reverse:?}, 10-item reconnect {reconnect:?}");
+    assert!(forward < Duration::from_secs(3));
+    assert!(reverse < Duration::from_secs(4));
+}
+
+#[test]
+fn an_interrupted_transfer_notifies_for_committed_records_then_retries_the_rest() {
+    let (mut a, mut b) = pair();
+    attempt(&lock(&a), "first", "first");
+    attempt(&lock(&a), "last", "last");
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = listener.local_addr().unwrap();
+    a.cfg.peer = b.cfg.identity.id();
+    thread::scope(|threads| {
+        let server = threads.spawn(|| b.accept_round(&listener, &mut db::Catalog::default()));
+        let tcp = TcpStream::connect(endpoint).unwrap();
+        let (mut stream, _, version) = a.cfg.identity.connect(tcp, true, &a.cfg.peer).unwrap();
+        let s = &mut *stream;
+        assert!(exchange(s, true, &true).unwrap());
+        let scope = Scope::agree(&a.worker, &mut a.cfg, s, true, version).unwrap();
+        let mut catalog = db::Catalog::default();
+        catalog.refresh(&a.worker.read, &a.cfg.generation).unwrap();
+        let mut plan = protocol::compare(s, true, &catalog, version).unwrap();
+        plan.trim(s, true, |_, _| false).unwrap();
+        assert!(exchange(s, true, &true).unwrap());
+        assert_eq!(exchange(s, true, &plan.token).unwrap(), plan.token);
+        assert!(exchange(s, true, &true).unwrap());
+        let first = scope.envelope("a:first", get(&a.worker.read, "a:first")).unwrap();
+        wire::send(s, &Some(first)).unwrap();
+        assert!(wire::recv::<bool>(s).unwrap());
+        drop(stream);
+        assert!(server.join().unwrap().is_err());
+    });
+    assert_eq!(told(&b), 1);
+    assert_eq!(count(&b.worker.read, "SELECT count(*) FROM attempts"), 1);
+    a.exchange(&mut b);
+    assert_eq!(moved(&b), (1, 0, 0));
+    assert_eq!(count(&b.worker.read, "SELECT count(*) FROM attempts"), 2);
+    assert_eq!(told(&b), 2);
+}
+
+#[test]
+fn a_suite_with_progress_cannot_be_replaced_by_a_later_empty_checkpoint() {
+    let ((a, _dir), (b, _other)) = (reader(), reader());
+    let id = ielts_db::create_suite_session(&a, &suite_cmd("protected")).unwrap().session_id;
+    let key = format!("v:suite:{id}");
+    quiesce(&[&a, &b]);
+    submit(&a, &id, "p1", "TRUE", "only-a");
+    let mut remote = get(&b, &key);
+    if let db::Record::Document { body, .. } = &mut remote {
+        body["updated_at"] = json!("2099-01-01T00:00:00Z");
+    }
+    settle(&a, &key, &remote);
+    assert!(db::adopt_on_open(&a, &key).unwrap());
+    let db::Record::Document { body, .. } = get(&a, &key) else { panic!() };
+    assert_eq!(body["parts"][0]["status"], "submitted");
+    assert_eq!(kept(&a), 0);
+}
+
+#[test]
+fn disjoint_edits_to_one_paragraph_merge_in_both_orders_but_a_clash_keeps_a_copy() {
+    use db::merge::merge;
+    let draft = |text: &str| json!({"content_text": text});
+    for (base, a, b, expected) in [
+        ("Plan today. Read later.", "Write today. Read later.", "Plan today. Listen later.", "Write today. Listen later."),
+        ("先听写，后阅读。", "先写作，后阅读。", "先听写，后复盘。", "先写作，后复盘。"),
+        ("✍️ plan and rest", "✍️ write and rest", "✍️ plan and read", "✍️ write and read"),
+    ] {
+        for (left, right) in [(a, b), (b, a)] {
+            let merged = merge("v:draft:x", &draft(base), &draft(left), &draft(right));
+            assert_eq!(merged.body, draft(expected));
+            assert_eq!(merged.loser, None);
+        }
+    }
+    let clash = merge("v:draft:x", &draft("go home"), &draft("go now"), &draft("go later"));
+    assert!(clash.loser.is_some());
+}
+
+#[test]
+fn a_withdrawn_item_or_another_peer_cannot_leave_a_stale_missing_asset_warning() {
+    let (mut a, mut b) = pair();
+    let mut c = Desktop::new();
+    c.trust(&b);
+    b.trust(&c);
+    reading_attempt(&lock(&a));
+    a.exchange(&mut b);
+    assert_eq!(last(&b).waiting, 1);
+    assert_eq!(phase(&a), "unconfirmed");
+    attempt(&lock(&c), "other", "unaffected peer");
+    c.exchange(&mut b);
+    assert_eq!(moved(&b), (1, 0, 1));
+    assert_eq!(b.worker.service.state().view.peers[&c.cfg.identity.id()].phase, "done");
+    ielts_db::history::delete_attempt(&lock(&a), "r").unwrap();
+    a.exchange(&mut b);
+    assert_eq!(last(&b).waiting, 0);
+    assert_eq!(last(&a).unconfirmed, 0);
+    assert_eq!(phase(&b), "done");
+}
+
+#[test]
+fn local_deletions_have_their_own_review_even_without_other_conflicts() {
+    let c = database();
+    attempt(&c, "delete-me", "text");
+    ielts_db::history::delete_attempt(&c, "delete-me").unwrap();
+    let counts = db::counts(&c).unwrap();
+    assert_eq!((counts.removed, counts.requests, counts.copies), (1, 0, 0));
+    let row = &db::review_section(&c, 0, Some("removed")).unwrap()["items"][0];
+    assert_eq!(row["key"], "a:delete-me");
+    db::resolve(&c, "test", &json!({"key":row["key"],"choice":"request"})).unwrap();
+    assert_eq!(db::counts(&c).unwrap().removed, 0);
+}
+
+#[test]
+fn cancelling_an_invitation_preserves_trust_and_stops_before_the_backup() {
+    let (a, b) = pair();
+    let mut state = a.worker.service.state();
+    state.view.members = a.cfg.members.clone();
+    state.view.paired = false;
+    state.view.phase = "awaitingApproval";
+    state.view.local_id = a.cfg.identity.id();
+    state.view.code = "verified code".into();
+    state.view.token = "preview".into();
+    state.confirmed = state.view.code.clone();
+    state.approved = state.view.token.clone();
+    state.join = Some(Ipv4Addr::new(192, 168, 1, 7));
+    state.cancel_invitation();
+    assert!(state.cancel && !state.stop);
+    assert!(state.confirmed.is_empty() && state.approved.is_empty() && state.join.is_none());
+    state.reset_invitation();
+    assert!(state.view.token.is_empty() && state.view.code.is_empty() && !state.cancel);
+    assert_eq!(state.view.members.len(), 1);
+    assert_eq!(state.view.members[0].id, b.cfg.identity.id());
+    assert_eq!(state.view.local_id, a.cfg.identity.id());
+    assert!(!a.worker.backups.exists());
+    // A delayed UI action cannot undo a committed handshake or unpair a group.
+    state.view.phase = "backup";
+    state.cancel_invitation();
+    assert!(!state.cancel && !state.stop);
+    state.view.paired = true;
+    state.view.phase = "done";
+    state.cancel_invitation();
+    assert!(!state.cancel && !state.stop);
+}
+
+#[test]
+fn only_the_returning_peer_wakes_early_even_at_its_previous_address() {
+    let known = Ipv4Addr::new(192, 168, 0, 20);
+    let changed = Ipv4Addr::new(192, 168, 0, 21);
+    let peers = ["a", "b"].map(|prefix| Member {
+        id: prefix.repeat(64), target: Some(known), ..Default::default()
+    });
+    let mut schedule = Schedule::default();
+    let start = Instant::now();
+    schedule.update(&peers, start);
+    let prefix = &peers[0].id[..16];
+    schedule.discovered(prefix, known, start);
+    for m in &peers {
+        for _ in 0..5 {
+            schedule.finish(&m.id, start, false, false);
+        }
+    }
+    let now = start + Duration::from_secs(1);
+    let ready = |expected| move |ip| {
+        assert_eq!(ip, expected);
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        tx.send(None).unwrap();
+        rx
+    };
+    schedule.discovered("cccccccccccccccc", changed, now);
+    schedule.discovered(prefix, Ipv4Addr::LOCALHOST, now);
+    assert!(schedule.poll_with(&peers, now, |_| panic!("unexpected dial")).is_none());
+    schedule.discovered(prefix, known, now);
+    assert_eq!(schedule.poll_with(&peers, now, ready(known)).unwrap().0, 0);
+    schedule.finish(&peers[0].id, now, false, false);
+    schedule.discovered(prefix, known, now);
+    assert!(schedule.poll_with(&peers, now, |_| panic!("duplicate announcement")).is_none());
+    let later = now + Duration::from_secs(6);
+    schedule.discovered(prefix, changed, later);
+    assert_eq!(schedule.poll_with(&peers, later, ready(changed)).unwrap().0, 0);
+    assert_eq!(peers[0].target, Some(known), "dial hints cannot overwrite a trusted address");
+}
+
+#[test]
+fn compact_manifest_and_device_names_interoperate_with_v3_and_v4_in_both_roles() {
+    struct Meter {
+        io: Box<dyn wire::Channel>,
+        sent: usize,
+    }
+    impl std::io::Read for Meter {
+        fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+            self.io.read(out)
+        }
+    }
+    impl std::io::Write for Meter {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            let n = self.io.write(buf)?;
+            self.sent += n;
+            Ok(n)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            self.io.flush()
+        }
+    }
+
+    fn exercise(client: u32, server: u32, expected: u32) -> usize {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = listener.local_addr().unwrap();
+        let mut catalog = db::Catalog::default();
+        for i in 0..4096 {
+            catalog.index.insert(format!("a:exercise-{i}"), db::digest(&i).unwrap());
+        }
+        let buckets = protocol::buckets(&catalog.index, |_, _| true);
+        assert_eq!(buckets.len(), 256);
+        let summary = protocol::Summary::new(&buckets, 2).unwrap();
+        let run = |socket: TcpStream, dial: bool, supported: u32| {
+            let (io, _, version) = Identity::new().unwrap().connect_as(socket, dial, "", supported).unwrap();
+            assert_eq!(version, expected);
+            let mut meter = Meter { io, sent: 0 };
+            let plan = protocol::compare_summary(&mut meter, dial, version, &summary, || {
+                panic!("identical roots must not rebuild the index")
+            }).unwrap();
+            assert_eq!((plan.preview.incoming, plan.preview.outgoing), (0, 0));
+            assert_eq!((plan.preview.same, plan.preview.skipped), (4096, 4));
+            if supported == wire::PROTOCOL {
+                let label = wire::finish(&mut *meter.io, dial, version, "Rhapsody".into()).unwrap();
+                assert_eq!(label.as_deref(), (version == wire::PROTOCOL).then_some("Rhapsody"));
+            } else {
+                // v3/v4 only know a boolean acknowledgement.
+                assert!(exchange(&mut *meter.io, dial, &true).unwrap());
+            }
+            (meter.sent, plan.token)
+        };
+        thread::scope(|threads| {
+            let other = threads.spawn(|| run(listener.accept().unwrap().0, false, server));
+            let ours = run(TcpStream::connect(endpoint).unwrap(), true, client);
+            assert_eq!(ours, other.join().unwrap());
+            ours.0
+        })
+    }
+
+    let modern = exercise(wire::PROTOCOL, wire::PROTOCOL, wire::PROTOCOL);
+    let older = exercise(wire::LEGACY, wire::LEGACY, wire::LEGACY);
+    assert_eq!(exercise(wire::COMPACT, wire::PROTOCOL, wire::COMPACT), modern);
+    assert_eq!(exercise(wire::PROTOCOL, wire::COMPACT, wire::COMPACT), modern);
+    assert_eq!(exercise(wire::LEGACY, wire::PROTOCOL, wire::LEGACY), older);
+    assert_eq!(exercise(wire::PROTOCOL, wire::LEGACY, wire::LEGACY), older);
+    assert!(modern < 100 && older > 18_000);
+    eprintln!("unchanged manifest per direction, 4096 records: v3 {older} B, v4/v5 {modern} B");
+}
+
+#[test]
+fn a_six_peer_group_uses_the_v3_grant_limit_for_a_legacy_connection() {
+    let (mut a, mut b) = pair();
+    for peer in [&mut a, &mut b] {
+        for n in 1..members::MAX_MEMBERS {
+            peer.cfg.members.push(Member {
+                id: format!("{n:064x}"),
+                signer: format!("{:064x}", 100 + n),
+                ..Default::default()
+            });
+        }
+        peer.cfg.select(0);
+    }
+    attempt(&lock(&a), "new", "one record from a new client");
+    attempt(&lock(&b), "old", "one record from an old host");
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = listener.local_addr().unwrap();
+    a.cfg.target = Some(Ipv4Addr::LOCALHOST);
+    fn legacy_round(b: &mut Desktop, listener: &TcpListener) {
+        let socket = listener.accept().unwrap().0;
+        let (mut s, _, version) = b.cfg.identity.connect_as(socket, false, &b.cfg.peer, wire::LEGACY).unwrap();
+        assert_eq!(version, wire::LEGACY);
+        assert!(exchange(&mut *s, false, &true).unwrap());
+        let scope = Scope::agree(&b.worker, &mut b.cfg, &mut *s, false, version).unwrap();
+        let mut catalog = db::Catalog::default();
+        catalog.refresh(&b.worker.read, &b.cfg.generation).unwrap();
+        let mut plan = protocol::compare(&mut *s, false, &catalog, version).unwrap();
+        plan.trim(&mut *s, false, |_, _| false).unwrap();
+        assert!(exchange(&mut *s, false, &true).unwrap());
+        assert_eq!(exchange(&mut *s, false, &plan.token).unwrap(), plan.token);
+        assert!(exchange(&mut *s, false, &true).unwrap());
+        let transfer = plan.transfer(&mut *s, false,
+            |key| Ok(Some(scope.envelope(key, get(&b.worker.read, key))?)),
+            |k, h, record: &Signed| {
+                record.verify(&b.cfg, k, h)?;
+                b.worker.receive(&b.cfg, k, h, &record.item)
+            },
+        ).unwrap();
+        assert_eq!((transfer.received, transfer.sent), (1, 1));
+        assert!(exchange(&mut *s, false, &true).unwrap());
+    }
+    thread::scope(|threads| {
+        let server = threads.spawn(|| legacy_round(&mut b, &listener));
+        a.worker.round(&mut a.cfg, &mut db::Catalog::default(), TcpStream::connect(endpoint).unwrap()).unwrap();
+        server.join().unwrap();
+    });
+    for d in [&a, &b] {
+        assert_eq!(count(&d.worker.read, "SELECT count(*) FROM attempts"), 2);
+        assert_eq!(count(&d.worker.read, "SELECT json_array_length(recipients) FROM sync_grants"), 4);
+    }
+    a.exchange(&mut b);
+    assert_eq!(count(&a.worker.read, "SELECT json_array_length(recipients) FROM sync_grants"), 5);
+}
+
+#[test]
+fn long_text_review_shows_the_difference_and_never_replaces_a_later_edit() {
+    let a = Desktop::new();
+    let key = "v:draft:d";
+    let shared = "练习 This paragraph is unchanged. ".repeat(40);
+    let saved = format!("{shared}earlier");
+    let edited = format!("{shared}later");
+    {
+        let c = lock(&a);
+        c.execute("UPDATE sync_binding SET paired=1", []).unwrap();
+        draft(&c);
+        write(&c, &saved);
+        let copy = get(&c, key);
+        let hash = db::digest(&copy).unwrap();
+        c.execute("INSERT INTO sync_revisions VALUES(?1,?2,?3,'kept',datetime('now'))",
+            [key, &hash, &serde_json::to_string(&copy).unwrap()]).unwrap();
+        write(&c, &edited);
+    }
+    let review = || db::review_section(&a.worker.read, 0, Some("copies")).unwrap()["items"][0].clone();
+    let decide = |row: &Value| decide_in(&a.worker.read, &a.worker.writer, &a.worker.backups, "restore", row).unwrap();
+    let old = review();
+    let before = old["comparison"]["earlier"].as_str().unwrap();
+    assert!(before.starts_with('…') && before.ends_with("earlier") && before.chars().count() <= 362);
+    assert!(old["comparison"]["current"].as_str().unwrap().ends_with("later"));
+    write(&lock(&a), "newer text");
+    assert!(!decide(&old));
+    assert!(!a.worker.backups.exists());
+    assert_eq!(essay(&lock(&a)), "newer text");
+    let fresh = review();
+    attempt(&lock(&a), "unrelated", "unrelated");
+    assert!(decide(&fresh));
+    assert_eq!(essay(&lock(&a)), saved);
+    assert!(!decide(&fresh));
+    assert_eq!(std::fs::read_dir(&a.worker.backups).unwrap().filter_map(|r| r.ok())
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with("pre-sync-decision-")).count(), 1);
 }

@@ -75,6 +75,10 @@ export async function createBackup(appVersion) {
   return { source: 'tauri', manifest, path }
 }
 
+export async function createRestorePoint() {
+  unwrapCommandResponse(await invokeCommand('create_restore_point'), 'create_restore_point')
+}
+
 export async function listBackups() {
   const response = await invokeCommand('list_backups')
   return { source: 'tauri', items: unwrapCommandResponse(response, 'list_backups') || [] }
@@ -101,6 +105,7 @@ export const settingsRepository = {
   setDefaultAiConfig,
   testAiProvider,
   createBackup,
+  createRestorePoint,
   listBackups,
   pickBackupImportPath,
   importBackupPath,
@@ -133,4 +138,8 @@ export async function getStorageUsage() {
 
 export async function compactStorage() {
   return unwrapCommandResponse(await invokeCommand('storage_compact', { confirmed: true }), 'storage_compact')
+}
+
+export async function cleanStorage(scope) {
+  return unwrapCommandResponse(await invokeCommand('storage_cleanup', { scope, confirmed: true }), 'storage_cleanup')
 }

@@ -2,8 +2,10 @@
 //! insert takes the application's connection. No network or UI waits under it.
 mod discovery;
 mod members;
+mod names;
 use members::{Member, Options, Scope, Signed};
 mod protocol;
+mod scheduler;
 mod wire;
 
 #[cfg(test)]
@@ -18,11 +20,13 @@ use ielts_db::{
 };
 use ielts_domain::CommandResponse;
 use protocol::Preview;
+use scheduler::Schedule;
 use rusqlite::{Connection, OptionalExtension};
 use db::Counts;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
+    cell::RefCell,
     collections::BTreeMap,
     net::{Ipv4Addr, TcpListener, TcpStream},
     sync::{Arc, Mutex},
@@ -35,8 +39,23 @@ use wire::{exchange, Identity};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 #[derive(Default, Serialize, Clone)]
+struct PeerProgress {
+    address: Option<Ipv4Addr>,
+    phase: &'static str,
+    sent: usize,
+    received: usize,
+    changed: Option<i64>,
+    unconfirmed: usize,
+    waiting: usize,
+    invalid: usize,
+}
+
+#[derive(Default, Serialize, Clone)]
 pub struct Status {
     phase: &'static str,
+    #[serde(rename = "localId")]
+    local_id: String,
+    names: names::Names,
     addresses: Vec<Ipv4Addr>,
     found: Vec<Ipv4Addr>,
     code: String,
@@ -45,19 +64,60 @@ pub struct Status {
     last: Option<i64>,
     paired: bool,
     members: Vec<Member>,
+    peers: BTreeMap<String, PeerProgress>,
     options: Options,
     review: Option<serde_json::Value>,
     /// What waits for the learner; recomputed after a round, a decision and a prune.
     counts: db::Counts,
     /// The words of a copy that can only be copied, never reopened.
     text: Option<String>,
+    stale: bool,
     failed: bool,
+}
+impl Status {
+    fn summarize(&mut self) {
+        if !self.paired || self.phase == "stopping" {
+            return;
+        }
+        let online = self.peers.values().filter(|m| m.phase != "offline").count();
+        self.preview.unconfirmed = self.peers.values().map(|m| m.unconfirmed).sum();
+        self.preview.waiting = self.peers.values().map(|m| m.waiting).sum();
+        self.preview.invalid = self.peers.values().map(|m| m.invalid).sum();
+        self.phase = if online == 0 {
+            "offline"
+        } else if self.preview.invalid > 0 {
+            "invalid"
+        } else if self.preview.waiting > 0 {
+            "pending"
+        } else if self.preview.unconfirmed > 0 {
+            "unconfirmed"
+        } else if self.peers.values().any(|m| m.phase == "catchingUp") {
+            "catchingUp"
+        } else if online < self.members.len() {
+            "partial"
+        } else {
+            "done"
+        };
+    }
+    fn offline(&mut self, id: &str) {
+        self.peers.entry(id.to_owned()).or_default().phase = "offline";
+        self.summarize();
+    }
+    fn expire_contacts(&mut self, now: i64) {
+        for m in &self.members {
+            if m.last.is_some_and(|last| now.saturating_sub(last) > 12_000) {
+                self.peers.entry(m.id.clone()).or_default().phase = "offline";
+            }
+        }
+        self.summarize();
+    }
 }
 #[derive(Default)]
 struct Control {
     view: Status,
     start: bool,
     add: bool,
+    cancel: bool,
     revoke: Option<String>,
     options: Option<Options>,
     stop: bool,
@@ -67,6 +127,39 @@ struct Control {
     confirmed: String,
     approved: String,
     socket: Option<TcpStream>,
+}
+impl Control {
+    fn reset(&mut self) {
+        let names = std::mem::take(&mut self.view.names);
+        *self = Self::default();
+        self.view.names = names;
+    }
+
+    fn cancel_invitation(&mut self) {
+        if self.view.paired || !matches!(self.view.phase,
+            "pair" | "connecting" | "verify" | "waiting" | "preview" | "awaitingApproval" | "backupFailed")
+        {
+            return;
+        }
+        self.cancel = true;
+        self.join = None;
+        self.confirmed.clear();
+        self.approved.clear();
+        self.view.phase = "cancelling";
+        if let Some(s) = self.socket.take() {
+            let _ = s.shutdown(std::net::Shutdown::Both);
+        }
+    }
+
+    fn reset_invitation(&mut self) {
+        self.cancel = false;
+        self.join = None;
+        self.confirmed.clear();
+        self.approved.clear();
+        self.view.code.clear();
+        self.view.token.clear();
+        self.view.preview = Preview::default();
+    }
 }
 #[derive(Default, Clone)]
 pub struct SyncService(Arc<Mutex<Control>>);
@@ -99,10 +192,24 @@ pub async fn device_sync(
     if matches!(action.as_str(), "review" | "text" | "resolve" | "restore") {
         return review_or_decide(&app, &service, action, value).await;
     }
+    if matches!(action.as_str(), "rename" | "shuffle") {
+        let dir = app.state::<AppPaths>().app_data.clone();
+        let sync = service.inner().clone();
+        let result = tauri::async_runtime::spawn_blocking(move || {
+            let mut state = sync.state();
+            if state.view.names.local.is_empty() {
+                return false;
+            }
+            state.view.names.rename(&dir, (action == "rename").then_some(value.as_str())).is_ok()
+        }).await;
+        let mut view = service.state().view.clone();
+        view.failed = !matches!(result, Ok(true));
+        return CommandResponse::success(view);
+    }
     let mut state = service.state();
     match action.as_str() {
         "start" if matches!(state.view.phase, "off" | "expired") => {
-            *state = Control::default();
+            state.reset();
             state.start = true;
             state.view.phase = "starting";
         }
@@ -119,9 +226,10 @@ pub async fn device_sync(
             if state.view.phase == "preview" && !value.is_empty() && value == state.view.token =>
         {
             state.approved = value;
-            state.view.phase = "backup";
+            state.view.phase = "awaitingApproval";
         }
-        "add" if state.view.paired && state.view.members.len() < 4 => state.add = true,
+        "cancel" => state.cancel_invitation(),
+        "add" if state.view.paired && state.view.members.len() < members::MAX_MEMBERS => state.add = true,
         "options" if state.view.paired => {
             if let Ok((name, enabled)) = serde_json::from_str::<(String, bool)>(&value) {
                 match name.as_str() {
@@ -174,25 +282,24 @@ async fn review_or_decide(
     let path = app.state::<AppDb>().path.clone();
     let backups = app.state::<AppPaths>().backups.clone();
     let writer = app.state::<AppDb>().shared_connection();
-    let result = tauri::async_runtime::spawn_blocking(move || -> Result<(Value, Option<String>, Counts)> {
+    let result = tauri::async_runtime::spawn_blocking(move || -> Result<(Value, Option<String>, Counts, bool)> {
         let read = open_connection(&DbOpenOptions::read_only(path))?;
         let request: Value = serde_json::from_str(&value)?;
-        if decide {
-            decide_in(&read, &writer, &backups, &action, &request)?;
-        }
+        let stale = decide && !decide_in(&read, &writer, &backups, &action, &request)?;
         let text = if action == "text" { Some(text_in(&read, &request)?) } else { None };
         let page = request["page"].as_u64().unwrap_or(0) as u32;
-        Ok((db::review(&read, page)?, text, db::counts(&read)?))
+        Ok((db::review_section(&read, page, request["section"].as_str())?, text, db::counts(&read)?, stale))
     })
     .await;
-    let Ok(Ok((items, text, counts))) = result else {
+    let Ok(Ok((items, text, counts, stale))) = result else {
         view.failed = true;
         return CommandResponse::success(view);
     };
     view.review = Some(items);
     view.text = text;
     view.counts = counts.clone();
-    if decide {
+    view.stale = stale;
+    if decide && !stale {
         let mut state = service.state();
         state.view.counts = counts;
         state.now = true;
@@ -209,19 +316,24 @@ fn decide_in(
     backups: &std::path::Path,
     action: &str,
     request: &Value,
-) -> Result<()> {
-    let generation = generation_of(read)?;
-    let rewrites = action == "restore" || request["choice"] == "delete";
-    if rewrites {
+) -> Result<bool> {
+    let guard = writer.try_lock().map_err(|_| "busy")?;
+    let generation = generation_of(&guard)?;
+    let restore = action == "restore";
+    if restore || request["choice"] == "delete" {
+        // Stale reviews cannot rotate out a working recovery point.
+        if !db::review_matches(&guard, request, restore)? {
+            return Ok(false);
+        }
         ielts_db::snapshot_before(read, backups, "sync-decision")?;
     }
-    let guard = writer.try_lock().map_err(|_| "busy")?;
-    if action != "restore" {
+    if restore {
+        let (key, revision) = copy_of(request);
+        db::restore(&guard, &generation, key, revision)?;
+    } else {
         db::resolve(&guard, &generation, request)?;
-        return Ok(());
     }
-    let (key, revision) = copy_of(request);
-    Ok(db::restore(&guard, &generation, key, revision)?)
+    Ok(true)
 }
 /// The writing of a copy. Changes nothing, so it needs no snapshot and no round.
 fn text_in(read: &Connection, request: &Value) -> Result<String> {
@@ -257,16 +369,67 @@ const PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
 const PRUNE_RETRY: Duration = Duration::from_secs(3600);
 const RELEASE_EVERY: Duration = Duration::from_secs(30);
 
-/// A failed record: when, and whether it waits for something missing here.
-type Failed = (Instant, bool);
+/// An unacknowledged send stays visible even during the receiver's retry
+/// pause. A revision changing or disappearing invalidates just that entry.
+#[derive(Default)]
+struct Deliveries {
+    rejected: BTreeMap<String, (String, Instant, bool)>,
+    unconfirmed: db::Index,
+}
+impl Deliveries {
+    fn reconcile(&mut self, plan: &protocol::Plan, pause: Duration) {
+        self.rejected.retain(|key, (hash, at, _)| {
+            at.elapsed() < pause && plan.still_incoming(key, hash)
+        });
+        self.unconfirmed.retain(|k, h| plan.still_outgoing(k, h));
+    }
+    fn record(&mut self, key: &str, hash: &str, outcome: Option<db::Outcome>) -> bool {
+        if matches!(outcome, Some(db::Outcome::Applied | db::Outcome::Settled)) {
+            self.rejected.remove(key);
+            true
+        } else {
+            self.rejected.insert(key.to_owned(), (hash.to_owned(), Instant::now(), outcome.is_some()));
+            false
+        }
+    }
+    fn finish(&mut self, plan: &protocol::Plan, report: protocol::Transfer, peer: &mut PeerProgress, now: i64, pause: Duration) {
+        // A retry can expire during the transfer itself. Never carry that
+        // expired entry into the next round, even if the pause then grows.
+        self.rejected.retain(|_, (_, at, _)| at.elapsed() < pause);
+        self.unconfirmed.retain(|k, h| !plan.still_outgoing(k, h));
+        self.unconfirmed.extend(report.unconfirmed);
+        peer.unconfirmed = self.unconfirmed.len();
+        peer.waiting = self.rejected.values().filter(|(_, _, missing)| *missing).count();
+        peer.invalid = self.rejected.len() - peer.waiting;
+        peer.phase = if peer.invalid > 0 {
+            "invalid"
+        } else if peer.waiting > 0 {
+            "pending"
+        } else if peer.unconfirmed > 0 {
+            "unconfirmed"
+        } else if report.changed {
+            "catchingUp"
+        } else {
+            "done"
+        };
+        if report.received + report.sent > 0 {
+            peer.received = report.received;
+            peer.sent = report.sent;
+            peer.changed = Some(now);
+        }
+    }
+}
+
 struct Worker {
     writer: Arc<Mutex<Connection>>,
     backups: std::path::PathBuf,
+    names_dir: std::path::PathBuf,
     notify: Box<dyn Fn() + Send>,
     credentials: fn(&str) -> Result<keyring::Entry>,
     service: SyncService,
     read: Connection,
-    retry: Mutex<BTreeMap<(String, String), Failed>>,
+    deliveries: RefCell<BTreeMap<String, Deliveries>>,
+    cache: RefCell<members::Cache>,
     pause: Duration,
     next_prune: Mutex<Instant>,
 }
@@ -275,6 +438,7 @@ impl Worker {
         writer: Arc<Mutex<Connection>>,
         read: Connection,
         backups: std::path::PathBuf,
+        names_dir: std::path::PathBuf,
         notify: Box<dyn Fn() + Send>,
         credentials: fn(&str) -> Result<keyring::Entry>,
         service: SyncService,
@@ -282,40 +446,21 @@ impl Worker {
         Self {
             writer,
             backups,
+            names_dir,
             notify,
             credentials,
             service,
             read,
-            retry: Mutex::default(),
+            deliveries: RefCell::default(),
+            cache: RefCell::default(),
             pause: RETRY_PAUSE,
             next_prune: Mutex::new(Instant::now() + PRUNE_FIRST),
         }
     }
-    fn failures(&self) -> std::sync::MutexGuard<'_, BTreeMap<(String, String), Failed>> {
-        self.retry.lock().unwrap_or_else(|p| p.into_inner())
-    }
-    fn paused(&self, key: &str, hash: &str) -> bool {
-        let pause = self.pause;
-        let failed = self.failures().get(&(key.to_owned(), hash.to_owned())).map(|f| f.0);
-        failed.is_some_and(|at| at.elapsed() < pause)
-    }
-    /// Records still in their pause that wait for something missing here.
-    fn waiting(&self) -> usize {
-        let pause = self.pause;
-        let mut failures = self.failures();
-        failures.retain(|_, (at, _)| at.elapsed() < pause);
-        failures.values().filter(|(_, missing)| *missing).count()
-    }
-    /// The learner asked to try again now.
     fn forget_failures(&self) {
-        self.failures().clear()
-    }
-    fn remember(&self, key: &str, hash: &str, outcome: Option<db::Outcome>) {
-        let id = (key.to_owned(), hash.to_owned());
-        match outcome {
-            Some(db::Outcome::Applied | db::Outcome::Settled) => self.failures().remove(&id),
-            other => self.failures().insert(id, (Instant::now(), other.is_some())),
-        };
+        for delivery in self.deliveries.borrow_mut().values_mut() {
+            delivery.rejected.clear();
+        }
     }
     fn recount(&self) {
         if let Ok(counts) = db::counts(&self.read) {
@@ -367,7 +512,7 @@ impl Worker {
         {
             return Err("sync.unconfirmed".into());
         }
-        let config: Config = serde_json::from_slice(&(self.credentials)(&id)?.get_secret()?)?;
+        let config = Config::from_credential(&(self.credentials)(&id)?.get_secret()?)?;
         if config.generation != id
             || !config.members.iter().any(|m| m.id == config.peer)
             || config.peer.len() != 64
@@ -418,6 +563,12 @@ impl Worker {
         if let Some(id) = id {
             let _ = (self.credentials)(&id)?.delete_credential();
         }
+        let mut state = self.service.state();
+        if state.view.names.local.is_empty() {
+            state.view.names = names::Names::open(&self.names_dir, &[], None);
+        } else {
+            state.view.names.retain(&self.names_dir, &[]);
+        }
         Ok(())
     }
     #[cfg(test)]
@@ -435,9 +586,7 @@ impl Worker {
         origin: Option<(&str, &str)>,
     ) -> Result<Option<db::Outcome>> {
         self.service.active()?;
-        let outcome = self.write(cfg, key, hash, item, origin)?;
-        self.remember(key, hash, outcome);
-        Ok(outcome)
+        self.write(cfg, key, hash, item, origin)
     }
     fn write(
         &self,
@@ -464,10 +613,14 @@ impl Worker {
     }
     fn round(&self, cfg: &mut Config, catalog: &mut db::Catalog, socket: TcpStream) -> Result<()> {
         let client = cfg.target.is_some();
+        let address = match socket.peer_addr()?.ip() {
+            std::net::IpAddr::V4(ip) if ip.is_private() => Some(ip),
+            _ => None,
+        };
         self.service.state().socket = Some(socket.try_clone()?);
         let paired = self.service.state().view.paired;
         let pin = if !client && paired { "" } else { &cfg.peer };
-        let (mut stream, id) = cfg.identity.connect(socket, client, pin)?;
+        let (mut stream, id, version) = cfg.identity.connect(socket, client, pin)?;
         if paired {
             let i = cfg
                 .members
@@ -502,17 +655,22 @@ impl Worker {
             return Ok(());
         }
         self.service.active()?;
-        let scope = Scope::agree(self, cfg, s, client)?;
         catalog.refresh(&self.read, &cfg.generation)?;
-        let visible = catalog.filtered(|k, h| scope.permits(k, h));
-        let mut plan = protocol::compare(s, client, &visible)?;
+        self.cache.borrow_mut().refresh(&self.read, catalog)?;
+        let scope = Scope::agree(self, cfg, s, client, version)?;
+        let mut plan = scope.compare(&mut self.cache.borrow_mut(), &cfg.peer, catalog, s, client)?;
+        let mut deliveries = self.deliveries.borrow_mut();
+        let delivery = deliveries.entry(cfg.peer.clone()).or_default();
+        delivery.reconcile(&plan, self.pause);
         plan.trim(s, client, |key, hash| {
-            self.paused(key, hash) || db::settled(&self.read, key, hash).unwrap_or(false)
+            delivery.rejected.contains_key(key) || db::settled(&self.read, key, hash).unwrap_or(false)
         })?;
         let approved = {
             let mut state = self.service.state();
-            state.view.preview = plan.preview.clone();
-            state.view.token = plan.token.clone();
+            if !paired {
+                state.view.preview = plan.preview.clone();
+                state.view.token = plan.token.clone();
+            }
             let ok = paired || state.approved == plan.token;
             if !ok {
                 state.view.phase = "preview";
@@ -523,7 +681,13 @@ impl Worker {
             return Ok(());
         }
         if !paired {
-            self.service.phase("backup");
+            {
+                let mut state = self.service.state();
+                if state.cancel || state.stop {
+                    return Err("cancelled".into());
+                }
+                state.view.phase = "backup";
+            }
             if ielts_db::snapshot_before(&self.read, &self.backups, "sync").is_err() {
                 self.service.phase("backupFailed");
                 self.service.state().approved.clear();
@@ -557,8 +721,8 @@ impl Worker {
         }
         if !paired {
             // Shared rows from an earlier backup are also valid merge bases.
-            for (key, hash) in &visible.index {
-                if !key.starts_with("v:") || hash == db::REMOVED || !plan.shared(key) {
+            for (key, hash) in &catalog.index {
+                if !key.starts_with("v:") || hash == db::REMOVED || !scope.permits(key, hash) || !plan.shared(key) {
                     continue;
                 }
                 let Some(item) = db::export(&self.read, key)? else {
@@ -574,9 +738,11 @@ impl Worker {
             }
         }
         self.service.state().view.paired = true;
-        self.service.phase("syncing");
+        if plan.preview.incoming + plan.preview.outgoing > 0 {
+            self.service.phase("syncing");
+        }
         let mut applied = 0;
-        plan.transfer(
+        let transfer = plan.transfer(
             s,
             client,
             |key| {
@@ -585,7 +751,7 @@ impl Worker {
                 db::check_binding(&tx, &cfg.generation)?;
                 let Some(item)=db::export(&tx,key)? else{return Ok(None)};
                 let hash=db::digest(&item)?;
-                if visible.index.get(key)!=Some(&hash){return Ok(None)}
+                if catalog.index.get(key)!=Some(&hash){return Ok(None)}
                 let published:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='head')",[key,&hash],|r|r.get(0))?;
                 drop(tx);
                 if !published && matches!(item,db::Record::Document{..}){
@@ -599,58 +765,74 @@ impl Worker {
                 let outcome = if allowed {
                     self.apply(cfg, key, hash, &item.item, Some((&item.signer, &item.proof)))?
                 } else {
-                    self.remember(key, hash, None);
                     None
                 };
                 applied += usize::from(outcome == Some(db::Outcome::Applied));
-                Ok(matches!(outcome, Some(db::Outcome::Applied | db::Outcome::Settled)))
+                Ok(delivery.record(key, hash, outcome))
             },
-        )?;
-        if !exchange(s, client, &true)? {
-            return Err("not committed".into());
+        );
+        // Each aggregate is committed independently. A broken connection
+        // after the first one must not hide those changes from open pages.
+        if plan.preview.incoming > 0 {
+            self.settle_held(&cfg.generation, applied);
         }
+        let report = transfer?;
+        // Only exchange names after both approvals, never in discovery or
+        // while verifying an invitation. Reuse the final acknowledgement.
+        let local = self.service.state().view.names.local.clone();
+        let name = wire::finish(s, client, version, local)?;
         let serial = self.watermark()?;
-        if serial != cfg.watermark {
+        let now = chrono::Utc::now().timestamp_millis();
+        let mut changed_address = false;
+        if let Some(m) = cfg.members.iter_mut().find(|m| m.id == cfg.peer) {
+            m.last = Some(now);
+            // Only a pinned, successful outbound handshake may replace a
+            // saved address. Inbound addresses are shown but never dialed.
+            if client && address.is_some() && address != m.target {
+                changed_address = true;
+                m.target = address;
+                cfg.target = address;
+            }
+        }
+        if serial != cfg.watermark || changed_address {
             cfg.watermark = serial;
             cfg.persist(self)?;
         }
-        plan.preview.waiting = self.waiting();
-        self.settle_held(&cfg.generation, applied);
         let mut state = self.service.state();
-        state.view.phase = if plan.preview.waiting > 0 {
-            "pending"
-        } else {
-            "done"
-        };
-        state.view.last = Some(chrono::Utc::now().timestamp_millis());
-        if let Some(m) = cfg.members.iter_mut().find(|m| m.id == cfg.peer) {
-            m.last = state.view.last
-        }
+        state.view.names.remember(&self.names_dir, &cfg.peer, name.as_deref());
+        let peer = state.view.peers.entry(cfg.peer.clone()).or_default();
+        peer.address = address;
+        delivery.finish(&plan, report, peer, now, self.pause);
+        state.view.last = Some(now);
         state.view.members = cfg.members.clone();
         state.view.preview = plan.preview;
+        state.view.summarize();
         Ok(())
     }
 
     fn session(&self, mut cfg: Config) -> Result<()> {
         let mut start = Instant::now();
-        let mut cursor = 0usize;
+        let mut schedule = Schedule::default();
+        let mut prefer_incoming = true;
         let own = cfg.identity.id();
         let discovery = Discovery::new(&own).ok();
         let mut listeners = Vec::new();
         let mut catalog = db::Catalog::default();
         let mut network = None;
-        let mut next = Instant::now();
+        let mut next_pair = Instant::now();
         let mut released = Instant::now();
-        let mut failures = 0usize;
+        self.deliveries.borrow_mut().clear();
+        self.cache.replace(members::Cache::default());
         {
             let mut state = self.service.state();
+            state.view.local_id = own.clone();
             state.view.members = cfg.members.clone();
             state.view.options = cfg.options.clone();
             state.view.paired = !cfg.peer.is_empty();
             state.view.phase = if state.view.paired { "offline" } else { "pair" };
         }
         loop {
-            thread::sleep(Duration::from_millis(250));
+            thread::sleep(scheduler::TICK);
             self.service.active()?;
             db::check_binding(&self.read, &cfg.generation)?;
             self.maintain();
@@ -674,37 +856,52 @@ impl Worker {
                 }
                 cfg.select(0);
                 cfg.persist(self)?;
-                self.service.state().view.members = cfg.members.clone();
+                self.deliveries.borrow_mut().remove(&id);
+                let mut state = self.service.state();
+                state.view.peers.remove(&id);
+                state.view.names.retain(&self.names_dir, &cfg.members);
+                state.view.members = cfg.members.clone();
+                state.view.summarize();
             }
             if let Some(options) = options {
                 cfg.options = options;
                 cfg.persist(self)?;
-                next = Instant::now();
+                schedule.wake(Instant::now(), true);
             }
             if add {
                 cfg.peer.clear();
                 cfg.target = None;
                 let mut state = self.service.state();
-                state.confirmed.clear();
-                state.approved.clear();
+                state.reset_invitation();
                 state.view.paired = false;
                 state.view.phase = "pair";
-                state.view.code.clear();
-                state.view.token.clear();
-                state.view.preview = Preview::default();
                 start = Instant::now();
-                next = start;
+                next_pair = start;
+                schedule = Schedule::default();
             }
-            if !self.service.state().view.paired && start.elapsed() > Duration::from_secs(300) {
+            let (paired, cancel) = {
+                let state = self.service.state();
+                (state.view.paired, state.cancel)
+            };
+            if !paired && (cancel || start.elapsed() > Duration::from_secs(300)) {
                 if !self.service.state().view.members.is_empty() {
+                    // Only the last committed membership may survive a
+                    // cancelled or expired invitation, never a preview.
                     cfg = self.load()?.ok_or("missing binding")?;
                     let mut state = self.service.state();
+                    state.reset_invitation();
+                    state.view.members = cfg.members.clone();
                     state.view.phase = "offline";
                     state.view.paired = true;
                     continue;
                 }
                 self.clear()?;
-                self.service.phase("expired");
+                let mut state = self.service.state();
+                state.reset_invitation();
+                state.view.local_id.clear();
+                state.view.addresses.clear();
+                state.view.found.clear();
+                state.view.phase = if cancel { "off" } else { "expired" };
                 return Ok(());
             }
             if network.is_none_or(|t: Instant| t.elapsed() > Duration::from_secs(5)) {
@@ -719,101 +916,102 @@ impl Worker {
                         listeners.push((ip, l))
                     }
                 }
-                self.service.state().view.addresses = listeners.iter().map(|(ip, _)| *ip).collect();
+                let current = listeners.iter().map(|(ip, _)| *ip).collect::<Vec<_>>();
+                let mut state = self.service.state();
+                if state.view.addresses != current || network.is_some_and(|t| t.elapsed() > Duration::from_secs(10)) {
+                    schedule.wake(Instant::now(), true);
+                    state.view.addresses = current;
+                }
                 network = Some(Instant::now());
+            }
+            let now = Instant::now();
+            if paired {
+                schedule.update(&cfg.members, now);
+                if schedule.changed(self.watermark()?, now) {
+                    self.recount();
+                }
             }
             {
                 let mut state = self.service.state();
+                state.view.expire_contacts(chrono::Utc::now().timestamp_millis());
                 if let Some(d) = &discovery {
-                    d.poll(&own, &cfg.peer, &mut state.view.found);
+                    d.poll(&own, |prefix, ip| {
+                        schedule.discovered(prefix, ip, now);
+                        let found = &mut state.view.found;
+                        if !found.contains(&ip) && found.len() < 16 {
+                            found.push(ip);
+                        }
+                    });
                 }
                 if let Some(ip) = state.join.take() {
                     cfg.target = Some(ip);
-                    next = Instant::now();
+                    next_pair = now;
                     state.view.phase = "connecting";
                 }
-                if state.now {
-                    next = Instant::now();
-                    state.now = false;
+                if std::mem::take(&mut state.now) {
+                    next_pair = now;
+                    schedule.wake(now, true);
                     self.forget_failures();
                 }
             }
-            let paired = self.service.state().view.paired;
-            let incoming = listeners
-                .iter()
-                .find_map(|(_, l)| l.accept().ok())
-                .filter(|(_, ip)| matches!(ip.ip(),std::net::IpAddr::V4(a) if a.is_private()));
-            let mut dialing = false;
-            let socket =
-                if let Some((socket, _)) = incoming.filter(|_| paired || cfg.target.is_none()) {
-                    cfg.target = None;
-                    Some(socket)
-                } else {
-                    if Instant::now() < next {
-                        continue;
-                    }
-                    if paired {
-                        let count = cfg.members.len();
-                        let i = (0..count)
-                            .map(|i| (cursor + i) % count)
-                            .find(|i| cfg.members[*i].target.is_some());
-                        let Some(i) = i else {
-                            let mut state = self.service.state();
-                            if state.view.last.is_some_and(|last| {
-                                chrono::Utc::now().timestamp_millis() - last > 30000
-                            }) {
-                                state.view.phase = "offline"
-                            }
-                            continue;
-                        };
-                        cfg.select(i);
-                        cursor = (i + 1) % count;
-                    }
-                    let Some(mut ip) = cfg.target else { continue };
-                    if failures > 0 && paired {
-                        let state = self.service.state();
-                        let found = &state.view.found;
-                        if let Some(candidate) = found.get((failures - 1) % (found.len() + 1)) {
-                            ip = *candidate;
-                        }
-                    }
-                    dialing = true;
-                    TcpStream::connect_timeout(&addr(ip).into(), Duration::from_secs(2)).ok()
-                };
+            // Alternate ready outbound and inbound connections. Never accept
+            // a socket only to throw it away because another peer is due.
+            let accept = || listeners.iter().find_map(|(_, l)| l.accept().ok())
+                .filter(|(_, ip)| matches!(ip.ip(), std::net::IpAddr::V4(a) if a.is_private()))
+                .map(|(socket, _)| socket);
+            let mut inbound = if prefer_incoming && (paired || cfg.target.is_none()) { accept() } else { None };
+            let outgoing = if paired && inbound.is_none() { schedule.poll(&cfg.members, now) } else { None };
+            if !prefer_incoming && outgoing.is_none() && (paired || cfg.target.is_none()) {
+                inbound = accept();
+            }
+            let (dialing, socket) = if let Some(socket) = inbound {
+                cfg.target = None;
+                (false, Some(socket))
+            } else if let Some((i, socket)) = outgoing {
+                cfg.select(i);
+                (true, socket)
+            } else if !paired && now >= next_pair {
+                let Some(ip) = cfg.target else { continue };
+                (true, TcpStream::connect_timeout(&addr(ip).into(), Duration::from_secs(2)).ok())
+            } else {
+                continue;
+            };
+            prefer_incoming = dialing;
             let result = match socket {
                 Some(s) => self.round(&mut cfg, &mut catalog, s),
                 None => Err("offline".into()),
             };
             let mut state = self.service.state();
             state.socket = None;
-            if result.is_err() {
-                failures = failures.saturating_add(1);
-                if !state.view.paired && cfg.peer.is_empty() && !state.stop {
-                    if dialing {
-                        cfg.target = None;
-                    }
-                    state.view.phase = "pair";
-                } else if state.view.paired
-                    && !matches!(state.view.phase, "backupFailed" | "stopping")
-                {
-                    state.view.phase = "offline"
-                }
-            } else {
-                failures = 0
+            if state.stop || state.cancel {
+                continue;
             }
-            if dialing {
-                next = Instant::now()
-                    + Duration::from_secs(if state.view.paired {
-                        8 / cfg.members.len().max(1) as u64
-                    } else {
-                        1
-                    });
+            let busy = result.as_ref().is_err_and(|e| e.to_string() == "busy");
+            if dialing && state.view.paired {
+                let p = &state.view.preview;
+                let follow_up = busy || p.incoming + p.outgoing > 0;
+                schedule.finish(&cfg.peer, Instant::now(), result.is_ok() || busy, follow_up);
+            } else if dialing {
+                next_pair = Instant::now() + Duration::from_secs(1);
+            }
+            if result.is_ok() || (busy && state.view.paired) {
+                continue;
+            }
+            if !state.view.paired && cfg.peer.is_empty() {
+                if dialing {
+                    cfg.target = None;
+                }
+                state.view.phase = "pair";
+            } else if state.view.paired && (dialing || state.view.phase == "syncing") {
+                state.view.offline(&cfg.peer);
             }
         }
     }
 
     fn run(&self) {
         let mut pending = self.load();
+        let names = names::Names::for_binding(&self.names_dir, &pending);
+        self.service.state().view.names = names;
         self.service.phase("off");
         self.recount();
         loop {
@@ -823,7 +1021,7 @@ impl Worker {
                 if self.clear().is_err() {
                     continue;
                 }
-                *self.service.state() = Control::default();
+                self.service.state().reset();
                 self.service.phase("off");
                 pending = Ok(None);
             }
@@ -856,11 +1054,13 @@ pub fn start(app: AppHandle) {
             match open_connection(&DbOpenOptions::read_only(path)) {
                 Ok(read) => {
                     let writer = app.state::<AppDb>().shared_connection();
-                    let backups = app.state::<AppPaths>().backups.clone();
+                    let paths = app.state::<AppPaths>();
+                    let backups = paths.backups.clone();
+                    let names_dir = paths.app_data.clone();
                     let notify = Box::new(move || {
                         let _ = app.emit("device-sync-applied", ());
                     });
-                    Worker::new(writer, read, backups, notify, vault, service).run()
+                    Worker::new(writer, read, backups, names_dir, notify, vault, service).run()
                 }
                 Err(_) => service.phase("unavailable"),
             }

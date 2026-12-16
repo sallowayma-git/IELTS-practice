@@ -44,16 +44,24 @@ pub(super) fn save(c: &Connection, k: &str, r: &Record, state: &str) -> DbResult
         "prior" if held(c, k, &hash, &["head"])? => return Ok(()),
         _ => (),
     }
-    c.execute(
+    let inserted = c.execute(
         "INSERT INTO sync_revisions VALUES(?1,?2,?3,?4,datetime('now')) ON CONFLICT(object_key,revision,state) DO NOTHING",
         params![k, hash, serde_json::to_string(r).map_err(|_| invalid())?, state],
     )?;
     if matches!(state, "head" | "request") {
         touch(c, k)?
     }
-    if state == "kept" {
+    if matches!(state, "head" | "prior") && !sensitive(k) {
+        // Frequent autosaves can produce thousands of ancestors in one day.
+        c.prepare_cached("DELETE FROM sync_revisions WHERE rowid IN (
+            SELECT rowid FROM sync_revisions WHERE object_key=?1 AND state='prior'
+            ORDER BY saved_at DESC,rowid DESC LIMIT -1 OFFSET ?2)")?
+            .execute(params![k, PRIORS_PER_OBJECT])?;
+    }
+    if state == "kept" && !k.starts_with("x:") && inserted > 0 {
         // A copy supersedes the memory of having seen the same revision.
         c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='seen'", [k, &hash])?;
+        bound_copies(c, k)?;
     }
     Ok(())
 }
@@ -178,19 +186,23 @@ pub fn published(c: &Connection, generation: &str, k: &str, r: &Record) -> DbRes
 
 /// The nearest revision both sides descend from that this machine still has.
 pub(super) fn ancestor(c: &Connection, k: &str, a: &Record, b: &Record) -> DbResult<Value> {
+    // Parent lists saturate at 24 entries. A long-lived document's nearest
+    // ancestor is then determined by distance, never by the hash alone.
     let mut best: Option<((usize, String), Value)> = None;
-    for id in parents(a).iter().filter(|id| parents(b).contains(id)) {
+    for (i, id) in parents(a).iter().enumerate() {
+        let Some(j) = parents(b).iter().position(|p| p == id) else { continue };
         let raw: Option<String> = c
             .query_row(
-                "SELECT payload FROM sync_revisions WHERE object_key=?1 AND revision=?2 LIMIT 1",
+                "SELECT payload FROM sync_revisions WHERE object_key=?1 AND revision=?2
+                    AND state IN ('head','prior','pending','kept') LIMIT 1",
                 [k, id],
                 |r| r.get(0),
             )
             .optional()?;
         let Some(s) = raw else { continue };
         let r: Record = serde_json::from_str(&s).map_err(|_| invalid())?;
-        let rank = (parents(&r).len(), id.clone());
-        if best.as_ref().is_none_or(|(old, _)| rank > *old) {
+        let rank = (i + j, id.clone());
+        if best.as_ref().is_none_or(|(old, _)| rank < *old) {
             best = Some((rank, body(&r).clone()));
         }
     }
@@ -345,8 +357,7 @@ fn title_of(c: &Connection, k: &str, r: &Record) -> String {
                 "note" if body["key"] == "vocabulary-custom-lists" => Some(lists_title(body)),
                 "draft" if body["activity"] == "writing" => text(body, "content_text").map(first_line).or_else(|| text(body, "title_snapshot").map(str::to_owned)),
                 "draft" => text(body, "title_snapshot").map(str::to_owned),
-                "suite" => Some("Reading suite".into()),
-                "endless" => Some("Endless practice".into()),
+                "suite" | "endless" => None,
                 "essay" => text(body, "title_json").map(first_line),
                 _ => text(body, "term").map(str::to_owned),
             }
@@ -367,16 +378,29 @@ fn kind_name(k: &str) -> String {
 /// Removal requests first, then conflict copies, then own removals, newest
 /// first. Drafts that wait for the learner to open them are only counted.
 pub fn review(c: &Connection, page: u32) -> DbResult<Value> {
+    review_section(c, page, None)
+}
+const LOCAL_REMOVALS: &str = "removed=1 AND (object_key LIKE 'a:%' OR object_key LIKE 'f:%')
+    AND NOT EXISTS(SELECT 1 FROM sync_revisions WHERE object_key='x:'||sync_changes.object_key)";
+
+pub fn review_section(c: &Connection, page: u32, section: Option<&str>) -> DbResult<Value> {
+    let rank = match section {
+        None => None,
+        Some("requests") => Some(0),
+        Some("copies") => Some(1),
+        Some("removed") => Some(2),
+        _ => return Err(invalid()),
+    };
     let tx = c.unchecked_transaction()?;
-    let mut stmt = tx.prepare(
+    let mut stmt = tx.prepare(&format!(
         "SELECT object_key,revision,payload,rank,saved_at FROM (
            SELECT object_key,revision,payload,0 AS rank,saved_at FROM sync_revisions WHERE state='pending' AND object_key LIKE 'x:%'
            UNION ALL SELECT object_key,revision,payload,1,saved_at FROM sync_revisions WHERE state='kept' AND object_key NOT LIKE 'x:%'
-           UNION ALL SELECT object_key,'-','null',2,'' FROM sync_changes WHERE removed=1 AND (object_key LIKE 'a:%' OR object_key LIKE 'f:%')
-             AND NOT EXISTS(SELECT 1 FROM sync_revisions WHERE object_key='x:'||sync_changes.object_key))
+           UNION ALL SELECT object_key,'-','null',2,'' FROM sync_changes WHERE {LOCAL_REMOVALS})
+         WHERE ?3 IS NULL OR rank=?3
          ORDER BY rank,saved_at DESC,object_key,revision LIMIT ?1 OFFSET ?2",
-    )?;
-    let mut rows = stmt.query(params![PAGE + 1, u64::from(page) * u64::from(PAGE)])?;
+    ))?;
+    let mut rows = stmt.query(params![PAGE + 1, u64::from(page) * u64::from(PAGE), rank])?;
     let mut items = vec![];
     while let Some(row) = rows.next()? {
         let (k, rank): (String, i64) = (row.get(0)?, row.get(3)?);
@@ -390,13 +414,65 @@ pub fn review(c: &Connection, page: u32) -> DbResult<Value> {
         };
         let kind = ["request", "copy", "removed"][rank as usize];
         let restore = if rank == 1 { capability(&tx, &k, &record)? } else { "none" };
-        items.push(json!({"key":k,"revision":row.get::<_,String>(1)?,"kind":kind,"restore":restore,
+        let comparison = if restore == "live" { compare_text(&tx, &k, &record) } else { None };
+        let current = if rank == 0 || restore == "live" { Some(review_version(&tx, &target)?) } else { None };
+        items.push(json!({"key":k,"revision":row.get::<_,String>(1)?,"kind":kind,"restore":restore,"comparison":comparison,
+            "currentVersion":current,
             "type":kind_name(&k),"title":title_of(&tx, &target, &record),"savedAt":row.get::<_,String>(4)?}));
     }
     let more = items.len() > PAGE as usize;
     items.truncate(PAGE as usize);
     let waiting = counts(&tx)?.drafts;
     Ok(json!({"items":items,"more":more,"waiting":waiting}))
+}
+
+/// Bind a destructive choice to the local item shown during review. A
+/// different item's progress must not invalidate an open confirmation.
+fn review_version(c: &Connection, target: &str) -> DbResult<String> {
+    let generation: Option<String> = c.query_row("SELECT generation FROM sync_binding", [], |r| r.get(0)).optional()?;
+    let serial: Option<i64> = c.query_row(
+        "SELECT serial FROM sync_changes WHERE object_key=?1", [target], |r| r.get(0),
+    ).optional()?;
+    digest(&(generation, target, serial))
+}
+
+pub fn review_matches(c: &Connection, request: &Value, restore: bool) -> DbResult<bool> {
+    let key = request["key"].as_str().ok_or_else(invalid)?;
+    let rev = request["revision"].as_str().ok_or_else(invalid)?;
+    let (target, state) = if restore {
+        (key, "kept")
+    } else {
+        (key.strip_prefix("x:").ok_or_else(invalid)?, "pending")
+    };
+    Ok(held(c, key, rev, &[state])? && request["currentVersion"] == review_version(c, target)?)
+}
+
+/// Show one changed learner-written field before restoring. Do not send
+/// raw documents, hidden metadata, AI archives or images to the webview.
+fn compare_text(c: &Connection, k: &str, copy: &Record) -> Option<Value> {
+    if !matches!(entities::kind_of(k)?, "draft" | "mark" | "list" | "task" | "word" | "feedback") {
+        return None;
+    }
+    let live = super::export(c, k).ok()??;
+    for field in ["content_text", "note_text", "note", "definition", "title", "why_text", "name", "body"] {
+        let current = body(&live)[field].as_str().unwrap_or_default();
+        let earlier = body(copy)[field].as_str().unwrap_or_default();
+        if current == earlier {
+            continue;
+        }
+        // Show the first difference, even near the end of a long essay.
+        let shared = current.chars().zip(earlier.chars()).take_while(|(a, b)| a == b).count();
+        let start = shared.saturating_sub(100);
+        let excerpt = |s: &str| {
+            let mut chars = s.chars().skip(start);
+            let mut out = if start > 0 { "…".to_owned() } else { String::new() };
+            out.extend(chars.by_ref().take(360));
+            if chars.next().is_some() { out.push('…'); }
+            out
+        };
+        return Some(json!({"current":excerpt(current), "earlier":excerpt(earlier)}));
+    }
+    None
 }
 
 /// What waits for the learner, without listing it.
@@ -408,10 +484,14 @@ pub struct Counts {
     pub copies: i64,
     /// Drafts with a newer version from another device, merged on open.
     pub drafts: i64,
+    pub removed: i64,
+    pub submissions: i64,
 }
 pub fn counts(c: &Connection) -> DbResult<Counts> {
     let n = |sql: &str| c.query_row(sql, [], |r| r.get::<_, i64>(0));
     Ok(Counts {
+        removed: n(&format!("SELECT count(*) FROM sync_changes WHERE {LOCAL_REMOVALS}"))?,
+        submissions: n("SELECT count(*) FROM sync_revisions WHERE state='pending' AND object_key LIKE 'a:%'")?,
         requests: n("SELECT count(*) FROM sync_revisions WHERE state='pending' AND object_key LIKE 'x:%'")?,
         copies: n("SELECT count(*) FROM sync_revisions WHERE state='kept' AND object_key NOT LIKE 'x:%'")?,
         drafts: n("SELECT count(*) FROM sync_revisions WHERE state='pending' AND (object_key LIKE 'v:draft:%' OR object_key LIKE 'v:suite:%' OR object_key LIKE 'v:endless:%')")?,
@@ -539,6 +619,7 @@ pub fn restore(c: &Connection, generation: &str, key: &str, revision: &str) -> D
     if local.as_ref().map(digest).transpose()?.as_deref() == Some(revision) {
         return Ok(());
     }
+    tx.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='kept'", [key, revision])?;
     if let Some(l) = &local {
         save(&tx, key, l, "kept")?;
     }
@@ -546,7 +627,6 @@ pub fn restore(c: &Connection, generation: &str, key: &str, revision: &str) -> D
     from.extend(local.as_ref());
     let next = successor(old.clone(), &from)?;
     project(&tx, key, &next, true)?;
-    tx.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='kept'", [key, revision])?;
     tx.commit()?;
     Ok(())
 }
@@ -572,9 +652,36 @@ fn beyond(state: &str, n: i64, extra: &str) -> String {
 fn beyond_total() -> String {
     format!("SELECT rowid FROM (
         SELECT rowid,row_number() OVER (ORDER BY saved_at DESC,rowid DESC) AS n,
-               sum(length(CAST(payload AS BLOB))) OVER (ORDER BY saved_at DESC,rowid DESC) AS bytes
+               sum(octet_length(payload)) OVER (ORDER BY saved_at DESC,rowid DESC) AS bytes
           FROM sync_revisions WHERE state='kept' {COPIES}) WHERE n>{COPIES_TOTAL} OR bytes>{COPY_BYTES}")
 }
+/// Run inside the transaction adding a copy. Age-based rotation also runs
+/// on startup and daily, but the count and byte budgets apply immediately.
+fn bound_copies(c: &Connection, key: &str) -> DbResult<()> {
+    let mut q = c.prepare_cached(
+        "SELECT revision FROM sync_revisions WHERE object_key=?1 AND state='kept'
+         ORDER BY saved_at DESC,rowid DESC LIMIT -1 OFFSET ?2",
+    )?;
+    let extra = q.query_map(params![key, COPIES_PER_OBJECT], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    for revision in extra {
+        see(c, key, &revision)?;
+        c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='kept'",
+            [key, &revision])?;
+    }
+    let mut q = c.prepare_cached(&format!(
+        "SELECT object_key,revision FROM sync_revisions WHERE rowid IN ({})", beyond_total()
+    ))?;
+    let extra = q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    for (k, revision) in extra {
+        see(c, &k, &revision)?;
+        c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='kept'",
+            [&k, &revision])?;
+    }
+    Ok(())
+}
+
 /// Drop copies selected by `rows`, remembering their revisions as seen so a
 /// peer does not deliver them again.
 fn expire(c: &Connection, rows: &str, now: &str) -> DbResult<()> {

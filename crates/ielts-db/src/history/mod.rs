@@ -701,14 +701,55 @@ fn expand_history_targets(conn: &Connection, ids: &[String]) -> DbResult<(Vec<St
     Ok((expanded.into_iter().collect(), suites))
 }
 
+fn clearable_attempt_filter() -> String {
+    format!("mode != 'memorize' AND {RETAINABLE_TERMINAL_STATUS_SQL}
+        AND NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=attempts.suite_id AND s.status='active')")
+}
+
+/// Single read-only pass for the overview and the confirmation. Hash the
+/// exact IDs of the visible selection, never drafts or unrelated edits.
+/// A local suite counts by passage, an online or empty suite by suite ID.
+pub fn clearable_by_activity(
+    conn: &Connection,
+    online_owner: Option<&str>,
+) -> DbResult<std::collections::BTreeMap<String, ClearScope>> {
+    use sha2::{Digest, Sha256};
+    let mut scopes = std::collections::BTreeMap::from(
+        ["reading", "writing", "listening", "vocabulary", "all"]
+            .map(|name| (name.to_owned(), (0u32, Sha256::new()))),
+    );
+    let mut add = |activity: &str, source: &str, id: &str| -> DbResult<()> {
+        for name in [activity, "all"] {
+            let Some((count, digest)) = scopes.get_mut(name) else { continue };
+            serde_json::to_writer(digest, &(source, id))?;
+            *count += 1;
+        }
+        Ok(())
+    };
+    let mut stmt = conn.prepare(&format!(
+        "SELECT activity, id FROM attempts WHERE {} ORDER BY id", clearable_attempt_filter()
+    ))?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        add(&row.get::<_, String>(0)?, "attempt", &row.get::<_, String>(1)?)?;
+    }
+    for id in orphaned_suite_ids(conn, Some(Activity::Reading))? {
+        add("reading", "suite", &id)?;
+    }
+    if let Some(owner) = online_owner {
+        for id in crate::modes::remote_suite::completed_ids(conn, owner)? {
+            add("reading", "online", &id)?;
+        }
+    }
+    Ok(scopes.into_iter().map(|(name, (count, digest))| {
+        (name, ClearScope { count, digest: digest.finalize().into() })
+    }).collect())
+}
+
 /// The attempts `clear_history` would erase: terminal history of `activity`
 /// (`None` = every activity). Unfinished input is never clearable.
 fn clearable_attempt_ids(conn: &Connection, activity: Option<Activity>) -> DbResult<Vec<String>> {
-    let mut sql = format!(
-        "SELECT id FROM attempts
-         WHERE mode != 'memorize' AND {RETAINABLE_TERMINAL_STATUS_SQL}
-           AND NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=attempts.suite_id AND s.status='active')"
-    );
+    let mut sql = format!("SELECT id FROM attempts WHERE {}", clearable_attempt_filter());
     let activity = activity.map(|activity| activity_str(activity).to_string());
     if activity.is_some() {
         sql.push_str(" AND activity = ?1");
@@ -732,11 +773,30 @@ pub fn count_clearable_history_with_online(
     activity: Option<Activity>,
     online_owner: Option<&str>,
 ) -> DbResult<u32> {
-    let remote = match (activity, online_owner) {
-        (None | Some(Activity::Reading), Some(owner)) => crate::modes::remote_suite::count_completed(conn, owner)?,
-        _ => 0,
-    };
-    Ok((clearable_attempt_ids(conn, activity)?.len() + orphaned_suite_ids(conn, activity)?.len()) as u32 + remote)
+    Ok(clearable_scope(conn, activity, online_owner)?.count)
+}
+
+/// Retain only a digest on the short-lived confirmation. Equal counts alone
+/// cannot detect a newly synced attempt replacing a previously listed one.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ClearScope {
+    pub count: u32,
+    digest: [u8; 32],
+}
+
+impl ClearScope {
+    pub fn version(&self) -> String {
+        hex::encode(self.digest)
+    }
+}
+
+pub fn clearable_scope(
+    conn: &Connection,
+    activity: Option<Activity>,
+    online_owner: Option<&str>,
+) -> DbResult<ClearScope> {
+    let key = activity.map(activity_str).unwrap_or("all");
+    Ok(clearable_by_activity(conn, online_owner)?[key])
 }
 
 /// Finished suites with no attempts left (reading only). They show in History
@@ -747,7 +807,7 @@ fn orphaned_suite_ids(conn: &Connection, activity: Option<Activity>) -> DbResult
     }
     let mut stmt = conn.prepare(
         "SELECT s.id FROM reading_suites s WHERE s.status != 'active'
-           AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id = s.id)",
+           AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id = s.id) ORDER BY s.id",
     )?;
     let ids = stmt.query_map([], |row| row.get(0))?.collect::<Result<Vec<String>, _>>()?;
     Ok(ids)

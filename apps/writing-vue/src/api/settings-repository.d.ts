@@ -45,8 +45,9 @@ export function upsertAiConfig(cmd: UpsertAiProviderConfigCommand): Promise<AiPr
 export function deleteAiConfig(id: string): Promise<unknown>
 export function setDefaultAiConfig(id: string): Promise<unknown>
 export function testAiProvider(configId: string): Promise<AiProviderTestResult>
+export function createRestorePoint(): Promise<void>
 export function createBackup(appVersion?: string | null): Promise<{ source: 'tauri'; manifest: unknown; path?: string | null }>
-export function listBackups(): Promise<{ source: 'tauri'; items: Array<{ name: string; path: string; modifiedAt?: string | null; sizeBytes?: number }> }>
+export function listBackups(): Promise<{ source: 'tauri'; items: Array<{ name: string; source: string; grantId: string; displayPath: string; createdAt?: string | null; modifiedAt?: string | null; sizeBytes?: number }> }>
 export interface BackupImportGrant {
   grantId: string
   displayPath: string
@@ -72,6 +73,25 @@ export interface BackupStatus {
   mirrorLatest: BackupSnapshotRef | null
   latestAuto: BackupSnapshotRef | null
 }
+
+export interface StorageUsage {
+  database: number
+  wal: number
+  attachments: number
+  snapshots: number
+  syncBackups: { pairings: number; decisions: number; bytes: number }
+  operational: number
+  free: number
+  attempts: number
+  history: Record<'reading' | 'writing' | 'listening' | 'vocabulary' | 'all', number>
+  historyVersions: Record<keyof StorageUsage['history'], string>
+  maintained: string | null
+  canCompact: boolean
+}
+
+export function getStorageUsage(): Promise<StorageUsage>
+export function compactStorage(): Promise<boolean>
+export function cleanStorage(scope: 'wal' | 'attachments' | 'snapshots' | 'operational'): Promise<boolean>
 
 export function getBackupStatus(): Promise<BackupStatus>
 export function pickBackupMirrorDir(): Promise<BackupStatus>

@@ -61,6 +61,7 @@ import { recordVocabAnswer } from '@/api/enrichment-repository.js'
 import { formatUiError, t } from '@/i18n/index.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { createWordPlayer } from '../dictation/dictationAudio.js'
+import { useDictationSettings } from '../dictation/dictationSettings.js'
 import { spellingMatches } from '../dictation/spellingMatch.js'
 import WordPronunciationRecording from './WordPronunciationRecording.vue'
 
@@ -94,7 +95,8 @@ const error = ref('')
 const misses = ref([])
 let sessionId = props.id
 let swipeStart = null
-const player = createWordPlayer({ accent: 'uk', repetitions: 1, playbackRate: 1 })
+const { settings } = useDictationSettings()
+const player = createWordPlayer(() => settings.value)
 
 onMounted(() => (copyInput.value || heading.value)?.focus())
 onBeforeUnmount(() => player.stop())

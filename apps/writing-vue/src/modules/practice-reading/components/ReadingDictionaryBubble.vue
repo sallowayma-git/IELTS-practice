@@ -26,9 +26,13 @@
           <div class="vocab-label">{{ t('reading.english-definition') }}</div>
           <div class="vocab-text">{{ part.definition }}</div>
         </div>
+        <div v-if="part.example" class="vocab-section">
+          <div class="vocab-label">{{ t('reading.example-sentences') }}</div>
+          <div class="vocab-text">{{ part.example }}</div>
+        </div>
       </div>
     </template>
-    <div v-else class="vocab-section">
+    <div v-else-if="bubble.meaning || !bubble.found" class="vocab-section">
       <div class="vocab-label">{{ bubble.found ? t('reading.definition') : t('reading.no-definition-found') }}</div>
       <div class="vocab-text">{{ bubble.meaning || t('reading.word-not-found-in-the-local') }}</div>
     </div>

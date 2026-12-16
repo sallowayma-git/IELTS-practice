@@ -286,12 +286,12 @@ pub fn list(conn: &Connection, owner: &str) -> DbResult<Vec<RemoteSuiteSummary>>
     Ok(summaries)
 }
 
-pub(crate) fn count_completed(conn: &Connection, owner: &str) -> DbResult<u32> {
-    Ok(conn.query_row(
-        "SELECT COUNT(*) FROM remote_reading_suites WHERE owner = ?1 AND completed_at IS NOT NULL",
-        [owner],
-        |row| row.get(0),
-    )?)
+pub(crate) fn completed_ids(conn: &Connection, owner: &str) -> DbResult<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT id FROM remote_reading_suites WHERE owner = ?1 AND completed_at IS NOT NULL ORDER BY id",
+    )?;
+    let ids = stmt.query_map([owner], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    Ok(ids)
 }
 
 pub(crate) fn clear_completed_in_transaction(tx: &Transaction<'_>, owner: &str) -> DbResult<u32> {

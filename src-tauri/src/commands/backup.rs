@@ -174,6 +174,17 @@ fn backup_path_error(message: impl Into<String>) -> ErrorEnvelope {
 }
 
 #[tauri::command(async)]
+pub fn create_restore_point(
+    db: State<'_, AppDb>,
+    paths: State<'_, AppPaths>,
+) -> CommandResponse<()> {
+    match db.snapshot_before(&paths, "manual") {
+        Ok(()) => CommandResponse::success(()),
+        Err(error) => CommandResponse::failure(error),
+    }
+}
+
+#[tauri::command(async)]
 pub fn create_backup(
     app: tauri::AppHandle,
     db: State<'_, AppDb>,

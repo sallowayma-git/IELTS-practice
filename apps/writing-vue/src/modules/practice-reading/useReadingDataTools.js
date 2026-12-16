@@ -2,13 +2,14 @@ import { t, formatUiDate } from '../../i18n/index.js'
 import { APP_SLUG } from '../../config/branding.js'
 import { computed, ref } from 'vue'
 import { hasReadingPracticePayload } from './readingAssetCore'
+import { normalizeCategory } from './browseFilters.js'
 import { libraryFailureMessage } from './libraryFailure'
 import { useReadingHistory } from './useReadingHistory'
 import { useReadingLibrary } from './useReadingLibrary'
 
 /**
  * Reading library status plus the native archive export/import, for the
- * 设置 → 数据 → 题库与练习记录 dialog. The library index and archives are owned by
+ * 设置 → 数据 → 数据管理 dialog. The library index and archives are owned by
  * Rust/SQLite; this only reads them and reports what happened.
  */
 export function useReadingDataTools() {
@@ -21,10 +22,23 @@ export function useReadingDataTools() {
   const busy = ref(false)
   const message = ref({ type: '', text: '' })
 
+  const counts = computed(() => {
+    if (!loadedAt.value) return null
+    const parts = { P1: 0, P2: 0, P3: 0 }
+    for (const asset of assets.value) {
+      const categories = asset.parts?.length ? asset.parts : [normalizeCategory(asset.category)]
+      for (const key of Object.keys(parts)) if (categories.includes(key)) parts[key]++
+    }
+    return {
+      total: assets.value.length, parts,
+      html: assets.value.filter(hasReadingPracticePayload).length,
+      pdf: assets.value.filter(asset => asset?.pdfOnly).length
+    }
+  })
+
   const summary = computed(() => {
     if (!loadedAt.value) return loading.value ? t('reading.loading-3') : t('reading.not-loaded')
-    const html = assets.value.filter(hasReadingPracticePayload).length
-    const pdf = assets.value.filter((asset) => Boolean(asset?.pdfOnly)).length
+    const { html, pdf } = counts.value
     return t('reading.passages-html-pdf-last-loaded', { p0: (assets.value.length), p1: (html), p2: (pdf), p3: (formatUiDate(loadedAt.value, { dateStyle: 'medium', timeStyle: 'short' })) })
   })
 
@@ -41,6 +55,7 @@ export function useReadingDataTools() {
       loadedAt.value = new Date()
       return true
     } catch (error) {
+      loadedAt.value = null
       console.error('读取阅读题库失败:', error)
       report('error', libraryFailureMessage(t('reading.could-not-load-the-reading-library-3'), error))
       return false
@@ -77,6 +92,7 @@ export function useReadingDataTools() {
       const payload = JSON.parse(await file.text())
       const result = requireCommittedReadingArchiveImport(await importReadingHistoryArchive(payload))
       report('success', t('reading.imported-reading-records', { p0: (result?.imported || result?.importedCount || 0) }))
+      return true
     } catch (error) {
       console.error('导入阅读记录失败:', error)
       report('error', libraryFailureMessage(t('reading.import-failed'), error, t('reading.check-the-json-file')))
@@ -86,7 +102,7 @@ export function useReadingDataTools() {
     }
   }
 
-  return { summary, loading, busy, message, reload, reloadWithNotice, exportArchive, importArchiveFromInput }
+  return { counts, summary, loading, busy, message, reload, reloadWithNotice, exportArchive, importArchiveFromInput }
 }
 
 function downloadJsonFile(filename, payload) {

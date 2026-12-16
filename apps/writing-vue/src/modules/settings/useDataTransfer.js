@@ -1,7 +1,7 @@
 import { t, formatUiDate, formatUiError, formatUiNumber } from '@/i18n/index.js'
 import { restoreAppearancePreferences } from '@/composables/appearance.js'
 import { ref } from 'vue'
-import { createBackup, importBackupPath, listBackups, pickBackupImportPath } from '@/api/settings-repository.js'
+import { createBackup, createRestorePoint, importBackupPath, listBackups, pickBackupImportPath } from '@/api/settings-repository.js'
 import { useSettingsConfirm } from './useSettingsConfirm.js'
 
 export function formatPointTime(point) {
@@ -11,6 +11,7 @@ export function formatPointTime(point) {
 
 /** What saved each restore point, by the source the host names. */
 const POINT_SOURCES = {
+  manual: 'settings.manual-point',
   export: 'settings.manual-export',
   daily: 'settings.automatically-saved',
   restore: 'settings.saved-before-import',
@@ -44,19 +45,39 @@ export function useDataTransfer({ appVersion, onRestored }) {
   const busy = ref(false)
   const points = ref([])
   const pointsError = ref('')
-  const lastExportPath = ref('')
+  const loadingPoints = ref(false)
+  let request = 0
   const message = ref({ type: 'info', text: '' })
 
   const notify = (type, text) => { message.value = { type, text } }
 
   async function refreshPoints() {
+    const id = ++request
+    loadingPoints.value = true
     pointsError.value = ''
     try {
       const { items } = await listBackups()
+      if (id !== request) return
       points.value = Array.isArray(items) ? items : []
     } catch (error) {
+      if (id !== request) return
       pointsError.value = t('settings.could-not-read-restore-points-2') + ' ' + formatUiError(error)
       points.value = []
+    } finally {
+      if (id === request) loadingPoints.value = false
+    }
+  }
+
+  async function savePoint() {
+    if (busy.value) return
+    busy.value = true
+    try {
+      await createRestorePoint()
+      notify('success', t('settings.point-saved'))
+    } catch (error) {
+      notify('error', t('settings.point-failed') + ' ' + formatUiError(error))
+    } finally {
+      busy.value = false
     }
   }
 
@@ -65,8 +86,6 @@ export function useDataTransfer({ appVersion, onRestored }) {
     busy.value = true
     try {
       const result = await createBackup(appVersion() || '0.1.0')
-      lastExportPath.value = result.path || ''
-      await refreshPoints()
       notify('success', result.path ? t('settings.exported-to', { p0: (result.path) }) : t('settings.data-exported'))
     } catch (error) {
       notify('error', t('settings.export-failed') + ' ' + formatUiError(error))
@@ -164,5 +183,5 @@ export function useDataTransfer({ appVersion, onRestored }) {
     label: t('settings.restore-point', { p0: (formatPointTime(point)), p1: (pointSource(point)) })
   }))
 
-  return { busy, points, pointsError, lastExportPath, message, notify, refreshPoints, exportData, importFromFile, restoreToPoint }
+  return { busy, points, pointsError, loadingPoints, savePoint, message, notify, refreshPoints, exportData, importFromFile, restoreToPoint }
 }

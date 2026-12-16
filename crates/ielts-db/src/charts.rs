@@ -153,6 +153,14 @@ fn manifest(c: &Connection) -> DbResult<Vec<(String, usize)>> {
         .collect::<rusqlite::Result<_>>()?;
     Ok(data)
 }
+pub(crate) fn verify_files(c: &Connection) -> DbResult<()> {
+    for (hash, n) in manifest(c)? {
+        if read(&directory(c).ok_or_else(invalid)?, &hash)?.len() != n {
+            return Err(invalid());
+        }
+    }
+    Ok(())
+}
 pub(crate) fn export(c: &Connection) -> DbResult<BTreeMap<String, String>> {
     let mut out = BTreeMap::new();
     for (hash, n) in manifest(c)? {

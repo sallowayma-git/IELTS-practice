@@ -6,11 +6,11 @@ const hasSpeech = () => typeof window !== 'undefined' && Boolean(window.speechSy
 
 const LANG = { us: 'en-US', uk: 'en-GB' }
 
-function pickVoice(lang) {
+function pickVoice(lang, localOnly = false) {
   const prefix = lang.slice(0, 2).toLowerCase()
   const voices = window.speechSynthesis.getVoices?.() || []
   const matching = voices.filter(voice => voice.lang?.toLowerCase().startsWith(prefix))
-  return matching.find(voice => voice.lang === lang && voice.localService) || matching.find(voice => voice.localService) || matching[0]
+  return matching.find(voice => voice.lang === lang && voice.localService) || matching.find(voice => voice.localService) || (localOnly ? undefined : matching[0])
 }
 
 const VOICES_WAIT_MS = 500
@@ -36,17 +36,18 @@ export function withWatchdog(handle, text) {
 }
 
 /** Resolves true when the utterance ended, false when it failed, timed out or was cancelled. */
-export function speakWithSystemVoice(text, { lang = 'en-US', rate = 1 } = {}) {
+export function speakWithSystemVoice(text, { lang = 'en-US', rate = 1, localOnly = false } = {}) {
   if (!hasSpeech() || !text) return NEVER
   let cancelled = false
-  const done = voicesReady().then(() => (cancelled ? false : speakNow(text, lang, rate)))
+  const done = voicesReady().then(() => (cancelled ? false : speakNow(text, lang, rate, localOnly)))
   const handle = { done, cancel() { cancelled = true; try { window.speechSynthesis.cancel() } catch { /* nothing to cancel */ } } }
   return withWatchdog(handle, text)
 }
 
-function speakNow(text, lang, rate) {
+function speakNow(text, lang, rate, localOnly) {
+  const voice = pickVoice(lang, localOnly)
+  if (localOnly && !voice) return false
   const utterance = new window.SpeechSynthesisUtterance(text)
-  const voice = pickVoice(lang)
   utterance.lang = voice?.lang || lang
   if (voice) utterance.voice = voice
   utterance.rate = rate
@@ -67,7 +68,7 @@ export function accentLang(accent) {
 }
 
 export function hasEnglishVoice(lang) {
-  return hasSystemVoice(lang)
+  return hasSpeech() && Boolean(pickVoice(lang, true))
 }
 
 export function hasSystemVoice(lang) {

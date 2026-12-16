@@ -1,19 +1,12 @@
 <template>
-  <section id="settings-lan" class="card settings-card lan-card" aria-labelledby="settings-lan-title">
-    <div class="panel-header">
-      <div class="settings-card__head">
-        <h2 id="settings-lan-title">{{ t('lan.title') }}</h2>
-        <p class="field-help">{{ t('lan.card-help') }}</p>
-      </div>
-    </div>
-
+  <section id="settings-lan" class="lan-card" aria-labelledby="lan-switch-title">
     <div v-if="lan.error.value" class="inline-message inline-message-error" role="alert">
       {{ t('lan.error', { message: lan.error.value }) }}
     </div>
 
     <div class="setting-row">
       <div class="setting-row__copy">
-        <strong id="lan-switch-title">{{ t('lan.switch-title') }}</strong>
+        <strong id="lan-switch-title">{{ t('lan.title') }}</strong>
         <span id="lan-switch-help">{{ t('lan.switch-help') }}</span>
       </div>
       <div class="setting-row__control">
@@ -42,7 +35,7 @@
     <div v-else-if="running && address" class="lan-pairing">
       <img v-if="qrSrc" class="lan-pairing__qr" :src="qrSrc" :alt="t('lan.qr-alt')" width="176" height="176" />
       <div class="lan-pairing__copy">
-        <p class="lan-pairing__label">{{ t('lan.scan') }}</p>
+        <p v-if="qrSrc" class="lan-pairing__label">{{ t('lan.scan') }}</p>
         <p class="lan-pairing__label">{{ t('lan.code') }}</p>
         <p class="lan-pairing__code" aria-live="polite">{{ code }}</p>
         <p class="lan-pairing__label">{{ t('lan.enter-manually') }}</p>
@@ -109,6 +102,8 @@ onBeforeUnmount(lan.release)
 </script>
 
 <style scoped>
+.lan-card { border-block: 1px solid var(--anth-rule); }
+
 .lan-pairing {
   display: flex;
   flex-wrap: wrap;
@@ -156,7 +151,7 @@ onBeforeUnmount(lan.release)
 
 .lan-hints {
   margin: 0;
-  padding: var(--anth-space-3) 0 0 var(--anth-space-5);
+  padding: var(--anth-space-3) 0 var(--anth-space-3) var(--anth-space-5);
   border-top: 1px solid var(--anth-rule);
   color: var(--anth-ink-muted);
   font-size: var(--anth-text-small-size);

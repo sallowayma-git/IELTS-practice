@@ -37,12 +37,22 @@ fn progress(kind: &str, v: &Value) -> (bool, usize) {
         _ => (false, 0),
     }
 }
+fn has_work(kind: &str, v: &Value) -> bool {
+    let (done, count) = progress(kind, v);
+    match kind {
+        "suite" => done || count > 0 || v["parts"].as_array().is_some_and(|parts| {
+            parts.iter().any(|p| !blank_draft(&p["attempt"]))
+        }),
+        "endless" => count > 0,
+        _ => !blank_draft(v),
+    }
+}
 /// One side's whole state wins; the other is reported as the loser.
 fn whole(kind: &str, a: &Value, b: &Value) -> Merged {
-    let rank = |v: &Value| (progress(kind, v), merge::stamp(v), merge::canonical(v));
+    let rank = |v: &Value| (progress(kind, v), has_work(kind, v), merge::stamp(v), merge::canonical(v));
     let a_wins = rank(a) > rank(b);
     let (win, lose, side) = if a_wins { (a, b, Side::B) } else { (b, a, Side::A) };
-    let loser = (!blank_draft(lose)).then_some(side);
+    let loser = has_work(kind, lose).then_some(side);
     Merged { body: win.clone(), loser }
 }
 fn merge_states(k: &str, kind: &str, base: &Value, a: &Value, b: &Value) -> Merged {
@@ -98,7 +108,7 @@ fn adopt(c: &Connection, key: &str) -> DbResult<bool> {
     }
     let (next, loser) = if parents(&p).contains(&digest(&local)?) {
         (p.clone(), None)
-    } else if blank_draft(body(&local)) {
+    } else if kind == "draft" && blank_draft(body(&local)) {
         (successor(body(&p).clone(), &[&local, &p])?, None)
     } else {
         combine(c, key, kind, &local, &p)?

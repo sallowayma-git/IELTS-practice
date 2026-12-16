@@ -184,7 +184,7 @@ impl Ctx {
             }
             f if TEXT.contains(&f) => {
                 let old = base.and_then(Value::as_str).unwrap_or("");
-                if let Some(text) = diff3(old, p, q) {
+                if let Some(text) = diff3(old, p, q).or_else(|| separate_edits(old, p, q)) {
                     return Some(Value::from(text));
                 }
             }
@@ -276,8 +276,24 @@ impl Ctx {
         if base == a {
             return b.cloned();
         }
+        // Revisiting a question changes timestamps and counters even if the
+        // learner never edited the answer. Keep the row of the actual edit.
+        let answer = |row: Option<&Value>| {
+            row.and_then(|r| r.get(2)).and_then(Value::as_str)
+                .and_then(|s| serde_json::from_str::<Value>(s).ok())
+                .unwrap_or_default()
+        };
+        let (x, y, old) = (answer(a), answer(b), answer(base));
+        if x != y {
+            if old == x || (base.is_none() && !answered(a) && answered(b)) {
+                return b.cloned();
+            }
+            if old == y || (base.is_none() && !answered(b) && answered(a)) {
+                return a.cloned();
+            }
+        }
         let (win, lose) = if self.a_wins { (a, b) } else { (b, a) };
-        if win != lose && answered(lose) {
+        if x != y && answered(lose) {
             self.lost[usize::from(self.a_wins)] = true;
         }
         win.cloned()
@@ -367,6 +383,31 @@ fn clash(x: &Hunk, y: &Hunk) -> bool {
 }
 fn lines(s: &str) -> Vec<&str> {
     s.split('\n').collect()
+}
+/// If two edits overlap at line granularity, try the smallest span of
+/// changed text on each side. Require an unchanged word or sentence boundary
+/// between them. Inserting at the same position must still keep a copy.
+fn separate_edits(base: &str, a: &str, b: &str) -> Option<String> {
+    fn shared_bytes(x: impl Iterator<Item = char>, y: impl Iterator<Item = char>) -> usize {
+        x.zip(y).take_while(|(a, b)| a == b).map(|(c, _)| c.len_utf8()).sum()
+    }
+    fn span<'a>(base: &str, edited: &'a str) -> (usize, usize, &'a str) {
+        let start = shared_bytes(base.chars(), edited.chars());
+        let tail = shared_bytes(base[start..].chars().rev(), edited[start..].chars().rev());
+        (start, base.len() - tail, &edited[start..edited.len() - tail])
+    }
+    let (mut x, mut y) = (span(base, a), span(base, b));
+    if x.0 > y.0 {
+        std::mem::swap(&mut x, &mut y);
+    }
+    if x.1 >= y.0 {
+        return None;
+    }
+    let gap = &base[x.1..y.0];
+    if !gap.chars().any(|c| c.is_whitespace() || "。！？；，、".contains(c)) {
+        return None;
+    }
+    Some([&base[..x.0], x.2, gap, y.2, &base[y.1..]].concat())
 }
 /// Line-based three-way merge. `None` when two edits touch the same lines.
 pub fn diff3(base: &str, a: &str, b: &str) -> Option<String> {

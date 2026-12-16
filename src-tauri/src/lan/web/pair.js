@@ -6,8 +6,8 @@
   var copy = {
     title: zh ? '连接电脑端' : 'Connect to your computer',
     lead: zh
-      ? '在电脑端「设置 → 平板访问」中查看 6 位配对码，输入后即可使用。'
-      : 'Open Settings, then Tablet access, on the computer to see the 6-digit code, and enter it here.',
+      ? '在电脑端「设置 → 通用 → 平板访问」中查看 6 位配对码，输入后即可使用。'
+      : 'Open Settings → General → Tablet access on the computer to see the 6-digit code, and enter it here.',
     label: zh ? '配对码' : 'Pairing code',
     submit: zh ? '连接' : 'Connect',
     working: zh ? '正在连接…' : 'Connecting…',

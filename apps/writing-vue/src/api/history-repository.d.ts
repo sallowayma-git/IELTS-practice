@@ -50,6 +50,6 @@ export function getHistoryDetail(attemptId: string): Promise<{ source: 'tauri'; 
 export function getWritingHistoryStatistics(range?: 'all' | 'monthly' | 'task1' | 'task2'): Promise<{ source: 'tauri'; statistics: unknown }>
 export function exportHistory(format?: string, query?: HistoryQuery): Promise<{ source: 'tauri'; result: unknown }>
 export function deleteHistoryAttempts(attemptIds: string[]): Promise<number>
-export function issueClearHistoryToken(activity?: 'reading' | 'writing' | null): Promise<{ token: string; expiresAt: string; clearableCount: number }>
-export function clearHistory(activity?: 'reading' | 'writing' | null): Promise<number>
+export function issueClearHistoryToken(activity?: 'reading' | 'writing' | 'listening' | 'vocabulary' | null, expectedVersion?: string | null): Promise<{ token: string; expiresAt: string; clearableCount: number }>
+export function clearHistory(activity?: 'reading' | 'writing' | 'listening' | 'vocabulary' | null, expectedCount?: number | null, expectedVersion?: string | null): Promise<number>
 export function isTauriRuntime(): boolean

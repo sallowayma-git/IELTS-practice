@@ -128,8 +128,8 @@ export const shellPageMessages = {
     "Disable"
   ],
   "settings.question-bank-accounts-and-onboarding": [
-    "题源账号与新手引导。",
-    "Question-bank accounts and onboarding."
+    "管理题源账号、平板访问和多设备协同，或重新查看新手引导。",
+    "Manage accounts, tablet access and device sync, or revisit the guide."
   ],
   "settings.getting-started": [
     "新手引导",
@@ -443,20 +443,8 @@ export const shellPageMessages = {
     "危险操作",
     "Destructive actions"
   ],
-  "settings.clear-all-history": [
-    "清空全部历史记录",
-    "Clear all history"
-  ],
-  "settings.permanently-delete-all-finished-reading-and-writing": [
-    "删除阅读与写作的全部终态历史，不可恢复",
-    "Permanently delete all finished reading and writing records"
-  ],
-  "settings.clear-all-history-2": [
-    "清空全部历史",
-    "Clear all history"
-  ],
   "settings.atlas-uses-a-local-rust-and-sqlite": [
-    "题库由桌面应用的 Rust/SQLite 本地索引提供；重新读取只会读取本机索引。",
+    "重新读取只会查询 Rust/SQLite 本地索引。",
     "IELTS EVO uses a local Rust and SQLite index. Reloading reads the local index."
   ],
   "settings.question-bank-status": [
@@ -466,18 +454,6 @@ export const shellPageMessages = {
   "settings.reload": [
     "重新读取",
     "Reload"
-  ],
-  "settings.clear-reading-history": [
-    "清空阅读历史记录",
-    "Clear reading history"
-  ],
-  "settings.permanently-delete-all-finished-reading-records": [
-    "删除阅读的全部终态历史，不可恢复",
-    "Permanently delete all finished reading records"
-  ],
-  "settings.clear-reading-history-2": [
-    "清空阅读历史",
-    "Clear reading history"
   ],
   "settings.writing-topic-bank": [
     "写作题库",
@@ -498,18 +474,6 @@ export const shellPageMessages = {
   "settings.browse-the-topic-bank-and-start-practicing": [
     "浏览题库并开始练习",
     "Browse the topic bank and start practicing"
-  ],
-  "settings.clear-writing-history": [
-    "清空写作历史记录",
-    "Clear writing history"
-  ],
-  "settings.permanently-delete-all-finished-writing-records": [
-    "删除写作的全部终态历史，不可恢复",
-    "Permanently delete all finished writing records"
-  ],
-  "settings.clear-writing-history-2": [
-    "清空写作历史",
-    "Clear writing history"
   ],
   "settings.back": [
     "上一步",
@@ -641,18 +605,6 @@ export const shellPageMessages = {
   "settings.all": [
     "全部",
     "All"
-  ],
-  "settings.this-permanently-deletes-all-finished-reading-and": [
-    "此操作将删除阅读与写作的全部终态历史记录，且不可恢复。",
-    "This permanently deletes all finished reading and writing records."
-  ],
-  "settings.this-permanently-deletes-all-finished-reading-records": [
-    "此操作将删除阅读的全部终态历史记录，且不可恢复。",
-    "This permanently deletes all finished reading records."
-  ],
-  "settings.this-permanently-deletes-all-finished-writing-records": [
-    "此操作将删除写作的全部终态历史记录，且不可恢复。",
-    "This permanently deletes all finished writing records."
   ],
   "settings.could-not-update-preferences-try-again": [
     "暂时无法更新偏好设置，请重试。",
@@ -861,10 +813,6 @@ export const shellPageMessages = {
   "settings.configuration-deleted": [
     "配置删除成功",
     "Configuration deleted"
-  ],
-  "settings.cleared-history": [
-    "已清空{p0}历史记录",
-    "Cleared {p0} history"
   ],
   "settings.continue-and-submit-or-abandon-this-practice": [
     "继续作答并交卷，或放弃本套练习。",
@@ -1242,6 +1190,21 @@ export const shellPageMessages = {
     "导出、导入与时间点恢复，以及题库和练习记录。",
     "Export and import data, restore a point in time, or manage question banks and practice records."
   ],
+  "settings.transfer": ["导入与导出", "Import and export"],
+  "settings.import-hint": ["从文件导入", "Import from a file"],
+  "settings.export-hint": ["保存到本地", "Save to a file"],
+  "settings.transfer-all": ["学习数据", "Study data"],
+  "settings.transfer-reading": ["仅阅读练习记录", "Reading history only"],
+  "settings.archive-in": ["选择阅读记录的 JSON 文件，合并到本机。", "Merge a reading history JSON file into this device."],
+  "settings.archive-out": ["将阅读记录保存为 JSON 文件。", "Save your reading history as a JSON file."],
+  "settings.save-now": ["立即保存", "Save now"],
+  "settings.last-auto": ["最近自动保存 · {time}", "Last autosave · {time}"],
+  "settings.no-auto": ["暂无自动保存点", "No automatic saves yet"],
+  "settings.manual-point": ["手动保存", "Manual save"],
+  "settings.point-saved": ["已创建手动保存点", "Restore point saved"],
+  "settings.point-failed": ["保存点创建失败", "Could not save a restore point"],
+  "settings.manual-limit": ["保留最近 3 个手动保存点", "Keeps the 3 most recent manual saves"],
+  "settings.transfer-close": ["关闭文件传输窗口", "Close file transfer"],
   "settings.export-data": [
     "导出数据",
     "Export data"
@@ -1279,9 +1242,9 @@ export const shellPageMessages = {
     "自动保护",
     "Automatic protection"
   ],
-  "settings.question-banks-and-practice-records": [
-    "题库与练习记录",
-    "Question banks and practice records"
+  "settings.data-management": [
+    "数据管理",
+    "Data management"
   ],
   "settings.database-healthy": [
     "数据库完整",
@@ -1291,13 +1254,13 @@ export const shellPageMessages = {
     "数据库已损坏",
     "Database damaged"
   ],
-  "settings.import-and-export-reading-and-writing-question": [
-    "阅读与写作题库、练习记录的导入导出，以及清空历史。",
-    "Import and export reading and writing question banks and practice records, or clear practice history."
+  "settings.data-management-help": [
+    "管理本地存储、题库和练习记录",
+    "Manage storage, question banks and practice history."
   ],
-  "settings.close-question-banks-and-practice-records": [
-    "关闭题库与练习记录",
-    "Close question banks and practice records"
+  "settings.close-data-management": [
+    "关闭数据管理",
+    "Close data management"
   ],
   "settings.reading-practice-records": [
     "阅读记录",
@@ -1316,8 +1279,8 @@ export const shellPageMessages = {
     "Import records"
   ],
   "settings.clearing-history-is-permanent-use-export-data": [
-    "清空后无法恢复。如有需要，请先到「导出数据」保存一份。",
-    "Clearing history is permanent. Use Export data first if you want to keep a copy."
+    "清空前会自动备份。草稿和进行中的练习会保留。",
+    "A backup is made before clearing. Drafts and active practice stay intact."
   ],
   "settings.additional-instructions": [
     "额外指引",
@@ -1404,12 +1367,12 @@ export const shellPageMessages = {
     "Restore points"
   ],
   "settings.these-include-manual-exports-and-snapshots-saved": [
-    "应用每天自动保存一次：最近 7 天各留一份，再往前 4 周每周留一份。手动导出，以及导入、清空前的状态也在这里。",
-    "IELTS EVO saves once a day: one point for each of the last 7 days, then one a week for 4 weeks. Your exports, and the state before an import or a clear, are here too."
+    "保留最近 3 个手动保存点。自动保存点在最近 7 天每天保留一份，再往前 4 周每周保留一份。",
+    "Keeps the 3 most recent manual saves, one automatic save per day for 7 days and one per week for the preceding 4 weeks."
   ],
   "settings.no-restore-points-yet-select-export-to": [
-    "暂无时间点。应用每天会自动保存一次，也可以点「导出」立即保存。",
-    "No restore points yet. IELTS EVO saves one every day, or select Export to save one now."
+    "暂无时间点。应用每天会自动保存一次，也可以点「立即保存」创建手动保存点。",
+    "No restore points yet. IELTS EVO saves one every day, or choose Save now to create one."
   ],
   "settings.restore-to": [
     "恢复到",
@@ -1559,15 +1522,58 @@ export const shellPageMessages = {
     "AI 配置分类",
     "AI configuration sections"
   ],
+  "settings.data-overview": ["总览", "Overview"],
+  "settings.short.overview": ["总览", "All"],
+  "settings.short.storage": ["存储", "Storage"],
+  "settings.short.reading": ["阅读", "Reading"],
+  "settings.short.writing": ["写作", "Writing"],
+  "settings.short.history": ["记录", "History"],
+  "settings.manage-storage": ["管理存储", "Manage storage"],
+  "settings.passage-counts": ["可练习 {html} 篇 · 仅 PDF {pdf} 篇", "Interactive · {html}   /   PDF only · {pdf}"],
+  "settings.bank-help": ["按篇章查看题目，或导入和导出阅读练习记录。", "Browse passages by part, or import and export reading records."],
+  "settings.browse-reading": ["浏览题库", "Browse passages"],
+  "settings.browse-count": ["查看 {name}（{n}）", "Browse {name} ({n})"],
+  "settings.manage-writing-help": ["按题型筛选、添加或编辑自建题。内置题受保护，删除自建题会保留练习记录。", "Filter by task, or add and edit your own topics. Built-in topics are protected. Removing a custom topic keeps its practice history."],
+  "settings.history-help": ["按作答次数统计，套题按单篇计。可在历史记录中挑选条目，或按科目清理。草稿和进行中的套题会保留。", "Each passage in a set counts separately. Select individual records in History or clean up by subject. Drafts and sets in progress stay."],
+  "settings.history-summary": ["可按科目清理的已结束练习", "Finished attempts available for cleanup"],
+  "settings.clearable": ["可清理 {n} 条", "{n} eligible for cleanup"],
+  "settings.view-scope": ["查看{name}记录", "View {name} records"],
+  "settings.view-records": ["查看记录", "View records"],
+  "settings.history-changed": ["待清理的记录有变化。请取消并核对最新记录，再重新确认。", "The selected records changed. Cancel, review the latest records and confirm again."],
+  "settings.practice-history": ["练习记录", "Practice history"],
+  "settings.vocabulary": ["词汇", "Vocabulary"],
+  "settings.listening": ["听力", "Listening"],
+  "settings.clear-scope.reading": ["删除已结束的阅读练习，包括当前账号在本机保存的已完成在线套题。", "Delete finished reading practice, including completed online sets stored locally for this account."],
+  "settings.clear-scope.writing": ["删除已结束的写作练习和对应的作文、评分。", "Delete finished writing practice, including essays and scores."],
+  "settings.clear-scope.listening": ["删除已结束的听力练习记录。", "Delete finished listening practice."],
+  "settings.clear-scope.vocabulary": ["删除已结束的词汇练习记录，保留背词模式记录。", "Delete finished vocabulary practice, keeping memorization sessions."],
+  "settings.clear-scope.all": ["删除阅读、写作、听力、词汇的已结束练习，包括本机保存的当前账号已完成在线套题。", "Delete finished reading, writing, listening and vocabulary practice, including locally stored completed online sets for this account."],
+  "settings.history-impact": ["删除前会创建安全备份。草稿、进行中的练习和背词模式记录会保留。此操作无法直接撤销。", "A safety backup is created before deletion. Drafts, active practice and memorization sessions stay. This action has no direct undo."],
+  "settings.history-result": ["已删除 {n} 条记录。", "Records deleted: {n}."],
+  "storage.total": ["合计占用", "Total size"],
+  "storage.clean": ["清理", "Clean up"],
+  "storage.compress": ["压缩", "Compact"],
+  "storage.cleanName": ["清理{name}", "Clean up {name}"],
+  "storage.cleanLogs": ["清理过期记录", "Clean up old logs"],
+  "storage.ready": ["可压缩数据库回收空闲空间，压缩前会自动备份。", "Compaction reclaims unused space after creating a safety backup."],
+  "storage.threshold": ["空闲空间超过 32 MiB 且占比超过 30% 时可压缩。", "Compaction is available when free space exceeds both 32 MiB and 30% of the database."],
+  "storage.impact.wal": ["将已提交的更改写回数据库并截短事务日志。练习记录会保留。", "Write committed changes to the database and truncate the log. Practice records are kept."],
+  "storage.impact.attachments": ["只清理存放满 30 天、校验通过且本机数据库均未引用的题图。备份中的题图不受影响。", "Remove verified chart files at least 30 days old that no database in the live folder uses. Backup copies stay intact."],
+  "storage.impact.snapshots": ["自动备份保留最近 7 天每天一份，再往前 4 周每周一份。清理多余的自动备份和满 30 天的无引用备份题图，保留安全备份、手动导出和镜像。", "Keep one daily copy for seven days and one per week for four earlier weeks. Remove extra daily copies and unused backup charts at least 30 days old. Safety backups, manual exports and mirrors are kept."],
+  "storage.impact.operational": ["只清理超过 90 天的运行日志、调用记录和已完成任务。练习、笔记和学习记忆会保留。", "Remove operational traces, call logs and completed jobs older than 90 days. Practice, notes and memories are kept."],
+  "storage.reduced": ["{name}减少了 {size}。", "{name} decreased by {size}."],
+  "storage.unchanged": ["检查完成，{name}占用未减少。", "Check complete. The size of {name} did not decrease."],
   "storage.title": ["本地存储", "Local storage"],
   "storage.help": ["查看练习记录、题图和自动备份占用的空间。", "Check space used by practice, charts and automatic backups."],
-  "storage.refresh": ["查看占用", "Check usage"],
+  "storage.refresh": ["刷新", "Refresh"],
   "storage.attempts": ["历史练习数", "Practice records"],
   "storage.database": ["数据库", "Database"],
   "storage.wal": ["事务日志", "Write-ahead log"],
   "storage.attachments": ["题图附件", "Chart files"],
-  "storage.snapshots": ["本机自动与安全备份", "Local automatic and safety backups"],
-  "storage.operational": ["库内主要运维记录（估算）", "Operational payload in database (estimate)"],
+  "storage.syncBackups": ["本机备份中的同步快照", "Sync snapshots in local backups"],
+  "storage.syncBreakdown": ["配对前 {pairings} 份 · 恢复或删除前 {decisions} 份。每类自动保留最近 3 份。日常同步不创建整库快照。", "Before pairing · {pairings}   /   Before restore or deletion · {decisions}. Each group keeps its latest 3 copies. Routine sync creates no full snapshots."],
+  "storage.snapshots": ["本机备份", "Local backups"],
+  "storage.operational": ["库内运行记录（估算）", "Operational payload in database (estimate)"],
   "storage.free": ["库内可复用空间", "Reusable database space"],
   "storage.maintained": ["最近一次日志维护", "Last log maintenance"],
   "storage.compact": ["备份并压缩数据库", "Back up and compact database"],

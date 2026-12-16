@@ -876,6 +876,38 @@ def invoke_data(driver: Driver, command: str, arguments: dict):
     return value["data"]
 
 
+def check_device_names(driver: Driver) -> dict:
+    """Use the real host and controls without starting discovery or opening a socket."""
+    pool = set("Etude Prelude Nocturne Aria Concerto Symphony Coda Scherzo Caprice Motif Sonata Rhapsody Fugue "
+               "Ambient Liquid Synth House Trance Groove Techno Dubstep Hardstyle".split())
+    driver.script("document.querySelector('[data-settings-open=devices]').click()")
+    read_name = "return document.querySelector('[data-device-name]')?.textContent"
+    first = wait_for_value(driver, read_name, label="local name before pairing")
+    require(first in pool, f"unexpected generated device name {first}")
+    driver.script("document.querySelector('[data-name-shuffle]').click()")
+    second = wait_for_value(driver, """
+        const label = document.querySelector('[data-device-name]')?.textContent;
+        return label !== arguments[0] && label;
+    """, args=[first], label="shuffle local device name")
+    require(second in pool, f"unexpected shuffled device name {second}")
+    driver.script("document.querySelector('[data-name-edit]').click()")
+    wait_for_value(driver, "return !!document.querySelector('[data-sync-local] input')",
+                   label="edit local device name")
+    custom = "隔离测试 · Piano"
+    driver.script("""
+        const field = document.querySelector('[data-sync-local] input');
+        field.value = '  ' + arguments[0] + '  ';
+        field.dispatchEvent(new Event('input', {bubbles: true}));
+        field.form.requestSubmit();
+    """, [custom])
+    wait_for_value(driver, read_name + ' === arguments[0]', args=[custom], label="save local device name")
+    rejected = invoke_data(driver, "device_sync", {"action": "rename", "value": " "})
+    require(rejected["failed"] and rejected["names"]["local"] == custom, "invalid name replaced saved name")
+    require(not rejected["paired"] and rejected["phase"] == "off", "renaming should not start pairing")
+    driver.script("document.querySelector('.device-sync-dialog .settings-detail-close').click()")
+    return {"initial": first, "shuffle": second, "custom": custom}
+
+
 def completion_wire(snapshot: dict, model: str) -> dict:
     body = {"model": model, "messages": snapshot["messages"],
             "temperature": snapshot["temperature"], "response_format": {"type": "json_object"}}
@@ -3309,12 +3341,29 @@ def main() -> int:
         checks["databaseUpgrade"] = "passed"
         # Opening settings on an upgraded profile must not implicitly enroll it.
         driver.script("location.hash='#/settings'; return true")
-        wait_for_value(driver, "return !!document.querySelector('#settings-sync button.btn-primary')",
+        wait_for_value(driver, "return !!document.querySelector('#settings-sync [data-settings-open=devices]')",
                        label="desktop sync settings ready")
         sync = driver.script("return window.__TAURI_INTERNALS__.invoke('device_sync', {action:'status'})")
         require(sync.get("ok") and sync["data"]["phase"] == "off" and not sync["data"]["paired"],
                 "device sync must stay off after upgrade")
         metadata["syncDefaultOff"] = True
+        metadata["deviceNames"] = check_device_names(driver)
+        auto = invoke_data(driver, "backup_status_get", {}).get("latestAuto")
+        wait_for_value(driver, "return !!document.querySelector('[data-save-point]:enabled')", label="manual save ready")
+        driver.script("document.querySelector('[data-save-point]').click()")
+        wait_for_value(driver, "return !!document.querySelector('#settings-data .inline-message-success')", label="manual save")
+        require(invoke_data(driver, "backup_status_get", {}).get("latestAuto") == auto, "manual save changed latest auto")
+        first = next(item for item in invoke_data(driver, "list_backups", {}) if item["source"] == "manual")
+        for _ in range(3):
+            saved = driver.script("return window.__TAURI_INTERNALS__.invoke('create_restore_point')")
+            require(saved.get("ok"), f"manual save failed: {saved}")
+        points = [item for item in invoke_data(driver, "list_backups", {}) if item["source"] == "manual"]
+        require(len(points) == 3 and all(item["name"] != first["name"] for item in points), "manual rotation failed")
+        require(invoke_data(driver, "backup_status_get", {}).get("latestAuto") == auto, "manual rotation changed automatic save")
+        manual = points[0]
+        preview = invoke_data(driver, "import_backup_path", {"grantId": manual["grantId"], "dryRun": True})
+        require(preview.get("ok"), "manual save cannot be restored")
+        checks["manualRestorePoint"] = "passed"
         for route in ("#/writing", "#/topics", "#/settings", "#/history", "#/notebook", "#/listening", "#/"):
             reached = driver.script("location.hash=arguments[0]; return location.hash === arguments[0]", [route])
             if not reached: raise RuntimeError(f"Vue hash route failed: {route}")
@@ -3705,6 +3754,11 @@ def main() -> int:
         provider_counts = (model_calls(fake_agent_provider), model_calls(fake_coach_provider))
         driver.create(str(runtime_app))
         wait_for_vue(driver)
+        wait_for_value(driver, """
+            return window.__TAURI_INTERNALS__.invoke('device_sync', {action:'status'})
+              .then(r => r.data?.phase === 'off' && r.data?.names?.local === arguments[0]);
+        """, args=[metadata["deviceNames"]["custom"]], label="device name persisted across restart")
+        checks["deviceNames"] = "passed"
         restored = driver.script("return window.__TAURI_INTERNALS__.invoke('list_settings', {namespace:'frontend-preferences'})")
         values = (restored or {}).get("data", []) if isinstance(restored, dict) else []
         checks["sqliteRestart"] = "passed" if any(x.get("key") == "restartMarker" and x.get("value") == marker for x in values) else "failed"

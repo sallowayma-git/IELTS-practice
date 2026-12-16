@@ -486,9 +486,7 @@ onMounted(async () => {
   scheduleBrowsePositionRestore()
 })
 
-watch(() => route.query.view, () => {
-  syncViewFromRoute()
-})
+watch([() => route.query.view, () => route.query.part], syncViewFromRoute)
 
 watch(activeView, (value) => {
   if (value === 'browse') {
@@ -566,6 +564,9 @@ function syncViewFromRoute() {
     return
   }
   if (LIBRARY_VIEWS.has(view)) {
+    if (view === 'browse' && ['all', ...customSuiteCategories].includes(route.query.part)) {
+      selectedCategory.value = route.query.part
+    }
     activeView.value = view
   }
 }
@@ -664,6 +665,7 @@ function saveBrowsePosition(asset) {
 
 function restoreBrowsePosition() {
   if (browsePositionRestored || !browseRememberPosition.value || activeView.value !== 'browse') return false
+  if (['all', ...customSuiteCategories].includes(route.query.part)) return false
   const prefs = readBrowsePreferences()
   const assetId = String(prefs.lastAssetId || '').trim()
   if (!assetId) return false

@@ -3,7 +3,7 @@
 //! same work are joined; two different ones stay as they are, one beside the other.
 use super::drafts::blank_draft;
 use super::merge::{canonical, instant};
-use super::revisions::{body, drop_pending, save};
+use super::revisions::{body, drop_pending, save, stored};
 use super::*;
 use std::collections::BTreeMap;
 
@@ -25,8 +25,26 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
             write_new(tx, key, expected, record, false)?;
             Ok(Outcome::Applied)
         }
-        Some("completed") => completed(tx, key, record, id),
-        Some("draft" | "active") => open(tx, key, expected, record, id),
+        Some("completed") => {
+            // A local submission may have finished while another was waiting.
+            // Settle that one before the new arrival can retire its payload.
+            let mut first = Outcome::Settled;
+            if let Some(held) = stored(tx, key, "pending")? {
+                if digest(&held)? != expected {
+                    first = completed(tx, key, &held, id)?;
+                }
+            }
+            let next = completed(tx, key, record, id)?;
+            Ok(if first == Outcome::Applied { first } else { next })
+        }
+        Some("draft" | "active") => {
+            if let Some(held) = stored(tx, key, "pending")? {
+                if digest(&held)? != expected {
+                    return another_submission(tx, key, &held, record, id);
+                }
+            }
+            open(tx, key, expected, record, id)
+        },
         Some(_) => {
             save(tx, key, record, "kept")?;
             Ok(Outcome::Settled)
@@ -34,12 +52,23 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
     }
 }
 
+/// One pending slot per active draft. Combine grades for identical work,
+/// and put independent submissions beside it without touching the editor.
+fn another_submission(tx: &Connection, key: &str, held: &Record, record: &Record, id: &str) -> DbResult<Outcome> {
+    if !same_submission(held, record) {
+        save(tx, key, record, "kept")?;
+        return Ok(Outcome::Settled);
+    }
+    let combined = join(held, record).ok_or_else(invalid)?;
+    open(tx, key, &digest(&combined)?, &combined, id)
+}
+
 fn same_submission(a: &Record, b: &Record) -> bool {
-    let (Record::Attempt { attempt: x, answers: p, .. }, Record::Attempt { attempt: y, answers: q, .. }) = (a, b) else {
+    let (Record::Attempt { fingerprint: f, attempt: x, answers: p, .. }, Record::Attempt { fingerprint: g, attempt: y, answers: q, .. }) = (a, b) else {
         return false;
     };
     let core = |r: &Row| r.iter().enumerate().filter(|(i, _)| !DERIVED.contains(i)).map(|(_, v)| v.clone()).collect::<Vec<_>>();
-    core(x) == core(y) && p == q
+    f == g && core(x) == core(y) && p == q
 }
 /// Rows of both sides by id; on the same id the later `stamp` column wins.
 fn union_rows(a: &[Row], b: &[Row], stamp: usize) -> Vec<Row> {

@@ -219,6 +219,46 @@ fn rotate(dir: &Path, now_ms: i64) -> DbResult<()> {
     }
 }
 
+/// On-demand maintenance never rotates safety copies, migration backups,
+/// manual exports or temporary files. Only redundant daily copies qualify.
+pub fn tidy_daily_backups(dir: &Path) -> DbResult<()> {
+    if !dir.try_exists()? || !dir.symlink_metadata()?.is_dir() {
+        return Ok(());
+    }
+    let now = chrono::Utc::now().timestamp_millis();
+    let mut daily = scan(dir)?.remove(AUTO_SNAPSHOT).unwrap_or_default();
+    daily.retain(|(stamp, _)| *stamp <= now && local_date_of(*stamp).is_some());
+    let keep = kept(AUTO_SNAPSHOT, &daily);
+    if keep.contains(&false) {
+        // Never trade an older working recovery point for a damaged latest one.
+        let latest = &daily[0].1;
+        if !latest.symlink_metadata()?.is_file() {
+            return Err(DbError::Message("invalid daily backup".into()));
+        }
+        let newest = Connection::open_with_flags(latest, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        newest.query_row("SELECT version FROM schema_migrations LIMIT 1", [], |_| Ok(()))?;
+        newest.query_row("SELECT count(*) FROM attempts", [], |_| Ok(()))?;
+        if quick_check(&newest)?.is_some() {
+            return Err(DbError::Message("daily backup verification failed".into()));
+        }
+        crate::charts::verify_files(&newest)?;
+        for ((_, path), retain) in daily.iter().zip(keep) {
+            if !retain && path.symlink_metadata()?.is_file() {
+                fs::remove_file(path)?;
+            }
+        }
+    }
+    crate::charts::collect(dir)
+}
+
+/// Collect only expired unreferenced files in the live chart store.
+/// Leave the live manifest to the existing post-snapshot maintenance pass.
+pub fn tidy_chart_files(conn: &Connection) -> DbResult<()> {
+    let root = conn.path().and_then(|p| Path::new(p).parent())
+        .ok_or_else(|| DbError::Message("missing database directory".into()))?;
+    crate::charts::collect(root)
+}
+
 fn remove_stale_temp_files(dir: &Path) -> DbResult<()> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;

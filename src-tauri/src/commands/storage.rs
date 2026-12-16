@@ -12,11 +12,21 @@ pub struct Usage {
     wal: u64,
     attachments: u64,
     snapshots: u64,
+    sync_backups: SyncBackups,
     operational: u64,
     free: u64,
     attempts: u64,
+    history: std::collections::BTreeMap<String, u32>,
+    history_versions: std::collections::BTreeMap<String, String>,
     maintained: Option<String>,
     can_compact: bool,
+}
+
+#[derive(Default, serde::Serialize)]
+pub struct SyncBackups {
+    pairings: u32,
+    decisions: u32,
+    bytes: u64,
 }
 
 fn size(path: &Path) -> DbResult<u64> {
@@ -27,7 +37,7 @@ fn size(path: &Path) -> DbResult<u64> {
         Err(e) => Err(e.into()),
     }
 }
-fn folder(path: &Path, backups: bool) -> DbResult<u64> {
+fn folder(path: &Path, mut backups: Option<&mut SyncBackups>) -> DbResult<u64> {
     if !path.try_exists()? || path.symlink_metadata()?.is_symlink() {
         return Ok(0);
     }
@@ -36,9 +46,19 @@ fn folder(path: &Path, backups: bool) -> DbResult<u64> {
         let entry = entry?;
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if !backups || (name.starts_with("pre-") && name.ends_with(".db")) {
-            total += size(&entry.path())?;
+        if backups.is_some() && !(name.starts_with("pre-") && name.ends_with(".db")) {
+            continue;
         }
+        let bytes = size(&entry.path())?;
+        total += bytes;
+        let Some(parts) = backups.as_deref_mut().filter(|_| bytes > 0) else { continue };
+        let Some((op, _)) = ielts_db::safety::snapshot::op_and_stamp_of(&name) else { continue };
+        match op.as_str() {
+            "sync" => parts.pairings += 1,
+            "sync-decision" => parts.decisions += 1,
+            _ => continue,
+        }
+        parts.bytes += bytes;
     }
     Ok(total)
 }
@@ -52,9 +72,10 @@ fn space(c: &rusqlite::Connection) -> DbResult<(u64, u64, bool)> {
         free > 32 * 1024 * 1024 && free * 10 > total * 3,
     ))
 }
-fn inspect(path: &Path, paths: &AppPaths) -> DbResult<Usage> {
+fn inspect(path: &Path, paths: &AppPaths, owner: Option<&str>) -> DbResult<Usage> {
     let c = open_connection(&DbOpenOptions::read_only(path))?;
-    let (database, free, can_compact) = space(&c)?;
+    let c = c.unchecked_transaction()?;
+    let (_, free, can_compact) = space(&c)?;
     let mut wal = path.as_os_str().to_owned();
     wal.push("-wal");
     let operational = c.query_row("SELECT
@@ -63,15 +84,21 @@ fn inspect(path: &Path, paths: &AppPaths) -> DbResult<Usage> {
         (SELECT total(length(CAST(usage_json AS BLOB))) FROM llm_invocations) +
         (SELECT total(length(CAST(checkpoint_json AS BLOB))) FROM background_jobs)",
         [],|r|r.get::<_,f64>(0))? as u64;
+    let mut sync_backups = SyncBackups::default();
+    let scopes = ielts_db::history::clearable_by_activity(&c, owner)?;
     Ok(Usage {
-        database,
+        // Account for physical files separately. New pages may still be in the WAL.
+        database: size(path)?,
         free,
         can_compact,
         operational,
         wal: size(Path::new(&wal))?,
-        attachments: folder(&paths.db_dir.join("chart-files"), false)?,
-        snapshots: folder(&paths.backups, true)?
-            + folder(&paths.backups.join("chart-files"), false)?,
+        attachments: folder(&paths.db_dir.join("chart-files"), None)?,
+        snapshots: folder(&paths.backups, Some(&mut sync_backups))?
+            + folder(&paths.backups.join("chart-files"), None)?,
+        sync_backups,
+        history: scopes.iter().map(|(k, v)| (k.clone(), v.count)).collect(),
+        history_versions: scopes.into_iter().map(|(k, v)| (k, v.version())).collect(),
         attempts: c.query_row(
             "SELECT count(*) FROM attempts WHERE status NOT IN ('draft','active','cancelled')",
             [],
@@ -91,9 +118,11 @@ fn failed<T>() -> CommandResponse<T> {
 }
 #[tauri::command]
 pub async fn storage_usage_get(app: AppHandle) -> CommandResponse<Usage> {
-    let path = app.state::<AppDb>().path.clone();
+    let db = app.state::<AppDb>();
+    let owner = super::history::online_history_owner(&app, &db, None).await;
+    let path = db.path.clone();
     let paths = app.state::<AppPaths>().inner().clone();
-    match tokio::task::spawn_blocking(move || inspect(&path, &paths)).await {
+    match tokio::task::spawn_blocking(move || inspect(&path, &paths, owner.as_deref())).await {
         Ok(Ok(usage)) => CommandResponse::success(usage),
         _ => failed(),
     }
@@ -119,6 +148,52 @@ pub async fn storage_compact(app: AppHandle, confirmed: bool) -> CommandResponse
     .await;
     match result {
         Ok(Ok(done)) => CommandResponse::success(done),
+        _ => failed(),
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Cleanup {
+    Wal,
+    Attachments,
+    Snapshots,
+    Operational,
+}
+
+fn clean(db: &AppDb, paths: &AppPaths, scope: Cleanup, confirmed: bool) -> DbResult<()> {
+    if !confirmed || !db.writable() {
+        return Err(DbError::Message("storage cleanup refused".into()));
+    }
+    let conn = db.lock_conn()?;
+    match scope {
+        Cleanup::Wal => {
+            let busy: i64 = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))?;
+            if busy != 0 {
+                return Err(DbError::Message("checkpoint busy".into()));
+            }
+        }
+        Cleanup::Attachments => ielts_db::safety::snapshot::tidy_chart_files(&conn)?,
+        Cleanup::Snapshots => ielts_db::safety::snapshot::tidy_daily_backups(&paths.backups)?,
+        Cleanup::Operational => {
+            ielts_db::prune_operational_records(
+                &conn,
+                chrono::Utc::now(),
+                ielts_db::OPERATIONAL_RETENTION_DAYS,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn storage_cleanup(app: AppHandle, scope: Cleanup, confirmed: bool) -> CommandResponse<bool> {
+    let result = tokio::task::spawn_blocking(move || {
+        clean(&app.state::<AppDb>(), &app.state::<AppPaths>(), scope, confirmed)
+    })
+    .await;
+    match result {
+        Ok(Ok(())) => CommandResponse::success(true),
         _ => failed(),
     }
 }
