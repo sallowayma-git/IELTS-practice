@@ -145,7 +145,7 @@ function activate() {
   border: var(--border-width-thin) solid var(--border-ink);
   border-radius: var(--radius-pill);
   background: var(--accent-cobalt);
-  color: #FFF;
+  color: var(--atlas-ink-on-bright, #FFF);
   font-weight: 700;
 }
 .history-card[data-history-activity="writing"] .history-row__kind { background: var(--accent-vermilion); }

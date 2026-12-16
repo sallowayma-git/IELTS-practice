@@ -1,0 +1,311 @@
+/* Nina shares its palette with body portals. Exams own their display settings. */
+html[data-atlas-theme="nina"]:not(:has(.app-shell:is(.atlas-exam, .atlas-unified))),
+html[data-atlas-theme="nina"] .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) {
+  color-scheme: light;
+  --anth-font-sans: ui-rounded, "Arial Rounded MT Bold", "Avenir Next Rounded",
+    "Inter Variable", "Yuanti SC", "YouYuan", "PingFang SC", "Microsoft YaHei UI",
+    "Noto Sans SC", system-ui, sans-serif;
+  --anth-font-serif: var(--anth-font-sans);
+  --anth-font-editorial: var(--anth-font-sans);
+  --anth-tracking-display: -0.015em;
+  --anth-tracking-h1: -0.01em;
+  --anth-tracking-h2: 0;
+  --bg-canvas: #fff0f5;
+  --bg-surface: #fffbfc;
+  --bg-surface-muted: #fae4ee;
+  --bg-surface-raised: #fff;
+  --ink-primary: #532840;
+  --ink-secondary: #71435c;
+  --border-ink: #dc9cb8;
+  --accent-vermilion: #b62f65;
+  --accent-cobalt: #7955a2;
+  --accent-grass: #287465;
+  --accent-mustard: #ffdb9f;
+  --accent-olive: #bfe8d8;
+  --accent-pink: #ffb5d1;
+  --accent-sky: #ded2ff;
+  --accent-lime: #ffe0a7;
+  --wash-mustard: #fff1d8;
+  --wash-cobalt: #f1eaff;
+  --wash-vermilion: #ffe2ef;
+  --wash-grass: #daf6ed;
+  --wash-pink: #ffdeec;
+  --wash-stone: #fbecf2;
+
+  --radius-card: 22px;
+  --radius-window: 24px;
+  --radius-button: 18px;
+  --anth-radius-card: var(--radius-card);
+  --anth-radius-dialog: var(--radius-window);
+  --anth-radius-control: var(--radius-button);
+  --anth-radius-segment: 18px;
+  --anth-radius-segment-item: 16px;
+  --atlas-shadow-color: #efbfd2;
+  --shadow-active: 0 1px 0 var(--atlas-shadow-color);
+  --shadow-sm: 0 3px 0 #f1cbd9;
+  --shadow-press: 0 3px 0 var(--atlas-shadow-color), 0 5px 12px #96325b14;
+  --shadow-md: 0 4px 0 #f2c7d8, 0 10px 22px #962c5814;
+  --anth-shadow-1: 0 2px 6px #96325b1c;
+  --anth-shadow-2: var(--shadow-md);
+  --anth-shadow-lift: var(--shadow-press);
+  --anth-shadow-inset: inset 0 1px 3px #96325b18;
+  --anth-field-shadow: none;
+  --anth-glow-primary: var(--shadow-press);
+  --anth-focus-ring: 0 0 0 2px white, 0 0 0 4px #9d2860;
+  --anth-halo-accent: 0 0 0 3px var(--anth-accent-ring);
+
+  --anth-canvas: var(--bg-canvas);
+  --anth-canvas-soft: #fff6fa;
+  --anth-surface: var(--bg-surface);
+  --anth-surface-raised: var(--bg-surface-raised);
+  --anth-surface-sunken: var(--bg-surface-muted);
+  --anth-surface-inset: #fff3f8;
+  --anth-surface-hover: #ffe7f1;
+  --anth-white: #fff;
+  --anth-ink: var(--ink-primary);
+  --anth-ink-strong: var(--ink-primary);
+  --anth-ink-soft: var(--ink-secondary);
+  --anth-ink-muted: #80556d;
+  --anth-ink-faint: #8c6378;
+  --anth-ink-disabled: #9d788b;
+  --anth-ink-inverse: #fff;
+  --anth-rule: #f0ccdb;
+  --anth-rule-strong: #d89ab6;
+  --anth-rule-hover: #ca7099;
+  --anth-rule-hover-strong: #a84571;
+  --anth-rule-ink: var(--border-ink);
+  --anth-rule-heavy: #b16b8d;
+  --anth-border: var(--anth-rule);
+  --anth-border-strong: var(--anth-rule-strong);
+  --anth-border-subtle: #f4dce6;
+  --anth-divider: var(--anth-rule);
+  --anth-card-border: #edbcd2;
+  --anth-chip-outline-border: #e0a5bf;
+  --anth-field-bg: #fff;
+  --anth-field-border: #ce8fad;
+  --anth-scrim: rgb(71 26 50 / 34%);
+  --anth-scrollbar-thumb: #d89ab6;
+  --anth-scrollbar-thumb-hover: #ae5682;
+  --anth-accent: var(--accent-vermilion);
+  --anth-accent-fill: var(--accent-vermilion);
+  --anth-accent-ink: #a32259;
+  --anth-accent-hover: #9c2254;
+  --anth-accent-press: #821b48;
+  --anth-accent-strong: var(--anth-accent-hover);
+  --anth-accent-soft: var(--wash-pink);
+  --anth-accent-subtle: #fff0f6;
+  --anth-accent-softer: #fff5fa;
+  --anth-accent-ring: #be387055;
+  --anth-accent-contrast: #fff;
+  --anth-success: var(--accent-grass);
+  --anth-success-soft: var(--wash-grass);
+  --anth-success-border: #95ceb9;
+  --anth-warning: #944514;
+  --anth-warning-soft: var(--wash-mustard);
+  --anth-warning-border: #eac18a;
+  --anth-danger: #ad253b;
+  --anth-danger-hover: #92192b;
+  --anth-danger-soft: #ffe5e8;
+  --anth-danger-border: #ee9da8;
+  --anth-info: var(--accent-cobalt);
+  --anth-info-soft: var(--wash-cobalt);
+  --anth-info-border: #c8b3e8;
+}
+
+html[data-atlas-theme="nina"] .app-shell.atlas-paper {
+  background-image: radial-gradient(circle, #f8d4e280 1px, transparent 1.25px);
+  background-size: 18px 18px;
+}
+
+html[data-atlas-theme="nina"] .atlas-paper ::selection {
+  background: #ffc4dd;
+  color: var(--ink-primary);
+}
+
+html[data-atlas-theme="nina"] .atlas-paper .nav-links {
+  background: #ffe0ee;
+  box-shadow: inset 0 0 0 1px #edabc8;
+}
+html[data-atlas-theme="nina"] .atlas-paper .nav-item {
+  color: var(--ink-secondary);
+}
+html[data-atlas-theme="nina"] .atlas-paper .nav-item:hover {
+  background: #fff7fb;
+  color: var(--anth-accent-ink);
+}
+html[data-atlas-theme="nina"] .atlas-paper .nav-item.is-active {
+  background: var(--anth-accent);
+  color: white;
+  box-shadow: 0 2px 0 #8d234d;
+}
+html[data-atlas-theme="nina"] .atlas-paper .nav-item:focus-visible {
+  outline-color: var(--anth-accent-press);
+}
+html[data-atlas-theme="nina"] .atlas-paper .doodle-icon--vermilion .doodle-icon__disc {
+  fill: var(--accent-pink);
+}
+
+html[data-atlas-theme="nina"] .atlas-paper :is(.btn-primary, .btn-brand, .btn-dark,
+  .submit-btn, .primary-action, .vocab-add, .agent-run-button,
+  .hero-btn:not(.hero-btn--ghost, .hero-btn--warn, .hero-btn--danger)
+):not(:disabled, [aria-disabled="true"]) {
+  --btn-border: #9e2856;
+  --btn-border-hover: #862048;
+  --btn-bg-hover: var(--anth-accent-hover);
+  --btn-bg-active: var(--anth-accent-press);
+  --btn-shadow: 0 3px 0 #85234b, 0 6px 12px #b62f6524;
+}
+
+/* Restrict ornaments to roomy actions. Small and icon-only controls keep their hit areas. */
+html[data-atlas-theme="nina"] .atlas-paper :is(.page-header-actions, .dialog-footer)
+  .btn-primary:not(.btn-sm, .btn-icon, :has(svg))::before,
+html[data-atlas-theme="nina"] .atlas-paper [data-appearance-theme="nina"]::before {
+  content: "";
+  flex: none;
+  inline-size: 1.35em;
+  block-size: 1.35em;
+  background: url("./nina/ribbon.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+
+/* Each ticket keeps its own illustration, including when the grid wraps. */
+html[data-atlas-theme="nina"] .atlas-paper .kpi[data-kpi="week"] {
+  --ticket-art: url("./nina/bunny.svg");
+  background: #ffd4e6;
+  color: #772648;
+}
+html[data-atlas-theme="nina"] .atlas-paper .kpi[data-kpi="reading"] {
+  --ticket-art: url("./nina/ribbon.svg");
+  background: #eee4ff;
+  color: #563579;
+}
+html[data-atlas-theme="nina"] .atlas-paper .kpi[data-kpi="writing"] {
+  --ticket-art: url("./nina/berry.svg");
+  background: #ffe2df;
+  color: #883440;
+}
+html[data-atlas-theme="nina"] .atlas-paper .kpi[data-kpi="streak"] {
+  --ticket-art: url("./nina/heart.svg");
+  background: #fff0cf;
+  color: #773e30;
+}
+html[data-atlas-theme="nina"] .atlas-paper .kpi[data-kpi] .kpi-art::after {
+  background-image: var(--ticket-art);
+  background-position: center;
+  width: min(32%, 84px);
+  height: 78px;
+  right: 4%;
+  top: 22%;
+  transform: rotate(7deg);
+  opacity: .84;
+}
+html[data-atlas-theme="nina"] .atlas-paper .kpi[data-kpi="week"] .stat-value {
+  color: inherit;
+}
+
+/* Reserve space for the figure on narrow tickets, independent of viewport size. */
+html[data-atlas-theme="nina"] .atlas-paper .kpi-ticket {
+  container-type: inline-size;
+}
+@container (max-width: 235px) {
+  html[data-atlas-theme="nina"] .atlas-paper .kpi[data-kpi] .kpi-art::after {
+    top: 28%;
+    width: 24%;
+    height: 60px;
+    opacity: .42;
+  }
+  html[data-atlas-theme="nina"] .atlas-paper .kpi .stat-value {
+    font-size: clamp(28px, 18cqi, 40px);
+  }
+}
+
+/* Library, history and vocabulary share the same reading/writing colour key. */
+html[data-atlas-theme="nina"] .atlas-paper .library-search-card {
+  background: linear-gradient(115deg, #fff7fb, #f5efff);
+  border-color: #dfbfdf;
+}
+html[data-atlas-theme="nina"] .atlas-paper .reading-favorite-filter.is-active {
+  --btn-bg: var(--wash-mustard);
+  --btn-border: #dda86c;
+  --btn-fg: #7e4128;
+}
+html[data-atlas-theme="nina"] .atlas-paper .history-stat[data-stat-key="total"] {
+  background: #90335e;
+  color: #fff7fb;
+}
+html[data-atlas-theme="nina"] .atlas-paper .history-card.is-selected {
+  background: var(--wash-pink);
+  border-color: var(--anth-accent);
+}
+html[data-atlas-theme="nina"] .atlas-paper .line-chart :is(.chart-line, .data-point) {
+  stroke: var(--chart-tone, var(--anth-accent));
+}
+html[data-atlas-theme="nina"] .atlas-paper .line-chart .chart-area {
+  fill: var(--chart-tone, var(--anth-accent));
+}
+html[data-atlas-theme="nina"] .atlas-paper .memory-overview__due {
+  background: linear-gradient(140deg, #fff0f6, #ffe2f0);
+  border-color: var(--anth-card-border);
+}
+html[data-atlas-theme="nina"] .atlas-paper .vocabulary-dictation__tab.is-active {
+  background: #85518f;
+  border-color: #754180;
+  color: white;
+}
+html[data-atlas-theme="nina"] .atlas-paper .vocabulary-dictation__tab.is-active .vocabulary-dictation__badge {
+  color: #754180;
+}
+html[data-atlas-theme="nina"] .atlas-paper .co-composer__box {
+  background: #fff9fc;
+  border-color: var(--anth-field-border);
+  border-radius: var(--radius-card);
+}
+
+/* Pastel stationery, including the notebook sheet mounted outside the shell. */
+html[data-atlas-theme="nina"] .atlas-paper .notebook-page,
+html[data-atlas-theme="nina"] .atlas-paper.notebook-sheet-backdrop {
+  --nb-ink: #61374e;
+  --nb-border: #cf8eac;
+  --nb-cream: #fff9f1;
+  --nb-tomato: #ffd7dc;
+  --nb-mustard: #ffebc8;
+  --nb-mint: #d9f4e9;
+  --nb-pink: #ffdaed;
+  --nb-sky: #e9dfff;
+}
+html[data-atlas-theme="nina"] .atlas-paper .notebook-page :is(
+  .notebook-week-card--placeholder, .notebook-week-card--monthly
+) {
+  background: repeating-linear-gradient(#fff9fc 0 23px, #f6d9e7 23px 24px);
+}
+html[data-atlas-theme="nina"] .atlas-paper .notebook-btn-tidy {
+  background: var(--wash-pink);
+  color: var(--anth-accent-ink);
+}
+
+html[data-atlas-theme="nina"] .atlas-paper .settings-card {
+  background: linear-gradient(#fff5fa, var(--bg-surface) 84px);
+}
+html[data-atlas-theme="nina"] .atlas-paper .settings-card__head {
+  color: #862752;
+}
+html[data-atlas-theme="nina"] .atlas-paper .setting-switch[aria-checked="true"] .setting-switch__knob {
+  background: white url("./nina/heart.svg") center / 90% no-repeat;
+}
+html[data-atlas-theme="nina"] .atlas-paper .segmented-item[aria-pressed="true"] {
+  background: white;
+  color: var(--anth-accent-ink);
+  box-shadow: 0 1px 4px #91375d30;
+}
+html[data-atlas-theme="nina"] .atlas-paper .dialog {
+  border-color: #dfa6bf;
+  border-radius: var(--radius-window);
+  box-shadow: 0 14px 46px #72234830, 0 3px 0 #edbdd1;
+}
+@media (max-width: 600px) {
+  html[data-atlas-theme="nina"] .atlas-paper :is(.page-header-actions, .dialog-footer)
+    .btn-primary:not(.btn-sm, .btn-icon, :has(svg))::before,
+  html[data-atlas-theme="nina"] .atlas-paper [data-appearance-theme="nina"]::before {
+    content: none;
+  }
+}

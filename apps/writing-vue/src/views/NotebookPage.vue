@@ -734,7 +734,7 @@ watchEffect((onCleanup) => {
 }
 
 .notebook-btn-tidy {
-  border: var(--border-width-thick) solid var(--nb-ink);
+  border: var(--border-width-thick) solid var(--nb-border, var(--nb-ink));
   border-radius: var(--radius-pill);
   background: var(--ink-primary);
   box-shadow: var(--shadow-sm);
@@ -794,9 +794,9 @@ watchEffect((onCleanup) => {
   flex-direction: column;
   gap: 8px;
   padding: 14px;
-  border: 2.5px solid var(--nb-ink);
+  border: 2.5px solid var(--nb-border, var(--nb-ink));
   border-radius: 14px;
-  box-shadow: 4px 4px 0 var(--nb-ink);
+  box-shadow: 4px 4px 0 var(--atlas-shadow-color, var(--nb-ink));
   background: var(--nb-fill);
   color: var(--nb-ink);
   text-align: left;
@@ -808,12 +808,12 @@ watchEffect((onCleanup) => {
 button.notebook-week-card:hover,
 button.notebook-week-card:focus-visible {
   transform: translate(-6px, -6px) rotate(0deg);
-  box-shadow: 6px 6px 0 var(--nb-ink);
+  box-shadow: 6px 6px 0 var(--atlas-shadow-color, var(--nb-ink));
   z-index: 50 !important;
 }
 
 button.notebook-week-card:active {
-  box-shadow: 2px 2px 0 var(--nb-ink);
+  box-shadow: 2px 2px 0 var(--atlas-shadow-color, var(--nb-ink));
 }
 
 /* Keep the label inside the visible part of each slot in the fan. */
@@ -908,9 +908,9 @@ button.notebook-week-card:active {
   display: grid;
   gap: 8px;
   padding: 14px;
-  border: 2.5px solid var(--nb-ink);
+  border: 2.5px solid var(--nb-border, var(--nb-ink));
   border-radius: 14px;
-  box-shadow: 4px 4px 0 var(--nb-ink);
+  box-shadow: 4px 4px 0 var(--atlas-shadow-color, var(--nb-ink));
   background: var(--nb-fill);
   color: var(--nb-ink);
   cursor: pointer;
@@ -920,12 +920,12 @@ button.notebook-week-card:active {
 .notebook-day-card:hover,
 .notebook-day-card:focus-visible {
   transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--nb-ink);
+  box-shadow: 6px 6px 0 var(--atlas-shadow-color, var(--nb-ink));
 }
 
 .notebook-day-card:active {
   transform: translate(0, 0);
-  box-shadow: 2px 2px 0 var(--nb-ink);
+  box-shadow: 2px 2px 0 var(--atlas-shadow-color, var(--nb-ink));
 }
 
 .notebook-day-card__numeral {
@@ -989,7 +989,7 @@ button.notebook-week-card:active {
 .notebook-pill {
   display: inline-block;
   padding: 2px 10px;
-  border: 1.5px solid var(--nb-ink);
+  border: 1.5px solid var(--nb-border, var(--nb-ink));
   border-radius: 999px;
   font-family: var(--anth-font-sans);
   font-size: var(--anth-text-xs);
@@ -1017,7 +1017,7 @@ button.notebook-week-card:active {
   display: grid;
   gap: 8px;
   padding: 12px 14px;
-  border: 2px solid var(--nb-ink);
+  border: 2px solid var(--nb-border, var(--nb-ink));
   border-radius: 12px;
   background: var(--nb-cream);
 }

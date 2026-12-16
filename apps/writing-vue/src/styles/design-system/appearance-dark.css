@@ -1,18 +1,69 @@
 /* The workspace and its body-level dialogs share a palette. Exam views retain
    their saved reading display preference and the protected exam tokens. */
+html[data-atlas-theme="dark"]:not(:has(.app-shell:is(.atlas-exam, .atlas-unified))),
 html[data-atlas-theme="dark"] .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) {
   color-scheme: dark;
-  --bg-canvas: #171b22;
-  --bg-surface: #222834;
-  --bg-surface-raised: #2d3440;
-  --bg-surface-muted: #1d222e;
-  --ink-primary: #f0f1f4;
-  --ink-secondary: #c0c8d4;
-  --border-ink: #858f9e;
-  --accent-vermilion: #fa9174;
+  --bg-canvas: #15181e;
+  --bg-surface-muted: #1b1f26;
+  --bg-surface: #222731;
+  --bg-surface-raised: #2c333f;
+  --ink-primary: #edeff3;
+  --ink-secondary: #c3cbd7;
+  --border-ink: #535e70;
+  --accent-vermilion: #ff997e;
   --accent-cobalt: #a2b6ff;
   --accent-grass: #86cfa0;
+  --accent-mustard: #f3be55;
   --atlas-ink-on-bright: #181b20;
+  --atlas-panel-dark: #101319;
+  --atlas-panel-text: var(--ink-primary);
+
+  /* Outlines separate surfaces. Cast shadows stay dark even on raised cards. */
+  --atlas-shadow-color: #0b0e13;
+  --shadow-active: 1px 1px 0 var(--atlas-shadow-color);
+  --shadow-sm: 2px 2px 0 var(--atlas-shadow-color);
+  --shadow-press: 3px 3px 0 var(--atlas-shadow-color);
+  --shadow-md: 5px 5px 0 var(--atlas-shadow-color);
+  --anth-shadow-1: 0 2px 5px rgb(0 0 0 / 24%);
+  --anth-shadow-2: 0 10px 32px rgb(0 0 0 / 40%);
+  --anth-shadow-lift: var(--shadow-press);
+  --anth-shadow-inset: inset 0 1px 3px rgb(0 0 0 / 32%);
+  --anth-field-shadow: none;
+  --anth-focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent-cobalt);
+  --anth-accent-ring: rgb(255 153 126 / 45%);
+  --anth-halo-accent: 0 0 0 3px var(--anth-accent-ring);
+  --anth-glow-primary: var(--shadow-press);
+
+  /* Rebind at both scopes so body portals resolve the same values as the shell. */
+  --anth-canvas: var(--bg-canvas);
+  --anth-canvas-soft: var(--bg-surface-muted);
+  --anth-surface: var(--bg-surface);
+  --anth-white: var(--bg-surface);
+  --anth-surface-raised: var(--bg-surface-raised);
+  --anth-surface-sunken: var(--bg-surface-muted);
+  --anth-surface-inset: var(--bg-surface-muted);
+  --anth-surface-hover: #353e4c;
+  --anth-field-bg: var(--bg-surface-muted);
+  --anth-ink: var(--ink-primary);
+  --anth-ink-strong: var(--ink-primary);
+  --anth-ink-soft: var(--ink-secondary);
+  --anth-ink-disabled: #919baa;
+  --anth-neutral-300: var(--border-ink);
+  --anth-neutral-400: var(--anth-ink-faint);
+  --anth-neutral-500: var(--anth-ink-muted);
+  --anth-border: var(--anth-rule);
+  --anth-border-strong: var(--anth-rule-strong);
+  --anth-rule-ink: var(--border-ink);
+  --anth-rule-heavy: var(--border-ink);
+  --anth-divider: var(--anth-rule);
+  --anth-card-border: var(--border-ink);
+  --anth-chip-outline-border: var(--anth-rule-strong);
+  --anth-scrollbar-thumb: #596579;
+  --anth-scrollbar-thumb-hover: #8290a6;
+  --anth-accent: var(--accent-vermilion);
+  --anth-accent-fill: var(--accent-vermilion);
+  --anth-accent-strong: var(--anth-accent-hover);
+  --anth-accent-softer: var(--anth-accent-subtle);
   --anth-ink-muted: #acbacb;
   --anth-ink-faint: #98a4b8;
   --anth-ink-inverse: var(--atlas-ink-on-bright);
@@ -53,11 +104,56 @@ html[data-atlas-theme="dark"] .atlas-paper :is(.btn-primary, .btn-brand, .btn-da
   .primary-action, .vocab-add, .hero-btn:not(.hero-btn--ghost, .hero-btn--warn, .hero-btn--danger),
   .agent-run-button):not(:disabled, [aria-disabled="true"]) {
   --btn-fg: var(--anth-accent-contrast);
+  --btn-bg-hover: var(--anth-accent-hover);
+  --btn-bg-active: var(--anth-accent-press);
+  --btn-fg-hover: var(--anth-accent-contrast);
+  --btn-fg-active: var(--anth-accent-contrast);
 }
 
-html[data-atlas-theme="dark"] .atlas-paper .nav-item.is-active,
-html[data-atlas-theme="dark"] .atlas-paper .kpi:is([data-kpi="reading"], [data-kpi="writing"]) {
+html[data-atlas-theme="dark"] .atlas-paper ::selection {
+  background: #415988;
+  color: #fff;
+}
+
+html[data-atlas-theme="dark"] .atlas-paper :is(
+  .nav-links, .kpi[data-kpi="week"], .history-stat[data-stat-key="total"],
+  .cl-toast, .practice-local-message, .mood-mascot__tip, .notebook-btn-tidy:not(:hover)
+) {
+  background: var(--atlas-panel-dark);
+  color: var(--atlas-panel-text);
+}
+
+html[data-atlas-theme="dark"] .atlas-paper .nav-item {
+  color: var(--atlas-panel-text);
+}
+
+html[data-atlas-theme="dark"] .atlas-paper .nav-item:hover:not(.is-active) {
+  background: var(--anth-surface-hover);
+}
+
+html[data-atlas-theme="dark"] .atlas-paper :is(
+  .nav-item.is-active, .overview-pill-toggle.is-on, .co-seal, .co-row__snippet mark
+) {
   color: var(--atlas-ink-on-bright);
+}
+
+/* Keep the ticket artwork, with tinted surfaces instead of luminous fills. */
+html[data-atlas-theme="dark"] .atlas-paper .kpi[data-kpi="reading"] {
+  background: #314575;
+  color: #eef3ff;
+}
+html[data-atlas-theme="dark"] .atlas-paper .kpi[data-kpi="writing"] {
+  background: #693930;
+  color: #ffede8;
+}
+html[data-atlas-theme="dark"] .atlas-paper .kpi[data-kpi="streak"] {
+  background: #534020;
+  color: #ffedbe;
+}
+
+html[data-atlas-theme="dark"] .atlas-paper [data-practice-reading-home] .reading-favorite-filter.is-active {
+  --btn-fg: var(--atlas-ink-on-bright);
+  --btn-fg-hover: var(--atlas-ink-on-bright);
 }
 
 html[data-atlas-theme="dark"] .atlas-paper .btn-danger {
@@ -66,10 +162,38 @@ html[data-atlas-theme="dark"] .atlas-paper .btn-danger {
   --btn-fg-active: var(--atlas-ink-on-bright);
 }
 
+html[data-atlas-theme="dark"] .atlas-paper .doodle-icon:not(.doodle-icon--plain, .doodle-icon--paper) {
+  color: var(--atlas-ink-on-bright);
+}
+
+html[data-atlas-theme="dark"] .atlas-paper .chart-tip {
+  --anth-ink-inverse: var(--atlas-panel-text);
+  background: var(--atlas-panel-dark);
+  border-color: var(--border-ink);
+}
+
+html[data-atlas-theme="dark"] .atlas-paper .mood-mascot__tip::after {
+  border-top-color: var(--atlas-panel-dark);
+}
+
+html[data-atlas-theme="dark"] .atlas-paper .segmented--dark .segmented-item:is(
+  [aria-selected="true"], [aria-pressed="true"], .is-selected, .is-active, .active
+) {
+  background: var(--anth-accent-soft);
+  color: var(--anth-accent-ink);
+}
+
+html[data-atlas-theme="dark"] .atlas-paper .highlight-grammar { background: var(--anth-danger-soft); }
+html[data-atlas-theme="dark"] .atlas-paper .highlight-spelling { background: var(--anth-warning-soft); }
+html[data-atlas-theme="dark"] .atlas-paper .highlight-word_choice { background: var(--anth-info-soft); }
+html[data-atlas-theme="dark"] .atlas-paper .highlight-sentence_structure { background: var(--anth-surface-hover); }
+html[data-atlas-theme="dark"] .atlas-paper .highlight-coherence { background: var(--anth-success-soft); }
+
 /* The notebook has a separate paper palette, including a body-level sheet. */
 html[data-atlas-theme="dark"] .atlas-paper .notebook-page,
 html[data-atlas-theme="dark"] .atlas-paper.notebook-sheet-backdrop {
   --nb-ink: var(--ink-primary);
+  --nb-border: var(--border-ink);
   --nb-cream: var(--bg-surface);
   --nb-tomato: #58332a;
   --nb-mustard: #58461e;
