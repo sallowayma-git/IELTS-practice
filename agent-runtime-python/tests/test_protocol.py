@@ -277,7 +277,7 @@ class DispatchTests(unittest.TestCase):
             ["learning.weekly_pack", "model.invoke", "dream.run_weekly", "dream.run_weekly"],
         )
         model_request = bridge.calls[1][1]["request"]
-        self.assertEqual(model_request["maxTokens"], 2500)
+        self.assertNotIn("maxTokens", model_request)
         self.assertEqual(bridge.calls[0][1], {"window": "2026-W40"})
         preflight = bridge.calls[2][1]
         self.assertIs(preflight["validateOnly"], True)

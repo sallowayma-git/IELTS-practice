@@ -2210,7 +2210,6 @@ mod tests {
                     ChatMessage::new("user", "fixture"),
                 ],
                 temperature: 0.7,
-                max_tokens: 200,
                 cache_key: Some("fixture".into()),
             })
             .await

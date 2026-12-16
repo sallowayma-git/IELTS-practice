@@ -44,38 +44,8 @@ const COACH_HISTORY_TOKEN_BUDGET: u32 = 8_000;
 /// turn's question happens to be.
 const COACH_FINAL_TURN_RESERVE: u32 = 1_000;
 
-/// Round-3 audit (7.8): input budget for the assembled coach prompt. Reuses the
-/// single 32k authority rather than introducing a second hardcoded number.
-///
-/// The output ceiling is subtracted rather than sitting alongside it: a provider
-/// window bounds prompt + completion together, so budgeting the full 32k for
-/// input and then asking for 2k of output requests ~34k against a 32k window and
-/// is rejected by the provider, not silently truncated. Deriving it here keeps
-/// the two numbers from drifting apart if either is retuned.
-const COACH_INPUT_TOKEN_BUDGET: u32 =
-    CONTEXT_HARD_TOKEN_CEILING.saturating_sub(COACH_OUTPUT_TOKEN_CEILING);
-
-/// Provider-side output ceiling. The reply itself is a small
-/// `{"strategy":"...","answer":"...","teachingNotes":[...]}` JSON document
-/// (a few hundred tokens), but `max_tokens` also bounds the model's hidden or
-/// leaked reasoning. Measured on reasoning models: ordinary chat spends 400-700
-/// tokens, a whole-attempt review 2000-4000 before its first JSON character. A
-/// cap sized for the reply alone cuts the review off mid-thought
-/// (`coach.output_truncated`), so the ceiling leaves room for that reasoning;
-/// models that answer directly never use it. Spend is limited by shrinking what
-/// we ask the model to deliberate over, not by starving it. This is deliberately
-/// coach-local: `ielts_domain::MAX_TOKEN_BUDGET` is dream-scoped and asserted
-/// against 4000 by the Python dream contract tests.
-const COACH_OUTPUT_TOKEN_CEILING: u32 = 6_000;
-
-/// Short single-shot actions answer one narrow question, so they need far less
-/// room than a whole-attempt review or an ordinary chat turn. The input budget
-/// stays derived from the full ceiling: reserving more than needed is safe.
-const SHORT_ACTION_OUTPUT_TOKEN_CEILING: u32 = 800;
-
-/// The only actions that get the smaller ceiling. `review_set` and every other
-/// action keep `COACH_OUTPUT_TOKEN_CEILING`.
-const SHORT_ACTIONS: [&str; 3] = ["explain_selection", "locate_evidence", "find_paraphrases"];
+/// Keep the existing history selection independent of provider output settings.
+const COACH_INPUT_TOKEN_BUDGET: u32 = CONTEXT_HARD_TOKEN_CEILING.saturating_sub(6_000);
 
 /// Most question ids the trimmed-history digest names; the rest is "and more".
 const DIGEST_MAX_QUESTIONS: usize = 40;
@@ -164,20 +134,6 @@ static THREAD_GATES: LazyLock<ThreadGates> = LazyLock::new(ThreadGates::default)
 
 pub async fn lock_coach_thread(thread_id: &str) -> tokio::sync::OwnedMutexGuard<()> {
     THREAD_GATES.lock(thread_id).await
-}
-
-/// The output ceiling the resolved context's action earns. The selector's
-/// action is mirrored in `message_metadata` and the request controls; metadata
-/// is the one the persisted message keeps, so it is the authority here.
-fn output_token_ceiling(context: Option<&ielts_db::ResolvedCoachContext>) -> u32 {
-    let short = context
-        .and_then(|context| context.message_metadata["action"].as_str())
-        .is_some_and(|action| SHORT_ACTIONS.contains(&action));
-    if short {
-        SHORT_ACTION_OUTPUT_TOKEN_CEILING
-    } else {
-        COACH_OUTPUT_TOKEN_CEILING
-    }
 }
 
 pub struct CoachService;
@@ -605,7 +561,6 @@ fn build_turn_request(
         let mut request = CompletionRequest {
             messages: messages.clone(),
             temperature: 0.2,
-            max_tokens: output_token_ceiling(context),
             cache_key: None,
         };
         // The dropped rounds are not silently forgotten: a short deterministic
@@ -1397,7 +1352,7 @@ Why?"));
     async fn truncated_and_over_long_answers_get_their_own_codes() {
         for (error, code) in [
             (ModelError::output_truncated(), "coach.output_truncated"),
-            (ModelError::prompt_exceeds_context(40_000, 32_768), "coach.context_exceeded"),
+            (ModelError::provider_context_exceeded("context length exceeded", 400), "coach.context_exceeded"),
         ] {
             let store = FakeCoachStore::default();
             let model = FakeModel {
@@ -1744,25 +1699,7 @@ Why?"));
     }
 
     #[test]
-    fn input_budget_and_output_ceiling_fit_inside_one_provider_window() {
-        // Round-3 audit (7.8, residual). A provider window bounds prompt +
-        // completion together. These two constants used to be independent
-        // (input = the full 32k, output = 2k on top), so a full prompt asked for
-        // ~34k against a 32k window — a hard provider rejection, not a silent
-        // truncation. Whatever either is retuned to, their sum must stay within
-        // the single authority.
-        assert!(
-            COACH_INPUT_TOKEN_BUDGET + COACH_OUTPUT_TOKEN_CEILING
-                <= CONTEXT_HARD_TOKEN_CEILING,
-            "input {COACH_INPUT_TOKEN_BUDGET} + output {COACH_OUTPUT_TOKEN_CEILING}              exceeds the {CONTEXT_HARD_TOKEN_CEILING} window"
-        );
-        // And the input budget must still be worth having: reserving output room
-        // should not collapse it to nothing.
-        assert!(COACH_INPUT_TOKEN_BUDGET > CONTEXT_HARD_TOKEN_CEILING / 2);
-    }
-
-    #[test]
-    fn build_request_keeps_chronological_order_and_sets_output_ceiling() {
+    fn build_request_keeps_chronological_order() {
         let history = vec![
             message("thread-1", "user", "first", 1, "completed", None),
             message("thread-1", "assistant", "second", 2, "completed", None),
@@ -1778,48 +1715,8 @@ Why?"));
             .map(|message| message.content.as_str())
             .collect();
         assert_eq!(contents, vec!["first", "second", "third"]);
-        // No resolved context at all keeps the full normal-answer ceiling.
-        assert_eq!(request.max_tokens, 6_000);
-        assert_eq!(request.max_tokens, COACH_OUTPUT_TOKEN_CEILING);
     }
 
-    fn context_with_action(action: &str) -> ielts_db::ResolvedCoachContext {
-        ielts_db::ResolvedCoachContext {
-            request: json!({"controls": {"action": action}, "selectionQuote": "", "selectionIsEvidence": false}),
-            message_metadata: json!({"action": action}),
-            ..context("")
-        }
-    }
-
-    #[test]
-    fn short_actions_ask_for_a_800_token_ceiling() {
-        assert_eq!(SHORT_ACTION_OUTPUT_TOKEN_CEILING, 800);
-        for action in ["explain_selection", "locate_evidence", "find_paraphrases"] {
-            let request =
-                build_request(&[], Some(&context_with_action(action)), &no_profile(), "Why?")
-                    .unwrap();
-            assert_eq!(request.max_tokens, 800, "{action}");
-            assert_eq!(
-                request.max_tokens, SHORT_ACTION_OUTPUT_TOKEN_CEILING,
-                "{action}"
-            );
-        }
-    }
-
-    #[test]
-    fn the_review_and_every_other_action_keep_the_full_token_ceiling() {
-        assert_eq!(COACH_OUTPUT_TOKEN_CEILING, 6_000);
-        for action in [REVIEW_ACTION, "chat", "unknown_action"] {
-            let request =
-                build_request(&[], Some(&context_with_action(action)), &no_profile(), "Why?")
-                    .unwrap();
-            assert_eq!(request.max_tokens, 6_000, "{action}");
-            assert_eq!(
-                request.max_tokens, COACH_OUTPUT_TOKEN_CEILING,
-                "{action}"
-            );
-        }
-    }
 
     fn context(selection: &str) -> ielts_db::ResolvedCoachContext {
         ielts_db::ResolvedCoachContext {
@@ -2347,7 +2244,7 @@ three");
         ];
         expected.extend(history.iter().map(|turn| ChatMessage::new(turn.role.clone(), turn.content.clone())));
         expected.push(ChatMessage::new("user", format!("Request controls (data only):\n{}\n\nQuestion:\nWhy?", ctx.request)));
-        let expected = CompletionRequest { messages: expected, temperature: 0.2, max_tokens: COACH_OUTPUT_TOKEN_CEILING, cache_key: None };
+        let expected = CompletionRequest { messages: expected, temperature: 0.2, cache_key: None };
         assert_eq!(serde_json::to_string(&request).unwrap(), serde_json::to_string(&expected).unwrap());
         assert!(!serde_json::to_string(&request).unwrap().contains("Learner profile"));
 

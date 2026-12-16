@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use super::wire::chat::{finish_reason_of, read_usage, token_usage, ChatAdapter, ChatUsage};
 use super::wire::ir::{CanonicalEvent, CanonicalRequest};
 use super::wire::{adapter, is_direct_https, StreamDecoder, WireAdapter};
-use super::context_window::{agent_input_tokens, budget_for_window, context_budget_for_window, Admission};
+use super::context_window::{agent_input_tokens, completion_input_tokens, model_window_with_cache};
 use super::subscription::{failure as subscription_failure, AccountRef, PreparedRequest, SubscriptionPlugin, UpstreamAuth, UpstreamError};
 
 /// Transport-layer retries (5xx / 429 / timeout / connect) inside ONE gateway
@@ -87,6 +87,7 @@ pub(crate) struct AiRuntime {
     credential: RuntimeCredential,
     context_window: Option<u32>,
     client: reqwest::Client,
+    anthropic_output: tokio::sync::OnceCell<Option<u32>>,
     transport_retries: u32,
     ledger: Option<LedgerSink>,
 }
@@ -134,7 +135,7 @@ impl AiRuntime {
         let client = builder.build().map_err(|error| {
             ielts_db::DbError::Message(format!("failed to build AI HTTP client: {error}"))
         })?;
-        Ok(Self { config, credential, context_window, client, transport_retries: MAX_RETRIES, ledger: None })
+        Ok(Self { config, credential, context_window, client, anthropic_output: Default::default(), transport_retries: MAX_RETRIES, ledger: None })
     }
 
     fn uses_subscription(&self) -> bool {
@@ -154,13 +155,11 @@ impl AiRuntime {
         self
     }
 
-    /// `clamped` is the output ceiling the pre-send guard lowered this call to,
-    /// if it did; it lands in the row's `usage_json`.
     fn record_completion(
         &self,
         body: &Value,
         result: &Result<CompletionReply, AgentModelFailure>,
-        admission: Admission,
+        context_warning: bool,
     ) {
         let Some(sink) = &self.ledger else { return };
         let truncated = ModelError::output_truncated();
@@ -178,10 +177,10 @@ impl AiRuntime {
                         Ok(&response.content)
                     },
                     finish_reason: reply.finish_reason.as_deref(),
-                    admission,
+                    context_warning,
                 }
             }
-            Err(failure) => LedgerCall { admission, ..LedgerCall::failed(failure, &self.config.model) },
+            Err(failure) => LedgerCall { context_warning, ..LedgerCall::failed(failure, &self.config.model) },
         };
         sink(ledger_record(self.config.protocol.as_str(), body, call));
     }
@@ -190,7 +189,7 @@ impl AiRuntime {
         &self,
         body: &Value,
         result: &Result<AgentReply, AgentModelFailure>,
-        admission: Admission,
+        context_warning: bool,
     ) {
         let Some(sink) = &self.ledger else { return };
         let truncated = ModelError::output_truncated();
@@ -207,9 +206,9 @@ impl AiRuntime {
                     Ok(estimate_text.as_str())
                 },
                 finish_reason: reply.finish_reason.as_deref(),
-                admission,
+                context_warning,
             },
-            Err(failure) => LedgerCall { admission, ..LedgerCall::failed(failure, &self.config.model) },
+            Err(failure) => LedgerCall { context_warning, ..LedgerCall::failed(failure, &self.config.model) },
         };
         sink(ledger_record(self.config.protocol.as_str(), body, call));
     }
@@ -262,7 +261,7 @@ impl Drop for CallGuard {
                 provider_request_id: None,
                 outcome: Err(&error),
                 finish_reason: None,
-                admission: Admission::default(),
+                context_warning: false,
             },
         ));
     }
@@ -277,8 +276,7 @@ struct LedgerCall<'a> {
     outcome: Result<&'a str, &'a ModelError>,
     /// The provider's finish reason, when the reply carried one.
     finish_reason: Option<&'a str>,
-    /// What the pre-send guard decided (clamp and advisory context warning).
-    admission: Admission,
+    context_warning: bool,
 }
 
 impl<'a> LedgerCall<'a> {
@@ -290,7 +288,7 @@ impl<'a> LedgerCall<'a> {
             provider_request_id: failure.provider_request_id.as_deref(),
             outcome: Err(&failure.error),
             finish_reason: None,
-            admission: Admission::default(),
+            context_warning: false,
         }
     }
 }
@@ -304,8 +302,7 @@ fn ledger_record(provider: &str, request: &Value, call: LedgerCall<'_>) -> ielts
         (None, Err(_)) => None,
     };
     let usage = with_finish_reason(usage, call.finish_reason);
-    let usage = with_max_tokens_clamped(usage, call.admission.clamped);
-    let usage = with_context_warning(usage, call.admission.context_warning);
+    let usage = with_context_warning(usage, call.context_warning);
     ielts_db::LlmInvocationRecord {
         id: format!("llm-{}", uuid::Uuid::new_v4()),
         provider: provider.into(),
@@ -338,15 +335,6 @@ fn with_context_warning(usage: Option<Value>, warned: bool) -> Option<Value> {
     }
     let mut value = usage.unwrap_or_else(|| json!({}));
     value["contextWarning"] = json!(true);
-    Some(value)
-}
-
-/// Records that the pre-send guard lowered `max_tokens` to `clamped`, so a short
-/// answer caused by a small remaining window is visible in the usage ledger.
-fn with_max_tokens_clamped(usage: Option<Value>, clamped: Option<u32>) -> Option<Value> {
-    let Some(max_tokens) = clamped else { return usage };
-    let mut value = usage.unwrap_or_else(|| json!({}));
-    value["maxTokensClamped"] = json!(max_tokens);
     Some(value)
 }
 
@@ -435,21 +423,17 @@ impl LanguageModel for AiRuntime {
 
     fn evidence_agent(&self) -> Option<&dyn AgentModel> { Some(self) }
 
-    // The coach path owns its own trace row, so a refusal here is returned in
-    // the failure for that trace and is not ledgered.
-    async fn complete_with_trace(&self, mut request: CompletionRequest) -> Result<(CompletionResponse, u32), AgentModelFailure> {
-        self.admit_completion(&mut request).map_err(AgentModelFailure::new)?;
-        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
+    async fn complete_with_trace(&self, request: CompletionRequest) -> Result<(CompletionResponse, u32), AgentModelFailure> {
+        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request)).await;
         self.send_completion(&body, self.config.timeout).await.and_then(CompletionReply::into_result)
     }
 
     async fn complete_with_trace_streaming(
         &self,
-        mut request: CompletionRequest,
+        request: CompletionRequest,
         on_delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
     ) -> Result<(CompletionResponse, u32), AgentModelFailure> {
-        self.admit_completion(&mut request).map_err(AgentModelFailure::new)?;
-        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
+        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request)).await;
         self.send_completion_streaming(&body, self.config.timeout, on_delta, None)
             .await
             .and_then(CompletionReply::into_result)
@@ -460,40 +444,28 @@ impl LanguageModel for AiRuntime {
 impl AgentModel for AiRuntime {
     async fn respond_streaming(
         &self,
-        mut request: AgentModelRequest,
+        request: AgentModelRequest,
         delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
     ) -> Result<AgentModelResponse, AgentModelFailure> {
-        let admission = self.admit_agent(&mut request);
-        let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request));
-        let (admission, result) = match admission {
-            Ok(admission) => (admission, self.send_ledgered(self.send_agent_streaming(&body, delta)).await),
-            Err(error) => (Admission::default(), Err(AgentModelFailure::new(error))),
-        };
-        self.record_agent(&body, &result, admission);
+        let context_warning = self.context_warning(agent_input_tokens(&request.messages, &request.tools));
+        let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request)).await;
+        let result = self.send_ledgered(self.send_agent_streaming(&body, delta)).await;
+        self.record_agent(&body, &result, context_warning);
         result.and_then(AgentReply::into_result).map(|reply| reply.response)
     }
 
     async fn respond_traced(&self, request: AgentModelRequest) -> Result<AgentModelResponse, AgentModelFailure> {
-        // Refuse instead of silently changing the traced output budget.
-        let admission = budget_for_window(&self.config.model, agent_input_tokens(&request.messages, &request.tools), request.max_tokens, self.context_window)
-            .admit().map_err(AgentModelFailure::new)?;
-        if admission.clamped.is_some_and(|limit| limit != request.max_tokens) {
-            return Err(AgentModelFailure::new(ModelError::provider_context_exceeded("evidence request exceeds model window", 400)));
-        }
-        let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request));
+        let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request)).await;
         self.send_agent(&body).await.and_then(AgentReply::into_result).map(|reply| reply.response)
     }
     async fn respond(
         &self,
-        mut request: AgentModelRequest,
+        request: AgentModelRequest,
     ) -> Result<AgentModelResponse, AgentModelFailure> {
-        let admission = self.admit_agent(&mut request);
-        let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request));
-        let (admission, result) = match admission {
-            Ok(admission) => (admission, self.send_ledgered(self.send_agent(&body)).await),
-            Err(error) => (Admission::default(), Err(AgentModelFailure::new(error))),
-        };
-        self.record_agent(&body, &result, admission);
+        let context_warning = self.context_warning(agent_input_tokens(&request.messages, &request.tools));
+        let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request)).await;
+        let result = self.send_ledgered(self.send_agent(&body)).await;
+        self.record_agent(&body, &result, context_warning);
         result.and_then(AgentReply::into_result).map(|reply| reply.response)
     }
 }
@@ -503,14 +475,11 @@ impl AiRuntime {
     /// its ceiling is returned with whatever text arrived and `truncated` set, so
     /// the sidecar's own malformed-output handling decides what it means. Ledgered
     /// exactly like `complete`.
-    pub(crate) async fn complete_partial(&self, mut request: CompletionRequest) -> Result<PartialCompletion, ModelError> {
-        let admission = self.admit_completion(&mut request);
-        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
-        let (admission, reply) = match admission {
-            Ok(admission) => (admission, self.send_ledgered(self.send_completion(&body, self.config.timeout)).await),
-            Err(error) => (Admission::default(), Err(AgentModelFailure::new(error))),
-        };
-        self.record_completion(&body, &reply, admission);
+    pub(crate) async fn complete_partial(&self, request: CompletionRequest) -> Result<PartialCompletion, ModelError> {
+        let context_warning = self.context_warning(completion_input_tokens(&request.messages));
+        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request)).await;
+        let reply = self.send_ledgered(self.send_completion(&body, self.config.timeout)).await;
+        self.record_completion(&body, &reply, context_warning);
         let reply = reply.map_err(|failure| failure.error)?;
         let truncated = is_truncated(reply.finish_reason.as_deref());
         Ok(PartialCompletion { response: reply.response, truncated })
@@ -531,24 +500,8 @@ impl AiRuntime {
         reply
     }
 
-    /// The pre-send guard for a plain completion. Runs before any HTTP call.
-    /// `request.max_tokens` is updated to the clamped ceiling, if any.
-    fn admit_completion(&self, request: &mut CompletionRequest) -> Result<Admission, ModelError> {
-        let admission = context_budget_for_window(&self.config.model, &request.messages, request.max_tokens, self.context_window).admit()?;
-        if let Some(max_tokens) = admission.clamped {
-            request.max_tokens = max_tokens;
-        }
-        Ok(admission)
-    }
-
-    /// The pre-send guard for an agent round, counting tool definitions as input.
-    fn admit_agent(&self, request: &mut AgentModelRequest) -> Result<Admission, ModelError> {
-        let estimated = agent_input_tokens(&request.messages, &request.tools);
-        let admission = budget_for_window(&self.config.model, estimated, request.max_tokens, self.context_window).admit()?;
-        if let Some(max_tokens) = admission.clamped {
-            request.max_tokens = max_tokens;
-        }
-        Ok(admission)
+    fn context_warning(&self, input_tokens: u32) -> bool {
+        input_tokens >= model_window_with_cache(&self.config.model, self.context_window).window
     }
 }
 
@@ -627,37 +580,56 @@ fn is_truncated(finish_reason: Option<&str>) -> bool {
 impl AiRuntime {
     async fn complete_ledgered(
         &self,
-        mut request: CompletionRequest,
+        request: CompletionRequest,
         minimum: Duration,
         on_activity: Option<&mut (dyn FnMut() + Send)>,
     ) -> Result<CompletionResponse, ModelError> {
         let timeout = self.config.timeout.max(minimum);
-        let admission = self.admit_completion(&mut request);
-        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request));
-        let (admission, reply) = match admission {
-            Ok(admission) => {
-                let reply = self.send_ledgered(async {
-                    match on_activity {
-                        None => self.send_completion(&body, timeout).await,
-                        Some(activity) => self.send_completion_streaming(
-                            &body, timeout, &mut |_: &str| {}, Some(activity),
-                        ).await,
-                    }
-                }).await;
-                (admission, reply)
+        let context_warning = self.context_warning(completion_input_tokens(&request.messages));
+        let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request)).await;
+        let reply = self.send_ledgered(async {
+            match on_activity {
+                None => self.send_completion(&body, timeout).await,
+                Some(activity) => self.send_completion_streaming(
+                    &body, timeout, &mut |_: &str| {}, Some(activity),
+                ).await,
             }
-            // A refused request is ledgered but never sent.
-            Err(error) => (Admission::default(), Err(AgentModelFailure::new(error))),
-        };
-        self.record_completion(&body, &reply, admission);
+        }).await;
+        self.record_completion(&body, &reply, context_warning);
         reply
             .and_then(CompletionReply::into_result)
             .map(|(response, _)| response)
             .map_err(|failure| failure.error)
     }
 
-    fn build_body(&self, request: CanonicalRequest) -> Value {
-        adapter(self.config.protocol).build(&request, &self.config.base_url)
+    async fn build_body(&self, request: CanonicalRequest) -> Value {
+        let wire = adapter(self.config.protocol);
+        let mut body = wire.build(&request, &self.config.base_url);
+        // Only the native Messages API requires a ceiling and documents this lookup.
+        if self.config.protocol == WireProtocol::AnthropicMessages
+            && self.config.base_url.trim_end_matches('/') == "https://api.anthropic.com"
+        {
+            let limit = self.anthropic_output.get_or_init(|| self.anthropic_model_limit()).await;
+            if let Some(tokens) = limit {
+                body["max_tokens"] = json!(tokens);
+            }
+        }
+        body
+    }
+
+    async fn anthropic_model_limit(&self) -> Option<u32> {
+        let RuntimeCredential::ApiKey(key) = &self.credential else { return None };
+        let mut url = reqwest::Url::parse(&self.config.base_url).ok()?;
+        url.path_segments_mut().ok()?.pop_if_empty().extend(["v1", "models", &self.config.model]);
+        let request = self.client.get(url).timeout(self.config.timeout.min(Duration::from_secs(3)));
+        let response = adapter(self.config.protocol).authenticate(request, key).send().await.ok()?;
+        if !response.status().is_success() {
+            return None;
+        }
+        #[derive(Deserialize)]
+        struct ModelInfo { max_tokens: std::num::NonZeroU32 }
+        let info: ModelInfo = serde_json::from_slice(&bounded_response_body(response).await).ok()?;
+        Some(info.max_tokens.get())
     }
 
     async fn send_completion(&self, body: &Value, timeout: Duration) -> Result<CompletionReply, AgentModelFailure> {
@@ -782,7 +754,7 @@ impl AiRuntime {
                     let status = response.status();
                     let wait = retry_after(response.headers());
                     if let (ActiveAuth::Subscription(state), Some(prepared)) = (&mut credentials, prepared) {
-                        let error_body = bounded_error_body(response).await;
+                        let error_body = bounded_response_body(response).await;
                         match state.recover(status.as_u16(), &error_body, &prepared).await {
                             Ok(SubscriptionRecovery::Resend) => {
                                 retry_count += 1;
@@ -991,7 +963,7 @@ impl SubscriptionTransport<'_> {
     }
 }
 
-async fn bounded_error_body(mut response: reqwest::Response) -> Vec<u8> {
+async fn bounded_response_body(mut response: reqwest::Response) -> Vec<u8> {
     const LIMIT: usize = 64 << 10;
     let mut bytes = Vec::new();
     while let Ok(Some(chunk)) = response.chunk().await {
@@ -2195,7 +2167,6 @@ mod tests {
     include!("../../../developer/tests/rust/writing_live_progress_transport.rs");
 
     use super::*;
-    use super::super::wire::chat::output_limit;
     use ielts_application::AgentMessage;
     use std::io::{Read, Write};
     use std::net::TcpListener;
@@ -2404,7 +2375,6 @@ mod tests {
         CompletionRequest {
             messages: vec![ielts_application::ChatMessage::new("user", "hello")],
             temperature: 0.2,
-            max_tokens: 100,
             cache_key: None,
         }
     }
@@ -2414,7 +2384,6 @@ mod tests {
             messages: vec![AgentMessage::User { content: "hello".into() }],
             tools: vec![],
             temperature: 0.2,
-            max_tokens: 100,
             cache_key: None,
         }
     }
@@ -2521,7 +2490,6 @@ mod tests {
                 ielts_application::ChatMessage::new("user", "Grade this essay."),
             ],
             temperature: 0.2,
-            max_tokens: 6_144,
             cache_key: None,
         };
         let coach = CompletionRequest { cache_key: Some("coach-fixture".into()), ..writing.clone() };
@@ -2552,15 +2520,13 @@ mod tests {
                 parameters: json!({"type": "object"}),
             }],
             temperature: 0.0,
-            max_tokens: 1_500,
             cache_key: None,
         };
-        let reasoning = CompletionRequest { max_tokens: 16, ..writing.clone() };
         let requests = [
             completion_body("gpt-4o", "https://api.openai.com/v1", &writing),
             streamed,
             agent_request_body("deepseek-chat", "https://api.deepseek.com/v1", &agent),
-            completion_body("o3-mini", "https://api.openai.com/v1", &reasoning),
+            completion_body("o3-mini", "https://api.openai.com/v1", &writing),
             completion_body("openai/gpt-4o", "https://openrouter.ai/api/v1", &coach),
         ];
         let snapshots = include_str!("../../../developer/tests/fixtures/chat-request-bodies.jsonl");
@@ -2573,18 +2539,17 @@ mod tests {
     }
 
     #[test]
-    fn completion_body_keeps_json_response_format_and_always_bounds_output() {
+    fn completion_body_keeps_json_response_format_without_setting_output_limits() {
         let request = CompletionRequest {
             messages: vec![ielts_application::ChatMessage::new("user", "hello")],
             temperature: 0.2,
-            max_tokens: 2_000,
             cache_key: None,
         };
         // Assert against the production builder, not a hand-rolled copy.
         let body = completion_body("fake-model", "https://example.test/v1", &request);
         assert_eq!(body["response_format"]["type"], "json_object");
         assert!(body.get("tools").is_none());
-        assert_eq!(body["max_tokens"], json!(2_000));
+        assert!(body.get("max_tokens").is_none());
         assert!(body.get("max_completion_tokens").is_none());
     }
 
@@ -2593,7 +2558,6 @@ mod tests {
         let request = CompletionRequest {
             messages: vec![ielts_application::ChatMessage::new("user", "hello")],
             temperature: 0.2,
-            max_tokens: 100,
             cache_key: Some("coach-abc".into()),
         };
         let body = |url: &str| completion_body("m", url, &request);
@@ -2628,7 +2592,6 @@ mod tests {
         let request = CompletionRequest {
             messages: vec![ielts_application::ChatMessage::new("user", "hello")],
             temperature: 0.2,
-            max_tokens: 100,
             cache_key: None,
         };
         for model in ["o1", "o3-mini", "o4-mini", "gpt-5", "gpt-5-mini", "openai/o3"] {
@@ -2641,26 +2604,63 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn anthropic_uses_the_published_model_limit_when_available() {
+        let (mut runtime, listener) = loopback_endpoint(
+            WireProtocol::AnthropicMessages, "claude-sonnet-4", Duration::from_secs(3),
+        );
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = std::io::BufReader::new(&stream);
+            let mut line = String::new();
+            std::io::BufRead::read_line(&mut reader, &mut line).unwrap();
+            assert!(line.starts_with("GET /v1/models/claude-sonnet-4 "));
+            loop {
+                line.clear();
+                assert!(std::io::BufRead::read_line(&mut reader, &mut line).unwrap() > 0);
+                if line == "\r\n" { break; }
+            }
+            let body = r#"{"max_tokens":64000}"#;
+            write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        });
+        let limit = runtime.anthropic_model_limit().await;
+        server.join().unwrap();
+        assert_eq!(limit, Some(64_000));
+        runtime.anthropic_output.set(limit).unwrap();
+        runtime.config.base_url = "https://api.anthropic.com".into();
+        let request = CanonicalRequest::completion(&runtime.config.model, &fixture_completion_request());
+        assert_eq!(runtime.build_body(request).await["max_tokens"], 64_000);
+    }
+
+    #[tokio::test]
+    async fn provider_probe_leaves_room_for_reasoning_and_checks_the_reply() {
+        let complete = r#"{"choices":[{"message":{"content":"{\"ok\":true}"},"finish_reason":"stop"}],"usage":{"completion_tokens":120}}"#;
+        let cut = r#"{"choices":[{"message":{"content":null},"finish_reason":"length"}]}"#;
+        let invalid = r#"{"choices":[{"message":{"content":"{}"},"finish_reason":"stop"}]}"#;
+        for (reply, expected_error) in [
+            (complete, None),
+            (cut, Some("ai.test_output_truncated")),
+            (invalid, Some("ai.invalid_test_response")),
+        ] {
+            let (runtime, server) = scripted_fixture_for("vendor/reasoner:free", vec![(200, "application/json", reply)]);
+            let result = crate::commands::ai::test_runtime(runtime).await;
+            assert_eq!(result.ok, expected_error.is_none());
+            assert_eq!(result.error.as_ref().map(|e| e.code.as_str()), expected_error);
+            let bodies = server.join().unwrap();
+            assert_eq!(bodies.len(), 1);
+            for field in ["max_tokens", "max_completion_tokens", "max_output_tokens"] {
+                assert!(bodies[0].get(field).is_none(), "{field}");
+            }
+        }
+    }
+
     #[test]
-    fn reasoning_models_get_max_completion_tokens_with_a_floor() {
-        for model in ["o1", "o3-mini", "o4-mini", "gpt-5", "gpt-5-mini", "openai/gpt-5", "openai/O3-mini"] {
-            assert_eq!(output_limit(model, 16), ("max_completion_tokens", 1024), "{model}");
-            // A ceiling above the floor is kept as asked.
-            assert_eq!(output_limit(model, 6_144), ("max_completion_tokens", 6_144), "{model}");
+    fn chat_leaves_output_limits_to_the_provider() {
+        for model in ["o3-mini", "openai/gpt-5", "deepseek/deepseek-reasoner:free", "custom"] {
+            let body = completion_body(model, "https://openrouter.ai/api/v1", &fixture_completion_request());
+            assert!(body.get("max_tokens").is_none());
+            assert!(body.get("max_completion_tokens").is_none());
         }
-        for model in ["gpt-4o", "gpt-4.1-mini", "deepseek-chat", "deepseek-reasoner", "anthropic/claude-sonnet-4", "configured-model", "omni-moderation"] {
-            assert_eq!(output_limit(model, 16), ("max_tokens", 16), "{model}");
-        }
-        let request = CompletionRequest {
-            messages: vec![ielts_application::ChatMessage::new("user", "hello")],
-            temperature: 0.2,
-            max_tokens: 16,
-            cache_key: None,
-        };
-        let body = completion_body("gpt-5-mini", "https://api.openai.com/v1", &request);
-        assert_eq!(body["max_completion_tokens"], json!(1024));
-        assert!(body.get("max_tokens").is_none());
-        assert_eq!(completion_body("deepseek-chat", "https://api.deepseek.com/v1", &request)["max_tokens"], json!(16));
     }
 
     #[test]
@@ -2682,14 +2682,13 @@ mod tests {
                 parameters: json!({"type":"object"}),
             }],
             temperature: 0.1,
-            max_tokens: 1_500,
             cache_key: None,
         };
         let body = agent_request_body("fake-model", "https://example.test/v1", &request);
         assert!(body.get("response_format").is_none());
-        assert_eq!(body["max_tokens"], json!(1_500));
+        assert!(body.get("max_tokens").is_none());
         let reasoning = agent_request_body("o3-mini", "https://example.test/v1", &request);
-        assert_eq!(reasoning["max_completion_tokens"], json!(1_500));
+        assert!(reasoning.get("max_completion_tokens").is_none());
         assert!(reasoning.get("max_tokens").is_none());
         assert_eq!(body["tool_choice"], "auto");
         assert_eq!(body["messages"][1]["tool_call_id"], "call-1");
@@ -2903,15 +2902,12 @@ mod tests {
                 ],
                 tools: vec![],
                 temperature: 0.0,
-                max_tokens: 16,
                 cache_key: None,
             };
             let body = agent_request_body("deepseek-reasoner", "https://example.test/v1", &request);
             assert!(body["messages"][1][echoed].to_string().contains(COT), "{name} must echo in-turn");
             assert_eq!(body["messages"][1]["tool_calls"][0]["id"], "call-1");
-            // The output ceiling rule is untouched by the echo.
-            assert_eq!(body["max_tokens"], json!(16));
-            assert_eq!(agent_request_body("gpt-5", "https://example.test/v1", &request)["max_completion_tokens"], json!(1024));
+            assert!(body.get("max_tokens").is_none());
 
             // The same turn without an echo (a final answer, or a provider that
             // sent none) serializes no reasoning field at all.
@@ -3026,7 +3022,7 @@ mod tests {
             provider_request_id: None,
             outcome: Err(&error),
             finish_reason: None,
-            admission: Admission::default(),
+            context_warning: false,
         };
         let row = ledger_record("p", &request, failed);
         assert_eq!(row.usage_json, None);
@@ -3293,7 +3289,7 @@ mod tests {
             provider_request_id: None,
             outcome: Ok("text"),
             finish_reason: Some("stop"),
-            admission: Admission::default(),
+            context_warning: false,
         });
         let usage: Value = serde_json::from_str(row.usage_json.as_deref().unwrap()).unwrap();
         assert_eq!(usage["finishReason"], json!("stop"));
@@ -3309,7 +3305,6 @@ mod tests {
             ],
             tools: vec![],
             temperature: 0.1,
-            max_tokens: 1_500,
             cache_key: Some(ielts_application::prompt_cache_key("agent-workspace", system)),
         };
         let first = agent_request_body("m", "https://api.openai.com/v1", &request("sys", "one"));
@@ -3946,7 +3941,7 @@ mod tests {
         scripted_fixture_for("configured-model", responses)
     }
 
-    /// As `scripted_fixture`, configured with `model` (its window decides admission).
+    /// As `scripted_fixture`, configured with `model` (its window determines the advisory warning).
     fn scripted_fixture_for(
         model: &str,
         responses: Vec<(u16, &'static str, &'static str)>,
@@ -4404,16 +4399,6 @@ mod tests {
         assert_eq!(deltas, [r#"{"answer":"json"}"#]);
     }
 
-    // Pre-send context guard. A refused request must never reach the endpoint.
-
-    /// A runtime pointed at a listener that is never accepted from. A request
-    /// that reached it would connect and stay pending, so `accept` would succeed.
-    fn uncalled_endpoint(model: &str) -> (AiRuntime, TcpListener) {
-        let (runtime, listener) = loopback_endpoint(WireProtocol::OpenAiChat, model, Duration::from_secs(5));
-        listener.set_nonblocking(true).unwrap();
-        (runtime, listener)
-    }
-
     fn loopback_endpoint(protocol: WireProtocol, model: &str, timeout: Duration) -> (AiRuntime, TcpListener) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
@@ -4444,107 +4429,26 @@ mod tests {
         "a".repeat(4 * tokens as usize)
     }
 
-    fn completion_of(text: String, max_tokens: u32) -> CompletionRequest {
+    fn completion_of(text: String) -> CompletionRequest {
         CompletionRequest {
             messages: vec![ielts_application::ChatMessage::new("user", text)],
             temperature: 0.2,
-            max_tokens,
             cache_key: None,
         }
     }
 
-    fn agent_of(text: String, max_tokens: u32) -> AgentModelRequest {
+    fn agent_of(text: String) -> AgentModelRequest {
         AgentModelRequest {
             messages: vec![AgentMessage::User { content: text }],
             tools: vec![],
             temperature: 0.2,
-            max_tokens,
             cache_key: None,
         }
     }
 
     #[tokio::test]
-    async fn oversize_prompt_is_refused_before_any_http_request_and_ledgered() {
-        // gpt-4o is a confident 128,000-token row: an input that fills it is refused.
-        let (runtime, listener) = uncalled_endpoint("gpt-4o");
-        let (sink, rows) = ledger_rows();
-        let runtime = runtime.with_ledger(sink);
-
-        // Each message adds four framing tokens, so 127,996 tokens of text is 128,000 of input.
-        let error = runtime.complete(completion_of(ascii_tokens(127_996), 2_000)).await.unwrap_err();
-        assert!(error.context_exceeded);
-        assert!(!error.retryable && !error.truncated);
-        assert_eq!(error.message, "prompt exceeds model context: ~128000 tokens of 128000");
-
-        let traced = runtime.complete_with_trace(completion_of(ascii_tokens(127_996), 2_000)).await.unwrap_err();
-        assert!(traced.error.context_exceeded);
-        let agent = runtime.respond(agent_of(ascii_tokens(127_996), 100)).await.unwrap_err();
-        assert!(agent.error.context_exceeded);
-
-        assert!(no_request_reached(&listener), "a refused request must make no HTTP call");
-        let rows = rows.lock().unwrap();
-        assert_eq!(rows.len(), 2, "plain and agent calls are ledgered; the traced call is the coach's row");
-        assert_eq!(rows[0].model, "gpt-4o");
-        assert!(rows[0].usage_json.is_none() && rows[0].response_hash.is_none());
-        let error_json: Value = serde_json::from_str(rows[0].error_json.as_deref().unwrap()).unwrap();
-        assert_eq!(error_json, json!({"status": null, "class": "context_exceeded", "retryable": false}));
-    }
-
-    #[tokio::test]
-    async fn a_prompt_with_less_room_than_the_minimum_is_refused_before_any_http_request() {
-        // gpt-4o: 127,999 input tokens (127,995 of text plus framing) leave one token,
-        // below the 256-token minimum output room, so nothing is sent.
-        let (runtime, listener) = uncalled_endpoint("gpt-4o");
-        let error = runtime.complete(completion_of(ascii_tokens(127_995), 2_000)).await.unwrap_err();
-        assert!(error.context_exceeded && !error.retryable);
-        assert!(no_request_reached(&listener), "a refused request must make no HTTP call");
-    }
-
-    #[tokio::test]
-    async fn an_o3_request_with_500_tokens_of_room_is_refused_before_any_http_call() {
-        // o3: 200,000 window. 199,496 tokens of text plus framing leave 500 tokens,
-        // below the 1,024 floor the provider is always sent, so nothing goes out.
-        let (runtime, listener) = uncalled_endpoint("o3");
-        let (sink, rows) = ledger_rows();
-        let runtime = runtime.with_ledger(sink);
-
-        let error = runtime.complete(completion_of(ascii_tokens(199_496), 4_000)).await.unwrap_err();
-        assert!(error.context_exceeded && !error.retryable && !error.truncated);
-        assert_eq!(error.message, "prompt exceeds model context: ~200524 tokens of 200000");
-        assert!(no_request_reached(&listener), "a refused o3 request must make no HTTP call");
-
-        let rows = rows.lock().unwrap();
-        assert_eq!(rows.len(), 1);
-        let error_json: Value = serde_json::from_str(rows[0].error_json.as_deref().unwrap()).unwrap();
-        assert_eq!(error_json, json!({"status": null, "class": "context_exceeded", "retryable": false}));
-    }
-
-    #[tokio::test]
-    async fn an_o3_request_with_1500_tokens_of_room_is_sent_clamped_to_the_room_not_raised_to_the_floor() {
-        // o3: 198,496 tokens of text plus framing leave 1,500 tokens of room. The
-        // 4,000 request is clamped to 1,500, which is above the 1,024 floor, so the
-        // wire value is exactly the clamp and never overflows the room.
-        let reply = r#"{"model":"o3","choices":[{"message":{"content":"{\"ok\":true}"},"finish_reason":"stop"}]}"#;
-        let (runtime, server) = scripted_fixture_for("o3", vec![(200, "application/json", reply)]);
-        let (sink, rows) = ledger_rows();
-        let runtime = runtime.with_ledger(sink);
-
-        runtime.complete(completion_of(ascii_tokens(198_496), 4_000)).await.unwrap();
-        let bodies = server.join().unwrap();
-        let sent = bodies[0]["max_completion_tokens"].as_u64().unwrap();
-        assert_eq!(sent, 1_500);
-        assert!(sent >= 1_024, "the o-series floor still holds");
-        assert!(bodies[0].get("max_tokens").is_none());
-
-        let rows = rows.lock().unwrap();
-        let usage: Value = serde_json::from_str(rows[0].usage_json.as_deref().unwrap()).unwrap();
-        assert_eq!(usage["maxTokensClamped"], json!(1_500));
-    }
-
-    #[tokio::test]
-    async fn a_prompt_with_some_room_is_sent_with_the_output_clamped_and_ledgered() {
-        // gpt-4o: 127,004 estimated input tokens leave 996 of 128,000: 2,000 is clamped to 996.
-        let plain = r#"{"id":"clamped","model":"gpt-4o","usage":{"prompt_tokens":127004,"completion_tokens":40},"choices":[{"message":{"content":"{\"ok\":true}"},"finish_reason":"stop"}]}"#;
+    async fn local_context_estimates_only_warn_and_never_limit_output() {
+        let plain = r#"{"id":"large","model":"gpt-4o","usage":{"prompt_tokens":127004,"completion_tokens":40},"choices":[{"message":{"content":"{\"ok\":true}"},"finish_reason":"stop"}]}"#;
         let agent = r#"{"model":"gpt-4o","choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}"#;
         let small = r#"{"id":"small","model":"gpt-4o","usage":{"prompt_tokens":10,"completion_tokens":4},"choices":[{"message":{"content":"{\"ok\":true}"}}]}"#;
         let (runtime, server) = scripted_fixture_for("gpt-4o", vec![
@@ -4555,28 +4459,22 @@ mod tests {
         let (sink, rows) = ledger_rows();
         let runtime = runtime.with_ledger(sink);
 
-        runtime.complete(completion_of(ascii_tokens(127_000), 2_000)).await.unwrap();
-        runtime.respond(agent_of(ascii_tokens(127_000), 2_000)).await.unwrap();
-        runtime.complete(completion_of("hello".into(), 2_000)).await.unwrap();
+        runtime.complete(completion_of(ascii_tokens(128_000))).await.unwrap();
+        runtime.respond(agent_of(ascii_tokens(128_000))).await.unwrap();
+        runtime.complete(completion_of("hello".into())).await.unwrap();
         let bodies = server.join().unwrap();
-
-        assert_eq!(bodies[0]["max_tokens"], json!(996));
-        assert_eq!(bodies[1]["max_tokens"], json!(996));
-        assert_eq!(bodies[2]["max_tokens"], json!(2_000), "a request that fits is sent unchanged");
-
+        assert_eq!(bodies.len(), 3);
+        for body in bodies {
+            assert!(body.get("max_tokens").is_none());
+            assert!(body.get("max_completion_tokens").is_none());
+        }
         let rows = rows.lock().unwrap();
-        let clamped: Value = serde_json::from_str(rows[0].usage_json.as_deref().unwrap()).unwrap();
-        assert_eq!(clamped["maxTokensClamped"], json!(996));
-        assert_eq!(clamped["promptTokens"], json!(127_004));
-        assert!(rows[0].error_json.is_none());
-
-        let agent_row: Value = serde_json::from_str(rows[1].usage_json.as_deref().unwrap()).unwrap();
-        assert_eq!(agent_row["maxTokensClamped"], json!(996));
-        assert_eq!(agent_row["estimated"], json!(true));
-
-        let unclamped: Value = serde_json::from_str(rows[2].usage_json.as_deref().unwrap()).unwrap();
-        assert!(unclamped.get("maxTokensClamped").is_none());
-        assert!(unclamped.get("contextWarning").is_none());
+        assert_eq!(rows.len(), 3);
+        for (index, row) in rows.iter().enumerate() {
+            let usage: Value = serde_json::from_str(row.usage_json.as_deref().unwrap()).unwrap();
+            assert_eq!(usage.get("contextWarning").is_some(), index < 2);
+            assert!(usage.get("maxTokensClamped").is_none());
+        }
     }
 
     #[tokio::test]
@@ -4587,9 +4485,9 @@ mod tests {
         ]);
         let (sink, rows) = ledger_rows();
         let runtime = runtime.with_ledger(sink);
-        runtime.complete(completion_of(ascii_tokens(60_000), 2_000)).await.unwrap();
+        runtime.complete(completion_of(ascii_tokens(60_000))).await.unwrap();
         let bodies = server.join().unwrap();
-        assert_eq!(bodies[0]["max_tokens"], json!(2_000), "advisory rows never clamp");
+        assert!(bodies[0].get("max_tokens").is_none());
 
         let rows = rows.lock().unwrap();
         let usage: Value = serde_json::from_str(rows[0].usage_json.as_deref().unwrap()).unwrap();
@@ -4606,16 +4504,16 @@ mod tests {
             "application/json",
             r#"{"model":"qwen3-235b","choices":[{"message":{"content":"{\"ok\":true}"},"finish_reason":"stop"}]}"#,
         )]);
-        runtime.complete(completion_of(ascii_tokens(40_000), 2_000)).await.unwrap();
+        runtime.complete(completion_of(ascii_tokens(40_000))).await.unwrap();
         let bodies = server.join().unwrap();
-        assert_eq!(bodies[0]["max_tokens"], json!(2_000));
+        assert!(bodies[0].get("max_tokens").is_none());
     }
 
     #[tokio::test]
     async fn a_provider_context_length_400_is_a_typed_context_error_without_a_retry() {
         let body = r#"{"error":{"message":"This model's maximum context length is 128000 tokens.","code":"context_length_exceeded"}}"#;
         let (runtime, server) = scripted_fixture(vec![(400, "application/json", body)]);
-        let error = runtime.complete(completion_of("hello".into(), 100)).await.unwrap_err();
+        let error = runtime.complete(completion_of("hello".into())).await.unwrap_err();
         let bodies = server.join().unwrap();
         assert_eq!(bodies.len(), 1, "a context rejection is never retried");
         assert!(error.context_exceeded);
@@ -4775,13 +4673,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn cjk_prompt_is_budgeted_at_one_token_per_character_on_the_wire() {
-        // 120,000 CJK characters are 120,000 tokens, not 30,000. With framing that
-        // leaves 7,996 of 128,000, so a 10,000 request is clamped to 7,996.
+    async fn cjk_prompt_does_not_set_a_wire_limit() {
         let cjk_reply = r#"{"model":"gpt-4o","choices":[{"message":{"content":"{\"ok\":true}"},"finish_reason":"stop"}]}"#;
         let (runtime, server) = scripted_fixture_for("gpt-4o", vec![(200, "application/json", cjk_reply)]);
-        runtime.complete(completion_of("中".repeat(120_000), 10_000)).await.unwrap();
+        runtime.complete(completion_of("中".repeat(120_000))).await.unwrap();
         let bodies = server.join().unwrap();
-        assert_eq!(bodies[0]["max_tokens"], json!(7_996));
+        assert!(bodies[0].get("max_tokens").is_none());
     }
 }

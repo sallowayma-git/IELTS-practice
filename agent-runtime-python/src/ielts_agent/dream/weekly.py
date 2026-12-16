@@ -88,9 +88,6 @@ from .types import (
 )
 
 
-# Output ceiling the host requires on every model.invoke.
-WEEKLY_MODEL_MAX_TOKENS = 2_500
-
 # The whole attempt (every model call and backoff) must finish inside this; the
 # host budget for a weekly run (WEEKLY_REQUEST_TIMEOUT, 420 s) is slightly larger.
 DEFAULT_COGNITIVE_DEADLINE_MS = 400_000
@@ -354,7 +351,6 @@ class WeeklyDreamOrchestrator:
                     "request": {
                         "messages": messages,
                         "temperature": 0.6,
-                        "maxTokens": WEEKLY_MODEL_MAX_TOKENS,
                     }
                 },
                 trace_id=run_input.trace_id,

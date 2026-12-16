@@ -21,10 +21,6 @@ use crate::app::state::{AppDb, AppVault};
 
 pub(crate) const PROTOCOL_VERSION: u32 = 1;
 pub(crate) const MAX_FRAME_BYTES: usize = 1024 * 1024;
-/// Round-3 audit (7.8): upper bound on a sidecar-requested output ceiling. The
-/// sidecar's model calls are short structured extractions, so this is generous
-/// without letting Python ask for an unbounded completion.
-const SIDECAR_MAX_OUTPUT_TOKENS: u32 = 8_000;
 const SIDECAR_NAME: &str = "ielts-agent-runtime";
 const SIDECAR_BUILD_ID: &str = env!("IELTS_AGENT_RUNTIME_BUILD_ID");
 /// `build.rs` emits this instead of a SHA-256 when a development build was
@@ -1832,8 +1828,7 @@ fn sidecar_completion_result(completion: PartialCompletion) -> Result<Value, Run
     Ok(value)
 }
 
-/// A sidecar completion must declare `maxTokens` (serde rejects a missing
-/// field), and the declared ceiling must pass `validate_model_request`.
+/// Legacy sidecars may still send maxTokens, which is ignored.
 fn parse_model_request(request: Value, kind: RunKind) -> Result<CompletionRequest, RuntimeHostError> {
     let request: CompletionRequest = serde_json::from_value(request)
         .map_err(|error| RuntimeHostError::InvalidResponse(format!("invalid model request: {error}")))?;
@@ -1873,14 +1868,6 @@ fn validate_model_request(request: &CompletionRequest, kind: RunKind) -> Result<
         return Err(RuntimeHostError::InvalidResponse(
             "memory model temperature must be zero".into(),
         ));
-    }
-    // `maxTokens` is required on the wire. Bound it here — an unbounded ceiling
-    // defeats the point and a zero ceiling would make every sidecar completion
-    // return empty.
-    if request.max_tokens == 0 || request.max_tokens > SIDECAR_MAX_OUTPUT_TOKENS {
-        return Err(RuntimeHostError::InvalidResponse(format!(
-            "model request maxTokens must be between 1 and {SIDECAR_MAX_OUTPUT_TOKENS}"
-        )));
     }
     Ok(())
 }
@@ -2075,7 +2062,6 @@ mod tests {
         let mut request = CompletionRequest {
             messages: vec![ChatMessage::new("system", "sys"), ChatMessage::new("user", "pack")],
             temperature: 0.0,
-            max_tokens: 100,
             cache_key: Some("x".repeat(500)),
         };
         apply_host_cache_key(RunKind::StudyPlanner, &mut request);
@@ -2120,7 +2106,6 @@ mod tests {
         let call = |system: &str, user: &str| CompletionRequest {
             messages: vec![ChatMessage::new("system", system), ChatMessage::new("user", user)],
             temperature: 0.0,
-            max_tokens: 100,
             cache_key: None,
         };
         let key = sidecar_cache_key(RunKind::StudyPlanner, &call("sys", "pack A")).unwrap();
@@ -2627,32 +2612,12 @@ mod tests {
     }
 
     #[test]
-    fn sidecar_output_ceiling_is_required_and_bounded() {
-        let message = ChatMessage::new("user", "hello");
-        let request = |max_tokens| CompletionRequest {
-            messages: vec![message.clone()],
-            temperature: 0.0,
-            max_tokens,
-            cache_key: None,
-        };
-        assert!(validate_model_request(&request(1), RunKind::StudyPlanner).is_ok());
-        assert!(validate_model_request(&request(SIDECAR_MAX_OUTPUT_TOKENS), RunKind::StudyPlanner).is_ok());
-        assert!(
-            validate_model_request(&request(0), RunKind::StudyPlanner).is_err(),
-            "a zero ceiling would make every completion return empty"
-        );
-        assert!(
-            validate_model_request(&request(SIDECAR_MAX_OUTPUT_TOKENS + 1), RunKind::StudyPlanner).is_err(),
-            "the sidecar must not request an unbounded completion"
-        );
-        let wire = |extra: Value| {
-            let mut body = json!({"messages":[{"role":"user","content":"hi"}],"temperature":0.0});
-            body.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
-            body
-        };
-        assert!(parse_model_request(wire(json!({"maxTokens": 1500})), RunKind::StudyPlanner).is_ok());
-        let missing = parse_model_request(wire(json!({})), RunKind::StudyPlanner).unwrap_err().to_string();
-        assert!(missing.contains("maxTokens"), "{missing}");
+    fn sidecar_accepts_requests_with_or_without_legacy_max_tokens() {
+        let mut body = json!({"messages":[{"role":"user","content":"hi"}],"temperature":0.0});
+        let request = parse_model_request(body.clone(), RunKind::StudyPlanner).unwrap();
+        body["maxTokens"] = json!(1500);
+        let legacy = parse_model_request(body, RunKind::StudyPlanner).unwrap();
+        assert_eq!(request, legacy);
     }
 
     #[test]
@@ -2661,7 +2626,6 @@ mod tests {
         let at = |temperature| CompletionRequest {
             messages: vec![message.clone()],
             temperature,
-            max_tokens: 2_500,
             cache_key: None,
         };
         {

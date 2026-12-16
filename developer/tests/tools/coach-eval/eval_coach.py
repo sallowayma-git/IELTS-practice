@@ -185,7 +185,7 @@ def build_messages(prompt: str, case: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def ask(base_url: str, key: str, model: str, messages: list[dict[str, str]]) -> str:
-    body = json.dumps({"model": model, "messages": messages, "temperature": 0.2, "max_tokens": 2000}).encode()
+    body = json.dumps({"model": model, "messages": messages, "temperature": 0.2}).encode()
     request = urllib.request.Request(
         base_url.rstrip("/") + "/chat/completions",
         data=body,

@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 
-use crate::{prompt_cache_key, ApplicationError, ModelError, TokenUsage, AGENT_ROUND_MAX_TOKENS};
+use crate::{prompt_cache_key, ApplicationError, ModelError, TokenUsage};
 
 /// Provider reasoning that must be echoed back, verbatim, within ONE tool-calling
 /// turn (DeepSeek `reasoning_content`; OpenRouter `reasoning` / `reasoning_details`).
@@ -80,7 +80,6 @@ pub struct AgentModelRequest {
     pub messages: Vec<AgentMessage>,
     pub tools: Vec<AgentToolDefinition>,
     pub temperature: f32,
-    pub max_tokens: u32,
     /// Provider prompt-cache routing key (see `prompt_cache_key`): the run kind
     /// plus a digest of the run's system prompt, set on every round. The gateway
     /// forwards it only where the endpoint documents a routing field.
@@ -496,7 +495,6 @@ impl AgentService {
                     messages: messages.clone(),
                     tools: definitions.clone(),
                     temperature: command.temperature,
-                    max_tokens: if is_streaming { 2000 } else { AGENT_ROUND_MAX_TOKENS },
                     cache_key: Some(cache_key.clone()),
                 }, round, &mut delta) => result,
             };

@@ -102,7 +102,6 @@ fn reflection_request(journal: &ielts_domain::DailyJournal) -> Option<Completion
             ChatMessage::new("user", serde_json::json!({"day":journal.journal_date,"findings":findings}).to_string()),
         ],
         temperature: 0.3,
-        max_tokens: 600,
         cache_key: None,
     })
 }

@@ -116,12 +116,13 @@ class PackagedReceiptTests(unittest.TestCase):
                 self.assertEqual(flow.latest_shipping_source_mtime(), 100 + index)
 
     def test_completion_snapshot_mapping(self):
-        snapshot = {"messages": [{"role": "user", "content": "question"}], "temperature": 0.2, "maxTokens": 2000}
+        snapshot = {"messages": [{"role": "user", "content": "question"}], "temperature": 0.2}
         body = flow.completion_wire(snapshot, "requested")
-        self.assertEqual(body["max_tokens"], 2000)
+        self.assertNotIn("max_tokens", body)
         self.assertEqual(body["response_format"], {"type": "json_object"})
         self.assertNotIn("maxTokens", body)
-        self.assertNotIn("max_tokens", flow.completion_wire({"messages": [], "temperature": 0.2}, "m"))
+        snapshot["maxTokens"] = 2000  # Historical snapshots may include the old limit.
+        self.assertNotIn("max_tokens", flow.completion_wire(snapshot, "m"))
 
     def test_staged_external_bin_requires_valid_manifest_and_host_identity(self):
         config = self.root / "src-tauri/tauri.conf.json"
@@ -217,7 +218,7 @@ class PackagedReceiptTests(unittest.TestCase):
         self.assertEqual(len(provider.requests), 2)
 
     def seed_coach_receipt(self, failed=False):
-        snapshot = {"messages": [{"role": "user", "content": "ask"}], "temperature": 0.2, "maxTokens": 2000}
+        snapshot = {"messages": [{"role": "user", "content": "ask"}], "temperature": 0.2}
         agent_snapshot = {**snapshot, 'tools': []}
         agent_rendered = json.dumps(agent_snapshot, separators=(',', ':'))
         rendered = json.dumps(snapshot, separators=(",", ":"))

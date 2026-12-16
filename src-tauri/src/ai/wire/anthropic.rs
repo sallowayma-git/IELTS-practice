@@ -49,14 +49,11 @@ impl WireAdapter for AnthropicAdapter {
     }
 
     fn build(&self, request: &CanonicalRequest, _base_url: &str) -> Value {
-        let max_tokens = match request.max_output_tokens {
-            0 => model_window(&request.model).max_output,
-            value => value,
-        };
+        // Messages requires max_tokens. Use the model specification for every task.
         let mut body = json!({
             "model": request.model,
             "messages": turns(&request.messages),
-            "max_tokens": max_tokens,
+            "max_tokens": model_window(&request.model).max_output,
             "temperature": request.temperature.clamp(0.0, 1.0),
         });
         let mut system = request.system().unwrap_or_default();
@@ -515,7 +512,6 @@ mod tests {
                 ],
                 tools: vec![],
                 temperature: 0.1,
-                max_tokens: 300,
                 cache_key: None,
             },
         );
@@ -526,7 +522,7 @@ mod tests {
         assert_eq!(body["messages"][2]["content"][0]["tool_use_id"], "a");
         assert_eq!(body["messages"][2]["content"][1]["tool_use_id"], "b");
         assert_eq!(body["messages"][2]["content"][2]["text"], "finish");
-        assert_eq!(body["max_tokens"], 300);
+        assert_eq!(body["max_tokens"], model_window("claude-sonnet-4").max_output);
     }
 
     #[test]
@@ -536,7 +532,6 @@ mod tests {
             &CompletionRequest {
                 messages: vec![ChatMessage::new("user", "Return JSON.")],
                 temperature: 0.2,
-                max_tokens: 0,
                 cache_key: None,
             },
         );

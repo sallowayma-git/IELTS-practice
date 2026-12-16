@@ -11,7 +11,6 @@ pub(in crate::ai) struct CanonicalRequest {
     pub tools: Vec<AgentToolDefinition>,
     pub json_output: bool,
     pub temperature: f32,
-    pub max_output_tokens: u32,
     pub cache_key: Option<String>,
     pub stream: bool,
 }
@@ -74,7 +73,6 @@ impl CanonicalRequest {
             tools: Vec::new(),
             json_output: true,
             temperature: request.temperature,
-            max_output_tokens: request.max_tokens,
             cache_key: request.cache_key.clone(),
             stream: false,
         }
@@ -87,7 +85,6 @@ impl CanonicalRequest {
             tools: request.tools.clone(),
             json_output: false,
             temperature: request.temperature,
-            max_output_tokens: request.max_tokens,
             cache_key: request.cache_key.clone(),
             stream: false,
         }

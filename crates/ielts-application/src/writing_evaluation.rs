@@ -37,8 +37,6 @@ pub enum EvaluationBackend<M> {
 /// Scoring ignores the user's creativity setting. Samples run at a modest
 /// temperature so that genuine ambiguity shows up as disagreement.
 const SCORING_TEMPERATURE: f32 = 0.3;
-/// A scoring sample carries rationale and bands only, never the review.
-const SCORING_MAX_TOKENS: u32 = 2_048;
 /// Two samples this far apart on any criterion trigger a tie-breaking third.
 const DISAGREEMENT_BANDS: f64 = 1.0;
 
@@ -604,7 +602,6 @@ async fn score_sample<M: LanguageModel>(
             cache_key,
             messages,
             temperature: SCORING_TEMPERATURE,
-            max_tokens: SCORING_MAX_TOKENS,
         }, Duration::ZERO, &mut || progress(ProgressChange::Receiving))
         .await?;
     let facts = measure_essay(&prepared.essay, prepared.task_type);
@@ -2090,7 +2087,6 @@ mod tests {
             assert!(requests[2..].contains(request));
         }
         assert_eq!(requests[0].temperature, SCORING_TEMPERATURE);
-        assert_eq!(requests[0].max_tokens, SCORING_MAX_TOKENS);
         assert_eq!(requests[0].cache_key, requests[1].cache_key);
         assert!(requests[0].messages[0].content.contains("Output contract"));
         // The review keeps the user's temperature and sees the final bands.

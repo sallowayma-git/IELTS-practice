@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::writing_anchor;
 use crate::writing_evaluation::{evaluation_cache_key, strip_fence};
-use crate::{ChatMessage, CompletionRequest, LanguageModel, WRITING_EVALUATION_MAX_TOKENS};
+use crate::{ChatMessage, CompletionRequest, LanguageModel};
 
 const REVIEW_MINIMUM_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -158,7 +158,6 @@ async fn request<M: LanguageModel, T>(
                     ChatMessage::new("user", message),
                 ],
                 temperature: prepared.temperature,
-                max_tokens: WRITING_EVALUATION_MAX_TOKENS,
             },
             REVIEW_MINIMUM_TIMEOUT,
             &mut on_activity,

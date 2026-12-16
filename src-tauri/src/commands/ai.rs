@@ -320,7 +320,6 @@ pub async fn vocab_generate_story(
             ChatMessage::new("user", serde_json::json!({ "terms": terms }).to_string()),
         ],
         temperature: 0.7,
-        max_tokens: 650,
         cache_key: None,
     }).await.map_err(|error| {
         error.recovery.unwrap_or_else(|| {
@@ -342,7 +341,6 @@ pub(crate) async fn test_runtime(runtime: AiRuntime) -> CommandResponse<AiProvid
                 ChatMessage::new("user", "Return exactly {\"ok\":true}."),
             ],
             temperature: 0.0,
-            max_tokens: ielts_application::PROVIDER_PROBE_MAX_TOKENS,
             cache_key: None,
         })
         .await;
@@ -372,7 +370,8 @@ pub(crate) async fn test_runtime(runtime: AiRuntime) -> CommandResponse<AiProvid
             })
         }
         Err(error) => CommandResponse::failure(error.recovery.unwrap_or_else(|| {
-            ErrorEnvelope::new("ai.provider_test_failed", error.message, error.retryable)
+            let code = if error.truncated { "ai.test_output_truncated" } else { "ai.provider_test_failed" };
+            ErrorEnvelope::new(code, error.message, error.retryable)
         })),
     }
 }
