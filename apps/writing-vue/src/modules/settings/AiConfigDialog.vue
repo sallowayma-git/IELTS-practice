@@ -480,7 +480,10 @@ async function testConfig(id) {
     const result = await configs.test(id)
     setSectionMessage('api', 'success', t('settings.connected-ms-latency', { p0: (result.latencyMs ?? result.latency_ms ?? 0) }))
   } catch (error) {
-    setSectionMessage('api', 'error', t('settings.connection-failed') + ' ' + formatUiError(error))
+    const message = error?.code === 'ai.test_output_truncated'
+      ? t('settings.test-output-truncated')
+      : t('settings.connection-failed') + ' ' + formatUiError(error)
+    setSectionMessage('api', 'error', message)
   } finally {
     testingConfigId.value = null
   }

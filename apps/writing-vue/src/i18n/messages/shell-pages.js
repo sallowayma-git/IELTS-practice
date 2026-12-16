@@ -774,6 +774,10 @@ export const shellPageMessages = {
     "连接成功，延迟 {p0}ms",
     "Connected · {p0} ms latency"
   ],
+  "settings.test-output-truncated": [
+    "已收到模型服务的响应，但服务端截断了回复，无法验证测试结果。",
+    "The provider responded but truncated the reply, so the test result could not be verified."
+  ],
   "settings.connection-failed": [
     "连接失败:",
     "Connection failed:"

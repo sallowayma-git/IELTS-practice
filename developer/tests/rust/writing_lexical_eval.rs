@@ -115,7 +115,6 @@ async fn lexical_is_grounded_once_and_persists_with_review() {
         assert_eq!(requests.len(), 1);
         let request = &requests[0];
         assert_eq!(request.temperature, 0.3);
-        assert_eq!(request.max_tokens, 3072);
         assert_eq!(
             request.cache_key,
             Some(evaluation_cache_key(&request.messages[0].content))

@@ -4,7 +4,7 @@ use ielts_application::{AgentToolCall, ReasoningEcho, TokenUsage};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-use super::chat::{output_floor, read_string, stream_failure};
+use super::chat::{supports_temperature, read_string, stream_failure};
 use super::ir::{CanonicalEvent, CanonicalRequest, Message};
 use super::{is_direct_https, StreamDecoder, WireAdapter};
 
@@ -50,9 +50,7 @@ impl WireAdapter for ResponsesAdapter {
         if request.json_output {
             body["text"] = json!({"format": {"type": "json_object"}});
         }
-        let floor = output_floor(&request.model);
-        body["max_output_tokens"] = json!(request.max_output_tokens.max(16).max(floor));
-        if floor == 0 {
+        if supports_temperature(&request.model) {
             body["temperature"] = json!(request.temperature);
         }
         if let Some(key) = &request.cache_key {
@@ -348,7 +346,6 @@ mod tests {
                 parameters: json!({"type": "object"}),
             }],
             temperature: 0.0,
-            max_tokens: 500,
             cache_key: Some("session".into()),
         };
         let body = ResponsesAdapter.build(&CanonicalRequest::agent("gpt-4o", &request), "");
@@ -365,19 +362,20 @@ mod tests {
         );
         assert_eq!(body["tools"][0]["name"], "find");
         assert_eq!(body["prompt_cache_key"], "session");
-        assert_eq!(body["max_output_tokens"], 500);
+        assert!(body.get("max_output_tokens").is_none());
         assert_eq!(body["store"], false);
 
         let request = CompletionRequest {
             messages: vec![ChatMessage::new("user", "Write JSON")],
             temperature: 0.2,
-            max_tokens: 16,
             cache_key: None,
         };
-        let body = ResponsesAdapter.build(&CanonicalRequest::completion("o3", &request), "");
-        assert_eq!(body["text"]["format"]["type"], "json_object");
-        assert_eq!(body["max_output_tokens"], 1_024);
-        assert!(body.get("temperature").is_none());
+        for model in ["o3", "gpt-6-luna", "gpt-6.2-sol", "gpt-6-terra"] {
+            let body = ResponsesAdapter.build(&CanonicalRequest::completion(model, &request), "");
+            assert_eq!(body["text"]["format"]["type"], "json_object");
+            assert!(body.get("max_output_tokens").is_none());
+            assert!(body.get("temperature").is_none());
+        }
     }
 
     #[test]

@@ -55,12 +55,9 @@ impl WireAdapter for ChatAdapter {
                 .collect::<Vec<_>>());
             body["tool_choice"] = json!("auto");
         }
-        apply_output_controls(
-            &mut body,
-            model,
-            request.temperature,
-            request.max_output_tokens,
-        );
+        if supports_temperature(model) {
+            body["temperature"] = json!(request.temperature);
+        }
         apply_cache_key(&mut body, base_url, request.cache_key.as_deref());
         if request.stream {
             self.enable_stream(&mut body);
@@ -215,57 +212,12 @@ pub(in crate::ai) fn read_usage(value: &Value) -> Option<TokenUsage> {
         .map(token_usage)
 }
 
-/// Output-limit rules by model-name prefix: (prefix, request field, floor).
-/// OpenAI reasoning models (o-series, gpt-5) reject `max_tokens`, expect
-/// `max_completion_tokens`, and spend part of it on hidden reasoning, so a short
-/// ceiling (the 16-token probe) would come back empty: they get a floor.
-/// Every other OpenAI-compatible endpoint (DeepSeek, OpenRouter, gateways) keeps
-/// the universally supported `max_tokens` with the ceiling as asked.
-const OUTPUT_LIMIT_RULES: &[(&str, &str, u32)] = &[
-    ("o1", "max_completion_tokens", 1024),
-    ("o3", "max_completion_tokens", 1024),
-    ("o4", "max_completion_tokens", 1024),
-    ("gpt-5", "max_completion_tokens", 1024),
-];
-
-/// The request field and floor of the first rule matching `model`, matched on the
-/// name after any `vendor/` routing prefix (e.g. `openai/o3-mini`).
-fn output_limit_rule(model: &str) -> Option<(&'static str, u32)> {
-    let name = model
-        .rsplit('/')
-        .next()
-        .unwrap_or(model)
-        .to_ascii_lowercase();
-    OUTPUT_LIMIT_RULES
+/// These reasoning families reject non-default sampling temperatures.
+pub(super) fn supports_temperature(model: &str) -> bool {
+    let name = model.rsplit('/').next().unwrap_or(model).to_ascii_lowercase();
+    !["o1", "o3", "o4", "gpt-5", "gpt-6", "claude-opus-5", "claude-sonnet-5", "claude-haiku-5"]
         .iter()
-        .find(|(prefix, _, _)| name.starts_with(prefix))
-        .map(|(_, field, floor)| (*field, *floor))
-}
-
-/// `(field, value)` for the output ceiling of `model`.
-pub(in crate::ai) fn output_limit(model: &str, requested: u32) -> (&'static str, u32) {
-    match output_limit_rule(model) {
-        Some((field, floor)) => (field, requested.max(floor)),
-        None => ("max_tokens", requested),
-    }
-}
-
-/// The smallest output ceiling `model` is ever sent with: the floor from
-/// `OUTPUT_LIMIT_RULES`, or zero when no rule applies. The pre-send guard keeps at
-/// least this much room, so a clamp is never raised back past the room left.
-pub(in crate::ai) fn output_floor(model: &str) -> u32 {
-    output_limit_rule(model).map_or(0, |(_, floor)| floor)
-}
-
-/// Sampling + output ceiling. The models that need `max_completion_tokens`
-/// (o-series, gpt-5) also reject any non-default `temperature` with HTTP 400,
-/// so they get none; every other model keeps the requested temperature.
-fn apply_output_controls(body: &mut Value, model: &str, temperature: f32, max_tokens: u32) {
-    let (field, value) = output_limit(model, max_tokens);
-    body[field] = json!(value);
-    if field == "max_tokens" {
-        body["temperature"] = json!(temperature);
-    }
+        .any(|prefix| name.starts_with(prefix))
 }
 
 /// Prompt-cache routing by endpoint host: (host suffix, request body field that
@@ -420,7 +372,6 @@ mod tests {
             tools: Vec::new(),
             json_output: false,
             temperature: 0.5,
-            max_output_tokens: 100,
             cache_key: None,
             stream: false,
         };

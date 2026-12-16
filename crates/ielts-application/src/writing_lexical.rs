@@ -38,7 +38,6 @@ const BASIC_WORDS_V1: &str = include_str!("../../../assets/writing/basic-words.v
 const MAX_CANDIDATES: usize = 30;
 const MODEL_ADDITIONS: usize = 3;
 const LEXICAL_TEMPERATURE: f32 = 0.3;
-const LEXICAL_MAX_TOKENS: u32 = 3072;
 
 static WORD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\p{L}[\p{L}\p{M}]*(?:['’][\p{L}\p{M}]+)*").expect("valid lexical word pattern")
@@ -162,7 +161,6 @@ pub(super) async fn analyze_with_activity<'a, M: LanguageModel>(
     let request = CompletionRequest {
         messages: vec![ChatMessage::new("system", system), ChatMessage::new("user", message)],
         temperature: LEXICAL_TEMPERATURE,
-        max_tokens: LEXICAL_MAX_TOKENS,
         cache_key,
     };
     let response = match on_activity {

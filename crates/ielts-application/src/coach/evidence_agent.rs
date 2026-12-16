@@ -202,7 +202,6 @@ impl<S: CoachStore> AgentModel for Model<'_, S> {
             })
             .collect();
         request.messages.extend(tail);
-        request.max_tokens = self.base.max_tokens;
         request.cache_key = self.base.cache_key.clone();
         // Provider reasoning echo is intentionally not serialized in snapshots,
         // but it is still sent and must count toward both budgets.

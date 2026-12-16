@@ -37,23 +37,12 @@ impl ChatMessage {
 pub struct CompletionRequest {
     pub messages: Vec<ChatMessage>,
     pub temperature: f32,
-    /// Provider-side output ceiling. Required: every completion declares its
-    /// own ceiling, so no call site can ship an unbounded request by omission.
-    pub max_tokens: u32,
     /// Stable routing key for provider-side prompt caching, set by the caller
     /// (see `prompt_cache_key`). The gateway sends it only to endpoints that
     /// document a routing parameter for it; everywhere else it is ignored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_key: Option<String>,
 }
-
-/// Per-call-site output ceilings (tokens). The Coach (6000, see
-/// `COACH_OUTPUT_TOKEN_CEILING`) and the sidecar
-/// jobs (memory candidates 2000, weekly dream 2500) keep their own constants
-/// next to the code that builds the prompt.
-pub const WRITING_EVALUATION_MAX_TOKENS: u32 = 6_144;
-pub const AGENT_ROUND_MAX_TOKENS: u32 = 1_500;
-pub const PROVIDER_PROBE_MAX_TOKENS: u32 = 16;
 
 /// Provider-reported token counts. `output_tokens` is the provider's completion
 /// total, which already INCLUDES hidden reasoning; `reasoning_tokens` is that
@@ -97,9 +86,7 @@ pub struct ModelError {
     /// `length` / `max_tokens`). The reply is cut off, so a JSON caller cannot
     /// use it; the gateway never retries it with a larger ceiling.
     pub truncated: bool,
-    /// True when the prompt does not fit the model's context window: refused by
-    /// the gateway before any HTTP call, or rejected by the provider with a
-    /// context-length 400. Never retryable.
+    /// True when the provider rejected the prompt for exceeding its context window.
     pub context_exceeded: bool,
     /// HTTP status of a provider error response, when there was one.
     pub status: Option<u16>,
@@ -147,19 +134,6 @@ impl ModelError {
         Self {
             truncated: true,
             ..Self::classed("model output truncated at max_tokens", false, "truncated")
-        }
-    }
-
-    /// The typed refusal for a prompt that cannot fit the context window.
-    /// `input_tokens` is the estimated input alone.
-    pub fn prompt_exceeds_context(input_tokens: u32, window: u32) -> Self {
-        Self {
-            context_exceeded: true,
-            ..Self::classed(
-                format!("prompt exceeds model context: ~{input_tokens} tokens of {window}"),
-                false,
-                "context_exceeded",
-            )
         }
     }
 

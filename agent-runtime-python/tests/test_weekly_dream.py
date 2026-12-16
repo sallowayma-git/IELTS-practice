@@ -26,7 +26,6 @@ from ielts_agent.dream.weekly import (
     MIN_OBSERVATIONS,
     MODEL_MAX_ATTEMPTS,
     MODEL_RETRY_BACKOFF_SECONDS,
-    WEEKLY_MODEL_MAX_TOKENS,
     WeeklyDreamInput,
     WeeklyDreamOrchestrator as _WeeklyDreamOrchestrator,
     fallback_result,
@@ -327,8 +326,7 @@ class WeeklyDreamOrchestratorTests(unittest.TestCase):
         bridge = FakeHostBridge()
         _run(bridge)
         request = bridge.calls[1][1]["request"]
-        self.assertEqual(request["maxTokens"], 2_500)
-        self.assertEqual(WEEKLY_MODEL_MAX_TOKENS, 2_500)
+        self.assertNotIn("maxTokens", request)
         self.assertEqual(request["temperature"], 0.6)
         system, user = (message["content"] for message in request["messages"])
         self.assertEqual(json.loads(user)["pack"], _pack())
@@ -1159,7 +1157,7 @@ class WeeklyRetryTests(unittest.TestCase):
         requests = [params["request"] for method, params in bridge.calls if method == "model.invoke"]
         self.assertEqual(len(requests), 3)
         self.assertTrue(all(request == requests[0] for request in requests))
-        self.assertEqual(requests[0]["maxTokens"], 2_500)
+        self.assertNotIn("maxTokens", requests[0])
         self.assertEqual(requests[0]["temperature"], 0.6)
 
 

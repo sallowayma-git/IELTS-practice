@@ -911,8 +911,6 @@ def check_device_names(driver: Driver) -> dict:
 def completion_wire(snapshot: dict, model: str) -> dict:
     body = {"model": model, "messages": snapshot["messages"],
             "temperature": snapshot["temperature"], "response_format": {"type": "json_object"}}
-    if "maxTokens" in snapshot:
-        body["max_tokens"] = snapshot["maxTokens"]
     return body
 
 
@@ -925,7 +923,7 @@ def evidence_agent_wire(snapshot: dict, model: str) -> dict:
                 "name": call['name'], "arguments": call['argumentsJson']}} for call in row.pop('toolCalls', [])]
         messages.append(row)
     return {"model": model, "messages": messages, "temperature": snapshot['temperature'],
-            "max_tokens": snapshot['maxTokens'], "tool_choice": "auto",
+            "tool_choice": "auto",
             "tools": [{"type": "function", "function": tool} for tool in snapshot['tools']]}
 
 
