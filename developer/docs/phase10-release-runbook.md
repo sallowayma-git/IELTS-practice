@@ -119,8 +119,20 @@ uses signed `vX.Y.Z` tags on the frozen web tree and versioned downloads.
 The Atlas workflow publishes with `--latest=false`. Only IELTS EVO uses Latest.
 
 Merge the desktop candidate into `IELTS-EVO`. Normal branch CI remains enabled.
-A push of the `evo-vX.Y.Z` tag runs the shipping gates and Rust tests before
-packaging. The bare version in Tauri, the lockfiles and the OTA policy is `X.Y.Z`.
+Wait for the push run of `tauri-ci` to finish on that commit before tagging.
+A push of the `evo-vX.Y.Z` tag runs the shipping gate and Rust workspace tests in
+parallel. Preflight requires both to pass. The bare version in Tauri, the
+lockfiles and the OTA policy is `X.Y.Z`.
+
+The release can reuse the static report from that exact branch push. The
+shipping job checks the source repository, workflow, SHA, attempt, all gate
+jobs and steps, runner image, toolchain, sidecar inputs, artifact digest and
+complete ordered check list. It copies only the validated JSON report into
+`release-gate-evidence`. Missing or incompatible evidence, API failures and
+manual runs all use the full static suite. Native WebView, visual, workspace,
+sidecar, packaging and signing checks still run on the release path. Rust caches
+from successful tags are scoped to the tag, so only failed tag jobs save them
+for a retry. Branch cache writes remain enabled.
 
 [Manual dispatch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
 uses workflow paths registered on the default branch. Select `IELTS-EVO` for
@@ -218,15 +230,20 @@ publication was interrupted, rerun the original tagged workflow first.
 7. The `ota-evo-vX.Y.Z` prerelease holds the Windows MSI, macOS updater archive,
    Linux DEB and RPM, updater signatures, and a versioned copy of `latest.json`.
    The manifest points to the desktop release for the NSIS and AppImage files,
-   and to the prerelease for the other four update payloads. An optional mirror
+   and to the prerelease for the other four update payloads. Optional object storage
    stores all six payloads under their versioned names.
-8. CI verifies both draft inventories and finishes mirroring before attaching
+8. CI verifies both draft inventories and finishes any object storage sync before attaching
    `latest.json` to the prerelease. If publication stops after that upload,
    rerunning the workflow verifies and reuses the staged assets. Once the two
    releases are downloadable, CI updates `ielts-evo-ota-stable` and marks `evo-vX.Y.Z` the
    latest desktop release. The signed reinstall link points to `evo-vX.Y.Z` as
    soon as the channel is published, even if the latest marker still needs
    to be promoted. Existing historical releases keep their downloads.
+9. After the channel lock is released, `dispatch-mirrors` starts a separate
+   `OTA content` run with `packs=mirrors-only` on `IELTS-EVO` when GitCode or
+   Gitee is configured. Check the provider jobs separately. If dispatch fails,
+   verify GitHub Latest and the channel, then retry just the dispatch job.
+   See [mirror recovery](ADR-OTA-Tiered-Updates.md#free-distribution) for retries.
 
 ## Post-publication acceptance
 

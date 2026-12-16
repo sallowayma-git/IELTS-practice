@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import re
 
 # CI hosts are Windows (npm.cmd); local dev on POSIX uses npm directly.
@@ -31,7 +32,7 @@ for stream in (sys.stdout, sys.stderr):
         pass
 
 
-def run_command(name: str, command: list[str], cwd: Path = ROOT) -> dict[str, Any]:
+def execute_command(name: str, command: list[str], cwd: Path = ROOT) -> dict[str, Any]:
     environment = os.environ.copy()
     environment["PYTHONUTF8"] = "1"
     environment["PYTHONIOENCODING"] = "utf-8"
@@ -195,8 +196,9 @@ def check_required_sources() -> dict[str, Any]:
     }
 
 
-def main() -> int:
-    checks = [
+def collect_checks(run_command) -> list[dict[str, Any]]:
+    """Share one ordered list with the release evidence validator."""
+    return [
         check_required_sources(),
         check_tauri_contract(),
         run_command(
@@ -559,6 +561,24 @@ def main() -> int:
             ["node", "developer/tests/js/scoreConfidence.test.mjs"],
         ),
     ]
+
+
+def build_context() -> dict[str, str]:
+    """Compare actual toolchains, runner image and frozen sidecar inputs across jobs."""
+    def version(tool: str) -> str:
+        return subprocess.check_output([tool, "--version"], text=True, timeout=10).strip()
+
+    fingerprint = ROOT / "src-tauri/binaries/ielts-agent-runtime-x86_64-pc-windows-msvc.source-fingerprint"
+    return {
+        **{key: os.environ[key] for key in ("RUNNER_OS", "RUNNER_ARCH", "ImageVersion", "IELTS_REQUIRE_FROZEN_SIDECAR")},
+        "python": platform.python_version(), "node": version("node"), "npm": version(NPM),
+        "rustc": version("rustc"), "cargo": version("cargo"),
+        "sidecarSource": fingerprint.read_text(encoding="ascii").strip(),
+    }
+
+
+def main() -> int:
+    checks = collect_checks(execute_command)
     passed = all(check["status"] == "pass" for check in checks)
     report = {
         "schemaVersion": 2,
@@ -573,6 +593,15 @@ def main() -> int:
         "checks": checks,
         "excludedRetiredHosts": ["Electron", "Fastify", "root index.html", "file:// E2E host"],
     }
+    if passed and os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/IELTS-EVO":
+        try:
+            report["ci"] = {
+                "workflow": os.environ["GITHUB_WORKFLOW_REF"], "sha": os.environ["GITHUB_SHA"],
+                "run": int(os.environ["GITHUB_RUN_ID"]), "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+                "build": build_context(),
+            }
+        except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+            print(f"::warning::Static evidence unavailable for release reuse ({type(error).__name__})")
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))

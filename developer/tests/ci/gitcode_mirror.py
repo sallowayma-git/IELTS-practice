@@ -8,14 +8,25 @@ import os
 import tempfile
 import time
 import uuid
+from http.client import HTTPException
 from pathlib import Path
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 from ota_channel import OTA_CHANNEL, ROOT, SAFE_NAME, add_mirror_source
-from ota_channel_publish import ReleaseAssets, ensure_mirror_dependencies, verified_publication
+from ota_channel_publish import Publication, ReleaseAssets, ensure_mirror_dependencies, verified_publication
 from release_mirror import Fingerprint
+
+
+def retry_delay(error: Exception, default: int) -> int:
+    if isinstance(error, HTTPError):
+        if error.code < 500 and error.code not in (408, 429):
+            raise error
+        wait = (error.headers or {}).get("Retry-After", "")
+        if wait.isdigit():
+            return min(60, max(default, int(wait)))
+    return default
 
 
 def template(repository: str, provider: str = "gitcode") -> str:
@@ -27,6 +38,7 @@ def template(repository: str, provider: str = "gitcode") -> str:
 
 
 class ReleaseMirror:
+    installer_workers = 2
     provider: str
     api_host: str
     release_options: dict
@@ -38,7 +50,7 @@ class ReleaseMirror:
             raise ValueError(f"missing OTA_{self.provider.upper()}_TOKEN")
         self.token = token
         try:
-            release = self.request(f"tags/{OTA_CHANNEL}")
+            release = self.read_api(f"tags/{OTA_CHANNEL}")
         except HTTPError as error:
             if error.code != 404:
                 raise
@@ -48,7 +60,7 @@ class ReleaseMirror:
             fields = dict(tag_name=OTA_CHANNEL, name=OTA_CHANNEL, body="IELTS EVO signed OTA mirror",
                           **self.release_options)
             self.request("", "POST", json.dumps(fields).encode(), "application/json")
-            release = self.request(f"tags/{OTA_CHANNEL}")
+            release = self.read_api(f"tags/{OTA_CHANNEL}")
         if not release or release["tag_name"] != OTA_CHANNEL:
             raise ValueError("unexpected mirror release")
         self.assets = self.attachments(release)
@@ -64,19 +76,45 @@ class ReleaseMirror:
             if method == "GET":
                 return json.load(response)
 
-    def public_digest(self, name: str) -> str:
-        with urlopen(self.public.replace("{file}", name), timeout=90) as response:
-            return hashlib.file_digest(response, "sha256").hexdigest()
-
-    def verify_public(self, name: str, expected: Fingerprint) -> None:
-        # Check exactly what the unauthenticated desktop client receives.
-        for delay in (0, 2, 5):
-            time.sleep(delay)
+    def read_api(self, route: str):
+        for delay in (2, 5):
             try:
-                if self.public_digest(name) == expected.sha256:
-                    return
-            except (URLError, TimeoutError):
-                pass
+                return self.request(route)
+            except (OSError, HTTPException) as error:
+                time.sleep(retry_delay(error, delay))
+        return self.request(route)
+
+    def public_digest(self, name: str, size: int | None) -> str:
+        request = Request(self.public.replace("{file}", name), headers={"Cache-Control": "no-cache"})
+        deadline = time.monotonic() + 5 * 60
+        digest = hashlib.sha256()
+        received = 0
+        with urlopen(request, timeout=60) as response:
+            declared = response.headers.get("Content-Length")
+            while chunk := response.read1(256 * 1024):
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("anonymous download exceeded its transfer budget")
+                received += len(chunk)
+                digest.update(chunk)
+        # read1() can silently reach EOF before Content-Length. A short alias is not evidence of a change.
+        if not received or (declared is not None and declared != str(received)) or (size is not None and size != received):
+            raise HTTPException("incomplete anonymous download")
+        return digest.hexdigest()
+
+    def verify_public(self, name: str, expected: Fingerprint | None = None) -> str:
+        # A mutable alias with no API digest needs a successful public read before replacement.
+        size = expected.size if expected else self.assets[name].get("size")
+        for attempt, delay in enumerate((0, 3, 10), 1):
+            if delay:
+                time.sleep(delay)
+            try:
+                actual = self.public_digest(name, size)
+                if expected is None or actual == expected.sha256:
+                    return actual
+                reason = "SHA-256 mismatch"
+            except (OSError, HTTPException) as error:
+                reason = type(error).__name__
+            print(f"{self.provider} anonymous download of {name}, attempt {attempt}: {reason}", flush=True)
         raise ValueError(f"{self.provider} anonymous download failed verification for {name}")
 
     def ensure(self, name: str, expected: Fingerprint, source, *, mutable: bool = False) -> None:
@@ -86,7 +124,7 @@ class ReleaseMirror:
                 raise ValueError(f"refusing to replace immutable asset {name}")
             self.verify_public(name, expected)
             return
-        if asset and not asset.get("digest") and self.public_digest(name) == expected.sha256:
+        if asset and not asset.get("digest") and self.verify_public(name) == expected.sha256:
             return
         with tempfile.TemporaryDirectory() as directory:
             path = source(Path(directory) / name)
@@ -115,7 +153,7 @@ class GitCodeMirror(ReleaseMirror):
         return {a["name"]: a for a in release["assets"] if a.get("type") == "attach"}
 
     def upload(self, name: str, path: Path) -> None:
-        target = self.request(f"{OTA_CHANNEL}/upload_url?file_name={quote(name)}")
+        target = self.read_api(f"{OTA_CHANNEL}/upload_url?file_name={quote(name)}")
         if urlsplit(target["url"]).scheme != "https":
             raise ValueError("expected an HTTPS upload URL")
         headers = {**target["headers"], "Content-Length": str(path.stat().st_size)}
@@ -138,7 +176,7 @@ class GiteeMirror(ReleaseMirror):
         assets = {}
         page = 1
         while True:
-            batch = self.request(f"{self.attachment_route}?page={page}&per_page=100")
+            batch = self.read_api(f"{self.attachment_route}?page={page}&per_page=100")
             assets.update((item["name"], item) for item in batch)
             if len(batch) < 100:
                 return assets
@@ -157,11 +195,15 @@ class GiteeMirror(ReleaseMirror):
         footer = f"\r\n--{boundary}--\r\n".encode()
         length = len(header) + path.stat().st_size + len(footer)
 
-        # Keep Content-Length, but bound each socket write on slow cross-border links.
+        # A socket timeout alone never fires while a stalled link is still trickling bytes.
         def parts():
+            deadline = time.monotonic() + 8 * 60
             yield header
             with path.open("rb") as stream:
-                yield from iter(lambda: stream.read(256 * 1024), b"")
+                while chunk := stream.read(256 * 1024):
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("Gitee upload exceeded its transfer budget")
+                    yield chunk
             yield footer
 
         for attempt in range(2):
@@ -169,24 +211,42 @@ class GiteeMirror(ReleaseMirror):
             try:
                 self.request(self.attachment_route, "POST", parts(), f"multipart/form-data; boundary={boundary}", length)
                 return
-            except (URLError, TimeoutError, ConnectionError) as error:
-                if attempt or (isinstance(error, HTTPError) and error.code < 500):
-                    raise
-                time.sleep(5)
+            except (OSError, HTTPException) as error:
+                delay = retry_delay(error, 5)
+                print(f"Gitee upload of {name} interrupted ({type(error).__name__}), checking attachments", flush=True)
+                time.sleep(delay)
                 # A lost response can mean the upload succeeded. The caller verifies the bytes.
                 if name in self.list_attachments():
                     return
+                if attempt:
+                    raise
+
+
+def live_publication(remote: ReleaseAssets) -> Publication:
+    return verified_publication(remote.get("ota.json"), remote.get("ota.json.sig"), remote.get("latest.json"))
 
 
 def sync(remote: ReleaseAssets, mirror: ReleaseMirror) -> None:
     # Read the live channel even on reruns of older builds.
     assets = remote.assets()
-    publication = verified_publication(remote.get("ota.json"), remote.get("ota.json.sig"), remote.get("latest.json"))
+    publication = live_publication(remote)
     remote.mirror = mirror
     ensure_mirror_dependencies(remote, assets, publication)
-    mirror.publish_alias("latest.json", publication.updater)
-    mirror.publish_alias("ota.json.sig", publication.signature)
-    mirror.publish_alias("ota.json", publication.body)
+    # Legacy workflow reruns used a different lock. Never delete an alias that changed during the copy.
+    aliases = [("latest.json", publication.updater), ("ota.json.sig", publication.signature), ("ota.json", publication.body)]
+    current = mirror.attachments(mirror.read_api(f"tags/{OTA_CHANNEL}"))
+    if any(current.get(name, {}).get("id") != mirror.assets.get(name, {}).get("id") for name, _ in aliases):
+        raise ValueError("mirror aliases changed during sync. Retry the current channel.")
+    if live_publication(remote) != publication:
+        raise ValueError("GitHub channel changed during sync. Retry the current channel before updating aliases.")
+    for name, data in aliases:
+        mirror.publish_alias(name, data)
+    # Check the complete set against the signed bytes, including any aliases reused without a write.
+    for name, data in aliases:
+        mirror.verify_public(name, Fingerprint(len(data), hashlib.sha256(data).hexdigest()))
+    if live_publication(remote) != publication:
+        raise ValueError("GitHub channel advanced while replacing aliases. Retry the current channel.")
+    print(f"Verified {mirror.provider} publication {publication.sequence} from run {publication.run_id}")
 
 
 if __name__ == "__main__":

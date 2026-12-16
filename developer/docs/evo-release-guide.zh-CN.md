@@ -22,7 +22,7 @@
 ## 发布前共同检查
 
 1. 确认改动范围、候选提交、上一版、兼容的最低应用版本和一条可实际验收的变化，例如“阅读题 ID … 的第 3 题答案已修正”。对比的是上次实际发布的内容，题库可能比上次应用标签更新。
-2. 在 [Actions](https://github.com/sallowayma-git/IELTS-practice/actions) 核对候选提交的 `tauri-ci` 和 `CI result`。查看有无进行中或中断的发布。先处理未完成的发布。
+2. 在 [Actions](https://github.com/sallowayma-git/IELTS-practice/actions) 核对候选提交在 `IELTS-EVO` 上由 `push` 触发的 `tauri-ci` 和 `CI result`。等整条工作流通过后，再给同一提交打标。查看有无进行中或中断的发布，先处理未完成的发布。
 3. 在已登录 GitHub CLI 的维护环境运行以下只读检查。记录原 Latest、稳定通道最新快照名和 `latest.json` 摘要，便于发布后对照。只看密钥名称，沿用已装客户端信任的密钥对。
 
 ```powershell
@@ -128,12 +128,15 @@ if ($LASTEXITCODE -eq 0) { git push --no-follow-tags origin "refs/tags/$tag" }
 
 在 **Actions → Release** 打开对应标签的 `push` 运行，核对提交 SHA。按下表验收新版本。
 
+`shipping-gate` 和 `rust-test` 并行执行，两项都通过才允许预检。只有标签推送可复用静态报告。日志会给出采用的分支 CI 链接，或说明全量重跑的原因。复用要求同仓库、同一提交、指定分支和工作流、同一轮次的全部验收通过，构建环境匹配，报告压缩包摘要、检查名称、顺序和每项结果全部吻合。旧报告、部分重跑、过期、查询失败或校验失败都会触发完整静态检查。手动 Release 也执行全量检查。无论是否复用，都会重新验证冻结运行时、Rust 工作区、原生 WebView、视觉回归和正式安装包。
+
 | 作业 | 看什么 | 预期 |
 | --- | --- | --- |
 | `shipping-gate`、`rust-test` | Windows 静态、原生 WebView、视觉回归、Rust 工作区 | 均通过。失败时先看对应步骤和 `release-gate-evidence` |
 | `release-preflight` | 分支历史、版本一致、已有草稿或冻结状态 | 新版进入构建。恢复冻结发布时构建矩阵可能跳过 |
 | `tauri-release` | Windows x64、macOS arm64、Linux x64 | 三平台分别通过运行时验证、打包和更新签名检查。macOS 还验证 DMG 内的应用标识、启动助手、安装说明和 Applications 链接 |
 | `publish-release` | 锁内复查、签名清单、附件发布、最后的 **Publish OTA channel** | 两份版本 Release 可下载，固定通道已更新，EVO 正式版成为 Latest |
+| `dispatch-mirrors` | 已配置 GitCode 或 Gitee 时，启动独立的 **OTA mirrors-only** 工作流 | 确认已派发，再分别查看两个站点的同步结果 |
 
 **客户端验收。** 用保存有示例历史、未完成草稿和设置的旧版测试环境，先做备份。点击 **设置 → 检查更新**，确认新版本号和说明，选择 **下载更新 → 安装并重启**。确认重启后版本为 `0.1.1`、外观已变、题库正确、历史和草稿能打开，重复检查不再提示同版。应用更新会继承通道已有内容条目，不会自动把内置题库另发成独立热更新包。
 
@@ -175,7 +178,17 @@ gh api repos/sallowayma-git/IELTS-practice/releases/latest --jq .tag_name
 
 ### 多源下载和三平台验收
 
-[来源配置](../../src-tauri/ota/sources.json)包含 GitHub、ghproxy.net、ghfast 和 gh-proxy。发布构建按仓库变量另行加入 GitCode、Gitee 和对象存储。下面的脚本只检查传入配置中的线路。独立补发镜像时，在 IELTS-EVO 分支选择 OTA content 并填写 `mirrors-only`。
+[来源配置](../../src-tauri/ota/sources.json)包含 GitHub、ghproxy.net、ghfast 和 gh-proxy。发布构建按仓库变量另行加入 GitCode、Gitee 和对象存储。下面的脚本只检查传入配置中的线路。
+
+应用或题库发布成功后，已启用的 GitCode、Gitee 在独立的 [OTA content](https://github.com/sallowayma-git/IELTS-practice/actions/workflows/ota-content.yml) 运行中并行同步。每个站点单独排队，不占用 `ota-channel`。检查 `sync-mirrors (gitcode)`、`sync-mirrors (gitee)` 的结果和日志中的发布序号。Gitee 跳过超过 100,000,000 字节的附件，保留已签名的完整索引，超限包由其他来源提供。
+
+若 `dispatch-mirrors` 失败，先核对 GitHub 通道和 Latest，再单独重跑派发任务。单个站点失败可只重跑该站点。也可执行以下命令补同步当前签名通道，无需重新打标、签名或发布题库。确认 `packs` 为 `mirrors-only`，表单默认值 `reading` 会发布题库。
+
+```powershell
+gh workflow run ota-content.yml --ref IELTS-EVO -f packs=mirrors-only
+```
+
+旧版工作流仍使用旧的通道锁。切换后补发镜像请用上面的命令，避免重跑旧版同步任务。若确需恢复旧标签的中断发布，等正在写入的镜像任务结束，再恢复原发布，最后按当前分支重新核对镜像。
 
 应用发布时检查签名清单的 `app.installerChunks` 是否覆盖六个安装包。0.1.2 及以前的客户端仍按原流程下载整包。新客户端下载带有匹配签名、至少 8 MiB 的安装包时，最多并行使用三条线路。设置页的清单来源只表示更新信息来自哪里。下载分片时再依据实测速度分配工作，忽略 Range 的线路仍可用于整包下载。
 

@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import ota_channel
 import prepare_tauri_release
+import release_evidence
 import stage_release_assets
 import verify_code_signature
 import verify_tauri_bundle
@@ -22,12 +23,14 @@ import verify_updater_manifest
 def load_tests(loader, tests, pattern):
     import packaged_sidecar_test
     import publish_release_assets_test
+    import release_evidence_test
     import sidecar_signing_test
     import sidecar_memory_test
     import reading_resource_test
 
     tests.addTests(loader.loadTestsFromModule(packaged_sidecar_test))
     tests.addTests(loader.loadTestsFromModule(publish_release_assets_test))
+    tests.addTests(loader.loadTestsFromModule(release_evidence_test))
     tests.addTests(loader.loadTestsFromModule(sidecar_signing_test))
     tests.addTests(loader.loadTestsFromModule(sidecar_memory_test))
     tests.addTests(loader.loadTestsFromModule(reading_resource_test))
@@ -155,9 +158,48 @@ class WorkflowTriggerTests(unittest.TestCase):
             self.assertIn("ota_channel_publish.py prepare", workflow)
             self.assertIn('--publication-id "$GITHUB_RUN_ID"', workflow)
 
-    def test_shipping_runs_all_regressions_before_workspace_acceptance(self) -> None:
+    def test_parallel_release_gates_join_before_preflight(self) -> None:
+        for name in ("shipping-gate", "rust-test"):
+            job = workflow_block(self.release, name, indent=2)
+            self.assertNotIn("needs:", job)
+            self.assertNotIn("continue-on-error", job)
+        rust = workflow_block(self.release, "rust-test", indent=2)
+        self.assertIn("run: cargo test --workspace --locked", rust)
+        self.assertNotIn("if:", rust.split("- name: Rust workspace tests")[1])
+        preflight = workflow_block(self.release, "release-preflight", indent=2)
+        self.assertIn("needs: [shipping-gate, rust-test]", preflight)
+        self.assertNotIn("!cancelled()", preflight)
+        self.assertIn("needs: release-preflight", workflow_block(self.release, "tauri-release", indent=2))
+
+    def test_reusable_evidence_covers_all_named_steps_in_the_branch_workflow(self) -> None:
+        gates = {}
+        for key in ("static-gate", "rust-test", "visual-regression", "sidecar-portability", "ci-result"):
+            job = workflow_block(self.branch_ci, key, indent=2)
+            title = job.split("    name: ", 1)[1].splitlines()[0]
+            steps = {line.strip()[8:] for line in job.splitlines() if line.strip().startswith("- name: ")}
+            if key == "sidecar-portability":
+                for entry in job.split("- runner: ")[1:]:
+                    target = entry.split("target: ", 1)[1].splitlines()[0]
+                    gates[title.replace("${{ matrix.target }}", target)] = (entry.splitlines()[0], steps)
+            else:
+                gates[title] = (job.split("    runs-on: ", 1)[1].splitlines()[0], steps)
+        self.assertEqual(gates, release_evidence.GATES)
+
+    def test_release_saves_rust_cache_for_failed_tags_only(self) -> None:
+        for name in ("shipping-gate", "rust-test", "tauri-release"):
+            job = workflow_block(self.release, name, indent=2)
+            cache = next(step for step in job.split("\n      - ") if "Swatinem/rust-cache@v2" in step)
+            self.assertIn("cache-on-failure: true", cache)
+            condition = "job.status == 'failure'"
+            if name != "tauri-release":
+                condition = "github.ref_type != 'tag' || " + condition
+            self.assertIn("save-if: ${{ " + condition + " }}", cache)
+
+    def test_shipping_always_runs_native_and_visual_regressions_after_static_evidence(self) -> None:
         job = workflow_block(self.release, "shipping-gate", indent=2)
         markers = (
+            "run: python developer/tests/ci/release_evidence.py",
+            "run: cargo fetch --locked --target x86_64-pc-windows-msvc",
             "run: python developer/tests/ci/run_static_suite.py",
             "run: tauri build --ci --no-bundle",
             "./developer/tests/ci/run_native_practice_acceptance.ps1",
@@ -166,12 +208,22 @@ class WorkflowTriggerTests(unittest.TestCase):
         )
         positions = [job.index(marker) for marker in markers]
         self.assertEqual(positions, sorted(positions))
-        for marker in markers:
+        self.assertIn("actions: read", job)
+        self.assertNotIn("actions: write", job)
+        self.assertIn("path: developer/tests/e2e/reports/static-ci-report.json", self.branch_ci)
+        self.assertIn("name: static-ci-report-${{ github.run_attempt }}", self.branch_ci)
+        self.assertIn("developer/tests/e2e/reports/static-ci-report.json", job)
+        for index, marker in enumerate(markers):
             step = next(step for step in job.split("\n      - ") if marker in step)
-            self.assertNotIn("\n        if:", step)
+            if index == 0:
+                self.assertIn("id: static-evidence", step)
+                self.assertIn("if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v')", step)
+            elif index <= 2:
+                self.assertIn("if: steps.static-evidence.outputs.reused != 'true'", step)
+            else:
+                self.assertNotIn("\n        if:", step)
             self.assertNotIn("continue-on-error", step)
         self.assertIn("developer/tests/e2e/reports/native-diagnostics/**", job)
-        self.assertIn("needs: shipping-gate", workflow_block(self.release, "rust-test", indent=2))
 
     def test_release_prepares_sidecar_in_every_consuming_job(self) -> None:
         consumers = (

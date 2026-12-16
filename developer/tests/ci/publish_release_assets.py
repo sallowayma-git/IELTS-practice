@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -173,9 +174,12 @@ def ensure_updater_payloads(mirror: Mirror, remote: GitHubReleases, payloads: di
                             sources: dict[str, Path] | None = None, releases: dict[str, dict] | None = None) -> None:
     sources = sources or {}
     releases = dict(releases or {})
-    for name, (tag, signature) in payloads.items():
+    for tag, _ in payloads.values():
         if tag not in releases:
             releases[tag] = remote.view(tag)
+
+    def ensure(name: str) -> None:
+        tag, signature = payloads[name]
         release = releases[tag]
         if release is None:
             raise ValueError(f"updater release {tag} is missing")
@@ -199,6 +203,15 @@ def ensure_updater_payloads(mirror: Mirror, remote: GitHubReleases, payloads: di
                 if expected.size != asset["size"]:
                     raise ValueError(f"downloaded updater asset size does not match {tag}/{name}")
                 mirror.ensure(name, expected, lambda _: path)
+
+    if mirror.installer_workers == 1:
+        for name in payloads:
+            ensure(name)
+        return
+    # Names are unique and each task owns its download and signature verification.
+    # Propagate every failure before any mutable alias can be written.
+    with ThreadPoolExecutor(max_workers=mirror.installer_workers) as pool:
+        list(pool.map(ensure, payloads))
 
 
 def verify_manifest_assets(body: bytes, layout: ReleaseLayout, read_signature) -> None:

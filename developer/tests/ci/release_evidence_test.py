@@ -1,0 +1,182 @@
+"""Offline GitHub Actions evidence and fallback tests. No publishing credentials."""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+import zipfile
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+import release_evidence as evidence
+import run_static_suite as suite
+
+
+REPO = "example/project"
+SHA = "a" * 40
+ROOT = f"repos/{REPO}/actions"
+BUILD = {"rustc": "1.95.0", "ImageVersion": "20261201.1", "sidecarSource": "b" * 64}
+SUCCESS = {"status": "completed", "conclusion": "success"}
+
+
+class BuildContextTest(unittest.TestCase):
+    def test_runner_and_installed_tools_are_read_from_the_current_build(self):
+        environment = {"RUNNER_OS": "Windows", "RUNNER_ARCH": "X64", "ImageVersion": "20261207.389.1",
+                       "IELTS_REQUIRE_FROZEN_SIDECAR": "1"}
+        with patch.dict(os.environ, environment, clear=True), patch.object(Path, "read_text", return_value="b" * 64 + "\n"), \
+                patch.object(subprocess, "check_output", side_effect=["v20\n", "10\n", "rustc 1.100\n", "cargo 1.100\n"]) as tools:
+            context = suite.build_context()
+        self.assertEqual(context, {**environment, "python": suite.platform.python_version(), "node": "v20", "npm": "10",
+                                   "rustc": "rustc 1.100", "cargo": "cargo 1.100", "sidecarSource": "b" * 64})
+        self.assertEqual([call.args[0] for call in tools.call_args_list],
+                         [[tool, "--version"] for tool in ("node", "npm.cmd" if os.name == "nt" else "npm", "rustc", "cargo")])
+
+
+def archive(body: bytes, *, extra=False) -> bytes:
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as bundle:
+        bundle.writestr("static-ci-report.json", body)
+        if extra:
+            bundle.writestr("../other-file", b"unexpected")
+    return stream.getvalue()
+
+
+class EvidenceTest(unittest.TestCase):
+    def setUp(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.output = directory / "outputs"
+        self.report = directory / "static-ci-report.json"
+        self.enterContext(patch.object(evidence.suite, "REPORT", self.report))
+        self.enterContext(patch.object(evidence.suite, "build_context", return_value=BUILD))
+        self.enterContext(patch.dict(os.environ, {
+            "GITHUB_REPOSITORY": REPO, "GITHUB_REPOSITORY_ID": "42", "GITHUB_SHA": SHA,
+            "GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/tags/evo-v0.2.0", "GITHUB_OUTPUT": str(self.output),
+        }))
+        self.enterContext(redirect_stdout(io.StringIO()))
+        self.enterContext(patch.object(subprocess, "check_output", return_value=SHA + "\n"))
+        self.run_record = {
+            **SUCCESS, "id": 81, "run_attempt": 2, "path": ".github/workflows/tauri-ci.yml", "event": "push",
+            "head_branch": "IELTS-EVO", "head_sha": SHA, "repository": {"full_name": REPO, "id": 42},
+            "head_repository": {"full_name": REPO, "id": 42},
+        }
+        self.jobs = [
+            {**SUCCESS, "name": name, "labels": [runner], "run_id": 81, "run_attempt": 2, "head_sha": SHA,
+             "steps": [{**SUCCESS, "name": step} for step in sorted(steps)]}
+            for name, (runner, steps) in evidence.GATES.items()
+        ]
+        self.artifact = {
+            "id": 90, "name": "static-ci-report-2", "expired": False,
+            "workflow_run": {"id": 81, "head_sha": SHA, "head_branch": "IELTS-EVO",
+                             "repository_id": 42, "head_repository_id": 42},
+        }
+        self.responses = {
+            f"{ROOT}/workflows/tauri-ci.yml/runs?branch=IELTS-EVO&event=push&head_sha={SHA}&per_page=1":
+                {"workflow_runs": [self.run_record]},
+            f"{ROOT}/runs/81/attempts/2/jobs?per_page=100": {"total_count": 6, "jobs": self.jobs},
+            f"{ROOT}/runs/81/artifacts?name=static-ci-report-2": {"total_count": 1, "artifacts": [self.artifact]},
+        }
+        self.new_run = {}
+        self.api = self.enterContext(patch.object(evidence, "api", side_effect=self.fetch))
+
+    def fetch(self, path):
+        if path == f"{ROOT}/artifacts/90/zip":
+            self.run_record.update(self.new_run)
+            return self.payload
+        return json.dumps(self.responses[path]).encode()
+
+    def branch_report(self):
+        def passed(name, *args, **kwargs):
+            return {"name": name, "status": "pass", "exitCode": 0, "detail": "passed"}
+
+        with patch.dict(os.environ, {
+            "GITHUB_REF": "refs/heads/IELTS-EVO", "GITHUB_RUN_ID": "81", "GITHUB_RUN_ATTEMPT": "2",
+            "GITHUB_WORKFLOW_REF": f"{REPO}/.github/workflows/tauri-ci.yml@refs/heads/IELTS-EVO",
+        }), patch.object(evidence.suite, "execute_command", side_effect=passed):
+            self.assertEqual(evidence.suite.main(), 0)
+        body = self.report.read_bytes()
+        self.report.unlink()
+        return body
+
+    def upload(self, payload):
+        self.payload = payload
+        self.artifact.update(size_in_bytes=len(payload), digest="sha256:" + hashlib.sha256(payload).hexdigest())
+
+    def fallback(self):
+        evidence.main()
+        self.assertFalse(self.output.exists())
+        self.assertFalse(self.report.exists())
+
+    def test_reuses_only_the_verified_report_and_keeps_original_bytes(self):
+        body = self.branch_report()
+        self.upload(archive(body))
+        with patch.object(evidence.suite, "execute_command", side_effect=AssertionError("unexpected test run")):
+            evidence.main()
+        self.assertEqual(self.output.read_text().strip(), "reused=true")
+        self.assertEqual(self.report.read_bytes(), body)
+        self.assertEqual(self.api.call_count, 5)
+
+    def test_manual_non_release_or_wrong_checkout_never_queries_for_reuse(self):
+        for changes in ({"GITHUB_EVENT_NAME": "workflow_dispatch"}, {"GITHUB_REF": "refs/heads/IELTS-EVO"},
+                        {"GITHUB_REF": "refs/tags/v1.0.0"}, {"GITHUB_SHA": "b" * 40}):
+            with self.subTest(changes=changes), patch.dict(os.environ, changes):
+                self.fallback()
+        self.api.assert_not_called()
+
+    def test_no_run_or_unreadable_actions_service_falls_back(self):
+        for result in (b'{"workflow_runs": []}', b"invalid", subprocess.TimeoutExpired("gh", 20), PermissionError()):
+            self.api.side_effect = [result]
+            self.fallback()
+
+    def test_wrong_run_job_or_artifact_never_skips_checks(self):
+        self.upload(archive(self.branch_report()))
+        for target, changes in (
+            (self.run_record, {"head_sha": "b" * 40}), (self.run_record, {"event": "pull_request"}),
+            (self.run_record, {"path": ".github/workflows/other.yml"}), (self.run_record, {"head_branch": "main"}),
+            (self.run_record["head_repository"], {"id": 43}), (self.run_record, {"conclusion": "failure"}),
+            (self.run_record, {"status": "in_progress"}), (self.jobs[0], {"labels": ["windows-latest"]}),
+            (self.jobs[0], {"run_attempt": 1}), (self.jobs[0], {"steps": self.jobs[0]["steps"][:-1]}),
+            (self.jobs[-1], {"name": "other"}), (self.jobs[-1], {"conclusion": "skipped"}),
+            (self.jobs[2]["steps"][0], {"conclusion": "failure"}), (self.artifact, {"expired": True}),
+            (self.artifact, {"name": "static-ci-report-1"}), (self.artifact["workflow_run"], {"head_repository_id": 43}),
+            (self.artifact, {"digest": "sha256:" + "0" * 64}), (self.artifact, {"size_in_bytes": evidence.MAX_BYTES + 1}),
+            (self.responses[f"{ROOT}/runs/81/attempts/2/jobs?per_page=100"], {"total_count": 2, "jobs": self.jobs[-2:]}),
+        ):
+            with self.subTest(changes=changes), patch.dict(target, changes):
+                self.fallback()
+
+    def test_new_push_or_attempt_during_download_forces_a_full_gate(self):
+        self.upload(archive(self.branch_report()))
+        for changes in ({"run_attempt": 3}, {"id": 82}, {"status": "in_progress"}):
+            with self.subTest(changes=changes), patch.dict(self.run_record, {}):
+                self.new_run = changes
+                self.fallback()
+
+    def test_bad_archive_incomplete_or_wrong_environment_report_falls_back(self):
+        body = self.branch_report()
+        for payload in (b"invalid", archive(body, extra=True), archive(b"x" * (evidence.MAX_BYTES + 1)), archive(b"{}")):
+            self.upload(payload)
+            self.fallback()
+        report = json.loads(body)
+        for target, changes in (
+            (report, {"status": "fail"}), (report, {"schemaVersion": 1}), (report, {"scope": "different"}),
+            (report["ci"], {"attempt": 1}), (report["ci"], {"sha": "b" * 40}), (report["ci"], {"build": {}}),
+            (report["summary"], {"failed": 1}), (report["checks"][-1], {"status": "fail"}),
+            (report["checks"][-1], {"exitCode": 1}), (report["checks"][1], {"name": report["checks"][0]["name"]}),
+        ):
+            with self.subTest(changes=changes), patch.dict(target, changes):
+                self.upload(archive(json.dumps(report).encode()))
+                self.fallback()
+        report["checks"].pop()
+        report["summary"]["total"] -= 1
+        report["summary"]["passed"] -= 1
+        self.upload(archive(json.dumps(report).encode()))
+        self.fallback()
+
+
+if __name__ == "__main__":
+    unittest.main()

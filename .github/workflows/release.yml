@@ -30,6 +30,9 @@ jobs:
   shipping-gate:
     runs-on: windows-2022
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -45,7 +48,9 @@ jobs:
         run: npm --prefix apps/writing-vue ci --no-fund --no-audit
       - uses: Swatinem/rust-cache@v2
         with:
+          # Tag caches are only useful to a rerun of that tag. save-if runs in post.
           cache-on-failure: true
+          save-if: ${{ github.ref_type != 'tag' || job.status == 'failure' }}
       - name: Install pinned sidecar build and runtime dependencies
         run: python -m pip install --disable-pip-version-check -r agent-runtime-python/requirements-build.lock -r agent-runtime-python/requirements.lock
       - name: Build and smoke native sidecar before static compilation
@@ -56,9 +61,17 @@ jobs:
           name: release-shipping-sidecar-evidence
           path: target/agent-runtime-sidecar/smoke-report.json
           if-no-files-found: error
+      - name: Check for trusted static evidence from the release commit
+        id: static-evidence
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python developer/tests/ci/release_evidence.py
       - name: Fetch locked test dependencies before offline static checks
+        if: steps.static-evidence.outputs.reused != 'true'
         run: cargo fetch --locked --target x86_64-pc-windows-msvc
       - name: Tauri + Vue static gate
+        if: steps.static-evidence.outputs.reused != 'true'
         run: python developer/tests/ci/run_static_suite.py
       - name: Install Tauri WebDriver tooling
         shell: pwsh
@@ -104,7 +117,6 @@ jobs:
           if-no-files-found: error
 
   rust-test:
-    needs: shipping-gate
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -123,6 +135,9 @@ jobs:
       - name: Build frontend required by the Tauri test crate
         run: npm --prefix apps/writing-vue run build
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+          save-if: ${{ github.ref_type != 'tag' || job.status == 'failure' }}
       - name: Install pinned sidecar build and runtime dependencies
         run: python -m pip install --disable-pip-version-check -r agent-runtime-python/requirements-build.lock -r agent-runtime-python/requirements.lock
       - name: Build and smoke native sidecar before workspace tests
@@ -137,7 +152,7 @@ jobs:
         run: cargo test --workspace --locked
 
   release-preflight:
-    needs: rust-test
+    needs: [shipping-gate, rust-test]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v')
     runs-on: ubuntu-latest
     # Draft releases are visible only with push access.
@@ -214,6 +229,9 @@ jobs:
       - name: Install frontend deps
         run: npm --prefix apps/writing-vue ci --no-fund --no-audit
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+          save-if: ${{ job.status == 'failure' }}
       - name: Install pinned sidecar build and runtime dependencies
         run: python -m pip install --disable-pip-version-check -r agent-runtime-python/requirements-build.lock -r agent-runtime-python/requirements.lock
       - name: Install pinned Tauri CLI
@@ -412,17 +430,30 @@ jobs:
         run: |
           cmp dist/release/latest.json dist/ota/latest.json
           ./developer/tests/ci/ota_channel_release.sh publish
-      - name: Sync verified GitHub OTA channel to GitCode
-        if: vars.OTA_GITCODE_REPOSITORY != ''
+
+  dispatch-mirrors:
+    needs: publish-release
+    # A recovered release can have a skipped packaging matrix upstream.
+    if: >-
+      github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v') && !cancelled() &&
+      needs.publish-release.result == 'success' &&
+      (vars.OTA_GITCODE_REPOSITORY != '' || vars.OTA_GITEE_REPOSITORY != '')
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Start independent mirror sync for the published channel
         env:
-          OTA_GITCODE_REPOSITORY: ${{ vars.OTA_GITCODE_REPOSITORY }}
-          OTA_GITCODE_TOKEN: ${{ secrets.OTA_GITCODE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          timeout 20m python developer/tests/ci/gitcode_mirror.py sync || echo "::warning::GitCode sync failed. GitHub OTA is published."
-      - name: Sync verified GitHub OTA channel to Gitee
-        if: vars.OTA_GITEE_REPOSITORY != ''
-        env:
-          OTA_GITEE_REPOSITORY: ${{ vars.OTA_GITEE_REPOSITORY }}
-          OTA_GITEE_TOKEN: ${{ secrets.OTA_GITEE_TOKEN }}
-        run: |
-          timeout 20m python developer/tests/ci/gitcode_mirror.py sync --provider gitee || echo "::warning::Gitee sync failed. GitHub OTA is published."
+          echo "The GitHub channel is published. [Mirror runs]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/ota-content.yml)" >> "$GITHUB_STEP_SUMMARY"
+          for delay in 0 10; do
+            sleep "$delay"
+            if url="$(gh workflow run ota-content.yml --repo "$GITHUB_REPOSITORY" --ref IELTS-EVO -f packs=mirrors-only)"; then
+              echo "Dispatched mirrors-only $url" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "::error::GitHub publication completed. Retry only dispatch-mirrors or run OTA content with packs=mirrors-only."
+          exit 1

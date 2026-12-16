@@ -10,7 +10,9 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
+from http.client import IncompleteRead
 from unittest.mock import patch
 from pathlib import Path
 from datetime import datetime, timezone
@@ -26,6 +28,12 @@ from stage_release_assets import release_layout  # noqa: E402
 ROOT = ota_channel.ROOT
 READING = ROOT / "assets/resource-pack/reading"
 WRITING = ROOT / "assets/generated/writing-topics"
+
+
+def public_response(data, length=None):
+    response = io.BytesIO(data)
+    response.headers = {"Content-Length": str(len(data) if length is None else length)}
+    return response
 
 
 def updater(version: str) -> dict:
@@ -752,8 +760,18 @@ class ChannelIntegrationTest(unittest.TestCase):
         with patch.object(gitcode.GitCodeMirror, "request", return_value=release):
             mirror = gitcode.GitCodeMirror("owner/repo", "test")
         remote = publisher.ReleaseAssets(self.commands.tag)
-        with patch.object(mirror, "upload", side_effect=lambda name, path: copies.update({name: path.read_bytes()})), \
-                patch.object(gitcode, "urlopen", side_effect=lambda url, **kw: io.BytesIO(copies[url.rsplit("/", 1)[1]])):
+        installers = threading.Barrier(2, timeout=5)
+
+        def upload(name, path):
+            if name not in aliases and name != "content-reading.tar.gz":
+                installers.wait()
+            copies[name] = path.read_bytes()
+
+        def download(request, **kwargs):
+            return public_response(copies[request.full_url.rsplit("/", 1)[1]])
+
+        with patch.object(mirror, "upload", side_effect=upload), patch.object(mirror, "request", return_value=release), \
+                patch.object(gitcode, "urlopen", side_effect=download):
             gitcode.sync(remote, mirror)
         self.assertEqual(list(copies)[-3:], list(aliases))
         self.assertEqual(len(copies), 10)
@@ -761,11 +779,43 @@ class ChannelIntegrationTest(unittest.TestCase):
         for name, data in aliases.items():
             self.assertEqual(copies[name], data)
         with patch.object(mirror, "upload"), patch.object(gitcode.time, "sleep"), \
-                patch.object(gitcode, "urlopen", side_effect=lambda *a, **kw: io.BytesIO(b"login page")), \
+                patch.object(gitcode, "urlopen", side_effect=lambda *a, **kw: public_response(b"?" * len(pack))), \
                 patch.object(mirror, "publish_alias") as publish:
             with self.assertRaisesRegex(ValueError, "anonymous download"):
                 gitcode.sync(remote, mirror)
             publish.assert_not_called()
+
+        def fail_one_installer(name, expected, source):
+            if name.endswith(".rpm"):
+                raise ValueError("broken installer")
+
+        with patch.object(mirror, "ensure", side_effect=fail_one_installer), patch.object(mirror, "publish_alias") as publish:
+            with self.assertRaisesRegex(ValueError, "broken installer"):
+                gitcode.sync(remote, mirror)
+            publish.assert_not_called()
+
+    def test_mirror_detects_concurrent_publishers_before_and_after_alias_updates(self):
+        remote = publisher.ReleaseAssets(self.commands.tag)
+        old = publisher.Publication(b"old", b"sig", {}, b"updater")
+        new = publisher.Publication(b"new", b"sig", {}, b"updater")
+        release = {"tag_name": self.commands.tag, "assets": []}
+        changed = {**release, "assets": [{"name": "ota.json", "type": "attach", "id": 10}]}
+        for live, latest, error, writes in (
+            ([old, new], release, "channel changed", 0),
+            ([old], changed, "aliases changed", 0),
+            ([old, old, new], release, "channel advanced", 3),
+        ):
+            with self.subTest(error=error), patch.object(gitcode, "live_publication", side_effect=live), \
+                    patch.object(gitcode, "ensure_mirror_dependencies") as copy, \
+                    patch.object(gitcode.GitCodeMirror, "request", side_effect=[release, latest]), \
+                    patch.object(gitcode.GitCodeMirror, "publish_alias") as publish, \
+                    patch.object(gitcode.GitCodeMirror, "verify_public") as verify:
+                mirror = gitcode.GitCodeMirror("owner/repo", "test")
+                with self.assertRaisesRegex(ValueError, error):
+                    gitcode.sync(remote, mirror)
+                copy.assert_called_once()
+                self.assertEqual(publish.call_count, writes)
+                self.assertEqual(verify.call_count, writes)
 
     def test_historical_signed_manifest_mirrors_only_its_existing_payloads_after_destination_change(self):
         updater = self.historical_updater("0.2.0")
@@ -921,6 +971,72 @@ class SourcesTest(unittest.TestCase):
                 mirror.upload("pack", Path(__file__))
                 self.assertEqual(api.call_count, 4 if existing else 5)
 
+    def test_gitee_limits_stalled_uploads_and_verifies_lost_final_response(self):
+        release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
+        with patch.object(gitcode.GiteeMirror, "request", side_effect=[release, []]):
+            mirror = gitcode.GiteeMirror("org/project", "test")
+        requests = []
+
+        def respond(route, method="GET", parts=None, *args):
+            requests.append(method)
+            if method == "GET":
+                return [] if len(requests) == 2 else [{"name": "pack", "id": 42}]
+            b"".join(parts)
+            raise IncompleteRead(b"")
+
+        expected = publisher.Fingerprint.file(Path(__file__))
+        with patch.object(mirror, "request", side_effect=respond), patch.object(gitcode.time, "sleep"), \
+                patch.object(gitcode.time, "monotonic", side_effect=[0, 481, 500, 501]), \
+                patch.object(mirror, "public_digest", return_value=expected.sha256) as digest, redirect_stdout(io.StringIO()):
+            mirror.ensure("pack", expected, lambda _: Path(__file__))
+        self.assertEqual(requests, ["POST", "GET", "POST", "GET"])
+        digest.assert_called_once_with("pack", expected.size)
+
+    def test_gitee_retries_attachment_lookup_and_never_blindly_reposts(self):
+        release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
+        throttled = gitcode.HTTPError("url", 429, "slow down", {"Retry-After": "9"}, None)
+        responses = [release, [], TimeoutError(), throttled, ConnectionResetError(), [{"id": 7, "name": "pack"}]]
+        with patch.object(gitcode.GiteeMirror, "request", side_effect=responses) as api, \
+                patch.object(gitcode.time, "sleep") as sleep, redirect_stdout(io.StringIO()):
+            mirror = gitcode.GiteeMirror("org/project", "test")
+            mirror.upload("pack", Path(__file__))
+            sleep.assert_any_call(9)
+            self.assertEqual(sum("POST" in call.args for call in api.call_args_list), 1)
+        with patch.object(mirror, "request", side_effect=TimeoutError()) as api, \
+                patch.object(gitcode.time, "sleep"), redirect_stdout(io.StringIO()):
+            with self.assertRaises(TimeoutError):
+                mirror.upload("pack", Path(__file__))
+            self.assertEqual(sum("POST" in call.args for call in api.call_args_list), 1)
+
+    def test_gitee_short_http_200_cannot_delete_a_correct_alias(self):
+        release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
+        assets = [{"name": "ota.json", "id": 42, "size": 8}]
+        with patch.object(gitcode.GiteeMirror, "request", side_effect=[release, assets]):
+            mirror = gitcode.GiteeMirror("org/project", "test")
+        for body, declared in ((b"trunc", 8), (b"trunc", 5), (b"complete", 12)):
+            with self.subTest(declared=declared), patch.object(mirror, "request") as api, \
+                    patch.object(gitcode, "urlopen", side_effect=lambda *a, **kw: public_response(body, declared)), \
+                    patch.object(gitcode.time, "sleep"), redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(ValueError, "anonymous download"):
+                    mirror.publish_alias("ota.json", b"complete")
+                api.assert_not_called()
+
+    def test_gitee_retries_transient_public_failures_without_replacing_unverified_bytes(self):
+        release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
+        assets = [{"name": name, "id": n} for n, name in enumerate(("pack", "ota.json"))]
+        with patch.object(gitcode.GiteeMirror, "request", side_effect=[release, assets]):
+            mirror = gitcode.GiteeMirror("org/project", "test")
+        expected = publisher.Fingerprint(1, publisher.digest(b"x"))
+        with patch.object(mirror, "request") as api, patch.object(gitcode.time, "sleep"), redirect_stdout(io.StringIO()):
+            for name, mutable in (("pack", False), ("ota.json", True)):
+                with patch.object(mirror, "public_digest", side_effect=[BrokenPipeError(), IncompleteRead(b""), expected.sha256]):
+                    mirror.ensure(name, expected, None, mutable=mutable)
+                with patch.object(mirror, "public_digest", side_effect=ConnectionResetError()) as digest:
+                    with self.assertRaisesRegex(ValueError, "anonymous download"):
+                        mirror.ensure(name, expected, None, mutable=mutable)
+                    self.assertEqual(digest.call_count, 3)
+            api.assert_not_called()
+
     def test_gitee_reuses_verified_bytes_and_skips_only_oversized_files(self):
         release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
         with patch.object(gitcode.GiteeMirror, "request", side_effect=[release, [{"name": "pack", "id": 2}]]):
@@ -929,7 +1045,7 @@ class SourcesTest(unittest.TestCase):
         with patch.object(mirror, "public_digest", return_value=expected.sha256) as check, redirect_stdout(io.StringIO()):
             mirror.ensure("large.AppImage", publisher.Fingerprint(146237944, "0" * 64), None)
             mirror.ensure("pack", expected, None)
-            check.assert_called_once_with("pack")
+            check.assert_called_once_with("pack", expected.size)
 
     def test_gitcode_bootstrap_on_404_only(self):
         missing = gitcode.HTTPError("url", 404, "missing", {}, None)
@@ -951,9 +1067,10 @@ class SourcesTest(unittest.TestCase):
         calls = []
 
         def respond(request, **kwargs):
-            if isinstance(request, str):
-                self.assertTrue(request.startswith("https://gitcode.com/org/project/releases/download/"))
-                return io.BytesIO(data)
+            if request.full_url.startswith("https://gitcode.com/org/project/releases/download/"):
+                self.assertFalse(request.has_header("Authorization"))
+                self.assertEqual(request.get_header("Cache-control"), "no-cache")
+                return public_response(data)
             calls.append(request.get_method())
             if request.get_method() == "PUT":
                 self.assertFalse(request.has_header("Authorization"))
@@ -984,18 +1101,41 @@ class SourcesTest(unittest.TestCase):
         self.assertIn("contents: read", refresh.split("  sync-mirrors:")[1])
         self.assertNotIn("TAURI_SIGNING_PRIVATE_KEY", refresh)
         self.assertNotIn("ota_channel_release.sh", refresh)
+        self.assertNotIn("group: ota-channel", refresh)
+        self.assertIn("group: ota-channel", publish)
+        self.assertIn("group: ota-mirror-${{ matrix.provider }}", refresh)
+        self.assertIn("fail-fast: false", refresh)
+        self.assertIn("gitcode_mirror.py sync --provider ${{ matrix.provider }}", refresh)
+        self.assertNotIn("|| echo", refresh)
+        self.assertNotIn("continue-on-error", refresh)
+        for provider in ("gitcode", "gitee"):
+            self.assertIn(f"matrix.provider == '{provider}' && vars.OTA_{provider.upper()}_REPOSITORY != ''", refresh)
+            self.assertIn(f"matrix.provider == '{provider}' && secrets.OTA_{provider.upper()}_TOKEN || ''", refresh)
 
-    def test_gitcode_sync_is_optional_after_both_publications(self):
-        for filename in ("release.yml", "ota-content.yml"):
+    def test_only_successful_publications_dispatch_independent_mirror_sync(self):
+        for filename, job in (("release.yml", "publish-release"), ("ota-content.yml", "publish")):
             workflow = (ROOT / ".github/workflows" / filename).read_text(encoding="utf-8")
-            before, after = workflow.split("  publish:\n")[-1].split("- name: Sync verified GitHub OTA channel to GitCode")
+            before, after = workflow.split(f"  {job}:\n")[1].split("  dispatch-mirrors:\n")
             self.assertIn("ota_channel_release.sh publish", before)
             self.assertNotIn("OTA_GITCODE_TOKEN", before)
-            self.assertIn("if: vars.OTA_GITCODE_REPOSITORY != ''", after)
-            self.assertIn('gitcode_mirror.py sync || echo "::warning::', after)
             self.assertNotIn("OTA_GITEE_TOKEN", before)
-            self.assertIn("if: vars.OTA_GITEE_REPOSITORY != ''", after)
-            self.assertIn('gitcode_mirror.py sync --provider gitee || echo "::warning::', after)
+            self.assertNotIn("actions: write", before)
+            self.assertIn(f"needs: {job}\n", after)
+            self.assertIn(f"needs.{job}.result == 'success'", after)
+            self.assertIn("vars.OTA_GITCODE_REPOSITORY != '' || vars.OTA_GITEE_REPOSITORY != ''", after)
+            self.assertIn("actions: write", after)
+            self.assertNotIn("contents: write", after)
+            self.assertNotIn("secrets.", after)
+            self.assertNotIn("checkout", after)
+            self.assertIn('gh workflow run ota-content.yml --repo "$GITHUB_REPOSITORY" --ref IELTS-EVO -f packs=mirrors-only', after)
+            self.assertIn("$GITHUB_STEP_SUMMARY", after)
+            self.assertIn("::error::GitHub publication completed", after)
+            self.assertTrue(after.strip().endswith("exit 1"))
+            if job == "publish":
+                self.assertIn("inputs.packs != 'mirrors-only'", after)
+            else:
+                self.assertIn("github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v')", after)
+                self.assertIn("!cancelled()", after)
 
     def test_gitcode_coexists_with_other_mirrors_and_free_proxies(self):
         with tempfile.TemporaryDirectory() as tmp:

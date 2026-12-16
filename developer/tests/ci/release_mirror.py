@@ -41,6 +41,8 @@ class Fingerprint:
 
 
 class Mirror:
+    installer_workers = 1  # The object store participates in the serialized publication transaction.
+
     def __init__(self, bucket: str, prefix: str, endpoint: str, template: str):
         self.bucket = bucket
         self.prefix = prefix.strip("/") or OTA_CHANNEL

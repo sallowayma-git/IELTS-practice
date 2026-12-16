@@ -110,7 +110,10 @@ Production builds include GitHub and the ghproxy.net, ghfast.top and
 gh-proxy.com proxies. Proxies wrap the original release URLs and depend on
 GitHub upstream. Manual reinstall links remain on GitHub.
 
-GitCode and Gitee can independently replicate the channel without a custom domain.
+GitCode and Gitee independently replicate the channel without a custom domain.
+After a successful application or content publication, `dispatch-mirrors` uses
+`actions: write` to start a separate `OTA content` run on `IELTS-EVO`. The
+dispatcher has no checkout, signing key, provider tokens or channel lock.
 
 For initial setup or retry, run `gh workflow run ota-content.yml --ref IELTS-EVO -f packs=mirrors-only`
 on the IELTS-EVO branch. The job checks this ref before checkout and before
@@ -129,11 +132,16 @@ form may still show the older description for the packs input.
 2. Configure each token with permission to manage releases on its own mirror.
    Each repository variable enables a public URL in future release builds.
    Existing installations need an app update to discover a new source.
-3. Check both sync steps in the app or content workflow. Under the
-   channel lock it reads the signed live GitHub channel, verifies and copies
-   referenced packs and updater payloads, then replaces changed
+3. Check the provider jobs in the resulting `mirrors-only` run. Each provider
+   has its own queue. Both can run concurrently with a new GitHub publication.
+   Each reads the signed live channel, verifies and copies referenced packs
+   and up to two updater payloads at a time, then rechecks the signed GitHub
+   channel and destination attachment IDs. If either changed, the job stops
+   before replacing aliases. Otherwise it replaces changed
    `latest.json`, `ota.json.sig` and `ota.json` in that order. It checks
-   anonymous downloads against SHA-256. No DMG or separate download page
+   anonymous download lengths and SHA-256 digests, then verifies the three
+   aliases together and confirms that GitHub still serves that publication.
+   No DMG or separate download page
    is published. The installer URLs in `latest.json` remain unchanged.
 4. Gitee skips payloads above 100,000,000 bytes, including the current Linux
    AppImage. The unchanged signed metadata lets the client try the other
@@ -141,8 +149,11 @@ form may still show the older description for the packs input.
    before publication. Neither mirror automatically deletes old payloads.
 5. Mirror errors do not fail the GitHub publication. During replacement
    clients may temporarily reject an incomplete manifest pair and fall
-   back to another source. Rerun the publication job from a build with
-   these steps to retry the live channel. Unset a provider's variable
+   back to another source. Retry the failed provider job or dispatch
+   `mirrors-only` again. Each retry reads the current signed publication and
+   verifies existing immutable files. Gitee checks for a committed attachment
+   after an interrupted upload before attempting another transfer. A persistent
+   anonymous download or checksum failure fails the provider job. Unset a provider's variable
    to stop its sync and omit it from future builds.
 
 ### Optional object storage

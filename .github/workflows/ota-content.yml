@@ -2,6 +2,7 @@
 # Clients pick them up from "检查更新" and apply them live (no restart).
 
 name: OTA content
+run-name: OTA ${{ inputs.packs }} on ${{ github.ref_name }}
 
 on:
   workflow_dispatch:
@@ -20,11 +21,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
-
-concurrency:
-  group: ota-channel
-  queue: max
+  contents: read
 
 env:
   TAURI_CLI_VERSION: 2.11.4
@@ -36,11 +33,14 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         provider: [gitcode, gitee]
+    concurrency:
+      group: ota-mirror-${{ matrix.provider }}
+      queue: max
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +51,9 @@ jobs:
       - name: Install the OTA signature verifier
         run: sudo apt-get update && sudo apt-get install -y minisign
       - name: Copy current signed release to the selected mirror
+        if: >-
+          (matrix.provider == 'gitcode' && vars.OTA_GITCODE_REPOSITORY != '') ||
+          (matrix.provider == 'gitee' && vars.OTA_GITEE_REPOSITORY != '')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_UPDATER_PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
@@ -62,6 +65,11 @@ jobs:
 
   publish:
     if: github.ref == 'refs/heads/IELTS-EVO' && inputs.packs != 'mirrors-only'
+    permissions:
+      contents: write
+    concurrency:
+      group: ota-channel
+      queue: max
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -155,17 +163,29 @@ jobs:
       - name: Publish to GitHub and mirror
         if: steps.channel.outputs.state == 'new'
         run: ./developer/tests/ci/ota_channel_release.sh publish dist/ota/content-*.tar.gz
-      - name: Sync verified GitHub OTA channel to GitCode
-        if: vars.OTA_GITCODE_REPOSITORY != ''
+
+  dispatch-mirrors:
+    needs: publish
+    if: >-
+      github.ref == 'refs/heads/IELTS-EVO' && inputs.packs != 'mirrors-only' &&
+      needs.publish.result == 'success' &&
+      (vars.OTA_GITCODE_REPOSITORY != '' || vars.OTA_GITEE_REPOSITORY != '')
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Start independent mirror sync for the published channel
         env:
-          OTA_GITCODE_REPOSITORY: ${{ vars.OTA_GITCODE_REPOSITORY }}
-          OTA_GITCODE_TOKEN: ${{ secrets.OTA_GITCODE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          timeout 20m python developer/tests/ci/gitcode_mirror.py sync || echo "::warning::GitCode sync failed. GitHub OTA is published."
-      - name: Sync verified GitHub OTA channel to Gitee
-        if: vars.OTA_GITEE_REPOSITORY != ''
-        env:
-          OTA_GITEE_REPOSITORY: ${{ vars.OTA_GITEE_REPOSITORY }}
-          OTA_GITEE_TOKEN: ${{ secrets.OTA_GITEE_TOKEN }}
-        run: |
-          timeout 20m python developer/tests/ci/gitcode_mirror.py sync --provider gitee || echo "::warning::Gitee sync failed. GitHub OTA is published."
+          echo "The GitHub channel is published. [Mirror runs]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/ota-content.yml)" >> "$GITHUB_STEP_SUMMARY"
+          for delay in 0 10; do
+            sleep "$delay"
+            if url="$(gh workflow run ota-content.yml --repo "$GITHUB_REPOSITORY" --ref IELTS-EVO -f packs=mirrors-only)"; then
+              echo "Dispatched mirrors-only $url" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "::error::GitHub publication completed. Retry only dispatch-mirrors or run OTA content with packs=mirrors-only."
+          exit 1
