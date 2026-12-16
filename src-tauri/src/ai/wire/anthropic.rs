@@ -10,9 +10,21 @@ use serde_json::{json, Value};
 use super::chat::{read_string, stream_failure, supports_temperature};
 use super::ir::{CanonicalEvent, CanonicalRequest, Message};
 use super::{is_direct_https, StreamDecoder, WireAdapter};
-use crate::ai::context_window::model_window;
 
 pub(in crate::ai) struct AnthropicAdapter;
+
+// Messages requires max_tokens even on gateways without model metadata.
+// Keep the conservative default for original Claude 3 models and unknown IDs.
+fn fallback_max_tokens(model: &str) -> u32 {
+    let name = model.trim().rsplit('/').next().unwrap_or_default().to_ascii_lowercase();
+    let mut parts = name.split(['-', '.', ':']);
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some("claude"), Some("opus" | "sonnet" | "haiku"), Some("5")) => 128_000,
+        (Some("claude"), Some("opus" | "sonnet" | "haiku"), Some("4"))
+        | (Some("claude"), Some("3"), Some("5" | "7")) => 8_192,
+        _ => 4_096,
+    }
+}
 
 impl WireAdapter for AnthropicAdapter {
     fn endpoint(&self, base_url: &str) -> String {
@@ -49,11 +61,10 @@ impl WireAdapter for AnthropicAdapter {
     }
 
     fn build(&self, request: &CanonicalRequest, _base_url: &str) -> Value {
-        // Messages requires max_tokens. Use the model specification for every task.
         let mut body = json!({
             "model": request.model,
             "messages": turns(&request.messages),
-            "max_tokens": model_window(&request.model).max_output,
+            "max_tokens": fallback_max_tokens(&request.model),
         });
         if supports_temperature(&request.model) {
             body["temperature"] = json!(request.temperature.clamp(0.0, 1.0));
@@ -524,7 +535,7 @@ mod tests {
         assert_eq!(body["messages"][2]["content"][0]["tool_use_id"], "a");
         assert_eq!(body["messages"][2]["content"][1]["tool_use_id"], "b");
         assert_eq!(body["messages"][2]["content"][2]["text"], "finish");
-        assert_eq!(body["max_tokens"], model_window("claude-sonnet-4").max_output);
+        assert_eq!(body["max_tokens"], 8_192);
     }
 
     #[test]
@@ -535,6 +546,7 @@ mod tests {
             cache_key: None,
         };
         for (model, expected, temperature) in [
+            ("unknown", 4_096, true),
             ("claude-3-haiku-20240307", 4_096, true),
             ("claude-3-sonnet-20240229", 4_096, true),
             ("anthropic/claude-3-opus-20240229:beta", 4_096, true),
@@ -564,10 +576,7 @@ mod tests {
             },
         );
         let body = AnthropicAdapter.build(&request, "");
-        assert_eq!(
-            body["max_tokens"],
-            model_window("claude-sonnet-4").max_output
-        );
+        assert_eq!(body["max_tokens"], 8_192);
         assert!(body["system"]
             .as_str()
             .unwrap()

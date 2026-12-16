@@ -2042,12 +2042,7 @@ mod tests {
             "Fixture"
         );
         assert_eq!(plugin.instructions(&account, "fixture"), "template");
-        let window = crate::ai::context_window::model_window_with_cache(
-            "fixture",
-            plugin.model_context(&account, "fixture"),
-        );
-        assert_eq!(window.window, 100_000);
-        assert!(window.confident);
+        assert_eq!(plugin.model_context(&account, "fixture"), Some(100_000));
         let other = AccountRef {
             id: Uuid::new_v4().to_string(),
         };

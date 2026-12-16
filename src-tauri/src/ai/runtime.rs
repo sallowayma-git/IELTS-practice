@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use super::wire::chat::{finish_reason_of, read_usage, token_usage, ChatAdapter, ChatUsage};
 use super::wire::ir::{CanonicalEvent, CanonicalRequest};
 use super::wire::{adapter, is_direct_https, StreamDecoder, WireAdapter};
-use super::context_window::{agent_input_tokens, completion_input_tokens, model_window_with_cache};
+use super::context_window::{agent_input_tokens, completion_input_tokens};
 use super::subscription::{failure as subscription_failure, AccountRef, PreparedRequest, SubscriptionPlugin, UpstreamAuth, UpstreamError};
 
 /// Transport-layer retries (5xx / 429 / timeout / connect) inside ONE gateway
@@ -80,6 +80,19 @@ pub(crate) struct AiProviderConfig {
 /// Receives one `llm_invocations` row per ledgered gateway call.
 pub(crate) type LedgerSink = Arc<dyn Fn(ielts_db::LlmInvocationRecord) + Send + Sync>;
 
+#[derive(Debug, Default)]
+struct MessagesLimits {
+    input: Option<u32>,
+    output: Option<u32>,
+}
+
+impl MessagesLimits {
+    fn from_metadata(info: &Value) -> Self {
+        let positive = |field: &str| u32::try_from(info[field].as_u64()?).ok().filter(|n| *n > 0);
+        Self { input: positive("max_input_tokens"), output: positive("max_tokens") }
+    }
+}
+
 // The runtime owns the API key. Do not derive Debug/Clone: formatting or
 // copying this value would make accidental credential exposure easy.
 pub(crate) struct AiRuntime {
@@ -87,7 +100,7 @@ pub(crate) struct AiRuntime {
     credential: RuntimeCredential,
     context_window: Option<u32>,
     client: reqwest::Client,
-    anthropic_output: tokio::sync::OnceCell<Option<u32>>,
+    messages_limits: tokio::sync::OnceCell<MessagesLimits>,
     transport_retries: u32,
     ledger: Option<LedgerSink>,
 }
@@ -135,7 +148,7 @@ impl AiRuntime {
         let client = builder.build().map_err(|error| {
             ielts_db::DbError::Message(format!("failed to build AI HTTP client: {error}"))
         })?;
-        Ok(Self { config, credential, context_window, client, anthropic_output: Default::default(), transport_retries: MAX_RETRIES, ledger: None })
+        Ok(Self { config, credential, context_window, client, messages_limits: Default::default(), transport_retries: MAX_RETRIES, ledger: None })
     }
 
     fn uses_subscription(&self) -> bool {
@@ -447,8 +460,8 @@ impl AgentModel for AiRuntime {
         request: AgentModelRequest,
         delta: &mut (dyn for<'a> FnMut(&'a str) + Send),
     ) -> Result<AgentModelResponse, AgentModelFailure> {
-        let context_warning = self.context_warning(agent_input_tokens(&request.messages, &request.tools));
         let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request)).await;
+        let context_warning = self.context_warning(|| agent_input_tokens(&request.messages, &request.tools));
         let result = self.send_ledgered(self.send_agent_streaming(&body, delta)).await;
         self.record_agent(&body, &result, context_warning);
         result.and_then(AgentReply::into_result).map(|reply| reply.response)
@@ -462,8 +475,8 @@ impl AgentModel for AiRuntime {
         &self,
         request: AgentModelRequest,
     ) -> Result<AgentModelResponse, AgentModelFailure> {
-        let context_warning = self.context_warning(agent_input_tokens(&request.messages, &request.tools));
         let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request)).await;
+        let context_warning = self.context_warning(|| agent_input_tokens(&request.messages, &request.tools));
         let result = self.send_ledgered(self.send_agent(&body)).await;
         self.record_agent(&body, &result, context_warning);
         result.and_then(AgentReply::into_result).map(|reply| reply.response)
@@ -476,8 +489,8 @@ impl AiRuntime {
     /// the sidecar's own malformed-output handling decides what it means. Ledgered
     /// exactly like `complete`.
     pub(crate) async fn complete_partial(&self, request: CompletionRequest) -> Result<PartialCompletion, ModelError> {
-        let context_warning = self.context_warning(completion_input_tokens(&request.messages));
         let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request)).await;
+        let context_warning = self.context_warning(|| completion_input_tokens(&request.messages));
         let reply = self.send_ledgered(self.send_completion(&body, self.config.timeout)).await;
         self.record_completion(&body, &reply, context_warning);
         let reply = reply.map_err(|failure| failure.error)?;
@@ -500,8 +513,10 @@ impl AiRuntime {
         reply
     }
 
-    fn context_warning(&self, input_tokens: u32) -> bool {
-        input_tokens >= model_window_with_cache(&self.config.model, self.context_window).window
+    fn context_warning(&self, estimate: impl FnOnce() -> u32) -> bool {
+        self.context_window
+            .or_else(|| self.messages_limits.get()?.input)
+            .is_some_and(|limit| limit > 0 && estimate() >= limit)
     }
 }
 
@@ -585,8 +600,8 @@ impl AiRuntime {
         on_activity: Option<&mut (dyn FnMut() + Send)>,
     ) -> Result<CompletionResponse, ModelError> {
         let timeout = self.config.timeout.max(minimum);
-        let context_warning = self.context_warning(completion_input_tokens(&request.messages));
         let body = self.build_body(CanonicalRequest::completion(&self.config.model, &request)).await;
+        let context_warning = self.context_warning(|| completion_input_tokens(&request.messages));
         let reply = self.send_ledgered(async {
             match on_activity {
                 None => self.send_completion(&body, timeout).await,
@@ -605,19 +620,19 @@ impl AiRuntime {
     async fn build_body(&self, request: CanonicalRequest) -> Value {
         let wire = adapter(self.config.protocol);
         let mut body = wire.build(&request, &self.config.base_url);
-        // Only the native Messages API requires a ceiling and documents this lookup.
-        if self.config.protocol == WireProtocol::AnthropicMessages
-            && self.config.base_url.trim_end_matches('/') == "https://api.anthropic.com"
-        {
-            let limit = self.anthropic_output.get_or_init(|| self.anthropic_model_limit()).await;
-            if let Some(tokens) = limit {
+        if self.config.protocol == WireProtocol::AnthropicMessages {
+            // Cache failures too so an unsupported metadata endpoint delays only the first call.
+            let limits = self.messages_limits.get_or_init(|| async {
+                self.fetch_messages_limits().await.unwrap_or_default()
+            }).await;
+            if let Some(tokens) = limits.output {
                 body["max_tokens"] = json!(tokens);
             }
         }
         body
     }
 
-    async fn anthropic_model_limit(&self) -> Option<u32> {
+    async fn fetch_messages_limits(&self) -> Option<MessagesLimits> {
         let RuntimeCredential::ApiKey(key) = &self.credential else { return None };
         let mut url = reqwest::Url::parse(&self.config.base_url).ok()?;
         url.path_segments_mut().ok()?.pop_if_empty().extend(["v1", "models", &self.config.model]);
@@ -626,10 +641,8 @@ impl AiRuntime {
         if !response.status().is_success() {
             return None;
         }
-        #[derive(Deserialize)]
-        struct ModelInfo { max_tokens: std::num::NonZeroU32 }
-        let info: ModelInfo = serde_json::from_slice(&bounded_response_body(response).await).ok()?;
-        Some(info.max_tokens.get())
+        let info = serde_json::from_slice(&bounded_response_body(response).await).ok()?;
+        Some(MessagesLimits::from_metadata(&info))
     }
 
     async fn send_completion(&self, body: &Value, timeout: Duration) -> Result<CompletionReply, AgentModelFailure> {
@@ -2244,6 +2257,8 @@ mod tests {
             credential: CredentialSource::ApiKey,
             timeout: Duration::from_secs(5),
         }, "fixture-key".into()).unwrap();
+        // This fixture scripts generation responses only.
+        runtime.messages_limits.set(MessagesLimits::default()).unwrap();
         (runtime, server)
     }
 
@@ -2611,31 +2626,61 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn anthropic_uses_the_published_model_limit_when_available() {
+    async fn messages_gateway_uses_provider_limits_before_fallback_and_caches_them() {
         let (mut runtime, listener) = loopback_endpoint(
             WireProtocol::AnthropicMessages, "claude-sonnet-4", Duration::from_secs(3),
         );
+        runtime.config.base_url.push_str("/proxy");
         let server = thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
             let mut reader = std::io::BufReader::new(&stream);
             let mut line = String::new();
             std::io::BufRead::read_line(&mut reader, &mut line).unwrap();
-            assert!(line.starts_with("GET /v1/models/claude-sonnet-4 "));
+            assert!(line.starts_with("GET /proxy/v1/models/claude-sonnet-4 "));
             loop {
                 line.clear();
                 assert!(std::io::BufRead::read_line(&mut reader, &mut line).unwrap() > 0);
                 if line == "\r\n" { break; }
             }
-            let body = r#"{"max_tokens":64000}"#;
+            let body = r#"{"max_tokens":64000,"max_input_tokens":100000}"#;
             write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
         });
-        let limit = runtime.anthropic_model_limit().await;
+        for _ in 0..2 {
+            let request = CanonicalRequest::completion(&runtime.config.model, &fixture_completion_request());
+            assert_eq!(runtime.build_body(request).await["max_tokens"], 64_000);
+            assert!(runtime.context_warning(|| 100_000));
+            assert!(!runtime.context_warning(|| 99_999));
+        }
         server.join().unwrap();
-        assert_eq!(limit, Some(64_000));
-        runtime.anthropic_output.set(limit).unwrap();
-        runtime.config.base_url = "https://api.anthropic.com".into();
+    }
+
+    #[tokio::test]
+    async fn unavailable_messages_metadata_keeps_the_gateway_fallback() {
+        let (runtime, listener) = loopback_endpoint(
+            WireProtocol::AnthropicMessages, "claude-3-haiku-20240307", Duration::from_secs(3),
+        );
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = std::io::BufReader::new(&stream);
+            for line in std::io::BufRead::lines(&mut reader) {
+                if line.unwrap().is_empty() { break; }
+            }
+            write!(stream, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n").unwrap();
+        });
         let request = CanonicalRequest::completion(&runtime.config.model, &fixture_completion_request());
-        assert_eq!(runtime.build_body(request).await["max_tokens"], 64_000);
+        assert_eq!(runtime.build_body(request).await["max_tokens"], 4_096);
+        assert!(!runtime.context_warning(|| panic!("no input window")));
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn messages_metadata_ignores_invalid_limits_independently() {
+        for invalid in [Value::Null, json!(0), json!(-1), json!("bad"), json!(u64::MAX)] {
+            let info = json!({"max_tokens": invalid, "max_input_tokens": 100});
+            let limits = MessagesLimits::from_metadata(&info);
+            assert_eq!(limits.output, None);
+            assert_eq!(limits.input, Some(100));
+        }
     }
 
     #[tokio::test]
@@ -4029,6 +4074,8 @@ mod tests {
             "fixture-key".into(),
         )
         .unwrap();
+        // This fixture scripts generation responses only.
+        runtime.messages_limits.set(MessagesLimits::default()).unwrap();
         (runtime, server)
     }
 
@@ -4463,7 +4510,8 @@ mod tests {
             (200, "application/json", small),
         ]);
         let (sink, rows) = ledger_rows();
-        let runtime = runtime.with_ledger(sink);
+        let mut runtime = runtime.with_ledger(sink);
+        runtime.context_window = Some(128_000);
 
         runtime.complete(completion_of(ascii_tokens(128_000))).await.unwrap();
         runtime.respond(agent_of(ascii_tokens(128_000))).await.unwrap();
@@ -4484,7 +4532,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_unknown_model_with_a_60k_prompt_is_sent_unchanged_with_a_warning() {
+    async fn missing_provider_window_never_generates_a_guessed_warning() {
         let plain = r#"{"model":"some-unknown-model","usage":{"prompt_tokens":60000,"completion_tokens":4},"choices":[{"message":{"content":"{\"ok\":true}"},"finish_reason":"stop"}]}"#;
         let (runtime, server) = scripted_fixture_for("some-unknown-model", vec![
             (200, "application/json", plain),
@@ -4497,22 +4545,9 @@ mod tests {
 
         let rows = rows.lock().unwrap();
         let usage: Value = serde_json::from_str(rows[0].usage_json.as_deref().unwrap()).unwrap();
-        assert_eq!(usage["contextWarning"], json!(true));
+        assert!(usage.get("contextWarning").is_none());
         assert!(usage.get("maxTokensClamped").is_none());
         assert!(rows[0].error_json.is_none());
-    }
-
-    #[tokio::test]
-    async fn an_uncertain_row_is_sent_as_asked_even_when_the_input_exceeds_its_window() {
-        // qwen3 is an advisory 32,768 row: a 40k-token prompt goes out unchanged.
-        let (runtime, server) = scripted_fixture_for("qwen3-235b", vec![(
-            200,
-            "application/json",
-            r#"{"model":"qwen3-235b","choices":[{"message":{"content":"{\"ok\":true}"},"finish_reason":"stop"}]}"#,
-        )]);
-        runtime.complete(completion_of(ascii_tokens(40_000))).await.unwrap();
-        let bodies = server.join().unwrap();
-        assert!(bodies[0].get("max_tokens").is_none());
     }
 
     #[tokio::test]

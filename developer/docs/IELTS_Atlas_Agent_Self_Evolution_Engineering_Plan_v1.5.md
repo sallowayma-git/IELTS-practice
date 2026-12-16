@@ -7,7 +7,7 @@
 - Rust 和 SQLite 持有练习记录、事件账本、观察投影、学习者状态和记忆。Python sidecar 按需启动，周整合通过宿主授权取证并提交结果。宿主核验来源、作用域和目标后应用变更。
 - 阅读 Coach 由 Rust 解析当前练习的证据。提交练习与打开回放均不自动发起 AI 复盘。用户主动请求复盘时，宿主优先复用已完成结果。当前阅读 Coach 可按需进行有界的多轮取证。
 - Coach 使用稳定的会话缓存键与有界历史。教学笔记随回答产生，显式偏好可经用户确认；反馈和追问关联由宿主记录。用量、缓存命中和推理 token 随网关调用记录，预算、配额与成本界面未实现。
-- 连接测试和业务请求均由服务端决定输出长度。Chat Completions 和 Responses 省略输出上限。Anthropic Messages 要求填写 `max_tokens`，官方直连优先查询模型规格，查询失败或使用兼容网关时沿用本地模型表。上下文估算仅用于记录告警。推理文本从可见回答中剥离。部分 provider 要求在工具循环回传推理字段时，仅在同一次运行内存中保留。
+- 连接测试和业务请求均由服务端决定输出长度。Chat Completions 和 Responses 省略输出上限。Anthropic Messages 要求填写 `max_tokens`，直连和兼容网关都优先查询当前服务的模型规格。仅在服务未提供有效输出上限时使用协议兼容值。只有服务商提供输入窗口时才估算并记录上下文告警。推理文本从可见回答中剥离。部分 provider 要求在工具循环回传推理字段时，仅在同一次运行内存中保留。
 
 代码入口：`src-tauri/src/app/application_store.rs`、`crates/ielts-application/src/coach.rs`、`src-tauri/src/ai/runtime.rs`。
 
