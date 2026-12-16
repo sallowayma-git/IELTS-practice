@@ -357,7 +357,7 @@ def collect_checks(run_command) -> list[dict[str, Any]]:
         ),
         run_command(
             "E2E harness: packaged receipts and WebDriver/WebView2 matching",
-            [sys.executable, "-m", "unittest", "test_packaged_receipts", "test_webdriver_select"],
+            [sys.executable, "-m", "unittest", "test_packaged_receipts", "test_packaged_weekly", "test_webdriver_select"],
             cwd=ROOT / "developer/tests/e2e",
         ),
         run_command(

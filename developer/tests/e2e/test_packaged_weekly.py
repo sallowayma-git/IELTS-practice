@@ -55,6 +55,19 @@ class FakeClockTests(unittest.TestCase):
 
 
 class WeeklyEvidenceTests(unittest.TestCase):
+    def test_probe_uses_unseen_passages_even_when_suites_consumed_the_preferred_pair(self):
+        kinds = {"first": {"true_false_not_given"}, "second": {"true_false_not_given"},
+                 "draft": {"matching_headings"}, "fresh": {"matching_headings"}}
+        with sqlite3.connect(":memory:") as conn:
+            conn.execute("CREATE TABLE attempts (asset_id, submitted_at)")
+            conn.executemany("INSERT INTO attempts VALUES (?, ?)", [
+                ("first", "2026-12-16T09:00:00Z"), ("second", "2026-12-16T10:00:00Z"), ("draft", None)])
+            candidates = flow.weekly_probe_candidates(conn, kinds)
+            self.assertEqual(list(candidates), ["draft", "fresh"])
+            self.assertEqual(flow.choose_shared_kind(candidates), "matching_headings")
+            conn.execute("INSERT INTO attempts VALUES ('fresh', '2026-12-16T11:00:00Z')")
+            self.assertIsNone(flow.choose_shared_kind(flow.weekly_probe_candidates(conn, kinds)))
+
     def test_counts_only_scored_current_projection_in_the_window(self):
         with sqlite3.connect(":memory:") as conn:
             conn.execute("CREATE TABLE learner_observations (user_id, projector_key, projector_version, "

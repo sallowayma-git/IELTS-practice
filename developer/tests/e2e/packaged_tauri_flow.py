@@ -2211,6 +2211,13 @@ SCORED_READING_OBSERVATIONS = (
     "AND julianday(observed_at)>julianday(?) AND julianday(observed_at)<=julianday(?)")
 
 
+def weekly_probe_candidates(conn: sqlite3.Connection, kinds_by_asset: dict[str, set[str]]) -> dict[str, set[str]]:
+    # The preceding randomized suites may have submitted either of the first
+    # two matching passages. A novel_item probe cannot use a repeated attempt.
+    seen = {row[0] for row in conn.execute("SELECT DISTINCT asset_id FROM attempts WHERE submitted_at IS NOT NULL")}
+    return {key: kinds for key, kinds in kinds_by_asset.items() if key not in seen}
+
+
 def ensure_weekly_evidence(driver: Driver, app_data: Path, asset_ids: list[str], weekly_now: str) -> int:
     """Seed actual answers, then assert the weekly projector's scored evidence.
 
@@ -2244,10 +2251,12 @@ def ensure_weekly_evidence(driver: Driver, app_data: Path, asset_ids: list[str],
         payloads.append((asset_id, payload))
         kinds_by_asset[asset_id] = set(kinds)
 
-    kind = choose_shared_kind(kinds_by_asset)
-    require(kind is not None, "weekly evidence assets share no question kind in two assets")
+    with closing(database_connection(app_data)) as conn:
+        candidates = weekly_probe_candidates(conn, kinds_by_asset)
+    kind = choose_shared_kind(candidates)
+    require(kind is not None, "weekly evidence requires two unseen assets sharing a question kind")
     selected = [(asset_id, payload) for asset_id, payload in payloads
-                if kind in kinds_by_asset[asset_id]][:2]
+                if kind in candidates.get(asset_id, ())][:2]
     require(len(selected) == 2, f"weekly evidence kind {kind!r} is present in fewer than two assets")
 
     def submit(index: int, asset_id: str, answers: dict) -> None:
@@ -3836,6 +3845,11 @@ def main() -> int:
         driver.create(str(runtime_app))
         wait_for_vue(driver)
         weekly_run = wait_weekly_run(app_data)
+        with closing(database_connection(app_data)) as conn:
+            receipt = conn.execute("SELECT receipt_id FROM checklist_tasks WHERE id='weekly-probe'").fetchone()
+        require(receipt is not None and receipt[0] in ("packaged-weekly-attempt-0", "packaged-weekly-attempt-1"),
+                "the weekly probe did not receive a fresh reading submission")
+        weekly_run["probeReceipt"] = receipt[0]
         week = check_notebook_week(driver, weekly_run)
         driver.screenshot(NOTEBOOK_WEEKLY_SCREENSHOT)
         weekly_requests = sum(is_weekly_request(body) for provider in (fake_agent_provider, fake_coach_provider)
