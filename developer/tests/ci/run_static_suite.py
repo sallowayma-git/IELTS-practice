@@ -233,6 +233,10 @@ def main() -> int:
             ["node", "--test", "developer/tests/js/lanShim.test.mjs", "developer/tests/js/lanMode.test.mjs", "developer/tests/js/lanGatingStatic.test.mjs"],
         ),
         run_command(
+            "Device sync names, management and refresh",
+            ["node", "--test", "developer/tests/js/deviceSyncCard.test.mjs", "developer/tests/js/deviceSyncRefresh.test.mjs"],
+        ),
+        run_command(
             "Navigation layout preferences",
             ["node", "--test", "developer/tests/js/navLayout.test.mjs"],
         ),

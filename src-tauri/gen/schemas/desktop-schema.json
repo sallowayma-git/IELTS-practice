@@ -921,6 +921,12 @@
           "markdownDescription": "Enables the create_backup command without any pre-configured scope."
         },
         {
+          "description": "Enables the create_restore_point command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-create-restore-point",
+          "markdownDescription": "Enables the create_restore_point command without any pre-configured scope."
+        },
+        {
           "description": "Enables the day_mood_set command without any pre-configured scope.",
           "type": "string",
           "const": "allow-day-mood-set",
@@ -1947,6 +1953,12 @@
           "markdownDescription": "Enables the soul_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the storage_cleanup command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-storage-cleanup",
+          "markdownDescription": "Enables the storage_cleanup command without any pre-configured scope."
+        },
+        {
           "description": "Enables the storage_compact command without any pre-configured scope.",
           "type": "string",
           "const": "allow-storage-compact",
@@ -2743,6 +2755,12 @@
           "type": "string",
           "const": "deny-create-backup",
           "markdownDescription": "Denies the create_backup command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the create_restore_point command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-create-restore-point",
+          "markdownDescription": "Denies the create_restore_point command without any pre-configured scope."
         },
         {
           "description": "Denies the day_mood_set command without any pre-configured scope.",
@@ -3769,6 +3787,12 @@
           "type": "string",
           "const": "deny-soul-update",
           "markdownDescription": "Denies the soul_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the storage_cleanup command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-storage-cleanup",
+          "markdownDescription": "Denies the storage_cleanup command without any pre-configured scope."
         },
         {
           "description": "Denies the storage_compact command without any pre-configured scope.",

@@ -161,7 +161,7 @@ function createDictionaryBubbleState() {
     example: '',
     meta: '',
     sourceLine: '',
-    parts: [] as Array<{ term: string; meta: string; meaning: string; definition: string } | string>,
+    parts: [] as Array<{ term: string; meta: string; meaning: string; definition: string; example: string }>,
     phonetic: '',
     partOfSpeech: '',
     sourceLabel: '',
@@ -1045,7 +1045,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     const rect = lastSelectionRange.getBoundingClientRect()
     const selection = captureVocabularySelection(lastSelectionRange)
     closeSelectionToolbar()
-    void lookupVocabularyAt(term, rect, '', selection)
+    void lookupVocabularyAt(term, rect, selection)
   }
 
   function openDictionaryBubble(highlight: HTMLElement | null | undefined) {
@@ -1054,13 +1054,12 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     currentHighlightNode = highlight
     const range = document.createRange()
     range.selectNodeContents(highlight)
-    return lookupVocabularyAt(term, highlight.getBoundingClientRect(), '', captureVocabularySelection(range))
+    return lookupVocabularyAt(term, highlight.getBoundingClientRect(), captureVocabularySelection(range))
   }
 
   async function lookupVocabularyAt(
     term: string,
     rect: Pick<DOMRect, 'left' | 'bottom'>,
-    context = '',
     selection: VocabularySelection | null = null,
     occurrence: VocabularyOccurrence | null = selectedOccurrence(selection)
   ) {
@@ -1104,13 +1103,12 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     const lookup = await lookupTermInDictionary(term)
     if (request !== dictionaryRequest) return
     applyDictionaryLookupToBubble(lookup, term)
-    if (context || selection?.context) dictionaryBubble.example = context || selection?.context || ''
   }
 
   function applyDictionaryLookupToBubble(lookup: DictionaryEntry | null | undefined, fallbackTerm: string) {
     const normalized = normalizeDictionaryLookupResult(lookup, fallbackTerm)
     dictionaryBubble.term = normalized.term || normalizeComparableText(fallbackTerm)
-    dictionaryBubble.meaning = normalized.meaning || (normalized.parts.length ? '' : normalized.definition)
+    dictionaryBubble.meaning = normalized.meaning
     dictionaryBubble.definition = normalized.parts.length ? '' : normalized.definition
     dictionaryBubble.example = normalized.example
     dictionaryBubble.meta = normalized.meta || (normalized.found ? normalized.sourceLabel : t('reading.local-dictionary'))
@@ -1152,7 +1150,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         }
       } else {
         // On a miss let the backend look up a real definition or leave it empty.
-        const definition = dictionaryBubble.found ? (dictionaryBubble.definition || dictionaryBubble.meaning || '') : ''
+        const definition = dictionaryBubble.found ? (dictionaryBubble.meaning || dictionaryBubble.definition || '') : ''
         const item = await saveTermToVocab({
           term: word, definition,
           example: dictionaryBubble.example || '',
@@ -1188,7 +1186,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
           event.clientY >= rect.top && event.clientY <= rect.bottom
         ))
         if (saved) {
-          void lookupVocabularyAt(saved.row.quote, saved.range.getBoundingClientRect(), '', saved.row, saved.row)
+          void lookupVocabularyAt(saved.row.quote, saved.range.getBoundingClientRect(), saved.row, saved.row)
           return
         }
       }

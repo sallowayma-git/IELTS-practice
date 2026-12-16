@@ -32,7 +32,7 @@
         </button>
       </details>
       <div class="zyz-reading-import__actions">
-        <button class="btn btn-primary" type="button" :disabled="busy || !preview.counts.ready"
+        <button class="btn btn-primary" type="button" :disabled="readOnly || busy || !preview.counts.ready"
           data-zyz-confirm @click="confirm">{{ t('reading.import') }} {{ preview.counts.ready }} {{ t('reading.records-2') }}</button>
         <button class="btn btn-secondary" type="button" :disabled="busy" @click="clear">{{ t('reading.cancel') }}</button>
       </div>
@@ -45,6 +45,8 @@ import { t } from '../../../i18n/index.js'
 import { ref, shallowRef } from 'vue'
 import { commitZyzReadingImport, previewZyzReadingImport } from '@/api/zyz-reading-import.js'
 
+const props = defineProps({ readOnly: Boolean })
+const emit = defineEmits(['changed', 'busy'])
 const labels = {
   get ready() { return t('reading.ready-to-import') },
   get duplicate() { return t('reading.imported') },
@@ -99,17 +101,20 @@ async function selectFile(event) {
 }
 
 async function confirm() {
-  if (busy.value || !preview.value?.counts.ready) return
+  if (props.readOnly || busy.value || !preview.value?.counts.ready) return
   busy.value = true
   error.value = ''
+  emit('busy', true)
   try {
     result.value = await commitZyzReadingImport(payloadText, preview.value.planId)
     preview.value = null
     payloadText = ''
+    emit('changed')
   } catch (failure) {
     error.value = failure?.message || t('reading.could-not-import-the-zyz-backup')
   } finally {
     busy.value = false
+    emit('busy', false)
   }
 }
 </script>

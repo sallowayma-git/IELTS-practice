@@ -5,12 +5,11 @@
  * bg-*, border-*, etc.) are mapped here onto the Anthropic token source in
  * tokens.css. Component templates must not need to change; the visual values
  * resolve through this single layer.
- *
- * Only light mode is shipped; no dark-theme aliases exist.
  */
 
 :root,
-.atlas-source-ui {
+.atlas-source-ui,
+:where(html[data-atlas-theme="dark"], html[data-atlas-theme="nina"]) .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) {
   /* ── Atlas brand/accent aliases ───────────────────────────────────── */
   --atlas-accent: var(--anth-accent);
   --atlas-accent-strong: var(--anth-accent-strong);

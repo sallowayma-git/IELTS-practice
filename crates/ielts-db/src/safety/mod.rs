@@ -30,5 +30,5 @@ pub use operational::{
 };
 pub use snapshot::{
     latest_snapshot, mirror_subdir, op_and_stamp_of, snapshot_before, snapshot_daily, sync_mirror,
-    AUTO_SNAPSHOT, SNAPSHOT_KEEP,
+    AUTO_SNAPSHOT, MAX_BACKUP_BYTES, SNAPSHOT_KEEP,
 };

@@ -7,14 +7,15 @@ import { countNotes, itemActions, savedDate, titleOf, typeKey } from '../../../a
 const root = new URL('../../../', import.meta.url)
 const read = path => readFileSync(new URL(path, root), 'utf8')
 const card = read('apps/writing-vue/src/modules/settings/DeviceSyncCard.vue')
-const helper = read('apps/writing-vue/src/modules/settings/syncReview.js')
+const helper = ['DeviceSyncDialog.vue', 'DeviceNameEditor.vue', 'syncReview.js']
+  .map(file => read('apps/writing-vue/src/modules/settings/' + file)).join('\n')
 const hostMod = read('src-tauri/src/device_sync/mod.rs')
 
 // Every phase the host can report.
-const PHASES = ['off', 'starting', 'pair', 'connecting', 'verify', 'waiting', 'preview', 'backup', 'backupFailed',
-  'syncing', 'done', 'pending', 'offline', 'reset', 'expired', 'stopping', 'unavailable']
+const PHASES = ['off', 'starting', 'pair', 'connecting', 'verify', 'waiting', 'preview', 'awaitingApproval', 'cancelling', 'backup', 'backupFailed',
+  'syncing', 'done', 'pending', 'partial', 'catchingUp', 'unconfirmed', 'invalid', 'offline', 'reset', 'expired', 'stopping', 'unavailable']
 const OPTIONS = ['ai', 'files', 'secondary']
-const FAMILIES = ['sync.type.', 'sync.row.', 'sync.act.', 'sync.n.']
+const FAMILIES = ['sync.peer.', 'sync.section.', 'sync.type.', 'sync.row.', 'sync.act.', 'sync.n.']
 // What `kind_name` in revisions.rs can return: the kinds in entities.rs plus four fixed names.
 const KINDS = [...read('crates/ielts-db/src/device_sync/entities.rs').matchAll(/^\s*Spec\("(\w+)"/gm)].map(m => m[1])
   .concat(['removal', 'practice', 'favorite', 'document'])
@@ -64,7 +65,7 @@ test('the dynamic names the card builds all exist', () => {
     for (const action of actions) assert.ok(syncMessages[`sync.act.${action}`], action)
     if (note) assert.ok(syncMessages[note], note)
   }
-  for (const { id } of countNotes({ requests: 1, copies: 1, drafts: 1 })) {
+  for (const { id } of countNotes({ requests: 1, copies: 1, drafts: 1, removed: 1, submissions: 1 })) {
     assert.ok(syncMessages[`sync.n.${id}`] && syncMessages[`sync.n.${id}Help`], id)
   }
 })
@@ -99,4 +100,92 @@ test('titles and dates hide what the host could not name', () => {
   assert.equal(savedDate(''), '')
   assert.equal(savedDate('garbage'), '')
   assert.ok(savedDate('2026-12-01 08:30:00').length > 0)
+})
+
+test('music names follow the certificate across address and ordering changes', async () => {
+  const { deviceName, validDeviceName } = await import('../../../apps/writing-vue/src/modules/settings/deviceName.js')
+  const { createDeviceSync } = await import('../dev-mock/device-sync.js')
+  const invoke = createDeviceSync('many')
+  const state = invoke({ action: 'status' })
+  const names = () => state.members.map(m => deviceName(state, m))
+  const original = names()
+  assert.deepEqual(original, ['Etude', 'Prelude', 'Nocturne', 'Aria', 'Concerto', 'Symphony'])
+  state.members.reverse()
+  state.members[0].target = '10.0.0.35'
+  assert.deepEqual(names(), original.reverse())
+  assert.ok(validDeviceName('🎵'.repeat(32)))
+  for (const value of ['\u200d', '\u200b', '\u00ad', '\u2800', '\u3164', '  ', 'a\nb', 'a\u202eb', '😀'.repeat(33)]) {
+    assert.equal(validDeviceName(value), false)
+  }
+  assert.equal(invoke({ action: 'rename', value: '  练习机 🎧  ' }).names.local, '练习机 🎧')
+  assert.equal(invoke({ action: 'rename', value: '' }).failed, true)
+  assert.equal(invoke({ action: 'status' }).names.local, '练习机 🎧')
+  const shuffled = invoke({ action: 'shuffle' })
+  assert.ok(!original.includes(shuffled.names.local))
+  assert.notEqual(shuffled.names.local, invoke({ action: 'shuffle' }).names.local)
+  assert.deepEqual(shuffled.names.peers, state.names.peers)
+  assert.equal(invoke({ action: 'stop' }).names.local, invoke({ action: 'start' }).names.local)
+  assert.deepEqual(invoke({ action: 'status' }).names.peers, {})
+})
+
+test('storage slices exclude reusable pages and operational bytes already inside the database', async () => {
+  const { storageChart, formatBytes } = await import('../../../apps/writing-vue/src/modules/settings/storageUsage.js')
+  const result = storageChart({ database: 40, snapshots: 50, attachments: 10, wal: 0, free: 20, operational: 5 })
+  assert.equal(result.total, 100)
+  assert.deepEqual(result.rows.map(row => row.percent), ['40%', '50%', '10%', '0%'])
+  const empty = storageChart({ database: 0, snapshots: 0, attachments: 0, wal: 0 })
+  assert.equal(empty.total, 0)
+  assert.ok(empty.rows.every(row => row.percent === '0%'))
+  assert.equal(formatBytes(0), '0 B')
+  assert.equal(formatBytes(2 ** 30), '1.0 GiB')
+})
+
+test('a private IP stays attached to the device through pairing and removal', async () => {
+  const { createDeviceSync } = await import('../dev-mock/device-sync.js')
+  const invoke = createDeviceSync('off')
+  assert.equal(invoke({ action: 'start' }).phase, 'pair')
+  const verify = invoke({ action: 'join', value: '192.168.10.20' })
+  assert.equal(verify.phase, 'verify')
+  const preview = invoke({ action: 'trust', value: verify.code })
+  assert.equal(preview.phase, 'preview')
+  const { members } = invoke({ action: 'merge', value: preview.token })
+  assert.equal(members[0].target, '192.168.10.20')
+  assert.equal(invoke({ action: 'revoke', value: members[0].id }).phase, 'off')
+})
+
+test('the device dialog keeps removals and earlier versions in their own queues', async () => {
+  const { createDeviceSync } = await import('../dev-mock/device-sync.js')
+  assert.equal(createDeviceSync('many')({ action: 'status' }).members.length, 6)
+  assert.deepEqual(countNotes({ removed: 2 }), [{ id: 'removed', n: 2, review: true }])
+  const invoke = createDeviceSync('busy')
+  const review = (section) => invoke({ action: 'review', value: JSON.stringify({ section }) }).review.items
+  for (const [section, kind] of [['requests', 'request'], ['copies', 'copy'], ['removed', 'removed']]) {
+    const items = review(section)
+    assert.ok(items.length > 0 && items.every(row => row.kind === kind))
+    assert.ok(syncMessages['sync.section.' + section])
+  }
+  const [row] = review('requests')
+  invoke({ action: 'resolve', value: JSON.stringify({ ...row, choice: 'keep', section: 'requests' }) })
+  assert.equal(review('requests').length, 1)
+  assert.equal(review('copies').length, 4)
+  for (const phase of ['done', 'offline', 'pending', 'invalid', 'catchingUp', 'unconfirmed']) {
+    assert.ok(syncMessages['sync.peer.' + phase])
+  }
+})
+
+test('cancelling a new invitation preserves existing device identities and stops a first invitation', async () => {
+  const { createDeviceSync } = await import('../dev-mock/device-sync.js')
+  const start = createDeviceSync('off')
+  start({ action: 'start' })
+  assert.equal(start({ action: 'cancel' }).phase, 'off')
+  const invoke = createDeviceSync('quiet')
+  const before = invoke({ action: 'status' })
+  invoke({ action: 'add' })
+  const verify = invoke({ action: 'join', value: '10.0.0.4' })
+  invoke({ action: 'trust', value: verify.code })
+  const after = invoke({ action: 'cancel' })
+  assert.equal(after.paired, true)
+  assert.equal(after.localId, before.localId)
+  assert.deepEqual(after.members, before.members)
+  assert.equal(after.phase, 'done')
 })

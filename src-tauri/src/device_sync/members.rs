@@ -1,8 +1,15 @@
 //! A signer is learned only over a directly verified TLS connection.
 //! A relay must present the original signature to a peer that knows that signer.
 use super::*;
+use base64::{engine::general_purpose::STANDARD, Engine};
 use ring::signature::{Ed25519KeyPair, KeyPair, UnparsedPublicKey, ED25519};
 use std::collections::BTreeMap;
+
+pub(super) const MAX_MEMBERS: usize = 6;
+// Limit the old wire format to its original forwarding allowance.
+fn relay_recipients(version: u32) -> usize {
+    if version == wire::LEGACY { 4 } else { MAX_MEMBERS - 1 }
+}
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 pub(super) struct Member {
@@ -39,13 +46,57 @@ impl Signed {
     }
 }
 type Origins = BTreeMap<String, (String, String, String)>;
-pub(super) struct Scope {
+struct Access {
+    images: std::collections::BTreeSet<String>,
+    origins: Origins,
+}
+#[derive(Clone, PartialEq, Eq)]
+struct Permissions {
     ai: bool,
     files: bool,
-    images: std::collections::BTreeSet<String>,
     allowed: Vec<String>,
-    origins: Origins,
+}
+pub(super) struct Scope {
+    version: u32,
+    policy: Permissions,
+    access: Arc<Access>,
     key: Ed25519KeyPair,
+}
+#[derive(Default)]
+pub(super) struct Cache {
+    epoch: Option<(i64, Option<i64>)>,
+    access: Option<Arc<Access>>,
+    summaries: BTreeMap<String, (Permissions, Arc<protocol::Summary>)>,
+}
+impl Cache {
+    pub fn refresh(&mut self, c: &Connection, catalog: &db::Catalog) -> Result<()> {
+        // data_version also covers grants and origins, which are deliberately
+        // not part of the portable change index. The reader never writes.
+        let version = c.query_row("PRAGMA data_version", [], |row| row.get(0))?;
+        let epoch = (version, catalog.watermark());
+        if self.epoch != Some(epoch) {
+            *self = Self { epoch: Some(epoch), ..Default::default() };
+        }
+        Ok(())
+    }
+    fn access(&mut self, c: &Connection) -> Result<Arc<Access>> {
+        if let Some(access) = &self.access {
+            return Ok(access.clone());
+        }
+        let mut images = std::collections::BTreeSet::new();
+        let mut q = c.prepare("SELECT id FROM attempts WHERE chart_image_snapshot IS NOT NULL")?;
+        for id in q.query_map([], |r| r.get::<_, String>(0))? {
+            let id = id?;
+            images.insert(format!("a:{id}"));
+            images.insert(format!("v:draft:{id}"));
+        }
+        let mut q = c.prepare("SELECT object_key,revision,signer,signature FROM sync_origins")?;
+        let origins = q.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?))))?
+            .collect::<rusqlite::Result<_>>()?;
+        let access = Arc::new(Access { images, origins });
+        self.access = Some(access.clone());
+        Ok(access)
+    }
 }
 impl Scope {
     pub fn agree(
@@ -53,6 +104,7 @@ impl Scope {
         cfg: &mut Config,
         s: &mut dyn wire::Channel,
         client: bool,
+        version: u32,
     ) -> Result<Self> {
         let key = cfg.identity.signer()?;
         let public = hex::encode(key.public_key());
@@ -65,7 +117,7 @@ impl Scope {
                 return Err("identity changed".into());
             }
         } else {
-            if cfg.members.len() >= 4 || cfg.members.iter().any(|m| m.signer == other) {
+            if cfg.members.len() >= MAX_MEMBERS || cfg.members.iter().any(|m| m.signer == other) {
                 return Err("member limit".into());
             }
             cfg.members.push(Member {
@@ -80,17 +132,20 @@ impl Scope {
             .iter()
             .map(|m| m.signer.clone())
             .collect::<Vec<_>>();
-        let (version, ai, files, mut allowed) = exchange(
+        let limit = relay_recipients(version);
+        let recipients: Vec<_> = cfg.members.iter().filter(|m| m.id != cfg.peer)
+            .take(limit).map(|m| m.signer.clone()).collect();
+        let (other_version, ai, files, mut allowed) = exchange(
             s,
             client,
-            &(wire::PROTOCOL, cfg.options.ai, cfg.options.files, trusted.clone()),
+            &(version, cfg.options.ai, cfg.options.files, recipients),
         )?;
-        if version != wire::PROTOCOL {
+        if other_version != version {
             return Err("protocol".into());
         }
         // Cache only direct TLS declarations. A peer dropping a destination
         // revokes onward transfer on its next connection to this relay.
-        if allowed.len() > 4 || allowed.iter().any(|s| s.len() != 64) {
+        if allowed.len() > limit || allowed.iter().any(|s| s.len() != 64) {
             return Err("invalid recipients".into());
         }
         allowed.sort();
@@ -117,42 +172,41 @@ impl Scope {
             }
         }
         allowed = mutual;
-        let mut images = std::collections::BTreeSet::new();
-        if !files || !cfg.options.files {
-            let mut q = w
-                .read
-                .prepare("SELECT id FROM attempts WHERE chart_image_snapshot IS NOT NULL")?;
-            for id in q.query_map([], |r| r.get::<_, String>(0))? {
-                let id = id?;
-                images.insert(format!("a:{id}"));
-                images.insert(format!("v:draft:{id}"));
-            }
-        }
-        let mut q = w
-            .read
-            .prepare("SELECT object_key,revision,signer,signature FROM sync_origins")?;
-        let origins = q
-            .query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?))))?
-            .collect::<rusqlite::Result<_>>()?;
         Ok(Self {
-            ai: ai && cfg.options.ai,
-            files: files && cfg.options.files,
-            images,
-            allowed,
-            origins,
+            version,
+            policy: Permissions { ai: ai && cfg.options.ai, files: files && cfg.options.files, allowed },
+            access: w.cache.borrow_mut().access(&w.read)?,
             key,
         })
     }
+    pub fn compare(
+        &self,
+        cache: &mut Cache,
+        peer: &str,
+        catalog: &db::Catalog,
+        s: &mut dyn wire::Channel,
+        client: bool,
+    ) -> Result<protocol::Plan> {
+        let build = || protocol::buckets(&catalog.index, |k, h| self.permits(k, h));
+        if let Some((_, summary)) = cache.summaries.get(peer).filter(|(policy, _)| *policy == self.policy) {
+            return protocol::compare_summary(s, client, self.version, summary, build);
+        }
+        let buckets = build();
+        let excluded = catalog.index.len() - buckets.values().map(BTreeMap::len).sum::<usize>();
+        let summary = Arc::new(protocol::Summary::new(&buckets, catalog.skipped + excluded)?);
+        cache.summaries.insert(peer.to_owned(), (self.policy.clone(), summary.clone()));
+        protocol::compare_summary(s, client, self.version, &summary, || buckets)
+    }
     pub fn permits(&self, k: &str, h: &str) -> bool {
-        (self.ai || !db::sensitive(k))
-            && (self.files || (!db::attachment(k) && !self.images.contains(k)))
-            && self
+        (self.policy.ai || !db::sensitive(k))
+            && (self.policy.files || (!db::attachment(k) && !self.access.images.contains(k)))
+            && self.access
                 .origins
                 .get(k)
-                .is_none_or(|(revision, signer, _)| revision != h || self.allowed.contains(signer))
+                .is_none_or(|(revision, signer, _)| revision != h || self.policy.allowed.contains(signer))
     }
     pub fn accepts(&self, item: &db::Record) -> bool {
-        self.files
+        self.policy.files
             || match item {
                 db::Record::Attempt { attempt, .. } => {
                     attempt.get(22).is_some_and(serde_json::Value::is_null)
@@ -166,7 +220,7 @@ impl Scope {
         if !self.permits(k, &h) || !self.accepts(&item) {
             return Err("denied".into());
         }
-        if let Some((_, signer, proof)) = self.origins.get(k).filter(|(r, _, _)| *r == h) {
+        if let Some((_, signer, proof)) = self.access.origins.get(k).filter(|(r, _, _)| *r == h) {
             return Ok(Signed {
                 item,
                 signer: signer.clone(),
@@ -185,12 +239,38 @@ impl Config {
         self.peer = self.members[i].id.clone();
         self.target = self.members[i].target;
     }
-    pub fn persist(&self, w: &Worker) -> Result<()> {
-        let bytes = serde_json::to_vec(self)?;
+    // Credential Manager allows 2560 bytes. Older credentials use the
+    // regular hex JSON form. If necessary pack only the two large DER
+    // fields. Restore the original bytes before deriving any identity.
+    pub fn credential(&self) -> Result<Vec<u8>> {
+        let original = serde_json::to_vec(self)?;
+        if original.len() <= 2560 {
+            return Ok(original);
+        }
+        let mut packed = serde_json::to_value(self)?;
+        for field in ["cert", "key"] {
+            let value = packed["identity"][field].as_str().ok_or("missing identity")?;
+            packed["identity"][field] = STANDARD.encode(hex::decode(value)?).into();
+        }
+        packed["encoding"] = "base64".into();
+        let bytes = serde_json::to_vec(&packed)?;
         if bytes.len() > 2560 {
             return Err("credential size".into());
         }
-        (w.credentials)(&self.generation)?.set_secret(&bytes)?;
+        Ok(bytes)
+    }
+    pub fn from_credential(bytes: &[u8]) -> Result<Self> {
+        let mut stored: Value = serde_json::from_slice(bytes)?;
+        if stored["encoding"] == "base64" {
+            for field in ["cert", "key"] {
+                let value = stored["identity"][field].as_str().ok_or("missing identity")?;
+                stored["identity"][field] = hex::encode(STANDARD.decode(value)?).into();
+            }
+        }
+        Ok(serde_json::from_value(stored)?)
+    }
+    pub fn persist(&self, w: &Worker) -> Result<()> {
+        (w.credentials)(&self.generation)?.set_secret(&self.credential()?)?;
         Ok(())
     }
 }

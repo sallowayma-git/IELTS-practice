@@ -3,6 +3,7 @@ import { readPreferenceStrict, reloadTauriPreferences, setPreferenceDurable } fr
 import { applyUiLocale, UI_LOCALES } from '@/i18n/index.js'
 
 const KEY = 'ui-appearance'
+export const UI_THEMES = ['light', 'dark', 'nina']
 const theme = ref('light')
 const pendingSaves = ref(0)
 let preferenceQueue = Promise.resolve()
@@ -17,7 +18,7 @@ function queuePreferenceUpdate(update) {
 
 function normalize(value) {
   return {
-    theme: value?.theme === 'dark' ? 'dark' : 'light',
+    theme: UI_THEMES.includes(value?.theme) ? value.theme : 'light',
     locale: UI_LOCALES.includes(value?.locale) ? value.locale : UI_LOCALES[0]
   }
 }

@@ -712,7 +712,7 @@ onBeforeUnmount(() => { alive = false; loadGeneration++ })
 .vocabulary-dictation__tab.is-active:hover {
   border-color: var(--anth-accent);
   background: var(--anth-accent);
-  color: #fff;
+  color: var(--anth-accent-contrast);
 }
 .vocabulary-dictation__badge {
   display: inline-block;
@@ -726,7 +726,7 @@ onBeforeUnmount(() => { alive = false; loadGeneration++ })
   line-height: 1.25rem;
   text-align: center;
 }
-.vocabulary-dictation__tab.is-active .vocabulary-dictation__badge { background: #fff; color: var(--anth-accent); }
+.vocabulary-dictation__tab.is-active .vocabulary-dictation__badge { background: var(--anth-accent-contrast); color: var(--anth-accent); }
 .vocabulary-state { display: grid; justify-items: center; text-align: center; gap: var(--anth-space-3); }
 .vocabulary-state :is(h2, p) { margin: 0; }
 .vocabulary-settings-menu { display: grid; gap: var(--anth-space-3); }

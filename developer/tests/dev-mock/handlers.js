@@ -231,8 +231,9 @@ function historyCsv(items) {
   return ['submittedAt,activity,taskType,title,score', ...rows].join('\n') + '\n'
 }
 
-function clearableCount(state, activity) {
-  return state.history.items.filter((item) => item.mode !== 'memorize' && (!activity || item.activity === activity)).length
+function clearableIds(state, activity) {
+  return state.history.items.filter((item) => item.mode !== 'memorize' && (!activity || item.activity === activity))
+    .map(item => item.id).sort()
 }
 
 // ------------------------------------------------------------ reading ----
@@ -781,7 +782,19 @@ export function createHandlers(state, host) {
     }))
   }
 
+  let tablet = false
+  const tabletStatus = () => ({
+    running: tablet, device: null, pairingCode: tablet ? '123456' : '',
+    addresses: tablet ? [{ ip: '192.168.1.10', url: 'http://192.168.1.10:47821/' }] : []
+  })
+  const storage = { database: 64 << 20, wal: 2 << 20, attachments: 8 << 20, snapshots: 96 << 20,
+    syncBackups: { pairings: 1, decisions: 1, bytes: 36 << 20 },
+    operational: 1 << 20, free: 2 << 20, attempts: 52, maintained: null, canCompact: false }
   const handlers = {
+    lan_status: tabletStatus,
+    lan_start: () => { tablet = true; return tabletStatus() },
+    lan_stop: () => { tablet = false; return tabletStatus() },
+    lan_disconnect: tabletStatus,
     practice_library_progress: ({ activity }) => buildLibraryProgress(activity),
     practice_library_update_flags: ({ cmd }) => {
       const key = `${cmd.activity}:${cmd.assetId}`
@@ -939,11 +952,17 @@ export function createHandlers(state, host) {
       for (const id of ids) localSuites.remove(id)
       return before - state.history.items.length
     },
-    history_issue_clear_token: ({ cmd }) => ({
-      token: 'mock-clear-token',
-      expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
-      clearableCount: clearableCount(state, cmd?.activity || null),
-    }),
+    history_issue_clear_token: ({ cmd, expectedVersion }) => {
+      const ids = clearableIds(state, cmd?.activity)
+      if (expectedVersion != null && expectedVersion !== JSON.stringify(ids)) {
+        throw fail('history.scope_changed', 'The selected records changed.')
+      }
+      return {
+        token: 'mock-clear-token',
+        expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+        clearableCount: ids.length
+      }
+    },
     clear_history: ({ cmd }) => {
       if (cmd?.token !== 'mock-clear-token') throw fail('history.clear_token', 'clear confirmation is missing')
       const activity = cmd?.activity || null
@@ -1340,12 +1359,33 @@ export function createHandlers(state, host) {
       state.backups = [{ name, source: 'export', grantId: `grant-${name}`, displayPath: `C:/atlas/backups/${name}`, createdAt, modifiedAt: createdAt, sizeBytes: 2_516_480 }, ...state.backups]
       return { path: `C:/atlas/backups/${name}`, manifest }
     },
+    create_restore_point: () => {
+      const createdAt = new Date().toISOString()
+      const name = `pre-manual-${Date.now()}.db`
+      const point = { name, source: 'manual', grantId: `grant-${name}`, createdAt, sizeBytes: 2516480 }
+      let manual = 0
+      state.backups = [point, ...state.backups].filter(item => item.source !== 'manual' || ++manual <= 3)
+      return null
+    },
     list_backups: () => clone(state.backups),
     pick_backup_import_path: () => null,
     // Same camelCase shape as src-tauri/src/app/backup_safety.rs BackupStatus.
     backup_status_get: () => backupStatus(),
-    storage_usage_get: () => ({database:0,wal:0,attachments:0,snapshots:0,operational:0,free:0,attempts:0,maintained:null,canCompact:false}),
+    storage_usage_get: () => {
+      const scopes = ['reading', 'writing', 'listening', 'vocabulary', 'all']
+        .map(key => [key, clearableIds(state, key === 'all' ? null : key)])
+      return {
+        ...storage,
+        history: Object.fromEntries(scopes.map(([key, ids]) => [key, ids.length])),
+        historyVersions: Object.fromEntries(scopes.map(([key, ids]) => [key, JSON.stringify(ids)]))
+      }
+    },
     storage_compact: () => false,
+    storage_cleanup: ({ scope, confirmed }) => {
+      if (!confirmed) throw new Error('Confirmation required')
+      if (scope === 'wal') storage.wal = 0
+      return true
+    },
     backup_mirror_dir_pick: () => { mirrorDir = 'C:/atlas/mirror'; return backupStatus() },
     backup_mirror_dir_set: ({ path }) => { mirrorDir = path || null; return backupStatus() },
     import_backup_path: ({ dryRun }) => ({

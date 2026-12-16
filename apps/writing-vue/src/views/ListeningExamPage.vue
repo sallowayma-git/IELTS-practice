@@ -414,7 +414,7 @@ function transcriptCandidate(pane, selection) {
   const sentence = element?.closest('[data-transcript-english]')
   const term = vocabularyTerm(range.toString())
   if (!term || !sentence || !pane.contains(sentence)) return null
-  return { term, rect: range.getBoundingClientRect(), context: sentence.textContent.trim() }
+  return { term, rect: range.getBoundingClientRect() }
 }
 
 function clearTranscriptWordOnClick() {
@@ -424,7 +424,7 @@ function clearTranscriptWordOnClick() {
 
 function lookupTranscriptWord() {
   const selected = transcriptWord.value
-  if (transcriptVisible.value && selected) void lookupVocabularyAt(selected.term, selected.rect, selected.context)
+  if (transcriptVisible.value && selected) void lookupVocabularyAt(selected.term, selected.rect)
 }
 const activeQuestionId = ref('')
 const onlineAudio = ref(null)

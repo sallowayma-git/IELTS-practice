@@ -167,7 +167,7 @@ onMounted(async () => {
 .dictation-stats__tools { display: flex; align-items: center; gap: var(--anth-space-2); }
 .dictation-stats__review {
   padding: var(--anth-space-1) var(--anth-space-3); border: 0; border-radius: var(--anth-radius-chip);
-  background: var(--anth-accent); color: #fff; cursor: pointer;
+  background: var(--anth-accent); color: var(--anth-accent-contrast); cursor: pointer;
 }
 .dictation-stats select {
   padding: var(--anth-space-1) var(--anth-space-2); border: 1px solid var(--anth-rule-strong);

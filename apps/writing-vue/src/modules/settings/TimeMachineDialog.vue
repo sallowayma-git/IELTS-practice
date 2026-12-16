@@ -20,7 +20,8 @@
             <p>{{ t('settings.these-include-manual-exports-and-snapshots-saved') }}</p>
           </div>
         </div>
-        <div v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</div>
+        <p v-if="loading" role="status">{{ t('settings.loading') }}</p>
+        <div v-else-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</div>
         <div v-else-if="!points.length" class="settings-empty">{{ t('settings.no-restore-points-yet-select-export-to') }}</div>
         <div v-else class="list settings-list">
           <div v-for="point in points" :key="point.grantId" class="list-row settings-list__row">
@@ -37,6 +38,7 @@
           </div>
         </div>
       </section>
+      <slot />
     </section>
   </div>
 </template>
@@ -53,6 +55,7 @@ import { formatPointTime, pointSource } from './useDataTransfer.js'
 defineProps({
   points: { type: Array, required: true },
   error: { type: String, default: '' },
+  loading: Boolean,
   busy: { type: Boolean, default: false },
   /** useDataTransfer message: { type, text }; shown here because the card behind the scrim is hidden. */
   message: { type: Object, default: null }

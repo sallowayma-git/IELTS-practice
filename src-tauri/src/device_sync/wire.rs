@@ -16,9 +16,11 @@ use std::{
 
 const MAX: usize = 16 * 1024 * 1024;
 const NAME: &str = "sync.ielts-evo.local";
-/// Builds speak the same protocol or not at all. Raise it whenever the bytes
-/// on the wire change; the greeting is the first thing exchanged after TLS.
-pub const PROTOCOL: u32 = 3;
+/// Both endpoints must select the same protocol and then verify its greeting.
+/// Released v3 peers do not advertise ALPN. v4 adds summaries, v5 adds labels.
+pub const LEGACY: u32 = 3;
+pub const COMPACT: u32 = 4;
+pub const PROTOCOL: u32 = 5;
 pub trait Channel: Read + Write {}
 impl<T: Read + Write> Channel for T {}
 
@@ -63,6 +65,24 @@ pub fn exchange<T: Serialize + DeserializeOwned>(
     }
 }
 
+pub(super) fn finish(
+    s: &mut dyn Channel,
+    client: bool,
+    version: u32,
+    name: String,
+) -> Result<Option<String>> {
+    let (committed, label) = if version == PROTOCOL {
+        let (ok, remote) = exchange(s, client, &(true, name))?;
+        (ok, Some(remote))
+    } else {
+        (exchange(s, client, &true)?, None)
+    };
+    if !committed {
+        return Err("not committed".into());
+    }
+    Ok(label)
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Identity {
     cert: String,
@@ -92,7 +112,7 @@ impl Identity {
         socket: TcpStream,
         client: bool,
         pin: &str,
-    ) -> Result<(Box<dyn Channel>, String)> {
+    ) -> Result<(Box<dyn Channel>, String, u32)> {
         self.connect_as(socket, client, pin, PROTOCOL)
     }
     pub(super) fn connect_as(
@@ -101,11 +121,14 @@ impl Identity {
         client: bool,
         pin: &str,
         protocol: u32,
-    ) -> Result<(Box<dyn Channel>, String)> {
+    ) -> Result<(Box<dyn Channel>, String, u32)> {
         // Windows can inherit nonblocking mode from the polling listener.
         socket.set_nonblocking(false)?;
-        socket.set_read_timeout(Some(Duration::from_secs(30)))?;
-        socket.set_write_timeout(Some(Duration::from_secs(10)))?;
+        // A stale address or an unrelated listener must not hold the
+        // worker for an entire transfer timeout before we know the peer.
+        socket.set_read_timeout(Some(Duration::from_secs(3)))?;
+        socket.set_write_timeout(Some(Duration::from_secs(3)))?;
+        let timeouts = socket.try_clone()?;
         socket.set_nodelay(true)?;
         let cert = hex::decode(&self.cert)?;
         let key = PrivatePkcs8KeyDer::from(hex::decode(&self.key)?).into();
@@ -119,11 +142,23 @@ impl Identity {
         roots.add(CertificateDer::from(remote.clone()))?;
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let chain = vec![CertificateDer::from(cert)];
-        let mut stream: Box<dyn Channel> = if client {
-            let config = ClientConfig::builder_with_provider(provider)
+        let offers = match protocol {
+            PROTOCOL => vec![b"evo-sync/5".to_vec(), b"evo-sync/4".to_vec()],
+            COMPACT => vec![b"evo-sync/4".to_vec()],
+            _ => vec![],
+        };
+        let negotiated = |alpn: Option<&[u8]>| match alpn {
+            Some(b"evo-sync/5") => PROTOCOL,
+            Some(b"evo-sync/4") => COMPACT,
+            _ if matches!(protocol, PROTOCOL | COMPACT) => LEGACY,
+            _ => protocol,
+        };
+        let (mut stream, protocol): (Box<dyn Channel>, u32) = if client {
+            let mut config = ClientConfig::builder_with_provider(provider)
                 .with_protocol_versions(&[&rustls::version::TLS13])?
                 .with_root_certificates(roots)
                 .with_client_auth_cert(chain, key)?;
+            config.alpn_protocols = offers;
             let mut tls = rustls::ClientConnection::new(Arc::new(config), NAME.try_into()?)?;
             tls.complete_io(&mut socket)?;
             if tls
@@ -134,17 +169,19 @@ impl Identity {
             {
                 return Err("wrong leaf".into());
             }
-            Box::new(StreamOwned::new(tls, socket))
+            let selected = negotiated(tls.alpn_protocol());
+            (Box::new(StreamOwned::new(tls, socket)), selected)
         } else {
             let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
                 Arc::new(roots),
                 provider.clone(),
             )
             .build()?;
-            let config = ServerConfig::builder_with_provider(provider)
+            let mut config = ServerConfig::builder_with_provider(provider)
                 .with_protocol_versions(&[&rustls::version::TLS13])?
                 .with_client_cert_verifier(verifier)
                 .with_single_cert(chain, key)?;
+            config.alpn_protocols = offers;
             let mut tls = rustls::ServerConnection::new(Arc::new(config))?;
             tls.complete_io(&mut socket)?;
             if tls
@@ -155,12 +192,15 @@ impl Identity {
             {
                 return Err("wrong leaf".into());
             }
-            Box::new(StreamOwned::new(tls, socket))
+            let selected = negotiated(tls.alpn_protocol());
+            (Box::new(StreamOwned::new(tls, socket)), selected)
         };
         let hello = format!("evo-sync/{protocol}");
         if exchange(&mut *stream, client, &hello)? != hello {
             return Err("protocol mismatch".into());
         }
-        Ok((stream, id))
+        timeouts.set_read_timeout(Some(Duration::from_secs(30)))?;
+        timeouts.set_write_timeout(Some(Duration::from_secs(10)))?;
+        Ok((stream, id, protocol))
     }
 }

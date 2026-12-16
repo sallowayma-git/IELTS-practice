@@ -114,4 +114,19 @@ assert.equal(found.parts.length, 1)
 assert.equal(found.parts[0].term, 'beta')
 assert.ok(found.sourceLine.includes('ECDICT'))
 
+const buttonhole = {
+  found: true, term: 'buttonhole', definition: 'n. 钮孔',
+  payload: { english: 'n. a hole through which buttons are pushed' }
+}
+const lookup = normalizeDictionaryLookupResult(buttonhole, 'buttonhole')
+assert.equal(lookup.meaning, buttonhole.definition)
+assert.equal(lookup.definition, buttonhole.payload.english)
+assert.equal(lookup.example, '')
+const local = normalizeDictionaryLookupResult({ ...buttonhole, payload: null, example: 'A dictionary example.' })
+assert.equal(local.definition, '')
+assert.equal(local.example, 'A dictionary example.')
+const englishOnly = normalizeDictionaryLookupResult({ ...buttonhole, definition: buttonhole.payload.english })
+assert.equal(englishOnly.meaning, '')
+assert.equal(englishOnly.definition, buttonhole.payload.english)
+
 console.log('reading highlight core: ok')

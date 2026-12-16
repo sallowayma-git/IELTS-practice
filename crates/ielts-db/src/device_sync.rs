@@ -12,7 +12,7 @@ use crate::sqlite::{DbError, DbResult};
 pub use drafts::adopt_on_open;
 pub(crate) use entities::drop_triggers;
 pub use entities::{attachment, sensitive};
-pub use revisions::{copy_text, counts, prune, published, resolve, restore, review, settled, Counts};
+pub use revisions::{copy_text, counts, prune, published, resolve, restore, review, review_matches, review_section, settled, Counts};
 use rusqlite::{
     params_from_iter,
     types::{Value as Sql, ValueRef},
@@ -253,6 +253,9 @@ pub struct Catalog {
     excluded: std::collections::BTreeSet<String>,
 }
 impl Catalog {
+    pub fn watermark(&self) -> Option<i64> {
+        self.serial
+    }
     pub fn filtered(&self, allowed: impl Fn(&str, &str) -> bool) -> Self {
         let index: Index = self
             .index

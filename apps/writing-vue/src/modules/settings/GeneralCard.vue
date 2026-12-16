@@ -8,6 +8,8 @@
     </div>
     <JiufenAccountPanel />
     <IdictationAccountPanel />
+    <LanAccessCard />
+    <DeviceSyncCard />
     <div class="setting-row">
       <div class="setting-row__copy">
         <strong>{{ t('settings.getting-started') }}</strong>
@@ -22,6 +24,8 @@
 
 <script setup>
 import { t } from '@/i18n/index.js'
+import LanAccessCard from './LanAccessCard.vue'
+import DeviceSyncCard from './DeviceSyncCard.vue'
 import JiufenAccountPanel from '../../../../../plug/jiufen/JiufenAccountPanel.vue'
 import IdictationAccountPanel from '../../../../../plug/idictation/IdictationAccountPanel.vue'
 

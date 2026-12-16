@@ -12,6 +12,7 @@ import { lanBlocksRoute } from './utils/lan-mode.js'
 import './styles/design-system/fonts.css'
 import './styles/main.css'
 import './styles/design-system/appearance-dark.css'
+import './styles/design-system/appearance-nina.css'
 import './styles/a11y-performance.css'
 import './styles/route-motion.css'
 

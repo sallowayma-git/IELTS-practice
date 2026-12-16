@@ -5,6 +5,7 @@ export const commonMessages = {
   'common.save': ['保存', 'Save'],
   'shell.skipLink': ['跳到主要内容', 'Skip to main content'],
   'shell.settings': ['设置', 'Settings'],
+  'appearance.nina': ['Nina', 'Nina'],
   'appearance.theme': ['主题', 'Theme'],
   'appearance.light': ['浅色', 'Light'],
   'appearance.dark': ['深色', 'Dark'],

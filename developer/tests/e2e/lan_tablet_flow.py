@@ -176,6 +176,7 @@ class Desktop:
         env = {
             **os.environ,
             "APPDATA": self.appdata.name,
+            "LOCALAPPDATA": self.appdata.name,
             "WEBVIEW2_USER_DATA_FOLDER": str(Path(self.appdata.name) / "webview"),
             "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={self.cdp_port}",
         }
@@ -189,14 +190,13 @@ class Desktop:
             except Exception:
                 time.sleep(1)
         require(self.browser is not None, "WebView2 CDP port never opened")
-        deadline = time.time() + 60
-        while time.time() < deadline and not self.page:
-            for context in self.browser.contexts:
-                for page in context.pages:
-                    if "tauri" in page.url or "localhost" in page.url:
-                        self.page = page
-            time.sleep(0.5)
-        require(self.page, "desktop webview page not found")
+        # CDP may be ready while the WebView is still at about:blank. Use
+        # Playwright waits so the page creation and navigation events run.
+        require(self.browser.contexts, "desktop webview context not found")
+        context = self.browser.contexts[0]
+        self.page = context.pages[0] if context.pages else context.wait_for_event("page", timeout=60000)
+        self.page.wait_for_url(re.compile(r"^(?:https?|tauri)://(?:tauri\.)?localhost(?::\d+)?/"),
+                               wait_until="domcontentloaded", timeout=60000)
         self.page.on("console", lambda m: self.errors.append(m.text) if m.type == "error" else None)
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
         self.page.wait_for_function("document.querySelector('#app') && document.querySelector('#app').children.length > 0",
@@ -349,6 +349,9 @@ class Flow:
         require(d.page.locator("#lan-switch").is_visible(), "settings card has no switch")
         d.page.locator("#lan-switch").click()
         d.page.wait_for_selector(".lan-pairing__code", timeout=20000)
+        d.page.wait_for_selector("#settings-general #settings-sync #sync-details", timeout=5000)
+        sync = d.invoke("device_sync", {"action": "status"})
+        require(sync["v"]["data"]["phase"] == "off", "opening tablet access must not start sync")
         code = d.page.locator(".lan-pairing__code").inner_text().strip()
         require(re.fullmatch(r"\d{6}", code), f"pairing code is not 6 digits: {code!r}")
         require(d.page.locator(".lan-pairing__qr").is_visible(), "QR image missing")
@@ -693,6 +696,11 @@ class Flow:
         refused = {}
         for cmd, args in (
             ("ai_upsert_config", {"cmd": {"id": "x", "provider": "openai"}}),
+            ("device_sync", {"action": "status"}),
+            ("storage_usage_get", {}),
+            ("storage_cleanup", {"scope": "wal", "confirmed": False}),
+            ("storage_compact", {"confirmed": False}),
+            ("history_issue_clear_token", {"cmd": {"activity": "writing"}}),
             ("clear_history", {}),
             ("lan_stop", {}),
             ("lan_start", {}),
@@ -737,6 +745,11 @@ class Flow:
             self.takeover_back()
             self.turn_off()
             self.hostile()
+            refused = [item for item in self.tablet.forbidden if item[2] == "lan.forbidden"]
+            require(not refused, f"the tablet UI called commands the host refuses (gate the page or report an allowlist candidate): {refused}")
+            self.pass_("noForbiddenFromUi")
+            require(real_appdata_snapshot() == before, "the user's real app data changed during the run")
+            self.pass_("realDataUntouched")
         finally:
             tablet = self.tablet
             if tablet:
@@ -750,11 +763,6 @@ class Flow:
                 REPORTS.mkdir(parents=True, exist_ok=True)
                 (REPORTS / "lan-tablet-flow-report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
                 log("report: " + json.dumps({k: report[k] for k in ("forbidden", "tabletConsoleErrors", "tabletFailedRequests")}, ensure_ascii=False))
-        refused = [item for item in self.tablet.forbidden if item[2] == "lan.forbidden"]
-        require(not refused, f"the tablet UI called commands the host refuses (gate the page or report an allowlist candidate): {refused}")
-        self.pass_("noForbiddenFromUi")
-        require(real_appdata_snapshot() == before, "the user's real app data changed during the run")
-        self.pass_("realDataUntouched")
 
     def close(self):
         if self.tablet:

@@ -63,7 +63,7 @@
             <strong id="appearance-theme-label">{{ t('appearance.theme') }}</strong>
           </div>
           <div class="setting-row__control">
-            <div class="segmented" role="group" aria-labelledby="appearance-theme-label">
+            <div class="segmented appearance-themes" role="group" aria-labelledby="appearance-theme-label">
               <button v-for="option in THEMES" :key="option.value" type="button" class="segmented-item"
                 :aria-pressed="uiTheme === option.value ? 'true' : 'false'" :data-appearance-theme="option.value"
                 @click="change('theme', option.value)">
@@ -81,7 +81,7 @@
 
 <script setup>
 import { t, uiLocale } from '@/i18n/index.js'
-import { saveAppearance, savingAppearance, uiTheme } from '@/composables/appearance.js'
+import { saveAppearance, savingAppearance, uiTheme, UI_THEMES } from '@/composables/appearance.js'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import DoodleIcon from '../../components/DoodleIcon.vue'
 import SettingSwitch from './SettingSwitch.vue'
@@ -89,10 +89,7 @@ import { useNavLayout } from '../../composables/useNavLayout.js'
 import { NAV_ITEMS } from '../../config/nav-items.js'
 import { toNavPref } from '../../config/nav-layout.js'
 
-const THEMES = [
-  { value: 'light', label: 'appearance.light' },
-  { value: 'dark', label: 'appearance.dark' }
-]
+const THEMES = UI_THEMES.map(value => ({ value, label: `appearance.${value}` }))
 const LOCALES = [
   { value: 'zh-CN', label: '简体中文' },
   { value: 'en-US', label: 'English' }
@@ -197,6 +194,11 @@ function restore() {
   display: grid;
   justify-content: start;
   gap: var(--anth-space-2);
+}
+
+.appearance-themes .segmented-item {
+  padding-inline: clamp(5px, 1.5cqi, 10px);
+  gap: 4px;
 }
 
 .appearance-options .setting-row:first-child {

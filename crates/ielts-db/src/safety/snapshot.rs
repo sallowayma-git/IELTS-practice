@@ -33,6 +33,9 @@ use crate::sqlite::{DbError, DbResult};
 /// How many pre-destructive snapshots are kept.
 pub const SNAPSHOT_KEEP: usize = 3;
 
+/// Manual restore points must fit the same limit as backup import grants.
+pub const MAX_BACKUP_BYTES: u64 = 512 * 1024 * 1024;
+
 /// The automatic series, as it appears in file names.
 pub const AUTO_SNAPSHOT: &str = "daily";
 const AUTO_DAYS: usize = 7;
@@ -78,7 +81,7 @@ fn snapshot_at(conn: &Connection, dir: &Path, op: &str, stamp_ms: i64) -> DbResu
         )));
     }
 
-    let result = write_snapshot(conn, &temp, &target);
+    let result = write_snapshot(conn, &temp, &target, op);
     if result.is_err() {
         let _ = fs::remove_file(&temp);
         remove_sidecars(&temp);
@@ -92,11 +95,22 @@ fn snapshot_at(conn: &Connection, dir: &Path, op: &str, stamp_ms: i64) -> DbResu
     Ok(target)
 }
 
-fn write_snapshot(conn: &Connection, temp: &Path, target: &Path) -> DbResult<()> {
+fn check_snapshot_size(op: &str, bytes: u64) -> DbResult<()> {
+    if op == "manual" && bytes > MAX_BACKUP_BYTES {
+        return Err(DbError::Validation(format!(
+            "Manual snapshot exceeds the {} MiB restore limit",
+            MAX_BACKUP_BYTES / 1024 / 1024
+        )));
+    }
+    Ok(())
+}
+
+fn write_snapshot(conn: &Connection, temp: &Path, target: &Path, op: &str) -> DbResult<()> {
     let temp_str = temp
         .to_str()
         .ok_or_else(|| DbError::Message("snapshot path is not valid UTF-8".into()))?;
     conn.execute("VACUUM INTO ?1", [temp_str])?;
+    check_snapshot_size(op, fs::metadata(temp)?.len())?;
     verify(conn, temp)?;
     crate::charts::copy(conn, target.parent().ok_or_else(|| DbError::Validation("invalid backup folder".into()))?)?;
     // The data must be on disk before the name says it is a snapshot.
@@ -217,6 +231,46 @@ fn rotate(dir: &Path, now_ms: i64) -> DbResult<()> {
         Some(error) => Err(error),
         None => Ok(()),
     }
+}
+
+/// On-demand maintenance never rotates safety copies, migration backups,
+/// manual exports or temporary files. Only redundant daily copies qualify.
+pub fn tidy_daily_backups(dir: &Path) -> DbResult<()> {
+    if !dir.try_exists()? || !dir.symlink_metadata()?.is_dir() {
+        return Ok(());
+    }
+    let now = chrono::Utc::now().timestamp_millis();
+    let mut daily = scan(dir)?.remove(AUTO_SNAPSHOT).unwrap_or_default();
+    daily.retain(|(stamp, _)| *stamp <= now && local_date_of(*stamp).is_some());
+    let keep = kept(AUTO_SNAPSHOT, &daily);
+    if keep.contains(&false) {
+        // Never trade an older working recovery point for a damaged latest one.
+        let latest = &daily[0].1;
+        if !latest.symlink_metadata()?.is_file() {
+            return Err(DbError::Message("invalid daily backup".into()));
+        }
+        let newest = Connection::open_with_flags(latest, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        newest.query_row("SELECT version FROM schema_migrations LIMIT 1", [], |_| Ok(()))?;
+        newest.query_row("SELECT count(*) FROM attempts", [], |_| Ok(()))?;
+        if quick_check(&newest)?.is_some() {
+            return Err(DbError::Message("daily backup verification failed".into()));
+        }
+        crate::charts::verify_files(&newest)?;
+        for ((_, path), retain) in daily.iter().zip(keep) {
+            if !retain && path.symlink_metadata()?.is_file() {
+                fs::remove_file(path)?;
+            }
+        }
+    }
+    crate::charts::collect(dir)
+}
+
+/// Collect only expired unreferenced files in the live chart store.
+/// Leave the live manifest to the existing post-snapshot maintenance pass.
+pub fn tidy_chart_files(conn: &Connection) -> DbResult<()> {
+    let root = conn.path().and_then(|p| Path::new(p).parent())
+        .ok_or_else(|| DbError::Message("missing database directory".into()))?;
+    crate::charts::collect(root)
 }
 
 fn remove_stale_temp_files(dir: &Path) -> DbResult<()> {
@@ -368,6 +422,13 @@ fn copy_atomic(source: &Path, target: &Path) -> DbResult<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_manual_snapshots_must_fit_the_restore_limit() {
+        assert!(check_snapshot_size("manual", MAX_BACKUP_BYTES).is_ok());
+        assert!(check_snapshot_size("manual", MAX_BACKUP_BYTES + 1).is_err());
+        assert!(check_snapshot_size("migrate", MAX_BACKUP_BYTES + 1).is_ok());
+    }
 
     #[test]
     fn snapshot_names_split_into_operation_and_stamp() {

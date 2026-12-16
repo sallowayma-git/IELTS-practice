@@ -26,28 +26,18 @@ impl Discovery {
         let events = daemon.browse(SERVICE)?;
         Ok(Self(daemon, events))
     }
-    pub fn poll(&self, own: &str, peer: &str, found: &mut Vec<Ipv4Addr>) {
+    pub fn poll(&self, own: &str, mut found: impl FnMut(&str, Ipv4Addr)) {
         while let Ok(event) = self.1.try_recv() {
-            let ServiceEvent::ServiceResolved(service) = event else {
-                continue;
-            };
-            if service.get_port() != PORT
-                || service
-                    .get_fullname()
-                    .starts_with(&format!("evo-{}.", &own[..16]))
-            {
-                continue;
-            }
-            if !peer.is_empty()
-                && !service
-                    .get_fullname()
-                    .starts_with(&format!("evo-{}.", &peer[..16]))
-            {
+            let ServiceEvent::ServiceResolved(service) = event else { continue };
+            let Some(prefix) = service.get_fullname().strip_prefix("evo-")
+                .and_then(|s| s.split_once('.')).map(|(id, _)| id) else { continue };
+            if service.get_port() != PORT || prefix.len() != 16
+                || !prefix.bytes().all(|c| c.is_ascii_hexdigit()) || own.starts_with(prefix) {
                 continue;
             }
             for ip in service.get_addresses_v4() {
-                if ip.is_private() && !found.contains(&ip) && found.len() < 16 {
-                    found.push(ip);
+                if ip.is_private() {
+                    found(prefix, ip);
                 }
             }
         }
