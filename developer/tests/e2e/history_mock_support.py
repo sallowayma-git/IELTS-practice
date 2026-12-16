@@ -36,6 +36,35 @@ def install_history_mock(page, items, statistics=None):
       });
       const invoke = async (command, args = {}) => {
         window.__historyCalls.push({ command, args });
+        if (command === 'history_question_statistics' && args.widget) {
+          const { projection, filters } = args.widget;
+          const rows = filtered(filters).filter(item => item.status === 'completed');
+          const groups = Object.groupBy(rows, item => item.activity);
+          if (projection === 'summary') {
+            const data = Object.entries(groups).map(([activity, records]) => {
+              const scored = records.filter(row => row.scoreValue != null);
+              const covered = scored.filter(row => row.correctCount != null && row.questionCount > 0);
+              return {
+                activity, count: records.length, suites: records.filter(row => row.id === row.suiteId).length,
+                sum: scored.reduce((sum, row) => sum + row.scoreValue, 0), scored: scored.length,
+                marks: covered.reduce((sum, row) => sum + row.questionCount, 0),
+                correct: covered.reduce((sum, row) => sum + row.correctCount, 0), covered: covered.length
+              };
+            });
+            return { ok: true, data };
+          }
+          if (projection === 'scores') {
+            const data = Object.values(groups).flatMap(records => {
+              const scored = records.filter(row => row.scoreValue != null)
+                .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt) || a.id.localeCompare(b.id));
+              return scored.slice(-30).map(row => ({
+                activity: row.activity, value: row.scoreValue, at: row.submittedAt,
+                suite: row.id === row.suiteId, total: scored.length
+              }));
+            });
+            return { ok: true, data };
+          }
+        }
         if (command === 'list_history') {
           const query = args.query || {};
           // Like the real query: one newest-first order across every activity.

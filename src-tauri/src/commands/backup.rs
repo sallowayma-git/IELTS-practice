@@ -13,6 +13,7 @@ use std::{
 };
 
 use ielts_db::reading::zyz_import::{self, ZyzImportCounts, ZyzImportResult};
+use ielts_db::safety::MAX_BACKUP_BYTES;
 use ielts_domain::dto::{BackupManifest, BackupPackage, CommandResponse, ImportBackupReport};
 use ielts_domain::ErrorEnvelope;
 use serde::Serialize;
@@ -22,7 +23,6 @@ use tauri_plugin_dialog::DialogExt;
 use crate::app::state::{AppDb, AppPaths, AppVault};
 
 const BACKUP_GRANT_TTL: Duration = Duration::from_secs(15 * 60);
-const MAX_BACKUP_BYTES: u64 = 512 * 1024 * 1024;
 const RESTORE_EXTENSIONS: [&str; 2] = ["json", "db"];
 const BACKUP_FILE_PREFIX: &str = "ielts-evo-backup-";
 

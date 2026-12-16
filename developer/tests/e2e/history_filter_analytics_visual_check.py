@@ -73,7 +73,7 @@ def read_geometry(page):
           const series = [...document.querySelectorAll('[data-trend-scale]')].filter(node => node.querySelector('svg')).map((node) => ({
             key: node.dataset.trendScale,
             title: node.querySelector('h4')?.textContent.trim() || '',
-            caption: node.querySelector('.history-widget__caption')?.textContent.trim() || '',
+            caption: node.querySelector('header small')?.textContent.trim() || '',
             left: rect(node).left,
             top: rect(node).top,
             right: rect(node).right,
@@ -185,7 +185,11 @@ def assert_custom_widgets(page, name):
     expected = ["writing-radar", "score-trends", "writing-criteria"]
     if order != expected or "history-widget--wide" not in (widgets.first.get_attribute("class") or ""):
         raise AssertionError(f"{name}: widget order or width did not apply: {order}")
+    page.locator('[data-widget="score-trends"]').scroll_into_view_if_needed()
     page.locator('[data-widget="score-trends"] [data-trend-scale="listening"]').wait_for()
+    criteria = page.locator('[data-widget="writing-criteria"]')
+    criteria.scroll_into_view_if_needed()
+    criteria.locator("table").wait_for()
     data = read_geometry(page)
     assert_page_shape(name, "custom-widgets", data)
     if len(data["series"][0]["pointTitles"]) != 22 or not data["hasRadar"]:
@@ -199,11 +203,13 @@ def assert_custom_widgets(page, name):
 
 def assert_scope_from_all_records(page, label):
     limits = [call["query"].get("limit") for call in history_calls(page, "list_history")]
-    if 20 not in limits or 200 not in limits:
-        raise AssertionError(f"{label}: page list and full-scope list were not both requested: {limits}")
-    scope_calls = [call for call in history_calls(page, "list_history") if call["query"].get("limit") == 200]
-    if len(scope_calls) != 1:
-        raise AssertionError(f"{label}: the full scope must be fetched once per filter change: {len(scope_calls)}")
+    if 20 not in limits or 200 in limits:
+        raise AssertionError(f"{label}: expected paginated records without a full history download: {limits}")
+    widgets = [call["widget"] for call in history_calls(page, "history_question_statistics") if "widget" in call]
+    summaries = [w for w in widgets if w["projection"] == "summary"]
+    scores = [w["filters"]["activity"] for w in widgets if w["projection"] == "scores"]
+    if len(summaries) != 1 or sorted(scores) != ["reading", "writing"]:
+        raise AssertionError(f"{label}: expected one summary and one query per chart: {widgets}")
 
 
 def open_page(browser, name, width, height, mode):

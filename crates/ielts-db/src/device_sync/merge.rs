@@ -29,8 +29,6 @@ const TEXT: &[&str] = &[
 ];
 /// Always taken whole from one side.
 const ATOMS: &[&str] = &["timer", "parts", "position"];
-/// Maps whose entries are taken whole from one side.
-const ATOM_MAPS: &[&str] = &["answers"];
 /// Both sides changed a number: the larger one stands.
 const LARGER: &[&str] = &["duration_ms", "revision"];
 /// Moved as one unit, per document kind.
@@ -257,8 +255,8 @@ impl Ctx {
         let names: BTreeSet<_> = p.keys().chain(q.keys()).chain(base.into_iter().flat_map(Map::keys)).collect();
         for name in names.into_iter().filter(|n| !handled.contains(n.as_str())) {
             let (o, l, r) = (base.and_then(|m| m.get(name)), p.get(name), q.get(name));
-            let v = if ATOM_MAPS.contains(&field) {
-                self.whole(name, o, l, r)
+            let v = if field == "answers" {
+                self.answer_row(o, l, r)
             } else {
                 self.val(name, field, o, l, r)
             };
@@ -268,8 +266,18 @@ impl Ctx {
         }
         Value::Object(out)
     }
-    /// An answer row taken whole from one side.
-    fn whole(&mut self, _field: &str, base: Option<&Value>, a: Option<&Value>, b: Option<&Value>) -> Option<Value> {
+    // The review flag is independent of the answer and its grading metadata.
+    fn answer_row(&mut self, base: Option<&Value>, a: Option<&Value>, b: Option<&Value>) -> Option<Value> {
+        let mut row = self.whole(base, a, b)?;
+        let marked = |v: &Value| v.get(9).and_then(Value::as_i64);
+        if let (Some(x), Some(y), Some(flag)) = (a.and_then(marked), b.and_then(marked), row.get_mut(9)) {
+            let old = base.and_then(marked).unwrap_or(0);
+            *flag = Value::from(if x == old { y } else { x });
+        }
+        Some(row)
+    }
+
+    fn whole(&mut self, base: Option<&Value>, a: Option<&Value>, b: Option<&Value>) -> Option<Value> {
         if a == b || base == b {
             return a.cloned();
         }
@@ -501,4 +509,21 @@ pub fn merge(key: &str, base: &Value, a: &Value, b: &Value) -> Merged {
         _ => None,
     };
     Merged { body, loser }
+}
+
+#[test]
+fn draft_review_flag_survives_concurrent_answer_edits_in_both_directions() {
+    let draft = |answer: &str, mark: i64, visits: i64| {
+        serde_json::json!({"answers":{"q":["a","q",answer,null,1,"text",0,visits,0,mark,null]}})
+    };
+    for old in [0, 1] {
+        let base = draft(r#""A""#, old, 1);
+        let edited = draft(r#""B""#, old, 2);
+        let flagged = draft(r#""A""#, 1 - old, 1);
+        for (a, b) in [(&edited, &flagged), (&flagged, &edited)] {
+            let result = merge("draft", &base, a, b);
+            assert_eq!(result.body, draft(r#""B""#, 1 - old, 2));
+            assert_eq!(result.loser, None);
+        }
+    }
 }
