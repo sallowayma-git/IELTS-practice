@@ -41,7 +41,8 @@ import { ACTIVITIES, activityLabel, sortNewestFirst } from '../records.js'
 
 const props = defineProps({
   kind: { type: String, required: true },
-  records: { type: Array, required: true }
+  records: { type: Array, required: true },
+  daily: { type: Array, default: () => [] }
 })
 
 const completed = computed(() => props.records.filter(record => record.status === 'completed'))
@@ -52,14 +53,10 @@ const rhythm = computed(() => {
     return { label: `${date.getMonth() + 1}/${date.getDate()}`, count: 0, seconds: 0 }
   })
   const byDay = new Map(days.map(day => [day.label, day]))
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6)
-  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
-  for (const record of completed.value) {
-    const date = new Date(record.occurredAt)
-    if (!(date >= start && date < end)) continue
-    const day = byDay.get(`${date.getMonth() + 1}/${date.getDate()}`)
-    day.count += 1
-    day.seconds += record.durationSec
+  for (const row of props.daily) {
+    const [, month, date] = row.day.split('-')
+    const target = byDay.get(Number(month) + '/' + Number(date))
+    if (target) Object.assign(target, { count: row.count, seconds: row.seconds })
   }
   return {
     days,

@@ -314,8 +314,7 @@ function totalsByActivity(records) {
  * Per-activity summary parts, in ACTIVITIES order: `label` ("阅读 12 篇") and
  * `detail` ("平均正确率 76%", '' when nothing is scored).
  */
-export function summaryStats(records) {
-  const totals = totalsByActivity(records)
+export function summaryStats(records, totals = totalsByActivity(records)) {
   return Object.keys(ACTIVITIES)
     .filter((activity) => totals[activity])
     .map((activity) => {
@@ -335,8 +334,8 @@ export function summaryStats(records) {
  * "全部记录：阅读 12 篇，平均正确率 76%；写作 3 篇，平均 Band 6.5。"
  * Clause wording comes from each activity's `summary`; '' when nothing counts.
  */
-export function summarizeRecords(records, scopeLabel = t('history.all-records')) {
-  const clauses = summaryStats(records).map((stat) => (stat.detail ? t('history.summary-count-and-mean', { count: stat.label, score: stat.detail }) : stat.label))
+export function summarizeRecords(records, scopeLabel = t('history.all-records'), totals) {
+  const clauses = summaryStats(records, totals).map((stat) => (stat.detail ? t('history.summary-count-and-mean', { count: stat.label, score: stat.detail }) : stat.label))
   return clauses.length > 0 ? t('history.summary-sentence', { scope: scopeLabel, clauses: clauses.join(t('history.summary-separator')) }) : ''
 }
 
@@ -376,7 +375,7 @@ export function buildTrendSeries(records, limit = 15) {
     const date = new Date(record.occurredAt || 0)
     groups.get(trend.key).points.push({
       date: `${date.getMonth() + 1}/${date.getDate()}`,
-      ...(record.activity === 'reading' ? { practiceLabel: record.raw?.suiteId && record.id === record.raw.suiteId ? t('listening.full-set') : t('history.single-passage') } : {}),
+      ...(record.activity === 'reading' ? { practiceLabel: (record.isSuite ?? (record.raw?.suiteId && record.id === record.raw.suiteId)) ? t('listening.full-set') : t('history.single-passage') } : {}),
       score: trend.plot(Number(record.score.value))
     })
   }

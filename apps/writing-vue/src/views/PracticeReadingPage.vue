@@ -661,8 +661,10 @@ const {
   hydrateFromSubmission,
   reset: resetQuestionTimeline,
   buildQuestionTimelineLite,
-  buildPersistedQuestionTimeline
+  buildPersistedQuestionTimeline,
+  buildRevisions
 } = useQuestionTimeline({
+  trackRevisions: true,
   payloadSource: () => payload.value,
   readOnlySource: () => readOnlyMode.value,
   getRawAnswer: (questionId) => getRawAnswer(questionId),
@@ -2150,6 +2152,7 @@ const modeFlow = useReadingModeFlow({
   setAttemptId: (id) => { tauriAttemptId = id },
   newAttemptId: () => readingAttempt.newAttemptId(),
   submitSingleAttempt: (input) => readingAttempt.submit(input),
+  buildRevisions,
   snapshotAnswerMap,
   markedQuestions,
   interactionCount,

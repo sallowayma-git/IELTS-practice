@@ -96,6 +96,7 @@ interface PersistDraftInput {
 }
 
 interface SubmitInput extends PersistDraftInput {
+  revisions?: Record<string, { answer: string; elapsedMs: number }>
   durationMs?: number | null
 }
 
@@ -260,6 +261,7 @@ export function useReadingAttempt(options: ReadingAttemptDependencies = {}) {
    * matches the view-model PracticeReadingPage already renders.
    */
   async function submit({
+    revisions,
     attemptId,
     assetId,
     assetRevision,
@@ -273,6 +275,7 @@ export function useReadingAttempt(options: ReadingAttemptDependencies = {}) {
   }: SubmitInput) {
     const id = attemptId || newAttemptId()
     const { source, result } = await deps.submitReadingAttempt({
+      revisions,
       attemptId: id,
       assetId,
       assetRevision: assetRevision ?? null,

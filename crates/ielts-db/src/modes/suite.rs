@@ -862,8 +862,16 @@ pub fn submit_suite_passage(
     conn: &Connection,
     cmd: &SubmitSuitePassageCommand,
 ) -> DbResult<SubmitSuitePassageResult> {
+    submit_suite_passage_with_revisions(conn, cmd, None)
+}
+
+pub fn submit_suite_passage_with_revisions(
+    conn: &Connection,
+    cmd: &SubmitSuitePassageCommand,
+    revisions: Option<&crate::reading::attempt::Revisions>,
+) -> DbResult<SubmitSuitePassageResult> {
     let tx = conn.unchecked_transaction()?;
-    let result = submit_suite_passage_in_transaction(&tx, cmd, false)?;
+    let result = submit_suite_passage_in_transaction(&tx, cmd, false, revisions)?;
     tx.commit()?;
     Ok(result)
 }
@@ -872,6 +880,7 @@ pub(crate) fn submit_suite_passage_in_transaction(
     conn: &Connection,
     cmd: &SubmitSuitePassageCommand,
     whole_suite: bool,
+    revisions: Option<&crate::reading::attempt::Revisions>,
 ) -> DbResult<SubmitSuitePassageResult> {
     if cmd.idempotency_key.trim().is_empty() {
         return Err(DbError::Validation("idempotency_key required".into()));
@@ -943,6 +952,7 @@ pub(crate) fn submit_suite_passage_in_transaction(
         },
         AttemptMode::Suite,
         Some(&session.session_id),
+        revisions,
     )?;
 
     {

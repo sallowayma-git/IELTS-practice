@@ -38,6 +38,7 @@ export async function getSuite(suiteId) {
 
 export async function submitSuitePassage(payload) {
   const response = await invokeCommand('suite_submit_passage', {
+    revisions: payload.revisions || null,
     cmd: {
       suiteId: payload.suiteId,
       assetId: payload.assetId,
@@ -134,6 +135,7 @@ export async function submitEndless(payload) {
   const sessionId = String(payload.sessionId || '').trim()
   const assetId = String(payload.assetId || '').trim()
   const response = await invokeCommand('endless_submit', {
+    revisions: payload.revisions || null,
     cmd: {
       sessionId,
       assetId,

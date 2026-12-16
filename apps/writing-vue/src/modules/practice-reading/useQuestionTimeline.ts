@@ -51,6 +51,7 @@ interface QuestionTimelineOptions {
   readOnlySource?: () => boolean | undefined
   getRawAnswer?: (questionId: string) => unknown
   getDisplayLabel?: (questionId: string) => string
+  trackRevisions?: boolean
   onInteraction?: () => void
 }
 
@@ -117,14 +118,32 @@ export function useQuestionTimeline(options: QuestionTimelineOptions = {}) {
     activeQuestionVisit.startedAtMs = nowMs
   }
 
+  // The first complete answer on leaving a question avoids treating keystrokes as decisions.
+  const firstVisits = new Map<string, { answer: string; elapsedMs: number }>()
+  const resumed = new Set<string>()
+  const lastEdit = new Map<string, number>()
+  function buildRevisions() {
+    return Object.fromEntries([...firstVisits].flatMap(([id, first]) => {
+      const end = lastEdit.get(id)
+      const final = getRawAnswer(id)
+      if (end == null || typeof final !== 'string' || !final.trim() || final.trim() === first.answer) return []
+      return [[id, { answer: first.answer, elapsedMs: Math.max(0, end - first.elapsedMs) }]]
+    }))
+  }
+
   function recordQuestionVisit(questionId: string) {
     if (isReadOnly()) return
     const normalized = normalizeQuestionId(questionId)
     if (!normalized) return
     activeQuestionId.value = normalized
     const nowMs = Date.now()
-    if (activeQuestionVisit.questionId && activeQuestionVisit.questionId !== normalized) {
-      flushActiveQuestionVisit(nowMs)
+    const previous = activeQuestionVisit.questionId
+    if (previous) flushActiveQuestionVisit(nowMs)
+    if (options.trackRevisions && previous && previous !== normalized && !firstVisits.has(previous) && !resumed.has(previous)) {
+      const answer = getRawAnswer(previous)
+      if (typeof answer === 'string' && answer.trim()) {
+        firstVisits.set(previous, { answer: answer.trim(), elapsedMs: answerTimeline[previous].elapsedMs })
+      }
     }
     const entry = getOrCreateEntry(normalized)
     if (!entry) return
@@ -142,6 +161,8 @@ export function useQuestionTimeline(options: QuestionTimelineOptions = {}) {
     recordQuestionVisit(questionId)
     const current = getOrCreateEntry(questionId)
     if (!current) return
+    const id = normalizeQuestionId(questionId)
+    if (firstVisits.has(id)) lastEdit.set(id, current.elapsedMs)
     if (nextFingerprint && !current.firstAnsweredAt) current.firstAnsweredAt = now
     if (nextFingerprint) current.lastAnsweredAt = now
     // An empty previous fingerprint is the question's first answer, not a change.
@@ -149,7 +170,7 @@ export function useQuestionTimeline(options: QuestionTimelineOptions = {}) {
       current.changeCount += 1
     }
     current.lastFingerprint = nextFingerprint
-    answerTimeline[normalizeQuestionId(questionId)] = current
+    answerTimeline[id] = current
   }
 
   /** Restore from an open draft's answer rows (AttemptRecord.answers). */
@@ -159,6 +180,7 @@ export function useQuestionTimeline(options: QuestionTimelineOptions = {}) {
       const questionId = normalizeQuestionId(entry?.questionId ?? entry?.question_id)
       if (!questionId) continue
       if (entry?.marked) marked.push(questionId)
+      if (options.trackRevisions && (getAnswerFingerprint(entry?.answer) || readNumber(entry, 'changeCount', 'change_count'))) resumed.add(questionId)
       answerTimeline[questionId] = {
         firstAnsweredAt: readText(entry, 'answeredAt', 'answered_at'),
         lastAnsweredAt: readText(entry, 'answeredAt', 'answered_at'),
@@ -196,6 +218,9 @@ export function useQuestionTimeline(options: QuestionTimelineOptions = {}) {
   }
 
   function reset() {
+    firstVisits.clear()
+    resumed.clear()
+    lastEdit.clear()
     flushActiveQuestionVisit()
     activeQuestionVisit.questionId = ''
     activeQuestionVisit.startedAtMs = 0
@@ -244,6 +269,7 @@ export function useQuestionTimeline(options: QuestionTimelineOptions = {}) {
     flushActiveQuestionVisit,
     recordQuestionVisit,
     recordAnswerTimeline,
+    buildRevisions,
     hydrateFromDraftAnswers,
     hydrateFromSubmission,
     reset,

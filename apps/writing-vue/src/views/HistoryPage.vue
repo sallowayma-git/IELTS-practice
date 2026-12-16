@@ -33,6 +33,9 @@
               <RouterLink v-slot="{ href, navigate }" :to="reviewLocation" custom>
                 <a class="segmented-item" data-history-section="review" :href="href" :aria-current="reviewOpen ? 'page' : undefined" @click="navigate">{{ t('memory.tab-review') }}</a>
               </RouterLink>
+              <RouterLink v-slot="{ href, navigate }" :to="{ query: { ...route.query, section: 'dashboard' } }" custom>
+                <a class="segmented-item" data-history-section="dashboard" :href="href" :aria-current="dashboardOpen ? 'page' : undefined" @click="navigate">{{ t('history.dashboard') }}</a>
+              </RouterLink>
             </nav>
           </div>
         </div>
@@ -62,18 +65,11 @@
 
       <ReviewQueuePanel v-if="reviewOpen" />
 
-      <div v-show="recordsOpen" class="history-records-section">
-      <HistoryTrends
-        :series-list="trendSeries"
-        :records="scopeReady ? scope.records : []"
-        :online-suites="onlineSuites"
-        :history-activity="view.activity"
-        :revision="criteriaRevision"
-        :criteria="scopeCriteria"
-        :criteria-scope="criteriaScope"
-        @criteria-enabled="criteriaEnabled = $event"
-      />
+      <HistoryTrends v-if="dashboardOpen || recordsOpen" :key="dashboardOpen ? 'canvas' : 'list'"
+        :dashboard="dashboardOpen" :filters="dashboardOpen ? {} : toListQuery(view)"
+        :cache="widgetCache" :revision="revision" :online-suites="onlineSuites" @online="loadOnlineSuites" />
 
+      <div v-if="recordsOpen" class="history-records-section">
       <details ref="onlineDetails" :open="restorePosition?.onlineOpen" v-if="onlineSuites.length && (!view.activity || view.activity === 'reading')" class="card history-online-suites">
         <summary>{{ t('history.online-practice-sets') }}{{ onlineSuites.length }}）</summary>
         <ul>
@@ -278,7 +274,8 @@ import HistoryFilterPanel from '@/modules/history/components/HistoryFilterPanel.
 import HistoryRecordList from '@/modules/history/components/HistoryRecordList.vue'
 import HistorySelectionBar from '@/modules/history/components/HistorySelectionBar.vue'
 import HistoryToolbar from '@/modules/history/components/HistoryToolbar.vue'
-import HistoryTrends from '@/modules/history/components/HistoryTrends.vue'
+import { createWidgetCache, metrics } from '@/modules/history/widgetData.js'
+const HistoryTrends = defineAsyncComponent(() => import('@/modules/history/components/HistoryTrends.vue'))
 import MascotState from '@/components/mascot/MascotState.vue'
 import { csvFilename, downloadTextFile } from '@/modules/history/export.js'
 import { lanHides } from '@/utils/lan-mode.js'
@@ -286,7 +283,6 @@ import { buildHistoryMarkdown, markdownFilename } from '@/modules/history/markdo
 import {
   ACTIVITIES,
   activityLabel,
-  buildTrendSeries,
   summarizeRecords,
   summaryStats,
   toRecord
@@ -300,7 +296,6 @@ import {
   parseView,
   sameView,
   serializeView,
-  statisticsRange,
   summaryScopeLabel,
   switchActivity,
   toListQuery,
@@ -314,8 +309,10 @@ const CalendarView = defineAsyncComponent(() => import('@/modules/calendar/Calen
 const calendar = useCalendarRoute()
 const mistakeBookOpen = computed(() => route.query.section === 'mistake-book')
 const reviewOpen = computed(() => route.query.section === 'review')
-const recordsOpen = computed(() => !mistakeBookOpen.value && !reviewOpen.value)
+const dashboardOpen = computed(() => route.query.section === 'dashboard')
+const recordsOpen = computed(() => !dashboardOpen.value && !mistakeBookOpen.value && !reviewOpen.value)
 const sectionTitle = computed(() => {
+  if (dashboardOpen.value) return t('history.dashboard')
   if (mistakeBookOpen.value) return t('history.mistake-book')
   return reviewOpen.value ? t('memory.review-title') : t('history.practice-records')
 })
@@ -383,18 +380,18 @@ const onlineSuites = ref([])
 const historyPage = ref(null)
 const onlineDetails = ref(null)
 const restorePosition = historyPosition(route.fullPath)
-// Everything in the current scope (all pages): feeds the summary and trends.
-const scope = ref({ key: '', records: [] })
+const scope = ref({ key: '', totals: {} })
+const widgetCache = createWidgetCache()
+const revision = ref(0)
+function invalidateWidgets() {
+  widgetCache.clear()
+  revision.value++
+}
 const pageNotice = ref({ type: '', message: '' })
 
 const listGate = createRequestGate()
 const scopeGate = createRequestGate()
 const presentGate = createRequestGate()
-const criteriaGate = createRequestGate()
-const criteriaEnabled = ref(false)
-const criteriaRevision = ref(0)
-const scopeCriteria = ref(null)
-
 const totalPages = computed(() => Math.ceil(total.value / PAGE_SIZE))
 const canClearOnline = computed(() => (!view.value.activity || view.value.activity === 'reading')
   && onlineSuites.value.some(suite => suite.status === 'completed'))
@@ -421,7 +418,7 @@ function failList(message) {
   error.value = message
   records.value = []
   total.value = 0
-  scope.value = { key: '', records: [] }
+  scope.value = { key: '', totals: {} }
   scopeGate.invalidate()
 }
 
@@ -451,7 +448,7 @@ async function loadRecords(forceScope = false) {
     records.value = (page.items || []).map(toRecord)
     total.value = pageTotal
     keepVisibleSelections()
-    if (forceScope) criteriaRevision.value += 1
+    if (forceScope) invalidateWidgets()
     return refreshScope(snapshot, pageTotal, forceScope)
   } catch (err) {
     if (!listGate.isCurrent(requestId)) return
@@ -462,50 +459,19 @@ async function loadRecords(forceScope = false) {
   }
 }
 
-function toCriteria(result) {
-  if (!(result?.count > 0 && result.latest?.score && result.average)) return null
-  const band = (score) => ({
-    tr_ta: parseFloat(score.taskResponse || 0),
-    cc: parseFloat(score.coherence || 0),
-    lr: parseFloat(score.lexical || 0),
-    gra: parseFloat(score.grammar || 0)
-  })
-  return {
-    count: result.count,
-    latest: band(result.latest.score),
-    average: band(result.average)
-  }
-}
-
-async function loadCriteria(snapshot) {
-  try {
-    return toCriteria(await essaysApi.getStatistics(statisticsRange(snapshot)))
-  } catch (err) {
-    console.error('加载写作评分统计失败:', err)
-    return null
-  }
-}
-
-async function loadAllRecords(snapshot) {
-  try {
-    const { items } = await historyRepository.listHistoryAll(toListQuery(snapshot))
-    return items.map(toRecord)
-  } catch (err) {
-    console.error('加载走势数据失败:', err)
-    return []
-  }
-}
-
-// Once per scope (filters + tab), not once per page; deletes force a reload.
 async function refreshScope(snapshot, pageTotal, force) {
   const key = viewScopeKey(snapshot)
   if (!force && scope.value.key === key) return
   const requestId = scopeGate.begin()
-  scope.value = { key, records: [] }
-  if (pageTotal === 0) return
-
-  const allRecords = await loadAllRecords(snapshot)
-  if (scopeGate.isCurrent(requestId)) scope.value = { key, records: allRecords }
+  try {
+    const rows = pageTotal ? await metrics('summary', toListQuery(snapshot)) : []
+    if (scopeGate.isCurrent(requestId)) {
+      scope.value = { key, totals: Object.fromEntries(rows.map(row => [row.activity, row])) }
+    }
+  } catch (err) {
+    if (scopeGate.isCurrent(requestId)) scope.value = { key: '', totals: {} }
+    console.warn('History summary unavailable', err)
+  }
 }
 
 // Which activities have any record at all (independent of filters).
@@ -526,30 +492,14 @@ async function loadPresentActivities() {
 const scopeReady = computed(() => scope.value.key === viewScopeKey(view.value))
 const summaryReady = computed(() => scopeReady.value && !loading.value && !error.value)
 const summary = computed(() => (
-  summaryReady.value ? summarizeRecords(scope.value.records, summaryScopeLabel(view.value)) : ''
+  summaryReady.value ? summarizeRecords([], summaryScopeLabel(view.value), scope.value.totals) : ''
 ))
 // Header chips: the total, then one chip per activity in scope.
 const statChips = computed(() => {
-  if (!summaryReady.value || scope.value.records.length === 0) return []
+  if (!summaryReady.value || !total.value) return []
   const recordCount = { key: 'total', label: t('history.records', { p0: (total.value) }), detail: '' }
-  return [recordCount, ...summaryStats(scope.value.records).map((stat) => ({ key: stat.activity, ...stat }))]
+  return [recordCount, ...summaryStats([], scope.value.totals).map((stat) => ({ key: stat.activity, ...stat }))]
 })
-const trendSeries = computed(() => (
-  scopeReady.value ? buildTrendSeries(scope.value.records, 30) : []
-))
-const criteriaRange = computed(() => {
-  return criteriaEnabled.value ? statisticsRange(view.value) : null
-})
-const criteriaScope = computed(() => ({ task1: 'Task 1', task2: 'Task 2' }[criteriaRange.value] || t('history.all-scored-writing')))
-
-watch([criteriaRange, criteriaRevision], async ([range]) => {
-  const requestId = criteriaGate.begin()
-  scopeCriteria.value = null
-  if (!range) return
-  const criteria = await loadCriteria(view.value)
-  if (criteriaGate.isCurrent(requestId)) scopeCriteria.value = criteria
-})
-
 // ── Empty states ─────────────────────────────────────────────────────
 const emptyActivities = computed(() => (view.value.activity ? [view.value.activity] : Object.keys(ACTIVITIES)))
 const startLinks = computed(() => emptyActivities.value.map((name) => ACTIVITIES[name].start).filter(Boolean))
@@ -658,7 +608,7 @@ async function exportAs(format) {
 }
 
 // ── Lifecycle ────────────────────────────────────────────────────────
-watch(() => JSON.stringify(view.value), () => { if (started) void loadRecords() })
+watch(() => JSON.stringify(view.value), () => { if (started && recordsOpen.value && !calendar.view) void loadRecords() })
 
 async function loadOnlineSuites() {
   try {
@@ -690,13 +640,27 @@ async function start() {
   })
 }
 
-onMounted(() => { if (!calendar.view) void start() })
-// Reload at once, and not at all while the calendar covers the list.
+function activateRecords() {
+  if (recordsOpen.value && !calendar.view) void start()
+  else {
+    started = false
+    listGate.invalidate()
+    scopeGate.invalidate()
+  }
+}
+onMounted(activateRecords)
+watch([recordsOpen, () => calendar.view], activateRecords)
+watch(dashboardOpen, () => { if (historyPage.value) historyPage.value.scrollTop = 0 })
 useDeviceSyncRefresh(() => {
-  void loadPresentActivities()
-  void loadRecords(true)
+  if (recordsOpen.value) {
+    void loadPresentActivities()
+    void loadRecords(true)
+    void loadOnlineSuites()
+  } else {
+    scope.value = { key: '', totals: {} }
+    invalidateWidgets()
+  }
 }, { busy: () => Boolean(calendar.view), debounceMs: 0, defer: false })
-watch(() => calendar.view, (open) => { if (!open && !started) void start() })
 
 onBeforeUnmount(() => {
   listGate.invalidate()
@@ -721,6 +685,14 @@ onBeforeUnmount(() => {
 }
 
 .history-records-section { display: contents; }
+.history-head__actions [data-tour="history-sections"] { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .history-head__actions [data-tour="history-sections"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}
 .history-page .page-header-top .segmented-item[aria-current='page'] {
   background: var(--anth-surface-raised);
   color: var(--anth-ink);

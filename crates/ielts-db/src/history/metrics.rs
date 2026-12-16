@@ -1,0 +1,129 @@
+//! Bounded projections for both history surfaces. Never return answers or essay bodies.
+use super::*;
+use serde_json::{json, Value};
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetQuery {
+    projection: Projection,
+    filters: ListHistoryQuery,
+    threshold: Option<u32>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Projection { Summary, Rhythm, Scores, Questions, Radar, Revisions, Passages, Stability, Hours }
+
+pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> {
+    let (scope, binds) = build_where(&HistoryFilter::from(&query.filters))?;
+    let completed = format!("{scope} AND status='completed'");
+    let source = HISTORY_RECORDS_SOURCE;
+    let sql = match query.projection {
+        Projection::Summary => format!(
+            "SELECT json_object('activity',activity,'count',COUNT(*),'suites',SUM(CASE WHEN id=suite_id THEN 1 ELSE 0 END),
+                'sum',TOTAL(score_value),'scored',COUNT(score_value),
+                'marks',TOTAL(CASE WHEN score_value IS NOT NULL AND correct_count IS NOT NULL THEN question_count END),
+                'correct',TOTAL(CASE WHEN score_value IS NOT NULL AND question_count>0 THEN correct_count END),
+                'covered',COUNT(CASE WHEN score_value IS NOT NULL AND question_count>0 THEN correct_count END))
+             FROM {source} h {completed} GROUP BY activity"),
+        Projection::Rhythm => format!(
+            "SELECT json_object('day',date(COALESCE(submitted_at,started_at),'localtime'),
+              'count',COUNT(*),'seconds',TOTAL(COALESCE({SUITE_ELAPSED_SQL},duration_ms))/1000)
+             FROM {source} h {completed}
+             AND date(COALESCE(submitted_at,started_at),'localtime') BETWEEN date('now','localtime','-6 days') AND date('now','localtime')
+             GROUP BY date(COALESCE(submitted_at,started_at),'localtime')"),
+        Projection::Scores => format!(
+            "WITH ranked AS (
+               SELECT activity, id=suite_id AS suite, score_value, COALESCE(submitted_at,started_at) AS at_time,
+                 ROW_NUMBER() OVER (PARTITION BY activity ORDER BY COALESCE(submitted_at,started_at) DESC,id DESC) AS position,
+                 COUNT(*) OVER (PARTITION BY activity) AS n
+               FROM {source} h {completed} AND score_value IS NOT NULL)
+             SELECT json_object('activity',activity,'suite',suite,'value',score_value,'at',at_time,'total',n)
+             FROM ranked WHERE position<=30 ORDER BY position DESC"),
+        Projection::Stability => format!(
+            "WITH ranked AS (
+              SELECT activity,score_value,ROW_NUMBER() OVER (PARTITION BY activity ORDER BY score_value) AS pos,
+                 COUNT(*) OVER (PARTITION BY activity) AS n FROM {source} h {completed} AND score_value IS NOT NULL)
+             SELECT json_object('activity',activity,'n',n,'low',MIN(score_value),'high',MAX(score_value),
+               'q1',MAX(CASE WHEN pos=1+(n-1)/4 THEN score_value END),
+               'median',AVG(CASE WHEN pos IN ((n+1)/2,(n+2)/2) THEN score_value END),
+               'q3',MAX(CASE WHEN pos=1+3*(n-1)/4 THEN score_value END))
+             FROM ranked GROUP BY activity,n"),
+        Projection::Hours => format!(
+            "SELECT json_object('day',strftime('%w',COALESCE(submitted_at,started_at),'localtime'),
+               'hour',CAST(strftime('%H',COALESCE(submitted_at,started_at),'localtime') AS INTEGER)/4,
+               'n',COUNT(*),'value',AVG(score_value))
+             FROM {source} h {completed} AND score_value IS NOT NULL
+             GROUP BY strftime('%w',COALESCE(submitted_at,started_at),'localtime'),
+               CAST(strftime('%H',COALESCE(submitted_at,started_at),'localtime') AS INTEGER)/4"),
+        Projection::Passages => format!(
+            "SELECT json_object('kind',upper(p.category),'correct',SUM(q.is_correct),'n',COUNT(*))
+             FROM (SELECT id,asset_id FROM attempts {completed} AND activity='reading') a
+             JOIN practice_assets p ON p.id=a.asset_id JOIN attempt_answers q ON q.attempt_id=a.id
+             WHERE upper(p.category) IN ('P1','P2','P3') AND q.is_correct IN (0,1) GROUP BY upper(p.category)"),
+        Projection::Revisions => {
+            let ms = query.threshold.unwrap_or(90).clamp(1, 3600) * 1000;
+            format!(
+                "WITH changes AS (
+                    SELECT json_extract(j.value,'$.kind') AS kind,json_extract(j.value,'$.initial') AS initial_ok,
+                      json_extract(j.value,'$.final') AS final_ok,json_extract(j.value,'$.elapsed') AS elapsed,
+                      json_extract(j.value,'$.edit') AS edit
+                    FROM (SELECT id FROM attempts {completed} AND activity='reading') a
+                    JOIN attempt_idempotency r ON r.attempt_id=a.id AND r.scope='reading.submit'
+                    JOIN json_each(CASE WHEN json_valid(r.response_json) THEN r.response_json END,'$.revisions') j)
+                 SELECT json_object('kind',kind,'changed',COUNT(*),'gained',SUM(NOT initial_ok AND final_ok),
+                   'lost',SUM(initial_ok AND NOT final_ok),'stillWrong',SUM(NOT initial_ok AND NOT final_ok),
+                   'slowChanged',SUM(elapsed>={ms}),'slowGained',SUM(elapsed>={ms} AND NOT initial_ok AND final_ok),
+                   'slowLost',SUM(elapsed>={ms} AND initial_ok AND NOT final_ok),
+                   'edited',SUM(edit>0),'editMs',TOTAL(edit)) FROM changes GROUP BY kind")
+        }
+        Projection::Questions => {
+            let ms = query.threshold.unwrap_or(90).clamp(1, 3600) * 1000;
+            format!(
+                "SELECT json_object('kind',q.question_kind,'correct',SUM(q.is_correct),'wrong',SUM(1-q.is_correct),
+                   'timed',SUM(q.elapsed_ms>0),'elapsed',TOTAL(CASE WHEN q.elapsed_ms>0 THEN q.elapsed_ms END),
+                   'timedCorrect',SUM(q.is_correct*(q.elapsed_ms>0)),'slow',SUM(q.elapsed_ms>={ms}))
+                 FROM (SELECT id FROM attempts {completed} AND activity IN ('reading','listening')) a
+                 JOIN attempt_answers q ON q.attempt_id=a.id WHERE q.is_correct IN (0,1)
+                 GROUP BY q.question_kind")
+        }
+        // Collapse aliases within each attempt before ranking. A paper with both
+        // TFNG and YNNG contributes one judgement sample, even when stored separately.
+        Projection::Radar => format!(
+            "WITH answers AS (
+                SELECT a.id,a.at_time,a.activity,q.is_correct AS ok,
+                  lower(replace(replace(trim(q.question_kind),'-','_'),' ','_')) AS tag
+                FROM (SELECT id,activity,COALESCE(submitted_at,started_at) AS at_time
+                      FROM attempts {completed} AND activity IN ('reading','listening')) a
+                JOIN attempt_answers q ON q.attempt_id=a.id WHERE q.is_correct IN (0,1)
+             ), grouped AS (
+                SELECT id,at_time,SUM(ok) AS correct,COUNT(*) AS n,
+                  CASE WHEN tag IN ('mcq','multiple_choice') THEN 'multi_choice'
+                    WHEN activity='listening' THEN CASE tag WHEN 'note_completion' THEN 'notes_completion'
+                      WHEN 'diagram_label_completion' THEN 'diagram_completion' ELSE tag END
+                    WHEN tag IN ('tfng','yng','ynng','true_false_not_given','yes_no_not_given') THEN 'judgement'
+                    WHEN tag='matching_headings' THEN 'heading_match'
+                    WHEN tag='matching_information' THEN 'paragraph_match'
+                    WHEN tag IN ('classification','matching_features','matching_sentence_endings') THEN 'matching'
+                    WHEN tag='short_answer' OR substr(tag,-11)='_completion' THEN 'completion'
+                    ELSE tag END AS kind
+                FROM answers GROUP BY id,kind
+             ), ranked AS (
+                SELECT *,ROW_NUMBER() OVER (PARTITION BY kind ORDER BY at_time DESC,id DESC) AS recency FROM grouped
+             )
+             SELECT json_object('kind',kind,'correct',SUM(correct),'wrong',SUM(n-correct),'attempts',COUNT(*),
+                 'latestCorrect',SUM(correct*(recency=1)),'latestCount',SUM(n*(recency=1))) FROM ranked GROUP BY kind"),
+    };
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(params_from_iter(binds.iter().map(|b| b.as_ref())), |row| row.get::<_, String>(0))?;
+    let mut result = Vec::new();
+    for row in rows {
+        let mut value: Value = serde_json::from_str(&row?).map_err(|e| DbError::Validation(e.to_string()))?;
+        if matches!(query.projection, Projection::Questions | Projection::Revisions) {
+            let kind = crate::reading::analysis::normalize_question_kind(value["kind"].as_str());
+            value["kind"] = json!(kind);
+        }
+        result.push(value);
+    }
+    Ok(Value::Array(result))
+}

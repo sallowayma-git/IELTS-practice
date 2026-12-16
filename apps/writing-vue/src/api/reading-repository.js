@@ -127,7 +127,8 @@ export async function patchReadingAnswer(attemptId, questionId, answer, marked =
 
 export async function submitReadingAttempt(payload) {
   if (isJiufenAsset(payload.assetId)) {
-    return { source: 'tauri', result: await jiufen.submit('reading', payload) }
+    const { revisions, ...submission } = payload
+    return { source: 'tauri', result: await jiufen.submit('reading', submission) }
   }
   const cmd = {
       attemptId: payload.attemptId,
@@ -142,7 +143,7 @@ export async function submitReadingAttempt(payload) {
       idempotencyKey: payload.idempotencyKey || newKey('submit')
   }
   if (isIdictationReading(cmd.assetId)) return { source: 'tauri', result: await idictation.submitReading(cmd) }
-  const response = await invokeCommand('reading_submit_attempt', { cmd })
+  const response = await invokeCommand('reading_submit_attempt', { cmd, revisions: payload.revisions || null })
   return {
     source: 'tauri',
     result: unwrapCommandResponse(response, 'reading_submit_attempt')

@@ -63,6 +63,7 @@ export interface ReadingModeFlowOptions {
   snapshotHighlights: () => unknown[]
   flushHighlightWrites?: () => Promise<boolean>
   highlightSnapshot: MaybeRefOrGetter<unknown[]>
+  buildRevisions?: () => Record<string, { answer: string; elapsedMs: number }>
   buildQuestionTimelineLite: () => any[]
   buildPersistedQuestionTimeline: (timeline?: any[]) => any[]
   getPracticeTimerSnapshot: () => unknown
@@ -419,6 +420,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
           assetFingerprint: currentAsset.fingerprint || null,
           answers: attempt.answers,
           markedQuestions: attempt.markedQuestions,
+          revisions: options.buildRevisions?.(),
           questionTimeline: options.buildPersistedQuestionTimeline(attempt.questionTimelineLite),
           durationMs: Math.round((durationSec || 0) * 1000),
           titleSnapshot: currentAsset.title || currentAsset.name || null,
@@ -444,6 +446,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
           assetFingerprint: currentAsset.fingerprint || null,
           answers: attempt.answers,
           markedQuestions: attempt.markedQuestions,
+          revisions: options.buildRevisions?.(),
           questionTimeline: options.buildPersistedQuestionTimeline(attempt.questionTimelineLite),
           durationMs: Math.round((durationSec || 0) * 1000),
           titleSnapshot: currentAsset.title || currentAsset.name || null,
@@ -477,6 +480,7 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
           assetFingerprint: currentAsset.fingerprint || null,
           answers: attempt.answers,
           markedQuestions: attempt.markedQuestions,
+          revisions: options.buildRevisions?.(),
           questionTimeline: options.buildPersistedQuestionTimeline(attempt.questionTimelineLite),
           durationMs: Math.round((durationSec || 0) * 1000),
           titleSnapshot: currentAsset.title || currentAsset.name || null

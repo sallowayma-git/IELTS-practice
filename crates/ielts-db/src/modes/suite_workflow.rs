@@ -466,6 +466,7 @@ pub fn submit_suite_all(
                 idempotency_key: format!("{}:p{}", cmd.idempotency_key, entry.index),
             },
             true,
+            None,
         )?;
         session = result.suite_session;
     }

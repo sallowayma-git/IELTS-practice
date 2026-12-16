@@ -62,6 +62,17 @@ const HISTORY_WIDGETS: &[&str] = &[
     "question-mix",
     "score-trends",
     "practice-rhythm",
+    "practice-heatmap",
+    "passages",
+    "accuracy",
+    "duration",
+    "hesitation",
+    "revisions",
+    "slow-revisions",
+    "edit-time",
+    "speed",
+    "stability",
+    "hours",
     "recent-performance",
     "review-priority",
 ];
@@ -137,7 +148,7 @@ pub fn upsert_setting(
             cause_id: None,
         });
     }
-    if cmd.namespace == "frontend-preferences" && cmd.key == "history-widgets" {
+    if cmd.namespace == "frontend-preferences" && matches!(cmd.key.as_str(), "history-widgets" | "history-dashboard") {
         if let Err(message) = validate_history_widgets(&cmd.value) {
             return CommandResponse::failure(ErrorEnvelope {
                 code: "settings.invalid_history_widgets".into(),

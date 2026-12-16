@@ -1,9 +1,9 @@
 <template>
-  <section class="card history-trends" :class="{ 'is-collapsed': collapsed }" data-tour="history-widgets" aria-labelledby="history-trends-title">
+  <section class="card history-trends" :class="{ 'is-collapsed': collapsed, 'is-canvas': dashboard }" data-tour="history-widgets" aria-labelledby="history-trends-title">
     <div class="panel-header history-trends__head">
       <div class="history-trends__title">
         <span class="history-trends__dot" aria-hidden="true"></span>
-        <h2 id="history-trends-title">{{ t('history.practice-widgets') }}</h2>
+        <h2 id="history-trends-title">{{ dashboard ? t('history.canvas') : t('history.practice-widgets') }}</h2>
       </div>
       <div class="history-trends__head-actions">
         <button
@@ -11,20 +11,26 @@
           class="btn btn-secondary btn-sm"
           :aria-expanded="!collapsed ? 'true' : 'false'"
           @click="collapsed = !collapsed"
-        >{{ collapsed ? '展开图表' : '收起图表' }}</button>
-        <button type="button" class="btn-icon-tactile history-trends__settings"
+        >{{ collapsed ? t('history.expand') : t('history.collapse') }}</button>
+        <button type="button" :class="dashboard ? 'btn btn-secondary btn-sm' : 'btn-icon-tactile history-trends__settings'"
           :aria-label="t('history.configure-widgets')" :title="t('history.configure-widgets')" aria-haspopup="dialog" :disabled="!preferences.ready.value || saving" @click="openSettings">
-          <DoodleIcon name="settings" tone="plain" />
+          <DoodleIcon name="settings" tone="plain" /><span v-if="dashboard">{{ t('history.configure-widgets') }}</span>
         </button>
       </div>
     </div>
 
-    <div v-if="!collapsed && widgets.length" class="history-trends__grid">
+    <div v-if="preferences.ready.value && !collapsed && widgets.length" class="history-trends__grid">
       <article v-for="widget in widgets" :key="widget.id" class="history-widget"
-        :class="{ 'history-widget--wide': widget.width === 'wide' }" :data-widget="widget.id">
+        :data-widget="widget.id" v-visible="widget.id" :class="{ 'history-widget--wide': widget.width === 'wide', 'is-target': target === widget.id }">
         <header class="history-widget__head">
           <h3>{{ widget.title }}</h3>
-          <span v-if="(widget.id === 'writing-criteria' || (widget.id === 'writing-radar' && widget.activity === 'writing')) && rows.length" class="history-widget__caption">{{ criteriaScope }} · {{ criteria.count }} {{ t('history.attempts') }}</span>
+          <div v-if="dashboard" class="canvas-tools">
+            <button type="button" :aria-label="t('history.resize')" :title="t('history.resize')" :disabled="saving"
+              @click="choose(widget.id, { width: widget.width === 'wide' ? 'standard' : 'wide' })">{{ widget.width === 'wide' ? '↤↦' : '↔' }}</button>
+            <button type="button" class="canvas-handle" aria-keyshortcuts="ArrowUp ArrowDown" :aria-label="t('history.drag')" :title="t('history.drag')" :disabled="saving"
+              @pointerdown="dragStart($event, widget.id)" @pointermove="dragMove" @pointerup="drop" @pointercancel="resetDrag"
+              @lostpointercapture="resetDrag" @keydown.up.prevent="shift(widget.id, -1)" @keydown.down.prevent="shift(widget.id, 1)">⠿</button>
+          </div>
         </header>
         <div v-if="widget.subjects.length" class="history-widget__filters">
           <div class="widget-settings-segments" role="group" :aria-label="widget.title + t('history.subject')">
@@ -36,44 +42,29 @@
               :disabled="saving" @click="choose(widget.id, { metric: metric.id })">{{ metric.label }}</button>
           </div>
         </div>
-        <p v-if="widgetError" class="history-widget__caption" role="status">{{ widgetError }}</p>
-        <div v-if="widget.id === 'score-trends'" class="history-score-grid"
-          :class="{ 'history-score-grid--wide': widget.width === 'wide' }">
-          <section v-for="{ subject, series } in widget.charts" :key="subject" :data-trend-scale="subject" class="history-score-series">
-            <header class="history-widget__head">
-              <h4 class="history-score-series__title"><span class="history-score-series__dot" :data-subject="subject" aria-hidden="true"></span>{{ ACTIVITIES[subject].trend.title }}</h4>
-              <span v-if="series?.data.length" class="history-widget__caption">{{ caption(series) }}</span>
-            </header>
-            <LineChart v-if="series?.data.length" v-bind="chartProps(series)" compact :plot-height="190" :point-limit="config.limit" />
-            <p v-else class="history-widget__empty">{{ t('history.no-scores-in-this-range') }}</p>
-          </section>
+        <div class="history-widget__filters" v-if="widget.hasRange">
+          <select v-if="widget.writing" class="select" :aria-label="t('history.range')" :value="widget.range || filters.taskType || 'all'"
+            :disabled="saving" @change="choose(widget.id, { range: $event.target.value })">
+            <option value="all">{{ t('history.all') }}</option><option value="monthly">{{ t('history.month') }}</option>
+            <option value="task1">Task 1</option><option value="task2">Task 2</option>
+          </select>
+          <select v-else class="select" :aria-label="t('history.range')" :value="widget.days" :disabled="saving"
+            @change="choose(widget.id, { days: Number($event.target.value) })">
+            <option v-for="days in periods" :key="days" :value="days">{{ days ? t('history.days-back', { count: days }) : t('history.all') }}</option>
+          </select>
+          <select v-if="widget.slow" class="select" :aria-label="t('history.threshold')" :value="widget.threshold" :disabled="saving"
+            @change="choose(widget.id, { threshold: Number($event.target.value) })">
+            <option v-for="seconds in thresholds" :key="seconds" :value="seconds">≥ {{ seconds }} s</option>
+          </select>
         </div>
-        <HistoryPracticeHeatmap v-else-if="widget.id === 'practice-heatmap'" :revision="revision" :online-suites="onlineSuites" />
-        <HistoryReviewWidget v-else-if="catalog[widget.id].review" :kind="widget.id" :records="records" />
-        <template v-else-if="widget.id === 'question-mix' || (widget.id === 'writing-radar' && widget.activity !== 'writing')">
-          <p v-if="questionLoading" class="history-widget__empty" role="status">{{ t('history.counting-answers-in-your-practice-history') }}</p>
-          <p v-else-if="questionError" class="history-widget__empty" role="status">{{ questionError }}</p>
-          <HistoryQuestionChart v-else :activity="widget.activity" :items="questionStats.filter(stat => stat.activity === widget.activity)"
-            :metric="widget.metric" :chart="widget.id === 'question-mix' ? 'donut' : 'radar'" />
-        </template>
-        <p v-else-if="!rows.length" class="history-widget__empty">{{ t('history.no-writing-scores-available') }}</p>
-        <HistoryRadar v-else-if="widget.id === 'writing-radar'" :rows="rows" />
-        <table v-else class="table history-widget__table">
-          <thead>
-            <tr><th scope="col">{{ t('history.criterion') }}</th><th scope="col" class="num">{{ t('history.latest') }}</th><th scope="col" class="num">{{ t('history.average') }}</th><th scope="col" class="num">{{ t('history.difference') }}</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in rows" :key="row.key">
-              <th scope="row">{{ row.label }}</th>
-              <td class="num">{{ row.latest.toFixed(1) }}</td>
-              <td class="num">{{ row.average.toFixed(1) }}</td>
-              <td class="num">{{ formatDifference(row.latest - row.average) }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <p v-if="widgetError" role="status">{{ widgetError }}</p>
+        <HistoryPracticeHeatmap v-if="visible.has(widget.id) && widget.id === 'practice-heatmap'" :revision="revision" :online-suites="onlineSuites" />
+        <HistoryWidgetBody v-else-if="visible.has(widget.id)" :widget="widget" :filters="filters"
+          :limit="config.limit" :revision="revision" :cache="cache" @update="choose(widget.id, $event)" />
+        <div v-else class="canvas-placeholder" aria-hidden="true"></div>
       </article>
     </div>
-    <p v-else-if="!collapsed" class="history-trends__empty">{{ t('history.use-the-settings-button-to-add') }}</p>
+    <p v-else-if="preferences.ready.value && !collapsed" class="history-trends__empty">{{ t('history.use-the-settings-button-to-add') }}</p>
 
     <Teleport to="#app > .app-shell" defer>
       <dialog ref="dialog" class="atlas-paper history-widget-settings" aria-labelledby="history-widget-settings-title" @cancel="cancelDialog">
@@ -93,6 +84,7 @@
                   <span class="widget-settings-card__icon" :class="'widget-settings-card__icon--' + catalog[widget.id].preview">
                     <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                       stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path v-if="catalog[widget.id].insight" d="M4 3v17h17M8 7h11M8 12h7M8 17h9" />
                       <path v-if="widget.id === 'score-trends'" d="M4 4v16h16M6 15l4-4 4 2 5-6" />
                       <path v-else-if="widget.id === 'writing-radar'" d="m12 3 9 9-9 9-9-9 9-9Zm0 4 5 5-5 5-5-5 5-5Z" />
                       <circle v-else-if="widget.id === 'question-mix'" cx="12" cy="12" r="8" />
@@ -162,30 +154,44 @@
 <script setup>
 import { t } from '../../../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
-import { computed, ref, watch } from 'vue'
-import { getQuestionHistoryStatistics, listHistory } from '@/api/history-repository.js'
-import { ACTIVITIES, buildTrendSeries, toRecord } from '../records.js'
-import LineChart from '@/components/LineChart.vue'
+import { computed, ref, watch, defineAsyncComponent } from 'vue'
+import { ACTIVITIES } from '../records.js'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
-import HistoryRadar from './HistoryRadar.vue'
-import HistoryQuestionChart from './HistoryQuestionChart.vue'
-import HistoryReviewWidget from './HistoryReviewWidget.vue'
-import HistoryPracticeHeatmap from './HistoryPracticeHeatmap.vue'
-
+const HistoryWidgetBody = defineAsyncComponent(() => import('./HistoryWidgetBody.vue'))
+const HistoryPracticeHeatmap = defineAsyncComponent(() => import('./HistoryPracticeHeatmap.vue'))
 const props = defineProps({
-  seriesList: { type: Array, required: true },
-  records: { type: Array, required: true },
-  onlineSuites: { type: Array, default: () => [] },
-  historyActivity: { type: String, default: '' },
-  revision: { type: Number, default: 0 },
-  criteria: { type: Object, default: null },
-  criteriaScope: { type: String, default: t('history.all-scored-writing') }
+  dashboard: Boolean, filters: { type: Object, required: true }, cache: { type: Object, required: true },
+  onlineSuites: { type: Array, default: () => [] }, revision: { type: Number, default: 0 }
+})
+const emit = defineEmits(['online'])
+const collapsed = ref(false)
+const periods = [0, 7, 30, 90, 365]
+const thresholds = [30, 60, 90, 120, 180]
+const visible = ref(new Set())
+const vVisible = {
+  mounted(el, { value }) {
+    const show = () => {
+      visible.value.add(value)
+      el.observer?.disconnect()
+    }
+    if (!window.IntersectionObserver) return show()
+    el.observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) show()
+    }, { rootMargin: '120px' })
+    el.observer.observe(el)
+  },
+  unmounted(el) {
+    el.observer?.disconnect()
+    visible.value.delete(el.dataset.widget)
+  }
+}
+watch(() => [visible.value.has('practice-heatmap'), props.revision], ([active]) => {
+  if (active && props.dashboard) emit('online')
 })
 
-const emit = defineEmits(['criteria-enabled'])
-const collapsed = ref(false)
-
+const insightIds = ['passages', 'accuracy', 'duration', 'hesitation', 'revisions', 'slow-revisions', 'edit-time', 'speed', 'stability', 'hours']
 const catalog = {
+  ...Object.fromEntries(insightIds.map(id => [id, { label: t('history.insight-' + id), preview: 'reading', insight: true }])),
   'score-trends': { label: t('history.accuracy-band-score'), preview: 'reading' },
   'writing-radar': { label: t('history.skill-radar'), preview: 'writing' },
   'writing-criteria': { label: t('history.writing-criteria-table'), preview: 'writing' },
@@ -204,7 +210,8 @@ const metrics = [
 ]
 
 function widgetSubjects(id) {
-  if (id === 'question-mix') return subjects.slice(0, 2)
+  if (id === 'hours') return subjects
+  if (id === 'question-mix' || (catalog[id].insight && !['passages', 'stability', 'revisions', 'slow-revisions', 'edit-time'].includes(id))) return subjects.slice(0, 2)
   return id === 'writing-radar' ? subjects : []
 }
 
@@ -216,8 +223,12 @@ function widgetTitle(widget, dashboard = false) {
 
 function normalizeWidget(widget) {
   const { id } = widget
-  const fallback = id === 'question-mix' ? 'reading' : 'writing'
+  const fallback = id === 'writing-radar' ? 'writing' : 'reading'
   const result = { id, width: widget.width === 'wide' ? 'wide' : 'standard' }
+  result.days = periods.includes(widget.days) ? widget.days : 0
+  result.threshold = thresholds.includes(widget.threshold) ? widget.threshold : 90
+  result.kind = typeof widget.kind === 'string' ? widget.kind : ''
+  result.range = ['task1','task2','all','monthly'].includes(widget.range) ? widget.range : ''
   if (id === 'score-trends') {
     const chosen = subjects.filter(subject => widget.activities?.includes(subject))
     result.activities = chosen.length ? chosen : ['reading', 'writing']
@@ -229,10 +240,12 @@ function normalizeWidget(widget) {
   return result
 }
 const widths = [{ id: 'standard', label: t('history.standard') }, { id: 'wide', label: t('history.full-width') }]
-const preferenceKey = 'history-widgets'
+const preferenceKey = props.dashboard ? 'history-dashboard' : 'history-widgets'
 const preferences = useTauriPreferences()
 
 function defaultConfig() {
+  if (props.dashboard) return { limit: 15, widgets: ['writing-radar', 'passages', 'duration', 'accuracy', 'score-trends']
+    .map(id => normalizeWidget({ id, width: id === 'score-trends' ? 'wide' : 'standard' })) }
   return { limit: 15, widgets: [normalizeWidget({ id: 'score-trends', width: 'wide' })] }
 }
 
@@ -265,54 +278,7 @@ const dialog = ref(null)
 const saving = ref(false)
 const saveError = ref('')
 const widgetError = ref('')
-const extraTrends = ref({})
-const questionStats = ref([])
-const questionError = ref('')
-const questionLoading = ref(false)
-watch(preferences.ready, (ready) => { if (ready) config.value = readConfig() }, { immediate: true })
-watch(() => config.value.widgets.some(widget => widget.id === 'writing-criteria' ||
-  (widget.id === 'writing-radar' && widget.activity === 'writing')),
-  enabled => emit('criteria-enabled', enabled), { immediate: true })
-
-const usesQuestionStats = computed(() => config.value.widgets.some(widget =>
-  widget.id === 'question-mix' || (widget.id === 'writing-radar' && widget.activity !== 'writing')))
-watch([usesQuestionStats, () => props.revision], async ([enabled], _, onCleanup) => {
-  let current = true
-  onCleanup(() => { current = false })
-  questionLoading.value = enabled
-  questionError.value = ''
-  if (!enabled) return
-  try {
-    const stats = await getQuestionHistoryStatistics()
-    if (current) questionStats.value = stats
-  } catch {
-    if (current) questionError.value = t('history.could-not-load-question-statistics')
-  } finally {
-    if (current) questionLoading.value = false
-  }
-}, { immediate: true })
-
-const extraSubjects = computed(() => {
-  if (!props.historyActivity) return ''
-  const trend = config.value.widgets.find(widget => widget.id === 'score-trends')
-  return (trend?.activities || []).filter(subject => subject !== props.historyActivity).join(',')
-})
-watch([extraSubjects, () => props.revision], async ([requested], _, onCleanup) => {
-  let current = true
-  onCleanup(() => { current = false })
-  if (!requested) return
-  const entries = await Promise.all(requested.split(',').map(async activity => {
-    try {
-      const query = ACTIVITIES[activity].score
-      const page = await listHistory({ activity, limit: 30, minScore: 0, scoreScale: query.scale })
-      const [series] = buildTrendSeries(page.items.map(toRecord), 30)
-      return [activity, series && { ...series, total: page.total }]
-    } catch {
-      return [activity, null]
-    }
-  }))
-  if (current) extraTrends.value = Object.fromEntries(entries)
-}, { immediate: true })
+watch(preferences.ready, ready => { if (ready) config.value = readConfig() }, { immediate: true })
 
 const widgetGroups = computed(() => {
   const enabled = new Set(draft.value.widgets.map(widget => widget.id))
@@ -326,31 +292,46 @@ const widgets = computed(() => config.value.widgets.map(widget => ({
   ...widget,
   title: widgetTitle(widget, true),
   subjects: widgetSubjects(widget.id),
-  charts: (widget.activities || []).map(subject => {
-    const series = props.historyActivity && subject !== props.historyActivity
-      ? extraTrends.value[subject]
-      : props.seriesList.find(item => item.key === subject)
-    return { subject, series: series && { ...series, data: series.data.slice(-config.value.limit) } }
-  })
+  writing: widget.id === 'writing-criteria' || (widget.id === 'writing-radar' && widget.activity === 'writing'),
+  hasRange: !['practice-rhythm', 'practice-heatmap'].includes(widget.id),
+  slow: ['hesitation', 'slow-revisions'].includes(widget.id),
+  insight: catalog[widget.id].insight,
+  review: catalog[widget.id].review
 })))
-const rows = computed(() => {
-  const criteria = props.criteria
-  if (!(criteria?.count > 0)) return []
-  const task = props.criteriaScope === 'Task 1' ? t('history.task-achievement') : props.criteriaScope === 'Task 2' ? t('history.task-response') : t('history.task-performance')
-  return [['tr_ta', task], ['cc', t('history.coherence-and-cohesion')], ['lr', t('history.lexical-resource')], ['gra', t('history.grammatical-range-and-accuracy')]]
-    .map(([key, label]) => ({ key, label, latest: criteria.latest[key], average: criteria.average[key] }))
-})
 
-function chartProps({ data, minScore, maxScore, gridLines, scorePrefix, scoreSuffix, axisLabelDecimals }) {
-  return { historyData: data, minScore, maxScore, gridLines, scorePrefix, scoreSuffix, axisLabelDecimals }
+let dragging = null
+const target = ref('')
+function dragStart(event, id) {
+  if (!event.isPrimary || event.button !== 0) return
+  event.currentTarget.setPointerCapture(event.pointerId)
+  dragging = id
 }
-
-function caption(series) {
-  return series.total > series.data.length ? t('history.last-attempts', { p0: (series.data.length) }) : t('history.total-attempts', { p0: (series.total) })
+function dragMove(event) {
+  if (!dragging) return
+  const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest('.history-widget')
+  target.value = hit?.dataset.widget || ''
+  const scroll = event.currentTarget.closest('.scroll-region')
+  if (!scroll) return
+  const bounds = scroll.getBoundingClientRect()
+  if (event.clientY < bounds.top + 44) scroll.scrollBy(0, -24)
+  if (event.clientY > bounds.bottom - 44) scroll.scrollBy(0, 24)
 }
-
-function formatDifference(value) {
-  return `${value >= 0.05 ? '+' : ''}${(Math.abs(value) < 0.05 ? 0 : value).toFixed(1)}`
+function resetDrag() {
+  dragging = null
+  target.value = ''
+}
+function drop() {
+  const index = id => widgets.value.findIndex(item => item.id === id)
+  if (dragging && target.value) shift(dragging, index(target.value) - index(dragging))
+  resetDrag()
+}
+function shift(id, offset) {
+  const list = config.value.widgets.slice()
+  const index = list.findIndex(item => item.id === id)
+  const to = index + offset
+  if (saving.value || !offset || index < 0 || to < 0 || to >= list.length) return
+  list.splice(to, 0, ...list.splice(index, 1))
+  persist({ ...config.value, widgets: list })
 }
 
 function openSettings() {
@@ -390,35 +371,25 @@ function cancelDialog(event) {
   if (saving.value) event.preventDefault()
 }
 
-async function choose(id, patch) {
-  if (saving.value) return
-  saving.value = true
-  widgetError.value = ''
-  try {
-    const next = {
-      ...config.value,
-      widgets: config.value.widgets.map(widget => widget.id === id ? normalizeWidget({ ...widget, ...patch }) : widget)
-    }
-    await preferences.setDurable(preferenceKey, next)
-    config.value = next
-  } catch {
-    widgetError.value = t('history.could-not-save-widget-settings-try')
-  } finally {
-    saving.value = false
-  }
+function choose(id, patch) {
+  if (patch.activity) patch = { ...patch, kind: '' }
+  persist({ ...config.value, widgets: config.value.widgets.map(widget =>
+    widget.id === id ? normalizeWidget({ ...widget, ...patch }) : widget) })
 }
-
-async function save() {
+function save() {
+  persist({ limit: draft.value.limit, widgets: draft.value.widgets.map(normalizeWidget) }, true)
+}
+async function persist(next, modal = false) {
   if (saving.value) return
   saving.value = true
-  saveError.value = ''
+  const error = modal ? saveError : widgetError
+  error.value = ''
   try {
-    const next = { limit: draft.value.limit, widgets: draft.value.widgets.map(widget => ({ ...widget })) }
     await preferences.setDurable(preferenceKey, next)
     config.value = next
-    dialog.value?.close()
+    if (modal) dialog.value?.close()
   } catch {
-    saveError.value = t('history.could-not-save-the-layout-try')
+    error.value = t('history.could-not-save-the-layout-try')
   } finally {
     saving.value = false
   }
@@ -426,6 +397,27 @@ async function save() {
 </script>
 
 <style scoped>
+.atlas-paper .history-trends.is-canvas {
+  padding: 0; border: 0; background: transparent; box-shadow: none; min-width: 0;
+}
+.is-canvas .history-widget {
+  padding: clamp(12px, 2vw, 22px);
+  border: 1px solid var(--anth-card-border);
+  border-radius: var(--anth-radius-card);
+  background: var(--anth-surface);
+  box-shadow: var(--anth-shadow-1);
+}
+.is-canvas .history-widget.is-target { background: var(--anth-accent-subtle); }
+.is-canvas .history-trends__head-actions { flex-wrap: wrap; }
+.history-widget-settings__footer { position: sticky; bottom: 0; z-index: 1; }
+.canvas-tools { display: flex; gap: 4px; }
+.canvas-tools button { color: var(--anth-ink-soft); background: var(--anth-surface-sunken); border: 0; border-radius: 9px; min-width: 34px; min-height: 34px; font-size: 19px; }
+.canvas-handle { touch-action: none; cursor: grab; }
+.history-widget.is-target { outline: 2px dashed var(--anth-accent); }
+.canvas-placeholder { min-height: 245px; }
+.history-widget__filters .select { width: auto; max-width: 100%; }
+.history-trends__head { flex-wrap: wrap; }
+@media (pointer: coarse) { .canvas-tools button { min-width: 44px; min-height: 44px; } }
 .atlas-paper .history-trends { display: grid; gap: var(--anth-space-3); padding: var(--anth-space-4) var(--anth-space-5); }
 .atlas-paper .history-trends.is-collapsed { gap: 0; }
 .atlas-paper .history-trends.is-collapsed .panel-header { border-bottom: 0; padding-bottom: 0; }
@@ -442,40 +434,24 @@ async function save() {
   border-radius: 14px;
   background: var(--bg-surface-raised);
 }
-.history-widget:only-child {
+.history-trends:not(.is-canvas) .history-widget:only-child {
   padding: 0;
   border: 0;
   background: transparent;
 }
-.history-widget--wide, .history-widget:only-child { grid-column: 1 / -1; }
+.history-widget--wide, .history-trends:not(.is-canvas) .history-widget:only-child { grid-column: 1 / -1; }
 .history-widget__head { justify-content: space-between; flex-wrap: wrap; margin-bottom: var(--anth-space-2); }
 .history-widget__head :is(h3, h4) { margin: 0; font-size: var(--anth-text-body-size); font-weight: 800; }
-.history-score-grid { display: grid; gap: var(--anth-space-3); }
-.history-score-grid--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.history-score-series {
-  min-width: 0;
-  padding: var(--anth-space-3) var(--anth-space-4);
-  border: var(--border-width-thin) solid var(--border-ink);
-  border-radius: 14px;
-  background: var(--bg-surface-raised);
-}
-.history-score-series:only-child { grid-column: 1 / -1; }
-.history-score-series__title { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; }
-.history-score-series__dot { width: 9px; height: 9px; border: 1.5px solid var(--border-ink); border-radius: 50%; background: var(--accent-cobalt); flex: none; }
-.history-score-series__dot[data-subject="writing"] { background: var(--accent-vermilion); }
-.history-score-series__dot[data-subject="listening"] { background: var(--accent-grass); }
 .history-widget__filters { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); margin-bottom: var(--anth-space-3); }
-.history-widget__caption, .history-widget__empty, .history-trends__empty { color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
-.history-widget__empty { margin: 0; min-height: 9rem; display: grid; place-items: center; }
+.history-trends__empty { color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
 .history-trends__empty { margin: 0; }
-.history-widget__table { table-layout: fixed; }
-.history-widget__table th:first-child { width: 43%; }
 .history-widget-settings {
   box-sizing: border-box;
   width: min(43rem, calc(100% - 2rem));
   min-height: 0;
   height: fit-content;
   max-height: calc(100dvh - 2rem);
+  overflow: auto;
   margin: auto;
   padding: clamp(1rem, 3vw, 1.75rem);
   background: var(--anth-surface-raised);
@@ -590,6 +566,6 @@ async function save() {
   .widget-settings-segments button { min-width: 2.5rem; min-height: 2.5rem; }
 }
 @media (max-width: 740px) {
-  .history-trends__grid, .history-score-grid--wide { grid-template-columns: minmax(0, 1fr); }
+  .history-trends__grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

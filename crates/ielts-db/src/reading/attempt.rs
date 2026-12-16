@@ -211,27 +211,36 @@ pub fn submit_reading_attempt(
     conn: &Connection,
     cmd: &ReadingSubmitCommand,
 ) -> DbResult<ReadingSubmitResult> {
+    submit_with_revisions(conn, cmd, None)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnswerRevision {
+    answer: String,
+    elapsed_ms: u64,
+}
+
+pub type Revisions = std::collections::HashMap<String, AnswerRevision>;
+
+pub fn submit_with_revisions(
+    conn: &Connection,
+    cmd: &ReadingSubmitCommand,
+    revisions: Option<&Revisions>,
+) -> DbResult<ReadingSubmitResult> {
     let tx = conn.unchecked_transaction()?;
-    let result = submit_reading_attempt_in_transaction(&tx, cmd)?;
+    let result = submit_reading_attempt_in_scope(&tx, cmd, AttemptMode::Single, None, revisions)?;
     tx.commit()?;
     Ok(result)
 }
 
-/// Submit inside a caller-owned transaction. Mode state machines use this so
-/// the scored attempt, session advance and mode idempotency record commit or
-/// roll back as one fact.
-pub(crate) fn submit_reading_attempt_in_transaction(
-    conn: &Connection,
-    cmd: &ReadingSubmitCommand,
-) -> DbResult<ReadingSubmitResult> {
-    submit_reading_attempt_in_scope(conn, cmd, AttemptMode::Single, None)
-}
-
+/// Modes submit in their caller-owned transaction.
 pub(crate) fn submit_reading_attempt_in_scope(
     conn: &Connection,
     cmd: &ReadingSubmitCommand,
     mode: AttemptMode,
     suite_id: Option<&str>,
+    revisions: Option<&Revisions>,
 ) -> DbResult<ReadingSubmitResult> {
     if cmd.idempotency_key.trim().is_empty() {
         return Err(DbError::Validation("idempotency_key required".into()));
@@ -330,9 +339,29 @@ pub(crate) fn submit_reading_attempt_in_scope(
         single_attempt_analysis: None,
     }
     .with_analysis();
-    let response_json = crate::attempts::receipt::encode(&attempt, serde_json::json!({
-        "score": summary, "comparisons": comparisons,
-    }));
+    // Only retain graded transitions, never the text of a discarded answer.
+    let mut evidence = serde_json::json!({ "score": summary, "comparisons": comparisons });
+    if let Some(revisions) = revisions.filter(|rows| !rows.is_empty()) {
+        let mut changes = Vec::new();
+        for item in &comparisons {
+            let id = &item.question_id;
+            let (Some(first), Some(last), Some(timing)) =
+                (revisions.get(id), item.is_correct, progress.get(id)) else { continue };
+            let control = controls.get(id).and_then(Value::as_str);
+            if control == Some("checkbox") || item.question_kind.as_deref() == Some("multi_choice")
+                || first.answer.trim().is_empty() || item.normalized_user.is_empty() { continue; }
+            let (correct, tokens, _, _) = super::scoring::compare_answer(
+                &Value::String(first.answer.clone()), &item.correct_answer, control);
+            let Some(initial) = correct else { continue };
+            if tokens == item.normalized_user { continue; }
+            changes.push(serde_json::json!({
+                "kind": item.question_kind, "initial": initial, "final": last,
+                "elapsed": timing.elapsed_ms, "edit": first.elapsed_ms.min(timing.elapsed_ms)
+            }));
+        }
+        if !changes.is_empty() { evidence["revisions"] = Value::Array(changes); }
+    }
+    let response_json = crate::attempts::receipt::encode(&attempt, evidence);
     conn.execute(
         "INSERT INTO attempt_idempotency (scope, idempotency_key, attempt_id, evaluation_id, response_json, created_at)
          VALUES ('reading.submit', ?1, ?2, NULL, ?3, ?4)",

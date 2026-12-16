@@ -10,7 +10,7 @@ use crate::app::state::AppDb;
 use ielts_db::{
     export_reading_archive, get_selected_open_reading_draft, import_reading_archive_value,
     list_assets, load_pdf_data_url, load_practice_asset_payload_for_view, patch_reading_answer,
-    pick_reading_practice_asset, save_reading_draft, submit_reading_attempt, AssetIndexEntry,
+    pick_reading_practice_asset, save_reading_draft, AssetIndexEntry,
     PickReadingPracticeAssetCommand, PickedReadingPracticeAsset, ReadingArchiveImportResult,
     ReadingArchiveSnapshot, ReadingDraftCommand, ReadingOpenDraft, ReadingSubmitCommand,
     ReadingSubmitResult,
@@ -207,8 +207,9 @@ pub fn reading_patch_answer(
 pub fn reading_submit_attempt(
     db: State<'_, AppDb>,
     cmd: ReadingSubmitCommand,
+    revisions: Option<ielts_db::reading::attempt::Revisions>,
 ) -> CommandResponse<ReadingSubmitResult> {
-    match db.with_conn(|conn| submit_reading_attempt(conn, &cmd)) {
+    match db.with_conn(|conn| ielts_db::reading::attempt::submit_with_revisions(conn, &cmd, revisions.as_ref())) {
         Ok(r) => CommandResponse::success(r),
         Err(e) => CommandResponse::failure(map_err(e)),
     }

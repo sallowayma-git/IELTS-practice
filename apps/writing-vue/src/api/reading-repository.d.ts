@@ -51,7 +51,7 @@ export function getOpenReadingDraft(
   timer: unknown
 }>
 export function patchReadingAnswer(attemptId: string, questionId: string, answer: unknown, marked?: boolean): Promise<boolean>
-export function submitReadingAttempt(payload: ReadingDraftInput & { durationMs?: number | null }): Promise<{ source: 'tauri'; result: unknown }>
+export function submitReadingAttempt(payload: ReadingDraftInput & { revisions?: Record<string, { answer: string; elapsedMs: number }>; durationMs?: number | null }): Promise<{ source: 'tauri'; result: unknown }>
 export const readingRepository: {
   listReadingAssets: typeof listReadingAssets
   getReadingAssetPayload: typeof getReadingAssetPayload

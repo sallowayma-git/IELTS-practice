@@ -1,12 +1,15 @@
 //! Unified history query, export, and detail loading (Phase 4).
 
+mod metrics;
+pub use metrics::{widget_metrics, WidgetQuery};
+
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension, ToSql};
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale, WritingTaskType};
 use ielts_domain::dto::{
     ExportHistoryResult, HistoryDetailResponse, HistoryExportFormat,
     ListHistoryPage, ListHistoryQuery, WritingCriterionScores,
-    WritingEvaluationV4, WritingHistoryLatestScore, WritingHistoryStatistics,
+    WritingScoreV4, WritingHistoryLatestScore, WritingHistoryStatistics,
     WritingHistoryStatisticsQuery, WritingHistoryStatisticsRange,
 };
 use ielts_domain::{history_item_from_attempt, AttemptRecord, HistoryListItemVm};
@@ -464,7 +467,7 @@ pub fn writing_history_statistics(
     };
     let sql = format!(
         "WITH latest_evaluation AS (
-            SELECT attempt_id, result_json,
+            SELECT attempt_id, id,
                    ROW_NUMBER() OVER (
                        PARTITION BY attempt_id
                        ORDER BY COALESCE(completed_at, updated_at, started_at) DESC, id DESC
@@ -475,14 +478,15 @@ pub fn writing_history_statistics(
          )
          SELECT a.task_type,
                 COALESCE(a.completed_at, a.submitted_at, a.started_at),
-                latest_evaluation.result_json
+                CASE WHEN json_valid(e.result_json) THEN json_extract(e.result_json, '$.score') END
          FROM attempts a
          INNER JOIN latest_evaluation
            ON latest_evaluation.attempt_id = a.id
           AND latest_evaluation.row_number = 1
+         INNER JOIN writing_evaluations e ON e.id = latest_evaluation.id
          WHERE a.activity = 'writing'
            AND a.mode != 'memorize'
-           AND {RETAINABLE_TERMINAL_STATUS_SQL}
+           AND lower(a.status) IN ('completed', 'cancelled', 'failed', 'interrupted')
            AND a.task_type IS NOT NULL
            {range_clause}
          ORDER BY COALESCE(a.completed_at, a.submitted_at, a.started_at) DESC, a.id DESC"
@@ -492,7 +496,7 @@ pub fn writing_history_statistics(
         Ok((
             row.get::<_, String>(0)?,
             row.get::<_, String>(1)?,
-            row.get::<_, String>(2)?,
+            row.get::<_, Option<String>>(2)?,
         ))
     })?;
 
@@ -503,10 +507,8 @@ pub fn writing_history_statistics(
         let Some(task_type) = WritingTaskType::parse_loose(&task_type) else {
             continue;
         };
-        let Ok(evaluation) = serde_json::from_str::<WritingEvaluationV4>(&result_json) else {
-            continue;
-        };
-        let Some(score) = evaluation.score else {
+        let Some(result_json) = result_json else { continue };
+        let Ok(score) = serde_json::from_str::<WritingScoreV4>(&result_json) else {
             continue;
         };
         let criteria = WritingCriterionScores {

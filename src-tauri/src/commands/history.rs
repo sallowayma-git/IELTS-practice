@@ -183,23 +183,35 @@ pub fn get_history_detail(
 }
 
 #[tauri::command]
-pub fn history_writing_statistics(
-    db: State<'_, AppDb>,
+pub async fn history_writing_statistics(
+    app: AppHandle,
     query: WritingHistoryStatisticsQuery,
 ) -> CommandResponse<WritingHistoryStatistics> {
-    match db.with_conn(|conn| ielts_db::writing_history_statistics(conn, &query)) {
-        Ok(statistics) => CommandResponse::success(statistics),
-        Err(error) => CommandResponse::failure(map_db_err(error)),
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        app.state::<AppDb>().with_conn(|conn| ielts_db::writing_history_statistics(conn, &query))
+    }).await;
+    match result {
+        Ok(Ok(statistics)) => CommandResponse::success(statistics),
+        Ok(Err(error)) => CommandResponse::failure(map_db_err(error)),
+        Err(error) => CommandResponse::failure(refuse("history_statistics_failed", error.to_string())),
     }
 }
 
 #[tauri::command]
-pub fn history_question_statistics(
-    db: State<'_, AppDb>,
-) -> CommandResponse<Vec<ielts_db::history::HistoryQuestionStat>> {
-    match db.with_conn(ielts_db::history::history_question_statistics) {
-        Ok(statistics) => CommandResponse::success(statistics),
-        Err(error) => CommandResponse::failure(map_db_err(error)),
+pub async fn history_question_statistics(
+    app: AppHandle,
+    widget: Option<ielts_db::history::WidgetQuery>,
+) -> CommandResponse<serde_json::Value> {
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        app.state::<AppDb>().with_conn(|conn| match widget {
+            Some(query) => ielts_db::history::widget_metrics(conn, query),
+            None => ielts_db::history::history_question_statistics(conn).map(|rows| serde_json::json!(rows)),
+        })
+    }).await;
+    match result {
+        Ok(Ok(data)) => CommandResponse::success(data),
+        Ok(Err(error)) => CommandResponse::failure(map_db_err(error)),
+        Err(error) => CommandResponse::failure(refuse("history_statistics_failed", error.to_string())),
     }
 }
 

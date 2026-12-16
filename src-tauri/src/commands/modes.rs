@@ -8,7 +8,7 @@ use crate::app::state::AppDb;
 use ielts_db::{
     advance_endless, cancel_endless, cancel_suite, create_endless_session, create_memorize_session,
     create_suite_session, finish_memorize_session, get_endless_session, get_suite_session,
-    save_endless_passage_draft, submit_endless_passage, submit_suite_passage,
+    save_endless_passage_draft, submit_endless_passage_with_revisions, submit_suite_passage_with_revisions,
     AdvanceEndlessCommand, CreateEndlessCommand, CreateMemorizeCommand, CreateSuiteCommand,
     EndlessSession, MemorizeSession, ReadingSuiteSession, SaveEndlessPassageDraftCommand,
     SaveEndlessPassageDraftResult, SaveSuitePassageDraftCommand, SaveSuitePassageDraftResult,
@@ -84,8 +84,9 @@ pub fn suite_get(db: State<'_, AppDb>, suite_id: String) -> CommandResponse<Read
 pub fn suite_submit_passage(
     db: State<'_, AppDb>,
     cmd: SubmitSuitePassageCommand,
+    revisions: Option<ielts_db::reading::attempt::Revisions>,
 ) -> CommandResponse<SubmitSuitePassageResult> {
-    match db.with_conn(|conn| submit_suite_passage(conn, &cmd)) {
+    match db.with_conn(|conn| submit_suite_passage_with_revisions(conn, &cmd, revisions.as_ref())) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_err(e)),
     }
@@ -174,8 +175,9 @@ pub fn endless_advance(
 pub fn endless_submit(
     db: State<'_, AppDb>,
     cmd: SubmitEndlessCommand,
+    revisions: Option<ielts_db::reading::attempt::Revisions>,
 ) -> CommandResponse<SubmitEndlessResult> {
-    match db.with_conn(|conn| submit_endless_passage(conn, &cmd)) {
+    match db.with_conn(|conn| submit_endless_passage_with_revisions(conn, &cmd, revisions.as_ref())) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_err(e)),
     }

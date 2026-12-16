@@ -421,8 +421,16 @@ pub fn submit_endless_passage(
     conn: &Connection,
     cmd: &SubmitEndlessCommand,
 ) -> DbResult<SubmitEndlessResult> {
+    submit_endless_passage_with_revisions(conn, cmd, None)
+}
+
+pub fn submit_endless_passage_with_revisions(
+    conn: &Connection,
+    cmd: &SubmitEndlessCommand,
+    revisions: Option<&crate::reading::attempt::Revisions>,
+) -> DbResult<SubmitEndlessResult> {
     let tx = conn.unchecked_transaction()?;
-    let result = submit_endless_passage_in_transaction(&tx, cmd)?;
+    let result = submit_endless_passage_in_transaction(&tx, cmd, revisions)?;
     tx.commit()?;
     Ok(result)
 }
@@ -430,6 +438,7 @@ pub fn submit_endless_passage(
 fn submit_endless_passage_in_transaction(
     conn: &Connection,
     cmd: &SubmitEndlessCommand,
+    revisions: Option<&crate::reading::attempt::Revisions>,
 ) -> DbResult<SubmitEndlessResult> {
     if cmd.idempotency_key.trim().is_empty() {
         return Err(DbError::Validation("idempotency_key required".into()));
@@ -478,6 +487,7 @@ fn submit_endless_passage_in_transaction(
         },
         AttemptMode::Endless,
         Some(&session.id),
+        revisions,
     )?;
 
     if !session
