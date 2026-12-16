@@ -283,6 +283,46 @@ export const notebookMessages = {
     "修改历史",
     "Edit history"
   ],
+  "notebook.edit-history-entry-help": [
+    "记录你与陪伴者对档案与备注的最近修改，可随时回溯或删除。",
+    "Tracks recent changes to your profile and coach notes so you can restore or delete them anytime."
+  ],
+  "notebook.edit-history-retention": [
+    "最多保留最近 8 条修改记录，超出后自动删除最早的记录。",
+    "Keeps up to the 8 most recent revisions; older ones are automatically pruned."
+  ],
+  "notebook.close-edit-history": [
+    "关闭修改历史",
+    "Close edit history"
+  ],
+  "notebook.clear-edit-history": [
+    "清空记录",
+    "Clear history"
+  ],
+  "notebook.restore-before": [
+    "回到修改前",
+    "Restore before"
+  ],
+  "notebook.restore-after": [
+    "恢复此版本",
+    "Restore this version"
+  ],
+  "notebook.delete-revision": [
+    "删除",
+    "Delete"
+  ],
+  "notebook.revision-restored": [
+    "已回溯该项设置。",
+    "Setting restored."
+  ],
+  "notebook.revision-deleted": [
+    "已删除该条修改记录。",
+    "Revision deleted."
+  ],
+  "notebook.revisions-cleared": [
+    "已清空修改记录。",
+    "Edit history cleared."
+  ],
   "notebook.no-edits-yet": [
     "还没有修改记录。",
     "No edits yet."

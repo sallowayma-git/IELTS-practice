@@ -37,6 +37,22 @@ pub fn soul_undo(db: State<'_, AppDb>, revision_id: String) -> CommandResponse<V
     )
 }
 
+#[tauri::command]
+pub fn soul_restore(db: State<'_, AppDb>, revision_id: String, target: String) -> CommandResponse<Value> {
+    respond(
+        db.with_conn(|conn| ielts_db::soul::soul_restore(conn, USER, &revision_id, &target)),
+        "soul.restore_failed",
+    )
+}
+
+#[tauri::command]
+pub fn soul_delete_revision(db: State<'_, AppDb>, revision_id: Option<String>) -> CommandResponse<Value> {
+    respond(
+        db.with_conn(|conn| ielts_db::soul::soul_delete_revision(conn, USER, revision_id.as_deref())),
+        "soul.delete_failed",
+    )
+}
+
 fn respond(result: ielts_db::DbResult<Value>, code: &str) -> CommandResponse<Value> {
     match result {
         Ok(snapshot) => CommandResponse::success(snapshot),

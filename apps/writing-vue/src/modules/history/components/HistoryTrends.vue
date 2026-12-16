@@ -32,8 +32,8 @@
               @lostpointercapture="resetDrag" @keydown.up.prevent="shift(widget.id, -1)" @keydown.down.prevent="shift(widget.id, 1)">⠿</button>
           </div>
         </header>
-        <div v-if="widget.subjects.length" class="history-widget__filters">
-          <div class="widget-settings-segments" role="group" :aria-label="widget.title + t('history.subject')">
+        <div v-if="widget.subjects.length || widget.hasRange || kindOptions[widget.id]?.length" class="history-widget__filters">
+          <div v-if="widget.subjects.length" class="widget-settings-segments" role="group" :aria-label="widget.title + t('history.subject')">
             <button v-for="subject in widget.subjects" :key="subject" type="button" :aria-pressed="widget.activity === subject"
               :disabled="saving" @click="choose(widget.id, { activity: subject })">{{ ACTIVITIES[subject].label }}</button>
           </div>
@@ -41,27 +41,35 @@
             <button v-for="metric in metrics" :key="metric.id" type="button" :aria-pressed="widget.metric === metric.id"
               :disabled="saving" @click="choose(widget.id, { metric: metric.id })">{{ metric.label }}</button>
           </div>
-        </div>
-        <div class="history-widget__filters" v-if="widget.hasRange">
-          <select v-if="widget.writing" class="select" :aria-label="t('history.range')" :value="widget.range || filters.taskType || 'all'"
-            :disabled="saving" @change="choose(widget.id, { range: $event.target.value })">
-            <option value="all">{{ t('history.all') }}</option><option value="monthly">{{ t('history.month') }}</option>
-            <option value="task1">Task 1</option><option value="task2">Task 2</option>
-          </select>
-          <select v-else class="select" :aria-label="t('history.range')" :value="widget.days" :disabled="saving"
-            @change="choose(widget.id, { days: Number($event.target.value) })">
-            <option v-for="days in periods" :key="days" :value="days">{{ days ? t('history.days-back', { count: days }) : t('history.all') }}</option>
-          </select>
-          <select v-if="widget.slow" class="select" :aria-label="t('history.threshold')" :value="widget.threshold" :disabled="saving"
-            @change="choose(widget.id, { threshold: Number($event.target.value) })">
-            <option v-for="seconds in thresholds" :key="seconds" :value="seconds">≥ {{ seconds }} s</option>
+          <template v-if="widget.hasRange">
+            <select v-if="widget.writing" class="select" :aria-label="t('history.range')" :value="widget.range || filters.taskType || 'all'"
+              :disabled="saving" @change="choose(widget.id, { range: $event.target.value })">
+              <option value="all">{{ t('history.all') }}</option><option value="monthly">{{ t('history.month') }}</option>
+              <option value="task1">Task 1</option><option value="task2">Task 2</option>
+            </select>
+            <select v-else class="select" :aria-label="t('history.range')" :value="widget.days" :disabled="saving"
+              @change="choose(widget.id, { days: Number($event.target.value) })">
+              <option v-for="days in periods" :key="days" :value="days">{{ days ? t('history.days-back', { count: days }) : t('history.all') }}</option>
+            </select>
+            <select v-if="widget.slow" class="select" :aria-label="t('history.threshold')" :value="widget.threshold" :disabled="saving"
+              @change="choose(widget.id, { threshold: Number($event.target.value) })">
+              <option v-for="seconds in thresholds" :key="seconds" :value="seconds">≥ {{ seconds }} s</option>
+            </select>
+          </template>
+          <select v-if="kindOptions[widget.id]?.length" class="select" :aria-label="t('history.question-type')"
+            :value="kindOptions[widget.id].some(item => item.kind === widget.kind) ? widget.kind : ''"
+            :disabled="saving" @change="choose(widget.id, { kind: $event.target.value })">
+            <option value="">{{ t('history.all-types') }}</option>
+            <option v-for="item in kindOptions[widget.id]" :key="item.kind" :value="item.kind">{{ item.label }}</option>
           </select>
         </div>
         <p v-if="widgetError" role="status">{{ widgetError }}</p>
-        <HistoryPracticeHeatmap v-if="visible.has(widget.id) && widget.id === 'practice-heatmap'" :revision="revision" :online-suites="onlineSuites" />
-        <HistoryWidgetBody v-else-if="visible.has(widget.id)" :widget="widget" :filters="filters"
-          :limit="config.limit" :revision="revision" :cache="cache" @update="choose(widget.id, $event)" />
-        <div v-else class="canvas-placeholder" aria-hidden="true"></div>
+        <div class="history-widget__body">
+          <HistoryPracticeHeatmap v-if="visible.has(widget.id) && widget.id === 'practice-heatmap'" :revision="revision" :online-suites="onlineSuites" />
+          <HistoryWidgetBody v-else-if="visible.has(widget.id)" :widget="widget" :filters="filters"
+            :limit="config.limit" :revision="revision" :cache="cache" @update="choose(widget.id, $event)" @kinds="kindOptions[widget.id] = $event" />
+          <div v-else class="canvas-placeholder" aria-hidden="true"></div>
+        </div>
       </article>
     </div>
     <p v-else-if="preferences.ready.value && !collapsed" class="history-trends__empty">{{ t('history.use-the-settings-button-to-add') }}</p>
@@ -278,6 +286,7 @@ const dialog = ref(null)
 const saving = ref(false)
 const saveError = ref('')
 const widgetError = ref('')
+const kindOptions = ref({})
 watch(preferences.ready, ready => { if (ready) config.value = readConfig() }, { immediate: true })
 
 const widgetGroups = computed(() => {
@@ -401,12 +410,39 @@ async function persist(next, modal = false) {
   padding: 0; border: 0; background: transparent; box-shadow: none; min-width: 0;
 }
 .is-canvas .history-widget {
+  display: flex;
+  flex-direction: column;
+  height: 460px;
   padding: clamp(12px, 2vw, 22px);
   border: 1px solid var(--anth-card-border);
   border-radius: var(--anth-radius-card);
   background: var(--anth-surface);
   box-shadow: var(--anth-shadow-1);
 }
+.is-canvas .history-widget--wide {
+  height: auto;
+  min-height: 360px;
+  max-height: 480px;
+}
+.history-widget__body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: var(--anth-scrollbar-thumb) transparent;
+}
+.is-canvas .history-widget__body :deep(.history-radar:not(.is-dense) .plot) {
+  width: min(100%, 305px);
+}
+.is-canvas .history-widget__body :deep(.history-radar.is-dense .plot) {
+  width: min(100%, 385px);
+}
+.history-widget__body::-webkit-scrollbar { display: block; width: 5px; }
+.history-widget__body::-webkit-scrollbar-thumb { background: var(--anth-scrollbar-thumb); border-radius: 999px; }
+.history-trends:not(.is-canvas) .history-widget__body { max-height: 32rem; }
 .is-canvas .history-widget.is-target { background: var(--anth-accent-subtle); }
 .is-canvas .history-trends__head-actions { flex-wrap: wrap; }
 .history-widget-settings__footer { position: sticky; bottom: 0; z-index: 1; }
@@ -415,7 +451,9 @@ async function persist(next, modal = false) {
 .canvas-handle { touch-action: none; cursor: grab; }
 .history-widget.is-target { outline: 2px dashed var(--anth-accent); }
 .canvas-placeholder { min-height: 245px; }
-.history-widget__filters .select { width: auto; max-width: 100%; }
+.history-widget__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: var(--anth-space-3); }
+.history-widget__filters .widget-settings-segments button { min-height: 26px; padding-inline: 8px; }
+.history-widget__filters .select { width: auto; max-width: 100%; height: 32px; min-height: 32px; padding-block: 0; font-size: var(--anth-text-small-size); line-height: 30px; }
 .history-trends__head { flex-wrap: wrap; }
 @media (pointer: coarse) { .canvas-tools button { min-width: 44px; min-height: 44px; } }
 .atlas-paper .history-trends { display: grid; gap: var(--anth-space-3); padding: var(--anth-space-4) var(--anth-space-5); }
@@ -442,7 +480,6 @@ async function persist(next, modal = false) {
 .history-widget--wide, .history-trends:not(.is-canvas) .history-widget:only-child { grid-column: 1 / -1; }
 .history-widget__head { justify-content: space-between; flex-wrap: wrap; margin-bottom: var(--anth-space-2); }
 .history-widget__head :is(h3, h4) { margin: 0; font-size: var(--anth-text-body-size); font-weight: 800; }
-.history-widget__filters { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); margin-bottom: var(--anth-space-3); }
 .history-trends__empty { color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
 .history-trends__empty { margin: 0; }
 .history-widget-settings {
@@ -567,5 +604,6 @@ async function persist(next, modal = false) {
 }
 @media (max-width: 740px) {
   .history-trends__grid { grid-template-columns: minmax(0, 1fr); }
+  .is-canvas .history-widget { height: auto; max-height: 460px; }
 }
 </style>

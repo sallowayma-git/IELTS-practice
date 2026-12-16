@@ -211,3 +211,7 @@ html[data-atlas-theme="dark"] .atlas-paper .notebook-page :is(
 html[data-atlas-theme="dark"] .atlas-paper .notebook-btn-tidy:not(:disabled):hover {
   color: var(--atlas-ink-on-bright);
 }
+
+html[data-atlas-theme="dark"] .atlas-paper .about-signature__ink {
+  filter: invert(1);
+}

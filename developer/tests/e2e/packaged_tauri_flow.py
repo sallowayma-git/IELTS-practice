@@ -2399,6 +2399,12 @@ def check_notebook_week(driver: Driver, weekly_run: dict) -> dict:
         return notes ? notes.textContent.trim() : null;
     """, 30, label="Soul companion notes")
     require("先看错题，再开始新的练习。" in notes, f"Soul companion note is missing: {notes}")
+    wait_for_value(driver, """
+        const openBtn = document.querySelector('[data-soul-settings] [data-soul-history-open]');
+        if (!openBtn) return false;
+        openBtn.click();
+        return true;
+    """, 30, label="Soul history dialog button")
     wait_for_value(driver, f"""
         const button = Array.from(document.querySelectorAll('[data-soul-settings] button')).find((entry) =>
           entry.textContent.trim() === {json.dumps("撤销这次修改")});

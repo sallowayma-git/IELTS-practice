@@ -49,7 +49,7 @@ const HistoryRadar = defineAsyncComponent(() => import('./HistoryRadar.vue'))
 const HistoryQuestionChart = defineAsyncComponent(() => import('./HistoryQuestionChart.vue'))
 const HistoryInsights = defineAsyncComponent(() => import('./HistoryInsights.vue'))
 const props = defineProps({ widget: Object, filters: Object, limit: Number, cache: Object, revision: Number })
-defineEmits(['update'])
+const emit = defineEmits(['update', 'kinds'])
 const data = shallowRef([])
 const loading = ref(true)
 const error = ref(false)
@@ -72,6 +72,12 @@ watch([() => JSON.stringify(request.value), () => props.revision, retry], async 
 }, { immediate: true })
 
 const items = computed(() => ['questions', 'revisions'].includes(request.value[0]) ? questionGroups(data.value, props.widget.activity) : data.value)
+const kindList = computed(() =>
+  props.widget.insight && !['passages', 'hours', 'stability'].includes(props.widget.id)
+    ? items.value.map(({ kind, label }) => ({ kind, label }))
+    : []
+)
+watch(kindList, (list) => emit('kinds', list), { immediate: true })
 const charts = computed(() => {
   const series = buildTrendSeries(data.value, props.limit)
   return props.widget.activities.map(subject => {

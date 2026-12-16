@@ -143,11 +143,22 @@
 .atlas-paper .cal-new__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .atlas-paper .cal-new__foot select { flex: 1; min-width: 0; max-width: 150px; height: 32px; font-size: 13px; }
 
-/* ── The way in: a strip down the left edge, as tall as the card beside it.
+/* ── The way in: a strip down the left edge, tracking the workspace card's live margin and height.
  * Buttons stack in its middle, so another entry is one more button. ── */
 .atlas-paper .cal-entry {
-  position: fixed; inset-block: calc(57px + var(--anth-space-6)) var(--anth-space-2); inset-inline-start: 0; z-index: calc(var(--anth-z-overlay) - 50);
-  display: flex; flex-direction: column; justify-content: center; gap: 8px; inline-size: 20px; padding-inline-start: 6px;
+  position: fixed;
+  inset-block-start: var(--cal-entry-top, calc(57px + var(--anth-space-6)));
+  block-size: var(--cal-entry-height, calc(100dvh - 57px - var(--anth-space-6) - var(--anth-space-2)));
+  inset-inline-start: 0;
+  inline-size: var(--cal-entry-width, max(20px, calc(max(0px, (100vw - var(--shui-shell-max-width, 1600px)) / 2) + clamp(16px, 3vw, 48px))));
+  z-index: calc(var(--anth-z-overlay) - 50);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: safe center;
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 0;
 }
 .atlas-paper .cal-entry button {
   flex: none; display: grid; place-items: center; inline-size: 40px; block-size: 40px; min-height: 0; padding: 0;

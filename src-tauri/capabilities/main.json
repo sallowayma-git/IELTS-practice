@@ -238,6 +238,8 @@
     "allow-set-secret",
     "allow-soul-get",
     "allow-soul-undo",
+    "allow-soul-restore",
+    "allow-soul-delete-revision",
     "allow-soul-update",
     "allow-checklist",
     "allow-day-moods",

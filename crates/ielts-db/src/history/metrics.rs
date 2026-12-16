@@ -57,10 +57,11 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
              GROUP BY strftime('%w',COALESCE(submitted_at,started_at),'localtime'),
                CAST(strftime('%H',COALESCE(submitted_at,started_at),'localtime') AS INTEGER)/4"),
         Projection::Passages => format!(
-            "SELECT json_object('kind',upper(p.category),'correct',SUM(q.is_correct),'n',COUNT(*))
+            "SELECT json_object('passage',upper(p.category),'kind',q.question_kind,'correct',SUM(q.is_correct),'n',COUNT(*))
              FROM (SELECT id,asset_id FROM attempts {completed} AND activity='reading') a
              JOIN practice_assets p ON p.id=a.asset_id JOIN attempt_answers q ON q.attempt_id=a.id
-             WHERE upper(p.category) IN ('P1','P2','P3') AND q.is_correct IN (0,1) GROUP BY upper(p.category)"),
+             WHERE upper(p.category) IN ('P1','P2','P3') AND q.is_correct IN (0,1)
+             GROUP BY upper(p.category), q.question_kind"),
         Projection::Revisions => {
             let ms = query.threshold.unwrap_or(90).clamp(1, 3600) * 1000;
             format!(
@@ -116,6 +117,9 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
     };
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map(params_from_iter(binds.iter().map(|b| b.as_ref())), |row| row.get::<_, String>(0))?;
+    if matches!(query.projection, Projection::Passages) {
+        return aggregate_passages(rows);
+    }
     let mut result = Vec::new();
     for row in rows {
         let mut value: Value = serde_json::from_str(&row?).map_err(|e| DbError::Validation(e.to_string()))?;
@@ -126,4 +130,108 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
         result.push(value);
     }
     Ok(Value::Array(result))
+}
+
+fn aggregate_passages<'a>(
+    rows: impl Iterator<Item = rusqlite::Result<String>>,
+) -> DbResult<Value> {
+    let mut by_passage: std::collections::BTreeMap<String, std::collections::BTreeMap<String, (i64, i64)>> =
+        std::collections::BTreeMap::new();
+    for row in rows {
+        let value: Value = serde_json::from_str(&row?).map_err(|e| DbError::Validation(e.to_string()))?;
+        let Some(passage) = value["passage"].as_str() else {
+            continue;
+        };
+        let kind = crate::reading::analysis::normalize_question_kind(value["kind"].as_str());
+        let correct = value["correct"].as_i64().unwrap_or(0);
+        let n = value["n"].as_i64().unwrap_or(0);
+        let entry = by_passage.entry(passage.to_owned()).or_default().entry(kind).or_insert((0, 0));
+        entry.0 += correct;
+        entry.1 += n;
+    }
+    let passages = by_passage
+        .into_iter()
+        .map(|(passage, kinds)| {
+            let mut total_correct = 0_i64;
+            let mut total_n = 0_i64;
+            let mut types: Vec<(String, i64, i64)> = kinds
+                .into_iter()
+                .map(|(kind, (correct, n))| {
+                    total_correct += correct;
+                    total_n += n;
+                    (kind, correct, n)
+                })
+                .collect();
+            types.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
+            let types_json: Vec<Value> = types
+                .into_iter()
+                .map(|(kind, correct, n)| json!({ "kind": kind, "correct": correct, "n": n }))
+                .collect();
+            json!({
+                "kind": passage,
+                "correct": total_correct,
+                "n": total_n,
+                "types": types_json,
+            })
+        })
+        .collect();
+    Ok(Value::Array(passages))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::migrate;
+
+    #[test]
+    fn passages_projection_includes_normalized_question_type_breakdown() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON").unwrap();
+        migrate::migrate(&mut conn).unwrap();
+
+        conn.execute(
+            "INSERT INTO practice_assets (id, activity, source_kind, title, category, schema_version, fingerprint, created_at, updated_at)
+             VALUES ('p1-asset', 'reading', 'builtin', 'Passage 1', 'P1', 1, 'fp1', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'),
+                    ('p2-asset', 'reading', 'builtin', 'Passage 2', 'p2', 1, 'fp2', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO attempts (id, activity, asset_id, mode, status, started_at, submitted_at, schema_version, created_at, updated_at)
+             VALUES ('a1', 'reading', 'p1-asset', 'practice', 'completed', '2026-12-01T10:00:00Z', '2026-12-01T10:10:00Z', 1, '2026-12-01T10:00:00Z', '2026-12-01T10:10:00Z'),
+                    ('a2', 'reading', 'p2-asset', 'practice', 'completed', '2026-12-02T10:00:00Z', '2026-12-02T10:10:00Z', 1, '2026-12-02T10:00:00Z', '2026-12-02T10:10:00Z')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO attempt_answers (attempt_id, question_id, answer_json, is_correct, question_kind)
+             VALUES ('a1', 'q1', '\"TRUE\"', 1, 'tfng'),
+                    ('a1', 'q2', '\"FALSE\"', 0, 'true_false_not_given'),
+                    ('a1', 'q3', '\"A\"', 1, 'summary_completion'),
+                    ('a2', 'q1', '\"ii\"', 1, 'matching_headings'),
+                    ('a2', 'q2', '\"iii\"', 0, 'matching_headings')",
+            [],
+        )
+        .unwrap();
+
+        let result = widget_metrics(
+            &conn,
+            WidgetQuery {
+                projection: Projection::Passages,
+                filters: serde_json::from_str("{}").unwrap(),
+                threshold: None,
+            },
+        )
+        .unwrap();
+        let passages = result.as_array().unwrap();
+        assert_eq!(passages.len(), 2);
+        assert_eq!(passages[0]["kind"], json!("P1"));
+        assert_eq!(passages[0]["correct"], json!(2));
+        assert_eq!(passages[0]["n"], json!(3));
+        let p1_types = passages[0]["types"].as_array().unwrap();
+        assert_eq!(p1_types.len(), 2);
+        assert_eq!(passages[1]["kind"], json!("P2"));
+        assert_eq!(passages[1]["correct"], json!(1));
+        assert_eq!(passages[1]["n"], json!(2));
+    }
 }

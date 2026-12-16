@@ -11,6 +11,7 @@ export const listeningHistoryMessages = {
   "history.collapse": ["收起图表", "Hide charts"],
   "history.widget-failed": ["图表加载失败", "Could not load this chart"],
   "history.insight-passages": ["阅读分篇正确率", "Reading accuracy by passage"],
+  "history.passage-types-empty": ["暂无分篇题型样本。", "No passage question-type samples yet."],
   "history.insight-accuracy": ["题型正确率", "Accuracy by question type"],
   "history.insight-duration": ["题型平均用时", "Mean time by question type"],
   "history.insight-hesitation": ["长耗时题目占比", "Share of longer answers"],

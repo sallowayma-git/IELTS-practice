@@ -40,3 +40,9 @@ export const updateSoul = async (fields) => {
 }
 
 export const undoSoulRevision = (revisionId) => call('soul_undo', { revisionId })
+
+export const restoreSoulRevision = (revisionId, target = 'before') =>
+  call('soul_restore', { revisionId, target })
+
+export const deleteSoulRevision = (revisionId = null) =>
+  call('soul_delete_revision', { revisionId })

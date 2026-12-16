@@ -229,6 +229,8 @@ fn run_with_database(
             commands::soul::soul_get,
             commands::soul::soul_update,
             commands::soul::soul_undo,
+            commands::soul::soul_restore,
+            commands::soul::soul_delete_revision,
             commands::settings::list_settings,
             commands::settings::upsert_setting,
             commands::settings::set_secret,

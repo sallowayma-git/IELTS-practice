@@ -47,6 +47,8 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
             commands::soul::soul_get,
             commands::soul::soul_update,
             commands::soul::soul_undo,
+            commands::soul::soul_restore,
+            commands::soul::soul_delete_revision,
             commands::vocabulary_books::vocab_list_metadata,
             commands::vocabulary_books::vocab_restore_progress,
             commands::vocabulary_books::vocab_merge_wordlist,
@@ -279,6 +281,28 @@ fn allowed_soul_commands_reach_their_handlers() {
     assert_eq!(
         response["error"]["code"],
         serde_json::json!("soul.undo_failed")
+    );
+
+    let response = invoke(
+        "soul_restore",
+        InvokeBody::Json(serde_json::json!({ "revisionId": "soul-missing", "target": "before" })),
+    )
+    .expect("soul_restore passes the ACL");
+    assert_eq!(response["ok"], serde_json::json!(false));
+    assert_eq!(
+        response["error"]["code"],
+        serde_json::json!("soul.restore_failed")
+    );
+
+    let response = invoke(
+        "soul_delete_revision",
+        InvokeBody::Json(serde_json::json!({ "revisionId": "soul-missing" })),
+    )
+    .expect("soul_delete_revision passes the ACL");
+    assert_eq!(response["ok"], serde_json::json!(false));
+    assert_eq!(
+        response["error"]["code"],
+        serde_json::json!("soul.delete_failed")
     );
 }
 

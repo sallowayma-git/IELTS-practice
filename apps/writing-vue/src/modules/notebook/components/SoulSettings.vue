@@ -57,34 +57,52 @@
       {{ t('notebook.suggested-tone') }}{{ snapshot.profile['soul.toneSuggestion'] }}
     </p>
 
-    <h3>{{ t('notebook.edit-history') }}</h3>
-    <p v-if="!snapshot.revisions.length" class="field-help">{{ t('notebook.no-edits-yet') }}</p>
-    <ol v-else class="soul-history">
-      <li v-for="revision in snapshot.revisions" :key="revision.id">
-        <p>{{ names[revision.key] || revision.key }}：{{ text(revision.before) }} → {{ text(revision.after) }}</p>
-        <small>{{ actorName(revision.actor) }} · {{ formatUiDate(revision.createdAt, { dateStyle: 'medium', timeStyle: 'short' }) }} · {{ revision.reason }}</small>
-        <details v-if="revision.evidenceIds?.length">
-          <summary>{{ t('notebook.view-what-prompted-this-change') }}</summary>
-          {{ revision.evidenceIds.join('、') }} · {{ revision.runId }}
-        </details>
+    <div class="setting-row soul-history-entry">
+      <div class="setting-row__copy">
+        <strong>{{ t('notebook.edit-history') }}</strong>
+        <span class="field-help">{{ t('notebook.edit-history-entry-help') }}</span>
+      </div>
+      <div class="setting-row__control">
         <button
-          v-if="revision.actor === 'model' && !reverted(revision.id)"
-          class="btn btn-text btn-sm"
+          class="btn btn-secondary btn-sm"
           type="button"
-          :disabled="busy"
-          @click="undo(revision.id)"
+          aria-haspopup="dialog"
+          data-soul-history-open
+          @click="historyOpen = true"
         >
-          {{ t('notebook.undo-this-change') }}
+          {{ t('notebook.edit-history') }} ({{ snapshot.revisions.length }})
         </button>
-      </li>
-    </ol>
+      </div>
+    </div>
+
+    <SoulHistoryDialog
+      v-if="historyOpen"
+      :profile="snapshot.profile"
+      :revisions="snapshot.revisions"
+      :names="names"
+      :busy="busy"
+      :error="error"
+      :notice="notice"
+      @close="historyOpen = false"
+      @undo="undo"
+      @restore="restore"
+      @remove="removeRevision"
+    />
   </section>
 </template>
 
 <script setup>
-import { t, formatUiDate, formatUiError } from '../../../i18n/index.js'
+import { t, formatUiError } from '../../../i18n/index.js'
 import { onMounted, reactive, ref } from 'vue'
-import { getSoul, updateSoul, undoSoulRevision, tomorrowDate } from '@/api/soul-repository.js'
+import {
+  getSoul,
+  updateSoul,
+  undoSoulRevision,
+  restoreSoulRevision,
+  deleteSoulRevision,
+  tomorrowDate
+} from '@/api/soul-repository.js'
+import SoulHistoryDialog from './SoulHistoryDialog.vue'
 
 const defaults = {
   'soul.nickname': '',
@@ -104,18 +122,13 @@ const names = {
   get 'soul.companionNotes'() { return t('notebook.coach-notes-2') },
   get 'soul.toneSuggestion'() { return t('notebook.suggested-tone-2') }
 }
-const actors = { get model() { return t('notebook.coach') }, get undo() { return t('notebook.undone-by-you') }, get user() { return t('notebook.you') } }
-
 const form = reactive({ ...defaults })
 const snapshot = ref({ profile: {}, revisions: [] })
 const busy = ref(false)
 const loaded = ref(false)
+const historyOpen = ref(false)
 const error = ref('')
 const notice = ref('')
-
-const text = (value) => (value == null || value === '' ? t('notebook.not-set') : value)
-const actorName = (actor) => actors[actor] || actor
-const reverted = (id) => snapshot.value.revisions.some((revision) => revision.revertsId === id)
 
 function apply(value) {
   snapshot.value = { profile: value.profile ?? {}, revisions: value.revisions ?? [] }
@@ -145,6 +158,12 @@ function save() {
 }
 
 const undo = (id) => action(() => undoSoulRevision(id), t('notebook.change-undone'))
+const restore = (id, target) => action(() => restoreSoulRevision(id, target), t('notebook.revision-restored'))
+const removeRevision = (id) =>
+  action(
+    () => deleteSoulRevision(id),
+    id ? t('notebook.revision-deleted') : t('notebook.revisions-cleared')
+  )
 
 onMounted(() => action(getSoul, ''))
 </script>
@@ -165,22 +184,9 @@ onMounted(() => action(getSoul, ''))
   grid-column: 1 / -1;
 }
 
-.soul-history {
-  padding-left: var(--anth-space-5);
-}
-
-.soul-history li {
-  padding: var(--anth-space-3) 0;
-  border-bottom: 1px solid var(--anth-rule);
-}
-
-.soul-history small {
-  display: block;
-  color: var(--anth-ink-muted);
-}
-
-.soul-history details {
-  color: var(--anth-ink-soft);
-  font-size: var(--anth-text-small-size);
+.soul-history-entry {
+  margin-top: var(--anth-space-2);
+  padding-top: var(--anth-space-4);
+  border-top: 1px solid var(--anth-rule);
 }
 </style>

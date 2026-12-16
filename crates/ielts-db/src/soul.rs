@@ -32,6 +32,18 @@ pub fn weekly_persona() -> String {
 }
 
 const MODEL_EDITABLE: [&str; 2] = ["soul.companionNotes", "soul.toneSuggestion"];
+pub const MAX_SOUL_REVISIONS: usize = 8;
+
+fn is_empty_value(value: &Value) -> bool {
+    value.is_null() || value.as_str() == Some("")
+}
+
+fn values_equal(left: &Value, right: &Value) -> bool {
+    if left == right || (is_empty_value(left) && is_empty_value(right)) {
+        return true;
+    }
+    matches!((left.as_f64(), right.as_f64()), (Some(a), Some(b)) if a == b)
+}
 
 pub fn validate_soul_field(key: &str, value: &Value) -> DbResult<()> {
     validate_soul_field_at(key, value, chrono::Local::now().date_naive())
@@ -122,9 +134,9 @@ pub fn soul_snapshot(conn: &Connection, user_id: &str) -> DbResult<Value> {
         "SELECT id, preference_key, before_json, after_json, actor, evidence_ids_json, reason,
                 run_id, created_at, reverts_id
            FROM soul_revisions WHERE user_id = ?1
-          ORDER BY created_at DESC, id DESC LIMIT 100",
+          ORDER BY created_at DESC, id DESC LIMIT ?2",
     )?;
-    let rows = statement.query_map([user_id], |row| {
+    let rows = statement.query_map(params![user_id, MAX_SOUL_REVISIONS as i64], |row| {
         Ok(json!({
             "id": row.get::<_, String>(0)?,
             "key": row.get::<_, String>(1)?,
@@ -185,16 +197,49 @@ fn revise(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         params![revision, user_id, key, before.to_string(), after.to_string(), actor, evidence.to_string(), reason, run_id, reverts_id, now],
     )?;
+    prune_revisions(conn, user_id)?;
     Ok(revision)
 }
 
-/// The settings page's save: every field is audited as a user edit.
+fn prune_revisions(conn: &Connection, user_id: &str) -> DbResult<()> {
+    crate::safety::with_delete_gate(conn, || {
+        let keep = MAX_SOUL_REVISIONS as i64;
+        conn.execute(
+            "UPDATE soul_revisions
+                SET reverts_id = NULL
+              WHERE user_id = ?1
+                AND reverts_id IS NOT NULL
+                AND reverts_id NOT IN (
+                  SELECT id FROM soul_revisions WHERE user_id = ?1
+                   ORDER BY created_at DESC, id DESC LIMIT ?2
+                )",
+            params![user_id, keep],
+        )?;
+        conn.execute(
+            "DELETE FROM soul_revisions
+              WHERE user_id = ?1
+                AND id NOT IN (
+                  SELECT id FROM soul_revisions WHERE user_id = ?1
+                   ORDER BY created_at DESC, id DESC LIMIT ?2
+                )",
+            params![user_id, keep],
+        )?;
+        Ok(())
+    })
+}
+
+/// The settings page's save: changed fields are audited as user edits.
 pub fn soul_update(conn: &Connection, user_id: &str, fields: &Value) -> DbResult<Value> {
     let fields = fields
         .as_object()
         .ok_or_else(|| DbError::Validation("Soul fields must be an object".into()))?;
     let tx = conn.unchecked_transaction()?;
     for (key, value) in fields {
+        validate_soul_field(key, value)?;
+        let active = current(&tx, user_id, key)?;
+        if values_equal(&active, value) {
+            continue;
+        }
         revise(&tx, user_id, key, value, "user", &json!([]), "用户编辑", None, None)?;
     }
     tx.commit()?;
@@ -310,6 +355,70 @@ pub fn soul_undo(conn: &Connection, user_id: &str, revision_id: &str) -> DbResul
     }
     let before: Value = serde_json::from_str(&before).map_err(|error| DbError::Validation(error.to_string()))?;
     revise(&tx, user_id, &key, &before, "undo", &json!([]), "撤销模型修改", None, Some(revision_id))?;
+    tx.commit()?;
+    soul_snapshot(conn, user_id)
+}
+
+/// Restore a field to the `before` or `after` value recorded by a revision.
+pub fn soul_restore(conn: &Connection, user_id: &str, revision_id: &str, target: &str) -> DbResult<Value> {
+    let reason = match target {
+        "before" => "回溯到修改前",
+        "after" => "回溯到此版本",
+        _ => return Err(DbError::Validation(format!("invalid restore target: {target}"))),
+    };
+    let tx = conn.unchecked_transaction()?;
+    let (key, before_raw, after_raw): (String, String, String) = tx
+        .query_row(
+            "SELECT preference_key, before_json, after_json
+               FROM soul_revisions
+              WHERE id = ?1 AND user_id = ?2",
+            params![revision_id, user_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .map_err(|error| match error {
+            rusqlite::Error::QueryReturnedNoRows => DbError::Validation("没有找到可回溯的记录。".into()),
+            other => DbError::from(other),
+        })?;
+    let raw = if target == "before" { before_raw } else { after_raw };
+    let desired: Value = serde_json::from_str(&raw).map_err(|error| DbError::Validation(error.to_string()))?;
+    validate_soul_field(&key, &desired)?;
+    let active = current(&tx, user_id, &key)?;
+    if !values_equal(&active, &desired) {
+        let reverts = (target == "before").then_some(revision_id);
+        revise(&tx, user_id, &key, &desired, "undo", &json!([]), reason, None, reverts)?;
+    }
+    tx.commit()?;
+    soul_snapshot(conn, user_id)
+}
+
+/// Delete one revision entry (or all when `revision_id` is None) without changing active preferences.
+pub fn soul_delete_revision(conn: &Connection, user_id: &str, revision_id: Option<&str>) -> DbResult<Value> {
+    let tx = conn.unchecked_transaction()?;
+    crate::safety::with_delete_gate(&tx, || {
+        match revision_id.map(str::trim).filter(|id| !id.is_empty()) {
+            Some(id) => {
+                tx.execute(
+                    "UPDATE soul_revisions SET reverts_id = NULL WHERE user_id = ?1 AND reverts_id = ?2",
+                    params![user_id, id],
+                )?;
+                let affected = tx.execute(
+                    "DELETE FROM soul_revisions WHERE user_id = ?1 AND id = ?2",
+                    params![user_id, id],
+                )?;
+                if affected == 0 {
+                    return Err(DbError::Validation("没有找到要删除的记录。".into()));
+                }
+            }
+            None => {
+                tx.execute(
+                    "UPDATE soul_revisions SET reverts_id = NULL WHERE user_id = ?1 AND reverts_id IS NOT NULL",
+                    [user_id],
+                )?;
+                tx.execute("DELETE FROM soul_revisions WHERE user_id = ?1", [user_id])?;
+            }
+        }
+        Ok(())
+    })?;
     tx.commit()?;
     soul_snapshot(conn, user_id)
 }
@@ -512,5 +621,53 @@ mod tests {
         soul_apply_edits_in_transaction(&conn, "local", "run1", &edit, &facts(&["p1"], &["p2"])).unwrap();
         soul_update(&conn, "local", &json!({"soul.companionNotes": "用户后来改的"})).unwrap();
         assert!(soul_undo(&conn, "local", &applied_revision(&conn)).is_err());
+    }
+
+    #[test]
+    fn update_skips_unchanged_fields_and_prunes_revisions_above_cap() {
+        let conn = db();
+        let initial = soul_update(
+            &conn,
+            "local",
+            &json!({"soul.nickname": "一", "soul.message": ""}),
+        )
+        .unwrap();
+        assert_eq!(initial["revisions"].as_array().unwrap().len(), 1);
+        let unchanged = soul_update(&conn, "local", &json!({"soul.nickname": "一"})).unwrap();
+        assert_eq!(unchanged["revisions"].as_array().unwrap().len(), 1);
+
+        for index in 2..=12 {
+            soul_update(&conn, "local", &json!({"soul.nickname": format!("名{index}")})).unwrap();
+        }
+        let snapshot = soul_snapshot(&conn, "local").unwrap();
+        let revisions = snapshot["revisions"].as_array().unwrap();
+        assert_eq!(revisions.len(), MAX_SOUL_REVISIONS);
+        assert_eq!(revisions[0]["after"], json!("名12"));
+        let stored: i64 = conn
+            .query_row("SELECT COUNT(*) FROM soul_revisions WHERE user_id = 'local'", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(stored as usize, MAX_SOUL_REVISIONS);
+    }
+
+    #[test]
+    fn restore_and_delete_manage_revisions_without_breaking_references() {
+        let conn = db();
+        let s1 = soul_update(&conn, "local", &json!({"soul.companionNotes": "第一版"})).unwrap();
+        let first_id = s1["revisions"][0]["id"].as_str().unwrap().to_owned();
+        soul_update(&conn, "local", &json!({"soul.companionNotes": "第二版"})).unwrap();
+
+        let restored_before = soul_restore(&conn, "local", &first_id, "before").unwrap();
+        assert!(restored_before["profile"].get("soul.companionNotes").is_none());
+
+        let restored_after = soul_restore(&conn, "local", &first_id, "after").unwrap();
+        assert_eq!(restored_after["profile"]["soul.companionNotes"], json!("第一版"));
+
+        let after_delete = soul_delete_revision(&conn, "local", Some(&first_id)).unwrap();
+        assert!(after_delete["revisions"].as_array().unwrap().iter().all(|row| row["id"] != first_id));
+        assert_eq!(after_delete["profile"]["soul.companionNotes"], json!("第一版"));
+
+        let cleared = soul_delete_revision(&conn, "local", None).unwrap();
+        assert!(cleared["revisions"].as_array().unwrap().is_empty());
+        assert_eq!(cleared["profile"]["soul.companionNotes"], json!("第一版"));
     }
 }

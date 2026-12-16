@@ -175,6 +175,5 @@ onMounted(async () => {
   transform-origin: left center;
 }
 
-:global([data-atlas-theme='dark']) .about-signature__ink { filter: invert(1); }
 .about-github { flex: none; }
 </style>

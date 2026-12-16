@@ -226,6 +226,107 @@ function questionStatistics(state) {
   return [...stats.values()]
 }
 
+function passageStatistics(state, filters = {}) {
+  const categoryByAsset = new Map(
+    (state.reading?.assets || []).map((asset) => [asset.id, String(asset.category || '').toUpperCase()])
+  )
+  const passages = new Map()
+  for (const item of state.history.items) {
+    if (item.activity !== 'reading' || item.status !== 'completed' || item.mode === 'memorize') continue
+    if (filters.startDate && String(item.submittedAt || '').slice(0, 10) < filters.startDate) continue
+    if (filters.endDate && String(item.submittedAt || '').slice(0, 10) > filters.endDate) continue
+    const detail = state.history.details[item.id]
+    const subAttempts = item.mode === 'suite'
+      ? Object.values(state.history.details).map((d) => d?.attempt).filter((a) => a?.suiteId === item.id)
+      : [detail?.attempt].filter(Boolean)
+    for (const attempt of subAttempts) {
+      const passage = categoryByAsset.get(attempt.assetId)
+      if (!['P1', 'P2', 'P3'].includes(passage)) continue
+      const bucket = passages.get(passage) || { kind: passage, correct: 0, n: 0, typesMap: new Map() }
+      for (const answer of attempt.answers || []) {
+        if (typeof answer.isCorrect !== 'boolean') continue
+        const qKind = String(answer.questionKind || 'unknown')
+        const typeRow = bucket.typesMap.get(qKind) || { kind: qKind, correct: 0, n: 0 }
+        const ok = answer.isCorrect ? 1 : 0
+        typeRow.correct += ok
+        typeRow.n += 1
+        bucket.typesMap.set(qKind, typeRow)
+        bucket.correct += ok
+        bucket.n += 1
+      }
+      passages.set(passage, bucket)
+    }
+  }
+  return ['P1', 'P2', 'P3']
+    .filter((key) => passages.has(key))
+    .map((key) => {
+      const { kind, correct, n, typesMap } = passages.get(key)
+      const types = [...typesMap.values()].sort((a, b) => b.n - a.n || a.kind.localeCompare(b.kind))
+      return { kind, correct, n, types }
+    })
+}
+
+function canonicalRadarKind(rawKind, activity) {
+  const tag = String(rawKind || 'unknown').trim().toLowerCase().replace(/[-\s]+/g, '_')
+  if (tag === 'mcq' || tag === 'multiple_choice') return 'multi_choice'
+  if (activity === 'listening') {
+    if (tag === 'note_completion') return 'notes_completion'
+    if (tag === 'diagram_label_completion') return 'diagram_completion'
+    return tag
+  }
+  if (['tfng', 'yng', 'ynng', 'true_false_not_given', 'yes_no_not_given'].includes(tag)) return 'judgement'
+  if (tag === 'matching_headings') return 'heading_match'
+  if (tag === 'matching_information') return 'paragraph_match'
+  if (['classification', 'matching_features', 'matching_sentence_endings'].includes(tag)) return 'matching'
+  if (tag === 'short_answer' || tag.endsWith('_completion')) return 'completion'
+  return tag
+}
+
+function radarStatistics(state, filters = {}) {
+  const activityFilter = filters.activity
+  const attempts = sortNewestFirst(
+    state.history.items.filter((item) => {
+      if (!['reading', 'listening'].includes(item.activity)) return false
+      if (activityFilter && item.activity !== activityFilter) return false
+      if (item.status !== 'completed' || item.mode === 'memorize') return false
+      const day = String(item.submittedAt || '').slice(0, 10)
+      if (filters.startDate && day < filters.startDate) return false
+      if (filters.endDate && day > filters.endDate) return false
+      return true
+    })
+  )
+  const byKind = new Map()
+  for (const item of attempts) {
+    const answers = item.mode === 'suite'
+      ? Object.values(state.history.details).flatMap(({ attempt }) => attempt?.suiteId === item.id ? attempt.answers || [] : [])
+      : state.history.details[item.id]?.attempt?.answers || []
+    const perAttempt = new Map()
+    for (const answer of answers) {
+      if (typeof answer.isCorrect !== 'boolean') continue
+      const kind = canonicalRadarKind(answer.questionKind, item.activity)
+      const cell = perAttempt.get(kind) || { correct: 0, n: 0 }
+      cell.correct += answer.isCorrect ? 1 : 0
+      cell.n += 1
+      perAttempt.set(kind, cell)
+    }
+    for (const [kind, cell] of perAttempt) {
+      const row = byKind.get(kind) || {
+        kind,
+        correct: 0,
+        wrong: 0,
+        attempts: 0,
+        latestCorrect: cell.correct,
+        latestCount: cell.n,
+      }
+      row.correct += cell.correct
+      row.wrong += cell.n - cell.correct
+      row.attempts += 1
+      byKind.set(kind, row)
+    }
+  }
+  return [...byKind.values()]
+}
+
 function historyCsv(items) {
   const rows = items.map((item) => [item.submittedAt, item.activity, item.taskType || '', `"${String(item.title).replace(/"/g, '""')}"`, item.scoreDisplay].join(','))
   return ['submittedAt,activity,taskType,title,score', ...rows].join('\n') + '\n'
@@ -940,7 +1041,11 @@ export function createHandlers(state, host) {
       return result
     },
     history_writing_statistics: () => writingStatistics(state),
-    history_question_statistics: () => questionStatistics(state),
+    history_question_statistics: ({ widget } = {}) => {
+      if (widget?.projection === 'passages') return passageStatistics(state, widget?.filters)
+      if (widget?.projection === 'radar') return radarStatistics(state, widget?.filters)
+      return questionStatistics(state)
+    },
     export_history: ({ cmd }) => {
       const items = sortNewestFirst(filterHistory(state.history.items, cmd?.query))
       return { format: cmd?.format || 'csv', body: historyCsv(items), recordCount: items.length }
@@ -1165,22 +1270,32 @@ export function createHandlers(state, host) {
       else state.settings.push(entry)
       return clone(entry)
     },
-    soul_get: () => clone({ profile: soul.profile, revisions: soul.revisions }),
+    soul_get: () => clone({ profile: soul.profile, revisions: soul.revisions.slice(0, 8) }),
     soul_update: ({ fields }) => {
       if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
         throw fail('soul.invalid_fields', 'Soul fields must be an object')
       }
       const entries = Object.entries(fields)
+      const isEmpty = (v) => v == null || v === ''
+      const sameValue = (a, b) => a === b || (isEmpty(a) && isEmpty(b))
       // Rust writes all fields in one transaction: validate everything first.
       for (const [key, value] of entries) validateSoulField(key, value)
       for (const [key, value] of entries) {
         const before = soul.profile[key] ?? null
-        if (value == null || value === '') delete soul.profile[key]
+        if (sameValue(before, value)) continue
+        if (isEmpty(value)) delete soul.profile[key]
         else soul.profile[key] = value
         soul.revisions.unshift({
           id: idFrom('soul'), key, before, after: value, actor: 'user', evidenceIds: [],
           reason: '用户编辑', runId: null, createdAt: new Date().toISOString(), revertsId: null,
         })
+      }
+      if (soul.revisions.length > 8) {
+        const kept = new Set(soul.revisions.slice(0, 8).map((row) => row.id))
+        soul.revisions = soul.revisions.slice(0, 8).map((row) => ({
+          ...row,
+          revertsId: row.revertsId && kept.has(row.revertsId) ? row.revertsId : null,
+        }))
       }
       return clone({ profile: soul.profile, revisions: soul.revisions })
     },
@@ -1198,6 +1313,64 @@ export function createHandlers(state, host) {
         actor: 'undo', evidenceIds: [], reason: '撤销模型修改', runId: null,
         createdAt: new Date().toISOString(), revertsId: revisionId,
       })
+      if (soul.revisions.length > 8) {
+        const kept = new Set(soul.revisions.slice(0, 8).map((row) => row.id))
+        soul.revisions = soul.revisions.slice(0, 8).map((row) => ({
+          ...row,
+          revertsId: row.revertsId && kept.has(row.revertsId) ? row.revertsId : null,
+        }))
+      }
+      return clone({ profile: soul.profile, revisions: soul.revisions })
+    },
+    soul_restore: ({ revisionId, target }) => {
+      if (target !== 'before' && target !== 'after') {
+        throw fail('soul.invalid_target', `invalid restore target: ${target}`)
+      }
+      const revision = soul.revisions.find((row) => row.id === revisionId)
+      if (!revision) throw fail('soul.not_found', '没有找到可回溯的记录。')
+      const desired = target === 'before' ? revision.before : revision.after
+      validateSoulField(revision.key, desired ?? null)
+      const before = soul.profile[revision.key] ?? null
+      const isEmpty = (v) => v == null || v === ''
+      if (!(before === desired || (isEmpty(before) && isEmpty(desired)))) {
+        if (isEmpty(desired)) delete soul.profile[revision.key]
+        else soul.profile[revision.key] = desired
+        soul.revisions.unshift({
+          id: idFrom('soul'),
+          key: revision.key,
+          before,
+          after: desired,
+          actor: 'undo',
+          evidenceIds: [],
+          reason: target === 'before' ? '回溯到修改前' : '回溯到此版本',
+          runId: null,
+          createdAt: new Date().toISOString(),
+          revertsId: target === 'before' ? revisionId : null,
+        })
+        if (soul.revisions.length > 8) {
+          const kept = new Set(soul.revisions.slice(0, 8).map((row) => row.id))
+          soul.revisions = soul.revisions.slice(0, 8).map((row) => ({
+            ...row,
+            revertsId: row.revertsId && kept.has(row.revertsId) ? row.revertsId : null,
+          }))
+        }
+      }
+      return clone({ profile: soul.profile, revisions: soul.revisions })
+    },
+    soul_delete_revision: ({ revisionId } = {}) => {
+      const id = typeof revisionId === 'string' ? revisionId.trim() : ''
+      if (id) {
+        const next = soul.revisions.filter((row) => row.id !== id)
+        if (next.length === soul.revisions.length) {
+          throw fail('soul.not_found', '没有找到要删除的记录。')
+        }
+        soul.revisions = next.map((row) => ({
+          ...row,
+          revertsId: row.revertsId === id ? null : row.revertsId,
+        }))
+      } else {
+        soul.revisions = []
+      }
       return clone({ profile: soul.profile, revisions: soul.revisions })
     },
     set_secret: ({ cmd }) => {

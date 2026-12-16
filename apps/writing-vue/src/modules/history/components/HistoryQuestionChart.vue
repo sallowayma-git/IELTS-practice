@@ -2,7 +2,6 @@
   <p v-if="!items.length" class="question-chart__empty">{{ t('history.graded-question-types-will-appear-here') }}</p>
   <template v-else-if="chart === 'radar'">
     <HistoryRadar :rows="axes" :max="scale" :unit="metric === 'accuracy' ? '%' : ''" />
-    <p class="question-chart__note">{{ t('history.radar-note') }}</p>
   </template>
   <p v-else-if="!totalWrong" class="question-chart__empty">{{ t('history.no-mistakes-in-the-question-types') }}</p>
   <div v-else class="question-chart">
@@ -90,5 +89,5 @@ const segments = computed(() => {
 .question-chart i { display: inline-block; margin-right: .4rem; width: .55rem; height: .55rem; border-radius: 50%; }
 .question-chart__empty, .question-chart__note { color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
 .question-chart__empty { display: grid; place-items: center; min-height: 9rem; margin: 0; text-align: center; }
-.question-chart__note { margin: var(--anth-space-2) 0 0; }
+.question-chart__note { margin: var(--anth-space-1) 0 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 </style>

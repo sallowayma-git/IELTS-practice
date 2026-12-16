@@ -1,10 +1,5 @@
 <template>
-  <div class="insights">
-    <select v-if="byKind && items.length" class="select" :aria-label="t('history.question-type')"
-      :value="kind" @change="$emit('update', { kind: $event.target.value })">
-      <option value="">{{ t('history.all-types') }}</option>
-      <option v-for="item in items" :key="item.kind" :value="item.kind">{{ item.label }}</option>
-    </select>
+  <div class="insights" :class="{ 'insights--passages': id === 'passages' }">
     <p v-if="isRevision" class="note">{{ t('history.revision-note') }}</p>
     <p v-if="widget.slow" class="note">{{ t('history.slow-note', { seconds: widget.threshold }) }}</p>
     <p v-if="id === 'slow-revisions'" class="note">{{ t('history.slow-base') }}</p>
@@ -48,13 +43,40 @@
       <p class="note">{{ hint || t('history.speed-note') }}</p>
     </template>
 
-    <div v-else-if="id === 'passages'" class="passages">
-      <div v-for="row in passages" :key="row.kind">
-        <strong>{{ row.n ? pct(row.correct, row.n) : '—' }}</strong>
-        <div class="column"><i :style="{ height: row.n ? pct(row.correct, row.n) : 0 }"></i></div>
-        <strong>{{ row.kind }}</strong><small>{{ row.n ? row.correct + ' / ' + row.n : '—' }}</small>
+    <template v-else-if="id === 'passages'">
+      <div class="passages">
+        <div v-for="row in passages" :key="row.kind">
+          <strong>{{ row.n ? pct(row.correct, row.n) : '—' }}</strong>
+          <div class="column"><i :style="{ height: row.n ? pct(row.correct, row.n) : 0 }"></i></div>
+          <strong>{{ row.kind }}</strong><small>{{ row.n ? row.correct + ' / ' + row.n : '—' }}</small>
+        </div>
       </div>
-    </div>
+      <div v-if="passageMatrix.length" class="passages-matrix">
+        <table class="passages-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('history.question-type') }}</th>
+              <th scope="col">P1</th>
+              <th scope="col">P2</th>
+              <th scope="col">P3</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in passageMatrix" :key="row.kind">
+              <th scope="row">{{ row.label }}</th>
+              <td v-for="part in ['P1', 'P2', 'P3']" :key="part">
+                <template v-if="row.byPassage[part]">
+                  <strong>{{ pct(row.byPassage[part].correct, row.byPassage[part].n) }}</strong>
+                  <small>{{ row.byPassage[part].correct }}/{{ row.byPassage[part].n }}</small>
+                </template>
+                <span v-else class="passages-dash">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else class="note passages-empty-types">{{ t('history.passage-types-empty') }}</p>
+    </template>
 
     <div v-else-if="id === 'hesitation'" class="heat">
       <div v-for="row in rows" :key="row.kind" :style="{ '--intensity': pct(row.slow, row.count) }">
@@ -88,6 +110,7 @@
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n/index.js'
 import { activityLabel } from '../records.js'
+import { questionGroups } from '../widgetData.js'
 const props = defineProps({ items: Array, widget: Object })
 defineEmits(['update'])
 const id = computed(() => props.widget.id)
@@ -101,6 +124,20 @@ const kind = computed(() => props.items.some(row => row.kind === props.widget.ki
 const pct = (n, d) => (100 * n / d).toFixed(1).replace(/\.0$/, '') + '%'
 const score = (value, activity) => activity === 'writing' ? value.toFixed(1) : pct(value, 1)
 const passages = computed(() => ['P1','P2','P3'].map(kind => props.items.find(row => row.kind === kind) || { kind }))
+const passageMatrix = computed(() => {
+  if (id.value !== 'passages') return []
+  const byType = new Map()
+  for (const passage of passages.value) {
+    for (const item of questionGroups(passage.types || [], 'reading')) {
+      if (!item.n) continue
+      const row = byType.get(item.kind) || { kind: item.kind, label: item.label, total: 0, byPassage: {} }
+      row.total += item.n
+      row.byPassage[passage.kind] = { correct: item.correct, n: item.n }
+      byType.set(item.kind, row)
+    }
+  }
+  return [...byType.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label))
+})
 const rows = computed(() => props.items.filter(row => !kind.value || row.kind === kind.value).map(row => {
   const total = row.correct + row.wrong
   switch (id.value) {
@@ -131,7 +168,8 @@ const matrix = computed(() => weekdays.map((day,i) => Array.from({ length: 6 }, 
 </script>
 
 <style scoped>
-.insights { display: grid; gap: 14px; align-content: start; max-height: 32rem; overflow: auto; padding: 3px 6px 10px; }
+.insights { display: grid; gap: 12px; align-content: start; min-height: 0; padding: 2px 4px 6px; }
+.insights--passages { height: 100%; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; gap: 10px; overflow: hidden; }
 .select { max-width: 100%; width: fit-content; }
 header, .key { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; }
 header strong { font-size: 14px; margin-right: auto; }
@@ -149,12 +187,40 @@ i, .key small::before { background: var(--tone, var(--accent-cobalt)); }
 .diverging .lost { right: 50%; }
 .diverging .gained { left: 50%; }
 .diverging::after { content: ''; margin: auto; border-left: 1px solid var(--anth-ink); height: 100%; }
-.passages { display: flex; justify-content: space-evenly; padding-block: 12px; }
-.passages > div { display: grid; justify-items: center; gap: 6px; }
-.column { width: 44px; height: 150px; align-items: end; }
+.passages { display: flex; justify-content: space-evenly; padding-block: 4px 2px; }
+.passages > div { display: grid; justify-items: center; gap: 4px; }
+.column { width: 32px; height: 64px; align-items: end; }
 .column i { width: 100%; border-radius: 8px; }
 .passages > div:nth-child(2) { --tone: var(--anth-accent); }
 .passages > div:nth-child(3) { --tone: var(--anth-success); }
+.passages-matrix {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--anth-rule);
+  scrollbar-width: thin;
+  scrollbar-color: var(--anth-scrollbar-thumb) transparent;
+}
+.passages-matrix::-webkit-scrollbar { display: block; width: 5px; }
+.passages-matrix::-webkit-scrollbar-thumb { background: var(--anth-scrollbar-thumb); border-radius: 999px; }
+.passages-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 12.5px; }
+.passages-table th,
+.passages-table td { width: 25%; padding: 6px 6px; border-bottom: 1px solid var(--anth-border-subtle); text-align: center; vertical-align: middle; }
+.passages-table th:first-child { width: 25%; padding-left: 10px; text-align: left; font-weight: 600; color: var(--anth-ink); overflow-wrap: anywhere; }
+.passages-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--anth-surface);
+  color: var(--anth-ink-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--anth-rule);
+}
+.passages-table td strong { display: block; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--anth-ink); }
+.passages-table td small { display: block; font-size: 11px; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--anth-ink-muted); }
+.passages-dash { color: var(--anth-ink-faint); }
+.passages-empty-types { text-align: center; padding-block: 12px; }
 .heat { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr)); gap: 6px; }
 .heat > div { display: grid; align-content: space-between; gap: 5px; border-radius: 10px; padding: 12px; background: color-mix(in srgb, var(--anth-accent) calc(var(--intensity) * .26), var(--anth-surface-sunken)); }
 .heat strong { font-size: 13px; overflow-wrap: anywhere; }

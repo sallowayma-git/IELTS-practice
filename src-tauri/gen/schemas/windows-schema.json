@@ -1935,10 +1935,22 @@
           "markdownDescription": "Enables the set_secret command without any pre-configured scope."
         },
         {
+          "description": "Enables the soul_delete_revision command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-soul-delete-revision",
+          "markdownDescription": "Enables the soul_delete_revision command without any pre-configured scope."
+        },
+        {
           "description": "Enables the soul_get command without any pre-configured scope.",
           "type": "string",
           "const": "allow-soul-get",
           "markdownDescription": "Enables the soul_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the soul_restore command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-soul-restore",
+          "markdownDescription": "Enables the soul_restore command without any pre-configured scope."
         },
         {
           "description": "Enables the soul_undo command without any pre-configured scope.",
@@ -3771,10 +3783,22 @@
           "markdownDescription": "Denies the set_secret command without any pre-configured scope."
         },
         {
+          "description": "Denies the soul_delete_revision command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-soul-delete-revision",
+          "markdownDescription": "Denies the soul_delete_revision command without any pre-configured scope."
+        },
+        {
           "description": "Denies the soul_get command without any pre-configured scope.",
           "type": "string",
           "const": "deny-soul-get",
           "markdownDescription": "Denies the soul_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the soul_restore command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-soul-restore",
+          "markdownDescription": "Denies the soul_restore command without any pre-configured scope."
         },
         {
           "description": "Denies the soul_undo command without any pre-configured scope.",
