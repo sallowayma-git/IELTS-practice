@@ -2594,9 +2594,15 @@ mod tests {
             temperature: 0.2,
             cache_key: None,
         };
-        for model in ["o1", "o3-mini", "o4-mini", "gpt-5", "gpt-5-mini", "openai/o3"] {
+        for model in [
+            "o1", "o3-mini", "o4-mini", "gpt-5", "gpt-5-mini", "openai/o3",
+            "gpt-6-luna", "openai/gpt-6.2-sol", "gpt-6-terra", "gpt-6.1-terra",
+            "anthropic/claude-sonnet-5.5",
+        ] {
             let body = completion_body(model, "https://api.openai.com/v1", &request);
             assert!(body.get("temperature").is_none(), "{model}");
+            assert!(body.get("max_completion_tokens").is_none(), "{model}");
+            assert!(body.get("max_tokens").is_none(), "{model}");
         }
         for model in ["gpt-4o", "gpt-4.1-mini", "deepseek-chat", "qwen-o3"] {
             let body = completion_body(model, "https://api.openai.com/v1", &request);

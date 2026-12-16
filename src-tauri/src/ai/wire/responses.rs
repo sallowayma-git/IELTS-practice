@@ -370,10 +370,12 @@ mod tests {
             temperature: 0.2,
             cache_key: None,
         };
-        let body = ResponsesAdapter.build(&CanonicalRequest::completion("o3", &request), "");
-        assert_eq!(body["text"]["format"]["type"], "json_object");
-        assert!(body.get("max_output_tokens").is_none());
-        assert!(body.get("temperature").is_none());
+        for model in ["o3", "gpt-6-luna", "gpt-6.2-sol", "gpt-6-terra"] {
+            let body = ResponsesAdapter.build(&CanonicalRequest::completion(model, &request), "");
+            assert_eq!(body["text"]["format"]["type"], "json_object");
+            assert!(body.get("max_output_tokens").is_none());
+            assert!(body.get("temperature").is_none());
+        }
     }
 
     #[test]

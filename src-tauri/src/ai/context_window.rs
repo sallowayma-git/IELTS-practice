@@ -48,6 +48,8 @@ const WINDOW_RULES: &[Rule] = &[
     // gpt-5: published 400k total, of which 272k is input. The input figure is
     // used as the whole window. UNSURE, verify against the current model card.
     unsure("gpt-5", 272_000, 128_000),
+    // GPT-6 Luna, Terra and Sol reserve 128k of the 1,050k window for output.
+    unsure("gpt-6", 922_000, 128_000),
     // o1 is 200k, but o1-mini and o1-preview are 128k. UNSURE: the smaller
     // figure is used for the family, so o1 full is under-claimed.
     unsure("o1", 128_000, 32_768),
@@ -94,6 +96,10 @@ const WINDOW_RULES: &[Rule] = &[
     unsure("claude-3-sonnet", 200_000, 4_096),
     unsure("claude-3-opus", 200_000, 4_096),
     unsure("claude", 200_000, 8_192),
+    // Both native (-5-5) and gateway (-5.5) names match at the version boundary.
+    unsure("claude-opus-5", 1_000_000, 128_000),
+    unsure("claude-sonnet-5", 1_000_000, 128_000),
+    unsure("claude-haiku-5", 1_000_000, 128_000),
     // Claude Sonnet 4.6 and Opus 4.6: 1M windows (OpenRouter and native ids).
     // Advisory until checked against the model card; never refuse or clamp.
     unsure("claude-sonnet-4.6", 1_000_000, 8_192),

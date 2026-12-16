@@ -212,11 +212,12 @@ pub(in crate::ai) fn read_usage(value: &Value) -> Option<TokenUsage> {
         .map(token_usage)
 }
 
-/// Output-limit rules by model-name prefix: (prefix, request field, floor).
 /// These reasoning families reject non-default sampling temperatures.
 pub(super) fn supports_temperature(model: &str) -> bool {
     let name = model.rsplit('/').next().unwrap_or(model).to_ascii_lowercase();
-    !["o1", "o3", "o4", "gpt-5"].iter().any(|prefix| name.starts_with(prefix))
+    !["o1", "o3", "o4", "gpt-5", "gpt-6", "claude-opus-5", "claude-sonnet-5", "claude-haiku-5"]
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
 }
 
 /// Prompt-cache routing by endpoint host: (host suffix, request body field that
