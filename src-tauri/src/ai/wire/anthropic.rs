@@ -526,6 +526,28 @@ mod tests {
     }
 
     #[test]
+    fn messages_gateway_uses_the_original_claude_3_output_limits() {
+        let request = CompletionRequest {
+            messages: vec![ChatMessage::new("user", "Hello")],
+            temperature: 0.0,
+            cache_key: None,
+        };
+        for (model, expected) in [
+            ("claude-3-haiku-20240307", 4_096),
+            ("claude-3-sonnet-20240229", 4_096),
+            ("anthropic/claude-3-opus-20240229:beta", 4_096),
+            ("claude-3-5-sonnet-20241022", 8_192),
+            ("anthropic/claude-3.5-haiku", 8_192),
+        ] {
+            let body = AnthropicAdapter.build(
+                &CanonicalRequest::completion(model, &request),
+                "https://gateway.example",
+            );
+            assert_eq!(body["max_tokens"], expected, "{model}");
+        }
+    }
+
+    #[test]
     fn anthropic_applies_the_json_instruction_ceiling_and_api_headers() {
         let request = CanonicalRequest::completion(
             "claude-sonnet-4",

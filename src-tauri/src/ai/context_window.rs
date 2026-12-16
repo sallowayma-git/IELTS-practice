@@ -89,6 +89,10 @@ const WINDOW_RULES: &[Rule] = &[
     // that a newer model would accept. Advisory on purpose.
     unsure("claude-2", 200_000, 4_096),
     sure("claude-instant", 100_000, 4_096),
+    // Match the original Claude 3 models without catching 3.5 or 3.7.
+    unsure("claude-3-haiku", 200_000, 4_096),
+    unsure("claude-3-sonnet", 200_000, 4_096),
+    unsure("claude-3-opus", 200_000, 4_096),
     unsure("claude", 200_000, 8_192),
     // Claude Sonnet 4.6 and Opus 4.6: 1M windows (OpenRouter and native ids).
     // Advisory until checked against the model card; never refuse or clamp.
