@@ -119,6 +119,19 @@ def main() -> int:
             command = ["node", "developer/tests/e2e/reading_txt_release.node.js"]
             report["browserCommand"] = command
             run(command, "browser.log", environment)
+            # #353: qualify both repaired passages against these exact extracted
+            # assets in both supported modes, with real submissions and replay.
+            for mode in ('http', 'file'):
+                content_report = f'reading-content-{mode}-report.json'
+                content_environment = dict(environment,
+                                           READING_QUALIFICATION_ROOT=str(extracted),
+                                           READING_QUALIFICATION_REVISION=report['headSha'],
+                                           READING_QUALIFICATION_MODE=mode,
+                                           READING_QUALIFICATION_REPORT=str(REPORTS / content_report),
+                                           READING_CONTENT_REPORT_DIR=str(REPORTS))
+                run(['node', 'developer/tests/e2e/reading_content_qualification.node.js'],
+                    f'reading-content-{mode}.log', content_environment, timeout=180)
+            report['readingContentEvidence'] = ['reading-content-http-report.json', 'reading-content-file-report.json']
             environment.update(DIAGNOSTIC_RUNTIME_ROOT=str(extracted),
                                DIAGNOSTIC_EVIDENCE_DIR=str(REPORTS / 'diagnostics'))
             run([sys.executable, 'developer/tests/e2e/diagnostic_qualification.py', '--release'],
