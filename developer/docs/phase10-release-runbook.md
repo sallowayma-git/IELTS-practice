@@ -120,16 +120,22 @@ The Atlas workflow publishes with `--latest=false`. Only IELTS EVO uses Latest.
 
 Merge the desktop candidate into `IELTS-EVO`. Normal branch CI remains enabled.
 Wait for the push run of `tauri-ci` to finish on that commit before tagging.
-A push of the `evo-vX.Y.Z` tag runs the shipping gate and Rust workspace tests in
-parallel. Preflight requires both to pass. The bare version in Tauri, the
+A push of the `evo-vX.Y.Z` tag runs desktop acceptance, Rust workspace tests and visual
+regressions in parallel. Preflight requires all three to pass. The bare version in Tauri, the
 lockfiles and the OTA policy is `X.Y.Z`.
 
 The release can reuse the static report from that exact branch push. The
 shipping job checks the source repository, workflow, SHA, attempt, all gate
-jobs and steps, runner image, toolchain, sidecar inputs, artifact digest and
-complete ordered check list. It copies only the validated JSON report into
-`release-gate-evidence`. Missing or incompatible evidence, API failures and
-manual runs all use the full static suite. Native WebView, visual, workspace,
+jobs and steps, toolchain, sidecar inputs, artifact digest and complete ordered
+check list. A hosted image rotation alone permits reuse if Windows version,
+MSVC version, compiler and linker hashes, SDK inventory and other inputs match.
+Native drift reruns Vue builds, Cargo and platform checks. The partialReuse
+field records the verified source and reused Node and Python checks. Other
+mismatches, unreadable evidence and API failures trigger the full suite.
+Find static and WebView evidence in release-gate-evidence and the isolated
+browser matrix in release-visual-evidence. Manual runs default to full checks.
+After branch CI passes, use verify_reuse=true on IELTS-EVO for a read-only
+rehearsal. Manual runs cannot publish. Native WebView, visual, workspace,
 sidecar, packaging and signing checks still run on the release path. Rust caches
 from successful tags are scoped to the tag, so only failed tag jobs save them
 for a retry. Branch cache writes remain enabled.
@@ -274,7 +280,7 @@ Rollback is a forward release of stable code:
 1. Branch from the last known-good source commit or revert the faulty changes.
 2. Use the version and lockfile procedure above with a version higher than the
    faulty release.
-3. Run both shipping gates and publish the new signed tag normally.
+3. Run all three shipping gates and publish the new signed tag normally.
 4. Keep the faulty GitHub release available for audit, but remove it from the active
    update channel only after the forward rollback release is published.
 

@@ -28,10 +28,11 @@ class BuildContextTest(unittest.TestCase):
     def test_runner_and_installed_tools_are_read_from_the_current_build(self):
         environment = {"RUNNER_OS": "Windows", "RUNNER_ARCH": "X64", "ImageVersion": "20261207.389.1",
                        "IELTS_REQUIRE_FROZEN_SIDECAR": "1"}
+        self.enterContext(patch.object(suite, "windows_native_context", return_value={"sdk": "10"}))
         with patch.dict(os.environ, environment, clear=True), patch.object(Path, "read_text", return_value="b" * 64 + "\n"), \
                 patch.object(subprocess, "check_output", side_effect=["v20\n", "10\n", "rustc 1.100\n", "cargo 1.100\n"]) as tools:
             context = suite.build_context()
-        self.assertEqual(context, {**environment, "python": suite.platform.python_version(), "node": "v20", "npm": "10",
+        self.assertEqual(context, {**environment, "sdk": "10", "python": suite.platform.python_version(), "node": "v20", "npm": "10",
                                    "rustc": "rustc 1.100", "cargo": "cargo 1.100", "sidecarSource": "b" * 64})
         self.assertEqual([call.args[0] for call in tools.call_args_list],
                          [[tool, "--version"] for tool in ("node", "npm.cmd" if os.name == "nt" else "npm", "rustc", "cargo")])
@@ -126,6 +127,49 @@ class EvidenceTest(unittest.TestCase):
             with self.subTest(changes=changes), patch.dict(os.environ, changes):
                 self.fallback()
         self.api.assert_not_called()
+
+    def test_image_rotation_with_identical_tools_allows_verified_rehearsal(self):
+        report = json.loads(self.branch_report())
+        report["ci"]["build"]["ImageVersion"] = "20261213.394.1"
+        self.upload(archive(json.dumps(report).encode()))
+        with patch.dict(os.environ, GITHUB_EVENT_NAME="workflow_dispatch", VERIFY_REUSE="true"):
+            self.fallback()  # A manual dispatch on a tag cannot opt in.
+            os.environ["GITHUB_REF"] = "refs/heads/IELTS-EVO"
+            evidence.main()
+        self.assertEqual(self.output.read_text().strip(), "reused=true")
+
+    def test_native_change_reruns_every_cargo_command_and_propagates_failures(self):
+        report = json.loads(self.branch_report())
+        report["ci"]["build"]["rustc"] = "different"
+        self.upload(archive(json.dumps(report).encode()))
+        evidence.main()
+        key, digest = self.output.read_text().strip().split("=")
+        self.assertEqual(key, "recheck")
+        original = self.report.read_bytes()
+        self.report.write_bytes(original + b" ")
+        with self.assertRaises(ValueError):
+            suite.main(digest)
+        self.report.write_bytes(original)
+        executed = []
+
+        def run(name, command, **kwargs):
+            executed.append(name)
+            return {"name": name, "status": "fail" if command[0] == "cargo" else "pass"}
+
+        with patch.object(suite, "execute_command", side_effect=run):
+            self.assertEqual(suite.main(digest), 1)
+        result = json.loads(self.report.read_bytes())
+        self.assertEqual([c["name"] for c in result["checks"]], [c["name"] for c in report["checks"]])
+        self.assertTrue(result["partialReuse"]["reused"])
+        self.assertIn("Vue production build", executed)
+        suite.collect_checks(lambda name, command, **kw: self.assertIn(name, executed) if command[0] == "cargo" else None)
+
+    def test_sidecar_change_or_missing_native_fields_forces_full_gate(self):
+        report = json.loads(self.branch_report())
+        for build in ({**BUILD, "sidecarSource": "changed"}, {"ImageVersion": "1"}):
+            report["ci"]["build"] = build
+            self.upload(archive(json.dumps(report).encode()))
+            self.fallback()
 
     def test_no_run_or_unreadable_actions_service_falls_back(self):
         for result in (b'{"workflow_runs": []}', b"invalid", subprocess.TimeoutExpired("gh", 20), PermissionError()):

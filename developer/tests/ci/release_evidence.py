@@ -80,22 +80,34 @@ def read_report(archive: bytes, artifact: dict) -> bytes:
         return bundle.read(item)
 
 
-def validate_report(report: dict, run: dict) -> None:
+def validate_report(report: dict, run: dict) -> bool:
     require(report["schemaVersion"] == 2 and report["scope"] == "tauri-vue-shipping-baseline"
             and report["status"] == "pass", "incompatible static report")
+    build = report["ci"]["build"]
     require(report["ci"] == {
         "workflow": f"{run['repository']['full_name']}/{WORKFLOW}@refs/heads/{BRANCH}",
-        "sha": run["head_sha"], "run": run["id"], "attempt": run["run_attempt"], "build": suite.build_context(),
-    }, "different runner image, toolchain, sidecar inputs or CI attempt")
+        "sha": run["head_sha"], "run": run["id"], "attempt": run["run_attempt"], "build": build,
+    }, "different workflow, commit or CI attempt")
+    current = suite.build_context()
+    require(build.keys() == current.keys() and all(isinstance(v, str) and v.strip()
+            for context in (build, current) for v in context.values()),
+            "incomplete build context")
+    changed = {key for key in current if build[key] != current[key]}
+    native = {"windows", "msvc", "sdk", "cl.exe", "link.exe", "rustc", "cargo"}
+    require(changed <= native | {"ImageVersion"}, "different build inputs: " + ", ".join(sorted(changed)))
+    if changed:
+        print("Static evidence differences: " + ", ".join(sorted(changed)))
     # Repeat the two in-process source checks. Enumerate subprocess checks without running them.
     expected = suite.collect_checks(lambda name, *args, **kwargs: {"name": name, "status": "pass", "exitCode": 0})
     checks = report["checks"]
     count = len(expected)
+    require(len({check["name"] for check in checks}) == len(checks), "duplicate check name")
     require(report["summary"] == {"total": count, "passed": count, "failed": 0} and len(checks) == count,
             "incomplete static report")
     for check, wanted in zip(checks, expected):
         require(check["status"] == wanted["status"] == "pass" and check["name"] == wanted["name"] and
                 "detail" in check and check.get("exitCode") == wanted.get("exitCode"), "static check mismatch")
+    return bool(changed & native)
 
 
 def api(path: str) -> bytes:
@@ -103,7 +115,7 @@ def api(path: str) -> bytes:
     return subprocess.run(["gh", "api", path], check=True, capture_output=True, timeout=20).stdout
 
 
-def fetch_report(repo: str, repo_id: int, sha: str) -> tuple[int, bytes]:
+def fetch_report(repo: str, repo_id: int, sha: str) -> tuple[int, bytes, bool]:
     root = f"repos/{repo}/actions"
     query = f"branch={BRANCH}&event=push&head_sha={sha}&per_page=1"
 
@@ -127,20 +139,22 @@ def fetch_report(repo: str, repo_id: int, sha: str) -> tuple[int, bytes]:
             and origin["head_sha"] == sha and origin["id"] == run_id and origin["head_branch"] == BRANCH
             and origin["repository_id"] == origin["head_repository_id"] == repo_id, "untrusted report artifact")
     data = read_report(api(f"{root}/artifacts/{int(artifact['id'])}/zip"), artifact)
-    validate_report(json.loads(data), run)
+    recheck = validate_report(json.loads(data), run)
     current = latest_run()
     require((current["id"], current["run_attempt"]) == (run_id, attempt), "CI rerun during verification")
-    return run_id, data
+    return run_id, data, recheck
 
 
 def main() -> None:
-    if os.environ.get("GITHUB_EVENT_NAME") != "push" or not os.environ.get("GITHUB_REF", "").startswith("refs/tags/evo-v"):
+    event, ref = os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF", "")
+    rehearsal = event == "workflow_dispatch" and ref == f"refs/heads/{BRANCH}" and os.getenv("VERIFY_REUSE") == "true"
+    if not rehearsal and not (event == "push" and ref.startswith("refs/tags/evo-v")):
         return
     try:
         repo, sha = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"]
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, timeout=10).strip()
         require(sha == head and re.fullmatch("[a-f0-9]{40}", sha) is not None, "checkout does not match the tag")
-        run_id, data = fetch_report(repo, int(os.environ["GITHUB_REPOSITORY_ID"]), sha)
+        run_id, data, recheck = fetch_report(repo, int(os.environ["GITHUB_REPOSITORY_ID"]), sha)
         suite.REPORT.parent.mkdir(parents=True, exist_ok=True)
         suite.REPORT.write_bytes(data)
     except Exception as error:
@@ -150,7 +164,11 @@ def main() -> None:
         return
     print(f"Reusing verified static report for {sha} from https://github.com/{repo}/actions/runs/{run_id}")
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-        print("reused=true", file=output)
+        if recheck:
+            print("Native inputs changed. Rebuilding Vue and rerunning native checks.")
+            print("recheck=" + hashlib.sha256(data).hexdigest(), file=output)
+        else:
+            print("reused=true", file=output)
 
 
 if __name__ == "__main__":

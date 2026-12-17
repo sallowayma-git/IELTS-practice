@@ -128,11 +128,16 @@ if ($LASTEXITCODE -eq 0) { git push --no-follow-tags origin "refs/tags/$tag" }
 
 在 **Actions → Release** 打开对应标签的 `push` 运行，核对提交 SHA。按下表验收新版本。
 
-`shipping-gate` 和 `rust-test` 并行执行，两项都通过才允许预检。只有标签推送可复用静态报告。日志会给出采用的分支 CI 链接，或说明全量重跑的原因。复用要求同仓库、同一提交、指定分支和工作流、同一轮次的全部验收通过，构建环境匹配，报告压缩包摘要、检查名称、顺序和每项结果全部吻合。旧报告、部分重跑、过期、查询失败或校验失败都会触发完整静态检查。手动 Release 也执行全量检查。无论是否复用，都会重新验证冻结运行时、Rust 工作区、原生 WebView、视觉回归和正式安装包。
+`shipping-gate`、`rust-test` 和 `visual-regression` 并行，全部通过才允许预检。视觉作业独立构建 Vue，执行完整的浏览器回归并上传 `release-visual-evidence`。静态报告和原生 WebView 验收记录保留在 `release-gate-evidence`。
+
+发布标签只复用同仓库同一提交的 `IELTS-EVO` 最新推送。核对工作流、轮次、全部作业与步骤、制品摘要、检查名称、顺序和结果。镜像编号变化时仍核对 Windows 版本、MSVC、编译器与链接器摘要、SDK、Rust、Python、Node、npm 和冻结运行时输入。仅镜像编号变化可完整复用。原生工具链或 Windows 版本变化时只复用 Node 和部分 Python 源码检查，重新构建 Vue 并执行全部 Cargo 等检查，报告的 `partialReuse` 记录来源和复用项。其他环境差异、旧报告、查询或校验失败都触发全量检查。无论是否复用，正式发布都重新验证冻结运行时、Rust 工作区、原生 WebView、视觉回归和正式安装包。
+
+手动 Release 默认全量检查。分支 CI 成功后，可运行 `gh workflow run release.yml --ref IELTS-EVO -f verify_reuse=true` 演练复用。手动运行不会签名或发布。
 
 | 作业 | 看什么 | 预期 |
 | --- | --- | --- |
-| `shipping-gate`、`rust-test` | Windows 静态、原生 WebView、视觉回归、Rust 工作区 | 均通过。失败时先看对应步骤和 `release-gate-evidence` |
+| `shipping-gate`、`rust-test` | Windows 静态、原生 WebView、Rust 工作区 | 均通过。失败时先看对应步骤和 `release-gate-evidence` |
+| `visual-regression` | 独立 Vue 构建、视觉断言和回归矩阵 | 检查 `release-visual-evidence` 内的报告和截图 |
 | `release-preflight` | 分支历史、版本一致、已有草稿或冻结状态 | 新版进入构建。恢复冻结发布时构建矩阵可能跳过 |
 | `tauri-release` | Windows x64、macOS arm64、Linux x64 | 三平台分别通过运行时验证、打包和更新签名检查。macOS 还验证 DMG 内的应用标识、启动助手、安装说明和 Applications 链接 |
 | `publish-release` | 锁内复查、签名清单、附件发布、最后的 **Publish OTA channel** | 两份版本 Release 可下载，固定通道已更新，EVO 正式版成为 Latest |

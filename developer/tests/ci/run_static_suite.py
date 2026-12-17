@@ -7,6 +7,7 @@ workspace, plus source reading-data integrity while that migration is active.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import platform
@@ -563,6 +564,27 @@ def collect_checks(run_command) -> list[dict[str, Any]]:
     ]
 
 
+def windows_native_context() -> dict[str, str]:
+    """Identify the x64 native build inputs independently of hosted image rotation."""
+    programs = Path(os.environ["ProgramFiles(x86)"])
+    vswhere = programs / "Microsoft Visual Studio/Installer/vswhere.exe"
+    installation = subprocess.check_output([
+        str(vswhere), "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+        "-property", "installationPath",
+    ], text=True, timeout=10).strip()
+    vc = Path(installation) / "VC"
+    version = (vc / "Auxiliary/Build/Microsoft.VCToolsVersion.default.txt").read_text().strip()
+    tools = vc / "Tools/MSVC" / version / "bin/Hostx64/x64"
+    kits = programs / "Windows Kits/10/Lib"
+    sdks = sorted(p.name for p in kits.iterdir() if (p / "um/x64/kernel32.lib").is_file())
+    if not installation or not version or not sdks:
+        raise ValueError("missing native toolchain")
+    result = {"windows": platform.version(), "msvc": version, "sdk": ",".join(sdks)}
+    for name in ("cl.exe", "link.exe"):
+        result[name] = hashlib.sha256((tools / name).read_bytes()).hexdigest()
+    return result
+
+
 def build_context() -> dict[str, str]:
     """Compare actual toolchains, runner image and frozen sidecar inputs across jobs."""
     def version(tool: str) -> str:
@@ -574,11 +596,36 @@ def build_context() -> dict[str, str]:
         "python": platform.python_version(), "node": version("node"), "npm": version(NPM),
         "rustc": version("rustc"), "cargo": version("cargo"),
         "sidecarSource": fingerprint.read_text(encoding="ascii").strip(),
+        **windows_native_context(),
     }
 
 
-def main() -> int:
-    checks = collect_checks(execute_command)
+def recheck_native(digest: str) -> tuple[list[dict], dict]:
+    # Only the preceding trusted step supplies this digest. Never execute artifact commands.
+    data = REPORT.read_bytes()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError("branch report changed after verification")
+    original = json.loads(data)
+    verified = {item["name"]: item for item in original["checks"]}
+    reused = []
+
+    def run(name, command, cwd=ROOT):
+        # Rebuild Vue before Cargo. New or platform-dependent commands default to execution.
+        if command[0] == "node" or (command[0] == sys.executable and command[1].startswith("developer/tests/ci/check_")):
+            reused.append(name)
+            return verified[name]
+        return execute_command(name, command, cwd=cwd)
+
+    checks = collect_checks(run)
+    return checks, {"source": original["ci"], "sha256": digest, "reused": reused}
+
+
+def main(recheck: str = "") -> int:
+    reuse = None
+    if recheck:
+        checks, reuse = recheck_native(recheck)
+    else:
+        checks = collect_checks(execute_command)
     passed = all(check["status"] == "pass" for check in checks)
     report = {
         "schemaVersion": 2,
@@ -593,6 +640,8 @@ def main() -> int:
         "checks": checks,
         "excludedRetiredHosts": ["Electron", "Fastify", "root index.html", "file:// E2E host"],
     }
+    if reuse:
+        report["partialReuse"] = reuse
     if passed and os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/IELTS-EVO":
         try:
             report["ci"] = {
@@ -609,4 +658,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(os.environ.pop("STATIC_RECHECK", "")))

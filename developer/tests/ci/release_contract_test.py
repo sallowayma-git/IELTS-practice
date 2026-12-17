@@ -116,7 +116,7 @@ class WorkflowTriggerTests(unittest.TestCase):
                     self.assertNotIn("contents: write", job)
                 self.assertNotIn("always()", job)
                 self.assertNotIn("continue-on-error", job)
-        for name in ("shipping-gate", "rust-test"):
+        for name in ("shipping-gate", "rust-test", "visual-regression"):
             job = workflow_block(self.release, name, indent=2)
             self.assertNotIn("\n    if:", job)
             self.assertNotIn("contents: write", job)
@@ -159,7 +159,7 @@ class WorkflowTriggerTests(unittest.TestCase):
             self.assertIn('--publication-id "$GITHUB_RUN_ID"', workflow)
 
     def test_parallel_release_gates_join_before_preflight(self) -> None:
-        for name in ("shipping-gate", "rust-test"):
+        for name in ("shipping-gate", "rust-test", "visual-regression"):
             job = workflow_block(self.release, name, indent=2)
             self.assertNotIn("needs:", job)
             self.assertNotIn("continue-on-error", job)
@@ -167,7 +167,7 @@ class WorkflowTriggerTests(unittest.TestCase):
         self.assertIn("run: cargo test --workspace --locked", rust)
         self.assertNotIn("if:", rust.split("- name: Rust workspace tests")[1])
         preflight = workflow_block(self.release, "release-preflight", indent=2)
-        self.assertIn("needs: [shipping-gate, rust-test]", preflight)
+        self.assertIn("needs: [shipping-gate, rust-test, visual-regression]", preflight)
         self.assertNotIn("!cancelled()", preflight)
         self.assertIn("needs: release-preflight", workflow_block(self.release, "tauri-release", indent=2))
 
@@ -195,7 +195,7 @@ class WorkflowTriggerTests(unittest.TestCase):
                 condition = "github.ref_type != 'tag' || " + condition
             self.assertIn("save-if: ${{ " + condition + " }}", cache)
 
-    def test_shipping_always_runs_native_and_visual_regressions_after_static_evidence(self) -> None:
+    def test_shipping_always_runs_native_after_static_evidence(self) -> None:
         job = workflow_block(self.release, "shipping-gate", indent=2)
         markers = (
             "run: python developer/tests/ci/release_evidence.py",
@@ -203,8 +203,6 @@ class WorkflowTriggerTests(unittest.TestCase):
             "run: python developer/tests/ci/run_static_suite.py",
             "run: tauri build --ci --no-bundle",
             "./developer/tests/ci/run_native_practice_acceptance.ps1",
-            "run: python developer/tests/e2e/visual_test_support_test.py",
-            "run: python developer/tests/e2e/run_visual_regressions.py",
         )
         positions = [job.index(marker) for marker in markers]
         self.assertEqual(positions, sorted(positions))
@@ -217,13 +215,31 @@ class WorkflowTriggerTests(unittest.TestCase):
             step = next(step for step in job.split("\n      - ") if marker in step)
             if index == 0:
                 self.assertIn("id: static-evidence", step)
-                self.assertIn("if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v')", step)
+                self.assertIn("github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v')", step)
+                self.assertIn("github.ref == 'refs/heads/IELTS-EVO' && inputs.verify_reuse", step)
             elif index <= 2:
                 self.assertIn("if: steps.static-evidence.outputs.reused != 'true'", step)
             else:
                 self.assertNotIn("\n        if:", step)
             self.assertNotIn("continue-on-error", step)
         self.assertIn("developer/tests/e2e/reports/native-diagnostics/**", job)
+
+        self.assertIn("STATIC_RECHECK: ${{ steps.static-evidence.outputs.recheck }}", job)
+        self.assertNotIn("run_visual_regressions.py", job)
+
+    def test_isolated_visual_gate_runs_complete_branch_matrix(self):
+        visual = workflow_block(self.release, "visual-regression", indent=2)
+        self.assertIn("runs-on: windows-2022", visual)
+        self.assertIn("name: release-visual-evidence", visual)
+        self.assertIn("if-no-files-found: error", visual)
+        self.assertIn("path: developer/tests/e2e/reports/visual-ci-evidence", visual)
+        self.assertEqual(visual.count("if:"), 1)
+        self.assertIn("if: always()", visual)
+        markers = ["npm --prefix apps/writing-vue ci", "npm --prefix apps/writing-vue run build",
+                   "playwright install chromium", "visual_test_support_test.py", "visual_evidence_test.py",
+                   "python developer/tests/e2e/run_visual_regressions.py", "actions/upload-artifact@v4"]
+        positions = [visual.index(marker) for marker in markers]
+        self.assertEqual(positions, sorted(positions))
 
     def test_release_prepares_sidecar_in_every_consuming_job(self) -> None:
         consumers = (

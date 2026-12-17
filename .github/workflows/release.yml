@@ -4,6 +4,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      verify_reuse:
+        description: Exercise trusted branch evidence on IELTS-EVO without publishing
+        type: boolean
+        default: false
   push:
     tags:
       - 'evo-v*'
@@ -63,8 +68,11 @@ jobs:
           if-no-files-found: error
       - name: Check for trusted static evidence from the release commit
         id: static-evidence
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v')
+        if: >-
+          (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v')) ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/IELTS-EVO' && inputs.verify_reuse)
         env:
+          VERIFY_REUSE: ${{ inputs.verify_reuse }}
           GH_TOKEN: ${{ github.token }}
         run: python developer/tests/ci/release_evidence.py
       - name: Fetch locked test dependencies before offline static checks
@@ -72,6 +80,8 @@ jobs:
         run: cargo fetch --locked --target x86_64-pc-windows-msvc
       - name: Tauri + Vue static gate
         if: steps.static-evidence.outputs.reused != 'true'
+        env:
+          STATIC_RECHECK: ${{ steps.static-evidence.outputs.recheck }}
         run: python developer/tests/ci/run_static_suite.py
       - name: Install Tauri WebDriver tooling
         shell: pwsh
@@ -92,14 +102,6 @@ jobs:
         run: |
           $env:TAURI_DRIVER = (Get-Command tauri-driver).Source
           ./developer/tests/ci/run_native_practice_acceptance.ps1
-      - name: Install pinned Playwright
-        run: |
-          python -m pip install --disable-pip-version-check "playwright==$env:PY_PLAYWRIGHT_VERSION"
-          python -m playwright install chromium
-      - name: Test shared visual assertions
-        run: python developer/tests/e2e/visual_test_support_test.py
-      - name: Run visual regression matrix
-        run: python developer/tests/e2e/run_visual_regressions.py
       - name: Upload gate evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -110,10 +112,44 @@ jobs:
             developer/tests/e2e/reports/suite-practice-flow-report.json
             developer/tests/e2e/reports/tauri-driver.log
             developer/tests/e2e/reports/native-diagnostics/**
-            developer/tests/e2e/reports/visual-ci-evidence/**
             developer/tests/e2e/reports/*-current.png
             target/release/ielts-evo-tauri.exe
             src-tauri/binaries/ielts-agent-runtime-x86_64-pc-windows-msvc*
+          if-no-files-found: error
+
+  visual-regression:
+    timeout-minutes: 30
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/writing-vue/package-lock.json
+      - name: Install frontend dependencies
+        run: npm --prefix apps/writing-vue ci --no-fund --no-audit
+      - name: Compile Vue browser-test assets (no desktop package)
+        run: npm --prefix apps/writing-vue run build
+      - name: Install pinned Playwright
+        run: |
+          python -m pip install --disable-pip-version-check "playwright==$env:PY_PLAYWRIGHT_VERSION"
+          python -m playwright install chromium
+      - name: Verify shared visual assertions
+        run: python -m unittest discover -s developer/tests/e2e -p visual_test_support_test.py -v
+      - name: Verify visual evidence collection
+        run: python -m unittest discover -s developer/tests/e2e -p visual_evidence_test.py -v
+      - name: Run visual regression matrix
+        run: python developer/tests/e2e/run_visual_regressions.py
+      - name: Upload visual regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-visual-evidence
+          path: developer/tests/e2e/reports/visual-ci-evidence
           if-no-files-found: error
 
   rust-test:
@@ -152,7 +188,7 @@ jobs:
         run: cargo test --workspace --locked
 
   release-preflight:
-    needs: [shipping-gate, rust-test]
+    needs: [shipping-gate, rust-test, visual-regression]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v')
     runs-on: ubuntu-latest
     # Draft releases are visible only with push access.
