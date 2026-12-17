@@ -87,6 +87,7 @@
     <dialog ref="progressDialog" class="card remove-dialog" aria-labelledby="vocab-restore-title" @cancel="lib.cancelProgressRestore">
       <h3 id="vocab-restore-title">{{ t('vocabulary.restore-learning-progress') }}</h3>
       <p>{{ t('vocabulary.restore') }}{{ lib.progressTitle }}{{ t('vocabulary.from-backup-including') }} {{ lib.progressWordCount }} {{ t('vocabulary.words-and-the-study-plan') }}</p>
+      <p v-if="lib.progressDuplicateCount">{{ t('vocabulary.merge-progress-duplicates', { count: lib.progressDuplicateCount }) }}</p>
       <p>{{ t('vocabulary.words-included-in-the-backup-will-use') }}</p>
       <div class="vtransfer__tools-row">
         <button class="btn btn-secondary" type="button" @click="lib.cancelProgressRestore">{{ t('vocabulary.cancel') }}</button>

@@ -217,7 +217,8 @@ export function useVocabularyLibrary({
     counts[row.status]++
     return counts
   }, { added: 0, updated: 0, unchanged: 0 }))
-  const progressWordCount = computed(() => pendingProgress.value?.words?.length ?? 0)
+  const progressWordCount = computed(() => new Set(pendingProgress.value?.words.map(entry => vocabularyKey(entry.word))).size)
+  const progressDuplicateCount = computed(() => (pendingProgress.value?.words.length ?? 0) - progressWordCount.value)
   const progressTitle = computed(() => {
     const progress = pendingProgress.value
     if (!progress) return ''
@@ -765,7 +766,7 @@ export function useVocabularyLibrary({
     allItems, namedLists, books, units, scope, unitId, keyword, bin, page, importance, risk, minimumMisses, sortBy, topic,
     practiceScope, shuffle, mapView, picking, picked, copyTo, copyTitle, now, notes, loading, loadError, actionError, notice, mutating,
     listName, manualTerm, manualMeaning, pastedWords, pendingImport, importError, importCounts, wordEdit, editError,
-    pendingProgress, progressWordCount, progressTitle, removing,
+    pendingProgress, progressWordCount, progressDuplicateCount, progressTitle, removing,
     importDialog, editDialog, progressDialog, removeDialog,
     bookId, selectedBook, unitTitle, studyListId, dataId, viewScope, builtInList, namedList, dictationFavorites,
     canEditScope, canDelete, canEditWordDetails, canPickImport, canExportProgress, canStudy, masteryTarget, scopeTitle, listCounts,

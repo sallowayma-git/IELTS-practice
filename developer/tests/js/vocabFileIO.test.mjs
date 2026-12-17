@@ -4,6 +4,20 @@ import { applyUiLocale, uiLocale } from '../../../apps/writing-vue/src/i18n/inde
 import { buildShareableWordList, buildVocabularyProgress, indexCoreVocabulary, orderCoreVocabulary, parseVocabularyFile, parseVocabularyImport, parseVocabularyProgress, projectLegacyReadingPhonetic, stageVocabularyImport } from '../../../apps/writing-vue/src/modules/vocabulary/vocabFileIO.js'
 import { DEFAULT_VOCAB_STUDY_PLAN, mergeVocabStudyPlanEdits, vocabStudyPlanForList } from '../../../apps/writing-vue/src/modules/vocabulary/vocabStudyPlan.js'
 
+test('Atlas progress preserves duplicate reviews for Rust and identifies invalid rows', () => {
+  const parse = entry => parseVocabularyProgress(JSON.stringify({
+    type: 'progress', version: '0.6.2-fix', listId: 'default', config: {},
+    words: [{ word: 'contaminate', meaning: '污染' }, entry]
+  }))
+  const result = parse({ word: 'Contaminate.', meaning: '污染', correctCount: 20, lastReviewed: 1700000000000 })
+  assert.equal(result.words.length, 2)
+  assert.equal(result.words[1].correctCount, 20)
+  assert.equal(result.words[1].lastReviewed, '2023-11-14T22:13:20.000Z')
+  assert.throws(() => parse({ word: 'apple' }), /2.*apple/)
+  assert.throws(() => parse({ word: '...', meaning: 'bad' }), /2/)
+  assert.throws(() => parse({ word: 'a'.repeat(201), meaning: 'bad' }), /2/)
+})
+
 test('wordlist import stages additions separately from changes to the selected list', () => {
   const coreApple = { id: 'apple', term: 'apple', normalizedTerm: 'apple', definition: 'core meaning', review: { correctCount: 3 } }
   const bookBanana = { id: 'banana', term: 'banana', normalizedTerm: 'banana', definition: 'book meaning' }

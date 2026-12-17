@@ -828,8 +828,8 @@ export const vocabularyMessages = {
     "words and the study plan."
   ],
   "vocabulary.words-included-in-the-backup-will-use": [
-    "该词表中与备份重合的单词会采用备份中的复习进度。",
-    "Words included in the backup will use its review progress."
+    "恢复会替换目标词表的内容和笔记。已有单词仅在备份的复习时间更晚时更新进度。",
+    "Restoring replaces the target list’s content and notes. Existing review progress changes only if the backup has a more recent review."
   ],
   "vocabulary.confirm-restore": [
     "确认恢复",
@@ -1343,9 +1343,17 @@ export const vocabularyMessages = {
     "请选择包含词表和学习配置的 v2 进度备份。",
     "Choose a version 2 progress backup with a word list and study settings."
   ],
-  "vocabulary.the-progress-backup-contains-invalid-vocabulary-data": [
-    "进度备份包含无效词汇数据。",
-    "The progress backup contains invalid vocabulary data."
+  "vocabulary.invalid-progress-term": [
+    "第 {index} 条「{word}」无效。单词不能为空、仅含标点或超过 200 个字符。",
+    "Entry {index} “{word}” must have a valid term of at most 200 characters."
+  ],
+  "vocabulary.missing-progress-meaning": [
+    "第 {index} 条「{word}」缺少释义。",
+    "Entry {index} “{word}” is missing a meaning."
+  ],
+  "vocabulary.merge-progress-duplicates": [
+    "将合并 {count} 条重复记录，保留最近的复习进度和不同的笔记。",
+    "Duplicate entries to merge: {count}. The latest review and distinct notes will be kept."
   ],
   "vocabulary.core-ielts-vocabulary-2": [
     "IELTS 核心词表",

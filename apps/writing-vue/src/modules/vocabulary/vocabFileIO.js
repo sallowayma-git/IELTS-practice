@@ -238,8 +238,13 @@ function normalizeVocabularyProgress(payload) {
     throw new Error(t('vocabulary.choose-a-version-2-progress-backup-with'))
   }
   const type = String(payload.type ?? '').trim().toLowerCase() || 'progress'
-  const words = payload.words.map(word => {
-    if (!textField(word?.word) || !textField(word?.meaning)) throw new Error(t('vocabulary.the-progress-backup-contains-invalid-vocabulary-data'))
+  const words = payload.words.map((word, index) => {
+    const term = textField(word?.word)
+    const position = { index: index + 1, word: term?.slice(0, 80) ?? '' }
+    if (!term || !vocabularyKey(term) || [...term].length > 200) {
+      throw new Error(t('vocabulary.invalid-progress-term', position))
+    }
+    if (!textField(word?.meaning)) throw new Error(t('vocabulary.missing-progress-meaning', position))
     const count = (value, fallback = 0) => typeof value === 'number' && Number.isFinite(value) && value >= 0
       ? Math.min(Math.floor(value), 0xffff_ffff) : fallback
     const date = value => value && Number.isFinite(new Date(value).getTime()) ? new Date(value).toISOString() : null

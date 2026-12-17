@@ -453,6 +453,80 @@ fn copy_owner_entries(
     }
 }
 
+fn merge_text(target: &mut String, extra: &str) {
+    let extra = extra.trim();
+    if extra.is_empty() || target.trim() == extra || target.lines().any(|line| line.trim() == extra) {
+        return;
+    }
+    if !target.trim().is_empty() {
+        target.push('\n');
+    }
+    target.push_str(extra);
+}
+
+fn merge_details(first: &mut Word, other: Word) {
+    merge_text(&mut first.meaning, &other.meaning);
+    if let Some(note) = other.note {
+        merge_text(first.note.get_or_insert_with(String::new), &note);
+    }
+    if first.example.as_deref().is_none_or(|s| s.trim().is_empty()) {
+        first.example = other.example;
+    }
+    if first.phonetic.as_deref().is_none_or(|s| s.trim().is_empty()) {
+        first.phonetic = other.phonetic;
+    }
+    for (key, value) in other.source_fields {
+        let field = first.source_fields.entry(&key).or_insert(Value::Null);
+        if field.is_null() {
+            *field = value;
+        } else if key == "reviewHistory" && *field != value {
+            if let (Some(history), Value::Array(extra)) = (field.as_array_mut(), value) {
+                let mut seen: HashSet<_> = history.iter().cloned().collect();
+                history.extend(extra.into_iter().filter(|event| seen.insert(event.clone())));
+            }
+        }
+    }
+}
+
+// Atlas exported repeated terms as separate cards. Preserve first position and
+// combine text, but keep the winning review's schedule and counters together.
+fn prepare_words(words: Vec<Word>) -> DbResult<Vec<(Word, Option<ReviewState>)>> {
+    let mut positions = HashMap::new();
+    let mut result: Vec<(Word, Option<ReviewState>)> = Vec::with_capacity(words.len());
+    for (index, word) in words.into_iter().enumerate() {
+        let key = normalize_term(&word.word);
+        let invalid = |reason: &str| validation(&format!(
+            "vocabulary word #{} ({:.80}): {reason}", index + 1, word.word
+        ));
+        if key.is_empty() {
+            return Err(invalid("empty after normalization"));
+        }
+        if word.word.chars().count() > 200 {
+            return Err(invalid("exceeds 200 characters"));
+        }
+        if word.meaning.trim().is_empty() {
+            return Err(invalid("missing meaning"));
+        }
+        let review = word_review(&word).map_err(|err| invalid(&err.to_string()))?;
+        let position = *positions.entry(key).or_insert(result.len());
+        if position == result.len() {
+            result.push((word, review));
+            continue;
+        }
+        let (first, current) = &mut result[position];
+        merge_details(first, word);
+        if let Some(candidate) = review {
+            let rank = |r: &ReviewState| -> DbResult<_> {
+                Ok((parse_instant(&r.last_reviewed_at)?, r.correct_count, r.lapses))
+            };
+            if Some(rank(&candidate)?) > current.as_ref().map(rank).transpose()? {
+                *current = Some(candidate);
+            }
+        }
+    }
+    Ok(result)
+}
+
 fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<()> {
     if !matches!(data.kind.as_str(), "progress" | "progress-backup")
         || data.version.trim().is_empty()
@@ -477,18 +551,7 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
             "too many words in the vocabulary progress export",
         ));
     }
-    let mut checked = std::collections::HashSet::new();
-    for word in &data.words {
-        let key = normalize_term(&word.word);
-        if key.is_empty()
-            || word.word.chars().count() > 200
-            || !checked.insert(key)
-            || word.meaning.trim().is_empty()
-        {
-            return Err(validation("invalid or duplicate vocabulary word"));
-        }
-        word_review(word)?;
-    }
+    let words = prepare_words(data.words)?;
 
     if !preserve_membership {
         list_metadata::clear_list(tx, id)?;
@@ -574,7 +637,7 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
         );
     }
     let mut known: std::collections::HashSet<_> = member_ids.iter().cloned().collect();
-    for word in &data.words {
+    for (word, review) in &words {
         let old = super::find_vocab_id_by_normalized(tx, &normalize_term(&word.word))?
             .map(|id| crate::get_vocab(tx, &id))
             .transpose()?;
@@ -616,8 +679,8 @@ fn restore_list(tx: &Connection, data: Progress, mode: RestoreMode) -> DbResult<
             }
         }
         content.insert(item_id.clone(), Value::Object(text));
-        if let Some(review) = word_review(word)? {
-            import_memory(tx, &item_id, &review)?;
+        if let Some(review) = review {
+            import_memory(tx, &item_id, review)?;
         }
         let metadata: Map<String, Value> = [
             "freq",
@@ -864,6 +927,67 @@ mod tests {
         assert_eq!(get_setting(&conn, ORDER, "default").unwrap().unwrap().value, json!([]));
         let count: i64 = conn.query_row("SELECT COUNT(*) FROM vocabulary_items WHERE EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value='ielts-core')", [], |row| row.get(0)).unwrap();
         assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn atlas_core_progress_accepts_legacy_duplicate_and_keeps_later_review() {
+        let conn = database();
+        let mut words: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../../assets/wordlists/ielts_core.json"
+        )).unwrap();
+        let unique: HashSet<_> = words.iter()
+            .map(|word| normalize_term(word["word"].as_str().unwrap())).collect();
+        assert_eq!(unique.len(), words.len(), "bundled vocabulary contains duplicates");
+        let mut repeated = words.iter().find(|w| w["word"] == "contaminate").unwrap().clone();
+        repeated["freq"] = json!(0.1377);
+        repeated["lastReviewed"] = json!("2026-12-16T10:00:00Z");
+        repeated["correctCount"] = json!(20);
+        words.insert(3113, repeated);
+        let backup = json!({"type":"progress","version":"0.6.2-fix","listId":"default",
+            "config":{},"words":words});
+        restore_payload(&conn, backup).unwrap();
+        let order = get_setting(&conn, ORDER, "default").unwrap().unwrap().value;
+        assert_eq!(order.as_array().unwrap().len(), unique.len());
+        let id = order[3080].as_str().unwrap();
+        assert_eq!(crate::get_vocab(&conn, id).unwrap().term, "contaminate");
+        assert_eq!(read_memory(&conn, id).unwrap().unwrap().correct_count, 20);
+    }
+
+    #[test]
+    fn duplicate_reviews_are_atomic_and_invalid_rows_do_not_change_the_list() {
+        let conn = database();
+        let mut backup = json!({"type":"progress","version":"0.6.2-fix","listId":"list:test",
+            "config":{},"words":[
+                {"word":"Apple","meaning":"fruit","note":"one","reviewHistory":[1],
+                 "lastReviewed":"2026-12-16T10:00:00+02:00","correctCount":9,"interval":99},
+                {"word":"apple.","meaning":"tree","note":"two","reviewHistory":[1,2],
+                 "lastReviewed":"2026-12-16T09:00:00Z","correctCount":3,"interval":4,
+                 "stability":3.2,"difficulty":6.5,"lapses":2,"phonetic":"a"},
+                {"word":"APPLE","meaning":"fruit","note":"one"}
+            ]});
+        restore_payload(&conn, backup.clone()).unwrap();
+        let items = crate::list_vocab(&conn, 10, 0).unwrap();
+        assert_eq!(items.len(), 1);
+        let id = &items[0].id;
+        let memory = read_memory(&conn, id).unwrap().unwrap();
+        assert_eq!((memory.correct_count, memory.interval_days, memory.lapses), (3, 4, 2));
+        assert_eq!((memory.stability, memory.difficulty), (3.2, 6.5));
+        assert_eq!(load_value(&conn, NOTES).unwrap()["list:test"][id], "one\ntwo");
+        let content = get_setting(&conn, CONTENT, "list:test").unwrap().unwrap().value;
+        assert_eq!(content[id]["definition"], "fruit\ntree");
+        assert_eq!(content[id]["phonetic"], "a");
+        assert_eq!(list_metadata::load(&conn, "list:test", id).unwrap().unwrap()["reviewHistory"], json!([1,2]));
+        backup["words"][1]["lastReviewed"] = json!("2025-01-01T00:00:00Z");
+        restore_payload(&conn, backup.clone()).unwrap();
+        assert_eq!(read_memory(&conn, id).unwrap(), Some(memory.clone()));
+        let before = conn.total_changes();
+        for (field, value) in [("meaning", ""), ("word", "..."), ("nextReview", "bad")] {
+            let mut invalid = backup.clone();
+            invalid["words"][2][field] = json!(value);
+            assert!(restore_payload(&conn, invalid).unwrap_err().to_string().contains("#3"));
+        }
+        assert_eq!(conn.total_changes(), before);
+        assert_eq!(read_memory(&conn, id).unwrap(), Some(memory));
     }
 
     #[test]
