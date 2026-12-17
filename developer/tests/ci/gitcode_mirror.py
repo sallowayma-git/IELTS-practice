@@ -199,6 +199,9 @@ class GiteeMirror(ReleaseMirror):
         # A socket timeout alone never fires while a stalled link is still trickling bytes.
         def parts():
             started = time.monotonic()
+            # Hosted runners sustained only 17–25 KB/s to Gitee on the 0.1.5 release.
+            deadline = started + max(24 * 60, size / (12 * 1024))
+            minimum_progress = min((size + 2) // 3, 4 * 1024 * 1024)
             checkpoint = started
             previous = 0
             yield header
@@ -206,10 +209,9 @@ class GiteeMirror(ReleaseMirror):
                 while chunk := stream.read(256 * 1024):
                     now = time.monotonic()
                     sent = stream.tell() - len(chunk)
-                    if now - checkpoint >= 8 * 60 or now - started >= 24 * 60:
+                    if now - checkpoint >= 8 * 60 or now >= deadline:
                         print(f"Gitee {name}: sent {sent}/{size} bytes in {now - started:.0f}s", flush=True)
-                        # Allow two extensions only if each window moved at least a third of the file.
-                        if now - started >= 24 * 60 or (sent - previous) * 3 < size:
+                        if now >= deadline or sent - previous < minimum_progress:
                             raise TimeoutError("Gitee upload exceeded its transfer budget")
                         checkpoint, previous = now, sent
                     yield chunk

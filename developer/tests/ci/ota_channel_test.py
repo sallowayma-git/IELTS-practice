@@ -1011,6 +1011,23 @@ class SourcesTest(unittest.TestCase):
                         with self.assertRaises(TimeoutError):
                             mirror.upload("pack", path)
 
+    def test_gitee_large_upload_survives_measured_slow_link(self):
+        mirror = gitcode.GiteeMirror.__new__(gitcode.GiteeMirror)
+        mirror.attachment_route = "1/attach_files"
+        size = 61_747_562
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "linux.deb"
+            with path.open("wb") as stream:
+                stream.truncate(size)
+
+            def send(route, method, parts, content_type, length):
+                self.assertEqual(sum(map(len, parts)), length)
+
+            # One 256 KiB chunk every 15 seconds, about 17.5 KB/s.
+            with patch.object(mirror, "request", side_effect=send), redirect_stdout(io.StringIO()), \
+                    patch.object(gitcode.time, "monotonic", side_effect=range(0, 3600, 15)):
+                mirror.upload(path.name, path)
+
     def test_gitee_retries_attachment_lookup_and_never_blindly_reposts(self):
         release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
         throttled = gitcode.HTTPError("url", 429, "slow down", {"Retry-After": "9"}, None)
