@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "appVersion": "0.6.4",
-  "buildId": "sha256:c8228e8793f69ee4f8664f2e3f5a403abda13e48ac63a7de85f3b49f6428cfb8",
+  "buildId": "sha256:e6a840d3e52025dc69fa8bc0629415c225d4e7810bd77e6f820735b01c91029b",
   "mappingPath": "assets/generated/diagnostics/build-manifest.json",
   "readingResources": [
     "assets/generated/reading-exams/p1-high-01.js",
@@ -723,7 +723,7 @@
     },
     {
       "path": "js/bundles/vocabulary.bundle.js",
-      "sha256": "a94609332f0957571a7c20acb533542bdea27b502c5500094f1e85f3520c9c7b"
+      "sha256": "837f65f938b8f9a91d57122b0be98139cdb07a7aacc053d5522e39d636db4ed8"
     },
     {
       "path": "js/diagnostics/bootstrapCollector.js",
