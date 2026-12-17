@@ -193,16 +193,25 @@ class GiteeMirror(ReleaseMirror):
         header = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
                   'Content-Type: application/octet-stream\r\n\r\n').encode()
         footer = f"\r\n--{boundary}--\r\n".encode()
-        length = len(header) + path.stat().st_size + len(footer)
+        size = path.stat().st_size
+        length = len(header) + size + len(footer)
 
         # A socket timeout alone never fires while a stalled link is still trickling bytes.
         def parts():
-            deadline = time.monotonic() + 8 * 60
+            started = time.monotonic()
+            checkpoint = started
+            previous = 0
             yield header
             with path.open("rb") as stream:
                 while chunk := stream.read(256 * 1024):
-                    if time.monotonic() >= deadline:
-                        raise TimeoutError("Gitee upload exceeded its transfer budget")
+                    now = time.monotonic()
+                    sent = stream.tell() - len(chunk)
+                    if now - checkpoint >= 8 * 60 or now - started >= 24 * 60:
+                        print(f"Gitee {name}: sent {sent}/{size} bytes in {now - started:.0f}s", flush=True)
+                        # Allow two extensions only if each window moved at least a third of the file.
+                        if now - started >= 24 * 60 or (sent - previous) * 3 < size:
+                            raise TimeoutError("Gitee upload exceeded its transfer budget")
+                        checkpoint, previous = now, sent
                     yield chunk
             yield footer
 

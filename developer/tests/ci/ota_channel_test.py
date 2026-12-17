@@ -992,6 +992,25 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(requests, ["POST", "GET", "POST", "GET"])
         digest.assert_called_once_with("pack", expected.size)
 
+    def test_gitee_extends_only_progressing_transfers_and_enforces_total_limit(self):
+        mirror = gitcode.GiteeMirror.__new__(gitcode.GiteeMirror)
+        mirror.attachment_route = "1/attach_files"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pack"
+            path.write_bytes(b"x" * (6 * 256 * 1024))
+
+            def send(route, method, parts, content_type, length):
+                self.assertEqual(len(b"".join(parts)), length)
+
+            with patch.object(mirror, "request", side_effect=send), patch.object(mirror, "list_attachments", return_value={}), \
+                    patch.object(gitcode.time, "sleep"), redirect_stdout(io.StringIO()):
+                with patch.object(gitcode.time, "monotonic", side_effect=[0, 0, 240, 480, 720, 960, 1200]):
+                    mirror.upload("pack", path)
+                for times in ([0, 0, 480], [0, 0, 240, 480, 960], [0, 0, 240, 480, 720, 960, 1440]):
+                    with self.subTest(times=times), patch.object(gitcode.time, "monotonic", side_effect=times * 2):
+                        with self.assertRaises(TimeoutError):
+                            mirror.upload("pack", path)
+
     def test_gitee_retries_attachment_lookup_and_never_blindly_reposts(self):
         release = {"id": 1, "tag_name": ota_channel.OTA_CHANNEL}
         throttled = gitcode.HTTPError("url", 429, "slow down", {"Retry-After": "9"}, None)
