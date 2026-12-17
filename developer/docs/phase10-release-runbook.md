@@ -140,6 +140,14 @@ sidecar, packaging and signing checks still run on the release path. Rust caches
 from successful tags are scoped to the tag, so only failed tag jobs save them
 for a retry. Branch cache writes remain enabled.
 
+Windows static and workspace checks omit dev/test debug symbols while keeping
+debug assertions and overflow checks. Static evidence records both settings.
+The static feature matrix uses its own dependency cache. Workspace tests in
+branch CI and Release use the same cache key within GitHub's ref visibility
+rules. A fresh tag can still start cold. Check the restored key and size in
+the Rust cache log and the per-command seconds in the static report. Desktop
+acceptance and signed release builds keep their original release profiles.
+
 [Manual dispatch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
 uses workflow paths registered on the default branch. Select `IELTS-EVO` for
 **OTA content**. Select `main` for **Restore IELTS EVO Latest** to restore

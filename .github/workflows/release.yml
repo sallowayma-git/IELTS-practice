@@ -72,6 +72,8 @@ jobs:
           (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/evo-v')) ||
           (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/IELTS-EVO' && inputs.verify_reuse)
         env:
+          CARGO_PROFILE_DEV_DEBUG: '0'
+          CARGO_PROFILE_TEST_DEBUG: '0'
           VERIFY_REUSE: ${{ inputs.verify_reuse }}
           GH_TOKEN: ${{ github.token }}
         run: python developer/tests/ci/release_evidence.py
@@ -81,6 +83,8 @@ jobs:
       - name: Tauri + Vue static gate
         if: steps.static-evidence.outputs.reused != 'true'
         env:
+          CARGO_PROFILE_DEV_DEBUG: '0'
+          CARGO_PROFILE_TEST_DEBUG: '0'
           STATIC_RECHECK: ${{ steps.static-evidence.outputs.recheck }}
         run: python developer/tests/ci/run_static_suite.py
       - name: Install Tauri WebDriver tooling
@@ -155,6 +159,9 @@ jobs:
   rust-test:
     runs-on: windows-2022
     timeout-minutes: 60
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -172,6 +179,8 @@ jobs:
         run: npm --prefix apps/writing-vue run build
       - uses: Swatinem/rust-cache@v2
         with:
+          shared-key: evo-workspace-msvc
+          cache-bin: false
           cache-on-failure: true
           save-if: ${{ github.ref_type != 'tag' || job.status == 'failure' }}
       - name: Install pinned sidecar build and runtime dependencies

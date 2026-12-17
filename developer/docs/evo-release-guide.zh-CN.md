@@ -134,6 +134,8 @@ if ($LASTEXITCODE -eq 0) { git push --no-follow-tags origin "refs/tags/$tag" }
 
 手动 Release 默认全量检查。分支 CI 成功后，可运行 `gh workflow run release.yml --ref IELTS-EVO -f verify_reuse=true` 演练复用。手动运行不会签名或发布。
 
+Windows 静态检查和 Rust 工作区测试仅关闭 dev/test 调试符号，保留调试断言和溢出检查。静态报告记录两项配置及各命令耗时（秒）。静态检查独立缓存依赖，分支和 Release 的工作区测试使用同一缓存键。GitHub 限制跨分支、标签的缓存读取，新标签仍可能冷构建。可在 Rust 缓存步骤核对命中键和体积。桌面验收和正式安装包的 release 编译配置保持不变。
+
 | 作业 | 看什么 | 预期 |
 | --- | --- | --- |
 | `shipping-gate`、`rust-test` | Windows 静态、原生 WebView、Rust 工作区 | 均通过。失败时先看对应步骤和 `release-gate-evidence` |

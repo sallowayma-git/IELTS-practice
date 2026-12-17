@@ -20,7 +20,8 @@ import run_static_suite as suite
 REPO = "example/project"
 SHA = "a" * 40
 ROOT = f"repos/{REPO}/actions"
-BUILD = {"rustc": "1.95.0", "ImageVersion": "20261201.1", "sidecarSource": "b" * 64}
+BUILD = {"rustc": "1.95.0", "ImageVersion": "20261201.1", "sidecarSource": "b" * 64,
+         "devDebug": "0", "testDebug": "0"}
 SUCCESS = {"status": "completed", "conclusion": "success"}
 
 
@@ -32,7 +33,8 @@ class BuildContextTest(unittest.TestCase):
         with patch.dict(os.environ, environment, clear=True), patch.object(Path, "read_text", return_value="b" * 64 + "\n"), \
                 patch.object(subprocess, "check_output", side_effect=["v20\n", "10\n", "rustc 1.100\n", "cargo 1.100\n"]) as tools:
             context = suite.build_context()
-        self.assertEqual(context, {**environment, "sdk": "10", "python": suite.platform.python_version(), "node": "v20", "npm": "10",
+        self.assertEqual(context, {**environment, "sdk": "10", "devDebug": "default", "testDebug": "default",
+                                   "python": suite.platform.python_version(), "node": "v20", "npm": "10",
                                    "rustc": "rustc 1.100", "cargo": "cargo 1.100", "sidecarSource": "b" * 64})
         self.assertEqual([call.args[0] for call in tools.call_args_list],
                          [[tool, "--version"] for tool in ("node", "npm.cmd" if os.name == "nt" else "npm", "rustc", "cargo")])
@@ -166,7 +168,8 @@ class EvidenceTest(unittest.TestCase):
 
     def test_sidecar_change_or_missing_native_fields_forces_full_gate(self):
         report = json.loads(self.branch_report())
-        for build in ({**BUILD, "sidecarSource": "changed"}, {"ImageVersion": "1"}):
+        for build in ({**BUILD, "sidecarSource": "changed"}, {"ImageVersion": "1"},
+                      {**BUILD, "devDebug": "default"}, {**BUILD, "testDebug": "2"}):
             report["ci"]["build"] = build
             self.upload(archive(json.dumps(report).encode()))
             self.fallback()

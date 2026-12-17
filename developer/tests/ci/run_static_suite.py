@@ -34,6 +34,7 @@ for stream in (sys.stdout, sys.stderr):
 
 
 def execute_command(name: str, command: list[str], cwd: Path = ROOT) -> dict[str, Any]:
+    started = time.monotonic()
     environment = os.environ.copy()
     environment["PYTHONUTF8"] = "1"
     environment["PYTHONIOENCODING"] = "utf-8"
@@ -52,7 +53,7 @@ def execute_command(name: str, command: list[str], cwd: Path = ROOT) -> dict[str
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            return {"name": name, "status": "fail", "detail": str(exc)}
+            return {"name": name, "status": "fail", "detail": str(exc), "seconds": round(time.monotonic() - started, 3)}
         linker_busy = (
             sys.platform == "win32"
             and command[0] == "cargo" and "test" in command
@@ -70,6 +71,7 @@ def execute_command(name: str, command: list[str], cwd: Path = ROOT) -> dict[str
         "name": name,
         "status": "pass" if completed.returncode == 0 else "fail",
         "exitCode": completed.returncode,
+        "seconds": round(time.monotonic() - started, 3),
         "detail": output[-4000:],
     }
 
@@ -596,6 +598,8 @@ def build_context() -> dict[str, str]:
         "python": platform.python_version(), "node": version("node"), "npm": version(NPM),
         "rustc": version("rustc"), "cargo": version("cargo"),
         "sidecarSource": fingerprint.read_text(encoding="ascii").strip(),
+        "devDebug": os.getenv("CARGO_PROFILE_DEV_DEBUG", "default"),
+        "testDebug": os.getenv("CARGO_PROFILE_TEST_DEBUG", "default"),
         **windows_native_context(),
     }
 

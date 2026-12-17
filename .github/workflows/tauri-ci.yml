@@ -26,6 +26,9 @@ jobs:
   static-gate:
     name: Vue and static gate
     runs-on: windows-2022
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -40,6 +43,10 @@ jobs:
       - name: Install frontend dependencies
         run: npm --prefix apps/writing-vue ci --no-fund --no-audit
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Static checks compile an additional set of feature combinations.
+          shared-key: evo-static-msvc
+          cache-bin: false
       - name: Install pinned sidecar build and runtime dependencies
         run: python -m pip install --disable-pip-version-check -r agent-runtime-python/requirements-build.lock -r agent-runtime-python/requirements.lock
       - name: Build and smoke native sidecar before static compilation
@@ -59,6 +66,9 @@ jobs:
   rust-test:
     name: Rust workspace tests
     runs-on: windows-2022
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -75,6 +85,9 @@ jobs:
       - name: Compile Vue test assets (no desktop package)
         run: npm --prefix apps/writing-vue run build
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: evo-workspace-msvc
+          cache-bin: false
       - name: Install pinned sidecar build and runtime dependencies
         run: python -m pip install --disable-pip-version-check -r agent-runtime-python/requirements-build.lock -r agent-runtime-python/requirements.lock
       - name: Build and smoke native sidecar before workspace tests

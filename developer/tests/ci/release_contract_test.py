@@ -185,6 +185,32 @@ class WorkflowTriggerTests(unittest.TestCase):
                 gates[title] = (job.split("    runs-on: ", 1)[1].splitlines()[0], steps)
         self.assertEqual(gates, release_evidence.GATES)
 
+    def test_rust_test_profiles_and_dependency_cache_boundaries(self) -> None:
+        profiles = ("CARGO_PROFILE_DEV_DEBUG: '0'", "CARGO_PROFILE_TEST_DEBUG: '0'")
+        for workflow, name, key in (
+            (self.branch_ci, "static-gate", "evo-static-msvc"),
+            (self.branch_ci, "rust-test", "evo-workspace-msvc"),
+            (self.release, "rust-test", "evo-workspace-msvc"),
+        ):
+            job = workflow_block(workflow, name, indent=2)
+            cache = next(step for step in job.split("\n      - ") if "Swatinem/rust-cache@v2" in step)
+            self.assertIn(f"shared-key: {key}", cache)
+            self.assertIn("cache-bin: false", cache)
+            self.assertNotIn("cache-workspace-crates: true", cache)
+            for setting in profiles:
+                self.assertIn(setting, job.split("    steps:")[0])
+        shipping = workflow_block(self.release, "shipping-gate", indent=2)
+        for script in ("release_evidence.py", "run_static_suite.py"):
+            step = next(step for step in shipping.split("\n      - ") if script in step)
+            for setting in profiles:
+                self.assertIn(setting, step)
+        for workflow in (self.branch_ci, self.release):
+            self.assertNotIn("CARGO_PROFILE_", workflow.split("\njobs:")[0])
+            self.assertNotIn("DEBUG_ASSERTIONS", workflow)
+            self.assertNotIn("OVERFLOW_CHECKS", workflow)
+        self.assertNotIn("CARGO_PROFILE_", shipping.split("Install Tauri WebDriver tooling")[1])
+        self.assertNotIn("CARGO_PROFILE_", workflow_block(self.release, "tauri-release", indent=2))
+
     def test_release_saves_rust_cache_for_failed_tags_only(self) -> None:
         for name in ("shipping-gate", "rust-test", "tauri-release"):
             job = workflow_block(self.release, name, indent=2)
