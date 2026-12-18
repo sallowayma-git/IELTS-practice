@@ -17,6 +17,6 @@ test('IELTS core phonetic assets are deterministic, covered, and within budget',
         encoding: 'utf8'
     });
 
-    assert.match(output, /3536\/3610 rows, 3535\/3609 unique headwords/);
+    assert.match(output, /3535\/3609 rows, 3535\/3609 unique headwords/);
     assert.match(output, /IELTS core phonetic assets are current/);
 });

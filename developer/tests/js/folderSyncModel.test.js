@@ -142,7 +142,7 @@ test('repeated offline reviews compact only fully superseded versions and keep e
 });
 test('word reviews publish a small delta even with the full bundled lexicon', () => {
     const lexicon = JSON.parse(fs.readFileSync(new URL('../../../assets/wordlists/ielts_core.json', import.meta.url), 'utf8'));
-    assert.equal(lexicon.length, 3610);
+    assert.equal(lexicon.length, 3609);
     const initial = empty();
     initial.documents['vocab.words'] = lexicon.map((word, index) => ({
         ...word, id: 'word-' + index, interval: 1, correctCount: 0, lastReviewed: null, nextReview: null
@@ -162,7 +162,7 @@ test('word reviews publish a small delta even with the full bundled lexicon', ()
     const b = client();
     apply(b, review); apply(b, seed);
     assert.equal(b.snapshot.documents['vocab.words'][0].correctCount, 2);
-    assert.equal(b.snapshot.documents['vocab.words'].length, 3610);
+    assert.equal(b.snapshot.documents['vocab.words'].length, lexicon.length);
 });
 
 test('existing v1 vocabulary state and queued log upgrade without replacing the space or losing review progress', () => {
