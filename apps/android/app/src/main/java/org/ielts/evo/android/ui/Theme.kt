@@ -3,6 +3,11 @@ package org.ielts.evo.android.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.graphics.Color
 
 private val Light = lightColorScheme(
@@ -27,5 +32,12 @@ private val Dark = darkColorScheme(
 @Composable
 fun EvoTheme(preference: String, content: @Composable () -> Unit) {
     val dark = when (preference) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+    val view = LocalView.current
+    LaunchedEffect(dark, view) {
+        (view.context as? ComponentActivity)?.let { activity ->
+            val bars = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark }
+            activity.enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        }
+    }
     MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
 }

@@ -53,7 +53,11 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel) {
         }
     }
     LaunchedEffect(state.jumpSerial) {
-        if (state.jumpSerial > 0) questionsState.animateScrollToItem(targetIndices[draft.currentQuestionId] ?: 0)
+        val serial = state.jumpSerial
+        if (serial > 0) {
+            try { questionsState.animateScrollToItem(targetIndices[draft.currentQuestionId] ?: 0) }
+            finally { model.consumeJump(serial) }
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -89,7 +93,7 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel) {
                 }
             }
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(modifier = Modifier.testTag("question-jumps"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(asset.questions, key = { it.id }) { question ->
                 val answered = draft.answers[question.id].orEmpty().any(String::isNotBlank)
                 val marked = question.id in draft.marked
@@ -189,7 +193,10 @@ private fun MarkButton(question: Question, draft: Draft, busy: Boolean, model: E
 private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft, busy: Boolean, model: EvoViewModel) {
     var choose by remember(question.id) { mutableStateOf(false) }
     val answer = draft.answers[question.id]?.firstOrNull().orEmpty()
-    val usedOptions = if (group.allowOptionReuse) emptySet() else group.questions.filter { it.id != question.id }
+    // The source flag governs shared banks; independent radios can repeat TRUE,
+    // FALSE, NOT GIVEN or a letter across different questions.
+    val independentChoices = group.kind in setOf("true_false_not_given", "yes_no_not_given", "single_choice")
+    val usedOptions = if (group.allowOptionReuse || independentChoices) emptySet() else group.questions.filter { it.id != question.id }
         .flatMap { draft.answers[it.id].orEmpty() }.toSet()
     OutlinedCard(Modifier.fillMaxWidth().testTag("question-${question.id}"), shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {

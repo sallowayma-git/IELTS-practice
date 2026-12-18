@@ -103,7 +103,7 @@ class EvoViewModel(
             clock = PracticeClock(session.draft.durationMs)
             clock.setActive(foreground && !session.draft.manuallyPaused, SystemClock.elapsedRealtime())
             mutableState.update { it.copy(screen = Screen.PRACTICE, session = session, review = null, busy = false,
-                elapsedMs = session.draft.durationMs, savedRevision = session.draft.revision, saveError = null) }
+                elapsedMs = session.draft.durationMs, savedRevision = session.draft.revision, saveError = null, jumpSerial = 0) }
         } catch (e: Exception) { if (e is CancellationException) throw e; mutableState.update { it.copy(busy = false, error = "无法打开练习，请重试。") } }
     }
 
@@ -147,6 +147,10 @@ class EvoViewModel(
             if (jump) mutableState.update { it.copy(jumpSerial = it.jumpSerial + 1) }
         }
     }
+    fun consumeJump(serial: Long) {
+        mutableState.update { if (it.jumpSerial == serial) it.copy(jumpSerial = 0) else it }
+    }
+
     fun togglePause() {
         val draft = mutableState.value.session?.draft ?: return
         if (mutableState.value.busy) return

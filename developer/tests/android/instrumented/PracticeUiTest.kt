@@ -44,12 +44,26 @@ class PracticeUiTest {
         compose.onNodeWithTag("question-list").performScrollToNode(hasTestTag("mark-q1"))
         compose.onNodeWithTag("mark-q1").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("已保存").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("question-jumps").performScrollToNode(hasTestTag("jump-q13"))
+        compose.onNodeWithTag("jump-q13").performClick()
+        compose.waitUntil(10_000) { kotlinx.coroutines.runBlocking { app.repository.openDraft("p1-high-24").draft.currentQuestionId == "q13" } }
+        compose.waitForIdle()
+        reveal("answer-q13")
+        compose.waitUntil(10_000) { kotlinx.coroutines.runBlocking { app.repository.openDraft("p1-high-24").draft.questionIndex > 8 } }
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("question-list").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("answer-q13").assertIsDisplayed()
         compose.onNodeWithTag("leave-practice").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("library-search").fetchSemanticsNodes().isNotEmpty() }
         openRubber()
         compose.activityRule.scenario.recreate()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("question-list").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("question-list").performScrollToNode(hasTestTag("option-q1-FALSE"))
+        compose.activityRule.scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        compose.waitUntil(10_000) { compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE }
+        compose.activityRule.scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        compose.waitUntil(10_000) { compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT }
+        reveal("option-q1-FALSE")
         compose.onNodeWithTag("option-q1-FALSE").assertIsSelected()
         compose.onNodeWithTag("question-list").performScrollToNode(hasTestTag("mark-q1"))
         compose.onNodeWithTag("mark-q1").assertTextContains("已标记")
@@ -68,6 +82,9 @@ class PracticeUiTest {
     @Test fun darkThemeKeepsLibraryReadable() {
         compose.onNodeWithTag("nav-SETTINGS").performClick()
         compose.onNodeWithTag("theme-dark").performClick()
+        compose.waitUntil(10_000) {
+            !androidx.core.view.WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView).isAppearanceLightStatusBars
+        }
         compose.onNodeWithTag("nav-LIBRARY").performClick()
         compose.onNodeWithText("今天，读懂一篇。").assertExists()
         screenshot("phone-dark")

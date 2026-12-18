@@ -44,7 +44,9 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --continue
       - name: Verify executed test reports
-        run: python developer/tests/android/verify_build_reports.py
+        run: |
+          python developer/tests/android/verify_build_reports.py
+          git diff --exit-code -- apps/android/app/schemas
       - name: Upload APKs and build reports
         if: always()
         uses: actions/upload-artifact@v4
