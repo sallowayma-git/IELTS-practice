@@ -4,11 +4,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -16,6 +21,8 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val visible = state.assets.filter { (state.category == "全部" || it.category == state.category) && it.title.contains(state.query.trim(), ignoreCase = true) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = 900.dp).fillMaxSize().testTag("library-list"),
@@ -41,7 +48,9 @@ fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
             }
             item {
                 OutlinedTextField(value = state.query, onValueChange = model::search, label = { Text("搜索文章标题") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth().testTag("library-search"), shape = RoundedCornerShape(14.dp))
+                    singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); keyboard?.hide() }),
+                    modifier = Modifier.fillMaxWidth().testTag("library-search"), shape = RoundedCornerShape(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                     listOf("全部", "P1", "P2", "P3").forEach { category ->
                         FilterChip(selected = state.category == category, onClick = { model.category(category) }, label = { Text(category) },

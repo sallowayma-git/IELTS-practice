@@ -38,6 +38,15 @@ jobs:
           python -m unittest discover -s developer/tests/android -p 'test_*.py' -v
       - name: Install pinned SDK packages
         run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Restore authorized internal signing key
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_PREVIEW_KEYSTORE: ${{ secrets.ANDROID_PREVIEW_KEYSTORE }}
+        run: |
+          test -n "$ANDROID_PREVIEW_KEYSTORE"
+          mkdir -p "$HOME/.android"
+          printf '%s' "$ANDROID_PREVIEW_KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
       - name: Test, lint and assemble
         working-directory: apps/android
         run: |

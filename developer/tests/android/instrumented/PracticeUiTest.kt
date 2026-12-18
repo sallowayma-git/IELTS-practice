@@ -25,7 +25,7 @@ class PracticeUiTest {
 
     @Before fun prepare() {
         app.database.clearAllTables()
-        compose.waitUntil(20_000) { compose.onAllNodesWithTag("library-search").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(20_000) { compose.onAllNodesWithTag("library-list").fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun screenshot(name: String, wait: Boolean = true) {
@@ -36,14 +36,22 @@ class PracticeUiTest {
         image.recycle()
     }
 
-    private fun openRubber() {
-        compose.onNodeWithTag("library-search").performTextReplacement("Rubber")
-        compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("open-p1-high-24"))
-        compose.onNodeWithTag("open-p1-high-24").performClick()
+    private fun openPassage(query: String, id: String) {
+        compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("library-search"))
+        compose.onNodeWithTag("library-search").performScrollTo().performTextReplacement(query)
+        compose.onNodeWithTag("library-search").performImeAction()
+        compose.waitUntil(10_000) {
+            androidx.core.view.ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+                ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) != true
+        }
+        compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("open-$id"))
+        compose.onNodeWithTag("open-$id").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("submit-practice").fetchSemanticsNodes().isNotEmpty() }
         if (compose.onAllNodesWithTag("pane-questions").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag("pane-questions").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("question-list").fetchSemanticsNodes().isNotEmpty() }
     }
+
+    private fun openRubber() = openPassage("Rubber", "p1-high-24")
 
     @Test fun readingCanBeResumedReviewedAndFoundInHistory() {
         screenshot("phone-library")
@@ -63,7 +71,7 @@ class PracticeUiTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("question-list").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("answer-q13").assertIsDisplayed()
         compose.onNodeWithTag("leave-practice").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("library-search").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("library-list").fetchSemanticsNodes().isNotEmpty() }
         openRubber()
         compose.activityRule.scenario.recreate()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("question-list").fetchSemanticsNodes().isNotEmpty() }
@@ -119,12 +127,7 @@ class PracticeUiTest {
     @Test fun allSixPassagesCanBeAnsweredAndSubmittedWithNativeControls() {
         val assets = kotlinx.coroutines.runBlocking { app.repository.assets() }
         for (asset in assets) {
-            compose.onNodeWithTag("library-search").performTextReplacement(asset.title)
-            compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("open-${asset.id}"))
-            compose.onNodeWithTag("open-${asset.id}").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag("submit-practice").fetchSemanticsNodes().isNotEmpty() }
-            if (compose.onAllNodesWithTag("pane-questions").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag("pane-questions").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag("question-list").fetchSemanticsNodes().isNotEmpty() }
+            openPassage(asset.title, asset.id)
             for (group in asset.groups) {
                 if (group.sharedSelection) {
                     for (answer in group.questions.flatMap { it.correctAnswers }.distinct()) {
@@ -158,12 +161,7 @@ class PracticeUiTest {
     }
 
     @Test fun textEntryStaysVisibleAboveTheKeyboard() {
-        compose.onNodeWithTag("library-search").performTextReplacement("ferret")
-        compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("open-p2-high-235"))
-        compose.onNodeWithTag("open-p2-high-235").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pane-questions").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("pane-questions").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("question-list").fetchSemanticsNodes().isNotEmpty() }
+        openPassage("ferret", "p2-high-235")
         reveal("answer-q1")
         compose.onNodeWithTag("answer-q1").performClick().performTextInput("Siberian polecat")
         compose.waitUntil(10_000) {

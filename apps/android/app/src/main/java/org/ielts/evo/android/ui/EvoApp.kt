@@ -7,12 +7,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun EvoApp(model: EvoViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(state.screen) {
+        focus.clearFocus()
+        keyboard?.hide()
+    }
     EvoTheme(state.theme) {
         BackHandler(enabled = state.screen != Screen.LIBRARY) {
             model.navigate(if (state.screen == Screen.REVIEW) Screen.HISTORY else Screen.LIBRARY)
