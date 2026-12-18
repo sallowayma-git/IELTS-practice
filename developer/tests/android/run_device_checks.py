@@ -31,6 +31,7 @@ def main():
     adb = str(Path(os.environ["ANDROID_HOME"]) / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb")) if os.environ.get("ANDROID_HOME") else "adb"
     records = []
     device = {}
+    captured = False
 
     def run(label, *command, instrument=False, expected_tests=None):
         started = time.monotonic()
@@ -54,14 +55,19 @@ def main():
         return run(label, "shell", "am", "instrument", "-w", "-r", "-e", "class", classes, *extra, RUNNER, instrument=True, expected_tests=expected_tests)
 
     try:
+        run("root-test-emulator", "root")
+        run("wait-root-restart", "wait-for-device")
         device["sdk"] = run("device-sdk", "shell", "getprop", "ro.build.version.sdk").strip()
         device["release"] = run("device-release", "shell", "getprop", "ro.build.version.release").strip()
         device["screen"] = run("device-screen", "shell", "wm", "size").strip()
         device["density"] = run("device-density", "shell", "wm", "density").strip()
         run("install-app", "install", "-r", "-t", args.apk.resolve())
         run("install-tests", "install", "-r", "-t", args.test_apk.resolve())
-        run("disable-wifi", "shell", "svc", "wifi", "disable")
-        run("disable-mobile-data", "shell", "svc", "data", "disable")
+        run("airplane-mode", "shell", "settings", "put", "global", "airplane_mode_on", "1")
+        run("airplane-broadcast", "shell", "am", "broadcast", "-a", "android.intent.action.AIRPLANE_MODE", "--ez", "state", "true")
+        run("disable-network-links", "shell", 'for link in /sys/class/net/*; do iface=${link##*/}; if [ "$iface" != lo ]; then ip link set "$iface" down; fi; done')
+        routes = run("verify-no-default-route", "shell", "ip", "route", "show", "default")
+        assert not routes.strip(), "Offline checks require no default network route"
         run("enable-soft-keyboard", "shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
         if args.large_font_only:
             run("large-font", "shell", "settings", "put", "system", "font_scale", "2.0")
@@ -80,8 +86,13 @@ def main():
             run("force-stop", "shell", "am", "force-stop", PACKAGE)
             run("upgrade-install", "install", "-r", "-t", args.apk.resolve())
             instrument("persist-verify", "org.ielts.evo.android.ProcessPersistenceTest#verify")
-        run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output / "screenshots")
+        run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output)
+        captured = True
     finally:
+        if not captured:
+            subprocess.run([adb, "-s", args.serial, "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", str(args.output)], capture_output=True, timeout=30)
+        diagnostics = subprocess.run([adb, "-s", args.serial, "logcat", "-d", "-t", "2500"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+        (args.output / "logcat.txt").write_text(diagnostics.stdout + diagnostics.stderr, encoding="utf-8")
         (args.output / "device-report.json").write_text(json.dumps({"serial": args.serial, "device": device, "checks": records}, indent=2) + "\n", encoding="utf-8")
 
 

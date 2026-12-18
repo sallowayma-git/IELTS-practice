@@ -93,7 +93,7 @@ jobs:
         run: |
           sudo chmod a+rw /dev/kvm
           sdkmanager "system-images;android-$API;default;x86_64" emulator platform-tools
-          echo no | avdmanager create avd -n acceptance -k "system-images;android-$API;default;x86_64" --force
+          echo no | avdmanager create avd -n acceptance -k "system-images;android-$API;default;x86_64" --device pixel_6 --force
           "$ANDROID_HOME/emulator/emulator" -avd acceptance -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > emulator.log 2>&1 &
           emulator_pid=$!
           sleep 2

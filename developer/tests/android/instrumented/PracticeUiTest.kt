@@ -11,7 +11,16 @@ import org.junit.Test
 import java.io.File
 
 class PracticeUiTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 1) val failureEvidence = object : org.junit.rules.TestWatcher() {
+        override fun failed(error: Throwable, description: org.junit.runner.Description) {
+            runCatching { screenshot("failure-${description.methodName}", wait = false) }
+            runCatching {
+                val folder = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+                File(folder, "failure-${description.methodName}.txt").writeText(compose.onRoot(useUnmergedTree = true).printToString())
+            }
+        }
+    }
     private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()
 
     @Before fun prepare() {
@@ -19,8 +28,8 @@ class PracticeUiTest {
         compose.waitUntil(20_000) { compose.onAllNodesWithTag("library-search").fetchSemanticsNodes().isNotEmpty() }
     }
 
-    private fun screenshot(name: String) {
-        compose.waitForIdle()
+    private fun screenshot(name: String, wait: Boolean = true) {
+        if (wait) compose.waitForIdle()
         val image = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val directory = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
         File(directory, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
