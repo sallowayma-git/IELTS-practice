@@ -30,6 +30,8 @@ jobs:
         with:
           cmdline-tools-version: '17093898'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Verify reading content
         run: |
           python developer/tests/android/convert_reading.py --check
@@ -90,8 +92,11 @@ jobs:
           sudo chmod a+rw /dev/kvm
           sdkmanager "system-images;android-$API;default;x86_64" emulator platform-tools
           echo no | avdmanager create avd -n acceptance -k "system-images;android-$API;default;x86_64" --force
-          emulator -avd acceptance -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > emulator.log 2>&1 &
-          adb wait-for-device
+          "$ANDROID_HOME/emulator/emulator" -avd acceptance -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > emulator.log 2>&1 &
+          emulator_pid=$!
+          sleep 2
+          if ! kill -0 "$emulator_pid" 2>/dev/null; then cat emulator.log; exit 1; fi
+          timeout 240 adb wait-for-device
           timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell input keyevent 82
           adb shell wm size 1080x2400

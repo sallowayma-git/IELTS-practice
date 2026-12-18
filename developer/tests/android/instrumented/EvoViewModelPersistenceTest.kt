@@ -1,6 +1,7 @@
 package org.ielts.evo.android
 
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,8 +33,7 @@ class EvoViewModelPersistenceTest {
                 override suspend fun submit(draft: Draft): Attempt = error("Not part of this test")
                 override suspend fun attempt(id: String): Attempt = error("Not part of this test")
             }
-            val model = EvoViewModel(repo, app.preferences)
-            store.put("test", model)
+            val model = ViewModelProvider(store, EvoViewModel.Factory(repo, app.preferences))[EvoViewModel::class.java]
             runCurrent()
             model.open(asset.id)
             runCurrent()

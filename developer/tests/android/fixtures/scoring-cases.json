@@ -4,7 +4,7 @@
     [" YES ", "true"], ["T", "true"], ["NO", "false"], ["f", "false"],
     ["NG", "not given"], ["not-given", "not given"], ["a", "A"],
     ["A) some text", "A"], ["  ‘waterproof   cloth.’  ", "waterproof cloth"],
-    ["black–footed", "black-footed"], ["\t", ""]
+    ["black–footed", "black-footed"], ["\t", ""], ["A\u0085B", "A B"]
   ],
   "equivalence": [
     ["waterproof cloth", "WATERPROOF CLOTH", true],

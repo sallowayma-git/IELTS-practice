@@ -11,7 +11,7 @@ object ReadingScorer {
         .replace(Regex("[‐‑‒–—]"), "-")
 
     fun normalizeToken(value: String): String {
-        val cleaned = typography(value).split(Regex("[\\s\\p{Z}]+"))
+        val cleaned = typography(value).split(Regex("[\\s\\p{Z}\u0085]+"))
             .filter(String::isNotEmpty).joinToString(" ")
             .trim { it.isWhitespace() || it in punctuation }
         val lowered = cleaned.asciiLower()
@@ -29,7 +29,7 @@ object ReadingScorer {
 
     fun splitTokens(raw: String): List<String> {
         val value = typography(raw).trim()
-        for (delimiter in listOf(Regex("[,/;，、]"), Regex("[\\s\\p{Z}]+"))) {
+        for (delimiter in listOf(Regex("[,/;，、]"), Regex("[\\s\\p{Z}\u0085]+"))) {
             val parts = value.split(delimiter).map(String::trim).filter(String::isNotEmpty)
             if (parts.size >= 2 && parts.all { it.length == 1 && it[0].isAsciiLetter() }) {
                 return parts.map(::normalizeToken).filter(String::isNotEmpty)

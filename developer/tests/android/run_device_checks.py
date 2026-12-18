@@ -30,8 +30,9 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     adb = str(Path(os.environ["ANDROID_HOME"]) / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb")) if os.environ.get("ANDROID_HOME") else "adb"
     records = []
+    device = {}
 
-    def run(label, *command, instrument=False):
+    def run(label, *command, instrument=False, expected_tests=None):
         started = time.monotonic()
         result = subprocess.run([adb, "-s", args.serial, *map(str, command)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200)
         text = result.stdout + result.stderr
@@ -39,16 +40,24 @@ def main():
         ok = result.returncode == 0
         if instrument:
             ok = ok and bool(re.search(r"OK \(\d+ tests?\)", text)) and "FAILURES!!!" not in text and "INSTRUMENTATION_FAILED" not in text
+        if instrument and expected_tests is not None:
+            match = re.search(r"OK \((\d+) tests?\)", text)
+            ok = ok and bool(match) and int(match[1]) == expected_tests
         records.append({"name": label, "passed": ok, "seconds": round(time.monotonic() - started, 2)})
         print(label, "PASS" if ok else "FAIL", flush=True)
         if not ok:
             raise RuntimeError(text[-8000:])
         return text
 
-    def instrument(label, classes):
-        return run(label, "shell", "am", "instrument", "-w", "-r", "-e", "class", classes, RUNNER, instrument=True)
+    def instrument(label, classes, expected_tests=1, wide=False):
+        extra = ["-e", "requireWide", "true"] if wide else []
+        return run(label, "shell", "am", "instrument", "-w", "-r", "-e", "class", classes, *extra, RUNNER, instrument=True, expected_tests=expected_tests)
 
     try:
+        device["sdk"] = run("device-sdk", "shell", "getprop", "ro.build.version.sdk").strip()
+        device["release"] = run("device-release", "shell", "getprop", "ro.build.version.release").strip()
+        device["screen"] = run("device-screen", "shell", "wm", "size").strip()
+        device["density"] = run("device-density", "shell", "wm", "density").strip()
         run("install-app", "install", "-r", "-t", args.apk.resolve())
         run("install-tests", "install", "-r", "-t", args.test_apk.resolve())
         run("disable-wifi", "shell", "svc", "wifi", "disable")
@@ -59,16 +68,21 @@ def main():
             instrument("large-font-flow", "org.ielts.evo.android.PracticeUiTest#largeFontKeepsPracticeActionsReachable")
             run("reset-font", "shell", "settings", "put", "system", "font_scale", "1.0")
         elif args.tablet_only:
-            instrument("tablet-flow", "org.ielts.evo.android.PracticeUiTest#wideWindowShowsPassageAndQuestionsTogether")
+            instrument("tablet-flow", "org.ielts.evo.android.PracticeUiTest#wideWindowShowsPassageAndQuestionsTogether", wide=True)
         else:
-            instrument("repository-and-ui", "org.ielts.evo.android.RoomReadingRepositoryTest,org.ielts.evo.android.EvoViewModelPersistenceTest,org.ielts.evo.android.PracticeUiTest")
+            classes = ["org.ielts.evo.android.RoomReadingRepositoryTest", "org.ielts.evo.android.EvoViewModelPersistenceTest"]
+            classes += ["org.ielts.evo.android.PracticeUiTest#" + method for method in (
+                "readingCanBeResumedReviewedAndFoundInHistory", "darkThemeKeepsLibraryReadable",
+                "allSixPassagesCanBeAnsweredAndSubmittedWithNativeControls", "textEntryStaysVisibleAboveTheKeyboard",
+            )]
+            instrument("repository-and-ui", ",".join(classes), expected_tests=8)
             instrument("persist-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
             run("force-stop", "shell", "am", "force-stop", PACKAGE)
             run("upgrade-install", "install", "-r", "-t", args.apk.resolve())
             instrument("persist-verify", "org.ielts.evo.android.ProcessPersistenceTest#verify")
         run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output / "screenshots")
     finally:
-        (args.output / "device-report.json").write_text(json.dumps({"serial": args.serial, "checks": records}, indent=2) + "\n", encoding="utf-8")
+        (args.output / "device-report.json").write_text(json.dumps({"serial": args.serial, "device": device, "checks": records}, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

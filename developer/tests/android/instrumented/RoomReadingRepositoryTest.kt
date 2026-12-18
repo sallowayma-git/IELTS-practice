@@ -5,6 +5,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import org.ielts.evo.android.data.*
 import org.ielts.evo.android.domain.*
 import org.junit.Assert.*
@@ -41,7 +44,9 @@ class RoomReadingRepositoryTest {
             val session = repo.openDraft("p1-high-24")
             val draft = session.draft.copy(answers = mapOf("q1" to listOf("FALSE")), revision = 1)
             repo.saveDraft(draft)
-            val attempt = repo.submit(draft)
+            val submitted = coroutineScope { listOf(async { repo.submit(draft) }, async { repo.submit(draft) }).awaitAll() }
+            val attempt = submitted.first()
+            assertEquals(attempt, submitted.last())
             assertEquals(1.0, attempt.score.correct, 0.0)
             assertEquals(attempt, repo.submit(draft))
             assertEquals(1, repo.history.first().size)

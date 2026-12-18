@@ -33,6 +33,7 @@ class PracticeUiTest {
         compose.onNodeWithTag("open-p1-high-24").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("submit-practice").fetchSemanticsNodes().isNotEmpty() }
         if (compose.onAllNodesWithTag("pane-questions").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag("pane-questions").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("question-list").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun readingCanBeResumedReviewedAndFoundInHistory() {
@@ -75,7 +76,9 @@ class PracticeUiTest {
     }
 
     @Test fun wideWindowShowsPassageAndQuestionsTogether() {
-        org.junit.Assume.assumeTrue(app.resources.configuration.screenWidthDp >= 840)
+        val wide = app.resources.configuration.screenWidthDp >= 840
+        if (InstrumentationRegistry.getArguments().getString("requireWide") == "true") org.junit.Assert.assertTrue("Wide window required", wide)
+        else org.junit.Assume.assumeTrue(wide)
         openRubber()
         compose.onNodeWithTag("dual-pane").assertExists()
         compose.onNodeWithTag("passage-list").assertIsDisplayed()
