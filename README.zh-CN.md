@@ -1,10 +1,13 @@
-# IELTS Atlas / IELTS Practice
+# IELTS Atlas / IELTS EVO
 
 [English](README.md) | **简体中文**
 
-[v0.6.4 更新说明](RELEASE_NOTE-0.6.4.md)
+| 产品 | 使用方式 | 下载与指南 |
+| --- | --- | --- |
+| **IELTS Atlas** · 网页版 | 在浏览器里练习阅读、组卷和复盘。解压后打开 `index.html`，也可自行部署。 | [下载 v0.6.4.1 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/ielts-practice-0.6.4.1.zip) · [快速开始](#快速开始) |
+| **IELTS EVO** · 桌面版 | 在 Windows x64、Apple 芯片 Mac 或 Linux x64 上做阅读、改作文、练听写，支持应用内更新。 | [下载最新稳定版](https://github.com/sallowayma-git/IELTS-practice/releases/latest) · [功能演示](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-EVO#功能演示) |
 
-[下载 v0.6.4 运行 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip) · [Release 与验证报告](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4)
+两个产品独立发版。GitHub **Latest** 专供 IELTS EVO 使用。查看 IELTS Atlas 的 [v0.6.4.1 更新说明](RELEASE_NOTE-0.6.4.1.md)和[发行验证报告](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4.1)。
 
 [![Ask DeepWiki](https://img.shields.io/badge/Ask_DeepWiki-blue)](https://deepwiki.com/sallowayma-git/IELTS-practice)
 
@@ -24,15 +27,15 @@
 
 | 分支 | 说明 | 状态 | 完成度 | 技术特征 |
 |------|------|------|--------|----------|
-| [main](https://github.com/sallowayma-git/IELTS-practice/tree/main) | 静态网页版，纯前端运行，兼容几乎所有设备 | ![状态](https://img.shields.io/badge/状态-稳定-success) | ![完成度](https://img.shields.io/badge/完成度-95%25-brightgreen) | ![技术](https://img.shields.io/badge/技术-纯前端-blue) |
+| [main](https://github.com/sallowayma-git/IELTS-practice/tree/main) | IELTS Atlas 静态网页版，纯前端运行，兼容几乎所有设备 | ![状态](https://img.shields.io/badge/状态-稳定-success) | ![完成度](https://img.shields.io/badge/完成度-95%25-brightgreen) | ![技术](https://img.shields.io/badge/技术-纯前端-blue) |
 | [product/multi-device](https://github.com/sallowayma-git/IELTS-practice/tree/product/multi-device) | IELTS Multi-Device：自托管账号与练习记录同步，供手机、平板和电脑共同使用 | ![状态](https://img.shields.io/badge/状态-稳定-success) | ![完成度](https://img.shields.io/badge/完成度-100%25-brightgreen) | ![技术](https://img.shields.io/badge/技术-Node.js-blue) |
-| [IELTS-WRITING-FEAT](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-WRITING-FEAT) | AI native 协作客户端，融入写作评分、阅读教练、自进化等 AI 功能 | ![状态](https://img.shields.io/badge/状态-开发中-orange) | ![完成度](https://img.shields.io/badge/完成度-80%25-orange) | ![技术](https://img.shields.io/badge/技术-AI_Agent-blue) |
+| [IELTS-EVO](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-EVO) | IELTS EVO 桌面版，支持阅读批注、AI 写作评测、生词听写和应用内更新 | ![Stable](https://img.shields.io/badge/status-Stable-success) | ![100%](https://img.shields.io/badge/maturity-100%25-brightgreen) | Tauri 2 · Vue · Rust |
 
 | 关联仓库 | 说明 | 状态 | 技术特征 |
 |:--------:|------|------|----------|
 | [IELTS-&#8288;Project (IELTMPS)](https://github.com/k-undurkhaan-2/IELTS-Project) | 为独立web服务器开发的集成式解决方案，覆盖完整的后台、路由、数据库与安全基础设施 | ![状态](https://img.shields.io/badge/状态-开发中-orange) | ![技术：Docker Compose、PostgreSQL](assets/images/ieltmps-tech.svg) |
 
-## 项目概述
+## IELTS Atlas 网页版指南
 
 IELTS Atlas 是一个面向雅思阅读练习，并支持可选本地听力扩展的纯前端练习系统。当前主入口为 `index.html`，应用运行依赖静态 HTML、CSS、JavaScript bundle 和本地题库资源，不需要后端服务。
 
@@ -59,7 +62,7 @@ Firefox、Safari 和移动浏览器可以使用，但对 `file://`、PDF、音�
 4. 进入“题库浏览”确认题库列表是否正常显示。
 5. 点击任意练习项时，如浏览器提示弹窗拦截，请允许该页面打开新窗口。
 
-运行 ZIP 包含 564 个文件，使用时无需 Node.js 或构建工具。单独的 580 文件标签树还保留许可证与 Git 元数据、两份 README、v0.6.4 双语更新说明、OneDrive 指南、三个 README 演示和六个旧阅读文件。本文的开发文档及构建命令适用于[v0.6.4 运行源码](https://github.com/sallowayma-git/IELTS-practice/tree/b92f936608ffa45acf4551a9661f1d4767c56afd)；运行 ZIP 和标签树均不包含 `developer/`、`scripts/`。冻结的文档／源码版本、文件清单和验证结果见[双语更新说明](RELEASE_NOTE-0.6.4.md)及[验证报告](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/release-verification-v0.6.4.json)。GitHub 自动生成的源码归档对应标签树，日常使用请选择单独上传的运行 ZIP。
+运行 ZIP 包含 565 个文件，使用时无需 Node.js 或构建工具。单独的 581 文件标签树还保留许可证与 Git 元数据、两份 README、v0.6.4.1 双语更新说明、OneDrive 指南、三个 README 演示和六个旧阅读文件。本文的开发文档及构建命令适用于[v0.6.4.1 运行源码](https://github.com/sallowayma-git/IELTS-practice/tree/08f494a99fff4e6960e274d8376ca060c488087d)；运行 ZIP 和标签树均不包含 `developer/`、`scripts/`。冻结的文档／源码版本、文件清单和验证结果见[双语更新说明](RELEASE_NOTE-0.6.4.1.md)及[验证报告](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/release-verification-v0.6.4.1.json)。GitHub 自动生成的源码归档对应标签树，日常使用请选择单独上传的运行 ZIP。
 
 当前入口只有 `index.html`。旧文档中出现过的 `improved-working-system.html` 不再是有效入口。
 
@@ -85,14 +88,14 @@ http://localhost:8000/
 
 公开部署前请重新阅读顶部使用声明。部署可行不等于适合公开传播，尤其不要将包含题源的网页用于商业化、宣传或大规模分发。
 
-## v0.6.4 主要变化
+## v0.6.4.1 主要变化
 
-- 可选的 OneDrive 文件夹同步，覆盖已完成练习和学习进度，包含词汇复习更新与更可靠的备份恢复写入顺序。
-- 听力复盘工作台与历史听力回放；使用时仍需具备对应的本地听力资源。
-- 改善阅读提交和中断套题恢复，统一历史统计口径，补齐 Markdown 导出中的题组作答结果与套题时长。
-- 十二月阅读题库更新、文章高亮改进、词汇发音／评级快捷操作，以及导航和热力图布局修复。
+- 补齐 **How a prehistoric predator took to the skies** 的全部 14 道题解析（Q27–40），保持原文、题目及答案不变。
+- 为 **Building a castle** 补齐九段完整中文译文。文章复盘中可见译文；精读卡片已正确填充，共用译文显示开关仍属后续工作。
+- 移除核心词表重复的 `contaminate`，同步重新生成词表 bundle；当前词表包含 3,609 个不同词条。
+- 延续 v0.6.4 的练习、OneDrive 文件夹同步、历史记录、导出及可选本地听力功能，应用与诊断版本标识统一更新为 `0.6.4.1`。
 
-[更新说明](RELEASE_NOTE-0.6.4.md)在同一文件中提供英文和简体中文的变更、分发范围及升级指引。
+[更新说明](RELEASE_NOTE-0.6.4.1.md)在同一文件中提供英文和简体中文的变更、分发范围及升级指引。
 
 ## 功能说明
 
@@ -189,12 +192,12 @@ assets/generated/listening-exams/listening-index.compat.js
 - 练习热力图：按日期展示练习频率。
 - 中高频进度：展示重点题库或优先级题目的练习进度。
 - 阅读错题雷达：根据最近阅读记录统计错题题型分布。
-- 阅读专项统计：按总得分 / 总分展示题型与 P1/P2/P3 加权正确率，区分篇章提交次数和已识别的不同篇章数；支持全部历史及近 7/30/90 天，遵循记录类型和历史搜索范围。重复提交均计入，套题按子篇去重，缺失分母、题型、分类或来源时显示数据覆盖情况。详细口径见 [Reading Analytics contract](https://github.com/sallowayma-git/IELTS-practice/blob/b92f936608ffa45acf4551a9661f1d4767c56afd/developer/doc/Reading-Analytics-Contract.md)。
+- 阅读专项统计：按总得分 / 总分展示题型与 P1/P2/P3 加权正确率，区分篇章提交次数和已识别的不同篇章数；支持全部历史及近 7/30/90 天，遵循记录类型和历史搜索范围。重复提交均计入，套题按子篇去重，缺失分母、题型、分类或来源时显示数据覆盖情况。详细口径见 [Reading Analytics contract](https://github.com/sallowayma-git/IELTS-practice/blob/08f494a99fff4e6960e274d8376ca060c488087d/developer/doc/Reading-Analytics-Contract.md)。
 - 历史列表：按全部、阅读、听力等维度筛选记录。
 - 批量管理：支持选择多条记录并批量删除。
 - Markdown 导出：支持将练习历史导出为 Markdown 报告。
 - 详情查看：支持打开单条练习记录，查看分数、耗时、答案对比和原始结果信息。
-- 阅读前台关联时长：按当前选择的题目或源题组累计可见且有焦点的练习时间，未选择时单独记为未分配。暂停、后台和复盘不计入；共享题组不拆成精确分题时间。草稿恢复保留已保存累计值并提示覆盖限制，旧记录显示不可用。口径与恢复边界见 [Reading Timing contract](https://github.com/sallowayma-git/IELTS-practice/blob/b92f936608ffa45acf4551a9661f1d4767c56afd/developer/doc/Reading-Timing-Contract.md)。
+- 阅读前台关联时长：按当前选择的题目或源题组累计可见且有焦点的练习时间，未选择时单独记为未分配。暂停、后台和复盘不计入；共享题组不拆成精确分题时间。草稿恢复保留已保存累计值并提示覆盖限制，旧记录显示不可用。口径与恢复边界见 [Reading Timing contract](https://github.com/sallowayma-git/IELTS-practice/blob/08f494a99fff4e6960e274d8376ca060c488087d/developer/doc/Reading-Timing-Contract.md)。
 
 “未完成 / 中断”区域单独显示已保存的中断记录，可展开查看该条记录实际保存的作答或单独删除。此类记录不参与正式练习总数、正确率、趋势、成就和题库完成度，也不参与正式记录的批量选择。清空练习记录会同时清除正式记录和中断记录，保留阅读草稿、活动会话及其他恢复数据；若部分操作失败，页面会回读当前记录并提示失败范围。
 
@@ -243,7 +246,7 @@ assets/generated/listening-exams/listening-index.compat.js
 可单独清除诊断、关闭持久化、重试诊断存储，或开启 15 分钟的详细诊断。
 关闭持久化后，当前页面的短期上下文仍可用于即时提示和导出；清除全部站点数据会同时清除学习数据。
 JavaScript 被禁用、页面未打开、浏览器崩溃、主线程完全阻塞及不可访问的跨域错误无法保证被捕获。
-运行模式、已验证场景与发布验收方法见 [诊断验收说明](https://github.com/sallowayma-git/IELTS-practice/blob/b92f936608ffa45acf4551a9661f1d4767c56afd/developer/docs/diagnostic-acceptance.md)。
+运行模式、已验证场景与发布验收方法见 [诊断验收说明](https://github.com/sallowayma-git/IELTS-practice/blob/08f494a99fff4e6960e274d8376ca060c488087d/developer/docs/diagnostic-acceptance.md)。
 
 ### 更多工具
 
@@ -321,7 +324,7 @@ js/bundles/
 assets/
 ```
 
-`ReadingPractice/` 是可选本地资源目录，已发布的 v0.6.4 运行 ZIP 不包含该目录。包内包含生成的 HTML 阅读练习；打开 PDF 仍需要相应本地文件，已知缺失的 PDF 不提供可点击入口。
+`ReadingPractice/` 是可选本地资源目录，v0.6.4.1 运行 ZIP 不包含该目录。包内包含生成的 HTML 阅读练习；打开 PDF 仍需要相应本地文件，已知缺失的 PDF 不提供可点击入口。
 
 主要源码目录：
 
@@ -346,7 +349,9 @@ scripts/             构建脚本
 
 ## 构建与发布
 
-以下命令须在包含 `developer/`、`scripts/` 的源码检出中执行，并安装 Node.js；Bash 打包还需要 `zip` 和 `zipinfo`。构建 v0.6.4 时使用上方链接的 v0.6.4 运行源码：版本参数只决定输出压缩包名称，不会修改应用内嵌版本。
+以下命令用于本地打包。公开发布请按 [IELTS Atlas 发布流程](https://github.com/sallowayma-git/IELTS-practice/blob/main/developer/doc/Web-Release.md) 验收签名标签和草稿，使用 **Publish IELTS Atlas** 发布。
+
+以下命令须在包含 `developer/`、`scripts/` 的源码检出中执行，并安装 Node.js；Bash 打包还需要 `zip` 和 `zipinfo`。构建 v0.6.4.1 时使用上方链接的 v0.6.4.1 运行源码：版本参数只决定输出压缩包名称，不会修改应用内嵌版本。
 
 ### 生成 bundle
 
@@ -363,14 +368,14 @@ node scripts/build-bundles.mjs
 Linux / Git Bash：
 
 ```bash
-INCLUDE_LOCAL_LISTENING=0 bash developer/release.sh 0.6.4
+INCLUDE_LOCAL_LISTENING=0 bash developer/release.sh 0.6.4.1
 ```
 
 Windows PowerShell：
 
 ```powershell
 $env:INCLUDE_LOCAL_LISTENING = "0"
-powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.4
+powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.4.1
 ```
 
 输出位置：
@@ -386,14 +391,14 @@ dist/ielts-practice-{version}.zip
 普通发布包保留应用听力包装页，默认排除本地听力索引、媒体和完整 `ListeningPractice/` 目录。如果需要将自备本地听力资源打入个人自用发布包，使用：
 
 ```bash
-INCLUDE_LOCAL_LISTENING=1 bash developer/release.sh 0.6.4
+INCLUDE_LOCAL_LISTENING=1 bash developer/release.sh 0.6.4.1
 ```
 
 PowerShell：
 
 ```powershell
 $env:INCLUDE_LOCAL_LISTENING = "1"
-powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.4
+powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.4.1
 ```
 
 该模式要求存在：

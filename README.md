@@ -1,10 +1,14 @@
-# IELTS Atlas / IELTS Practice
+# IELTS Atlas / IELTS EVO
 
 **English** | [简体中文](README.zh-CN.md)
 
-[v0.6.4 Release Notes](RELEASE_NOTE-0.6.4.md)
+| Product | How it works | Downloads and guides |
+| --- | --- | --- |
+| **IELTS Atlas** · Web | Practise reading, build test sets and review results in your browser. Extract the ZIP and open `index.html`, or host it yourself. | [Download v0.6.4.1 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/ielts-practice-0.6.4.1.zip) · [Quick start](#quick-start) |
+| **IELTS EVO** · Desktop | Practise reading, review writing feedback and drill vocabulary on Windows x64, Apple silicon Macs or Linux x64. Includes in-app updates. | [Download the latest stable release](https://github.com/sallowayma-git/IELTS-practice/releases/latest) · [Feature demos](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-EVO#功能演示) |
+| **IELTS-practice: Multi-device** | Self-host with Docker on a NAS or private server, then sign in to the same account on phones, tablets and computers to sync saved practice records. | [Download container package](https://github.com/sallowayma-git/IELTS-practice/pkgs/container/ielts-practice-multi-device) · [Deployment guide](https://github.com/sallowayma-git/IELTS-practice/tree/product/multi-device#使用-github-package-快速部署) |
 
-[Download v0.6.4 runtime ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip) · [Release and verification report](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4)
+These products ship independently. GitHub **Latest** is reserved for IELTS EVO. See the IELTS Atlas [v0.6.4.1 release notes](RELEASE_NOTE-0.6.4.1.md) and [verification report](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4.1).
 
 [![Ask DeepWiki](https://img.shields.io/badge/Ask_DeepWiki-blue)](https://deepwiki.com/sallowayma-git/IELTS-practice)
 
@@ -24,15 +28,15 @@ This project currently maintains three main branches, each targeting different u
 
 | Branch | Description | Status | Maturity | Tech |
 |------|------|--------|----------|------|
-| [main](https://github.com/sallowayma-git/IELTS-practice/tree/main) | Static web edition, pure frontend, runs on almost any device | ![Status](https://img.shields.io/badge/status-stable-success) | ![Maturity](https://img.shields.io/badge/maturity-95%25-brightgreen) | ![Tech](https://img.shields.io/badge/tech-pure_frontend-blue) |
+| [main](https://github.com/sallowayma-git/IELTS-practice/tree/main) | IELTS Atlas static web edition, pure frontend, runs on almost any device | ![Status](https://img.shields.io/badge/status-stable-success) | ![Maturity](https://img.shields.io/badge/maturity-95%25-brightgreen) | ![Tech](https://img.shields.io/badge/tech-pure_frontend-blue) |
 | [product/multi-device](https://github.com/sallowayma-git/IELTS-practice/tree/product/multi-device) | IELTS Multi-Device: self-hosted accounts and practice-record sync across phones, tablets, and computers | ![Status](https://img.shields.io/badge/status-stable-success) | ![Maturity](https://img.shields.io/badge/maturity-100%25-brightgreen) | ![Tech](https://img.shields.io/badge/tech-Node.js-blue) |
-| [IELTS-WRITING-FEAT](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-WRITING-FEAT) | AI-native collaboration client with AI-powered writing scoring, reading coaching, self-evolution, and more | ![Status](https://img.shields.io/badge/status-in_development-orange) | ![Maturity](https://img.shields.io/badge/maturity-80%25-orange) | ![Tech](https://img.shields.io/badge/tech-AI_Agent-blue) |
+| [IELTS-EVO](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-EVO) | IELTS EVO desktop app with reading notes, AI writing feedback, dictation and in-app updates | ![Stable](https://img.shields.io/badge/status-Stable-success) | ![100%](https://img.shields.io/badge/maturity-100%25-brightgreen) | Tauri 2 · Vue · Rust |
 
 | Related Repository | Description | Status | Tech |
 |:--------:|------|------|----------|
 | [IELTS-&#8288;Project (IELTMPS)](https://github.com/k-undurkhaan-2/IELTS-Project) | Integrated solution for a standalone web server, covering a complete backend, routing, database, and security infrastructure | ![Status](https://img.shields.io/badge/status-in_development-orange) | ![Tech: Docker Compose, PostgreSQL](assets/images/ieltmps-tech.svg) |
 
-## Project Overview
+## IELTS Atlas web guide
 
 IELTS Atlas is a pure-frontend practice system focused on IELTS reading, with an optional local listening extension. The single entry point is `index.html`; the app runs on static HTML, CSS, JavaScript bundles, and local question-bank assets, with no backend service required.
 
@@ -51,7 +55,7 @@ The system provides question-bank browsing, reading practice, optional listening
 3. Go to **Library (题库浏览)** and confirm the question list loads.
 4. If the browser blocks a pop-up when you start a practice, allow it and try again.
 
-The runtime ZIP contains 564 files and runs without Node.js or build tools. The separate 580-file tagged tree also retains the license and Git metadata, both READMEs, the bilingual v0.6.4 release note, the OneDrive guide, three README demos, and six legacy reading files. This README's development guides and build commands refer to the [v0.6.4 runtime source](https://github.com/sallowayma-git/IELTS-practice/tree/b92f936608ffa45acf4551a9661f1d4767c56afd); `developer/` and `scripts/` are absent from both the runtime ZIP and the tagged tree. See the [bilingual release notes](RELEASE_NOTE-0.6.4.md) and [verification report](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/release-verification-v0.6.4.json) for the frozen documentation/source revisions, file manifests, and validation results. The GitHub-generated source archives contain the tagged tree; use the separately uploaded runtime ZIP for normal use.
+The runtime ZIP contains 565 files and runs without Node.js or build tools. The separate 581-file tagged tree also retains the license and Git metadata, both READMEs, the bilingual v0.6.4.1 release note, the OneDrive guide, three README demos, and six legacy reading files. This README's development guides and build commands refer to the [v0.6.4.1 runtime source](https://github.com/sallowayma-git/IELTS-practice/tree/08f494a99fff4e6960e274d8376ca060c488087d); `developer/` and `scripts/` are absent from both the runtime ZIP and the tagged tree. See the [bilingual release notes](RELEASE_NOTE-0.6.4.1.md) and [verification report](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/release-verification-v0.6.4.1.json) for the frozen documentation/source revisions, file manifests, and validation results. The GitHub-generated source archives contain the tagged tree; use the separately uploaded runtime ZIP for normal use.
 
 `index.html` is the only entry point; older entry pages mentioned in legacy docs are no longer valid. If your browser restricts `file://` resources, serve the project root instead:
 
@@ -61,14 +65,14 @@ python -m http.server 8000   # then open http://localhost:8000/
 
 **Static hosting:** the runtime files can be deployed to static web hosting for personal or small-scale use. Keep the full directory hierarchy to avoid 404s for bundles, question banks, fonts, images, PDFs, audio, and generated assets. Re-read the usage notice above before any public deployment — a page that can be deployed is not a license to distribute it.
 
-## What is new in v0.6.4
+## What is new in v0.6.4.1
 
-- Optional OneDrive folder sync for completed practice and learning progress, including vocabulary review updates and safer backup recovery ordering.
-- Listening Review Studio and replay of saved listening history when the corresponding local resources are available.
-- More reliable reading submission and interrupted test-set recovery, consistent history statistics, and fuller Markdown exports with grouped-answer outcomes and test-set durations.
-- The December reading-bank update, improved passage highlighting, vocabulary pronunciation/rating shortcuts, and navigation and heatmap layout fixes.
+- Restore all 14 question explanations (Q27–40) for **How a prehistoric predator took to the skies**, without changing its passage, questions, or answer key.
+- Add nine complete Chinese paragraph translations for **Building a castle**. They are visible in passage review; intensive-reading cards are populated, while the shared translation display control remains follow-up work.
+- Remove the duplicate `contaminate` entry from the core vocabulary list and regenerate the bundled data. The list now has 3,609 distinct headwords.
+- Keep the v0.6.4 practice, OneDrive folder sync, history, export, and optional local listening features, with application and diagnostic identities updated to `0.6.4.1`.
 
-The [release notes](RELEASE_NOTE-0.6.4.md) describe the changes, distribution scope, and upgrade guidance in English and Simplified Chinese.
+The [release notes](RELEASE_NOTE-0.6.4.1.md) describe the changes, distribution scope, and upgrade guidance in English and Simplified Chinese.
 
 ## Features
 
@@ -157,7 +161,7 @@ Open **Settings → Errors and diagnostics (错误与诊断)** to look up failur
 
 Diagnostic history retains at most 7 days, 2,000 events, or about 2 MiB, whichever limit is reached first. You can clear diagnostics separately, disable persistence, retry diagnostic storage, or enable detailed diagnostics for 15 minutes. With persistence disabled, short-lived page context remains available for immediate notifications and exports. Clearing all site data also clears learning data.
 
-Capture cannot be guaranteed when JavaScript is disabled, the page is closed, the browser crashes, the main thread is fully blocked, or cross-origin error details are inaccessible. See the [diagnostic acceptance guide](https://github.com/sallowayma-git/IELTS-practice/blob/b92f936608ffa45acf4551a9661f1d4767c56afd/developer/docs/diagnostic-acceptance.md) for hosting modes, verified scenarios, and release qualification.
+Capture cannot be guaranteed when JavaScript is disabled, the page is closed, the browser crashes, the main thread is fully blocked, or cross-origin error details are inaccessible. See the [diagnostic acceptance guide](https://github.com/sallowayma-git/IELTS-practice/blob/08f494a99fff4e6960e274d8376ca060c488087d/developer/docs/diagnostic-acceptance.md) for hosting modes, verified scenarios, and release qualification.
 
 ### More Tools & Themes
 
@@ -218,7 +222,7 @@ js/bundles/
 assets/
 ```
 
-`ReadingPractice/` is an optional local resource directory and is absent from the published v0.6.4 runtime ZIP. Generated HTML reading exercises are included; opening a PDF requires the corresponding local file, and known missing PDFs have no active PDF action.
+`ReadingPractice/` is an optional local resource directory and is excluded from the v0.6.4.1 runtime ZIP. Generated HTML reading exercises are included; opening a PDF requires the corresponding local file, and known missing PDFs have no active PDF action.
 
 Key source directories:
 
@@ -240,7 +244,9 @@ Release packages should contain only the files users need at runtime — no sour
 
 ## Build & Release
 
-Run these commands from a source checkout containing `developer/` and `scripts/`, with Node.js installed. The Bash packaging script also requires `zip` and `zipinfo`. For v0.6.4, use the v0.6.4 runtime source linked above: the version argument names the output archive and does not update the embedded application version.
+Use the commands below to build a local archive. For public releases, follow the [IELTS Atlas release guide](https://github.com/sallowayma-git/IELTS-practice/blob/main/developer/doc/Web-Release.md) to verify the signed tag and draft before running **Publish IELTS Atlas**.
+
+Run these commands from a source checkout containing `developer/` and `scripts/`, with Node.js installed. The Bash packaging script also requires `zip` and `zipinfo`. For v0.6.4.1, use the v0.6.4.1 runtime source linked above: the version argument names the output archive and does not update the embedded application version.
 
 `index.html` loads prebuilt `js/bundles/*.bundle.js`. After editing any source file, rebuild the bundles — never edit them by hand:
 
@@ -252,13 +258,13 @@ Create a release package (the script rebuilds bundles first, then packs the runt
 
 ```bash
 # Linux / Git Bash
-INCLUDE_LOCAL_LISTENING=0 bash developer/release.sh 0.6.4
+INCLUDE_LOCAL_LISTENING=0 bash developer/release.sh 0.6.4.1
 ```
 
 ```powershell
 # Windows PowerShell
 $env:INCLUDE_LOCAL_LISTENING = "0"
-powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.4
+powershell -ExecutionPolicy Bypass -File developer/release.ps1 0.6.4.1
 ```
 
 Output: `dist/ielts-practice-{version}.zip`.
@@ -266,7 +272,7 @@ Output: `dist/ielts-practice-{version}.zip`.
 Standard packages retain the application listening wrapper and exclude local listening indexes, media, and your `ListeningPractice/` directory. To bundle self-prepared listening resources into a personal-use package, first make sure `assets/generated/listening-exams/manifest.js` and `listening-index.compat.js` exist, then build with:
 
 ```bash
-INCLUDE_LOCAL_LISTENING=1 bash developer/release.sh 0.6.4
+INCLUDE_LOCAL_LISTENING=1 bash developer/release.sh 0.6.4.1
 # PowerShell: set $env:INCLUDE_LOCAL_LISTENING = "1" before running release.ps1
 ```
 
