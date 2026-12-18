@@ -38,7 +38,7 @@ pub fn list_settings(
 /// `weekly_digest` (model output), `reading_draft`, `features`, and so on.
 /// `vocabulary-list-order` stays host-owned: membership goes through vocab commands.
 const WEBVIEW_WRITABLE_NAMESPACES: &[&str] =
-    &["app", "frontend-preferences", "vocabulary-list-content"];
+    &["app", "frontend-preferences", "vocabulary-list-content", "expression-study"];
 const MAX_SETTING_KEY_CHARS: usize = 200;
 
 /// The host's allow-list for interface writes. Pure, so it is unit-tested.

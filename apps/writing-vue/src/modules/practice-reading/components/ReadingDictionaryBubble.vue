@@ -40,6 +40,7 @@
       <div class="vocab-label">{{ section.label }}</div>
       <div class="vocab-text">{{ section.text }}</div>
     </div>
+    <ExpressionLookup :term="bubble.term" />
     <div class="vocab-actions">
       <WordPronunciation :term="bubble.term" />
       <button class="vocab-add" type="button"
@@ -55,6 +56,7 @@
 import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 import WordPronunciation from '@/modules/vocabulary/components/WordPronunciation.vue'
+import ExpressionLookup from '@/modules/vocabulary/components/ExpressionLookup.vue'
 
 const props = defineProps({
   bubble: { type: Object, required: true }

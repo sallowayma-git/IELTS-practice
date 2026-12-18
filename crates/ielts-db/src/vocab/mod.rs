@@ -6,6 +6,7 @@
 pub mod books;
 pub mod list_membership;
 pub mod core_lexicon;
+pub mod expressions;
 pub mod list_metadata;
 mod answer_log;
 mod dictation_known;

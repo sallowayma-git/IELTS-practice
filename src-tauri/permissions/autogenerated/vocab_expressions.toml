@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vocab-expressions"
+description = "Enables the vocab_expressions command without any pre-configured scope."
+commands.allow = ["vocab_expressions"]
+
+[[permission]]
+identifier = "deny-vocab-expressions"
+description = "Denies the vocab_expressions command without any pre-configured scope."
+commands.deny = ["vocab_expressions"]

@@ -1,5 +1,6 @@
 <script setup>
 import { t } from '../../../i18n/index.js'
+import ExpressionLookup from '@/modules/vocabulary/components/ExpressionLookup.vue'
 defineProps({
   item: { type: Object, required: true },
   cardId: { type: String, required: true },
@@ -24,6 +25,7 @@ const emit = defineEmits(['select', 'save'])
     <ul v-if="item.alternatives?.length" class="alternatives" lang="en">
       <li v-for="alternative in item.alternatives" :key="alternative" class="tag tag-neutral">{{ alternative }}</li>
     </ul>
+    <ExpressionLookup :term="item.term" />
     <button type="button" class="btn btn-sm btn-secondary" :disabled="saved || saving" @click="emit('save', item)">
       {{ saved ? t('writing.added') : saving ? t('writing.adding') : t('writing.add-to-vocabulary') }}
     </button>

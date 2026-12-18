@@ -394,6 +394,7 @@ fn run_with_database(
             commands::sentence_analysis::sentence_analysis_lookup,
             commands::enrichment::vocab_upsert,
             commands::enrichment::vocab_list,
+            commands::enrichment::vocab_expressions,
             commands::enrichment::vocab_record_answer,
             commands::enrichment::vocab_record_dictation_answer,
             commands::enrichment::vocab_dictation_mistakes,

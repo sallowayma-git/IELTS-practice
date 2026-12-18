@@ -162,6 +162,18 @@ pub fn vocab_upsert(
 }
 
 #[tauri::command]
+pub fn vocab_expressions(
+    db: State<'_, AppDb>,
+    term: Option<String>,
+    words: bool,
+) -> CommandResponse<Vec<ielts_db::vocab::expressions::Expression>> {
+    match db.with_conn(|conn| ielts_db::vocab::expressions::expressions(conn, term.as_deref(), words)) {
+        Ok(rows) => CommandResponse::success(rows),
+        Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
 pub fn vocab_list(
     db: State<'_, AppDb>,
     limit: Option<u32>,

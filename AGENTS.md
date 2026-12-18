@@ -24,7 +24,8 @@
 - 本轮测试全部结束且相关进程退出后，清理本轮产生的 Debug 缓存和其他测试缓存，包括临时测试库、浏览器临时配置目录和 Python 字节码缓存。删除前核实路径和归属，保留可复用的依赖及构建产物、验收报告、截图和必要的失败日志。不得清理用户数据、备份或其他任务的文件。
 
 ## Test & CI expectations
-- The repo ships with a static E2E harness; **after every优化或功能改动 / after every optimization or feature change, run the following commands in order**:
+- **验收前必须取得用户明确确认。** 同一任务的全部改动完成后，先汇报完成范围、已知限制和拟执行的检查，向用户申请验收。用户确认后才可以运行静态检查、单元测试、构建、打包、端到端测试或其他验收流程。开始开发的授权不等于验收确认。不得在单个改动完成时自动触发检查，也不得提前排队或在后台启动。
+- 用户确认验收后，优化或功能改动按以下顺序统一执行：
   ```bash
   python developer/tests/ci/run_static_suite.py
   python developer/tests/e2e/suite_practice_flow.py

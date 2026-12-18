@@ -90,6 +90,12 @@ async function load() {
     const data = buildRecall(payload)
     if (!data.questions.length) throw new Error()
     lesson.value = data
+    const question = route.query.question
+    if (data.questions.some(q => q.id === question)) {
+      loading.value = false
+      await jump('questions', 'recall-' + question)
+      if (request !== generation) return
+    }
     const key = id.value
     import('@/modules/reading-recall/language.json').then(({ default: notes }) => {
       if (request !== generation) return

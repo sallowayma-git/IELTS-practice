@@ -2,6 +2,13 @@
   <div id="more-view" :class="['view', 'hero-section', { active: activeView === 'more' }]" data-reading-more>
     <p class="more-view-subtitle">{{ t('reading.find-additional-tools-for-practice') }}</p>
     <div class="more-tools-grid">
+      <router-link v-if="!lanHides('expressions')" class="card is-interactive tool-card" to="/expressions">
+        <div class="list-row-main tool-card-content">
+          <h2>同义替换</h2>
+          <p>原文定位、双向四选一、限时挑战与分篇词汇</p>
+        </div>
+        <span class="list-row-trail tool-card-arrow" aria-hidden="true"><DoodleIcon name="right" tone="olive" /></span>
+      </router-link>
       <button class="card is-interactive tool-card" type="button" data-action="open-clock" @click="openFocusClock()">
         <div class="list-row-main tool-card-content">
           <h2>{{ t('reading.full-screen-clock') }}</h2>

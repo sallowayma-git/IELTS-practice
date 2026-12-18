@@ -49,8 +49,11 @@ pub fn vocab_book_words(
 /// Seed the bundled lexicon once, preserving any existing personal rows.
 #[tauri::command]
 pub fn vocab_initialize_core(db: State<'_, AppDb>) -> Result<(), String> {
-    db.with_conn(ielts_db::vocab::core_lexicon::initialize_core_words)
-        .map_err(|err| err.to_string())
+    db.with_conn(|conn| {
+        ielts_db::vocab::core_lexicon::initialize_core_words(conn)?;
+        books::initialize_reading_book(conn)
+    })
+    .map_err(|err| err.to_string())
 }
 
 /// Importing a progress file replaces the target list's state, so the pre-import

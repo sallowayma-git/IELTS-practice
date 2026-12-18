@@ -22,6 +22,7 @@
     </div>
 
     <div v-if="open" :id="detailsId" class="vrow__more">
+      <ExpressionLookup :term="item.term" />
       <p v-if="item.definition" class="vrow__definition">{{ item.definition }}</p>
       <p v-if="item.example" class="section-meta" lang="en">{{ item.example }}</p>
       <p v-if="note" class="section-meta">{{ note }}</p>
@@ -77,6 +78,7 @@ import MemoryCurve from '../../memory/MemoryCurve.vue'
 import MemoryBin from '../../memory/MemoryBin.vue'
 import { dueText } from '../../memory/memoryBins.js'
 import WordPronunciation from './WordPronunciation.vue'
+import ExpressionLookup from './ExpressionLookup.vue'
 import { gradeLabel, relativeTime, spellingDetail } from '../vocabAnswerHistory.js'
 import { dictationListTitle } from '../vocabDictationCore.js'
 import { vocabNoteFor } from '../vocabNotes.js'

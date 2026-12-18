@@ -104,6 +104,11 @@ const router = createRouter({
             redirect: featureFlags.agentWorkspaceV1 ? { name: 'AgentConsole' } : { name: 'Notebook' }
         },
         {
+            path: '/expressions',
+            name: 'Expressions',
+            component: () => import('./views/ExpressionsPage.vue')
+        },
+        {
             path: '/reading-recall/:assetId?',
             name: 'ReadingRecall',
             component: () => import('./views/ReadingRecallPage.vue')

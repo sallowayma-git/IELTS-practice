@@ -22,6 +22,27 @@ fn input(book: &str, unit: &str, terms: &[&str]) -> UnitImport {
 }
 
 #[test]
+fn builtin_reading_book_shares_ids_and_keeps_personal_definitions() {
+    let conn = database();
+    let prior = import_unit(&conn, &input("personal", "first", &["remain"])).unwrap();
+    let personal = list_words(&conn, &prior.book_id, None, 1, 0).unwrap();
+    initialize_reading_book(&conn).unwrap();
+    initialize_reading_book(&conn).unwrap();
+    let books = list_books(&conn).unwrap();
+    let reading: Vec<_> = books.iter().filter(|b| b.provider == "builtin-reading").collect();
+    assert_eq!(reading.len(), 1);
+    let book = reading[0];
+    assert_eq!(book.unit_count, 25);
+    let units = list_units(&conn, &book.id).unwrap();
+    assert_eq!(units.iter().map(|u| u.word_count).sum::<u32>(), 1135);
+    let rows = list_words(&conn, &book.id, None, 1, 0).unwrap();
+    assert_eq!(rows[0], personal[0]);
+    let pairs = crate::vocab::expressions::expressions(&conn, None, false).unwrap();
+    assert_eq!(pairs.len(), 109);
+    assert_eq!(pairs.iter().filter(|r| r.core).count(), 96);
+}
+
+#[test]
 fn books_share_words_without_overwriting_user_data_or_reviews() {
     let mut conn = database();
     let item = upsert_vocab(&conn, &UpsertVocabCommand {

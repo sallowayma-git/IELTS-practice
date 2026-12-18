@@ -103,11 +103,15 @@ fn validate(input: &UnitImport) -> DbResult<()> {
 /// response must never delete a user's vocabulary or reset their review history.
 pub fn import_unit(conn: &Connection, input: &UnitImport) -> DbResult<ImportResult> {
     validate(input)?;
+    let tx = conn.unchecked_transaction()?;
+    let result = merge_unit(&tx, input)?;
+    tx.commit()?;
+    Ok(result)
+}
+
+fn merge_unit(tx: &Connection, input: &UnitImport) -> DbResult<ImportResult> {
     let book_id = identity(&[&input.provider, &input.owner_key, &input.book_source_id]);
     let unit_id = identity(&[&book_id, &input.unit_source_id]);
-    // AppDb serialises access. A nested transaction is rejected by SQLite;
-    // no connection lock is held while the provider fetches the source data.
-    let tx = conn.unchecked_transaction()?;
     tx.execute(
         "INSERT INTO vocabulary_books(id,provider,owner_key,source_id,title,updated_at)
          VALUES (?1,?2,?3,?4,?5,?6) ON CONFLICT(id) DO UPDATE SET
@@ -122,7 +126,7 @@ pub fn import_unit(conn: &Connection, input: &UnitImport) -> DbResult<ImportResu
         params![unit_id, book_id, input.unit_source_id, input.unit_title, input.unit_position],
     )?;
     for (position, word) in input.words.iter().enumerate() {
-        let item_id = ensure_word(&tx, word)?;
+        let item_id = ensure_word(tx, word)?;
         tx.execute(
             "INSERT INTO vocabulary_book_entries(unit_id,source_id,item_id,position)
              VALUES (?1,?2,?3,?4) ON CONFLICT(unit_id,source_id) DO UPDATE SET
@@ -130,8 +134,65 @@ pub fn import_unit(conn: &Connection, input: &UnitImport) -> DbResult<ImportResu
             params![unit_id, word.source_id, item_id, position as i64],
         )?;
     }
-    tx.commit()?;
     Ok(ImportResult { book_id, unit_id, imported: input.words.len() })
+}
+
+pub(super) const READING_CONTEXT: &str =
+    include_str!("../../../../assets/wordlists/reading-context.json");
+
+#[derive(Deserialize)]
+struct ReadingBook {
+    title: String,
+    units: Vec<ReadingUnit>,
+}
+
+#[derive(Deserialize)]
+struct ReadingUnit {
+    id: String,
+    title: String,
+    words: Vec<ReadingWord>,
+}
+
+#[derive(Deserialize)]
+struct ReadingWord {
+    term: String,
+    meaning: String,
+    phonetic: Option<String>,
+}
+
+/// The marker and all memberships commit together. Reopening a book must
+/// never restore a word the learner deliberately deleted.
+pub fn initialize_reading_book(conn: &Connection) -> DbResult<()> {
+    const KEY: &str = "reading-context-v1";
+    if crate::get_setting(conn, "vocabulary", KEY)?.is_some() {
+        return Ok(());
+    }
+    let book: ReadingBook = serde_json::from_str(READING_CONTEXT)
+        .map_err(|e| DbError::Validation(e.to_string()))?;
+    let tx = conn.unchecked_transaction()?;
+    for (position, group) in book.units.into_iter().enumerate() {
+        let unit = UnitImport {
+            provider: "builtin-reading".into(),
+            owner_key: "local".into(),
+            book_source_id: "reading-context".into(),
+            book_title: book.title.clone(),
+            unit_source_id: group.id,
+            unit_title: group.title,
+            unit_position: position as u32,
+            words: group.words.into_iter().map(|word| SourceWord {
+                source_id: identity(&[&normalize_term(&word.term)]),
+                term: word.term,
+                definition: Some(word.meaning),
+                phonetic: word.phonetic,
+                example: None,
+            }).collect(),
+        };
+        validate(&unit)?;
+        merge_unit(&tx, &unit)?;
+    }
+    crate::upsert_setting(&tx, "vocabulary", KEY, &serde_json::Value::Bool(true))?;
+    tx.commit()?;
+    Ok(())
 }
 
 fn ensure_word(conn: &Connection, word: &SourceWord) -> DbResult<String> {

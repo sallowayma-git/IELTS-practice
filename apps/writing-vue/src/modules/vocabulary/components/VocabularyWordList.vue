@@ -60,6 +60,7 @@
       <details v-if="!lib.loading && !lib.loadError" class="wordbook-controls">
         <summary>{{ t('vocabulary.tools-and-filters') }}</summary>
         <div class="vwords__tools">
+          <RouterLink v-if="!lanHides('expressions')" class="btn btn-secondary btn-sm" to="/expressions?words=1">分篇词义判断</RouterLink>
           <select v-model="lib.importance" class="input" :aria-label="t('vocabulary.importance')">
             <option value="all">{{ t('vocabulary.all-importance') }}</option>
             <option v-for="level in [3, 2, 1, 0]" :key="level" :value="level">{{ level }}</option>

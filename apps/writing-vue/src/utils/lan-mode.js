@@ -8,7 +8,7 @@ import { t } from '../i18n/index.js'
 export const LAN_BLOCKED_NAV_KEYS = new Set(['settings'])
 
 /** Route names the tablet cannot open; they redirect to the overview. */
-export const LAN_BLOCKED_ROUTE_NAMES = new Set(['Settings', 'IdictationSpeaking', 'AgentConsole'])
+export const LAN_BLOCKED_ROUTE_NAMES = new Set(['Settings', 'IdictationSpeaking', 'AgentConsole', 'Expressions'])
 
 /** Library source filters backed by the desktop-only idictation window. */
 export const LAN_BLOCKED_SOURCES = new Set(['idictation', 'idictation-exam', 'idictation-jijing'])
@@ -18,6 +18,7 @@ export const LAN_BLOCKED_SOURCES = new Set(['idictation', 'idictation-exam', 'id
  * `lanHides(name)` and render nothing (or a plain hint) when it is true.
  */
 export const LAN_HIDDEN_FEATURES = new Set([
+  'expressions',       // the shared expression command is desktop-only
   'idictation',        // all idictation tools, books and imports (hidden window, computer speakers)
   'history-bulk',      // batch delete, clear history, CSV export
   'vocab-restore',     // restore vocabulary progress

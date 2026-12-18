@@ -9,8 +9,11 @@
       <optgroup v-if="lib.namedLists.length" :label="t('vocabulary.my-word-lists')">
         <option v-for="list in lib.namedLists" :key="list.id" :value="list.id">{{ dictationListTitle(list) }}（{{ lib.listCounts[list.id] || 0 }}）</option>
       </optgroup>
-      <optgroup v-if="lib.books.length" :label="t('vocabulary.synced-vocabulary-books')">
-        <option v-for="book in lib.books" :key="book.id" :value="'book:' + book.id">{{ book.title }}（{{ book.wordCount }}）</option>
+      <optgroup v-if="builtin.length" label="内置阅读词汇书">
+        <option v-for="book in builtin" :key="book.id" :value="'book:' + book.id">{{ book.title }}（{{ book.wordCount }}）</option>
+      </optgroup>
+      <optgroup v-if="synced.length" :label="t('vocabulary.synced-vocabulary-books')">
+        <option v-for="book in synced" :key="book.id" :value="'book:' + book.id">{{ book.title }}（{{ book.wordCount }}）</option>
       </optgroup>
     </select>
     <select v-if="lib.bookId" class="input" :value="lib.unitId" :aria-label="t('vocabulary.choose-chapters')"
@@ -34,6 +37,8 @@ const props = defineProps({
   exclude: { type: Array, default: () => [] }
 })
 const emit = defineEmits(['choose', 'unit'])
+const builtin = computed(() => props.lib.books.filter(book => book.provider === 'builtin-reading'))
+const synced = computed(() => props.lib.books.filter(book => book.provider !== 'builtin-reading'))
 const local = computed(() => VOCAB_STUDY_LISTS.filter(entry => !props.exclude.includes(entry.id)))
 const value = computed(() => props.lib.viewScope || props.exclude.includes(props.lib.scope) ? '' : props.lib.scope)
 </script>

@@ -1,5 +1,6 @@
 <script setup>
 import { t, formatUiError } from '../../../i18n/index.js'
+import ExpressionLookup from '@/modules/vocabulary/components/ExpressionLookup.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   deleteWritingFeedbackEntry,
@@ -168,6 +169,7 @@ onBeforeUnmount(() => { active = false })
 <template>
   <section data-writing-personal-feedback aria-labelledby="writing-personal-feedback-title">
     <h3 id="writing-personal-feedback-title">{{ t('writing.personal-notes-and-revisions') }}</h3>
+    <ExpressionLookup v-if="hasSelection" :term="selection.quote" />
     <div class="feedback-actions">
       <button type="button" class="btn btn-secondary btn-sm" :disabled="blocked" @click="newEntry('note')">{{ t('writing.new-note') }}</button>
       <button
