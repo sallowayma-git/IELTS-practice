@@ -1,0 +1,4198 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+  "assets": [
+    {
+      "schemaVersion": 1,
+      "id": "p1-high-01",
+      "title": "A Brief History of Tea 茶叶简史",
+      "category": "P1",
+      "frequency": "high",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p1-high-01.json",
+        "sha256": "becb79113bf73eed8e2004694586a4c893859f730e64568add05a795a16b4d9f"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "READING PASSAGE 1",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "You should spend about 20 minutes on Questions 1-13, which are based on Reading Passage 1 on the following pages.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "A Brief History of Tea",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "A The story of tea began in ancient China over 5,000 years ago. According to legend, the Emperor Shen Nung was a skilled ruler, creative scientist and patron of the arts. His far-sighted edicts required, among other things, that all drinking water be boiled as a hygienic precaution. One summer day, while visiting a distant region of his realm, he and the court stopped to rest. In accordance with his ruling, the servants began to boil water for the court to drink. Dried leaves from a nearby bush fell into the boiling water, and as the leaves infused the water turned brown. As a scientist, the Emperor was intrigued by the new liquid, drank some, and found it very refreshing. And so, according to legend, tea was created.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "B Tea consumption spread throughout Chinese culture, reaching into every aspect of society. The first definitive book was written on tea a book clearly reflecting Zen Buddhist philosophy – 1,200 years ago. The first tea seeds were brought to Japan by a returning Buddhist priest, who had seen the value of tea in enhancing meditation in China. As a result, he is known as the “Father of Tea” in Japan. Because of this early association, tea in Japan has always been linked with Zen Buddhism. Tea received the Japanese Emperor's support almost instantly and spread rapidly from the royal court and monasteries to other sections of society.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "C Tea was elevated to an art form in the Japanese tea ceremony, in which supreme importance is given to making tea in the most perfect, most polite, most graceful, most charming manner possible. Such a purity of expression prompted the creation of a particular form of architecture for tea houses, duplicating the simplicity of a forest cottage. The cultural/artistic hostesses of Japan, the geishas, began to specialise in the presentation of the tea ceremony. However, as more and more people became involved in the excitement surrounding tea, the purity of the original concept was lost, and for a period the tea ceremony became corrupted, boisterous and highly embellished. Efforts were then made to return to the earlier simplicity, with the result that, in the 15th and 16th centuries, tea was viewed as the ultimate gift. Even warlords paused for tea before battles.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "D While tea was at this high level of development in parts of Asia, information concerning the then-unknown beverage began to filter back to Europe. Earlier traders had mentioned it, but were unclear as to whether tea should be eaten or drunk. The first European to personally encounter tea and write about it was Portuguese – Portugal, with her technologically advanced navy, had been successful in gaining the first right of trade with China.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "E Tea finally arrived in Europe in the 16th century, brought to Holland by the country's navy, and became very fashionable in the Dutch capital, The Hague. This was due in part to tea being very expensive (over $100 per pound), which immediately made it the domain of the wealthy. Slowly, as the amount of tea imported increased, the price fell, and by 1675 it was available in common food shops throughout Holland.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "F As the consumption of tea increased dramatically in Dutch society, doctors and university authorities in Holland argued as to its benefits or drawbacks. The public largely ignored the scholarly debate and continued to enjoy their new beverage, though the controversy lasted from 1635 to roughly 1657. Throughout this period, France and Holland led Europe in the use of tea.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "G As the craze for all things oriental swept through Europe, tea became part of everyday life. Adding milk to the drink was first mentioned in 1680. Around that time, Dutch inns provided the first restaurant service of tea. Innkeepers would furnish guests with a portable tea set complete with a heating unit. The Dutchman would then prepare tea for himself and his friends outside in the inn garden. Tea remained popular in France for only about fifty years, being replaced by a preference for wine, chocolate and exotic coffees. Tea was introduced into England in 1660 by King Charles II and his Portuguese queen, who were both confirmed tea drinkers. Tea mania swept across England as it had earlier spread throughout France and Holland. By 1708, tea importation had risen to thirteen times the 1699 level. Tea was drunk by all levels of society.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "H Russian interest in tea began as early as 1618, when the Chinese embassy in Moscow presented several chests of tea to the Emperor, Czar Alexis. Later in the century, a trade treaty between Russia and China allowed caravans to cross back and forth freely between the two countries. Still, the journey was not easy. The average caravan consisted of 200 to 300 camels, and the 18,000-kilometre trip took over 16 months to complete. Eventually, however, tea became – as it still is – one of the most popular drinks in the country.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "matching",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 1–8",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Reading Passage 1 has eight paragraphs A–H.",
+              "spans": [
+                {
+                  "start": 39,
+                  "end": 42,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose the correct heading for each paragraph from the list of headings below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Select a heading for each paragraph below.",
+              "spans": []
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "1",
+              "prompt": "Choose the heading for Paragraph A.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Not enough tea to meet demand"
+                },
+                {
+                  "value": "ii",
+                  "label": "Religious objections"
+                },
+                {
+                  "value": "iii",
+                  "label": "In - and sometimes out – of fashion"
+                },
+                {
+                  "value": "iv",
+                  "label": "A connection between tea and religion"
+                },
+                {
+                  "value": "v",
+                  "label": "A luxury item"
+                },
+                {
+                  "value": "vi",
+                  "label": "News of tea reaches another continent"
+                },
+                {
+                  "value": "vii",
+                  "label": "Is tea a good or a bad thing?"
+                },
+                {
+                  "value": "viii",
+                  "label": "A chance discovery"
+                },
+                {
+                  "value": "ix",
+                  "label": "Tea-making as a ritual"
+                },
+                {
+                  "value": "x",
+                  "label": "Difficulties in importing tea"
+                }
+              ],
+              "correctAnswers": [
+                "viii"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（1）题目 1：为 Paragraph A 选择正确标题\n题目翻译：为 A 段选择正确的标题\n答案：viii（A chance discovery，一次偶然的发现）\n解析：定位 Paragraph A 中 “Dried leaves from a nearby bush fell into the boiling water... the Emperor... drank some, and found it very refreshing. And so, according to legend, tea was created”。该段核心内容是神农帝因干叶偶然落入沸水而发现茶的起源过程，与 “一次偶然的发现” 这一标题的含义完全相符，因此选择 viii。"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "2",
+              "prompt": "Choose the heading for Paragraph B.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Not enough tea to meet demand"
+                },
+                {
+                  "value": "ii",
+                  "label": "Religious objections"
+                },
+                {
+                  "value": "iii",
+                  "label": "In - and sometimes out – of fashion"
+                },
+                {
+                  "value": "iv",
+                  "label": "A connection between tea and religion"
+                },
+                {
+                  "value": "v",
+                  "label": "A luxury item"
+                },
+                {
+                  "value": "vi",
+                  "label": "News of tea reaches another continent"
+                },
+                {
+                  "value": "vii",
+                  "label": "Is tea a good or a bad thing?"
+                },
+                {
+                  "value": "viii",
+                  "label": "A chance discovery"
+                },
+                {
+                  "value": "ix",
+                  "label": "Tea-making as a ritual"
+                },
+                {
+                  "value": "x",
+                  "label": "Difficulties in importing tea"
+                }
+              ],
+              "correctAnswers": [
+                "iv"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（2）题目 2：为 Paragraph B 选择正确标题\n题目翻译：为 B 段选择正确的标题\n答案：iv（A connection between tea and religion，茶与宗教的关联）\n解析：定位 Paragraph B 中 “The first definitive book was written on tea – a book clearly reflecting Zen Buddhist philosophy... tea in Japan has always been linked with Zen Buddhism”。该段重点阐述了茶与宗教的紧密联系，既提到中国首部茶书体现禅宗哲学，又说明日本茶因佛教僧人传入而始终与禅宗绑定，与 “茶与宗教的关联” 这一标题对应，因此选择 iv。"
+            },
+            {
+              "id": "q3",
+              "displayNumber": "3",
+              "prompt": "Choose the heading for Paragraph C.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Not enough tea to meet demand"
+                },
+                {
+                  "value": "ii",
+                  "label": "Religious objections"
+                },
+                {
+                  "value": "iii",
+                  "label": "In - and sometimes out – of fashion"
+                },
+                {
+                  "value": "iv",
+                  "label": "A connection between tea and religion"
+                },
+                {
+                  "value": "v",
+                  "label": "A luxury item"
+                },
+                {
+                  "value": "vi",
+                  "label": "News of tea reaches another continent"
+                },
+                {
+                  "value": "vii",
+                  "label": "Is tea a good or a bad thing?"
+                },
+                {
+                  "value": "viii",
+                  "label": "A chance discovery"
+                },
+                {
+                  "value": "ix",
+                  "label": "Tea-making as a ritual"
+                },
+                {
+                  "value": "x",
+                  "label": "Difficulties in importing tea"
+                }
+              ],
+              "correctAnswers": [
+                "ix"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（3）题目 3：为 Paragraph C 选择正确标题\n题目翻译：为 C 段选择正确的标题\n答案：ix（Tea-making as a ritual，泡茶作为一种仪式）\n解析：定位 Paragraph C 中 “Tea was elevated to an art form in the Japanese tea ceremony, in which supreme importance is given to making tea in the most perfect, most polite... manner possible”。该段核心围绕日本茶道展开，强调泡茶需遵循极致规范、礼貌的流程，还提及为茶道建造专属茶室，体现了泡茶的仪式化特征，与 “泡茶作为一种仪式” 这一标题契合，因此选择 ix。"
+            },
+            {
+              "id": "q4",
+              "displayNumber": "4",
+              "prompt": "Choose the heading for Paragraph D.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Not enough tea to meet demand"
+                },
+                {
+                  "value": "ii",
+                  "label": "Religious objections"
+                },
+                {
+                  "value": "iii",
+                  "label": "In - and sometimes out – of fashion"
+                },
+                {
+                  "value": "iv",
+                  "label": "A connection between tea and religion"
+                },
+                {
+                  "value": "v",
+                  "label": "A luxury item"
+                },
+                {
+                  "value": "vi",
+                  "label": "News of tea reaches another continent"
+                },
+                {
+                  "value": "vii",
+                  "label": "Is tea a good or a bad thing?"
+                },
+                {
+                  "value": "viii",
+                  "label": "A chance discovery"
+                },
+                {
+                  "value": "ix",
+                  "label": "Tea-making as a ritual"
+                },
+                {
+                  "value": "x",
+                  "label": "Difficulties in importing tea"
+                }
+              ],
+              "correctAnswers": [
+                "vi"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（4）题目 4：为 Paragraph D 选择正确标题\n题目翻译：为 D 段选择正确的标题\n答案：vi（News of tea reaches another continent，茶的消息传到另一大洲）\n解析：定位 Paragraph D 中 “information concerning the then-unknown beverage began to filter back to Europe... The first European to personally encounter tea and write about it was Portuguese...”。该段记录了茶的信息首次从亚洲（茶的发源地）传入欧洲（另一大洲）的过程，葡萄牙人成为首个记录茶的欧洲人，与 “茶的消息传到另一大洲” 这一标题对应，因此选择 vi。"
+            },
+            {
+              "id": "q5",
+              "displayNumber": "5",
+              "prompt": "Choose the heading for Paragraph E.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Not enough tea to meet demand"
+                },
+                {
+                  "value": "ii",
+                  "label": "Religious objections"
+                },
+                {
+                  "value": "iii",
+                  "label": "In - and sometimes out – of fashion"
+                },
+                {
+                  "value": "iv",
+                  "label": "A connection between tea and religion"
+                },
+                {
+                  "value": "v",
+                  "label": "A luxury item"
+                },
+                {
+                  "value": "vi",
+                  "label": "News of tea reaches another continent"
+                },
+                {
+                  "value": "vii",
+                  "label": "Is tea a good or a bad thing?"
+                },
+                {
+                  "value": "viii",
+                  "label": "A chance discovery"
+                },
+                {
+                  "value": "ix",
+                  "label": "Tea-making as a ritual"
+                },
+                {
+                  "value": "x",
+                  "label": "Difficulties in importing tea"
+                }
+              ],
+              "correctAnswers": [
+                "v"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（5）题目 5：为 Paragraph E 选择正确标题\n题目翻译：为 E 段选择正确的标题\n答案：v（A luxury item，一种奢侈品）\n解析：定位 Paragraph E 中 “This was due in part to tea being very expensive (over $100 per pound), which immediately made it the domain of the wealthy”。该段核心内容是茶初入欧洲时因价格高昂，仅为荷兰富人专属，体现了 “奢侈品” 的属性，与 “一种奢侈品” 这一标题完全对应，因此选择 v。"
+            },
+            {
+              "id": "q6",
+              "displayNumber": "6",
+              "prompt": "Choose the heading for Paragraph F.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Not enough tea to meet demand"
+                },
+                {
+                  "value": "ii",
+                  "label": "Religious objections"
+                },
+                {
+                  "value": "iii",
+                  "label": "In - and sometimes out – of fashion"
+                },
+                {
+                  "value": "iv",
+                  "label": "A connection between tea and religion"
+                },
+                {
+                  "value": "v",
+                  "label": "A luxury item"
+                },
+                {
+                  "value": "vi",
+                  "label": "News of tea reaches another continent"
+                },
+                {
+                  "value": "vii",
+                  "label": "Is tea a good or a bad thing?"
+                },
+                {
+                  "value": "viii",
+                  "label": "A chance discovery"
+                },
+                {
+                  "value": "ix",
+                  "label": "Tea-making as a ritual"
+                },
+                {
+                  "value": "x",
+                  "label": "Difficulties in importing tea"
+                }
+              ],
+              "correctAnswers": [
+                "vii"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（6）题目 6：为 Paragraph F 选择正确标题\n题目翻译：为 F 段选择正确的标题\n答案：vii（Is tea a good or a bad thing?，茶是好是坏？）\n解析：定位 Paragraph F 中 “doctors and university authorities in Holland argued as to its benefits or drawbacks... the public largely ignored the scholarly debate and continued to enjoy their new beverage”。该段围绕荷兰学界对茶的利弊争论展开，尽管民众忽视争论，但争论本身是段落核心，与 “茶是好是坏？” 这一标题直接对应，因此选择 vii。"
+            },
+            {
+              "id": "q7",
+              "displayNumber": "7",
+              "prompt": "Choose the heading for Paragraph G.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Not enough tea to meet demand"
+                },
+                {
+                  "value": "ii",
+                  "label": "Religious objections"
+                },
+                {
+                  "value": "iii",
+                  "label": "In - and sometimes out – of fashion"
+                },
+                {
+                  "value": "iv",
+                  "label": "A connection between tea and religion"
+                },
+                {
+                  "value": "v",
+                  "label": "A luxury item"
+                },
+                {
+                  "value": "vi",
+                  "label": "News of tea reaches another continent"
+                },
+                {
+                  "value": "vii",
+                  "label": "Is tea a good or a bad thing?"
+                },
+                {
+                  "value": "viii",
+                  "label": "A chance discovery"
+                },
+                {
+                  "value": "ix",
+                  "label": "Tea-making as a ritual"
+                },
+                {
+                  "value": "x",
+                  "label": "Difficulties in importing tea"
+                }
+              ],
+              "correctAnswers": [
+                "iii"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（7）题目 7：为 Paragraph G 选择正确标题\n题目翻译：为 G 段选择正确的标题\n答案：iii（In – and sometimes out – of fashion，时而流行，时而过时）\n解析：定位 Paragraph G 中 “Tea remained popular in France for only about fifty years, being replaced by a preference for wine, chocolate and exotic coffees... Tea mania swept across England as it had earlier spread throughout France and Holland”。该段描述了茶在法国从流行到被其他饮品取代（过时），随后又在英国掀起饮茶热潮的过程，体现了 “时而流行、时而过时” 的时尚更替特征，与标题对应，因此选择 iii。"
+            },
+            {
+              "id": "q8",
+              "displayNumber": "8",
+              "prompt": "Choose the heading for Paragraph H.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Not enough tea to meet demand"
+                },
+                {
+                  "value": "ii",
+                  "label": "Religious objections"
+                },
+                {
+                  "value": "iii",
+                  "label": "In - and sometimes out – of fashion"
+                },
+                {
+                  "value": "iv",
+                  "label": "A connection between tea and religion"
+                },
+                {
+                  "value": "v",
+                  "label": "A luxury item"
+                },
+                {
+                  "value": "vi",
+                  "label": "News of tea reaches another continent"
+                },
+                {
+                  "value": "vii",
+                  "label": "Is tea a good or a bad thing?"
+                },
+                {
+                  "value": "viii",
+                  "label": "A chance discovery"
+                },
+                {
+                  "value": "ix",
+                  "label": "Tea-making as a ritual"
+                },
+                {
+                  "value": "x",
+                  "label": "Difficulties in importing tea"
+                }
+              ],
+              "correctAnswers": [
+                "x"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（8）题目 8：为 Paragraph H 选择正确标题\n题目翻译：为 H 段选择正确的标题\n答案：x（Difficulties in importing tea，进口茶的困难）\n解析：定位 Paragraph H 中 “the journey was not easy. The average caravan consisted of 200 to 300 camels, and the 18,000-kilometre trip took over 16 months to complete”。该段详细说明了俄罗斯进口茶的运输难题 —— 商队规模大、行程漫长、耗时久，突出了 “进口困难” 的特点，与 “进口茶的困难” 这一标题契合，因此选择 x。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": false,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-2",
+          "kind": "matching",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 9–13",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Look at the following statements (Questions 9–13) and the list of countries below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Match each statement with the correct country, A–G.",
+              "spans": [
+                {
+                  "start": 47,
+                  "end": 50,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q9",
+              "displayNumber": "9",
+              "prompt": "9 Claims that tea might be harmful failed to affect its popularity.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "China"
+                },
+                {
+                  "value": "B",
+                  "label": "Japan"
+                },
+                {
+                  "value": "C",
+                  "label": "Portugal"
+                },
+                {
+                  "value": "D",
+                  "label": "Holland"
+                },
+                {
+                  "value": "E",
+                  "label": "France"
+                },
+                {
+                  "value": "F",
+                  "label": "England"
+                },
+                {
+                  "value": "G",
+                  "label": "Russia"
+                }
+              ],
+              "correctAnswers": [
+                "D"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（1）题目 9：Claims that tea might be harmful failed to affect its popularity.\n题目翻译：“茶可能有害” 的说法并未影响其受欢迎程度。\n答案：D（Holland，荷兰）\n解析：定位 Paragraph F 中 “doctors and university authorities in Holland argued as to its benefits or drawbacks... The public largely ignored the scholarly debate and continued to enjoy their new beverage”。荷兰的医生和大学学者就茶的弊端展开讨论，提出 “茶可能有害” 的观点，但荷兰民众无视这一学术争论，依然继续饮用茶，完全符合题干描述，因此答案为荷兰（D）。"
+            },
+            {
+              "id": "q10",
+              "displayNumber": "10",
+              "prompt": "10 Tea lost favour to other drinks.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "China"
+                },
+                {
+                  "value": "B",
+                  "label": "Japan"
+                },
+                {
+                  "value": "C",
+                  "label": "Portugal"
+                },
+                {
+                  "value": "D",
+                  "label": "Holland"
+                },
+                {
+                  "value": "E",
+                  "label": "France"
+                },
+                {
+                  "value": "F",
+                  "label": "England"
+                },
+                {
+                  "value": "G",
+                  "label": "Russia"
+                }
+              ],
+              "correctAnswers": [
+                "E"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（2）题目 10：Tea lost favour to other drinks.\n题目翻译：茶失宠，被其他饮品取代。\n答案：E（France，法国）\n解析：定位 Paragraph G 中 “Tea remained popular in France for only about fifty years, being replaced by a preference for wine, chocolate and exotic coffees”。茶在法国的流行仅持续了 50 年，之后人们的喜好转向葡萄酒、巧克力和特色咖啡，茶不再受欢迎，即 “茶失宠于其他饮品”，与题干对应，因此答案为法国（E）。"
+            },
+            {
+              "id": "q11",
+              "displayNumber": "11",
+              "prompt": "11 Special buildings were constructed in which to drink tea.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "China"
+                },
+                {
+                  "value": "B",
+                  "label": "Japan"
+                },
+                {
+                  "value": "C",
+                  "label": "Portugal"
+                },
+                {
+                  "value": "D",
+                  "label": "Holland"
+                },
+                {
+                  "value": "E",
+                  "label": "France"
+                },
+                {
+                  "value": "F",
+                  "label": "England"
+                },
+                {
+                  "value": "G",
+                  "label": "Russia"
+                }
+              ],
+              "correctAnswers": [
+                "B"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（3）题目 11：Special buildings were constructed in which to drink tea.\n题目翻译：人们建造了专门用于饮茶的特殊建筑。\n答案：B（Japan，日本）\n解析：定位 Paragraph C 中 “prompted the creation of a particular form of architecture for tea houses, duplicating the simplicity of a forest cottage”。日本为开展茶道，专门建造了 “茶室” 这种独特建筑，用于饮茶和举行茶道仪式，符合题干中 “建造专门用于饮茶的特殊建筑” 的描述，因此答案为日本（B）。"
+            },
+            {
+              "id": "q12",
+              "displayNumber": "12",
+              "prompt": "12 Animals were involved in importing tea.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "China"
+                },
+                {
+                  "value": "B",
+                  "label": "Japan"
+                },
+                {
+                  "value": "C",
+                  "label": "Portugal"
+                },
+                {
+                  "value": "D",
+                  "label": "Holland"
+                },
+                {
+                  "value": "E",
+                  "label": "France"
+                },
+                {
+                  "value": "F",
+                  "label": "England"
+                },
+                {
+                  "value": "G",
+                  "label": "Russia"
+                }
+              ],
+              "correctAnswers": [
+                "G"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（4）题目 12：Animals were involved in importing tea.\n题目翻译：动物参与了茶的进口过程。\n答案：G（Russia，俄罗斯）\n解析：定位 Paragraph H 中 “The average caravan consisted of 200 to 300 camels...”。俄罗斯通过由 200 至 300 头骆驼组成的商队运输进口茶，骆驼（动物）直接参与了茶的进口运输，与题干对应，因此答案为俄罗斯（G）。"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "13",
+              "prompt": "13 A ruler's specialist knowledge led to an interest in tea.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "China"
+                },
+                {
+                  "value": "B",
+                  "label": "Japan"
+                },
+                {
+                  "value": "C",
+                  "label": "Portugal"
+                },
+                {
+                  "value": "D",
+                  "label": "Holland"
+                },
+                {
+                  "value": "E",
+                  "label": "France"
+                },
+                {
+                  "value": "F",
+                  "label": "England"
+                },
+                {
+                  "value": "G",
+                  "label": "Russia"
+                }
+              ],
+              "correctAnswers": [
+                "A"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（5）题目 13：A ruler’s specialist knowledge led to an interest in tea.\n题目翻译：一位统治者的专业知识促使其对茶产生兴趣。\n答案：A（China，中国）\n解析：定位 Paragraph A 中 “the Emperor Shen Nung was a... creative scientist. As a scientist, the Emperor was intrigued by the new liquid, drank some, and found it very refreshing”。中国神农帝具备 “科学家” 的专业素养，正是凭借这种专业知识，他对偶然出现的茶液体产生了兴趣，进而发现了茶的价值，符合题干描述，因此答案为中国（A）。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "p1-high-24",
+      "title": "Rubber 橡胶",
+      "category": "P1",
+      "frequency": "high",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p1-high-24.json",
+        "sha256": "5bf201118670d43ce3f9972d16d61151e525f3a17a0267a99e2c4036355494aa"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "READING PASSAGE 1",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "Rubber",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "T. and W. Musgrove discuss the origins and early uses of rubber",
+          "spans": [
+            {
+              "start": 0,
+              "end": 63,
+              "bold": false,
+              "italic": true
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "The plants that produce rubber are spread right across the globe, and grow in many different habitats. One might think it likely, therefore, that humankind has known about rubber for thousands of years. Yet, unlike other crops of economic importance, rubber led a relatively anonymous life until the last 150 years or so. The Indians of South America appear to be the first people to have understood the properties of rubber, and the Aztecs of what is now Mexico were the first to be recorded using the substance; a wall painting dating back to the sixth century depicts a scene of a tribute offering of crude rubber. With the arrival of Columbus in the Americas and the resulting Spanish influx, further evidence starts to appear concerning the Native American use of rubber. Antonio de Herrera y Tordesillas describes a ritual game played with a rubber ball at the court of the Aztec Emperor Montezuma II, and the Mayan and Toltec people are known to have taken part in similar activities. Rubber was also used to make raincoats, shoes, jars, torches and musical instruments, all of which must have been made from the indigenous Castilla elastica, as the Para rubber plant now favoured for rubber cultivation does not grow in the Mexican region.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "The first description of latex (liquid rubber) extraction was made by Juan de Torquemada, who noted that if a receptacle was not at hand the Native Americans would place the latex on their bodies to allow it to solidify. However, no real interest in rubber was shown by any European until Charles de la Condamine, a French mathematician, published an account of his journey to South America in 1735. The journey was undertaken on behalf of the Paris Academy of Sciences to measure an arc of the meridian line on the equator, but the journey home was to turn out to be more significant than the true purpose of the trip. Condamine explored Brazil and Peru and discovered how the local people used one single piece of coagulated latex to make boots. The boots were impervious to water and, when smoked, looked like real leather. In 1747 the first description of the rubber tree and latex tapping was made by a military engineer and amateur botanist, François Fresneau, who was posted to French Guiana. The publications of Condamine and Fresneau created considerable excitement among French scientists, and an attempt was made to discover a solvent that could turn the crude rubber into a substance for commercial exploitation.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "In 1818 a British medical student named James Syme first used rubber to make waterproof cloth. Another early use of the substance was as an eraser of pencil marks, hence the name 'rubber'. This was complemented by balloons, rubber bands, braces, boots for the army and other ideas that met with varying degrees of success. In 1820 Thomas Hancock, an English manufacturer of rubber goods such as driving belts, industrial rollers and rubber hoses, invented a machine he called the ‘masticator', which chewed up waste strips for re-use. It was discovered that the masticated rubber was more malleable, while maintaining much of its elasticity. In Scotland at the same time, Charles Mackintosh had discovered a way of using rubber as waterproofing material, by a process he patented in 1823. Hancock and Mackintosh joined forces in 1834, and three years later Hancock invented a machine for spreading rubber onto material.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Despite their beneficial qualities, such as waterproofing, rubber goods were still not particularly popular as they had some major flaws, including the fact that they dissolved malodorously. They also became pliant when warm and rigid when cold. Then in 1839 the American Charles Goodyear discovered that it was possible to stabilise rubber by mixing it with sulphur while exposing it to heat — a process he called vulcanisation — and the full versatility of this extraordinary substance became apparent.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Rubber goods could now be manufactured which had all the beneficial qualities of the material, such as durability, elasticity and variability, but which were not sticky, soluble or governed by the vagaries of the weather. The economic potential of rubber was now clearly evident. It played an important role in the Industrial Revolution, being employed in the steam engines found in factories, mills, mines and railways. It made a triumphant entrance as a new and innovative material at the Great Exhibition of 1851, where shoes, airbeds, furniture and clothing made out of newly improved rubber were proudly displayed.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "One of the most important rubber inventions was made in 1888, when an Irishman called John Boyd Dunlop produced the first pneumatic tyre. Solid rubber tyres had been used for the previous 18 years, but Dunlop's new design, which he updated in 1890, immediately became popular. In 1895 Dunlop's tyres were first used in motor cars, and with the mass production of cars just over the horizon the rubber industry had never looked healthier. The import levels of rubber over the nineteenth century bear witness to its irrepressible rise. In 1830 Britain had imported just 211 kg of crude rubber. This had risen to 10,000 kg in 1857, and by 1874 levels were just under six times as much again.",
+          "spans": []
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "true_false_not_given",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 1–6",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose TRUE if the statement agrees with the information given in the text, choose FALSE if the statement contradicts the information, or choose NOT GIVEN if there is no information on this.",
+              "spans": []
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "1",
+              "prompt": "1 Rubber plants grow only in certain regions of the world.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "FALSE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第1题\n答案：FALSE\n对应内容：FALSE\n定位：原文第 1 段\n原文：The plants that produce rubber are spread right across the globe, and grow in many different habitats.\n译文：产橡胶的植物遍布全球，并生长在许多不同的栖息地。\n解析：题干的 only in certain regions 与原文 right across the globe 直接矛盾，因此为 FALSE。"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "2",
+              "prompt": "2 Rubber was extracted in Mexico as early as the sixth century.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "TRUE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第2题\n答案：TRUE\n对应内容：TRUE\n定位：原文第 1 段\n原文：a wall painting dating back to the sixth century depicts a scene of a tribute offering of crude rubber.\n译文：一幅可追溯到六世纪的壁画描绘了进献粗橡胶的场景。\n解析：原文说明六世纪墨西哥壁画已描绘粗橡胶进贡场景，与题干所述时间和地点一致，因此选 TRUE。"
+            },
+            {
+              "id": "q3",
+              "displayNumber": "3",
+              "prompt": "3 Rubber from the Castilla elastica plant is of poorer quality than that from the Para plant.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第3题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：原文第 1 段\n原文：all of which must have been made from the indigenous Castilla elastica, as the Para rubber plant now favoured for rubber cultivation does not grow in the Mexican region.\n译文：这些物品必定由当地 Castilla elastica 制成，因为如今种植青睐的 Para 橡胶树不生长在墨西哥地区。\n解析：原文只比较产地和当前种植偏好，没有比较两者质量，故为 NOT GIVEN。"
+            },
+            {
+              "id": "q4",
+              "displayNumber": "4",
+              "prompt": "4 A French mathematician inspired real interest in rubber amongst Europeans.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "TRUE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第4题\n答案：TRUE\n对应内容：TRUE\n定位：原文第 2 段\n原文：no real interest in rubber was shown by any European until Charles de la Condamine, a French mathematician, published an account of his journey to South America in 1735.\n译文：直到法国数学家 Charles de la Condamine 于 1735 年发表南美旅行记，欧洲人才真正表现出对橡胶的兴趣。\n解析：题干与原文的 French mathematician 和 real interest 完整对应，故为 TRUE。"
+            },
+            {
+              "id": "q5",
+              "displayNumber": "5",
+              "prompt": "5 The process of vulcanisation was discovered by accident.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第5题\n答案：NOT GIVEN\n对应内容：NOT GIVEN\n定位：原文第 4 段\n原文：Then in 1839 the American Charles Goodyear discovered that it was possible to stabilise rubber by mixing it with sulphur while exposing it to heat — a process he called vulcanisation — and the full versatility of this extraordinary substance became apparent.\n译文：Charles Goodyear 发现把橡胶与硫混合并加热可以使其稳定。\n解析：原文说明发现了什么，却没有说明是否偶然，因此为 NOT GIVEN。"
+            },
+            {
+              "id": "q6",
+              "displayNumber": "6",
+              "prompt": "6 Imports of crude rubber into Britain fell during the nineteenth century.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "FALSE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第6题\n答案：FALSE\n对应内容：FALSE\n定位：原文第 6 段\n原文：In 1830 Britain had imported just 211 kg of crude rubber. This had risen to 10,000 kg in 1857, and by 1874 levels were just under six times as much again.\n译文：1830 年英国仅进口 211 千克粗橡胶；1857 年升至 10,000 千克，1874 年又接近其六倍。\n解析：数字显示进口量大幅上升，与 fell 直接矛盾，故为 FALSE。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": false,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-2",
+          "kind": "summary_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 7–13",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Complete the summary below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose NO MORE THAN THREE WORDS from the passage for each answer.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 31,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "heading",
+              "text": "The Commercial Development of Rubber",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Early European travellers gave accounts of various rubber objects in use in Central and South America, and these accounts created interest in the commercial exploitation of rubber. In 1818, 7 〔7〕 was produced using rubber, and in 1820 a machine was invented for recycling 8 〔8〕 of rubber. Over the next few years, other attempts were made to improve rubber, but some problems remained. For example, rubber products smelt bad when they were dissolved, and could turn either soft or 9 〔9〕 depending on the temperature. However, in 1839 a new process to 10 〔10〕 the substance greatly increased its potential. For example, rubber was used in the creation of the 11 〔11〕 industry during the Industrial Revolution. Then in 1888 the 12 〔12〕 was developed, and a few years later the 13 〔13〕 of the motor car began.",
+              "spans": [
+                {
+                  "start": 192,
+                  "end": 196,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 274,
+                  "end": 278,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 483,
+                  "end": 487,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 554,
+                  "end": 559,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 661,
+                  "end": 666,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 729,
+                  "end": 734,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 778,
+                  "end": 783,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q7",
+              "displayNumber": "7",
+              "prompt": "第 7 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "waterproof cloth"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：In 1818, ____ was produced using rubber.\n题目翻译：1818 年，利用橡胶制成了 ____。\n答案：waterproof cloth\n解析：原文写 James Syme 在 1818 年首次用橡胶制作 waterproof cloth。"
+            },
+            {
+              "id": "q8",
+              "displayNumber": "8",
+              "prompt": "第 8 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "waste strips"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：In 1820 a machine was invented for recycling ____ of rubber.\n题目翻译：1820 年发明了一台机器，用于回收橡胶 ____。\n答案：waste strips\n解析：汉考克的 masticator 用于重新处理橡胶废条，答案对应 waste strips。"
+            },
+            {
+              "id": "q9",
+              "displayNumber": "9",
+              "prompt": "第 9 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "rigid"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Rubber could turn either soft or ____ depending on the temperature.\n题目翻译：橡胶会随温度变化而变软或变得 ____。\n答案：rigid\n解析：文中指出橡胶遇热变软、遇冷变硬，空格应为 rigid。"
+            },
+            {
+              "id": "q10",
+              "displayNumber": "10",
+              "prompt": "第 10 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "stabilise"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：In 1839 a new process to ____ the substance greatly increased its potential.\n题目翻译：1839 年，一种用于 ____ 这种材料的新工艺大幅提升了其潜力。\n答案：stabilise\n解析：硫化工艺核心就是让橡胶性质稳定，文意对应 stabilise。"
+            },
+            {
+              "id": "q11",
+              "displayNumber": "11",
+              "prompt": "第 11 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "steam engines"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Rubber was used in the creation of the ____ industry during the Industrial Revolution.\n题目翻译：工业革命期间，橡胶被用于 ____ 产业/系统的构建。\n答案：steam engines\n解析：文章明确写橡胶被用于工厂、矿山和铁路的 steam engines。"
+            },
+            {
+              "id": "q12",
+              "displayNumber": "12",
+              "prompt": "第 12 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "pneumatic tyre"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Then in 1888 the ____ was developed.\n题目翻译：随后在 1888 年，____ 被开发出来。\n答案：pneumatic tyre\n解析：文中说 Dunlop 于 1888 年发明首个充气轮胎，即 pneumatic tyre。"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "13",
+              "prompt": "第 13 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "mass production"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：A few years later the ____ of the motor car began.\n题目翻译：几年后，汽车的 ____ 开始了。\n答案：mass production\n解析：文章结尾指出汽车量产时代到来，对应 mass production。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "p2-high-09",
+      "title": "Early Approaches to Organisational Design 组织设计",
+      "category": "P2",
+      "frequency": "high",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p2-high-09.json",
+        "sha256": "6827a951caa10b571c8b49d5cb027efa88fa6ef7936a5ecd0be2f7a88782199a"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "READING PASSAGE 2",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "You should spend about 20 minutes on Questions 14–26, which are based on Reading Passage 2 below.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "Early Approaches to Organisational Design",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "A review of the classical and neoclassical theories of organisational structures",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Determining the 'best' type of organisational structure for a particular situation has long been an important task for managers in all types of organisations. All structures have advantages and disadvantages and managers face the challenge of developing the most appropriate design for changing circumstances.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "The Classical Approach",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Early management writers attempted to approach organisational design using a set of principles that would make an organisational structure perform efficiently in most situations, independent of external conditions and internal objectives. The sociologist Max Weber and management writers Frederick Taylor and Henri Fayol were major contributors to this so-called classical approach. They believed that the most efficient organisations had a legalised, formal and hierarchical structure called a ‘bureaucracy'. Members of the organisation were guided by a sense of duty to the organisation and by a set of rational rules and regulations. According to Weber, such organisations were characterised by the specialisation of tasks, appointment by merit, and an impersonal climate.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Today the word 'bureaucracy' sometimes has negative connotations. Early management writers, however, commended bureaucracy as an organisational design for its rationality, rules for decision-making, clear chain of command, and promotion of people based on ability and experience, rather than favouritism or whim. Weber also believed that clearly specified authority and responsibility made performance easier to evaluate and reward.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "Criticism of the Classical Approach",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Weber, Taylor and Fayol developed their theories when organisations that resembled this bureaucratic model were modern and efficient. It became evident, however, that some of the major advantages of the bureaucratic structure could become disadvantages if the theory were applied dogmatically. For example, the safeguards against favouritism could be rigidly imposed by adhering excessively to rules, resulting in both managers and subordinates becoming depersonalised.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "The classical approach has been criticised from two major perspectives. First, the theory may not have a basis in reality. Have organisations like those described by Weber and the others ever existed? Second, it claims that organisations designed and managed according to bureaucratic principles will enjoy the predicted benefits. But critics argue that the world no longer fits the assumptions in Weber's model (if it ever did), and so a bureaucracy might not yield beneficial results.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Early human relations researchers and behavioural scientists attempted to deal with the major inadequacy of the classical bureaucratic model: neglect of the human element. They argued that an industrial organisation has two objectives: economic effectiveness and employee satisfaction. They also wrote that the bureaucratic structure could be improved by permitting more subordinate participation in decision-making. Because these researchers tried to improve, and not reject, the classical model, they are sometimes called neoclassical theorists and include Douglas McGregor, Chris Argyris and Rensis Likert.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "The Neoclassical Approach",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "McGregor believed that the vertical division of labour that characterised bureaucratic organisations was derived from negative and false assumptions about workers which he called Theory X. Managers assume lower-level employees lack ambition and need orders to work effectively. The rigid formal hierarchy is designed to maintain managers' power over subordinates. Decision-making takes place at upper levels of management while the decisions are carried out by people at lower levels. McGregor argued that organisations based instead on Theory Y assumptions use their members' potential. Theory Y assumes that most people find work satisfying, commit themselves willingly to organisational goals and seek responsibility. Members have more independence than in bureaucratic organisations and lower-level participation in decision-making is encouraged.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Argyris was concerned that managers in bureaucratic organisations had near-total responsibility for controlling their subordinates' work. He argued that managerial domination makes subordinates passive and dependent, and decreases their sense of responsibility and self-control. Argyris argued for an alternative organisational design that acknowledged human needs and feelings, and increased workers' satisfaction. Like McGregor, he favoured giving subordinates more independence and decision-making power to create a more informal organisational culture.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Likert shared the perspectives of McGregor and Argyris. In his research, he found that managers who encouraged their subordinates could motivate them more than traditional authoritarian managers. Likert based his model of four possible systems on these findings. In System 1, power and authority are distributed strictly according to the classical management subordinate relationship: a manager gives orders to lower-level members. In System 4 organisations, by contrast, there is extensive participation in decision-making and problem-solving groups. Some individuals in each group also belong to other work groups to ensure communication between them. System 4 represents Likert's view of an ideal organisation.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "Criticisms of the Neoclassical Approach",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "The neoclassical approach to organisational design compensates for limitations in the traditional classical model, but it has also been criticised. First, the neoclassicists share the classical assumption that there is one best way to design an organisation. They overlook environmental, technological, and other variables that might affect an organisation's design, and overemphasise psychological and behavioural variables. Second, Theories X and Y oversimplify human motivation and neglect individual differences. Not everyone is motivated by the non-monetary aspects of work, nor is all work satisfying. Finally, the coordination of work groups to achieve organisational goals may be more difficult than the neoclassicists suggest, particularly when the objectives of lower-level employees are not consistent with those of upper-level managers.",
+          "spans": []
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "multi_choice",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 14 and 15",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose TWO letters, A–E.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 10,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 20,
+                  "end": 23,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "According to the writer, which TWO of the following are characteristics of the classical approach to organisational design?",
+              "spans": [
+                {
+                  "start": 31,
+                  "end": 34,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "14",
+              "prompt": "Questions 14–15",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "A"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：According to the writer, which TWO of the following are characteristics of the classical approach to organisational design? （根据作者，以下哪两项是古典组织设计方法的特征？）\n答案 14：A （员工有明确的等级顺序）\n解析：第二段描述古典方法为“a legalised, formal and hierarchical structure”（一个合法化、正式化和等级化的结构），以及“clear chain of command”（清晰的指挥链），这都指向了“a marked ranking order for employees”。"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "15",
+              "prompt": "Questions 14–15",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "D"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：According to the writer, which TWO of the following are characteristics of the classical approach to organisational design? （根据作者，以下哪两项是古典组织设计方法的特征？）\n答案 15：D （一个中立的工作环境）\n解析：第二段末句提到，根据韦伯，这类组织的特点是“an impersonal climate”（非个人化的氛围），这与“a neutral working environment”相对应。"
+            }
+          ],
+          "options": [
+            {
+              "value": "A",
+              "label": "a marked ranking order for employees"
+            },
+            {
+              "value": "B",
+              "label": "giving importance to everyone's work"
+            },
+            {
+              "value": "C",
+              "label": "the advancement of older workers"
+            },
+            {
+              "value": "D",
+              "label": "a neutral working environment"
+            },
+            {
+              "value": "E",
+              "label": "increased benefits for workers"
+            }
+          ],
+          "selectionLimit": 2,
+          "allowOptionReuse": true,
+          "sharedSelection": true
+        },
+        {
+          "id": "group-2",
+          "kind": "multi_choice",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 16 and 17",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose TWO letters, A–E.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 10,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 20,
+                  "end": 23,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "According to the writer, which TWO of the following are criticisms of the classical approach to organisational design?",
+              "spans": [
+                {
+                  "start": 31,
+                  "end": 34,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q3",
+              "displayNumber": "16",
+              "prompt": "Questions 16–17",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "B"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：According to the writer, which TWO of the following are criticisms of the classical approach to organisational design? （根据作者，以下哪两项是对古典组织设计方法的批评？）\n答案 16：B （某些做法如果执行得过于严格，会变得负面）\n解析：第四段指出，如果理论被“applied dogmatically”（教条地应用）或“adhering excessively to rules”（过度遵守规则），优点就可能变成缺点。"
+            },
+            {
+              "id": "q4",
+              "displayNumber": "17",
+              "prompt": "Questions 16–17",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "E"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：According to the writer, which TWO of the following are criticisms of the classical approach to organisational design? （根据作者，以下哪两项是对古典组织设计方法的批评？）\n答案 17：E （过去预期的积极成果在今天不太可能出现）\n解析：第五段批评道，“the world no longer fits the assumptions in Weber's model... so a bureaucracy might not yield beneficial results.”，即世界已变，过去模型基于的假设不再适用，因此无法产生预期的好处。"
+            }
+          ],
+          "options": [
+            {
+              "value": "A",
+              "label": "Too many guidelines are proposed"
+            },
+            {
+              "value": "B",
+              "label": "Certain practices become negative if they are implemented too strictly"
+            },
+            {
+              "value": "C",
+              "label": "Managers and workers are unable to co-operate with each other"
+            },
+            {
+              "value": "D",
+              "label": "The administrative standards are unsuited to some work environments"
+            },
+            {
+              "value": "E",
+              "label": "Positive outcomes which were expected in the past would be unlikely today"
+            }
+          ],
+          "selectionLimit": 2,
+          "allowOptionReuse": true,
+          "sharedSelection": true
+        },
+        {
+          "id": "group-3",
+          "kind": "multi_choice",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 18 and 19",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose TWO letters, A–E.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 10,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 20,
+                  "end": 23,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "According to the writer, which TWO of the following are aims of the neoclassical approach to organisational design?",
+              "spans": [
+                {
+                  "start": 31,
+                  "end": 34,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q5",
+              "displayNumber": "18",
+              "prompt": "Questions 18–19",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "A"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：According to the writer, which TWO of the following are aims of the neoclassical approach to organisational design? （根据作者，以下哪两项是新古典组织设计方法的目标？）\n答案 18：A （确保工人被作为个体对待）\n解析：新古典方法旨在弥补古典方法“neglect of the human element”（忽视人的因素）的缺陷，并关注“employee satisfaction”（员工满意度）和“acknowledged human needs and feelings”（承认人的需求和感受），这些都体现了将员工作为个体对待的目标。"
+            },
+            {
+              "id": "q6",
+              "displayNumber": "19",
+              "prompt": "Questions 18–19",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "D"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：According to the writer, which TWO of the following are aims of the neoclassical approach to organisational design? （根据作者，以下哪两项是新古典组织设计方法的目标？）\n答案 19：D （允许工人在工作场所发生的事情上有更大的发言权）\n解析：第六段和第七段都反复强调新古典方法鼓励“more subordinate participation in decision-making”（下属更多参与决策），即让员工有更大的发言权。"
+            }
+          ],
+          "options": [
+            {
+              "value": "A",
+              "label": "to ensure workers are treated as individual people"
+            },
+            {
+              "value": "B",
+              "label": "to create a formal atmosphere in the workplace"
+            },
+            {
+              "value": "C",
+              "label": "to change the methods of production"
+            },
+            {
+              "value": "D",
+              "label": "to allow workers a greater say in what happens at the workplace"
+            },
+            {
+              "value": "E",
+              "label": "to standardise the procedures for promotion of workers"
+            }
+          ],
+          "selectionLimit": 2,
+          "allowOptionReuse": true,
+          "sharedSelection": true
+        },
+        {
+          "id": "group-4",
+          "kind": "multi_choice",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 20 and 21",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose TWO letters, A–E.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 10,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 20,
+                  "end": 23,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "According to the writer, which TWO of the following are criticisms of the neoclassical approach to organisational design?",
+              "spans": [
+                {
+                  "start": 31,
+                  "end": 34,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q7",
+              "displayNumber": "20",
+              "prompt": "Questions 20–21",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "C"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：According to the writer, which TWO of the following are criticisms of the neoclassical approach to organisational design? （根据作者，以下哪两项是对新古典组织设计方法的批评？）\n答案 20：C （工作场所环境的影响被忽略了）\n解析：第十一段批评新古典主义者“overlook environmental, technological, and other variables...”（忽略环境、技术等变量），即忽略了工作场所的周边环境因素。"
+            },
+            {
+              "id": "q8",
+              "displayNumber": "21",
+              "prompt": "Questions 20–21",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "E"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：According to the writer, which TWO of the following are criticisms of the neoclassical approach to organisational design? （根据作者，以下哪两项是对新古典组织设计方法的批评？）\n答案 21：E （它假设所有人都为乐趣而非经济收益而工作）\n解析：第十一段批评X和Y理论过度简化人类动机，并指出“Not everyone is motivated by the non-monetary aspects of work...”（并非每个人都受非金钱方面激励），这正是对“假设人人都为乐趣工作”的批评。"
+            }
+          ],
+          "options": [
+            {
+              "value": "A",
+              "label": "It suggests that workers are involved in too many decisions"
+            },
+            {
+              "value": "B",
+              "label": "The effects of some psychological factors are given low importance"
+            },
+            {
+              "value": "C",
+              "label": "The effects of the workplace surroundings are ignored"
+            },
+            {
+              "value": "D",
+              "label": "It exaggerates the success of the organisations that use this approach"
+            },
+            {
+              "value": "E",
+              "label": "It assumes that all people work for enjoyment rather than financial gain"
+            }
+          ],
+          "selectionLimit": 2,
+          "allowOptionReuse": true,
+          "sharedSelection": true
+        },
+        {
+          "id": "group-5",
+          "kind": "matching",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 22–26",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Look at the following beliefs (Questions 22–26) and the list of people below. Match each belief with the correct person, A–D.",
+              "spans": [
+                {
+                  "start": 121,
+                  "end": 124,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "NB You may use any letter more than once.",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 41,
+                  "bold": false,
+                  "italic": true
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q9",
+              "displayNumber": "22",
+              "prompt": "22 The classical approach relied upon managers having incorrect views about workers.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Max Weber"
+                },
+                {
+                  "value": "B",
+                  "label": "Douglas McGregor"
+                },
+                {
+                  "value": "C",
+                  "label": "Chris Argyris"
+                },
+                {
+                  "value": "D",
+                  "label": "Rensis Likert"
+                }
+              ],
+              "correctAnswers": [
+                "B"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(1) 题目 22：The classical approach relied upon managers having incorrect views about workers. （古典方法依赖于管理者对工人持有不正确的看法。）\n答案：B (Douglas McGregor)\n解析：第七段，McGregor的X理论指出，古典方法的垂直分工源于对工人的“negative and false assumptions”（消极和错误的假设）。"
+            },
+            {
+              "id": "q10",
+              "displayNumber": "23",
+              "prompt": "23 In the best organisational model, there is shared decision-making and interaction between teams at work.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Max Weber"
+                },
+                {
+                  "value": "B",
+                  "label": "Douglas McGregor"
+                },
+                {
+                  "value": "C",
+                  "label": "Chris Argyris"
+                },
+                {
+                  "value": "D",
+                  "label": "Rensis Likert"
+                }
+              ],
+              "correctAnswers": [
+                "D"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(2) 题目 23：In the best organisational model, there is shared decision-making and interaction between teams at work. （在最佳组织模型中，工作团队之间存在共享决策和互动。）\n答案：D (Rensis Likert)\n解析：第十段，Likert的理想模型System 4的特点是“extensive participation in decision-making and problem-solving groups”以及团队间的沟通机制。"
+            },
+            {
+              "id": "q11",
+              "displayNumber": "24",
+              "prompt": "24 In an efficient organisation, workers develop expertise in particular areas.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Max Weber"
+                },
+                {
+                  "value": "B",
+                  "label": "Douglas McGregor"
+                },
+                {
+                  "value": "C",
+                  "label": "Chris Argyris"
+                },
+                {
+                  "value": "D",
+                  "label": "Rensis Likert"
+                }
+              ],
+              "correctAnswers": [
+                "A"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(3) 题目 24：In an efficient organisation, workers develop expertise in particular areas. （在一个高效的组织中，工人在特定领域发展专长。）\n答案：A (Max Weber)\n解析：第二段，根据Weber，高效组织的特点是“the specialisation of tasks”（任务专业化）。"
+            },
+            {
+              "id": "q12",
+              "displayNumber": "25",
+              "prompt": "25 An organisation must take into account the emotional demands of people.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Max Weber"
+                },
+                {
+                  "value": "B",
+                  "label": "Douglas McGregor"
+                },
+                {
+                  "value": "C",
+                  "label": "Chris Argyris"
+                },
+                {
+                  "value": "D",
+                  "label": "Rensis Likert"
+                }
+              ],
+              "correctAnswers": [
+                "C"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(4) 题目 25：An organisation must take into account the emotional demands of people. （一个组织必须考虑到人的情感需求。）\n答案：C (Chris Argyris)\n解析：第八段，Argyris主张一种“acknowledged human needs and feelings”（承认人的需求和感受）的组织设计。"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "26",
+              "prompt": "26 The classical approach allowed workers' skills to be assessed in a straightforward way.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Max Weber"
+                },
+                {
+                  "value": "B",
+                  "label": "Douglas McGregor"
+                },
+                {
+                  "value": "C",
+                  "label": "Chris Argyris"
+                },
+                {
+                  "value": "D",
+                  "label": "Rensis Likert"
+                }
+              ],
+              "correctAnswers": [
+                "A"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(5) 题目 26：The classical approach allowed workers' skills to be assessed in a straightforward way. （古典方法使得工人的技能能够以一种直接的方式被评估。）\n答案：A (Max Weber)\n解析：第三段，Weber认为“clearly specified authority and responsibility made performance easier to evaluate and reward.”（明确的权责使绩效评估和奖励更容易）。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "p2-high-235",
+      "title": "The return of the black-footed ferret 黑足鼬",
+      "category": "P2",
+      "frequency": "high",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p2-high-235.json",
+        "sha256": "e3703da128a8bbfaf354f635df405122528dd97ef6508db0b9cef53333a1a266"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "READING PASSAGE 2",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "You should spend about 20 minutes on Questions 14–26, which are based on Reading Passage 2 below.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "The return of the black-footed ferret",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "The rise, fall, and rise of one of North America’s rarest mammals",
+          "spans": [
+            {
+              "start": 0,
+              "end": 65,
+              "bold": false,
+              "italic": true
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "A The black-footed ferret (Mustela nigripes) is a small carnivorous mammal, similar in length to a domestic cat, and is the only ferret species native to North America. For at least 100,000 years they lived in an area that extended almost uninterrupted from southern Canada to northern Mexico. But numbers fell dramatically throughout the 19th and 20th centuries, to such an extent that the black-footed ferret was declared ‘possibly extinct’. Then, almost miraculously, it returned from the dead.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "B Within the genus Mustela, the ferret belongs to the subgenus Putorius, of which there are only three extant species: the European polecat; the Siberian polecat; and the black-footed ferret. The European polecat lives in open forests and meadows, and is thought to be the ancestor of the domestic ferret. The Siberian polecat looks more similar to the black-footed ferret, and leads a similar life on open grasslands and semi-desert regions across Russia, China and Siberia.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "C Ferrets probably evolved in Europe between three and four million years ago, and dispersed into North America across an ice-age land bridge at least two million years ago. They then advanced south-eastward to the Great Plains through ice-free passageways. The black-footed ferret’s history in North America is inextricably linked to the creature which became almost its sole prey — the prairie dog. These small rodents are a type of ground squirrel which live in networks of underground tunnels, known as burrows. The black-footed ferret’s short legs and long, slim body make it superbly adapted for life in the burrow systems of its prey.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "D Spending virtually all their time underground, black-footed ferrets have always been elusive. Ferrets are never mentioned in accounts of the early explorers or pioneers who crossed the Great Plains by wagon train during the early to mid-1800s. They were, however, occasionally listed in records kept by fur companies in the upper Missouri River basin during that period. Black-footed ferrets were not officially recognized by scientists until 1851, when a description and drawing of one featured in a book by the renowned naturalist John James Audubon and Reverend John Bachman. For over two decades, no other specimens were seen, and scientists even began to question their existence. Then, in 1874, a Dr Elliott Coues issued a request for specimens through the popular magazine The American Sportsman, and was soon rewarded. With these he was able to add to Audubon’s description, and confirm the existence of the black-footed ferret.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "E In the decades that followed, European settlement across North America changed the landscape dramatically, with vast areas being transformed into crop and grazing land. As agriculture and ranching expanded, the black-footed ferret’s main prey, the prairie dog, became a target for extermination, and was eventually eradicated from 98% of its original range. The result was devastating for black-footed ferret populations throughout the continent. Even today, the prairie dog is still trapped and poisoned, because ranchers believe that it competes with livestock for grass — a notion that belies recent research showing that prairie dogs and cattle feed on different plants.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "F As late as the 1950s, black-footed ferrets were still thought to occur in low densities throughout most of their historic range. However, by the 1960s, the only known population was a small colony in south-western South Dakota. In 1967, the US Fish and Wildlife Service classified the black-footed ferret as an endangered species, and in 1974 the South Dakota colony disappeared. Finally, in January 1979, the last ferret in a captive-breeding programme died — making the black-footed ferret the first mammal to be declared extinct in the Northern Hemisphere in the 20th century.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "G But that was not the end of the story. In 1981, a farm dog called Shep carried an odd-looking creature to its owner’s ranch house in Meeteetse, Wyoming. The rancher put the carcass in his fridge and alerted state officials. The dog had found a black-footed ferret — which led to efforts again being made to save the species. An intensive search in the region led to the discovery of a 130-strong population. This wild colony thrived for a while, but disaster struck again and the number of animals was drastically reduced by the disease distemper — probably contracted from domestic dogs. In 1985, in a final bid to save the species, the remaining 18 individuals in the colony were trapped for a new captive-breeding programme. This project was successful, and there are now more than 2,000 black-footed ferrets in captivity across the US and Canada.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "H A reintroduction programme began in 1991. Before they can be reintroduced into their natural habitat, captive ferrets have to learn to hunt and escape from predators. They are first held in pens on the prairie, where they are fed prairie dog meat. Once the ferrets associate these animals with food, keepers unleash live prey into the pens, and they soon realise that they must hunt or go hungry. Then, to get the ferrets used to living underground, they have to be tempted into the holes with food.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "I Reintroduction programmes are now underway across central USA, but there is one location that is key. The Janos area on the US-Mexico border is the obvious place to reactivate the continent’s wild black-footed ferret population, being one of the most important remaining grassland ecosystems in the Americas, and home to an abundance of prairie dogs. At the last report, the future of the black-footed ferret finally looks promising.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "sentence_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 14-16",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Complete the sentences below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose NO MORE THAN TWO WORDS from the passage for each answer.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Write your answers in boxes 14-16 on your answer sheet.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "14 The black-footed ferret shares most characteristics with its relative, the 〔14〕 .",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 2,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 78,
+                  "end": 83,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "15 North American ferrets are thought to have originally come from 〔15〕 .",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 2,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 67,
+                  "end": 72,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "16 The 〔16〕 is the black-footed ferret’s primary source of food.",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 2,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 7,
+                  "end": 12,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "14",
+              "prompt": "第 14 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "Siberian polecat"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：黑足鼬与它的亲缘动物______共享最多特征。\n答案：Siberian polecat\n解析：定位 B 段：“The Siberian polecat looks more similar to the black-footed ferret, and leads a similar life on open grasslands and semi-desert regions.” 题干中的 shares most characteristics with its relative 对应原文的 looks more similar 和 leads a similar life。B 段提到欧洲艾鼬和西伯利亚艾鼬，但真正与黑足鼬最相似的是 Siberian polecat。"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "15",
+              "prompt": "第 15 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "Europe"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：北美黑足鼬被认为最初来自______。\n答案：Europe\n解析：定位 C 段：“Ferrets probably evolved in Europe between three and four million years ago, and dispersed into North America across an ice-age land bridge at least two million years ago.” 题干中的 originally come from 对应原文的 evolved in Europe。注意这里问的是“北美的 ferrets 最初来自哪里”，答案是地点 Europe。"
+            },
+            {
+              "id": "q3",
+              "displayNumber": "16",
+              "prompt": "第 16 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "prairie dog"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：______是黑足鼬的主要食物来源。\n答案：prairie dog\n解析：定位 C 段：“...the creature which became almost its sole prey — the prairie dog.” 题干中的 primary source of food 对应原文的 almost its sole prey。所以答案是 prairie dog。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-2",
+          "kind": "matching",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 17-22",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Look at the following events (Questions 17-22) and the list of dates below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Match each event with the correct date, A-H.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Write the correct letter, A-H, in boxes 17-22 on your answer sheet.",
+              "spans": []
+            }
+          ],
+          "questions": [
+            {
+              "id": "q4",
+              "displayNumber": "17",
+              "prompt": "17 An appeal for evidence of black-footed ferrets was published.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "1851"
+                },
+                {
+                  "value": "B",
+                  "label": "1874"
+                },
+                {
+                  "value": "C",
+                  "label": "1967"
+                },
+                {
+                  "value": "D",
+                  "label": "1974"
+                },
+                {
+                  "value": "E",
+                  "label": "1979"
+                },
+                {
+                  "value": "F",
+                  "label": "1981"
+                },
+                {
+                  "value": "G",
+                  "label": "1985"
+                },
+                {
+                  "value": "H",
+                  "label": "1991"
+                }
+              ],
+              "correctAnswers": [
+                "B"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：一则寻求黑足鼬证据的呼吁被发表了。\n答案：B\n解析：定位 D 段：“Then, in 1874, a Dr Elliott Coues issued a request for specimens through the popular magazine The American Sportsman...” 题干中的 an appeal for evidence 对应原文的 issued a request for specimens。因为标本可以作为这种动物存在的证据，所以答案是 1874，对应 B。"
+            },
+            {
+              "id": "q5",
+              "displayNumber": "18",
+              "prompt": "18 A scheme for releasing captive-born black-footed ferrets into the wild was launched.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "1851"
+                },
+                {
+                  "value": "B",
+                  "label": "1874"
+                },
+                {
+                  "value": "C",
+                  "label": "1967"
+                },
+                {
+                  "value": "D",
+                  "label": "1974"
+                },
+                {
+                  "value": "E",
+                  "label": "1979"
+                },
+                {
+                  "value": "F",
+                  "label": "1981"
+                },
+                {
+                  "value": "G",
+                  "label": "1985"
+                },
+                {
+                  "value": "H",
+                  "label": "1991"
+                }
+              ],
+              "correctAnswers": [
+                "H"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：将人工繁殖的黑足鼬释放回野外的计划启动了。\n答案：H\n解析：定位 H 段：“A reintroduction programme began in 1991.” 题干中的 a scheme for releasing captive-born...into the wild 对应原文的 reintroduction programme。reintroduction 指“重新引入自然栖息地”，所以答案是 1991，对应 H。"
+            },
+            {
+              "id": "q6",
+              "displayNumber": "19",
+              "prompt": "19 The black-footed ferret first appeared in a scientific work.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "1851"
+                },
+                {
+                  "value": "B",
+                  "label": "1874"
+                },
+                {
+                  "value": "C",
+                  "label": "1967"
+                },
+                {
+                  "value": "D",
+                  "label": "1974"
+                },
+                {
+                  "value": "E",
+                  "label": "1979"
+                },
+                {
+                  "value": "F",
+                  "label": "1981"
+                },
+                {
+                  "value": "G",
+                  "label": "1985"
+                },
+                {
+                  "value": "H",
+                  "label": "1991"
+                }
+              ],
+              "correctAnswers": [
+                "A"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：黑足鼬首次出现在一部科学作品中。\n答案：A\n解析：定位 D 段：“Black-footed ferrets were not officially recognized by scientists until 1851, when a description and drawing of one featured in a book by the renowned naturalist John James Audubon and Reverend John Bachman.” 题干中的 first appeared in a scientific work 对应原文的 a description and drawing featured in a book。虽然原文没有直接说“scientific work”，但由 officially recognized by scientists 和自然学家 Audubon 的书可以判断。答案是 1851，对应 A。"
+            },
+            {
+              "id": "q7",
+              "displayNumber": "20",
+              "prompt": "20 The discovery of a single black-footed ferret led to renewed hope for the species.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "1851"
+                },
+                {
+                  "value": "B",
+                  "label": "1874"
+                },
+                {
+                  "value": "C",
+                  "label": "1967"
+                },
+                {
+                  "value": "D",
+                  "label": "1974"
+                },
+                {
+                  "value": "E",
+                  "label": "1979"
+                },
+                {
+                  "value": "F",
+                  "label": "1981"
+                },
+                {
+                  "value": "G",
+                  "label": "1985"
+                },
+                {
+                  "value": "H",
+                  "label": "1991"
+                }
+              ],
+              "correctAnswers": [
+                "F"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：一只黑足鼬的发现重新给该物种带来了希望。\n答案：F\n解析：定位 G 段：“In 1981, a farm dog called Shep carried an odd-looking creature... The dog had found a black-footed ferret — which led to efforts again being made to save the species.” 题干中的 discovery of a single black-footed ferret 对应原文中狗发现一只黑足鼬；renewed hope 对应 efforts again being made to save the species。答案是 1981，对应 F。"
+            },
+            {
+              "id": "q8",
+              "displayNumber": "21",
+              "prompt": "21 North America’s last wild-born black-footed ferrets were taken into captivity.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "1851"
+                },
+                {
+                  "value": "B",
+                  "label": "1874"
+                },
+                {
+                  "value": "C",
+                  "label": "1967"
+                },
+                {
+                  "value": "D",
+                  "label": "1974"
+                },
+                {
+                  "value": "E",
+                  "label": "1979"
+                },
+                {
+                  "value": "F",
+                  "label": "1981"
+                },
+                {
+                  "value": "G",
+                  "label": "1985"
+                },
+                {
+                  "value": "H",
+                  "label": "1991"
+                }
+              ],
+              "correctAnswers": [
+                "G"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：北美最后一批野生出生的黑足鼬被带入圈养环境。\n答案：G\n解析：定位 G 段：“In 1985, in a final bid to save the species, the remaining 18 individuals in the colony were trapped for a new captive-breeding programme.” 题干中的 last wild-born black-footed ferrets were taken into captivity 对应原文的 remaining 18 individuals...were trapped for a new captive-breeding programme。答案是 1985，对应 G。"
+            },
+            {
+              "id": "q9",
+              "displayNumber": "22",
+              "prompt": "22 Efforts to save the black-footed ferret were officially announced as having failed.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "1851"
+                },
+                {
+                  "value": "B",
+                  "label": "1874"
+                },
+                {
+                  "value": "C",
+                  "label": "1967"
+                },
+                {
+                  "value": "D",
+                  "label": "1974"
+                },
+                {
+                  "value": "E",
+                  "label": "1979"
+                },
+                {
+                  "value": "F",
+                  "label": "1981"
+                },
+                {
+                  "value": "G",
+                  "label": "1985"
+                },
+                {
+                  "value": "H",
+                  "label": "1991"
+                }
+              ],
+              "correctAnswers": [
+                "E"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：拯救黑足鼬的努力被官方宣布失败了。\n答案：E\n解析：定位 F 段：“Finally, in January 1979, the last ferret in a captive-breeding programme died — making the black-footed ferret the first mammal to be declared extinct...” 题干中的 efforts to save...were officially announced as having failed 对应原文的 declared extinct。这说明当时官方认为拯救失败了。答案是 1979，对应 E。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": false,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-3",
+          "kind": "matching",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 23-26",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Reading Passage 2 has nine paragraphs, A-I.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Which paragraph contains the following information?",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Write the correct letter, A-I, in boxes 23-26 on your answer sheet.",
+              "spans": []
+            }
+          ],
+          "questions": [
+            {
+              "id": "q10",
+              "displayNumber": "23",
+              "prompt": "23 reasons for the sharp decrease in black-footed ferret populations",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                },
+                {
+                  "value": "H",
+                  "label": "H"
+                },
+                {
+                  "value": "I",
+                  "label": "I"
+                }
+              ],
+              "correctAnswers": [
+                "E"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：黑足鼬数量急剧下降的原因。\n答案：E\n解析：定位 E 段：“European settlement...changed the landscape dramatically... transformed into crop and grazing land. As agriculture and ranching expanded, the black-footed ferret's main prey, the prairie dog, became a target for extermination...” 该段解释了黑足鼬下降的两个核心原因：一是栖息地被农业和牧场改造；二是主要猎物 prairie dog 被大规模消灭。因此对应 reasons for the sharp decrease。"
+            },
+            {
+              "id": "q11",
+              "displayNumber": "24",
+              "prompt": "24 the procedure by which black-footed ferrets are taught to survive in the wild",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                },
+                {
+                  "value": "H",
+                  "label": "H"
+                },
+                {
+                  "value": "I",
+                  "label": "I"
+                }
+              ],
+              "correctAnswers": [
+                "H"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：黑足鼬被训练在野外生存的过程。\n答案：H\n解析：定位 H 段：“Before they can be reintroduced... captive ferrets have to learn to hunt and escape from predators... they are fed prairie dog meat... keepers unleash live prey... they have to be tempted into the holes with food.” 题干中的 procedure 对应这一段的训练步骤：先认识食物，再捕猎活物，再适应地下洞穴生活。因此答案是 H。"
+            },
+            {
+              "id": "q12",
+              "displayNumber": "25",
+              "prompt": "25 mention of doubts about whether there was such an animal as a black-footed ferret",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                },
+                {
+                  "value": "H",
+                  "label": "H"
+                },
+                {
+                  "value": "I",
+                  "label": "I"
+                }
+              ],
+              "correctAnswers": [
+                "D"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：提到人们怀疑是否真的存在黑足鼬这种动物。\n答案：D\n解析：定位 D 段：“For over two decades, no other specimens were seen, and scientists even began to question their existence.” 题干中的 doubts about whether there was such an animal 对应原文的 began to question their existence。所以答案是 D。"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "26",
+              "prompt": "26 reference to a site which is ideal for the release of black-footed ferrets into the wild",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                },
+                {
+                  "value": "H",
+                  "label": "H"
+                },
+                {
+                  "value": "I",
+                  "label": "I"
+                }
+              ],
+              "correctAnswers": [
+                "I"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：提到一个非常适合将黑足鼬释放回野外的地点。\n答案：I\n解析：定位 I 段：“The Janos area on the US-Mexico border is the obvious place to reactivate the continent's wild black-footed ferret population...” 题干中的 a site which is ideal for the release 对应原文的 the obvious place to reactivate...wild black-footed ferret population。后文还解释原因：这里是重要的草原生态系统，并且有大量草原犬鼠。因此答案是 I。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": false,
+          "sharedSelection": false
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "p3-high-229",
+      "title": "All in the family 兄弟姐妹的影响",
+      "category": "P3",
+      "frequency": "low",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p3-high-229.json",
+        "sha256": "122317bf1ae0137dbc70c8a1060cac57bff30a994dc64fa0b68b4dd43aeff27e"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "READING PASSAGE 3",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "You should spend about 20 minutes on Questions 27–40, which are based on Reading Passage 3 below.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "All in the family",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "A person’s brothers and sisters can have a powerful effect on their adult behaviour",
+          "spans": [
+            {
+              "start": 0,
+              "end": 83,
+              "bold": false,
+              "italic": true
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "We can choose our friends, the saying goes, but we cannot choose our family of origin. Our parents provide the genetic material and make powerful early role models, but even more influential in determining what kind of adult we will become are our brothers and sisters — our siblings. They occupy a position of unique intimacy in our lives and cast a longer shadow than many recognise or are prepared to acknowledge. By turns, enraging and lovable, familiar and mysterious, our brothers and sisters are the human beings who people our first social relationships. And a sibling relationship is the most enduring relationship many of us will ever have — no less emotionally intense than the bonds we form with our spouses and our own children — if only because they started when we were so young.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Surprising new research by Dr Gene Brody found that having older children who do well in school and are well liked by other children leads to parental ‘basking’ — increasing mothers’ self-esteem. It is clear that in turn this is associated with more positive parenting of younger children, who display fewer behavioural problems as a result. Conversely, parents who get a difficult first child may in turn experience a negative spiral of household tension.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "International sports star Piri Weepu is a rugby hard man, but at least some of his tough temperament was forged long ago in the family home. His older brother Billy started rugby — tackling little Piri when he was just four — to ‘harden him up’. It seemed to work. Piri followed his brother in playing for the under-sevens league before he even started school. There are as many such stories as there are families: in the formative hothouse of the family, siblings interact in complex ways with the powerful forcefields of parents, genetics and personality already at work. It starts with birth order, which determines play roles: the firstborn leader, the middle-child mediator and the rebellious youngest. These are roles that can stick for life.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Clinical psychologist Claire Cartwright says she has clients who believe, and it might not have been true, that they were treated differently from their siblings, that one child in the family was preferred over others. They are quite convinced that the parental judgements on them all those years ago were harsher, and that they were the ones who always got into trouble. Later, in the workplace, such a person might be particularly defensive, and so behave in a way more prone to attracting harsh judgements.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "However, the research shows that being Mummy or Daddy’s favourite has its own traps. If you were the easy-going, co-operative child at home, you probably excelled at pleasing parents and, later, bosses. But you might, as an adult, find it hard to be assertive with authority figures and lack direction. On the other hand, the sibling who is disruptive and annoying as a child may be able to reinterpret that role later, turning those attention-seeking characteristics into strengths like determination and leadership.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "How is it that full siblings, despite sharing DNA, can turn out so differently? One answer is that, in fact, each sibling grows up in a different family, a unique micro-culture. For example, the firstborn is, for a while, an only child, and therefore has a completely different experience of the parents than those born later. The parents themselves are growing up too, weathering hardship or good fortune, so one sibling might experience stability and closeness while another might be raised in the midst of crisis.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Of course, there are many positive aspects of sibling relationships. Annette Henderson, a lecturer in psychology, says firstborn children learn vocabulary more quickly than their siblings because they are not competing to spend one-on-one time with parents. But younger children in turn benefit from unintentional instruction from their bigger brothers and sisters, acquiring entire phrases and an understanding of social concepts such as politeness. Similarly, a Cambridge University study of 140 children found that even when there is a great deal of conflict, siblings will still create a rich world of play and make-believe that extends them developmentally. Love-hate relationships were common among the children, but even those who fought the most had as many positive interactions as the other sibling pairs. It is also true that children compete for parental attention by making themselves different from their brothers and sisters, particularly if they are close in age. A 2003 research paper studied adolescents from 185 families over two years, finding that those who changed to differentiate themselves from their siblings increased the amount of warmth they gained from parents, and also developed stronger personalities and a better sense of their own identity.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Another consideration is that many families today are smaller and more intimate than their historical counterparts. This may be advantageous because siblings tend to know each other better and remain lifelong friends compared to children from bigger or more widely spaced families, who perhaps lose touch with one another after leaving home. Then there was a 2010 American study which found that having a sister, whether younger or older, meant that 10- to 14-year-olds were less likely to feel lonely, unloved, self-conscious or fearful. The same study found that having a loving sibling of either gender promoted good deeds, such as helping a neighbour around the house or helping other children at school.",
+          "spans": []
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "yes_no_not_given",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 27-30",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "YES / NO / NOT GIVEN",
+              "spans": []
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "27",
+              "prompt": "27 Parents and siblings play equal roles in shaping people’s adult personalities.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NO"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：父母和兄弟姐妹在塑造人们成年后的性格方面起着同等作用。\n答案：NO\n解析：题干说父母和兄弟姐妹作用\"equal roles/同等作用\"，但原文明确说兄弟姐妹 even more influential，即影响更大。因此题干与作者观点相反，选 NO。"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "28",
+              "prompt": "28 People’s first social relationships tend to be with siblings of their own gender.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：人们最早的社会关系往往是和同性别的兄弟姐妹建立的。\n答案：NOT GIVEN\n解析：原文只说\"最早的社会关系是和兄弟姐妹有关\"，但没有说这些兄弟姐妹是否是 of their own gender/同性别。题干加入了\"同性别\"这一信息，原文没有提及，因此选 NOT GIVEN。"
+            },
+            {
+              "id": "q3",
+              "displayNumber": "29",
+              "prompt": "29 People’s relationships with their siblings tend to receive less attention when they marry.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：人们结婚后，他们与兄弟姐妹的关系往往会受到较少关注。\n答案：NOT GIVEN\n解析：原文确实提到 spouses/配偶，但只是说兄弟姐妹关系在情感强度上不低于配偶和孩子关系。题干说\"结婚后兄弟姐妹关系会受到较少关注\"，原文没有说明\"结婚后\"关系是否被忽视，也没有说 attention 变少。因此不是反驳，而是信息缺失，选 NOT GIVEN。"
+            },
+            {
+              "id": "q4",
+              "displayNumber": "30",
+              "prompt": "30 Parental ‘basking’ is advantageous for later siblings.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "YES"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：父母的\"沾光感/自豪感\"对后出生的孩子有好处。\n答案：YES\n解析：题干中的 later siblings 对应原文的 younger children。原文说 parental basking 会让父母对年幼孩子更积极，年幼孩子行为问题更少。所以 parental basking 对后出生的孩子有利，选 YES。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-2",
+          "kind": "single_choice",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 31-34",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose the correct letter, A, B, C or D.",
+              "spans": []
+            }
+          ],
+          "questions": [
+            {
+              "id": "q5",
+              "displayNumber": "31",
+              "prompt": "31 What point does the writer make about birth order in the third paragraph?",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Its role is underestimated by parents."
+                },
+                {
+                  "value": "B",
+                  "label": "It may shape the characteristics of adults."
+                },
+                {
+                  "value": "C",
+                  "label": "Its importance decreases as children grow up."
+                },
+                {
+                  "value": "D",
+                  "label": "It has more influence on personality than genetics."
+                }
+              ],
+              "correctAnswers": [
+                "B"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：作者在第三段中关于出生顺序提出了什么观点？\n答案：B\n解析：原文说 birth order 决定儿童时期的角色，而且这些角色可能持续一生。也就是说，出生顺序可能影响成年后的性格特征。B \"It may shape the characteristics of adults.\" 正确。A\"父母低估其作用\"未提；C\"重要性随成长下降\"相反；D\"比基因更有影响\"未比较。"
+            },
+            {
+              "id": "q6",
+              "displayNumber": "32",
+              "prompt": "32 What are we told about some of Claire Cartwright’s clients?",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Their parents treated them fairly."
+                },
+                {
+                  "value": "B",
+                  "label": "They were treated harshly by their siblings."
+                },
+                {
+                  "value": "C",
+                  "label": "Their perceptions of childhood may be inaccurate."
+                },
+                {
+                  "value": "D",
+                  "label": "They have closer relationships with their siblings as adults."
+                }
+              ],
+              "correctAnswers": [
+                "C"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：关于 Claire Cartwright 的一些客户，文章告诉了我们什么？\n答案：C\n解析：关键在 it might not have been true，说明这些客户对童年经历的理解或记忆未必准确。对应 C \"Their perceptions of childhood may be inaccurate.\" A\"父母公平对待他们\"不是作者确定事实；B\"被兄弟姐妹严厉对待\"错误，原文是父母判断更严厉；D\"成年后和兄弟姐妹更亲近\"未提。"
+            },
+            {
+              "id": "q7",
+              "displayNumber": "33",
+              "prompt": "33 What is the writer’s main point about siblings in the fifth paragraph?",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Parents tend to repeat their own parents’ mistakes."
+                },
+                {
+                  "value": "B",
+                  "label": "Favoured children are likely to make good leaders as adults."
+                },
+                {
+                  "value": "C",
+                  "label": "Negative characteristics in children can become positive in adults."
+                },
+                {
+                  "value": "D",
+                  "label": "Attention-seeking children are unlikely to please bosses in later life."
+                }
+              ],
+              "correctAnswers": [
+                "C"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：作者在第五段中关于兄弟姐妹的主要观点是什么？\n答案：C\n解析：第五段的核心是：小时候看似负面的特点，成年后可能被转化为优势。对应 C \"Negative characteristics in children can become positive in adults.\" B 过度概括，原文不是说受宠孩子会成为好领导，而是 disruptive child 可能转化为领导力；D 说 attention-seeking children 不可能取悦老板，原文没有这样说。"
+            },
+            {
+              "id": "q8",
+              "displayNumber": "34",
+              "prompt": "34 Which of the following best summarises the writer’s argument in the sixth paragraph?",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Many children have a favourite parent."
+                },
+                {
+                  "value": "B",
+                  "label": "Parenting skills improve with later children."
+                },
+                {
+                  "value": "C",
+                  "label": "Siblings are born with different personalities."
+                },
+                {
+                  "value": "D",
+                  "label": "The family environment may change over time."
+                }
+              ],
+              "correctAnswers": [
+                "D"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目翻译：以下哪一项最能概括作者在第六段中的论点？\n答案：D\n解析：第六段解释为什么同父母、共享 DNA 的兄弟姐妹会差异很大：因为家庭环境会随着时间变化，父母状态、家庭处境也会变化。对应 D \"The family environment may change over time.\" A\"很多孩子有偏爱的父母\"未提；B\"父母养育技巧随孩子出生顺序提高\"不是核心；C\"兄弟姐妹天生性格不同\"不是本段重点。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-3",
+          "kind": "summary_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 35–40",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Complete the summary using the list of phrases. Select the correct answer for each numbered gap below.",
+              "spans": []
+            },
+            {
+              "kind": "heading",
+              "text": "The positive aspects of sibling relationships",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Annette Henderson suggests that young children’s interactions with older siblings involve 35 〔35〕 . Also, a Cambridge study found that siblings still enjoy 36 〔36〕 even when they have a tendency to fight. Research conducted in 2003 suggests that children develop 37 〔37〕 as a result of seeking attention. Another factor is the trend for smaller families, which may mean today’s siblings enjoy 38 〔38〕 as adults. A 2010 American study linked having a sister with 39 〔39〕 among children aged 10–14. Finally, having a sibling may promote 40 〔40〕 according to the same study.",
+              "spans": [
+                {
+                  "start": 90,
+                  "end": 92,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 93,
+                  "end": 98,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 156,
+                  "end": 158,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 159,
+                  "end": 164,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 263,
+                  "end": 265,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 266,
+                  "end": 271,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 393,
+                  "end": 395,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 396,
+                  "end": 401,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 462,
+                  "end": 464,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 465,
+                  "end": 470,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 535,
+                  "end": 537,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 538,
+                  "end": 543,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q9",
+              "displayNumber": "35",
+              "prompt": "第 35 空",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "parental love"
+                },
+                {
+                  "value": "B",
+                  "label": "imaginative games"
+                },
+                {
+                  "value": "C",
+                  "label": "physical development"
+                },
+                {
+                  "value": "D",
+                  "label": "generous behaviour"
+                },
+                {
+                  "value": "E",
+                  "label": "strong marriages"
+                },
+                {
+                  "value": "F",
+                  "label": "greater individuality"
+                },
+                {
+                  "value": "G",
+                  "label": "learning experiences"
+                },
+                {
+                  "value": "H",
+                  "label": "career success"
+                },
+                {
+                  "value": "I",
+                  "label": "closer relationships"
+                },
+                {
+                  "value": "J",
+                  "label": "healthy competition"
+                },
+                {
+                  "value": "K",
+                  "label": "mental well-being"
+                }
+              ],
+              "correctAnswers": [
+                "G"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第35题\n答案：G（learning experiences）\n对应内容：learning experiences\n定位：正文第7段，第3句\n原文：younger children in turn benefit from unintentional instruction from their bigger brothers and sisters, acquiring entire phrases and an understanding of social concepts such as politeness.\n译文：年幼孩子会从哥哥姐姐无意中的教导获益，学到完整短语，并理解礼貌等社会概念。\n解析：unintentional instruction、acquiring phrases 和 understanding social concepts 都属于学习经历，因此选 learning experiences。"
+            },
+            {
+              "id": "q10",
+              "displayNumber": "36",
+              "prompt": "第 36 空",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "parental love"
+                },
+                {
+                  "value": "B",
+                  "label": "imaginative games"
+                },
+                {
+                  "value": "C",
+                  "label": "physical development"
+                },
+                {
+                  "value": "D",
+                  "label": "generous behaviour"
+                },
+                {
+                  "value": "E",
+                  "label": "strong marriages"
+                },
+                {
+                  "value": "F",
+                  "label": "greater individuality"
+                },
+                {
+                  "value": "G",
+                  "label": "learning experiences"
+                },
+                {
+                  "value": "H",
+                  "label": "career success"
+                },
+                {
+                  "value": "I",
+                  "label": "closer relationships"
+                },
+                {
+                  "value": "J",
+                  "label": "healthy competition"
+                },
+                {
+                  "value": "K",
+                  "label": "mental well-being"
+                }
+              ],
+              "correctAnswers": [
+                "B"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第36题\n答案：B（imaginative games）\n对应内容：imaginative games\n定位：正文第7段，第4句\n原文：siblings will still create a rich world of play and make-believe that extends them developmentally.\n译文：兄弟姐妹仍会创造一个丰富的游戏与想象世界，从而促进他们的发展。\n解析：play and make-believe 对应 imaginative games，应选择“imaginative games”。"
+            },
+            {
+              "id": "q11",
+              "displayNumber": "37",
+              "prompt": "第 37 空",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "parental love"
+                },
+                {
+                  "value": "B",
+                  "label": "imaginative games"
+                },
+                {
+                  "value": "C",
+                  "label": "physical development"
+                },
+                {
+                  "value": "D",
+                  "label": "generous behaviour"
+                },
+                {
+                  "value": "E",
+                  "label": "strong marriages"
+                },
+                {
+                  "value": "F",
+                  "label": "greater individuality"
+                },
+                {
+                  "value": "G",
+                  "label": "learning experiences"
+                },
+                {
+                  "value": "H",
+                  "label": "career success"
+                },
+                {
+                  "value": "I",
+                  "label": "closer relationships"
+                },
+                {
+                  "value": "J",
+                  "label": "healthy competition"
+                },
+                {
+                  "value": "K",
+                  "label": "mental well-being"
+                }
+              ],
+              "correctAnswers": [
+                "F"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第37题\n答案：F（greater individuality）\n对应内容：greater individuality\n定位：正文第7段，末两句\n原文：children compete for parental attention by making themselves different from their brothers and sisters\n译文：孩子会通过让自己与兄弟姐妹不同来争取父母关注。\n解析：研究随后指出这种差异化带来更强的个性和更清晰的自我认同，概括为 greater individuality。"
+            },
+            {
+              "id": "q12",
+              "displayNumber": "38",
+              "prompt": "第 38 空",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "parental love"
+                },
+                {
+                  "value": "B",
+                  "label": "imaginative games"
+                },
+                {
+                  "value": "C",
+                  "label": "physical development"
+                },
+                {
+                  "value": "D",
+                  "label": "generous behaviour"
+                },
+                {
+                  "value": "E",
+                  "label": "strong marriages"
+                },
+                {
+                  "value": "F",
+                  "label": "greater individuality"
+                },
+                {
+                  "value": "G",
+                  "label": "learning experiences"
+                },
+                {
+                  "value": "H",
+                  "label": "career success"
+                },
+                {
+                  "value": "I",
+                  "label": "closer relationships"
+                },
+                {
+                  "value": "J",
+                  "label": "healthy competition"
+                },
+                {
+                  "value": "K",
+                  "label": "mental well-being"
+                }
+              ],
+              "correctAnswers": [
+                "I"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第38题\n答案：I（closer relationships）\n对应内容：closer relationships\n定位：正文第8段，第2句\n原文：siblings tend to know each other better and remain lifelong friends compared to children from bigger or more widely spaced families\n译文：与更大或年龄间隔更宽的家庭相比，兄弟姐妹往往更了解彼此，并终身保持友谊。\n解析：know each other better 和 remain lifelong friends 说明成年后的关系更亲密，因此选 closer relationships。"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "39",
+              "prompt": "第 39 空",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "parental love"
+                },
+                {
+                  "value": "B",
+                  "label": "imaginative games"
+                },
+                {
+                  "value": "C",
+                  "label": "physical development"
+                },
+                {
+                  "value": "D",
+                  "label": "generous behaviour"
+                },
+                {
+                  "value": "E",
+                  "label": "strong marriages"
+                },
+                {
+                  "value": "F",
+                  "label": "greater individuality"
+                },
+                {
+                  "value": "G",
+                  "label": "learning experiences"
+                },
+                {
+                  "value": "H",
+                  "label": "career success"
+                },
+                {
+                  "value": "I",
+                  "label": "closer relationships"
+                },
+                {
+                  "value": "J",
+                  "label": "healthy competition"
+                },
+                {
+                  "value": "K",
+                  "label": "mental well-being"
+                }
+              ],
+              "correctAnswers": [
+                "K"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第39题\n答案：K（mental well-being）\n对应内容：mental well-being\n定位：正文第8段，第3句\n原文：having a sister, whether younger or older, meant that 10- to 14-year-olds were less likely to feel lonely, unloved, self-conscious or fearful.\n译文：无论姐姐还是妹妹，有姐妹的10至14岁孩子更不容易感到孤独、缺爱、不自在或害怕。\n解析：孤独、缺爱、自我不安和恐惧都属于心理状态；这些负面感受减少，概括为 mental well-being。"
+            },
+            {
+              "id": "q14",
+              "displayNumber": "40",
+              "prompt": "第 40 空",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "parental love"
+                },
+                {
+                  "value": "B",
+                  "label": "imaginative games"
+                },
+                {
+                  "value": "C",
+                  "label": "physical development"
+                },
+                {
+                  "value": "D",
+                  "label": "generous behaviour"
+                },
+                {
+                  "value": "E",
+                  "label": "strong marriages"
+                },
+                {
+                  "value": "F",
+                  "label": "greater individuality"
+                },
+                {
+                  "value": "G",
+                  "label": "learning experiences"
+                },
+                {
+                  "value": "H",
+                  "label": "career success"
+                },
+                {
+                  "value": "I",
+                  "label": "closer relationships"
+                },
+                {
+                  "value": "J",
+                  "label": "healthy competition"
+                },
+                {
+                  "value": "K",
+                  "label": "mental well-being"
+                }
+              ],
+              "correctAnswers": [
+                "D"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第40题\n答案：D（generous behaviour）\n对应内容：generous behaviour\n定位：正文第8段，末句\n原文：having a loving sibling of either gender promoted good deeds, such as helping a neighbour around the house or helping other children at school.\n译文：拥有一位有爱心的兄弟或姐妹会促进善行，例如帮助邻居做家务或帮助学校里的其他孩子。\n解析：good deeds 以及帮助他人的例子与 generous behaviour 同义，应选择“generous behaviour”。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": false,
+          "sharedSelection": false
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "p3-low-44",
+      "title": "Conformity 从众心理",
+      "category": "P3",
+      "frequency": "low",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p3-low-44.json",
+        "sha256": "df8475040c18985a1dd3ca206b7ce85329ba32a4fccac5cd95bc455cc8336d12"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "READING PASSAGE 3",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "You should spend about 20 minutes on Questions 27-40, which are based on Reading Passage 3 below.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "Conformity",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "A review of conformity and some of the studies that have been done on it",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "During your childhood, there will have been some kind of craze which affected all the people in your school. It may have been to do with a particular toy or possibly a must-have item of clothing. It may have been something as simple as a type of pen or as expensive as an electronic games console. Fashion designers, toy manufacturers and anyone else involved in the retail trade love conformity. Set up a craze, especially in the young, and everyone will go for it. In fact, it's an ideal way to sell huge quantities of merchandise. The levels of conformity in consumerism are phenomenal. When you actually stand back and consider how easily we are persuaded that having certain items is the only way we can ensure peace of mind, you see what an important concept conformity is.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Conformity has been described as “yielding to group pressure” (Crutchfield, 1962). However, this implies that other people put pressure on us to make us conform and this is not always the case. A better definition is given by Aronson (1976) who said it was a \"change in a person's behaviour or opinions as a result of real or imagined pressure from a person or group of people”. This would make more sense, as often the pressure we feel is imagined. The person or group he refers to would have to be important to us at the time, regardless of their status.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "There has been considerable research on conformity. One of the first studies looked at the answers people gave when asked to estimate the number of beans in a bottle (Jenness, 1932). If you have ever entered a “guess the number\" competition, you probably looked at the previous estimates made and based your judgment on what other people had guessed. This is more or less what happened in the Jenness study. First of all, he asked the respondents to give their own estimates, and then he asked them to decide a group estimate. Finally, he asked them alone again and discovered that they had stayed with the group answer.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Probably the most famous study on conformity was undertaken by Asch (1951) when he created a situation where many of his subjects gave answers which were blatantly untrue, rather than contradict the people they were with. He did this by getting his subject to sit round a table with six stooges (colleagues of the experimenter) so that the subject was second to last. He showed them all a large card which had three lines of different lengths drawn on it, labelled A, B and C. He then gave them a card with a single line and asked them to match this in terms of length to one of the lines A, B or C.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "The stooges gave untrue responses in a number of the trials and the subjects were left in the situation where they either reported what they saw with their own eyes or conformed to the norm of the group. When the results were assessed, Asch found that in one out of every three trials where the wrong answer was given, the subject gave the same wrong answer as the stooges. This led to an average level of conformity of 32 per cent. Asch interviewed his subjects after the trials to try to find out why they conformed to an answer which was so obviously wrong. Most of them said that they did not want to cause problems within the group, although they also stated that when they did give wrong answers it made them anxious. (Asch found that when there was just one other person present who did not go along with the majority, no matter how many others there were, it was sufficient to make the subject give the right answer.)",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Kelman (1953) outlined three processes which can explain social conformity. The first is compliance, where subjects go along with the crowd to prevent any in-group hostility or bad feeling and to maintain group harmony. However, they do not change their own private belief. If we look back to the Asch study, we can see that the subjects were simply complying with the demands of the experimental situation but hadn't actually internalized the group's norms. They agreed in public, but dissented in private. In a process known as internalization, however, subjects do actually see the view of the group as the more valid one. They may be able to do this, for example, by convincing themselves that their eyesight is poor. Sometimes, however, subjects actually seem to change their beliefs because they want to become more like their heroes. If they really want to become part of an in-group, they will start to identify with that group and take on the group's values and beliefs, even if they are different to their own. Kelman calls this identification. It frequently happens with teenagers who want to become more like a peer group in order to be accepted, and suddenly seem to go against all the values and beliefs of their parents.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "So why is it that we have to conform? Some people feel confident most of the time, have high self-esteem and do not have to go along with the majority. For most of us, though, how confident we feel varies from day to day, depending on the situation we are in, and this can influence behaviour.",
+          "spans": []
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "yes_no_not_given",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 27–30",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Do the following statements agree with the claims of the writer in Reading Passage 3? In boxes 27–30 on your answer sheet, write:",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "YES if the statement agrees with the claims of the writer",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 3,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "NO if the statement contradicts the claims of the writer",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 2,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "NOT GIVEN if it is impossible to say what the writer thinks about this",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 9,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "27",
+              "prompt": "27 Childhood crazes can centre on items of any value.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "YES"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(1) 题目 27：Childhood crazes can centre on items of any value. （童年狂热可以集中在任何价值的物品上。）\n答案：YES\n解析：定位第1段。原文提到：\"It may have been something as simple as a type of pen \\[cheap\\] or as expensive as an electronic games console \\[expensive\\]\"（它可能像一种笔那样简单，也可能像电子游戏机那样昂贵）。无论是便宜还是昂贵，都可以成为狂热的对象。"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "28",
+              "prompt": "28 Children are more vulnerable to crazes now than they used to be.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(2) 题目 28：Children are more vulnerable to crazes now than they used to be. （现在的孩子比过去更容易受到狂热的影响。）\n答案：NOT GIVEN\n解析：第1段提到\"especially in the young\"（特别是在年轻人中），说明孩子容易受影响，但并未比较“现在”与“过去”的程度差异。"
+            },
+            {
+              "id": "q3",
+              "displayNumber": "29",
+              "prompt": "29 Consumers make too many quick decisions in shops.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(3) 题目 29：Consumers make too many quick decisions in shops. （消费者在商店里做出了太多快速的决定。）\n答案：NOT GIVEN\n解析：第1段提到\"we are persuaded that having certain items...\"（我们被说服拥有某些物品……），但未提及做决定的速度是否“too quick”（太快）。"
+            },
+            {
+              "id": "q4",
+              "displayNumber": "30",
+              "prompt": "30 Crutchfield's definition of conformity is the most reliable.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NO"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(4) 题目 30：Crutchfield's definition of conformity is the most reliable. （克拉奇菲尔德对从众的定义是最可靠的。）\n答案：NO\n解析：定位第2段。原文先引用了Crutchfield的定义，随后说\"However... A better definition is given by Aronson\"（然而……阿伦森给出了一个更好的定义）。作者认为阿伦森的定义更好，因此Crutchfield的不是最可靠的。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-2",
+          "kind": "summary_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 31–35",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Complete the summary below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose ONE WORD ONLY from the passage for each answer.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 20,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "heading",
+              "text": "Studies on conformity",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "In the Jenness study, people had to guess how many 31 〔31〕 were in a container. Jenness found that, in most cases, people opted for an estimate given by a 32 〔32〕 .",
+              "spans": [
+                {
+                  "start": 51,
+                  "end": 53,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 54,
+                  "end": 59,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 155,
+                  "end": 157,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 158,
+                  "end": 163,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "Asch asked his subjects to 33 〔33〕 line lengths. To test the extent to which people would conform, he placed his subjects with colleagues who gave 34 〔34〕 responses. He found that his subjects agreed with his colleagues 32% of the time, although they admitted to feeling 35 〔35〕 about giving their answer.",
+              "spans": [
+                {
+                  "start": 27,
+                  "end": 29,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 30,
+                  "end": 35,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 147,
+                  "end": 149,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 150,
+                  "end": 155,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 271,
+                  "end": 273,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 274,
+                  "end": 279,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q5",
+              "displayNumber": "31",
+              "prompt": "第 31 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "beans"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(1) 题目 31：In the Jenness study, people had to guess how many 31 \\___\\___ were in a container. （在詹尼斯的研究中，人们必须猜测容器里有多少31 \\___\\___。）\n答案：beans\n解析：定位第3段。原文：\"estimate the number of beans in a bottle\"（估计瓶子里豆子的数量）。"
+            },
+            {
+              "id": "q6",
+              "displayNumber": "32",
+              "prompt": "第 32 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "group"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(2) 题目 32：Jenness found that, in most cases, people opted for an estimate given by a 32 \\___\\___. （詹尼斯发现，在大多数情况下，人们选择了由32 \\___\\___给出的估计。）\n答案：group\n解析：定位第3段末尾。原文：\"discovered that they had stayed with the group answer\"（发现他们坚持了小组的答案）。"
+            },
+            {
+              "id": "q7",
+              "displayNumber": "33",
+              "prompt": "第 33 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "match"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(3) 题目 33：Asch asked his subjects to 33 \\___\\___ line lengths. （阿施要求他的受试者33 \\___\\___线条长度。）\n答案：match\n解析：定位第4段末尾。原文：\"asked them to match this in terms of length\"（要求他们将其长度……相匹配）。"
+            },
+            {
+              "id": "q8",
+              "displayNumber": "34",
+              "prompt": "第 34 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "untrue"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(4) 题目 34：To test the extent to which people would conform, he placed his subjects with colleagues who gave 34 \\___\\___ responses. （为了测试人们从众的程度，他将受试者与给出34 \\___\\___回答的同事安排在一起。）\n答案：untrue / wrong\n解析：定位第5段开头。原文：\"The stooges gave untrue responses\"（托儿给出了不真实的回答）。或者第5段中部的\"wrong answer\"。"
+            },
+            {
+              "id": "q9",
+              "displayNumber": "35",
+              "prompt": "第 35 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "anxious"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(5) 题目 35：He found that his subjects agreed with his colleagues 32% of the time, although they admitted to feeling 35 \\___\\___ about giving their answer. （他发现受试者有32%的时间同意同事的观点，尽管他们承认对自己给出的答案感到35 \\___\\___。）\n答案：anxious\n解析：定位第5段中部。原文：\"they also stated that when they did give wrong answers it made them anxious\"（他们也表示，当他们给出错误答案时，这让他们感到焦虑）。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-3",
+          "kind": "sentence_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 36–40",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Complete the notes below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose ONE WORD ONLY from the passage for each answer.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 20,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "heading",
+              "text": "Kelman's processes of social conformity",
+              "spans": []
+            },
+            {
+              "kind": "heading",
+              "text": "Compliance",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "– people support the majority view despite their own ideas",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "– social harmony is maintained",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "– illustrated by the results of the research conducted by 36 〔36〕",
+              "spans": [
+                {
+                  "start": 58,
+                  "end": 60,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 61,
+                  "end": 65,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "heading",
+              "text": "37 〔37〕",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 2,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 3,
+                  "end": 7,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "– majority view is considered most 38 〔38〕 view",
+              "spans": [
+                {
+                  "start": 35,
+                  "end": 37,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 38,
+                  "end": 43,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "– people persuade themselves despite their own ideas",
+              "spans": []
+            },
+            {
+              "kind": "heading",
+              "text": "39 〔39〕",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 2,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 3,
+                  "end": 7,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "– people change their ideas to those of the majority",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "– typical of 40 〔40〕",
+              "spans": [
+                {
+                  "start": 13,
+                  "end": 15,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 16,
+                  "end": 20,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q10",
+              "displayNumber": "36",
+              "prompt": "第 36 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "Asch"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(1) 题目 36：Compliance... illustrated by the results of the research conducted by 36 \\___\\___ （顺从……由36 \\___\\___进行的研究结果所说明）\n答案：Asch\n解析：定位第6段。原文：\"If we look back to the Asch study, we can see that the subjects were simply complying\"（如果我们回顾阿施的研究，我们可以看到受试者只是顺从）。"
+            },
+            {
+              "id": "q11",
+              "displayNumber": "37",
+              "prompt": "第 37 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "internalization"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(2) 题目 37：37 \\___\\___ （第二种过程名称）\n答案：Internalization\n解析：定位第6段中部。原文：\"In a process known as internalization...\"（在一个被称为内化的过程中……）。这是Kelman提出的第二个过程。"
+            },
+            {
+              "id": "q12",
+              "displayNumber": "38",
+              "prompt": "第 38 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "valid"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(3) 题目 38：majority view is considered most 38 \\___\\___ view （多数人的观点被认为是最38 \\___\\___的观点）\n答案：valid\n解析：定位第6段中部。原文：\"subjects do actually see the view of the group as the more valid one\"（受试者确实将群体的观点视为更有效的观点）。"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "39",
+              "prompt": "第 39 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "identification"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(4) 题目 39：39 \\___\\___ （第三种过程名称）\n答案：Identification\n解析：定位第6段后半部分。原文：\"Kelman calls this identification\"（凯尔曼称此为认同）。这是第三个过程。"
+            },
+            {
+              "id": "q14",
+              "displayNumber": "40",
+              "prompt": "第 40 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "teenagers"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(5) 题目 40：typical of 40 \\___\\___ （是40 \\___\\___的典型特征）\n答案：teenagers\n解析：定位第6段末尾。原文：\"It frequently happens with teenagers...\"（这经常发生在青少年身上……）。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        }
+      ]
+    }
+  ]
+}

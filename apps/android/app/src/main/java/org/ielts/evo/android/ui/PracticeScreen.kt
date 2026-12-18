@@ -1,0 +1,258 @@
+package org.ielts.evo.android.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import org.ielts.evo.android.domain.*
+
+@Composable
+fun PracticeScreen(state: EvoUiState, model: EvoViewModel) {
+    val session = state.session ?: return
+    val asset = session.asset
+    val draft = session.draft
+    var confirmSubmit by remember(draft.id) { mutableStateOf(false) }
+    val passageState = remember(draft.id) { LazyListState(draft.passageIndex, draft.passageOffset) }
+    val questionsState = remember(draft.id) { LazyListState(draft.questionIndex, draft.questionOffset) }
+    PersistScroll("passage", passageState, model)
+    PersistScroll("questions", questionsState, model)
+    val targetIndices = remember(asset.id) {
+        buildMap {
+            var index = 0
+            asset.groups.forEach { group ->
+                val headerIndex = index++
+                if (group.sharedSelection) {
+                    group.questions.forEach { put(it.id, headerIndex) }
+                    index++
+                } else group.questions.forEach { question ->
+                    put(question.id, if (question.control == "text" || group.kind.endsWith("_completion")) headerIndex else index)
+                    index++
+                }
+            }
+        }
+    }
+    LaunchedEffect(state.jumpSerial) {
+        if (state.jumpSerial > 0) questionsState.animateScrollToItem(targetIndices[draft.currentQuestionId] ?: 0)
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { model.navigate(Screen.LIBRARY) }, enabled = !state.busy, modifier = Modifier.testTag("leave-practice")) { Text("‹ 题库") }
+                    Text(durationLabel(state.elapsedMs), style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { contentDescription = "练习用时 ${durationLabel(state.elapsedMs)}" })
+                    TextButton(onClick = model::togglePause, enabled = !state.busy, modifier = Modifier.testTag("pause")) {
+                        Text(if (draft.manuallyPaused) "继续计时" else "暂停计时")
+                    }
+                }
+                Text(asset.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    val answered = draft.answers.values.count { values -> values.any(String::isNotBlank) }
+                    Column {
+                        Text("已答 $answered / ${asset.questions.size}", style = MaterialTheme.typography.labelMedium)
+                        Text(if (state.saveError != null) "尚未保存" else if (state.savedRevision < draft.revision) "保存中…" else "已保存",
+                            color = if (state.saveError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("save-status"))
+                    }
+                    Button(onClick = { confirmSubmit = true }, enabled = !state.busy, modifier = Modifier.testTag("submit-practice")) { Text("提交练习") }
+                }
+                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                state.saveError?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(it, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = model::retrySave, enabled = !state.busy) { Text("重试保存") }
+                    }
+                }
+            }
+        }
+        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(asset.questions, key = { it.id }) { question ->
+                val answered = draft.answers[question.id].orEmpty().any(String::isNotBlank)
+                val marked = question.id in draft.marked
+                Surface(onClick = { model.jump(question.id) }, enabled = !state.busy, shape = CircleShape,
+                    color = if (answered) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(if (question.id == draft.currentQuestionId) 2.dp else 1.dp,
+                        if (question.id == draft.currentQuestionId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.size(46.dp).testTag("jump-${question.id}").semantics {
+                        contentDescription = "第 ${question.displayNumber} 题，${if (answered) "已答" else "未答"}${if (marked) "，已标记" else ""}"
+                    }) {
+                    Box(contentAlignment = Alignment.Center) { Text(question.displayNumber + if (marked) "·" else "", fontWeight = FontWeight.Medium) }
+                }
+            }
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val dualPane = maxWidth >= 840.dp && maxHeight >= 480.dp
+            if (dualPane) {
+                Row(Modifier.fillMaxSize().testTag("dual-pane")) {
+                    PassagePane(asset, passageState, Modifier.weight(1f).fillMaxHeight())
+                    VerticalDivider()
+                    QuestionPane(asset, draft, state.busy, questionsState, model, Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                Column {
+                    TabRow(selectedTabIndex = if (draft.pane == "passage") 0 else 1, containerColor = MaterialTheme.colorScheme.background) {
+                        Tab(selected = draft.pane == "passage", onClick = { model.pane("passage") }, enabled = !state.busy,
+                            text = { Text("原文") }, modifier = Modifier.testTag("pane-passage"))
+                        Tab(selected = draft.pane == "questions", onClick = { model.pane("questions") }, enabled = !state.busy,
+                            text = { Text("题目") }, modifier = Modifier.testTag("pane-questions"))
+                    }
+                    if (draft.pane == "passage") PassagePane(asset, passageState, Modifier.weight(1f))
+                    else QuestionPane(asset, draft, state.busy, questionsState, model, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+    if (confirmSubmit) {
+        val unanswered = asset.questions.count { draft.answers[it.id].orEmpty().none(String::isNotBlank) }
+        AlertDialog(onDismissRequest = { confirmSubmit = false }, title = { Text("提交这篇练习？") },
+            text = { Text(if (unanswered > 0) "还有 $unanswered 道题未作答。提交后可查看答案与解析，本次练习将保存到历史记录。" else "所有题目都已作答。提交后可查看答案与解析。") },
+            confirmButton = { Button(onClick = { confirmSubmit = false; model.submit() }, modifier = Modifier.testTag("confirm-submit")) { Text("确认提交") } },
+            dismissButton = { TextButton(onClick = { confirmSubmit = false }) { Text("继续作答") } })
+    }
+}
+
+@Composable
+private fun PersistScroll(pane: String, list: LazyListState, model: EvoViewModel) {
+    LaunchedEffect(list) {
+        snapshotFlow { if (list.isScrollInProgress) null else list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
+            .filterNotNull().distinctUntilChanged().collect { (index, offset) -> model.scroll(pane, index, offset) }
+    }
+}
+
+@Composable
+fun PassagePane(asset: ReadingAsset, list: LazyListState, modifier: Modifier = Modifier) {
+    SelectionContainer(modifier) {
+        LazyColumn(Modifier.fillMaxSize().testTag("passage-list"), state = list,
+            contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            items(asset.passage) { block -> RichBlock(block, passage = true) }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun QuestionPane(asset: ReadingAsset, draft: Draft, busy: Boolean, list: LazyListState, model: EvoViewModel, modifier: Modifier) {
+    LazyColumn(modifier.fillMaxWidth().testTag("question-list"), state = list,
+        contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        asset.groups.forEach { group ->
+            item(key = "header-${group.id}") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    group.blocks.forEach { RichBlock(it) }
+                }
+            }
+            if (group.sharedSelection) {
+                item(key = group.id) { SharedChoiceCard(group, draft, busy, model) }
+            } else {
+                items(group.questions, key = { it.id }) { question ->
+                    QuestionCard(group, question, draft, busy, model)
+                }
+            }
+        }
+        item { Text("检查完成后，点击上方“提交练习”。", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 20.dp)) }
+    }
+}
+
+@Composable
+private fun MarkButton(question: Question, draft: Draft, busy: Boolean, model: EvoViewModel) {
+    TextButton(onClick = { model.mark(question.id) }, enabled = !busy,
+        modifier = Modifier.testTag("mark-${question.id}").semantics { contentDescription = "标记第 ${question.displayNumber} 题" }) {
+        Text(if (question.id in draft.marked) "已标记" else "待检查")
+    }
+}
+
+@Composable
+private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft, busy: Boolean, model: EvoViewModel) {
+    var choose by remember(question.id) { mutableStateOf(false) }
+    val answer = draft.answers[question.id]?.firstOrNull().orEmpty()
+    val usedOptions = if (group.allowOptionReuse) emptySet() else group.questions.filter { it.id != question.id }
+        .flatMap { draft.answers[it.id].orEmpty() }.toSet()
+    OutlinedCard(Modifier.fillMaxWidth().testTag("question-${question.id}"), shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Pill("Q${question.displayNumber}")
+                MarkButton(question, draft, busy, model)
+            }
+            Text(question.prompt, style = MaterialTheme.typography.bodyLarge)
+            when {
+                question.control == "text" -> OutlinedTextField(value = answer, onValueChange = { model.answer(question.id, it) }, enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().testTag("answer-${question.id}"), label = { Text("填写第 ${question.displayNumber} 空") },
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next), maxLines = 2)
+                question.options.size > 4 -> OutlinedButton(onClick = { choose = true }, enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().testTag("answer-${question.id}")) {
+                    val option = question.options.find { it.value == answer }
+                    Text(if (option == null) "选择答案 ▾" else "${option.value}  ${option.label}", Modifier.padding(vertical = 6.dp))
+                }
+                else -> question.options.forEach { option ->
+                    Row(Modifier.fillMaxWidth().selectable(selected = answer == option.value, enabled = !busy && option.value !in usedOptions, role = Role.RadioButton,
+                        onClick = { model.answer(question.id, option.value) }).testTag("option-${question.id}-${option.value}"),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = answer == option.value, onClick = null, enabled = !busy && option.value !in usedOptions, modifier = Modifier.padding(8.dp))
+                        Text(if (option.value == option.label) option.label else "${option.value}  ${option.label}", Modifier.padding(vertical = 10.dp).weight(1f))
+                    }
+                }
+            }
+            if (answer.isNotEmpty()) TextButton(onClick = { model.answer(question.id, "") }, enabled = !busy) { Text("清除答案") }
+        }
+    }
+    if (choose) {
+        AlertDialog(onDismissRequest = { choose = false }, title = { Text("第 ${question.displayNumber} 题 · 选择答案") },
+            text = {
+                LazyColumn {
+                    items(question.options, key = { it.value }) { option ->
+                        TextButton(onClick = { model.answer(question.id, option.value); choose = false }, enabled = option.value !in usedOptions,
+                            modifier = Modifier.fillMaxWidth().testTag("option-${question.id}-${option.value}")) {
+                            Text("${option.value}  ${option.label}${if (option.value in usedOptions) "（已用于其他题）" else ""}", Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                        }
+                    }
+                }
+            }, confirmButton = { TextButton(onClick = { choose = false }) { Text("取消") } })
+    }
+}
+
+@Composable
+private fun SharedChoiceCard(group: QuestionGroup, draft: Draft, busy: Boolean, model: EvoViewModel) {
+    val selected = group.questions.flatMap { draft.answers[it.id].orEmpty() }.filter(String::isNotBlank).toSet()
+    OutlinedCard(Modifier.fillMaxWidth().testTag("shared-${group.id}"), colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("选择 ${group.selectionLimit} 项 · 已选 ${selected.size} 项", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            group.options.forEach { option ->
+                val checked = option.value in selected
+                val enabled = !busy && (checked || selected.size < group.selectionLimit)
+                Row(Modifier.fillMaxWidth().selectable(checked, enabled = enabled, role = Role.Checkbox,
+                    onClick = { model.selectMany(group, option.value) }).testTag("shared-${group.id}-${option.value}"), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(8.dp))
+                    Text("${option.value}  ${option.label}", Modifier.weight(1f).padding(vertical = 10.dp))
+                }
+            }
+            group.questions.forEach { question ->
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Q${question.displayNumber}"); MarkButton(question, draft, busy, model) }
+            }
+        }
+    }
+}

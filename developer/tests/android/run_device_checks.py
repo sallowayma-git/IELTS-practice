@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Run the offline acceptance journey against an explicitly selected emulator.
+
+The device is test-owned: these tests clear the preview app's database. They never
+target a physical device or the eventual release application ID.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+
+PACKAGE = "org.ielts.evo.android.debug"
+RUNNER = PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--serial", required=True)
+    parser.add_argument("--apk", type=Path, required=True)
+    parser.add_argument("--test-apk", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--tablet-only", action="store_true")
+    args = parser.parse_args()
+    if not args.serial.startswith("emulator-"):
+        raise SystemExit("Acceptance tests require an explicitly selected emulator")
+    args.output.mkdir(parents=True, exist_ok=True)
+    adb = str(Path(os.environ["ANDROID_HOME"]) / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb")) if os.environ.get("ANDROID_HOME") else "adb"
+    records = []
+
+    def run(label, *command, instrument=False):
+        started = time.monotonic()
+        result = subprocess.run([adb, "-s", args.serial, *map(str, command)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+        text = result.stdout + result.stderr
+        (args.output / f"{label}.txt").write_text(text, encoding="utf-8")
+        ok = result.returncode == 0
+        if instrument:
+            ok = ok and bool(re.search(r"OK \(\d+ tests?\)", text)) and "FAILURES!!!" not in text and "INSTRUMENTATION_FAILED" not in text
+        records.append({"name": label, "passed": ok, "seconds": round(time.monotonic() - started, 2)})
+        print(label, "PASS" if ok else "FAIL", flush=True)
+        if not ok:
+            raise RuntimeError(text[-8000:])
+        return text
+
+    def instrument(label, classes):
+        return run(label, "shell", "am", "instrument", "-w", "-r", "-e", "class", classes, RUNNER, instrument=True)
+
+    try:
+        run("install-app", "install", "-r", "-t", args.apk.resolve())
+        run("install-tests", "install", "-r", "-t", args.test_apk.resolve())
+        run("disable-wifi", "shell", "svc", "wifi", "disable")
+        run("disable-mobile-data", "shell", "svc", "data", "disable")
+        if args.tablet_only:
+            instrument("tablet-flow", "org.ielts.evo.android.PracticeUiTest#wideWindowShowsPassageAndQuestionsTogether")
+        else:
+            instrument("repository-and-ui", "org.ielts.evo.android.RoomReadingRepositoryTest,org.ielts.evo.android.PracticeUiTest")
+            instrument("persist-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
+            run("force-stop", "shell", "am", "force-stop", PACKAGE)
+            run("upgrade-install", "install", "-r", "-t", args.apk.resolve())
+            instrument("persist-verify", "org.ielts.evo.android.ProcessPersistenceTest#verify")
+        run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output / "screenshots")
+    finally:
+        (args.output / "device-report.json").write_text(json.dumps({"serial": args.serial, "checks": records}, indent=2) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

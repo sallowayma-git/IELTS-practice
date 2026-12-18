@@ -21,3 +21,10 @@ local.properties
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Local toolchains, downloaded SDKs, and delivery artifacts
+/.tools/
+/artifacts/
+**/__pycache__/
+*.pyc
+developer/tests/android/reports/runtime/
