@@ -1952,6 +1952,14 @@
     "title": "The Sunlight Soap Story 阳光牌肥皂",
     "sourceDoc": "PASSAGE-by-ZYZ-IELTS-Reading-2026-12-01-r2.html",
     "matchedTitle": "The Sunlight Soap Story"
+  },
+  "p3-low-240": {
+    "examId": "p3-low-240",
+    "dataKey": "p3-low-240",
+    "script": "../reading-explanations/p3-low-240.js",
+    "title": "How a prehistoric predator took to the skies 翼龙飞行",
+    "sourceDoc": "developer/data/reading-explanation-corrections/p3-low-240.json",
+    "matchedTitle": "How a prehistoric predator took to the skies 翼龙飞行"
   }
 };
 })(typeof window !== "undefined" ? window : globalThis);
