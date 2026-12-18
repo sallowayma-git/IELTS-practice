@@ -10,12 +10,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -29,6 +32,9 @@ import org.ielts.evo.android.domain.*
 
 @Composable
 fun PracticeScreen(state: EvoUiState, model: EvoViewModel) {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun finishInput() { focus.clearFocus(); keyboard?.hide() }
     val session = state.session ?: return
     val asset = session.asset
     val draft = session.draft
@@ -97,7 +103,7 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel) {
             items(asset.questions, key = { it.id }) { question ->
                 val answered = draft.answers[question.id].orEmpty().any(String::isNotBlank)
                 val marked = question.id in draft.marked
-                Surface(onClick = { model.jump(question.id) }, enabled = !state.busy, shape = CircleShape,
+                Surface(onClick = { finishInput(); model.jump(question.id) }, enabled = !state.busy, shape = CircleShape,
                     color = if (answered) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                     border = BorderStroke(if (question.id == draft.currentQuestionId) 2.dp else 1.dp,
                         if (question.id == draft.currentQuestionId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
@@ -119,9 +125,9 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel) {
             } else {
                 Column {
                     TabRow(selectedTabIndex = if (draft.pane == "passage") 0 else 1, containerColor = MaterialTheme.colorScheme.background) {
-                        Tab(selected = draft.pane == "passage", onClick = { model.pane("passage") }, enabled = !state.busy,
+                        Tab(selected = draft.pane == "passage", onClick = { finishInput(); model.pane("passage") }, enabled = !state.busy,
                             text = { Text("原文") }, modifier = Modifier.testTag("pane-passage"))
-                        Tab(selected = draft.pane == "questions", onClick = { model.pane("questions") }, enabled = !state.busy,
+                        Tab(selected = draft.pane == "questions", onClick = { finishInput(); model.pane("questions") }, enabled = !state.busy,
                             text = { Text("题目") }, modifier = Modifier.testTag("pane-questions"))
                     }
                     if (draft.pane == "passage") PassagePane(asset, passageState, Modifier.weight(1f))
@@ -191,6 +197,9 @@ private fun MarkButton(question: Question, draft: Draft, busy: Boolean, model: E
 
 @Composable
 private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft, busy: Boolean, model: EvoViewModel) {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun finishInput() { focus.clearFocus(); keyboard?.hide() }
     var choose by remember(question.id) { mutableStateOf(false) }
     val answer = draft.answers[question.id]?.firstOrNull().orEmpty()
     // The source flag governs shared banks; independent radios can repeat TRUE,
@@ -209,15 +218,16 @@ private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft,
             when {
                 question.control == "text" -> OutlinedTextField(value = answer, onValueChange = { model.answer(question.id, it) }, enabled = !busy,
                     modifier = Modifier.fillMaxWidth().testTag("answer-${question.id}"), label = { Text("填写第 ${question.displayNumber} 空") },
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next), maxLines = 2)
-                question.options.size > 4 -> OutlinedButton(onClick = { choose = true }, enabled = !busy,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { finishInput() }), maxLines = 2)
+                question.options.size > 4 -> OutlinedButton(onClick = { finishInput(); choose = true }, enabled = !busy,
                     modifier = Modifier.fillMaxWidth().testTag("answer-${question.id}")) {
                     val option = question.options.find { it.value == answer }
                     Text(if (option == null) "选择答案 ▾" else "${option.value}  ${option.label}", Modifier.padding(vertical = 6.dp))
                 }
                 else -> question.options.forEach { option ->
                     Row(Modifier.fillMaxWidth().selectable(selected = answer == option.value, enabled = !busy && option.value !in usedOptions, role = Role.RadioButton,
-                        onClick = { model.answer(question.id, option.value) }).testTag("option-${question.id}-${option.value}"),
+                        onClick = { finishInput(); model.answer(question.id, option.value) }).testTag("option-${question.id}-${option.value}"),
                         verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = answer == option.value, onClick = null, enabled = !busy && option.value !in usedOptions, modifier = Modifier.padding(8.dp))
                         Text(if (option.value == option.label) option.label else "${option.value}  ${option.label}", Modifier.padding(vertical = 10.dp).weight(1f))

@@ -145,6 +145,11 @@ class PracticeUiTest {
                     if (question.control == "text") {
                         reveal("answer-${question.id}")
                         compose.onNodeWithTag("answer-${question.id}").performTextReplacement(answer)
+                        compose.onNodeWithTag("answer-${question.id}").performImeAction()
+                        compose.waitUntil(10_000) {
+                            androidx.core.view.ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+                                ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) != true
+                        }
                     } else if (question.options.size > 4) {
                         reveal("answer-${question.id}")
                         compose.onNodeWithTag("answer-${question.id}").performClick()
