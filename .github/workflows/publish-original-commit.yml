@@ -1,0 +1,124 @@
+name: Publish original commits to Base
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-original-commits-to-base
+  cancel-in-progress: false
+
+env:
+  SOURCE_REPOSITORY: k-undurkhaan-2/EVO-in-Android
+  SOURCE_BRANCH: main
+  SOURCE_SHA: ${{ github.sha }}
+  BASE_REPOSITORY: sallowayma-git/IELTS-practice
+  BASE_BRANCH: EVO-in-Android
+
+jobs:
+  publish:
+    # This workflow is also copied to Base as part of the original commit.
+    # Only Source/main may publish; the copy in Base must remain inactive.
+    if: github.repository == 'k-undurkhaan-2/EVO-in-Android' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch original Git objects and check ancestry
+        id: history
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init --quiet transfer
+          cd transfer
+          git remote add source "https://github.com/${SOURCE_REPOSITORY}.git"
+          git remote add base "https://github.com/${BASE_REPOSITORY}.git"
+          git fetch --no-tags source "refs/heads/${SOURCE_BRANCH}:refs/remotes/source/main"
+          git fetch --no-tags base "refs/heads/${BASE_BRANCH}:refs/remotes/base/target"
+
+          git cat-file -e "${SOURCE_SHA}^{commit}"
+          if ! git merge-base --is-ancestor "$SOURCE_SHA" refs/remotes/source/main; then
+            echo '::error::The requested commit is no longer in Source/main history.'
+            exit 1
+          fi
+
+          base_sha="$(git rev-parse refs/remotes/base/target)"
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor "$SOURCE_SHA" "$base_sha"; then
+            if ! git merge-base --is-ancestor "$base_sha" refs/remotes/source/main; then
+              echo '::error::Base contains independent commits. Resolve the divergence before publishing.'
+              exit 1
+            fi
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            printf 'Commit `%s` is already published. Base is at `%s`.\n' \
+              "$SOURCE_SHA" "$base_sha" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if ! git merge-base --is-ancestor "$base_sha" "$SOURCE_SHA"; then
+            echo '::error::Source and Base have diverged. Publishing requires a fast-forward update.'
+            exit 1
+          fi
+          git rev-list --reverse "${base_sha}..${SOURCE_SHA}" > ../commits-to-publish.txt
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+
+      - name: Verify every new commit signature on Source
+        if: steps.history.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r sha; do
+            verification="$(gh api "repos/${SOURCE_REPOSITORY}/commits/${sha}" \
+              --jq '[.sha, .commit.verification.verified, .commit.verification.reason] | @tsv')"
+            if [[ "$verification" != "$sha"$'\ttrue\tvalid' ]]; then
+              printf '::error::Commit %s must have a valid, verified signature. Result: %s\n' \
+                "$sha" "$verification"
+              exit 1
+            fi
+            printf 'Verified original commit %s\n' "$sha"
+          done < commits-to-publish.txt
+
+      - name: Push the exact commit to Base over HTTPS
+        if: steps.history.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.BASE_REPO_TOKEN }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo '::error::Set the Source repository secret BASE_REPO_TOKEN with write access to Base contents and workflows.'
+            exit 1
+          fi
+
+          cd transfer
+          # Send the existing object. Never recreate, re-sign, or force-push it.
+          git -c credential.helper= \
+            -c 'credential.helper=!gh auth git-credential' \
+            push --no-follow-tags base "${SOURCE_SHA}:refs/heads/${BASE_BRANCH}"
+
+          published_sha="$(git ls-remote --exit-code --heads base "refs/heads/${BASE_BRANCH}" | cut -f1)"
+          if [[ "$published_sha" != "$SOURCE_SHA" ]]; then
+            echo '::error::The Base branch does not point to the requested original commit.'
+            exit 1
+          fi
+          verification="$(gh api "repos/${BASE_REPOSITORY}/commits/${SOURCE_SHA}" \
+            --jq '[.sha, .commit.verification.verified, .commit.verification.reason] | @tsv')"
+          if [[ "$verification" != "$SOURCE_SHA"$'\ttrue\tvalid' ]]; then
+            echo '::error::The commit was published, but Base signature verification did not succeed.'
+            exit 1
+          fi
+
+          {
+            printf 'Published the original signed commit with an unchanged SHA.\n\n'
+            printf '| Repository | Branch | Commit |\n| --- | --- | --- |\n'
+            printf '| Source: `%s` | `%s` | `%s` |\n' "$SOURCE_REPOSITORY" "$SOURCE_BRANCH" "$SOURCE_SHA"
+            printf '| Base: `%s` | `%s` | `%s` |\n' "$BASE_REPOSITORY" "$BASE_BRANCH" "$published_sha"
+            printf '\nGitHub verified the signature in both repositories.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
