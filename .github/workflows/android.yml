@@ -51,6 +51,13 @@ jobs:
         working-directory: apps/android
         run: |
           chmod +x gradlew
+          mkdir -p app/build/reports
+          {
+            java -version
+            python --version
+            ./gradlew --version
+            sdkmanager --list_installed
+          } > app/build/reports/toolchain.txt 2>&1
           ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --continue
       - name: Verify executed test reports
         run: |

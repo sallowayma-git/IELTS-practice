@@ -46,7 +46,7 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel) {
                     group.questions.forEach { put(it.id, headerIndex) }
                     index++
                 } else group.questions.forEach { question ->
-                    put(question.id, if (question.control == "text" || group.kind.endsWith("_completion")) headerIndex else index)
+                    put(question.id, index)
                     index++
                 }
             }

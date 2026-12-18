@@ -9,6 +9,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import kotlinx.coroutines.flow.first
 
 class PracticeUiTest {
     @get:Rule(order = 0) val compose = createAndroidComposeRule<MainActivity>()
@@ -65,7 +66,7 @@ class PracticeUiTest {
         compose.onNodeWithTag("jump-q13").performClick()
         compose.waitUntil(10_000) { kotlinx.coroutines.runBlocking { app.repository.openDraft("p1-high-24").draft.currentQuestionId == "q13" } }
         compose.waitForIdle()
-        reveal("answer-q13")
+        compose.onNodeWithTag("answer-q13").assertIsDisplayed()
         compose.waitUntil(10_000) { kotlinx.coroutines.runBlocking { app.repository.openDraft("p1-high-24").draft.questionIndex > 8 } }
         compose.activityRule.scenario.recreate()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("question-list").fetchSemanticsNodes().isNotEmpty() }
@@ -94,6 +95,10 @@ class PracticeUiTest {
         compose.onNodeWithTag("review-history").performClick()
         compose.onNodeWithText("1 / 13 题正确").assertExists()
         screenshot("phone-history")
+        val historyId = kotlinx.coroutines.runBlocking { app.repository.history.first().single().id }
+        compose.onNodeWithTag("history-$historyId").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("review-score").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("review-score").assertTextEquals("1 / 13")
     }
 
     @Test fun darkThemeKeepsLibraryReadable() {
