@@ -7,6 +7,8 @@ The upstream content and scoring baseline is [IELTS-practice at ca4f15bd497aa5de
 - [Android build and installation](apps/android/README.md)
 - [Content conversion and scoring compatibility](developer/tests/android/COMPATIBILITY.md)
 - [Automated acceptance checks](developer/tests/android/README.md)
+- [Phase 1 acceptance report and screenshots](developer/tests/android/reports/phase-1/README.md)
+- [Later upstream contribution](developer/tests/android/CONTRIBUTING_UPSTREAM.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 Development takes place on `codex/android-phase-1`. A later upstream contribution may target `EVO-in-Andriod`; cross-repository synchronization and merging are outside this phase.

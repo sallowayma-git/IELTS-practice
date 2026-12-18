@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ielts.evo.android.ReadingScorerTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-18T18:09:02.621Z" hostname="ip-10-0-142-162" time="0.237">
+  <properties/>
+  <testcase name="pinnedNormalizationExamples" classname="org.ielts.evo.android.ReadingScorerTest" time="0.065"/>
+  <testcase name="alternativesAndSetAnswersKeepDifferentSemantics" classname="org.ielts.evo.android.ReadingScorerTest" time="0.004"/>
+  <testcase name="snapshotsRoundTripWithoutChangingAnswersOrVersions" classname="org.ielts.evo.android.ReadingScorerTest" time="0.07"/>
+  <testcase name="allEightyQuestionsScoreAndBlankAnswersDoNot" classname="org.ielts.evo.android.ReadingScorerTest" time="0.04"/>
+  <testcase name="sourceIdentifiersAndExplanationMappingsAreComplete" classname="org.ielts.evo.android.ReadingScorerTest" time="0.016"/>
+  <testcase name="arrayCheckboxWeightContributesToEarnedAndPossibleTotals" classname="org.ielts.evo.android.ReadingScorerTest" time="0.013"/>
+  <testcase name="sharedChoicesAreOrderIndependentAndRetainPartialCredit" classname="org.ielts.evo.android.ReadingScorerTest" time="0.027"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

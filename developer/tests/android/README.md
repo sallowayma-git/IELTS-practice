@@ -20,3 +20,5 @@ Run the same command on API 37. Use an AOSP `default;x86_64` image with a Pixel 
 The GitHub Actions Android workflow runs content checks, JVM tests, Lint and both APK builds, then runs API 26/API 37 device jobs, a 200% font case and a wide-window case. Build-report verification rejects absent JUnit reports and skipped or failed unit tests. APKs, test reports and screenshots are uploaded as artifacts. Acceptance results and artifact hashes are recorded after the corresponding checks finish.
 
 The main device suite executes eight tests per API: three Room cases, one simulated persistence failure/retry case, and four UI flows. The UI flows include all 80 scored slots, history detail reopening, exact question jumps, screen rotation and scroll restoration, dark appearance and real soft-keyboard entry. Two additional invocations verify process/reinstall persistence per API; the font and tablet cases each execute one test on API 37.
+
+The accepted Phase 1 build and its complete evidence are recorded in [the acceptance report](reports/phase-1/README.md).

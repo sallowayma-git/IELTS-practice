@@ -1,0 +1,4 @@
+V2 Signer: certificate DN: CN=Android Debug, O=IELTS EVO, C=US
+V2 Signer: certificate SHA-256 digest: 6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f
+V2 Signer: certificate SHA-1 digest: 84954041e4bda2c45deecb88c090b17af0f75ac1
+V2 Signer: certificate MD5 digest: 130dac5e3fae385c15744a905d6cc83c
