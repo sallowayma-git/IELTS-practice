@@ -181,6 +181,15 @@ class PracticeUiTest {
         compose.onNodeWithTag("answer-q1").assertIsDisplayed()
         compose.onNodeWithTag("submit-practice").assertIsDisplayed()
         screenshot("phone-keyboard")
+        reveal("answer-q4")
+        compose.onNodeWithTag("answer-q4").performClick()
+        compose.onNodeWithTag("choice-list").performScrollToNode(hasTestTag("option-q4-A"))
+        compose.onNodeWithTag("option-q4-A").performClick()
+        compose.waitUntil(10_000) {
+            androidx.core.view.ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+                ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) != true
+        }
+        compose.onNodeWithTag("answer-q4").assertTextContains("A", substring = true)
     }
 
     @Test fun largeFontKeepsPracticeActionsReachable() {
