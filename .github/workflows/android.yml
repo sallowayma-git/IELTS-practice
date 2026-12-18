@@ -40,7 +40,9 @@ jobs:
         working-directory: apps/android
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --continue
+      - name: Verify executed test reports
+        run: python developer/tests/android/verify_build_reports.py
       - name: Upload APKs and build reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -49,6 +51,13 @@ jobs:
           path: |
             apps/android/app/build/outputs/apk/
             apps/android/app/build/reports/
+            apps/android/app/build/test-results/
+
+      - name: Upload versioned Room schema
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-room-schema
+          path: apps/android/app/schemas/
 
   device:
     needs: build
@@ -85,9 +94,15 @@ jobs:
           adb wait-for-device
           timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell input keyevent 82
+          adb shell wm size 1080x2400
+          adb shell wm density 420
       - name: Run offline device acceptance
         run: |
           python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output device-reports/phone
+      - name: Verify enlarged text
+        if: matrix.api == '37.0'
+        run: |
+          python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output device-reports/large-font --large-font-only
       - name: Verify wide layout
         if: matrix.api == '37.0'
         run: |

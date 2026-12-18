@@ -23,6 +23,7 @@ def main():
     parser.add_argument("--test-apk", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--tablet-only", action="store_true")
+    parser.add_argument("--large-font-only", action="store_true")
     args = parser.parse_args()
     if not args.serial.startswith("emulator-"):
         raise SystemExit("Acceptance tests require an explicitly selected emulator")
@@ -32,7 +33,7 @@ def main():
 
     def run(label, *command, instrument=False):
         started = time.monotonic()
-        result = subprocess.run([adb, "-s", args.serial, *map(str, command)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+        result = subprocess.run([adb, "-s", args.serial, *map(str, command)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200)
         text = result.stdout + result.stderr
         (args.output / f"{label}.txt").write_text(text, encoding="utf-8")
         ok = result.returncode == 0
@@ -52,10 +53,15 @@ def main():
         run("install-tests", "install", "-r", "-t", args.test_apk.resolve())
         run("disable-wifi", "shell", "svc", "wifi", "disable")
         run("disable-mobile-data", "shell", "svc", "data", "disable")
-        if args.tablet_only:
+        run("enable-soft-keyboard", "shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
+        if args.large_font_only:
+            run("large-font", "shell", "settings", "put", "system", "font_scale", "2.0")
+            instrument("large-font-flow", "org.ielts.evo.android.PracticeUiTest#largeFontKeepsPracticeActionsReachable")
+            run("reset-font", "shell", "settings", "put", "system", "font_scale", "1.0")
+        elif args.tablet_only:
             instrument("tablet-flow", "org.ielts.evo.android.PracticeUiTest#wideWindowShowsPassageAndQuestionsTogether")
         else:
-            instrument("repository-and-ui", "org.ielts.evo.android.RoomReadingRepositoryTest,org.ielts.evo.android.PracticeUiTest")
+            instrument("repository-and-ui", "org.ielts.evo.android.RoomReadingRepositoryTest,org.ielts.evo.android.EvoViewModelPersistenceTest,org.ielts.evo.android.PracticeUiTest")
             instrument("persist-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
             run("force-stop", "shell", "am", "force-stop", PACKAGE)
             run("upgrade-install", "install", "-r", "-t", args.apk.resolve())

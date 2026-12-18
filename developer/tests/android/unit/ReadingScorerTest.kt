@@ -60,6 +60,16 @@ class ReadingScorerTest {
         assertEquals(true, ReadingScorer.compare(listOf("C, A"), set))
         assertNull(ReadingScorer.compare(emptyList(), question(emptyList())))
     }
+    @Test fun arrayCheckboxWeightContributesToEarnedAndPossibleTotals() {
+        val asset = pack.assets.first().copy(groups = listOf(pack.assets.first().groups.first().copy(
+            sharedSelection = false,
+            questions = listOf(question(listOf("A")), question(listOf("A", "B"), "set", 2.0).copy(id = "q2")),
+        )))
+        val result = ReadingScorer.score(asset, mapOf("q1" to listOf("A"), "q2" to listOf("A")))
+        assertEquals(1.0, result.correct, 0.0)
+        assertEquals(3.0, result.total, 0.0)
+        assertEquals(33, result.percentage)
+    }
     @Test fun sourceIdentifiersAndExplanationMappingsAreComplete() {
         for (asset in pack.assets) {
             assertEquals(pack.sourceCommit, asset.source.commit)

@@ -223,7 +223,7 @@ private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft,
     if (choose) {
         AlertDialog(onDismissRequest = { choose = false }, title = { Text("第 ${question.displayNumber} 题 · 选择答案") },
             text = {
-                LazyColumn {
+                LazyColumn(Modifier.testTag("choice-list")) {
                     items(question.options, key = { it.value }) { option ->
                         TextButton(onClick = { model.answer(question.id, option.value); choose = false }, enabled = option.value !in usedOptions,
                             modifier = Modifier.fillMaxWidth().testTag("option-${question.id}-${option.value}")) {

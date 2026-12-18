@@ -28,13 +28,13 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     sourceSets {
         getByName("test") {
-            java.srcDir("../../../developer/tests/android/unit")
-            resources.srcDir("../../../developer/tests/android/fixtures")
-            resources.srcDir("src/main/assets")
+            kotlin.directories += "../../../developer/tests/android/unit"
+            resources.directories += "../../../developer/tests/android/fixtures"
+            resources.directories += "src/main/assets"
         }
         getByName("androidTest") {
-            java.srcDir("../../../developer/tests/android/instrumented")
-            assets.srcDir("schemas")
+            kotlin.directories += "../../../developer/tests/android/instrumented"
+            assets.directories += "schemas"
         }
     }
     packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"

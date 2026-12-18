@@ -82,4 +82,77 @@ class PracticeUiTest {
         compose.onNodeWithTag("question-list").assertIsDisplayed()
         screenshot("tablet-practice")
     }
+    private fun reveal(tag: String) {
+        compose.onNodeWithTag("question-list").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag(tag).performScrollTo()
+    }
+
+    @Test fun allSixPassagesCanBeAnsweredAndSubmittedWithNativeControls() {
+        val assets = kotlinx.coroutines.runBlocking { app.repository.assets() }
+        for (asset in assets) {
+            compose.onNodeWithTag("library-search").performTextReplacement(asset.title)
+            compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("open-${asset.id}"))
+            compose.onNodeWithTag("open-${asset.id}").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("submit-practice").fetchSemanticsNodes().isNotEmpty() }
+            if (compose.onAllNodesWithTag("pane-questions").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag("pane-questions").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("question-list").fetchSemanticsNodes().isNotEmpty() }
+            for (group in asset.groups) {
+                if (group.sharedSelection) {
+                    for (answer in group.questions.flatMap { it.correctAnswers }.distinct()) {
+                        val tag = "shared-${group.id}-$answer"
+                        reveal(tag)
+                        compose.onNodeWithTag(tag).performClick()
+                    }
+                } else for (question in group.questions) {
+                    val answer = question.correctAnswers.first()
+                    if (question.control == "text") {
+                        reveal("answer-${question.id}")
+                        compose.onNodeWithTag("answer-${question.id}").performTextReplacement(answer)
+                    } else if (question.options.size > 4) {
+                        reveal("answer-${question.id}")
+                        compose.onNodeWithTag("answer-${question.id}").performClick()
+                        compose.onNodeWithTag("choice-list").performScrollToNode(hasTestTag("option-${question.id}-$answer"))
+                        compose.onNodeWithTag("option-${question.id}-$answer").performClick()
+                    } else {
+                        reveal("option-${question.id}-$answer")
+                        compose.onNodeWithTag("option-${question.id}-$answer").performClick()
+                    }
+                }
+            }
+            compose.onNodeWithTag("submit-practice").performClick()
+            compose.onNodeWithTag("confirm-submit").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("review-score").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("review-score").assertTextEquals("${asset.questions.size} / ${asset.questions.size}")
+            compose.onNodeWithTag("review-history").performClick()
+            compose.onNodeWithTag("nav-LIBRARY").performClick()
+        }
+    }
+
+    @Test fun textEntryStaysVisibleAboveTheKeyboard() {
+        compose.onNodeWithTag("library-search").performTextReplacement("ferret")
+        compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("open-p2-high-235"))
+        compose.onNodeWithTag("open-p2-high-235").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pane-questions").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("pane-questions").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("question-list").fetchSemanticsNodes().isNotEmpty() }
+        reveal("answer-q1")
+        compose.onNodeWithTag("answer-q1").performClick().performTextInput("Siberian polecat")
+        compose.waitUntil(10_000) {
+            androidx.core.view.ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+                ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+        }
+        compose.onNodeWithTag("answer-q1").assertIsDisplayed()
+        compose.onNodeWithTag("submit-practice").assertIsDisplayed()
+        screenshot("phone-keyboard")
+    }
+
+    @Test fun largeFontKeepsPracticeActionsReachable() {
+        screenshot("phone-large-font-library")
+        openRubber()
+        compose.onNodeWithTag("submit-practice").assertIsDisplayed()
+        reveal("mark-q1")
+        compose.onNodeWithTag("mark-q1").assertIsDisplayed()
+        screenshot("phone-large-font-practice")
+    }
+
 }

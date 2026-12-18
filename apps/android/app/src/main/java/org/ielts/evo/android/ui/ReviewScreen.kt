@@ -40,7 +40,11 @@ fun ReviewScreen(attempt: Attempt, model: EvoViewModel) {
                 }
                 Text("答案与解析", Modifier.padding(top = 24.dp), style = MaterialTheme.typography.titleLarge)
             }
-            items(attempt.asset.questions, key = { it.id }) { question ->
+            attempt.asset.groups.forEach { group ->
+                item(key = "review-${group.id}") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { group.blocks.forEach { RichBlock(it) } }
+                }
+                items(group.questions, key = { it.id }) { question ->
                 val comparison = attempt.score.comparisons.single { it.questionId == question.id }
                 var expanded by remember(attempt.id, question.id) { mutableStateOf(false) }
                 OutlinedCard(Modifier.fillMaxWidth()) {
@@ -60,6 +64,7 @@ fun ReviewScreen(attempt: Attempt, model: EvoViewModel) {
                         }
                     }
                 }
+            }
             }
             item { Button(onClick = { model.open(attempt.asset.id) }, modifier = Modifier.fillMaxWidth().testTag("practice-again")) { Text("再练一次") } }
         }
