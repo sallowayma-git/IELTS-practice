@@ -71,6 +71,7 @@ def main():
         run("enable-soft-keyboard", "shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
         for scale in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
             run("disable-" + scale, "shell", "settings", "put", "global", scale, "0")
+        run("default-font", "shell", "settings", "put", "system", "font_scale", "1.0")
         if args.large_font_only:
             run("large-font", "shell", "settings", "put", "system", "font_scale", "2.0")
             instrument("large-font-flow", "org.ielts.evo.android.PracticeUiTest#largeFontKeepsPracticeActionsReachable")

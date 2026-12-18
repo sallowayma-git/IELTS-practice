@@ -104,6 +104,7 @@ jobs:
           name: android-build
           path: build-artifacts
       - name: Prepare emulator
+        id: emulator
         env:
           API: ${{ matrix.api }}
         run: |
@@ -123,11 +124,11 @@ jobs:
         run: |
           python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output device-reports/phone
       - name: Verify enlarged text
-        if: matrix.api == '37.0'
+        if: ${{ always() && matrix.api == '37.0' && steps.emulator.outcome == 'success' }}
         run: |
           python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output device-reports/large-font --large-font-only
       - name: Verify wide layout
-        if: matrix.api == '37.0'
+        if: ${{ always() && matrix.api == '37.0' && steps.emulator.outcome == 'success' }}
         run: |
           adb shell wm size 1600x1200
           adb shell wm density 160
