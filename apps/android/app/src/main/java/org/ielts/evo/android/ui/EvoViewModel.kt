@@ -127,15 +127,25 @@ class EvoViewModel(
         edit { old -> old.copy(answers = old.answers + group.questions.mapIndexed { i, q -> q.id to listOfNotNull(selected.getOrNull(i)) }) }
     }
     fun mark(questionId: String) = edit { it.copy(marked = if (questionId in it.marked) it.marked - questionId else it.marked + questionId) }
-    fun pane(value: String) = edit { it.copy(pane = value) }
+    fun pane(value: String) = transition { it.copy(pane = value) }
     fun scroll(pane: String, index: Int, offset: Int) {
         val draft = mutableState.value.session?.draft ?: return
         if (pane == "passage" && (draft.passageIndex != index || draft.passageOffset != offset)) edit { it.copy(passageIndex = index, passageOffset = offset) }
         if (pane == "questions" && (draft.questionIndex != index || draft.questionOffset != offset)) edit { it.copy(questionIndex = index, questionOffset = offset) }
     }
-    fun jump(questionId: String) {
-        edit { it.copy(pane = "questions", currentQuestionId = questionId) }
-        mutableState.update { it.copy(jumpSerial = it.jumpSerial + 1) }
+    fun jump(questionId: String) = transition(jump = true) { it.copy(pane = "questions", currentQuestionId = questionId) }
+
+    private fun transition(jump: Boolean = false, transform: (Draft) -> Draft) = viewModelScope.launch {
+        val current = mutableState.value
+        val session = current.session ?: return@launch
+        if (current.busy || current.screen != Screen.PRACTICE) return@launch
+        mutableState.update { it.copy(busy = true) }
+        val saved = flush(session.draft)
+        mutableState.update { it.copy(busy = false) }
+        if (saved) {
+            edit(transform)
+            if (jump) mutableState.update { it.copy(jumpSerial = it.jumpSerial + 1) }
+        }
     }
     fun togglePause() {
         val draft = mutableState.value.session?.draft ?: return
@@ -212,3 +222,4 @@ class EvoViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T = EvoViewModel(repository, preferences) as T
     }
 }
+

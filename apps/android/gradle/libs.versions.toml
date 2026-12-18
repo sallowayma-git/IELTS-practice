@@ -1,7 +1,7 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.2.10"
-ksp = "2.2.10-2.0.2"
+ksp = "2.3.16"
 compose-bom = "2025.10.01"
 activity = "1.11.0"
 lifecycle = "2.9.4"
@@ -43,3 +43,4 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+
