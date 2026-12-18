@@ -25,6 +25,7 @@ if hasattr(sys.stderr, "reconfigure"):
 E2E_CASES = [
     "browse_preference_toggle_flow.py",
     "reading_single_flow.py",
+    "reading_content_qualification.node.js",
     "listening_practice_flow.py",
     "listening_suite_flow.node.js",
     "suite_practice_flow.py",

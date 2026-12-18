@@ -46,6 +46,21 @@ python -m playwright install --with-deps chromium
 python -X utf8 developer/tests/e2e/e2e_runner.py
 ```
 
+The unified E2E suite includes the repaired `p3-low-240` explanations and
+`p1-medium-247` paragraph translations. The focused check runs over HTTP and
+`file://`, exercises real submissions and saved-record replay, and verifies exact
+explanation text, paragraph mapping, scores, and persistence after reopening and
+reloading. Run it independently with:
+
+```sh
+node developer/tests/e2e/reading_content_qualification.node.js
+```
+
+The JavaScript and Python suites also validate the shipped manifests, correction
+sources, and missing or corrupted content. These checks use the multi-device
+runtime; the main branch's intensive reader and diagnostic build metadata are
+outside this port.
+
 ## Reproduce the deployment smoke test
 
 Use Node.js 24 and a running Linux Docker engine with Docker Compose 2.24.4 or
