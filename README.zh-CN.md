@@ -4,10 +4,8 @@
 
 | 产品 | 使用方式 | 下载与指南 |
 | --- | --- | --- |
-| **IELTS Atlas** · 网页版 | 在浏览器里练习阅读、组卷和复盘。解压后打开 `index.html`，也可自行部署。 | [v0.6.4.1 ZIP（发布后可用）](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/ielts-practice-0.6.4.1.zip) · [快速开始](#快速开始) |
+| **IELTS Atlas** · 网页版 | 在浏览器里练习阅读、组卷和复盘。解压后打开 `index.html`，也可自行部署。 | [下载 v0.6.4.1 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/ielts-practice-0.6.4.1.zip) · [快速开始](#快速开始) |
 | **IELTS EVO** · 桌面版 | 在 Windows x64、Apple 芯片 Mac 或 Linux x64 上做阅读、改作文、练听写，支持应用内更新。 | [下载最新稳定版](https://github.com/sallowayma-git/IELTS-practice/releases/latest) · [功能演示](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-EVO#功能演示) |
-
-v0.6.4.1 已进入发布准备，下载链接将在正式发布后生效。在此之前请使用 [v0.6.4 下载](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip)。
 
 两个产品独立发版。GitHub **Latest** 专供 IELTS EVO 使用。查看 IELTS Atlas 的 [v0.6.4.1 更新说明](RELEASE_NOTE-0.6.4.1.md)和[发行验证报告](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4.1)。
 

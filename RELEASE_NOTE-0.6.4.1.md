@@ -8,12 +8,10 @@ v0.6.4.1 is a maintenance update to the IELTS Atlas static application, carrying
 
 ### Download and start
 
-This version is prepared for release. The following asset links become available after the separate GitHub Release publication step; a signed tag alone does not publish the downloads. Until publication, the [v0.6.4 runtime ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip) remains available.
-
-- Prepared runtime download: [ielts-practice-0.6.4.1.zip](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/ielts-practice-0.6.4.1.zip). Extract it completely and open `index.html` in desktop Chrome or Edge. Node.js and build tools are not required to run it.
+- Runtime download: [ielts-practice-0.6.4.1.zip](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/ielts-practice-0.6.4.1.zip). Extract it completely and open `index.html` in desktop Chrome or Edge. Node.js and build tools are not required to run it.
 - Preserve the directory structure when using the same files with a local HTTP server or personal static hosting, and allow practice pop-ups when prompted.
 - Versioned documentation: [English README](https://github.com/sallowayma-git/IELTS-practice/blob/v0.6.4.1/README.md), [Chinese README](https://github.com/sallowayma-git/IELTS-practice/blob/v0.6.4.1/README.zh-CN.md), and [OneDrive guide](https://github.com/sallowayma-git/IELTS-practice/blob/v0.6.4.1/ONEDRIVE_SYNC.md).
-- Prepared evidence downloads: [release-verification-v0.6.4.1.json](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/release-verification-v0.6.4.1.json) and [SHA256SUMS](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/SHA256SUMS).
+- Verification downloads: [release-verification-v0.6.4.1.json](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/release-verification-v0.6.4.1.json) and [SHA256SUMS](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/SHA256SUMS).
 
 ### Changes since v0.6.4
 
@@ -50,12 +48,10 @@ v0.6.4.1 是 IELTS Atlas 静态应用的维护更新，纳入 v0.6.4 之后已�
 
 ### 下载与开始使用
 
-本版本处于发布准备阶段。以下附件链接将在独立的 GitHub Release 发布步骤完成后生效；创建签名标签本身不会公开下载附件。在此之前仍可使用 [v0.6.4 运行 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip)。
-
-- 预定运行下载：[ielts-practice-0.6.4.1.zip](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/ielts-practice-0.6.4.1.zip)。完整解压后，在桌面 Chrome 或 Edge 中打开 `index.html`，使用时无需 Node.js 或构建工具。
+- 运行下载：[ielts-practice-0.6.4.1.zip](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/ielts-practice-0.6.4.1.zip)。完整解压后，在桌面 Chrome 或 Edge 中打开 `index.html`，使用时无需 Node.js 或构建工具。
 - 通过本地 HTTP 服务或个人静态托管运行时，请保持完整目录结构，并在提示时允许练习弹窗。
 - 版本文档：[英文 README](https://github.com/sallowayma-git/IELTS-practice/blob/v0.6.4.1/README.md)、[中文 README](https://github.com/sallowayma-git/IELTS-practice/blob/v0.6.4.1/README.zh-CN.md)及 [OneDrive 指南](https://github.com/sallowayma-git/IELTS-practice/blob/v0.6.4.1/ONEDRIVE_SYNC.md)。
-- 预定验收附件：[release-verification-v0.6.4.1.json](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/release-verification-v0.6.4.1.json) 和 [SHA256SUMS](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/SHA256SUMS)。
+- 验收附件：[release-verification-v0.6.4.1.json](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/release-verification-v0.6.4.1.json) 和 [SHA256SUMS](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/SHA256SUMS)。
 
 ### 相对 v0.6.4 的变化
 

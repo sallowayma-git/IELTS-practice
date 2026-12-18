@@ -4,11 +4,9 @@
 
 | Product | How it works | Downloads and guides |
 | --- | --- | --- |
-| **IELTS Atlas** · Web | Practise reading, build test sets and review results in your browser. Extract the ZIP and open `index.html`, or host it yourself. | [v0.6.4.1 ZIP (after publication)](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/ielts-practice-0.6.4.1.zip) · [Quick start](#quick-start) |
+| **IELTS Atlas** · Web | Practise reading, build test sets and review results in your browser. Extract the ZIP and open `index.html`, or host it yourself. | [Download v0.6.4.1 ZIP](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4.1/ielts-practice-0.6.4.1.zip) · [Quick start](#quick-start) |
 | **IELTS EVO** · Desktop | Practise reading, review writing feedback and drill vocabulary on Windows x64, Apple silicon Macs or Linux x64. Includes in-app updates. | [Download the latest stable release](https://github.com/sallowayma-git/IELTS-practice/releases/latest) · [Feature demos](https://github.com/sallowayma-git/IELTS-practice/tree/IELTS-EVO#功能演示) |
 | **IELTS-practice: Multi-device** | Self-host with Docker on a NAS or private server, then sign in to the same account on phones, tablets and computers to sync saved practice records. | [Download container package](https://github.com/sallowayma-git/IELTS-practice/pkgs/container/ielts-practice-multi-device) · [Deployment guide](https://github.com/sallowayma-git/IELTS-practice/tree/product/multi-device#使用-github-package-快速部署) |
-
-v0.6.4.1 is prepared for release; its download links become available after publication. Until then, use the [v0.6.4 download](https://github.com/sallowayma-git/IELTS-practice/releases/download/v0.6.4/ielts-practice-0.6.4.zip).
 
 These products ship independently. GitHub **Latest** is reserved for IELTS EVO. See the IELTS Atlas [v0.6.4.1 release notes](RELEASE_NOTE-0.6.4.1.md) and [verification report](https://github.com/sallowayma-git/IELTS-practice/releases/tag/v0.6.4.1).
 
