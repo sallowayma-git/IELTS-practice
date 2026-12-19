@@ -20,6 +20,7 @@ const menu = shallowRef(null)
 let removalTimer
 /** Changes sent and not yet answered; a background reload waits for them. */
 const working = ref(0)
+const transitioning = reactive(new Set())
 let queue = Promise.resolve()
 
 const lists = computed(() => snapshot.value.lists)
@@ -29,6 +30,11 @@ const tasks = computed(() => {
   return hidden ? snapshot.value.tasks.filter((task) => task.id !== hidden && task.parentId !== hidden) : snapshot.value.tasks
 })
 
+function accept(result) {
+  snapshot.value = { today: result.today, lists: result.lists, tasks: result.tasks }
+  loaded.value = true
+}
+
 /** Send one action. Calls are queued, so a later snapshot never loses to an earlier one. */
 function run(action) {
   const reading = action.kind === 'read'
@@ -36,12 +42,18 @@ function run(action) {
   const sent = queue.then(async () => {
     try {
       const result = await checklistAction(action)
-      snapshot.value = { today: result.today, lists: result.lists, tasks: result.tasks }
-      loaded.value = true
+      accept(result)
       error.value = ''
       return result
     } catch (failure) {
-      error.value = formatUiError(failure, 'checklist.failed')
+      if (failure?.code === 'checklist.stale_occurrence') {
+        // Refresh inside this queue slot. Never replay a click against the new date.
+        const current = await checklistAction({ kind: 'read' }).catch(() => null)
+        if (current) accept(current)
+        error.value = t('checklist.stale-occurrence')
+      } else {
+        error.value = formatUiError(failure, 'checklist.failed')
+      }
       return null
     } finally {
       if (!reading) working.value--
@@ -54,11 +66,26 @@ function run(action) {
 const load = () => run({ kind: 'read' })
 const add = (task) => run({ kind: 'add', task })
 const update = (id, patch) => run({ kind: 'update', id, patch })
-const act = (kind, id) => run({ kind, id })
+const pending = (task) => transitioning.has(task.id) || Boolean(task.parentId && transitioning.has(task.parentId))
+
+/** Lock immediately, before this change even reaches the head of the IPC queue.
+ * A repeat keeps its id, so send the occurrence the learner actually saw. */
+async function act(kind, id, task = findTask(id)) {
+  if (!['complete', 'reopen', 'skipCycle', 'abandon'].includes(kind)) return run({ kind, id })
+  if (pending(task || { id })) return null
+  transitioning.add(id)
+  try {
+    const action = { kind, id }
+    if (kind === 'complete' || kind === 'skipCycle') action.occurrence = task?.occurrence ?? null
+    return await run(action)
+  } finally {
+    transitioning.delete(id)
+  }
+}
 
 /** The box: close an open task, reopen a closed one. */
 function toggle(task) {
-  return act(task.status === 'open' ? 'complete' : 'reopen', task.id)
+  return act(task.status === 'open' ? 'complete' : 'reopen', task.id, task)
 }
 
 async function commitRemoval() {
@@ -102,6 +129,7 @@ async function practiceRoute(task) {
 }
 
 function openMenu(event, task) {
+  if (pending(task)) return
   const box = event.currentTarget.getBoundingClientRect()
   // The context-menu key reports no pointer position.
   const pointer = event.type === 'contextmenu' && (event.clientX || event.clientY)
@@ -132,7 +160,7 @@ function listName(id) {
 const store = reactive({
   lists, tasks, today,
   loaded: readonly(loaded), error: readonly(error), removal: readonly(removal), menu,
-  load, add, update, act, run, toggle, remove, undoRemove, commitRemoval, practiceRoute,
+  load, add, update, act, run, pending, toggle, remove, undoRemove, commitRemoval, practiceRoute,
   openMenu, closeMenu, findTask, findList, listName
 })
 

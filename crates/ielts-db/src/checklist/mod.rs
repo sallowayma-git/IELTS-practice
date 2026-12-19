@@ -33,6 +33,7 @@ const INBOX: &str = "inbox";
 const CLOSED_DAYS: i64 = 7;
 /// Six weeks, the most a month view spans.
 const RANGE_DAYS: i64 = 42;
+pub const STALE_OCCURRENCE: &str = "checklist.stale_occurrence";
 
 #[derive(Deserialize)]
 #[serde(
@@ -56,14 +57,14 @@ pub enum Action {
         patch: TaskPatch,
         anchor: Option<Anchor>,
     },
-    Complete { id: String },
+    Complete { id: String, occurrence: Option<String> },
     Abandon { id: String },
     Reopen { id: String },
-    SkipCycle { id: String },
+    SkipCycle { id: String, occurrence: Option<String> },
     PostponeOverdue,
     Remove { id: String },
     Launch { id: String },
-    Focus { id: String, seconds: u32 },
+    Focus { id: String, occurrence: Option<String>, seconds: u32 },
     AddList { name: String, color: String },
     UpdateList { id: String, name: String, color: String },
     RemoveList { id: String },
@@ -165,6 +166,7 @@ struct Task {
     start_minute: Option<u32>,
     repeat: Option<Repeat>,
     repeat_until: Option<String>,
+    occurrence: Option<String>,
     priority: u8,
     pinned: bool,
     minutes: Option<u32>,
@@ -180,8 +182,14 @@ struct Task {
     position: i64,
 }
 
-const TASK_COLUMNS: &str = "id,list_id,parent_id,title,note,due_date,repeat_days,priority,pinned,\
-    estimated_minutes,origin,skill_probe,why_text,status,closed_at,armed_at,receipt_id,focus_seconds,created_at,position,repeat_until,start_minute";
+// A repeat and its children reuse their ids. Their scheduled occurrence is the
+// owner and its due day, even if a child has a different date or none at all.
+// Unlike updated_at this identity stays valid across consecutive focus saves.
+const TASK_COLUMNS: &str = "id,list_id,parent_id,title,note,due_date,repeat_days,priority,pinned,
+    estimated_minutes,origin,skill_probe,why_text,status,closed_at,armed_at,receipt_id,focus_seconds,created_at,position,repeat_until,start_minute,
+    CASE WHEN t.repeat_days IS NOT NULL THEN t.id || '@' || t.due_date
+         WHEN t.parent_id IS NOT NULL THEN (SELECT p.id || '@' || p.due_date FROM checklist_tasks p
+                                            WHERE p.id = t.parent_id AND p.repeat_days IS NOT NULL) END";
 
 impl Task {
     fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
@@ -198,6 +206,7 @@ impl Task {
             repeat: repeat.and_then(|days| Repeat::try_from(days).ok()),
             repeat_until: row.get(20)?,
             start_minute: row.get(21)?,
+            occurrence: row.get(22)?,
             priority: row.get(7)?,
             pinned: row.get(8)?,
             minutes: row.get(9)?,
@@ -248,7 +257,7 @@ impl Task {
             "minutes": self.minutes, "origin": self.origin.as_str(), "skill": self.skill(), "why": self.why,
             "status": self.status, "closedAt": self.closed_at, "autoCheck": self.armed_at.is_some(),
             "automatic": self.receipt_id.is_some(), "receipt": receipt, "focusSeconds": self.focus_seconds,
-            "createdAt": self.created_at, "position": self.position,
+            "createdAt": self.created_at, "position": self.position, "occurrence": self.occurrence,
         })
     }
 }
@@ -299,12 +308,22 @@ fn select_tasks(
 
 fn find(conn: &Connection, id: &str) -> DbResult<Task> {
     conn.query_row(
-        &format!("SELECT {TASK_COLUMNS} FROM checklist_tasks WHERE id = ?1"),
+        &format!("SELECT {TASK_COLUMNS} FROM checklist_tasks t WHERE t.id = ?1"),
         [id],
         Task::from_row,
     )
     .optional()?
     .ok_or_else(invalid)
+}
+
+/// Check in the same transaction as the write. Only tasks without a recurring
+/// owner can safely accept an id alone.
+fn open_occurrence(conn: &Connection, id: &str, occurrence: Option<String>) -> DbResult<Task> {
+    let task = find(conn, id)?;
+    if !task.is_open() || task.occurrence != occurrence {
+        return Err(rejected(STALE_OCCURRENCE));
+    }
+    Ok(task)
 }
 
 pub fn apply(conn: &Connection, action: Action) -> DbResult<Value> {
@@ -334,18 +353,23 @@ pub fn apply(conn: &Connection, action: Action) -> DbResult<Value> {
                 tasks::place(&tx, &id, &anchor)?;
             }
         }
-        Action::Complete { id } => {
-            tasks::complete(&tx, &find(&tx, &id)?, &now, None)?;
+        Action::Complete { id, occurrence } => {
+            tasks::complete(&tx, &open_occurrence(&tx, &id, occurrence)?, &now, None)?;
         }
         Action::Abandon { id } => tasks::abandon(&tx, &id, &now)?,
         Action::Reopen { id } => tasks::reopen(&tx, &id, &now)?,
-        Action::SkipCycle { id } => tasks::skip_cycle(&tx, &id, &now)?,
+        Action::SkipCycle { id, occurrence } => {
+            tasks::skip_cycle(&tx, &open_occurrence(&tx, &id, occurrence)?, &now)?;
+        }
         Action::PostponeOverdue => tasks::postpone_overdue(&tx, &now)?,
         Action::Remove { id } => tasks::remove(&tx, &id)?,
         Action::Launch { id } => {
             extra = Some(("assetId", evidence::launch(&tx, &find(&tx, &id)?, &now)?));
         }
-        Action::Focus { id, seconds } => tasks::add_focus(&tx, &id, seconds, &now)?,
+        Action::Focus { id, occurrence, seconds } => {
+            open_occurrence(&tx, &id, occurrence)?;
+            tasks::add_focus(&tx, &id, seconds, &now)?;
+        }
         Action::AddList { name, color } => {
             let id = lists::add(&tx, &name, &color, &now)?;
             extra = Some(("createdId", json!(id)));

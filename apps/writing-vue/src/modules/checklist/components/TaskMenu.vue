@@ -41,7 +41,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n/index.js'
 import { openFocusClock } from '@/modules/focus-clock/focusClock.js'
@@ -61,8 +61,11 @@ const subRoot = ref(null)
 const layer = computed(() => root.value?.parentElement)
 useOutsidePress(layer, store.closeMenu)
 
-// The list may refresh while the menu is open; act on the current task.
+// A refresh may reuse the id for tomorrow. Don't retarget an open menu.
 const task = computed(() => store.findTask(props.menu.task.id) || props.menu.task)
+watch(task, (current) => {
+  if (current.occurrence !== props.menu.task.occurrence || current.status !== props.menu.task.status) store.closeMenu()
+})
 const open = computed(() => task.value.status === 'open')
 const picking = ref(false)
 const sub = ref('')
@@ -81,7 +84,7 @@ const dates = computed(() => {
   return [
     { name: 'today', label: t('checklist.today'), on: dueDate === store.today, run: () => patch({ dueDate: store.today }) },
     { name: 'tomorrow', label: t('checklist.tomorrow'), on: dueDate === tomorrow, run: () => patch({ dueDate: tomorrow }) },
-    { name: 'skip', label: t('checklist.skip-cycle'), disabled: !nextDate(task.value, store.today), run: then(() => store.act('skipCycle', task.value.id)) },
+    { name: 'skip', label: t('checklist.skip-cycle'), disabled: !nextDate(task.value, store.today), run: then(() => store.act('skipCycle', task.value.id, props.menu.task)) },
     { name: 'calendar', label: t('checklist.pick-date'), on: dueDate && dueDate !== store.today && dueDate !== tomorrow, run: pickDate },
     { name: 'clear', label: t('checklist.clear-date'), disabled: !dueDate, run: () => patch({ dueDate: null }) }
   ]

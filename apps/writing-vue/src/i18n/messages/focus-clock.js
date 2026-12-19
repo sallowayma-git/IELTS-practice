@@ -9,6 +9,7 @@ export const focusClockMessages = {
   "focus.break": ["休息 5 分钟", "5-minute break"],
   "focus.complete-task": ["完成任务", "Complete task"],
   "focus.completed-task": ["任务已完成", "Task completed"],
+  "focus.unlinked": ["任务已变化，后续计时不再计入该任务。", "The task has changed. Further time will not count towards it."],
   "focus.over": ["专注结束", "Focus finished"],
   "focus.on-break": ["休息中", "On a break"],
   "focus.break-over": ["休息结束", "Break finished"],

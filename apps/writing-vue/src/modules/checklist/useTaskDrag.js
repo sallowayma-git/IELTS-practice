@@ -8,7 +8,7 @@ import { CHILD_INDENT, dropAction, resolveDrop, wantsNesting, withoutBlock } fro
 /** Movement before a press becomes a drag, so a click stays a click. */
 const START_PX = 5
 const EDGE_PX = 44
-const CONTROLS = '.cl-check, .cl-start, .cl-more'
+const CONTROLS = '.cl-check, .cl-start, .cl-more, .cl-row[aria-busy="true"]'
 
 /**
  * `groups()` and `view()` read the current list, `move(action)` saves a drop.
@@ -51,7 +51,7 @@ export function useTaskDrag({ root, groups, view, today, move }) {
     const origin = shown.find((group) => group.key === start.key)
     const row = origin?.rows.find((item) => item.task.id === start.row.task.id)
     // The list refreshed and the task is gone.
-    if (!row) return finish()
+    if (!row || row.task.occurrence !== start.row.task.occurrence) return finish()
     const travelled = row.depth * CHILD_INDENT + pointer.x - start.x
     start.nested = wantsNesting(travelled, start.nested)
     const spot = groupAt(shown, pointer.y)

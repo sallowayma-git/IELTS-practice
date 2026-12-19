@@ -1,6 +1,7 @@
 export const checklistMessages = {
   "checklist.title": ["清单", "Checklist"],
   "checklist.failed": ["没有保存成功，请重试。", "That was not saved. Please try again."],
+  "checklist.stale-occurrence": ["任务已变化，操作未保存。请核对当前日期后再试。", "The task has changed. Your action was not saved. Check its current date before trying again."],
   "checklist.retry": ["重试", "Retry"],
   "checklist.loading": ["读取中…", "Loading…"],
   "checklist.views": ["清单导航", "Checklist navigation"],

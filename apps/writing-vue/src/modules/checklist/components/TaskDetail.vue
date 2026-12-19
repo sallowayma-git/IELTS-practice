@@ -1,24 +1,24 @@
 <template>
   <aside class="cl-detail" :aria-label="t('checklist.detail')" :data-tone="list?.color" data-task-detail @keydown.esc="$emit('close')">
     <header class="cl-detail__bar">
-      <button class="cl-check" type="button" role="checkbox" :aria-checked="closed" :data-priority="task.priority"
+      <button class="cl-check" type="button" role="checkbox" :aria-checked="closed" :data-priority="task.priority" :disabled="pending"
         :aria-label="t(closed ? 'checklist.reopen' : 'checklist.complete', { title: task.title })" @click="store.toggle(task)">
         <ChecklistIcon v-if="closed" :name="task.status === 'abandoned' ? 'close' : 'check'" />
       </button>
       <div ref="dateBox" class="cl-pop" @keydown.esc.stop="dating = false">
-        <button class="cl-detail__date" type="button" :class="{ 'is-late': late }" :disabled="closed" :aria-expanded="dating" data-detail-date @click="dating = !dating">
+        <button class="cl-detail__date" type="button" :class="{ 'is-late': late }" :disabled="closed || pending" :aria-expanded="dating" data-detail-date @click="dating = !dating">
           <ChecklistIcon name="calendar" />{{ dateLabel }}
           <template v-if="task.repeat"><ChecklistIcon name="repeat" />{{ repeatText(task.repeat) }}</template>
         </button>
-        <div v-if="dating" class="cl-pop__panel">
+        <div v-if="dating && !pending" class="cl-pop__panel">
           <SchedulePicker :value="task" :today="store.today" :repeatable="!task.parentId" @save="setSchedule" />
         </div>
       </div>
-      <button class="cl-more" type="button" aria-haspopup="menu" :aria-label="t('checklist.more', { title: task.title })" @click="store.openMenu($event, task)"><ChecklistIcon name="more" /></button>
+      <button class="cl-more" type="button" aria-haspopup="menu" :disabled="pending" :aria-label="t('checklist.more', { title: task.title })" @click="store.openMenu($event, task)"><ChecklistIcon name="more" /></button>
       <button class="cl-more" type="button" :aria-label="t('checklist.close')" data-detail-close @click="$emit('close')"><ChecklistIcon name="close" /></button>
     </header>
 
-    <div class="cl-detail__body">
+    <div class="cl-detail__body" :inert="pending">
       <button v-if="parent" type="button" class="cl-link" @click="$emit('select', parent.id)">{{ t('checklist.part-of', { title: parent.title }) }}</button>
       <textarea v-model="title" class="cl-detail__title" rows="1" maxlength="200" :aria-label="t('checklist.task-title')" data-detail-title
         @keydown.enter.prevent="$event.target.blur()" @blur="saveTitle"></textarea>
@@ -35,7 +35,7 @@
       </section>
     </div>
 
-    <footer class="cl-detail__foot">
+    <footer class="cl-detail__foot" :inert="pending">
       <div v-if="!closed" class="cl-detail__go">
         <button v-if="practising" type="button" class="btn btn-primary btn-sm" @click="practise">{{ t('checklist.practice') }}</button>
         <button type="button" class="btn btn-secondary btn-sm" data-detail-focus @click="openFocusClock({ mode: 'down', task })">{{ t('checklist.focus-down') }}</button>
@@ -88,6 +88,7 @@ const dateBox = ref(null)
 useOutsidePress(dateBox, () => { dating.value = false })
 
 const list = computed(() => store.findList(props.task.listId))
+const pending = computed(() => store.pending(props.task))
 const closed = computed(() => props.task.status !== 'open')
 const late = computed(() => !closed.value && props.task.dueDate && props.task.dueDate < store.today)
 const dateLabel = computed(() => {
