@@ -1251,6 +1251,12 @@
           "markdownDescription": "Enables the idictation_reading_save command without any pre-configured scope."
         },
         {
+          "description": "Enables the idictation_reading_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-idictation-reading-state",
+          "markdownDescription": "Enables the idictation_reading_state command without any pre-configured scope."
+        },
+        {
           "description": "Enables the idictation_reading_submit command without any pre-configured scope.",
           "type": "string",
           "const": "allow-idictation-reading-submit",
@@ -1441,6 +1447,12 @@
           "type": "string",
           "const": "allow-lan-disconnect",
           "markdownDescription": "Enables the lan_disconnect command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the lan_resolve_pair command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-lan-resolve-pair",
+          "markdownDescription": "Enables the lan_resolve_pair command without any pre-configured scope."
         },
         {
           "description": "Enables the lan_start command without any pre-configured scope.",
@@ -1731,6 +1743,12 @@
           "markdownDescription": "Enables the ota_check command without any pre-configured scope."
         },
         {
+          "description": "Enables the ota_content_control command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ota-content-control",
+          "markdownDescription": "Enables the ota_content_control command without any pre-configured scope."
+        },
+        {
           "description": "Enables the ota_install_content command without any pre-configured scope.",
           "type": "string",
           "const": "allow-ota-install-content",
@@ -1921,6 +1939,12 @@
           "type": "string",
           "const": "allow-review-rate",
           "markdownDescription": "Enables the review_rate command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the save_model_temperatures command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-save-model-temperatures",
+          "markdownDescription": "Enables the save_model_temperatures command without any pre-configured scope."
         },
         {
           "description": "Enables the sentence_analysis_lookup command without any pre-configured scope.",
@@ -2115,6 +2139,12 @@
           "markdownDescription": "Enables the vocab_answer_history command without any pre-configured scope."
         },
         {
+          "description": "Enables the vocab_book_member_ids command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-book-member-ids",
+          "markdownDescription": "Enables the vocab_book_member_ids command without any pre-configured scope."
+        },
+        {
           "description": "Enables the vocab_book_units command without any pre-configured scope.",
           "type": "string",
           "const": "allow-vocab-book-units",
@@ -2179,6 +2209,24 @@
           "type": "string",
           "const": "allow-vocab-dictation-word-audio",
           "markdownDescription": "Enables the vocab_dictation_word_audio command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_expression_history command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-expression-history",
+          "markdownDescription": "Enables the vocab_expression_history command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_expression_progress command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-expression-progress",
+          "markdownDescription": "Enables the vocab_expression_progress command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the vocab_expression_results command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-vocab-expression-results",
+          "markdownDescription": "Enables the vocab_expression_results command without any pre-configured scope."
         },
         {
           "description": "Enables the vocab_expressions command without any pre-configured scope.",
@@ -3105,6 +3153,12 @@
           "markdownDescription": "Denies the idictation_reading_save command without any pre-configured scope."
         },
         {
+          "description": "Denies the idictation_reading_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-idictation-reading-state",
+          "markdownDescription": "Denies the idictation_reading_state command without any pre-configured scope."
+        },
+        {
           "description": "Denies the idictation_reading_submit command without any pre-configured scope.",
           "type": "string",
           "const": "deny-idictation-reading-submit",
@@ -3295,6 +3349,12 @@
           "type": "string",
           "const": "deny-lan-disconnect",
           "markdownDescription": "Denies the lan_disconnect command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the lan_resolve_pair command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-lan-resolve-pair",
+          "markdownDescription": "Denies the lan_resolve_pair command without any pre-configured scope."
         },
         {
           "description": "Denies the lan_start command without any pre-configured scope.",
@@ -3585,6 +3645,12 @@
           "markdownDescription": "Denies the ota_check command without any pre-configured scope."
         },
         {
+          "description": "Denies the ota_content_control command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ota-content-control",
+          "markdownDescription": "Denies the ota_content_control command without any pre-configured scope."
+        },
+        {
           "description": "Denies the ota_install_content command without any pre-configured scope.",
           "type": "string",
           "const": "deny-ota-install-content",
@@ -3775,6 +3841,12 @@
           "type": "string",
           "const": "deny-review-rate",
           "markdownDescription": "Denies the review_rate command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the save_model_temperatures command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-save-model-temperatures",
+          "markdownDescription": "Denies the save_model_temperatures command without any pre-configured scope."
         },
         {
           "description": "Denies the sentence_analysis_lookup command without any pre-configured scope.",
@@ -3969,6 +4041,12 @@
           "markdownDescription": "Denies the vocab_answer_history command without any pre-configured scope."
         },
         {
+          "description": "Denies the vocab_book_member_ids command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-book-member-ids",
+          "markdownDescription": "Denies the vocab_book_member_ids command without any pre-configured scope."
+        },
+        {
           "description": "Denies the vocab_book_units command without any pre-configured scope.",
           "type": "string",
           "const": "deny-vocab-book-units",
@@ -4033,6 +4111,24 @@
           "type": "string",
           "const": "deny-vocab-dictation-word-audio",
           "markdownDescription": "Denies the vocab_dictation_word_audio command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_expression_history command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-expression-history",
+          "markdownDescription": "Denies the vocab_expression_history command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_expression_progress command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-expression-progress",
+          "markdownDescription": "Denies the vocab_expression_progress command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the vocab_expression_results command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-vocab-expression-results",
+          "markdownDescription": "Denies the vocab_expression_results command without any pre-configured scope."
         },
         {
           "description": "Denies the vocab_expressions command without any pre-configured scope.",
