@@ -7,7 +7,7 @@
           <p v-if="headerKicker" class="page-header-kicker">{{ headerKicker }}</p>
           <div class="library-workspace-header__title-row">
             <h1 class="library-workspace-header__title">{{ headerTitle }}</h1>
-            <DayMood v-if="activeView === 'overview'" class="overview-mood" :day="dayMoods.today" :size="48" />
+            <DayMood v-if="activeView === 'overview'" class="overview-mood" :day="today" :size="48" />
           </div>
         </div>
         <div v-if="activeView === 'overview'" class="page-header-actions">
@@ -15,8 +15,8 @@
             class="btn-icon-tactile"
             type="button"
             data-action="overview-layout-settings"
-            aria-label="自定义总览"
-            title="自定义总览"
+            :aria-label="t('dashboard.customize')"
+            :title="t('dashboard.customize')"
             @click="dashboardOverviewRef?.openLayoutModal()"
           >
             <DoodleIcon name="settings" tone="plain" />
@@ -223,7 +223,7 @@ import ReaderFilters from '../../../../plug/idictation/ReaderFilters.vue'
 import { readerBusy, readerCards, openReader } from '../../../../plug/idictation/readerLibrary.js'
 import { examCards, openReading, loadReadingCatalog, readingBusy, readingError } from '../../../../plug/idictation/readingLibrary.js'
 import DayMood from '@/modules/day-mood/DayMood.vue'
-import { useDayMoods } from '@/modules/day-mood/useDayMoods.js'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -463,10 +463,9 @@ const customSuiteCurrentCategory = computed(() => customSuiteCategories.find(par
 const customSuiteReady = computed(() => customSuiteCategories.every((category) => Boolean(customSuitePickedByCategory.value[category]?.id)))
 const customSuiteOnline = computed(() => Object.values(customSuitePickedByCategory.value).some(asset => asset.provider === 'jiufen'))
 
-const todayLabel = formatTodayLabel()
-const headerKicker = computed(() => activeView.value === 'overview' ? todayLabel : '')
+const { today } = usePracticeClock()
+const headerKicker = computed(() => activeView.value === 'overview' ? formatTodayLabel(today.value) : '')
 const headerTitle = computed(() => activeView.value === 'overview' ? t('reading.overview') : t('reading.more-tools'))
-const dayMoods = useDayMoods()
 
 onMounted(async () => {
   await preferences.hydrate()
