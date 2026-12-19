@@ -2,6 +2,14 @@
 
 Verified on 2026-12-19. This is a deployment snapshot; GitHub remains the source of live delivery state.
 
+Terminology note: the initial snapshot below used `Todo` for undispatched work
+and `Ready` for prepared work. Current operations use `Backlog` and `Todo`,
+respectively, and support individual delivery dispatch with optional phase target
+dates. The original results, ownership and date requirements below describe that
+historical deployment; they are not current-state assertions. See
+[AGENTS.md](../../AGENTS.md) and [project operations](README.md) for the current
+rules. Existing option IDs and historical acceptance evidence are preserved.
+
 - [Public Project 11](https://github.com/users/k-undurkhaan-2/projects/11), linked to `k-undurkhaan-2/EVO-in-Android`.
 - [Overall roadmap #1](https://github.com/k-undurkhaan-2/EVO-in-Android/issues/1) and [management delivery #2](https://github.com/k-undurkhaan-2/EVO-in-Android/issues/2).
 - Seventeen registered issues: one roadmap, one management item, eight phase parents and seven delivery leaves.
