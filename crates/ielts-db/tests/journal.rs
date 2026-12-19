@@ -940,3 +940,251 @@ fn daily_review_does_not_compare_an_unknown_version_of_the_same_passage() {
     let review = build_daily_facts(&conn, "local", DAY).unwrap().daily_review.unwrap();
     assert_eq!(review.findings[0].route, DailyRoute::Record);
 }
+
+mod calendar_scan {
+    use super::*;
+    use ielts_db::{prepare_daily_scan, DailyScanRevision, DAILY_SCAN_BATCH};
+    use rusqlite::Connection;
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+
+    const NOW: &str = "2026-12-20T12:00:00Z";
+
+    fn read_plan(dir: &tempfile::TempDir) -> ielts_db::DailyScan {
+        let reader = open_connection(&DbOpenOptions::read_only(dir.path().join("v2.db"))).unwrap();
+        let tx = reader.unchecked_transaction().unwrap();
+        let plan = prepare_daily_scan(&tx, NOW, true).unwrap();
+        tx.commit().unwrap();
+        plan
+    }
+
+    fn close_jobs(conn: &Connection, jobs: &[(String, String)]) {
+        let tx = conn.unchecked_transaction().unwrap();
+        for (job, _) in jobs {
+            assert!(ielts_db::claim_job_by_id(&tx, job, NOW, "worker").unwrap());
+            assert!(ielts_db::finish_job(&tx, job, "worker", NOW).unwrap());
+        }
+        tx.commit().unwrap();
+    }
+
+    fn check_against_full_build(conn: &Connection, date: &str) -> u32 {
+        let journal = load_latest_journal(conn, "local", date).unwrap().unwrap();
+        assert_eq!(journal.facts, build_daily_facts(conn, "local", date).unwrap(), "{date}");
+        journal.version
+    }
+
+    fn scan(dir: &tempfile::TempDir, conn: &Connection, expected: usize) -> usize {
+        let mut revision = DailyScanRevision::capture(conn).unwrap();
+        let mut plan = read_plan(dir);
+        assert_eq!(plan.recomputed_days, expected);
+        let mut jobs = Vec::new();
+        loop {
+            let before = plan.pending();
+            jobs.extend(plan.apply_batch(conn, &mut revision).unwrap().unwrap());
+            assert_eq!(plan.pending(), before.saturating_sub(DAILY_SCAN_BATCH));
+            if plan.pending() == 0 { break }
+        }
+        close_jobs(conn, &jobs);
+        jobs.len()
+    }
+
+    // Observe real mutex contention while the planner holds only a WAL reader.
+    // Print timings for acceptance runs. Only deterministic counts are gated.
+    fn profile(
+        dir: &tempfile::TempDir, writer: &Mutex<Connection>, days: usize, expected: usize,
+    ) -> Vec<(String, String)> {
+        std::thread::scope(|scope| {
+            let (done, signal) = std::sync::mpsc::channel::<()>();
+            let foreground = scope.spawn(move || {
+                let mut latency = Vec::new();
+                loop {
+                    let started = Instant::now();
+                    let count: i64 = writer.lock().unwrap().query_row(
+                        "SELECT COUNT(*) FROM attempts", [], |row| row.get(0),
+                    ).unwrap();
+                    latency.push(started.elapsed());
+                    assert_eq!(count, days as i64);
+                    if signal.recv_timeout(Duration::from_micros(250)).is_err_and(
+                        |err| err == std::sync::mpsc::RecvTimeoutError::Disconnected
+                    ) && latency.len() >= 20 { break }
+                }
+                latency.sort();
+                latency[(latency.len() * 95).div_ceil(100) - 1]
+            });
+            let mut longest = Duration::ZERO;
+            let mut revision = {
+                let conn = writer.lock().unwrap();
+                let start = Instant::now();
+                let revision = DailyScanRevision::begin(&conn, true).unwrap().unwrap();
+                longest = longest.max(start.elapsed());
+                revision
+            };
+            let mut plan = read_plan(dir);
+            assert_eq!(plan.recomputed_days, expected);
+            let mut jobs = Vec::new();
+            loop {
+                let before = plan.pending();
+                let conn = writer.lock().unwrap();
+                let start = Instant::now();
+                let batch = plan.apply_batch(&conn, &mut revision).unwrap().unwrap();
+                longest = longest.max(start.elapsed());
+                drop(conn);
+                jobs.extend(batch);
+                assert_eq!(plan.pending(), before.saturating_sub(DAILY_SCAN_BATCH));
+                if plan.pending() == 0 { break }
+                std::thread::yield_now();
+            }
+            drop(done);
+            let p95 = foreground.join().unwrap();
+            eprintln!("calendar days={days} recomputed={expected} max_writer={longest:?} foreground_p95={p95:?}");
+            jobs.sort();
+            jobs
+        })
+    }
+
+    #[test]
+    fn equal_density_histories_skip_unchanged_dates_and_a_single_duration_edit_touches_one() {
+        for count in [30, 180, 365] {
+            let (dir, conn) = open_db();
+            let first = chrono::NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
+            let days: Vec<_> = (0..count).map(|i| (first + chrono::Days::new(i as u64)).to_string()).collect();
+            let tx = conn.unchecked_transaction().unwrap();
+            for day in &days {
+                seed_daily_practice(&tx, day, "reading", "article", "P2",
+                    &format!("{day}T12:00:00Z"), &[Some(true); 5]);
+            }
+            tx.commit().unwrap();
+            let writer = Mutex::new(conn);
+            let initial = profile(&dir, &writer, count, count);
+            assert_eq!(initial.len(), count);
+            drop(writer);
+            let writer = Mutex::new(open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap());
+            // Crash before claiming: the stored version is reusable only after
+            // the next reader verifies it. No duplicate jobs or new versions.
+            assert_eq!(profile(&dir, &writer, count, 0), initial);
+            close_jobs(&writer.lock().unwrap(), &initial);
+            let before = writer.lock().unwrap().total_changes();
+            assert!(profile(&dir, &writer, count, 0).is_empty());
+            assert_eq!(writer.lock().unwrap().total_changes(), before);
+            let edited = &days[count / 2];
+            writer.lock().unwrap().execute(
+                "UPDATE attempts SET duration_ms=999 WHERE id=?1", [edited],
+            ).unwrap();
+            let jobs = profile(&dir, &writer, count, 1);
+            assert_eq!(jobs.len(), 1);
+            let writer = writer.lock().unwrap();
+            close_jobs(&writer, &jobs);
+            for date in &days {
+                let version = check_against_full_build(&writer, date);
+                assert_eq!(version, if date == edited { 2 } else { 1 });
+            }
+        }
+    }
+
+    #[test]
+    fn foreground_and_external_writes_each_cancel_remaining_pages_but_never_our_own() {
+        for external in [false, true] {
+            let (dir, writer) = open_db();
+            let other = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
+            let last = DAILY_SCAN_BATCH * 2 + 1;
+            let date = format!("2026-08-{last:02}");
+            for index in 1..=last {
+                seed_attempt(&writer, &format!("a-{index}"), &format!("2026-08-{index:02}T12:00:00Z"), 10);
+            }
+            let mut revision = DailyScanRevision::capture(&writer).unwrap();
+            let mut plan = read_plan(&dir);
+            for _ in 0..2 {
+                let jobs = plan.apply_batch(&writer, &mut revision).unwrap().unwrap();
+                assert_eq!(jobs.len(), DAILY_SCAN_BATCH);
+            }
+            let concurrent = if external { &other } else { &writer };
+            concurrent.execute("UPDATE attempts SET duration_ms=777 WHERE id=?1", [format!("a-{last}")]).unwrap();
+            assert!(plan.apply_batch(&writer, &mut revision).unwrap().is_none());
+            assert!(load_latest_journal(&writer, "local", &date).unwrap().is_none());
+            assert_eq!(scan(&dir, &writer, 1), last);
+            assert_eq!(check_against_full_build(&writer, &date), 1);
+            assert_eq!(scan(&dir, &writer, 0), 0);
+        }
+    }
+
+    #[test]
+    fn pause_prevents_publication_and_one_oversize_day_keeps_its_own_retry_budget() {
+        let (dir, conn) = open_db();
+        seed_dream_observation(&conn, &format!("obs-{}", "a".repeat(65536)), "local", "2026-08-16T12:00:00Z");
+        seed_attempt(&conn, "small", "2026-08-17T12:00:00Z", 700);
+        let mut revision = DailyScanRevision::capture(&conn).unwrap();
+        let mut plan = read_plan(&dir);
+        ielts_db::upsert_setting(&conn, "features", "memory_auto_candidates_v1", &serde_json::json!("disabled")).unwrap();
+        assert!(plan.apply_batch(&conn, &mut revision).unwrap().is_none());
+        assert!(DailyScanRevision::begin(&conn, true).unwrap().is_none());
+        assert!(ielts_db::list_recent_jobs(&conn, 10).unwrap().is_empty());
+        ielts_db::upsert_setting(&conn, "features", "memory_auto_candidates_v1", &serde_json::json!("proposal_only")).unwrap();
+        assert_eq!(scan(&dir, &conn, 2), 1);
+        assert!(load_latest_journal(&conn, "local", DAY).unwrap().is_none());
+        assert_eq!(check_against_full_build(&conn, "2026-08-17"), 1);
+        let job = ielts_db::claim_closed_daily_job(&conn, NOW, "worker").unwrap().unwrap();
+        assert_eq!(job.dedupe_key.as_deref(), Some("daily_journal:local:2026-08-16"));
+        assert_eq!(job.attempts, 1);
+    }
+
+    #[test]
+    fn late_sync_and_removal_invalidate_only_the_affected_review_window() {
+        let (dir, conn) = open_db();
+        let add = |day: &str| seed_daily_practice(
+            &conn, day, "reading", "article", "P2", &format!("{day}T12:00:00Z"), &[Some(true); 5],
+        );
+        let late = "2026-08-02";
+        let unaffected = "2026-08-17";
+        add(DAY);
+        add(unaffected);
+        assert_eq!(scan(&dir, &conn, 2), 2);
+        add(late);
+        assert_eq!(scan(&dir, &conn, 2), 2);
+        assert_eq!(check_against_full_build(&conn, late), 1);
+        assert_eq!(check_against_full_build(&conn, DAY), 2);
+        assert_eq!(check_against_full_build(&conn, unaffected), 1);
+        ielts_db::with_delete_gate(&conn, || {
+            Ok(conn.execute("DELETE FROM attempts WHERE id=?1", [late])?)
+        }).unwrap();
+        assert_eq!(scan(&dir, &conn, 2), 2);
+        assert_eq!(check_against_full_build(&conn, late), 2);
+        assert_eq!(check_against_full_build(&conn, DAY), 3);
+        assert_eq!(check_against_full_build(&conn, unaffected), 1);
+        assert_eq!(scan(&dir, &conn, 0), 0);
+    }
+
+    #[test]
+    fn prefix_means_weight_each_observation_and_match_other_day_scoped_facts() {
+        let (dir, conn) = open_db();
+        let instant = "2026-08-16T10:00:00Z";
+        seed_skill_obs(&conn, "first", "reading.tfng", 0.0, "2026-07-01T11:00:00Z");
+        for id in ["second", "third", "fourth"] {
+            seed_skill_obs(&conn, id, "reading.tfng", 1.0, "2026-07-02T12:00:00Z");
+        }
+        seed_skill_obs(&conn, "today", "reading.tfng", 1.0, instant);
+        for index in 0..70 {
+            seed_skill_obs(&conn, &format!("obs-{index}"), &format!("skill.{index}"), 0.0, instant);
+        }
+        seed_daily_practice(&conn, "audio", "listening", "audio", "full", instant, &[Some(true); 5]);
+        seed_daily_practice(&conn, "essay", "writing", "", "task2", instant, &[]);
+        seed_writing_eval(&conn, "estimate", "essay", 8.0, instant);
+        conn.execute("UPDATE writing_evaluations SET provider_id='deterministic'", []).unwrap();
+        seed_coach_feedback(&conn, "msg-scan", instant);
+        seed_dream_memory(&conn, "mem-scan", "local");
+        seed_dream_observation(&conn, "obs-scan", "local", instant);
+        link_dream_evidence(&conn, "mem-scan", "obs-scan");
+        assert_eq!(scan(&dir, &conn, 3), 3);
+        let journal = load_latest_journal(&conn, "local", DAY).unwrap().unwrap();
+        assert_eq!(journal.facts.skill_deltas.len(), 64);
+        assert_eq!(journal.facts.skill_deltas[0].delta, 0.25);
+        assert_eq!(journal.facts.writing_eval_summary.average_band, None);
+        assert_eq!(journal.facts.memory_events[0].evidence_observation_ids, ["obs-scan"]);
+        assert_eq!(check_against_full_build(&conn, DAY), 1);
+        seed_skill_obs(&conn, "late", "reading.tfng", 0.0, "2026-07-02T11:00:00Z");
+        assert_eq!(scan(&dir, &conn, 2), 2);
+        assert_eq!(check_against_full_build(&conn, "2026-07-01"), 1);
+        assert_eq!(check_against_full_build(&conn, "2026-07-02"), 2);
+        assert_eq!(check_against_full_build(&conn, DAY), 2);
+        assert_eq!(scan(&dir, &conn, 0), 0);
+    }
+}

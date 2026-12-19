@@ -190,6 +190,34 @@ impl AppDb {
             .map_err(|_| DbError::Message("db lock poisoned".into()))
     }
 
+    /// Build an immutable plan on a WAL reader. Only lease recovery, any
+    /// required learner projection repair, and bounded writes use the shared
+    /// connection. A foreground write invalidates uncommitted pages.
+    pub(crate) async fn scan_closed_days(
+        &self, now: &str, include_facts: bool,
+    ) -> DbResult<Option<HashMap<String, String>>> {
+        if !self.writable() { return Ok(None) }
+        let revision = self.with_conn(|conn| ielts_db::DailyScanRevision::begin(conn, include_facts))?;
+        let Some(mut revision) = revision else { return Ok(None) };
+        let path = self.path.clone();
+        let now = now.to_owned();
+        let mut scan = tokio::task::spawn_blocking(move || {
+            let reader = open_connection(&DbOpenOptions::read_only(path))?;
+            let snapshot = reader.unchecked_transaction()?;
+            let plan = ielts_db::prepare_daily_scan(&snapshot, &now, include_facts)?;
+            snapshot.commit()?;
+            Ok::<_, DbError>(plan)
+        }).await.map_err(|_| DbError::Message("daily journal reader stopped".into()))??;
+        let mut prepared = HashMap::new();
+        loop {
+            let batch = self.with_conn(|writer| scan.apply_batch(writer, &mut revision))?;
+            let Some(batch) = batch else { return Ok(None) };
+            prepared.extend(batch);
+            if scan.pending() == 0 { return Ok(Some(prepared)) }
+            tokio::task::yield_now().await;
+        }
+    }
+
     /// Exercise search reads installed payloads using an independent snapshot
     /// so it does not hold the shared practice connection.
     pub(crate) async fn search_practice_library(

@@ -43,9 +43,19 @@ pub fn reflection_revision(conn: &Connection) -> DbResult<Option<String>> {
 /// Called separately on configuration changes and at retry time. No fresh
 /// fact projection is needed to decide whether a published note is missing.
 pub fn enqueue_due_reflections(conn: &Connection, now: &str) -> DbResult<u64> {
-    if !automatic_learning_enabled(conn)? { return Ok(0) }
-    let Some(revision) = reflection_revision(conn)? else { return Ok(0) };
     let Some(today) = crate::local_day::day_of_timestamp_in(now, &chrono::Local) else { return Ok(0) };
+    let days = due_reflections(conn, now, &today)?;
+    for (day, _) in &days {
+        enqueue_job(conn, "daily_journal", "local", now, DAILY_JOURNAL_PRIORITY,
+            Some(&format!("daily_journal:local:{day}")),
+            Some(&serde_json::json!({"day": day, "userId": "local"})))?;
+    }
+    Ok(days.len() as u64)
+}
+
+pub(super) fn due_reflections(conn: &Connection, now: &str, today: &str) -> DbResult<Vec<(String, String)>> {
+    if !automatic_learning_enabled(conn)? { return Ok(Vec::new()) }
+    let Some(revision) = reflection_revision(conn)? else { return Ok(Vec::new()) };
     let mut statement = conn.prepare(
         "WITH latest AS (
             SELECT dedupe_key, json_extract(checkpoint_json,'$.sourceHash') AS source, MAX(rowid) AS receipt
@@ -56,7 +66,7 @@ pub fn enqueue_due_reflections(conn: &Connection, now: &str) -> DbResult<u64> {
             SELECT DISTINCT dedupe_key FROM background_jobs
             WHERE job_kind='daily_journal' AND user_id='local' AND status!='completed'
          )
-         SELECT j.journal_date FROM daily_journals j
+         SELECT j.journal_date, j.id FROM daily_journals j
          LEFT JOIN blocked b ON b.dedupe_key='daily_journal:local:' || j.journal_date
          LEFT JOIN latest l ON l.dedupe_key='daily_journal:local:' || j.journal_date AND l.source=j.source_hash
          LEFT JOIN background_jobs r ON r.rowid=l.receipt
@@ -68,14 +78,9 @@ pub fn enqueue_due_reflections(conn: &Connection, now: &str) -> DbResult<u64> {
                AND newer.journal_date=j.journal_date AND newer.version>j.version)
          ORDER BY j.journal_date DESC",
     )?;
-    let days = statement.query_map(params![revision, today, unix_time(now)?], |row| row.get::<_, String>(0))?
+    let days = statement.query_map(params![revision, today, unix_time(now)?], |row| Ok((row.get(0)?, row.get(1)?)))?
         .collect::<Result<Vec<_>, _>>()?;
-    for day in &days {
-        enqueue_job(conn, "daily_journal", "local", now, DAILY_JOURNAL_PRIORITY,
-            Some(&format!("daily_journal:local:{day}")),
-            Some(&serde_json::json!({"day": day, "userId": "local"})))?;
-    }
-    Ok(days.len() as u64)
+    Ok(days)
 }
 
 /// Reserve before the network call. A crash after sending retains the same

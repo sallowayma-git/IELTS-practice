@@ -25,6 +25,7 @@ use crate::writing::evaluation::{DETERMINISTIC_PROVIDER_ID, EVALUATION_PROVIDER_
 
 #[path = "journal/daily_review.rs"]
 mod daily_review;
+pub(crate) mod calendar;
 
 const DEFAULT_USER_ID: &str = "local";
 const MAX_SKILL_DELTAS: usize = 64;
@@ -54,21 +55,7 @@ pub fn build_daily_facts(conn: &Connection, user_id: &str, day: &str) -> DbResul
     let memory_events = memory_events(conn, &user_id, &day_start, &day_end)?;
 
     let daily_review = daily_review::build(conn, &user_id, day, &day_end)?;
-    let source_hash = daily_source_hash(
-        &attempts_count,
-        &writing_eval_summary,
-        &skill_deltas,
-        &memory_changes,
-        &coach_feedback_count,
-        &coach_reask_count,
-        &time_spent_ms,
-        &today_observation_ids,
-        &memory_events,
-        &daily_review,
-        day,
-    );
-
-    Ok(JournalFacts {
+    Ok(complete_facts(JournalFacts {
         journal_date: day.into(),
         attempts_count,
         writing_eval_summary,
@@ -77,17 +64,40 @@ pub fn build_daily_facts(conn: &Connection, user_id: &str, day: &str) -> DbResul
         coach_feedback_count,
         coach_reask_count,
         time_spent_ms,
-        source_hash,
+        source_hash: String::new(),
         today_observation_ids,
         memory_events,
-        daily_review: Some(daily_review),
-    })
+        daily_review: None,
+    }, daily_review))
+}
+
+fn complete_facts(mut facts: JournalFacts, review: ielts_domain::DailyReview) -> JournalFacts {
+    facts.source_hash = daily_source_hash(
+        &facts.attempts_count, &facts.writing_eval_summary, &facts.skill_deltas,
+        &facts.memory_changes, &facts.coach_feedback_count, &facts.coach_reask_count,
+        &facts.time_spent_ms, &facts.today_observation_ids, &facts.memory_events,
+        &review, &facts.journal_date,
+    );
+    facts.daily_review = Some(review);
+    facts
 }
 
 /// Insert a new journal row and supersede the previous published journal for the
 /// same day (M7-05). Same-day rerun produces a new version.
 pub fn insert_journal(
     conn: &Connection,
+    user_id: &str,
+    facts: &JournalFacts,
+    rendered_markdown: Option<&str>,
+) -> DbResult<DailyJournal> {
+    let tx = conn.unchecked_transaction()?;
+    let journal = insert_journal_in_transaction(&tx, user_id, facts, rendered_markdown)?;
+    tx.commit()?;
+    Ok(journal)
+}
+
+pub(crate) fn insert_journal_in_transaction(
+    tx: &Connection,
     user_id: &str,
     facts: &JournalFacts,
     rendered_markdown: Option<&str>,
@@ -122,7 +132,6 @@ pub fn insert_journal(
         }
     }
 
-    let tx = conn.unchecked_transaction()?;
     // Find the previous version for this day (highest version).
     let previous: Option<(String, u32)> = tx
         .query_row(
@@ -163,8 +172,6 @@ pub fn insert_journal(
             params![id, now, prev_id],
         )?;
     }
-    tx.commit()?;
-
     Ok(DailyJournal {
         id,
         user_id,
@@ -572,20 +579,23 @@ fn memory_mutations(
     })?;
     for row in rows {
         let (operation, count) = row?;
-        let count = count as u64;
-        match operation.as_str() {
-            "create" => summary.new_candidates += count,
-            "promote" => summary.promoted += count,
-            "reinforce" => summary.reinforced += count,
-            "refine" => summary.refined += count,
-            "improve" => summary.improved += count,
-            "regress" => summary.regressed += count,
-            "contradict" => summary.contradicted += count,
-            "supersede" => summary.superseded += count,
-            _ => {}
-        }
+        count_mutation(&mut summary, &operation, count as u64);
     }
     Ok(summary)
+}
+
+fn count_mutation(summary: &mut MemoryChangeSummary, operation: &str, count: u64) {
+    match operation {
+        "create" => summary.new_candidates += count,
+        "promote" => summary.promoted += count,
+        "reinforce" => summary.reinforced += count,
+        "refine" => summary.refined += count,
+        "improve" => summary.improved += count,
+        "regress" => summary.regressed += count,
+        "contradict" => summary.contradicted += count,
+        "supersede" => summary.superseded += count,
+        _ => {}
+    }
 }
 
 /// DB operations are present-tense; the Python dream kind_map keys on the

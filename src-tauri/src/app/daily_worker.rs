@@ -184,8 +184,23 @@ async fn add_reflection(
 pub(crate) async fn run_daily_journal(
     db: &AppDb, job: &BackgroundJob, worker: &str, vault: &AppVault,
 ) -> DbResult<String> {
+    run_journal_with_prepared_facts(db, job, worker, vault, None).await
+}
+
+async fn run_journal_with_prepared_facts(
+    db: &AppDb, job: &BackgroundJob, worker: &str, vault: &AppVault, prepared: Option<&str>,
+) -> DbResult<String> {
     let day = job_day(job)?;
-    let journal = db.with_conn(|conn| ielts_db::ensure_journal(conn, "local", &day))?;
+    let journal = db.with_conn(|conn| {
+        if let Some(id) = prepared {
+            if let Some(journal) = ielts_db::load_latest_journal(conn, "local", &day)?
+                .filter(|journal| journal.id == id && journal.status == ielts_domain::DailyJournalStatus::Published)
+            {
+                return Ok(journal);
+            }
+        }
+        ielts_db::ensure_journal(conn, "local", &day)
+    })?;
     journal_binding(db, &day, &journal.id, &job.id, worker)?;
     if let Some(request) = reflection_request(&journal) {
         add_reflection(db, job, worker, vault, &journal, request).await?;
@@ -454,13 +469,15 @@ fn weekly_run_result(payload: &serde_json::Value) -> Result<serde_json::Value, S
     }
 }
 
-async fn execute(app: &tauri::AppHandle, job: &BackgroundJob, worker: &str) -> DbResult<()> {
+async fn execute(
+    app: &tauri::AppHandle, job: &BackgroundJob, worker: &str, prepared: Option<&str>,
+) -> DbResult<()> {
     let db = app.state::<AppDb>();
     if !db.with_conn(background_jobs::automatic_learning_enabled)? {
         db.with_conn(|conn| background_jobs::pause_owned_daily_job(conn, &job.id, worker, &chrono::Utc::now().to_rfc3339()))?;
         return Ok(());
     }
-    let result = run_daily_journal(&db, job, worker, &app.state::<AppVault>()).await;
+    let result = run_journal_with_prepared_facts(&db, job, worker, &app.state::<AppVault>(), prepared).await;
     let _ = app.emit("daily-journal-updated", ());
     result.map(|_| ())
 }
@@ -512,38 +529,61 @@ fn snapshot_once_per_day(app: &tauri::AppHandle, schedule: &mut SnapshotSchedule
 
 #[derive(Default)]
 struct DailySchedule {
-    scanned_day: Option<chrono::NaiveDate>,
+    scanned_day: Option<(chrono::NaiveDate, i32)>,
     last_lease_recovery: Option<Instant>,
+    prepared: std::collections::HashMap<String, String>,
+}
+
+fn scan_day(now: &DateTime<chrono::FixedOffset>) -> (chrono::NaiveDate, i32) {
+    (now.date_naive(), now.offset().local_minus_utc())
+}
+
+/// One concurrent submission gets an immediate retry. A busy database
+/// defers the rest until the next worker tick instead of spinning.
+async fn retry_daily_scan<T, F>(mut scan: impl FnMut() -> F) -> DbResult<Option<T>>
+where
+    F: std::future::Future<Output = DbResult<Option<T>>>,
+{
+    for _ in 0..2 {
+        if let Some(result) = scan().await? { return Ok(Some(result)) }
+    }
+    Ok(None)
 }
 
 impl DailySchedule {
-    fn claim(
+    async fn claim(
         &mut self,
         db: &AppDb,
         now: DateTime<chrono::Utc>,
         worker: &str,
     ) -> DbResult<Option<BackgroundJob>> {
         // Use one instant for the scan marker and the database's local cutoff.
-        let today = now.with_timezone(&chrono::Local).date_naive();
+        let today = scan_day(&now.with_timezone(&chrono::Local).fixed_offset());
         let now = now.to_rfc3339();
-        db.with_conn(|conn| {
-            if super::take_daily_rescan() {
-                self.scanned_day = None;
-            }
-            if self.scanned_day != Some(today) && background_jobs::automatic_learning_enabled(conn)? {
-                let report = background_jobs::startup_recovery_with_catch_up(conn, &now, 300)?;
-                self.scanned_day = Some(today);
-                self.last_lease_recovery = Some(Instant::now());
-                if report.journal_jobs_enqueued > 0 {
-                    tracing::info!(journal_jobs = report.journal_jobs_enqueued, "daily catch-up queued");
-                }
-            } else if self.last_lease_recovery.is_none_or(|last| last.elapsed() >= Duration::from_secs(60)) {
+        if super::take_daily_rescan() {
+            self.scanned_day = None;
+        }
+        let full = self.scanned_day != Some(today);
+        if full || self.last_lease_recovery.is_none_or(|last| last.elapsed() >= Duration::from_secs(60)) {
+            let enabled = db.with_conn(|conn| {
                 background_jobs::recover_daily_leases(conn, &now, 300)?;
-                background_jobs::enqueue_due_reflections(conn, &now)?;
-                self.last_lease_recovery = Some(Instant::now());
+                background_jobs::automatic_learning_enabled(conn)
+            })?;
+            self.last_lease_recovery = Some(Instant::now());
+            if full || !enabled { self.prepared.clear(); }
+            if !enabled {
+                self.scanned_day = None;
+                return Ok(None);
             }
-            background_jobs::claim_closed_daily_job(conn, &now, worker)
-        })
+            self.scanned_day = None;
+            let Some(jobs) = retry_daily_scan(|| db.scan_closed_days(&now, full)).await? else {
+                return Ok(None);
+            };
+            if super::take_daily_rescan() { return Ok(None) }
+            self.prepared.extend(jobs);
+            self.scanned_day = Some(today);
+        }
+        db.with_conn(|conn| background_jobs::claim_closed_daily_job(conn, &now, worker))
     }
 }
 
@@ -562,9 +602,10 @@ async fn daily_loop(app: &tauri::AppHandle, worker: &str) {
     let db = app.state::<AppDb>();
     let mut schedule = DailySchedule::default();
     loop {
-        match schedule.claim(&db, chrono::Utc::now(), worker) {
+        match schedule.claim(&db, chrono::Utc::now(), worker).await {
             Ok(Some(job)) => {
-                if let Err(error) = execute(app, &job, worker).await {
+                let prepared = schedule.prepared.remove(&job.id);
+                if let Err(error) = execute(app, &job, worker, prepared.as_deref()).await {
                     record_daily_failure(&db, &job, worker, &error);
                 }
                 tokio::task::yield_now().await;
@@ -667,6 +708,23 @@ mod tests {
             ("local", "2026-1-1"),
         ] {
             assert!(!valid_local_window(user, day));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_busy_calendar_scan_retries_once_and_rechecks_a_zone_change() {
+        let utc = DateTime::parse_from_rfc3339("2026-10-12T10:00:00Z").unwrap();
+        let beijing = utc.with_timezone(&FixedOffset::east_opt(8 * 3600).unwrap());
+        assert_eq!(utc.date_naive(), beijing.date_naive());
+        assert_ne!(scan_day(&utc), scan_day(&beijing));
+        for stable_at in [1, 2, 3] {
+            let mut attempts = 0;
+            let finished = retry_daily_scan(|| {
+                attempts += 1;
+                std::future::ready(Ok((attempts == stable_at).then_some(attempts)))
+            }).await.unwrap();
+            assert_eq!(attempts, stable_at.min(2));
+            assert_eq!(finished, (stable_at <= 2).then_some(stable_at));
         }
     }
 
@@ -795,8 +853,8 @@ mod tests {
         let now = Utc::now();
         let tomorrow = now + chrono::Duration::hours(26);
         let mut schedule = DailySchedule::default();
-        assert!(schedule.claim(&db, now, "test-worker").unwrap().is_none());
-        let job = schedule.claim(&db, tomorrow, "test-worker").unwrap().unwrap();
+        assert!(schedule.claim(&db, now, "test-worker").await.unwrap().is_none());
+        let job = schedule.claim(&db, tomorrow, "test-worker").await.unwrap().unwrap();
         assert_eq!(job_day(&job).unwrap(), days[1]);
         journal_binding(&db, &days[1], &journal.id, &job.id, "test-worker").unwrap();
         let note = reflection_text(&ReflectionModel, request).await.unwrap();
@@ -810,7 +868,7 @@ mod tests {
         // A crash between the successful note and closing the facts receipt
         // now recovers both without needing a second claim or a model call.
         let mut restart = DailySchedule::default();
-        assert!(restart.claim(&db, tomorrow + chrono::Duration::minutes(6), "retry").unwrap().is_none());
+        assert!(restart.claim(&db, tomorrow + chrono::Duration::minutes(6), "retry").await.unwrap().is_none());
         let recovered = db.with_conn(|conn| background_jobs::load_job(conn, &job.id)).unwrap().unwrap();
         assert_eq!(recovered.status, "completed");
         assert_eq!(recovered.attempts, 1);
@@ -818,7 +876,7 @@ mod tests {
         assert_eq!(saved.rendered_markdown.as_deref(), Some("先定位原文。"));
         assert_eq!(saved.facts, journal.facts);
         assert!(reflection_request(&saved).is_none());
-        assert!(DailySchedule::default().claim(&db, tomorrow + chrono::Duration::minutes(7), "last").unwrap().is_none());
+        assert!(DailySchedule::default().claim(&db, tomorrow + chrono::Duration::minutes(7), "last").await.unwrap().is_none());
     }
 
     #[test]
@@ -944,12 +1002,12 @@ mod tests {
         for index in 0..ielts_db::WEEKLY_MIN_OBSERVATIONS {
             seed_scored_outcome(&db, index);
         }
-        expired_memory(&db, "expired");
+        expired_memory(&db, "mem-expired-scan");
         let loading = crate::device_sync::SyncService::default();
         assert!(weekly_due_after_forgetting(&db, &local, || loading.weekly_allowed()).unwrap().is_none());
         let allowed = std::cell::Cell::new(true);
         assert!(weekly_due_after_forgetting(&db, &local, || allowed.replace(false)).unwrap().is_none());
-        assert_eq!(memory_status(&db, "expired"), "active");
+        assert_eq!(memory_status(&db, "mem-expired-scan"), "active");
         let window = weekly_due_after_forgetting(&db, &local, || true).unwrap().unwrap();
         allowed.set(true);
         assert!(!record_weekly_without_ai(&db, &window, || allowed.replace(false)).unwrap());
