@@ -1,0 +1,804 @@
+{
+  "schemaVersion": 1,
+  "sourceRepository": "sallowayma-git/IELTS-practice",
+  "sourceCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+  "expectedPassages": 12,
+  "expectedQuestions": 160,
+  "categoryCounts": {
+    "P1": 4,
+    "P2": 4,
+    "P3": 4
+  },
+  "assets": [
+    {
+      "id": "p1-high-01",
+      "sourcePath": "assets/resource-pack/reading/payloads/p1-high-01.json",
+      "sha256": "becb79113bf73eed8e2004694586a4c893859f730e64568add05a795a16b4d9f",
+      "category": "P1",
+      "frequency": "high",
+      "questionCount": 13,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "matching",
+          "semanticType": "headings",
+          "structure": "heading_bank",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8"
+          ],
+          "displayNumbers": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "matching",
+          "semanticType": "features",
+          "structure": "choice_bank",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "9",
+            "10",
+            "11",
+            "12",
+            "13"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p1-high-24",
+      "sourcePath": "assets/resource-pack/reading/payloads/p1-high-24.json",
+      "sha256": "5bf201118670d43ce3f9972d16d61151e525f3a17a0267a99e2c4036355494aa",
+      "category": "P1",
+      "frequency": "high",
+      "questionCount": 13,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "true_false_not_given",
+          "semanticType": "true_false_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6"
+          ],
+          "displayNumbers": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2-high-09",
+      "sourcePath": "assets/resource-pack/reading/payloads/p2-high-09.json",
+      "sha256": "6827a951caa10b571c8b49d5cb027efa88fa6ef7936a5ecd0be2f7a88782199a",
+      "category": "P2",
+      "frequency": "high",
+      "questionCount": 13,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q1",
+            "q2"
+          ],
+          "displayNumbers": [
+            "14",
+            "15"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q3",
+            "q4"
+          ],
+          "displayNumbers": [
+            "16",
+            "17"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q5",
+            "q6"
+          ],
+          "displayNumbers": [
+            "18",
+            "19"
+          ]
+        },
+        {
+          "id": "group-4",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q7",
+            "q8"
+          ],
+          "displayNumbers": [
+            "20",
+            "21"
+          ]
+        },
+        {
+          "id": "group-5",
+          "sourceKind": "matching",
+          "semanticType": "features",
+          "structure": "choice_bank",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "22",
+            "23",
+            "24",
+            "25",
+            "26"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2-high-235",
+      "sourcePath": "assets/resource-pack/reading/payloads/p2-high-235.json",
+      "sha256": "e3703da128a8bbfaf354f635df405122528dd97ef6508db0b9cef53333a1a266",
+      "category": "P2",
+      "frequency": "high",
+      "questionCount": 13,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "sentence_completion",
+          "semanticType": "sentence_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3"
+          ],
+          "displayNumbers": [
+            "14",
+            "15",
+            "16"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "matching",
+          "semanticType": "features",
+          "structure": "choice_bank",
+          "questionIds": [
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9"
+          ],
+          "displayNumbers": [
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "matching",
+          "semanticType": "information",
+          "structure": "choice_bank",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "23",
+            "24",
+            "25",
+            "26"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p3-high-229",
+      "sourcePath": "assets/resource-pack/reading/payloads/p3-high-229.json",
+      "sha256": "122317bf1ae0137dbc70c8a1060cac57bff30a994dc64fa0b68b4dd43aeff27e",
+      "category": "P3",
+      "frequency": "low",
+      "questionCount": 14,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "yes_no_not_given",
+          "semanticType": "yes_no_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4"
+          ],
+          "displayNumbers": [
+            "27",
+            "28",
+            "29",
+            "30"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "single_choice",
+          "semanticType": "single_choice",
+          "structure": "radios",
+          "questionIds": [
+            "q5",
+            "q6",
+            "q7",
+            "q8"
+          ],
+          "displayNumbers": [
+            "31",
+            "32",
+            "33",
+            "34"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "word_bank",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "displayNumbers": [
+            "35",
+            "36",
+            "37",
+            "38",
+            "39",
+            "40"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p3-low-44",
+      "sourcePath": "assets/resource-pack/reading/payloads/p3-low-44.json",
+      "sha256": "df8475040c18985a1dd3ca206b7ce85329ba32a4fccac5cd95bc455cc8336d12",
+      "category": "P3",
+      "frequency": "low",
+      "questionCount": 14,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "yes_no_not_given",
+          "semanticType": "yes_no_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4"
+          ],
+          "displayNumbers": [
+            "27",
+            "28",
+            "29",
+            "30"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9"
+          ],
+          "displayNumbers": [
+            "31",
+            "32",
+            "33",
+            "34",
+            "35"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "sentence_completion",
+          "semanticType": "note_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "displayNumbers": [
+            "36",
+            "37",
+            "38",
+            "39",
+            "40"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p1-medium-20",
+      "sourcePath": "assets/resource-pack/reading/payloads/p1-medium-20.json",
+      "sha256": "f18cdef2b6b3c62f45ae0e0611c73023f463355819d470d62295bb8e1462603e",
+      "category": "P1",
+      "frequency": "high",
+      "questionCount": 13,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "table_completion",
+          "semanticType": "table_completion",
+          "structure": "text_table",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7"
+          ],
+          "displayNumbers": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "true_false_not_given",
+          "semanticType": "true_false_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p1-medium-33",
+      "sourcePath": "assets/resource-pack/reading/payloads/p1-medium-33.json",
+      "sha256": "8d17ddc9551f3c14a628d4d4d92b50ffe6661599f4a5ab9cfddd52726df189bc",
+      "category": "P1",
+      "frequency": "high",
+      "questionCount": 13,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "true_false_not_given",
+          "semanticType": "true_false_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7"
+          ],
+          "displayNumbers": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "short_answer",
+          "semanticType": "note_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2-low-06",
+      "sourcePath": "assets/resource-pack/reading/payloads/p2-low-06.json",
+      "sha256": "76fd534bb8aab0b995d185ba19faf7ff34cbd04ad4020471bb5cce973a9c97f9",
+      "category": "P2",
+      "frequency": "medium",
+      "questionCount": 13,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "table_completion",
+          "semanticType": "information",
+          "structure": "radio_matrix",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5"
+          ],
+          "displayNumbers": [
+            "14",
+            "15",
+            "16",
+            "17",
+            "18"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "matching",
+          "semanticType": "features",
+          "structure": "choice_bank",
+          "questionIds": [
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10"
+          ],
+          "displayNumbers": [
+            "19",
+            "20",
+            "21",
+            "22",
+            "23"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "24",
+            "25",
+            "26"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2-high-14",
+      "sourcePath": "assets/resource-pack/reading/payloads/p2-high-14.json",
+      "sha256": "6b8fc7852656abc6c303e953fc31a1a03067e784c63cad81275e33f1efd2a11a",
+      "category": "P2",
+      "frequency": "low",
+      "questionCount": 13,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "matching",
+          "semanticType": "headings",
+          "structure": "heading_bank",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6"
+          ],
+          "displayNumbers": [
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q7",
+            "q8"
+          ],
+          "displayNumbers": [
+            "20",
+            "21"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "22",
+            "23",
+            "24",
+            "25",
+            "26"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p3-high-15",
+      "sourcePath": "assets/resource-pack/reading/payloads/p3-high-15.json",
+      "sha256": "84ecb89035fda6d4e993e7e25c15f594a3b565deba9fb712bf5f0e499dda4b78",
+      "category": "P3",
+      "frequency": "medium",
+      "questionCount": 14,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "yes_no_not_given",
+          "semanticType": "yes_no_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5"
+          ],
+          "displayNumbers": [
+            "27",
+            "28",
+            "29",
+            "30",
+            "31"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q6",
+            "q7",
+            "q8"
+          ],
+          "displayNumbers": [
+            "32",
+            "33",
+            "34"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11"
+          ],
+          "displayNumbers": [
+            "35",
+            "36",
+            "37"
+          ]
+        },
+        {
+          "id": "group-4",
+          "sourceKind": "table_completion",
+          "semanticType": "information",
+          "structure": "radio_matrix",
+          "questionIds": [
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "displayNumbers": [
+            "38",
+            "39",
+            "40"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p3-low-07",
+      "sourcePath": "assets/resource-pack/reading/payloads/p3-low-07.json",
+      "sha256": "2fce740e41d5b09cb79f78baed9dd94ab90b5f85649828d4f681677f7cae44b7",
+      "category": "P3",
+      "frequency": "medium",
+      "questionCount": 14,
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "table_completion",
+          "semanticType": "information",
+          "structure": "radio_matrix",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6"
+          ],
+          "displayNumbers": [
+            "27",
+            "28",
+            "29",
+            "30",
+            "31",
+            "32"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "sentence_completion",
+          "semanticType": "short_answer",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q7",
+            "q8",
+            "q9"
+          ],
+          "displayNumbers": [
+            "33",
+            "34",
+            "35"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "true_false_not_given",
+          "semanticType": "true_false_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "displayNumbers": [
+            "36",
+            "37",
+            "38",
+            "39",
+            "40"
+          ]
+        }
+      ]
+    }
+  ]
+}
