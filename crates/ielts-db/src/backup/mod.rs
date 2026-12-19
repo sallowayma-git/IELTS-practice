@@ -666,6 +666,9 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     // regenerated from the restored `learning_events` while this transaction is
     // still open -- after commit would be too late for the deferred check below.
     crate::learning_observations::learning_observations_rebuild_in_transaction(tx)?;
+    // The frozen settings triggers know only the legacy single reason.
+    // Wait for both the entries and their labels, including renamed presets.
+    crate::mistake_book::index_reasons(tx, None)?;
     assert_no_foreign_key_violations(tx)?;
     Ok(())
 }

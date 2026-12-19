@@ -402,8 +402,10 @@ fn put_note(c: &Connection, id: &str, v: &Value) -> DbResult<()> {
     c.execute("INSERT INTO settings(namespace,key,value_json,updated_at) VALUES(?1,?2,?3,?4)
         ON CONFLICT(namespace,key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at",
         params![ns, k, value.to_string(), v["updated_at"].as_str().ok_or_else(invalid)?])?;
-    if ns == "mistake_reasons" {
-        crate::mistake_book::index_reasons(c, Some(k))?;
+    match ns {
+        "mistake_entries" => crate::mistake_book::index_reasons(c, Some(k))?,
+        "mistake_reasons" => crate::mistake_book::index_reason_references(c, k)?,
+        _ => (),
     }
     Ok(())
 }
@@ -478,6 +480,48 @@ pub(super) fn project(c: &Connection, key: &str, v: &Value, replace: bool) -> Db
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn either_mistake_sync_order_and_later_renames_are_immediately_searchable() {
+        for entries_first in [true, false] {
+            let mut conn = Connection::open_in_memory().unwrap();
+            crate::migrate(&mut conn).unwrap();
+            let apply = |ns: &str, key: &str, value: Value| {
+                let id = format!("v:note:{}", json!([ns, key]));
+                let wire = json!({"namespace": ns, "key": key, "value": value, "updated_at": "2026-01-01"});
+                project(&conn, &id, &wire, true).unwrap();
+                assert_eq!(read(&conn, &id).unwrap(), Some(wire));
+            };
+            let labels = || {
+                apply("mistake_reasons", "custom", json!("Synonym mismatch"));
+                apply("mistake_reasons", "location", json!("Wrong paragraph"));
+            };
+            let hits = |term: &str| crate::recall::search_recall(&conn, term, &["mistake".into()], 10)
+                .unwrap().into_iter().map(|hit| hit.ref_id).collect::<Vec<_>>();
+            if !entries_first { labels(); }
+            for question in ["q1", "q2"] {
+                let key = json!(["answer", question]).to_string();
+                apply("mistake_entries", &key, json!({
+                    "attemptId":"answer", "reasonIds":["location","custom"], "note":"Check wording"
+                }));
+            }
+            if entries_first { labels(); }
+            for term in ["Synonym mismatch", "Wrong paragraph", "Check wording"] {
+                assert_eq!(hits(term).len(), 2, "{term}");
+            }
+            apply("mistake_reasons", "custom", json!("Rephrasing"));
+            assert!(hits("Synonym mismatch").is_empty());
+            assert_eq!(hits("Rephrasing").len(), 2);
+            let first = json!(["answer", "q1"]).to_string();
+            apply("mistake_entries", &first, json!({"attemptId":"answer", "reasonIds":["custom"], "note":"Edited"}));
+            assert_eq!(hits("Edited"), [first]);
+            assert_eq!(hits("Wrong paragraph"), [json!(["answer", "q2"]).to_string()]);
+            assert_eq!(hits("Rephrasing").len(), 2);
+            apply("mistake_reasons", "location", Value::Null);
+            assert!(hits("Wrong paragraph").is_empty());
+        }
+    }
+
     const FILE: &str = include_str!("../../migrations/0003_sync_triggers.sql");
     /// Run with `WRITE_SYNC_TRIGGERS=1` to regenerate the frozen file.
     #[test]
