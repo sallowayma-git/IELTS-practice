@@ -59,6 +59,12 @@ fn submit_scores_completion_single_choice_multi_choice_and_matching() {
     .unwrap();
 
     assert!(!result.idempotent_replay);
+    let version: u32 = conn.query_row(
+        "SELECT json_extract(response_json, '$.scoringVersion') FROM attempt_idempotency
+         WHERE scope='listening.submit' AND attempt_id=?1",
+        [&result.attempt.id], |row| row.get(0),
+    ).unwrap();
+    assert_eq!(version, 2);
     assert_eq!(result.correct_count, 5.0); // q1 + q3 + q4 (weight 2) + q5
     assert_eq!(result.question_count, 7); // one question, two answers for q4
     assert!((result.score_value - 5.0 / 7.0).abs() < 1e-9);

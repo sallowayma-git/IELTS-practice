@@ -345,6 +345,7 @@ fn submit_listening_attempt_in_transaction(
         idempotent_replay: false,
     };
     let response_json = crate::attempts::receipt::encode(&attempt, serde_json::json!({
+        "scoringVersion": crate::reading::scoring::LOCAL_SCORING_VERSION,
         "scoreValue": score_value, "correctCount": correct, "questionCount": total as u32,
     }));
     conn.execute(

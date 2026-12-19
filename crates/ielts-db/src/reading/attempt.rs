@@ -340,7 +340,11 @@ pub(crate) fn submit_reading_attempt_in_scope(
     }
     .with_analysis();
     // Only retain graded transitions, never the text of a discarded answer.
-    let mut evidence = serde_json::json!({ "score": summary, "comparisons": comparisons });
+    let mut evidence = serde_json::json!({
+        "scoringVersion": super::scoring::LOCAL_SCORING_VERSION,
+        "score": summary,
+        "comparisons": comparisons,
+    });
     if let Some(revisions) = revisions.filter(|rows| !rows.is_empty()) {
         let mut changes = Vec::new();
         for item in &comparisons {
