@@ -23,10 +23,13 @@
         </template>
 
         <template v-if="conversation.orphan.value">
-          <UserNote v-if="!conversation.orphan.value.retryUserMessageId" :message="{ content: conversation.orphan.value.content }" />
+          <UserNote v-if="!conversation.orphan.value.request.retryUserMessageId" :message="conversation.orphan.value.request" />
           <div class="co-answer__fail co-answer__fail--orphan" role="alert">
-            <p>{{ conversation.orphan.value.error.message }}</p>
-            <button v-if="conversation.orphan.value.error.retryable" class="btn btn-secondary btn-sm" type="button" @click="conversation.retryOrphan()">{{ t('companion.retry') }}</button>
+            <p>{{ conversation.orphan.value.unconfirmed ? t('companion.reply-unconfirmed') : conversation.orphan.value.error.message }}</p>
+            <button v-if="conversation.orphan.value.unconfirmed || conversation.orphan.value.error.retryable"
+              class="btn btn-secondary btn-sm" type="button" @click="conversation.retryOrphan()">
+              {{ conversation.orphan.value.unconfirmed ? t('companion.check-reply') : t('companion.retry') }}
+            </button>
           </div>
         </template>
 
@@ -57,7 +60,7 @@ defineEmits(['retry', 'open-ref'])
 const scroller = ref(null)
 const { stuck, onScroll, scrollToBottom, keepPositionAround } = useStickToBottom(scroller)
 
-const lastAssistantId = computed(() => props.conversation.messages.value.findLast((m) => m.role === 'assistant')?.id)
+const lastAssistantId = computed(() => !props.conversation.orphan.value && props.conversation.messages.value.at(-1)?.id)
 const loadOlder = () => keepPositionAround(() => props.conversation.loadOlder())
 
 // A newly sent or opened conversation always lands at the bottom; streaming follows only while stuck.

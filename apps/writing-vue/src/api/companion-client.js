@@ -17,7 +17,7 @@
  * @typedef {{ callId: string, tool: string, label: string, summary?: string, ok: boolean }} ToolStep
  * @typedef {{ id: string, text: string, state: 'pending'|'confirmed'|'dismissed' }} MemoryCard
  * @typedef {{
- *   id: string, threadId: string, role: 'user'|'assistant', content: string,
+ *   id: string, threadId: string, clientRequestId?: string, role: 'user'|'assistant', content: string,
  *   status: 'completed'|'failed'|'cancelled', sequence: number, createdAt: string,
  *   toolTrail?: ToolStep[], citations?: Ref[], memoryCard?: MemoryCard,
  *   feedback?: 'thumbs_up'|'thumbs_down',

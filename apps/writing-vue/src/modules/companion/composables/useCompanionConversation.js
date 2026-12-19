@@ -25,10 +25,9 @@ export function useCompanionConversation(hooks = {}) {
   const loadError = ref('')
   const sending = ref(false)
   const draft = ref(null)
-  // A turn the backend rejected before it persisted anything: shown as a failed note.
-  const orphan = ref(null)
-  let activeThreadId = null
-  let activeRequestId = null
+  // Keep the original request until we can account for its reply.
+  const orphan = shallowRef(null)
+  let activeAttempt = null
   let opened = 0
 
   const readOnly = computed(() => thread.value?.kind === 'practice')
@@ -42,14 +41,12 @@ export function useCompanionConversation(hooks = {}) {
     loadError.value = ''
     orphan.value = null
     draft.value = null
-    activeThreadId = null
   }
 
   async function open(threadId) {
     if (sending.value) return
     const mine = ++opened
     reset()
-    activeThreadId = threadId
     loading.value = true
     try {
       const detail = await getThread(threadId, { limit: PAGE_SIZE })
@@ -97,7 +94,6 @@ export function useCompanionConversation(hooks = {}) {
   }
 
   function adoptThread(next) {
-    activeThreadId = next.id
     thread.value = next
     hooks.onThread?.(next)
   }
@@ -109,60 +105,51 @@ export function useCompanionConversation(hooks = {}) {
 
   const withoutLocal = (list) => list.filter((message) => !message.local)
 
-  /** Drops the failed answer that follows the user message being retried. */
-  function dropAnswerOf(userMessageId) {
-    const index = messages.value.findIndex((message) => message.id === userMessageId)
-    if (messages.value[index + 1]?.role === 'assistant') messages.value.splice(index + 1, 1)
-  }
-
   function commit(result) {
     adoptThread(result.thread)
     const kept = withoutLocal(messages.value).filter((m) => m.id !== result.userMessage.id && m.id !== result.assistantMessage.id)
     messages.value = [...kept, result.userMessage, result.assistantMessage].sort((a, b) => a.sequence - b.sequence)
   }
 
-  /** The backend persists failed turns; re-read them. Fall back to a local failed note. */
-  async function recover(error, content, references) {
-    const known = activeThreadId
+  async function recover(error, request) {
+    const known = request.threadId ?? thread.value?.id
     messages.value = withoutLocal(messages.value)
     if (known) {
-      try {
-        const detail = await getThread(known, { limit: PAGE_SIZE })
-        thread.value = detail.thread
+      const detail = await getThread(known, { limit: PAGE_SIZE }).catch(() => null)
+      // The last message could be another turn, or just the user while a tool is running.
+      const saved = detail?.thread?.id === known && Array.isArray(detail.messages) && detail.messages.some(message =>
+        message.role === 'assistant' && message.clientRequestId === request.clientRequestId &&
+        ['completed', 'failed', 'cancelled'].includes(message.status))
+      if (saved) {
+        adoptThread(detail.thread)
         messages.value = detail.messages
         hasMore.value = detail.hasMore
-        const last = detail.messages.at(-1)
-        if (last?.role === 'assistant' && last.status !== 'completed') return
-        if (last?.role === 'user') return failOrphan(content, error, last.id)
-      } catch { /* the failed note below still tells the truth */ }
+        return
+      }
     }
-    failOrphan(content, error, null, references)
+    const unconfirmed = error?.kind === 'outcome_unknown' || error?.code === 'tauri.empty'
+    orphan.value = { request, error: failure(error), unconfirmed }
   }
 
-  const failOrphan = (content, error, retryUserMessageId = null, references) => {
-    orphan.value = { content, error: failure(error), retryUserMessageId, references }
-  }
-
-  async function run(content, { retryUserMessageId, references } = {}) {
-    const clientRequestId = newClientRequestId()
-    activeRequestId = clientRequestId
+  async function run(request) {
+    // Replays share an idempotency key but never share a stream channel.
+    const attempt = { clientRequestId: request.clientRequestId }
+    activeAttempt = attempt
     sending.value = true
     orphan.value = null
     draft.value = emptyDraft()
+    if (!request.retryUserMessageId) {
+      messages.value = [...messages.value, localUserMessage(request)]
+    }
     try {
-      commit(await sendTurn({
-        threadId: thread.value?.id ?? null,
-        content,
-        references,
-        retryUserMessageId,
-        clientRequestId
-      }, event => {
-        if (activeRequestId === clientRequestId) onEvent(event)
+      commit(await sendTurn(request, event => {
+        if (activeAttempt === attempt) onEvent(event)
       }))
     } catch (error) {
-      await recover(error, content, references)
+      activeAttempt = null
+      await recover(error, request)
     } finally {
-      activeRequestId = null
+      activeAttempt = null
       sending.value = false
       draft.value = null
     }
@@ -171,26 +158,33 @@ export function useCompanionConversation(hooks = {}) {
   function send(content, references) {
     const text = String(content ?? '').trim()
     if (!text || sending.value || sendBlocked.value) return Promise.resolve()
-    messages.value = [...messages.value, localUserMessage(text, references)]
-    return run(text, { references })
+    return run({
+      threadId: thread.value?.id ?? null, clientRequestId: newClientRequestId(),
+      content: text, references: references?.map(item => ({ ...item }))
+    })
   }
 
   function retry(userMessage) {
-    if (sending.value || sendBlocked.value) return Promise.resolve()
-    dropAnswerOf(userMessage.id)
-    return run(userMessage.content, { retryUserMessageId: userMessage.id })
+    if (sending.value || sendBlocked.value || orphan.value) return Promise.resolve()
+    const [user, answer] = messages.value.slice(-2)
+    if (user?.role !== 'user' || user.id !== userMessage?.id || answer?.role !== 'assistant' ||
+        answer.status !== 'failed' || answer.error?.retryable === false) return Promise.resolve()
+    messages.value.pop()
+    return run({
+      threadId: thread.value.id, clientRequestId: newClientRequestId(),
+      content: user.content, retryUserMessageId: user.id
+    })
   }
 
   function retryOrphan() {
     const failed = orphan.value
     if (!failed || sending.value || sendBlocked.value) return Promise.resolve()
-    if (failed.retryUserMessageId) return run(failed.content, { retryUserMessageId: failed.retryUserMessageId })
-    messages.value = [...messages.value, localUserMessage(failed.content, failed.references)]
-    return run(failed.content, { references: failed.references })
+    if (!failed.unconfirmed && !failed.error.retryable) return Promise.resolve()
+    return run(failed.request)
   }
 
   const stop = async () => {
-    if (activeRequestId) await cancel(activeRequestId).catch(() => false)
+    if (activeAttempt) await cancel(activeAttempt.clientRequestId).catch(() => false)
   }
 
   const patchMessage = (id, changes) => {
@@ -203,10 +197,10 @@ export function useCompanionConversation(hooks = {}) {
   }
 }
 
-function localUserMessage(content, references) {
+function localUserMessage({ content, references, clientRequestId }) {
   return {
     referenceLabels: references?.map(item => item.label),
-    id: `local-${newClientRequestId()}`,
+    id: `local-${clientRequestId}`,
     threadId: '',
     role: 'user',
     content,

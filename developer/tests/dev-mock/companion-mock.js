@@ -153,6 +153,7 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor, planE
     await Promise.resolve()
     emit('thread', { thread })
     const reply = assistant(thread.id, userMessage.sequence + 1, '', 'completed')
+    reply.clientRequestId = request.clientRequestId
     let error
     if (turn.cancelled) {
       reply.status = 'cancelled'
