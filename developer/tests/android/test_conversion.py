@@ -58,6 +58,14 @@ class ConversionTests(unittest.TestCase):
         self.assertEqual(original["assets"], self.pack["assets"][:6])
         self.assertEqual(original["sourceCommit"], self.pack["sourceCommit"])
 
+    def test_independent_scoring_vectors_match_pinned_source_answers(self):
+        fixture = json.loads((converter.HERE / "fixtures/p2-scoring-cases.json").read_text(encoding="utf-8"))
+        self.assertEqual(converter.COMMIT, fixture["sourceCommit"])
+        self.assertEqual(list(converter.IDS[6:]), [a["id"] for a in fixture["assets"]])
+        for entry in fixture["assets"]:
+            raw = json.loads((converter.HERE / "upstream" / f'{entry["id"]}.json').read_bytes())
+            self.assertEqual({k: [v] for k, v in raw["answerKey"].items()}, entry["sourceAnswers"])
+
     def test_text_table_keeps_caption_columns_empty_cells_and_gaps(self):
         asset = next(a for a in self.pack["assets"] if a["id"] == "p1-medium-20")
         blocks = asset["groups"][0]["blocks"]

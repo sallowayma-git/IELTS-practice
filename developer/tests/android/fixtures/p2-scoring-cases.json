@@ -1,0 +1,1275 @@
+{
+  "sourceCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+  "note": "Literal answer vectors reviewed from pinned upstream payloads, independent of the Android converter. Expected per-slot results include shared-choice alignment.",
+  "assets": [
+    {
+      "id": "p1-medium-20",
+      "total": 13,
+      "sourceAnswers": {
+        "q1": [
+          "photographic film"
+        ],
+        "q2": [
+          "Bakelite"
+        ],
+        "q3": [
+          "electrical switches"
+        ],
+        "q4": [
+          "Britain"
+        ],
+        "q5": [
+          "fireproof"
+        ],
+        "q6": [
+          "glass"
+        ],
+        "q7": [
+          "foam"
+        ],
+        "q8": [
+          "FALSE"
+        ],
+        "q9": [
+          "NOT GIVEN"
+        ],
+        "q10": [
+          "FALSE"
+        ],
+        "q11": [
+          "TRUE"
+        ],
+        "q12": [
+          "FALSE"
+        ],
+        "q13": [
+          "TRUE"
+        ]
+      },
+      "cases": [
+        {
+          "name": "all correct",
+          "answers": {
+            "q1": [
+              "photographic film"
+            ],
+            "q2": [
+              "Bakelite"
+            ],
+            "q3": [
+              "electrical switches"
+            ],
+            "q4": [
+              "Britain"
+            ],
+            "q5": [
+              "fireproof"
+            ],
+            "q6": [
+              "glass"
+            ],
+            "q7": [
+              "foam"
+            ],
+            "q8": [
+              "FALSE"
+            ],
+            "q9": [
+              "NOT GIVEN"
+            ],
+            "q10": [
+              "FALSE"
+            ],
+            "q11": [
+              "TRUE"
+            ],
+            "q12": [
+              "FALSE"
+            ],
+            "q13": [
+              "TRUE"
+            ]
+          },
+          "correctIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ]
+        },
+        {
+          "name": "all blank",
+          "answers": {},
+          "correctIds": []
+        },
+        {
+          "name": "all wrong",
+          "answers": {
+            "q1": [
+              "incorrect-response"
+            ],
+            "q2": [
+              "incorrect-response"
+            ],
+            "q3": [
+              "incorrect-response"
+            ],
+            "q4": [
+              "incorrect-response"
+            ],
+            "q5": [
+              "incorrect-response"
+            ],
+            "q6": [
+              "incorrect-response"
+            ],
+            "q7": [
+              "incorrect-response"
+            ],
+            "q8": [
+              "incorrect-response"
+            ],
+            "q9": [
+              "incorrect-response"
+            ],
+            "q10": [
+              "incorrect-response"
+            ],
+            "q11": [
+              "incorrect-response"
+            ],
+            "q12": [
+              "incorrect-response"
+            ],
+            "q13": [
+              "incorrect-response"
+            ]
+          },
+          "correctIds": []
+        },
+        {
+          "name": "one correct",
+          "answers": {
+            "q1": [
+              "photographic film"
+            ]
+          },
+          "correctIds": [
+            "q1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p1-medium-33",
+      "total": 13,
+      "sourceAnswers": {
+        "q1": [
+          "FALSE"
+        ],
+        "q2": [
+          "NOT GIVEN"
+        ],
+        "q3": [
+          "TRUE"
+        ],
+        "q4": [
+          "FALSE"
+        ],
+        "q5": [
+          "NOT GIVEN"
+        ],
+        "q6": [
+          "TRUE"
+        ],
+        "q7": [
+          "FALSE"
+        ],
+        "q8": [
+          "brick"
+        ],
+        "q9": [
+          "shape"
+        ],
+        "q10": [
+          "countryside"
+        ],
+        "q11": [
+          "statues"
+        ],
+        "q12": [
+          "tunnel"
+        ],
+        "q13": [
+          "pollution"
+        ]
+      },
+      "cases": [
+        {
+          "name": "all correct",
+          "answers": {
+            "q1": [
+              "FALSE"
+            ],
+            "q2": [
+              "NOT GIVEN"
+            ],
+            "q3": [
+              "TRUE"
+            ],
+            "q4": [
+              "FALSE"
+            ],
+            "q5": [
+              "NOT GIVEN"
+            ],
+            "q6": [
+              "TRUE"
+            ],
+            "q7": [
+              "FALSE"
+            ],
+            "q8": [
+              "brick"
+            ],
+            "q9": [
+              "shape"
+            ],
+            "q10": [
+              "countryside"
+            ],
+            "q11": [
+              "statues"
+            ],
+            "q12": [
+              "tunnel"
+            ],
+            "q13": [
+              "pollution"
+            ]
+          },
+          "correctIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ]
+        },
+        {
+          "name": "all blank",
+          "answers": {},
+          "correctIds": []
+        },
+        {
+          "name": "all wrong",
+          "answers": {
+            "q1": [
+              "incorrect-response"
+            ],
+            "q2": [
+              "incorrect-response"
+            ],
+            "q3": [
+              "incorrect-response"
+            ],
+            "q4": [
+              "incorrect-response"
+            ],
+            "q5": [
+              "incorrect-response"
+            ],
+            "q6": [
+              "incorrect-response"
+            ],
+            "q7": [
+              "incorrect-response"
+            ],
+            "q8": [
+              "incorrect-response"
+            ],
+            "q9": [
+              "incorrect-response"
+            ],
+            "q10": [
+              "incorrect-response"
+            ],
+            "q11": [
+              "incorrect-response"
+            ],
+            "q12": [
+              "incorrect-response"
+            ],
+            "q13": [
+              "incorrect-response"
+            ]
+          },
+          "correctIds": []
+        },
+        {
+          "name": "one correct",
+          "answers": {
+            "q1": [
+              "FALSE"
+            ]
+          },
+          "correctIds": [
+            "q1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2-low-06",
+      "total": 13,
+      "sourceAnswers": {
+        "q1": [
+          "G"
+        ],
+        "q2": [
+          "E"
+        ],
+        "q3": [
+          "C"
+        ],
+        "q4": [
+          "B"
+        ],
+        "q5": [
+          "C"
+        ],
+        "q6": [
+          "C"
+        ],
+        "q7": [
+          "E"
+        ],
+        "q8": [
+          "B"
+        ],
+        "q9": [
+          "D"
+        ],
+        "q10": [
+          "B"
+        ],
+        "q11": [
+          "mound"
+        ],
+        "q12": [
+          "water"
+        ],
+        "q13": [
+          "fans"
+        ]
+      },
+      "cases": [
+        {
+          "name": "all correct",
+          "answers": {
+            "q1": [
+              "G"
+            ],
+            "q2": [
+              "E"
+            ],
+            "q3": [
+              "C"
+            ],
+            "q4": [
+              "B"
+            ],
+            "q5": [
+              "C"
+            ],
+            "q6": [
+              "C"
+            ],
+            "q7": [
+              "E"
+            ],
+            "q8": [
+              "B"
+            ],
+            "q9": [
+              "D"
+            ],
+            "q10": [
+              "B"
+            ],
+            "q11": [
+              "mound"
+            ],
+            "q12": [
+              "water"
+            ],
+            "q13": [
+              "fans"
+            ]
+          },
+          "correctIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ]
+        },
+        {
+          "name": "all blank",
+          "answers": {},
+          "correctIds": []
+        },
+        {
+          "name": "all wrong",
+          "answers": {
+            "q1": [
+              "incorrect-response"
+            ],
+            "q2": [
+              "incorrect-response"
+            ],
+            "q3": [
+              "incorrect-response"
+            ],
+            "q4": [
+              "incorrect-response"
+            ],
+            "q5": [
+              "incorrect-response"
+            ],
+            "q6": [
+              "incorrect-response"
+            ],
+            "q7": [
+              "incorrect-response"
+            ],
+            "q8": [
+              "incorrect-response"
+            ],
+            "q9": [
+              "incorrect-response"
+            ],
+            "q10": [
+              "incorrect-response"
+            ],
+            "q11": [
+              "incorrect-response"
+            ],
+            "q12": [
+              "incorrect-response"
+            ],
+            "q13": [
+              "incorrect-response"
+            ]
+          },
+          "correctIds": []
+        },
+        {
+          "name": "one correct",
+          "answers": {
+            "q1": [
+              "G"
+            ]
+          },
+          "correctIds": [
+            "q1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p2-high-14",
+      "total": 13,
+      "sourceAnswers": {
+        "q1": [
+          "vi"
+        ],
+        "q2": [
+          "iii"
+        ],
+        "q3": [
+          "i"
+        ],
+        "q4": [
+          "v"
+        ],
+        "q5": [
+          "ix"
+        ],
+        "q6": [
+          "viii"
+        ],
+        "q7": [
+          "A"
+        ],
+        "q8": [
+          "D"
+        ],
+        "q9": [
+          "infrastructure"
+        ],
+        "q10": [
+          "spaceships"
+        ],
+        "q11": [
+          "communication"
+        ],
+        "q12": [
+          "laboratories"
+        ],
+        "q13": [
+          "colonisation"
+        ]
+      },
+      "cases": [
+        {
+          "name": "all correct",
+          "answers": {
+            "q1": [
+              "vi"
+            ],
+            "q2": [
+              "iii"
+            ],
+            "q3": [
+              "i"
+            ],
+            "q4": [
+              "v"
+            ],
+            "q5": [
+              "ix"
+            ],
+            "q6": [
+              "viii"
+            ],
+            "q7": [
+              "A"
+            ],
+            "q8": [
+              "D"
+            ],
+            "q9": [
+              "infrastructure"
+            ],
+            "q10": [
+              "spaceships"
+            ],
+            "q11": [
+              "communication"
+            ],
+            "q12": [
+              "laboratories"
+            ],
+            "q13": [
+              "colonisation"
+            ]
+          },
+          "correctIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ]
+        },
+        {
+          "name": "all blank",
+          "answers": {},
+          "correctIds": []
+        },
+        {
+          "name": "all wrong",
+          "answers": {
+            "q1": [
+              "incorrect-response"
+            ],
+            "q2": [
+              "incorrect-response"
+            ],
+            "q3": [
+              "incorrect-response"
+            ],
+            "q4": [
+              "incorrect-response"
+            ],
+            "q5": [
+              "incorrect-response"
+            ],
+            "q6": [
+              "incorrect-response"
+            ],
+            "q7": [
+              "incorrect-response"
+            ],
+            "q8": [
+              "incorrect-response"
+            ],
+            "q9": [
+              "incorrect-response"
+            ],
+            "q10": [
+              "incorrect-response"
+            ],
+            "q11": [
+              "incorrect-response"
+            ],
+            "q12": [
+              "incorrect-response"
+            ],
+            "q13": [
+              "incorrect-response"
+            ]
+          },
+          "correctIds": []
+        },
+        {
+          "name": "one correct",
+          "answers": {
+            "q1": [
+              "vi"
+            ]
+          },
+          "correctIds": [
+            "q1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p3-high-15",
+      "total": 14,
+      "sourceAnswers": {
+        "q1": [
+          "YES"
+        ],
+        "q2": [
+          "NO"
+        ],
+        "q3": [
+          "YES"
+        ],
+        "q4": [
+          "NO"
+        ],
+        "q5": [
+          "NOT GIVEN"
+        ],
+        "q6": [
+          "pods"
+        ],
+        "q7": [
+          "physical environment"
+        ],
+        "q8": [
+          "mother"
+        ],
+        "q9": [
+          "A"
+        ],
+        "q10": [
+          "C"
+        ],
+        "q11": [
+          "D"
+        ],
+        "q12": [
+          "G"
+        ],
+        "q13": [
+          "D"
+        ],
+        "q14": [
+          "F"
+        ]
+      },
+      "cases": [
+        {
+          "name": "all correct",
+          "answers": {
+            "q1": [
+              "YES"
+            ],
+            "q2": [
+              "NO"
+            ],
+            "q3": [
+              "YES"
+            ],
+            "q4": [
+              "NO"
+            ],
+            "q5": [
+              "NOT GIVEN"
+            ],
+            "q6": [
+              "pods"
+            ],
+            "q7": [
+              "physical environment"
+            ],
+            "q8": [
+              "mother"
+            ],
+            "q9": [
+              "A"
+            ],
+            "q10": [
+              "C"
+            ],
+            "q11": [
+              "D"
+            ],
+            "q12": [
+              "G"
+            ],
+            "q13": [
+              "D"
+            ],
+            "q14": [
+              "F"
+            ]
+          },
+          "correctIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ]
+        },
+        {
+          "name": "all blank",
+          "answers": {},
+          "correctIds": []
+        },
+        {
+          "name": "all wrong",
+          "answers": {
+            "q1": [
+              "incorrect-response"
+            ],
+            "q2": [
+              "incorrect-response"
+            ],
+            "q3": [
+              "incorrect-response"
+            ],
+            "q4": [
+              "incorrect-response"
+            ],
+            "q5": [
+              "incorrect-response"
+            ],
+            "q6": [
+              "incorrect-response"
+            ],
+            "q7": [
+              "incorrect-response"
+            ],
+            "q8": [
+              "incorrect-response"
+            ],
+            "q9": [
+              "incorrect-response"
+            ],
+            "q10": [
+              "incorrect-response"
+            ],
+            "q11": [
+              "incorrect-response"
+            ],
+            "q12": [
+              "incorrect-response"
+            ],
+            "q13": [
+              "incorrect-response"
+            ],
+            "q14": [
+              "incorrect-response"
+            ]
+          },
+          "correctIds": []
+        },
+        {
+          "name": "one correct",
+          "answers": {
+            "q1": [
+              "YES"
+            ]
+          },
+          "correctIds": [
+            "q1"
+          ]
+        },
+        {
+          "name": "three choices reversed",
+          "answers": {
+            "q1": [
+              "YES"
+            ],
+            "q2": [
+              "NO"
+            ],
+            "q3": [
+              "YES"
+            ],
+            "q4": [
+              "NO"
+            ],
+            "q5": [
+              "NOT GIVEN"
+            ],
+            "q6": [
+              "pods"
+            ],
+            "q7": [
+              "physical environment"
+            ],
+            "q8": [
+              "mother"
+            ],
+            "q9": [
+              "D"
+            ],
+            "q10": [
+              "C"
+            ],
+            "q11": [
+              "A"
+            ],
+            "q12": [
+              "G"
+            ],
+            "q13": [
+              "D"
+            ],
+            "q14": [
+              "F"
+            ]
+          },
+          "correctIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ]
+        },
+        {
+          "name": "one choice omitted",
+          "answers": {
+            "q1": [
+              "YES"
+            ],
+            "q2": [
+              "NO"
+            ],
+            "q3": [
+              "YES"
+            ],
+            "q4": [
+              "NO"
+            ],
+            "q5": [
+              "NOT GIVEN"
+            ],
+            "q6": [
+              "pods"
+            ],
+            "q7": [
+              "physical environment"
+            ],
+            "q8": [
+              "mother"
+            ],
+            "q9": [
+              "A"
+            ],
+            "q10": [
+              "C"
+            ],
+            "q11": [],
+            "q12": [
+              "G"
+            ],
+            "q13": [
+              "D"
+            ],
+            "q14": [
+              "F"
+            ]
+          },
+          "correctIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q12",
+            "q13",
+            "q14"
+          ]
+        },
+        {
+          "name": "duplicate choice",
+          "answers": {
+            "q1": [
+              "YES"
+            ],
+            "q2": [
+              "NO"
+            ],
+            "q3": [
+              "YES"
+            ],
+            "q4": [
+              "NO"
+            ],
+            "q5": [
+              "NOT GIVEN"
+            ],
+            "q6": [
+              "pods"
+            ],
+            "q7": [
+              "physical environment"
+            ],
+            "q8": [
+              "mother"
+            ],
+            "q9": [
+              "A"
+            ],
+            "q10": [
+              "A"
+            ],
+            "q11": [
+              "D"
+            ],
+            "q12": [
+              "G"
+            ],
+            "q13": [
+              "D"
+            ],
+            "q14": [
+              "F"
+            ]
+          },
+          "correctIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ]
+        },
+        {
+          "name": "one wrong choice",
+          "answers": {
+            "q1": [
+              "YES"
+            ],
+            "q2": [
+              "NO"
+            ],
+            "q3": [
+              "YES"
+            ],
+            "q4": [
+              "NO"
+            ],
+            "q5": [
+              "NOT GIVEN"
+            ],
+            "q6": [
+              "pods"
+            ],
+            "q7": [
+              "physical environment"
+            ],
+            "q8": [
+              "mother"
+            ],
+            "q9": [
+              "A"
+            ],
+            "q10": [
+              "B"
+            ],
+            "q11": [
+              "D"
+            ],
+            "q12": [
+              "G"
+            ],
+            "q13": [
+              "D"
+            ],
+            "q14": [
+              "F"
+            ]
+          },
+          "correctIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p3-low-07",
+      "total": 14,
+      "sourceAnswers": {
+        "q1": [
+          "A"
+        ],
+        "q2": [
+          "E"
+        ],
+        "q3": [
+          "B"
+        ],
+        "q4": [
+          "F"
+        ],
+        "q5": [
+          "C"
+        ],
+        "q6": [
+          "B"
+        ],
+        "q7": [
+          "16"
+        ],
+        "q8": [
+          "Bach"
+        ],
+        "q9": [
+          "coaches"
+        ],
+        "q10": [
+          "FALSE"
+        ],
+        "q11": [
+          "NOT GIVEN"
+        ],
+        "q12": [
+          "FALSE"
+        ],
+        "q13": [
+          "TRUE"
+        ],
+        "q14": [
+          "NOT GIVEN"
+        ]
+      },
+      "cases": [
+        {
+          "name": "all correct",
+          "answers": {
+            "q1": [
+              "A"
+            ],
+            "q2": [
+              "E"
+            ],
+            "q3": [
+              "B"
+            ],
+            "q4": [
+              "F"
+            ],
+            "q5": [
+              "C"
+            ],
+            "q6": [
+              "B"
+            ],
+            "q7": [
+              "16"
+            ],
+            "q8": [
+              "Bach"
+            ],
+            "q9": [
+              "coaches"
+            ],
+            "q10": [
+              "FALSE"
+            ],
+            "q11": [
+              "NOT GIVEN"
+            ],
+            "q12": [
+              "FALSE"
+            ],
+            "q13": [
+              "TRUE"
+            ],
+            "q14": [
+              "NOT GIVEN"
+            ]
+          },
+          "correctIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ]
+        },
+        {
+          "name": "all blank",
+          "answers": {},
+          "correctIds": []
+        },
+        {
+          "name": "all wrong",
+          "answers": {
+            "q1": [
+              "incorrect-response"
+            ],
+            "q2": [
+              "incorrect-response"
+            ],
+            "q3": [
+              "incorrect-response"
+            ],
+            "q4": [
+              "incorrect-response"
+            ],
+            "q5": [
+              "incorrect-response"
+            ],
+            "q6": [
+              "incorrect-response"
+            ],
+            "q7": [
+              "incorrect-response"
+            ],
+            "q8": [
+              "incorrect-response"
+            ],
+            "q9": [
+              "incorrect-response"
+            ],
+            "q10": [
+              "incorrect-response"
+            ],
+            "q11": [
+              "incorrect-response"
+            ],
+            "q12": [
+              "incorrect-response"
+            ],
+            "q13": [
+              "incorrect-response"
+            ],
+            "q14": [
+              "incorrect-response"
+            ]
+          },
+          "correctIds": []
+        },
+        {
+          "name": "one correct",
+          "answers": {
+            "q1": [
+              "A"
+            ]
+          },
+          "correctIds": [
+            "q1"
+          ]
+        }
+      ]
+    }
+  ]
+}
