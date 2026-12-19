@@ -106,6 +106,11 @@ pub struct ListHistoryPage {
     pub offset: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
+    /// Compare only pages from the same host. A changed value invalidates a
+    /// read-only client export assembled via list_history.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub snapshot_version: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -290,6 +295,8 @@ pub struct ExportHistoryResult {
     pub format: HistoryExportFormat,
     pub body: String,
     pub record_count: u32,
+    pub total: u32,
+    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

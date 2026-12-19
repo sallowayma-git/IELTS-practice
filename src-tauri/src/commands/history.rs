@@ -345,33 +345,54 @@ fn clear_confirmed(
     ielts_db::clear_history_with_online(&conn, activity, owner).map_err(map_db_err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn export_history(
     db: State<'_, AppDb>,
     paths: State<'_, AppPaths>,
     cmd: ExportHistoryCommand,
+    persist: Option<bool>,
 ) -> CommandResponse<ExportHistoryResult> {
-    match db.with_conn(|conn| ielts_db::export_history(conn, cmd.format, cmd.query.as_ref())) {
-        Ok(mut result) => {
-            // Optionally persist export under app exports dir for file dialogs later.
-            let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
-            let ext = match result.format {
-                ielts_domain::dto::HistoryExportFormat::Csv => "csv",
-                ielts_domain::dto::HistoryExportFormat::Markdown => "md",
-                ielts_domain::dto::HistoryExportFormat::Json => "json",
-            };
-            let path = paths.exports.join(format!("history-{stamp}.{ext}"));
-            if let Err(err) = std::fs::write(&path, result.body.as_bytes()) {
-                tracing::warn!(error = %err, "failed to write history export file");
-            } else {
-                tracing::info!(path = %path.display(), "history export written");
-            }
-            // body still returned for UI download/copy
-            let _ = &mut result;
-            CommandResponse::success(result)
-        }
-        Err(e) => CommandResponse::failure(map_db_err(e)),
+    match export_history_file(&db, &paths, &cmd, persist.unwrap_or(true)) {
+        Ok(report) => CommandResponse::success(report),
+        Err(error) => CommandResponse::failure(map_db_err(error)),
     }
+}
+
+fn export_history_file(
+    db: &AppDb,
+    paths: &AppPaths,
+    cmd: &ExportHistoryCommand,
+    persist: bool,
+) -> ielts_db::DbResult<ExportHistoryResult> {
+    use ielts_domain::dto::HistoryExportFormat;
+    // A long export must not hold the application's shared writer.
+    let conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::read_only(&db.path))?;
+    if !persist {
+        // Localized Markdown is rendered in the UI from this one snapshot.
+        // Do not leave an extra JSON copy of the user's history on disk.
+        return ielts_db::export_history(&conn, cmd.format, cmd.query.as_ref());
+    }
+
+    std::fs::create_dir_all(&paths.exports)?;
+    let mut temp = tempfile::NamedTempFile::new_in(&paths.exports)?;
+    let mut report = ielts_db::write_history_export(
+        &conn, cmd.format, cmd.query.as_ref(), std::io::BufWriter::new(temp.as_file_mut()),
+    )?;
+    temp.as_file().sync_all()?;
+    // Keep the existing download/copy contract. Only publish a complete file.
+    report.body = std::fs::read_to_string(temp.path())?;
+    if report.record_count == 0 {
+        return Ok(report);
+    }
+    let ext = match cmd.format {
+        HistoryExportFormat::Csv => "csv",
+        HistoryExportFormat::Markdown => "md",
+        HistoryExportFormat::Json => "json",
+    };
+    let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
+    let path = paths.exports.join(format!("history-{stamp}-{}.{ext}", uuid::Uuid::new_v4()));
+    temp.persist_noclobber(path).map_err(|error| error.error)?;
+    Ok(report)
 }
 
 #[cfg(test)]
@@ -385,6 +406,45 @@ mod tests {
              VALUES (1,'old','writing','freeform','completed','now','original','now','now'),
                     (1,'draft','writing','freeform','draft','now','unfinished','now','now')",
         ).unwrap();
+    }
+
+    #[test]
+    fn history_file_is_published_only_after_a_complete_export() {
+        use ielts_domain::dto::HistoryExportFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let paths = test_paths(dir.path());
+        let db = test_db(dir.path());
+        seed_history(&db);
+        let mut cmd = ExportHistoryCommand { format: HistoryExportFormat::Json, query: None };
+        let result = export_history_file(&db, &paths, &cmd, false).unwrap();
+        assert_eq!((result.total, result.record_count, result.truncated), (1, 1, false));
+        assert!(!paths.exports.exists());
+        cmd.format = HistoryExportFormat::Csv;
+        let csv = export_history_file(&db, &paths, &cmd, true).unwrap();
+        assert!(csv.body.contains("old,writing,"));
+        // A second export in the same second must not replace the first.
+        export_history_file(&db, &paths, &cmd, true).unwrap();
+        cmd.query = Some(serde_json::from_value(serde_json::json!({"activity": "reading"})).unwrap());
+        assert_eq!(export_history_file(&db, &paths, &cmd, true).unwrap().total, 0);
+        cmd.query = Some(serde_json::from_value(serde_json::json!({"minScore": 6})).unwrap());
+        assert!(export_history_file(&db, &paths, &cmd, true).is_err());
+        let entries: Vec<_> = std::fs::read_dir(&paths.exports).unwrap().collect();
+        assert_eq!(entries.len(), 2);
+        for file in entries {
+            assert_eq!(std::fs::read_to_string(file.unwrap().path()).unwrap(), csv.body);
+        }
+    }
+
+    #[test]
+    fn history_file_write_failure_does_not_report_success() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = test_paths(dir.path());
+        let db = test_db(dir.path());
+        seed_history(&db);
+        let cmd = ExportHistoryCommand { format: ielts_domain::dto::HistoryExportFormat::Csv, query: None };
+        std::fs::write(&paths.exports, "old").unwrap();
+        assert!(export_history_file(&db, &paths, &cmd, true).is_err());
+        assert_eq!(std::fs::read_to_string(paths.exports).unwrap(), "old");
     }
 
     #[test]

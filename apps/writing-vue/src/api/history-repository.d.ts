@@ -30,6 +30,7 @@ export interface HistoryViewModel {
   durationMs: number
   duration: number
   scoreValue: number | null
+  scoreEstimate?: boolean
   scoreScale: ScoreScale | string | null
   scoreLabel: string
   scoreDisplay: string
@@ -58,6 +59,7 @@ export interface HistoryPage {
   limit: number
   offset: number
   nextCursor: string | null
+  snapshotVersion?: string | null
 }
 
 type CriterionScores = Omit<WritingScoreV4, 'overall'>
@@ -114,12 +116,12 @@ export interface ReadingHistorySubmission {
 }
 
 export function listHistory(query?: HistoryQuery): Promise<HistoryPage>
-export function listHistoryAll(query?: HistoryQuery, options?: { maxItems?: number }): Promise<HistoryPage>
+export function listHistoryAll(query?: HistoryQuery, options?: { maxItems?: number }): Promise<HistoryPage & { truncated: boolean }>
 export function listHistoryActivityDays(bounds?: { startDay?: string | null; endDay?: string | null }): Promise<Array<{ day: string; activity: Activity; count: number }>>
 export function getHistoryDetail(attemptId: string): Promise<{ source: 'tauri'; detail: HistoryDetailResponse }>
 export function getQuestionHistoryStatistics(): Promise<Array<{ activity: 'reading' | 'listening'; kind: string; label: string; correct: number; wrong: number }>>
 export function getWritingHistoryStatistics(range?: 'all' | 'monthly' | 'task1' | 'task2'): Promise<{ source: 'tauri'; statistics: WritingHistoryStatistics }>
-export function exportHistory(format?: HistoryExportFormat, query?: HistoryQuery): Promise<{ source: 'tauri'; result: ExportHistoryResult }>
+export function exportHistory(format?: HistoryExportFormat, query?: HistoryQuery, options?: { persist?: boolean }): Promise<{ source: 'tauri'; result: ExportHistoryResult }>
 export function deleteHistoryAttempts(attemptIds: string[]): Promise<number>
 export function issueClearHistoryToken(activity: Activity | null, expectedVersion: string): Promise<{ token: string; expiresAt: string; clearableCount: number }>
 export function clearHistory(activity: Activity | null, expectedCount: number, expectedVersion: string): Promise<number>

@@ -207,14 +207,23 @@ def run_case(browser, name, width, height, report):
     if not body.startswith("# 练习记录（阅读）") or "Urban transport networks" not in body \
             or "- Session: session-0" not in body or "Universities should" in body:
         raise AssertionError(f"{name}: markdown export content: {body}")
+    md_request = history_calls(page, "export_history")[-1]
+    if md_request.get("persist") is not False or md_request["cmd"]["format"] != "json":
+        raise AssertionError(f"{name}: Markdown should not leave a second JSON file")
+    page.locator(".history-page .notice-success").filter(has_text="3/3").wait_for()
 
     with page.expect_download() as download_info:
         export_as(page, "csv")
     if "reading" not in download_info.value.suggested_filename:
         raise AssertionError(f"{name}: csv filename is not scoped: {download_info.value.suggested_filename}")
     export_query = history_calls(page, "export_history")[-1]["cmd"]["query"]
-    if export_query["activity"] != "reading":
+    if export_query["activity"] != "reading" or export_query != md_request["cmd"]["query"] \
+            or any(key in export_query for key in ("limit", "offset", "cursor")):
         raise AssertionError(f"{name}: csv export ignored the active tab: {export_query}")
+    csv_rows = Path(download_info.value.path()).read_text(encoding="utf-8").splitlines()[1:]
+    if [row.split(",")[0] for row in csv_rows] != ["reading-0", "reading-1", "reading-2"]:
+        raise AssertionError(f"{name}: missing or reordered CSV rows: {csv_rows}")
+    page.locator(".history-page .notice-success").filter(has_text="3/3").wait_for()
 
     # ── Single delete = select one + 删除 ──
     select_rows(page, "reading-2")

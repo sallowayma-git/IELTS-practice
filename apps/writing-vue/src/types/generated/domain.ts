@@ -303,11 +303,13 @@ export interface ListHistoryPage {
   limit: number
   offset: number
   nextCursor?: string | null
+  snapshotVersion?: string
 }
 
 export interface HistoryDetailResponse {
   summary: HistoryListItemVm
   attempt: AttemptRecord
+  submittedAssetFingerprint?: string | null
   evaluation?: WritingEvaluationV4 | null
   evaluationProvider?: string
   chartFacts?: string
@@ -374,6 +376,8 @@ export interface ExportHistoryResult {
   format: HistoryExportFormat
   body: string
   recordCount: number
+  total: number
+  truncated: boolean
 }
 
 export interface SettingEntry {

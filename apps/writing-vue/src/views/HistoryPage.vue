@@ -120,7 +120,7 @@
             >
               {{ t('history.select') }}
             </button>
-            <HistoryExportMenu :disabled="loading || total === 0" @export="exportAs" />
+            <HistoryExportMenu :disabled="loading || exporting || total === 0" @export="exportAs" />
           </HistoryToolbar>
         </div>
 
@@ -258,6 +258,7 @@ import { ref, shallowRef, reactive, computed, defineAsyncComponent, watch, onMou
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi, resolveApiErrorMessage } from '@/api/client.js'
 import { historyRepository } from '@/api/history-repository.js'
+import { normalizeHistoryViewModel } from '@/api/history-view-model.js'
 import { getStorageUsage } from '@/api/settings-repository.js'
 import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-detail.js'
@@ -376,6 +377,7 @@ watch(draft, pushDraft)
 const records = ref([])
 const total = ref(0)
 const loading = ref(false)
+const exporting = ref(false)
 const error = ref('')
 const presentActivities = ref([])
 const onlineSuites = ref([])
@@ -618,34 +620,61 @@ async function executeDelete() {
 }
 
 // ── Export (respects the tab and every filter) ───────────────────────
-async function exportCsv(snapshot) {
-  const { result } = await historyRepository.exportHistory('csv', toListQuery(snapshot, { limit: 10_000 }))
-  const body = typeof result === 'string' ? result : (result?.body ?? '')
-  if (!body) throw new Error(t('history.history-export-returned-no-content'))
-  downloadTextFile(csvFilename(snapshot), body, 'text/csv;charset=utf-8;')
-  return t('history.history-csv-exported')
-}
+async function markdownSnapshot(query) {
+  if (lanHides('history-bulk')) return historyRepository.listHistoryAll(query)
 
-async function exportMarkdown(snapshot) {
-  const { items } = await historyRepository.listHistoryAll(toListQuery(snapshot))
-  if (items.length === 0) throw new Error(t('history.there-are-no-practice-records-to'))
-  const markdown = buildHistoryMarkdown(items.map(toRecord), { scopeLabel: scopeLabel.value })
-  downloadTextFile(markdownFilename(snapshot.activity), markdown, 'text/markdown;charset=utf-8')
-  return t('history.exported-records-to-markdown', { p0: (items.length) })
+  const { result } = await historyRepository.exportHistory('json', query, { persist: false })
+  const rows = JSON.parse(result.body)
+  const items = Array.isArray(rows) ? rows.map(normalizeHistoryViewModel) : []
+  const ids = new Set(items.map(item => item.id))
+  if (!Array.isArray(rows) || ids.has('') || ids.size !== items.length || items.length !== result.total) {
+    throw Object.assign(new Error('history.export_incomplete'), {
+      code: 'history.export_incomplete', recordCount: ids.size, total: result.total
+    })
+  }
+  return { items, total: result.total }
 }
-
-const EXPORTERS = { csv: exportCsv, markdown: exportMarkdown }
 
 async function exportAs(format) {
-  clearPageNotice()
+  if (exporting.value || loading.value) return
   const snapshot = view.value
   const invalid = validateView(snapshot)
   if (invalid) return setPageNotice('error', invalid)
+  const query = toListQuery(snapshot)
+  const label = scopeLabel.value
+  const scope = [snapshot.activity && label, summaryScopeLabel(snapshot)].filter(Boolean).join(' · ')
+  exporting.value = true
+  clearPageNotice()
   try {
-    setPageNotice('success', await EXPORTERS[format](snapshot))
+    let count, matched
+    if (format === 'markdown') {
+      const { items, total } = await markdownSnapshot(query)
+      count = items.length
+      matched = total
+      if (count !== total) return setPageNotice('error', t('history.export-incomplete', { count, total }))
+      if (!count) return setPageNotice('info', t('history.there-are-no-practice-records-to'))
+      const body = buildHistoryMarkdown(items.map(toRecord), { scopeLabel: label })
+      downloadTextFile(markdownFilename(snapshot.activity), body, 'text/markdown;charset=utf-8')
+    } else {
+      if (format !== 'csv' || lanHides('history-bulk')) return
+      const { result } = await historyRepository.exportHistory('csv', query)
+      count = result.recordCount
+      matched = result.total
+      if (!count) return setPageNotice('info', t('history.there-are-no-practice-records-to'))
+      downloadTextFile(csvFilename(snapshot), result.body, 'text/csv;charset=utf-8;')
+    }
+    setPageNotice('success', t('history.exported-matching-records', {
+      format: format === 'csv' ? 'CSV' : 'Markdown', scope, count, total: matched
+    }))
   } catch (err) {
-    console.error(`导出 ${format} 失败:`, err)
-    setPageNotice('error', t('history.export-failed', { p0: (resolveApiErrorMessage(err)) }))
+    if (err?.code === 'history.export_changed') return setPageNotice('error', t('history.export-changed'))
+    const count = Number.isSafeInteger(err?.recordCount) ? err.recordCount : '—'
+    const total = Number.isSafeInteger(err?.total) ? err.total : '—'
+    if (err?.code === 'history.export_unverified') return setPageNotice('error', t('history.export-unverified', { count, total }))
+    if (err?.code === 'history.export_incomplete') return setPageNotice('error', t('history.export-incomplete', { count, total }))
+    setPageNotice('error', t('history.export-failed', { p0: resolveApiErrorMessage(err) }))
+  } finally {
+    exporting.value = false
   }
 }
 

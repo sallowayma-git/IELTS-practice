@@ -157,11 +157,17 @@ function validateSoulField(key, value) {
 function filterHistory(items, query = {}) {
   const search = String(query.search || '').trim().toLowerCase()
   return items.filter((item) => {
+    if (item.mode === 'memorize') return false
+    const activeSuite = item.status === 'active' && item.mode === 'suite' && item.id === item.suiteId
+    if (!activeSuite && !['completed', 'failed', 'interrupted', 'cancelled'].includes(item.status)) return false
     if (query.activity && item.activity !== query.activity) return false
     if (query.taskType && item.taskType !== query.taskType) return false
-    if (search && !String(item.title || '').toLowerCase().includes(search)) return false
-    if (query.startDate && dateOf(item.submittedAt) < query.startDate) return false
-    if (query.endDate && dateOf(item.submittedAt) > query.endDate) return false
+    if (search && ![item.id, item.title, item.promptSnapshot, item.contentText].some(value => String(value || '').toLowerCase().includes(search))) return false
+    const date = dateOf(item.submittedAt || item.startedAt)
+    if (query.startDate && date < query.startDate) return false
+    if (query.endDate && date > query.endDate) return false
+    if ((query.minScore != null || query.maxScore != null)
+      && (item.scoreValue == null || (query.scoreScale && item.scoreScale !== query.scoreScale))) return false
     if (query.minScore != null && Number(item.scoreValue) < Number(query.minScore)) return false
     if (query.maxScore != null && Number(item.scoreValue) > Number(query.maxScore)) return false
     return true
@@ -169,7 +175,7 @@ function filterHistory(items, query = {}) {
 }
 
 function sortNewestFirst(items) {
-  return [...items].sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)) || String(b.id).localeCompare(String(a.id)))
+  return [...items].sort((a, b) => String(b.submittedAt || b.startedAt).localeCompare(String(a.submittedAt || a.startedAt)) || String(b.id).localeCompare(String(a.id)))
 }
 
 function criteriaOf(detail) {
@@ -327,9 +333,18 @@ function radarStatistics(state, filters = {}) {
   return [...byKind.values()]
 }
 
-function historyCsv(items) {
-  const rows = items.map((item) => [item.submittedAt, item.activity, item.taskType || '', `"${String(item.title).replace(/"/g, '""')}"`, item.scoreDisplay].join(','))
-  return ['submittedAt,activity,taskType,title,score', ...rows].join('\n') + '\n'
+function historyExportBody(items, format) {
+  if (format === 'json') return JSON.stringify(items)
+  const score = item => (item.scoreDisplay || '—') + (item.scoreEstimate ? ' (offline estimate)' : '')
+  if (format === 'markdown') {
+    return ['# IELTS EVO History', ...items.map(item => `- ${item.title} · ${score(item)}`)].join('\n')
+  }
+  const cell = value => /[,"\r\n]/.test(value) ? `"${String(value).replace(/"/g, '""')}"` : value
+  const rows = items.map(item => [
+    item.id, item.activity, item.taskType, item.title, item.status, item.mode, item.submittedAt,
+    item.durationMs, item.scoreValue, item.scoreScale, score(item)
+  ].map(cell).join(','))
+  return ['id,activity,task_type,title,status,mode,submitted_at,duration_ms,score_value,score_scale,score_display', ...rows].join('\n') + '\n'
 }
 
 function clearableIds(state, activity) {
@@ -1018,9 +1033,10 @@ export function createHandlers(state, host) {
     memorize_finish: ({ attemptId }) => ({ id: attemptId, status: 'completed' }),
     list_history: ({ query = {} }) => {
       const matches = sortNewestFirst(filterHistory(state.history.items, query))
-      const limit = Number(query.limit ?? 20)
+      const limit = Math.max(1, Math.min(200, Number(query.limit ?? 20)))
       const offset = Number(query.offset ?? 0)
-      return { items: clone(matches.slice(offset, offset + limit)), total: matches.length, limit, offset, nextCursor: null }
+      const nextCursor = offset + limit < matches.length ? String(offset + limit) : null
+      return { items: clone(matches.slice(offset, offset + limit)), total: matches.length, limit, offset, nextCursor, snapshotVersion: JSON.stringify(matches) }
     },
     history_activity_days: ({ startDay = null, endDay = null } = {}) => {
       const pad = (value) => String(value).padStart(2, '0')
@@ -1056,7 +1072,8 @@ export function createHandlers(state, host) {
     },
     export_history: ({ cmd }) => {
       const items = sortNewestFirst(filterHistory(state.history.items, cmd?.query))
-      return { format: cmd?.format || 'csv', body: historyCsv(items), recordCount: items.length }
+      const format = cmd?.format || 'csv'
+      return { format, body: historyExportBody(items, format), recordCount: items.length, total: items.length, truncated: false }
     },
     delete_history_attempts: ({ cmd }) => {
       const ids = new Set(cmd?.attemptIds || [])

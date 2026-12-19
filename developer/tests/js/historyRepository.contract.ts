@@ -15,11 +15,14 @@ export async function historyContract(version: string) {
   const days: number[] = (await listHistoryActivityDays({ startDay: null })).map(day => day.count)
   const labels: string[] = (await getQuestionHistoryStatistics()).map(row => row.label)
   const count: number = (await getWritingHistoryStatistics('monthly')).statistics.count
-  const csv: string = (await exportHistory('csv')).result.body
+  const report = (await exportHistory('csv', {}, { persist: true })).result
+  const csv: string = report.body
+  const snapshot: string | null | undefined = all.snapshotVersion
+  const complete: boolean = !all.truncated && !report.truncated && report.total === report.recordCount
   const removed: number = await deleteHistoryAttempts(all.items.map(item => item.id))
   const token: string = (await issueClearHistoryToken(null, version)).token
   const cleared: number = await clearHistory(null, count, version)
   // @ts-expect-error A clear must carry the count and version shown in the dialog.
   await historyRepository.clearHistory('writing')
-  return { runtime, attempt, days, labels, csv, removed, token, cleared, repository }
+  return { runtime, attempt, days, labels, csv, removed, token, cleared, repository, snapshot, complete }
 }

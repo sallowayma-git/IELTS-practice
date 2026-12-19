@@ -3,6 +3,7 @@
 mod metrics;
 pub use metrics::{widget_metrics, WidgetQuery};
 
+use std::io::Write;
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension, ToSql};
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale, WritingTaskType};
@@ -186,60 +187,58 @@ fn validate_score_range(min: Option<f64>, max: Option<f64>, scale: ScoreScale) -
     Ok(())
 }
 
-/// Hard cap for normal UI/list pages. Export/bulk use a higher internal max.
+/// Normal pages stay bounded. Exports use an independent SQLite cursor.
 const LIST_HISTORY_UI_MAX: u32 = 200;
-/// Cap for export and other full-scan internal callers (not UI pages).
-const LIST_HISTORY_EXPORT_MAX: u32 = 50_000;
+const HISTORY_ORDER: &str = "ORDER BY COALESCE(h.submitted_at, h.started_at) DESC, h.id DESC";
 
 /// UI-facing list: hard-caps `limit` at 200 so normal pages stay bounded.
 pub fn list_history(conn: &Connection, query: &ListHistoryQuery) -> DbResult<ListHistoryPage> {
-    list_history_capped(conn, query, LIST_HISTORY_UI_MAX)
+    list_history_projection(conn, query, false)
 }
 
 /// The learner sees one completed paper. Statistics still read canonical
 /// attempts through list_history, so grouping creates no new learning fact.
 pub fn list_history_records(conn: &Connection, query: &ListHistoryQuery) -> DbResult<ListHistoryPage> {
-    list_history_projection(conn, query, LIST_HISTORY_UI_MAX, true)
+    list_history_projection(conn, query, true)
 }
 
-/// Internal list with a configurable max limit (export / bulk full scan).
-fn list_history_capped(
+/// Count and select with the same filters, grouping and SQLite read snapshot.
+fn history_selection(
     conn: &Connection,
-    query: &ListHistoryQuery,
-    max_limit: u32,
-) -> DbResult<ListHistoryPage> {
-    list_history_projection(conn, query, max_limit, false)
-}
-
-fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limit: u32, grouped: bool) -> DbResult<ListHistoryPage> {
-    let filter = HistoryFilter::from(query);
-    let (mut where_sql, binds) = build_where(&filter)?;
+    filter: &HistoryFilter,
+    grouped: bool,
+) -> DbResult<(String, Vec<Box<dyn ToSql>>, u32)> {
+    let (mut where_sql, binds) = build_where(filter)?;
     if grouped { where_sql = where_sql.replace(RETAINABLE_TERMINAL_STATUS_SQL, RECORD_STATUS_SQL); }
-    let limit = query.limit.max(1).min(max_limit.max(1));
-    let offset = query.offset;
-
     let source = if grouped { HISTORY_RECORDS_SOURCE } else { "attempts" };
     let count_sql = format!("SELECT COUNT(*) FROM {source} {where_sql}");
-    let total: u32 = {
-        let mut stmt = conn.prepare(&count_sql)?;
-        let params_iter = params_from_iter(binds.iter().map(|b| b.as_ref()));
-        stmt.query_row(params_iter, |r| r.get::<_, i64>(0))? as u32
-    };
+    let count = conn.query_row(&count_sql, params_from_iter(binds.iter().map(|b| b.as_ref())), |r| r.get(0))?;
+    Ok((where_sql, binds, count))
+}
+
+fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, grouped: bool) -> DbResult<ListHistoryPage> {
+    let _read = conn.is_autocommit().then(|| conn.unchecked_transaction()).transpose()?;
+    let (where_sql, binds, total) = history_selection(conn, &HistoryFilter::from(query), grouped)?;
+    let limit = query.limit.clamp(1, LIST_HISTORY_UI_MAX);
+    let offset = query.offset;
 
     let mut all_binds = binds;
     all_binds.push(Box::new(limit as i64));
     all_binds.push(Box::new(offset as i64));
-    let tail = format!("{where_sql} ORDER BY COALESCE(h.submitted_at, h.started_at) DESC, h.id DESC LIMIT ? OFFSET ?");
+    let tail = format!("{where_sql} {HISTORY_ORDER} LIMIT ? OFFSET ?");
     let items = select_items(conn, grouped, &tail, params_from_iter(all_binds.iter().map(|b| b.as_ref())))?
         .into_iter()
         .map(|(item, _)| item)
         .collect();
 
-    let next_cursor = if offset + limit < total {
-        Some(format!("{}", offset + limit))
-    } else {
-        None
-    };
+    let next = offset.saturating_add(limit);
+    let next_cursor = (next < total).then(|| next.to_string());
+    // The LAN reader has no export command. Track commits by this shared
+    // connection and by other connections so it can reject mixed pages.
+    static INSTANCE: std::sync::OnceLock<uuid::Uuid> = std::sync::OnceLock::new();
+    let host = INSTANCE.get_or_init(uuid::Uuid::new_v4);
+    let version: i64 = conn.query_row("PRAGMA data_version", [], |r| r.get(0))?;
+    let snapshot_version = Some(format!("{host}:{version}:{}", conn.total_changes()));
 
     Ok(ListHistoryPage {
         items,
@@ -247,6 +246,7 @@ fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limi
         limit,
         offset,
         next_cursor,
+        snapshot_version,
     })
 }
 
@@ -260,6 +260,21 @@ fn select_items(
     tail: &str,
     values: impl rusqlite::Params,
 ) -> DbResult<Vec<(HistoryListItemVm, String)>> {
+    let mut items = Vec::new();
+    visit_items(conn, grouped, tail, values, |item, started_at| {
+        items.push((item, started_at));
+        Ok(())
+    })?;
+    Ok(items)
+}
+
+fn visit_items(
+    conn: &Connection,
+    grouped: bool,
+    tail: &str,
+    values: impl rusqlite::Params,
+    mut visit: impl FnMut(HistoryListItemVm, String) -> DbResult<()>,
+) -> DbResult<()> {
     let (source, progress_sql, elapsed_sql) = if grouped {
         (HISTORY_RECORDS_SOURCE, SUITE_PROGRESS_SQL, SUITE_ELAPSED_SQL)
     } else {
@@ -277,15 +292,15 @@ fn select_items(
         Ok((map_attempt_row(row)?, row.get::<_, Option<u32>>(19)?,
             row.get::<_, Option<u64>>(20)?, row.get::<_, bool>(21)?))
     })?;
-    rows.map(|row| {
+    for row in rows {
         let (attempt, progress, elapsed_ms, estimate) = row?;
         let mut item = history_item_from_attempt(&attempt);
         item.score_estimate = estimate.then_some(true);
         item.suite_progress = progress;
         item.duration_ms = elapsed_ms.unwrap_or(item.duration_ms);
-        Ok((item, attempt.started_at))
-    })
-    .collect()
+        visit(item, attempt.started_at)?;
+    }
+    Ok(())
 }
 
 /// For an attempt aliased as h, match the evaluation shown on its result page.
@@ -602,35 +617,57 @@ pub fn export_history(
     format: HistoryExportFormat,
     query: Option<&ListHistoryQuery>,
 ) -> DbResult<ExportHistoryResult> {
-    let mut q = query.cloned().unwrap_or(ListHistoryQuery {
-        activity: None,
-        limit: 10_000,
-        offset: 0,
-        cursor: None,
-        search: None,
-        start_date: None,
-        end_date: None,
-        min_score: None,
-        max_score: None,
-        score_scale: None,
-        task_type: None,
-    });
-    // Export must not inherit the UI list hard-cap of 200.
-    let requested = q.limit.max(1).min(LIST_HISTORY_EXPORT_MAX);
-    q.offset = 0;
-    let items = list_history_projection(conn, &q, requested, true)?.items;
-    let body = match format {
-        HistoryExportFormat::Csv => render_csv(&items),
-        HistoryExportFormat::Markdown => render_markdown(&items),
-        HistoryExportFormat::Json => {
-            serde_json::to_string_pretty(&items).map_err(|e| DbError::Message(e.to_string()))?
+    let mut bytes = Vec::new();
+    let mut report = write_history_export(conn, format, query, &mut bytes)?;
+    report.body = String::from_utf8(bytes).map_err(|error| DbError::Message(error.to_string()))?;
+    Ok(report)
+}
+
+/// Export every matching history record. Limit, cursor and offset belong to
+/// the list UI. Keep one statement open and walk its rows exactly once, even
+/// when a sync on another connection commits during a long file write.
+/// The caller owns the destination, so the returned body is empty.
+pub fn write_history_export(
+    conn: &Connection,
+    format: HistoryExportFormat,
+    query: Option<&ListHistoryQuery>,
+    mut out: impl Write,
+) -> DbResult<ExportHistoryResult> {
+    let _read = conn.is_autocommit().then(|| conn.unchecked_transaction()).transpose()?;
+    let filter = query.map(HistoryFilter::from).unwrap_or_default();
+    let (where_sql, binds, total) = history_selection(conn, &filter, true)?;
+    let tail = format!("{where_sql} {HISTORY_ORDER}");
+    match format {
+        HistoryExportFormat::Csv => writeln!(out, "id,activity,task_type,title,status,mode,submitted_at,duration_ms,score_value,score_scale,score_display")?,
+        HistoryExportFormat::Markdown => {
+            writeln!(out, "# IELTS EVO History\n")?;
+            writeln!(out, "| Activity | Task | Title | Score | Submitted | Duration |")?;
+            writeln!(out, "|---|---|---|---|---|---|")?;
         }
-    };
-    Ok(ExportHistoryResult {
-        format,
-        body,
-        record_count: items.len() as u32,
-    })
+        HistoryExportFormat::Json => write!(out, "[")?,
+    }
+    let mut record_count = 0u32;
+    let values = params_from_iter(binds.iter().map(|b| b.as_ref()));
+    visit_items(conn, true, &tail, values, |item, _| {
+        match format {
+            HistoryExportFormat::Csv => write_csv_row(&mut out, &item)?,
+            HistoryExportFormat::Markdown => write_markdown_row(&mut out, &item)?,
+            HistoryExportFormat::Json => {
+                if record_count != 0 { write!(out, ",")?; }
+                serde_json::to_writer(&mut out, &item)?;
+            }
+        }
+        record_count += 1;
+        Ok(())
+    })?;
+    if format == HistoryExportFormat::Json {
+        write!(out, "]")?;
+    }
+    out.flush()?;
+    if record_count != total {
+        return Err(DbError::Message("history export did not cover the entire selection".into()));
+    }
+    Ok(ExportHistoryResult { format, body: String::new(), record_count, total, truncated: false })
 }
 
 pub fn delete_attempt(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
@@ -1065,54 +1102,37 @@ fn exported_score(item: &HistoryListItemVm) -> String {
     }
 }
 
-fn render_csv(items: &[HistoryListItemVm]) -> String {
-    let mut out = String::from("id,activity,task_type,title,status,mode,submitted_at,duration_ms,score_value,score_scale,score_display\n");
-    for item in items {
-        out.push_str(&format!(
-            "{},{},{},{},{},{},{},{},{},{},{}\n",
-            csv_escape(&item.id),
-            activity_str(item.activity),
-            item.task_type.map(writing_task_type_str).unwrap_or(""),
-            csv_escape(&item.title),
-            format!("{:?}", item.status).to_ascii_lowercase(),
-            mode_str(item.mode),
-            csv_escape(item.submitted_at.as_deref().unwrap_or("")),
-            item.duration_ms,
-            item.score_value.map(|v| v.to_string()).unwrap_or_default(),
-            item.score_scale
-                .map(|s| match s {
-                    ScoreScale::Ratio => "ratio",
-                    ScoreScale::Band9 => "band9",
-                })
-                .unwrap_or(""),
-            csv_escape(&exported_score(item)),
-        ));
-    }
-    out
+fn write_csv_row(out: &mut impl Write, item: &HistoryListItemVm) -> std::io::Result<()> {
+    writeln!(
+        out, "{},{},{},{},{},{},{},{},{},{},{}",
+        csv_escape(&item.id),
+        activity_str(item.activity),
+        item.task_type.map(writing_task_type_str).unwrap_or(""),
+        csv_escape(&item.title),
+        format!("{:?}", item.status).to_ascii_lowercase(),
+        mode_str(item.mode),
+        csv_escape(item.submitted_at.as_deref().unwrap_or("")),
+        item.duration_ms,
+        item.score_value.map(|v| v.to_string()).unwrap_or_default(),
+        item.score_scale.map(score_scale_str).unwrap_or(""),
+        csv_escape(&exported_score(item)),
+    )
 }
 
-fn render_markdown(items: &[HistoryListItemVm]) -> String {
-    let mut out = String::from("# IELTS EVO History\n\n");
-    out.push_str("| Activity | Task | Title | Score | Submitted | Duration |\n");
-    out.push_str("|---|---|---|---|---|---|\n");
-    for item in items {
-        out.push_str(&format!(
-            "| {} | {} | {} | {} | {} | {} ms |\n",
-            activity_str(item.activity),
-            item.task_type
-                .map(writing_task_type_str)
-                .unwrap_or("未标注"),
-            md_escape(&item.title),
-            exported_score(item),
-            item.submitted_at.as_deref().unwrap_or("—"),
-            item.duration_ms
-        ));
-    }
-    out
+fn write_markdown_row(out: &mut impl Write, item: &HistoryListItemVm) -> std::io::Result<()> {
+    writeln!(
+        out, "| {} | {} | {} | {} | {} | {} ms |",
+        activity_str(item.activity),
+        item.task_type.map(writing_task_type_str).unwrap_or("未标注"),
+        md_escape(&item.title),
+        exported_score(item),
+        item.submitted_at.as_deref().unwrap_or("—"),
+        item.duration_ms
+    )
 }
 
 fn csv_escape(s: &str) -> String {
-    if s.contains(',') || s.contains('"') || s.contains('\n') {
+    if s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r') {
         format!("\"{}\"", s.replace('"', "\"\""))
     } else {
         s.to_string()
@@ -1120,7 +1140,7 @@ fn csv_escape(s: &str) -> String {
 }
 
 fn md_escape(s: &str) -> String {
-    s.replace('|', "\\|")
+    s.replace('|', "\\|").replace(['\r', '\n'], " ")
 }
 
 fn map_attempt_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AttemptRecord> {
@@ -1277,6 +1297,10 @@ fn parse_status(raw: &str) -> AttemptStatus {
         _ => Completed,
     }
 }
+
+#[cfg(test)]
+#[path = "../../../../developer/tests/rust/history_export.rs"]
+mod export_tests;
 
 #[cfg(test)]
 mod tests {

@@ -28,3 +28,74 @@ for (const key of fields) assert.equal(runtime.default[key], runtime[key])
 assert.equal(runtime.isTauriRuntime(), false)
 assert.equal(runtime.mapHistoryDetailToSubmission({ attempt: { id: 'a', activity: 'reading' } }).attemptId, 'a')
 await assert.rejects(runtime.clearHistory('writing', 1), { code: 'history.scope_changed' })
+
+// Exercise the actual repository through a read-only Tauri bridge. No native
+// command, database or filesystem is consulted by these scenarios.
+let respond
+const invoke = async (command, args) => ({ ok: true, data: respond(command, args) })
+globalThis.window = { __TAURI_INTERNALS__: { invoke }, __TAURI__: { core: { invoke } } }
+try {
+  const query = {
+    activity: 'writing', search: 'Essay', taskType: 'task1', scoreScale: 'band9',
+    startDate: '2026-01-01', endDate: '2026-12-31', minScore: 5.5, maxScore: 8
+  }
+  const total = 50_001
+  const page = ({ limit, offset }) => ({
+    total, limit, offset, snapshotVersion: 'v1',
+    items: Array.from({ length: Math.min(limit, total - offset) }, (_, i) => ({
+      id: String(total - offset - i), activity: 'writing', scoreEstimate: true
+    }))
+  })
+  const requests = []
+  respond = (command, args) => {
+    requests.push({ command, ...args })
+    return page(args.query)
+  }
+  const all = await runtime.listHistoryAll(query)
+  assert.equal(all.total, total)
+  assert.equal(all.items.length, total)
+  assert.equal(all.truncated, false)
+  assert.equal(all.nextCursor, null)
+  assert.equal(all.items[0].id, '50001')
+  assert.equal(all.items.at(-1).id, '1')
+  assert.equal(all.items.at(-1).scoreEstimate, true)
+  assert.equal(requests.length, 251)
+  assert.deepEqual(requests.at(-1), { command: 'list_history', query: { ...query, limit: 200, offset: 50000 } })
+  const partial = await runtime.listHistoryAll(query, { maxItems: 203 })
+  assert.equal(partial.items.length, 203)
+  assert.equal(partial.total, total)
+  assert.equal(partial.nextCursor, '203')
+  assert.equal(partial.truncated, true)
+
+  for (const changed of [
+    { snapshotVersion: 'v2' }, { total: total + 1 }, { offset: 0 }, { items: [] },
+    { items: [{ id: String(total), activity: 'writing' }] }
+  ]) {
+    respond = (_, { query }) => ({ ...page(query), ...(query.offset ? changed : {}) })
+    await assert.rejects(runtime.listHistoryAll(query), { code: 'history.export_changed' })
+  }
+  respond = (_, { query }) => ({ ...page(query), snapshotVersion: undefined })
+  await assert.rejects(runtime.listHistoryAll(query), {
+    code: 'history.export_unverified', recordCount: 200, total
+  })
+  respond = () => ({ items: [{ id: 'old' }], total: 1, offset: 0, limit: 200 })
+  assert.equal((await runtime.listHistoryAll(query)).items[0].id, 'old')
+
+  let request
+  const report = { format: 'csv', body: 'id\n1\n', total: 1, recordCount: 1, truncated: false }
+  respond = (command, args) => { request = { command, ...args }; return report }
+  const csv = await runtime.exportHistory('csv', { ...query, limit: 1, offset: 8 })
+  assert.deepEqual(request, { command: 'export_history', persist: true, cmd: { format: 'csv', query } })
+  assert.deepEqual(csv.result, report)
+  respond = (_, args) => { request = args; return { ...report, format: 'json', body: '[{"id":"1"}]' } }
+  await runtime.exportHistory('json', query, { persist: false })
+  assert.deepEqual(request, { persist: false, cmd: { format: 'json', query } })
+  for (const changed of [{ total: 2 }, { truncated: true }, { body: '' }]) {
+    respond = () => ({ ...report, ...changed })
+    await assert.rejects(runtime.exportHistory('csv'), { code: 'history.export_incomplete' })
+  }
+  respond = () => ({ body: 'id\n1\n', recordCount: 1, format: 'csv' })
+  await assert.rejects(runtime.exportHistory('csv'), { code: 'history.export_unverified', recordCount: 1 })
+} finally {
+  delete globalThis.window
+}
