@@ -18,6 +18,7 @@ NPM = "npm.cmd" if os.name == "nt" else "npm"
 import subprocess
 import sys
 import time
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,17 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
 REPORT = ROOT / "developer/tests/e2e/reports/static-ci-report.json"
+JS_COVERAGE = "JavaScript test coverage"
+JS_TEST_SUFFIXES = (".test.js", ".test.mjs", ".test.cjs")
+# These are inputs or outputs of other runners, never standalone Node tests.
+JS_EXCLUDED_DIRS = {
+    "fixture": "test input",
+    "fixtures": "test inputs",
+    "__fixtures__": "test inputs",
+    "node_modules": "third-party dependency",
+    "e2e": "browser and packaged-app harness",
+    "reports": "generated test evidence",
+}
 
 for stream in (sys.stdout, sys.stderr):
     try:
@@ -199,8 +211,60 @@ def check_required_sources() -> dict[str, Any]:
     }
 
 
+def javascript_tests(root: Path) -> tuple[set[str], dict[str, str]]:
+    files, excluded = set(), {}
+    tests = root / "developer/tests"
+    for path in tests.rglob("*.test.*"):
+        if not path.name.endswith(JS_TEST_SUFFIXES) or not path.is_file():
+            continue
+        relative = path.relative_to(root).as_posix()
+        reasons = (JS_EXCLUDED_DIRS.get(part) for part in path.relative_to(tests).parts[:-1])
+        reason = next(filter(None, reasons), None)
+        if reason:
+            excluded[relative] = reason
+        else:
+            files.add(relative)
+    return files, excluded
+
+
 def collect_checks(run_command) -> list[dict[str, Any]]:
-    """Share one ordered list with the release evidence validator."""
+    """Use the same file inventory and command arguments for execution and release reuse."""
+    files, excluded = javascript_tests(ROOT)
+    scheduled = Counter()
+    dispatched = set()
+    groups = []
+
+    def run_once(name, command, cwd=ROOT):
+        if command[0] != "node":
+            return run_command(name, command, cwd=cwd)
+        paths = [arg for arg in command if arg.endswith(JS_TEST_SUFFIXES)]
+        groups.append({"name": name, "command": command})
+        scheduled.update(paths)
+        invalid = [path for path in paths if path not in files or scheduled[path] > 1]
+        if not paths or (len(paths) > 1 and "--test" not in command):
+            return {"name": name, "status": "fail", "detail": "Node groups require explicit files and --test for multiple files"}
+        if invalid:
+            return {"name": name, "status": "fail", "detail": {"invalidTestFiles": invalid}}
+        dispatched.update(paths)
+        return run_command(name, command, cwd=cwd)
+
+    checks = registered_checks(run_once)
+    for path in sorted(files - scheduled.keys()):
+        checks.append(run_once(f"JavaScript test {path}", ["node", "--test", path]))
+
+    missing = sorted(files - dispatched)
+    stale = sorted(scheduled.keys() - files)
+    duplicate = sorted(path for path, count in scheduled.items() if count > 1)
+    checks.append({
+        "name": JS_COVERAGE,
+        "status": "fail" if missing or stale or duplicate else "pass",
+        "detail": {"groups": groups, "excluded": excluded, "missing": missing, "stale": stale, "duplicate": duplicate},
+    })
+    return checks
+
+
+def registered_checks(run_command) -> list[dict[str, Any]]:
+    """Preserve established check names, grouping and runtime flags."""
     return [
         check_required_sources(),
         check_tauri_contract(),

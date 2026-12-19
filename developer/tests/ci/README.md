@@ -28,3 +28,14 @@ Keep that order. The scripts generate `static-ci-report.json` and
 screenshots are stored alongside them. CI uploads these as validation evidence.
 See the [release runbook](../../docs/phase10-release-runbook.md) for per-platform
 freeze/packaging preparation and the separate release gates.
+
+## JavaScript tests
+
+The static gate discovers `*.test.js`, `*.test.mjs` and `*.test.cjs` under
+`developer/tests/`. New tests run via `node --test`. Add an explicit group in
+`registered_checks` only for a named contract or special flags. The gate rejects
+duplicate and stale paths and records the groups and exclusion reasons under
+`JavaScript test coverage` in the report. Release reuse compares that inventory
+with the checkout. Browser harnesses, fixture data, dependency trees and generated
+reports stay outside the Node run. The optional Vitest command keeps its own
+`tests/js/**/*.test.js` scope and is independent of this gate.

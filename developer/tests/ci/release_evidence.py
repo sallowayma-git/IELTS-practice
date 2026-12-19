@@ -97,7 +97,7 @@ def validate_report(report: dict, run: dict) -> bool:
     require(changed <= native | {"ImageVersion"}, "different build inputs: " + ", ".join(sorted(changed)))
     if changed:
         print("Static evidence differences: " + ", ".join(sorted(changed)))
-    # Repeat the two in-process source checks. Enumerate subprocess checks without running them.
+    # Rebuild the source checks and JS inventory without launching any subprocess checks.
     expected = suite.collect_checks(lambda name, *args, **kwargs: {"name": name, "status": "pass", "exitCode": 0})
     checks = report["checks"]
     count = len(expected)
@@ -107,6 +107,8 @@ def validate_report(report: dict, run: dict) -> bool:
     for check, wanted in zip(checks, expected):
         require(check["status"] == wanted["status"] == "pass" and check["name"] == wanted["name"] and
                 "detail" in check and check.get("exitCode") == wanted.get("exitCode"), "static check mismatch")
+        if wanted["name"] == suite.JS_COVERAGE:
+            require(check["detail"] == wanted["detail"], "JavaScript test coverage mismatch")
     return bool(changed & native)
 
 
