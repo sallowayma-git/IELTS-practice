@@ -2623,6 +2623,95 @@ fn counts_say_what_waits_without_listing_it() {
 }
 
 #[test]
+fn session_progress_distinguishes_writer_contention_from_network_failure() {
+    use session::{Next, RoundResult, Session};
+    let (mut a, _peer) = pair();
+    a.cfg.select(0);
+    let id = a.cfg.peer.clone();
+    let worker = &a.worker;
+    let service = &worker.service;
+    let mut owner = Session::new(worker, a.cfg);
+    let mut phases = vec![service.state().view.phase];
+    assert_eq!(owner.configure().unwrap(), Next::Poll { paired: true });
+    let now = Instant::now();
+    let connected = || {
+        // A successful round publishes received counts before finishing.
+        let mut state = service.state();
+        let progress = state.view.peers.entry(id.clone()).or_default();
+        progress.phase = "done";
+        progress.received = 3;
+        state.view.summarize();
+    };
+    connected();
+    owner.finish_round(true, RoundResult::Done, now);
+    phases.push(service.state().view.phase);
+    let guard = try_writer(&worker.writer).unwrap();
+    let blocked: super::Result<()> = try_writer(&worker.writer).map(drop).map_err(Into::into);
+    drop(guard);
+    let result = RoundResult::from(blocked);
+    assert_eq!(result, RoundResult::Busy);
+    owner.finish_round(true, result, now);
+    phases.push(service.state().view.phase);
+    let unrelated: super::Result<()> = Err("busy".into());
+    owner.finish_round(true, RoundResult::from(unrelated), now);
+    phases.push(service.state().view.phase);
+    assert_eq!(service.state().view.peers[&id].received, 3);
+    connected();
+    owner.finish_round(false, RoundResult::Done, now);
+    phases.push(service.state().view.phase);
+    assert_eq!(phases, ["offline", "done", "done", "offline", "done"]);
+}
+
+#[test]
+fn session_applies_saved_options_before_resuming_and_stops_at_the_last_revocation() {
+    use session::{Next, Session};
+    let (mut a, b) = pair();
+    let c = Desktop::new();
+    a.trust(&c);
+    a.cfg.select(0);
+    let worker = &a.worker;
+    let service = &worker.service;
+    let mut owner = Session::new(worker, a.cfg);
+    assert!(!service.weekly_allowed(), "starting the session cannot grant an unknown preference");
+    for secondary in [true, false] {
+        {
+            let mut state = service.state();
+            state.view.options.secondary = secondary;
+            state.applied_secondary = None;
+            state.options = Some(state.view.options.clone());
+        }
+        assert!(!service.weekly_allowed());
+        assert_eq!(owner.configure().unwrap(), Next::Poll { paired: true });
+        assert_eq!(service.weekly_allowed(), !secondary);
+    }
+    let revoked = b.cfg.identity.id();
+    worker.deliveries.borrow_mut().entry(revoked.clone()).or_default();
+    service.state().view.peers.entry(revoked.clone()).or_default();
+    service.state().revoke = Some(revoked.clone());
+    assert_eq!(owner.configure().unwrap(), Next::Poll { paired: true });
+    assert!(!worker.deliveries.borrow().contains_key(&revoked));
+    assert!(!service.state().view.peers.contains_key(&revoked));
+    assert_eq!(service.state().view.members.len(), 1);
+    assert_eq!(service.state().view.members[0].id, c.cfg.identity.id());
+    service.state().revoke = Some(c.cfg.identity.id());
+    assert_eq!(owner.configure().unwrap(), Next::Stop);
+    assert!(service.state().stop);
+    assert!(!service.weekly_allowed());
+}
+
+#[test]
+fn cancelling_the_first_invitation_closes_the_unconfirmed_binding() {
+    let d = Desktop::new();
+    let service = &d.worker.service;
+    let mut owner = session::Session::new(&d.worker, d.cfg);
+    assert_eq!(service.state().view.phase, "pair");
+    service.state().cancel_invitation();
+    assert_eq!(owner.configure().unwrap(), session::Next::Stop);
+    assert_eq!(service.state().view.phase, "off");
+    assert_eq!(count(&d.worker.read, "SELECT count(*) FROM sync_binding"), 0);
+}
+
+#[test]
 fn timing_is_per_peer_manual_retry_wakes_offline_and_changes_wake_online() {
     let mut schedule = Schedule::default();
     let members: Vec<_> = (1..=3).map(|i| Member {

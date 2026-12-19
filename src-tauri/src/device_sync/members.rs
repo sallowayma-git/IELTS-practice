@@ -160,7 +160,7 @@ impl Scope {
             )
             .optional()?;
         if last.as_ref() != Some(&recipients) {
-            let guard = w.writer.try_lock().map_err(|_| "busy")?;
+            let guard = try_writer(&w.writer)?;
             db::check_binding(&guard, &cfg.generation)?;
             guard.execute("INSERT INTO sync_grants VALUES(?1,?2) ON CONFLICT(signer) DO UPDATE SET recipients=excluded.recipients",[&other,&recipients])?;
         }
