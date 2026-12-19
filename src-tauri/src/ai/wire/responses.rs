@@ -2,7 +2,7 @@
 
 use ielts_application::{AgentToolCall, ReasoningEcho, TokenUsage};
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use super::chat::{supports_temperature, read_string, stream_failure};
 use super::ir::{CanonicalEvent, CanonicalRequest, Message};
@@ -80,9 +80,13 @@ impl WireAdapter for ResponsesAdapter {
         };
         for item in items {
             match item["type"].as_str() {
-                Some("message") => events.extend(message_events(item)),
+                Some("message") => {
+                    events.extend(message_text(item).map(|text| CanonicalEvent::TextDelta(text.to_owned())));
+                }
                 Some("function_call") if reason == "stop" => {
-                    events.push(tool_call(item).unwrap_or_else(CanonicalEvent::Rejected));
+                    events.push(tool_call(item, None)
+                        .map(CanonicalEvent::ToolCall)
+                        .unwrap_or_else(CanonicalEvent::Rejected));
                 }
                 _ => {}
             }
@@ -102,38 +106,52 @@ impl WireAdapter for ResponsesAdapter {
 struct ResponsesDecoder {
     arguments: HashMap<String, String>,
     encrypted: Vec<Value>,
-    emitted_calls: HashSet<String>,
-    emitted_text: bool,
+    emitted_calls: Vec<EmittedCall>,
+    emitted_text: String,
+}
+
+struct EmittedCall {
+    item_id: Option<String>,
+    call: AgentToolCall,
+    in_terminal: bool,
 }
 
 impl ResponsesDecoder {
-    fn finish_call(&mut self, item: &Value) -> Result<Option<CanonicalEvent>, String> {
+    fn finish_call(&mut self, item: &Value, terminal: bool) -> Result<Option<CanonicalEvent>, String> {
         let id = item["call_id"].as_str().ok_or("AI Responses tool call is incomplete")?;
-        if self.emitted_calls.contains(id) {
+        let item_id = read_string(item, "id");
+        let previous = self.emitted_calls.iter_mut().find(|sent| {
+            sent.call.id == id || (item_id.is_some() && sent.item_id == item_id)
+        });
+        let buffered = item_id.as_deref().and_then(|id| self.arguments.remove(id));
+        let fallback = buffered.as_deref()
+            .or_else(|| previous.as_ref().map(|sent| sent.call.arguments_json.as_str()));
+        let call = tool_call(item, fallback)?;
+        // Only one replay from output_item.done into response.completed is valid.
+        // A collision within either batch must fail before any tool executes.
+        if let Some(sent) = previous {
+            if !terminal || sent.in_terminal || sent.item_id != item_id || sent.call != call {
+                return Err("AI Responses returned conflicting or duplicate tool calls".into());
+            }
+            sent.in_terminal = true;
             return Ok(None);
         }
         if self.emitted_calls.len() >= 128 {
             return Err("AI Responses returned too many tool calls".into());
         }
-        let mut complete = item.clone();
-        let buffered = item["id"].as_str().and_then(|id| self.arguments.remove(id));
-        if item["arguments"].as_str().is_none_or(str::is_empty) {
-            if let Some(arguments) = buffered {
-                complete["arguments"] = json!(arguments);
-            }
-        }
-        let call = tool_call(&complete)?;
-        self.emitted_calls.insert(id.to_owned());
-        Ok(Some(call))
+        self.emitted_calls.push(EmittedCall { item_id, call: call.clone(), in_terminal: terminal });
+        Ok(Some(CanonicalEvent::ToolCall(call)))
     }
 
     // Some gateways deliver only response.completed. Full streams repeat
     // the same items here, so a call must never run twice.
     fn remaining_output(&mut self, response: &Value, events: &mut Vec<CanonicalEvent>) -> Result<(), String> {
+        let streamed = std::mem::take(&mut self.emitted_text);
+        let mut prefix = streamed.as_str();
         for item in response["output"].as_array().into_iter().flatten() {
             match item["type"].as_str() {
-                Some("message") if !self.emitted_text => events.extend(message_events(item)),
-                Some("function_call") => events.extend(self.finish_call(item)?),
+                Some("message") => append_remaining_text(item, &mut prefix, events)?,
+                Some("function_call") => events.extend(self.finish_call(item, true)?),
                 _ => {}
             }
         }
@@ -159,7 +177,9 @@ impl StreamDecoder for ResponsesDecoder {
             }
             Some("response.output_text.delta") => {
                 let text = read_string(&value, "delta").filter(|text| !text.is_empty());
-                self.emitted_text |= text.is_some();
+                if let Some(delta) = &text {
+                    self.emitted_text.push_str(delta);
+                }
                 Ok(text.map(CanonicalEvent::TextDelta).into_iter().collect())
             }
             Some("response.function_call_arguments.delta") => {
@@ -176,7 +196,7 @@ impl StreamDecoder for ResponsesDecoder {
                 Ok(Vec::new())
             }
             Some("response.output_item.done") if value["item"]["type"] == "function_call" => {
-                Ok(self.finish_call(&value["item"])?.into_iter().collect())
+                Ok(self.finish_call(&value["item"], false)?.into_iter().collect())
             }
             Some("response.output_item.done") if value["item"]["type"] == "reasoning" => {
                 if let Some(item) = encrypted_item(&value["item"]) {
@@ -270,25 +290,48 @@ fn text_message(role: &str, text: &str) -> Value {
     json!({"type": "message", "role": role, "content": [{"type": kind, "text": text}]})
 }
 
-fn tool_call(item: &Value) -> Result<CanonicalEvent, String> {
+fn tool_call(item: &Value, fallback: Option<&str>) -> Result<AgentToolCall, String> {
+    let arguments = match item["arguments"].as_str() {
+        None if item["arguments"].is_null() => fallback,
+        Some("") => fallback.or(Some("")),
+        other => other,
+    };
     let call = (|| {
         Some(AgentToolCall {
             id: read_string(item, "call_id")?,
             name: read_string(item, "name")?,
-            arguments_json: read_string(item, "arguments")?,
+            arguments_json: arguments?.to_owned(),
         })
     })();
-    call.map(CanonicalEvent::ToolCall)
-        .ok_or_else(|| "AI Responses tool call is incomplete".into())
+    call.ok_or_else(|| "AI Responses tool call is incomplete".into())
 }
 
-fn message_events(item: &Value) -> impl Iterator<Item = CanonicalEvent> + '_ {
+fn message_text(item: &Value) -> impl Iterator<Item = &str> {
     item["content"]
         .as_array()
         .into_iter()
         .flatten()
         .filter(|part| part["type"] == "output_text")
-        .filter_map(|part| read_string(part, "text").map(CanonicalEvent::TextDelta))
+        .filter_map(|part| part["text"].as_str())
+}
+
+// A stream may stop sending deltas partway through one of several messages.
+// Compare only visible text and keep the original order and block boundaries.
+fn append_remaining_text(
+    item: &Value,
+    prefix: &mut &str,
+    events: &mut Vec<CanonicalEvent>,
+) -> Result<(), String> {
+    for text in message_text(item) {
+        if let Some(rest) = (*prefix).strip_prefix(text) {
+            *prefix = rest;
+            continue;
+        }
+        let suffix = text.strip_prefix(*prefix).ok_or("AI Responses text did not match the stream")?;
+        *prefix = "";
+        events.push(CanonicalEvent::TextDelta(suffix.to_owned()));
+    }
+    Ok(())
 }
 
 fn metadata(response: &Value) -> CanonicalEvent {

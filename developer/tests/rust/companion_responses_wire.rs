@@ -24,6 +24,68 @@ fn responses_terminal_output_fills_missing_events_without_replaying_calls_or_tex
 }
 
 #[test]
+fn responses_rejects_duplicate_calls_within_either_batch_and_conflicting_replays() {
+    let call = json!({"type":"function_call","id":"item","call_id":"c1","name":"lookup","arguments":"{}"});
+    let done = |item: &Value| json!({"type":"response.output_item.done","item":item}).to_string();
+    let completed = |output: Value| json!({"type":"response.completed","response":{"output":output}}).to_string();
+    for (field, replacement) in [
+        ("id", "other-item"),
+        ("call_id", "other-call"),
+        ("name", "edit_schedule"),
+        ("arguments", r#"{"limit":2}"#),
+    ] {
+        let mut other = call.clone();
+        other[field] = json!(replacement);
+        let mut decoder = ResponsesDecoder::default();
+        decoder.decode_sse(None, &done(&call)).unwrap();
+        assert!(decoder.decode_sse(None, &done(&other)).is_err(), "{field}");
+
+        let mut decoder = ResponsesDecoder::default();
+        decoder.decode_sse(None, &done(&call)).unwrap();
+        assert!(decoder.decode_sse(None, &completed(json!([other]))).is_err(), "{field}");
+        assert!(ResponsesDecoder::default()
+            .decode_sse(None, &completed(json!([call, other]))).is_err(), "{field}");
+    }
+
+    let mut decoder = ResponsesDecoder::default();
+    decoder.decode_sse(None, &done(&call)).unwrap();
+    assert!(decoder.decode_sse(None, &done(&call)).is_err());
+    let mut decoder = ResponsesDecoder::default();
+    decoder.decode_sse(None, &done(&call)).unwrap();
+    assert!(decoder.decode_sse(None, &completed(json!([call, call]))).is_err());
+}
+
+#[test]
+fn responses_terminal_text_completes_streamed_prefix_across_messages_and_parts() {
+    let completed = json!({"type":"response.completed","response":{"output":[
+        {"type":"message","id":"a","content":[
+            {"type":"output_text","text":"一"},
+            {"type":"reasoning","text":"private"},
+            {"type":"output_text","text":"二三"}
+        ]},
+        {"type":"message","id":"b","content":[{"type":"output_text","text":"四五"}]},
+        {"type":"message","id":"c","content":[{"type":"output_text","text":"四五"}]}
+    ]}}).to_string();
+    for streamed in ["", "一二", "一二三", "一二三四", "一二三四五四五"] {
+        let mut decoder = ResponsesDecoder::default();
+        let mut events = Vec::new();
+        for delta in streamed.chars() {
+            let frame = json!({"type":"response.output_text.delta","delta":delta});
+            events.extend(decoder.decode_sse(None, &frame.to_string()).unwrap());
+        }
+        events.extend(decoder.decode_sse(None, &completed).unwrap());
+        let visible: String = events.into_iter().filter_map(|event| match event {
+            CanonicalEvent::TextDelta(text) => Some(text),
+            _ => None,
+        }).collect();
+        assert_eq!(visible, "一二三四五四五", "{streamed}");
+    }
+    let mut decoder = ResponsesDecoder::default();
+    decoder.decode_sse(None, r#"{"type":"response.output_text.delta","delta":"不一致"}"#).unwrap();
+    assert!(decoder.decode_sse(None, &completed).is_err());
+}
+
+#[test]
 fn companion_responses_accumulates_arguments_before_done() {
     let mut decoder = ResponsesDecoder::default();
     for delta in ["{\"limit\":", "2}"] {
@@ -41,6 +103,16 @@ fn companion_responses_accumulates_arguments_before_done() {
         .unwrap();
     assert!(matches!(&events[0],CanonicalEvent::ToolCall(call)
         if call.id=="call_1" && call.arguments_json==r#"{"limit":2}"#));
+    let terminal = json!({"type":"response.completed","response":{"output":[
+        {"type":"function_call","id":"item","call_id":"call_1","name":"list_recent_practice","arguments":r#"{"limit":2}"#},
+        {"type":"function_call","id":"second","call_id":"call_2","name":"lookup","arguments":"{}"}
+    ]}});
+    let events = decoder.decode_sse(None, &terminal.to_string()).unwrap();
+    let ids: Vec<_> = events.into_iter().filter_map(|event| match event {
+        CanonicalEvent::ToolCall(call) => Some(call.id),
+        _ => None,
+    }).collect();
+    assert_eq!(ids, ["call_2"]);
 }
 
 #[test]
