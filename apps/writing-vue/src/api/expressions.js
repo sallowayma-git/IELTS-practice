@@ -1,4 +1,4 @@
-import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
+import { invokeData } from './tauri-bridge.js'
 import { upsertSetting } from './settings-repository.js'
 
 // Released clients stored the Chinese display label. Convert only at the
@@ -9,22 +9,17 @@ const legacyModes = new Map([
 const modeId = mode => legacyModes.get(mode) ?? mode
 
 export async function expressions(term = null, words = false) {
-  const response = await invokeCommand('vocab_expressions', { term, words })
-  return unwrapCommandResponse(response, 'vocab_expressions')
+  return invokeData('vocab_expressions', { term, words })
 }
 
 const namespace = 'expression-study'
 
-async function readStudy(command, args) {
-  return unwrapCommandResponse(await invokeCommand(command, args), command)
-}
-
-export const readProgress = () => readStudy('vocab_expression_progress')
+export const readProgress = () => invokeData('vocab_expression_progress')
 export async function readHistory(limit, offset) {
-  const page = await readStudy('vocab_expression_history', { limit, offset })
+  const page = await invokeData('vocab_expression_history', { limit, offset })
   return { ...page, items: page.items.map(row => ({ ...row, mode: modeId(row.mode) })) }
 }
-export const readResults = roundKey => readStudy('vocab_expression_results', { roundKey })
+export const readResults = roundKey => invokeData('vocab_expression_results', { roundKey })
 
 // SQLite setting keys have a 200-character limit. Preserve the full identity
 // in the value, including long phrases, without truncating it for storage.

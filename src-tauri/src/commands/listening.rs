@@ -25,18 +25,8 @@ use ielts_db::{
 
 const PACK_DIR: &str = "listening";
 
-fn error(message: String) -> ErrorEnvelope {
-    ErrorEnvelope {
-        code: "listening.error".into(),
-        message,
-        retryable: false,
-        context: None,
-        cause_id: None,
-    }
-}
-
 fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
-    error(err.to_string())
+    err.into_envelope("listening.error")
 }
 
 /// The bundled pack root. A missing resource directory is a command error,
@@ -45,7 +35,9 @@ pub(crate) fn pack_root<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<
     app.path()
         .resource_dir()
         .map(|dir| dir.join(PACK_DIR))
-        .map_err(|err| error(format!("listening resource directory is unavailable: {err}")))
+        .map_err(|err| ErrorEnvelope::new(
+            "listening.error", format!("listening resource directory is unavailable: {err}"), false,
+        ))
 }
 
 #[tauri::command]
@@ -85,7 +77,7 @@ pub fn listening_save_draft(
     resume_position: Option<ListeningDraftPosition>,
 ) -> CommandResponse<AttemptRecord> {
     if cmd.asset_id.starts_with(PREVIEW_PREFIX) {
-        return CommandResponse::failure(error("爱听写预览作答不保存".into()));
+        return CommandResponse::failure(ErrorEnvelope::invalid_input("listening.error", "爱听写预览作答不保存"));
     }
     match db.with_conn(|conn| save_listening_draft_with_position(conn, &cmd, resume_position.as_ref())) {
         Ok(attempt) => CommandResponse::success(attempt),
@@ -110,7 +102,7 @@ pub fn listening_submit_attempt(
     cmd: ListeningSubmitCommand,
 ) -> CommandResponse<ListeningSubmitResult> {
     if cmd.asset_id.starts_with(PREVIEW_PREFIX) {
-        return CommandResponse::failure(error("爱听写预览不支持交卷".into()));
+        return CommandResponse::failure(ErrorEnvelope::invalid_input("listening.error", "爱听写预览不支持交卷"));
     }
     match db.with_conn(|conn| submit_listening_attempt(conn, &cmd)) {
         Ok(result) => CommandResponse::success(result),

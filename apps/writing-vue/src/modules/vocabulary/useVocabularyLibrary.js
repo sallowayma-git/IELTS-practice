@@ -25,6 +25,17 @@ import { WORD_SORTERS, matchesBin, sortVocabRows, vocabStatus } from './vocabLis
 const PAGE_SIZE = 40
 const DEFAULT_SCOPE = 'all'
 
+function formatVocabularyWriteError(error, fallback) {
+  if (error?.kind === 'temporary' && error.retryable) {
+    return t('vocabulary.could-not-save-try-again-later')
+  }
+  // Only the old, unclassified errors use the operation's generic retry copy.
+  if (['invalid_input', 'conflict', 'outcome_unknown'].includes(error?.kind)) {
+    return formatUiError(error)
+  }
+  return formatUiError(error, fallback)
+}
+
 /**
  * Everything the word list page and the import/export panel share: the
  * loaded vocabulary, the current scope and filters, and every operation on
@@ -386,7 +397,7 @@ export function useVocabularyLibrary({
       return true
     } catch (failure) {
       if (input) input.value = bookImportance(item)
-      actionError.value = formatUiError(failure, 'vocabulary.could-not-save-the-entry-try-again')
+      actionError.value = formatVocabularyWriteError(failure, 'vocabulary.could-not-save-the-entry-try-again')
     } finally {
       mutating.value = ''
     }
@@ -405,7 +416,7 @@ export function useVocabularyLibrary({
       onChanged()
       notice.value = t('vocabulary.graded-by-frequency', { count: Object.keys(patches).length })
     } catch (failure) {
-      actionError.value = formatUiError(failure, 'vocabulary.could-not-save-the-entry-try-again')
+      actionError.value = formatVocabularyWriteError(failure, 'vocabulary.could-not-save-the-entry-try-again')
     } finally {
       mutating.value = ''
     }
@@ -440,7 +451,7 @@ export function useVocabularyLibrary({
       notice.value = t('vocabulary.copied-count', { count: counts.added })
       await notifyChanged()
     } catch (failure) {
-      actionError.value = formatUiError(failure, 'vocabulary.could-not-add-the-word-to-the')
+      actionError.value = formatVocabularyWriteError(failure, 'vocabulary.could-not-add-the-word-to-the')
     } finally {
       mutating.value = ''
     }
@@ -461,7 +472,7 @@ export function useVocabularyLibrary({
       notice.value = t('vocabulary.imported-mistake-records', { p0: (result.imported) })
       await notifyChanged()
     } catch (failure) {
-      actionError.value = formatUiError(failure, 'vocabulary.could-not-import-missed-words-try-again')
+      actionError.value = formatVocabularyWriteError(failure, 'vocabulary.could-not-import-missed-words-try-again')
     } finally {
       mutating.value = ''
     }
@@ -648,7 +659,7 @@ export function useVocabularyLibrary({
       notice.value = t('vocabulary.imported-to-new-updated', { p0: (title), p1: (counts.added), p2: (counts.updated) })
       await notifyChanged()
     } catch (failure) {
-      importError.value = formatUiError(failure, 'vocabulary.could-not-import-the-list-try-again')
+      importError.value = formatVocabularyWriteError(failure, 'vocabulary.could-not-import-the-list-try-again')
     } finally {
       mutating.value = ''
     }
@@ -722,7 +733,7 @@ export function useVocabularyLibrary({
       const listId = await restoreVocabularyProgress(progress)
       if (mounted) onRestored(listId)
     } catch (failure) {
-      actionError.value = formatUiError(failure, 'vocabulary.could-not-restore-try-again')
+      actionError.value = formatVocabularyWriteError(failure, 'vocabulary.could-not-restore-try-again')
     } finally {
       mutating.value = ''
     }

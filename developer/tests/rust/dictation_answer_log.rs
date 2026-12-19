@@ -141,7 +141,7 @@ fn choice_modes_grade_by_identity_and_schedule_the_first_miss_once() {
 
         let mut right = request;
         right.selected_item_id = Some("phrase".into());
-        assert!(matches!(record_vocab_dictation_answer(&conn, &right), Err(DbError::InvalidDictationAnswer(_))));
+        assert!(matches!(record_vocab_dictation_answer(&conn, &right), Err(DbError::DictationRequestConflict)));
         right.request_id = Uuid::new_v4().to_string();
         right.spelling_answer = Some("every day".into());
         assert_eq!(receipt(&conn, &right).correct, Some(true));

@@ -530,17 +530,17 @@ fn validate_open_reading_attempt_scope(
         || existing.mode != expected_mode
         || existing.suite_id.as_deref() != expected_suite_id
     {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "reading attempt belongs to another mode, session, or asset".into(),
         ));
     }
     if !matches!(existing.status.as_str(), "draft" | "active") {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "only an open reading attempt may be changed".into(),
         ));
     }
     if existing.asset_version_unavailable {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "此草稿使用的阅读题目版本已不可用，原作答已保留。".into(),
         ));
     }
@@ -813,7 +813,7 @@ fn lookup_submit_response(
         let mut result: ReadingSubmitResult =
             crate::attempts::receipt::decode(conn, &row.get::<_, String>(1)?, &json)?;
         if result.attempt.id != attempt_id || result.attempt.asset_id.as_deref() != Some(asset_id) {
-            return Err(DbError::Validation(
+            return Err(DbError::Conflict(
                 "idempotency key belongs to another reading submission".into(),
             ));
         }
@@ -921,12 +921,12 @@ pub(crate) fn check_indexed_asset(
         )));
     }
     if expected_revision.is_some_and(|revision| revision != asset.schema_version) {
-        return Err(DbError::Validation(format!(
+        return Err(DbError::Conflict(format!(
             "{label} asset revision mismatch: {asset_id}"
         )));
     }
     if expected_fingerprint.is_some_and(|fingerprint| fingerprint.trim() != asset.fingerprint) {
-        return Err(DbError::Validation(format!(
+        return Err(DbError::Conflict(format!(
             "{label} asset fingerprint mismatch: {asset_id}"
         )));
     }

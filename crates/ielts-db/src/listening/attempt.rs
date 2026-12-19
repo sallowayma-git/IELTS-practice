@@ -464,12 +464,12 @@ fn ensure_open_listening_attempt(
         || existing.mode != "single"
         || existing.suite_id.is_some()
     {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "listening attempt belongs to another asset or mode".into(),
         ));
     }
     if !matches!(existing.status.as_str(), "draft" | "active") {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "only an open listening attempt may be changed".into(),
         ));
     }
@@ -493,7 +493,7 @@ fn lookup_submit_response(
     let mut result: ListeningSubmitResult =
         crate::attempts::receipt::decode(conn, &row.get::<_, String>(1)?, &json)?;
     if result.attempt.id != attempt_id || result.attempt.asset_id.as_deref() != Some(asset_id) {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "idempotency key belongs to another listening submission".into(),
         ));
     }

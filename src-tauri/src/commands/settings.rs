@@ -10,13 +10,7 @@ use tauri::State;
 use crate::app::state::{AppDb, AppVault};
 
 fn map_db_err(err: ielts_db::DbError) -> ErrorEnvelope {
-    ErrorEnvelope {
-        code: "db.error".into(),
-        message: err.to_string(),
-        retryable: false,
-        context: None,
-        cause_id: None,
-    }
+    err.into_envelope("db.error")
 }
 
 fn valid_frontend_keys(namespace: Option<&str>, keys: &[String]) -> bool {
@@ -33,10 +27,9 @@ pub fn list_settings(
 ) -> CommandResponse<Vec<SettingEntry>> {
     if let Some(mut keys) = keys {
         if !valid_frontend_keys(namespace.as_deref(), &keys) {
-            return CommandResponse::failure(ErrorEnvelope::new(
+            return CommandResponse::failure(ErrorEnvelope::invalid_input(
                 "settings.invalid_keys",
                 "select up to 64 frontend preference keys",
-                false,
             ));
         }
         keys.sort_unstable();
@@ -172,24 +165,16 @@ pub fn upsert_setting(
     }
     if cmd.namespace == "frontend-preferences" && matches!(cmd.key.as_str(), "history-widgets" | "history-dashboard") {
         if let Err(message) = validate_history_widgets(&cmd.value) {
-            return CommandResponse::failure(ErrorEnvelope {
-                code: "settings.invalid_history_widgets".into(),
-                message: message.into(),
-                retryable: false,
-                context: None,
-                cause_id: None,
-            });
+            return CommandResponse::failure(ErrorEnvelope::invalid_input(
+                "settings.invalid_history_widgets", message,
+            ));
         }
     }
     if cmd.namespace == "vocabulary-list-content" {
         if let Err(message) = validate_list_content(&cmd.value) {
-            return CommandResponse::failure(ErrorEnvelope {
-                code: "settings.invalid_list_content".into(),
-                message: message.into(),
-                retryable: false,
-                context: None,
-                cause_id: None,
-            });
+            return CommandResponse::failure(ErrorEnvelope::invalid_input(
+                "settings.invalid_list_content", message,
+            ));
         }
     }
     match db.with_conn(|conn| ielts_db::upsert_setting(conn, &cmd.namespace, &cmd.key, &cmd.value)) {
@@ -206,7 +191,7 @@ pub fn save_model_temperatures(
     match db.with_conn(|conn| ielts_db::save_model_temperatures(conn, &cmd)) {
         Ok(()) => CommandResponse::success(true),
         Err(ielts_db::DbError::Validation(message)) => CommandResponse::failure(
-            ErrorEnvelope::new("settings.invalid_temperature", message, false),
+            ErrorEnvelope::invalid_input("settings.invalid_temperature", message),
         ),
         Err(error) => CommandResponse::failure(map_db_err(error)),
     }

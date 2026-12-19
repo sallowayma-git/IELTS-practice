@@ -1,8 +1,4 @@
-import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
-
-async function call(command, args) {
-  return unwrapCommandResponse(await invokeCommand(command, args), command)
-}
+import { invokeData as call } from './tauri-bridge.js'
 
 export const onlineReadingSuite = {
   create: (selections, idempotencyKey) => call('online_suite_create', { selections, idempotencyKey }),
@@ -11,7 +7,7 @@ export const onlineReadingSuite = {
   list: () => call('online_suite_list'),
   retry: suiteId => call('online_suite_retry', { suiteId }),
   // A null answers value saves only the time checkpoint.
-  save: (suiteId, part, answers, durationMs) => invokeCommand('online_suite_save', { suiteId, part, answers, durationMs }),
+  save: (suiteId, part, answers, durationMs) => call('online_suite_save', { suiteId, part, answers, durationMs }, { allowNull: true }),
   submit: (suiteId, part, answers, durationMs) => call('online_suite_submit', { suiteId, part, answers, durationMs }),
   restart: (suiteId, idempotencyKey) => call('online_suite_restart', { suiteId, idempotencyKey })
 }

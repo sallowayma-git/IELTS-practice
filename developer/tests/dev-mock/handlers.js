@@ -26,9 +26,10 @@ import { mockLocalReadingSuites, mockTimerElapsedMs } from './local-reading-suit
 
 const ZERO_MEMORY_CHANGES = { newCandidates: 0, promoted: 0, reinforced: 0, refined: 0, improved: 0, regressed: 0, contradicted: 0, superseded: 0 }
 
-function fail(code, message) {
+function fail(code, message, errorKind) {
   const error = new Error(message)
-  error.envelope = { code, message, retryable: false }
+  error.envelope = { code, message, retryable: errorKind === 'temporary' }
+  if (errorKind) error.envelope.context = { errorKind }
   return error
 }
 
@@ -1301,7 +1302,7 @@ export function createHandlers(state, host) {
     list_settings: ({ namespace, keys }) => {
       if (keys != null && (namespace !== 'frontend-preferences' || !Array.isArray(keys) || keys.length > 64
         || keys.some(key => typeof key !== 'string' || !key.trim() || [...key].length > 200))) {
-        throw fail('settings.invalid_keys', 'Invalid frontend preference keys')
+        throw fail('settings.invalid_keys', 'Invalid frontend preference keys', 'invalid_input')
       }
       return clone(state.settings.filter(row => (!namespace || row.namespace === namespace)
         && row.namespace !== 'idictation.reading.pending' && (!keys || keys.includes(row.key))))
@@ -1320,7 +1321,7 @@ export function createHandlers(state, host) {
         ? reset || ['precise', 'balanced', 'creative', 'custom'].includes(value)
         : ['temperature_task1', 'temperature_task2'].includes(key)
           && (reset || (Number.isFinite(value) && value >= 0 && value <= 2))
-      if (!entries.length || !entries.every(valid)) throw fail('settings.invalid_temperature', 'Invalid model temperatures')
+      if (!entries.length || !entries.every(valid)) throw fail('settings.invalid_temperature', 'Invalid model temperatures', 'invalid_input')
       const updatedAt = new Date().toISOString()
       const rows = state.settings.filter(row => row.namespace !== 'app' || !Object.hasOwn(cmd, row.key))
       state.settings = rows.concat(entries.map(([key, value]) => ({ namespace: 'app', key, value, updatedAt })))
@@ -1825,11 +1826,11 @@ export function createHandlers(state, host) {
       if (state.settings.some(row => row.namespace === 'vocabulary-spelling-attempts' && row.key === attemptId)) return bare(0)
       const attempt = state.history.details[attemptId]?.attempt
       if (attempt?.activity !== 'listening' || attempt.status !== 'completed') {
-        throw fail('vocab.spelling', '需要已完成的听力记录')
+        throw fail('vocab.spelling', '需要已完成的听力记录', 'invalid_input')
       }
       const wrong = new Set(attempt.answers.filter(row => row.isCorrect === false).map(row => row.questionId))
       for (const entry of entries) {
-        if (!entry.term?.trim() || !wrong.delete(entry.questionId)) throw fail('vocab.spelling', '无效的听力错词')
+        if (!entry.term?.trim() || !wrong.delete(entry.questionId)) throw fail('vocab.spelling', '无效的听力错词', 'invalid_input')
       }
       const now = new Date().toISOString()
       for (const entry of entries) {
@@ -1867,13 +1868,13 @@ export function createHandlers(state, host) {
       const tag = Object.hasOwn(tags, listId) ? tags[listId] : null
       const named = /^list:[a-z0-9_-]+$/i.test(listId || '')
       if ((!tag && !named) || !Array.isArray(words) || !config || !progress.version ||
-          !['progress', 'progress-backup'].includes(progress.type)) throw fail('vocab.progress', '进度备份无效')
+          !['progress', 'progress-backup'].includes(progress.type)) throw fail('vocab.progress', '进度备份无效', 'invalid_input')
       const preview = new Set()
       for (const word of words) {
         const key = word?.word?.trim().toLowerCase()
-        if (!key || !word.meaning?.trim() || preview.has(key)) throw fail('vocab.progress', '备份包含无效或重复单词')
+        if (!key || !word.meaning?.trim() || preview.has(key)) throw fail('vocab.progress', '备份包含无效或重复单词', 'invalid_input')
         for (const date of [word.lastReviewed, word.nextReview]) {
-          if (date && !Number.isFinite(new Date(date).getTime())) throw fail('vocab.progress', '备份日期无效')
+          if (date && !Number.isFinite(new Date(date).getTime())) throw fail('vocab.progress', '备份日期无效', 'invalid_input')
         }
         preview.add(key)
       }
@@ -2004,7 +2005,7 @@ export function createHandlers(state, host) {
       const named = listId.startsWith('list:') && Array.isArray(preference?.value)
         ? preference.value.find(list => list?.id === listId && Array.isArray(list.members))
         : null
-      if (!named && !Object.hasOwn(lists, listId)) throw fail('vocab.scope', '此词表不可编辑')
+      if (!named && !Object.hasOwn(lists, listId)) throw fail('vocab.scope', '此词表不可编辑', 'invalid_input')
       const [tag, spellingField] = lists[listId] || []
       const ids = new Set()
       if (named) {
@@ -2093,7 +2094,7 @@ export function createHandlers(state, host) {
     vocab_expression_results: ({ roundKey }) => {
       const entry = state.settings.find(row => row.namespace === 'expression-study'
         && row.key.startsWith('round:') && row.key === roundKey)
-      if (!Array.isArray(entry?.value?.results)) throw fail('enrichment.error', 'Missing expression round')
+      if (!Array.isArray(entry?.value?.results)) throw fail('enrichment.error', 'Missing expression round', 'invalid_input')
       return clone(entry.value.results)
     },
     vocab_merge_wordlist: ({ listId, entries }) => {
@@ -2104,12 +2105,12 @@ export function createHandlers(state, host) {
       const setting = (namespace, key) => state.settings.find(row => row.namespace === namespace && row.key === key)
       const collections = clone(setting('frontend-preferences', 'vocabulary-custom-lists')?.value || [])
       const named = collections.find(list => list.id === listId)
-      if (!tag && !named) throw fail('vocab.wordlist', '目标词表已不可用')
+      if (!tag && !named) throw fail('vocab.wordlist', '目标词表已不可用', 'invalid_input')
       const normalized = entries.map(entry => entry.term.trim().toLowerCase().replace(/^[\s.,;:!?"'()[\]“”‘’]+|[\s.,;:!?"'()[\]“”‘’]+$/gu, ''))
       if (!entries.length || entries.length > 5000 || normalized.some(term => !term || term.length > 200)
           || new Set(normalized).size !== entries.length
           || entries.some(entry => entry.freq != null && (!Number.isFinite(entry.freq) || entry.freq < 0 || entry.freq > 1))) {
-        throw fail('vocab.wordlist', '词表包含无效或重复词条')
+        throw fail('vocab.wordlist', '词表包含无效或重复词条', 'invalid_input')
       }
       const now = new Date().toISOString()
       const content = clone(setting('vocabulary-list-content', listId)?.value || {})
@@ -2161,12 +2162,33 @@ export function createHandlers(state, host) {
       .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.id.localeCompare(b.id))
       .slice(offset, offset + limit).map(shown),
     vocab_list_metadata: () => bare(clone(Object.values(state.vocabLists.metadata))),
+    vocab_wordbook_answer_summary: ({ listId }) => {
+      const rows = new Map()
+      const recognition = new Set(state.settings.filter(row =>
+        row.namespace === 'vocabulary-recognition-sessions').map(row => row.key))
+      const add = (answer, mode, correct) => {
+        if ((answer.listId ?? '') !== (listId ?? '')) return
+        const key = JSON.stringify([answer.itemId, mode])
+        const row = rows.get(key) ?? { itemId: answer.itemId, mode, attempts: 0, correct: 0 }
+        row.attempts++
+        if (correct) row.correct++
+        rows.set(key, row)
+      }
+      for (const answer of state.vocabAnswers ?? []) {
+        if (answer.cycleType != null) continue
+        add(answer, recognition.has(answer.sessionId) ? 'recognition' : 'review', answer.grade >= 2)
+      }
+      for (const answer of state.dictationAnswers ?? []) {
+        if (answer.correct != null || answer.skipped) add(answer, 'dictation', answer.correct)
+      }
+      return bare([...rows.values()])
+    },
     vocab_record_answer: ({ cmd }) => {
       const answers = (state.vocabAnswers ||= [])
       const { requestId, intraGrades = null, ...rest } = cmd
       const stored = answers.find(answer => answer.id === requestId)
       if (stored && JSON.stringify({ ...stored, answeredAt: null }) !== JSON.stringify({ id: requestId, ...rest, intraGrades: undefined, answeredAt: null })) {
-        throw fail('vocab.answer_conflict', '此作答请求已使用')
+        throw fail('vocab.answer_conflict', '此作答请求已使用', 'conflict')
       }
       if (!stored) {
         const { intraGrades: _omit, ...record } = { id: requestId, ...rest, answeredAt: cmd.answeredAt || new Date().toISOString() }
@@ -2183,7 +2205,7 @@ export function createHandlers(state, host) {
       const log = (state.dictationAnswers ||= [])
       const fold = text => String(text || '').toLowerCase().replace(/[^a-z0-9']+/g, '')
       const item = vocabulary.get(cmd.itemId)
-      if (!item) throw fail('vocab.dictation_item_missing', '单词不存在')
+      if (!item) throw fail('vocab.dictation_item_missing', '单词不存在', 'invalid_input')
       const typed = cmd.skipped ? '' : fold(cmd.spellingAnswer)
       const correct = typed ? item.term.split('/').some(part => fold(part) === typed) : null
       if (!log.some(row => row.requestId === cmd.requestId)) {

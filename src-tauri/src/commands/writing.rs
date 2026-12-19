@@ -54,19 +54,13 @@ impl WritingLexicalWork {
 
 fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
     if matches!(err, ielts_db::DbError::WritingFeedbackConflict) {
-        return ErrorEnvelope::new("writing.feedback_conflict", err.to_string(), false);
+        return err.into_envelope("writing.feedback_conflict");
     }
-    ErrorEnvelope {
-        code: "writing.error".into(),
-        message: err.to_string(),
-        retryable: false,
-        context: None,
-        cause_id: None,
-    }
+    err.into_envelope("writing.error")
 }
 
 fn map_application_error(error: ApplicationError) -> ErrorEnvelope {
-    ErrorEnvelope::new(error.code, error.message, error.retryable)
+    error.into_envelope()
 }
 
 fn writing_provider(
@@ -201,7 +195,7 @@ pub fn writing_submit_attempt(
     }) {
         Ok(a) => CommandResponse::success(a),
         Err(error @ ielts_db::DbError::WritingTopicChanged) => CommandResponse::failure(
-            ErrorEnvelope::new("writing.topic_changed", error.to_string(), false),
+            error.into_envelope("writing.topic_changed"),
         ),
         Err(e) => CommandResponse::failure(map_err(e)),
     }

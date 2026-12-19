@@ -166,7 +166,7 @@ fn insert_answer(
 }
 
 fn request_conflict() -> DbError {
-    DbError::Validation("vocabulary answer request ID already used".into())
+    DbError::Conflict("vocabulary answer request ID already used".into())
 }
 
 /// Return the insertion time only for new answers; a replay must carry the identical payload.
@@ -340,7 +340,7 @@ fn replay_dictation(stored: StoredAnswer, cmd: &RecordVocabDictationAnswerComman
         && row.skipped == cmd.skipped
         && choice_grade(cmd).is_none_or(|grade| Some(grade) == correct);
     if !same {
-        return Err(DbError::InvalidDictationAnswer("request ID already used"));
+        return Err(DbError::DictationRequestConflict);
     }
     Ok(correct)
 }
@@ -710,7 +710,7 @@ mod tests {
         assert_eq!(list_vocab_answers(&conn, "abandon", 10).unwrap().len(), 1);
         let mut changed = cmd;
         changed.spelling_misses = 3;
-        assert!(matches!(record_vocab_answer(&conn, &changed), Err(DbError::Validation(_))));
+        assert!(matches!(record_vocab_answer(&conn, &changed), Err(DbError::Conflict(_))));
     }
 
     #[test]

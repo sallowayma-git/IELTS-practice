@@ -61,13 +61,7 @@ impl BundledDictionaryState {
 }
 
 fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
-    ErrorEnvelope {
-        code: "enrichment.error".into(),
-        message: err.to_string(),
-        retryable: false,
-        context: None,
-        cause_id: None,
-    }
+    err.into_envelope("enrichment.error")
 }
 
 fn map_application_error(error: ApplicationError) -> ErrorEnvelope {
@@ -248,9 +242,9 @@ pub fn vocab_record_answer(
 pub fn vocab_wordbook_answer_summary(
     db: State<'_, AppDb>,
     list_id: Option<String>,
-) -> Result<Vec<ielts_db::vocab::WordbookAnswerSummary>, String> {
+) -> Result<Vec<ielts_db::vocab::WordbookAnswerSummary>, ErrorEnvelope> {
     db.with_conn(|conn| ielts_db::vocab::wordbook_answer_summary(conn, list_id.as_deref()))
-        .map_err(|error| error.to_string())
+        .map_err(map_err)
 }
 
 #[tauri::command]
@@ -258,26 +252,20 @@ pub fn vocab_record_dictation_answer(
     db: State<'_, AppDb>,
     cmd: RecordVocabDictationAnswerCommand,
 ) -> CommandResponse<RecordVocabDictationAnswerResult> {
+    use ielts_db::DbError::{DictationRequestConflict, InvalidDictationAnswer};
+
     match db.with_conn(|conn| record_vocab_dictation_answer(conn, &cmd)) {
         Ok(DictationWrite::Recorded(value)) => CommandResponse::success(value),
-        Ok(DictationWrite::MissingItem) => CommandResponse::failure(ErrorEnvelope {
-            code: "vocab.dictation_item_missing".into(),
-            message: "这个词已从词库移除".into(),
-            retryable: false,
-            context: None,
-            cause_id: None,
-        }),
-        Ok(DictationWrite::InvalidSpelling) => CommandResponse::failure(ErrorEnvelope {
-            code: "vocab.dictation_invalid_spelling".into(),
-            message: "拼写答案的 UTF-8 长度不能超过 512 字节".into(),
-            retryable: false,
-            context: None,
-            cause_id: None,
-        }),
-        Err(error @ ielts_db::DbError::InvalidDictationAnswer(_)) => CommandResponse::failure(
-            ErrorEnvelope::new("vocab.dictation_invalid_answer", error.to_string(), false),
+        Ok(DictationWrite::MissingItem) => CommandResponse::failure(ErrorEnvelope::invalid_input(
+            "vocab.dictation_item_missing", "这个词已从词库移除",
+        )),
+        Ok(DictationWrite::InvalidSpelling) => CommandResponse::failure(ErrorEnvelope::invalid_input(
+            "vocab.dictation_invalid_spelling", "拼写答案的 UTF-8 长度不能超过 512 字节",
+        )),
+        Err(error @ (InvalidDictationAnswer(_) | DictationRequestConflict)) => CommandResponse::failure(
+            error.into_envelope("vocab.dictation_invalid_answer"),
         ),
-        Err(error) => CommandResponse::failure(ErrorEnvelope::new("enrichment.error", error.to_string(), true)),
+        Err(error) => CommandResponse::failure(map_err(error)),
     }
 }
 
@@ -351,13 +339,9 @@ pub fn vocab_dictation_mistake_facets(
 pub async fn vocab_dictation_word_audio(term: String) -> CommandResponse<Option<String>> {
     let term = match crate::local_dictation_audio::validate_term(&term) {
         Ok(term) => term.to_owned(),
-        Err(message) => return CommandResponse::failure(ErrorEnvelope {
-            code: "vocab.dictation_invalid_term".into(),
-            message: message.into(),
-            retryable: false,
-            context: None,
-            cause_id: None,
-        }),
+        Err(message) => return CommandResponse::failure(ErrorEnvelope::invalid_input(
+            "vocab.dictation_invalid_term", message,
+        )),
     };
     let wav = tauri::async_runtime::spawn_blocking(move || {
         crate::local_dictation_audio::synthesize(&term)

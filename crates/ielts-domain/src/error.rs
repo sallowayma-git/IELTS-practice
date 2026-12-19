@@ -6,6 +6,18 @@ use thiserror::Error;
 #[cfg(feature = "ts-export")]
 use ts_rs::TS;
 
+/// Stable recovery semantics, independent of a command's public error code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CommandErrorKind {
+    InvalidInput,
+    Conflict,
+    Temporary,
+    /// The request was sent but completion is unknown. Reconcile before retry.
+    OutcomeUnknown,
+    Other,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -34,6 +46,19 @@ impl ErrorEnvelope {
         }
     }
 
+    pub fn classified(
+        code: impl Into<String>,
+        message: impl Into<String>,
+        kind: CommandErrorKind,
+    ) -> Self {
+        Self::new(code, message, kind == CommandErrorKind::Temporary)
+            .with_context(serde_json::json!({ "errorKind": kind }))
+    }
+
+    pub fn invalid_input(code: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::classified(code, message, CommandErrorKind::InvalidInput)
+    }
+
     pub fn with_context(mut self, context: serde_json::Value) -> Self {
         self.context = Some(context);
         self
@@ -55,7 +80,7 @@ impl DomainError {
         match self {
             Self::Message(message) => ErrorEnvelope::new("domain.message", message, false),
             Self::InvalidPayload(message) => {
-                ErrorEnvelope::new("domain.invalid_payload", message, false)
+                ErrorEnvelope::invalid_input("domain.invalid_payload", message)
             }
             Self::UnsupportedSchema(version) => ErrorEnvelope::new(
                 "domain.unsupported_schema",

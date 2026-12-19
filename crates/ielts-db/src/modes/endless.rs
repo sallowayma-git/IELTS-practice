@@ -164,19 +164,19 @@ fn new_endless_timer(now_ms: i64) -> TimerState {
 
 fn ensure_current_endless_asset(session: &EndlessSession, asset_id: &str) -> DbResult<()> {
     if session.status != EndlessStatus::Active {
-        return Err(DbError::Validation("endless session not active".into()));
+        return Err(DbError::Conflict("endless session not active".into()));
     }
     if session
         .completed_asset_ids
         .iter()
         .any(|completed| completed == asset_id)
     {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "endless asset is already completed in this session".into(),
         ));
     }
     if session.current_asset_id.as_deref() != Some(asset_id) {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "endless operation must target the current asset".into(),
         ));
     }
@@ -447,7 +447,7 @@ fn submit_endless_passage_in_transaction(
         if prev.session.id != cmd.session_id
             || prev.submission.attempt.asset_id.as_deref() != Some(cmd.asset_id.as_str())
         {
-            return Err(DbError::Validation(
+            return Err(DbError::Conflict(
                 "idempotency key belongs to another endless submission".into(),
             ));
         }
