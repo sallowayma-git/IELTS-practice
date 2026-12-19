@@ -55,6 +55,11 @@ function bare(payload) {
   return { __bareInvoke: true, payload }
 }
 
+// A Rust Result<T, String> rejects invoke with the string itself.
+function rejectBare(message) {
+  throw Object.assign(new Error(message), { __bareInvoke: true })
+}
+
 function writingChartFacts(value) {
   if (value == null) return null
   if (typeof value !== 'string' || Array.from(value).length > 2000) {
@@ -1641,13 +1646,17 @@ export function createHandlers(state, host) {
       }
     },
     get_app_info: () => clone(APP_INFO),
-    install_update: () => null,
-    pause_update_download: () => null,
-    restart_after_update: () => null,
-    ota_check: () => ({ configured: false, currentVersion: APP_INFO.version, app: null, notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。' }),
-    ota_install_content: () => [],
-    ota_content_control: () => false,
-    ota_open_download_page: () => null,
+    // An unsigned dev build has no cached manifest, installer or active transfer.
+    install_update: () => rejectBare('此构建未配置签名更新通道。'),
+    pause_update_download: () => bare(null),
+    restart_after_update: () => rejectBare('请先下载并验证更新。'),
+    ota_check: () => bare({
+      configured: false, currentVersion: APP_INFO.version, app: null, preparedVersion: null,
+      notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。'
+    }),
+    ota_install_content: () => rejectBare('请先检查更新。'),
+    ota_content_control: () => bare(false),
+    ota_open_download_page: () => rejectBare('请先检查更新。'),
     cognitive_runtime_status: () => ({ status: 'stopped' }),
     cognitive_runtime_health: () => ({ status: 'stopped', healthy: false }),
     cognitive_runtime_cancel: () => null,

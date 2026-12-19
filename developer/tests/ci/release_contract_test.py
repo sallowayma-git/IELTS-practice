@@ -58,6 +58,23 @@ def workflow_block(document: str, key: str, indent: int = 0) -> str:
 
 
 class MockEnvelopeTests(unittest.TestCase):
+    def test_only_literal_envelope_codes_are_extracted(self):
+        source = """
+            ErrorEnvelope { code: "reading.legacy".into(), message }
+            ErrorEnvelope::new("writing.error", message, false)
+            ErrorEnvelope::invalid_input("listening.invalid", message)
+            ErrorEnvelope::classified(
+                "reading.conflict", message, kind)
+            error.into_envelope("writing.topic_changed")
+            ErrorEnvelope::new(code, "writing.message", false)
+            Other::new("reading.unrelated")
+            result.into_envelope_extra("listening.unrelated")
+        """
+        self.assertEqual(check_mock_contracts.RUST_ENVELOPE_CODE.findall(source), [
+            "reading.legacy", "writing.error", "listening.invalid",
+            "reading.conflict", "writing.topic_changed",
+        ])
+
     def test_only_envelope_comparisons_accept_native_error_codes(self):
         context = {"error_codes": check_mock_contracts.command_error_codes(),
                    "skills": {"reading.tfng"}, "criteria": set()}

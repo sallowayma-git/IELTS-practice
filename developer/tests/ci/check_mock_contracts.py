@@ -58,7 +58,8 @@ COMMAND_PATTERNS = (
 SKILL_KEY = re.compile(r"""['"]((?:reading|writing|listening)\.[a-z][a-z0-9_.]*)['"]""")
 ENVELOPE_COMPARISON = re.compile(r"""\.envelope\??\.code\s*===\s*(?=['"])""")
 RUST_ENVELOPE_CODE = re.compile(
-    r'\bErrorEnvelope\s*(?:\{\s*code\s*:|::new\()\s*"((?:reading|writing|listening)\.[a-z][a-z0-9_.]*)"'
+    r'(?:\bErrorEnvelope\s*(?:\{\s*code\s*:|::(?:new|classified|invalid_input)\s*\()|\.into_envelope\s*\()'
+    r'\s*"((?:reading|writing|listening)\.[a-z][a-z0-9_.]*)"'
 )
 PROMPT_POINT_VALUE = r"""(?:'[^'\n]*'|"[^"\n]*"|[-+]?\d+(?:\.\d+)?|\b(?:false|true|null)\b)"""
 PROMPT_POINT = re.compile(r"""\b(?:pointId['"]?\s*:|data-prompt-point\s*=)\s*(""" + PROMPT_POINT_VALUE + ")")
