@@ -301,7 +301,11 @@ def check_retry_batches(page, panel, prompt):
     type_answer(prompt, 'cedar')
     expect(panel.locator('[data-dictation-summary]')).to_be_visible()
     expect(next_batch).to_have_count(0)
-    assert page.evaluate('dictationTest.requests.map(row => row.itemId)') == ['first', 'first', 'second']
+    # The summary renders before the final IPC receipt clears the saved round.
+    page.wait_for_function('dictationTest.snapshot() === null')
+    requests = page.evaluate('dictationTest.requests')
+    assert [row['itemId'] for row in requests] == ['first', 'first', 'second'], requests
+    assert len({row['requestId'] for row in requests}) == 3, requests
 
 
 def check_hidden_practice(page, panel, prompt):
