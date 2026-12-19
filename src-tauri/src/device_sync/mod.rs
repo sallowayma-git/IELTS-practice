@@ -115,6 +115,9 @@ impl Status {
 #[derive(Default)]
 struct Control {
     view: Status,
+    // None while loading, after a load failure or while saving a change.
+    // The default UI value alone never authorizes an automatic report.
+    applied_secondary: Option<bool>,
     start: bool,
     add: bool,
     cancel: bool,
@@ -162,13 +165,47 @@ impl Control {
     }
 }
 #[derive(Default, Clone)]
-pub struct SyncService(Arc<Mutex<Control>>);
+pub struct SyncService(Arc<Mutex<Control>>, Arc<tokio::sync::Notify>);
 impl SyncService {
     fn state(&self) -> std::sync::MutexGuard<'_, Control> {
         self.0.lock().unwrap_or_else(|p| p.into_inner())
     }
     fn phase(&self, p: &'static str) {
-        self.state().view.phase = p
+        let mut state = self.state();
+        state.view.phase = p;
+        if matches!(p, "reset" | "unavailable") {
+            state.applied_secondary = None;
+        }
+    }
+
+    pub(crate) fn weekly_allowed(&self) -> bool {
+        let state = self.state();
+        !state.stop && state.applied_secondary == Some(false) && !state.view.options.secondary
+    }
+
+    pub(crate) async fn weekly_resumed(&self) {
+        self.1.notified().await;
+    }
+
+    fn loaded_options(&self, options: Option<&Options>) {
+        let mut state = self.state();
+        state.view.options = options.cloned().unwrap_or_default();
+        state.view.phase = if options.is_some() { "offline" } else { "off" };
+        state.applied_secondary = Some(state.view.options.secondary);
+        if !state.view.options.secondary {
+            self.1.notify_one();
+        }
+    }
+
+    fn persisted_options(&self, options: &Options) {
+        let mut state = self.state();
+        if state.view.options.secondary != options.secondary {
+            return;
+        }
+        let previous = state.applied_secondary.replace(options.secondary);
+        if !options.secondary && previous != Some(false) {
+            self.1.notify_one();
+        }
     }
     /// Bound what sync keeps soon, for example after a backup was restored.
     pub fn prune_soon(&self) {
@@ -235,7 +272,10 @@ pub async fn device_sync(
                 match name.as_str() {
                     "ai" => state.view.options.ai = enabled,
                     "files" => state.view.options.files = enabled,
-                    "secondary" => state.view.options.secondary = enabled,
+                    "secondary" => {
+                        state.view.options.secondary = enabled;
+                        state.applied_secondary = None;
+                    }
                     _ => return CommandResponse::success(state.view.clone()),
                 }
                 state.options = Some(state.view.options.clone());
@@ -866,6 +906,7 @@ impl Worker {
             if let Some(options) = options {
                 cfg.options = options;
                 cfg.persist(self)?;
+                self.service.persisted_options(&cfg.options);
                 schedule.wake(Instant::now(), true);
             }
             if add {
@@ -1010,9 +1051,12 @@ impl Worker {
 
     fn run(&self) {
         let mut pending = self.load();
+        match &pending {
+            Ok(config) => self.service.loaded_options(config.as_ref().map(|cfg| &cfg.options)),
+            Err(_) => self.service.phase("reset"),
+        }
         let names = names::Names::for_binding(&self.names_dir, &pending);
         self.service.state().view.names = names;
-        self.service.phase("off");
         self.recount();
         loop {
             thread::sleep(Duration::from_millis(250));
@@ -1022,11 +1066,14 @@ impl Worker {
                     continue;
                 }
                 self.service.state().reset();
-                self.service.phase("off");
+                self.service.loaded_options(None);
                 pending = Ok(None);
             }
             if std::mem::take(&mut self.service.state().start) {
                 pending = self.bind().map(Some);
+                if let Ok(Some(cfg)) = &pending {
+                    self.service.loaded_options(Some(&cfg.options));
+                }
             }
             match std::mem::replace(&mut pending, Ok(None)) {
                 Ok(Some(cfg)) => {
@@ -1041,9 +1088,6 @@ impl Worker {
     }
 }
 
-pub fn secondary(app: &AppHandle) -> bool {
-    app.state::<SyncService>().state().view.options.secondary
-}
 pub fn start(app: AppHandle) {
     let service = app.state::<SyncService>().inner().clone();
     let fallback = service.clone();

@@ -225,9 +225,15 @@ fn forget_before_weekly(db: &AppDb, now: DateTime<chrono::Utc>) -> Option<ielts_
 
 /// Weekend housekeeping still runs on thin weeks. On a weekday, a missed
 /// weekend with insufficient evidence must not repeatedly age live memory.
-fn weekly_due_after_forgetting<Tz: chrono::TimeZone>(db: &AppDb, now: &DateTime<Tz>) -> DbResult<Option<WeeklyWindow>> {
+fn weekly_due_after_forgetting<Tz: chrono::TimeZone>(
+    db: &AppDb, now: &DateTime<Tz>, allowed: impl Fn() -> bool,
+) -> DbResult<Option<WeeklyWindow>> {
+    if !allowed() { return Ok(None) }
     let Some(window) = weekly_window_due(db, now)? else { return Ok(None) };
     let ready = weekly_has_evidence(db, &window)?;
+    if !allowed() || !db.with_conn(background_jobs::automatic_learning_enabled)? {
+        return Ok(None);
+    }
     if ready || is_weekend(now) {
         forget_before_weekly(db, now.with_timezone(&chrono::Utc));
     }
@@ -277,12 +283,18 @@ pub(crate) fn record_weekly_failure(
 /// week's final report, and the next window starts after it. The report is built
 /// first and stored in the same transaction as the run that closes the window,
 /// so a report that cannot be built or stored leaves the window due.
-pub(crate) fn record_weekly_without_ai(db: &AppDb, window: &WeeklyWindow) -> DbResult<()> {
+fn record_weekly_without_ai(
+    db: &AppDb, window: &WeeklyWindow, allowed: impl Fn() -> bool,
+) -> DbResult<bool> {
+    if !allowed() { return Ok(false) }
     let journal_id = ensure_journal(db, &window.anchor_day())?;
     let now = chrono::Utc::now().to_rfc3339();
     let local = crate::app::clock::now();
     let mut report = weekly_report_without_narrative(db, window, WeeklyReportState::FinalNoAi, local)?;
     db.with_conn(|conn| {
+        if !allowed() || !background_jobs::automatic_learning_enabled(conn)? {
+            return Ok(false);
+        }
         let tx = conn.unchecked_transaction()?;
         let run = ielts_db::record_completed_weekly_run(&tx, "local", &journal_id, window, &now)?;
         // Promotions only write memory_items/memory_relations, which the report
@@ -290,8 +302,9 @@ pub(crate) fn record_weekly_without_ai(db: &AppDb, window: &WeeklyWindow) -> DbR
         let cross_module = ielts_db::promote_cross_module_memories(&tx, "local", &now)?;
         report.memory_changes.extend(cross_module.changes);
         ielts_db::put_weekly_report(&tx, "local", &run.id, &report, *local.offset(), &now)?;
+        if !allowed() { return Ok(false) }
         tx.commit()?;
-        Ok(())
+        Ok(true)
     })
 }
 
@@ -316,15 +329,16 @@ fn weekly_report_without_narrative(
 /// outgrown memories are forgotten first (`weekly_due_after_forgetting`), model or
 /// not. Returns whether a sidecar run was started.
 pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> DbResult<bool> {
-    if crate::device_sync::secondary(app) { return Ok(false) }
     use ielts_db::{BeginAgentRunCommand, StoredAgentRunStatus};
 
+    let sync = app.state::<crate::device_sync::SyncService>();
+    let allowed = || sync.weekly_allowed();
     let db = app.state::<AppDb>();
     let vault = app.state::<AppVault>();
     // Keep the real zone's rules when computing a past Sunday across a DST change.
     let due = match super::clock::override_now() {
-        Some(now) => weekly_due_after_forgetting(&db, &now),
-        None => weekly_due_after_forgetting(&db, &chrono::Local::now()),
+        Some(now) => weekly_due_after_forgetting(&db, &now, allowed),
+        None => weekly_due_after_forgetting(&db, &chrono::Local::now(), allowed),
     }?;
     let Some(window) = due else { return Ok(false) };
     // Without a provider there is no narrative to write: the blocks alone close the week.
@@ -332,22 +346,28 @@ pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> D
     let provider = match crate::ai::bind_default_provider(&db, &vault) {
         Ok(provider) => provider,
         Err(error) if crate::ai::is_provider_missing(&error) => {
-            record_weekly_without_ai(&db, &window)?;
-            let _ = app.emit("weekly-journal-updated", ());
+            if record_weekly_without_ai(&db, &window, allowed)? {
+                let _ = app.emit("weekly-journal-updated", ());
+            }
             return Ok(false);
         }
         Err(error) => return Err(error),
     };
     let audit_run_id = format!("weekly-dream-{}", uuid::Uuid::new_v4());
     let attempt_started = chrono::Utc::now().to_rfc3339();
-    db.with_conn(|conn| {
+    let began = db.with_conn(|conn| {
+        if !allowed() || !background_jobs::automatic_learning_enabled(conn)? || !provider.current(conn)? {
+            return Ok(false);
+        }
         ielts_db::begin_agent_run(conn, &BeginAgentRunCommand {
             id: audit_run_id.clone(),
             provider_id: provider.provider.clone(),
             model: provider.config.model.clone(),
             run_kind: ielts_domain::AgentRunKind::Dream,
-        })
+        })?;
+        Ok(true)
     })?;
+    if !began { return Ok(false) }
     let mut audit = crate::app::run_audit::RunAuditGuard::new(
         &db,
         audit_run_id.clone(),
@@ -356,6 +376,10 @@ pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> D
     );
     let runtime = app.state::<RuntimeManager>();
     let outcome = match runtime.reserve_generation(app).await {
+        Ok(_) if !allowed() || !db.with_conn(background_jobs::automatic_learning_enabled)? => {
+            audit.finish(StoredAgentRunStatus::Interrupted, None, None)?;
+            return Ok(false);
+        }
         Ok(mut reservation) => {
             let binding = serde_json::json!({"window": window.token(), "userId": "local", "workerId": worker});
             runtime.run_weekly_dream(&mut reservation, &audit_run_id, &window, binding, provider).await
@@ -369,6 +393,10 @@ pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> D
     };
     match failure {
         None => audit.finish(StoredAgentRunStatus::Completed, result.ok(), None)?,
+        Some(_) if !allowed() || !db.with_conn(background_jobs::automatic_learning_enabled)? => {
+            audit.finish(StoredAgentRunStatus::Interrupted, None, None)?;
+            return Ok(false);
+        }
         Some((code, message)) => {
             let error = serde_json::json!({"code": code, "message": message});
             // Same-day retries are bounded by this failed run row.
@@ -533,6 +561,7 @@ fn checkpoint_idle(db: &AppDb) -> bool {
 
 async fn maintenance_loop(app: &tauri::AppHandle, worker: &str) {
     let db = app.state::<AppDb>();
+    let sync = app.state::<crate::device_sync::SyncService>();
     let mut weekly_check: Option<(chrono::NaiveDate, Instant)> = None;
     let mut last_prune: Option<Instant> = None;
     let mut checkpoint_due = false;
@@ -551,6 +580,16 @@ async fn maintenance_loop(app: &tauri::AppHandle, worker: &str) {
             checkpoint_due = false;
         }
         let today = crate::app::clock::now().date_naive();
+        if !sync.weekly_allowed() {
+            // Waiting for startup options or a paused device must not consume
+            // the first check. Keep unrelated maintenance on its normal clock.
+            weekly_check = None;
+            tokio::select! {
+                _ = sync.weekly_resumed() => (),
+                _ = tokio::time::sleep(Duration::from_secs(60)) => (),
+            }
+            continue;
+        }
         if weekly_check.is_none_or(|(day, last)| day != today || last.elapsed() >= WEEKLY_CHECK_INTERVAL) {
             weekly_check = Some((today, Instant::now()));
             if let Err(error) = run_weekly_if_due(app, worker).await {
@@ -827,16 +866,42 @@ mod tests {
     }
 
     #[test]
+    fn a_due_week_waits_for_device_readiness_and_rechecks_before_closing() {
+        let (_dir, db) = test_db("pause.db");
+        let local = at(8, SATURDAY);
+        for index in 0..ielts_db::WEEKLY_MIN_OBSERVATIONS {
+            seed_scored_outcome(&db, index);
+        }
+        expired_memory(&db, "expired");
+        let loading = crate::device_sync::SyncService::default();
+        assert!(weekly_due_after_forgetting(&db, &local, || loading.weekly_allowed()).unwrap().is_none());
+        let allowed = std::cell::Cell::new(true);
+        assert!(weekly_due_after_forgetting(&db, &local, || allowed.replace(false)).unwrap().is_none());
+        assert_eq!(memory_status(&db, "expired"), "active");
+        let window = weekly_due_after_forgetting(&db, &local, || true).unwrap().unwrap();
+        allowed.set(true);
+        assert!(!record_weekly_without_ai(&db, &window, || allowed.replace(false)).unwrap());
+        db.with_conn(|conn| {
+            for table in ["agent_runs", "dream_runs", "weekly_digests", "llm_invocations"] {
+                let count: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))?;
+                assert_eq!(count, 0, "{table}");
+            }
+            Ok(())
+        }).unwrap();
+        assert!(record_weekly_without_ai(&db, &window, || true).unwrap());
+    }
+
+    #[test]
     fn weekdays_catch_up_only_through_the_previous_local_sunday() {
         let (_dir, db) = test_db("first.db");
         for index in 0..ielts_db::WEEKLY_MIN_OBSERVATIONS {
             seed_scored_outcome(&db, index); // Wednesday October 7
         }
         let friday = at(8, "2026-10-09T03:00:00Z");
-        assert!(weekly_due_after_forgetting(&db, &friday).unwrap().is_none());
+        assert!(weekly_due_after_forgetting(&db, &friday, || true).unwrap().is_none());
         for day in 12..=16 {
             let local = at(8, &format!("2026-10-{day:02}T03:00:00Z"));
-            let due = weekly_due_after_forgetting(&db, &local).unwrap().unwrap();
+            let due = weekly_due_after_forgetting(&db, &local, || true).unwrap().unwrap();
             assert_eq!(due.key, KEY);
             assert_eq!(due.end, Utc.with_ymd_and_hms(2026, 10, 11, 15, 59, 59).unwrap());
         }
@@ -846,7 +911,7 @@ mod tests {
         assert_eq!(late.end, Utc.with_ymd_and_hms(2027, 1, 4, 4, 59, 59).unwrap());
         let monday = at(8, "2026-10-12T00:01:00Z");
         db.with_conn(|conn| ielts_db::upsert_setting(conn, "features", "memory_auto_candidates_v1", &serde_json::json!("disabled"))).unwrap();
-        assert!(weekly_due_after_forgetting(&db, &monday).unwrap().is_none());
+        assert!(weekly_due_after_forgetting(&db, &monday, || true).unwrap().is_none());
         db.with_conn(|conn| ielts_db::upsert_setting(conn, "features", "memory_auto_candidates_v1", &serde_json::json!("proposal_only"))).unwrap();
         let caught = due(&db, &monday).unwrap();
         complete_at(&db, &caught, "2026-10-12T00:02:00Z");
@@ -978,7 +1043,7 @@ mod tests {
         let saturday = at(8, SATURDAY);
 
         // The week holds nothing: `run_weekly_if_due` would stop before any model call...
-        assert!(weekly_due_after_forgetting(&db, &saturday).unwrap().is_none());
+        assert!(weekly_due_after_forgetting(&db, &saturday, || true).unwrap().is_none());
         // ...but the cleanup, which costs nothing, has already run, with the injected clock.
         assert_eq!(memory_status(&db, "mem-expired"), "archived");
         let reason: String = db
@@ -992,11 +1057,11 @@ mod tests {
         let (_dir, db) = test_db("forget-weekday.db");
         expired_memory(&db, "mem-expired");
         // An empty weekday catch-up and paused learning both leave memory alone.
-        assert!(weekly_due_after_forgetting(&db, &at(8, "2026-10-07T03:00:00Z")).unwrap().is_none());
+        assert!(weekly_due_after_forgetting(&db, &at(8, "2026-10-07T03:00:00Z"), || true).unwrap().is_none());
         db.with_conn(|conn| {
             ielts_db::upsert_setting(conn, "features", "memory_auto_candidates_v1", &serde_json::json!("disabled"))
         }).unwrap();
-        assert!(weekly_due_after_forgetting(&db, &at(8, SATURDAY)).unwrap().is_none());
+        assert!(weekly_due_after_forgetting(&db, &at(8, SATURDAY), || true).unwrap().is_none());
         assert_eq!(memory_status(&db, "mem-expired"), "active");
     }
 
@@ -1014,7 +1079,7 @@ mod tests {
         for index in 0..ielts_db::WEEKLY_MIN_OBSERVATIONS {
             seed_scored_outcome(&db, index);
         }
-        let window = weekly_due_after_forgetting(&db, &at(8, SATURDAY)).unwrap();
+        let window = weekly_due_after_forgetting(&db, &at(8, SATURDAY), || true).unwrap();
         assert_eq!(window.expect("the pass is still due").key, KEY);
         assert_eq!(memory_status(&db, "mem-expired"), "active", "and nothing was half-done");
 
@@ -1082,7 +1147,7 @@ mod tests {
             "CREATE TEMP TRIGGER fail_report BEFORE INSERT ON weekly_digests
              BEGIN SELECT RAISE(ABORT, 'injected report write failure'); END;",
         )?)).unwrap();
-        assert!(record_weekly_without_ai(&db, &window).is_err());
+        assert!(record_weekly_without_ai(&db, &window, || true).is_err());
         assert!(!db.with_conn(|conn| ielts_db::weekly_run_completed(conn, "local", KEY)).unwrap());
         assert_eq!(db.with_conn(|conn| ielts_db::last_weekly_window_end(conn, "local")).unwrap(), None);
         assert!(due(&db, &at(8, SATURDAY)).is_some(), "the weekend is still owed its report");
@@ -1116,7 +1181,7 @@ mod tests {
     fn a_week_without_a_model_closes_with_its_blocks_and_a_failure_keeps_them() {
         let (_dir, db) = test_db("no-ai.db");
         let window = due(&db, &at(8, SATURDAY)).unwrap();
-        record_weekly_without_ai(&db, &window).unwrap();
+        record_weekly_without_ai(&db, &window, || true).unwrap();
         assert!(db.with_conn(|conn| ielts_db::weekly_run_completed(conn, "local", KEY)).unwrap());
         assert_eq!(db.with_conn(|conn| ielts_db::last_weekly_window_end(conn, "local")).unwrap(), Some(window.end));
         assert!(due(&db, &at(8, SATURDAY)).is_none(), "the weekend is closed");
@@ -1149,7 +1214,7 @@ mod tests {
         .unwrap();
         let window = due(&db, &at(8, SATURDAY)).unwrap();
 
-        record_weekly_without_ai(&db, &window).unwrap();
+        record_weekly_without_ai(&db, &window, || true).unwrap();
 
         let promoted: String = db.with_conn(|conn| {
             Ok(conn.query_row(

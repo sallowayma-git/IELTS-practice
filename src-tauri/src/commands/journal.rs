@@ -299,7 +299,11 @@ pub(crate) fn run_weekly_consolidation(
     query: &WeeklyDreamQuery,
     submission: WeeklySubmission,
     window: &WeeklyWindow,
+    allowed: &WeeklyAuthorization<'_>,
 ) -> Result<WeeklyOutcome, ApplicationError> {
+    if !db.with_conn(allowed).unwrap_or(false) {
+        return Err(ApplicationError::new("weekly.paused", "weekly run no longer authorized", false));
+    }
     let store = ApplicationStore::new(db);
     let dream_service = DreamService::new(&store);
     let now = crate::app::clock::now();
@@ -320,7 +324,7 @@ pub(crate) fn run_weekly_consolidation(
     let run = dream_service.insert_dream_run(&dream_query, Some(&marker))?;
     dream_service.start_dream_run(&run.id, &now_iso)?;
 
-    let ctx = WeeklyRunContext { db, store: &store, query, window, run_id: &run.id, now, now_iso: &now_iso };
+    let ctx = WeeklyRunContext { db, store: &store, query, window, run_id: &run.id, now, now_iso: &now_iso, allowed };
     let outcome = apply_weekly_submission(&ctx, submission);
     if let Err(error) = &outcome {
         let _ = dream_service.fail_run(&run.id, &serde_json::json!({ "error": error.to_string() }), &now_iso);
@@ -328,8 +332,11 @@ pub(crate) fn run_weekly_consolidation(
     outcome
 }
 
+type WeeklyAuthorization<'a> = dyn Fn(&rusqlite::Connection) -> ielts_db::DbResult<bool> + 'a;
+
 /// What one weekly run is about: who, which window, which run row, and when.
 struct WeeklyRunContext<'a> {
+    allowed: &'a WeeklyAuthorization<'a>,
     db: &'a AppDb,
     store: &'a ApplicationStore<'a>,
     query: &'a WeeklyDreamQuery,
@@ -435,6 +442,9 @@ fn commit_weekly_run(
     ctx.db
         .with_conn(|conn| {
             let tx = conn.unchecked_transaction()?;
+            if !(ctx.allowed)(&tx)? {
+                return Err(ielts_db::DbError::Validation("weekly run no longer authorized".into()));
+            }
             let memory = ielts_db::apply_memory_mutations_in_transaction(
                 &tx,
                 &ielts_db::MemoryWriteContext {
@@ -459,6 +469,9 @@ fn commit_weekly_run(
                 .collect::<Result<Vec<_>, _>>()?;
             ielts_db::put_weekly_report(&tx, user_id, run_id, &report, *ctx.now.offset(), now_iso)?;
             ielts_db::finish_dream_run(&tx, run_id, &weekly_output_hash(&report), now_iso)?;
+            if !(ctx.allowed)(&tx)? {
+                return Err(ielts_db::DbError::Validation("weekly run no longer authorized".into()));
+            }
             tx.commit()?;
             Ok(memory)
         })
@@ -563,6 +576,35 @@ mod tests {
     use super::*;
     use crate::app::state::AppPaths;
 
+    fn run_weekly_consolidation(
+        db: &AppDb, query: &WeeklyDreamQuery, submission: WeeklySubmission, window: &WeeklyWindow,
+    ) -> Result<WeeklyOutcome, ApplicationError> {
+        super::run_weekly_consolidation(db, query, submission, window, &|_| Ok(true))
+    }
+
+    #[test]
+    fn pause_during_the_weekly_commit_rolls_back_the_success_and_report() {
+        let (_dir, db) = temp_db();
+        let query = WeeklyDreamQuery { user_id: "local".into(), journal_id: seed_journal(&db, "local") };
+        let checks = std::cell::Cell::new(0);
+        let denied = super::run_weekly_consolidation(
+            &db, &query, no_model_submission(serde_json::json!({})), &saturday(), &|_| {
+                checks.set(checks.get() + 1);
+                Ok(checks.get() < 3)
+            },
+        );
+        assert!(denied.is_err());
+        assert_eq!(checks.get(), 3);
+        db.with_conn(|conn| {
+            for sql in [
+                "SELECT COUNT(*) FROM dream_runs WHERE status='completed'",
+                "SELECT COUNT(*) FROM weekly_digests",
+            ] {
+                assert_eq!(conn.query_row(sql, [], |row| row.get::<_, i64>(0))?, 0);
+            }
+            Ok(())
+        }).unwrap();
+    }
     fn temp_db() -> (tempfile::TempDir, AppDb) {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().to_path_buf();

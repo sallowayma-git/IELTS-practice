@@ -2,6 +2,30 @@ use super::*;
 use ielts_db::{backup, migrate::migrate};
 use rusqlite::params;
 
+#[tokio::test]
+async fn weekly_permission_waits_for_device_options_and_for_a_saved_resume() {
+    let service = SyncService::default();
+    assert!(!service.weekly_allowed(), "the default view is not a loaded setting");
+    service.loaded_options(Some(&Options { secondary: true, ..Default::default() }));
+    assert!(!service.weekly_allowed());
+    service.state().view.options.secondary = false;
+    assert!(!service.weekly_allowed(), "a resume is still being persisted");
+    service.persisted_options(&Options::default());
+    tokio::time::timeout(Duration::from_secs(1), service.weekly_resumed()).await.unwrap();
+    assert!(service.weekly_allowed());
+    service.state().view.options.secondary = true;
+    assert!(!service.weekly_allowed(), "pause takes effect before the next worker tick");
+    service.persisted_options(&Options::default());
+    assert!(!service.weekly_allowed(), "an obsolete save cannot resume a paused device");
+    for phase in ["reset", "unavailable"] {
+        service.loaded_options(None);
+        assert!(service.weekly_allowed(), "a device with no binding is ready");
+        service.phase(phase);
+        assert!(!service.weekly_allowed());
+        assert_eq!(service.state().view.phase, phase);
+    }
+}
+
 #[test]
 fn every_backup_table_has_an_explicit_sync_policy() {
     let included = "sync_revisions sync_schedules sync_focus attempts attempt_answers writing_evaluations learning_events settings";

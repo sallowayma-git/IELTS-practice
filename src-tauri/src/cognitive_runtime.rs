@@ -1556,15 +1556,19 @@ impl RuntimeManager {
 
         let db = app.state::<AppDb>();
         let store = crate::app::application_store::ApplicationStore::new(db.inner());
-        if let Some(provider) = &active.provider {
-            if !db.with_conn(|conn| provider.current(conn)).unwrap_or(false) {
-                return Err(RuntimeHostError::Cancelled);
-            }
-        }
-        if active.host_input.get("workerId").and_then(Value::as_str)
-            .is_some_and(|worker| worker.starts_with("daily-worker-"))
-            && !db.with_conn(ielts_db::background_jobs::automatic_learning_enabled)
-                .map_err(|error| RuntimeHostError::InvalidResponse(error.to_string()))? {
+        let sync = app.try_state::<crate::device_sync::SyncService>();
+        let allowed = |conn: &rusqlite::Connection| {
+            let Some(provider) = &active.provider else {
+                // Only an isolated, write-free validator can run unbound.
+                return Ok(method == "dream.run_weekly"
+                    && params.get("validateOnly").and_then(Value::as_bool) == Some(true)
+                    && active.host_input.get("workerId").is_none());
+            };
+            Ok(sync.as_ref().is_some_and(|service| service.weekly_allowed())
+                && ielts_db::background_jobs::automatic_learning_enabled(conn)?
+                && provider.current(conn)?)
+        };
+        if !db.with_conn(&allowed).unwrap_or(false) {
             return Err(RuntimeHostError::Cancelled);
         }
         let window = active.host_input.get("window").and_then(Value::as_str)
@@ -1601,7 +1605,7 @@ impl RuntimeManager {
                     };
                     let submission = crate::commands::journal::WeeklySubmission::from_params(params);
                     let outcome =
-                        crate::commands::journal::run_weekly_consolidation(db.inner(), &query, submission, &window)
+                        crate::commands::journal::run_weekly_consolidation(db.inner(), &query, submission, &window, &allowed)
                             .map_err(|error| error.to_string())?;
                     Ok(json!({
                         "runId": outcome.run_id,
@@ -1676,10 +1680,9 @@ impl RuntimeManager {
         let db = app.state::<AppDb>();
         let vault = app.state::<AppVault>();
         let provider = active.provider.as_ref().ok_or(RuntimeHostError::Cancelled)?;
-        let automatic = active.host_input.get("workerId").and_then(Value::as_str)
-            .is_some_and(|worker| worker.starts_with("daily-worker-"));
+        let sync = app.state::<crate::device_sync::SyncService>().inner().clone();
         let runtime = provider.runtime(&db, &vault, Some(&active.trace_id), move |conn| {
-            Ok(!automatic || ielts_db::background_jobs::automatic_learning_enabled(conn)?)
+            Ok(sync.weekly_allowed() && ielts_db::background_jobs::automatic_learning_enabled(conn)?)
         })
             .map_err(|_| RuntimeHostError::Cancelled)?
             .with_transport_retries(kind.model_transport_retries());

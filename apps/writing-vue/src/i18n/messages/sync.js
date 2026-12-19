@@ -138,8 +138,8 @@ export const syncMessages = {
   "sync.done": ["已是最新", "Up to date"],
   "sync.pending": ["有 {waiting} 项内容缺少对应的题包，导入题包后会自动补齐。", "Waiting for practice content ({waiting}). Sync will resume after you import the missing content."],
   "sync.offline": ["暂时连不上另一台电脑，将在后台重试。请保持两端运行并检查专用网络权限。", "Cannot reach the other computer for now. Retrying in the background. Keep both apps open and check private network permissions."],
-  "sync.reset": ["本机绑定已失效或凭据不可用。请解除配对后重新添加。", "Local binding or credentials unavailable. Disconnect and pair again."],
+  "sync.reset": ["本机绑定已失效或凭据不可用，自动周报已暂停。请解除配对后重新添加。", "Local binding or credentials unavailable. Automatic weekly reports are paused. Disconnect and pair again."],
   "sync.expired": ["配对已过期，请重新添加。", "Pairing expired. Add the device again."],
   "sync.stopping": ["正在解除配对…", "Disconnecting…"],
-  "sync.unavailable": ["同步服务不可用，仍可在本机练习。", "Sync unavailable. You can still practice locally."]
+  "sync.unavailable": ["同步服务不可用，自动周报已暂停。仍可在本机练习。", "Sync unavailable. Automatic weekly reports are paused. You can still practice locally."]
 }
