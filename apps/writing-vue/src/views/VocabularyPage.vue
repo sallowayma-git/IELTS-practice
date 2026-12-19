@@ -30,6 +30,7 @@
       </template>
       <VocabularyWordList v-else-if="wordsView" :mastery-count="globalPlan.masteryCount"
         :initial-inventory="loading ? startupInventory : undefined"
+        :initial-preferences="loading ? startupWordListPreferences : undefined"
         :initial-tool="readingSourcesRequested ? 'reading-sources' : ''" @changed="onWordsChanged" @study="studySelection"
         @dictate="startDictationFromManagement" />
 
@@ -180,10 +181,15 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { useRoute, useRouter } from 'vue-router'
 import { initializeCoreVocabulary, listVocabularyMetadata } from '@/api/vocabulary-books.js'
 import { listSettings } from '@/api/settings-repository.js'
-import { dataListId, loadCustomVocabLists, loadPersonalVocabulary, loadStudyVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, VOCAB_STUDY_LISTS, withListContent } from '@/modules/vocabulary/vocabStudyLists.js'
-import { reloadTauriPreferences, readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
+import {
+  dataListId, loadCustomVocabLists, loadPersonalVocabulary, loadStudyVocabulary,
+  orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts,
+  VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, VOCAB_STUDY_PLAN_KEY as PLAN_KEY,
+  VOCAB_WORDS_SCOPE_KEY, withListContent
+} from '@/modules/vocabulary/vocabStudyLists.js'
+import { reloadTauriPreferences, readPreferenceSnapshot, readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { accumulatedSpellingCount } from '@/modules/vocabulary/listeningSpelling.js'
-import { readVocabNotes } from '@/modules/vocabulary/vocabNotes.js'
+import { readVocabNotes, VOCAB_NOTES_KEY } from '@/modules/vocabulary/vocabNotes.js'
 import { buildQueue, restoreSession } from '@/modules/vocabulary/vocabSessionCore.js'
 import { normalizeVocabShortcuts } from '@/modules/vocabulary/vocabReviewShortcuts.js'
 import { DEFAULT_VOCAB_STUDY_PLAN as defaultPlan, mergeVocabStudyPlanEdits, normalizeVocabStudyPlan, vocabStudyPlanForList } from '@/modules/vocabulary/vocabStudyPlan.js'
@@ -201,10 +207,10 @@ import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDra
 
 const dailyStudy = () => t('vocabulary.today-s-study')
 const ACTIVE_LIST_KEY = 'vocabulary-active-list'
-const PLAN_KEY = 'vocabulary-study-plan'
 const DICTATION_TAB_KEY = 'vocabulary-dictation-tab'
 const SESSION_KEY_PREFIX = 'vocabulary-session:'
-const preferences = useTauriPreferences()
+const STUDY_KEYS = [PLAN_KEY, ACTIVE_LIST_KEY, DICTATION_TAB_KEY, VOCAB_CUSTOM_LISTS_KEY]
+const preferences = useTauriPreferences([])
 const route = useRoute()
 const router = useRouter()
 const readingSourcesRequested = computed(() => route.query.readingSources === '1')
@@ -219,8 +225,7 @@ const DICTATION_TABS = ['practice', 'mistakes', 'stats']
 const dictationTabs = computed(() => [
   ['practice', t('dictation.tab-practice')], ['mistakes', t('dictation.tab-mistakes')], ['stats', t('dictation.tab-stats')]
 ])
-const savedTab = preferences.get(DICTATION_TAB_KEY, 'practice')
-const dictationTab = ref(DICTATION_TABS.includes(savedTab) ? savedTab : 'practice')
+const dictationTab = ref('practice')
 const openMistakeCount = ref(0)
 const modeChangeDisabled = computed(() => loading.value || adding.value
   || Boolean(sessionPanel.value?.hasPendingSaves || dictationPanel.value?.hasPendingSaves))
@@ -315,6 +320,12 @@ const masteredCount = computed(() => studyItems.value.filter(item =>
 // A direct visit to the word list mounts the queue and the list together.
 // Both need the inventory after seeding. Never cache it across later edits.
 let startupRead
+let startupPreferenceRead
+function startupWordListPreferences() {
+  startupPreferenceRead ??= readPreferenceSnapshot([...STUDY_KEYS, VOCAB_WORDS_SCOPE_KEY, VOCAB_NOTES_KEY])
+  return startupPreferenceRead
+}
+
 function startupInventory() {
   if (!loading.value) return error.value ? undefined : libraryItems.value
   startupRead ??= initializeCoreVocabulary().then(loadPersonalVocabulary)
@@ -387,13 +398,13 @@ async function resumeSession(selection) {
   beginSession(selection, snapshot)
 }
 
-async function loadStudyList(listId, rows) {
-  const selected = await loadStudyVocabulary(listId, rows)
+async function loadStudyList(listId, rows, lists, sharedPreferences) {
+  const selected = await loadStudyVocabulary(listId, rows, lists)
   if (selected.listId === 'all') return selected
   const [{ items: content }, { items: order }, metadataRows, notes] = await Promise.all([
     listSettings('vocabulary-list-content'), listSettings('vocabulary-list-order'),
     listVocabularyMetadata(),
-    dataListId(selected.listId) === 'reading-highlights' ? readVocabNotes() : {}
+    dataListId(selected.listId) === 'reading-highlights' ? readVocabNotes(sharedPreferences) : {}
   ])
   const metadata = scopedVocabularyMetadata(metadataRows, selected.listId)
   const reviewed = orderRestoredVocabulary(withListContent(selected.items, selected.listId, content, notes), order, selected.listId)
@@ -423,18 +434,21 @@ async function initialize() {
   loading.value = true
   error.value = ''
   try {
-    const [rows, savedPlan, savedList, lists] = await Promise.all([
-      refreshItems(startupInventory), readPreferenceStrict(PLAN_KEY, defaultPlan),
-      readPreferenceStrict(ACTIVE_LIST_KEY, 'default'), loadCustomVocabLists()
+    const withWordList = wordsView.value
+    const [rows, prefs] = await Promise.all([
+      refreshItems(startupInventory), withWordList ? startupWordListPreferences() : readPreferenceSnapshot(STUDY_KEYS)
     ])
+    const lists = await loadCustomVocabLists(prefs)
     if (!alive || !rows) return
-    savedStudyPlan.value = savedPlan
+    const savedList = prefs.get(ACTIVE_LIST_KEY)
+    const savedTab = prefs.get(DICTATION_TAB_KEY)
+    savedStudyPlan.value = prefs.get(PLAN_KEY) ?? defaultPlan
     learningMode.value = route.query.mode === 'dictation' ? 'dictation' : globalPlan.value.defaultMode
-    if (route.query.mode === 'dictation') dictationTab.value = 'practice'
+    dictationTab.value = route.query.mode !== 'dictation' && DICTATION_TABS.includes(savedTab) ? savedTab : 'practice'
     if (managing.value) resetPlanDraft()
     const requested = typeof savedList === 'string' && savedList ? savedList : 'default'
     customLists.value = lists
-    const selection = await loadStudyList(requested, rows)
+    const selection = await loadStudyList(requested, rows, lists, withWordList ? prefs : undefined)
     if (!alive) return
     if (selection.listId !== requested) await preferences.setDurable(ACTIVE_LIST_KEY, selection.listId)
     if (!alive) return
@@ -445,6 +459,7 @@ async function initialize() {
     if (alive) error.value = t('vocabulary.retry-loading-local-learning-progress')
   } finally {
     startupRead = undefined
+    startupPreferenceRead = undefined
     if (alive) loading.value = false
   }
 }
@@ -563,11 +578,9 @@ async function selectStudyList(listId, newOnly) {
 
 const switchStudyList = createVocabularyListSwitch(async listId => {
   if (!alive) return null
-  const rows = await refreshItems()
+  const [rows, lists] = await Promise.all([refreshItems(), loadCustomVocabLists()])
   if (!rows || !alive) return null
-  const [selection, lists, snapshot] = await Promise.all([
-    loadStudyList(listId, rows), loadCustomVocabLists(), readSnapshot(listId)
-  ])
+  const [selection, snapshot] = await Promise.all([loadStudyList(listId, rows, lists), readSnapshot(listId)])
   return alive ? { ...selection, lists, snapshot } : null
 }, listId => preferences.setDurable(ACTIVE_LIST_KEY, listId))
 
@@ -615,7 +628,7 @@ async function saveStudyPlan() {
   }
   planSaving.value = true
   try {
-    const saved = await readPreferenceStrict(PLAN_KEY, defaultPlan)
+    const saved = await readPreferenceStrict(PLAN_KEY, defaultPlan, { refresh: true })
     const next = mergeVocabStudyPlanEdits(saved, planBaseline, planDraft.value)
     await preferences.setDurable(PLAN_KEY, next)
     savedStudyPlan.value = next
@@ -638,10 +651,10 @@ async function refreshStudyQueue() {
   if (!refreshOnClose) return
   refreshOnClose = false
   try {
-    const rows = await refreshItems()
+    const [rows, lists] = await Promise.all([refreshItems(), loadCustomVocabLists()])
     if (!rows) return
-    const selection = await loadStudyList(studyListId.value, rows)
-    customLists.value = await loadCustomVocabLists()
+    const selection = await loadStudyList(studyListId.value, rows, lists)
+    customLists.value = lists
     const changedList = selection.listId !== studyListId.value
     if (changedList) {
       await preferences.setDurable(ACTIVE_LIST_KEY, selection.listId)

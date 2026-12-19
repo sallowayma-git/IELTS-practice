@@ -74,7 +74,7 @@ const PROFILE_URL = 'https://github.com/sallowayma-git'
 const emit = defineEmits(['version', 'updates'])
 const appVersion = ref(bundledVersion)
 const githubError = ref('')
-const otaPreferences = useTauriPreferences()
+const otaPreferences = useTauriPreferences([AUTO_CHECK_KEY])
 const otaAutoCheck = ref(true)
 
 otaPreferences.hydrate().then(() => {

@@ -9,7 +9,7 @@ export function readingVocabSourceKey(activity, assetId) {
 }
 
 export async function readReadingVocabSources() {
-  const { items } = await listSettings('frontend-preferences')
+  const { items } = await listSettings('frontend-preferences', [READING_OCCURRENCES_KEY])
   const entry = items.find(item => item.key === READING_OCCURRENCES_KEY)
   if (!entry) return {}
   // A stored value we cannot read is a failed read: writing a merged blob back would wipe it.

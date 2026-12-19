@@ -19,11 +19,33 @@ fn map_db_err(err: ielts_db::DbError) -> ErrorEnvelope {
     }
 }
 
+fn valid_frontend_keys(namespace: Option<&str>, keys: &[String]) -> bool {
+    namespace == Some("frontend-preferences")
+        && keys.len() <= 64
+        && keys.iter().all(|key| check_webview_setting("frontend-preferences", key).is_ok())
+}
+
 #[tauri::command]
 pub fn list_settings(
     db: State<'_, AppDb>,
     namespace: Option<String>,
+    keys: Option<Vec<String>>,
 ) -> CommandResponse<Vec<SettingEntry>> {
+    if let Some(mut keys) = keys {
+        if !valid_frontend_keys(namespace.as_deref(), &keys) {
+            return CommandResponse::failure(ErrorEnvelope::new(
+                "settings.invalid_keys",
+                "select up to 64 frontend preference keys",
+                false,
+            ));
+        }
+        keys.sort_unstable();
+        keys.dedup();
+        return match db.with_conn(|conn| ielts_db::get_frontend_preferences(conn, &keys)) {
+            Ok(entries) => CommandResponse::success(entries),
+            Err(error) => CommandResponse::failure(map_db_err(error)),
+        };
+    }
     match db.with_conn(|conn| ielts_db::list_settings(conn, namespace.as_deref())) {
         Ok(mut v) => {
             v.retain(|entry| entry.namespace != "idictation.reading.pending");
@@ -236,6 +258,19 @@ pub fn list_secret_refs(db: State<'_, AppDb>) -> CommandResponse<Vec<SecretRef>>
 #[cfg(test)]
 mod tests {
     use super::check_webview_setting;
+
+    #[test]
+    fn selected_keys_are_restricted_to_frontend_preferences() {
+        let key = ["ui-appearance".to_string()];
+        let prefs = Some("frontend-preferences");
+        assert!(super::valid_frontend_keys(prefs, &key));
+        assert!(super::valid_frontend_keys(prefs, &[]));
+        assert!(!super::valid_frontend_keys(prefs, &["  ".into()]));
+        assert!(!super::valid_frontend_keys(prefs, &vec!["a".into(); 65]));
+        for namespace in [None, Some("idictation.reading.pending"), Some("secret_refs"), Some("ai")] {
+            assert!(!super::valid_frontend_keys(namespace, &key));
+        }
+    }
 
     #[test]
     fn subscription_credentials_are_reserved_from_generic_secret_commands() {

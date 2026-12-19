@@ -12,7 +12,7 @@ import {
 
 const emit = defineEmits(['open-mistakes', 'start-review'])
 
-const prefs = useTauriPreferences()
+const prefs = useTauriPreferences([RANGE_PREF_KEY])
 const range = ref(normalizeRange(prefs.get(RANGE_PREF_KEY, 7)))
 const stats = ref(null)
 const loading = ref(false)

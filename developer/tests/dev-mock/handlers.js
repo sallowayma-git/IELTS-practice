@@ -1298,7 +1298,14 @@ export function createHandlers(state, host) {
       }
       return clone(lexical)
     },
-    list_settings: ({ namespace }) => clone(state.settings.filter((row) => !namespace || row.namespace === namespace)),
+    list_settings: ({ namespace, keys }) => {
+      if (keys != null && (namespace !== 'frontend-preferences' || !Array.isArray(keys) || keys.length > 64
+        || keys.some(key => typeof key !== 'string' || !key.trim() || [...key].length > 200))) {
+        throw fail('settings.invalid_keys', 'Invalid frontend preference keys')
+      }
+      return clone(state.settings.filter(row => (!namespace || row.namespace === namespace)
+        && row.namespace !== 'idictation.reading.pending' && (!keys || keys.includes(row.key))))
+    },
     upsert_setting: ({ cmd }) => {
       const entry = { namespace: cmd.namespace, key: cmd.key, value: cmd.value, updatedAt: new Date().toISOString() }
       const index = state.settings.findIndex((row) => row.namespace === cmd.namespace && row.key === cmd.key)

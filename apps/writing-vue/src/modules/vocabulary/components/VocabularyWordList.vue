@@ -190,7 +190,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { t } from '../../../i18n/index.js'
 import { useVocabularyLibrary } from '../useVocabularyLibrary.js'
-import { VOCAB_VIEW_SCOPES } from '../vocabStudyLists.js'
+import { VOCAB_VIEW_SCOPES, VOCAB_WORDS_SCOPE_KEY } from '../vocabStudyLists.js'
 import { dictationListTitle } from '../vocabDictationCore.js'
 import { posOf, shuffled } from '../dictation/choiceOptions.js'
 import MemoryOverview from '../../memory/MemoryOverview.vue'
@@ -213,17 +213,18 @@ import VocabularyWalkman from '../../../../../../plug/idictation/VocabularyWalkm
 const props = defineProps({
   masteryCount: { type: Number, default: 4 },
   initialInventory: Function,
+  initialPreferences: Function,
   initialTool: { type: String, default: '' }
 })
 const emit = defineEmits(['changed', 'study', 'dictate'])
-const SCOPE_KEY = 'vocabulary-words-scope'
 const CARD_LABELS = {
   browse: 'vocabulary.browse-cards', recognition: 'vocabulary.recognition-cards',
   copy: 'vocabulary.copy-spelling', pronunciation: 'vocabulary.pronunciation-practice'
 }
 const library = useVocabularyLibrary({
   initialInventory: props.initialInventory,
-  initialListId: 'all', masteryCount: props.masteryCount, rememberKey: SCOPE_KEY, onChanged: () => emit('changed')
+  initialPreferences: props.initialPreferences,
+  initialListId: 'all', masteryCount: props.masteryCount, rememberKey: VOCAB_WORDS_SCOPE_KEY, onChanged: () => emit('changed')
 })
 const lib = reactive(library)
 const { editDialog, removeDialog } = library

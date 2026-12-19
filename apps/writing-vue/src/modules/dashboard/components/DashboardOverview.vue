@@ -235,7 +235,7 @@ const labels = computed(() => ({
   start: t('listening.start-practice'), recent: t('dashboard.recent')
 }))
 const defaultLayout = () => Object.keys(labels.value).map(id => ({ id, wide: false, hidden: false }))
-const preferences = useTauriPreferences()
+const preferences = useTauriPreferences(['overview-widgets'])
 const layout = ref(defaultLayout())
 const visible = computed(() => layout.value.filter(tile => !tile.hidden))
 const saving = ref(false)

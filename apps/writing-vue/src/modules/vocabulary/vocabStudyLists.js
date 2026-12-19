@@ -1,6 +1,5 @@
 import { t } from '../../i18n/index.js'
-import { listSettings } from '@/api/settings-repository.js'
-import { setPreferenceDurable } from '@/composables/useTauriPreferences.js'
+import { readPreferenceSnapshot, setPreferenceDurable } from '@/composables/useTauriPreferences.js'
 import { listBooks, listBookMemberIds, listBookUnits } from '@/api/vocabulary-books.js'
 import { listVocab } from '@/api/enrichment-repository.js'
 import { loadVocabulary } from './loadVocabulary.js'
@@ -10,6 +9,8 @@ import { vocabNoteFor } from './vocabNotes.js'
 export { orderCoreVocabulary } from './vocabFileIO.js'
 
 export const VOCAB_CUSTOM_LISTS_KEY = 'vocabulary-custom-lists'
+export const VOCAB_WORDS_SCOPE_KEY = 'vocabulary-words-scope'
+export const VOCAB_STUDY_PLAN_KEY = 'vocabulary-study-plan'
 
 export const VOCAB_STUDY_LISTS = Object.freeze([
   { id: 'default', get title() { return t('vocabulary.core-ielts-vocabulary-2') }, tag: 'ielts-core' },
@@ -40,10 +41,15 @@ export const viewScopeOf = listId => VOCAB_VIEW_SCOPES.find(scope => scope.id ==
 /** Id under which a list keeps its content patches, notes and imported metadata. */
 export const dataListId = listId => viewScopeOf(listId)?.base ?? listId
 
-export async function loadCustomVocabLists() {
-  const { items } = await listSettings('frontend-preferences')
-  const saved = items.find(item => item.key === VOCAB_CUSTOM_LISTS_KEY)?.value
-  return validCustomVocabLists(saved)
+export async function loadCustomVocabLists(snapshot) {
+  const values = snapshot ?? await readPreferenceSnapshot([VOCAB_CUSTOM_LISTS_KEY])
+  const saved = values.get(VOCAB_CUSTOM_LISTS_KEY)
+  if (!values.has(VOCAB_CUSTOM_LISTS_KEY)) return []
+  const lists = validCustomVocabLists(saved)
+  if (!Array.isArray(saved) || lists.length !== saved.length) {
+    throw new Error('Custom vocabulary lists are unreadable; refusing to overwrite them.')
+  }
+  return lists
 }
 
 function validCustomVocabLists(saved) {
@@ -62,11 +68,7 @@ let customListsTail = Promise.resolve()
  */
 export function updateCustomVocabLists(update) {
   const task = customListsTail.then(async () => {
-    const { items } = await listSettings('frontend-preferences')
-    const stored = items.find(item => item.key === VOCAB_CUSTOM_LISTS_KEY)?.value
-    // A stored value we cannot read is a failed read: writing over it would wipe it.
-    if (stored !== undefined && !Array.isArray(stored)) throw new Error('Custom vocabulary lists are unreadable; refusing to overwrite them.')
-    const current = validCustomVocabLists(stored)
+    const current = await loadCustomVocabLists()
     const next = update(current)
     if (next !== current) await setPreferenceDurable(VOCAB_CUSTOM_LISTS_KEY, next)
     return next
@@ -137,7 +139,7 @@ export function loadCoreVocabularyIndex() {
   return coreIndexPromise
 }
 
-export async function loadStudyVocabulary(listId, allItems) {
+export async function loadStudyVocabulary(listId, allItems, customLists) {
   const builtin = VOCAB_STUDY_LISTS.find(list => list.id === listId)
   if (builtin) {
     if (builtin.id === 'default') return defaultVocabulary(allItems)
@@ -146,7 +148,7 @@ export async function loadStudyVocabulary(listId, allItems) {
   const view = viewScopeOf(listId)
   if (view) return { items: allItems.filter(view.match), title: view.title, listId: view.id }
   if (typeof listId === 'string' && listId.startsWith('list:')) {
-    const list = (await loadCustomVocabLists()).find(entry => entry.id === listId)
+    const list = (customLists ?? await loadCustomVocabLists()).find(entry => entry.id === listId)
     if (list) {
       return { items: namedVocabulary(list, allItems), title: list.title, listId: list.id }
     }

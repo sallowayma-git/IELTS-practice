@@ -6,13 +6,19 @@ import { deleteVocab, upsertVocab } from '@/api/enrichment-repository.js'
 import { listBooks, listVocabularyMetadata, listBookUnits, listBookMemberIds, loadWordbookAnswerSummary, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { APP_SLUG } from '@/config/branding.js'
-import { readPreferenceStrict, reloadTauriPreferences, useTauriPreferences } from '@/composables/useTauriPreferences.js'
+import { readPreferenceSnapshot, reloadTauriPreferences, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { accumulatedSpellingCount } from './listeningSpelling.js'
 import { buildShareableWordList, buildVocabularyProgress, readVocabularyImport, parseVocabularyFile, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from './vocabFileIO.js'
-import { readVocabNotes, saveVocabNote, vocabNoteFor } from './vocabNotes.js'
+import { readVocabNotes, saveVocabNote, vocabNoteFor, VOCAB_NOTES_KEY } from './vocabNotes.js'
 import { vocabStudyPlanForList } from './vocabStudyPlan.js'
 import { changeDictationFavorite, dictationListTitle, DICTATION_FAVORITES_ID } from './vocabDictationCore.js'
-import { VOCAB_STUDY_LISTS, bookStudyListId, bookVocabulary, builtInVocabulary, dataListId, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, loadPersonalVocabulary, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, updateCustomVocabLists, viewScopeOf, withListContent, studyWordStatus } from './vocabStudyLists.js'
+import {
+  VOCAB_CUSTOM_LISTS_KEY, VOCAB_STUDY_LISTS, VOCAB_STUDY_PLAN_KEY, bookStudyListId, bookVocabulary,
+  builtInVocabulary, dataListId, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists,
+  loadPersonalVocabulary, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary,
+  scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, updateCustomVocabLists,
+  viewScopeOf, withListContent, studyWordStatus
+} from './vocabStudyLists.js'
 import { lanBlocksProvider, lanHides } from '@/utils/lan-mode.js'
 import { WORD_SORTERS, matchesBin, sortVocabRows, vocabStatus } from './vocabListView.js'
 
@@ -25,9 +31,10 @@ const DEFAULT_SCOPE = 'all'
  * words and word lists. Views own only their own layout and dialogs.
  */
 export function useVocabularyLibrary({
-  initialListId = DEFAULT_SCOPE, initialInventory, masteryCount = 4, rememberKey = '', onChanged = () => {}, onRestored = () => {}
+  initialListId = DEFAULT_SCOPE, initialInventory, initialPreferences, masteryCount = 4,
+  rememberKey = '', onChanged = () => {}, onRestored = () => {}
 } = {}) {
-  const preferences = useTauriPreferences()
+  const preferences = useTauriPreferences([])
   const allItems = ref([])
   const coreOrder = ref(new Map())
   const namedLists = ref([])
@@ -246,30 +253,37 @@ export function useVocabularyLibrary({
   }
 
   // `silent` refreshes in place for device sync: no loading state, and a failure keeps what is shown.
-  async function load({ silent = false, inventory } = {}) {
+  async function load({ silent = false, inventory, initial = false } = {}) {
     const generation = ++loadGeneration
-    const book = bookId.value
-    const unit = unitId.value
     if (!silent) {
       loading.value = true
       loadError.value = ''
     }
     try {
-      const [catalogue, personal, sections, members, savedLists, savedNotes, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder, mistakes] = await Promise.all([
+      const keys = [VOCAB_CUSTOM_LISTS_KEY, VOCAB_NOTES_KEY, VOCAB_STUDY_PLAN_KEY]
+      if (initial && rememberKey) keys.push(rememberKey)
+      const snapshot = (initial && initialPreferences) ? initialPreferences() : readPreferenceSnapshot(keys)
+      if (initial && rememberKey) {
+        const saved = (await snapshot).get(rememberKey)
+        if (generation !== loadGeneration) return
+        if (typeof saved === 'string' && saved) applyListId(saved)
+      }
+      const book = bookId.value
+      const unit = unitId.value
+      const [catalogue, personal, sections, members, prefs, contentSettings, orderSettings, spellingSettings, savedMetadata, lexiconOrder, mistakes] = await Promise.all([
         listBooks(),
-        inventory ?? loadPersonalVocabulary(),
+        inventory ?? (initial ? initialInventory?.() : undefined) ?? loadPersonalVocabulary(),
         book ? listBookUnits(book) : [],
         book ? listBookMemberIds(book, unit) : [],
-        loadCustomVocabLists(),
-        readVocabNotes(),
+        snapshot,
         listSettings('vocabulary-list-content'),
         listSettings('vocabulary-list-order'),
         listSettings('vocabulary-spelling'),
         listVocabularyMetadata(),
-        readPreferenceStrict('vocabulary-study-plan', {}),
         loadCoreVocabularyIndex(),
         loadWordbookAnswerSummary(null).catch(() => [])
       ])
+      const [savedLists, savedNotes] = await Promise.all([loadCustomVocabLists(prefs), readVocabNotes(prefs)])
       if (generation !== loadGeneration) return
       const scoped = book ? bookVocabulary(members, personal) : []
       namedLists.value = savedLists
@@ -284,7 +298,7 @@ export function useVocabularyLibrary({
       restoredOrder.value = orderSettings.items
       spellingEvidence.value = new Map(spellingSettings.items.map(entry => [entry.key, entry.value]))
       progressMetadata.value = savedMetadata
-      plan.value = savedPlan || {}
+      plan.value = prefs.get(VOCAB_STUDY_PLAN_KEY) || {}
       books.value = (catalogue || []).filter(book => !lanBlocksProvider(book.provider))
       units.value = sections || []
       allItems.value = personal
@@ -302,11 +316,7 @@ export function useVocabularyLibrary({
 
   /** First load: restores the remembered scope, if this view remembers one. */
   async function start() {
-    if (rememberKey) {
-      const saved = await readPreferenceStrict(rememberKey, null).catch(() => null)
-      if (mounted && typeof saved === 'string' && saved) applyListId(saved)
-    }
-    await load({ inventory: initialInventory?.() })
+    await load({ initial: true })
   }
 
   function resetFilters() {
@@ -724,8 +734,9 @@ export function useVocabularyLibrary({
       const isSpelling = Boolean(dataList.value?.spellingField)
       const items = isSpelling ? scopedItems.value.map(item => ({ ...item, definition: item.definition || t('vocabulary.no-chinese-definition-available') })) : scopedItems.value
       const listId = studyListId.value
-      const savedPlan = vocabStudyPlanForList(await readPreferenceStrict('vocabulary-study-plan', {}), listId)
-      const allNotes = await readVocabNotes()
+      const prefs = await readPreferenceSnapshot([VOCAB_STUDY_PLAN_KEY, VOCAB_NOTES_KEY])
+      const savedPlan = vocabStudyPlanForList(prefs.get(VOCAB_STUDY_PLAN_KEY) || {}, listId)
+      const allNotes = await readVocabNotes(prefs)
       const itemNotes = Object.fromEntries(items.map(item => [item.id, vocabNoteFor(allNotes, listId, item.id)]))
       const metadata = Object.fromEntries(items.map(item => {
         const saved = scopedMetadata.value.get(item.id)

@@ -26,7 +26,7 @@ type ReadingNoteScope = {
  * Reading chrome preferences — Tauri SQLite settings only.
  */
 export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
-  const preferences = useTauriPreferences()
+  const preferences = useTauriPreferences([SUITE_AUTO_ADVANCE_STORAGE_KEY])
   const settingsPanelOpen = ref(false)
   const notesPanelOpen = ref(false)
   const settingsPanel = ref<HTMLElement | null>(null)

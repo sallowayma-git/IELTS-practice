@@ -18,7 +18,7 @@ import { MISTAKE_VIEW_KEY, normalizeMistakeView, toggleMistakeView } from './mis
 const CSV_KEYS = ['term', 'meaning', 'phonetic', 'count', 'wrong', 'list', 'time', 'example']
 
 export function useMistakeBook(props, emit) {
-  const preferences = useTauriPreferences()
+  const preferences = useTauriPreferences([MISTAKE_VIEW_KEY])
   const mistakes = ref([])
   const loaded = ref(false)
   const filters = ref({ ...EMPTY_FILTERS })
@@ -64,7 +64,10 @@ export function useMistakeBook(props, emit) {
   const toggleRow = row => setSelection([row.itemId], !selected.value.has(row.itemId))
   const toggleGroup = (group, on) => setSelection(group.rows.map(row => row.itemId), on)
   const toggleAll = () => setSelection(flat.value.map(row => row.itemId), !allChosen.value)
-  const toggleView = key => { view.value = toggleMistakeView(view.value, key) }
+  const toggleView = key => {
+    view.value = toggleMistakeView(view.value, key)
+    preferences.set(MISTAKE_VIEW_KEY, view.value)
+  }
   const announce = message => { status.value = message }
   const chosenIds = () => chosen.value.map(row => row.itemId)
 
@@ -115,7 +118,6 @@ export function useMistakeBook(props, emit) {
 
   const clearFilters = () => { filters.value = { ...EMPTY_FILTERS } }
 
-  watch(view, value => preferences.set(MISTAKE_VIEW_KEY, value))
   watch(preferences.ready, () => { view.value = normalizeMistakeView(preferences.get(MISTAKE_VIEW_KEY, null)) })
   watch(flat, list => { if (!list.some(row => row.itemId === currentId.value)) currentId.value = '' })
   watch(facets, value => { filters.value = pruneFilters(filters.value, value) })

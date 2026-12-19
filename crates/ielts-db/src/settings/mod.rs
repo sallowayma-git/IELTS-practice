@@ -43,6 +43,20 @@ pub fn get_setting(
     }
 }
 
+/// Each key uses the settings primary key. One SQLite snapshot covers the
+/// entire selection, without parsing unrelated notes or dictation rounds.
+pub fn get_frontend_preferences(
+    conn: &Connection,
+    keys: &[String],
+) -> DbResult<Vec<SettingEntry>> {
+    let _snapshot = (keys.len() > 1 && conn.is_autocommit())
+        .then(|| conn.unchecked_transaction())
+        .transpose()?;
+    keys.iter()
+        .filter_map(|key| get_setting(conn, "frontend-preferences", key).transpose())
+        .collect()
+}
+
 pub fn list_settings(conn: &Connection, namespace: Option<&str>) -> DbResult<Vec<SettingEntry>> {
     let mut out = Vec::new();
     if let Some(ns) = namespace {
@@ -69,6 +83,29 @@ pub fn list_settings(conn: &Connection, namespace: Option<&str>) -> DbResult<Vec
 #[cfg(test)]
 mod corrupt_json_tests {
     use super::*;
+
+    #[test]
+    fn selected_preferences_skip_unrequested_large_or_corrupt_values() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let ns = "frontend-preferences";
+        let appearance = serde_json::json!({"theme": "dark", "locale": "en-US"});
+        upsert_setting(&conn, ns, "ui-appearance", &appearance).unwrap();
+        upsert_setting(&conn, ns, "vocabulary-notes", &serde_json::json!({"all": {"n": "x".repeat(500_000)}})).unwrap();
+        conn.pragma_update(None, "ignore_check_constraints", true).unwrap();
+        conn.execute(
+            "INSERT INTO settings (namespace, key, value_json, updated_at)
+             VALUES (?1, 'vocabulary-dictation-session', '{oops', 'now')",
+            [ns],
+        ).unwrap();
+        let rows = get_frontend_preferences(&conn, &["ui-appearance".into(), "absent".into()]).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].value, appearance);
+        assert!(serde_json::to_vec(&rows).unwrap().len() < 256);
+        assert!(get_frontend_preferences(&conn, &[]).unwrap().is_empty());
+        assert!(get_frontend_preferences(&conn, &["vocabulary-dictation-session".into()]).is_err());
+        assert!(list_settings(&conn, Some(ns)).is_err());
+    }
 
     #[test]
     fn a_corrupt_stored_value_fails_the_list_instead_of_reading_as_null() {

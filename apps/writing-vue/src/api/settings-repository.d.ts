@@ -38,7 +38,7 @@ export interface AiProviderTestResult {
   latencyMs: number
 }
 
-export function listSettings(namespace?: string | null): Promise<{ source: 'tauri'; items: unknown[] }>
+export function listSettings(namespace?: string | null, keys?: string[]): Promise<{ source: 'tauri'; items: unknown[] }>
 export function upsertSetting(namespace: string, key: string, value: unknown): Promise<unknown>
 export function saveModelTemperatures(cmd: {
   temperature_mode?: 'precise' | 'balanced' | 'creative' | 'custom' | null

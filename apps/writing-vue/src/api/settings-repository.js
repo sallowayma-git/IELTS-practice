@@ -4,9 +4,13 @@
 
 import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from '@/api/tauri-bridge.js'
 
-export async function listSettings(namespace) {
-  const response = await invokeCommand('list_settings', { namespace: namespace || null })
-  return { source: 'tauri', items: unwrapCommandResponse(response, 'list_settings') || [] }
+export async function listSettings(namespace, keys) {
+  const args = { namespace: namespace || null }
+  if (keys !== undefined) args.keys = keys
+  const response = await invokeCommand('list_settings', args)
+  const items = unwrapCommandResponse(response, 'list_settings')
+  if (keys !== undefined && !Array.isArray(items)) throw new Error('Invalid preference response')
+  return { source: 'tauri', items: items || [] }
 }
 
 export async function upsertSetting(namespace, key, value) {

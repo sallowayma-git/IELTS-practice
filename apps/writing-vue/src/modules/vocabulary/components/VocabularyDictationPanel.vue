@@ -42,8 +42,8 @@ import { listBooks } from '@/api/vocabulary-books.js'
 import {
   listVocabDictationKnownIds, listVocabDictationMistakes, recordVocabDictationAnswer, setVocabDictationKnown
 } from '@/api/vocab-dictation-repository.js'
-import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
-import { loadCustomVocabLists, updateCustomVocabLists } from '@/modules/vocabulary/vocabStudyLists.js'
+import { readPreferenceSnapshot, useTauriPreferences } from '@/composables/useTauriPreferences.js'
+import { loadCustomVocabLists, updateCustomVocabLists, VOCAB_CUSTOM_LISTS_KEY } from '@/modules/vocabulary/vocabStudyLists.js'
 import { DICTATION_FAVORITES_ID, changeDictationFavorite } from '@/modules/vocabulary/vocabDictationCore.js'
 import {
   ackAnswer, createRound, currentEntry, DICTATION_SNAPSHOT_KEY, failAnswer, hasNextBatch, isFinished,
@@ -71,7 +71,7 @@ const props = defineProps({
   requestedRound: { type: Object, default: null }
 })
 const emit = defineEmits(['favorites-changed', 'round-request-consumed', 'list-request-consumed'])
-const preferences = useTauriPreferences()
+const preferences = useTauriPreferences([])
 const { settings, update, ready: settingsReady } = useDictationSettings()
 const player = createWordPlayer(() => settings.value)
 
@@ -183,14 +183,6 @@ async function flush() {
   }
 }
 
-async function readFlags() {
-  const [seen, confirmed] = await Promise.all([
-    readPreferenceStrict(TIP_SEEN_KEY, false), readPreferenceStrict(KNOWN_CONFIRMED_KEY, false)
-  ])
-  tipSeen.value = seen === true
-  knownConfirmed.value = confirmed === true
-}
-
 async function refreshKnownIds() {
   knownIds.value = new Set(await listVocabDictationKnownIds())
 }
@@ -205,14 +197,18 @@ async function initialize() {
   ready.value = false
   error.value = ''
   try {
-    const [saved, lists, availableBooks] = await Promise.all([
-      readPreferenceStrict(DICTATION_SNAPSHOT_KEY, null), loadCustomVocabLists(), listBooks().catch(() => []),
-      readFlags(), refreshKnownAndMistakes(), settingsReady
+    const [prefs, availableBooks] = await Promise.all([
+      readPreferenceSnapshot([DICTATION_SNAPSHOT_KEY, VOCAB_CUSTOM_LISTS_KEY, TIP_SEEN_KEY, KNOWN_CONFIRMED_KEY]),
+      listBooks().catch(() => []), refreshKnownAndMistakes(), settingsReady
     ])
+    const lists = await loadCustomVocabLists(prefs)
     if (!alive) return
+    const saved = prefs.get(DICTATION_SNAPSHOT_KEY)
+    tipSeen.value = prefs.get(TIP_SEEN_KEY) === true
+    knownConfirmed.value = prefs.get(KNOWN_CONFIRMED_KEY) === true
     favorites.value = lists.find(list => list.id === DICTATION_FAVORITES_ID)?.members || []
     books.value = availableBooks
-    const poolItems = await restorePoolItems(saved?.pool, { items: props.items, favorites: favorites.value })
+    const poolItems = await restorePoolItems(saved?.pool, { items: props.items, favorites: favorites.value, lists })
     if (!alive) return
     focusedItems.value = new Map(poolItems?.map(item => [item.id, item]))
     round.value = restoreRound(saved, poolItems ? focusedItems.value.keys() : byId.value.keys())
