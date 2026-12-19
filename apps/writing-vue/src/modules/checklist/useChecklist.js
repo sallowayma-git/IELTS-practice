@@ -102,8 +102,10 @@ async function act(kind, id, task = findTask(id)) {
   }
 }
 
-/** The box: close an open task, reopen a closed one. */
-function toggle(task) {
+/** A fast reply can repurpose the same button before the second click in a
+ * double-click. Keyboard activation has detail zero and is always allowed. */
+function toggle(task, clickCount = 1) {
+  if (task.occurrence && clickCount > 1) return Promise.resolve(null)
   return act(task.status === 'open' ? 'complete' : 'reopen', task.id, task)
 }
 

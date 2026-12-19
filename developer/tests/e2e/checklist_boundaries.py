@@ -86,6 +86,12 @@ def check_double_click(page):
     page.evaluate("checklistQa.release(true)")
     expect(detail).to_be_enabled()
     expect_one_completion(page)
+    # On a fast host the native second click may arrive after the new date is visible.
+    detail.evaluate("node => node.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }))")
+    page.evaluate("checklistQa.store.load()")
+    expect_one_completion(page)
+    detail.press("Space")
+    page.wait_for_function("checklistQa.requests('complete').length === 2")
 
 
 def check_pause_complete_resume(page):

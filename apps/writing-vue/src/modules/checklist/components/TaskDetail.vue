@@ -2,7 +2,7 @@
   <aside class="cl-detail" :aria-label="t('checklist.detail')" :data-tone="list?.color" data-task-detail @keydown.esc="$emit('close')">
     <header class="cl-detail__bar">
       <button class="cl-check" type="button" role="checkbox" :aria-checked="closed" :data-priority="task.priority" :disabled="pending"
-        :aria-label="t(closed ? 'checklist.reopen' : 'checklist.complete', { title: task.title })" @click="store.toggle(task)">
+        :aria-label="t(closed ? 'checklist.reopen' : 'checklist.complete', { title: task.title })" @click="store.toggle(task, $event.detail)">
         <ChecklistIcon v-if="closed" :name="task.status === 'abandoned' ? 'close' : 'check'" />
       </button>
       <div ref="dateBox" class="cl-pop" @keydown.esc.stop="dating = false">

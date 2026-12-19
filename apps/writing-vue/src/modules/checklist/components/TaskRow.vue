@@ -3,7 +3,7 @@
     :class="{ done: closed, 'is-selected': selected, 'is-child': row.depth }" :aria-busy="pending"
     @contextmenu.prevent="readonly || store.openMenu($event, task)">
     <button class="cl-check" type="button" role="checkbox" :aria-checked="closed" :disabled="readonly || pending"
-      :aria-label="t(closed ? 'checklist.reopen' : 'checklist.complete', { title: task.title })" @click="store.toggle(task)">
+      :aria-label="t(closed ? 'checklist.reopen' : 'checklist.complete', { title: task.title })" @click="store.toggle(task, $event.detail)">
       <ChecklistIcon v-if="closed" :name="task.status === 'abandoned' ? 'close' : 'check'" />
     </button>
     <component :is="readonly ? 'div' : 'button'" class="cl-row__main" :type="readonly ? null : 'button'"
