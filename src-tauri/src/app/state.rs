@@ -226,10 +226,11 @@ impl AppDb {
 }
 
 fn snapshot_error(error: DbError) -> ErrorEnvelope {
+    let too_large = ielts_db::safety::snapshot::is_restore_limit(&error);
     ErrorEnvelope {
-        code: "db.snapshot_failed".into(),
+        code: if too_large { "backup.too_large" } else { "db.snapshot_failed" }.into(),
         message: format!("nothing was changed: the safety snapshot failed ({error})"),
-        retryable: true,
+        retryable: !too_large,
         context: None,
         cause_id: None,
     }
