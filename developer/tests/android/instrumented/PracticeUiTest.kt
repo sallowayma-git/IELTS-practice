@@ -191,7 +191,8 @@ class PracticeUiTest {
         compose.onNodeWithTag("library-passage-count").assertTextEquals("12 篇精选")
         compose.onNodeWithTag("library-question-count").assertTextEquals("160 道题")
         compose.onNodeWithTag("filter-P2").performClick()
-        compose.onNodeWithTag("library-search").performTextReplacement("Biomimicry").performImeAction()
+        compose.onNodeWithTag("library-search").performTextReplacement("Biomimicry")
+        compose.onNodeWithTag("library-search").performImeAction()
         compose.onNodeWithTag("library-list").performScrollToIndex(0)
         compose.onNodeWithTag("library-passage-count").assertTextEquals("12 篇精选")
         compose.onNodeWithTag("library-question-count").assertTextEquals("160 道题")
@@ -246,7 +247,8 @@ class PracticeUiTest {
         compose.onNode(last).performScrollTo().assertIsDisplayed().assertTextContains("Name: Polyurethane\nDate:\nCountry of origin: Germany", substring = true)
         compose.onNode(last).assertTextContains("〔7〕", substring = true)
         reveal("answer-q7")
-        compose.onNodeWithTag("answer-q7").performTextReplacement("foam").performImeAction()
+        compose.onNodeWithTag("answer-q7").performTextReplacement("foam")
+        compose.onNodeWithTag("answer-q7").performImeAction()
         compose.onNodeWithTag("submit-practice").assertIsDisplayed()
     }
 
