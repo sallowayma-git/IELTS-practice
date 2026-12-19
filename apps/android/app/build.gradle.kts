@@ -35,6 +35,7 @@ android {
         getByName("androidTest") {
             kotlin.directories += "../../../developer/tests/android/instrumented"
             assets.directories += "schemas"
+            assets.directories += "../../../developer/tests/android/fixtures"
         }
     }
     packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
