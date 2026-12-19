@@ -1386,6 +1386,18 @@ export const shellPageMessages = {
     "恢复到此时间点",
     "Restore to this point"
   ],
+  "settings.large-restore-point": [
+    "此文件超过设置页的 512 MiB 限制。请另存 {path}，数据库快照还需保留旁边的 chart-files 文件夹。若启动时出现数据库恢复页，可在该页选择原文件进行验证和恢复。",
+    "This file exceeds the 512 MiB Settings limit. Save a separate copy of {path} and, for database snapshots, the adjacent chart-files folder. If the database recovery screen appears at startup, select the original file there to verify and restore it."
+  ],
+  "settings.large-backup-import": [
+    "设置页只接受不超过 512 MiB 的 EVO 备份。请保留原文件和配套的 chart-files 文件夹，改选较小的备份。若启动时出现数据库恢复页，可在那里验证并恢复原文件。",
+    "Settings accepts EVO backups up to 512 MiB. Keep the original and any chart-files folder, then select a smaller backup. If the database recovery screen appears at startup, you can verify and restore the original there."
+  ],
+  "settings.large-backup-export": [
+    "文件超过 512 MiB，未创建新文件。自动快照仍按原计划保存，可在时光机中查看。自动快照可能包含私人数据，请仅用于个人恢复。",
+    "The file exceeds 512 MiB. No new file was created. Scheduled snapshots continue to appear in Time Machine. They may contain private data, so keep them for personal recovery only."
+  ],
   "settings.manual-export": [
     "手动导出",
     "Manual export"

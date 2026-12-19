@@ -1,6 +1,48 @@
 use super::{AppDb, AppPaths, ErrorEnvelope, FileImportReport, ImportBackupReport};
 use std::path::{Path, PathBuf};
 
+#[test]
+fn oversized_exports_and_snapshots_are_visible_without_issuing_grants() {
+    use super::{selected_import, MAX_BACKUP_BYTES};
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().canonicalize().unwrap();
+    let grants = BackupImportGrants::default();
+    let file = folder.join("old.json");
+    let handle = fs::File::create(&file).unwrap();
+    for bytes in [MAX_BACKUP_BYTES - 1, MAX_BACKUP_BYTES] {
+        handle.set_len(bytes).unwrap();
+        assert!(grants.issue(&file).is_ok());
+    }
+    handle.set_len(MAX_BACKUP_BYTES + 1).unwrap();
+    drop(handle);
+    let snapshot = folder.join("pre-daily-123.db");
+    for path in [&file, &snapshot] {
+        if path == &snapshot {
+            fs::rename(&file, path).unwrap();
+        }
+        assert_eq!(grants.issue(path).unwrap_err().code, "backup.too_large");
+        let entries = backup_entries(&folder, &grants).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].size_bytes, MAX_BACKUP_BYTES + 1);
+        assert!(entries[0].exceeds_restore_limit && entries[0].grant_id.is_empty());
+        assert!(selected_import(path).is_err());
+        assert!(path.exists());
+    }
+}
+
+#[test]
+fn pretty_printed_evo_packages_with_a_bom_are_not_treated_as_atlas_history() {
+    use super::{selected_import, SelectedImport};
+    let dir = tempfile::tempdir().unwrap();
+    let path = shipped_backup(dir.path(), "theme", "json");
+    let package = ielts_db::read_backup_file(&path).unwrap();
+    fs::write(&path, format!("\u{feff}{}", serde_json::to_string_pretty(&package).unwrap())).unwrap();
+    let SelectedImport::Restore(parsed) = selected_import(&path).unwrap() else { panic!() };
+    assert_eq!(parsed, package);
+    fs::write(&path, br#"{"manifest":{},"data":{"practice_records":[]}}"#).unwrap();
+    assert!(selected_import(&path).is_err());
+}
+
 fn preview_restore(
     db: &AppDb,
     paths: &AppPaths,

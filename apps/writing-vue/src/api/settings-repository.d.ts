@@ -49,7 +49,7 @@ export function setDefaultAiConfig(id: string): Promise<unknown>
 export function testAiProvider(configId: string): Promise<AiProviderTestResult>
 export function createRestorePoint(): Promise<void>
 export function createBackup(appVersion?: string | null): Promise<{ source: 'tauri'; manifest: unknown; path?: string | null }>
-export function listBackups(): Promise<{ source: 'tauri'; items: Array<{ name: string; source: string; grantId: string; displayPath: string; createdAt?: string | null; modifiedAt?: string | null; sizeBytes?: number }> }>
+export function listBackups(): Promise<{ source: 'tauri'; items: Array<{ name: string; source: string; grantId: string; displayPath: string; createdAt?: string | null; modifiedAt?: string | null; sizeBytes?: number; exceedsRestoreLimit?: boolean }> }>
 export interface BackupImportGrant {
   grantId: string
   displayPath: string

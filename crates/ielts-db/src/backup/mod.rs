@@ -191,39 +191,60 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
     Ok(package)
 }
 
-/// Write the package atomically: the bytes reach `<path>.tmp`, are flushed to
-/// disk, and only then take the final name. A crash or a full disk leaves either
-/// the previous file or no file at `path`, never a truncated backup.
+/// Serialize directly to a private sibling file. Only a complete, flushed
+/// package that fits the Settings import limit can replace the destination.
 pub fn write_backup_file(package: &BackupPackage, path: &Path) -> DbResult<()> {
-    use std::io::Write;
+    write_backup_with_limit(package, path, crate::safety::MAX_BACKUP_BYTES)
+}
 
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+struct LimitedWriter<'a> {
+    file: &'a mut std::fs::File,
+    remaining: u64,
+}
+
+impl std::io::Write for LimitedWriter<'_> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if bytes.len() as u64 > self.remaining {
+            return Err(crate::safety::snapshot::restore_limit_error());
+        }
+        let written = std::io::Write::write(self.file, bytes)?;
+        self.remaining -= written as u64;
+        Ok(written)
     }
-    let json = serde_json::to_vec_pretty(package).map_err(|e| DbError::Message(e.to_string()))?;
-    let mut temp = path.as_os_str().to_owned();
-    temp.push(".tmp");
-    let temp = std::path::PathBuf::from(temp);
-    let written = (|| -> std::io::Result<()> {
-        let mut file = std::fs::File::create(&temp)?;
-        file.write_all(&json)?;
-        file.sync_all()?;
-        Ok(())
-    })();
-    if let Err(error) = written {
-        let _ = std::fs::remove_file(&temp);
-        return Err(error.into());
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        std::io::Write::flush(self.file)
     }
-    if let Err(error) = std::fs::rename(&temp, path) {
-        let _ = std::fs::remove_file(&temp);
-        return Err(error.into());
+}
+
+fn write_backup_with_limit(package: &BackupPackage, path: &Path, limit: u64) -> DbResult<()> {
+    use std::io::{BufWriter, Write};
+
+    let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    std::fs::create_dir_all(parent)?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent)?;
+    {
+        let mut writer = BufWriter::new(LimitedWriter { file: temp.as_file_mut(), remaining: limit });
+        serde_json::to_writer(&mut writer, package).map_err(std::io::Error::from)?;
+        writer.flush()?;
     }
+    temp.as_file().sync_all()?;
+    temp.persist(path).map_err(|e| e.error)?;
     Ok(())
 }
 
 pub fn read_backup_file(path: &Path) -> DbResult<BackupPackage> {
-    let raw = std::fs::read_to_string(path)?;
-    serde_json::from_str(&raw).map_err(|e| DbError::Validation(format!("backup parse: {e}")))
+    let file = std::fs::File::open(path)?;
+    parse_backup_reader(std::io::BufReader::new(file))
+}
+
+/// Both the startup recovery picker and Settings accept shipped, indented
+/// packages. Settings applies its byte cap to the file before calling this.
+pub fn parse_backup_reader(mut reader: impl std::io::BufRead) -> DbResult<BackupPackage> {
+    while reader.fill_buf()?.starts_with(b"\xef\xbb\xbf") {
+        reader.consume(3);
+    }
+    serde_json::from_reader(reader).map_err(|e| DbError::Validation(format!("backup parse: {e}")))
 }
 
 /// A restore point is an exported package (`.json`) or a database snapshot of
@@ -1576,10 +1597,30 @@ fn verify_checksum(package: &BackupPackage) -> DbResult<()> {
 }
 
 fn checksum_package(package: &BackupPackage) -> DbResult<String> {
-    let mut for_hash = package.clone();
-    for_hash.manifest.checksum_sha256.clear();
-    let bytes = serde_json::to_vec(&for_hash).map_err(|e| DbError::Message(e.to_string()))?;
-    Ok(hex::encode(Sha256::digest(bytes)))
+    use serde::ser::{SerializeMap, Serializer};
+
+    // Hash the exact format-29/30 JSON representation with an empty checksum.
+    // Borrow the large tables and attachments instead of cloning the package.
+    let BackupPackage { manifest, attempts, settings, secret_refs, database, chart_files } = package;
+    let mut manifest = manifest.clone();
+    manifest.checksum_sha256.clear();
+    let mut hash = Sha256::new();
+    let mut serializer = serde_json::Serializer::new(&mut hash);
+    let mut map = serializer.serialize_map(None)?;
+    map.serialize_entry("manifest", &manifest)?;
+    if !attempts.is_empty() {
+        map.serialize_entry("attempts", attempts)?;
+    }
+    map.serialize_entry("settings", settings)?;
+    map.serialize_entry("secretRefs", secret_refs)?;
+    if !database.is_empty() {
+        map.serialize_entry("database", database)?;
+    }
+    if !chart_files.is_empty() {
+        map.serialize_entry("chartFiles", chart_files)?;
+    }
+    map.end()?;
+    Ok(hex::encode(hash.finalize()))
 }
 
 fn quote_identifier(identifier: &str) -> String {
@@ -1628,6 +1669,41 @@ mod classification_tests {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();
         conn
+    }
+
+    #[test]
+    fn streaming_checksum_matches_the_shipped_serializer() {
+        let mut package = create_backup_package(&migrated_db(), "test").unwrap();
+        for attached in [false, true] {
+            if attached {
+                package.chart_files.insert("image".into(), "A+/=".into());
+            }
+            let mut legacy = package.clone();
+            legacy.manifest.checksum_sha256.clear();
+            let expected = hex::encode(Sha256::digest(serde_json::to_vec(&legacy).unwrap()));
+            assert_eq!(checksum_package(&package).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn export_checks_the_exact_serialized_size_before_replacing_an_existing_file() {
+        let conn = migrated_db();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("backup.json");
+        upsert_setting(&conn, "ui", "large-value", &json!("x".repeat(18_000))).unwrap();
+        let package = create_backup_package(&conn, "旧版").unwrap();
+        let encoded = serde_json::to_vec(&package).unwrap();
+        let length = encoded.len() as u64;
+        std::fs::write(&path, b"keep this backup").unwrap();
+        let error = write_backup_with_limit(&package, &path, length - 1).unwrap_err();
+        assert!(crate::safety::snapshot::is_restore_limit(&error));
+        assert_eq!(std::fs::read(&path).unwrap(), b"keep this backup");
+        assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+        for limit in [length, length + 1] {
+            write_backup_with_limit(&package, &path, limit).unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), encoded);
+            assert_eq!(read_backup_file(&path).unwrap(), package);
+        }
     }
 
     fn db_with_mirror_setting() -> Connection {

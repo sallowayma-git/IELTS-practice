@@ -1,6 +1,6 @@
 //! Backup create / dry-run import / import commands (Phase 4).
 //!
-//! They read and write whole files, so none runs on the main thread. The picker
+//! They process entire backups, so none runs on the main thread. The picker
 //! must not: macOS shows its panel from that thread, and waiting there for the
 //! answer freezes the app before the panel opens.
 
@@ -13,6 +13,7 @@ use std::{
 };
 
 use ielts_db::reading::zyz_import::{self, ZyzImportCounts, ZyzImportResult};
+use ielts_db::safety::snapshot::{is_restore_limit, restore_limit_error};
 use ielts_db::safety::MAX_BACKUP_BYTES;
 use ielts_domain::dto::{BackupManifest, BackupPackage, CommandResponse, ImportBackupReport};
 use ielts_domain::ErrorEnvelope;
@@ -29,7 +30,7 @@ const BACKUP_FILE_PREFIX: &str = "ielts-evo-backup-";
 
 fn map_db_err(err: ielts_db::DbError) -> ErrorEnvelope {
     ErrorEnvelope {
-        code: "backup.error".into(),
+        code: if is_restore_limit(&err) { "backup.too_large" } else { "backup.error" }.into(),
         message: err.to_string(),
         retryable: false,
         context: None,
@@ -56,6 +57,7 @@ pub struct BackupFileEntry {
     pub created_at: Option<String>,
     pub modified_at: Option<String>,
     pub size_bytes: u64,
+    pub exceeds_restore_limit: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -89,19 +91,19 @@ pub struct BackupImportGrants {
 }
 
 impl BackupImportGrants {
-    fn issue(&self, path: &Path) -> Result<BackupImportGrant, String> {
+    fn issue(&self, path: &Path) -> Result<BackupImportGrant, ErrorEnvelope> {
         self.issue_with_ttl(path, BACKUP_GRANT_TTL)
     }
 
-    fn issue_with_ttl(&self, path: &Path, ttl: Duration) -> Result<BackupImportGrant, String> {
+    fn issue_with_ttl(&self, path: &Path, ttl: Duration) -> Result<BackupImportGrant, ErrorEnvelope> {
         let canonical = path
             .canonicalize()
-            .map_err(|error| format!("invalid backup path: {error}"))?;
+            .map_err(|error| map_path_err(format!("invalid backup path: {error}")))?;
         let metadata = canonical
             .metadata()
-            .map_err(|error| format!("cannot inspect backup file: {error}"))?;
+            .map_err(|error| map_path_err(format!("cannot inspect backup file: {error}")))?;
         if !metadata.is_file() {
-            return Err("backup selection is not a file".into());
+            return Err(map_path_err("backup selection is not a file"));
         }
         if canonical
             .extension()
@@ -112,13 +114,10 @@ impl BackupImportGrants {
                     .any(|ext| extension.eq_ignore_ascii_case(ext))
             })
         {
-            return Err("backup file must be an exported .json or a .db snapshot".into());
+            return Err(map_path_err("backup file must be an exported .json or a .db snapshot"));
         }
         if metadata.len() > MAX_BACKUP_BYTES {
-            return Err(format!(
-                "backup file exceeds the {} MiB limit",
-                MAX_BACKUP_BYTES / 1024 / 1024
-            ));
+            return Err(map_db_err(restore_limit_error().into()));
         }
 
         let grant_id = uuid::Uuid::new_v4().to_string();
@@ -126,7 +125,7 @@ impl BackupImportGrants {
         let mut grants = self
             .grants
             .lock()
-            .map_err(|_| "backup path grant store is unavailable".to_string())?;
+            .map_err(|_| map_path_err("backup path grant store is unavailable"))?;
         grants.retain(|_, grant| grant.expires_at > Instant::now());
         grants.insert(
             grant_id.clone(),
@@ -243,6 +242,9 @@ pub fn create_backup(
             let id = uuid::Uuid::new_v4();
             let path = directory.join(format!("{BACKUP_FILE_PREFIX}{stamp}-{id}.json"));
             if let Err(error) = ielts_db::write_backup_file(&package, &path) {
+                if is_restore_limit(&error) {
+                    return CommandResponse::failure(map_db_err(error));
+                }
                 return CommandResponse::failure(backup_path_error(format!(
                     "cannot write backup to {}: {error}",
                     directory.display()
@@ -298,10 +300,13 @@ fn backup_entries(dir: &Path, grants: &BackupImportGrants) -> io::Result<Vec<Bac
         let Some((source, created_at)) = restore_point(&name).filter(|_| path == candidate) else {
             continue;
         };
-        let grant = match grants.issue(&path) {
-            Ok(grant) => grant,
+        let (grant_id, exceeds_restore_limit) = match grants.issue(&path) {
+            Ok(grant) => (grant.grant_id, false),
+            // Old exports and automatic safety snapshots are still useful in
+            // startup recovery. List them without issuing a Settings grant.
+            Err(error) if error.code == "backup.too_large" => (String::new(), true),
             Err(error) => {
-                tracing::warn!(path = %path.display(), error = %error, "skipping unauthorized backup entry");
+                tracing::warn!(path = %path.display(), error = %error.message, "skipping unauthorized backup entry");
                 continue;
             }
         };
@@ -313,8 +318,9 @@ fn backup_entries(dir: &Path, grants: &BackupImportGrants) -> io::Result<Vec<Bac
         entries.push(BackupFileEntry {
             name,
             source,
-            grant_id: grant.grant_id,
-            display_path: grant.display_path,
+            grant_id,
+            exceeds_restore_limit,
+            display_path: path.display().to_string(),
             created_at,
             modified_at,
             size_bytes: meta.map(|m| m.len()).unwrap_or(0),
@@ -363,7 +369,7 @@ pub fn pick_backup_import_path(
     };
     match grants.issue(&path) {
         Ok(grant) => CommandResponse::success(Some(grant)),
-        Err(error) => CommandResponse::failure(map_path_err(error)),
+        Err(error) => CommandResponse::failure(error),
     }
 }
 
@@ -445,8 +451,10 @@ enum SelectedImport {
 }
 
 fn selected_import(path: &Path) -> ielts_db::DbResult<SelectedImport> {
+    use std::io::{Read, Seek};
+
     if path.metadata()?.len() > MAX_BACKUP_BYTES {
-        return Err(ielts_db::DbError::Validation("导入文件超过 512 MiB".into()));
+        return Err(restore_limit_error().into());
     }
     if !path
         .extension()
@@ -454,11 +462,39 @@ fn selected_import(path: &Path) -> ielts_db::DbResult<SelectedImport> {
     {
         return ielts_db::read_restore_point(path).map(SelectedImport::Restore);
     }
-    let raw = std::fs::read_to_string(path)?;
-    match serde_json::from_str(raw.trim_start_matches('\u{feff}')) {
-        Ok(package) => Ok(SelectedImport::Restore(package)),
-        Err(_) => Ok(SelectedImport::History(raw)),
+    let mut file = std::fs::File::open(path)?;
+    let mut reader = io::BufReader::new((&mut file).take(MAX_BACKUP_BYTES + 1));
+    let parsed = ielts_db::parse_backup_reader(&mut reader);
+    if reader.get_ref().limit() == 0 {
+        return Err(restore_limit_error().into());
     }
+    drop(reader);
+    let error = match parsed {
+        Ok(package) => return Ok(SelectedImport::Restore(package)),
+        Err(error) => error,
+    };
+
+    // Atlas/PASSAGE plans bind the exact original text. Only that smaller
+    // format needs a string, and an invalid EVO package must stay an error.
+    if file.metadata()?.len() > zyz_import::MAX_PAYLOAD_BYTES as u64 {
+        return Err(ielts_db::DbError::Validation(format!(
+            "{error}. Atlas and PASSAGE imports are limited to 64 MiB"
+        )));
+    }
+    file.rewind()?;
+    let mut raw = String::new();
+    file.take(zyz_import::MAX_PAYLOAD_BYTES as u64 + 1).read_to_string(&mut raw)?;
+    #[derive(serde::Deserialize)]
+    struct EvoHeader {
+        #[serde(rename = "manifest")]
+        _manifest: serde::de::IgnoredAny,
+    }
+    if raw.len() > zyz_import::MAX_PAYLOAD_BYTES
+        || serde_json::from_str::<EvoHeader>(raw.trim_start_matches('\u{feff}')).is_ok()
+    {
+        return Err(error);
+    }
+    Ok(SelectedImport::History(raw))
 }
 
 fn import_history(

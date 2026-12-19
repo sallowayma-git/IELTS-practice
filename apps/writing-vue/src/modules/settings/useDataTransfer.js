@@ -23,6 +23,11 @@ export function pointSource(point) {
   return t(POINT_SOURCES[point?.source] || 'settings.saved-before-change')
 }
 
+function transferError(error, importing = false) {
+  if (error?.code !== 'backup.too_large') return formatUiError(error)
+  return importing ? t('settings.large-backup-import') : t('settings.large-backup-export')
+}
+
 /** "练习 3 → 5，作文 …" from the dry run's per-class counts. */
 function describeRestoreDelta(report) {
   const delta = report?.delta
@@ -75,7 +80,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
       await createRestorePoint()
       notify('success', t('settings.point-saved'))
     } catch (error) {
-      notify('error', t('settings.point-failed') + ' ' + formatUiError(error))
+      notify('error', t('settings.point-failed') + ' ' + transferError(error))
     } finally {
       busy.value = false
     }
@@ -88,7 +93,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
       const result = await createBackup(appVersion() || '0.1.0')
       notify('success', result.path ? t('settings.exported-to', { p0: (result.path) }) : t('settings.data-exported'))
     } catch (error) {
-      notify('error', t('settings.export-failed') + ' ' + formatUiError(error))
+      notify('error', t('settings.export-failed') + ' ' + transferError(error))
     } finally {
       busy.value = false
     }
@@ -179,7 +184,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
       if (target) await previewAndConfirm(target, opener)
       else notify('info', t('settings.file-selection-canceled'))
     } catch (error) {
-      notify('error', t('settings.import-check-failed') + ' ' + formatUiError(error))
+      notify('error', t('settings.import-check-failed') + ' ' + transferError(error, true))
     } finally {
       busy.value = false
     }

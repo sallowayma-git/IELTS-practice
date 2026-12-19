@@ -72,3 +72,21 @@ test('stale restore refreshes consumed grants and asks for another preview', asy
   assert.equal(state.refreshes, 1)
   assert.equal(state.model.points.value[0].grantId, 'fresh')
 })
+
+test('oversized manual writes and imports explain their different recovery options', async () => {
+  const tooLarge = async () => { throw { code: 'backup.too_large' } }
+  const deps = {
+    document: {}, ref: value => ({ value }), t: key => key, formatUiError: String,
+    useSettingsConfirm: () => assert.fail, pickBackupImportPath: tooLarge,
+    createBackup: tooLarge, createRestorePoint: tooLarge
+  }
+  const transfer = new Function(...Object.keys(deps), source + '\nreturn useDataTransfer')(...Object.values(deps))
+  const model = transfer({ appVersion: () => 'test' })
+  for (const run of [model.exportData, model.savePoint]) {
+    await run()
+    assert.equal(model.message.value.type, 'error')
+    assert.match(model.message.value.text, /settings.large-backup-export/)
+  }
+  await model.importFromFile()
+  assert.match(model.message.value.text, /settings.large-backup-import/)
+})
