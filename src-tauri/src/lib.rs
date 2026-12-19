@@ -103,6 +103,7 @@ fn run_with_database(
         .manage(commands::writing::WritingLexicalWork::default())
         .manage(idictation::service::Account::default())
         .manage(agent::WorkspaceGrants::default())
+        .manage(commands::agent::WorkspaceConversations::default())
         .manage(agent::AgentCancelRegistry::default())
         .manage(commands::backup::BackupImportGrants::default())
         .manage(commands::history::ClearHistoryTokens::default())

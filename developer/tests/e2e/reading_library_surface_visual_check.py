@@ -160,6 +160,7 @@ def read_geometry(page):
             activeRect: rect(activeView),
             toolCards: [...document.querySelectorAll('#more-view .tool-card')].map((node) => ({
               action: node.dataset.action || '',
+              href: node.getAttribute('href'),
               shadow: style(node)?.boxShadow || '',
               background: style(node)?.backgroundColor + style(node)?.backgroundImage,
               rect: rect(node),
@@ -219,8 +220,14 @@ def assert_page_geometry(name, geometry):
 def assert_tool_surface(name, geometry):
     assert_page_geometry(name, geometry)
     cards = geometry["toolCards"]
-    if [card["action"] for card in cards] != ["open-clock", "open-countdown", "open-reading-memorize", "open-idictation-speaking"]:
-        raise AssertionError(f"{name}: More Tools entries changed: {cards}")
+    # The expressions card is a router link without a data-action.
+    targets = [card["action"] or card["href"] for card in cards]
+    expected = [
+        "#/expressions", "open-clock", "open-countdown",
+        "open-reading-memorize", "open-idictation-speaking",
+    ]
+    if targets != expected:
+        raise AssertionError(f"{name}: More Tools entries changed: {targets} != {expected}")
 
 
 def assert_settings_surface(name, geometry, width):

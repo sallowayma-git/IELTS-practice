@@ -9,7 +9,9 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 
-use crate::{prompt_cache_key, ApplicationError, ModelError, TokenUsage};
+use crate::ports::routing_key;
+use crate::{ApplicationError, ModelError, TokenUsage};
+use ielts_domain::{companion::{CompletedTurn, HISTORY_TURNS}, estimate_tokens};
 
 /// Provider reasoning that must be echoed back, verbatim, within ONE tool-calling
 /// turn (DeepSeek `reasoning_content`; OpenRouter `reasoning` / `reasoning_details`).
@@ -80,9 +82,8 @@ pub struct AgentModelRequest {
     pub messages: Vec<AgentMessage>,
     pub tools: Vec<AgentToolDefinition>,
     pub temperature: f32,
-    /// Provider prompt-cache routing key (see `prompt_cache_key`): the run kind
-    /// plus a digest of the run's system prompt, set on every round. The gateway
-    /// forwards it only where the endpoint documents a routing field.
+    /// Conversations route by thread. A standalone task routes by its own run.
+    /// The gateway forwards it only where the endpoint documents a routing field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_key: Option<String>,
 }
@@ -382,6 +383,43 @@ impl AgentRunTrace {
 
 pub struct AgentService;
 
+/// Carry only successful user/assistant pairs between runs. Live tool calls
+/// and their reasoning are owned by the loop below, never by saved history.
+pub(crate) fn dialogue_history(turns: Vec<CompletedTurn>, mut budget: u32) -> Vec<AgentMessage> {
+    let mut selected = Vec::new();
+    for mut turn in turns.into_iter().rev().take(HISTORY_TURNS) {
+        let cost = estimate_tokens(&turn.question) + estimate_tokens(&turn.answer) + 24;
+        if cost > budget {
+            if selected.is_empty() && budget >= 128 {
+                let limit = ((budget - 24) / 2) as usize;
+                turn.question = excerpt(&turn.question, limit);
+                turn.answer = excerpt(&turn.answer, limit);
+                selected.push(turn);
+            }
+            break;
+        }
+        budget -= cost;
+        selected.push(turn);
+    }
+    selected.into_iter().rev().flat_map(|turn| [
+        AgentMessage::User { content: turn.question },
+        AgentMessage::Assistant {
+            content: Some(turn.answer),
+            tool_calls: Vec::new(),
+            reasoning: None,
+        },
+    ]).collect()
+}
+
+fn excerpt(text: &str, limit: usize) -> String {
+    let count = text.chars().count();
+    if count <= limit { return text.to_owned(); }
+    let half = (limit - 8) / 2;
+    let head: String = text.chars().take(half).collect();
+    let tail: String = text.chars().skip(count - half).collect();
+    format!("{head}[…节选…]{tail}")
+}
+
 /// Cooperative cancellation token for one agent run (M12-02/M14 cancel path).
 ///
 /// The host (Tauri command layer) owns the token and hands it to the run;
@@ -434,30 +472,35 @@ impl AgentService {
         M: AgentModel,
         T: AgentToolExecutor,
     {
-        Self::run_inner(store, model, tools, command, cancel, Vec::new(), None).await
+        let key = routing_key(&format!("agent-{}", command.run_kind.as_str()), &command.run_id);
+        Self::run_inner(store, model, tools, command, cancel, key, Vec::new(), None).await
     }
 
-    pub async fn run_streaming<S: AgentStore, M: AgentModel, T: AgentToolExecutor>(
+    pub async fn run_workspace_turn<S: AgentStore, M: AgentModel, T: AgentToolExecutor>(
         store: &S, model: &M, tools: &T, command: RunAgentCommand,
-        cancel: &AgentCancelToken, history: Vec<AgentMessage>,
+        cancel: &AgentCancelToken, thread_id: &str, turns: Vec<CompletedTurn>,
+    ) -> Result<AgentRunOutcome, ApplicationError> {
+        let key = routing_key("workspace", thread_id);
+        let history = dialogue_history(turns, 8_000);
+        Self::run_inner(store, model, tools, command, cancel, key, history, None).await
+    }
+
+    pub async fn run_coach_streaming<S: AgentStore, M: AgentModel, T: AgentToolExecutor>(
+        store: &S, model: &M, tools: &T, command: RunAgentCommand,
+        cancel: &AgentCancelToken, thread_id: &str, history: Vec<AgentMessage>,
         delta: &mut (dyn for<'a> FnMut(u32, &'a str) + Send),
     ) -> Result<AgentRunOutcome, ApplicationError> {
-        Self::run_inner(store, model, tools, command, cancel, history, Some(delta)).await
+        let key = crate::coach::coach_cache_key(thread_id);
+        Self::run_inner(store, model, tools, command, cancel, key, history, Some(delta)).await
     }
 
     async fn run_inner<S: AgentStore, M: AgentModel, T: AgentToolExecutor>(
         store: &S, model: &M, tools: &T, command: RunAgentCommand,
-        cancel: &AgentCancelToken, history: Vec<AgentMessage>,
+        cancel: &AgentCancelToken, cache_key: String, history: Vec<AgentMessage>,
         mut delta: Option<&mut (dyn for<'a> FnMut(u32, &'a str) + Send)>,
     ) -> Result<AgentRunOutcome, ApplicationError> {
         validate_command(&command)?;
         let prompt_hash = sha256_hex(&command.system_prompt);
-        // Every round of one run sends the same system prompt first, so the run
-        // kind plus that prompt is the stable routing key for the whole loop.
-        let cache_key = prompt_cache_key(
-            &format!("agent-{}", command.run_kind.as_str()),
-            &command.system_prompt,
-        );
         store.begin_run(&BeginAgentRunCommand {
             id: command.run_id.clone(),
             provider_id: command.provider_id.clone(),
@@ -842,6 +885,8 @@ mod tests {
 
     use super::*;
 
+    include!("../../../developer/tests/rust/agent_conversation.rs");
+
     #[derive(Default)]
     struct StoreState {
         run_started: bool,
@@ -1006,20 +1051,20 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn every_round_carries_a_cache_key_from_its_stable_system_prompt() {
+    async fn standalone_agent_runs_do_not_share_session_ids() {
         let store = FakeStore::default();
         let first = model(&store, vec![Ok(response(Some("a"), vec![]))]);
         AgentService::run(&store, &first, &FakeTools::default(), command(), &AgentCancelToken::new())
             .await
             .unwrap();
-        // Same system prompt, different user prompt: same key.
+        // Even an identical prompt in a different run has an independent session.
         let mut other_user = command();
-        other_user.user_prompt = "Read other.txt".into();
+        other_user.run_id = "run-2".into();
         let second = model(&store, vec![Ok(response(Some("b"), vec![]))]);
         AgentService::run(&store, &second, &FakeTools::default(), other_user, &AgentCancelToken::new())
             .await
             .unwrap();
-        // Different system prompt: different key.
+        // The run identity does not depend on the system prompt.
         let mut other_system = command();
         other_system.system_prompt = "Use tools differently.".into();
         let third = model(&store, vec![Ok(response(Some("c"), vec![]))]);
@@ -1030,8 +1075,8 @@ mod tests {
         let key = |m: &ScriptedModel| m.requests.lock().unwrap()[0].cache_key.clone();
         let (a, b, c) = (key(&first), key(&second), key(&third));
         assert!(a.as_deref().is_some_and(|k| k.starts_with("agent-workspace-")), "{a:?}");
-        assert_eq!(a, b);
-        assert_ne!(a, c);
+        assert_ne!(a, b);
+        assert_eq!(a, c);
     }
 
     #[tokio::test]

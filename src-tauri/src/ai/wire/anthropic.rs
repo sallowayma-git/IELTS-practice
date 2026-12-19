@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use ielts_application::{AgentToolCall, TokenUsage};
+use ielts_application::{AgentToolCall, ReasoningEcho, TokenUsage};
 use reqwest::{redirect::Policy, ClientBuilder, RequestBuilder};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -12,6 +12,22 @@ use super::ir::{CanonicalEvent, CanonicalRequest, Message};
 use super::{is_direct_https, StreamDecoder, WireAdapter};
 
 pub(in crate::ai) struct AnthropicAdapter;
+const THINKING_BLOCKS: &str = "anthropic_thinking_blocks";
+
+// Only the current tool loop may reuse signed blocks. Never turn their
+// contents into answer text, or include them in a later conversation turn.
+fn thinking_echo(reason: &str, blocks: impl Iterator<Item = Value>) -> Option<CanonicalEvent> {
+    if reason != "tool_use" { return None; }
+    let signed: Vec<_> = blocks.filter(|block| match block["type"].as_str() {
+        Some("thinking") => block["signature"].as_str().is_some_and(|s| !s.is_empty()),
+        Some("redacted_thinking") => block["data"].is_string(),
+        _ => false,
+    }).collect();
+    if signed.is_empty() { return None; }
+    let mut echo = ReasoningEcho::default();
+    echo.0.insert(THINKING_BLOCKS.into(), Value::Array(signed));
+    Some(CanonicalEvent::ReasoningEcho(echo))
+}
 
 // Messages requires max_tokens even on gateways without model metadata.
 // Keep the conservative default for original Claude 3 models and unknown IDs.
@@ -60,7 +76,7 @@ impl WireAdapter for AnthropicAdapter {
         request.header("x-api-key", key)
     }
 
-    fn build(&self, request: &CanonicalRequest, _base_url: &str) -> Value {
+    fn build(&self, request: &CanonicalRequest, base_url: &str) -> Value {
         let mut body = json!({
             "model": request.model,
             "messages": turns(&request.messages),
@@ -90,6 +106,7 @@ impl WireAdapter for AnthropicAdapter {
                 }))
                 .collect::<Vec<_>>());
         }
+        super::apply_routing(&mut body, base_url, super::WireProtocol::AnthropicMessages, request.cache_key.as_deref());
         if request.stream {
             self.enable_stream(&mut body);
         }
@@ -120,6 +137,7 @@ impl WireAdapter for AnthropicAdapter {
             }
         }
         if let Some(reason) = reason {
+            events.extend(thinking_echo(&reason, blocks.iter().cloned()));
             events.push(CanonicalEvent::Finish(reason));
         }
         events.push(CanonicalEvent::Done);
@@ -166,9 +184,14 @@ fn turn_block(message: &Message) -> (&'static str, Vec<Value>) {
         Message::Assistant {
             content,
             tool_calls,
-            ..
+            reasoning,
         } => {
-            let mut blocks: Vec<_> = content.iter().map(|text| text_block(text)).collect();
+            let mut blocks = Vec::new();
+            if !tool_calls.is_empty() {
+                blocks.extend(reasoning.as_ref().and_then(|echo| echo.0.get(THINKING_BLOCKS))
+                    .and_then(Value::as_array).into_iter().flatten().cloned());
+            }
+            blocks.extend(content.iter().map(|text| text_block(text)));
             blocks.extend(tool_calls.iter().filter_map(|call| {
                 let input: serde_json::Map<String, Value> =
                     serde_json::from_str(&call.arguments_json).ok()?;
@@ -237,12 +260,15 @@ fn matching_calls(turn: &mut Turn, result_ids: &HashSet<String>) -> HashSet<Stri
 struct AnthropicDecoder {
     started: bool,
     blocks: BTreeMap<u64, StreamBlock>,
+    thinking: BTreeMap<u64, Value>,
+    thinking_bytes: usize,
     stop_reason: Option<String>,
     usage: AnthropicUsage,
 }
 
 enum StreamBlock {
     Text,
+    Thinking { block: Value, text: String, signature: String },
     Tool {
         call: AgentToolCall,
         complete_input: bool,
@@ -290,6 +316,18 @@ impl AnthropicDecoder {
         let block = &value["content_block"];
         let (state, events) = match block["type"].as_str() {
             Some("text") => (StreamBlock::Text, decode_block(block)?),
+            Some("thinking" | "redacted_thinking") => {
+                self.thinking_bytes += block.to_string().len();
+                if self.thinking_bytes > 1 << 20 {
+                    return Err("AI Messages thinking blocks are too large".into());
+                }
+                let state = StreamBlock::Thinking {
+                    block: block.clone(),
+                    text: read_string(block, "thinking").unwrap_or_default(),
+                    signature: read_string(block, "signature").unwrap_or_default(),
+                };
+                (state, Vec::new())
+            }
             Some("tool_use") => {
                 let mut call = parse_tool(block)?;
                 let complete_input = block["input"]
@@ -321,6 +359,15 @@ impl AnthropicDecoder {
                 let text = read_string(delta, "text").ok_or("AI Messages text delta is missing")?;
                 return Ok(vec![CanonicalEvent::TextDelta(text)]);
             }
+            (StreamBlock::Thinking { text, signature, .. }, Some(kind @ ("thinking_delta" | "signature_delta"))) => {
+                let (key, target) = if kind == "thinking_delta" { ("thinking", text) } else { ("signature", signature) };
+                let part = delta[key].as_str().ok_or("AI Messages thinking delta is missing")?;
+                self.thinking_bytes += part.len();
+                if self.thinking_bytes > 1 << 20 {
+                    return Err("AI Messages thinking blocks are too large".into());
+                }
+                target.push_str(part);
+            }
             (StreamBlock::Tool { call, complete_input: false }, Some("input_json_delta")) => {
                 let part = delta["partial_json"].as_str().ok_or("AI Messages tool delta is missing")?;
                 if call.arguments_json.len() + part.len() > 1 << 20 {
@@ -335,10 +382,19 @@ impl AnthropicDecoder {
     }
 
     fn finish_block(&mut self, value: &Value) -> Result<Vec<CanonicalEvent>, String> {
+        let index = block_index(value)?;
         let state = self
             .blocks
-            .remove(&block_index(value)?)
+            .remove(&index)
             .ok_or("AI Messages stop has no open content block")?;
+        if let StreamBlock::Thinking { mut block, text, signature } = state {
+            if block["type"] == "thinking" {
+                block["thinking"] = Value::String(text);
+                block["signature"] = Value::String(signature);
+            }
+            self.thinking.insert(index, block);
+            return Ok(Vec::new());
+        }
         let StreamBlock::Tool { mut call, .. } = state else {
             return Ok(Vec::new());
         };
@@ -387,7 +443,10 @@ impl AnthropicDecoder {
         if let Some(message) = stop_rejection(Some(&reason)) {
             return Ok(vec![CanonicalEvent::Rejected(message.into())]);
         }
-        Ok(vec![CanonicalEvent::Finish(reason), CanonicalEvent::Done])
+        let mut events = Vec::new();
+        events.extend(thinking_echo(&reason, std::mem::take(&mut self.thinking).into_values()));
+        events.extend([CanonicalEvent::Finish(reason), CanonicalEvent::Done]);
+        Ok(events)
     }
 }
 
@@ -479,6 +538,9 @@ impl AnthropicUsage {
         })
     }
 }
+
+#[cfg(test)]
+include!("../../../../developer/tests/rust/companion_anthropic_wire.rs");
 
 #[cfg(test)]
 mod tests {

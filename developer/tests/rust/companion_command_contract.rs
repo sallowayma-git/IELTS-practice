@@ -23,7 +23,7 @@ mod tests {
             assert!(!prompt.contains("Reference only") && !prompt.contains('文'));
             assert!(prompt.contains("essay.md"));
             let emit = |_: Event<'_>| {};
-            let tools = tools::CompanionTools::new(&db, "修改", "test", &emit)
+            let tools = tools::CompanionTools::new(&db, &turn.thread.id, "修改", "test", &emit)
                 .with_references(turn_references(&turn.user));
             use ielts_application::AgentToolExecutor;
             assert!(tools.definitions().iter().any(|tool| tool.name == "read_reference"));
@@ -168,7 +168,7 @@ mod tests {
         let prompt = db
             .with_conn(|conn| {
                 let name = store::name(conn)?;
-                Ok(context(&name, None, &json!({}), &json!([]), vec![], 0, "你好", 0).system)
+                Ok(context(&name, None, &json!({}), vec![], 0, "你好", 0).system)
             })
             .unwrap();
         assert_eq!(prompt.lines().next(), Some("# 小林"));
@@ -261,7 +261,7 @@ mod model_tests {
         let items = [json!({"kind":"reading","id":"p1-high-24"}),
                      json!({"kind":"file","text":format!("{}needle", "文".repeat(1500))})];
         let emit = |_: Event<'_>| {};
-        let tools = tools::CompanionTools::new(&db, "查错题", "ref", &emit).with_references(&items);
+        let tools = tools::CompanionTools::new(&db, "thread", "查错题", "ref", &emit).with_references(&items);
         let read = |args| call("ref", "read_reference", args);
         for part in ["mistakes", "attempts"] {
             let out = tools.execute(&read(json!({"ref":1,"part":part}))).await;
@@ -293,7 +293,7 @@ mod model_tests {
         let events = Mutex::new(Vec::new());
         let emit = |event: Event<'_>| events.lock().unwrap().push(json!(event));
         let turn = db.with_conn(|conn| store::start_turn(conn, None, "帮我安排明天", None)).unwrap();
-        let tools = tools::CompanionTools::new(&db, "帮我安排明天", &turn.assistant_id, &emit);
+        let tools = tools::CompanionTools::new(&db, &turn.thread.id, "帮我安排明天", &turn.assistant_id, &emit);
         let edit = |args| call("t", "edit_schedule", args);
         let tomorrow = (chrono::Local::now() + chrono::Duration::days(1)).format("%Y-%m-%d").to_string();
         let first = tools.execute(&edit(json!({"add":[{"title":"做一篇阅读","list":"阅读","date":tomorrow,"start":"10:00","minutes":60,"autoCheck":true}]}))).await;
@@ -339,7 +339,7 @@ mod model_tests {
         let db = crate::app::state::test_support::test_db(temp.path());
         let emit = |_: Event<'_>| {};
         let items = [json!({"kind":"file","label":"a","text":"x"})];
-        let tools = tools::CompanionTools::new(&db, "x", "a", &emit).with_references(&items);
+        let tools = tools::CompanionTools::new(&db, "thread", "x", "a", &emit).with_references(&items);
         let defs = tools.definitions();
         for hidden in ["search_learning_events", "get_memory_evidence", "add_checklist_tasks"] {
             assert!(!defs.iter().any(|tool| tool.name == hidden), "{hidden}");
@@ -351,6 +351,64 @@ mod model_tests {
         let builtin = ielts_domain::estimate_tokens(&ielts_application::companion::builtin_prompt("Nina"));
         println!("FIXED PROMPT: {} tools, tools {tool_tokens} + soul/policy/rules {builtin} = {}", defs.len(), tool_tokens + builtin);
         assert!(tool_tokens + builtin <= 4_500);
+    }
+
+    #[tokio::test]
+    async fn companion_routes_by_thread_across_interleaved_turns_and_retry() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let model = Model { batches: vec![], requests: Mutex::default() };
+        let emit = |_: Event<'_>| {};
+        let mut thread_a = None;
+        let mut retry = None;
+        for (run, question) in [
+            ("first-a", "第一条问题"),
+            ("first-b", "另一个会话"),
+            ("next-a", "继续"),
+            ("retry-a", "继续"),
+            ("renamed-a", "再问"),
+        ] {
+            if run == "renamed-a" {
+                db.with_conn(|conn| store::set_name(conn, "小林")).unwrap();
+            }
+            let id = if run == "first-b" { None } else { thread_a.as_deref() };
+            let turn = db.with_conn(|conn| store::start_turn(conn, id, question, retry.as_deref())).unwrap();
+            if run == "first-a" { thread_a = Some(turn.thread.id.clone()); }
+            let tools = tools::CompanionTools::new(&db, &turn.thread.id, question, &turn.assistant_id, &emit);
+            let ctx = turn_context(&db, &turn, &tools, question).unwrap();
+            let mut cmd = command(run, question);
+            cmd.system_prompt = ctx.system;
+            let answer = run_model(&db, &model, &tools, cmd, &AgentCancelToken::new(),
+                ctx.history, &mut String::new(), &emit).await.unwrap();
+            if run == "next-a" {
+                let general = tools.execute(&call("search", "search_recall", json!({"query":"另一个会话"}))).await;
+                assert!(!general.model_content.contains("另一个会话"));
+                let index = tools.execute(&call("list", "list_recent_conversations", json!({}))).await;
+                assert!(index.model_content.contains("另一个会话"));
+                assert!(!index.model_content.contains("第一条问题"));
+                let own = tools.execute(&call("own", "get_conversation", json!({}))).await;
+                assert!(own.model_content.contains("第一条问题"));
+                assert!(!own.model_content.contains("另一个会话"));
+            }
+            drop(tools);
+            // Simulate a failure before the answer was committed.
+            retry = (run == "next-a").then(|| turn.user.id.clone());
+            let (text, status) = if retry.is_some() { ("", "failed") } else { (answer.as_str(), "completed") };
+            db.with_conn(|conn| store::finish_turn(conn, turn, text, status, json!({}))).unwrap();
+        }
+        let requests = model.requests.into_inner().unwrap();
+        assert_eq!(requests.len(), 5);
+        let key = requests[0].cache_key.as_deref().unwrap();
+        assert!(key.starts_with("coach-") && !key.contains(thread_a.as_deref().unwrap()));
+        assert_ne!(requests[1].cache_key.as_deref().unwrap(), key);
+        assert_eq!(requests[0].messages[0], requests[1].messages[0]);
+        assert!(requests[2].messages.starts_with(&requests[0].messages));
+        assert_eq!(requests[2], requests[3]);
+        assert_ne!(requests[4].messages[0], requests[0].messages[0]);
+        for request in &requests[2..] {
+            assert_eq!(request.cache_key.as_deref(), Some(key));
+            assert!(!json!(request.messages).to_string().contains("另一个会话"));
+        }
     }
 
     #[tokio::test]
@@ -378,7 +436,7 @@ mod model_tests {
         };
         let events = Mutex::new(Vec::new());
         let emit = |event: Event<'_>| events.lock().unwrap().push(json!(event));
-        let tools = tools::CompanionTools::new(&db, prompt, "assistant1", &emit);
+        let tools = tools::CompanionTools::new(&db, "thread-a", prompt, "assistant1", &emit);
         let mut draft = String::new();
         let cancel = AgentCancelToken::new();
         let reply = run_model(
@@ -444,6 +502,8 @@ mod model_tests {
         );
         let requests = model.requests.lock().unwrap();
         assert_eq!(requests.len(), 2);
+        assert!(requests[0].cache_key.as_deref().is_some_and(|key| key.starts_with("coach-")));
+        assert_eq!(requests[0].cache_key, requests[1].cache_key);
         assert!(requests[1]
             .messages
             .iter()
@@ -497,7 +557,7 @@ mod model_tests {
                 requests: Mutex::default(),
             };
             let emit = |_: Event<'_>| {};
-            let tools = tools::CompanionTools::new(&db, "测试问题", "m", &emit);
+            let tools = tools::CompanionTools::new(&db, &thread, "测试问题", "m", &emit);
             let outcome = run_model(
                 &db,
                 &model,
@@ -562,6 +622,14 @@ mod model_tests {
             .unwrap()
             .iter()
             .any(|event| event["event"] == "title"));
+        events.lock().unwrap().clear();
+        let mismatch = send(&db, &vault, &cancels, draft("same", Some("other".into())), &emit).await;
+        assert_eq!(mismatch.err().unwrap().code, "companion.invalid_request");
+        let mut collision = draft("same", None);
+        collision.content = "另一条新问题".into();
+        let mismatch = send(&db, &vault, &cancels, collision, &emit).await;
+        assert_eq!(mismatch.err().unwrap().code, "companion.invalid_request");
+        assert!(events.lock().unwrap().is_empty());
         let hold = lock_coach_thread(&thread).await;
         let send_again = send(
             &db,

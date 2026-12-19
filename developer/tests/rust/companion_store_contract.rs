@@ -3,6 +3,30 @@ mod tests {
     use ielts_domain::{CoachFeedbackKind, RecordCoachFeedbackCommand};
 
     #[test]
+    fn history_includes_only_completed_pairs_in_the_requested_thread_before_the_current_turn() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let first = start_turn(&conn, None, "one", None).unwrap();
+        let id = first.thread.id.clone();
+        finish_turn(&conn, first, "answer", "completed", json!({})).unwrap();
+        let other = start_turn(&conn, None, "other", None).unwrap();
+        finish_turn(&conn, other, "not here", "completed", json!({})).unwrap();
+        for status in ["failed", "cancelled"] {
+            let bad = start_turn(&conn, Some(&id), status, None).unwrap();
+            finish_turn(&conn, bad, "partial", status, json!({})).unwrap();
+        }
+        let next = start_turn(&conn, Some(&id), "next", None).unwrap();
+        let (turns, count) = prompt_history(&conn, &id, next.user.sequence).unwrap();
+        assert_eq!((turns.len(), count), (1, 1));
+        assert_eq!(turns[0].question, "one");
+        assert_eq!(turns[0].answer, "answer");
+        let detail = conversation_for_tool(&conn, &id, None, 12).unwrap();
+        assert_eq!(detail.messages.iter().map(|m| m.content.as_str()).collect::<Vec<_>>(), ["one", "answer"]);
+        let ui = get_detail(&conn, &id, None, None).unwrap();
+        assert_eq!(ui.messages.iter().filter(|m| m.content == "partial").count(), 2);
+    }
+
+    #[test]
     fn failed_turn_reopens_and_retry_replaces_only_the_assistant() {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();
@@ -213,7 +237,8 @@ mod tests {
             [&assistant],|row|Ok((row.get(0)?,row.get(1)?))
         ).unwrap();
         assert_eq!(stamp, ("first-run".into(), "nina-v1".into()));
-        let failed = replay_request(&conn, "first")
+        assert!(replay_request(&conn, "another-thread", "first").unwrap().is_none());
+        let failed = replay_request(&conn, &thread, "first")
             .unwrap()
             .unwrap()
             .assistant_message;
@@ -235,7 +260,7 @@ mod tests {
         let done = finish_turn(&conn, retry, "完成", "completed", json!({})).unwrap();
         assert_eq!(done.assistant_message.id, assistant);
         assert_eq!(
-            replay_request(&conn, "second")
+            replay_request(&conn, &thread, "second")
                 .unwrap()
                 .unwrap()
                 .assistant_message

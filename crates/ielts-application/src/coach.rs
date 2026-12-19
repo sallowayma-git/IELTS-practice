@@ -8,6 +8,7 @@ use ielts_domain::{
     estimate_tokens, Activity, CONTEXT_HARD_TOKEN_CEILING,
 };
 use serde_json::{json, Value};
+#[cfg(test)]
 use sha2::{Digest, Sha256};
 
 #[cfg(test)]
@@ -79,10 +80,8 @@ fn coach_prompt_for_activity(activity: Activity) -> String {
 /// Provider-side prompt-cache routing key of one coach thread: stable for the
 /// thread, different across threads, and not the raw thread id. The gateway
 /// sends it only to endpoints that document a routing field for it.
-fn coach_cache_key(thread_id: &str) -> String {
-    let digest = Sha256::digest(thread_id.as_bytes());
-    let hex: String = digest.iter().take(16).map(|byte| format!("{byte:02x}")).collect();
-    format!("coach-{hex}")
+pub(crate) fn coach_cache_key(thread_id: &str) -> String {
+    crate::ports::routing_key("coach", thread_id)
 }
 
 /// `action` carried by the automatic whole-attempt review request.

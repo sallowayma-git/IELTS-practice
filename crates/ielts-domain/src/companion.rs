@@ -1,6 +1,15 @@
 use crate::{Activity, ErrorEnvelope};
 use serde::{Deserialize, Serialize};
 
+/// A completed exchange, without provider-specific or executable tool state.
+#[derive(Clone)]
+pub struct CompletedTurn {
+    pub question: String,
+    pub answer: String,
+}
+
+pub const HISTORY_TURNS: usize = 8;
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(

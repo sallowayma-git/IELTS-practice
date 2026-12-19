@@ -147,12 +147,14 @@ impl ModelError {
     }
 }
 
-/// Stable prompt-cache routing key for one call path: a fixed per-purpose label
-/// plus a digest of its byte-stable system prefix. Calls whose prefix is
-/// identical share a key; the user content never enters it. Callers opt in by
-/// setting `CompletionRequest::cache_key` (or the agent request's key) to this.
+/// Standalone calls with identical system prefixes can share cache routing.
 pub fn prompt_cache_key(purpose: &str, stable_prefix: &str) -> String {
-    let digest = Sha256::digest(stable_prefix.as_bytes());
+    routing_key(purpose, stable_prefix)
+}
+
+/// Share the opaque key format, leaving the choice of routing scope to the caller.
+pub(crate) fn routing_key(purpose: &str, scope: &str) -> String {
+    let digest = Sha256::digest(scope.as_bytes());
     let hex: String = digest.iter().take(16).map(|byte| format!("{byte:02x}")).collect();
     format!("{purpose}-{hex}")
 }

@@ -73,6 +73,8 @@ export function getAgentWorkspace(): Promise<AgentWorkspaceGrant>
 export function runWorkspaceAgent(payload: {
   grantId: string
   prompt: string
+  threadId?: string | null
+  runId?: string
   configId?: string | null
 }): Promise<AgentRunOutcome>
 export function getAgentRun(runId: string): Promise<AgentRunRecord | null>

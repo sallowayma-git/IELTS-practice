@@ -19,6 +19,7 @@ export async function runWorkspaceAgent(payload) {
     request: {
       grantId,
       prompt,
+      threadId: payload?.threadId || null,
       configId: payload?.configId || null,
       runId
     }
