@@ -510,7 +510,7 @@ const coachSelectionActions = [
   { id: 'find_paraphrases', label: '同义替换' }
 ]
 
-const emit = defineEmits(['suite-review-part', 'suite-reset'])
+const emit = defineEmits(['suite-review-part', 'suite-review-ready', 'suite-reset'])
 const props = defineProps({
   embeddedSuiteReview: {type: Boolean, default: false},
   reviewDisplayMaps: {type: Array, default: null},
@@ -1468,6 +1468,7 @@ async function runAttemptReview() {
   }
 }
 
+const practicePreferencesReady = ref(false)
 onMounted(async () => {
   await initializeReadingPreferences()
   if (!pageAlive.value) return
@@ -1475,7 +1476,7 @@ onMounted(async () => {
   if (!pageAlive.value) return
   await loadReadingCoachPreference()
   if (!pageAlive.value) return
-  await loadAsset()
+  practicePreferencesReady.value = true
 })
 
 // The coach context follows the learner's selection live; chips never re-read the DOM.
@@ -1488,6 +1489,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopSelectionWatch()
+  cancelSubmittedViewport()
   clearReadingSearchFocus?.()
   pageAlive.value = false
   assetLoadGeneration++
@@ -1504,24 +1506,22 @@ onBeforeUnmount(() => {
   clearReadingAsset()
 })
 
-watch(() => props.assetId, () => {
-  loadAsset()
-})
-
-watch(() => props.sessionId, () => {
-  loadAsset()
-})
-
-watch(() => activeSuiteSessionId.value, () => {
-  loadAsset()
-})
-
-watch([() => readRouteQueryValue('mode'), () => readRouteQueryValue('practiceMode')], () => {
-  loadAsset()
-})
-
-watch([() => readRouteQueryValue('newRevision'), requestedDraftAttemptId, vocabularySourceMode], () => {
-  loadAsset()
+// One route transition can replace the passage, session and mode together.
+// Wait for preferences once and load only the resulting practice identity.
+const practiceLoadKey = [
+  practicePreferencesReady,
+  () => props.assetId,
+  () => props.sessionId,
+  activeSuiteSessionId,
+  activeEndlessSessionId,
+  () => readRouteQueryValue('mode'),
+  () => readRouteQueryValue('practiceMode'),
+  () => readRouteQueryValue('newRevision'),
+  requestedDraftAttemptId,
+  vocabularySourceMode
+]
+watch(practiceLoadKey, () => {
+  if (practicePreferencesReady.value) void loadAsset()
 })
 
 function startCurrentRevision() {
@@ -1603,9 +1603,17 @@ async function loadAsset() {
       const owner = activeSuiteSessionId.value || await suiteWorkflow.owner(replaySessionId)
       if (!isCurrent()) return
       if (owner) {
-        const paper=await practiceReadingSuite.get(owner)
-        const index=paper.sequence.findIndex(p=>p.attemptId===replaySessionId)
-        if (index>=0) {await router.replace({name:'PracticeReadingSuiteReview',params:{sessionId:owner},query:{suiteSessionId:owner,part:String(index),...(route.query.question ? {question:route.query.question}:{})}});return}
+        const paper = await practiceReadingSuite.get(owner)
+        if (!isCurrent()) return
+        const index = paper.sequence.findIndex(p => p.attemptId === replaySessionId)
+        if (index >= 0) {
+          await router.replace({
+            name: 'PracticeReadingSuiteReview',
+            params: { sessionId: owner },
+            query: { suiteSessionId: owner, part: String(index), question: route.query.question }
+          })
+          return
+        }
       }
     }
     if (replaySessionId) {
@@ -1756,9 +1764,14 @@ async function loadAsset() {
     restoreHighlightsFromRecords(highlightSnapshot.value)
     attachHighlightDocumentListeners()
     const position = suiteSession.value?.workflow?.passages[currentSuitePassageIndex.value]?.position
-    if (position) { document.querySelector('#left')?.scrollTo(0, position.passage || 0); document.querySelector('#right')?.scrollTo(0, position.questions || 0) }
-    const questionId = readRouteQueryValue('question')
-    if ((activeSuiteSessionId.value || reviewMode.value) && questionId) void scrollToQuestion(questionId)
+    if (!props.embeddedSuiteReview) {
+      if (position) {
+        document.querySelector('#left')?.scrollTo(0, position.passage || 0)
+        document.querySelector('#right')?.scrollTo(0, position.questions || 0)
+      }
+      const questionId = readRouteQueryValue('question')
+      if ((activeSuiteSessionId.value || reviewMode.value) && questionId) void scrollToQuestion(questionId)
+    }
     applyMemorizeStudyLayer()
     const resumeSuite = route.query.suiteContinue === '1' || route.query.suiteStart === '1'
     if (suiteSession.value?.workflow) {
@@ -1781,7 +1794,13 @@ async function loadAsset() {
       // A draft paused by the student reopens paused.
       startPracticeTimer()
     }
-    if (route.query.focusSearch) updateReadingSearchFocus()
+    if (props.embeddedSuiteReview) {
+      emit('suite-review-ready', {
+        attemptId: replaySessionId,
+        position,
+        focus: id => { if (isCurrent()) activeQuestionId.value = id }
+      })
+    } else if (route.query.focusSearch) updateReadingSearchFocus()
   }
 }
 
@@ -1853,7 +1872,7 @@ async function loadSubmittedSession(sessionId, isCurrent, detail) {
   syncDomAnswers()
   setReadOnlyDomControls(true)
   restoreHighlightsFromRecords(highlightSnapshot.value)
-  restoreSubmittedViewport(loadedSubmission)
+  if (!props.embeddedSuiteReview) restoreSubmittedViewport(loadedSubmission)
   void loadProviderReview(sessionId, isCurrent)
 }
 
@@ -1935,12 +1954,23 @@ function fillCorrectAnswersFromPayload(loadedSubmission) {
   })
 }
 
+let submittedViewportFrame = null
+function cancelSubmittedViewport() {
+  if (submittedViewportFrame === null) return
+  window.cancelAnimationFrame(submittedViewportFrame)
+  submittedViewportFrame = null
+}
+
 function restoreSubmittedViewport(loadedSubmission) {
+  cancelSubmittedViewport()
   const scrollY = Number(loadedSubmission?.metadata?.scrollY ?? loadedSubmission?.scrollY)
   if (!Number.isFinite(scrollY) || scrollY <= 0 || typeof window === 'undefined') {
     return
   }
-  window.requestAnimationFrame(() => {
+  const generation = assetLoadGeneration
+  submittedViewportFrame = window.requestAnimationFrame(() => {
+    submittedViewportFrame = null
+    if (!pageAlive.value || generation !== assetLoadGeneration) return
     window.scrollTo(0, Math.max(0, Math.round(scrollY)))
   })
 }
@@ -2283,11 +2313,13 @@ async function openSuitePart(link) {
   const target = suiteSequence.value.findIndex(entry => entry.assetId === link.assetId)
   if (target === currentSuitePassageIndex.value) return
   if (!canOpenSuiteEntry(suiteSequence.value[target], target)) return
-  if (!await flushReadingEdits() || suiteSwitchAssetId.value || submitting.value || leaving.value) return
   if (props.embeddedSuiteReview && link.sessionId) {
+    // The route guard flushes edits on a part change. Send the intent before
+    // any asynchronous work so older clicks cannot navigate after newer ones.
     emit('suite-review-part', target, link.questionId)
     return
   }
+  if (!await flushReadingEdits() || suiteSwitchAssetId.value || submitting.value || leaving.value) return
   const wasRunning = timerRunning.value
   const continuePractice = wasRunning || reviewMode.value
   suiteSwitchAssetId.value = link.assetId
@@ -2377,6 +2409,10 @@ function getLegacyResultClass(questionId) {
 async function scrollToQuestion(questionId) {
   const normalized = normalizeQuestionId(questionId)
   if (!normalized) return
+  if (props.embeddedSuiteReview) {
+    emit('suite-review-part', undefined, normalized)
+    return
+  }
   if (idictationExam.value) {
     const section = idictationSections.value?.find(part => part.questionIds.includes(normalized))
     if (section && section.section !== idictationPart.value && !await openReadingPart(section.section)) return
