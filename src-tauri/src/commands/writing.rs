@@ -28,7 +28,7 @@ use ielts_db::{
     SaveWritingFeedbackEntry, WritingFeedbackEntry,
     clone_writing_draft, delete_writing_topic, open_writing_draft, get_writing_topic,
     import_writing_topics, list_writing_topics, load_evaluation_for_attempt,
-    prepare_lexical_replacement, replace_lexical_for_attempt, save_writing_draft_with_chart_selection,
+    prepare_lexical_replacement, replace_lexical_for_attempt, save_writing_draft_if_unchanged,
     submit_writing_attempt_with_catalog_chart, upsert_writing_topic,
     writing_topic_statistics as load_writing_topic_statistics, BundledDictionary, EvaluationEvent,
     EvaluationHandle, ExpectedCatalogChart, LexicalPreparation, StartEvaluationCommand,
@@ -149,12 +149,14 @@ pub fn writing_save_draft(
     db: State<'_, AppDb>,
     cmd: SaveDraftCommand,
     use_current_catalog_chart: Option<bool>,
+    expected_draft: Option<WritingDraft>,
 ) -> CommandResponse<WritingDraft> {
     match db.with_conn(|conn| {
-        save_writing_draft_with_chart_selection(
+        save_writing_draft_if_unchanged(
             conn,
             &cmd,
             use_current_catalog_chart.unwrap_or(false),
+            expected_draft.as_ref(),
         )
     }) {
         Ok(d) => CommandResponse::success(d),

@@ -28,6 +28,7 @@ export async function saveDraft(payload) {
     idempotencyKey: payload.idempotencyKey || newIdempotencyKey('draft')
   }
   const args = { cmd }
+  if (payload.expectedDraft) args.expectedDraft = payload.expectedDraft
   if (taskType === 'task1' && cmd.mode === 'bank' && cmd.assetId && payload.useCurrentCatalogChart === true) {
     args.useCurrentCatalogChart = true
   }

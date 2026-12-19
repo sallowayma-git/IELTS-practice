@@ -1,5 +1,38 @@
 use ielts_domain::dto::UpsertWritingTopicCommand;
 
+#[test]
+fn compose_cleanup_requires_the_saved_essay_and_chart_in_the_same_transaction() {
+    use ielts_db::save_writing_draft_if_unchanged;
+
+    let (_dir, conn) = open_db();
+    let slot = "compose-compose-essay";
+    let mut edit = draft_cmd(slot, "Original essay.", "compose-a");
+    edit.mode = AttemptMode::Freeform;
+    edit.task_type = Some(WritingTaskType::Task1);
+    edit.chart_facts = Some("Rail | 30".into());
+    let mut clear = edit.clone();
+    clear.content_text = Some(String::new());
+    clear.chart_facts = None;
+    clear.prompt_snapshot = None;
+    clear.idempotency_key = "clear-a".into();
+    let cleanup = |expected| save_writing_draft_if_unchanged(&conn, &clear, false, Some(expected));
+
+    let original = save_writing_draft(&conn, &edit).unwrap();
+    edit.chart_facts = Some("Rail | 45".into());
+    edit.idempotency_key = "chart-only".into();
+    let changed_chart = save_writing_draft(&conn, &edit).unwrap();
+    assert_eq!(original.updated_at, changed_chart.updated_at);
+    assert!(cleanup(&original).is_err());
+    assert_eq!(get_writing_draft(&conn, slot).unwrap().unwrap(), changed_chart);
+
+    edit.content_text = Some("Original essay. New sentence.".into());
+    edit.idempotency_key = "compose-b".into();
+    let changed_text = save_writing_draft(&conn, &edit).unwrap();
+    assert!(cleanup(&changed_chart).is_err());
+    assert_eq!(get_writing_draft(&conn, slot).unwrap().unwrap(), changed_text);
+    assert!(cleanup(&changed_text).unwrap().content_text.is_empty());
+}
+
 const CHART_A: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII=";
 const CHART_B: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 

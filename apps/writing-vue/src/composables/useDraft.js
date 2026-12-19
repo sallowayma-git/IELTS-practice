@@ -11,6 +11,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
     const explicitAttemptId = String(options.attemptId || '').trim()
     const attemptId = explicitAttemptId || `compose-${draftId || 'writing'}`
     let lastSnapshot = null
+    let lastPersistedDraft = null
     let lastPersistedSignature = ''
     let pendingSnapshot = null
     // Autosave stays off until the stored draft has been read successfully once.
@@ -68,7 +69,7 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         return normalizeDraft(lastSnapshot || {})
     }
 
-    async function saveDraft(override = null) {
+    async function saveDraft(override = null, expectedDraft = null) {
         const payload = snapshot(override)
         const metadata = {
             task_type: payload.task_type,
@@ -89,9 +90,11 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
             chartFacts: payload.chart_facts,
             taskType: payload.task_type,
             useCurrentCatalogChart: payload.task_type === 'task1' && payload.topic_mode === 'bank' && payload.topic_id !== null,
-            durationMs: activeTime.read(),
+            durationMs: expectedDraft ? 0 : activeTime.read(),
+            expectedDraft,
             idempotencyKey: newIdempotencyKey('compose-draft')
         })
+        lastPersistedDraft = draft
         lastSnapshot = { ...payload, last_saved: draft?.updatedAt || draft?.updated_at || null }
         lastPersistedSignature = signature(lastSnapshot)
         return hasMeaningfulContent(lastSnapshot) ? lastSnapshot : null
@@ -113,6 +116,13 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         return queue.flush()
     }
 
+    async function prepareSubmission() {
+        if (!hydrated || held) return null
+        scheduleSave()
+        if (!await flushScheduled() || pendingSnapshot || signature(snapshot()) !== lastPersistedSignature) return null
+        return lastPersistedDraft
+    }
+
     // Edits made before the stored draft was read are written once it is read,
     // unless that draft is meaningful and awaits the learner's choice.
     function releaseAutoSave() {
@@ -123,7 +133,10 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
     async function loadDraft({ hold = false } = {}) {
         const { draft } = await getDraft(attemptId)
         hydrated = true
+        lastPersistedDraft = draft
         if (!draft) {
+            lastSnapshot = null
+            lastPersistedSignature = ''
             if (hold) held = false
             if (pendingSnapshot && !held) queue.schedule()
             return null
@@ -156,20 +169,31 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         return meaningful ? payload : null
     }
 
-    async function clearDraft() {
-        stopAutoSave()
-        await queue.flush()
-        // The backend pins a draft attempt to its mode/topic, so the blank
-        // draft must keep that scope or the write is rejected.
+    async function saveBlankDraft(expectedDraft) {
         const scope = lastSnapshot || snapshot()
-        activeTime.reset()
-        lastSnapshot = null
-        lastPersistedSignature = ''
         await saveDraft(normalizeDraft({
             task_type: scope.task_type,
             topic_mode: scope.topic_mode,
             topic_id: scope.topic_id
-        }))
+        }), expectedDraft)
+        activeTime.reset()
+    }
+
+    async function clearDraft() {
+        stopAutoSave()
+        await queue.flush()
+        await saveBlankDraft(lastPersistedDraft)
+    }
+
+    async function clearSubmittedDraft(expectedDraft) {
+        // A resumed attempt is itself the submitted record. Only the separate
+        // scratch slot is eligible for cleanup, without cancelling newer edits.
+        if (explicitAttemptId || !expectedDraft || lastPersistedDraft !== expectedDraft || pendingSnapshot) return
+        if (signature(snapshot()) !== lastPersistedSignature) {
+            scheduleSave()
+            return
+        }
+        await saveBlankDraft(expectedDraft)
     }
 
     async function hasDraft(options) {
@@ -190,9 +214,10 @@ export function useDraft(draftId, getSnapshot = null, options = {}) {
         flushScheduled,
         saveError: queue.error,
         scheduleSave,
+        prepareSubmission,
         loadDraft,
         clearDraft,
-        discardDraft: clearDraft,
+        clearSubmittedDraft,
         hasDraft,
         releaseAutoSave,
         stopAutoSave

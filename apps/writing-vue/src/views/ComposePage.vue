@@ -35,7 +35,7 @@
       </div>
     </section>
 
-    <div class="practice-shell" :inert="showDraftNotification || (!draftReady && !!draftLoadError)">
+    <div class="practice-shell" :inert="showDraftNotification || (!draftReady && !!draftLoadError) || isSubmitting" :aria-busy="isSubmitting">
       <aside class="practice-left">
         <div class="config-toolbar" data-tour="writing-config">
           <div class="config-section">
@@ -80,6 +80,7 @@
             <textarea
               id="custom-topic-text"
               v-model="customTopicText"
+              :readonly="isSubmitting"
               class="textarea topic-input"
               :placeholder="customTopicPlaceholder"
               rows="4"
@@ -89,6 +90,7 @@
               <textarea
                 id="custom-chart-facts"
                 v-model="customChartFacts"
+                :readonly="isSubmitting"
                 class="textarea topic-input"
                 rows="4"
                 maxlength="2000"
@@ -150,6 +152,7 @@
         <div class="editor-card" data-tour="writing-editor">
           <textarea
             v-model="content"
+            :readonly="isSubmitting"
             class="textarea essay-input t-body-lg"
             :placeholder="placeholder"
             rows="18"
@@ -250,6 +253,7 @@ const customTopicText = ref('')
 const customChartFacts = ref('')
 const content = ref('')
 const isSubmitting = ref(false)
+let evaluationTarget = null
 const error = ref('')
 const restoreNotice = ref('')
 const showConfirmDialog = ref(false)
@@ -286,7 +290,8 @@ const {
   saveError,
   loadDraft,
   clearDraft,
-  discardDraft,
+  prepareSubmission,
+  clearSubmittedDraft,
   hasDraft,
   releaseAutoSave,
   stopAutoSave
@@ -301,12 +306,18 @@ const {
   word_count: wordCount.value
 }), { attemptId: resumeAttemptId })
 
+function blockedDuringSubmission(to) {
+  return isSubmitting.value && !(evaluationTarget && to?.name === 'Evaluating'
+    && to.params.sessionId === evaluationTarget.params.sessionId)
+}
+
 useDraftLeaveGuard(async (to) => {
-  if (isSubmitting.value && !to) return false
+  if (blockedDuringSubmission(to)) return false
   const saved = await flushScheduled()
   if (!saved) error.value = saveError.value || t('writing.the-draft-was-not-saved-try-again')
-  return saved
-}, (to, from) => to.query.topicId !== from.query.topicId || to.query.taskType !== from.query.taskType)
+  return saved && !blockedDuringSubmission(to)
+}, (to, from) => isSubmitting.value || to.query.topicId !== from.query.topicId
+  || to.query.taskType !== from.query.taskType || to.query.resumeAttemptId !== from.query.resumeAttemptId)
 
 const categoryOptions = computed(() => getWritingCategoryOptions(taskType.value))
 
@@ -382,6 +393,7 @@ function getSubmitBlockReason() {
 }
 
 const canSubmit = computed(() => (
+  draftReady.value && !showDraftNotification.value &&
   !isSubmitting.value &&
   !getSubmitBlockReason()
 ))
@@ -700,20 +712,34 @@ async function confirmSubmit() {
 }
 
 async function submitEssay() {
-  if (isSubmitting.value) return
+  if (!canSubmit.value) return
 
-  const bankTopic = topicMode.value === 'bank' ? selectedTopic.value : null
-  const bankTopicId = bankTopic?.id ?? null
-  if (topicMode.value === 'bank' && bankTopicId === null) {
-    error.value = t('writing.the-selected-question-is-no-longer-available')
-    return
-  }
-
+  if (document.activeElement?.matches('.practice-shell textarea')) document.activeElement.blur()
   isSubmitting.value = true
   error.value = ''
   restoreNotice.value = ''
 
   try {
+    // A blocked navigation after a successful submit may be retried without
+    // creating a second attempt or starting a second assessment.
+    if (evaluationTarget) return await router.push(evaluationTarget)
+    await nextTick()
+    const submittedDraft = await prepareSubmission()
+    if (!submittedDraft) {
+      error.value = saveError.value || t('writing.the-draft-was-not-saved-try-again')
+      return
+    }
+    const reason = getSubmitBlockReason()
+    if (reason) {
+      error.value = reason
+      return
+    }
+    const bankTopic = topicMode.value === 'bank' ? selectedTopic.value : null
+    const bankTopicId = bankTopic?.id ?? null
+    if (topicMode.value === 'bank' && bankTopicId === null) {
+      error.value = t('writing.the-selected-question-is-no-longer-available')
+      return
+    }
     const attemptMode = writingTopicModeToAttemptMode(topicMode.value)
     const payload = {
       task_type: taskType.value,
@@ -739,22 +765,21 @@ async function submitEssay() {
       durationMs: activeTime.read()
     })
 
-    stopAutoSave()
-    if (!resumeAttemptId) {
-      await discardDraft().catch((discardError) => {
-        console.error('[Draft] clearing submitted draft failed:', discardError)
-      })
-    }
-
-    router.push({
+    evaluationTarget = {
       name: 'Evaluating',
       params: { sessionId: result.sessionId }
+    }
+    if (resumeAttemptId) stopAutoSave()
+    else await clearSubmittedDraft(submittedDraft).catch((discardError) => {
+      console.error('[Draft] clearing submitted draft failed:', discardError)
     })
+    await router.push(evaluationTarget)
   } catch (err) {
     console.error(t('writing.submission-failed'), err)
     if (err?.attemptId) {
-      stopAutoSave()
-      await router.push({ name: 'Evaluating', params: { sessionId: err.attemptId }, query: { startError: err.code || 'start_failed' } })
+      if (resumeAttemptId) stopAutoSave()
+      evaluationTarget = { name: 'Evaluating', params: { sessionId: err.attemptId }, query: { startError: err.code || 'start_failed' } }
+      await router.push(evaluationTarget)
       return
     }
     if (err?.code === 'writing.topic_changed') {
