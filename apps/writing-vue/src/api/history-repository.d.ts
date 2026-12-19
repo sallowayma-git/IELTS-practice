@@ -91,7 +91,7 @@ export interface ReadingHistorySubmission {
   correctCount: number
   questionCount: number
   percentage: number
-  scoreInfo: { correct: number; total: number; accuracy: number | null; percentage: number }
+  scoreInfo: { correct: number; totalQuestions: number; percentage: number }
   durationMs: number
   duration: number
   submittedAt: string | null

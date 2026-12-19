@@ -26,7 +26,11 @@ assert.deepEqual(Object.keys(runtime.default).sort(), fields.sort())
 assert.equal(runtime.default, runtime.historyRepository)
 for (const key of fields) assert.equal(runtime.default[key], runtime[key])
 assert.equal(runtime.isTauriRuntime(), false)
-assert.equal(runtime.mapHistoryDetailToSubmission({ attempt: { id: 'a', activity: 'reading' } }).attemptId, 'a')
+const submission = runtime.mapHistoryDetailToSubmission({
+  attempt: { id: 'a', activity: 'reading', correctCount: 3, questionCount: 4, scoreValue: 0.75 }
+})
+assert.equal(submission.attemptId, 'a')
+assert.deepEqual(submission.scoreInfo, { correct: 3, totalQuestions: 4, percentage: 75 })
 await assert.rejects(runtime.clearHistory('writing', 1), { code: 'history.scope_changed' })
 
 // Exercise the actual repository through a read-only Tauri bridge. No native
