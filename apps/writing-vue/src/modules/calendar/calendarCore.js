@@ -81,11 +81,12 @@ export function sessionItems(sessions, { from, to }) {
   for (const session of sessions) {
     const end = new Date(session.end)
     const start = session.start ? new Date(session.start) : end
+    const firstDay = localDayOf(start)
     const lastDay = localDayOf(end)
-    for (let day = localDayOf(start); day <= lastDay; day = addDays(day, 1)) {
-      const first = day === localDayOf(start) ? minuteOf(start) : 0
+    for (let day = firstDay; day <= lastDay; day = addDays(day, 1)) {
+      const first = day === firstDay ? minuteOf(start) : 0
       const last = day === lastDay ? minuteOf(end) : DAY_MINUTES
-      if (day < from || day > to || (last === 0 && first === 0 && session.start)) continue
+      if (day < from || day > to || (day !== firstDay && last === 0 && !end.getSeconds() && !end.getMilliseconds())) continue
       items.push({ key: `${session.id}@${day}`, kind: 'practice', day, start: first, end: last, point: !session.start, session })
     }
   }

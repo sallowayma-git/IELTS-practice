@@ -164,6 +164,30 @@ mod tests {
     }
 
     #[test]
+    fn overnight_dictation_has_the_same_local_scores_in_day_week_and_month_views() {
+        let (_dir, conn) = db();
+        let (midnight, _) = crate::local_day::day_bounds("2026-12-16").unwrap();
+        let at = |minutes| instant(&midnight).unwrap() + Duration::minutes(minutes);
+        conn.execute("INSERT INTO vocabulary_items(id,term,normalized_term,created_at,updated_at)
+            VALUES('word','a','a','x','x')", []).unwrap();
+        for (id, minute, grade) in [("tue", -5, 3), ("wed", 5, 1)] {
+            let timestamp = at(minute).with_timezone(&chrono::FixedOffset::east_opt(3600).unwrap());
+            conn.execute("INSERT INTO vocabulary_answer_log(id,item_id,session_id,answered_at,recognition,grade,answer_mode,practice_mode)
+                VALUES(?1,'word','night',?2,3,?3,'dictation','dictation')", params![id, timestamp.to_rfc3339(), grade]).unwrap();
+        }
+        let sessions = |from: &str, to: &str| {
+            act(&conn, json!({"kind":"range", "from":from, "to":to})).unwrap()["sessions"].clone()
+        };
+        let tue = sessions("2026-12-15", "2026-12-15");
+        let wed = sessions("2026-12-16", "2026-12-16");
+        assert_eq!(tue[0]["words"], json!({"mode":"dictation", "count":1, "correct":1}));
+        assert_eq!(wed[0]["words"], json!({"mode":"dictation", "count":1, "correct":0}));
+        let expected = json!([tue[0], wed[0]]);
+        assert_eq!(sessions("2026-12-14", "2026-12-20"), expected);
+        assert_eq!(sessions("2026-11-30", "2027-01-10"), expected);
+    }
+
+    #[test]
     fn a_range_holds_its_tasks_and_the_practice_done_in_it() {
         let (_dir, conn) = db();
         let range = |from: i64, to: i64| act(&conn, json!({"kind": "range", "from": day(from), "to": day(to)}));

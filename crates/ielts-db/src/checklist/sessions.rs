@@ -57,6 +57,7 @@ fn plausible(start: Option<DateTime<Utc>>, end: DateTime<Utc>) -> Option<DateTim
 struct Words {
     mode: String,
     session: Option<String>,
+    day: NaiveDate,
     start: DateTime<Utc>,
     end: DateTime<Utc>,
     words: u32,
@@ -64,8 +65,8 @@ struct Words {
 }
 
 impl Words {
-    fn continues(&self, mode: &str, session: &Option<String>, at: DateTime<Utc>) -> bool {
-        self.mode == mode && self.session == *session && (at - self.end).num_seconds() <= WORD_GAP
+    fn continues(&self, mode: &str, session: &Option<String>, day: NaiveDate, at: DateTime<Utc>) -> bool {
+        self.day == day && self.mode == mode && self.session == *session && (at - self.end).num_seconds() <= WORD_GAP
     }
 
     fn view(self) -> (DateTime<Utc>, Value) {
@@ -88,14 +89,16 @@ fn words(conn: &Connection, from: &str, to: &str) -> DbResult<Vec<(DateTime<Utc>
     while let Some(row) = rows.next()? {
         let (mode, session): (String, Option<String>) = (row.get(0)?, row.get(1)?);
         let at = instant(&row.get::<_, String>(2)?)?;
+        // The grade belongs to this answer's local day, even in a multi-day query.
+        let day = at.with_timezone(&chrono::Local).date_naive();
         let correct = u32::from(row.get::<_, bool>(3)?);
-        match sessions.last_mut().filter(|last| last.continues(&mode, &session, at)) {
+        match sessions.last_mut().filter(|last| last.continues(&mode, &session, day, at)) {
             Some(last) => {
                 last.end = at;
                 last.words += 1;
                 last.correct += correct;
             }
-            None => sessions.push(Words { mode, session, start: at, end: at, words: 1, correct }),
+            None => sessions.push(Words { mode, session, day, start: at, end: at, words: 1, correct }),
         }
     }
     Ok(sessions.into_iter().map(Words::view).collect())

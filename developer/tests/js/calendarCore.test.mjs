@@ -101,6 +101,18 @@ test('practice ending exactly at midnight does not leave an empty block on the n
   assert.deepEqual(items.map((item) => [item.day, item.start, item.end]), [['2026-12-12', 1380, 1440]])
 })
 
+test('word answers in the first minute of a day keep their score block in every view', () => {
+  const midnight = Date.parse(local(TODAY, 0))
+  const answers = {
+    id: 'words', score: '1/2',
+    start: new Date(midnight + 10000).toISOString(), end: new Date(midnight + 50000).toISOString()
+  }
+  for (const view of ['day', 'week', 'month']) {
+    const item = only(sessionItems([answers], rangeOf(view, TODAY)))
+    assert.deepEqual([item.day, item.start, item.session.score], [TODAY, 0, '1/2'])
+  }
+})
+
 test('practice without a start is a point at its end', () => {
   const item = only(sessionItems([{ id: 'p', start: null, end: local(TODAY, 15, 5) }], week))
   assert.equal(item.point, true)
