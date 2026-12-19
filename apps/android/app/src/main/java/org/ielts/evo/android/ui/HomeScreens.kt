@@ -40,8 +40,8 @@ fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
                 Spacer(Modifier.height(22.dp))
                 Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                     Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f)) { Text("6 篇精选", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium); Text("P1 · P2 · P3", style = MaterialTheme.typography.bodySmall) }
-                        Column(Modifier.weight(1f)) { Text("80 道题", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium); Text("覆盖核心题型", style = MaterialTheme.typography.bodySmall) }
+                        Column(Modifier.weight(1f)) { Text("${state.assets.size} 篇精选", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("library-passage-count")); Text("P1 · P2 · P3", style = MaterialTheme.typography.bodySmall) }
+                        Column(Modifier.weight(1f)) { Text("${state.assets.sumOf { it.questions.size }} 道题", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("library-question-count")); Text("覆盖核心题型", style = MaterialTheme.typography.bodySmall) }
                         Column(Modifier.weight(1f)) { Text("${state.history.size} 次", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium); Text("已完成练习", style = MaterialTheme.typography.bodySmall) }
                     }
                 }
