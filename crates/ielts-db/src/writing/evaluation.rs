@@ -190,9 +190,15 @@ pub(crate) fn is_writing_estimate(provider: Option<&str>) -> bool {
     provider.is_some_and(|id| id.trim().eq_ignore_ascii_case(DETERMINISTIC_PROVIDER_ID))
 }
 
-/// SQL for a writing_evaluations row aliased as e. Older device sync rows
-/// retain the provider only on the corresponding completion event.
-pub(crate) const EVALUATION_PROVIDER_SQL: &str = "COALESCE(NULLIF(trim(e.provider_id), ''), (
+/// SQL for a writing_evaluations row aliased as e. Synced results carry
+/// only the estimate flag. Legacy rows may still have the completion event
+/// as evidence, but a missing provider alone never implies an estimate.
+pub(crate) const EVALUATION_PROVIDER_SQL: &str = "COALESCE(NULLIF(trim(e.provider_id), ''),
+    CASE WHEN json_valid(e.result_json) THEN
+        CASE WHEN json_type(e.result_json, '$.offlineWordCountEstimate')='true'
+              AND json_extract(e.result_json, '$.id')=e.id
+             THEN 'deterministic' END
+    END, (
     SELECT CASE WHEN json_valid(le.payload_json) THEN
         CASE WHEN json_type(le.payload_json, '$.providerId')='text'
               AND json_extract(le.payload_json, '$.evaluationId')=e.id
@@ -774,16 +780,22 @@ fn finalize_completed(
         .as_ref()
         .map(|d| serde_json::to_string(d).unwrap_or_else(|_| "null".into()));
 
+    // Sync omits provider configuration but preserves result_json byte for
+    // byte. Mark new estimates here so exporting an old revision never changes it.
     conn.execute(
-        "UPDATE writing_evaluations SET status = ?1, stage = ?2, result_json = ?3, degradation_json = ?4,
-            completed_at = ?5, updated_at = ?5 WHERE id = ?6",
+        "UPDATE writing_evaluations SET status = ?1, stage = ?2,
+            result_json = CASE WHEN lower(trim(provider_id)) = ?7
+                THEN json_set(?3, '$.offlineWordCountEstimate', json('true'))
+                ELSE ?3 END,
+            degradation_json = ?4, completed_at = ?5, updated_at = ?5 WHERE id = ?6",
         params![
             status_str(evaluation.status),
             stage_str(EvaluationStage::Finalizing),
             result_json,
             degradation_json,
             now,
-            evaluation_id
+            evaluation_id,
+            DETERMINISTIC_PROVIDER_ID,
         ],
     )?;
 

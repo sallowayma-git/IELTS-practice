@@ -14,6 +14,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::sqlite::{DbError, DbResult};
+use crate::writing::evaluation::EVALUATION_PROVIDER_SQL;
 
 pub const LEARNING_OBSERVATION_PROJECTOR_KEY: &str = "learning_observation_v1";
 pub const LEARNING_OBSERVATION_PROJECTOR_VERSION: i64 = 3;
@@ -554,16 +555,16 @@ fn reading_revisions(conn: &Connection) -> DbResult<BTreeMap<String, (String, St
 
 fn load_ledger_events(conn: &Connection) -> DbResult<Vec<LedgerEvent>> {
     let revisions = reading_revisions(conn)?;
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare(&format!(
         "SELECT id, user_id, event_type, source_id, activity, asset_id, attempt_id, question_id,
                 occurred_at, payload_json, schema_version, sensitivity, consolidation_state,
                 CASE WHEN event_type='writing_evaluation_completed' THEN (
-                    SELECT provider_id FROM writing_evaluations w
-                    WHERE w.id=e.source_id AND w.attempt_id=e.attempt_id
+                    SELECT {EVALUATION_PROVIDER_SQL} FROM writing_evaluations e
+                    WHERE e.id=ev.source_id AND e.attempt_id=ev.attempt_id
                 ) END
-         FROM learning_events e
-         ORDER BY occurred_at ASC, id ASC",
-    )?;
+         FROM learning_events ev
+         ORDER BY occurred_at ASC, id ASC"
+    ))?;
     let rows = statement.query_map([], |row| {
         let raw = RawLedgerEvent {
             id: row.get(0)?,

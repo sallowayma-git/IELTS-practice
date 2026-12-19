@@ -124,8 +124,13 @@ fn offline_estimates_remain_visible_but_do_not_enter_any_history_score_series() 
     let (_dir, conn) = open_db();
     complete(&conn, "model", WritingTaskType::Task2, &"word ".repeat(55), false);
     complete(&conn, "offline", WritingTaskType::Task2, &"word ".repeat(55), true);
-    // A synced record relies on the provider of the exact completion event.
-    conn.execute("UPDATE writing_evaluations SET provider_id=NULL WHERE attempt_id='offline'", []).unwrap();
+    // Legacy rows may retain the provider only on the exact completion event.
+    conn.execute(
+        "UPDATE writing_evaluations SET provider_id=NULL,
+            result_json=json_remove(result_json,'$.offlineWordCountEstimate')
+         WHERE attempt_id='offline'",
+        [],
+    ).unwrap();
     let filters = serde_json::json!({"activity": "writing"});
     let page = ielts_db::list_history_records(&conn, &serde_json::from_value(filters.clone()).unwrap()).unwrap();
     assert_eq!(page.total, 2);
@@ -162,4 +167,65 @@ fn offline_estimates_remain_visible_but_do_not_enter_any_history_score_series() 
     assert_eq!(hours.as_array().unwrap().len(), 1);
     assert_eq!(hours[0]["n"], 1);
     assert_eq!(hours[0]["value"], 6.0);
+}
+
+#[test]
+fn synced_estimates_remain_excluded_without_transferring_provider_configuration() {
+    use ielts_db::device_sync::{digest, export, prepare, Outcome};
+
+    let (_source_dir, source) = open_db();
+    let (_peer_dir, peer) = open_db();
+    peer.execute("INSERT INTO sync_binding VALUES(1,'test',1)", []).unwrap();
+
+    for (id, offline) in [("model", false), ("offline", true)] {
+        complete(&source, id, WritingTaskType::Task2, &"word ".repeat(55), offline);
+        let key = format!("a:{id}");
+        let record = export(&source, &key).unwrap().unwrap();
+        let revision = digest(&record).unwrap();
+        for expected in [Outcome::Applied, Outcome::Settled] {
+            let receive = prepare(&key, &revision, &record).unwrap();
+            assert_eq!(receive(&peer, "test").unwrap(), expected);
+        }
+        let returned = export(&peer, &key).unwrap().unwrap();
+        assert_eq!(digest(&returned).unwrap(), revision);
+        let marker: Option<String> = peer.query_row(
+            "SELECT json_type(e.result_json, '$.offlineWordCountEstimate')
+               FROM writing_evaluations e JOIN learning_events ev ON ev.source_id=e.id
+              WHERE e.attempt_id=?1 AND e.provider_id IS NULL AND e.model IS NULL
+                AND ev.event_type='writing_evaluation_completed'
+                AND json_type(ev.payload_json, '$.providerId') IS NULL
+                AND json_type(ev.payload_json, '$.model') IS NULL",
+            [id],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(marker.as_deref(), offline.then_some("true"));
+        let detail = ielts_db::get_history_detail(&peer, id).unwrap();
+        assert_eq!(detail.summary.score_estimate, offline.then_some(true));
+    }
+
+    let stats = writing_history_statistics(
+        &peer, &WritingHistoryStatisticsQuery { range: WritingHistoryStatisticsRange::All },
+    ).unwrap();
+    assert_eq!(stats.count, 1);
+    assert_eq!(stats.average.unwrap().lexical, 5.5);
+    ielts_db::learning_observations_rebuild(&peer).unwrap();
+    let excluded: i64 = peer.query_row(
+        "SELECT COUNT(*) FROM learner_observations
+          WHERE observation_type='writing.evaluation.overall_band' AND scope_key='offline'
+            AND json_extract(payload_json,'$.isEstimate')=1 AND evidence_strength=0",
+        [],
+        |row| row.get(0),
+    ).unwrap();
+    assert_eq!(excluded, 1);
+
+    // Pin both completions to one local day even when the test spans midnight.
+    let now = chrono::Local::now();
+    peer.execute(
+        "UPDATE writing_evaluations SET completed_at=?1",
+        [now.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)],
+    ).unwrap();
+    let facts = ielts_db::build_daily_facts(&peer, "local", &now.date_naive().to_string()).unwrap();
+    assert_eq!(facts.writing_eval_summary.completed, 2);
+    assert_eq!(facts.writing_eval_summary.scored, Some(1));
+    assert_eq!(facts.writing_eval_summary.average_band, Some(6.0));
 }

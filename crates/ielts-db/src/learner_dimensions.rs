@@ -22,7 +22,9 @@ use crate::local_day::local_day_of;
 use crate::practice_facts::practice_times;
 use crate::vocab::projection::{vocabulary_projection, TermState, VocabularyProjection};
 use crate::sqlite::DbResult;
-use crate::writing::evaluation::{DETERMINISTIC_PROVIDER_ID, LATEST_EVALUATION_ORDER};
+use crate::writing::evaluation::{
+    DETERMINISTIC_PROVIDER_ID, EVALUATION_PROVIDER_SQL, LATEST_EVALUATION_ORDER,
+};
 
 const WINDOW_DAYS: i64 = 30;
 const CADENCE_DAYS: u64 = 14;
@@ -255,19 +257,19 @@ fn latest_evaluation_scores(conn: &Connection, now: DateTime<Utc>) -> DbResult<V
             "WITH scores AS (
                  SELECT payload_json,
                         COALESCE(NULLIF(trim(json_extract(payload_json,'$.providerId')), ''), (
-                            SELECT provider_id FROM writing_evaluations w
-                            WHERE w.id=json_extract(e.payload_json,'$.evaluationId') AND w.attempt_id=e.attempt_id
+                            SELECT {EVALUATION_PROVIDER_SQL} FROM writing_evaluations e
+                            WHERE e.id=json_extract(ev.payload_json,'$.evaluationId') AND e.attempt_id=ev.attempt_id
                         )) AS provider,
                         ROW_NUMBER() OVER (
                             PARTITION BY attempt_id ORDER BY julianday(occurred_at) DESC, id DESC
                         ) AS rank
-                   FROM learning_events e
+                   FROM learning_events ev
                   WHERE {EVALUATION_COMPLETED}
                     AND julianday(occurred_at) BETWEEN julianday(?1) AND julianday(?2)
                     AND COALESCE((
-                        SELECT id IS json_extract(e.payload_json,'$.evaluationId')
+                        SELECT id IS json_extract(ev.payload_json,'$.evaluationId')
                           FROM writing_evaluations
-                         WHERE attempt_id = e.attempt_id
+                         WHERE attempt_id = ev.attempt_id
                          ORDER BY {LATEST_EVALUATION_ORDER}
                          LIMIT 1
                     ), 1)

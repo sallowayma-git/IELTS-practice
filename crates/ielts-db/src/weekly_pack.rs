@@ -56,7 +56,7 @@ use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::DbResult;
 use crate::weekly_report::coach_facts::{read_entry, CoachFact, LatestEvent, NoteVerdict};
 use crate::weekly_report::facts::{facts_of_window, WeekFacts};
-use crate::writing::evaluation::LATEST_EVALUATION_ORDER;
+use crate::writing::evaluation::{EVALUATION_PROVIDER_SQL, LATEST_EVALUATION_ORDER};
 
 pub const WEEKLY_PACK_SCHEMA_VERSION: u32 = 4;
 /// Upper bound of the whole serialized pack, in `estimate_tokens` units.
@@ -372,11 +372,13 @@ fn is_writing_score(observation: &Obs) -> bool {
 /// identity. Read that event once per essay when replaying such a window.
 fn writing_event_source(conn: &Connection, event: &str) -> (String, bool) {
     conn.query_row(
-        "SELECT COALESCE(json_extract(le.payload_json, '$.evaluationId'), ''),
-                COALESCE(NULLIF(trim(json_extract(le.payload_json, '$.providerId')), ''), w.provider_id)
-           FROM learning_events le
-           LEFT JOIN writing_evaluations w ON w.id=le.source_id AND w.attempt_id=le.attempt_id
-          WHERE le.id=?1 AND le.event_type='writing_evaluation_completed'",
+        &format!(
+            "SELECT COALESCE(json_extract(ev.payload_json, '$.evaluationId'), ''),
+                    COALESCE(NULLIF(trim(json_extract(ev.payload_json, '$.providerId')), ''), {EVALUATION_PROVIDER_SQL})
+               FROM learning_events ev
+               LEFT JOIN writing_evaluations e ON e.id=ev.source_id AND e.attempt_id=ev.attempt_id
+              WHERE ev.id=?1 AND ev.event_type='writing_evaluation_completed'"
+        ),
         [event],
         |row| {
             let provider: Option<String> = row.get(1)?;
