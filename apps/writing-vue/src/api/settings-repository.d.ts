@@ -40,6 +40,11 @@ export interface AiProviderTestResult {
 
 export function listSettings(namespace?: string | null): Promise<{ source: 'tauri'; items: unknown[] }>
 export function upsertSetting(namespace: string, key: string, value: unknown): Promise<unknown>
+export function saveModelTemperatures(cmd: {
+  temperature_mode?: 'precise' | 'balanced' | 'creative' | 'custom' | null
+  temperature_task1?: number | null
+  temperature_task2?: number | null
+}): Promise<boolean>
 export function setSecret(name: string, secret: string): Promise<unknown>
 export function listSecretRefs(): Promise<unknown[]>
 export function listAiConfigs(): Promise<AiProviderConfig[]>

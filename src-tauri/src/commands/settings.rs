@@ -176,6 +176,20 @@ pub fn upsert_setting(
     }
 }
 
+#[tauri::command]
+pub fn save_model_temperatures(
+    db: State<'_, AppDb>,
+    cmd: serde_json::Map<String, serde_json::Value>,
+) -> CommandResponse<bool> {
+    match db.with_conn(|conn| ielts_db::save_model_temperatures(conn, &cmd)) {
+        Ok(()) => CommandResponse::success(true),
+        Err(ielts_db::DbError::Validation(message)) => CommandResponse::failure(
+            ErrorEnvelope::new("settings.invalid_temperature", message, false),
+        ),
+        Err(error) => CommandResponse::failure(map_db_err(error)),
+    }
+}
+
 fn check_webview_secret_name(name: &str) -> Result<(), ErrorEnvelope> {
     const SUBSCRIPTION_PREFIX: &[u8] = b"ai.sub.";
     if name

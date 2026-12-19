@@ -1306,6 +1306,19 @@ export function createHandlers(state, host) {
       else state.settings.push(entry)
       return clone(entry)
     },
+    save_model_temperatures: ({ cmd }) => {
+      const entries = Object.entries(cmd)
+      const reset = entries.every(([, value]) => value === null)
+      const valid = ([key, value]) => key === 'temperature_mode'
+        ? reset || ['precise', 'balanced', 'creative', 'custom'].includes(value)
+        : ['temperature_task1', 'temperature_task2'].includes(key)
+          && (reset || (Number.isFinite(value) && value >= 0 && value <= 2))
+      if (!entries.length || !entries.every(valid)) throw fail('settings.invalid_temperature', 'Invalid model temperatures')
+      const updatedAt = new Date().toISOString()
+      const rows = state.settings.filter(row => row.namespace !== 'app' || !Object.hasOwn(cmd, row.key))
+      state.settings = rows.concat(entries.map(([key, value]) => ({ namespace: 'app', key, value, updatedAt })))
+      return true
+    },
     soul_get: () => clone({ profile: soul.profile, revisions: soul.revisions.slice(0, 8) }),
     soul_update: ({ fields }) => {
       if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {

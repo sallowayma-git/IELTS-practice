@@ -236,6 +236,7 @@ fn run_with_database(
             commands::soul::soul_delete_revision,
             commands::settings::list_settings,
             commands::settings::upsert_setting,
+            commands::settings::save_model_temperatures,
             commands::settings::set_secret,
             commands::settings::list_secret_refs,
             commands::backup::create_backup,

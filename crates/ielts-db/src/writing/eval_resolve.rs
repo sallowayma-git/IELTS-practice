@@ -214,6 +214,57 @@ mod tests {
     }
 
     #[test]
+    fn temperature_save_rolls_back_on_the_second_key_and_updates_both_tasks_together() {
+        use crate::settings::save_model_temperatures;
+        use serde_json::json;
+        let conn = connection();
+        let save = |values: Value| save_model_temperatures(&conn, values.as_object().unwrap());
+        let read = |key| get_setting(&conn, NS_APP, key).unwrap().unwrap().value;
+        let eval = |task| resolve_writing_eval_policy(&conn, Some(task)).unwrap().temperature;
+        upsert_setting(&conn, NS_APP, "temperature_mode", &json!("custom")).unwrap();
+        upsert_setting(&conn, NS_APP, "temperature_task1", &json!("0.25")).unwrap();
+        upsert_setting(&conn, NS_APP, "temperature_task2", &json!(0.75)).unwrap();
+        conn.execute_batch(
+            "CREATE TEMP TRIGGER fail_task1 BEFORE UPDATE ON settings
+             WHEN NEW.namespace = 'app' AND NEW.key = 'temperature_task1'
+             BEGIN SELECT RAISE(ABORT, 'simulated temperature write failure'); END;",
+        ).unwrap();
+        assert!(save(json!({
+            "temperature_mode": "creative", "temperature_task1": 0, "temperature_task2": 2
+        })).is_err());
+        assert_eq!(read("temperature_mode"), "custom");
+        assert_eq!(read("temperature_task1"), "0.25");
+        assert_eq!(read("temperature_task2"), 0.75);
+        assert_eq!(eval(WritingTaskType::Task1), 0.25);
+        assert_eq!(eval(WritingTaskType::Task2), 0.75);
+
+        // Validation precedes even the first write and may not escape the fixed key set.
+        for invalid in [
+            json!({"temperature_mode": "unknown"}),
+            json!({"temperature_task1": -0.1}),
+            json!({"temperature_task2": 2.01}),
+            json!({"temperature_task1": 1, "temperature_task2": null}),
+            json!({"temperature_mode": "custom", "other": 1}),
+            json!({}),
+        ] {
+            assert!(matches!(save(invalid), Err(crate::DbError::Validation(_))));
+        }
+        conn.execute_batch("DROP TRIGGER fail_task1").unwrap();
+        save(json!({"temperature_mode": "balanced"})).unwrap();
+        assert_eq!(eval(WritingTaskType::Task1), 0.5);
+        save(json!({
+            "temperature_mode": "custom", "temperature_task1": 0, "temperature_task2": 2
+        })).unwrap();
+        assert_eq!(eval(WritingTaskType::Task1), 0.0);
+        assert_eq!(eval(WritingTaskType::Task2), 2.0);
+        save(json!({
+            "temperature_mode": null, "temperature_task1": null, "temperature_task2": null
+        })).unwrap();
+        assert_eq!(eval(WritingTaskType::Task1), 0.5);
+        assert_eq!(eval(WritingTaskType::Task2), 0.5);
+    }
+
+    #[test]
     fn lexical_restamp_replaces_an_earlier_stamp_and_clears_it_without_guidance() {
         let guided = ("body".to_string(), "p1".to_string(), "t1".to_string());
         let stamped = restamp_lexical_version("v+review-v2+lexical-v1", Some(&guided));

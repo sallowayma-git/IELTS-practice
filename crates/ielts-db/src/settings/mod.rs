@@ -117,6 +117,35 @@ pub fn upsert_setting(
     })
 }
 
+/// The dialog submits all three existing keys. A partial legacy update leaves
+/// the other rows untouched, and resetting settings writes null as before.
+pub fn save_model_temperatures(
+    conn: &Connection,
+    updates: &serde_json::Map<String, Value>,
+) -> DbResult<()> {
+    const KEYS: [&str; 3] = ["temperature_mode", "temperature_task1", "temperature_task2"];
+    let resetting = updates.values().all(Value::is_null);
+    let valid = |(key, value): (&String, &Value)| match key.as_str() {
+        "temperature_mode" => resetting
+            || matches!(value.as_str(), Some("precise" | "balanced" | "creative" | "custom")),
+        "temperature_task1" | "temperature_task2" => resetting
+            || value.as_f64().is_some_and(|n| (0.0..=2.0).contains(&n)),
+        _ => false,
+    };
+    if updates.is_empty() || !updates.iter().all(valid) {
+        return Err(DbError::Validation("invalid model temperature settings".into()));
+    }
+
+    let tx = conn.unchecked_transaction()?;
+    for key in KEYS {
+        if let Some(value) = updates.get(key) {
+            upsert_setting(&tx, "app", key, value)?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
+
 pub fn delete_setting(conn: &Connection, namespace: &str, key: &str) -> DbResult<bool> {
     let n = conn.execute(
         "DELETE FROM settings WHERE namespace = ?1 AND key = ?2",

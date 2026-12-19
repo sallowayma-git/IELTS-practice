@@ -16,6 +16,11 @@ export async function upsertSetting(namespace, key, value) {
   return { source: 'tauri', entry: unwrapCommandResponse(response, 'upsert_setting') }
 }
 
+export async function saveModelTemperatures(cmd) {
+  const response = await invokeCommand('save_model_temperatures', { cmd })
+  return unwrapCommandResponse(response, 'save_model_temperatures')
+}
+
 export async function setSecret(name, secret) {
   const response = await invokeCommand('set_secret', { cmd: { name, secret } })
   return unwrapCommandResponse(response, 'set_secret')
@@ -97,6 +102,7 @@ export async function importBackupPath(grantId, dryRun = true, atlasPlanId = nul
 export const settingsRepository = {
   listSettings,
   upsertSetting,
+  saveModelTemperatures,
   setSecret,
   listSecretRefs,
   listAiConfigs,

@@ -238,6 +238,7 @@
     "allow-reading-save-draft",
     "allow-reading-submit-attempt",
     "allow-restart-after-update",
+    "allow-save-model-temperatures",
     "allow-set-secret",
     "allow-soul-get",
     "allow-soul-undo",
