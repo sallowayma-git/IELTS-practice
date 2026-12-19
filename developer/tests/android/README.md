@@ -21,4 +21,6 @@ The GitHub Actions Android workflow runs content checks, JVM tests, Lint and bot
 
 The main device suite executes eight tests per API: three Room cases, one simulated persistence failure/retry case, and four UI flows. The UI flows include all 80 scored slots, history detail reopening, exact question jumps, screen rotation and scroll restoration, dark appearance and real soft-keyboard entry. Two additional invocations verify process/reinstall persistence per API; the font and tablet cases each execute one test on API 37.
 
+Emulator preparation waits for ADB before and after requesting root, then verifies shell UID 0. Only preparation transport disconnects and timeouts are retried, at most three attempts with a 30-second command timeout. Each attempt retains its own log and outcome in the device report. Root permission failures stop immediately; application tests are never retried. Python regression tests cover the observed root-connection closure, reconnection after restart, exhausted retries, timeouts and insufficient privileges.
+
 The accepted Phase 1 build and its complete evidence are recorded in [the acceptance report](reports/phase-1/README.md).

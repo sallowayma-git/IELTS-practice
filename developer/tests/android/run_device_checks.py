@@ -16,6 +16,61 @@ PACKAGE = "org.ielts.evo.android.debug"
 RUNNER = PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner"
 
 
+def prepare_rooted_emulator(adb, serial, output):
+    """Recover only preparation transport failures; never retry acceptance tests."""
+    started = time.monotonic()
+    record = {"name": "root-test-emulator", "passed": False, "attempts": []}
+    commands = [("wait-for-device",), ("root",), ("wait-for-device",), ("shell", "id", "-u")]
+    transient = re.compile(
+        r"unable to connect for root: closed|error: closed|device offline|"
+        r"device '[^']+' not found|connection reset by peer", re.IGNORECASE,
+    )
+    logs = []
+    for number in range(1, 4):
+        attempt = {"number": number, "passed": False}
+        details = []
+        retryable = False
+        for command in commands:
+            details.append("$ adb -s " + serial + " " + " ".join(command))
+            try:
+                result = subprocess.run(
+                    [adb, "-s", serial, *command], capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", timeout=30,
+                )
+            except subprocess.TimeoutExpired:
+                attempt["error"] = "ADB preparation command timed out after 30 seconds"
+                details.append(attempt["error"])
+                retryable = True
+                break
+            text = result.stdout + result.stderr
+            details.append(text)
+            if result.returncode != 0:
+                attempt["error"] = text.strip() or f"ADB exited with status {result.returncode}"
+                retryable = bool(transient.search(text))
+                break
+            if command == ("shell", "id", "-u") and result.stdout.strip() != "0":
+                attempt["error"] = "Offline acceptance requires emulator shell UID 0"
+                details.append(attempt["error"])
+                break
+        else:
+            attempt["passed"] = True
+        log = f"root-test-emulator-attempt-{number}.txt"
+        (output / log).write_text("\n".join(details) + "\n", encoding="utf-8")
+        attempt["log"] = log
+        record["attempts"].append(attempt)
+        logs.append(f"Attempt {number}\n" + "\n".join(details))
+        if attempt["passed"]:
+            record["passed"] = True
+            break
+        if not retryable or number == 3:
+            record["error"] = attempt["error"]
+            break
+        time.sleep(2)
+    (output / "root-test-emulator.txt").write_text("\n\n".join(logs) + "\n", encoding="utf-8")
+    record["seconds"] = round(time.monotonic() - started, 2)
+    return record
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", required=True)
@@ -55,8 +110,11 @@ def main():
         return run(label, "shell", "am", "instrument", "-w", "-r", "-e", "class", classes, *extra, RUNNER, instrument=True, expected_tests=expected_tests)
 
     try:
-        run("root-test-emulator", "root")
-        run("wait-root-restart", "wait-for-device")
+        preparation = prepare_rooted_emulator(adb, args.serial, args.output)
+        records.append(preparation)
+        print(preparation["name"], "PASS" if preparation["passed"] else "FAIL", flush=True)
+        if not preparation["passed"]:
+            raise RuntimeError(preparation["error"])
         device["sdk"] = run("device-sdk", "shell", "getprop", "ro.build.version.sdk").strip()
         device["release"] = run("device-release", "shell", "getprop", "ro.build.version.release").strip()
         device["screen"] = run("device-screen", "shell", "wm", "size").strip()
