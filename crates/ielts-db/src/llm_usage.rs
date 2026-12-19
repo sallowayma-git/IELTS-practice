@@ -2,8 +2,8 @@
 //!
 //! One row per gateway call that its caller did not trace itself (the coach
 //! trace owns its own row). Rows hold counts, a finish reason and an error
-//! class, never prompt or answer text, provider error bodies or URLs. Ledger
-//! rows have no run, so history deletion cannot redact them later: their
+//! class, never prompt or answer text, provider error bodies or URLs. A weekly
+//! pass links its calls to one audit run. Regardless of that link, the
 //! `request_hash` is the constant [`UNLINKED_REQUEST_HASH`] (the column is NOT
 //! NULL) and `response_hash` stays NULL.
 use rusqlite::{params, Connection};
@@ -35,10 +35,18 @@ pub struct LlmInvocationRecord {
 }
 
 pub fn record_llm_invocation(conn: &Connection, record: &LlmInvocationRecord) -> DbResult<()> {
+    record_llm_invocation_for_run(conn, record, None)
+}
+
+pub fn record_llm_invocation_for_run(
+    conn: &Connection,
+    record: &LlmInvocationRecord,
+    run_id: Option<&str>,
+) -> DbResult<()> {
     conn.execute(
         "INSERT INTO llm_invocations
          (id,run_id,kind,provider,model,request_hash,response_hash,usage_json,latency_ms,provider_request_id,error_json,created_at)
-         VALUES (?1,NULL,'completion',?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+         VALUES (?1,?11,'completion',?2,?3,?4,?5,?6,?7,?8,?9,?10)",
         params![
             record.id,
             record.provider,
@@ -50,6 +58,7 @@ pub fn record_llm_invocation(conn: &Connection, record: &LlmInvocationRecord) ->
             record.provider_request_id,
             record.error_json,
             record.created_at,
+            run_id,
         ],
     )?;
     Ok(())

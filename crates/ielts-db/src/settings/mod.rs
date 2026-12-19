@@ -186,6 +186,44 @@ pub fn get_ai_config(conn: &Connection, id: &str) -> DbResult<Option<AiConfigDto
         .transpose()
 }
 
+/// Local identity of one usable configuration. Reconciliation rewrites the
+/// default mirror on every lookup, so only the named row and its dependencies
+/// can identify a revision. Never persist the endpoint or a credential handle
+/// in a background receipt. A routine subscription token refresh is allowed.
+pub fn ai_config_revision(conn: &Connection, id: &str) -> DbResult<Option<String>> {
+    use sha2::{Digest, Sha256};
+
+    let Some(entry) = get_setting(conn, NS_AI, &format!("{AI_CONFIG_PREFIX}{id}"))? else {
+        return Ok(None);
+    };
+    let config: AiConfigDto = serde_json::from_value(entry.value)
+        .map_err(|_| DbError::Validation("invalid AI configuration".into()))?;
+    if config.id != id || !config.is_enabled {
+        return Ok(None);
+    }
+    let credential_revision = match &config.credential {
+        CredentialSource::ApiKey => {
+            let Some(reference) = ai_secret_ref_for_config(conn, id)? else { return Ok(None) };
+            serde_json::json!([reference.ref_id, reference.updated_at])
+        }
+        CredentialSource::Subscription { plugin_id, account_id } => {
+            let Some(account) = get_setting(conn, NS_AI_SUB, &format!("account:{account_id}"))?
+                else { return Ok(None) };
+            if account.value["id"].as_str() != Some(account_id.as_str())
+                || account.value["plugin_id"].as_str() != Some(plugin_id.as_str())
+                || account.value["status"] == "needs_relogin"
+            {
+                return Ok(None);
+            }
+            serde_json::json!([account.value["created_at"], account.value["chatgpt_account_id"]])
+        }
+    };
+    let timeout = get_setting(conn, NS_AI, "timeoutSeconds")?.map(|entry| entry.value);
+    let bytes = serde_json::to_vec(&(config, entry.updated_at, credential_revision, timeout))
+        .map_err(|_| DbError::Validation("invalid AI configuration".into()))?;
+    Ok(Some(hex::encode(Sha256::digest(bytes))))
+}
+
 fn subscription_account_exists(conn: &Connection, plugin_id: &str, account_id: &str) -> DbResult<bool> {
     let entry = get_setting(conn, NS_AI_SUB, &format!("account:{account_id}"))?;
     Ok(entry.is_some_and(|entry| {

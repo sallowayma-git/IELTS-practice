@@ -248,9 +248,20 @@ impl AiRuntime {
 /// Writes ledger rows under the host connection's lock. A failed write is logged
 /// and dropped: spend bookkeeping must never fail the user's call.
 pub(crate) fn usage_ledger(conn: Arc<std::sync::Mutex<rusqlite::Connection>>) -> LedgerSink {
-    Arc::new(move |record| match conn.lock() {
+    run_usage_ledger(conn, None)
+}
+
+pub(super) fn run_usage_ledger(
+    conn: Arc<std::sync::Mutex<rusqlite::Connection>>,
+    run: Option<(String, String)>,
+) -> LedgerSink {
+    Arc::new(move |mut record| match conn.lock() {
         Ok(conn) => {
-            if let Err(error) = ielts_db::record_llm_invocation(&conn, &record) {
+            let run_id = run.as_ref().map(|(id, provider)| {
+                record.provider.clone_from(provider);
+                id.as_str()
+            });
+            if let Err(error) = ielts_db::record_llm_invocation_for_run(&conn, &record, run_id) {
                 tracing::warn!(%error, "llm usage ledger write failed");
             }
         }

@@ -329,7 +329,7 @@ pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> D
     let Some(window) = due else { return Ok(false) };
     // Without a provider there is no narrative to write: the blocks alone close the week.
     // A vault or database read failure is not "no provider": the window stays due.
-    let provider = match crate::ai::load_provider_config(&db, &vault) {
+    let provider = match crate::ai::bind_default_provider(&db, &vault) {
         Ok(provider) => provider,
         Err(error) if crate::ai::is_provider_missing(&error) => {
             record_weekly_without_ai(&db, &window)?;
@@ -344,7 +344,7 @@ pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> D
         ielts_db::begin_agent_run(conn, &BeginAgentRunCommand {
             id: audit_run_id.clone(),
             provider_id: provider.provider.clone(),
-            model: provider.model.clone(),
+            model: provider.config.model.clone(),
             run_kind: ielts_domain::AgentRunKind::Dream,
         })
     })?;
@@ -358,7 +358,7 @@ pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> D
     let outcome = match runtime.reserve_generation(app).await {
         Ok(mut reservation) => {
             let binding = serde_json::json!({"window": window.token(), "userId": "local", "workerId": worker});
-            runtime.run_weekly_dream(&mut reservation, &audit_run_id, &window, binding).await
+            runtime.run_weekly_dream(&mut reservation, &audit_run_id, &window, binding, provider).await
         }
         Err(error) => Err(error),
     };

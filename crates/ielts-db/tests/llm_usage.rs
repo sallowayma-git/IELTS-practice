@@ -30,6 +30,31 @@ fn record(id: &str, created_at: &str, usage_json: Option<&str>) -> LlmInvocation
     }
 }
 
+#[test]
+fn weekly_initial_reply_repair_and_retry_share_a_run_even_after_restart() {
+    let (_dir, conn) = open_db();
+    let run = "weekly-dream-fixture";
+    ielts_db::begin_agent_run(&conn, &ielts_db::BeginAgentRunCommand {
+        id: run.into(), provider_id: "openai-compatible".into(), model: "m".into(),
+        run_kind: ielts_domain::AgentRunKind::Dream,
+    }).unwrap();
+    for id in ["first", "repair", "retry"] {
+        let usage = (id != "repair").then_some(r#"{"promptTokens":10}"#);
+        let mut call = record(id, "2026-10-01T00:00:00Z", usage);
+        call.request_hash = ielts_db::UNLINKED_REQUEST_HASH.into();
+        call.response_hash = None;
+        ielts_db::record_llm_invocation_for_run(&conn, &call, Some(run)).unwrap();
+    }
+    ielts_db::recover_interrupted_agent_runs(&conn).unwrap();
+    let counts: (i64, i64) = conn.query_row(
+        "SELECT COUNT(*), SUM(i.error_json IS NOT NULL)
+         FROM llm_invocations i JOIN agent_runs a ON a.id=i.run_id
+         WHERE a.id=?1 AND i.provider=a.provider_id AND i.model=a.model",
+        [run], |row| Ok((row.get(0)?, row.get(1)?)),
+    ).unwrap();
+    assert_eq!(counts, (3, 1));
+}
+
 /// One coach row written through the real trace path: `begin_coach_trace` and
 /// `complete_traced_coach`, with the coach's own camelCase `TokenUsage`.
 fn write_coach_trace_row(conn: &Connection, created_at: &str) {
