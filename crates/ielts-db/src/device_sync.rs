@@ -436,18 +436,47 @@ fn apply_record(tx: &Connection, key: &str, expected: &str, record: &Record) -> 
 }
 /// Finish submissions that waited because the learner was still editing here.
 pub fn release_held(c: &Connection, generation: &str) -> DbResult<usize> {
-    let mut q = c.prepare("SELECT object_key,revision,payload FROM sync_revisions WHERE state='pending' AND object_key LIKE 'a:%'")?;
-    let held = q
-        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?
-        .collect::<Result<Vec<_>, _>>()?;
     let mut applied = 0;
-    for (key, revision, payload) in held {
-        let record: Record = serde_json::from_str(&payload).map_err(|_| invalid())?;
-        validate(&key, &record)?;
-        let outcome = insert_verified(c, generation, &key, &revision, &record, None)?;
-        applied += usize::from(outcome == Outcome::Applied);
-    }
+    release_held_into(c, generation, &mut applied)?;
     Ok(applied)
+}
+
+/// Each entry commits independently. The caller can still notify open pages
+/// about earlier commits if a later database or binding failure stops the pass.
+pub fn release_held_into(c: &Connection, generation: &str, applied: &mut usize) -> DbResult<()> {
+    check_binding(c, generation)?;
+    let mut q = c.prepare("SELECT object_key,revision FROM sync_revisions
+        WHERE state='pending' AND object_key LIKE 'a:%' ORDER BY saved_at,rowid")?;
+    let held = q
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    for (key, revision) in held {
+        match retry_submission(c, generation, &key, &revision) {
+            Ok(Outcome::Applied) => *applied += 1,
+            Ok(Outcome::Settled | Outcome::Unavailable) => (),
+            Err(e) if waits(&e) => (),
+            Err(e) if drafts::refuses(&e) => {
+                // The failed write has rolled back. A lost binding must
+                // abort the batch, even on the conflict path.
+                let tx = c.unchecked_transaction()?;
+                check_binding(&tx, generation)?;
+                revisions::shelve_submission(&tx, &key, &revision)?;
+                tx.commit()?;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
+fn retry_submission(c: &Connection, generation: &str, key: &str, revision: &str) -> DbResult<Outcome> {
+    let payload: Option<String> = c.prepare_cached(
+        "SELECT payload FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='pending'"
+    )?.query_row([key, revision], |r| r.get(0)).optional()?;
+    let Some(payload) = payload else { return Ok(Outcome::Settled) };
+    let record: Record = serde_json::from_str(&payload).map_err(|_| invalid())?;
+    let apply = prepare(key, revision, &record)?;
+    apply(c, generation)
 }
 
 fn write_new(
@@ -491,13 +520,6 @@ fn write_new(
                 &stored
             } else { attempt };
             if finish {
-                let current = entities::read(tx, &format!("v:draft:{id}"))?.ok_or_else(invalid)?;
-                if attempt[attempt_col::ACTIVITY] != current["activity"]
-                    || attempt[attempt_col::ASSET] != current["asset_id"]
-                    || attempt[attempt_col::MODE] != current["mode"]
-                {
-                    return Err(invalid());
-                }
                 let assignments = ATTEMPT.assignments(None);
                 tx.execute(
                     &format!("UPDATE attempts SET {assignments} WHERE id=?2"),

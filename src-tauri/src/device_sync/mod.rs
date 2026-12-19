@@ -510,16 +510,18 @@ impl Worker {
     }
     /// Finish submissions that waited for the learner, tell open pages if
     /// anything changed (`applied` counts what a round just wrote).
-    fn settle_held(&self, generation: &str, applied: usize) {
-        let released = match self.writer.try_lock() {
-            Ok(guard) => db::release_held(&guard, generation).unwrap_or(0),
-            Err(_) => 0,
+    fn settle_held(&self, generation: &str, mut applied: usize) -> Result<()> {
+        let result = match self.writer.try_lock() {
+            Ok(guard) => db::release_held_into(&guard, generation, &mut applied),
+            Err(std::sync::TryLockError::WouldBlock) => Ok(()),
+            Err(std::sync::TryLockError::Poisoned(_)) => Err(DbError::Message("sync writer failed".into())),
         };
-        if applied + released > 0 {
+        if applied > 0 {
             crate::app::request_daily_rescan();
             (self.notify)();
         }
         self.recount();
+        result.map_err(Into::into)
     }
     /// Bound what sync keeps. Never blocks: a busy writer means try again soon.
     fn maintain(&self) {
@@ -816,7 +818,7 @@ impl Worker {
         // Each aggregate is committed independently. A broken connection
         // after the first one must not hide those changes from open pages.
         if plan.preview.incoming > 0 {
-            self.settle_held(&cfg.generation, applied);
+            self.settle_held(&cfg.generation, applied)?;
         }
         let report = transfer?;
         // Only exchange names after both approvals, never in discovery or
@@ -880,7 +882,7 @@ impl Worker {
             self.maintain();
             if released.elapsed() > RELEASE_EVERY {
                 released = Instant::now();
-                self.settle_held(&cfg.generation, 0);
+                self.settle_held(&cfg.generation, 0)?;
             }
             let (add, revoke, options) = {
                 let mut state = self.service.state();

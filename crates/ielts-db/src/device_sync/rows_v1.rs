@@ -209,9 +209,16 @@ impl Table {
         if let Some(key) = key {
             let sets = self.columns.iter().map(|(col, _)| *col).filter(|col| *col != key)
                 .map(|col| format!("{col}=excluded.{col}")).collect::<Vec<_>>().join(",");
-            sql.push_str(&format!(" ON CONFLICT({key}) DO UPDATE SET {sets}"));
+            // Evaluation and event IDs are global. Merging one attempt must
+            // never move a row from an unrelated local attempt.
+            sql.push_str(&format!(
+                " ON CONFLICT({key}) DO UPDATE SET {sets} WHERE {}.attempt_id=excluded.attempt_id",
+                self.name
+            ));
         }
-        c.prepare_cached(&sql)?.execute(params_from_iter(args))?;
+        if c.prepare_cached(&sql)?.execute(params_from_iter(args))? != 1 {
+            return Err(invalid());
+        }
         Ok(())
     }
 }

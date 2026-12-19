@@ -34,6 +34,11 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
     match status.as_deref() {
         None => {
             write_new(tx, key, expected, record, false)?;
+            if let Some(held) = pending(tx, key)? {
+                // An older backup can carry a waiting payload without its
+                // draft. Reconcile it against the newly inserted submission.
+                completed(tx, key, &held, id)?;
+            }
             Ok(Outcome::Applied)
         }
         Some("completed") => {
@@ -57,6 +62,10 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
             open(tx, key, expected, record, id)
         },
         Some(_) => {
+            if let Some(held) = pending(tx, key)? {
+                drop_pending(tx, key)?;
+                save(tx, key, &held, "kept")?;
+            }
             save(tx, key, record, "kept")?;
             Ok(Outcome::Settled)
         }
@@ -181,12 +190,25 @@ fn differs(draft: &Value, record: &Record) -> bool {
 fn open(tx: &Connection, key: &str, expected: &str, record: &Record, id: &str) -> DbResult<Outcome> {
     let draft_key = format!("v:draft:{id}");
     let Some(draft) = export(tx, &draft_key)? else {
+        drop_pending(tx, key)?;
         save(tx, key, record, "kept")?;
         return Ok(Outcome::Settled);
     };
     if idle_ms(tx, id)? < IDLE_MS {
         // Still being edited here: not a conflict, try again in a later round.
         save(tx, key, record, "pending")?;
+        return Ok(Outcome::Settled);
+    }
+    let Record::Attempt { attempt, .. } = record else { return Err(invalid()) };
+    let current = body(&draft);
+    if attempt[attempt_col::ACTIVITY] != current["activity"]
+        || attempt[attempt_col::ASSET] != current["asset_id"]
+        || attempt[attempt_col::MODE] != current["mode"]
+    {
+        // The learner reused the draft ID for a different question. Touch
+        // neither the open draft nor its checkpoint on this machine.
+        drop_pending(tx, key)?;
+        save(tx, key, record, "kept")?;
         return Ok(Outcome::Settled);
     }
     if differs(body(&draft), record) {

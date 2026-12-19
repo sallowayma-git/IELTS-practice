@@ -77,6 +77,26 @@ pub(super) fn retire(c: &Connection, k: &str, except: Option<&str>) -> DbResult<
 pub(super) fn drop_pending(c: &Connection, k: &str) -> DbResult<()> {
     retire(c, k, None)
 }
+
+/// Preserve the exact failed frame, including one an older client queued with
+/// an unfamiliar shape. Never retire a newer revision in the same slot.
+pub(super) fn shelve_submission(c: &Connection, key: &str, revision: &str) -> DbResult<()> {
+    let inserted = c.execute(
+        "INSERT INTO sync_revisions(object_key, revision, payload, state, saved_at)
+         SELECT object_key, revision, payload, 'kept', datetime('now') FROM sync_revisions
+          WHERE object_key=?1 AND revision=?2 AND state='pending'
+         ON CONFLICT(object_key,revision,state) DO NOTHING",
+        [key, revision],
+    )?;
+    c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='pending'",
+        [key, revision])?;
+    if inserted > 0 {
+        c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='seen'",
+            [key, revision])?;
+        bound_copies(c, key)?;
+    }
+    Ok(())
+}
 const SEEN_PER_OBJECT: i64 = 8;
 fn trim_seen(c: &Connection, k: &str) -> DbResult<()> {
     c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND state='seen' AND rowid NOT IN (SELECT rowid FROM sync_revisions WHERE object_key=?1 AND state='seen' ORDER BY saved_at DESC,rowid DESC LIMIT ?2)", params![k, SEEN_PER_OBJECT])?;
@@ -424,21 +444,30 @@ pub fn review_section(c: &Connection, page: u32, section: Option<&str>) -> DbRes
     let mut items = vec![];
     while let Some(row) = rows.next()? {
         let (k, rank): (String, i64) = (row.get(0)?, row.get(3)?);
-        let record: Record = match rank {
-            2 => Removal { target: k.clone() },
-            _ => serde_json::from_str(&row.get::<_, String>(2)?).map_err(|_| invalid())?,
+        let record = match rank {
+            2 => Some(Removal { target: k.clone() }),
+            1 if k.starts_with("a:") => serde_json::from_str(&row.get::<_, String>(2)?).ok()
+                .filter(|r| matches!(r, Record::Attempt { .. })),
+            _ => Some(serde_json::from_str(&row.get::<_, String>(2)?).map_err(|_| invalid())?),
         };
         let target = match &record {
-            Removal { target } => target.clone(),
+            Some(Removal { target }) => target.clone(),
             _ => k.clone(),
         };
         let kind = ["request", "copy", "removed"][rank as usize];
-        let restore = if rank == 1 { capability(&tx, &k, &record)? } else { "none" };
-        let comparison = if restore == "live" { compare_text(&tx, &k, &record) } else { None };
+        // An unreadable archived submission is still listed. It cannot be
+        // restored and must not prevent viewing other copies on this page.
+        let restore = match (rank, &record) {
+            (1, Some(copy)) => capability(&tx, &k, copy)?,
+            _ => "none",
+        };
+        let comparison = record.as_ref().filter(|_| restore == "live")
+            .and_then(|copy| compare_text(&tx, &k, copy));
+        let title = record.as_ref().map_or_else(|| k.clone(), |r| title_of(&tx, &target, r));
         let current = if rank == 0 || restore == "live" { Some(review_version(&tx, &target)?) } else { None };
         items.push(json!({"key":k,"revision":row.get::<_,String>(1)?,"kind":kind,"restore":restore,"comparison":comparison,
             "currentVersion":current,
-            "type":kind_name(&k),"title":title_of(&tx, &target, &record),"savedAt":row.get::<_,String>(4)?}));
+            "type":kind_name(&k),"title":title,"savedAt":row.get::<_,String>(4)?}));
     }
     let more = items.len() > PAGE as usize;
     items.truncate(PAGE as usize);

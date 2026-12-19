@@ -1994,17 +1994,123 @@ fn held_submissions_are_released_without_a_peer_and_pages_are_told() {
     attempt(&other, "d", "submitted");
     let r = get(&other, "a:d");
     import_outcome(&lock(&a), &generation, "a:d", &db::digest(&r).unwrap(), &r);
-    a.worker.settle_held(&generation, 0);
+    a.worker.settle_held(&generation, 0).unwrap();
     assert_eq!((told(&a), a.worker.service.state().view.counts.drafts), (0, 0));
     lock(&a).execute("UPDATE writing_drafts SET updated_at='2020-01-01T00:00:00Z'", []).unwrap();
     lock(&a).execute("UPDATE attempts SET updated_at='2020-01-01T00:00:00Z'", []).unwrap();
-    a.worker.settle_held(&generation, 0);
+    a.worker.settle_held(&generation, 0).unwrap();
     assert_eq!(told(&a), 1);
     assert_eq!(db::digest(&get(&lock(&a), "a:d")).unwrap(), db::digest(&r).unwrap());
     // A busy writer is skipped, never waited for.
     let guard = lock(&a);
-    a.worker.settle_held(&generation, 0);
+    a.worker.settle_held(&generation, 0).unwrap();
     drop(guard);
+}
+
+fn queue_submissions(d: &Desktop, order: &[&str]) {
+    let other = database();
+    let c = lock(d);
+    let now = chrono::Utc::now().to_rfc3339();
+    for conn in [&*c, &*other] {
+        conn.execute("INSERT INTO practice_assets(schema_version,id,activity,source_kind,title,fingerprint,created_at,updated_at)
+            VALUES(1,'topic','writing','builtin','topic','fp','now','now')", []).unwrap();
+    }
+    for &id in order {
+        c.execute("INSERT INTO attempts(schema_version,id,activity,mode,status,started_at,created_at,updated_at)
+            VALUES(1,?1,'writing','freeform','draft','now','now',?2)", params![id, now]).unwrap();
+        c.execute("INSERT INTO writing_drafts(attempt_id,content_text,updated_at) VALUES(?1,'essay',?2)",
+            params![id, now]).unwrap();
+        attempt(&other, id, if id == "changed" { "new topic" } else { "essay" });
+        if id == "changed" {
+            other.execute("UPDATE attempts SET mode='bank',asset_id='topic' WHERE id=?1", [id]).unwrap();
+        }
+        other.execute("INSERT INTO writing_evaluations(id,attempt_id,status,stage,rubric_version,prompt_version,updated_at)
+            VALUES('grade-'||?1,?1,'completed','done','r','p','now')", [id]).unwrap();
+        let key = format!("a:{id}");
+        let item = get(&other, &key);
+        let outcome = import_outcome(&c, &d.cfg.generation, &key, &db::digest(&item).unwrap(), &item);
+        assert_eq!(outcome, db::Outcome::Settled);
+    }
+    c.execute_batch("UPDATE attempts SET updated_at='2020-01-01T00:00:00Z';
+        UPDATE writing_drafts SET updated_at='2020-01-01T00:00:00Z'").unwrap();
+}
+
+#[test]
+fn changed_topic_never_blocks_other_held_submissions_or_duplicates_grades() {
+    for order in [["changed", "one", "two"], ["one", "changed", "two"], ["one", "two", "changed"]] {
+        let d = Desktop::new();
+        queue_submissions(&d, &order);
+        let c = &d.worker.read;
+        assert_eq!(db::counts(c).unwrap().submissions, 3);
+        d.worker.settle_held(&d.cfg.generation, 0).unwrap();
+        assert_eq!(told(&d), 1);
+        let counts = db::counts(c).unwrap();
+        assert_eq!((counts.submissions, counts.copies), (0, 1));
+        assert_eq!(count(c, "SELECT count(*) FROM attempts WHERE status='completed'"), 2);
+        assert_eq!(count(c, "SELECT count(*) FROM attempts WHERE id='changed' AND mode='freeform' AND status='draft'"), 1);
+        let copy = &db::review_section(c, 0, Some("copies")).unwrap()["items"][0];
+        assert_eq!(copy["key"], "a:changed");
+        assert_eq!(db::copy_text(c, &d.cfg.generation, "a:changed", copy["revision"].as_str().unwrap()).unwrap(), "new topic");
+        d.worker.settle_held(&d.cfg.generation, 0).unwrap();
+        assert_eq!(told(&d), 1);
+        assert_eq!(count(c, "SELECT count(*) FROM writing_evaluations"), 2);
+    }
+}
+
+#[test]
+fn failed_held_write_rolls_back_only_that_entry_and_retains_its_original_frame() {
+    let d = Desktop::new();
+    queue_submissions(&d, &["one", "two"]);
+    attempt(&lock(&d), "another", "existing");
+    lock(&d).execute("INSERT INTO writing_evaluations(id,attempt_id,status,stage,rubric_version,prompt_version,updated_at)
+        VALUES('grade-one','another','completed','done','r','p','now')", []).unwrap();
+    let c = &d.worker.read;
+    assert_eq!(db::release_held(&lock(&d), &d.cfg.generation).unwrap(), 1);
+    assert_eq!(count(c, "SELECT count(*) FROM attempts WHERE id='one' AND status='draft'"), 1);
+    assert_eq!(count(c, "SELECT count(*) FROM attempts WHERE id='two' AND status='completed'"), 1);
+    assert_eq!(count(c, "SELECT count(*) FROM writing_evaluations WHERE attempt_id='another'"), 1);
+    assert_eq!(count(c, "SELECT count(*) FROM sync_revisions WHERE object_key='a:one' AND state='kept'"), 1);
+    assert_eq!(db::counts(c).unwrap().submissions, 0);
+}
+
+#[test]
+fn missing_asset_waits_until_available_without_retiring_the_submission() {
+    let (a, b) = (database(), database());
+    reading_attempt(&a);
+    let record = get(&a, "a:r");
+    b.execute("INSERT INTO sync_revisions VALUES('a:r',?1,?2,'pending','now')",
+        params![db::digest(&record).unwrap(), serde_json::to_string(&record).unwrap()]).unwrap();
+    assert_eq!(db::release_held(&b, "test").unwrap(), 0);
+    assert_eq!(pending(&b, "a:r"), 1);
+    asset(&b, "p");
+    assert_eq!(db::release_held(&b, "test").unwrap(), 1);
+    assert_eq!(pending(&b, "a:r"), 0);
+    assert_eq!(db::release_held(&b, "test").unwrap(), 0);
+}
+
+#[test]
+fn aborted_held_pass_reports_prior_commits_and_leaves_remaining_work_queued() {
+    for failure in ["binding", "database"] {
+        let d = Desktop::new();
+        lock(&d).execute("INSERT INTO sync_revisions VALUES('a:bad','bad','null','pending','2000-01-01')", []).unwrap();
+        queue_submissions(&d, &["one", "two", "three"]);
+        let trigger = if failure == "binding" {
+            "CREATE TRIGGER interrupt AFTER UPDATE ON attempts WHEN NEW.id='one'
+             BEGIN UPDATE sync_binding SET generation='new'; END;"
+        } else {
+            "CREATE TRIGGER interrupt BEFORE UPDATE ON attempts WHEN NEW.id='two'
+             BEGIN SELECT RAISE(ABORT,'writer failed'); END;"
+        };
+        lock(&d).execute_batch(trigger).unwrap();
+        assert!(d.worker.settle_held(&d.cfg.generation, 0).is_err());
+        assert_eq!(told(&d), 1);
+        let c = &d.worker.read;
+        assert_eq!(db::counts(c).unwrap().submissions, 2);
+        assert_eq!(count(c, "SELECT count(*) FROM attempts WHERE status='completed'"), 1);
+        let copy = &db::review_section(c, 0, Some("copies")).unwrap()["items"][0];
+        assert_eq!(copy["key"], "a:bad");
+        assert_eq!(copy["restore"], "none");
+    }
 }
 
 #[test]
