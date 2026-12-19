@@ -1,0 +1,143 @@
+name: Android
+
+on:
+  push:
+    branches: [main, 'codex/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Verify reading content
+        run: |
+          python developer/tests/android/convert_reading.py --check
+          python -m unittest discover -s developer/tests/android -p 'test_*.py' -v
+      - name: Install pinned SDK packages
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Restore authorized internal signing key
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_PREVIEW_KEYSTORE: ${{ secrets.ANDROID_PREVIEW_KEYSTORE }}
+        run: |
+          test -n "$ANDROID_PREVIEW_KEYSTORE"
+          mkdir -p "$HOME/.android"
+          printf '%s' "$ANDROID_PREVIEW_KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+      - name: Test, lint and assemble
+        working-directory: apps/android
+        run: |
+          chmod +x gradlew
+          mkdir -p app/build/reports
+          {
+            java -version
+            python --version
+            ./gradlew --version
+            sdkmanager --list_installed
+          } > app/build/reports/toolchain.txt 2>&1
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --continue
+      - name: Verify executed test reports
+        run: |
+          python developer/tests/android/verify_build_reports.py
+          git diff --exit-code -- apps/android/app/schemas
+      - name: Upload APKs and build reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build
+          path: |
+            apps/android/app/build/outputs/apk/
+            apps/android/app/build/reports/
+            apps/android/app/build/test-results/
+
+      - name: Upload versioned Room schema
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-room-schema
+          path: apps/android/app/schemas/
+
+  device:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['26', '37.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build-artifacts
+      - name: Prepare emulator
+        id: emulator
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sdkmanager "system-images;android-$API;default;x86_64" emulator platform-tools
+          echo no | avdmanager create avd -n acceptance -k "system-images;android-$API;default;x86_64" --device pixel_6 --force
+          "$ANDROID_HOME/emulator/emulator" -avd acceptance -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > emulator.log 2>&1 &
+          emulator_pid=$!
+          sleep 2
+          if ! kill -0 "$emulator_pid" 2>/dev/null; then cat emulator.log; exit 1; fi
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+          adb shell wm size 1080x2400
+          adb shell wm density 420
+      - name: Run offline device acceptance
+        run: |
+          python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output device-reports/phone
+      - name: Verify enlarged text
+        if: ${{ always() && matrix.api == '37.0' && steps.emulator.outcome == 'success' }}
+        run: |
+          python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output device-reports/large-font --large-font-only
+      - name: Verify wide layout
+        if: ${{ always() && matrix.api == '37.0' && steps.emulator.outcome == 'success' }}
+        run: |
+          adb shell wm size 1600x1200
+          adb shell wm density 160
+          python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output device-reports/tablet --tablet-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-device-${{ matrix.api }}
+          path: |
+            device-reports/
+            emulator.log
+

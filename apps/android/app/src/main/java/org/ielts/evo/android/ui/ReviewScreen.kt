@@ -1,0 +1,72 @@
+package org.ielts.evo.android.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.ielts.evo.android.domain.Attempt
+
+@Composable
+fun ReviewScreen(attempt: Attempt, model: EvoViewModel) {
+    var showPassage by remember(attempt.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { model.navigate(Screen.HISTORY) }, modifier = Modifier.testTag("review-history")) { Text("‹ 历史记录") }
+            TextButton(onClick = { showPassage = !showPassage }) { Text(if (showPassage) "答案对照" else "查看原文") }
+        }
+        if (showPassage) {
+            PassagePane(attempt.asset, rememberLazyListState(), Modifier.weight(1f))
+        } else LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("review-list"), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            item {
+                Eyebrow("PRACTICE COMPLETE")
+                Text("练习完成", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                Text(attempt.asset.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp, bottom = 20.dp))
+                Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("${scoreLabel(attempt.score.correct)} / ${scoreLabel(attempt.score.total)}", style = MaterialTheme.typography.displaySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.testTag("review-score"))
+                        Text("正确率 ${attempt.score.percentage}% · 用时 ${durationLabel(attempt.draft.durationMs)}")
+                        LinearProgressIndicator(progress = { attempt.score.accuracy.toFloat() }, modifier = Modifier.fillMaxWidth())
+                        Text("${dateLabel(attempt.submittedAt)} · 本次结果已保存", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text("答案与解析", Modifier.padding(top = 24.dp), style = MaterialTheme.typography.titleLarge)
+            }
+            attempt.asset.groups.forEach { group ->
+                item(key = "review-${group.id}") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { group.blocks.forEach { RichBlock(it) } }
+                }
+                items(group.questions, key = { it.id }) { question ->
+                val comparison = attempt.score.comparisons.single { it.questionId == question.id }
+                var expanded by remember(attempt.id, question.id) { mutableStateOf(false) }
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Pill("Q${question.displayNumber}")
+                            Text(if (comparison.isCorrect == true) "正确" else if (comparison.userAnswer.none(String::isNotBlank)) "未作答" else "需要复习",
+                                color = if (comparison.isCorrect == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                        }
+                        Text(question.prompt, style = MaterialTheme.typography.bodyMedium)
+                        Text("你的答案：${comparison.userAnswer.filter(String::isNotBlank).joinToString("、").ifBlank { "未作答" }}")
+                        Text("参考答案：${comparison.correctAnswer.joinToString(" / ")}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        if (question.id in attempt.draft.marked) Text("作答时已标记待检查", style = MaterialTheme.typography.labelSmall)
+                        if (question.explanation.isNotBlank()) {
+                            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收起解析" else "查看解析") }
+                            if (expanded) Text(question.explanation, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+            }
+            item { Button(onClick = { model.open(attempt.asset.id) }, modifier = Modifier.fillMaxWidth().testTag("practice-again")) { Text("再练一次") } }
+        }
+    }
+}

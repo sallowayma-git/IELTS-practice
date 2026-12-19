@@ -1,0 +1,66 @@
+package org.ielts.evo.android.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+@Composable
+fun EvoApp(model: EvoViewModel) {
+    val state by model.state.collectAsStateWithLifecycle()
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(state.screen) {
+        focus.clearFocus()
+        keyboard?.hide()
+    }
+    EvoTheme(state.theme) {
+        BackHandler(enabled = state.screen != Screen.LIBRARY) {
+            model.navigate(if (state.screen == Screen.REVIEW) Screen.HISTORY else Screen.LIBRARY)
+        }
+        Scaffold(
+            modifier = Modifier.fillMaxSize().imePadding(),
+            bottomBar = {
+                if (state.screen in setOf(Screen.LIBRARY, Screen.HISTORY, Screen.SETTINGS)) {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                        listOf(Screen.LIBRARY to "题库", Screen.HISTORY to "记录", Screen.SETTINGS to "设置").forEach { (screen, label) ->
+                            NavigationBarItem(selected = state.screen == screen, onClick = { model.navigate(screen) },
+                                icon = { NavDrawing(screen) }, label = { Text(label) },
+                                modifier = Modifier.testTag("nav-${screen.name}"))
+                        }
+                    }
+                }
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when {
+                    state.loading -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(); Spacer(Modifier.height(16.dp)); Text("正在准备离线题库…")
+                    }
+                    state.assets.isEmpty() -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("题库暂时无法读取"); Button(onClick = { model.reload() }) { Text("重试") }
+                    }
+                    else -> when (state.screen) {
+                        Screen.LIBRARY -> LibraryScreen(state, model)
+                        Screen.PRACTICE -> state.session?.let { PracticeScreen(state, model) }
+                        Screen.HISTORY -> HistoryScreen(state, model)
+                        Screen.REVIEW -> state.review?.let { ReviewScreen(it, model) }
+                        Screen.SETTINGS -> SettingsScreen(state, model)
+                    }
+                }
+                if (state.busy && state.screen != Screen.PRACTICE) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        }
+        state.error?.let { error ->
+            AlertDialog(onDismissRequest = model::dismissError, title = { Text("暂时无法完成") }, text = { Text(error) },
+                confirmButton = { TextButton(onClick = model::dismissError) { Text("知道了") } })
+        }
+    }
+}
