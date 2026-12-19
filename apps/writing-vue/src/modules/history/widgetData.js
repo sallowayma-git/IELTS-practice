@@ -4,6 +4,8 @@ import { ACTIVITIES, toRecord } from './records.js'
 import { QUESTION_KIND_LABELS } from '@/modules/practice-reading/readingTags.js'
 import { LISTENING_KIND_LABELS } from '@/modules/practice-listening/listeningTags.js'
 import { t } from '@/i18n/index.js'
+import { addDays } from '../checklist/checklistCore.js'
+import { practiceDay } from '../../utils/practice-day.js'
 
 // Owned by HistoryPage, shared across its two layouts. Never retain a rejected request.
 export function createWidgetCache() {
@@ -56,7 +58,7 @@ export function questionGroups(items, activity) {
   return [...groups.values()]
 }
 
-export function requestFor(widget, filters) {
+export function requestFor(widget, filters, today = practiceDay(Date.now())) {
   const { id, activity, days, threshold } = widget
   if (id === 'writing-criteria' || (id === 'writing-radar' && activity === 'writing')) {
     return ['criteria', widget.range || filters.taskType || 'all']
@@ -66,10 +68,9 @@ export function requestFor(widget, filters) {
     key !== 'offset' && key !== 'limit' && value != null && value !== ''))
   if (scope.minScore == null && scope.maxScore == null) delete scope.scoreScale
   if (days) {
-    const now = new Date()
-    now.setUTCDate(now.getUTCDate() - days + 1)
-    const start = now.toISOString().slice(0, 10)
+    const start = addDays(today, 1 - days)
     if (!scope.startDate || start > scope.startDate) scope.startDate = start
+    if (!scope.endDate || today < scope.endDate) scope.endDate = today
   }
   if (id === 'practice-rhythm') return ['rhythm', scope]
   if (id === 'review-priority') return ['reviews', scope]

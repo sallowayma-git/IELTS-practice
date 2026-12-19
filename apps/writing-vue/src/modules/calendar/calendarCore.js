@@ -1,7 +1,8 @@
 // Pure calendar rules: which days a view spans, what lands on them, and where
 // a drag ends up. No Vue or Tauri imports so node:test can load it.
 // Times are minutes of the learner's local day; `start: null` means no time.
-import { addDays, lengthOf, localDayOf, monthGrid, nextDate, shiftMonth, weekdayOf, withDate } from '../checklist/checklistCore.js'
+import { addDays, lengthOf, monthGrid, nextDate, shiftMonth, weekdayOf, withDate } from '../checklist/checklistCore.js'
+import { practiceDay, practiceTime } from '../../utils/practice-day.js'
 
 export const VIEWS = Object.freeze(['month', 'week', 'day'])
 export const DAY_MINUTES = 1440
@@ -45,8 +46,6 @@ export function clock(minute) {
   return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`
 }
 
-const minuteOf = (at) => at.getHours() * 60 + at.getMinutes()
-
 // ── Items ──────────────────────────────────────────────
 
 function taskItem(task, day, ghost) {
@@ -62,7 +61,7 @@ function taskItem(task, day, ghost) {
 export function taskItems(tasks, { from, to }, today) {
   const items = []
   for (const task of tasks) {
-    const day = task.dueDate || (task.closedAt && localDayOf(task.closedAt))
+    const day = task.dueDate || (task.closedAt && practiceDay(task.closedAt))
     if (!day || task.status === 'abandoned') continue
     if (day >= from && day <= to) items.push(taskItem(task, day, false))
     if (!task.repeat || task.status !== 'open') continue
@@ -80,12 +79,14 @@ export function sessionItems(sessions, { from, to }) {
   const items = []
   for (const session of sessions) {
     const end = new Date(session.end)
-    const start = session.start ? new Date(session.start) : end
-    const firstDay = localDayOf(start)
-    const lastDay = localDayOf(end)
+    const finish = practiceTime(end)
+    const start = session.start ? practiceTime(session.start) : finish
+    if (!start || !finish) continue
+    const firstDay = start.day
+    const lastDay = finish.day
     for (let day = firstDay; day <= lastDay; day = addDays(day, 1)) {
-      const first = day === firstDay ? minuteOf(start) : 0
-      const last = day === lastDay ? minuteOf(end) : DAY_MINUTES
+      const first = day === firstDay ? start.minute : 0
+      const last = day === lastDay ? finish.minute : DAY_MINUTES
       if (day < from || day > to || (day !== firstDay && last === 0 && !end.getSeconds() && !end.getMilliseconds())) continue
       items.push({ key: `${session.id}@${day}`, kind: 'practice', day, start: first, end: last, point: !session.start, session })
     }

@@ -261,6 +261,7 @@ import { historyRepository } from '@/api/history-repository.js'
 import { normalizeHistoryViewModel } from '@/api/history-view-model.js'
 import { getStorageUsage } from '@/api/settings-repository.js'
 import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
 import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-detail.js'
 import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
 import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
@@ -391,6 +392,8 @@ function invalidateWidgets() {
   widgetCache.clear()
   revision.value++
 }
+const { today } = usePracticeClock()
+watch(today, invalidateWidgets)
 const pageNotice = ref({ type: '', message: '' })
 
 const listGate = createRequestGate()

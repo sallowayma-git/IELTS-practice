@@ -30,6 +30,7 @@ import {
   viewScopeKey
 } from '../../../apps/writing-vue/src/modules/history/view-state.js'
 import { buildHistoryMarkdown } from '../../../apps/writing-vue/src/modules/history/markdown.js'
+import { dailyPracticeCounts, practiceDayRange, practiceMonth } from '../../../apps/writing-vue/src/modules/history/practiceCalendar.js'
 
 const reading = normalizeHistoryViewModel({
   id: 'attempt-reading-1',
@@ -296,6 +297,28 @@ assert.deepEqual(
   [['w-new', 'r-new'], ['w-mid', 'r-mid'], ['w-old'], ['r-unknown']]
 )
 assert.equal(formatDayHeading(new Date(2025, 11, 3), now), '2025年12月3日 星期三')
+// A LAN tablet must place records, online heatmap counts and chart points
+// on the same desktop day as the native history query.
+globalThis.window = { __LAN_MODE__: true, __LAN_TIME_ZONE__: 'Asia/Shanghai' }
+try {
+  const march = practiceMonth(new Date(2026, 2, 1))
+  assert.deepEqual(practiceDayRange(march), { startDay: '2026-03-01', endDay: '2026-03-31' })
+  for (const [zone, first, last, next] of [
+    ['Asia/Shanghai', '2026-02-28T16:30:00Z', '2026-03-31T15:59:59Z', '2026-03-31T16:00:00Z'],
+    ['America/Los_Angeles', '2026-03-01T08:30:00Z', '2026-04-01T06:59:59Z', '2026-04-01T07:00:00Z']
+  ]) {
+    window.__LAN_TIME_ZONE__ = zone
+    const rows = [first, last, next].map(occurredAt => ({ ...writingRecord, occurredAt }))
+    const items = rows.map(row => ({ status: 'completed', submittedAt: row.occurredAt }))
+    assert.deepEqual([...dailyPracticeCounts(items, march)], [[1, 1], [31, 1]])
+    assert.deepEqual(groupByDay(rows, first).map(day => day.key), ['2026-04-01', '2026-03-31', '2026-03-01'])
+    assert.deepEqual(buildTrendSeries(rows)[0].data.map(point => point.date), ['3/1', '3/31', '4/1'])
+    assert.match(recordTimeLine(rows[0]), /^00:30/)
+    assert.equal(groupByDay([{ ...rows[0], occurredAt: '2026-03-01' }], first)[0].key, '2026-03-01')
+  }
+} finally {
+  delete globalThis.window
+}
 assert.equal(recordTimeLine({ ...dated[0], occurredAt: local(10, 5, 9), durationSec: 305 }), '09:15 · 用时 5m 5s')
 assert.equal(recordTimeLine({ ...writingRecord, occurredAt: local(10, 5, 9), durationSec: 0 }), '09:15')
 assert.equal(recordTimeLine({ ...dated[0], occurredAt: local(10, 5, 9), durationSec: 60 }), '09:15 · 用时 1m 0s')

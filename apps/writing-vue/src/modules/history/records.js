@@ -1,4 +1,6 @@
 import { t, formatUiDate, formatUiNumber, uiLocale } from '../../i18n/index.js'
+import { practiceDay, practiceTime } from '../../utils/practice-day.js'
+import { daysBetween } from '../checklist/checklistCore.js'
 /**
  * History records — ONE shape for every activity.
  *
@@ -217,34 +219,31 @@ export function formatDuration(seconds) {
 }
 
 export function formatOccurredAt(value) {
-  return value ? String(value).replace('T', ' ').substring(0, 16) : ''
+  return [practiceDay(value), formatClock(value)].filter(Boolean).join(' ')
 }
 
 const pad2 = (value) => String(value).padStart(2, '0')
 const weekdays = () => [t('history.sunday'), t('history.monday'), t('history.tuesday'), t('history.wednesday'), t('history.thursday'), t('history.friday'), t('history.saturday')]
 
-function localDate(value) {
-  const date = value ? new Date(value) : null
-  return date && !Number.isNaN(date.getTime()) ? date : null
-}
-
 /** Local wall-clock time of a record, "09:30" ('' when unknown). */
 export function formatClock(value) {
-  const date = localDate(value)
-  return date ? `${pad2(date.getHours())}:${pad2(date.getMinutes())}` : ''
+  const time = practiceTime(value)
+  if (!time || time.day === value) return ''
+  return `${pad2(Math.floor(time.minute / 60))}:${pad2(time.minute % 60)}`
 }
 
-const dayKey = (date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
-const dayNumber = (date) => Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000)
-
 /** "今天 · 10月5日 星期一", "昨天 · …", "10月3日 星期五", "2025年12月3日 星期三". */
-export function formatDayHeading(date, now = new Date()) {
-  const month = t('history.label-2', { p0: (date.getMonth() + 1), p1: (date.getDate()) })
-  const year = date.getFullYear() === now.getFullYear() ? '' : t('history.label-3', { p0: (date.getFullYear()) })
+export function formatDayHeading(value, now = new Date()) {
+  const day = practiceDay(value)
+  if (!day) return t('history.unknown-time')
+  const today = practiceDay(now)
+  const date = new Date(`${day}T00:00:00Z`)
+  const month = t('history.label-2', { p0: date.getUTCMonth() + 1, p1: date.getUTCDate() })
+  const year = day.slice(0, 4) === today.slice(0, 4) ? '' : t('history.label-3', { p0: date.getUTCFullYear() })
   const plain = uiLocale.value === 'zh-CN'
-    ? `${year}${month} ${weekdays()[date.getDay()]}`
-    : formatUiDate(date, { month: 'long', day: 'numeric', weekday: 'long', year: year ? 'numeric' : undefined })
-  const age = dayNumber(now) - dayNumber(date)
+    ? `${year}${month} ${weekdays()[date.getUTCDay()]}`
+    : formatUiDate(date, { month: 'long', day: 'numeric', weekday: 'long', year: year ? 'numeric' : undefined, timeZone: 'UTC' })
+  const age = daysBetween(day, today)
   if (age === 0) return t('history.today', { p0: (plain) })
   if (age === 1) return t('history.yesterday', { p0: (plain) })
   return plain
@@ -272,10 +271,9 @@ export function sortNewestFirst(records) {
 export function groupByDay(records, now = new Date()) {
   const groups = new Map()
   for (const record of sortNewestFirst(records)) {
-    const date = localDate(record.occurredAt)
-    const key = date ? dayKey(date) : 'unknown'
+    const key = practiceDay(record.occurredAt) || 'unknown'
     if (!groups.has(key)) {
-      groups.set(key, { key, label: date ? formatDayHeading(date, now) : t('history.unknown-time'), records: [] })
+      groups.set(key, { key, label: formatDayHeading(key, now), records: [] })
     }
     groups.get(key).records.push(record)
   }
@@ -375,9 +373,9 @@ export function buildTrendSeries(records, limit = 15) {
     const trend = ACTIVITIES[record.activity]?.trend
     if ((record.status && record.status !== 'completed') || !trend || record.score.value === null || record.score.value === undefined) continue
     if (!groups.has(trend.key)) groups.set(trend.key, { trend, points: [] })
-    const date = new Date(record.occurredAt || 0)
+    const [, month, day] = practiceDay(record.occurredAt).split('-').map(Number)
     groups.get(trend.key).points.push({
-      date: `${date.getMonth() + 1}/${date.getDate()}`,
+      date: day ? `${month}/${day}` : '—',
       ...(record.activity === 'reading' ? { practiceLabel: (record.isSuite ?? (record.raw?.suiteId && record.id === record.raw.suiteId)) ? t('listening.full-set') : t('history.single-passage') } : {}),
       score: trend.plot(Number(record.score.value))
     })

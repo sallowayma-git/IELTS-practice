@@ -6,15 +6,15 @@ import {
 } from '@/api/vocab-dictation-repository.js'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
 import { changeDictationFavorite } from '../vocabDictationCore.js'
 import { updateCustomVocabLists } from '../vocabStudyLists.js'
 import { buildMistakeCsv, downloadCsv } from './mistakeExport.js'
 import {
-  EMPTY_FILTERS, applyFilters, buildFacets, buildRows, dateLabel, groupByDate, hasFilters, localDate, pruneFilters
+  EMPTY_FILTERS, applyFilters, buildFacets, buildRows, dateLabel, groupByDate, hasFilters, pruneFilters
 } from './mistakeFacets.js'
 import { MISTAKE_VIEW_KEY, normalizeMistakeView, toggleMistakeView } from './mistakeView.js'
 
-const utcOffset = () => -new Date().getTimezoneOffset()
 const CSV_KEYS = ['term', 'meaning', 'phonetic', 'count', 'wrong', 'list', 'time', 'example']
 
 export function useMistakeBook(props, emit) {
@@ -24,24 +24,23 @@ export function useMistakeBook(props, emit) {
   const filters = ref({ ...EMPTY_FILTERS })
   const selected = shallowRef(new Set())
   const busy = ref(false)
-  const dayTick = ref(0)
+  const { today } = usePracticeClock()
   const currentId = ref('')
   const view = ref(normalizeMistakeView(preferences.get(MISTAKE_VIEW_KEY, null)))
   const status = ref('')
   const failure = ref('')
 
-  const rows = computed(() => buildRows(mistakes.value, props.items, utcOffset()))
+  const rows = computed(() => buildRows(mistakes.value, props.items))
   const facets = computed(() => buildFacets(rows.value))
   const filtered = computed(() => applyFilters(rows.value, filters.value))
   const groups = computed(() => groupByDate(filtered.value))
   const flat = computed(() => groups.value.flatMap(group => group.rows))
   const chosen = computed(() => flat.value.filter(row => selected.value.has(row.itemId)))
   const allChosen = computed(() => flat.value.length > 0 && chosen.value.length === flat.value.length)
-  const today = () => localDate(new Date().toISOString(), utcOffset())
 
   const listTitles = computed(() => new Map((props.studyLists || []).map(list => [list.id, list.title])))
   const listTitle = id => listTitles.value.get(id) || t('dictation-mistakes.unknown-list')
-  const dayLabel = date => dateLabel(date, (dayTick.value, today()), {
+  const dayLabel = date => dateLabel(date, today.value, {
     today: t('dictation-mistakes.today'), yesterday: t('dictation-mistakes.yesterday'), dayBefore: t('dictation-mistakes.day-before')
   })
 
@@ -97,7 +96,7 @@ export function useMistakeBook(props, emit) {
 
   function exportCsv() {
     const headers = CSV_KEYS.map(key => t(`dictation-mistakes.csv-${key}`))
-    downloadCsv(buildMistakeCsv(chosen.value, headers, listTitle), `${t('dictation-mistakes.csv-filename')}-${today()}.csv`)
+    downloadCsv(buildMistakeCsv(chosen.value, headers, listTitle), `${t('dictation-mistakes.csv-filename')}-${today.value}.csv`)
     announce(t('dictation-mistakes.exported', { n: chosen.value.length }))
   }
 
@@ -115,20 +114,15 @@ export function useMistakeBook(props, emit) {
   }
 
   const clearFilters = () => { filters.value = { ...EMPTY_FILTERS } }
-  const refreshDay = () => { if (!document.hidden) dayTick.value++ }
 
   watch(view, value => preferences.set(MISTAKE_VIEW_KEY, value))
   watch(preferences.ready, () => { view.value = normalizeMistakeView(preferences.get(MISTAKE_VIEW_KEY, null)) })
   watch(flat, list => { if (!list.some(row => row.itemId === currentId.value)) currentId.value = '' })
   watch(facets, value => { filters.value = pruneFilters(filters.value, value) })
   useDeviceSyncRefresh(reload, { busy: () => busy.value || selected.value.size > 0 })
-  onMounted(() => {
-    reload()
-    document.addEventListener('visibilitychange', refreshDay)
-  })
+  onMounted(reload)
   onBeforeUnmount(() => {
     selected.value = new Set()
-    document.removeEventListener('visibilitychange', refreshDay)
   })
 
   return {
