@@ -30,6 +30,8 @@ Replace the placeholders with the agreed values. The command validates the prede
 
 GitHub's UI does not enforce this gate: `audit` detects manual bypasses. A failed API write is not automatically retried. Re-run the same operation after reading its state; successful earlier steps are reused and lifecycle changes happen last.
 
+Accepted predecessors and completed phases are rechecked against their mandatory and additional deliveries, evidence, blockers and open PRs. A manually closed parent and milestone cannot hide unaccepted work.
+
 ## Accept delivery and close a phase
 
 Update a delivery's body with its real evidence before closing it as completed and setting its Project status to Done:

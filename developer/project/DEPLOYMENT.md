@@ -23,7 +23,7 @@ No product start or target dates were invented. Native parent/sub-issue links, s
 ## Verification evidence
 
 - Repeated `bootstrap` retained all seventeen issue node IDs, both milestone identities, Project field values and existing assignees. It created no duplicate issue or milestone.
-- Nineteen offline unit tests passed, including missing prerequisites, milestone-before-Ready ordering, binding readback failures, partial API failures/retry, acceptance requirements, cancellation, blocking deliveries, open PRs and manual kickoff bypass detection.
+- Twenty-one offline unit tests passed, including missing prerequisites, milestone-before-Ready ordering, binding readback failures, partial API failures/retry, acceptance requirements, cancellation, blocking deliveries, open PRs and manual kickoff/closure bypass detection.
 - The initial read-only `audit` returned no findings. P1 counted 1/1 accepted delivery and P2 counted 0/6; parents and PRs received no delivery credit.
 - The latest recorded [Android run](https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50356874513) succeeded on the accepted development source `d823249abd136231cc89224feebe14288b76cb97`.
 - The latest recorded [original-commit publishing run](https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50340644791) succeeded for main `082501bfead9267b16fd8dcc6376b245c94db062`. The publishing workflow is unchanged by this management deployment.

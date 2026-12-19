@@ -33,7 +33,7 @@ class MemoryGh:
 class MemoryProject(Project):
     def __init__(self):
         self.config = {"coordinator": "owner", "phases": [
-            {"key": "P1", "name": "First", "depends_on": [], "historical": True, "tasks": []},
+            {"key": "P1", "name": "First", "depends_on": [], "historical": True, "tasks": [{"key": "P1-01"}]},
             {"key": "P2", "name": "Second", "depends_on": ["P1"], "tasks": [{"key": "P2-01"}]}]}
         self.phases = {p["key"]: p for p in self.config["phases"]}
         self.repo = "owner/repo"
@@ -47,14 +47,14 @@ class MemoryProject(Project):
         self.milestones = [{"number": 1, "title": "Phase 1 — First", "description": marker("P1"), "state": "closed", "html_url": "https://github.com/milestone/1"}]
         self.by_key = {}
         self.items = {}
-        for number, key in enumerate(("P1", "P2", "P2-01"), 1):
-            historical = key == "P1"
+        for number, key in enumerate(("P1", "P2", "P2-01", "P1-01"), 1):
+            historical = key.startswith("P1")
             issue = {"number": number, "id": number, "node_id": str(number), "body": marker(key) + ("\n" + ACCEPTANCE + "\nhttps://github.com/evidence" if historical else ""),
                      "state": "closed" if historical else "open", "state_reason": "completed" if historical else None,
-                     "milestone": self.milestones[0] if historical else None, "assignees": [], "labels": [{"name": "kind:delivery" if key == "P2-01" else "kind:phase"}],
+                     "milestone": self.milestones[0] if historical else None, "assignees": [], "labels": [{"name": "kind:delivery" if "-" in key else "kind:phase"}],
                      "html_url": f"https://github.com/owner/repo/issues/{number}", "updated_at": "2026-12-19T00:00:00Z"}
             self.by_key[key] = issue
-            self.items[number] = {"id": str(number), "values": {"Status": "Done" if historical else "Todo", "Phase": key if key != "P2-01" else "P2", "Health": "On track"}}
+            self.items[number] = {"id": str(number), "values": {"Status": "Done" if historical else "Todo", "Phase": key.split("-")[0], "Health": "On track"}}
         self.issues = list(self.by_key.values())
         self.all_issues = list(self.issues)
         self.native_children = [self.by_key["P2-01"]]
@@ -66,6 +66,8 @@ class MemoryProject(Project):
             self.issue("P2-01")["milestone"] = None
 
     def children(self, issue):
+        if issue["number"] == 1:
+            return [self.by_key["P1-01"]]
         return self.native_children if issue["number"] == 2 else []
 
     def ensure_milestone(self, phase):
@@ -186,16 +188,16 @@ class LifecycleTests(unittest.TestCase):
     def test_additional_open_milestone_work_prevents_close(self):
         self.prepare_close()
         extra = copy.deepcopy(self.project.issue("P2-01"))
-        extra.update(number=4, state="open", body="New independent defect")
+        extra.update(number=5, state="open", body="New independent defect")
         self.project.issues.append(extra)
-        self.project.items[4] = {"values": {"Phase": "P2", "Status": "Todo"}}
+        self.project.items[5] = {"values": {"Phase": "P2", "Status": "Todo"}}
         with self.assertRaises(GuardError):
             self.project.close_phase("P2", ["https://github.com/phase-evidence"])
         self.assertEqual(self.project.log, [])
 
     def test_open_pr_prevents_close_and_success_closes_milestone_last(self):
         self.prepare_close()
-        self.project.all_issues.append({"state": "open", "pull_request": {}, "milestone": {"number": 2}})
+        self.project.all_issues.append({"number": 5, "state": "open", "pull_request": {}, "milestone": {"number": 2}})
         with self.assertRaises(GuardError):
             self.project.close_phase("P2", ["https://github.com/phase-evidence"])
         self.project.all_issues.pop()
@@ -212,8 +214,8 @@ class LifecycleTests(unittest.TestCase):
 
     def test_open_phase_pr_without_milestone_prevents_close(self):
         self.prepare_close()
-        self.project.all_issues.append({"number": 4, "state": "open", "pull_request": {}, "milestone": None})
-        self.project.items[4] = {"values": {"Phase": "P2"}}
+        self.project.all_issues.append({"number": 5, "state": "open", "pull_request": {}, "milestone": None})
+        self.project.items[5] = {"values": {"Phase": "P2"}}
         with self.assertRaises(GuardError):
             self.project.close_phase("P2", ["https://github.com/phase-evidence"])
         self.assertEqual(self.project.log, [])
@@ -240,6 +242,41 @@ class LifecycleTests(unittest.TestCase):
         result = self.project.audit(dt.datetime(2026, 12, 19, tzinfo=dt.timezone.utc))
         self.assertEqual(result["progress"]["P2"]["accepted_deliveries"], 0)
         self.assertIn("false-completion", {x["code"] for x in result["findings"]})
+
+    def test_audit_revalidates_manually_closed_phase_deliveries(self):
+        for mode in ("open", "cancelled", "blocked", "no-evidence", "extra-issue", "open-pr"):
+            self.setUp()
+            self.prepare_close()
+            self.project.close_phase("P2", ["https://github.com/phase-evidence"])
+            child = self.project.issue("P2-01")
+            if mode == "open":
+                child["state"] = "open"
+            elif mode == "cancelled":
+                child["state_reason"] = "not_planned"
+            elif mode == "blocked":
+                self.project.items[3]["values"]["Health"] = "Blocked"
+            elif mode == "no-evidence":
+                child["body"] = marker("P2-01")
+            else:
+                extra = copy.deepcopy(child)
+                extra.update(number=5, state="open", body="Additional work")
+                self.project.all_issues.append(extra)
+                self.project.items[5] = {"values": {"Phase": "P2", "Status": "Todo"}}
+                if mode == "open-pr":
+                    extra["pull_request"] = {}
+                else:
+                    self.project.issues.append(extra)
+            self.project.log.clear()
+            result = self.project.audit()
+            with self.subTest(mode=mode):
+                self.assertIn("invalid-phase-acceptance", {x["code"] for x in result["findings"]})
+                self.assertEqual(self.project.log, [])
+
+    def test_reopened_predecessor_delivery_prevents_kickoff(self):
+        self.project.issue("P1-01")["state"] = "open"
+        with self.assertRaises(GuardError):
+            self.start()
+        self.assertEqual(self.project.log, [])
 
 
 class TransportTests(unittest.TestCase):

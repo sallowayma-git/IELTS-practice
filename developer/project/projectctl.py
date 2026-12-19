@@ -352,6 +352,17 @@ class Project:
             parent, milestone = self.issue(key), self.milestone(self.phases[key])
             require(parent["state"] == "closed" and parent.get("state_reason") == "completed" and self.values(parent).get("Status") == "Done"
                     and has_acceptance(parent) and milestone and milestone["state"] == "closed", f"Predecessor {key} has not been accepted")
+            require(self.values(parent).get("Health") != "Blocked", f"Predecessor {key} remains blocked")
+            self.check_delivery_acceptance(self.phases[key], milestone)
+
+    def check_delivery_acceptance(self, phase, milestone):
+        require(milestone, "Phase milestone is missing")
+        for issue in self.deliveries(phase):
+            require(issue["state"] == "closed" and issue.get("state_reason") == "completed" and self.values(issue).get("Status") == "Done", f"Delivery #{issue['number']} is not completed and accepted")
+            require(has_acceptance(issue), f"Delivery #{issue['number']} lacks acceptance evidence in its body")
+            require(self.values(issue).get("Health") != "Blocked", f"Delivery #{issue['number']} remains blocked")
+            require((issue.get("milestone") or {}).get("number") == milestone["number"], f"Delivery #{issue['number']} has a different milestone")
+        require(not any(x["state"] == "open" and "pull_request" in x and ((x.get("milestone") or {}).get("number") == milestone["number"] or self.values(x).get("Phase") == phase["key"]) for x in self.all_issues), "Phase still has open pull requests")
 
     def start_phase(self, key, start, target, owner):
         start, target = check_dates(start, target)
@@ -409,12 +420,7 @@ class Project:
         require(self.values(parent).get("Status") in {"In Review", "Done"}, "Phase must be In Review before acceptance")
         require(phase.get("historical") or START in (parent.get("body") or ""), "Phase kickoff was not recorded")
         require(self.values(parent).get("Health") != "Blocked", "Phase is blocked")
-        for issue in self.deliveries(phase):
-            require(issue["state"] == "closed" and issue.get("state_reason") == "completed" and self.values(issue).get("Status") == "Done", f"Delivery #{issue['number']} is not completed and accepted")
-            require(has_acceptance(issue), f"Delivery #{issue['number']} lacks acceptance evidence in its body")
-            require(self.values(issue).get("Health") != "Blocked", f"Delivery #{issue['number']} remains blocked")
-            require((issue.get("milestone") or {}).get("number") == milestone["number"], f"Delivery #{issue['number']} has a different milestone")
-        require(not any(x["state"] == "open" and "pull_request" in x and ((x.get("milestone") or {}).get("number") == milestone["number"] or self.values(x).get("Phase") == key) for x in self.all_issues), "Phase still has open pull requests")
+        self.check_delivery_acceptance(phase, milestone)
         if not has_acceptance(parent):
             self.patch(parent, body=parent["body"] + "\n\n" + ACCEPTANCE + "\nPhase acceptance evidence:\n" + "\n".join(evidence))
         if parent["state"] != "closed":
@@ -511,8 +517,13 @@ class Project:
                             require(delivery.get("assignees"), f"Delivery #{delivery['number']} needs an owner")
                     except GuardError as exc:
                         report("invalid-kickoff", issue, str(exc))
-                if parent == issue and status == "Done" and (not milestone or milestone["state"] != "closed"):
-                    report("incomplete-phase-close", issue, "Accepted phase still has an open or missing milestone")
+                if parent == issue and (status == "Done" or (issue["state"] == "closed" and issue.get("state_reason") == "completed")):
+                    if not milestone or milestone["state"] != "closed" or status != "Done":
+                        report("incomplete-phase-close", issue, "Phase closure requires Done and a closed milestone")
+                    try:
+                        self.check_delivery_acceptance(phase, milestone)
+                    except GuardError as exc:
+                        report("invalid-phase-acceptance", issue, str(exc))
             if values.get("Health") in {"Blocked", "At risk"}:
                 report("delivery-risk", issue, values["Health"], "warning")
             if status in ACTIVE:
