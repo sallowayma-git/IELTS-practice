@@ -128,7 +128,7 @@
           v-if="selecting"
           :count="selectedIds.length"
           :has-rows="records.length > 0"
-          :can-clear="canClearHistory"
+          :can-clear="canClearHistory && !deletion"
           :clear-label="clearLabel"
           @delete="askDelete('batch')"
           @select-page="selectPage"
@@ -236,12 +236,12 @@
 
       <AtlasHistoryDialog v-if="importedRecord" :record="importedRecord" @close="importedRecord = null" />
       <HistoryDeleteDialog
-        v-if="deleteMode"
-        :key="deleteMode"
-        :mode="deleteMode"
-        :scope-label="view.activity ? scopeLabel : ''"
-        :count="selectedIds.length"
-        @cancel="deleteMode = ''"
+        v-if="deletion?.mode"
+        :mode="deletion.mode"
+        :scope-label="deletion.activity ? activityLabel(deletion.activity) : ''"
+        :count="deletion.count"
+        :changed="deletion.changed"
+        @cancel="deletion = null"
         @confirm="executeDelete"
       />
       </div>
@@ -254,10 +254,11 @@
 <script setup>
 import { t } from '../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
-import { ref, reactive, computed, defineAsyncComponent, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, shallowRef, reactive, computed, defineAsyncComponent, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi, resolveApiErrorMessage } from '@/api/client.js'
 import { historyRepository } from '@/api/history-repository.js'
+import { getStorageUsage } from '@/api/settings-repository.js'
 import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-detail.js'
 import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
@@ -548,31 +549,71 @@ function openRecord(record) {
 }
 
 // ── Delete (selection → 删除, or the scoped clear-all) ───────────────
-const deleteMode = ref('') // '' | 'batch' | 'all'
+// Keep the dialog's selection independent of live list refreshes. A pending
+// read or write has no mode, so it cannot be confirmed (or confirmed twice).
+const deletion = shallowRef(null)
+watch([() => route.fullPath, selecting], () => { deletion.value = null })
 
-function askDelete(mode) {
-  if (mode === 'batch' && selectedIds.value.length === 0) return
-  if (mode === 'all' && !canClearHistory.value) return
+async function askDelete(mode, changed = false) {
+  if (deletion.value) return
   clearPageNotice()
-  deleteMode.value = mode
+  if (mode === 'batch') {
+    const ids = [...selectedIds.value]
+    if (ids.length) deletion.value = { mode, ids, count: ids.length }
+    return
+  }
+  if (!canClearHistory.value) return
+  const pending = { activity: view.value.activity || null }
+  deletion.value = pending
+  try {
+    const usage = await getStorageUsage()
+    if (deletion.value !== pending) return
+    const key = pending.activity || 'all'
+    const count = usage?.history?.[key]
+    const version = usage?.historyVersions?.[key]
+    if (!Number.isSafeInteger(count) || count < 0 || !version) throw new Error(t('storage.error'))
+    if (count === 0) {
+      setPageNotice('info', t('settings.clearable', { n: count }))
+      return
+    }
+    deletion.value = { ...pending, mode, count, version, changed }
+  } catch (err) {
+    if (deletion.value === pending) setPageNotice('error', resolveApiErrorMessage(err))
+  } finally {
+    if (deletion.value === pending) deletion.value = null
+  }
+}
+
+function reloadHistory(plan) {
+  return Promise.all([
+    loadRecords(true),
+    loadPresentActivities(),
+    plan.mode === 'all' && (!plan.activity || plan.activity === 'reading') ? loadOnlineSuites() : null
+  ])
 }
 
 async function executeDelete() {
-  const mode = deleteMode.value
-  const activity = view.value.activity || null
-  deleteMode.value = ''
+  const plan = deletion.value
+  if (!plan?.mode) return
+  const pending = {}
+  deletion.value = pending
   try {
-    if (mode === 'batch') await essaysApi.batchDelete(selectedIds.value)
-    else await essaysApi.deleteAll(activity)
+    if (plan.mode === 'batch') await essaysApi.batchDelete(plan.ids)
+    else await essaysApi.deleteAll(plan.activity, plan.count, plan.version)
     selectedIds.value = []
-    await Promise.all([
-      loadRecords(true),
-      loadPresentActivities(),
-      mode === 'all' && (!activity || activity === 'reading') ? loadOnlineSuites() : null
-    ])
+    await reloadHistory(plan)
   } catch (err) {
+    if (deletion.value !== pending) return
+    if (err?.code === 'history.scope_changed') {
+      await reloadHistory(plan)
+      if (deletion.value !== pending) return
+      deletion.value = null
+      return askDelete('all', true)
+    }
     console.error('删除失败:', err)
     setPageNotice('error', t('history.could-not-delete-records', { p0: (resolveApiErrorMessage(err)) }))
+  } finally {
+    if (deletion.value === pending) deletion.value = null
   }
 }
 
@@ -664,6 +705,7 @@ useDeviceSyncRefresh(() => {
 }, { busy: () => Boolean(calendar.view), debounceMs: 0, defer: false })
 
 onBeforeUnmount(() => {
+  deletion.value = null
   listGate.invalidate()
   scopeGate.invalidate()
   presentGate.invalidate()

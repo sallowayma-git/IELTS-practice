@@ -891,6 +891,7 @@ export function createHandlers(state, host) {
   const storage = { database: 64 << 20, wal: 2 << 20, attachments: 8 << 20, snapshots: 96 << 20,
     syncBackups: { pairings: 1, decisions: 1, bytes: 36 << 20 },
     operational: 1 << 20, free: 2 << 20, attempts: 52, maintained: null, canCompact: false }
+  const clearTokens = new Map()
   const handlers = {
     lan_status: tabletStatus,
     lan_start: () => { tablet = true; return tabletStatus() },
@@ -1059,18 +1060,25 @@ export function createHandlers(state, host) {
     },
     history_issue_clear_token: ({ cmd, expectedVersion }) => {
       const ids = clearableIds(state, cmd?.activity)
-      if (expectedVersion != null && expectedVersion !== JSON.stringify(ids)) {
+      if (expectedVersion !== JSON.stringify(ids)) {
         throw fail('history.scope_changed', 'The selected records changed.')
       }
+      const token = idFrom('clear')
+      clearTokens.set(token, { activity: cmd?.activity || null, version: expectedVersion })
       return {
-        token: 'mock-clear-token',
+        token,
         expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
         clearableCount: ids.length
       }
     },
     clear_history: ({ cmd }) => {
-      if (cmd?.token !== 'mock-clear-token') throw fail('history.clear_token', 'clear confirmation is missing')
       const activity = cmd?.activity || null
+      const confirmed = clearTokens.get(cmd?.token)
+      clearTokens.delete(cmd?.token)
+      if (confirmed?.activity !== activity) throw fail('history.clear_token', 'clear confirmation is missing')
+      if (confirmed.version !== JSON.stringify(clearableIds(state, activity))) {
+        throw fail('history.scope_changed', 'The selected records changed.')
+      }
       const before = state.history.items.length
       for (const item of state.history.items) {
         if (item.mode === 'suite' && (!activity || item.activity === activity)) localSuites.remove(item.id)

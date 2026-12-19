@@ -245,6 +245,26 @@ def run_case(browser, name, width, height, report):
         raise AssertionError(f"{name}: clear-all confirm does not state its scope: {message}")
     if not page.locator(".history-page .dialog .btn-danger").is_disabled():
         raise AssertionError(f"{name}: clear-all is enabled before the typed confirmation")
+    if name == "desktop":
+        assert "2" in page.locator("[data-history-clear-count]").inner_text()
+        for attempt, action in enumerate(("add", "replace"), start=1):
+            page.evaluate("""action => {
+                const rows = window.__historyItems;
+                const synced = { ...rows[0], id: 'synced-' + action };
+                if (action === 'add') rows.push(synced);
+                else rows[rows.length - 1] = synced;
+            }""", action)
+            page.locator(".history-page .dialog .delete-confirm-input").fill("确认删除")
+            page.locator(".history-page .dialog .btn-danger").click()
+            page.wait_for_function("""n =>
+                window.__historyCalls.filter(call => call.command === 'history_issue_clear_token').length === n
+                && document.querySelector('.history-page .dialog [role=alert]')
+                && document.querySelector('.history-page .dialog .delete-confirm-input')?.value === ''
+            """, arg=attempt)
+            assert not history_calls(page, "clear_history")
+            assert "3" in page.locator("[data-history-clear-count]").inner_text()
+            assert page.locator(".history-page .dialog .btn-danger").is_disabled()
+            assert page.evaluate("window.__historyItems.length") == 3
     confirm_delete_dialog(page, typed="确认删除")
     page.wait_for_selector(".history-page .empty-state")
     if history_calls(page, "clear_history")[-1]["cmd"]["activity"] != "writing":

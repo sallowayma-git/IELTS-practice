@@ -6,6 +6,8 @@
       </div>
 
       <div class="dialog-body">
+        <p v-if="changed" role="alert">{{ t('settings.history-changed') }}</p>
+        <p v-if="mode === 'all'" data-history-clear-count>{{ t('settings.clearable', { n: count }) }}</p>
         <p class="history-dialog__message">{{ message }}</p>
         <p>{{ t('history.full-sets-are-deleted-as-a') }}</p>
         <input
@@ -35,6 +37,7 @@ const props = defineProps({
   mode: { type: String, required: true },
   /** Tab label for 'all' scope ('' = every activity). */
   scopeLabel: { type: String, default: '' },
+  changed: Boolean,
   count: { type: Number, default: 0 }
 })
 defineEmits(['cancel', 'confirm'])

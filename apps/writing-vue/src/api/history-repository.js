@@ -2,8 +2,10 @@
  * Unified history repository — Tauri SQLite v2 only.
  */
 
-import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from '@/api/tauri-bridge.js'
-import { normalizeHistoryViewModel } from '@/api/history-view-model.js'
+import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from './tauri-bridge.js'
+import { normalizeHistoryViewModel } from './history-view-model.js'
+
+export { isTauriRuntime }
 
 /** Matches backend UI hard-cap on list_history. */
 const LIST_HISTORY_UI_MAX = 200
@@ -142,23 +144,27 @@ export async function deleteHistoryAttempts(attemptIds) {
   return Number(unwrapCommandResponse(response, 'delete_history_attempts') || 0)
 }
 
+function changedScope() {
+  return Object.assign(new Error('history.scope_changed'), { code: 'history.scope_changed' })
+}
+
 /**
  * Clearing is two host calls: a token issued for this scope (only after the
  * user typed the confirmation in the dialog that calls this), then the clear
  * that consumes it. The host refuses a second use or a different scope.
  */
-export async function issueClearHistoryToken(activity = null, expectedVersion = null) {
+export async function issueClearHistoryToken(activity, expectedVersion) {
+  if (!expectedVersion) throw changedScope()
   const response = await invokeCommand('history_issue_clear_token', {
     cmd: { activity: activity || null }, expectedVersion
   })
   return unwrapCommandResponse(response, 'history_issue_clear_token')
 }
 
-export async function clearHistory(activity = null, expectedCount = null, expectedVersion = null) {
+export async function clearHistory(activity, expectedCount, expectedVersion) {
+  if (!Number.isSafeInteger(expectedCount) || expectedCount < 0) throw changedScope()
   const { token, clearableCount } = await issueClearHistoryToken(activity, expectedVersion)
-  if (expectedCount != null && expectedCount !== clearableCount) {
-    throw Object.assign(new Error('history.scope_changed'), { code: 'history.scope_changed' })
-  }
+  if (expectedCount !== clearableCount) throw changedScope()
   const response = await invokeCommand('clear_history', {
     cmd: { activity: activity || null, token }
   })

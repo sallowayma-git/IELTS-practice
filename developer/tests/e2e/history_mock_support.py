@@ -26,6 +26,10 @@ def install_history_mock(page, items, statistics=None):
       window.__historyCalls = [];
       window.__historyStatistics = __STATISTICS__;
       const settings = new Map();
+      const clearable = activity => window.__historyItems
+        .filter(item => item.mode !== 'memorize' && (!activity || item.activity === activity))
+        .map(item => item.id).sort();
+      let confirmed = null;
       window.__TAURI__ = window.__TAURI__ || {};
       window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
       const filtered = (query) => window.__historyItems.filter((item) => {
@@ -101,18 +105,32 @@ def install_history_mock(page, items, statistics=None):
           window.__historyItems = window.__historyItems.filter((item) => !ids.has(item.id));
           return { ok: true, data: before - window.__historyItems.length };
         }
+        if (command === 'storage_usage_get') {
+          const scopes = ['all', 'reading', 'writing', 'listening', 'vocabulary']
+            .map(key => [key, clearable(key === 'all' ? null : key)]);
+          return { ok: true, data: {
+            history: Object.fromEntries(scopes.map(([key, ids]) => [key, ids.length])),
+            historyVersions: Object.fromEntries(scopes.map(([key, ids]) => [key, JSON.stringify(ids)]))
+          } };
+        }
         if (command === 'history_issue_clear_token') {
           const activity = args.cmd?.activity || null;
-          const clearable = window.__historyItems.filter((item) => item.mode !== 'memorize' && (!activity || item.activity === activity)).length;
-          return { ok: true, data: { token: 'mock-clear-token', expiresAt: '2026-10-11T12:30:00Z', clearableCount: clearable } };
+          const ids = clearable(activity);
+          if (args.expectedVersion !== JSON.stringify(ids)) return { ok: false, error: { code: 'history.scope_changed' } };
+          confirmed = { activity, version: args.expectedVersion };
+          return { ok: true, data: { token: 'mock-clear-token', expiresAt: '2026-10-11T12:30:00Z', clearableCount: ids.length } };
         }
         if (command === 'clear_history') {
-          if (args.cmd?.token !== 'mock-clear-token') {
+          const scope = confirmed;
+          confirmed = null;
+          const activity = args.cmd?.activity || null;
+          if (args.cmd?.token !== 'mock-clear-token' || scope?.activity !== activity) {
             return { ok: false, error: { code: 'history.clear_token', message: 'clear confirmation is missing', retryable: false } };
           }
-          const activity = args.cmd?.activity || null;
+          const ids = clearable(activity);
+          if (scope.version !== JSON.stringify(ids)) return { ok: false, error: { code: 'history.scope_changed' } };
           const before = window.__historyItems.length;
-          window.__historyItems = window.__historyItems.filter((item) => activity && item.activity !== activity);
+          window.__historyItems = window.__historyItems.filter((item) => !ids.includes(item.id));
           return { ok: true, data: before - window.__historyItems.length };
         }
         if (command === 'export_history') {

@@ -452,7 +452,7 @@ export const essays = {
     return { deleted: await deleteHistoryAttempts(ids) }
   },
 
-  async deleteAll(activity = null, expectedCount = null, expectedVersion = null) {
+  async deleteAll(activity, expectedCount, expectedVersion) {
     return { deleted: await clearHistory(activity, expectedCount, expectedVersion) }
   },
 

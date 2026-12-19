@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import './historyRepository.test.mjs'
 import { normalizeHistoryViewModel } from '../../../apps/writing-vue/src/api/history-view-model.js'
 import {
   ACTIVITIES,

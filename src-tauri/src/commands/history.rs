@@ -102,6 +102,20 @@ pub(super) async fn online_history_owner(app: &AppHandle, db: &AppDb, activity: 
     practice::suite_owner_scope(&app.state::<Account>(), db).await.ok()
 }
 
+fn confirmed_scope(
+    db: &AppDb,
+    activity: Option<Activity>,
+    owner: Option<&str>,
+    expected_version: Option<&str>,
+) -> Result<ClearScope, ErrorEnvelope> {
+    let expected = expected_version.ok_or_else(changed_scope)?;
+    let scope = db.with_conn(|conn| clearable_scope(conn, activity, owner)).map_err(map_db_err)?;
+    if scope.version() != expected {
+        return Err(changed_scope());
+    }
+    Ok(scope)
+}
+
 /// Step two of clearing history: the UI has taken the typed confirmation and asks
 /// for a token that `clear_history` will accept once.
 #[tauri::command]
@@ -112,13 +126,10 @@ pub async fn history_issue_clear_token(
 ) -> CommandResponse<IssuedClearHistoryToken> {
     let db = app.state::<AppDb>();
     let owner = online_history_owner(&app, &db, cmd.activity).await;
-    let scope = match db.with_conn(|conn| clearable_scope(conn, cmd.activity, owner.as_deref())) {
+    let scope = match confirmed_scope(&db, cmd.activity, owner.as_deref(), expected_version.as_deref()) {
         Ok(scope) => scope,
-        Err(error) => return CommandResponse::failure(map_db_err(error)),
+        Err(error) => return CommandResponse::failure(error),
     };
-    if expected_version.is_some_and(|v| v != scope.version()) {
-        return CommandResponse::failure(changed_scope());
-    }
     match app.state::<ClearHistoryTokens>().issue(cmd.activity, owner, scope) {
         Ok((token, expires_at)) => {
             let ttl = expires_at.saturating_duration_since(Instant::now());
@@ -374,6 +385,36 @@ mod tests {
              VALUES (1,'old','writing','freeform','completed','now','original','now','now'),
                     (1,'draft','writing','freeform','draft','now','unfinished','now','now')",
         ).unwrap();
+    }
+
+    #[test]
+    fn clearing_rejects_additions_and_same_count_replacements_before_or_after_issue() {
+        for replace in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let paths = test_paths(dir.path());
+            let db = test_db(dir.path());
+            seed_history(&db);
+            let activity = Some(Activity::Writing);
+            let before = db.with_conn(|conn| clearable_scope(conn, activity, None)).unwrap();
+            let version = before.version();
+            let verify = |expected: Option<&str>| confirmed_scope(&db, activity, None, expected);
+            assert_eq!(verify(None).unwrap_err().code, "history.scope_changed");
+            let issued = verify(Some(&version)).unwrap();
+            assert_eq!(issued.count, 1);
+            {
+                let conn = db.lock_conn().unwrap();
+                conn.execute("UPDATE attempts SET status='completed' WHERE id='draft'", []).unwrap();
+                if replace {
+                    conn.execute("UPDATE attempts SET status='draft' WHERE id='old'", []).unwrap();
+                }
+            }
+            assert_eq!(verify(Some(&version)).unwrap_err().code, "history.scope_changed");
+            let error = clear_confirmed(&db, &paths, activity, None, issued).unwrap_err();
+            assert_eq!(error.code, "history.scope_changed");
+            assert!(!paths.backups.exists());
+            let conn = db.lock_conn().unwrap();
+            assert_eq!(conn.query_row("SELECT count(*) FROM attempts", [], |r| r.get::<_, u32>(0)).unwrap(), 2);
+        }
     }
 
     #[test]
