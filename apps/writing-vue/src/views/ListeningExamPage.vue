@@ -226,7 +226,8 @@
     <UnifiedPracticeNav
       :sections="navSections" :question-order="activeQuestionOrder" :display-map="displayMap"
       :category="`P${activeSection}`" :has-answer="blindReview ? noAnswer : hasAnswer" :active-question-id="activeQuestionId"
-      :review-mode="reviewMode" :answer-comparison="blindReview ? null : answerComparison" :flags-read-only="blindReview || submitted"
+      :review-mode="reviewMode" :answer-comparison="blindReview ? null : answerComparison"
+      :is-marked="isMarkedQuestion" :flags-read-only="flagsReadOnly" @toggle-marked-question="toggleMarkedQuestion"
       :submit-disabled="loading || !payload || submitting || isPreview || submitted"
       :submit-label="submitted ? t('listening.answers-submitted') : isPreview ? t('listening.submission-unavailable') : submitting ? t('listening.submitting') : t('listening.submit-answers')"
       @open-part="selectSection" @scroll-to-question="focusQuestion" @submit="submitAnswers" @leave="exitReview"
@@ -290,6 +291,8 @@ import { recordListeningSpelling } from '@/api/vocabulary-books.js'
 import { listeningSpellingTerms, loadListeningSpellingLexicon, spellingPayloadFromReceipt } from '@/modules/vocabulary/listeningSpelling.js'
 import { useReadingAnswers } from '@/modules/practice-reading/useReadingAnswers'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
+import { normalizeQuestionId } from '@/modules/practice-reading/readingQuestionIds'
+import { useMarkedQuestions } from '@/modules/reading-unified/composables/useMarkedQuestions.js'
 import { useNativeAnswerControls } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
 import { useUnifiedDivider } from '@/modules/reading-unified/composables/useUnifiedDivider.js'
 
@@ -536,6 +539,14 @@ const timeline = useQuestionTimeline({
   getDisplayLabel: (questionId) => String(
     payload.value?.questionDisplayMap?.[questionId] || String(questionId || '').replace(/^q/i, '')
   )
+})
+
+const flagsReadOnly = computed(() => loading.value || submitting.value || !canWriteDraft())
+const { isMarkedQuestion, toggleMarkedQuestion, restoreMarkedQuestions } = useMarkedQuestions({
+  normalizeId: normalizeQuestionId,
+  markedQuestions: timeline.markedQuestions,
+  isReadOnly: () => flagsReadOnly.value,
+  onUserChange: scheduleDraftSave
 })
 
 const {
@@ -936,6 +947,7 @@ async function loadReview(savedDetail = null) {
       throw new Error(t('listening.the-review-does-not-match-this'))
     }
     review.value = mapped
+    restoreMarkedQuestions(mapped.rows.filter(row => row.marked).map(row => row.questionId))
     Object.entries(mapped.answers).forEach(([id, answer]) => assignAnswer(id, answer))
     await nextTick()
     syncDomAnswers()

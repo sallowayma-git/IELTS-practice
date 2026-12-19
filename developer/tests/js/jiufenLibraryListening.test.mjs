@@ -595,7 +595,7 @@ test('cold listening replay retains local results through asset failure and offi
   const source = read('apps/writing-vue/src/views/ListeningExamPage.vue')
   const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end))
   const attempt = { id:'attempt', assetId:'jiufen-native-listening', status:'completed', correctCount:3,
-    answers:[{questionId:'q1',answer:'A'}] }
+    answers:[{questionId:'q1',answer:'A',marked:true}] }
   const noop = () => {}
   const c = {
     t, props:{ assetId:attempt.assetId, attemptId:attempt.id }, route:{query:{}},
@@ -610,7 +610,8 @@ test('cold listening replay retains local results through asset failure and offi
     initializeAnswers:noop,activeSection:ref(1),activeQuestionId:ref(''),firstPresentSection:()=>1,
     sectionFirstQuestion:()=> 'q1',loadPracticeAudio:noop,loadStudyMaterial:noop,console:{warn:noop,error:noop},
     nextTick:async()=>{},syncDomAnswers:noop,assignAnswer:noop,
-    mapHistoryDetailToListeningReview:({attempt})=>({...attempt,rows:[],answers:{q1:attempt.answers[0].answer}}),
+    mapHistoryDetailToListeningReview:({attempt})=>({...attempt,rows:attempt.answers,answers:{q1:attempt.answers[0].answer}}),
+    restoreMarkedQuestions:ids=>{ c.marks = ids },
     coachSubmission:ref(null),hydrateReadingCoachFromSubmission:noop,
     listeningAttempt:{fetchReviewDetail:async()=>({attempt})},
     jiufen:{review:async()=>{throw new Error('review timeout')}}
@@ -624,6 +625,7 @@ test('cold listening replay retains local results through asset failure and offi
   await page.initialize()
   assert.equal(c.review.value.correctCount, 3)
   assert.equal(c.review.value.answers.q1, 'A')
+  assert.deepEqual(c.marks, ['q1'])
   assert.match(c.reviewError.value, /review timeout/)
   c.jiufen.review = async () => ({answerKey:{q1:'B'}})
   await page.loadReview()
