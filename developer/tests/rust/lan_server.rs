@@ -43,6 +43,7 @@ async fn pending_pair_has_no_session_and_a_veto_or_disconnect_frees_the_slot() {
             assert_eq!(busy.status(), 409);
             let denied = rig.post("/__lan/invoke", json!({ "cmd": "echo" }), Some(&id)).await;
             assert_eq!(denied.status(), 401);
+            assert_eq!(rig.get("/__lan/shim.js", Some(&id)).send().await.unwrap().status(), 401);
             assert_eq!(rig.host.call_count(), 0);
             if disconnect {
                 shared.revoke();
@@ -145,6 +146,10 @@ async fn a_paired_browser_skips_the_pairing_page_and_private_pages_are_not_cache
     for path in ["/", "/__lan/shim.js"] {
         let response = rig.get(path, Some(&cookie)).send().await.unwrap();
         assert_eq!(response.headers()["cache-control"], "no-store", "{path}");
+        if path == "/__lan/shim.js" {
+            let zone = json!(iana_time_zone::get_timezone().ok());
+            assert!(response.text().await.unwrap().contains(&format!("window.__LAN_TIME_ZONE__ = {zone};")));
+        }
     }
     assert_eq!(rig.get("/pair", None).send().await.unwrap().headers()["cache-control"], "no-store");
     rig.stop().await;

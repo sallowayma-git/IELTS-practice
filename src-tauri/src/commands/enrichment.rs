@@ -328,7 +328,7 @@ pub fn vocab_dictation_dismiss_mistakes(
 pub fn vocab_dictation_stats(
     db: State<'_, AppDb>,
     days: Option<u32>,
-    utc_offset_minutes: i32,
+    utc_offset_minutes: Option<i32>,
 ) -> CommandResponse<VocabDictationStats> {
     match db.with_conn(|conn| load_vocab_dictation_stats(conn, days.unwrap_or(7), utc_offset_minutes)) {
         Ok(value) => CommandResponse::success(value),
@@ -339,7 +339,7 @@ pub fn vocab_dictation_stats(
 #[tauri::command]
 pub fn vocab_dictation_mistake_facets(
     db: State<'_, AppDb>,
-    utc_offset_minutes: i32,
+    utc_offset_minutes: Option<i32>,
 ) -> CommandResponse<VocabDictationMistakeFacets> {
     match db.with_conn(|conn| load_vocab_dictation_mistake_facets(conn, utc_offset_minutes)) {
         Ok(value) => CommandResponse::success(value),

@@ -135,6 +135,43 @@ fn learned_and_reviewed_split_by_local_day() {
 }
 
 #[test]
+fn local_answers_and_due_dates_use_the_offset_at_each_instant() {
+    let conn = db();
+    word(&conn, "spring");
+    word(&conn, "next");
+    // America/New_York on March 8. The same UTC clock time on consecutive
+    // dates is 23:30 on the 7th, then 00:30 on the 9th after the DST jump.
+    let transition: DateTime<Utc> = "2026-03-08T07:00:00Z".parse().unwrap();
+    let eastern = |at: DateTime<Utc>| {
+        let hours = if at < transition { 5 } else { 4 };
+        (at - Duration::hours(hours)).date_naive()
+    };
+    let first: NaiveDate = "2026-03-07".parse().unwrap();
+    let last: NaiveDate = "2026-03-09".parse().unwrap();
+    for (word, at) in [("spring", "2026-03-08T04:30:00Z"), ("next", "2026-03-09T04:30:00Z")] {
+        log(&conn, word, "s", at, false, "dictation");
+        review_row(&conn, word, at);
+    }
+    let history = accumulate(&conn, &eastern, first, last).unwrap();
+    assert_eq!(history.first_days["spring"], first);
+    assert_eq!(history.first_days["next"], last);
+    let due = due_buckets(&conn, &eastern, first).unwrap();
+    assert_eq!(due.iter().map(|row| row.count).collect::<Vec<_>>(), [1, 0, 1, 0]);
+
+    // Without a legacy offset, the calendar and latest-miss dates agree.
+    let facets = load_vocab_dictation_mistake_facets(&conn, None).unwrap();
+    let days = stats_at(&conn, 6, None, now()).unwrap().daily;
+    for miss in facets.dates {
+        let day = days.iter().find(|day| day.date == miss.date).unwrap();
+        assert_eq!(day.answers, miss.count);
+    }
+    for at in ["2026-03-08T04:30:00Z", "2026-03-09T04:30:00Z"] {
+        let day = crate::local_day::local_day_of(&at.parse::<DateTime<Utc>>().unwrap());
+        assert!(days.iter().any(|row| row.date == day && row.answers > 0));
+    }
+}
+
+#[test]
 fn minutes_cap_gaps_and_give_the_first_answer_an_allowance() {
     let conn = db();
     word(&conn, "a");
@@ -240,7 +277,7 @@ fn empty_windows_are_zero_filled_and_arguments_are_validated() {
     assert_eq!(dates, ["2026-03-06", "2026-03-07", "2026-03-08", "2026-03-09", "2026-03-10"]);
     assert!(result.daily[..4].iter().all(|day| day.answers == 0 && day.minutes == 0 && day.learned == 0));
     assert_eq!(result.daily[4].learned, 1);
-    for (days, offset) in [(0, 0), (31, 0), (7, 15 * 60), (7, -15 * 60)] {
+    for (days, offset) in [(0, 0), (31, 0), (7, 15 * 60), (7, -15 * 60), (7, i32::MIN)] {
         assert!(stats_at(&conn, days, offset, now()).is_err());
     }
 }
