@@ -419,6 +419,115 @@ fn journal_binding(conn: &Connection, id: &str, day: &str) -> serde_json::Value 
     binding
 }
 
+fn publish_offline_day(conn: &Connection, day: &str) {
+    let at = format!("{day}T12:00:00Z");
+    conn.execute(
+        "INSERT INTO attempts
+           (id,activity,mode,status,started_at,submitted_at,completed_at,duration_ms,schema_version,created_at,updated_at)
+         VALUES (?1,'reading','single','completed',?2,?2,?2,500,2,?2,?2)",
+        [day, &at],
+    ).unwrap();
+    let journal = ielts_db::ensure_journal(conn, "local", day).unwrap();
+    assert!(!journal.facts.daily_review.unwrap().findings.is_empty());
+    assert!(journal.rendered_markdown.is_none());
+}
+
+fn install_reflection_fixture(conn: &Connection) {
+    ielts_db::upsert_ai_config(conn, &ielts_domain::dto::AiConfigDto {
+        id: "reflection".into(), config_name: "fixture".into(), provider: "custom".into(),
+        protocol: Default::default(), credential: Default::default(),
+        base_url: "https://example.invalid".into(), default_model: "fixture".into(),
+        is_default: true, is_enabled: true, has_secret: true,
+    }).unwrap();
+    ielts_db::put_secret_ref(conn, &ielts_db::ai_secret_name("reflection"), "fixture-reference").unwrap();
+}
+
+fn note_attempt(
+    conn: &Connection, now: &str, result: Option<Result<&str, ielts_db::ReflectionFailure>>,
+) -> String {
+    let job = ielts_db::claim_closed_daily_job(conn, now, WORKER_A).unwrap().unwrap();
+    let day = job.checkpoint_json.as_ref().unwrap()["day"].as_str().unwrap();
+    let journal = ielts_db::load_latest_journal(conn, "local", day).unwrap().unwrap();
+    let binding = serde_json::json!({"jobId":job.id,"workerId":WORKER_A,"day":day,"userId":"local",
+        "journalId":journal.id,"sourceHash":journal.source_hash});
+    ielts_db::bind_job_business(conn, &job.id, WORKER_A, &binding).unwrap();
+    let revision = ielts_db::reflection_revision(conn).unwrap().unwrap();
+    assert!(ielts_db::reserve_daily_reflection(conn, &job, WORKER_A, &journal, &revision, now).unwrap());
+    assert!(!ielts_db::reserve_daily_reflection(conn, &job, WORKER_A, &journal, &revision, now).unwrap());
+    if let Some(result) = result {
+        ielts_db::finish_daily_reflection(conn, &job, WORKER_A, &journal, result).unwrap();
+        assert!(ielts_db::finish_bound_daily_job(conn, &job.id, WORKER_A, now).unwrap());
+    }
+    job.id
+}
+
+#[test]
+fn offline_first_note_then_durable_failure_backoff_across_restarts_and_rotation() {
+    use ielts_db::ReflectionFailure::{Configuration, InvalidReply, Temporary};
+    let (dir, conn) = open_db();
+    for day in ["2026-08-13", "2026-08-14", "2026-08-15"] {
+        publish_offline_day(&conn, day);
+    }
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 0);
+    install_reflection_fixture(&conn);
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 3);
+    for reason in [Configuration, InvalidReply, Temporary] {
+        note_attempt(&conn, NOW, Some(Err(reason)));
+    }
+    drop(conn);
+    for _ in 0..2 {
+        let reopened = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
+        let report = startup_recovery_with_catch_up(&reopened, "2026-08-16T00:14:59Z", 300).unwrap();
+        assert_eq!(report.journal_jobs_enqueued, 0);
+        let jobs = list_recent_jobs(&reopened, 50).unwrap();
+        assert_eq!(jobs.len(), 3);
+        assert!(jobs.iter().all(|j| j.status == "completed" && j.last_error.is_none()));
+        assert!(!format!("{jobs:?}").contains("fixture-reference"));
+    }
+    let conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
+    for now in ["2026-08-16T00:15:00Z", "2026-08-16T02:15:00Z"] {
+        assert_eq!(ielts_db::enqueue_due_reflections(&conn, now).unwrap(), 2);
+        for reason in [InvalidReply, Temporary] {
+            note_attempt(&conn, now, Some(Err(reason)));
+        }
+        assert_eq!(ielts_db::enqueue_due_reflections(&conn, now).unwrap(), 0);
+    }
+    let later = "2027-01-01T00:00:00Z";
+    let clock = chrono::DateTime::parse_from_rfc3339(later).unwrap().to_utc();
+    ielts_db::prune_operational_records(&conn, clock, 90).unwrap();
+    assert_eq!(list_recent_jobs(&conn, 10).unwrap().len(), 3);
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, later).unwrap(), 0);
+    ielts_db::put_secret_ref(&conn, &ielts_db::ai_secret_name("reflection"), "rotated").unwrap();
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, later).unwrap(), 3);
+    for _ in 0..3 {
+        note_attempt(&conn, later, Some(Ok("Done")));
+    }
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, later).unwrap(), 0);
+    ielts_db::prune_operational_records(&conn, clock + chrono::Duration::days(100), 90).unwrap();
+    assert!(list_recent_jobs(&conn, 10).unwrap().is_empty());
+}
+
+#[test]
+fn abandoned_note_keeps_its_backoff_but_late_practice_is_a_new_source() {
+    let (_dir, conn) = open_db();
+    let day = "2026-08-15";
+    publish_offline_day(&conn, day);
+    install_reflection_fixture(&conn);
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 1);
+    let id = note_attempt(&conn, NOW, None);
+    let restart = "2026-08-16T00:06:00Z";
+    let report = startup_recovery_with_catch_up(&conn, restart, 300).unwrap();
+    assert_eq!(report.journal_jobs_enqueued, 0);
+    assert_eq!(load_job(&conn, &id).unwrap().unwrap().status, "completed");
+    conn.execute("UPDATE attempts SET duration_ms=750 WHERE id=?1", [day]).unwrap();
+    let revised = ielts_db::ensure_journal(&conn, "local", day).unwrap();
+    assert_eq!(revised.version, 2);
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, restart).unwrap(), 1);
+    note_attempt(&conn, restart, Some(Ok("Fresh")));
+    let latest = ielts_db::load_latest_journal(&conn, "local", day).unwrap().unwrap();
+    assert_eq!(latest.rendered_markdown.as_deref(), Some("Fresh"));
+}
+
 #[test]
 fn only_the_daily_journal_kind_can_be_enqueued() {
     let (_dir, conn) = open_db();

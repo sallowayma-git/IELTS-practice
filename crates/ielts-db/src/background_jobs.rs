@@ -16,6 +16,9 @@ use uuid::Uuid;
 
 use crate::sqlite::{DbError, DbResult};
 
+mod reflection;
+pub use reflection::*;
+
 pub const DEFAULT_LEASE_TIMEOUT_SECS: i64 = 300;
 pub const DEFAULT_MAX_ATTEMPTS: i64 = 3;
 const DEFAULT_USER_ID: &str = "local";
@@ -408,13 +411,10 @@ fn canonical_activity_windows_in<Tz: chrono::TimeZone + Send + 'static>(
 
 fn enqueue_missing_daily_jobs(conn: &Connection, now: &str) -> DbResult<u64> {
     let mut enqueued = 0;
-    // Opening the notebook can publish facts before the worker sees a day.
-    // Only request missing commentary when a model is configured.
-    let enrich = crate::list_ai_configs(conn)?.iter().any(|config| config.is_enabled);
     for window in canonical_activity_windows(conn, now)? {
         let (user_id, day) = (&window.user_id, &window.day);
         let dedupe = format!("daily_journal:{user_id}:{day}");
-        if journal_exists(conn, user_id, day, enrich)?
+        if journal_exists(conn, user_id, day)?
             || catch_up_job_exists(conn, "daily_journal", user_id, &dedupe)?
         {
             continue;
@@ -430,20 +430,19 @@ fn enqueue_missing_daily_jobs(conn: &Connection, now: &str) -> DbResult<u64> {
         )?;
         enqueued += 1;
     }
-    Ok(enqueued)
+    Ok(enqueued + enqueue_due_reflections(conn, now)?)
 }
 
-fn journal_exists(conn: &Connection, user_id: &str, day: &str, enrich: bool) -> DbResult<bool> {
-    let latest: Option<(String, bool)> = conn.query_row(
-        "SELECT source_hash, rendered_markdown IS NOT NULL FROM daily_journals
+fn journal_exists(conn: &Connection, user_id: &str, day: &str) -> DbResult<bool> {
+    let latest: Option<String> = conn.query_row(
+        "SELECT source_hash FROM daily_journals
          WHERE user_id=?1 AND journal_date=?2 ORDER BY version DESC LIMIT 1",
         params![user_id, day],
-        |row| Ok((row.get(0)?, row.get(1)?)),
+        |row| row.get(0),
     ).optional()?;
-    let Some((hash, rendered)) = latest else { return Ok(false) };
+    let Some(hash) = latest else { return Ok(false) };
     let facts = crate::build_daily_facts(conn, user_id, day)?;
-    let needs_note = enrich && !rendered && facts.daily_review.is_some_and(|r| !r.findings.is_empty());
-    Ok(hash == facts.source_hash && !needs_note)
+    Ok(hash == facts.source_hash)
 }
 
 // Startup is not an explicit user retry. A terminal failure must not acquire a

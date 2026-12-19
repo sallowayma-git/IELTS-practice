@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Datelike};
 use ielts_application::{ChatMessage, CompletionRequest, JournalService, LanguageModel};
-use ielts_db::{background_jobs, BackgroundJob, DbError, DbResult, WeeklyWindow};
+use ielts_db::{background_jobs, BackgroundJob, DbError, DbResult, ReflectionFailure, WeeklyWindow};
 use ielts_domain::{DailyJournalQuery, WeeklyReportState};
 use tauri::{Emitter, Manager};
 
@@ -106,62 +106,97 @@ fn reflection_request(journal: &ielts_domain::DailyJournal) -> Option<Completion
     })
 }
 
-async fn add_reflection(
-    db: &AppDb, journal: &ielts_domain::DailyJournal, model: &dyn LanguageModel,
-    request: CompletionRequest,
-) -> DbResult<()> {
+async fn reflection_text(
+    model: &dyn LanguageModel, request: CompletionRequest,
+) -> Result<String, ReflectionFailure> {
     let response = tokio::time::timeout(Duration::from_secs(90), model.complete(request))
-        .await.map_err(|_| DbError::Message("daily reflection timed out".into()))?
-        .map_err(|_| DbError::Message("daily reflection unavailable".into()))?;
+        .await.map_err(|_| ReflectionFailure::Temporary)?
+        .map_err(|error| match error.class {
+            "truncated" | "invalid_response" => ReflectionFailure::InvalidReply,
+            "interrupted" | "transport" | "timeout" => ReflectionFailure::Temporary,
+            _ if error.retryable => ReflectionFailure::Temporary,
+            _ => ReflectionFailure::Configuration,
+        })?;
     let note = response.content.trim();
     if note.is_empty() || note.chars().count() > 400 {
-        return Err(DbError::Validation("invalid daily reflection".into()));
+        return Err(ReflectionFailure::InvalidReply);
     }
+    Ok(note.to_owned())
+}
+
+async fn add_reflection(
+    db: &AppDb, job: &BackgroundJob, worker: &str, vault: &AppVault,
+    journal: &ielts_domain::DailyJournal, request: CompletionRequest,
+) -> DbResult<()> {
+    let target = crate::ai::bind_default_provider(db, vault);
+    let revision = match &target {
+        Ok(binding) => binding.revision.clone(),
+        Err(_) => {
+            // A day first published offline has spent no attempt. A configured
+            // but unreadable target can still be backed off by its local revision.
+            let Some(revision) = db.with_conn(background_jobs::reflection_revision)? else { return Ok(()) };
+            revision
+        }
+    };
+    if !db.with_conn(|conn| background_jobs::reserve_daily_reflection(
+        conn, job, worker, journal, &revision, &chrono::Utc::now().to_rfc3339(),
+    ))? {
+        return Ok(());
+    }
+    let manual = worker == "manual-dream";
+    let journal_id = journal.id.clone();
+    let job_id = job.id.clone();
+    let owner = worker.to_owned();
+    let model = target.as_ref().map_err(|error| match error {
+        DbError::Validation(_) => ReflectionFailure::Configuration,
+        _ => ReflectionFailure::Temporary,
+    }).and_then(|binding| {
+        binding.runtime(db, vault, None, move |conn| {
+            if !manual && !background_jobs::automatic_learning_enabled(conn)? { return Ok(false) }
+            Ok(conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM background_jobs b JOIN daily_journals j
+                 ON j.id=json_extract(b.checkpoint_json,'$.journalId')
+                 WHERE b.id=?1 AND b.status='running' AND b.locked_by=?2 AND j.id=?3
+                   AND j.status='published' AND j.rendered_markdown IS NULL
+                   AND j.source_hash=json_extract(b.checkpoint_json,'$.sourceHash'))",
+                rusqlite::params![job_id, owner, journal_id], |row| row.get(0),
+            )?)
+        }).map_err(|_| ReflectionFailure::Temporary)
+    });
+    let result = match model {
+        Ok(model) => reflection_text(&model.with_transport_retries(0), request).await,
+        Err(reason) => Err(reason),
+    };
     db.with_conn(|conn| {
-        conn.execute(
-            "UPDATE daily_journals SET rendered_markdown=?1, updated_at=?2
-             WHERE id=?3 AND status='published' AND rendered_markdown IS NULL",
-            rusqlite::params![note, chrono::Utc::now().to_rfc3339(), journal.id],
-        )?;
-        Ok(())
+        let result = if result.is_ok() && (!target.as_ref().is_ok_and(|binding| binding.current(conn).unwrap_or(false))
+            || (!manual && !background_jobs::automatic_learning_enabled(conn)?))
+        {
+            Err(ReflectionFailure::Temporary)
+        } else {
+            result
+        };
+        background_jobs::finish_daily_reflection(conn, job, worker, journal, result.as_deref().map_err(|e| *e))
     })
 }
 
-/// Publish facts before network I/O. Bind only after enrichment so interrupted
-/// requests remain retryable and a saved response is reused.
+/// Publish and bind the facts before networking. Optional commentary has its
+/// own durable attempt budget under this lease.
 pub(crate) async fn run_daily_journal(
     db: &AppDb, job: &BackgroundJob, worker: &str, vault: &AppVault,
 ) -> DbResult<String> {
     let day = job_day(job)?;
     let journal = db.with_conn(|conn| ielts_db::ensure_journal(conn, "local", &day))?;
+    journal_binding(db, &day, &journal.id, &job.id, worker)?;
     if let Some(request) = reflection_request(&journal) {
-        match crate::ai::load_runtime(db, vault) {
-            Ok(model) => {
-                // The notebook lists completed days. Publish the facts even
-                // when offline; the next scan sees the missing reflection.
-                if let Err(error) = add_reflection(db, &journal, &model, request).await {
-                    tracing::warn!(%error, "daily facts ready without commentary");
-                }
-            }
-            Err(error) if crate::ai::is_provider_missing(&error) => (),
-            Err(error) => return Err(error),
-        }
+        add_reflection(db, job, worker, vault, &journal, request).await?;
     }
-    close_daily_journal(db, job, worker, journal.id)
-}
-
-fn close_daily_journal(
-    db: &AppDb, job: &BackgroundJob, worker: &str, journal_id: String,
-) -> DbResult<String> {
-    let day = job_day(job)?;
-    journal_binding(db, &day, &journal_id, &job.id, worker)?;
     let closed = db.with_conn(|conn| {
         background_jobs::finish_bound_daily_job(conn, &job.id, worker, &chrono::Utc::now().to_rfc3339())
     })?;
     if !closed {
         return Err(DbError::Validation("daily job lease lost before completion".into()));
     }
-    Ok(journal_id)
+    Ok(journal.id)
 }
 
 /// Use the same inclusive, whole-second precision as WeeklyWindow::token.
@@ -504,6 +539,7 @@ impl DailySchedule {
                 }
             } else if self.last_lease_recovery.is_none_or(|last| last.elapsed() >= Duration::from_secs(60)) {
                 background_jobs::recover_daily_leases(conn, &now, 300)?;
+                background_jobs::enqueue_due_reflections(conn, &now)?;
                 self.last_lease_recovery = Some(Instant::now());
             }
             background_jobs::claim_closed_daily_job(conn, &now, worker)
@@ -656,6 +692,30 @@ mod tests {
 
     struct ReflectionModel;
 
+    struct BrokenReflection(bool);
+
+    #[async_trait::async_trait]
+    impl LanguageModel for BrokenReflection {
+        async fn complete(&self, _: CompletionRequest)
+            -> Result<ielts_application::CompletionResponse, ielts_application::ModelError>
+        {
+            if self.0 {
+                return Err(ielts_application::ModelError::http_status("private provider detail", false, 401));
+            }
+            Ok(ielts_application::CompletionResponse {
+                content: "长".repeat(401), model: "test".into(), latency_ms: 1,
+                usage: None, provider_request_id: None,
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn credentials_wait_for_configuration_and_oversized_notes_have_bounded_retries() {
+        let request = || CompletionRequest { messages: Vec::new(), temperature: 0.3, cache_key: None };
+        assert_eq!(reflection_text(&BrokenReflection(true), request()).await, Err(ReflectionFailure::Configuration));
+        assert_eq!(reflection_text(&BrokenReflection(false), request()).await, Err(ReflectionFailure::InvalidReply));
+    }
+
     #[async_trait::async_trait]
     impl LanguageModel for ReflectionModel {
         async fn complete(&self, request: CompletionRequest)
@@ -728,7 +788,9 @@ mod tests {
                 protocol: Default::default(), credential: Default::default(),
                 base_url: "https://example.invalid".into(), default_model: "test".into(),
                 is_default: true, is_enabled: true, has_secret: false,
-            })
+            })?;
+            ielts_db::put_secret_ref(conn, &ielts_db::ai_secret_name("test"), "fixture-only")?;
+            Ok(())
         }).unwrap();
         let now = Utc::now();
         let tomorrow = now + chrono::Duration::hours(26);
@@ -736,16 +798,26 @@ mod tests {
         assert!(schedule.claim(&db, now, "test-worker").unwrap().is_none());
         let job = schedule.claim(&db, tomorrow, "test-worker").unwrap().unwrap();
         assert_eq!(job_day(&job).unwrap(), days[1]);
-        add_reflection(&db, journal, &ReflectionModel, request).await.unwrap();
-        // Simulate a crash before the completion receipt and reclaim the lease.
+        journal_binding(&db, &days[1], &journal.id, &job.id, "test-worker").unwrap();
+        let note = reflection_text(&ReflectionModel, request).await.unwrap();
+        db.with_conn(|conn| {
+            let revision = background_jobs::reflection_revision(conn)?.unwrap();
+            assert!(background_jobs::reserve_daily_reflection(
+                conn, &job, "test-worker", journal, &revision, &tomorrow.to_rfc3339(),
+            )?);
+            background_jobs::finish_daily_reflection(conn, &job, "test-worker", journal, Ok(&note))
+        }).unwrap();
+        // A crash between the successful note and closing the facts receipt
+        // now recovers both without needing a second claim or a model call.
         let mut restart = DailySchedule::default();
-        let retry = restart.claim(&db, tomorrow + chrono::Duration::minutes(6), "retry").unwrap().unwrap();
-        assert_eq!(retry.id, job.id);
+        assert!(restart.claim(&db, tomorrow + chrono::Duration::minutes(6), "retry").unwrap().is_none());
+        let recovered = db.with_conn(|conn| background_jobs::load_job(conn, &job.id)).unwrap().unwrap();
+        assert_eq!(recovered.status, "completed");
+        assert_eq!(recovered.attempts, 1);
         let saved = db.with_conn(|conn| ielts_db::ensure_journal(conn, "local", &days[1])).unwrap();
         assert_eq!(saved.rendered_markdown.as_deref(), Some("先定位原文。"));
         assert_eq!(saved.facts, journal.facts);
         assert!(reflection_request(&saved).is_none());
-        close_daily_journal(&db, &retry, "retry", saved.id).unwrap();
         assert!(DailySchedule::default().claim(&db, tomorrow + chrono::Duration::minutes(7), "last").unwrap().is_none());
     }
 
