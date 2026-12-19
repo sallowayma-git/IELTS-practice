@@ -559,6 +559,7 @@ pub fn submit_writing_attempt_with_catalog_chart(
     attempt.content_text = Some(draft.content_text.clone());
     attempt.prompt_snapshot = draft.prompt_snapshot.clone();
     upsert_attempt(&tx, &attempt)?;
+    crate::device_sync::settle_local_submission(&tx, &attempt.id)?;
 
     let response = serde_json::json!({ "attemptId": attempt.id, "status": "submitted" });
     tx.execute(

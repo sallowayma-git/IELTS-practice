@@ -70,7 +70,9 @@ pub(super) fn save(c: &Connection, k: &str, r: &Record, state: &str) -> DbResult
 /// do not send it again.
 pub(super) fn retire(c: &Connection, k: &str, except: Option<&str>) -> DbResult<()> {
     let except = except.unwrap_or("");
-    c.execute("INSERT OR IGNORE INTO sync_revisions SELECT object_key,revision,'null','seen',datetime('now') FROM sync_revisions WHERE object_key=?1 AND state='pending' AND revision<>?2", [k, except])?;
+    c.execute("INSERT OR IGNORE INTO sync_revisions SELECT object_key,revision,'null','seen',datetime('now') FROM sync_revisions
+        WHERE object_key=?1 AND state='pending' AND revision<>?2
+        AND revision NOT IN (SELECT revision FROM sync_revisions WHERE object_key=?1 AND state='kept')", [k, except])?;
     c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND state='pending' AND revision<>?2", [k, except])?;
     trim_seen(c, k)
 }
@@ -80,7 +82,7 @@ pub(super) fn drop_pending(c: &Connection, k: &str) -> DbResult<()> {
 
 /// Preserve the exact failed frame, including one an older client queued with
 /// an unfamiliar shape. Never retire a newer revision in the same slot.
-pub(super) fn shelve_submission(c: &Connection, key: &str, revision: &str) -> DbResult<()> {
+pub(super) fn shelve_pending(c: &Connection, key: &str, revision: &str) -> DbResult<()> {
     let inserted = c.execute(
         "INSERT INTO sync_revisions(object_key, revision, payload, state, saved_at)
          SELECT object_key, revision, payload, 'kept', datetime('now') FROM sync_revisions
@@ -277,7 +279,11 @@ fn absent(c: &Connection, k: &str, kind: &str, id: &str, r: &Record) -> DbResult
         Some(t) => words::gone(c, &t)?,
         None => false,
     };
-    if (sensitive(k) && forgotten) || attempt_here || word_gone {
+    if attempt_here {
+        settlement::drafts(c, id, Some(r))?;
+        return Ok(Outcome::Settled);
+    }
+    if (sensitive(k) && forgotten) || word_gone {
         return Ok(Outcome::Settled);
     }
     project(c, k, r, false)?;
@@ -308,6 +314,9 @@ pub(super) fn apply(c: &Connection, k: &str, r: &Record) -> DbResult<Outcome> {
     }
     let hash = digest(r)?;
     if held(c, k, &hash, &["head", "prior", "kept", "pending", "seen"])? {
+        if spec.0 == "draft" {
+            settlement::drafts(c, id, None)?;
+        }
         return Ok(Outcome::Settled);
     }
     let Some(local) = export(c, k)? else {
@@ -448,6 +457,8 @@ pub fn review_section(c: &Connection, page: u32, section: Option<&str>) -> DbRes
             2 => Some(Removal { target: k.clone() }),
             1 if k.starts_with("a:") => serde_json::from_str(&row.get::<_, String>(2)?).ok()
                 .filter(|r| matches!(r, Record::Attempt { .. })),
+            1 if k.starts_with("v:draft:") => serde_json::from_str(&row.get::<_, String>(2)?).ok()
+                .filter(|r| matches!(r, Document { .. })),
             _ => Some(serde_json::from_str(&row.get::<_, String>(2)?).map_err(|_| invalid())?),
         };
         let target = match &record {
@@ -600,34 +611,24 @@ fn remove_target(tx: &Connection, target: &str) -> DbResult<()> {
 }
 
 /// What restoring a copy can do: `live` makes it the current version, `text`
-/// only hands back writing the attempt has since submitted, `none` cannot be
+/// only hands back the learner's writing or answers, `none` cannot be
 /// restored at all.
 fn capability(c: &Connection, key: &str, copy: &Record) -> DbResult<&'static str> {
     if sensitive(key) {
         return Ok("none");
     }
-    let text_or_none = |writing: bool| if writing { "text" } else { "none" };
+    let text_or_none = || if settlement::copy_text(copy).is_some() { "text" } else { "none" };
     match copy {
-        Record::Attempt { attempt, .. } => Ok(text_or_none(
-            attempt.get(attempt_col::ACTIVITY).and_then(Value::as_str) == Some("writing")
-        )),
-        Document { body, .. } if key.starts_with("v:draft:") => {
+        Record::Attempt { .. } => Ok(text_or_none()),
+        Document { .. } if key.starts_with("v:draft:") => {
             let id = &key["v:draft:".len()..];
             let open: bool = c.query_row(
                 "SELECT coalesce((SELECT status IN ('draft','active') FROM attempts WHERE id=?1),1)", [id], |r| r.get(0))?;
-            Ok(if open { "live" } else { text_or_none(body["activity"] == "writing") })
+            Ok(if open { "live" } else { text_or_none() })
         }
         Document { .. } => Ok("live"),
         _ => Ok("none"),
     }
-}
-fn text_of(copy: &Record) -> String {
-    let field = match copy {
-        Record::Attempt { attempt, .. } => attempt.get(attempt_col::CONTENT).and_then(Value::as_str),
-        Document { body, .. } => body["content_text"].as_str(),
-        _ => None,
-    };
-    field.unwrap_or("").to_owned()
 }
 /// A conflict copy and what can be done with it (see `capability`).
 fn copy_of(c: &Connection, key: &str, revision: &str) -> DbResult<(Record, &'static str)> {
@@ -646,12 +647,12 @@ fn copy_of(c: &Connection, key: &str, revision: &str) -> DbResult<(Record, &'sta
     let can = capability(c, key, &copy)?;
     Ok((copy, can))
 }
-/// The writing of a submitted attempt's copy. It may be copied, never
+/// The text or answers of a submitted attempt's copy. It may be copied, never
 /// reopened. Reads only.
 pub fn copy_text(c: &Connection, generation: &str, key: &str, revision: &str) -> DbResult<String> {
     check_binding(c, generation)?;
     match copy_of(c, key, revision)? {
-        (copy, "text") => Ok(text_of(&copy)),
+        (copy, "text") => settlement::copy_text(&copy).ok_or_else(invalid),
         _ => Err(invalid()),
     }
 }
@@ -752,6 +753,7 @@ pub fn prune(c: &Connection, now: DateTime<Utc>) -> DbResult<()> {
     let stamp = now.format(STAMP).to_string();
     c.execute_batch("SAVEPOINT sync_prune")?;
     let done = (|| -> DbResult<()> {
+        settlement::reconcile_closed(c)?;
         let copies = COPIES;
         expire(c, &format!("SELECT rowid FROM sync_revisions WHERE state='kept' {copies} AND saved_at<'{cutoff}'"), &stamp)?;
         expire(c, &beyond("kept", COPIES_PER_OBJECT, copies), &stamp)?;

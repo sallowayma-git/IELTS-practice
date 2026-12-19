@@ -1566,6 +1566,156 @@ fn a_listening_resume_position_arrives_when_the_draft_is_opened() {
     assert_eq!(at(&b), 30000);
 }
 
+fn listening_version(answer: &str, status: &str, visits: i64) -> Db {
+    let c = database();
+    c.execute("INSERT INTO practice_assets(schema_version,id,activity,source_kind,title,fingerprint,created_at,updated_at)
+        VALUES(1,'l1','listening','builtin','t','fp','now','now')", []).unwrap();
+    c.execute("INSERT INTO attempts(schema_version,id,activity,asset_id,mode,status,started_at,created_at,updated_at)
+        VALUES(1,'ld','listening','l1','single',?1,'now','now','2020-01-01T00:00:00Z')", [status]).unwrap();
+    c.execute("INSERT INTO attempt_answers(attempt_id,question_id,answer_json,visit_count)
+        VALUES('ld','q1',?1,?2)", params![json!(answer).to_string(), visits]).unwrap();
+    c
+}
+
+fn copy_texts(c: &Connection) -> Vec<String> {
+    let page = db::review_section(c, 0, Some("copies")).unwrap();
+    let mut texts: Vec<_> = page["items"].as_array().unwrap().iter().map(|row| {
+        assert_eq!(row["restore"], "text");
+        let key = row["key"].as_str().unwrap();
+        let revision = row["revision"].as_str().unwrap();
+        assert!(db::restore(c, "test", key, revision).is_err());
+        db::copy_text(c, "test", key, revision).unwrap()
+    }).collect();
+    texts.sort();
+    texts
+}
+
+#[test]
+fn remote_submission_settles_both_keys_and_only_archives_distinct_answers() {
+    for (mine, waiting, expected) in [
+        ("", "final", vec![]),
+        ("mine", "mine", vec!["q1\tmine"]),
+        ("mine", "peer", vec!["q1\tmine", "q1\tpeer"]),
+    ] {
+        let c = listening_version(mine, "draft", 1);
+        let peer = listening_version(waiting, "draft", 2);
+        let checkpoint = get(&peer, "v:draft:ld");
+        settle(&c, "v:draft:ld", &checkpoint);
+        assert_eq!(db::counts(&c).unwrap().drafts, 1);
+        let done = get(&listening_version("final", "completed", 3), "a:ld");
+        deliver(&c, "a:ld", &done).unwrap();
+        assert_eq!((pending(&c, "v:draft:ld"), pending(&c, "a:ld")), (0, 0));
+        assert_eq!(copy_texts(&c), expected);
+        settle(&c, "v:draft:ld", &checkpoint);
+        let revisited = get(&listening_version(waiting, "draft", 10), "v:draft:ld");
+        settle(&c, "v:draft:ld", &revisited);
+        settle(&c, "a:ld", &done);
+        assert_eq!(copy_texts(&c), expected);
+        assert_eq!(db::counts(&c).unwrap().drafts, 0);
+        assert_eq!(db::digest(&get(&c, "a:ld")).unwrap(), db::digest(&done).unwrap());
+        assert!(db::export(&c, "v:draft:ld").unwrap().is_none());
+    }
+}
+
+#[test]
+fn deferred_submission_keeps_both_keys_until_the_editor_goes_idle() {
+    let c = listening_version("mine", "active", 1);
+    c.execute("UPDATE attempts SET updated_at=?1", [chrono::Utc::now().to_rfc3339()]).unwrap();
+    let checkpoint = get(&listening_version("peer", "draft", 1), "v:draft:ld");
+    let done = get(&listening_version("final", "completed", 2), "a:ld");
+    settle(&c, "v:draft:ld", &checkpoint);
+    settle(&c, "a:ld", &done);
+    assert_eq!(db::release_held(&c, "test").unwrap(), 0);
+    assert_eq!((pending(&c, "v:draft:ld"), pending(&c, "a:ld")), (1, 1));
+    c.execute("UPDATE attempts SET updated_at='2020-01-01T00:00:00Z'", []).unwrap();
+    assert_eq!(db::release_held(&c, "test").unwrap(), 1);
+    assert_eq!((pending(&c, "v:draft:ld"), pending(&c, "a:ld")), (0, 0));
+    assert_eq!(copy_texts(&c), ["q1\tmine", "q1\tpeer"]);
+    settle(&c, "v:draft:ld", &checkpoint);
+    assert_eq!(db::release_held(&c, "test").unwrap(), 0);
+}
+
+#[test]
+fn late_checkpoint_after_submission_is_copyable_without_reopening_the_attempt() {
+    let c = listening_version("final", "completed", 1);
+    let late = get(&listening_version("other", "draft", 1), "v:draft:ld");
+    for _ in 0..2 {
+        settle(&c, "v:draft:ld", &late);
+        assert_eq!(copy_texts(&c), ["q1\tother"]);
+        assert_eq!(db::counts(&c).unwrap().drafts, 0);
+        assert_eq!(count(&c, "SELECT count(*) FROM attempts WHERE status='completed'"), 1);
+    }
+}
+
+#[test]
+fn maintenance_settles_legacy_orphaned_checkpoints_even_without_pairing() {
+    let c = listening_version("final", "completed", 1);
+    let old = get(&listening_version("recover", "draft", 2), "v:draft:ld");
+    c.execute("INSERT INTO sync_revisions VALUES('v:draft:ld',?1,?2,'pending','2020-01-01')",
+        params![db::digest(&old).unwrap(), serde_json::to_string(&old).unwrap()]).unwrap();
+    unpair(&c);
+    for _ in 0..2 {
+        db::prune(&c, chrono::Utc::now()).unwrap();
+        let counts = db::counts(&c).unwrap();
+        assert_eq!((counts.drafts, counts.copies), (0, 1));
+    }
+    c.execute("INSERT INTO sync_binding VALUES(1,'test',1)", []).unwrap();
+    assert_eq!(copy_texts(&c), ["q1\trecover"]);
+}
+
+#[test]
+fn local_reading_submission_settles_the_pending_answers_once() {
+    let ((c, _dir), (peer, _other_dir)) = (reader(), reader());
+    let command = |answer: &str, token: &str| json!({
+        "attemptId":"practice", "assetId":"p1", "answers":{"q1":answer}, "idempotencyKey":token,
+    });
+    for (db, answer) in [(&c, "TRUE"), (&peer, "FALSE")] {
+        ielts_db::save_reading_draft(db, &serde_json::from_value(command(answer, "save")).unwrap()).unwrap();
+    }
+    let k = "v:draft:practice";
+    let checkpoint = get(&peer, k);
+    settle(&c, k, &checkpoint);
+    assert_eq!(pending(&c, k), 1);
+    let cmd = serde_json::from_value(command("TRUE", "submit")).unwrap();
+    for replay in [false, true] {
+        assert_eq!(ielts_db::submit_reading_attempt(&c, &cmd).unwrap().idempotent_replay, replay);
+        assert_eq!(pending(&c, k), 0);
+        assert!(copy_texts(&c).iter().any(|s| s.contains("FALSE")));
+        settle(&c, k, &checkpoint);
+        assert_eq!(kept(&c), 1);
+        assert_eq!(count(&c, "SELECT count(*) FROM learning_events WHERE event_type='attempt_completed'"), 1);
+    }
+}
+
+#[test]
+fn local_submit_and_both_pending_keys_commit_or_roll_back_together() {
+    let (c, peer, other) = (database(), database(), database());
+    draft(&c);
+    draft(&peer);
+    write(&peer, "peer checkpoint");
+    c.execute("UPDATE writing_drafts SET updated_at=?1", [chrono::Utc::now().to_rfc3339()]).unwrap();
+    let checkpoint = get(&peer, "v:draft:d");
+    settle(&c, "v:draft:d", &checkpoint);
+    attempt(&other, "d", "peer submission");
+    settle(&c, "a:d", &get(&other, "a:d"));
+    let cmd = ielts_domain::dto::SubmitAttemptCommand {
+        attempt_id: "d".into(), idempotency_key: "one-submit".into(),
+    };
+    c.execute_batch("CREATE TRIGGER fail_receipt BEFORE INSERT ON attempt_idempotency
+        BEGIN SELECT RAISE(ABORT,'receipt unavailable'); END;").unwrap();
+    assert!(ielts_db::submit_writing_attempt(&c, &cmd).is_err());
+    assert_eq!((pending(&c, "v:draft:d"), pending(&c, "a:d"), kept(&c)), (1, 1, 0));
+    c.execute_batch("DROP TRIGGER fail_receipt").unwrap();
+    for _ in 0..2 {
+        ielts_db::submit_writing_attempt(&c, &cmd).unwrap();
+        settle(&c, "v:draft:d", &checkpoint);
+        assert_eq!((pending(&c, "v:draft:d"), pending(&c, "a:d")), (0, 0));
+        assert_eq!(copy_texts(&c), ["peer checkpoint", "peer submission"]);
+        assert_eq!(essay(&c), "one\ntwo");
+        assert_eq!(count(&c, "SELECT count(*) FROM attempt_idempotency WHERE scope='writing.submit'"), 1);
+    }
+}
+
 // ---- the development layout of schema 11, as it really was --------------------
 
 /// A database file in the layout commit d9d83943 created, with learning rows,

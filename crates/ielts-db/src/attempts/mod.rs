@@ -38,6 +38,9 @@ pub fn persist_completed_attempt(
         Activity::Listening => crate::project_listening_attempt_events(conn, attempt)?,
         _ => unreachable!(),
     };
+    if attempt.suite_id.is_none() {
+        crate::device_sync::settle_local_submission(conn, &attempt.id)?;
+    }
     Ok(())
 }
 

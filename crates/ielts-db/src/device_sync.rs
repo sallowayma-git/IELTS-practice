@@ -8,9 +8,11 @@ pub mod merge;
 mod revisions;
 mod rows_v1;
 pub(crate) mod schedule;
+mod settlement;
 mod words;
 use crate::sqlite::{DbError, DbResult};
 pub use drafts::adopt_on_open;
+pub(crate) use settlement::settle_local_submission;
 pub(crate) use entities::drop_triggers;
 pub use entities::{attachment, sensitive};
 pub use revisions::{copy_text, counts, prune, published, resolve, restore, review, review_matches, review_section, settled, Counts};
@@ -460,7 +462,7 @@ pub fn release_held_into(c: &Connection, generation: &str, applied: &mut usize) 
                 // abort the batch, even on the conflict path.
                 let tx = c.unchecked_transaction()?;
                 check_binding(&tx, generation)?;
-                revisions::shelve_submission(&tx, &key, &revision)?;
+                revisions::shelve_pending(&tx, &key, &revision)?;
                 tx.commit()?;
             }
             Err(e) => return Err(e),

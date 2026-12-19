@@ -1,7 +1,6 @@
 //! A submission arrives for an attempt this machine already has. A draft is
 //! finished by it once the learner has stopped editing; two submissions of the
 //! same work are joined; two different ones stay as they are, one beside the other.
-use super::drafts::blank_draft;
 use super::merge::{canonical, instant};
 use super::revisions::{body, drop_pending, save, stored};
 use super::*;
@@ -31,7 +30,7 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
     let status: Option<String> = tx
         .query_row("SELECT status FROM attempts WHERE id=?1", [id], |r| r.get(0))
         .optional()?;
-    match status.as_deref() {
+    let outcome = match status.as_deref() {
         None => {
             write_new(tx, key, expected, record, false)?;
             if let Some(held) = pending(tx, key)? {
@@ -39,7 +38,7 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
                 // draft. Reconcile it against the newly inserted submission.
                 completed(tx, key, &held, id)?;
             }
-            Ok(Outcome::Applied)
+            Outcome::Applied
         }
         Some("completed") => {
             // A local submission may have finished while another was waiting.
@@ -51,7 +50,7 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
                 }
             }
             let next = completed(tx, key, record, id)?;
-            Ok(if first == Outcome::Applied { first } else { next })
+            if first == Outcome::Applied { first } else { next }
         }
         Some("draft" | "active") => {
             if let Some(held) = pending(tx, key)? {
@@ -59,7 +58,7 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
                     return another_submission(tx, key, &held, record, id);
                 }
             }
-            open(tx, key, expected, record, id)
+            return open(tx, key, expected, record, id);
         },
         Some(_) => {
             if let Some(held) = pending(tx, key)? {
@@ -67,9 +66,11 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
                 save(tx, key, &held, "kept")?;
             }
             save(tx, key, record, "kept")?;
-            Ok(Outcome::Settled)
+            Outcome::Settled
         }
-    }
+    };
+    settlement::drafts(tx, id, None)?;
+    Ok(outcome)
 }
 
 /// One pending slot per active draft. Combine grades for identical work,
@@ -119,7 +120,7 @@ fn join(local: &Record, remote: &Record) -> Option<Record> {
         events: union_rows(v1, v2, event_col::ID, event_col::UPDATED),
     })
 }
-fn completed(tx: &Connection, key: &str, record: &Record, id: &str) -> DbResult<Outcome> {
+pub(super) fn completed(tx: &Connection, key: &str, record: &Record, id: &str) -> DbResult<Outcome> {
     drop_pending(tx, key)?;
     let Some(local) = export(tx, key)? else {
         save(tx, key, record, "kept")?;
@@ -167,26 +168,6 @@ fn idle_ms(tx: &Connection, id: &str) -> DbResult<i64> {
     let last = stamps.iter().flatten().filter_map(|s| instant(s)).max().unwrap_or(0);
     Ok(chrono::Utc::now().timestamp_millis() - last)
 }
-/// Did the learner write something here that the submission does not contain?
-fn differs(draft: &Value, record: &Record) -> bool {
-    let Record::Attempt { attempt, answers, .. } = record else {
-        return false;
-    };
-    if blank_draft(draft) {
-        return false;
-    }
-    if attempt[attempt_col::ACTIVITY] == "writing" {
-        let text = |v: &Value| v.as_str().unwrap_or("").trim().to_owned();
-        return text(&draft["content_text"]) != text(&attempt[attempt_col::CONTENT]);
-    }
-    let given = |rows: Vec<(&Value, &Value)>| {
-        rows.into_iter().map(|(q, a)| (q.to_string(), a.to_string())).collect::<BTreeMap<_, _>>()
-    };
-    let mine = draft["answers"].as_object().into_iter().flatten()
-        .map(|(_, r)| (&r[answer_col::QUESTION], &r[answer_col::ANSWER])).collect();
-    let theirs = answers.iter().map(|r| (&r[answer_col::QUESTION], &r[answer_col::ANSWER])).collect();
-    given(mine) != given(theirs)
-}
 fn open(tx: &Connection, key: &str, expected: &str, record: &Record, id: &str) -> DbResult<Outcome> {
     let draft_key = format!("v:draft:{id}");
     let Some(draft) = export(tx, &draft_key)? else {
@@ -211,10 +192,8 @@ fn open(tx: &Connection, key: &str, expected: &str, record: &Record, id: &str) -
         save(tx, key, record, "kept")?;
         return Ok(Outcome::Settled);
     }
-    if differs(body(&draft), record) {
-        save(tx, &draft_key, &draft, "kept")?;
-    }
     write_new(tx, key, expected, record, true)?;
+    settlement::drafts(tx, id, Some(&draft))?;
     crate::settings::delete_setting(tx, "listening_draft", id)?;
     drop_pending(tx, key)?;
     Ok(Outcome::Applied)

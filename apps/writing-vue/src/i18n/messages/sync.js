@@ -79,7 +79,7 @@ export const syncMessages = {
   "sync.act.request": ["也在其他设备删除", "Also delete on other devices"],
   "sync.act.copyNow": ["复制到剪贴板", "Copy to clipboard"],
   "sync.copied": ["已复制", "Copied"],
-  "sync.textHelp": ["这份作文已经提交，不能重新打开，只能复制文字。", "You can copy the text of this submitted essay. You can’t reopen it for editing."],
+  "sync.textHelp": ["练习已提交。你可以查看和复制较早版本的作文或答案，已提交的内容会保持不变。", "You can view and copy the earlier essay or answers without changing the submission."],
   "sync.noRestore": ["只读副本，不能恢复。", "This read-only copy cannot be restored."],
   "sync.confirmTitle": ["在本机删除这项内容？", "Delete this item here?"],
   "sync.confirmBody": ["删除前会先自动备份。其他设备上的内容不受影响。", "A backup is made first. Other computers are not affected."],
