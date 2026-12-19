@@ -7,9 +7,7 @@ import { isJiufenAsset } from '@/api/jiufen.js'
 import { isIdictationMaterial, isIdictationReading } from '@/api/idictation.js'
 import {
   listReadingAssets,
-  getReadingAssetPayload,
-  saveReadingDraft,
-  newKey as readingKey
+  getReadingAssetPayload
 } from '@/api/reading-repository.js'
 import {
   createSuite,
@@ -71,6 +69,9 @@ export const practiceAssets = {
       const err = new Error(`asset not found: ${assetId}`)
       err.code = 'not_found'
       throw err
+    }
+    if (meta.sourceKind === 'builtin' && !meta.contentRef && !meta.payloadRef) {
+      throw new Error(t('reading.this-version-is-not-installed'))
     }
     const loaded = await getReadingAssetPayload(normalizedAssetId)
     return {

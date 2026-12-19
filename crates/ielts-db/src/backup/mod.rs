@@ -1,7 +1,7 @@
 //! Versioned, lossless backup / restore for the canonical SQLite store.
 //! Ordinary backups contain opaque keychain references, never secret bytes.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use rusqlite::types::{Value as SqlValue, ValueRef};
@@ -13,6 +13,7 @@ use ielts_domain::dto::{
     ImportBackupReport, RestoreDelta,
 };
 
+use crate::memory::redaction;
 use crate::migrate::{
     canonical_tables, carry_rows_from, current_version, is_supported_version, latest_version,
     oldest_supported_version, STORAGE_TABLES,
@@ -141,6 +142,9 @@ pub const CANONICAL_TABLES: &[&str] = &[
 ];
 
 pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<BackupPackage> {
+    // Read the tombstones and all dependent tables from one SQLite snapshot.
+    // Also works on read-only restore points from older releases.
+    let _read = conn.is_autocommit().then(|| conn.unchecked_transaction()).transpose()?;
     let database_schema_version = current_version(conn)?;
     require_supported_schema(database_schema_version)?;
     let attempt_count: u32 = conn.query_row("SELECT COUNT(*) FROM attempts", [], |row| row.get(0))?;
@@ -187,39 +191,60 @@ pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<B
     Ok(package)
 }
 
-/// Write the package atomically: the bytes reach `<path>.tmp`, are flushed to
-/// disk, and only then take the final name. A crash or a full disk leaves either
-/// the previous file or no file at `path`, never a truncated backup.
+/// Serialize directly to a private sibling file. Only a complete, flushed
+/// package that fits the Settings import limit can replace the destination.
 pub fn write_backup_file(package: &BackupPackage, path: &Path) -> DbResult<()> {
-    use std::io::Write;
+    write_backup_with_limit(package, path, crate::safety::MAX_BACKUP_BYTES)
+}
 
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+struct LimitedWriter<'a> {
+    file: &'a mut std::fs::File,
+    remaining: u64,
+}
+
+impl std::io::Write for LimitedWriter<'_> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if bytes.len() as u64 > self.remaining {
+            return Err(crate::safety::snapshot::restore_limit_error());
+        }
+        let written = std::io::Write::write(self.file, bytes)?;
+        self.remaining -= written as u64;
+        Ok(written)
     }
-    let json = serde_json::to_vec_pretty(package).map_err(|e| DbError::Message(e.to_string()))?;
-    let mut temp = path.as_os_str().to_owned();
-    temp.push(".tmp");
-    let temp = std::path::PathBuf::from(temp);
-    let written = (|| -> std::io::Result<()> {
-        let mut file = std::fs::File::create(&temp)?;
-        file.write_all(&json)?;
-        file.sync_all()?;
-        Ok(())
-    })();
-    if let Err(error) = written {
-        let _ = std::fs::remove_file(&temp);
-        return Err(error.into());
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        std::io::Write::flush(self.file)
     }
-    if let Err(error) = std::fs::rename(&temp, path) {
-        let _ = std::fs::remove_file(&temp);
-        return Err(error.into());
+}
+
+fn write_backup_with_limit(package: &BackupPackage, path: &Path, limit: u64) -> DbResult<()> {
+    use std::io::{BufWriter, Write};
+
+    let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    std::fs::create_dir_all(parent)?;
+    let mut temp = tempfile::NamedTempFile::new_in(parent)?;
+    {
+        let mut writer = BufWriter::new(LimitedWriter { file: temp.as_file_mut(), remaining: limit });
+        serde_json::to_writer(&mut writer, package).map_err(std::io::Error::from)?;
+        writer.flush()?;
     }
+    temp.as_file().sync_all()?;
+    temp.persist(path).map_err(|e| e.error)?;
     Ok(())
 }
 
 pub fn read_backup_file(path: &Path) -> DbResult<BackupPackage> {
-    let raw = std::fs::read_to_string(path)?;
-    serde_json::from_str(&raw).map_err(|e| DbError::Validation(format!("backup parse: {e}")))
+    let file = std::fs::File::open(path)?;
+    parse_backup_reader(std::io::BufReader::new(file))
+}
+
+/// Both the startup recovery picker and Settings accept shipped, indented
+/// packages. Settings applies its byte cap to the file before calling this.
+pub fn parse_backup_reader(mut reader: impl std::io::BufRead) -> DbResult<BackupPackage> {
+    while reader.fill_buf()?.starts_with(b"\xef\xbb\xbf") {
+        reader.consume(3);
+    }
+    serde_json::from_reader(reader).map_err(|e| DbError::Validation(format!("backup parse: {e}")))
 }
 
 /// A restore point is an exported package (`.json`) or a database snapshot of
@@ -301,6 +326,17 @@ pub fn import_backup(
     package: &BackupPackage,
     dry_run: bool,
 ) -> DbResult<ImportBackupReport> {
+    import_backup_with_reading_check(conn, package, dry_run, None)
+}
+
+/// A Settings confirmation also covers the availability of the original
+/// questions. Files outside SQLite can change without a data_version bump.
+pub fn import_backup_with_reading_check(
+    conn: &Connection,
+    package: &BackupPackage,
+    dry_run: bool,
+    expected_unavailable: Option<&[String]>,
+) -> DbResult<ImportBackupReport> {
     let mut report = empty_report(dry_run);
     match validate_backup(package) {
         Ok(warnings) => report.warnings = warnings,
@@ -325,7 +361,18 @@ pub fn import_backup(
     // the transaction. This verifies CHECK/UNIQUE/FK constraints without
     // leaving any persistent mutation.
     let tx = conn.unchecked_transaction()?;
-    match restore_snapshot(&tx, package).and_then(|()| crate::charts::install(&tx, &package.chart_files, dry_run)) {
+    let tables = table_map(package)?;
+    let local = local_reading_paths(&tx, tables["practice_assets"])?;
+    report.unavailable_reading_assets = local.iter()
+        .filter(|(_, path)| path.is_none()).map(|(id, _)| id.clone()).collect();
+    if expected_unavailable.is_some_and(|expected| expected != report.unavailable_reading_assets.as_slice()) {
+        report.ok = false;
+        report.errors.push("Local reading files changed. Preview the backup again.".into());
+        return Ok(report);
+    }
+    match restore_snapshot(&tx, package, &tables, local)
+        .and_then(|()| crate::charts::install(&tx, &package.chart_files, dry_run))
+    {
         Ok(()) => {
             // Report the package payload, including rows skipped for local settings.
             report.attempt_imported = package.manifest.attempt_count;
@@ -392,6 +439,7 @@ fn empty_report(dry_run: bool) -> ImportBackupReport {
         rows_imported: 0,
         errors: Vec::new(),
         delta: None,
+        unavailable_reading_assets: Vec::new(),
         warnings: Vec::new(),
     }
 }
@@ -403,6 +451,7 @@ fn package_tables(format: u32, version: i64) -> impl Iterator<Item = &'static st
 }
 
 fn snapshot_database(conn: &Connection, format: u32, version: i64) -> DbResult<Vec<BackupTable>> {
+    let deleted = redaction::deleted_ids(conn)?;
     let mut out = Vec::with_capacity(CANONICAL_TABLES.len());
     for table in package_tables(format, version) {
         let columns = table_columns(conn, table)?;
@@ -432,16 +481,57 @@ fn snapshot_database(conn: &Connection, format: u32, version: i64) -> DbResult<V
         for row in rows {
             values.push(row?);
         }
-        // Stable ordering makes the checksum independent of row insertion
-        // order and enables exact source/restored snapshot comparison.
-        values.sort_by_cached_key(|row| serde_json::to_string(row).unwrap_or_default());
-        out.push(BackupTable {
+        let mut snapshot = BackupTable {
             name: table.to_string(),
             columns,
             rows: values,
-        });
+        };
+        if table == "sync_revisions" {
+            redact_backup_table(conn, &mut snapshot, &redaction::archive_deletions(conn)?)?;
+        } else {
+            redact_backup_table(conn, &mut snapshot, &deleted)?;
+        }
+        // Sort after filtering: the checksum and restore comparison must
+        // reflect exactly the values that leave this machine.
+        snapshot.rows.sort_by_cached_key(|row| serde_json::to_string(row).unwrap_or_default());
+        out.push(snapshot);
     }
     Ok(out)
+}
+
+fn redact_backup_table(conn: &Connection, table: &mut BackupTable, deleted: &BTreeSet<String>) -> DbResult<()> {
+    if deleted.is_empty() {
+        return Ok(());
+    }
+    let Some(rule) = redaction::PROJECTIONS.iter().find(|rule| rule.table == table.name) else {
+        return Ok(());
+    };
+    let field = column_index(table, rule.field)?;
+    let hash = rule.hash.map(|name| column_index(table, name)).transpose()?;
+    let state = (rule.table == "sync_revisions").then(|| column_index(table, "state")).transpose()?;
+    let scope = match rule.table {
+        "agent_context_snapshots" => Some((column_index(table, "scope")?, "coach:")),
+        "sync_revisions" => Some((column_index(table, "object_key")?, "v:aiWeekly:")),
+        _ => None,
+    };
+    for row in &mut table.rows {
+        if scope.is_some_and(|(i, prefix)| !matches!(&row[i], BackupSqlValue::Text(s) if s.starts_with(prefix))) {
+            continue;
+        }
+        let BackupSqlValue::Text(raw) = &row[field] else { continue };
+        let Some((text, checksum)) = rule.redact(raw, deleted)? else { continue };
+        row[field] = BackupSqlValue::Text(text);
+        if let (Some(state), Some((key, _))) = (state, scope) {
+            let BackupSqlValue::Text(object) = &row[key] else { continue };
+            if matches!(&row[state], BackupSqlValue::Text(s) if s == "head") && redaction::remote_weekly(conn, object)? {
+                row[state] = BackupSqlValue::Text("archive".into());
+            }
+        }
+        if let (Some(i), Some(checksum)) = (hash, checksum) {
+            row[i] = BackupSqlValue::Text(checksum);
+        }
+    }
+    Ok(())
 }
 
 fn table_columns(conn: &Connection, table: &str) -> DbResult<Vec<String>> {
@@ -501,7 +591,40 @@ fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResul
     Ok(())
 }
 
-fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<()> {
+fn local_reading_paths(conn: &Connection, table: &BackupTable) -> DbResult<Vec<(String, Option<String>)>> {
+    let id = column_index(table, "id")?;
+    let activity = column_index(table, "activity")?;
+    let source = column_index(table, "source_kind")?;
+    let key = column_index(table, "source_key")?;
+    let fingerprint = column_index(table, "fingerprint")?;
+    let pdf = column_index(table, "pdf_only")?;
+    let mut installed = crate::reading::InstalledReadingFiles::open(conn)?;
+    let mut local = Vec::new();
+    for row in &table.rows {
+        if !matches!(&row[activity], BackupSqlValue::Text(value) if value == "reading")
+            || !matches!(&row[source], BackupSqlValue::Text(value) if value == "builtin")
+        {
+            continue;
+        }
+        let BackupSqlValue::Text(id) = &row[id] else {
+            return Err(DbError::Validation("builtin reading id must be text".into()));
+        };
+        let path = match (&row[key], &row[fingerprint], &row[pdf]) {
+            (BackupSqlValue::Text(key), BackupSqlValue::Text(fp), BackupSqlValue::Integer(0)) =>
+                installed.verified_path(id, key, fp)?,
+            _ => None,
+        };
+        local.push((id.clone(), path));
+    }
+    Ok(local)
+}
+
+fn restore_snapshot(
+    tx: &Transaction<'_>,
+    package: &BackupPackage,
+    tables: &HashMap<&str, &BackupTable>,
+    local: Vec<(String, Option<String>)>,
+) -> DbResult<()> {
     // Defer foreign keys for the duration of this restore: the check happens
     // once, in `assert_no_foreign_key_violations` at the end, when the
     // transaction is internally consistent, instead of mid-load.
@@ -515,7 +638,6 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     tx.execute_batch("DELETE FROM sync_binding; DELETE FROM sync_changes; DELETE FROM sync_origins; DELETE FROM sync_grants;")?;
 
     let version = i64::from(package.manifest.database_schema_version);
-    let tables = table_map(package)?;
     let legacy = package.manifest.schema_version == LEGACY_FORMAT;
     // A restore replaces the user's raw data: the only place these deletes run,
     // and it is an explicit user action (Settings -> restore).
@@ -556,7 +678,16 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
             stmt.execute(params_from_iter(values))?;
         }
     }
+    // Never read paths supplied by a foreign installation. A missing version
+    // keeps its original index identity but cannot open a different file.
+    let mut bind = tx.prepare("UPDATE practice_assets SET content_ref = ?2 WHERE id = ?1")?;
+    for (id, path) in local {
+        bind.execute(params![id, path])?;
+    }
     carry_rows_from(tx, version)?;
+    // Verify the original package before restoring. Older packages may
+    // contain now-forgotten copies, even when their source was tombstoned.
+    redaction::redact_existing(tx)?;
     // What a backup agreed with other devices is no base for anything now:
     // the pairing is gone. Copies, markers and AI archives stay. A waiting
     // draft may be the only copy of a change and stays too; the pairing can
@@ -596,6 +727,9 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     // regenerated from the restored `learning_events` while this transaction is
     // still open -- after commit would be too late for the deferred check below.
     crate::learning_observations::learning_observations_rebuild_in_transaction(tx)?;
+    // The frozen settings triggers know only the legacy single reason.
+    // Wait for both the entries and their labels, including renamed presets.
+    crate::mistake_book::index_reasons(tx, None)?;
     assert_no_foreign_key_violations(tx)?;
     Ok(())
 }
@@ -1527,10 +1661,30 @@ fn verify_checksum(package: &BackupPackage) -> DbResult<()> {
 }
 
 fn checksum_package(package: &BackupPackage) -> DbResult<String> {
-    let mut for_hash = package.clone();
-    for_hash.manifest.checksum_sha256.clear();
-    let bytes = serde_json::to_vec(&for_hash).map_err(|e| DbError::Message(e.to_string()))?;
-    Ok(hex::encode(Sha256::digest(bytes)))
+    use serde::ser::{SerializeMap, Serializer};
+
+    // Hash the exact format-29/30 JSON representation with an empty checksum.
+    // Borrow the large tables and attachments instead of cloning the package.
+    let BackupPackage { manifest, attempts, settings, secret_refs, database, chart_files } = package;
+    let mut manifest = manifest.clone();
+    manifest.checksum_sha256.clear();
+    let mut hash = Sha256::new();
+    let mut serializer = serde_json::Serializer::new(&mut hash);
+    let mut map = serializer.serialize_map(None)?;
+    map.serialize_entry("manifest", &manifest)?;
+    if !attempts.is_empty() {
+        map.serialize_entry("attempts", attempts)?;
+    }
+    map.serialize_entry("settings", settings)?;
+    map.serialize_entry("secretRefs", secret_refs)?;
+    if !database.is_empty() {
+        map.serialize_entry("database", database)?;
+    }
+    if !chart_files.is_empty() {
+        map.serialize_entry("chartFiles", chart_files)?;
+    }
+    map.end()?;
+    Ok(hex::encode(hash.finalize()))
 }
 
 fn quote_identifier(identifier: &str) -> String {
@@ -1579,6 +1733,41 @@ mod classification_tests {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();
         conn
+    }
+
+    #[test]
+    fn streaming_checksum_matches_the_shipped_serializer() {
+        let mut package = create_backup_package(&migrated_db(), "test").unwrap();
+        for attached in [false, true] {
+            if attached {
+                package.chart_files.insert("image".into(), "A+/=".into());
+            }
+            let mut legacy = package.clone();
+            legacy.manifest.checksum_sha256.clear();
+            let expected = hex::encode(Sha256::digest(serde_json::to_vec(&legacy).unwrap()));
+            assert_eq!(checksum_package(&package).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn export_checks_the_exact_serialized_size_before_replacing_an_existing_file() {
+        let conn = migrated_db();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("backup.json");
+        upsert_setting(&conn, "ui", "large-value", &json!("x".repeat(18_000))).unwrap();
+        let package = create_backup_package(&conn, "旧版").unwrap();
+        let encoded = serde_json::to_vec(&package).unwrap();
+        let length = encoded.len() as u64;
+        std::fs::write(&path, b"keep this backup").unwrap();
+        let error = write_backup_with_limit(&package, &path, length - 1).unwrap_err();
+        assert!(crate::safety::snapshot::is_restore_limit(&error));
+        assert_eq!(std::fs::read(&path).unwrap(), b"keep this backup");
+        assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+        for limit in [length, length + 1] {
+            write_backup_with_limit(&package, &path, limit).unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), encoded);
+            assert_eq!(read_backup_file(&path).unwrap(), package);
+        }
     }
 
     fn db_with_mirror_setting() -> Connection {

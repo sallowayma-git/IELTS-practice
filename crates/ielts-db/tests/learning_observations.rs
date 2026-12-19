@@ -780,6 +780,7 @@ fn insert_reading_question_at_ordinal(
         &json!({
             "attemptId": format!("attempt-{id}"),
             "assetId": "asset-1",
+            "submittedAssetFingerprint": "fixture-edition",
             "questionId": question_id,
             "attemptOrdinal": attempt_ordinal,
             "isCorrect": is_correct,
@@ -848,6 +849,7 @@ fn insert_reading_question_with_sensitivity(
         &json!({
             "attemptId": format!("attempt-{id}"),
             "assetId": "asset-1",
+            "submittedAssetFingerprint": "fixture-edition",
             "questionId": question_id,
             "attemptOrdinal": test_attempt_ordinal(occurred_at),
             "isCorrect": is_correct,
@@ -864,10 +866,16 @@ fn insert_reading_question_with_sensitivity(
 
 fn insert_test_attempt(conn: &Connection, id: &str, completed_at: &str) {
     conn.execute(
+        "INSERT OR IGNORE INTO practice_assets
+         (id, activity, source_kind, title, schema_version, fingerprint, created_at, updated_at)
+         VALUES ('asset-1','reading','builtin','Fixture',1,'fixture-edition',?1,?1)",
+        [completed_at],
+    ).unwrap();
+    conn.execute(
         "INSERT INTO attempts
          (id, activity, asset_id, mode, status, started_at, completed_at,
-          duration_ms, schema_version, created_at, updated_at)
-         VALUES (?1, 'reading', NULL, 'single', 'completed', ?2, ?2, 0, 1, ?2, ?2)",
+          duration_ms, schema_version, created_at, updated_at, submitted_asset_fingerprint)
+         VALUES (?1, 'reading', 'asset-1', 'single', 'completed', ?2, ?2, 0, 1, ?2, ?2, 'fixture-edition')",
         params![id, completed_at],
     )
     .unwrap();

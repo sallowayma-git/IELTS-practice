@@ -2,6 +2,7 @@
 //! the server can be tested without a window.
 
 use async_trait::async_trait;
+use ielts_domain::{CommandErrorKind, ErrorEnvelope};
 use serde_json::{json, Value};
 use tauri::http::Response;
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponse, InvokeResponseBody, OwnedInvokeResponder};
@@ -37,8 +38,8 @@ pub(crate) trait Host: Send + Sync + 'static {
 
 pub(crate) struct TauriHost<R: Runtime>(pub AppHandle<R>);
 
-fn failure(code: &str, message: &str) -> Value {
-    json!({ "code": code, "message": message, "retryable": false })
+fn unknown_outcome(code: &str, message: &str) -> Value {
+    json!(ErrorEnvelope::classified(code, message, CommandErrorKind::OutcomeUnknown))
 }
 
 #[async_trait]
@@ -47,7 +48,9 @@ impl<R: Runtime> Host for TauriHost<R> {
         let webview = self
             .0
             .get_webview_window(MAIN_WEBVIEW)
-            .ok_or_else(|| failure("lan.unavailable", "桌面端窗口未就绪"))?
+            .ok_or_else(|| json!(ErrorEnvelope::classified(
+                "lan.unavailable", "桌面端窗口未就绪", CommandErrorKind::Temporary,
+            )))?
             .as_ref()
             .clone();
         let request = InvokeRequest {
@@ -67,14 +70,14 @@ impl<R: Runtime> Host for TauriHost<R> {
         tauri::async_runtime::spawn_blocking(move || webview.on_message(request, responder));
         match rx.await {
             Ok(InvokeResponse::Ok(InvokeResponseBody::Json(json))) => {
-                serde_json::from_str(&json).map_err(|_| failure("lan.bad-result", "命令返回了无法解析的结果"))
+                serde_json::from_str(&json).map_err(|_| unknown_outcome("lan.bad-result", "命令返回了无法解析的结果"))
             }
             Ok(InvokeResponse::Ok(InvokeResponseBody::Raw(_))) => {
-                Err(failure("lan.bad-result", "命令返回了二进制结果"))
+                Err(unknown_outcome("lan.bad-result", "命令返回了二进制结果"))
             }
             Ok(InvokeResponse::Err(error)) => Err(error.0),
             // The responder was dropped unanswered: the command panicked.
-            Err(_) => Err(failure("lan.command-failed", "命令执行失败")),
+            Err(_) => Err(unknown_outcome("lan.command-failed", "命令执行失败")),
         }
     }
 

@@ -16,7 +16,7 @@ PAYLOADS = {asset_id: json.loads((PACK / f'{asset_id}.json').read_bytes()) for a
 
 MOCK = r"""
 (() => {
-  const {payloads, initialDraft} = __FIXTURE__;
+  const {payloads, initialDraft, preferenceFailure} = __FIXTURE__;
   const read = (key, fallback) => JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback));
   const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
   if (initialDraft && !read('fixture-seeded', false)) {
@@ -25,21 +25,37 @@ MOCK = r"""
     write('fixture-seeded', true);
   }
   window.__reviewCalls = [];
+  let idictationSession = null;
   const asset = id => ({id, title: payloads[id].meta.title, category: payloads[id].meta.category,
     activity: 'reading', schemaVersion: 1, pdfOnly: false, payloadRef: `payloads/${id}.json`});
   const invoke = async (command, args = {}) => {
     window.__reviewCalls.push({command, args: JSON.parse(JSON.stringify(args))});
     let data = null;
     const cmd = args.cmd || {};
+    if (command === 'list_settings') {
+      const keys = args.keys || [];
+      if (preferenceFailure && keys.includes('suite_auto_advance_after_submit')) {
+        throw new Error('fixture: suite preferences unavailable');
+      }
+      data = preferenceFailure && keys.includes('runified_font_size') ? null : [];
+    }
     if (command === 'reading_list_assets') data = Object.keys(payloads).map(asset);
+    if (command === 'idictation_reading_state') {
+      return {phase: 'ready', sessionReady: idictationSession === args.assetId};
+    }
+    if (command === 'idictation_reading_open') {
+      if (!payloads[args.assetId]) throw new Error('Unknown reading fixture');
+      idictationSession = args.assetId;
+      return idictationSession;
+    }
     if (command === 'reading_get_asset_payload') data = {asset: asset(args.assetId), payload: payloads[args.assetId]};
     if (command === 'reading_get_open_draft') data = read('drafts', {})[args.assetId] || null;
-    if (command === 'reading_save_draft') {
+    if (command === 'reading_save_draft' || command === 'idictation_reading_save') {
       data = {id: cmd.attemptId, assetId: cmd.assetId, status: 'draft',
         answers: Object.entries(cmd.answers).map(([questionId, answer]) => ({questionId, answer}))};
       write('drafts', {...read('drafts', {}), [cmd.assetId]: {attempt: data, timer: cmd.timerSnapshot}});
     }
-    if (command === 'reading_submit_attempt') {
+    if (command === 'reading_submit_attempt' || command === 'idictation_reading_submit') {
       const payload = payloads[cmd.assetId];
       data = {attempt: {id: cmd.attemptId, assetId: cmd.assetId, status: 'completed', durationMs: cmd.durationMs},
         score: {correct: 0, total: payload.questionOrder.length, percentage: 0, accuracy: 0},
@@ -57,6 +73,7 @@ MOCK = r"""
     if (command === 'annotation_list' || command === 'annotation_revalidate') data = read('annotations', []).filter(item =>
       item.assetId === args.assetId && item.attemptId === args.attemptId);
     if (command === 'annotation_upsert') {
+      if (window.__pendingHighlight) await window.__pendingHighlight;
       data = {...cmd, id: cmd.id || `note-${crypto.randomUUID()}`};
       write('annotations', [...read('annotations', []).filter(item => item.id !== data.id), data]);
     }
@@ -70,6 +87,8 @@ MOCK = r"""
       data = {elapsedSeconds, shouldAutoSubmit: t.mode === 'countdown' && t.limitSeconds != null && elapsedSeconds >= t.limitSeconds};
     }
     if (command === 'list_history') data = {items: [], total: 0};
+    if (command === 'idictation_reading_review') return {};
+    if (command.startsWith('idictation_reading_')) return data;
     return {ok: true, data};
   };
   window.__TAURI_INTERNALS__ = {invoke};
@@ -91,21 +110,23 @@ def wait_save(page, expression):
 
 
 @contextmanager
-def practice(browser, base, asset_id, draft=None, route='reading-unified', payloads=None):
+def practice(browser, base, asset_id, draft=None, route='reading-unified', payloads=None, preference_failure=False):
     context = browser.new_context(viewport={'width': 1440, 'height': 960})
     page = context.new_page()
-    errors = []
-    page.on('pageerror', lambda error: errors.append(str(error)))
-    fixture = {'payloads': payloads or PAYLOADS, 'initialDraft': draft}
-    page.add_init_script(MOCK.replace('__FIXTURE__', json.dumps(fixture, ensure_ascii=False)))
-    page.goto(f'{base}/#/{route}/{asset_id}')
-    page.wait_for_selector('#question-groups .unified-group')
-    page.wait_for_timeout(100)
+    errors, console_errors = [], []
+    page.on('pageerror', lambda error: errors.append(error.stack or str(error)))
+    page.on('console', lambda msg: console_errors.append(msg.text) if msg.type == 'error' else None)
+    fixture = {'payloads': payloads or PAYLOADS, 'initialDraft': draft, 'preferenceFailure': preference_failure}
     try:
+        page.add_init_script(MOCK.replace('__FIXTURE__', json.dumps(fixture, ensure_ascii=False)))
+        page.goto(f'{base}/#/{route}/{asset_id}')
+        page.wait_for_selector('#question-groups .unified-group')
+        page.wait_for_timeout(100)
         yield page
         assert not errors, errors
     except Exception:
-        print(json.dumps({'pageErrors': errors, 'calls': page.evaluate('window.__reviewCalls.slice(-15)'),
+        print(json.dumps({'pageErrors': errors, 'consoleErrors': console_errors,
+                          'calls': page.evaluate('(window.__reviewCalls || []).slice(-15)'),
                           'checked': page.locator('input:checked').evaluate_all('(nodes) => nodes.map(n => [n.name,n.value])')}, ensure_ascii=False))
         raise
     finally:
@@ -149,6 +170,8 @@ def check_dictionary_by_phase(browser, base):
         attempt_id = calls(page, 'reading_submit_attempt')[-1]['cmd']['attemptId']
         expect(page).to_have_url(f'{base}/#/reading/p1-high-01/review/{attempt_id}')
         expect(page.locator('#results')).to_be_visible()
+        wrong_dropzones = page.locator('[data-practice-reading-page] :is(.paragraph-dropzone,.match-dropzone).wrong')
+        expect(wrong_dropzones).to_have_count(13)
         assert any(call['cmd'].get('noteText') == 'Last edit before submitting' and call['cmd']['attemptId'] is None
                    for call in calls(page, 'annotation_upsert'))
         title.locator('.hl').click()
@@ -158,6 +181,8 @@ def check_dictionary_by_phase(browser, base):
 
         page.locator('#reset-btn').click()
         expect(page).to_have_url(f'{base}/#/reading/p1-high-01')
+        expect(page.locator('#question-groups .match-dropzone')).to_have_count(5)
+        expect(wrong_dropzones).to_have_count(0)
         expect(bubble).to_have_count(0)
         title.evaluate(select_tea)
         expect(page.locator('#selbar [data-role=highlight]')).to_be_visible()
@@ -166,6 +191,7 @@ def check_dictionary_by_phase(browser, base):
 
         page.goto(f'{base}/#/reading/p1-high-01/review/{attempt_id}?question=q9')
         expect(page.locator('.q-column[data-question-id=q9] .q-item.active')).to_be_visible()
+        expect(wrong_dropzones).to_have_count(13)
         assert len(calls(page, 'reading_submit_attempt')) == 1
 
         page.locator('#notes-drawer-btn').click()
@@ -275,7 +301,157 @@ def check_matching_highlight_limits(browser, base):
     print('PASS: matching prompts accept marks; heading and matching choices reject marks without breaking drag')
 
 
+def check_full_test_highlights(browser, base):
+    asset_id = 'idictation-reading-fixture'
+    order = ['q1', 'q2', 'q3']
+    payload = {
+        'examId': asset_id, 'meta': {'title': 'Three passages', 'category': 'P1'},
+        'passage': {'blocks': [
+            {'blockId': f'part-{part}', 'html': f'<p>Passage {part} <span class="mark-me">same phrase</span></p>'}
+            for part in range(1, 4)
+        ]},
+        'questionGroups': [
+            {'groupId': f'group-{part}', 'section': part, 'kind': 'short_answer',
+             'questionIds': [qid], 'bodyHtml': f'<p><span class="mark-me">same prompt</span><input name="{qid}"></p>'}
+            for part, qid in enumerate(order, start=1)
+        ],
+        'questionCount': 3, 'questionOrder': order, 'answerKey': dict.fromkeys(order, 'word'),
+        'questionDisplayMap': {qid: str(index) for index, qid in enumerate(order, start=1)}
+    }
+    select = """node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        node.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    }"""
+    with practice(browser, base, asset_id, route='reading', payloads={asset_id: payload}) as page:
+        assert calls(page, 'idictation_reading_open') == [{'testId': None, 'assetId': asset_id}]
+        assert len(calls(page, 'idictation_reading_state')) >= 2
+        def switch(part):
+            page.locator('.listening-section-nav__item').nth(part - 1).click()
+            expect(page.locator(f'#left [data-block-id="part-{part}"]')).to_be_visible()
+
+        for part in (1, 2, 3):
+            switch(part)
+            expect(page.locator('.mark-me .hl')).to_have_count(0)
+            page.locator(f'#question-groups input[name=q{part}]').fill(f'Answer {part}')
+            for pane in ('#left', '#question-groups'):
+                if part == 1 and pane == '#question-groups':
+                    page.evaluate('() => { window.__pendingHighlight = new Promise(resolve => { window.__save = resolve }) }')
+                page.locator(pane + ' .mark-me').evaluate(select)
+                page.locator('#selbar [data-role=highlight]').click()
+                expect(page.locator(pane + ' .mark-me .hl')).to_have_count(1)
+            if part == 1:
+                page.locator('.listening-section-nav__item').nth(1).click()
+                expect(page.locator('#left [data-block-id="part-1"]')).to_be_visible()
+                page.evaluate('() => window.__save()')
+                expect(page.locator('#left [data-block-id="part-2"]')).to_be_visible()
+        for part in (1, 3, 2):
+            switch(part)
+            expect(page.locator('.mark-me .hl')).to_have_count(2)
+            expect(page.locator(f'#question-groups input[name=q{part}]')).to_have_value(f'Answer {part}')
+        assert not calls(page, 'annotation_delete')
+        assert len(calls(page, 'annotation_upsert')) == 6
+        target = page.locator('#question-groups .mark-me .hl')
+        removed_id = target.get_attribute('data-annotation-id')
+        target.evaluate(select)
+        page.locator('#selbar [data-role=remove-highlight]').click()
+        expect(target).to_have_count(0)
+        switch(3)
+        page.locator('#submit-btn').click()
+        expect(page).to_have_url(re.compile(r'/reading/idictation-reading-fixture/review/[^/?]+$'))
+        assert [call['id'] for call in calls(page, 'annotation_delete')] == [removed_id]
+        assert len(calls(page, 'annotation_upsert')) == 6
+        assert len(calls(page, 'idictation_reading_submit')) == 1
+        page.reload()
+        expect(page.locator('#left .mark-me .hl')).to_have_count(1)
+        for part in (3, 2, 1):
+            switch(part)
+            expect(page.locator('#left .mark-me .hl')).to_have_count(1)
+            expect(page.locator('#question-groups .mark-me .hl')).to_have_count(0 if part == 2 else 1)
+            field = page.locator(f'#question-groups input[name=q{part}]')
+            expect(field).to_have_value(f'Answer {part}')
+            expect(field).to_be_disabled()
+        assert not calls(page, 'annotation_delete') and not calls(page, 'annotation_upsert')
+    legacy = {'id': 'old-mark', 'assetId': asset_id, 'attemptId': 'old-paper', 'scope': 'passage',
+              'kind': 'highlight', 'anchor': {'text': 'same phrase', 'before': 'Passage 2'}}
+    draft = {'id': 'old-paper', 'assetId': asset_id, 'answers': [], 'annotations': [legacy]}
+    with practice(browser, base, asset_id, draft, route='reading', payloads={asset_id: payload}) as page:
+        expect(page.locator('#left .hl')).to_have_count(0)
+        page.locator('.listening-section-nav__item').nth(1).click()
+        expect(page.locator('#left [data-annotation-id="old-mark"]')).to_have_count(1)
+        page.evaluate('() => { window.__pendingHighlight = new Promise(resolve => { window.__save = resolve }) }')
+        page.locator('#question-groups .mark-me').evaluate(select)
+        page.locator('#selbar [data-role=highlight]').click()
+        page.wait_for_function("() => window.__reviewCalls.some(call => call.command === 'annotation_upsert')")
+        new_mark = page.locator('#question-groups .mark-me .hl')
+        new_id = new_mark.get_attribute('data-annotation-id')
+        new_mark.evaluate(select)
+        page.locator('#selbar [data-role=remove-highlight]').click()
+        page.evaluate('() => window.__save()')
+        page.locator('.listening-section-nav__item').nth(2).click()
+        expect(page.locator('#left [data-block-id="part-3"]')).to_be_visible()
+        assert [call['id'] for call in calls(page, 'annotation_delete')] == [new_id]
+        assert page.evaluate("JSON.parse(localStorage.getItem('annotations'))") == [legacy]
+    print('PASS: three-part highlights survive delayed writes, explicit removal, submit and review reload')
+
+
+def check_unavailable_preferences(browser, base):
+    with practice(browser, base, 'p1-medium-57', route='reading', preference_failure=True) as page:
+        keys = {key for request in calls(page, 'list_settings') for key in request.get('keys', [])}
+        assert {'suite_auto_advance_after_submit', 'runified_font_size'} <= keys
+        assert len(calls(page, 'reading_get_asset_payload')) == 1
+        page.locator('#settings-btn').click()
+        page.locator('#settings-panel [data-size="large"]').click()
+        expect(page.locator('#runified-root')).to_have_class(re.compile(r'\bfont-large\b'))
+        page.locator('#options-close-btn').click()
+        page.locator('#question-groups input[name=q5]').fill('waterproof')
+        wait_save(page, "call.args.cmd.answers.q5 === 'waterproof'")
+        assert not [call for call in calls(page, 'upsert_setting')
+                    if call['cmd']['key'] in {'suite_auto_advance_after_submit', 'runified_font_size'}]
+    print('PASS: failed preference reads keep the passage editable and display changes local')
+
+
+def check_timed_fill_in(browser, base):
+    with practice(browser, base, 'p1-medium-57', route='reading') as page:
+        fill_in = page.locator('#question-groups input[name=q5]')
+        fill_in.fill('New ')
+        fill_in.evaluate("""input => {
+            input.setSelectionRange(4, 4);
+            const value = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+            window.__answerSync = {writes: 0, lookups: 0};
+            Object.defineProperty(input, 'value', {
+                configurable: true, get() { return value.get.call(this) },
+                set(next) { window.__answerSync.writes++; value.set.call(this, next) }
+            });
+            const select = document.querySelectorAll.bind(document);
+            document.querySelectorAll = selector => {
+                if (selector.includes('[name=') && (selector.includes('radio') || selector.includes('select'))) {
+                    window.__answerSync.lookups++;
+                }
+                return select(selector);
+            };
+        }""")
+        ticks = len(calls(page, 'timer_read'))
+        page.wait_for_function("""minimum =>
+            window.__reviewCalls.filter(call => call.command === 'timer_read').length >= minimum
+        """, arg=ticks + 2)
+        wait_save(page, "call.args.cmd.answers.q5 === 'New '")
+        assert page.evaluate('window.__answerSync') == {'writes': 0, 'lookups': 0}
+        assert fill_in.evaluate("""input => [input.value, input === document.activeElement,
+            input.selectionStart, input.selectionEnd]""") == ['New ', True, 4, 4]
+        page.keyboard.type('York')
+        expect(fill_in).to_have_value('New York')
+        wait_save(page, "call.args.cmd.answers.q5 === 'New York'")
+        page.reload()
+        expect(fill_in).to_have_value('New York')
+
+
 def run(browser, base):
+    check_timed_fill_in(browser, base)
+    check_unavailable_preferences(browser, base)
+    check_full_test_highlights(browser, base)
     check_matching_highlight_limits(browser, base)
     check_dictionary_by_phase(browser, base)
     check_highlight_replay(browser, base)

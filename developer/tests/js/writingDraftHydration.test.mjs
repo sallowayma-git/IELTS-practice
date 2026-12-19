@@ -9,7 +9,7 @@ const root = new URL('../../../apps/writing-vue/src/', import.meta.url)
 const { useDraftSaveQueue } = await import(new URL('modules/reading-unified/composables/useDraftSaveQueue.js', root))
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
-function load(storedDraft) {
+function load(storedDraft, persist = async payload => ({ ...payload, updatedAt: 'now' })) {
   const writes = []
   let release
   const gate = new Promise(resolve => { release = resolve })
@@ -22,7 +22,7 @@ function load(storedDraft) {
   `)({
     onBeforeUnmount: () => {},
     getDraft: async () => { await gate; return { draft: storedDraft } },
-    persistDraft: async (payload) => { writes.push(payload.contentText); return { draft: { updatedAt: 'now' } } },
+    persistDraft: async (payload) => { writes.push(payload.contentText); return { draft: await persist(payload) } },
     newIdempotencyKey: () => 'key',
     writingTopicModeToAttemptMode: () => 'freeform',
     useActiveTime: () => ({ reset() {}, read: () => 0 }),
@@ -34,6 +34,54 @@ function load(storedDraft) {
 }
 
 const stored = { contentText: 'older saved essay', taskType: 'task2', mode: 'freeform', promptSnapshot: '{"topic_text":"topic"}' }
+
+test('submitted cleanup only clears a matching saved version and leaves newer edits recoverable', async () => {
+  for (const later of ['unchanged', 'pending', 'saved', 'before watcher']) {
+    const payloads = []
+    const { draft, editor, writes, finishRead } = load(null, async payload => {
+      payloads.push(payload)
+      return { contentText: payload.contentText, updatedAt: String(payloads.length) }
+    })
+    finishRead()
+    await draft.loadDraft()
+    editor.content = 'A'
+    const revision = await draft.prepareSubmission()
+    assert.equal(revision.contentText, 'A')
+    if (later !== 'unchanged') editor.content = 'A B'
+    if (later === 'pending' || later === 'saved') draft.scheduleSave()
+    if (later === 'saved') await draft.flushScheduled()
+    await draft.clearSubmittedDraft(revision)
+    assert.equal(await draft.flushScheduled(), true)
+    assert.deepEqual(writes, ['A', later === 'unchanged' ? '' : 'A B'])
+    if (later === 'unchanged') assert.equal(payloads[1].expectedDraft, revision)
+  }
+})
+
+test('submission waits for an in-flight autosave and aborts on failed persistence', async () => {
+  let finish
+  const gate = new Promise(resolve => { finish = resolve })
+  const { draft, editor, finishRead, writes } = load(null, async payload => {
+    if (payload.contentText === 'older') await gate
+    if (payload.contentText === 'failed') throw new Error('offline')
+    return { contentText: payload.contentText }
+  })
+  finishRead()
+  await draft.loadDraft()
+  editor.content = 'older'
+  draft.scheduleSave()
+  const inFlight = draft.flushScheduled()
+  await Promise.resolve()
+  editor.content = 'latest'
+  const preparing = draft.prepareSubmission()
+  assert.deepEqual(writes, ['older'])
+  finish()
+  await inFlight
+  assert.equal((await preparing).contentText, 'latest')
+  assert.deepEqual(writes, ['older', 'latest'])
+  editor.content = 'failed'
+  assert.equal(await draft.prepareSubmission(), null)
+  assert.equal(draft.saveError.value, 'offline')
+})
 
 test('text typed before the stored-draft read finishes is saved once it finishes (nothing stored)', async () => {
   const { draft, editor, writes, finishRead } = load(null)

@@ -131,6 +131,7 @@ const ALLOWED: &[&str] = &[
     "timer_read",
     "upsert_setting",
     "vocab_answer_history",
+    "vocab_book_member_ids",
     "vocab_book_units",
     "vocab_book_words",
     "vocab_books",

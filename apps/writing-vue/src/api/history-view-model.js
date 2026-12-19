@@ -111,6 +111,7 @@ export function normalizeHistoryViewModel(raw) {
 
   return {
     ...viewModel,
+    ...((item.scoreEstimate ?? item.score_estimate) === true ? { scoreEstimate: true } : {}),
     // Rust owns this classification.  Never turn an unknown legacy record
     // into Task 2 merely because the old UI lacked a nullable field.
     taskType: writingTaskType(item.taskType ?? item.task_type)

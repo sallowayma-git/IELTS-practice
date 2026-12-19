@@ -91,8 +91,11 @@ jobs:
           node-version: 20
       - name: Install pinned Tauri CLI (signer)
         run: npm install --global @tauri-apps/cli@${{ env.TAURI_CLI_VERSION }} --no-fund --no-audit
-      - name: Install the OTA signature verifier
-        run: sudo apt-get update && sudo apt-get install -y minisign
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install OTA verifier and database build dependencies
+        run: sudo apt-get update && sudo apt-get install -y minisign pkg-config libdbus-1-dev
+      - name: Prepare the desktop pack validator for offline pack builds
+        run: cargo build --locked -p ielts-ota --example ota_pack_preflight
       - name: OTA tooling contract
         run: python developer/tests/ci/ota_channel_test.py
       - name: Recover the last signed publication

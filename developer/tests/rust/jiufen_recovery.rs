@@ -224,11 +224,11 @@ async fn cold_offline_and_updated_exam_keep_original_draft_discoverable() {
         let old_asset = cmd["assetId"].as_str().unwrap();
         let server = Arc::new(StdMutex::new(Server {
             listening: channel == "listening",
-            fail_post: Some(Failure::Message("injected offline".into())),
+            fail_post: Some(Failure::RejectedBeforeWrite),
             ..Default::default()
         }));
         let api = transport(server.clone());
-        // This leaves a genuine local draft and a pending submission, without a remote result.
+        // A rejected draft must still match today's source before it can be corrected.
         assert!(submit(&account(api.clone()), &db, &cmd).await.is_err());
         let db_path = db.path.clone();
         drop(db);
@@ -236,6 +236,7 @@ async fn cold_offline_and_updated_exam_keep_original_draft_discoverable() {
         ielts_db::transient_assets::clear_provider("jiufen");
         let listed = || serde_json::to_value(practice::draft_assets(&db, channel).unwrap()).unwrap();
         assert_eq!(listed()[0]["assetId"], old_asset);
+        assert!(listed()[0]["pendingAttemptId"].is_null());
         server.lock().unwrap().exam_offline = true;
         let current = account(api);
         assert!(submit(&current, &db, &cmd).await.unwrap_err().contains("injected offline"));
@@ -284,6 +285,7 @@ fn fixture_for(db: &AppDb, channel: &str) -> Value {
     let mut unit: Value = serde_json::from_str(EXAM).unwrap();
     unit["data"]["channel"] = json!(channel);
     let mut payload = crate::jiufen::native::exam(&unit["data"]).unwrap();
+    asset.metadata.as_mut().unwrap()["remoteQuestions"] = payload["jiufen"]["questions"].clone();
     asset.metadata.as_mut().unwrap()["sourceFingerprint"] =
         json!(hex::encode(sha2::Sha256::digest(
             json!([
@@ -410,7 +412,7 @@ async fn remote_suite_reuses_saved_examination_and_receipt_without_standalone_hi
     let first = practice::submit_suite_reading_passage(
         &current, &db, &snapshot, &attempt_id, Default::default(), vec![], Some(1234),
     ).await;
-    assert!(first.unwrap_err().contains("lost response"));
+    assert!(matches!(first, Err(practice::SubmitFailure::Protected(message)) if message.contains("lost response")));
     assert_eq!(server.lock().unwrap().posts, 1);
     assert_eq!(server.lock().unwrap().exam_gets, fetched_before_submit + 1);
     drop(current);
@@ -423,7 +425,7 @@ async fn remote_suite_reuses_saved_examination_and_receipt_without_standalone_hi
     let resumed = practice::submit_suite_reading_passage(
         &current, &db, &snapshot, &attempt_id, Default::default(), vec![], Some(1234),
     ).await;
-    assert!(resumed.unwrap_err().contains("review timeout"));
+    assert!(matches!(resumed, Err(practice::SubmitFailure::Protected(message)) if message.contains("review timeout")));
     assert_eq!(server.lock().unwrap().posts, 2);
     let reviewed = practice::submit_suite_reading_passage(
         &current, &db, &snapshot, &attempt_id, Default::default(), vec![], Some(1234),
@@ -463,12 +465,58 @@ async fn remote_suite_rejects_changed_exam_without_posting() {
     let result = practice::submit_suite_reading_passage(
         &current, &db, &snapshot, &attempt_id, Default::default(), vec![], None,
     ).await;
-    assert_eq!(result.unwrap_err(), practice::SUITE_CHANGED_SOURCE);
+    assert!(matches!(result, Err(practice::SubmitFailure::ChangedSource)));
     let server = server.lock().unwrap();
     assert_eq!(server.exam_gets, 1);
     assert_eq!(server.posts, 0);
     assert!(db.with_conn(|conn| settings::get_setting(conn, NS, &format!("suite-submit-v1-{attempt_id}")))
         .unwrap().is_none());
+}
+
+#[tokio::test]
+async fn suite_rejection_survives_restart_and_only_the_corrected_request_can_change_answers() {
+    let _cache = PROVIDER_CACHE.lock().await;
+    let temp = tempfile::tempdir().unwrap();
+    let db = test_db(temp.path());
+    let cmd = fixture(&db);
+    let asset_id = cmd["assetId"].as_str().unwrap();
+    let snapshot = db.with_conn(|conn| {
+        Ok(ielts_domain::dto::PracticeAssetV2Payload {
+            asset: ielts_db::get_practice_asset(conn, asset_id)?,
+            payload: ielts_db::transient_assets::get(conn, asset_id)?,
+        })
+    }).unwrap();
+    let server = Arc::new(StdMutex::new(Server {
+        fail_post: Some(Failure::RejectedBeforeWrite),
+        ..Default::default()
+    }));
+    let api = transport(server.clone());
+    let attempt = "suite-rejected-01";
+    let rejected = practice::submit_suite_reading_passage(
+        &account(api.clone()), &db, &snapshot, attempt, Default::default(), vec![], None,
+    ).await;
+    assert!(matches!(rejected, Err(practice::SubmitFailure::RejectedBeforeWrite)));
+    let path = db.path.clone();
+    drop(db);
+    let db = AppDb::from_test_connection(ielts_db::open_and_migrate(&path).unwrap(), path);
+    assert!(db.with_conn(|conn| practice::suite_rejected(conn, attempt, asset_id)).unwrap());
+    assert!(!db.with_conn(|conn| practice::suite_rejected(conn, attempt, "other")).unwrap());
+    let answers = json!({"q1":"C"}).as_object().unwrap().clone();
+    let current = account(api);
+    server.lock().unwrap().lose_receipt = true;
+    let uncertain = practice::submit_suite_reading_passage(
+        &current, &db, &snapshot, attempt, answers, vec![], None,
+    ).await;
+    assert!(matches!(uncertain, Err(practice::SubmitFailure::Protected(_))));
+    assert!(!db.with_conn(|conn| practice::suite_rejected(conn, attempt, asset_id)).unwrap());
+    let completed = practice::submit_suite_reading_passage(
+        &current, &db, &snapshot, attempt, Default::default(), vec![], None,
+    ).await.unwrap();
+    assert_eq!(completed["receiptId"], "attempt-01");
+    let server = server.lock().unwrap();
+    assert_eq!(server.submissions[0]["clientSubmissionId"], server.submissions[1]["clientSubmissionId"]);
+    assert_ne!(server.submissions[0]["parts"], server.submissions[1]["parts"]);
+    assert_eq!(server.submissions[1], server.submissions[2]);
 }
 
 #[tokio::test]
@@ -580,6 +628,56 @@ async fn submit(account: &Account, db: &AppDb, cmd: &Value) -> Result<Value, Str
 }
 
 use sha2::Digest;
+
+#[tokio::test]
+async fn new_submissions_check_the_cached_source_and_cold_receipts_use_only_the_original_mapping() {
+    let _cache = PROVIDER_CACHE.lock().await;
+    let temp = tempfile::tempdir().unwrap();
+    let db = test_db(temp.path());
+    let mut cmd = fixture(&db);
+    let server = Arc::new(StdMutex::new(Server {
+        changed_exam: true,
+        lose_receipt: true,
+        ..Default::default()
+    }));
+    let api = transport(server.clone());
+    let first = account(api.clone());
+    assert!(submit(&first, &db, &cmd).await.unwrap_err().contains("题面已更新"));
+    assert_eq!(server.lock().unwrap().posts, 0);
+    assert!(pending(&db, &cmd).is_null());
+    cmd["recoverOnly"] = json!(true);
+    assert!(submit(&first, &db, &cmd).await.is_err());
+    assert_eq!(server.lock().unwrap().posts, 0);
+    cmd["recoverOnly"] = json!(false);
+    server.lock().unwrap().changed_exam = false;
+    assert!(submit(&first, &db, &cmd).await.unwrap_err().contains("再次点击提交"));
+    let frozen = pending(&db, &cmd);
+    let path = db.path.clone();
+    drop(first);
+    drop(db);
+    ielts_db::transient_assets::clear_provider("jiufen");
+    let db = AppDb::from_test_connection(ielts_db::open_and_migrate(&path).unwrap(), path);
+    let drafts = serde_json::to_value(practice::draft_assets(&db, "reading").unwrap()).unwrap();
+    assert_eq!(drafts[0]["pendingAttemptId"], cmd["attemptId"]);
+    server.lock().unwrap().changed_exam = true;
+    let gets = server.lock().unwrap().exam_gets;
+    cmd["recoverOnly"] = json!(true);
+    cmd["answers"] = json!({});
+    let current = account(api);
+    let result = submit(&current, &db, &cmd).await.unwrap();
+    assert_eq!(result["attempt"]["id"], cmd["attemptId"]);
+    assert!(result["recoveredDraftId"].is_null());
+    assert_eq!(server.lock().unwrap().exam_gets, gets);
+    assert_eq!(server.lock().unwrap().submissions[1], frozen["body"]);
+    assert_eq!(submit(&current, &db, &cmd).await.unwrap()["idempotentReplay"], true);
+    assert_eq!(server.lock().unwrap().posts, 2);
+    let key = format!("catalog-v1-{}", hex::encode(sha2::Sha256::digest(b"account-01")));
+    db.with_conn(|conn| settings::upsert_setting(conn, NS, &key,
+        &json!([{"id":"unit-01","title":"fixture","channel":"reading","parts":["P1"],"available":true}]))).unwrap();
+    catalog::library(&current, &db, false).await.unwrap();
+    let new_asset = practice::open_unit(&current, &db, "unit-01".into(), "reading".into()).await.unwrap();
+    assert_ne!(new_asset, cmd["assetId"].as_str().unwrap());
+}
 
 #[tokio::test]
 async fn retry_after_lost_response_and_restart_reuses_frozen_answers_and_completes_once() {

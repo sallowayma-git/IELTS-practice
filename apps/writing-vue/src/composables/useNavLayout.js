@@ -9,7 +9,7 @@ export { orderNavItems, toNavPref, NAV_LAYOUT_KEY }
 const layoutPref = shallowRef(null)
 
 export function useNavLayout() {
-  const preferences = useTauriPreferences()
+  const preferences = useTauriPreferences([NAV_LAYOUT_KEY])
 
   watch(
     () => [preferences.ready.value, preferencesRevision.value],

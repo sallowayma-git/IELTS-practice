@@ -1,4 +1,66 @@
 #[test]
+fn same_version_repair_after_fallback_rebinds_download_only_history_across_restart() {
+    for interrupted in [false, true] {
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let store = ContentStore::new(temp.path().join("content"));
+        let bundle = temp.path().join("bundle");
+        let old = store.version_dir("reading", 2);
+        let repair = old.with_file_name("2-repair-1");
+        let app = Version::new(1, 0, 0);
+        reading_fixture(&bundle, 1, &["a"]);
+        reading_fixture_with_answer(&old, 2, &["a", "b"], "FALSE");
+        seed_slot(&db, "reading", &old, ReadingPackImport::Startup).unwrap();
+        store.activate("reading", 2, "verified").unwrap();
+        let fingerprint = db.with_conn(|conn| {
+            let fingerprint = ielts_db::get_practice_asset(conn, "b")?.fingerprint;
+            conn.execute(
+                "INSERT INTO attempts (id, activity, asset_id, mode, status, started_at,
+                 schema_version, created_at, updated_at, submitted_asset_fingerprint)
+                 VALUES ('history-b', 'reading', 'b', 'single', 'completed', 't', 2, 't', 't', ?1)",
+                [&fingerprint],
+            )?;
+            Ok(fingerprint)
+        }).unwrap();
+        if interrupted {
+            store.deactivate("reading").unwrap();
+        } else {
+            std::fs::write(old.join("manifest.json"), b"broken").unwrap();
+        }
+        seed_content_slot(&store, &db, "reading", &bundle, &app).unwrap();
+        assert_eq!(store.resolve("reading", &bundle, &app).version, 1);
+        let fallback = reading_rows(&db);
+        assert_eq!(Path::new(&fallback[1].1), old.join("b.json"));
+        assert!(old.join("b.json").is_file());
+        reading_fixture_with_answer(&repair, 2, &["a", "b"], "FALSE");
+        if interrupted {
+            // Crash after marker publication, before SQLite can switch paths.
+            store.activate_and_apply("reading", 2, "verified", &repair, || Ok(())).unwrap();
+            assert_eq!(reading_rows(&db), fallback);
+        } else {
+            activate_prepared_pack(&store, &db, "reading", 2, "verified", &repair, &bundle).unwrap();
+        }
+        drop(db);
+        let db = crate::app::state::test_support::test_db(temp.path());
+        seed_content_slot(&store, &db, "reading", &bundle, &app).unwrap();
+        assert_eq!(store.resolve("reading", &bundle, &app).dir, repair);
+        assert!(!old.exists());
+        db.with_conn(|conn| {
+            let history: String = conn.query_row(
+                "SELECT submitted_asset_fingerprint FROM attempts WHERE id = 'history-b'",
+                [], |row| row.get(0),
+            )?;
+            let loaded = ielts_db::load_verified_reading_payload(conn, "b")?;
+            assert_eq!(history, fingerprint);
+            assert_eq!(loaded.asset.fingerprint, history);
+            assert_eq!(Path::new(loaded.asset.content_ref.as_ref().unwrap()), repair.join("b.json"));
+            assert_eq!(loaded.payload["answerKey"]["q1"], "FALSE");
+            Ok(())
+        }).unwrap();
+    }
+}
+
+#[test]
 fn live_update_keeps_single_draft_scorable_and_allows_retry_after_submission() {
     use serde_json::json;
 

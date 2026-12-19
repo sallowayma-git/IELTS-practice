@@ -1,6 +1,7 @@
 use super::{
     append_coach_message_in_transaction, ensure_coach_thread, get_thread, message_from_row,
-    record_coach_message_event, AppendCoachMessageCommand, CoachMessage, EnsureCoachThreadCommand,
+    record_coach_message_event, AppendCoachMessageCommand, CoachMessage, CoachReplay,
+    EnsureCoachThreadCommand, REPLAY_ALLOWED,
 };
 use crate::checklist::Edited;
 use crate::recall::{RecallQuery, RANK, SNIPPET};
@@ -359,6 +360,12 @@ fn message_view(message: CoachMessage, feedback: Option<String>) -> Conversation
         }),
         id: message.id,
         thread_id: message.thread_id,
+        client_request_id: if message.role == "assistant" {
+            payload["clientRequestIds"].as_array().and_then(|ids| ids.last())
+                .and_then(Value::as_str).map(str::to_owned)
+        } else {
+            None
+        },
         role: message.role,
         content: message.content,
         status: message.status,
@@ -392,19 +399,19 @@ fn read_detail(
 ) -> DbResult<ThreadDetail> {
     let thread = thread_summary(conn, id)?;
     let limit = limit.unwrap_or(40).clamp(1, 100);
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare(&format!(
         "SELECT m.id, m.thread_id, m.role, m.content, m.structured_payload, m.status, m.created_at, m.sequence,
                 (SELECT f.feedback_kind FROM coach_feedback f WHERE f.coach_message_id=m.id AND f.user_id='local'
                  AND f.feedback_kind IN ('thumbs_up','thumbs_down')
                  ORDER BY f.created_at, f.id LIMIT 1)
          FROM coach_messages m WHERE m.thread_id=?1 AND m.sequence < ?2 AND m.role IN ('user','assistant') AND m.status!='streaming'
-           AND (NOT ?4 OR m.status='completed')
+           AND (NOT ?4 OR (m.status='completed' AND {REPLAY_ALLOWED}))
            AND (NOT ?5 OR m.role='assistant' OR EXISTS (
                SELECT 1 FROM coach_messages a WHERE a.thread_id=m.thread_id
                  AND a.sequence=m.sequence+1 AND a.role='assistant' AND a.status='completed'
            ))
          ORDER BY m.sequence DESC LIMIT ?3",
-    )?;
+    ))?;
     let rows = stmt.query_map(
         params![id, before.map_or(i64::MAX, i64::from), limit + 1, completed_only,
             completed_only && thread.kind == "companion"],
@@ -531,23 +538,6 @@ fn frozen_profile(conn: &Connection) -> DbResult<Value> {
         "soul_snapshot": crate::soul::soul_snapshot(conn, "local")?["profile"],
         "global_memories": crate::system_context::companion_global_memories(conn)?,
     }))
-}
-
-pub(crate) fn forget_frozen_memory(conn: &Connection, memory_id: &str) -> DbResult<()> {
-    conn.execute(
-        "UPDATE coach_threads SET learner_profile_json = json_set(
-            learner_profile_json, '$.global_memories',
-            (SELECT json_group_array(json(entry.value) ORDER BY entry.key)
-             FROM json_each(learner_profile_json, '$.global_memories') AS entry
-             WHERE json_extract(entry.value, '$.id') IS NOT ?1)
-         )
-         WHERE kind='companion' AND EXISTS (
-            SELECT 1 FROM json_each(learner_profile_json, '$.global_memories') AS entry
-            WHERE json_extract(entry.value, '$.id') = ?1
-         )",
-        [memory_id],
-    )?;
-    Ok(())
 }
 
 pub fn load_frozen_profile(conn: &Connection, id: &str) -> DbResult<Value> {
@@ -775,16 +765,18 @@ pub fn list_recent_practice(
 ) -> DbResult<Vec<RecentAttempt>> {
     let activity_key =
         serde_json::to_value(activity).map_err(|error| DbError::Message(error.to_string()))?;
-    let mut stmt = conn.prepare(
-        "SELECT a.id, a.asset_id, COALESCE(a.title_snapshot, p.title), a.correct_count, a.question_count,
-                a.score_value, a.score_scale, a.activity
-         FROM attempts a LEFT JOIN practice_assets p ON p.id=a.asset_id
-         WHERE (?1 IS NULL OR a.activity=?1) AND a.asset_id IS NOT NULL AND a.asset_id!=''
-           AND (a.completed_at IS NOT NULL OR a.submitted_at IS NOT NULL)
-         ORDER BY COALESCE(a.completed_at,a.submitted_at) DESC, a.id DESC LIMIT ?2",
-    )?;
+    let estimate = crate::history::writing_estimate_sql();
+    let mut stmt = conn.prepare(&format!(
+        "SELECT h.id, h.asset_id, COALESCE(h.title_snapshot, p.title), h.correct_count, h.question_count,
+                h.score_value, h.score_scale, h.activity, {estimate}
+         FROM attempts h LEFT JOIN practice_assets p ON p.id=h.asset_id
+         WHERE (?1 IS NULL OR h.activity=?1) AND h.asset_id IS NOT NULL AND h.asset_id!=''
+           AND (h.completed_at IS NOT NULL OR h.submitted_at IS NOT NULL)
+         ORDER BY COALESCE(h.completed_at,h.submitted_at) DESC, h.id DESC LIMIT ?2",
+    ))?;
     let rows = stmt.query_map(params![activity_key.as_str(), limit.clamp(1, 12)], |row| {
         let activity = parse_activity(row.get::<_, String>(7)?)?;
+        let estimated: bool = row.get(8)?;
         let label = row
             .get::<_, Option<String>>(2)?
             .unwrap_or_else(|| activity_name(activity).into());
@@ -792,8 +784,8 @@ pub fn list_recent_practice(
             reference: attempt_reference(row.get(0)?, label, activity, row.get(1)?),
             correct_count: row.get(3)?,
             question_count: row.get(4)?,
-            score: row.get(5)?,
-            score_scale: row.get(6)?,
+            score: if estimated { None } else { row.get(5)? },
+            score_scale: if estimated { None } else { row.get(6)? },
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -838,21 +830,24 @@ pub fn prompt_history(
     conn: &Connection,
     thread_id: &str,
     before: u32,
+    replay: &CoachReplay,
 ) -> DbResult<(Vec<CompletedTurn>, usize)> {
     // The user row is already completed while the reply is still streaming.
     // Bound the window only after matching successful pairs in this thread.
-    let mut stmt = conn.prepare(
-        "SELECT u.content,a.content,count(*) OVER () FROM coach_messages a
-         JOIN coach_messages u ON u.thread_id=a.thread_id AND u.sequence=a.sequence-1
-         WHERE a.thread_id=?1 AND a.sequence<?2 AND a.role='assistant' AND a.status='completed'
-           AND u.role='user' AND u.status='completed'
-         ORDER BY a.sequence DESC LIMIT ?3",
-    )?;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT u.content,m.content,count(*) OVER (),m.id FROM coach_messages m
+         JOIN coach_messages u ON u.thread_id=m.thread_id AND u.sequence=m.sequence-1
+         WHERE m.thread_id=?1 AND m.sequence<?2 AND m.role='assistant' AND m.status='completed'
+           AND u.role='user' AND u.status='completed' AND {REPLAY_ALLOWED}
+         ORDER BY m.sequence DESC LIMIT ?3",
+    ))?;
     let mut rows = stmt.query(params![thread_id, before, HISTORY_TURNS])?;
     let mut turns = Vec::new();
     let mut count = 0;
     while let Some(row) = rows.next()? {
         count = row.get(2)?;
+        let id: String = row.get(3)?;
+        replay.track([id.as_str()]);
         turns.push(CompletedTurn { question: row.get(0)?, answer: row.get(1)? });
     }
     turns.reverse();

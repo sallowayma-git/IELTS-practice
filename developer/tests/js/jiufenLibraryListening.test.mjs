@@ -208,6 +208,119 @@ test('listening restores its saved Part, question and position and excludes clos
   assert.equal(restored.elapsed(),1500)
 })
 
+function tabletDraftGuard() {
+  const document = new EventTarget()
+  const hooks = {}
+  const useDraftLeaveGuard = new Function('document', 'hooks', `
+    const isLanMode = () => true, isTauri = () => false
+    const onBeforeRouteLeave = fn => hooks.leave = fn
+    const onBeforeRouteUpdate = fn => hooks.update = fn
+    const onMounted = fn => hooks.mount = fn
+    const onBeforeUnmount = fn => hooks.unmount = fn
+    ${read('apps/writing-vue/src/modules/reading-unified/composables/useDraftLeaveGuard.js')
+      .replace(/^import .*$/gm, '').replace(/export /g, '')}
+    return useDraftLeaveGuard
+  `)(document, hooks)
+  return {
+    hooks, useDraftLeaveGuard,
+    visibility(state) {
+      document.visibilityState = state
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+  }
+}
+
+test('tablet background saves suspend only foreground time, independently of save results and real leave', async () => {
+  const { hooks, visibility, useDraftLeaveGuard } = tabletDraftGuard()
+  const source = read('apps/writing-vue/src/views/ListeningExamPage.vue')
+  const begin = source.indexOf('function flushListeningDraft()')
+  const end = source.indexOf('onBeforeUnmount(() => draftQueue.reset())', begin)
+  let mono = 0, pauses = 0, finish
+  const snapshots = []
+  const draftClock = createListeningDraftClock(() => mono, () => 5000)
+  const draftQueue = {
+    save() {
+      snapshots.push(draftClock.snapshot())
+      return new Promise(resolve => { finish = resolve })
+    }
+  }
+  const ctx = {
+    draftClock, draftQueue, timeline: { commitPendingText() {} }, loading: ref(false), submitting: ref(false), attemptId: ref('draft'),
+    useDraftLeaveGuard, canWriteDraft: () => true, pauseDraftPlayback: () => pauses++,
+    flushReadingNotes: async () => true, flushHighlightWrites: async () => true
+  }
+  new Function(...Object.keys(ctx), source.slice(begin, end))(...Object.values(ctx))
+  hooks.mount()
+  draftClock.start()
+  mono += 1200
+  visibility('hidden')
+  assert.equal(snapshots[0].pausedAtMs - snapshots[0].anchorMs, 1200)
+  finish(true)
+  await Promise.resolve()
+  mono += 9000
+  visibility('visible')
+  mono += 800
+  assert.equal(draftClock.elapsed(), 2000)
+  visibility('hidden')
+  mono += 10000
+  visibility('visible') // The earlier save is still pending.
+  mono += 100
+  finish(false)
+  await Promise.resolve()
+  mono += 400
+  assert.equal(draftClock.elapsed(), 2500)
+  assert.equal(pauses, 2)
+  draftClock.pause()
+  visibility('hidden')
+  finish(true)
+  visibility('visible')
+  mono += 3000
+  assert.equal(draftClock.elapsed(), 2500, 'a manually paused clock stays paused')
+  draftClock.start()
+  draftQueue.save = async () => false
+  assert.equal(await hooks.leave(), false)
+  mono += 100
+  assert.equal(draftClock.elapsed(), 2600, 'blocked leave resumes the foreground clock')
+  draftQueue.save = async () => true
+  assert.equal(await hooks.leave(), true)
+  visibility('visible')
+  mono += 2000
+  assert.equal(draftClock.elapsed(), 2600, 'successful leave stays paused')
+  hooks.unmount()
+  visibility('hidden')
+  assert.equal(pauses, 5, 'unmount removed the visibility handler')
+})
+
+test('a hidden tab can finish loading or retry submission without starting the clock early', () => {
+  let mono = 0
+  const clock = createListeningDraftClock(() => mono)
+  clock.setHidden(true)
+  clock.restore(500)
+  clock.start()
+  mono += 1200
+  assert.equal(clock.elapsed(), 500)
+  assert.equal(clock.pause(), true)
+  clock.start()
+  mono += 1000
+  clock.setHidden(false)
+  mono += 200
+  assert.equal(clock.elapsed(), 700)
+})
+
+test('other draft guards still save on hide only and respect their route predicate', () => {
+  const { hooks, visibility, useDraftLeaveGuard } = tabletDraftGuard()
+  let saves = 0
+  useDraftLeaveGuard(() => { saves++ }, (to, from) => to.path !== from.path)
+  hooks.mount()
+  visibility('hidden')
+  visibility('visible')
+  hooks.update({ path: '/a' }, { path: '/a' })
+  assert.equal(saves, 1)
+  hooks.update({ path: '/b' }, { path: '/a' })
+  assert.equal(saves, 2)
+  hooks.unmount()
+})
+
 test('listening seeks to the saved time only once the current recording has metadata, without play', () => {
   const source = read('apps/writing-vue/src/modules/practice-listening/components/ListeningAudioBar.vue')
   const readDuration = source.slice(source.indexOf('function readDuration('),source.indexOf('function pauseAtCurrentPosition('))
@@ -351,6 +464,8 @@ function readingReviewHarness() {
   const answers = {}
   const noop = () => {}
   const context = { t, suiteWorkflow:{owner:async()=>null}, ref, computed, assetLoadGeneration:0, pageAlive:ref(true), examReady:ref(false),
+    flushReadingEdits:async()=>true,
+    idictationExam:ref(false), idictationState:ref(null), idictationPending:ref(false), idictationSending:ref(false),
     draftQueue:{reset:noop},tauriAttemptId:'',props:{assetId:local.assetId,sessionId:local.attemptId},route:{params:{},query:{}},
     asset:ref({id:local.assetId}),payload:ref({}),submission:ref(null),error:ref(''),submitError:ref(''),
     materialError:ref(''),reviewLoadError:ref(''),reviewLoading:ref(false),localRecord:ref(null),localRecordLoading:ref(false),locatedSentences:ref([]),
@@ -409,10 +524,43 @@ test('reading history stays read-only, restores answers and retries remote revie
   assert.equal(h.context.timerStarts,0)
 })
 
+test('iDictation writable routes wait for a live owner and a frozen draft resumes by its exact id', async () => {
+  const h = readingReviewHarness()
+  const c = h.context
+  const assetId = 'idictation-reading-saved'
+  c.props = { assetId, sessionId: '' }
+  c.asset.value = { id: assetId }
+  c.isJiufenAsset = () => false
+  c.idictationExam.value = true
+  c.prepareReadingPractice = async () => { throw new Error('offline') }
+  await h.loadAsset()
+  assert.equal(c.examReady.value, false)
+  assert.equal(h.readOnlyMode.value, true)
+  assert.equal(h.canSubmit.value, false)
+  assert.match(c.error.value, /offline/)
+  c.prepareReadingPractice = async () => ({ phase: 'unknown', attemptId: 'frozen', durationMs: 329000 })
+  c.idictationPending.value = true
+  c.getOpenReadingDraft = async (asset, _suite, _endless, attemptId) => {
+    assert.equal(asset, assetId)
+    assert.equal(attemptId, 'frozen')
+    return { attempt: { id: attemptId, assetId } }
+  }
+  c.hydrateOpenDraft = async () => {}
+  await h.loadAsset()
+  assert.equal(c.examReady.value, true)
+  assert.equal(h.readOnlyMode.value, true)
+  assert.equal(h.canSubmit.value, true, 'the receipt action remains enabled')
+  assert.equal(c.timerStarts, 0)
+  c.route.query.draftAttemptId = 'another'
+  await h.loadAsset()
+  assert.equal(c.examReady.value, false)
+  assert.equal(h.canSubmit.value, false)
+})
+
 test('a draft requested on the reading review route cannot unlock review tools', async () => {
   const h = readingReviewHarness()
   h.context.isJiufenAsset = () => false
-  h.context.practiceSessions = { getState: async () => ({ submission: { ...h.local, status: 'draft' } }) }
+  h.context.mapHistoryDetailToSubmission = () => ({ ...h.local, status: 'draft' })
   await h.loadAsset()
   assert.match(h.context.error.value, /未找到可回放/)
   assert.equal(h.reviewMode.value, false)
@@ -434,6 +582,35 @@ test('an older completed reading keeps its saved answers when the asset has chan
   assert.equal(h.reviewMode.value, false)
   assert.equal(h.readOnlyMode.value, true)
   assert.equal(h.canSubmit.value, false)
+})
+
+test('restored builtin history shows local answers if the installed version is missing or unverified', async () => {
+  for (const state of ['missing', 'changed', 'unverified', 'same', 'matchedImport']) {
+    const h = readingReviewHarness()
+    const c = h.context
+    c.isJiufenAsset = () => false
+    c.asset.value = { id: h.local.assetId, sourceKind: 'builtin', fingerprint: 'installed' }
+    const attempt = { id: h.local.attemptId, assetId: h.local.assetId, status: 'completed', answers: [{ questionId: 'q1', answer: 'A' }] }
+    if (state === 'matchedImport') attempt.annotations = [{
+      scope: 'source', kind: 'zyz-import', assetId: h.local.assetId, attemptId: attempt.id, anchor: { matchedFingerprint: 'installed' }
+    }]
+    c.loadLocalCompletedDetail = async () => ({
+      attempt, submittedAssetFingerprint: state === 'same' ? 'installed' : state === 'changed' ? 'previous' : null
+    })
+    if (state === 'missing') c.loadReadingAsset = async () => { throw new Error(t('reading.this-version-is-not-installed')) }
+    await h.loadAsset()
+    assert.equal(h.readOnlyMode.value, true)
+    assert.equal(h.canSubmit.value, false)
+    assert.equal(c.timerStarts, 0)
+    if (state === 'same' || state === 'matchedImport') {
+      assert.equal(h.reviewMode.value, true)
+    } else {
+      assert.equal(h.reviewMode.value, false)
+      assert.deepEqual(c.localRecord.value, attempt)
+      assert.ok(c.error.value)
+      assert.deepEqual(h.answers, {})
+    }
+  }
 })
 
 test('a slow provider does not delay the completed reading review', async () => {
@@ -532,7 +709,7 @@ test('cold listening replay retains local results through asset failure and offi
   const source = read('apps/writing-vue/src/views/ListeningExamPage.vue')
   const section = (start, end) => source.slice(source.indexOf(start), source.indexOf(end))
   const attempt = { id:'attempt', assetId:'jiufen-native-listening', status:'completed', correctCount:3,
-    answers:[{questionId:'q1',answer:'A'}] }
+    answers:[{questionId:'q1',answer:'A',marked:true}] }
   const noop = () => {}
   const c = {
     t, props:{ assetId:attempt.assetId, attemptId:attempt.id }, route:{query:{}},
@@ -547,7 +724,8 @@ test('cold listening replay retains local results through asset failure and offi
     initializeAnswers:noop,activeSection:ref(1),activeQuestionId:ref(''),firstPresentSection:()=>1,
     sectionFirstQuestion:()=> 'q1',loadPracticeAudio:noop,loadStudyMaterial:noop,console:{warn:noop,error:noop},
     nextTick:async()=>{},syncDomAnswers:noop,assignAnswer:noop,
-    mapHistoryDetailToListeningReview:({attempt})=>({...attempt,rows:[],answers:{q1:attempt.answers[0].answer}}),
+    mapHistoryDetailToListeningReview:({attempt})=>({...attempt,rows:attempt.answers,answers:{q1:attempt.answers[0].answer}}),
+    restoreMarkedQuestions:ids=>{ c.marks = ids },
     coachSubmission:ref(null),hydrateReadingCoachFromSubmission:noop,
     listeningAttempt:{fetchReviewDetail:async()=>({attempt})},
     jiufen:{review:async()=>{throw new Error('review timeout')}}
@@ -561,6 +739,7 @@ test('cold listening replay retains local results through asset failure and offi
   await page.initialize()
   assert.equal(c.review.value.correctCount, 3)
   assert.equal(c.review.value.answers.q1, 'A')
+  assert.deepEqual(c.marks, ['q1'])
   assert.match(c.reviewError.value, /review timeout/)
   c.jiufen.review = async () => ({answerKey:{q1:'B'}})
   await page.loadReview()

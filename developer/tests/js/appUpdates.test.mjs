@@ -34,6 +34,117 @@ const available = {
   message: 'A content update is available'
 }
 
+function routeGuard(updates) {
+  const main = readFileSync(new URL('../../../apps/writing-vue/src/main.js', import.meta.url), 'utf8')
+  const registration = main.slice(main.indexOf('router.beforeResolve('), main.indexOf('installHistoryReturn(router)'))
+  let guard
+  new Function('router', 'useAppUpdates', registration)({ beforeResolve(fn) { guard = fn } }, () => updates)
+  return () => guard({ name: 'PracticeReading' }, { name: 'Settings' })
+}
+
+test('leaving before the first progress event cancels the exact transfer even if already ready', async () => {
+  const decisions = []
+  let notify, finish
+  const { updates, events } = harness(async (command, args) => {
+    if (command === 'ota_install_content') {
+      notify = args.onEvent.onmessage
+      return new Promise(resolve => { finish = resolve })
+    }
+    decisions.push([command, args])
+    return true
+  })
+  updates.state.status = available
+  const operation = updates.installContent()
+  assert.equal(updates.state.content.downloading, true)
+  assert.equal(updates.state.content.installing, false)
+  assert.equal(routeGuard(updates)(), true)
+  assert.equal(updates.state.content.cancelling, true)
+  notify({ transferId: 'first', stage: 'ready' })
+  notify({ transferId: 'first', stage: 'downloading', message: 'stale' })
+  await updates.cancelContent()
+  finish([])
+  await operation
+  assert.deepEqual(decisions, [['ota_content_control', { transferId: 'first', action: 'cancel' }]])
+  assert.equal(updates.contentBusy.value, false)
+  assert.equal(updates.state.message, t('updates.content-download-cancelled'))
+  assert.equal(updates.state.status, available)
+  assert.deepEqual(events, [])
+})
+
+test('cancel during the second pack cannot install the first or affect a later transfer', async () => {
+  const pending = []
+  const controls = []
+  const { updates, events } = harness(async (command, args) => {
+    if (command === 'ota_install_content') {
+      return new Promise(resolve => pending.push({ notify: args.onEvent.onmessage, resolve }))
+    }
+    controls.push([command, args])
+    return true
+  })
+  const first = updates.installContent()
+  pending[0].notify({ id: 'reading', transferId: 'a', stage: 'verifying' })
+  pending[0].notify({ id: 'writing-topics', transferId: 'a', stage: 'downloading' })
+  await updates.cancelContent()
+  assert.equal(updates.leaveUpdates(), true)
+  pending[0].notify({ transferId: 'a', stage: 'ready' })
+  pending[0].resolve([])
+  await first
+  const second = updates.installContent()
+  pending[1].notify({ transferId: 'b', stage: 'downloading', downloadedBytes: 3, totalBytes: 4 })
+  pending[0].notify({ transferId: 'a', stage: 'ready' })
+  pending[1].notify({ transferId: 'a', stage: 'ready' })
+  assert.equal(updates.contentProgressPercent.value, 75)
+  assert.equal(updates.state.content.installing, false)
+  await updates.cancelContent()
+  pending[1].resolve([])
+  await second
+  assert.deepEqual(controls, [
+    ['ota_content_control', { transferId: 'a', action: 'cancel' }],
+    ['ota_content_control', { transferId: 'b', action: 'cancel' }]
+  ])
+  assert.deepEqual(events, [])
+})
+
+test('only activation blocks navigation and the lock precedes the acknowledgement', async () => {
+  let notify, complete, refresh
+  const controls = []
+  const { updates, events } = harness(async (command, args) => {
+    if (command === 'ota_install_content') {
+      notify = args.onEvent.onmessage
+      return new Promise(resolve => { complete = resolve })
+    }
+    if (command === 'ota_check') return new Promise(resolve => { refresh = resolve })
+    controls.push([command, args, updates.state.content.installing])
+    return true
+  })
+  const leave = routeGuard(updates)
+  const operation = updates.installContent()
+  updates.state.app.preparedVersion = '2.0.0'
+  await updates.restart()
+  await updates.installContent()
+  notify({ transferId: 'active', stage: 'verifying' })
+  assert.equal(updates.state.content.installing, false)
+  notify({ transferId: 'active', stage: 'ready' })
+  notify({ transferId: 'active', stage: 'ready' })
+  assert.equal(leave(), false)
+  await updates.cancelContent()
+  assert.deepEqual(controls, [['ota_content_control', { transferId: 'active', action: 'install' }, true]])
+  notify({ transferId: 'active', stage: 'cleanup' })
+  assert.equal(updates.contentBusy.value, true)
+  assert.equal(leave(), true)
+  assert.equal(controls.length, 1)
+  complete([{ id: 'reading', ok: true }])
+  await new Promise(setImmediate)
+  assert.equal(updates.state.checking, true)
+  assert.equal(updates.contentBusy.value, false)
+  assert.equal(leave(), true)
+  assert.equal(events.length, 1)
+  refresh(available)
+  await operation
+  updates.state.app.restarting = true
+  assert.equal(leave(), false)
+})
+
 test('an unavailable signed policy never falls back to an unverified OTA offer', async () => {
   const calls = []
   const { updates } = harness(async (command) => {

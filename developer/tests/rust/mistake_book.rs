@@ -2,6 +2,26 @@ use super::*;
 use ielts_domain::domain::Activity;
 
 #[test]
+fn restoring_a_single_reason_keeps_its_search_label_and_preview_does_not_publish_it() {
+    let db = || {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        conn
+    };
+    let source = db();
+    let key = json!(["earlier", "q1"]).to_string();
+    upsert_setting(&source, ENTRIES, &key, &json!({"reasonId":"single", "note":"Legacy"})).unwrap();
+    upsert_setting(&source, REASONS, "single", &json!("Previous reason")).unwrap();
+    let package = crate::create_backup_package(&source, "test").unwrap();
+    let destination = db();
+    let hits = || crate::recall::search_recall(&destination, "Previous reason", &["mistake".into()], 10).unwrap();
+    assert!(crate::import_backup(&destination, &package, true).unwrap().ok);
+    assert!(hits().is_empty());
+    assert!(crate::import_backup(&destination, &package, false).unwrap().ok);
+    assert_eq!(hits()[0].ref_id, key);
+}
+
+#[test]
 fn listening_fills_keep_completed_nonempty_attempts_and_use_matching_controls() {
     let mut conn = Connection::open_in_memory().unwrap();
     crate::migrate(&mut conn).unwrap();
@@ -192,11 +212,10 @@ fn native_and_online_mistakes_link_to_their_source_and_keep_notes() {
     assert_eq!(restored_book.occurrences[0].note, "我写的笔记");
     assert!(restored_book.reasons.iter().any(|r| r.id == reason.id));
     assert_eq!(restored_book.occurrences[0].reason_ids.len(), 2);
-    crate::recall::rebuild_recall_index(&restored).unwrap();
-    let matched: i64 = restored.query_row(
-        "SELECT count(*) FROM recall_fts WHERE source='mistake' AND body LIKE '%定位错误%' AND body LIKE '%同义替换%'",
-        [], |row| row.get(0)).unwrap();
-    assert_eq!(matched, 2);
+    for term in ["定位错误", "同义替换", "我写的笔记"] {
+        let hits = crate::recall::search_recall(&restored, term, &["mistake".into()], 10).unwrap();
+        assert_eq!(hits.len(), 2, "{term}");
+    }
 
     delete_reason(&conn, DeleteMistakeReason { id: reason.id }).unwrap();
     let book = get(&conn, Some("owner")).unwrap();

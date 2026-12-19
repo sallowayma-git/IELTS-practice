@@ -206,6 +206,70 @@ pub(crate) fn load_provider_config(db: &AppDb, vault: &AppVault) -> DbResult<AiP
     })
 }
 
+/// A host-only target for an entire background operation. Never serialize
+/// this into a sidecar frame or a job checkpoint, even on an error.
+#[derive(Clone)]
+pub(crate) struct ProviderBinding {
+    id: String,
+    pub(crate) revision: String,
+    pub(crate) provider: String,
+    pub(crate) config: AiProviderConfig,
+}
+
+impl ProviderBinding {
+    fn capture(conn: &rusqlite::Connection, config: &AiConfigDto) -> DbResult<Self> {
+        let revision = ielts_db::ai_config_revision(conn, &config.id)?
+            .ok_or_else(|| DbError::Validation("AI configuration unavailable".into()))?;
+        Ok(Self {
+            id: config.id.clone(),
+            revision,
+            provider: config.provider.clone(),
+            config: provider_config_for_config(conn, config)?,
+        })
+    }
+
+    pub(crate) fn current(&self, conn: &rusqlite::Connection) -> DbResult<bool> {
+        Ok(ielts_db::ai_config_revision(conn, &self.id)?.as_ref() == Some(&self.revision))
+    }
+
+    /// Resolve credentials afresh for this exact target. A changed default
+    /// cannot redirect a retry. Recheck the revision after any auth refresh
+    /// and immediately before every transport send, including retries.
+    pub(crate) fn runtime(
+        &self,
+        db: &AppDb,
+        vault: &AppVault,
+        run_id: Option<&str>,
+        allowed: impl Fn(&rusqlite::Connection) -> DbResult<bool> + Send + Sync + 'static,
+    ) -> DbResult<AiRuntime> {
+        if !db.with_conn(|conn| Ok(self.current(conn)? && allowed(conn)?))? {
+            return Err(DbError::Validation("AI request is no longer authorized".into()));
+        }
+        let mut runtime = load_runtime_from_provider_config(db, vault, self.config.clone())?;
+        if let Some(run_id) = run_id {
+            runtime = runtime.with_ledger(super::runtime::run_usage_ledger(
+                db.shared_connection(), Some((run_id.to_owned(), self.provider.clone())),
+            ));
+        }
+        let binding = self.clone();
+        let conn = db.shared_connection();
+        Ok(runtime.with_send_guard(move |_| {
+            conn.lock().is_ok_and(|conn| {
+                binding.current(&conn).unwrap_or(false) && allowed(&conn).unwrap_or(false)
+            })
+        }))
+    }
+}
+
+pub(crate) fn bind_default_provider(db: &AppDb, vault: &AppVault) -> DbResult<ProviderBinding> {
+    let available = available_secret_ref_ids(db, vault)?;
+    db.with_conn(|conn| {
+        let config = reconcile_default_ai_config_with_refs(conn, &available)?
+            .ok_or_else(|| DbError::Validation(API_KEY_REQUIRED_ON_THIS_DEVICE.into()))?;
+        ProviderBinding::capture(conn, &config)
+    })
+}
+
 fn load_provider_config_for_id(
     db: &AppDb,
     vault: &AppVault,
@@ -280,6 +344,44 @@ pub(crate) fn load_runtime_from_provider_config(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn weekly_repair_stays_with_its_original_target_and_revokes_changed_targets() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        ielts_db::migrate(&mut conn).unwrap();
+        let [mut a, b] = ["a", "b"].map(|id| AiConfigDto {
+            id: id.into(), config_name: id.into(), provider: "custom".into(),
+            protocol: WireProtocol::OpenAiChat, credential: CredentialSource::ApiKey,
+            base_url: format!("https://{id}.invalid/v1"), default_model: format!("model-{id}"),
+            is_default: false, is_enabled: true, has_secret: true,
+        });
+        for config in [&a, &b] {
+            ielts_db::upsert_ai_config(&conn, config).unwrap();
+            ielts_db::put_secret_ref(&conn, &ielts_db::ai_secret_name(&config.id), &config.id).unwrap();
+        }
+        ielts_db::set_default_ai_config(&conn, Some(&a)).unwrap();
+        let binding = ProviderBinding::capture(&conn, &a).unwrap();
+        // First answer needs repair. Only the default pointer changes.
+        ielts_db::set_default_ai_config(&conn, Some(&b)).unwrap();
+        for _ in 0..2 {
+            assert!(binding.current(&conn).unwrap());
+            assert_eq!(binding.config.model, "model-a");
+            assert_eq!(binding.config.base_url, "https://a.invalid/v1");
+            assert_eq!(binding.config.secret_name, ielts_db::ai_secret_name("a"));
+        }
+        ielts_db::put_secret_ref(&conn, &ielts_db::ai_secret_name("a"), "rotated").unwrap();
+        assert!(!binding.current(&conn).unwrap());
+        let rotated = ProviderBinding::capture(&conn, &a).unwrap();
+        a.base_url = b.base_url;
+        ielts_db::upsert_ai_config(&conn, &a).unwrap();
+        assert!(!rotated.current(&conn).unwrap());
+        let edited = ProviderBinding::capture(&conn, &a).unwrap();
+        a.is_enabled = false;
+        ielts_db::upsert_ai_config(&conn, &a).unwrap();
+        assert!(!edited.current(&conn).unwrap());
+        ielts_db::delete_ai_config(&conn, "a").unwrap();
+        assert!(!edited.current(&conn).unwrap());
+    }
 
     #[test]
     fn only_a_missing_key_counts_as_no_provider() {

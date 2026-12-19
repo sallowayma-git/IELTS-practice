@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::cognitive_read::ensure_observations_fresh;
 use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::DbResult;
-use crate::weekly_pack::{evaluation_of, field, instant, window_observations, writing_issue_counts, AssetBook, Obs, WritingIssueCounts};
+use crate::weekly_pack::{field, instant, window_observations, writing_issue_counts, AssetBook, Obs, WritingIssueCounts};
 
 pub use super::coach_facts::{AskedQuestion, CoachFact, NoteFact, NoteVerdict, RedoQuestion, StrategyFeedback, Tally};
 use super::coach_facts::coach_week;
@@ -66,6 +66,8 @@ pub struct MissFact {
     pub obs_id: String,
     pub attempt_id: String,
     pub asset_id: String,
+    /// Comparable only when both submissions have a known question revision.
+    pub revision: Option<String>,
     pub title: String,
     pub question_id: String,
     /// "q5" when the passage numbers its questions, else the normalized id.
@@ -97,6 +99,8 @@ pub struct WritingFact {
     /// Attempt identity used by the writing result route.
     pub attempt_id: String,
     pub task_type: String,
+    /// A word-count estimate counts as practice only.
+    pub is_estimate: bool,
     pub band: f64,
     /// Criterion scores, lowest first.
     pub criteria: Vec<(String, f64)>,
@@ -224,7 +228,7 @@ fn reading_facts(conn: &Connection, window: &[Obs], assets: &mut AssetBook<'_>, 
                 obs_id: o.id.clone(),
                 attempt_id: attempt.to_owned(),
                 asset_id: asset.to_owned(),
-                title: assets.title(asset),
+                title: assets.title(asset, attempt),
                 day: local_day(&o.at, offset),
                 total: total.max(correct + wrong),
                 correct,
@@ -261,13 +265,15 @@ fn miss_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOf
         .filter(|o| o.kind == "reading.question.outcome" && o.polarity.as_deref() == Some("negative"))
         .map(|o| {
             let (asset, qid) = (field(&o.payload, "assetId"), field(&o.payload, "questionId"));
+            let attempt = field(&o.payload, "attemptId");
             MissFact {
                 obs_id: o.id.clone(),
-                attempt_id: field(&o.payload, "attemptId").to_owned(),
+                attempt_id: attempt.to_owned(),
                 asset_id: asset.to_owned(),
-                title: assets.title(asset),
+                revision: o.payload["comparisonRevision"].as_str().map(str::to_owned),
+                title: assets.title(asset, attempt),
                 question_id: normalize_question_id(qid),
-                label: assets.label(asset, qid),
+                label: assets.label(asset, attempt, qid),
                 qtype: o.payload.get("questionKind").and_then(Value::as_str).unwrap_or("unknown").to_owned(),
                 day: local_day(&o.at, offset),
             }
@@ -288,7 +294,7 @@ fn redo_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOf
                 group
                     .iter()
                     .filter(|o| o.kind == kind)
-                    .map(|o| assets.label(asset, field(&o.payload, "questionId")))
+                    .map(|o| assets.label(asset, attempt, field(&o.payload, "questionId")))
                     .collect()
             };
             let fixed = labels(assets, "reading.repeat.corrected");
@@ -299,7 +305,7 @@ fn redo_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOf
             RedoFact {
                 attempt_id: attempt.to_owned(),
                 asset_id: asset.to_owned(),
-                title: assets.title(asset),
+                title: assets.title(asset, attempt),
                 day: local_day(&group[0].at, offset),
                 fixed,
                 still_wrong,
@@ -325,16 +331,18 @@ fn writing_facts(conn: &Connection, window: &[Obs], offset: Option<FixedOffset>)
         .filter(|o| o.kind == "writing.evaluation.overall_band")
         .map(|o| {
             let event = field(&o.payload, "eventId");
-            let evaluation_id = evaluation_of(conn, event);
+            let evaluation_id = field(&o.payload, "evaluationId");
+            let is_estimate = o.payload["isEstimate"] == true;
             let mut scores = criteria.get(event).cloned().unwrap_or_default();
             scores.sort_by(|left, right| left.1.total_cmp(&right.1).then(left.0.cmp(&right.0)));
             WritingFact {
                 obs_id: o.id.clone(),
                 attempt_id: field(&o.payload, "attemptId").to_owned(),
                 task_type: o.payload.get("taskType").and_then(Value::as_str).unwrap_or("writing").to_owned(),
+                is_estimate,
                 band: o.value_num.unwrap_or_default(),
                 criteria: scores,
-                issue_counts: writing_issue_counts(conn, &evaluation_id),
+                issue_counts: if is_estimate { BTreeMap::new() } else { writing_issue_counts(conn, evaluation_id) },
                 day: local_day(&o.at, offset),
             }
         })

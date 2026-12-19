@@ -31,7 +31,7 @@ function apply(value) {
 
 export function initializeAppearance() {
   return queuePreferenceUpdate(async () => {
-    const saved = await readPreferenceStrict(KEY, null).catch(() => null)
+    const saved = await readPreferenceStrict(KEY, null, { refresh: true }).catch(() => null)
     apply(normalize(saved))
   })
 }

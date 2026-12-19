@@ -72,6 +72,7 @@ fn native_reading_preserves_controls_and_official_review() {
         marked_questions: vec![],
         duration_ms: Some(1234),
         question_timeline: vec![],
+        recover_only: false,
     };
     let body = submission("unit-01", &questions, &cmd).unwrap();
     assert_eq!(

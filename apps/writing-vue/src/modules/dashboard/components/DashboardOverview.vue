@@ -3,7 +3,7 @@
     <div class="dash">
     <MascotState v-if="dataError" kind="error" data-dashboard-error :title="dataError">
       <div class="empty-state-action">
-        <button class="btn btn-secondary btn-sm" type="button" @click="load">重试</button>
+        <button class="btn btn-secondary btn-sm" type="button" @click="load">{{ t('history.retry') }}</button>
       </div>
     </MascotState>
 
@@ -35,8 +35,8 @@
       <TodayStudy v-if="tile.id === 'tasks'" />
       <section v-else-if="tile.id === 'trend'" class="card dash-trend" aria-labelledby="dash-trend-title" data-dashboard-trend :data-trend-activity="activeSeries?.key">
         <div class="panel-header">
-          <h3 id="dash-trend-title" class="dash-panel-title"><span class="dash-panel-dot dash-panel-dot--cobalt" aria-hidden="true"></span>成绩走势</h3>
-          <div v-if="series.length > 1" class="segmented segmented--dark toggle-group" role="group" aria-label="走势类型">
+          <h3 id="dash-trend-title" class="dash-panel-title"><span class="dash-panel-dot dash-panel-dot--cobalt" aria-hidden="true"></span>{{ labels.trend }}</h3>
+          <div v-if="series.length > 1" class="segmented segmented--dark toggle-group" role="group" :aria-label="t('dashboard.trend-type')">
             <button
               v-for="item in series"
               :key="item.key"
@@ -63,10 +63,10 @@
           :axis-label-decimals="activeSeries.axisLabelDecimals"
         />
         <div v-else-if="loaded" class="dash-empty">
-          <p>完成第一篇练习后，这里会出现走势。</p>
-          <button class="btn btn-secondary btn-sm" type="button" @click="$emit('start-random-practice', 'all', 'reading')">随机开始一篇阅读</button>
+          <p>{{ t('dashboard.trend-empty') }}</p>
+          <button class="btn btn-secondary btn-sm" type="button" @click="$emit('start-random-practice', 'all', 'reading')">{{ t('dashboard.random-reading') }}</button>
         </div>
-        <p v-else class="dash-empty">读取中…</p>
+        <p v-else-if="!dataError" class="dash-empty">{{ t('history.loading-practice-history') }}</p>
       </section>
 
       <ReadingOverviewPanel v-else-if="tile.id === 'start'"
@@ -82,8 +82,8 @@
       />
     <section v-else class="card dash-recent" aria-labelledby="dash-recent-title" data-dashboard-recent>
       <div class="panel-header">
-        <h3 id="dash-recent-title" class="dash-panel-title"><span class="dash-panel-dot dash-panel-dot--grass" aria-hidden="true"></span>最近练习</h3>
-        <RouterLink class="btn btn-ghost btn-sm" to="/history" data-dashboard-link="history">查看全部 <DoodleIcon name="right" /></RouterLink>
+        <h3 id="dash-recent-title" class="dash-panel-title"><span class="dash-panel-dot dash-panel-dot--grass" aria-hidden="true"></span>{{ labels.recent }}</h3>
+        <RouterLink class="btn btn-ghost btn-sm" to="/history" data-dashboard-link="history">{{ t('dashboard.view-all') }} <DoodleIcon name="right" /></RouterLink>
       </div>
       <div v-if="recent.length" class="list">
         <button
@@ -101,6 +101,7 @@
             <span class="list-row-meta">{{ recordDetail(item.record) }}</span>
           </span>
           <span class="dash-record__score list-row-trail">
+            <small v-if="item.record.raw?.scoreEstimate">{{ t('history.offline-estimate') }}</small>
             <span class="t-num">{{ item.record.score.display }}</span>
             <span class="dash-record__time">{{ item.ago }}</span>
           </span>
@@ -110,9 +111,9 @@
         v-else-if="loaded"
         kind="empty"
         class="dash-empty-state"
-        desc="还没有练习记录。完成一篇阅读或写作后，会出现在这里。"
+        :desc="t('dashboard.recent-empty')"
       />
-      <p v-else class="dash-empty">读取中…</p>
+      <p v-else-if="!dataError" class="dash-empty">{{ t('history.loading-practice-history') }}</p>
     </section>
       </div>
     </div>
@@ -133,16 +134,16 @@
           data-overview-layout-dialog
         >
           <header class="dialog-header">
-            <h3 id="overview-layout-dialog-title">自定义总览</h3>
+            <h3 id="overview-layout-dialog-title">{{ t('dashboard.customize') }}</h3>
             <button
               type="button"
               class="btn-icon-tactile overview-layout-dialog__close"
-              aria-label="关闭"
+              :aria-label="t('history.close')"
               @click="closeLayoutModal"
             >×</button>
           </header>
           <div class="dialog-body overview-layout-dialog__body">
-            <p class="overview-layout-dialog__lead">调整总览模块的显示状态、宽度与排列顺序。</p>
+            <p class="overview-layout-dialog__lead">{{ t('dashboard.customize-hint') }}</p>
             <div class="overview-layout-list">
               <div
                 v-for="(tile, i) in layout"
@@ -160,7 +161,7 @@
                     :aria-pressed="!tile.hidden ? 'true' : 'false'"
                     :disabled="saving || (!tile.hidden && visible.length === 1)"
                     @click="update(tile, 'hidden')"
-                  >{{ tile.hidden ? '隐藏' : '显示' }}</button>
+                  >{{ t(tile.hidden ? 'dashboard.hidden' : 'dashboard.visible') }}</button>
                   <button
                     type="button"
                     class="overview-pill-toggle"
@@ -168,19 +169,19 @@
                     :aria-pressed="tile.wide ? 'true' : 'false'"
                     :disabled="saving || tile.hidden"
                     @click="update(tile, 'wide')"
-                  >整行</button>
+                  >{{ t('dashboard.full-width') }}</button>
                   <div class="overview-layout-row__order">
                     <button
                       type="button"
                       class="overview-order-btn"
-                      :aria-label="`上移 ${labels[tile.id]}`"
+                      :aria-label="t('dashboard.move-up', { name: labels[tile.id] })"
                       :disabled="saving || !i"
                       @click="move(i, -1)"
                     >↑</button>
                     <button
                       type="button"
                       class="overview-order-btn"
-                      :aria-label="`下移 ${labels[tile.id]}`"
+                      :aria-label="t('dashboard.move-down', { name: labels[tile.id] })"
                       :disabled="saving || i === layout.length - 1"
                       @click="move(i, 1)"
                     >↓</button>
@@ -188,11 +189,11 @@
                 </div>
               </div>
             </div>
-            <p v-if="layoutError" class="inline-message inline-message-error" role="alert">布局保存失败，请重试。</p>
+            <p v-if="layoutError" class="inline-message inline-message-error" role="alert">{{ t('dashboard.save-failed') }}</p>
           </div>
           <footer class="dialog-footer overview-layout-dialog__footer">
-            <button type="button" class="btn btn-ghost btn-sm" :disabled="saving" @click="resetLayout">恢复默认</button>
-            <button type="button" class="btn btn-primary btn-sm" @click="closeLayoutModal">完成</button>
+            <button type="button" class="btn btn-ghost btn-sm" :disabled="saving" @click="resetLayout">{{ t('dashboard.reset') }}</button>
+            <button type="button" class="btn btn-primary btn-sm" @click="closeLayoutModal">{{ t('dashboard.done') }}</button>
           </footer>
         </div>
         </div>
@@ -215,6 +216,7 @@ import ReadingOverviewPanel from '@/modules/practice-reading/components/ReadingO
 import { useDashboard } from '@/modules/dashboard/useDashboard.js'
 import { formatAverage, formatDelta } from '@/modules/dashboard/dashboardCore.js'
 import { activityLabel, recordDetail } from '@/modules/history/records.js'
+import { t, formatUiNumber } from '@/i18n/index.js'
 
 defineProps({
   readingCategoryEntries: { type: Array, required: true },
@@ -228,9 +230,12 @@ defineEmits([
   'retry-load'
 ])
 
-const labels = { tasks:'今日学习', trend:'成绩走势', start:'开始练习', recent:'最近练习' }
-const defaultLayout = () => Object.keys(labels).map(id => ({ id, wide: false, hidden: false }))
-const preferences = useTauriPreferences()
+const labels = computed(() => ({
+  tasks: t('checklist.study-title'), trend: t('dashboard.trend'),
+  start: t('listening.start-practice'), recent: t('dashboard.recent')
+}))
+const defaultLayout = () => Object.keys(labels.value).map(id => ({ id, wide: false, hidden: false }))
+const preferences = useTauriPreferences(['overview-widgets'])
 const layout = ref(defaultLayout())
 const visible = computed(() => layout.value.filter(tile => !tile.hidden))
 const saving = ref(false)
@@ -309,15 +314,14 @@ const recent = computed(() => dashboard.value.recent)
 
 function weekTile() {
   const { week } = dashboard.value
+  const breakdown = week.breakdown.map(({ label, count }) => `${label} ${formatUiNumber(count)}`).join(' · ')
   return {
     key: 'week',
-    code: 'WEEK',
-    label: '本周练习',
-    valueMain: ready.value ? String(week.total) : '—',
-    valueUnit: ready.value ? ' 篇' : '',
-    sub: `阅读 ${week.reading} · 写作 ${week.writing}`,
-    badge: ready.value ? (week.total > 0 ? '活跃中' : '待开始') : '',
-    delta: null
+    code: '7D',
+    label: t('dashboard.seven-days'),
+    valueMain: ready.value ? formatUiNumber(week.total) : '—',
+    valueUnit: ready.value ? t(week.total === 1 ? 'dashboard.session' : 'dashboard.sessions') : '',
+    sub: ready.value ? breakdown || t('dashboard.no-practice') : '—'
   }
 }
 
@@ -333,9 +337,9 @@ function averageTile(activity, label) {
     label,
     valueMain: hasPercent ? formatted.slice(0, -1) : formatted,
     valueUnit: hasPercent ? '%' : '',
-    sub: hasValue ? `最近 ${average.count} 次` : '暂无数据',
-    badge: hasValue && delta.text ? delta.text : hasValue ? (activity === 'writing' ? 'Band' : '均分') : '',
-    delta: hasValue && delta.text ? { text: `较前 10 次 ${delta.text}`, tone: delta.tone } : null
+    sub: hasValue ? (average.count === 1 ? t('dashboard.last-one') : t('history.last-attempts', { p0: average.count })) : t('dashboard.no-data'),
+    badge: hasValue && delta.text ? delta.text : hasValue ? (activity === 'writing' ? 'Band' : t('dashboard.average')) : '',
+    delta: hasValue && delta.text ? { text: t('dashboard.change', { delta: delta.text }), tone: delta.tone } : null
   }
 }
 
@@ -344,19 +348,19 @@ function streakTile() {
   return {
     key: 'streak',
     code: 'STREAK',
-    label: '连续练习',
-    valueMain: ready.value ? String(streak) : '—',
-    valueUnit: ready.value ? ' 天' : '',
-    sub: lastLabel ? `最近：${lastLabel}` : '暂无记录',
-    badge: ready.value ? (streak >= 7 ? '连胜' : streak > 0 ? '打卡中' : '起步') : '',
+    label: t('dashboard.streak'),
+    valueMain: ready.value ? formatUiNumber(streak) : '—',
+    valueUnit: ready.value ? t(streak === 1 ? 'dashboard.day' : 'dashboard.days') : '',
+    sub: lastLabel ? t('dashboard.latest', { time: lastLabel }) : t('dashboard.no-records'),
+    badge: ready.value ? t(streak >= 7 ? 'dashboard.on-a-roll' : streak > 0 ? 'dashboard.active' : 'dashboard.start') : '',
     delta: null
   }
 }
 
 const tiles = computed(() => [
   weekTile(),
-  averageTile('reading', '阅读正确率'),
-  averageTile('writing', '写作 Band'),
+  averageTile('reading', t('history.reading-accuracy')),
+  averageTile('writing', t('history.writing-band-score')),
   streakTile()
 ])
 
@@ -366,9 +370,9 @@ function openRecord(record) {
   else if (record.detailRoute) router.push(record.detailRoute).catch(() => {})
 }
 
-const WRITING_ENTRIES = Object.freeze([
-  { type: 'task1', label: 'T1', title: '小作文 · 图表描述' },
-  { type: 'task2', label: 'T2', title: '大作文 · 议论文' }
+const WRITING_ENTRIES = computed(() => [
+  { type: 'task1', label: 'T1', title: t('dashboard.task1') },
+  { type: 'task2', label: 'T2', title: t('dashboard.task2') }
 ])
 
 function browseWriting(type) {
@@ -523,6 +527,7 @@ function randomWriting(type) {
 
 .kpi .stat-value {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 3px;
   margin: 0;
@@ -550,8 +555,8 @@ function randomWriting(type) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 46px;
-  padding: 0 20px;
+  min-height: 46px;
+  padding: 6px 20px;
   border-top: 1.5px dashed color-mix(in srgb, currentColor 28%, transparent);
 }
 
@@ -562,9 +567,8 @@ function randomWriting(type) {
   font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .kpi-pill {
@@ -649,7 +653,7 @@ function randomWriting(type) {
 }
 
 .dash-recent .dash-record {
-  grid-template-columns: 56px minmax(0, 1fr) auto;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
   width: 100%;
   min-height: 64px;
   padding: 10px 12px;

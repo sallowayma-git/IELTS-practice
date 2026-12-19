@@ -34,6 +34,42 @@ const handlers = loadMock('handlers.js').createHandlers(state, { send() {} })
 const registered = new Set([...fs.readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8')
   .split('generate_handler![')[1].split('])')[0].matchAll(/(?:[A-Za-z_]\w*::)+([A-Za-z_]\w*)/g)].map((match) => match[1]))
 assert.deepEqual(Object.keys(handlers).filter((name) => !registered.has(name)), [], 'mock must not revive retired commands')
+
+// The updater reads raw Tauri results. Settings still consume CommandResponse.
+const originalWindow = globalThis.window
+const originalFetch = globalThis.fetch
+try {
+  globalThis.window = { location: { search: '' } }
+  loadMock('tauri-mock.js')
+  const invoke = window.__TAURI_INTERNALS__.invoke
+  const status = await invoke('ota_check')
+  assert.equal(status.configured, false)
+  assert.equal(status.preparedVersion, null)
+  assert.deepEqual(status.content, [])
+  assert.equal(await invoke('pause_update_download'), null)
+  assert.equal(await invoke('ota_content_control', { transferId: 'expired', action: 'cancel' }), false)
+  await assert.rejects(invoke('ota_install_content', { onEvent: {} }), error => error === '请先检查更新。')
+  await assert.rejects(invoke('install_update', { onEvent: {} }), error => error === status.message)
+  await assert.rejects(invoke('restart_after_update'), error => error === '请先下载并验证更新。')
+  await assert.rejects(invoke('ota_open_download_page', { index: 0, expectedVersion: '1' }), error => error === '请先检查更新。')
+  const settingsFailure = await invoke('list_settings', { namespace: 'app', keys: ['temperature_mode'] })
+  assert.equal(settingsFailure.ok, false)
+  assert.equal(settingsFailure.error.code, 'settings.invalid_keys')
+
+  globalThis.window = {}
+  loadMock('dev-backend-client.js')
+  const httpInvoke = window.__TAURI_INTERNALS__.invoke
+  let payload = { __bareRejection: status.message }
+  globalThis.fetch = async () => ({ ok: true, json: async () => payload })
+  await assert.rejects(httpInvoke('install_update', { onEvent: {} }), error => error === status.message)
+  payload = settingsFailure
+  assert.deepEqual(await httpInvoke('list_settings', { namespace: 'app', keys: ['temperature_mode'] }), settingsFailure)
+} finally {
+  if (originalWindow === undefined) delete globalThis.window
+  else globalThis.window = originalWindow
+  globalThis.fetch = originalFetch
+}
+
 const current = handlers.weekly_report_current()
 const reports = handlers.weekly_report_list()
 assert.equal(weeklyEntries(current, reports).length, 3)
@@ -191,13 +227,9 @@ assert.equal('timerSnapshot' in listeningDraft, false, 'save returns the Attempt
 assert.equal('idempotencyKey' in listeningDraft, false, 'save returns the AttemptRecord wire, not the command')
 assert.deepEqual(handlers.listening_get_open_draft({ assetId: listeningAsset.id }), listeningDraft)
 
-// check_mock_contracts.py reads every quoted `activity.suffix` literal as a
-// skill key, so build the envelope code from parts instead of spelling it.
-const listeningErrorCode = ['listening', 'error'].join('.')
-
 assert.throws(
   () => handlers.listening_submit_attempt({ cmd: { attemptId: 'listening-missing', assetId: 'missing', answers: {} } }),
-  (error) => error.envelope.code === listeningErrorCode && /listening asset not found/.test(error.message)
+  (error) => error.envelope.code === 'listening.error' && /listening asset not found/.test(error.message)
 )
 
 const listeningSubmit = handlers.listening_submit_attempt({ cmd: {
@@ -225,6 +257,21 @@ assert.equal(unanswered.isCorrect, false)
 assert.equal(unanswered.marked, true)
 
 const mockEssay = '  🧭 Universities must equips students.\r\nPractical projects make very big changes.  '
+const cleanupDraft = {
+  attemptId: 'cleanup-draft', mode: 'freeform', taskType: 'task1',
+  contentText: 'The train share doubled.', chartFacts: 'Train | 25'
+}
+const beforeCleanup = handlers.writing_save_draft({ cmd: cleanupDraft })
+const cleaned = { ...cleanupDraft, chartFacts: null }
+const changedDraft = { ...beforeCleanup, chartFacts: 'Train | 50' }
+state.writing.drafts[cleanupDraft.attemptId] = changedDraft
+assert.throws(
+  () => handlers.writing_save_draft({ cmd: cleaned, expectedDraft: beforeCleanup }),
+  error => error.envelope?.code === 'writing.error' && /writing draft changed before cleanup/.test(error.message)
+)
+assert.deepEqual(handlers.writing_get_draft(cleanupDraft), changedDraft)
+assert.equal(handlers.writing_save_draft({ cmd: cleaned, expectedDraft: changedDraft }).chartFacts, null)
+
 const mockAttempt = 'writing-canonical-contract'
 handlers.writing_save_draft({ cmd: {
   attemptId: mockAttempt, activity: 'writing', mode: 'freeform',

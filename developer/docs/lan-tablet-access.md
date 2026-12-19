@@ -10,10 +10,16 @@
 | 平板端传输层与配对页 | `src-tauri/src/lan/web/{shim.js,pair.html,pair.js,pair.css}`（`include_str!`） |
 | 桌面端设置卡片与接管提示 | `apps/writing-vue/src/modules/settings/Lan*.vue`、`composables/useLanState.js` |
 | 平板端功能关闭 | `apps/writing-vue/src/utils/lan-mode.js`（所有页面级开关都在这里） |
-| 桌面命令 | `lan_status` / `lan_start` / `lan_stop` / `lan_disconnect`，只在桌面 webview 可用，不在白名单里 |
+| 桌面命令 | `lan_status` / `lan_start` / `lan_stop` / `lan_disconnect` / `lan_resolve_pair`，只在桌面 webview 可用，不在白名单里 |
 | 测试 | `developer/tests/rust/lan_*.rs`（随 `lan::tests` 编译）、`developer/tests/js/lan*.test.mjs`、`developer/tests/e2e/lan_tablet_flow.py` |
 
 接口约定：`GET /pair` 配对页；`POST /__lan/pair` 用 6 位码或二维码 token 换会话 cookie；`POST /__lan/invoke` 执行命令；`GET /__lan/events` 是 SSE（Channel 消息与两个日记事件，`Last-Event-ID` 续传）；`GET /__lan/audio/<id>` 听力音频（Range/206）。除配对页和它的静态文件外，所有 `/__lan/` 端点缺会话一律 401 `lan.session-lost`。
+
+## 接管顺序
+
+配对码或二维码通过校验后，服务器为这次 HTTP 请求保留唯一名额，轮换配对码。此时桌面的 `lan_status` 只有 `pendingPairId`，没有设备会话。桌面通过正常路由离开当前页，让保存和离页守卫完成。成功进入设置页并锁定桌面后，桌面调用 `lan_resolve_pair` 批准对应的请求。原请求仍在等待时才能取得会话 cookie。
+
+离页被否决、守卫抛错、请求取消、断开访问或等待超过 30 秒都会释放名额。平板在收到 HTTP 412 后可用最新配对码重试。只有已建立的会话被收回时才刷新桌面。
 
 ## 安全边界
 

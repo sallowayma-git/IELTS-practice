@@ -1,3 +1,4 @@
+use std::sync::atomic::Ordering;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -324,13 +325,14 @@ impl WritingEvaluationService {
             EvaluationBackend::Language(model) => {
                 // A failed lookup must not keep a cancelled run spending.
                 let cancelled = || {
-                    store
-                        .cancel_requested(&prepared.evaluation_id)
-                        .unwrap_or(true)
+                    !store.can_continue(&prepared).unwrap_or(false)
+                        || prepared.cancelled.load(Ordering::Acquire)
                 };
                 let progress = ProgressReporter::new(store, events, &prepared);
                 evaluate_language_model(&model, &prepared, dictionary, &cancelled, &|change| {
-                    progress.record(change);
+                    if !prepared.cancelled.load(Ordering::Acquire) {
+                        progress.record(change);
+                    }
                 }).await
             }
             EvaluationBackend::Unavailable(error) => Err(ProviderError::from(error).into()),
@@ -545,7 +547,7 @@ async fn evaluate_language_model<M: LanguageModel>(
     })
 }
 
-/// Two samples always; a third only when they disagree. A sample that fails
+/// Two initial samples and a third only when they disagree. A sample that fails
 /// is dropped as long as another one survives.
 async fn collect_samples<M: LanguageModel>(
     model: &M,
@@ -554,7 +556,7 @@ async fn collect_samples<M: LanguageModel>(
     progress: &(dyn Fn(ProgressChange) + Sync),
 ) -> Result<Vec<ScoringSample>, ProviderError> {
     let sample = || async {
-        let result = score_sample(model, prepared, progress).await;
+        let result = score_sample(model, prepared, cancelled, progress).await;
         progress(ProgressChange::Settled);
         result
     };
@@ -569,8 +571,8 @@ async fn collect_samples<M: LanguageModel>(
             }
         }
     }
-    if samples.len() == 2 && max_spread(&samples) >= DISAGREEMENT_BANDS && !cancelled() {
-        if let Ok(sample) = score_sample(model, prepared, progress).await {
+    if samples.len() == 2 && max_spread(&samples) >= DISAGREEMENT_BANDS {
+        if let Ok(sample) = score_sample(model, prepared, cancelled, progress).await {
             samples.push(sample);
         }
     }
@@ -585,6 +587,7 @@ async fn collect_samples<M: LanguageModel>(
 async fn score_sample<M: LanguageModel>(
     model: &M,
     prepared: &PreparedEvaluation,
+    cancelled: &CancelCheck<'_>,
     progress: &(dyn Fn(ProgressChange) + Sync),
 ) -> Result<ScoringSample, ProviderError> {
     let rubric = default_system_prompt(prepared.task_type);
@@ -597,6 +600,9 @@ async fn score_sample<M: LanguageModel>(
         ChatMessage::new("system", system),
         ChatMessage::new("user", user_message(prepared)),
     ];
+    if cancelled() {
+        return Err(provider_error("evaluation cancelled before scoring sample", false));
+    }
     let response = model
         .complete_with_activity(CompletionRequest {
             cache_key,
@@ -1349,9 +1355,11 @@ mod tests {
             Ok(true)
         }
 
-        fn cancel_requested(&self, evaluation_id: &str) -> Result<bool, ApplicationError> {
-            assert_eq!(evaluation_id, "evaluation-1");
-            Ok(self.state.lock().unwrap().status == EvaluationStatus::Interrupted)
+        fn can_continue(&self, prepared: &PreparedEvaluation) -> Result<bool, ApplicationError> {
+            let state = self.state.lock().unwrap();
+            Ok(state.prepared.evaluation_id == prepared.evaluation_id
+                && state.prepared.handle.attempt_id == prepared.handle.attempt_id
+                && matches!(state.status, EvaluationStatus::Queued | EvaluationStatus::Running))
         }
     }
 
@@ -2408,6 +2416,7 @@ mod tests {
     fn prepared_evaluation(existing: Option<EvaluationRunResult>) -> PreparedEvaluation {
         PreparedEvaluation {
             evaluation_id: "evaluation-1".into(),
+            cancelled: Arc::default(),
             essay: "A sufficiently detailed IELTS essay.".into(),
             prompt: Some("Discuss both views.".into()),
             chart_facts: None,

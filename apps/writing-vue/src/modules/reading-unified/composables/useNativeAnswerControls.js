@@ -2,7 +2,7 @@
  * Two-way binding between the answer store and the native exam controls
  * rendered from v-html (text inputs, radios, checkbox groups, dropzones).
  * DOM -> store: handleQuestionInput on input/change. Store -> DOM:
- * syncDomAnswers after hydration, reset and every re-render.
+ * syncDomAnswers after hydration, reset or a change of question groups.
  */
 import {
   escapeCss,
@@ -31,6 +31,7 @@ export function useNativeAnswerControls(options) {
     syncDropzoneControl,
     onAnswerInput = () => {}
   } = options
+  const composing = new WeakSet()
 
   function resolveNativeQuestionIds(input) {
     return resolveNativeIds(input, {
@@ -70,9 +71,17 @@ export function useNativeAnswerControls(options) {
   }
 
   function handleQuestionInput(event) {
-    if (readOnlySource()) return
     const target = event.target
     if (!target?.name) return
+    const confirm = event.type === 'focusout' || event.type === 'keydown'
+    if (confirm && target.type !== 'text' && target.tagName !== 'TEXTAREA') return
+    if (event.type === 'keydown' && (event.key !== 'Enter' || target.tagName === 'TEXTAREA' || event.keyCode === 229)) return
+    if (event.type === 'compositionstart' || event.isComposing) {
+      composing.add(target)
+      return
+    }
+    if (event.type === 'compositionend' || event.type === 'change') composing.delete(target)
+    if (readOnlySource() || composing.has(target)) return
     if (target.type === 'checkbox') {
       onAnswerInput(collectCheckboxGroup(target))
       return
@@ -80,7 +89,14 @@ export function useNativeAnswerControls(options) {
     const questionId = normalizeQuestionId(target.name)
     if (!questionId) return
     if (target.type === 'radio' && !target.checked) return
-    setAnswer(questionId, target.value)
+    const option = target.type === 'radio' || target.tagName === 'SELECT'
+    if (option) {
+      setAnswer(questionId, target.value.trim())
+    } else {
+      const settled = confirm || event.type === 'change'
+      setAnswer(questionId, target.value, { text: settled ? 'confirm' : 'edit' })
+      if (settled) return
+    }
     onAnswerInput([questionId])
   }
 
@@ -106,7 +122,10 @@ export function useNativeAnswerControls(options) {
         setReadOnly(input)
       })
       document.querySelectorAll(`:is(${TEXT_INPUT_SELECTOR}, select)[name="${escaped}"]`).forEach((input) => {
-        input.value = String(explicitValue || '')
+        const value = input.tagName === 'SELECT' ? expected : String(explicitValue ?? '')
+        if (input !== document.activeElement && !composing.has(input) && input.value !== value) {
+          input.value = value
+        }
         setReadOnly(input)
       })
     })

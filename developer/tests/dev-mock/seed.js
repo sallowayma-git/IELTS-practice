@@ -462,6 +462,7 @@ function readingDetail(item, asset, ratio) {
   const answers = gradedAnswers(item, buildReadingPayload(asset), ratio)
   return {
     summary: item,
+    submittedAssetFingerprint: asset.fingerprint,
     attempt: {
       schemaVersion: 1,
       id: item.id,

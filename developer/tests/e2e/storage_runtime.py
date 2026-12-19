@@ -115,8 +115,12 @@ def measure(app, profile, browser):
         assert db.is_file() and db.resolve().is_relative_to(Path(profile).resolve())
         # The learner authorized an empty scope. A record arriving before
         # the next host call must invalidate this single-use token.
-        issued = page.evaluate("""window.__TAURI_INTERNALS__.invoke('history_issue_clear_token',
-            {cmd:{activity:'writing'}})""")
+        issued = page.evaluate("""async () => {
+            const invoke = window.__TAURI_INTERNALS__.invoke
+            const usage = await invoke('storage_usage_get')
+            return invoke('history_issue_clear_token',
+                {cmd:{activity:'writing'}, expectedVersion:usage.data.historyVersions.writing})
+        }""")
         assert issued['ok'] and issued['data']['clearableCount'] == 0, issued
         with closing(sqlite3.connect(db)) as conn:
             conn.execute("""INSERT INTO attempts(schema_version,id,activity,mode,status,started_at,content_text,created_at,updated_at)

@@ -170,6 +170,15 @@ test('writing averages are shown in half bands; a zero average is no band at all
   assert.ok(!JSON.stringify(zero).includes('Band 0'))
 })
 
+test('the daily writing average reports its own sample count', () => {
+  const lines = (scored, averageBand) => buildNotebookEntry({
+    journalDate: '2026-10-02',
+    facts: { writingEvalSummary: { completed: 3, scored, averageBand } }
+  }).writing.lines.join('')
+  assert.equal(lines(1, 6.5), '完成 3 次写作评测，其中 1 次计入均分，约为 Band 6.5。')
+  assert.equal(lines(0, null), '完成 3 次写作评测，暂无可计入均分的成绩。')
+})
+
 test('every fact shape the host can send still yields a titled, page-safe entry', () => {
   const shapes = [
     {},

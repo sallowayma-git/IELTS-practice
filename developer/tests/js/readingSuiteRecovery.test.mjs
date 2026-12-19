@@ -11,8 +11,188 @@ const compiled = ts.transpileModule(source, { compilerOptions:{module:ts.ModuleK
 const onlineSuitePage = readFileSync(new URL('../../../apps/writing-vue/src/views/OnlineReadingSuitePage.vue', import.meta.url), 'utf8')
   .split('<script setup>')[1].split('</script>')[0].replace(/^import [^\n]*\n/gm, '')
 
+const reviewPage = readFileSync(new URL('../../../apps/writing-vue/src/views/PracticeReadingSuiteReviewPage.vue', import.meta.url), 'utf8')
+  .split('<script setup>')[1].split('</script>')[0].replace(/^import [^\n]*\n/gm, '')
+const practicePage = readFileSync(new URL('../../../apps/writing-vue/src/views/PracticeReadingPage.vue', import.meta.url), 'utf8')
+
+async function mountReview() {
+  const scope = vue.effectScope()
+  const route = vue.reactive({ query: { part: '0', question: 'q1' } })
+  const renders = [], scrolls = [], focuses = []
+  let mount, unmount
+  const helpers = {}
+  const ids = readFileSync(new URL('../../../apps/writing-vue/src/modules/practice-reading/readingQuestionIds.ts', import.meta.url), 'utf8')
+  new Function('exports', ts.transpileModule(ids, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText)(helpers)
+  const page = scope.run(() => new Function('deps', `with (deps) {
+    ${reviewPage}
+    return { workspace, pageReady, selectPart, jump }
+  }`)({
+    ...vue, ...helpers, t,
+    defineProps: () => ({ sessionId: 'suite' }),
+    useRoute: () => route,
+    useRouter: () => ({ replace: ({ query }) => { route.query = query } }),
+    onMounted: fn => { mount = fn },
+    onBeforeUnmount: fn => { unmount = fn },
+    nextTick: () => new Promise(resolve => renders.push(resolve)),
+    suiteWorkflow: {
+      review: async () => ({
+        suite: { status: 'active' },
+        passages: [0, 1, 2].map(i => ({
+          entry: { attemptId: 'a' + i, assetId: 'p' + i },
+          detail: { attempt: { answers: [] } }, resourceAvailable: i !== 2
+        }))
+      }),
+      compare: async () => ({ attempts: [] })
+    }
+  }))
+  const pane = name => ({ scrollTop: 0, scrollTo: (_, top) => scrolls.push([name, top]) })
+  const panes = { '#left': pane('left'), '#right': pane('right') }
+  page.workspace.value = vue.markRaw({
+    querySelector: selector => panes[selector],
+    querySelectorAll: selector => selector.includes('data-review-question-id')
+      ? ['q1', 'q2', 'q3'].map(id => ({
+        dataset: { reviewQuestionId: id }, getAttribute: () => null,
+        scrollIntoView: () => scrolls.push([route.query.part, id])
+      })) : []
+  })
+  await mount()
+  await vue.nextTick()
+  return {
+    ...page, route, panes, scrolls, focuses, renders,
+    ready: index => page.pageReady({ attemptId: 'a' + index, focus: id => focuses.push(id) }),
+    async render() {
+      for (const resolve of renders.splice(0)) resolve()
+      await vue.nextTick()
+    },
+    leave() { unmount(); scope.stop() }
+  }
+}
+
+test('only the final suite navigation scrolls after rapid passage and question changes', async () => {
+  const page = await mountReview()
+  assert.equal(page.renders.length, 0, 'the embedded reader must be ready')
+  page.ready(0)
+  await vue.nextTick()
+  page.jump({ part: 1, answer: { questionId: 'q2' } })
+  await vue.nextTick()
+  page.ready(0)
+  await vue.nextTick()
+  assert.equal(page.renders.length, 1, 'ignore readiness from the previous reader')
+  page.ready(1)
+  await vue.nextTick()
+  page.selectPart(undefined, 'q3')
+  await vue.nextTick()
+  await page.render()
+  assert.deepEqual(page.scrolls, [['1', 'q3']])
+  assert.deepEqual(page.focuses, ['q3'])
+  page.selectPart(1, 'q3')
+  await vue.nextTick()
+  await page.render()
+  assert.equal(page.scrolls.length, 2, 'the same question can be centred again exactly once')
+  page.selectPart(2, 'q1')
+  await vue.nextTick()
+  await page.render()
+  assert.deepEqual(page.scrolls.at(-1), ['2', 'q1'], 'the fallback needs no reader event')
+  page.leave()
+})
+
+test('return restores both panes, and leaving cancels a scheduled position restore', async () => {
+  const page = await mountReview()
+  page.ready(0)
+  await vue.nextTick()
+  await page.render()
+  page.panes['#left'].scrollTop = 241
+  page.panes['#right'].scrollTop = 69
+  page.selectPart(1, 'q2')
+  await vue.nextTick()
+  page.ready(1)
+  await vue.nextTick()
+  page.route.query = { part: '0' }
+  await vue.nextTick()
+  page.ready(0)
+  await vue.nextTick()
+  await page.render()
+  assert.deepEqual(page.scrolls, [['0', 'q1'], ['left', 241], ['right', 69]])
+  page.selectPart(1)
+  await vue.nextTick()
+  page.ready(1)
+  await vue.nextTick()
+  assert.equal(page.renders.length, 1)
+  page.leave()
+  await page.render()
+  assert.equal(page.scrolls.length, 3)
+  assert.doesNotMatch(reviewPage, /setTimeout|document\.querySelector/)
+})
+
+test('reader waits for preferences and coalesces a route change into one asset load', async () => {
+  const start = practicePage.indexOf('const practiceLoadKey =')
+  const end = practicePage.indexOf('function startCurrentRevision()', start)
+  assert.ok(start > 0 && end > start)
+  const scope = vue.effectScope()
+  const props = vue.reactive({ assetId: 'p1', sessionId: 'a1' })
+  const query = vue.reactive({})
+  const practicePreferencesReady = vue.ref(false)
+  const calls = []
+  scope.run(() => new Function('deps', `with (deps) { ${practicePage.slice(start, end)} }`)({
+    watch: vue.watch, props, practicePreferencesReady,
+    activeSuiteSessionId: vue.ref('suite'), activeEndlessSessionId: vue.ref(''),
+    vocabularySourceMode: vue.ref(false), requestedDraftAttemptId: vue.ref(''),
+    readRouteQueryValue: key => query[key],
+    loadAsset: () => calls.push([props.assetId, props.sessionId, query.mode])
+  }))
+  props.assetId = 'p2'
+  await vue.nextTick()
+  assert.deepEqual(calls, [])
+  practicePreferencesReady.value = true
+  await vue.nextTick()
+  props.assetId = 'p3'
+  props.sessionId = 'a3'
+  query.mode = 'classic'
+  await vue.nextTick()
+  query.question = 'q2'
+  await vue.nextTick()
+  assert.deepEqual(calls, [['p2', 'a1', undefined], ['p3', 'a3', 'classic']])
+  scope.stop()
+})
+
+test('a standalone review cannot restore its viewport over a newer reader', () => {
+  const start = practicePage.indexOf('let submittedViewportFrame =')
+  const end = practicePage.indexOf('function resetAttemptMetadata()', start)
+  assert.ok(start > 0 && end > start)
+  const frames = new Map(), scrolls = []
+  let frame = 0
+  const state = {
+    assetLoadGeneration: 1, pageAlive: vue.ref(true),
+    window: {
+      requestAnimationFrame(callback) { frames.set(++frame, callback); return frame },
+      cancelAnimationFrame(id) { frames.delete(id) },
+      scrollTo(_, top) { scrolls.push(top) }
+    }
+  }
+  const viewport = new Function('state', `with (state) {
+    ${practicePage.slice(start, end)}
+    return { restoreSubmittedViewport, cancelSubmittedViewport }
+  }`)(state)
+  viewport.restoreSubmittedViewport({ scrollY: 45 })
+  viewport.restoreSubmittedViewport({ scrollY: 100 })
+  assert.equal(frames.size, 1)
+  state.assetLoadGeneration++
+  frames.get(frame)()
+  frames.delete(frame)
+  assert.deepEqual(scrolls, [])
+  viewport.restoreSubmittedViewport({ scrollY: 123 })
+  viewport.cancelSubmittedViewport()
+  assert.equal(frames.size, 0)
+  assert.match(practicePage, /onBeforeUnmount\(\(\) => \{\s*stopSelectionWatch\(\)\s*cancelSubmittedViewport\(\)/)
+  assert.match(practicePage, /if \(!props\.embeddedSuiteReview\) restoreSubmittedViewport/)
+})
+
 function mountOnlineSuite(suite, api, { query = {}, push = async () => {} } = {}) {
-  let guard, routeChanged, mounted
+  let guard, routeChanged, mounted, unmount
+  const timers = new Map()
+  let nextTimer = 0
   let clock = 0
   const open = new Function('deps', `
     const { computed, ref, api, mount, leave, performance } = deps
@@ -22,19 +202,31 @@ function mountOnlineSuite(suite, api, { query = {}, push = async () => {} } = {}
     const onMounted = mount
     const useDraftLeaveGuard = leave
     const t = key => key
-    const onBeforeUnmount = () => {}
-    const setTimeout = () => 1
-    const clearTimeout = () => {}
+    const { onBeforeUnmount, setTimeout, clearTimeout } = deps
     ${onlineSuitePage}
-    return { answersForSelected: () => answersFor(selected.value), edit, selectPart, submit, restart, flush, error }
+    return { answersForSelected: () => answersFor(selected.value), edit, selectPart, submit, restart, flush, error, retry, suite }
   `)({
     ...vue, api: { get: async () => suite, ...api }, router: { push }, route: { query },
     mount: callback => { mounted = callback },
+    onBeforeUnmount: callback => { unmount = callback },
+    setTimeout: (callback, delay) => {
+      const id = ++nextTimer
+      timers.set(id, { callback, delay })
+      return id
+    },
+    clearTimeout: id => timers.delete(id),
     leave: (callback, changed) => { guard = callback; routeChanged = changed },
     performance: { now: () => clock }
   })
   mounted()
-  return { ...open, guard, routeChanged, elapse: value => { clock += value } }
+  return {
+    ...open, guard, routeChanged, unmount, timers, elapse: value => { clock += value },
+    async poll() {
+      const [id, timer] = [...timers].find(([, entry]) => entry.delay === 1200)
+      timers.delete(id)
+      await timer.callback()
+    }
+  }
 }
 
 function onlineSuiteFixture() {
@@ -43,6 +235,70 @@ function onlineSuiteFixture() {
     answers: { q1: 'A', q2: 'stored answer' }, durationMs: 99
   })) }
 }
+
+test('a failed second passage stops polling while the third waits', async () => {
+  const initial = onlineSuiteFixture()
+  initial.slots[1] = { part: 'P2', status: 'loading' }
+  initial.slots.push({ part: 'P3', status: 'waiting' })
+  let next = initial
+  const page = mountOnlineSuite(initial, {
+    get: async () => next,
+    progress: async () => ({ readyCount: 1, loading: false })
+  })
+  await Promise.resolve()
+  next = structuredClone(initial)
+  next.slots[1] = { part: 'P2', status: 'failed', error: 'timeout' }
+  await page.poll()
+  assert.equal(page.suite.value.slots[1].status, 'failed')
+  assert.equal(page.timers.size, 0)
+})
+
+test('a slow last-passage retry polls only progress until it can display the new snapshot', async () => {
+  const failed = onlineSuiteFixture()
+  failed.slots.push({ part: 'P3', status: 'failed', error: 'timeout' })
+  const loading = structuredClone(failed)
+  loading.slots[2] = { part: 'P3', status: 'loading' }
+  const ready = structuredClone(failed)
+  ready.slots[2] = { part: 'P3', status: 'ready', payload: { title: 'Third passage' } }
+  let gets = 0, running = true
+  const page = mountOnlineSuite(failed, {
+    get: async () => ++gets === 1 ? failed : ready,
+    retry: async () => loading,
+    progress: async () => ({ readyCount: running ? 2 : 3, loading: running })
+  })
+  await Promise.resolve()
+  assert.equal(page.timers.size, 0)
+  await page.retry()
+  await page.poll()
+  assert.equal(gets, 1)
+  assert.equal(page.suite.value.slots[2].status, 'loading')
+  running = false
+  await page.poll()
+  assert.equal(gets, 2)
+  assert.equal(page.suite.value.slots[2].payload.title, 'Third passage')
+  assert.equal(page.timers.size, 0)
+})
+
+test('an interrupted suite resumes once and leaving cancels an in-flight progress response', async () => {
+  const initial = onlineSuiteFixture()
+  initial.slots[1] = { part: 'P2', status: 'interrupted' }
+  let retries = 0, release
+  const page = mountOnlineSuite(initial, {
+    retry: async () => {
+      retries++
+      return { ...initial, slots: [initial.slots[0], { part: 'P2', status: 'loading' }] }
+    },
+    progress: () => new Promise(resolve => { release = resolve })
+  })
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(retries, 1)
+  const pending = page.poll()
+  page.unmount()
+  release({ readyCount: 1, loading: true })
+  await pending
+  assert.equal(page.timers.size, 0)
+})
 
 test('online suite switches and closes keeping typed fill-ins and without replacing stored answers', async () => {
   const suite = onlineSuiteFixture()

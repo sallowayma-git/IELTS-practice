@@ -21,15 +21,15 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
-import { buildGroups, dayProgress } from '@/modules/checklist/checklistCore.js'
+import { groupProgress } from '@/modules/checklist/checklistCore.js'
 import { useChecklist } from '@/modules/checklist/useChecklist.js'
 import QuickAdd from '@/modules/checklist/components/QuickAdd.vue'
 import TaskGroups from '@/modules/checklist/components/TaskGroups.vue'
 
 const router = useRouter()
 const store = useChecklist({ live: true })
-const groups = computed(() => buildGroups(store.tasks, 'today', store.today))
-const progress = computed(() => dayProgress(store.tasks, store.today))
+const groups = computed(() => store.groups('today'))
+const progress = computed(() => groupProgress(groups.value))
 const status = computed(() => {
   const { done, total, minutes } = progress.value
   if (minutes) return t('checklist.study-left', { count: minutes })

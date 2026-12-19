@@ -146,17 +146,31 @@ pub fn list_reasons(conn: &Connection) -> DbResult<Vec<MistakeReason>> {
 
 // The existing settings triggers index the note. Project every selected label
 // into the same search row on edits and after a backup restore.
-pub(crate) fn index_reasons(conn: &Connection, key: Option<&str>) -> DbResult<()> {
+pub(crate) fn index_reasons(conn: &Connection, entry_key: Option<&str>) -> DbResult<()> {
+    update_reason_index(conn, entry_key, None)
+}
+
+pub(crate) fn index_reason_references(conn: &Connection, reason_id: &str) -> DbResult<()> {
+    update_reason_index(conn, None, Some(reason_id))
+}
+
+fn update_reason_index(conn: &Connection, entry_key: Option<&str>, reason_id: Option<&str>) -> DbResult<()> {
     let labels: HashMap<_, _> = list_reasons(conn)?.into_iter().map(|r| (r.id, r.label)).collect();
     conn.execute(
         "UPDATE recall_fts SET body = (
             SELECT coalesce(entry.value_json->>'$.note', '') || ' ' ||
                 coalesce((SELECT group_concat(label.value, ' ')
-                    FROM json_each(entry.value_json, '$.reasonIds') id
+                    FROM json_each(CASE WHEN json_type(entry.value_json, '$.reasonIds') = 'array'
+                        THEN entry.value_json->'$.reasonIds'
+                        ELSE json_array(entry.value_json->>'$.reasonId') END) id
                     JOIN json_each(?1) label ON label.key=id.value), '')
             FROM settings entry WHERE entry.namespace='mistake_entries' AND entry.key=recall_fts.ref_id)
-         WHERE source='mistake' AND (?2 IS NULL OR ref_id=?2)",
-        params![json!(labels).to_string(), key],
+         WHERE source='mistake' AND (?2 IS NULL OR ref_id=?2)
+           AND (?3 IS NULL OR ref_id IN (
+               SELECT key FROM settings WHERE namespace='mistake_entries'
+                 AND (value_json->>'$.reasonId'=?3 OR ?3 IN (SELECT value FROM json_each(value_json, '$.reasonIds')))
+           ))",
+        params![json!(labels).to_string(), entry_key, reason_id],
     )?;
     Ok(())
 }
@@ -360,7 +374,7 @@ pub fn save_reason(conn: &Connection, cmd: SaveMistakeReason) -> DbResult<Mistak
     let id = cmd.id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     upsert_setting(&tx, REASONS, &id, &json!(label))?;
     if reasons.iter().any(|reason| reason.id == id) {
-        index_reasons(&tx, None)?;
+        index_reason_references(&tx, &id)?;
     }
     tx.commit()?;
     Ok(MistakeReason {

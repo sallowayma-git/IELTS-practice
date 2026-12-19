@@ -17,18 +17,37 @@ export function readListeningDraftPosition(position, groups) {
 export function createListeningDraftClock(monotonic = () => performance.now(), wall = Date.now) {
   let accumulated = 0
   let started = null
+  let running = false
+  let hidden = false
   function elapsed() {
     return Math.max(0, Math.round(accumulated + (started == null ? 0 : monotonic() - started)))
   }
-  function start() {
-    if (started == null) started = monotonic()
-  }
-  function pause() {
+  // Visibility suspends elapsed time without changing the user's run/pause intent.
+  function sync() {
+    if (running && !hidden) {
+      if (started == null) started = monotonic()
+      return
+    }
     accumulated = elapsed()
     started = null
   }
+  function setHidden(value) {
+    hidden = value
+    sync()
+  }
+  function start() {
+    running = true
+    sync()
+  }
+  function pause() {
+    const wasRunning = running
+    running = false
+    sync()
+    return wasRunning
+  }
   function restore(ms) {
     accumulated = Number.isFinite(ms) && ms > 0 ? ms : 0
+    running = false
     started = null
   }
   function snapshot() {
@@ -39,5 +58,5 @@ export function createListeningDraftClock(monotonic = () => performance.now(), w
       mode: 'elapsed', pausedOffsetMs: 0, pausedAtMs: now, running: false
     }
   }
-  return { elapsed, start, pause, restore, snapshot }
+  return { elapsed, start, pause, restore, snapshot, setHidden }
 }

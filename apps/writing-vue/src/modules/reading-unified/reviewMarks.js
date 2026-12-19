@@ -43,8 +43,8 @@ function tokens(value) {
   return (Array.isArray(value) ? value : [value]).map(canonicalToken).filter(Boolean)
 }
 
-function clearMarks() {
-  document.querySelectorAll(MARKED_SELECTOR).forEach((node) => {
+function clearMarks(root) {
+  root.querySelectorAll(MARKED_SELECTOR).forEach((node) => {
     node.classList.remove('correct', 'wrong', 'option-correct', 'option-wrong')
     if (node.dataset?.resultFilled === 'true') {
       node.classList.remove('dropzone-filled')
@@ -76,11 +76,11 @@ function markChoiceGroups(entries, choiceInputsFor) {
   })
 }
 
-function markDropzone(entry, displayMap) {
+function markDropzone(root, entry, displayMap) {
   const questionId = normalizeQuestionId(entry?.questionId)
   for (const alias of resolveAnswerAliases(questionId, displayMap)) {
     const escaped = escapeCss(alias)
-    const dropzone = document.querySelector(
+    const dropzone = root.querySelector(
       `.drop-target-summary[data-question="${escaped}"], .paragraph-dropzone[data-question="${escaped}"], .match-dropzone[data-question="${escaped}"]`
     )
     if (!dropzone) continue
@@ -97,18 +97,20 @@ function markDropzone(entry, displayMap) {
  * @param {object|null} comparison submission.answerComparison
  * @param {object|null} displayMap payload.questionDisplayMap
  * @param {(input: HTMLInputElement) => string[]} resolveNativeQuestionIds
+ * @param {Element} [scope] mounted reading shell
  */
-export function applyResultsToQuestionArea(comparison, displayMap, resolveNativeQuestionIds) {
+export function applyResultsToQuestionArea(comparison, displayMap, resolveNativeQuestionIds, scope) {
   if (typeof document === 'undefined') return
-  clearMarks()
+  const root = scope || document
+  clearMarks(root)
   const entries = Object.values(comparison || {})
-  const choiceInputs = Array.from(document.querySelectorAll(CHOICE_SELECTOR))
+  const choiceInputs = Array.from(root.querySelectorAll(CHOICE_SELECTOR))
   const choiceInputsFor = (questionId) => choiceInputs
     .filter((input) => resolveNativeQuestionIds(input).includes(questionId))
   markChoiceGroups(entries, choiceInputsFor)
   entries.forEach((entry) => {
     if (choiceInputsFor(normalizeQuestionId(entry?.questionId)).length) return
     if (entry?.isCorrect !== true && entry?.isCorrect !== false) return
-    markDropzone(entry, displayMap || null)
+    markDropzone(root, entry, displayMap || null)
   })
 }

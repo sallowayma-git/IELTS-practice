@@ -122,6 +122,7 @@ mod tests {
             obs_id: format!("obs-{attempt}-{label}"),
             attempt_id: attempt.into(),
             asset_id: asset.into(),
+            revision: Some("version".into()),
             title: format!("T{asset}"),
             question_id: label.into(),
             label: label.into(),

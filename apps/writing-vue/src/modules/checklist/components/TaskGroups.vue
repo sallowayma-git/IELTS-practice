@@ -5,11 +5,11 @@
       <button type="button" class="cl-group__toggle" :aria-expanded="!folded.has(group.key)" @click="fold(group.key)">
         <ChecklistIcon name="right" />
         <span>{{ groupName(group.key) }}</span>
-        <span class="cl-count t-num">{{ group.rows.filter((row) => !row.depth).length }}</span>
+        <span class="cl-count t-num">{{ group.count }}</span>
       </button>
       <button v-if="group.key === 'overdue'" type="button" class="cl-link" data-postpone @click="store.run({ kind: 'postponeOverdue' })">{{ t('checklist.postpone') }}</button>
     </header>
-    <div v-show="!folded.has(group.key)">
+    <div v-if="!folded.has(group.key)">
       <TaskRow v-for="row in group.rows" :key="row.task.id" :row="row" :selected="row.task.id === selectedId"
         :class="{ 'is-dragged': held(row), 'is-host': drag?.hostId === row.task.id }"
         :show-list="showList" @select="$emit('select', $event)" />
@@ -45,8 +45,10 @@ defineEmits(['select'])
 
 const store = useChecklist()
 const root = ref(null)
+const folded = reactive(new Set())
 const { drag, onPointerdown } = useTaskDrag({
-  root, groups: () => props.groups, view: () => props.view, today: () => store.today, move: store.run
+  root, groups: () => props.groups, view: () => props.view, today: () => store.today, move: store.run,
+  folded, subtasks: store.subtasks
 })
 const box = ({ left, top, width }) => ({ left: `${left}px`, top: `${top}px`, width: `${width}px` })
 /** The task being dragged, and the subtasks that travel with it. */
@@ -54,7 +56,6 @@ const held = (row) => {
   const id = drag.value?.row.task.id
   return Boolean(id) && (row.task.id === id || (row.depth === 1 && row.task.parentId === id))
 }
-const folded = reactive(new Set())
 const fold = (key) => { if (!folded.delete(key)) folded.add(key) }
 const NAMED = ['overdue', 'today', 'open', 'closed']
 

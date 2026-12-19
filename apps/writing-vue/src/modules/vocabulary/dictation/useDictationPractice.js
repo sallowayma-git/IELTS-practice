@@ -61,9 +61,9 @@ export function useDictationPractice(ctx) {
     countdown.value = null
   }
 
-  function record(correct, text) {
+  function record(correct, text, selectedItemId) {
     const command = buildAnswerCommand({
-      round: round.value, itemId: current.value.id, practiceMode: mode.value, correct, typed: text,
+      round: round.value, itemId: current.value.id, practiceMode: mode.value, correct, typed: text, selectedItemId,
       requestId: crypto.randomUUID(), answeredAt: new Date().toISOString()
     })
     commit(answer(queueAnswer(round.value, command), correct, text))
@@ -151,6 +151,7 @@ export function useDictationPractice(ctx) {
   }
 
   function submitTyped(allowSkip = false) {
+    if (!ctx.active()) return
     if (phase.value === 'retype') return submitRetype()
     if (phase.value !== 'prompt' || !current.value) return
     const text = typed.value
@@ -159,6 +160,7 @@ export function useDictationPractice(ctx) {
   }
 
   function skip() {
+    if (!ctx.active()) return
     if (phase.value === 'retype') return endHold()
     if (phase.value === 'prompt' && spec.value.input === 'type') settleTyped(null, typed.value)
   }
@@ -211,10 +213,10 @@ export function useDictationPractice(ctx) {
 
   // ---- choice answers ----
   function pick(index) {
-    if (phase.value !== 'prompt' || spec.value.input !== 'choice' || !current.value) return
+    if (!ctx.active() || phase.value !== 'prompt' || spec.value.input !== 'choice' || !current.value) return
     const option = choices.value[index]
     if (index !== CHOICE_UNKNOWN && !option) return
-    const correct = index === CHOICE_UNKNOWN ? null : option.correct
+    const correct = option ? option.itemId === current.value.id : null
     const answerText = option ? choiceAnswerText(option.term) : ''
     clearTimers()
     player.stop()
@@ -222,7 +224,7 @@ export function useDictationPractice(ctx) {
     feedback(correct)
     picked.value = { index, correct, revealCorrect: correct === true }
     beginHold(item, 'reveal', answerText)
-    record(correct, answerText)
+    record(correct, answerText, option?.itemId)
     void revealChoice(epoch)
   }
 

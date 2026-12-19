@@ -165,6 +165,7 @@
     </main>
     <div v-if="!isPreview" ref="notesPanel" @keydown="handleNotesDialogKeydown">
       <UnifiedNotes v-model:text="notesText" :editor-open="notesPanelOpen" :error="notesError"
+        :ready="notesReady" @retry-load="loadReadingNotes"
         @close-editor="closeFloatingPanels" />
     </div>
     <UnifiedSelectionBar v-if="!reviewMode && !isPreview && !submitted"
@@ -225,7 +226,8 @@
     <UnifiedPracticeNav
       :sections="navSections" :question-order="activeQuestionOrder" :display-map="displayMap"
       :category="`P${activeSection}`" :has-answer="blindReview ? noAnswer : hasAnswer" :active-question-id="activeQuestionId"
-      :review-mode="reviewMode" :answer-comparison="blindReview ? null : answerComparison" :flags-read-only="blindReview || submitted"
+      :review-mode="reviewMode" :answer-comparison="blindReview ? null : answerComparison"
+      :is-marked="isMarkedQuestion" :flags-read-only="flagsReadOnly" @toggle-marked-question="toggleMarkedQuestion"
       :submit-disabled="loading || !payload || submitting || isPreview || submitted"
       :submit-label="submitted ? t('listening.answers-submitted') : isPreview ? t('listening.submission-unavailable') : submitting ? t('listening.submitting') : t('listening.submit-answers')"
       @open-part="selectSection" @scroll-to-question="focusQuestion" @submit="submitAnswers" @leave="exitReview"
@@ -289,6 +291,8 @@ import { recordListeningSpelling } from '@/api/vocabulary-books.js'
 import { listeningSpellingTerms, loadListeningSpellingLexicon, spellingPayloadFromReceipt } from '@/modules/vocabulary/listeningSpelling.js'
 import { useReadingAnswers } from '@/modules/practice-reading/useReadingAnswers'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
+import { normalizeQuestionId } from '@/modules/practice-reading/readingQuestionIds'
+import { useMarkedQuestions } from '@/modules/reading-unified/composables/useMarkedQuestions.js'
 import { useNativeAnswerControls } from '@/modules/reading-unified/composables/useNativeAnswerControls.js'
 import { useUnifiedDivider } from '@/modules/reading-unified/composables/useUnifiedDivider.js'
 
@@ -354,7 +358,8 @@ const coreWordDialog = ref(null)
 const savedTranscriptTerms = ref(new Set())
 const transcriptWordScope = computed(() => JSON.stringify([props.assetId, props.attemptId, activeSection.value]))
 const {
-  notesPanel, notesText, notesError, notesPanelOpen, toggleNotesPanel, closeFloatingPanels,
+  notesPanel, notesText, notesReady, notesError, notesPanelOpen, toggleNotesPanel, closeFloatingPanels,
+  appendReadingNoteQuote,
   handleNotesDialogKeydown, loadReadingNotes, flushReadingNotes
 } = useReadingUiPreferences({ assetSource: () => asset.value, persistenceEnabled: () => !isPreview.value })
 const {
@@ -371,7 +376,7 @@ const {
   reviewModeSource: () => reviewMode.value,
   dictionaryLookupEnabled: () => reviewMode.value,
   getHighlightScope: () => `listening-${activeSection.value}`,
-  notesText, toggleNotesPanel,
+  appendReadingNoteQuote,
   vocabularyActivity: 'listening'
 })
 
@@ -530,10 +535,20 @@ const { error: draftError, saving: draftSaving } = draftQueue
 const timeline = useQuestionTimeline({
   payloadSource: () => payload.value,
   readOnlySource: () => readOnlyAnswers.value,
+  elapsedClock: draftClock.elapsed,
+  onTextCommit: scheduleDraftSave,
   getRawAnswer: (questionId) => getRawAnswer(questionId),
   getDisplayLabel: (questionId) => String(
     payload.value?.questionDisplayMap?.[questionId] || String(questionId || '').replace(/^q/i, '')
   )
+})
+
+const flagsReadOnly = computed(() => loading.value || submitting.value || !canWriteDraft())
+const { isMarkedQuestion, toggleMarkedQuestion, restoreMarkedQuestions } = useMarkedQuestions({
+  normalizeId: normalizeQuestionId,
+  markedQuestions: timeline.markedQuestions,
+  isReadOnly: () => flagsReadOnly.value,
+  onUserChange: scheduleDraftSave
 })
 
 const {
@@ -821,7 +836,9 @@ async function selectSection(section) {
 
 function handleQuestionInput(event) {
   if (readOnlyAnswers.value) return
-  activeQuestionId.value = nativeControls.resolveNativeQuestionIds(event.target)[0] || activeQuestionId.value
+  if (event.type !== 'focusout' && event.type !== 'keydown') {
+    activeQuestionId.value = nativeControls.resolveNativeQuestionIds(event.target)[0] || activeQuestionId.value
+  }
   nativeControls.handleQuestionInput(event)
 }
 
@@ -910,7 +927,7 @@ async function restoreDraft(savedDraft = null) {
     // never look like a learner edit, and the saved change/visit counts own
     // that question from here on.
     const answers = draft.answers || []
-    timeline.hydrateFromDraftAnswers(answers)
+    timeline.hydrateFromDraftAnswers(answers, draft.timelineState)
     for (const entry of answers) {
       const questionId = String(entry?.questionId ?? entry?.question_id ?? '').trim()
       if (!questionId) continue
@@ -934,6 +951,7 @@ async function loadReview(savedDetail = null) {
       throw new Error(t('listening.the-review-does-not-match-this'))
     }
     review.value = mapped
+    restoreMarkedQuestions(mapped.rows.filter(row => row.marked).map(row => row.questionId))
     Object.entries(mapped.answers).forEach(([id, answer]) => assignAnswer(id, answer))
     await nextTick()
     syncDomAnswers()
@@ -969,11 +987,12 @@ async function collectSpellingWords(submission, gradedPayload = payload.value) {
 
 async function submitAnswers() {
   if (isPreview.value || submitting.value || readOnlyAnswers.value || !payload.value) return
+  timeline.commitPendingText()
   submitting.value = true
   submitError.value = ''
-  draftClock.pause()
-  pauseDraftPlayback()
+  const wasRunning = draftClock.pause()
   try {
+    pauseDraftPlayback()
     if (!await draftQueue.save()) return
     if (!await flushHighlightWrites() || !await flushReadingNotes()) return
     if (!attemptId.value) attemptId.value = listeningAttempt.newAttemptId()
@@ -1012,7 +1031,7 @@ async function submitAnswers() {
       : t('listening.submission-failed-try-again-later')
   } finally {
     submitting.value = false
-    if (!submitted.value) draftClock.start()
+    if (!submitted.value && wasRunning) draftClock.start()
   }
   if (committedReview.value) await openCommittedReview()
 }
@@ -1160,16 +1179,36 @@ onMounted(initialize)
 onMounted(() => document.addEventListener('selectionchange', captureTranscriptWord))
 onBeforeUnmount(() => document.removeEventListener('selectionchange', captureTranscriptWord))
 
+function flushListeningDraft() {
+  return attemptId.value ? draftQueue.save() : draftQueue.flush()
+}
+
+async function handleTabVisibility(hidden) {
+  draftClock.setHidden(hidden)
+  if (!hidden || loading.value) return
+  const pending = [flushReadingNotes(), flushHighlightWrites()]
+  if (canWriteDraft() && !submitting.value) {
+    pauseDraftPlayback()
+    pending.push(flushListeningDraft())
+  }
+  await Promise.all(pending)
+}
+
 useDraftLeaveGuard(async () => {
   if (!await flushReadingNotes() || !await flushHighlightWrites()) return false
-  if (!canWriteDraft()) return
+  if (loading.value || !canWriteDraft()) return
   if (submitting.value) return false
-  draftClock.pause()
-  pauseDraftPlayback()
-  const saved = await (attemptId.value ? draftQueue.save() : draftQueue.flush())
-  if (!saved) draftClock.start()
-  return saved
-}, (to, from) => to.path !== from.path)
+  timeline.commitPendingText()
+  const wasRunning = draftClock.pause()
+  let saved = false
+  try {
+    pauseDraftPlayback()
+    saved = await flushListeningDraft()
+    return saved
+  } finally {
+    if (!saved && wasRunning) draftClock.start()
+  }
+}, (to, from) => to.path !== from.path, handleTabVisibility)
 onBeforeUnmount(() => draftQueue.reset())
 </script>
 

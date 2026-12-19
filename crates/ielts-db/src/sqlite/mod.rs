@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use ielts_domain::{CommandErrorKind, ErrorEnvelope};
 use rusqlite::{Connection, OpenFlags};
 use thiserror::Error;
 
@@ -21,13 +22,46 @@ pub enum DbError {
     WritingFeedbackConflict,
     #[error("草稿已由另一份更新保存，请重读再编辑。")]
     WritingSimulationRevisionConflict,
+    #[error("invalid dictation answer: {0}")]
+    InvalidDictationAnswer(&'static str),
+    #[error("invalid dictation answer: request ID already used")]
+    DictationRequestConflict,
     #[error("validation error: {0}")]
     Validation(String),
+    // Keep the legacy text for consumers that display raw errors.
+    #[error("validation error: {0}")]
+    Conflict(String),
     #[error("{0}")]
     Message(String),
 }
 
 pub type DbResult<T> = Result<T, DbError>;
+
+impl DbError {
+    pub fn command_kind(&self) -> CommandErrorKind {
+        use rusqlite::ErrorCode::{DatabaseBusy, DatabaseLocked};
+        use std::io::ErrorKind::{Interrupted, TimedOut, WouldBlock};
+        match self {
+            Self::Validation(_) | Self::InvalidDictationAnswer(_) => CommandErrorKind::InvalidInput,
+            Self::Conflict(_) | Self::DictationRequestConflict
+            | Self::ReadingPackBlocked(_) | Self::WritingTopicChanged
+            | Self::WritingFeedbackConflict | Self::WritingSimulationRevisionConflict => {
+                CommandErrorKind::Conflict
+            }
+            Self::Sqlite(error) if matches!(error.sqlite_error_code(), Some(DatabaseBusy | DatabaseLocked)) => {
+                CommandErrorKind::Temporary
+            }
+            Self::Io(error) if matches!(error.kind(), Interrupted | TimedOut | WouldBlock) => {
+                CommandErrorKind::Temporary
+            }
+            _ => CommandErrorKind::Other,
+        }
+    }
+
+    pub fn into_envelope(self, code: &str) -> ErrorEnvelope {
+        ErrorEnvelope::classified(code, self.to_string(), self.command_kind())
+    }
+}
 
 /// Report an unrecognized text value read from a SQLite column instead of
 /// silently coercing it to a default domain variant.
@@ -111,3 +145,7 @@ pub fn checkpoint_wal(conn: &Connection) -> DbResult<()> {
     conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../../../../developer/tests/rust/command_errors.rs"]
+mod command_error_tests;

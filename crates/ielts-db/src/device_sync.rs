@@ -6,18 +6,18 @@ mod entities;
 mod handoff;
 pub mod merge;
 mod revisions;
+mod rows_v1;
 pub(crate) mod schedule;
+mod settlement;
 mod words;
 use crate::sqlite::{DbError, DbResult};
 pub use drafts::adopt_on_open;
+pub(crate) use settlement::settle_local_submission;
 pub(crate) use entities::drop_triggers;
 pub use entities::{attachment, sensitive};
 pub use revisions::{copy_text, counts, prune, published, resolve, restore, review, review_matches, review_section, settled, Counts};
-use rusqlite::{
-    params_from_iter,
-    types::{Value as Sql, ValueRef},
-    Connection, OptionalExtension,
-};
+use rows_v1::*;
+use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -67,95 +67,19 @@ pub enum Record {
     },
 }
 
-struct Table(&'static str, &'static str, &'static str);
-const ATTEMPT:Table=Table("attempts",
-"id,activity,asset_id,mode,status,started_at,submitted_at,completed_at,duration_ms,score_value,score_scale,correct_count,question_count,title_snapshot,prompt_snapshot,content_text,schema_version,created_at,updated_at,task_type,submitted_asset_fingerprint,chart_facts_snapshot,chart_image_snapshot",
-"id=?1 AND status='completed' AND activity IN ('reading','writing','listening')
-AND suite_id IS NULL AND mode NOT IN ('suite','memorize')
-AND NOT EXISTS(SELECT 1 FROM writing_simulations WHERE task1_attempt_id=?1 OR task2_attempt_id=?1)
-AND (asset_id IS NULL OR EXISTS(SELECT 1 FROM practice_assets p WHERE p.id=attempts.asset_id AND p.activity=attempts.activity
-AND json_extract(p.metadata_json,'$.jiufenOwner') IS NULL AND json_extract(p.metadata_json,'$.idictationTestId') IS NULL))");
-const ANSWER:Table=Table("attempt_answers","attempt_id,question_id,answer_json,is_correct,weight,question_kind,change_count,visit_count,elapsed_ms,marked,answered_at","attempt_id=?1 ORDER BY question_id");
-const EVALUATION:Table=Table("writing_evaluations","attempt_id,id,status,stage,rubric_version,prompt_version,result_json,started_at,completed_at,updated_at",
-"attempt_id=?1 AND status IN ('completed','degraded') ORDER BY id");
-const EVENT:Table=Table("learning_events","attempt_id,id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,question_id,skill_key,occurred_at,payload_json,schema_version,created_at,updated_at",
-"attempt_id=?1 AND user_id='local' AND sensitivity='normal'
-AND (source_kind<>'writing_evaluation' OR source_id IN
-    (SELECT id FROM writing_evaluations WHERE attempt_id=?1 AND status IN ('completed','degraded'))) AND
-(source_kind,event_type) IN (('reading_attempt','attempt_completed'),('listening_attempt','attempt_completed'),
-('reading_question','reading_question_outcome'),('listening_question','listening_question_outcome'),
-('writing_evaluation','writing_evaluation_completed')) ORDER BY id");
+impl Record {
+    /// A truncated attempt must never get past the attachment permission gate.
+    pub fn without_chart_image(&self) -> bool {
+        match self {
+            Self::Attempt { attempt, .. } => attempt.get(attempt_col::IMAGE).is_some_and(Value::is_null),
+            Self::Document { body, .. } => body["chart_image_snapshot"].is_null(),
+            _ => true,
+        }
+    }
+}
 
 fn invalid() -> DbError {
     DbError::Validation("sync.invalid_record".into())
-}
-impl Table {
-    fn read(&self, c: &Connection, id: &str) -> DbResult<Vec<Row>> {
-        let mut q = c.prepare_cached(&format!(
-            "SELECT {} FROM {} WHERE {}",
-            self.1, self.0, self.2
-        ))?;
-        let mut rows = q.query([id])?;
-        let mut result = Vec::new();
-        while let Some(r) = rows.next()? {
-            let mut values = Vec::new();
-            for i in 0..r.as_ref().column_count() {
-                values.push(match r.get_ref(i)? {
-                    ValueRef::Integer(n) => Value::from(n),
-                    ValueRef::Real(n) if n.is_finite() => Value::from(n),
-                    ValueRef::Text(s) => {
-                        Value::from(std::str::from_utf8(s).map_err(|_| invalid())?)
-                    }
-                    ValueRef::Null => Value::Null,
-                    _ => return Err(invalid()),
-                });
-            }
-            result.push(values);
-        }
-        Ok(result)
-    }
-    fn bind(&self, id: &str, row: &Row) -> DbResult<Vec<Sql>> {
-        if row.len() != self.1.split(',').count() || row[0] != id {
-            return Err(invalid());
-        }
-        row.iter()
-            .map(|v| match v {
-                Value::Null => Ok(Sql::Null),
-                Value::String(s) => Ok(Sql::Text(s.clone())),
-                Value::Number(n) => n
-                    .as_i64()
-                    .map(Sql::Integer)
-                    .or_else(|| n.as_f64().map(Sql::Real))
-                    .ok_or_else(invalid),
-                _ => Err(invalid()),
-            })
-            .collect()
-    }
-    fn insert(&self, c: &Connection, id: &str, row: &Row) -> DbResult<()> {
-        let args = self.bind(id, row)?;
-        let sql = format!(
-            "INSERT INTO {} ({}) VALUES ({})",
-            self.0,
-            self.1,
-            vec!["?"; args.len()].join(",")
-        );
-        c.prepare_cached(&sql)?.execute(params_from_iter(args))?;
-        Ok(())
-    }
-    /// Insert, or replace the row with the same `key` column.
-    fn upsert(&self, c: &Connection, id: &str, row: &Row, key: &str) -> DbResult<()> {
-        let args = self.bind(id, row)?;
-        let sets = self.1.split(',').filter(|col| *col != key).map(|col| format!("{col}=excluded.{col}"));
-        let sql = format!(
-            "INSERT INTO {} ({}) VALUES ({}) ON CONFLICT({key}) DO UPDATE SET {}",
-            self.0,
-            self.1,
-            vec!["?"; args.len()].join(","),
-            sets.collect::<Vec<_>>().join(",")
-        );
-        c.prepare_cached(&sql)?.execute(params_from_iter(args))?;
-        Ok(())
-    }
 }
 
 pub fn digest<T: Serialize>(item: &T) -> DbResult<String> {
@@ -175,16 +99,17 @@ pub fn check_binding(c: &Connection, generation: &str) -> DbResult<()> {
 }
 
 fn asset_hash(c: &Connection, attempt: &Row) -> DbResult<Option<String>> {
-    if attempt[2].is_null() && attempt[1] == "writing" {
+    if attempt[attempt_col::ASSET].is_null() && attempt[attempt_col::ACTIVITY] == "writing" {
         return Ok(None);
     }
-    let id = attempt[2].as_str().ok_or_else(invalid)?;
+    let id = attempt[attempt_col::ASSET].as_str().ok_or_else(invalid)?;
     let hash: String = c.query_row(
         "SELECT fingerprint FROM practice_assets WHERE id=?1",
         [id],
         |r| r.get(0),
     )?;
-    if hash.is_empty() || (!attempt[20].is_null() && attempt[20] != hash) {
+    let submitted = &attempt[attempt_col::FINGERPRINT];
+    if hash.is_empty() || (!submitted.is_null() && *submitted != hash) {
         return Err(invalid());
     }
     Ok(Some(hash))
@@ -215,16 +140,15 @@ pub fn export(c: &Connection, key: &str) -> DbResult<Option<Record>> {
         return Ok(None);
     };
     let fingerprint = asset_hash(c, &attempt)?;
-    if let Some(image) = attempt[22].as_str() {
+    if let Some(image) = attempt[attempt_col::IMAGE].as_str() {
         let data = crate::charts::expand(c,image.to_owned())?;
         crate::writing::topics::validate_inline_chart_image(&data)?;
-        attempt[22] = data.into();
+        attempt[attempt_col::IMAGE] = data.into();
     }
     let mut events = EVENT.read(c, id)?;
     for event in &mut events {
-        if event[3] == "writing_evaluation" {
-            let mut data: Value = serde_json::from_str(event[11].as_str().ok_or_else(invalid)?)
-                .map_err(|_| invalid())?;
+        if event[event_col::SOURCE_KIND] == "writing_evaluation" {
+            let mut data = json_field(&event[event_col::PAYLOAD])?;
             let obj = data.as_object_mut().ok_or_else(invalid)?;
             obj.retain(|k, _| {
                 matches!(
@@ -232,7 +156,7 @@ pub fn export(c: &Connection, key: &str) -> DbResult<Option<Record>> {
                     "evaluationId" | "attemptId" | "status" | "stage" | "taskType" | "score"
                 )
             });
-            event[11] = Value::String(data.to_string());
+            event[event_col::PAYLOAD] = Value::String(data.to_string());
         }
     }
     Ok(Some(Record::Attempt {
@@ -326,9 +250,8 @@ fn json_field(value: &Value) -> DbResult<Value> {
 // Never let a malformed payload poison later json_extract queries. Validate
 // content independently of the sender's digest before acquiring a writer.
 fn validate(key: &str, record: &Record) -> DbResult<()> {
-    use ielts_domain::learning_events::LearningEventType;
     if let Record::Document { body, parents } = record {
-        entities::split(key)?;
+        let (spec, id) = entities::split(key)?;
         if !body.is_object()
             || parents.len() > 24
             || parents
@@ -337,7 +260,7 @@ fn validate(key: &str, record: &Record) -> DbResult<()> {
         {
             return Err(invalid());
         }
-        return Ok(());
+        return handoff::validate_rows(spec.0, id, body);
     }
     if let Record::Removal { target } = record {
         if key != format!("x:{target}")
@@ -366,64 +289,71 @@ fn validate(key: &str, record: &Record) -> DbResult<()> {
         .strip_prefix("a:")
         .filter(|s| !s.is_empty() && s.len() <= 256)
         .ok_or_else(invalid)?;
-    if attempt.len() != ATTEMPT.1.split(',').count()
-        || attempt[0] != id
-        || attempt[4] != "completed"
-        || attempt[8].as_u64().is_none()
+    ATTEMPT.validate(id, attempt)?;
+    if attempt[attempt_col::STATUS] != "completed"
+        || attempt[attempt_col::DURATION].as_u64().is_none()
         || answers.len() > 500
         || events.len() > 1000
         || evaluations.len() > 100
     {
         return Err(invalid());
     }
-    match (attempt[1].as_str(), attempt[3].as_str()) {
-        (Some("writing"), Some("bank" | "freeform")) if answers.is_empty() => (),
-        (Some("reading" | "listening"), Some("single" | "endless")) if evaluations.is_empty() => (),
+    let activity = attempt[attempt_col::ACTIVITY].as_str().ok_or_else(invalid)?;
+    match (activity, attempt[attempt_col::MODE].as_str()) {
+        ("writing", Some("bank" | "freeform")) if answers.is_empty() && attempt[attempt_col::CONTENT].is_string() => (),
+        ("reading" | "listening", Some("single" | "endless")) if evaluations.is_empty() => (),
         _ => return Err(invalid()),
     }
     for row in answers {
-        json_field(row.get(2).ok_or_else(invalid)?)?;
+        ANSWER.validate(id, row)?;
+        json_field(&row[answer_col::ANSWER])?;
     }
     for row in evaluations {
-        let result = row.get(6).ok_or_else(invalid)?;
-        if !result.is_null() && !json_field(result)?.is_object() {
+        EVALUATION.validate(id, row)?;
+        let result = &row[evaluation_col::RESULT];
+        if !matches!(row[evaluation_col::STATUS].as_str(), Some("completed" | "degraded"))
+            || (!result.is_null() && !json_field(result)?.is_object())
+        {
             return Err(invalid());
         }
     }
     for row in events {
-        if row.len() != EVENT.1.split(',').count()
-            || row[6] != attempt[1]
-            || !json_field(&row[11])?.is_object()
-        {
-            return Err(invalid());
+        validate_event(id, activity, evaluations, row)?;
+    }
+    Ok(())
+}
+
+fn validate_event(id: &str, activity: &str, evaluations: &[Row], row: &[Value]) -> DbResult<()> {
+    use ielts_domain::learning_events::LearningEventType;
+    EVENT.validate(id, row)?;
+    let source = row[event_col::SOURCE].as_str().ok_or_else(invalid)?;
+    let kind: LearningEventType = serde_json::from_value(row[event_col::EVENT_TYPE].clone())
+        .map_err(|_| invalid())?;
+    let version = row[event_col::VERSION].as_i64().ok_or_else(invalid)?;
+    if row[event_col::ACTIVITY] != activity || !json_field(&row[event_col::PAYLOAD])?.is_object()
+        || version != LearningEventType::SCHEMA_VERSION
+        || row[event_col::KEY] != crate::learning_events::event_key(kind, Some(source), version)
+    {
+        return Err(invalid());
+    }
+    let question = &row[event_col::QUESTION];
+    let source_kind = row[event_col::SOURCE_KIND].as_str().ok_or_else(invalid)?;
+    let valid = match (kind, activity, source_kind) {
+        (LearningEventType::AttemptCompleted, "reading", "reading_attempt")
+        | (LearningEventType::AttemptCompleted, "listening", "listening_attempt") => {
+            source == id && question.is_null()
         }
-        let source = row[4].as_str().ok_or_else(invalid)?;
-        let kind: LearningEventType =
-            serde_json::from_value(row[2].clone()).map_err(|_| invalid())?;
-        let version = row[12].as_i64().ok_or_else(invalid)?;
-        if version != LearningEventType::SCHEMA_VERSION
-            || row[5] != crate::learning_events::event_key(kind, Some(source), version)
-        {
-            return Err(invalid());
+        (LearningEventType::ReadingQuestionOutcome, "reading", "reading_question")
+        | (LearningEventType::ListeningQuestionOutcome, "listening", "listening_question") => {
+            source == format!("{id}:{}", question.as_str().ok_or_else(invalid)?)
         }
-        let valid = match kind {
-            LearningEventType::AttemptCompleted => source == id && row[8].is_null(),
-            LearningEventType::ReadingQuestionOutcome
-            | LearningEventType::ListeningQuestionOutcome => {
-                source == format!("{id}:{}", row[8].as_str().ok_or_else(invalid)?)
-            }
-            LearningEventType::WritingEvaluationCompleted => {
-                evaluations.iter().any(|e| e[1] == source)
-            }
-            _ => false,
-        };
-        if !valid
-            || !row[3]
-                .as_str()
-                .is_some_and(|s| s.starts_with(attempt[1].as_str().unwrap_or_default()))
-        {
-            return Err(invalid());
+        (LearningEventType::WritingEvaluationCompleted, "writing", "writing_evaluation") => {
+            evaluations.iter().any(|e| e[evaluation_col::ID] == source)
         }
+        _ => false,
+    };
+    if !valid {
+        return Err(invalid());
     }
     Ok(())
 }
@@ -508,17 +438,47 @@ fn apply_record(tx: &Connection, key: &str, expected: &str, record: &Record) -> 
 }
 /// Finish submissions that waited because the learner was still editing here.
 pub fn release_held(c: &Connection, generation: &str) -> DbResult<usize> {
-    let mut q = c.prepare("SELECT object_key,revision,payload FROM sync_revisions WHERE state='pending' AND object_key LIKE 'a:%'")?;
-    let held = q
-        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?
-        .collect::<Result<Vec<_>, _>>()?;
     let mut applied = 0;
-    for (key, revision, payload) in held {
-        let record: Record = serde_json::from_str(&payload).map_err(|_| invalid())?;
-        let outcome = insert_verified(c, generation, &key, &revision, &record, None)?;
-        applied += usize::from(outcome == Outcome::Applied);
-    }
+    release_held_into(c, generation, &mut applied)?;
     Ok(applied)
+}
+
+/// Each entry commits independently. The caller can still notify open pages
+/// about earlier commits if a later database or binding failure stops the pass.
+pub fn release_held_into(c: &Connection, generation: &str, applied: &mut usize) -> DbResult<()> {
+    check_binding(c, generation)?;
+    let mut q = c.prepare("SELECT object_key,revision FROM sync_revisions
+        WHERE state='pending' AND object_key LIKE 'a:%' ORDER BY saved_at,rowid")?;
+    let held = q
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    for (key, revision) in held {
+        match retry_submission(c, generation, &key, &revision) {
+            Ok(Outcome::Applied) => *applied += 1,
+            Ok(Outcome::Settled | Outcome::Unavailable) => (),
+            Err(e) if waits(&e) => (),
+            Err(e) if drafts::refuses(&e) => {
+                // The failed write has rolled back. A lost binding must
+                // abort the batch, even on the conflict path.
+                let tx = c.unchecked_transaction()?;
+                check_binding(&tx, generation)?;
+                revisions::shelve_pending(&tx, &key, &revision)?;
+                tx.commit()?;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
+fn retry_submission(c: &Connection, generation: &str, key: &str, revision: &str) -> DbResult<Outcome> {
+    let payload: Option<String> = c.prepare_cached(
+        "SELECT payload FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='pending'"
+    )?.query_row([key, revision], |r| r.get(0)).optional()?;
+    let Some(payload) = payload else { return Ok(Outcome::Settled) };
+    let record: Record = serde_json::from_str(&payload).map_err(|_| invalid())?;
+    let apply = prepare(key, revision, &record)?;
+    apply(c, generation)
 }
 
 fn write_new(
@@ -556,27 +516,13 @@ fn write_new(
                 .filter(|id| !id.is_empty() && id.len() <= 256)
                 .ok_or_else(invalid)?;
             let mut stored;
-            let attempt = if let Some(image) = attempt.get(22).and_then(Value::as_str) {
+            let attempt = if let Some(image) = attempt[attempt_col::IMAGE].as_str() {
                 stored = attempt.clone();
-                stored[22] = crate::charts::store(tx,image)?.into();
+                stored[attempt_col::IMAGE] = crate::charts::store(tx,image)?.into();
                 &stored
             } else { attempt };
             if finish {
-                let current = entities::read(tx, &format!("v:draft:{id}"))?.ok_or_else(invalid)?;
-                if attempt[1] != current["activity"]
-                    || attempt[2] != current["asset_id"]
-                    || attempt[3] != current["mode"]
-                {
-                    return Err(invalid());
-                }
-                let assignments = ATTEMPT
-                    .1
-                    .split(',')
-                    .skip(1)
-                    .enumerate()
-                    .map(|(i, col)| format!("{col}=json_extract(?1,'$[{}]')", i + 1))
-                    .collect::<Vec<_>>()
-                    .join(",");
+                let assignments = ATTEMPT.assignments(None);
                 tx.execute(
                     &format!("UPDATE attempts SET {assignments} WHERE id=?2"),
                     [&serde_json::json!(attempt).to_string(), id],
@@ -588,10 +534,10 @@ fn write_new(
             } else {
                 ATTEMPT.insert(&tx, id, attempt)?;
             }
-            if attempt[1] == "writing" {
+            if attempt[attempt_col::ACTIVITY] == "writing" {
                 // The historical editor clones this immutable submitted text.
                 // No active drafts, request IDs or submit tokens cross devices.
-                let text = attempt[15].as_str().ok_or_else(invalid)?;
+                let text = attempt[attempt_col::CONTENT].as_str().ok_or_else(invalid)?;
                 tx.execute("INSERT INTO writing_drafts(attempt_id,content_text,prompt_snapshot,word_count,updated_at)
                     SELECT id,content_text,prompt_snapshot,?2,updated_at FROM attempts WHERE id=?1 ON CONFLICT(attempt_id) DO UPDATE SET content_text=excluded.content_text,prompt_snapshot=excluded.prompt_snapshot,word_count=excluded.word_count,updated_at=excluded.updated_at,idempotency_key=NULL",
                     rusqlite::params![id,text.split_whitespace().count() as i64])?;

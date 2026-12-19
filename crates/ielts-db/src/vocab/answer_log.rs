@@ -3,7 +3,7 @@
 //! The first answer of a round schedules the word, inside the same transaction
 //! as its log row; retests only add log rows. One local day counts once, so a
 //! second answer on the same day leaves the schedule alone. Dictation grades
-//! against the authoritative word; only the first miss (or skip) of a word in a
+//! by selected word ID or typed spelling; only the first miss (or skip) of a word in a
 //! session schedules it, as Forgot.
 
 use chrono::{DateTime, Utc};
@@ -166,7 +166,7 @@ fn insert_answer(
 }
 
 fn request_conflict() -> DbError {
-    DbError::Validation("vocabulary answer request ID already used".into())
+    DbError::Conflict("vocabulary answer request ID already used".into())
 }
 
 /// Return the insertion time only for new answers; a replay must carry the identical payload.
@@ -303,28 +303,46 @@ fn typed_answer(spelling: Option<&str>, skipped: bool) -> Option<&str> {
 }
 
 fn validate_dictation(cmd: &RecordVocabDictationAnswerCommand) -> DbResult<()> {
-    check(Uuid::parse_str(&cmd.request_id).is_ok(), "request ID")?;
-    check(PRACTICE_MODES.contains(&cmd.practice_mode.as_str()), "practice mode")?;
-    let list_ok = cmd.list_id.as_deref().map_or(true, |id| !id.trim().is_empty() && id.len() <= MAX_TEXT);
-    check(list_ok, "list ID")
+    use DbError::InvalidDictationAnswer;
+    let valid_id = |id: &str| !id.trim().is_empty() && id.len() <= MAX_TEXT;
+    if Uuid::parse_str(&cmd.request_id).is_err() {
+        return Err(InvalidDictationAnswer("request ID"));
+    }
+    if !PRACTICE_MODES.contains(&cmd.practice_mode.as_str()) {
+        return Err(InvalidDictationAnswer("practice mode"));
+    }
+    if !valid_id(&cmd.session_id) || !cmd.list_id.as_deref().is_none_or(valid_id) {
+        return Err(InvalidDictationAnswer("session or list ID"));
+    }
+    if let Some(id) = cmd.selected_item_id.as_deref() {
+        let choice = matches!(cmd.practice_mode.as_str(), "word_choice" | "listen_choice");
+        if !choice || cmd.skipped || !valid_id(id) {
+            return Err(InvalidDictationAnswer("selected item ID"));
+        }
+    }
+    Ok(())
+}
+
+fn choice_grade(cmd: &RecordVocabDictationAnswerCommand) -> Option<bool> {
+    cmd.selected_item_id.as_ref().map(|selected| selected == &cmd.item_id)
 }
 
 /// The receipt of an earlier request, or a conflict if the payload differs.
 fn replay_dictation(stored: StoredAnswer, cmd: &RecordVocabDictationAnswerCommand) -> DbResult<Option<bool>> {
     let (row, mode, practice_mode) = stored;
+    let correct = (row.grade > 0 || row.spelling_misses > 0).then_some(row.grade > 0);
     let same = mode == DICTATION_MODE
         && row.item_id == cmd.item_id
         && row.session_id.as_deref() == Some(cmd.session_id.as_str())
         && row.list_id == cmd.list_id
         && practice_mode.as_deref() == Some(cmd.practice_mode.as_str())
         && row.spelling_answer == cmd.spelling_answer
-        && row.skipped == cmd.skipped;
-    check_same(same)?;
-    Ok(typed_answer(row.spelling_answer.as_deref(), row.skipped).map(|_| row.grade > 0))
-}
-
-fn check_same(same: bool) -> DbResult<()> {
-    same.then_some(()).ok_or_else(request_conflict)
+        && row.skipped == cmd.skipped
+        && choice_grade(cmd).is_none_or(|grade| Some(grade) == correct);
+    if !same {
+        return Err(DbError::DictationRequestConflict);
+    }
+    Ok(correct)
 }
 
 /// Whether this is the session's first miss (or skip) of the word.
@@ -350,7 +368,6 @@ fn store_dictation(
     tx: &Connection,
     cmd: &RecordVocabDictationAnswerCommand,
 ) -> DbResult<Result<Option<bool>, DictationWrite>> {
-    check(!cmd.session_id.trim().is_empty() && cmd.session_id.len() <= MAX_TEXT, "session ID")?;
     if too_long(&cmd.spelling_answer) {
         return Ok(Err(DictationWrite::InvalidSpelling));
     }
@@ -358,8 +375,12 @@ fn store_dictation(
         .query_row("SELECT term FROM vocabulary_items WHERE id = ?1", [&cmd.item_id], |row| row.get(0))
         .optional()?;
     let Some(term) = term else { return Ok(Err(DictationWrite::MissingItem)) };
-    let correct = typed_answer(cmd.spelling_answer.as_deref(), cmd.skipped)
-        .map(|answer| spelling_matches(&term, answer));
+    // A choice identifies a meaning even when two different terms have equivalent
+    // spellings. Only typed answers and legacy text-only commands need the matcher.
+    let correct = choice_grade(cmd).or_else(|| {
+        typed_answer(cmd.spelling_answer.as_deref(), cmd.skipped)
+            .map(|answer| spelling_matches(&term, answer))
+    });
     let first = first_in_session(tx, cmd)?;
     let answered_at = resolve_answered_at(cmd.answered_at.as_deref(), chrono::Utc::now());
     let row = VocabAnswerRecord {
@@ -604,6 +625,7 @@ mod tests {
             list_id: scope.clone(),
             session_id: Uuid::new_v4().to_string(),
             practice_mode: "dictation".to_owned(),
+            selected_item_id: None,
             spelling_answer: Some("abandun".to_owned()),
             skipped: false,
             answered_at: None,
@@ -688,7 +710,7 @@ mod tests {
         assert_eq!(list_vocab_answers(&conn, "abandon", 10).unwrap().len(), 1);
         let mut changed = cmd;
         changed.spelling_misses = 3;
-        assert!(matches!(record_vocab_answer(&conn, &changed), Err(DbError::Validation(_))));
+        assert!(matches!(record_vocab_answer(&conn, &changed), Err(DbError::Conflict(_))));
     }
 
     #[test]

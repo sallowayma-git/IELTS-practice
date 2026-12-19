@@ -11,11 +11,6 @@
         <span class="summary__meaning">{{ row.item.definition }}</span>
       </li>
     </ul>
-    <p v-if="pending" class="inline-message" role="status">
-      {{ t('dictation.pending-saves', { count: pending }) }}
-      <button class="btn btn-secondary btn-sm" type="button" @click="$emit('retry-save')">{{ t('dictation.retry-save') }}</button>
-    </p>
-    <p v-if="failed" class="inline-message inline-message-error" role="alert">{{ t('dictation.failed-saves', { count: failed }) }}</p>
     <div class="summary__actions">
       <button v-if="rows.length" class="btn btn-primary" type="button" @click="$emit('retry-wrong')">{{ t('dictation.retry-wrong', { count: rows.length }) }}</button>
       <button v-if="hasNext" class="btn btn-secondary" type="button" @click="$emit('next-batch')">{{ t('dictation.next-batch') }}</button>
@@ -33,11 +28,9 @@ import { closestDiff } from './letterDiff.js'
 
 const props = defineProps({
   round: { type: Object, required: true },
-  itemOf: { type: Function, required: true },
-  pending: { type: Number, default: 0 },
-  failed: { type: Number, default: 0 }
+  itemOf: { type: Function, required: true }
 })
-defineEmits(['retry-wrong', 'next-batch', 'back', 'retry-save'])
+defineEmits(['retry-wrong', 'next-batch', 'back'])
 
 const stats = computed(() => summarize(props.round))
 const percent = computed(() => Math.round(stats.value.accuracy * 100))

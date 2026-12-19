@@ -381,6 +381,18 @@ test('volume and accuracy: stats with last week, per-day charts with gaps for da
   assert.ok(!('examples' in accuracy), 'the source list is not part of the rendered block')
 })
 
+test('offline estimates are identified in practice volume and stay out of the band chart', () => {
+  const mixed = report()
+  const volume = mixed.blocks.find((block) => block.kind === 'volume').data
+  volume.writingEssays = 4
+  volume.offlineEstimates = 2
+  const blocks = Object.fromEntries(buildWeeklyReport(mixed).blocks.map((block) => [block.kind, block]))
+  assert.equal(blocks.volume.stats[1].value, '4 篇')
+  assert.equal(blocks.volume.stats[1].delta, '含 2 篇离线估分 · 上周 1 篇')
+  assert.equal(blocks.writing_bands.chart.points.length, 2)
+  assert.equal(blocks.writing_bands.stats[2].value, '2 篇')
+})
+
 test('question types, repeats, redo, writing and coach blocks keep the host order and labels', () => {
   const blocks = Object.fromEntries(buildWeeklyReport(report()).blocks.map((block) => [block.kind, block]))
   const types = blocks.question_types.chart

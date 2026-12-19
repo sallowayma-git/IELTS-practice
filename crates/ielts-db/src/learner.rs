@@ -21,12 +21,12 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::learning_observations::{read_marker, write_marker, LEARNING_OBSERVATION_PROJECTOR_KEY, LEARNING_OBSERVATION_PROJECTOR_VERSION};
+use crate::learning_observations::{read_marker, read_projection_marker, write_marker};
 use crate::sqlite::{DbError, DbResult};
 
 pub const LEARNER_MODEL_PROJECTOR_KEY: &str = "learner_model_v1";
 /// Bump when the M4 build changes in a way stored rows cannot express.
-const LEARNER_MODEL_PROJECTOR_VERSION: i64 = 1;
+const LEARNER_MODEL_PROJECTOR_VERSION: i64 = 2;
 const MAX_STATE_EXPLANATION_OBSERVATIONS: usize = 12;
 const MAX_AVOID_ASSETS: usize = 5;
 const MAX_LEARNER_RESPONSE_BYTES: usize = 1_048_576;
@@ -49,6 +49,7 @@ struct SourceObservation {
     evidence_strength: f64,
     observed_at: String,
     asset_id: String,
+    comparison_revision: Option<String>,
     question_id: String,
     attempt_id: Option<String>,
     question_kind: Option<String>,
@@ -111,11 +112,7 @@ fn learner_model_rebuild_in_transaction(conn: &Connection) -> DbResult<LearnerRe
 /// The M4 marker follows the M2 marker it was built from. Without an M2
 /// marker nothing is recorded, so the next read rebuilds.
 fn write_learner_marker(conn: &Connection) -> DbResult<()> {
-    let m2 = read_marker(
-        conn,
-        LEARNING_OBSERVATION_PROJECTOR_KEY,
-        LEARNING_OBSERVATION_PROJECTOR_VERSION,
-    )?;
+    let m2 = read_projection_marker(conn)?;
     match m2 {
         Some((epoch, _)) => write_marker(
             conn,
@@ -435,18 +432,20 @@ fn build_skill_observations(conn: &Connection, allow_seed_mapping: bool) -> DbRe
     })
 }
 
-fn practice_key(source: &SourceObservation) -> (String, String, String) {
+type PracticeKey = (String, (String, Option<String>), String);
+
+fn practice_key(source: &SourceObservation) -> PracticeKey {
     let practice = match source.attempt_id.as_deref() {
         Some(attempt) => format!("attempt:{attempt}"),
         // Without an attempt identity, do not guess a session from timestamps.
         None => format!("event:{}", source.event_id),
     };
-    (source.user_id.clone(), source.asset_id.clone(), practice)
+    (source.user_id.clone(), (source.asset_id.clone(), source.comparison_revision.clone()), practice)
 }
 
 fn practice_gaps(
     sources: &[SourceObservation],
-) -> BTreeMap<(String, String, String), (bool, Option<f64>)> {
+) -> BTreeMap<PracticeKey, (bool, Option<f64>)> {
     let mut practices = BTreeMap::new();
     for source in sources {
         let at = practices
@@ -489,7 +488,7 @@ fn load_source_observations(conn: &Connection) -> DbResult<Vec<SourceObservation
                  WHERE roe.event_id = e.id
                    AND ro.observation_type LIKE 'reading.repeat.%'
                  ORDER BY ro.observed_at DESC, ro.id ASC
-                 LIMIT 1)
+                 LIMIT 1), lo.observation_type
          FROM learner_observations lo
          JOIN learner_observation_evidence oe
            ON oe.observation_id = lo.id AND oe.evidence_role = 'support'
@@ -524,6 +523,17 @@ fn load_source_observations(conn: &Connection) -> DbResult<Vec<SourceObservation
                     rusqlite::types::Type::Null,
                 )
             })?;
+        let attempt_id = row
+            .get::<_, Option<String>>(12)?
+            .or_else(|| value_string(&event_payload, "attemptId"))
+            .or_else(|| value_string(&observation_payload, "attemptId"));
+        let comparison_revision = if row.get::<_, String>(16)? == "reading.question.outcome" {
+            // No familiarity discount across unverified reading editions.
+            value_string(&observation_payload, "comparisonRevision")
+                .or_else(|| attempt_id.as_ref().map(|id| format!("unverified:{id}")))
+        } else {
+            None
+        };
         Ok(SourceObservation {
             user_id: row.get(1)?,
             event_id: row.get(9)?,
@@ -534,11 +544,9 @@ fn load_source_observations(conn: &Connection) -> DbResult<Vec<SourceObservation
             evidence_strength: row.get(5)?,
             observed_at: row.get(14)?,
             asset_id,
+            comparison_revision,
             question_id,
-            attempt_id: row
-                .get::<_, Option<String>>(12)?
-                .or_else(|| value_string(&event_payload, "attemptId"))
-                .or_else(|| value_string(&observation_payload, "attemptId")),
+            attempt_id,
             question_kind: value_string(&event_payload, "questionKind")
                 .or_else(|| value_string(&observation_payload, "questionKind")),
             skill_key_hint: value_string(&event_payload, "skillKey"),
@@ -1410,7 +1418,7 @@ mod tests {
                 LEARNER_STATE_MODEL_VERSION,
                 LEARNER_SCHEDULER_VERSION,
             ),
-            (1, 1, "weighted_beta_v1", "skill_review_v1"),
+            (2, 1, "weighted_beta_v1", "skill_review_v1"),
             "{message}"
         );
         let config = LearnerModelConfig::default();

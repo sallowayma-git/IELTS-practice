@@ -17,7 +17,7 @@
  * @typedef {{ callId: string, tool: string, label: string, summary?: string, ok: boolean }} ToolStep
  * @typedef {{ id: string, text: string, state: 'pending'|'confirmed'|'dismissed' }} MemoryCard
  * @typedef {{
- *   id: string, threadId: string, role: 'user'|'assistant', content: string,
+ *   id: string, threadId: string, clientRequestId?: string, role: 'user'|'assistant', content: string,
  *   status: 'completed'|'failed'|'cancelled', sequence: number, createdAt: string,
  *   toolTrail?: ToolStep[], citations?: Ref[], memoryCard?: MemoryCard,
  *   feedback?: 'thumbs_up'|'thumbs_down',
@@ -41,11 +41,7 @@
  */
 
 import { Channel } from '@tauri-apps/api/core'
-import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
-
-async function call(command, args) {
-  return unwrapCommandResponse(await invokeCommand(command, args), command)
-}
+import { invokeData as call } from '@/api/tauri-bridge.js'
 
 /** @returns {Promise<CompanionProfile>} */
 export const getProfile = () => call('companion_profile_get')

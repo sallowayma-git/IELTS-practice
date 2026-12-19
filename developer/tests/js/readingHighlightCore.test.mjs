@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {
-  collectHighlightAnnotationIds,
+  activeHighlightRoot,
   findSequentialTextMatch,
   normalizeComparableText,
   normalizeDictionaryLookupResult,
   normalizeHighlightSnapshot,
-  resolveSupersededAnnotationCleanup
+  matchesLegacyReadingAnchor
 } from '../../../apps/writing-vue/src/modules/practice-reading/readingHighlightCore.js'
 
 assert.equal(normalizeComparableText('  a   b\n'), 'a b')
@@ -57,38 +57,27 @@ assert.equal(repeated.secondary, true)
 assert.equal(note.secondary, undefined)
 assert.equal(invalid.scope, 'unknown')
 
-const ids = collectHighlightAnnotationIds([
-  { id: 'a' },
-  { annotationId: 'b' },
-  { node: { dataset: { annotationId: 'c' } } },
-  {}
-])
-assert.deepEqual([...ids].sort(), ['a', 'b', 'c'])
+const paper = normalizeHighlightSnapshot([1, 2, 3].flatMap(part =>
+  ['passage', 'questions'].map(root => ({ id: root + part, scope: root + '-' + part, text: 'same words' }))))
+for (const part of [1, 2, 3]) {
+  const visible = paper.filter(record => activeHighlightRoot(record.scope, part))
+  assert.deepEqual(visible.map(record => record.id), ['passage' + part, 'questions' + part])
+  assert.deepEqual(visible.map(record => activeHighlightRoot(record.scope, part)), ['passage', 'questions'])
+}
+assert.equal(activeHighlightRoot('listening-2', null), 'listening-2')
+assert.equal(activeHighlightRoot('passage', 3), 'passage')
+assert.equal(normalizeHighlightSnapshot([{ scope: 'passage-4', text: 'invalid' }])[0].scope, 'unknown')
+const legacy = { before: 'this is', after: 'water' }
+assert.equal(matchesLegacyReadingAnchor(legacy, 'this is clean water', 8, 13), true)
+assert.equal(matchesLegacyReadingAnchor(legacy, 'that is clean water', 8, 13), false)
+assert.equal(matchesLegacyReadingAnchor(legacy, 'this is clean air', 8, 13), false)
+assert.equal(matchesLegacyReadingAnchor({ startOffset: 8 }, 'clean air', 0, 5), false)
 
 const firstMatch = findSequentialTextMatch('alpha beta alpha beta', 'alpha', 0)
 const secondMatch = findSequentialTextMatch('alpha beta alpha beta', 'alpha', firstMatch.nextCursor)
 assert.deepEqual(firstMatch, { start: 0, end: 5, nextCursor: 5 })
 assert.deepEqual(secondMatch, { start: 11, end: 16, nextCursor: 16 })
 assert.equal(findSequentialTextMatch('alpha', 'missing', 0), null)
-
-assert.equal(resolveSupersededAnnotationCleanup({
-  previousId: null,
-  persistedId: 'new-orphan',
-  generationCurrent: false,
-  nodeConnected: false
-}), 'new-orphan')
-assert.equal(resolveSupersededAnnotationCleanup({
-  previousId: 'existing',
-  persistedId: 'existing',
-  generationCurrent: false,
-  nodeConnected: false
-}), null)
-assert.equal(resolveSupersededAnnotationCleanup({
-  previousId: null,
-  persistedId: 'current',
-  generationCurrent: true,
-  nodeConnected: true
-}), null)
 
 const missing = normalizeDictionaryLookupResult(null, 'alpha')
 assert.equal(missing.found, false)

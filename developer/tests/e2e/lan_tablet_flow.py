@@ -704,6 +704,7 @@ class Flow:
             ("clear_history", {}),
             ("lan_stop", {}),
             ("lan_start", {}),
+            ("lan_resolve_pair", {"requestId": "expired", "approved": True}),
             ("plugin:window|close", {"label": "main"}),
             ("list_settings", {}),
             ("list_settings", {"namespace": "ai-credentials"}),

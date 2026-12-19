@@ -504,6 +504,27 @@ pub fn save_snapshot(
     Ok(())
 }
 
+/// Progress polling must not read the article snapshots or decode drafts and reviews.
+pub fn load_progress(conn: &Connection, owner: &str, id: &str) -> DbResult<(u8, bool)> {
+    owned_header(conn, owner, id)?;
+    Ok(conn.query_row(
+        "SELECT COUNT(snapshot_id), COUNT(load_error) > 0
+         FROM remote_reading_suite_parts WHERE suite_id = ?1",
+        [id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?)
+}
+
+pub fn reset_load_errors(conn: &Connection, owner: &str, id: &str) -> DbResult<()> {
+    owned_header(conn, owner, id)?;
+    conn.execute(
+        "UPDATE remote_reading_suite_parts SET load_error = NULL
+         WHERE suite_id = ?1 AND snapshot_id IS NULL AND load_error IS NOT NULL",
+        [id],
+    )?;
+    Ok(())
+}
+
 pub fn record_load_error(
     conn: &Connection,
     owner: &str,

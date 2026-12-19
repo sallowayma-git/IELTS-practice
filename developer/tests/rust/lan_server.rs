@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+use crate::lan::{auth::lock, routes, status};
 use super::support::{boot, ends, read_until, AUDIO};
 
 fn body_json(text: &str) -> Value {
@@ -11,11 +12,11 @@ fn body_json(text: &str) -> Value {
 #[tokio::test]
 async fn pairing_succeeds_once_with_a_hardened_cookie() {
     let mut rig = boot().await;
-    let wrong = rig.post("/__lan/pair", json!({ "secret": "000000" }), None).await;
+    let wrong = rig.post("/__lan/pair", json!({ "secret": "invalid" }), None).await;
     assert_eq!(wrong.status(), 401);
     assert_eq!(wrong.json::<Value>().await.unwrap()["error"]["code"], "lan.pair-invalid");
 
-    let response = rig.post("/__lan/pair", json!({ "secret": rig.code() }), None).await;
+    let response = rig.approve(rig.code()).await;
     assert_eq!(response.status(), 200);
     let cookie = response.headers()["set-cookie"].to_str().unwrap().to_owned();
     for part in ["HttpOnly", "SameSite=Strict", "Path=/"] {
@@ -28,9 +29,72 @@ async fn pairing_succeeds_once_with_a_hardened_cookie() {
 }
 
 #[tokio::test]
+async fn pending_pair_has_no_session_and_a_veto_or_disconnect_frees_the_slot() {
+    let mut rig = boot().await;
+    let shared = &rig.running.as_ref().unwrap().shared;
+    for disconnect in [false, true] {
+        let tablet = rig.post("/__lan/pair", json!({ "secret": rig.code() }), None);
+        let desktop = async {
+            let id = rig.pending_pair().await;
+            let state = status::snapshot(shared);
+            assert_eq!(state.pending_pair_id.as_deref(), Some(id.as_str()));
+            assert!(state.device.is_none() && state.pairing_code.is_none());
+            let busy = rig.post("/__lan/pair", json!({ "secret": rig.token() }), None).await;
+            assert_eq!(busy.status(), 409);
+            let denied = rig.post("/__lan/invoke", json!({ "cmd": "echo" }), Some(&id)).await;
+            assert_eq!(denied.status(), 401);
+            assert_eq!(rig.get("/__lan/shim.js", Some(&id)).send().await.unwrap().status(), 401);
+            assert_eq!(rig.host.call_count(), 0);
+            if disconnect {
+                shared.revoke();
+            } else {
+                lock(&shared.auth).resolve_pair(&id, false);
+            }
+        };
+        let (response, ()) = tokio::join!(tablet, desktop);
+        assert_eq!(response.status(), 412);
+        assert!(!response.headers().contains_key("set-cookie"));
+        assert_eq!(response.json::<Value>().await.unwrap()["error"]["code"], "lan.desktop-not-ready");
+        assert!(lock(&shared.auth).pending_id().is_none());
+        assert!(lock(&shared.auth).session().is_none());
+    }
+    assert_eq!(rig.approve(rig.code()).await.status(), 200);
+    rig.stop().await;
+}
+
+#[tokio::test]
+async fn a_timed_out_or_cancelled_http_request_cannot_be_approved_later() {
+    let mut rig = boot().await;
+    let shared = &rig.running.as_ref().unwrap().shared;
+    for abandon in [false, true] {
+        let code = rig.code();
+        let request = lock(&shared.auth).pair(&code, std::time::Instant::now()).unwrap();
+        let id = request.id.clone();
+        if abandon {
+            let wait = routes::wait_for_desktop(shared, request, "iPad", Duration::from_secs(30));
+            tokio::select! {
+                biased;
+                _ = wait => panic!("granted without a desktop decision"),
+                _ = tokio::task::yield_now() => {}
+            }
+        } else {
+            let response = routes::wait_for_desktop(shared, request, "iPad", Duration::ZERO).await;
+            assert_eq!(response.status(), 412);
+            assert!(!response.headers().contains_key("set-cookie"));
+        }
+        let mut auth = lock(&shared.auth);
+        assert!(auth.pending_id().is_none());
+        auth.resolve_pair(&id, true);
+        assert!(auth.session().is_none());
+    }
+    assert_eq!(rig.approve(rig.code()).await.status(), 200);
+    rig.stop().await;
+}
+
+#[tokio::test]
 async fn the_qr_token_pairs_too() {
     let mut rig = boot().await;
-    let response = rig.post("/__lan/pair", json!({ "secret": rig.token() }), None).await;
+    let response = rig.approve(rig.token()).await;
     assert_eq!(response.status(), 200);
     rig.stop().await;
 }
@@ -51,7 +115,7 @@ async fn five_wrong_attempts_lock_then_rotate_the_secrets() {
     assert_ne!(rig.code(), code, "the timer rotates without another request");
     assert_ne!(rig.token(), token);
     assert_eq!(rig.post("/__lan/pair", json!({ "secret": code }), None).await.status(), 401);
-    assert_eq!(rig.post("/__lan/pair", json!({ "secret": rig.code() }), None).await.status(), 200);
+    assert_eq!(rig.approve(rig.code()).await.status(), 200);
     rig.stop().await;
 }
 
@@ -82,6 +146,10 @@ async fn a_paired_browser_skips_the_pairing_page_and_private_pages_are_not_cache
     for path in ["/", "/__lan/shim.js"] {
         let response = rig.get(path, Some(&cookie)).send().await.unwrap();
         assert_eq!(response.headers()["cache-control"], "no-store", "{path}");
+        if path == "/__lan/shim.js" {
+            let zone = json!(iana_time_zone::get_timezone().ok());
+            assert!(response.text().await.unwrap().contains(&format!("window.__LAN_TIME_ZONE__ = {zone};")));
+        }
     }
     assert_eq!(rig.get("/pair", None).send().await.unwrap().headers()["cache-control"], "no-store");
     rig.stop().await;
@@ -121,7 +189,7 @@ async fn invoke_round_trips_and_refuses_what_is_not_allowed() {
     assert_eq!(body_json(&err.text().await.unwrap())["error"]["code"], "x.failed");
 
     let before = rig.host.call_count();
-    for cmd in ["lan_stop", "plugin:event|listen", "ai_upsert_config"] {
+    for cmd in ["lan_stop", "lan_resolve_pair", "plugin:event|listen", "ai_upsert_config"] {
         let denied = rig.post("/__lan/invoke", json!({ "cmd": cmd, "args": {} }), Some(&cookie)).await;
         assert_eq!(denied.status(), 200);
         let reply = body_json(&denied.text().await.unwrap());
@@ -213,7 +281,7 @@ async fn disconnect_sends_revoked_closes_the_stream_and_frees_the_slot() {
 
     let after = rig.post("/__lan/invoke", json!({ "cmd": "echo" }), Some(&cookie)).await;
     assert_eq!(after.status(), 401);
-    assert_eq!(rig.post("/__lan/pair", json!({ "secret": rig.code() }), None).await.status(), 200);
+    assert_eq!(rig.approve(rig.code()).await.status(), 200);
     rig.stop().await;
 }
 

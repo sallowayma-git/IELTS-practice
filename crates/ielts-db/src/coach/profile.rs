@@ -2,7 +2,7 @@
 //!
 //! Selected once, on the thread's first coach run, and frozen on the thread row
 //! (`coach_threads.learner_profile_json`). Every later turn replays the stored
-//! bytes, so the prompt prefix stays identical even when memory changes.
+//! bytes, except when a learner permanently forgets a referenced memory.
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -97,6 +97,17 @@ pub fn select_learner_profile_for_scene(conn: &Connection, scene: &CoachScene) -
     crate::system_context::build_coach_system_context_for_activity(conn, PROFILE_USER_ID, scene.activity)
 }
 
+/// Older releases kept the frozen copy after a permanent forget. Do not
+/// re-select the profile: ordinary archives must stay frozen for this thread.
+fn read_frozen_profile(conn: &Connection, raw: &str) -> DbResult<LearnerProfileSnapshot> {
+    let mut profile: LearnerProfileSnapshot = serde_json::from_str(raw)?;
+    let ids = profile.preferences.iter().chain(&profile.memories).map(|entry| entry.id.clone()).collect();
+    let deleted = crate::memory::redaction::deleted_references(conn, &ids)?;
+    profile.preferences.retain(|entry| !deleted.contains(&entry.id));
+    profile.memories.retain(|entry| !deleted.contains(&entry.id));
+    Ok(profile)
+}
+
 /// The thread's frozen profile, selected and stored on first use. The first
 /// freeze also counts one recall for every memory item it carries, in the same
 /// transaction. An empty profile is frozen too, so it stays empty.
@@ -117,8 +128,7 @@ pub fn freeze_coach_learner_profile_for_activity(
         return Err(DbError::Message(format!("coach thread not found: {thread_id}")));
     };
     if let Some(raw) = stored {
-        let profile: LearnerProfileSnapshot = serde_json::from_str(&raw)?;
-        return Ok(profile);
+        return read_frozen_profile(&tx, &raw);
     }
     let snapshot = select_learner_profile_for_scene(&tx, &CoachScene { activity })?;
     tx.execute(
@@ -158,7 +168,7 @@ pub fn frozen_profile_memory_ids(conn: &Connection, thread_id: &str) -> DbResult
         .optional()?
         .flatten();
     match raw {
-        Some(raw) => Ok(serde_json::from_str::<LearnerProfileSnapshot>(&raw)?.memory_ids()),
+        Some(raw) => Ok(read_frozen_profile(conn, &raw)?.memory_ids()),
         None => Ok(Vec::new()),
     }
 }

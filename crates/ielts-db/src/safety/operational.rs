@@ -65,12 +65,37 @@ pub fn prune_operational_records(
         "DELETE FROM llm_invocations WHERE julianday(created_at) < julianday(?1)",
         params![cutoff],
     )?;
-    // Only completed jobs: a failed daily job is the receipt that stops startup
-    // catch-up from re-enqueuing that day on every launch.
+    // Retain the latest outstanding note failure for the current published
+    // source and each still usable configuration. Completed facts without such
+    // a failure, superseded days and retired profiles age out normally.
+    let revisions = match crate::list_ai_configs(&tx) {
+        Ok(configs) => {
+            let mut revisions = Vec::new();
+            for config in configs {
+                if let Some(revision) = crate::ai_config_revision(&tx, &config.id)? {
+                    revisions.push(revision);
+                }
+            }
+            Some(serde_json::json!(revisions).to_string())
+        }
+        // Keep outstanding failures until an invalid setting is repaired.
+        Err(crate::DbError::Validation(_)) => None,
+        Err(error) => return Err(error),
+    };
     report.finished_jobs = tx.execute(
-        "DELETE FROM background_jobs
-         WHERE status = 'completed' AND julianday(updated_at) < julianday(?1)",
-        params![cutoff],
+        "WITH outstanding AS (
+            SELECT MAX(b.rowid) AS receipt FROM background_jobs b JOIN daily_journals j
+              ON j.id=json_extract(b.checkpoint_json,'$.journalId')
+             AND j.source_hash=json_extract(b.checkpoint_json,'$.sourceHash')
+            WHERE j.status='published' AND j.rendered_markdown IS NULL
+              AND json_type(b.checkpoint_json,'$.reflection.revision')='text'
+              AND (?2 IS NULL OR json_extract(b.checkpoint_json,'$.reflection.revision') IN (SELECT value FROM json_each(?2)))
+            GROUP BY j.id, json_extract(b.checkpoint_json,'$.reflection.revision')
+         )
+         DELETE FROM background_jobs
+         WHERE status = 'completed' AND julianday(updated_at) < julianday(?1)
+           AND rowid NOT IN (SELECT receipt FROM outstanding)",
+        params![cutoff, revisions],
     )?;
     tx.commit()?;
     Ok(report)

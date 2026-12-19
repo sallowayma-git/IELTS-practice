@@ -7,14 +7,16 @@ use ielts_domain::{
 };
 use rusqlite::{params, Connection};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
-use crate::local_day::{day_bounds, local_day_of};
+use crate::local_day::{day_bounds, day_bounds_in, day_of_in};
 use crate::sqlite::{DbError, DbResult};
+use crate::writing::evaluation::{is_writing_estimate, EVALUATION_PROVIDER_SQL};
 
 const HISTORY_DAYS: u64 = 14;
 const MIN_COMPARISON_QUESTIONS: usize = 5;
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize)]
 struct Answer {
     id: String,
     kind: Option<String>,
@@ -24,7 +26,7 @@ struct Answer {
     weight: f64,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, serde::Serialize)]
 struct Questions(Vec<Answer>);
 
 impl Questions {
@@ -71,6 +73,7 @@ impl Questions {
     }
 }
 
+#[derive(serde::Serialize)]
 struct Unit {
     activity: Activity,
     at: DateTime<Utc>,
@@ -156,14 +159,16 @@ fn writing_score(raw: &str) -> Option<WritingScoreV4> {
     .then_some(score)
 }
 
-fn load_attempts(conn: &Connection, user: &str, start: &str, end: &str) -> DbResult<Vec<Attempt>> {
+fn load_attempts(
+    conn: &Connection, user: &str, start: &str, end: &str, zone: &impl chrono::TimeZone,
+) -> DbResult<Vec<Attempt>> {
     let mut st = conn.prepare(
-        "SELECT a.id, a.activity, a.asset_id, a.submitted_asset_fingerprint,
+        &format!("SELECT a.id, a.activity, a.asset_id, a.submitted_asset_fingerprint,
                 COALESCE(a.submitted_at, a.completed_at), a.title_snapshot,
                 CASE WHEN i.item_index IS NOT NULL THEN 'P' || (i.item_index + 1) ELSE p.category END, a.task_type,
                 i.suite_id, i.item_index, CASE WHEN s.status = 'completed' THEN s.completed_at END,
                 CASE WHEN e.status IN ('completed', 'degraded') THEN e.result_json END,
-                e.rubric_version, e.prompt_version, e.provider_id, e.model
+                e.rubric_version, e.prompt_version, {EVALUATION_PROVIDER_SQL}, e.model
          FROM attempts a
          LEFT JOIN practice_assets p ON p.id = a.asset_id AND p.activity = a.activity
          LEFT JOIN reading_suite_items i ON i.suite_id = a.suite_id AND i.attempt_id = a.id
@@ -180,14 +185,14 @@ fn load_attempts(conn: &Connection, user: &str, start: &str, end: &str) -> DbRes
                 AND julianday(COALESCE(a.submitted_at, a.completed_at)) < julianday(?2))
              OR (s.status = 'completed' AND julianday(s.completed_at) >= julianday(?1)
                 AND julianday(s.completed_at) < julianday(?2)))
-         ORDER BY julianday(COALESCE(a.submitted_at, a.completed_at)), a.id",
+         ORDER BY julianday(COALESCE(a.submitted_at, a.completed_at)), a.id"),
     )?;
     let mut answer_query = conn.prepare(
         "SELECT a.question_id, a.question_kind, a.is_correct, a.weight, a.answer_json,
-                (SELECT json_extract(e.payload_json, '$.section') FROM learning_events e
+                CASE WHEN ?3 THEN (SELECT json_extract(e.payload_json, '$.section') FROM learning_events e
                  WHERE e.attempt_id = a.attempt_id AND e.question_id = a.question_id
                    AND e.user_id = ?2 AND e.event_type = 'listening_question_outcome'
-                 ORDER BY e.occurred_at DESC, e.id DESC LIMIT 1)
+                 ORDER BY e.occurred_at DESC, e.id DESC LIMIT 1) END
          FROM attempt_answers a WHERE a.attempt_id = ?1 ORDER BY a.question_id",
     )?;
     let mut rows = st.query(params![start, end])?;
@@ -211,7 +216,7 @@ fn load_attempts(conn: &Connection, user: &str, start: &str, end: &str) -> DbRes
         else {
             continue;
         };
-        let day = local_day_of(&at);
+        let day = day_of_in(&at, zone);
         let category: Option<String> = row.get(6)?;
         let task: Option<String> = row.get(7)?;
         let suite: Option<String> = row.get(8)?;
@@ -226,13 +231,13 @@ fn load_attempts(conn: &Connection, user: &str, start: &str, end: &str) -> DbRes
             .and_then(writing_score);
         let rubric: Option<String> = row.get(12)?;
         let prompt: Option<String> = row.get(13)?;
-        let provider = row.get(14)?;
+        let provider: Option<String> = row.get(14)?;
         let model = row.get(15)?;
         let mut questions = if activity == Activity::Writing {
             Questions::default()
         } else {
             let answers = answer_query
-                .query_map(params![id, user], |r| {
+                .query_map(params![id, user, activity == Activity::Listening], |r| {
                     let weight: f64 = r.get(3)?;
                     let raw: String = r.get(4)?;
                     let Some(value) = serde_json::from_str::<Value>(&raw).ok() else {
@@ -322,7 +327,9 @@ fn load_attempts(conn: &Connection, user: &str, start: &str, end: &str) -> DbRes
                 day,
                 group,
                 questions,
-                writing,
+                // Keep the practice and its result link, never infer a daily
+                // comparison or a weak criterion from the offline word count.
+                writing: writing.filter(|_| !is_writing_estimate(provider.as_deref())),
                 breakdown,
                 review,
                 title: bounded_title(row.get(5)?, fallback),
@@ -392,7 +399,7 @@ fn listening_structure(
     (group, breakdown)
 }
 
-fn merge_suites(attempts: Vec<Attempt>) -> Vec<Unit> {
+fn merge_suites(attempts: Vec<Attempt>, zone: &impl chrono::TimeZone) -> Vec<Unit> {
     let mut units = Vec::new();
     let mut suites = BTreeMap::<String, Vec<(usize, DateTime<Utc>, Unit)>>::new();
     for attempt in attempts {
@@ -412,7 +419,7 @@ fn merge_suites(attempts: Vec<Attempt>) -> Vec<Unit> {
             continue;
         }
         let at = parts[0].1;
-        let day = local_day_of(&at);
+        let day = day_of_in(&at, zone);
         let mut questions = Questions::default();
         let resource: Option<Vec<_>> = parts
             .iter()
@@ -665,26 +672,73 @@ pub(super) fn build(
     day: &str,
     day_end: &str,
 ) -> DbResult<DailyReview> {
-    let date = NaiveDate::parse_from_str(day, "%Y-%m-%d")
-        .map_err(|_| DbError::Validation("invalid journal date".into()))?;
-    let first = date
-        .checked_sub_days(Days::new(HISTORY_DAYS))
-        .unwrap_or(date)
-        .to_string();
+    let first = earliest_day(day)?;
     let (start, _) = day_bounds(&first)?;
     let units = if user == "local" {
-        merge_suites(load_attempts(conn, user, &start, day_end)?)
+        merge_suites(load_attempts(conn, user, &start, day_end, &chrono::Local)?, &chrono::Local)
     } else {
         Vec::new()
     };
+    Ok(review_for_day(&units, day, &first))
+}
+
+fn earliest_day(day: &str) -> DbResult<String> {
+    let date = NaiveDate::parse_from_str(day, "%Y-%m-%d")
+        .map_err(|_| DbError::Validation("invalid journal date".into()))?;
+    Ok(date.checked_sub_days(Days::new(HISTORY_DAYS)).unwrap_or(date).to_string())
+}
+
+fn review_for_day(units: &[Unit], day: &str, first: &str) -> DailyReview {
     let mut findings: Vec<_> = [Activity::Reading, Activity::Listening, Activity::Writing]
         .into_iter()
-        .filter_map(|activity| finding(activity, &units, day, &first))
+        .filter_map(|activity| finding(activity, units, day, first))
         .collect();
     findings
         .sort_by_key(|(finding, at)| (std::cmp::Reverse(finding.route), std::cmp::Reverse(*at)));
-    Ok(DailyReview {
+    DailyReview {
         version: 1,
         findings: findings.into_iter().map(|(finding, _)| finding).collect(),
-    })
+    }
+}
+
+/// The scanner reads each submitted attempt and its answer rows once. Overlapping
+/// comparisons then share the same units, ordered exactly as a single-day read.
+pub(super) struct ReviewHistory {
+    units: Vec<Unit>,
+    fingerprints: BTreeMap<String, [u8; 32]>,
+}
+
+impl ReviewHistory {
+    pub(super) fn load(
+        conn: &Connection, first: &str, last: &str, zone: &impl chrono::TimeZone,
+    ) -> DbResult<Self> {
+        let (start, _) = day_bounds_in(&earliest_day(first)?, zone)?;
+        let (_, end) = day_bounds_in(last, zone)?;
+        let units = merge_suites(load_attempts(conn, "local", &start, &end, zone)?, zone);
+        let mut fingerprints = BTreeMap::new();
+        for group in units.chunk_by(|a, b| a.day == b.day) {
+            let bytes = serde_json::to_vec(group).map_err(|error| DbError::Message(error.to_string()))?;
+            fingerprints.insert(group[0].day.clone(), Sha256::digest(bytes).into());
+        }
+        Ok(Self { units, fingerprints })
+    }
+
+    pub(super) fn hash_window(&self, day: &str, digest: &mut Sha256) -> DbResult<()> {
+        // Without a practice unit today, history alone can never yield a finding.
+        if self.fingerprints.contains_key(day) {
+            let first = earliest_day(day)?;
+            for (date, hash) in self.fingerprints.range(first..=day.to_owned()) {
+                digest.update(date.as_bytes());
+                digest.update(hash);
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn review(&self, day: &str) -> DbResult<DailyReview> {
+        let first = earliest_day(day)?;
+        let start = self.units.partition_point(|unit| unit.day.as_str() < first.as_str());
+        let end = self.units.partition_point(|unit| unit.day.as_str() <= day);
+        Ok(review_for_day(&self.units[start..end], day, &first))
+    }
 }

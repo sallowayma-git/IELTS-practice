@@ -408,7 +408,7 @@ fn add_notes(
 /// For every earlier miss redone in the window: fixed or still wrong, and
 /// whether the learner had asked the coach about it before the redo started.
 fn redone_questions(conn: &Connection, window: &[Obs]) -> DbResult<Vec<RedoQuestion>> {
-    let mut asks: BTreeMap<String, Vec<(DateTime<Utc>, BTreeSet<String>)>> = BTreeMap::new();
+    let mut asks = BTreeMap::new();
     let mut started: BTreeMap<String, Option<DateTime<Utc>>> = BTreeMap::new();
     let mut out = Vec::new();
     for o in window {
@@ -422,15 +422,17 @@ fn redone_questions(conn: &Connection, window: &[Obs]) -> DbResult<Vec<RedoQuest
         if asset.is_empty() || question.is_empty() {
             continue;
         }
-        if !asks.contains_key(asset) {
-            asks.insert(asset.to_owned(), learner_asks(conn, asset)?);
+        let revision = field(&o.payload, "comparisonRevision");
+        if revision.is_empty() { continue; }
+        if !asks.contains_key(&(asset, revision)) {
+            asks.insert((asset, revision), learner_asks(conn, asset, revision)?);
         }
         if !started.contains_key(attempt) {
             started.insert(attempt.to_owned(), attempt_start(conn, attempt));
         }
         let before = started[attempt].or_else(|| instant_of(&o.at));
         let explained = before.is_some_and(|before| {
-            asks[asset].iter().any(|(at, questions)| *at < before && questions.contains(&question))
+            asks[&(asset, revision)].iter().any(|(at, questions)| *at < before && questions.contains(&question))
         });
         out.push(RedoQuestion { asset_id: asset.to_owned(), question_id: question, fixed, explained });
     }
@@ -442,15 +444,23 @@ fn redone_questions(conn: &Connection, window: &[Obs]) -> DbResult<Vec<RedoQuest
 }
 
 /// When the learner asked about which questions of one passage, any time.
-fn learner_asks(conn: &Connection, asset: &str) -> DbResult<Vec<(DateTime<Utc>, BTreeSet<String>)>> {
+fn learner_asks(conn: &Connection, asset: &str, revision: &str) -> DbResult<Vec<(DateTime<Utc>, BTreeSet<String>)>> {
     let mut query = conn.prepare(
         "SELECT m.created_at, m.structured_payload
            FROM coach_messages m
            JOIN coach_threads t ON t.id = m.thread_id
            LEFT JOIN attempts a ON a.id = t.attempt_id
-          WHERE m.role = 'user' AND COALESCE(t.asset_id, a.asset_id, '') = ?1",
+          WHERE m.role = 'user' AND COALESCE(t.asset_id, a.asset_id, '') = ?1
+            AND EXISTS (
+                SELECT 1 FROM learning_events e
+                JOIN learner_observation_evidence oe ON oe.event_id=e.id
+                JOIN learner_observations lo ON lo.id=oe.observation_id
+                WHERE e.attempt_id=a.id AND e.asset_id=?1
+                  AND lo.observation_type='reading.attempt.score'
+                  AND json_extract(lo.payload_json, '$.comparisonRevision')=?2
+            )",
     )?;
-    let rows = query.query_map([asset], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?)))?;
+    let rows = query.query_map([asset, revision], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?)))?;
     let mut asks = Vec::new();
     for row in rows {
         let (at, payload) = row?;

@@ -276,8 +276,8 @@ pub trait WritingEvaluationStore: Send + Sync {
 
     fn request_cancel(&self, evaluation_id: &str) -> Result<bool, ApplicationError>;
 
-    /// Whether a cancel was requested; checked before each follow-up model call.
-    fn cancel_requested(&self, evaluation_id: &str) -> Result<bool, ApplicationError>;
+    /// Only the original, still running session may start another model call.
+    fn can_continue(&self, prepared: &PreparedEvaluation) -> Result<bool, ApplicationError>;
 }
 
 #[async_trait]

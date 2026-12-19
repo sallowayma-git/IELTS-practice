@@ -35,7 +35,7 @@ function parseAnnotations(value) {
 }
 
 export function useUnifiedDisplay() {
-  const preferences = useTauriPreferences()
+  const preferences = useTauriPreferences([FONT_KEY, DARK_KEY, ANNOTATIONS_KEY, NAV_KEY])
   const fontSize = ref('normal')
   const darkMode = ref(false)
   const annotations = ref({ locators: true, notes: true, highlights: true })
@@ -52,7 +52,13 @@ export function useUnifiedDisplay() {
   }))
 
   async function initializeDisplayPreferences() {
-    await preferences.hydrateStrict()
+    try {
+      await preferences.hydrateStrict()
+    } catch (error) {
+      // Keep rendering, but never write defaults over an unread preference.
+      console.warn('Could not read the exam display preferences', error)
+      return
+    }
     const storedFont = preferences.get(FONT_KEY, '')
     if (isFontSize(storedFont)) fontSize.value = storedFont
     darkMode.value = preferences.get(DARK_KEY, 'false') === 'true'

@@ -28,12 +28,20 @@ fn list_is_sorted_registered_and_free_of_lan_commands() {
 }
 
 #[test]
+fn tablet_can_read_book_members_with_the_same_scope_as_book_words() {
+    let args = json!({ "bookId": "b", "unitId": "u" });
+    assert!(permits("vocab_book_member_ids", &args));
+    assert!(permits("vocab_book_words", &args));
+}
+
+#[test]
 fn desktop_commands_are_denied() {
     for name in [
         "ai_upsert_config", "ai_list_configs", "set_secret", "clear_history", "delete_history_attempts",
         "export_history", "import_backup_path", "install_update", "ota_check", "idictation_open_login",
-        "lan_stop", "lan_start", "lan_status", "lan_disconnect", "plugin:window|close",
+        "lan_stop", "lan_start", "lan_status", "lan_disconnect", "lan_resolve_pair", "plugin:window|close",
         "device_sync", "plugin:event|listen", "not_a_command", "",
+        "vocab_expressions", "vocab_expression_progress", "vocab_expression_history", "vocab_expression_results",
     ] {
         assert!(!permits(name, &json!({})), "{name} must be denied");
     }

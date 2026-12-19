@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 
-use super::{get_vocab, normalize_term, upsert_vocab, UpsertVocabCommand, VocabularyItem};
+use super::{map_item, normalize_term, upsert_vocab, UpsertVocabCommand, VocabularyItem, ITEM_SELECT};
 use crate::{DbError, DbResult};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -233,23 +233,47 @@ pub fn list_units(conn: &Connection, book_id: &str) -> DbResult<Vec<Unit>> {
     rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
 }
 
-pub fn list_words(conn: &Connection, book_id: &str, unit_id: Option<&str>,
-    limit: u32, offset: u32) -> DbResult<Vec<VocabularyItem>>
-{
-    // A word may occur in multiple units. One review item, ordered by its first
-    // occurrence, prevents duplicate SM-2 submissions in a whole-book session.
-    let mut query = conn.prepare(
-        "SELECT item_id FROM (
-           SELECT e.item_id,u.position unit_position,u.id unit_id,e.position,e.source_id,
-             ROW_NUMBER() OVER(PARTITION BY e.item_id ORDER BY u.position,u.id,e.position,e.source_id) occurrence
-           FROM vocabulary_book_entries e JOIN vocabulary_book_units u ON u.id=e.unit_id
-           WHERE u.book_id=?1 AND (?2 IS NULL OR u.id=?2)
-         ) WHERE occurrence=1 ORDER BY unit_position,unit_id,position,source_id
-         LIMIT ?3 OFFSET ?4",
-    )?;
-    let ids = query.query_map(params![book_id, unit_id, limit.min(500), offset], |r| r.get::<_, String>(0))?
-        .collect::<Result<Vec<_>, _>>()?;
-    ids.iter().map(|id| get_vocab(conn, id)).collect()
+// Rank within the selected scope before paging. A repeated word keeps its
+// first source position and shares one review record across the whole book.
+const MEMBERS: &str = "
+    WITH ranked AS (
+        SELECT e.item_id, u.position unit_position, u.id unit_id, e.position, e.source_id,
+               row_number() OVER (
+                   PARTITION BY e.item_id ORDER BY u.position, u.id, e.position, e.source_id
+               ) occurrence
+        FROM vocabulary_book_entries e JOIN vocabulary_book_units u ON u.id=e.unit_id
+        WHERE u.book_id=?1 AND (?2 IS NULL OR u.id=?2)
+    )";
+const MEMBER_ORDER: &str = "ORDER BY unit_position, unit_id, position, source_id";
+
+/// One ordered ID list for clients that already hold the personal inventory.
+pub fn list_member_ids(
+    conn: &Connection,
+    book_id: &str,
+    unit_id: Option<&str>,
+) -> DbResult<Vec<String>> {
+    let mut query = conn.prepare_cached(&format!(
+        "{MEMBERS} SELECT item_id FROM ranked WHERE occurrence=1 {MEMBER_ORDER}"
+    ))?;
+    let rows = query.query_map(params![book_id, unit_id], |row| row.get(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+pub fn list_words(
+    conn: &Connection,
+    book_id: &str,
+    unit_id: Option<&str>,
+    limit: u32,
+    offset: u32,
+) -> DbResult<Vec<VocabularyItem>> {
+    let mut query = conn.prepare_cached(&format!(
+        "{MEMBERS}, page AS (
+             SELECT * FROM ranked WHERE occurrence=1 {MEMBER_ORDER} LIMIT ?3 OFFSET ?4
+         )
+         {ITEM_SELECT} JOIN page ON page.item_id=v.id {MEMBER_ORDER}"
+    ))?;
+    let rows = query.query_map(params![book_id, unit_id, limit.min(500), offset], map_item)?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 #[cfg(test)]

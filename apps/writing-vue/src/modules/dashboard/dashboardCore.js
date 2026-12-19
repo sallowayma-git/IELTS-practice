@@ -3,18 +3,17 @@
  * No Vue, no I/O. Reading score.value is a 0–1 ratio; writing score.value is a band.
  */
 import { ACTIVITIES, buildTrendSeries, sortNewestFirst } from '../history/records.js'
+import { t, formatUiDate, uiLocale } from '../../i18n/index.js'
+import { practiceDay } from '../../utils/practice-day.js'
 
 const DAY_MS = 86_400_000
 const AVERAGE_WINDOW = 10
 const RECENT_LIMIT = 6
-const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 /** Local calendar day as an integer, so day arithmetic ignores clock time and DST. */
 export function dayIndex(value) {
-  if (value === null || value === undefined || value === '') return null
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) return null
-  return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS)
+  const day = practiceDay(value)
+  return day ? dayKeyIndex(day) : null
 }
 
 /** Local calendar day `YYYY-MM-DD` (as `history_activity_days` returns it) as the same integer. */
@@ -23,13 +22,37 @@ const dayKeyIndex = (day) => {
   return Math.round(Date.UTC(year, month - 1, date) / DAY_MS)
 }
 
-/** Practices (optionally of one activity) on today or one of the six days before. `days` = activity-day rows. */
-export function weekCount(days, now = new Date(), activity = '') {
+function lastSevenDays(days, now) {
   const today = dayIndex(now)
-  return days
-    .filter((row) => !activity || row.activity === activity)
-    .filter((row) => { const day = dayKeyIndex(row.day); return day > today - 7 && day <= today })
-    .reduce((sum, row) => sum + row.count, 0)
+  const counts = new Map()
+  for (const row of days) {
+    const day = dayKeyIndex(row.day)
+    if (!(day > today - 7 && day <= today && row.count > 0)) continue
+    counts.set(row.activity, (counts.get(row.activity) || 0) + row.count)
+  }
+  const total = [...counts.values()].reduce((sum, count) => sum + count, 0)
+  return { counts, total }
+}
+
+/** Practices on today or one of the six days before, optionally by activity. */
+export function weekCount(days, now = new Date(), activity = '') {
+  const { counts, total } = lastSevenDays(days, now)
+  return activity ? counts.get(activity) || 0 : total
+}
+
+function weekSummary(days, now) {
+  const { counts, total } = lastSevenDays(days, now)
+  const breakdown = [...counts].map(([activity, count]) => {
+    const label = activity === 'vocabulary' ? t('checklist.list-vocabulary')
+      : ACTIVITIES[activity]?.label || t('dashboard.other')
+    return { activity, label, count }
+  })
+  return {
+    total, breakdown,
+    reading: counts.get('reading') || 0,
+    writing: counts.get('writing') || 0,
+    listening: counts.get('listening') || 0
+  }
 }
 
 const scoredOf = (records, activity) => sortNewestFirst(records)
@@ -61,7 +84,7 @@ export function recentAverage(records, activity, n = AVERAGE_WINDOW) {
 
 /** Consecutive local days with at least one practice, ending today or yesterday. */
 export function streakDays(days, now = new Date()) {
-  const practiced = new Set(days.map((row) => dayKeyIndex(row.day)))
+  const practiced = new Set(days.filter(row => row.count > 0).map((row) => dayKeyIndex(row.day)))
   const today = dayIndex(now)
   let cursor = practiced.has(today) ? today : today - 1
   let streak = 0
@@ -77,23 +100,25 @@ export function recentRecords(records, n = RECENT_LIMIT) {
   return sortNewestFirst(records).slice(0, n)
 }
 
-/** "刚刚", "12 分钟前", "3 小时前", "昨天", "4 天前", "10月3日". '' when the time is unknown. */
+/** Calendar days take precedence over elapsed hours across midnight and DST. */
 export function relativeTime(value, now = new Date()) {
-  const date = value instanceof Date ? value : new Date(value || '')
-  if (Number.isNaN(date.getTime())) return ''
-  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000)
-  if (minutes < 1) return '刚刚'
-  if (minutes < 60) return `${minutes} 分钟前`
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} 小时前`
-  const days = dayIndex(now) - dayIndex(date)
-  if (days === 1) return '昨天'
-  if (days < 7) return `${days} 天前`
-  return `${date.getMonth() + 1}月${date.getDate()}日`
+  const day = practiceDay(value)
+  if (!day) return ''
+  const days = dayIndex(now) - dayKeyIndex(day)
+  if (days === 1) return t('dashboard.yesterday')
+  if (days < 0 || days >= 7 || value === day) return shortDate(day)
+  const relative = new Intl.RelativeTimeFormat(uiLocale.value)
+  if (days > 1) return relative.format(-days, 'day')
+  const minutes = Math.floor((now.getTime() - new Date(value).getTime()) / 60_000)
+  if (minutes < 1) return t('dashboard.now')
+  return minutes < 60 ? relative.format(-minutes, 'minute') : relative.format(-Math.floor(minutes / 60), 'hour')
 }
 
-/** Page kicker for the overview: "10月19日 · 周日". */
+const shortDate = day => formatUiDate(day, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+
 export function formatTodayLabel(now = new Date()) {
-  return `${now.getMonth() + 1}月${now.getDate()}日 · ${WEEKDAYS[now.getDay()]}`
+  const day = practiceDay(now)
+  return day ? `${shortDate(day)} · ${formatUiDate(day, { weekday: 'short', timeZone: 'UTC' })}` : ''
 }
 
 /** Average for display: reading as a whole percent, writing as one decimal Band. */
@@ -107,11 +132,11 @@ export function formatDelta(activity, delta) {
   if (delta === null || delta === undefined) return { text: '', tone: '' }
   if (activity === 'reading') {
     const points = Math.round(delta * 100)
-    if (points === 0) return { text: '持平', tone: 'flat' }
+    if (points === 0) return { text: t('history.no-change'), tone: 'flat' }
     return { text: `${points > 0 ? '+' : ''}${points}%`, tone: points > 0 ? 'up' : 'down' }
   }
   const band = Math.round(delta * 10) / 10
-  if (band === 0) return { text: '持平', tone: 'flat' }
+  if (band === 0) return { text: t('history.no-change'), tone: 'flat' }
   return { text: `${band > 0 ? '+' : ''}${band.toFixed(1)}`, tone: band > 0 ? 'up' : 'down' }
 }
 
@@ -128,22 +153,18 @@ export function defaultTrendKey(trendSeries, records) {
 /**
  * Everything the overview renders. `records` is the recent slice of history
  * (scores, trends, recent list); `days` is the whole-history activity-day
- * aggregate (streak, this week).
+ * aggregate (streak and last seven days).
  */
 export function buildDashboard(records, days, now = new Date()) {
-  const latest = recentRecords(records, 1)[0] || null
+  const recent = recentRecords(records).map((record) => ({ record, ago: relativeTime(record.occurredAt, now) }))
   const trendSeries = buildTrendSeries(records)
   return {
-    week: {
-      total: weekCount(days, now),
-      reading: weekCount(days, now, 'reading'),
-      writing: weekCount(days, now, 'writing')
-    },
+    week: weekSummary(days, now),
     reading: recentAverage(records, 'reading'),
     writing: recentAverage(records, 'writing'),
     streak: streakDays(days, now),
-    lastLabel: latest ? relativeTime(latest.occurredAt, now) : '',
-    recent: recentRecords(records).map((record) => ({ record, ago: relativeTime(record.occurredAt, now) })),
+    lastLabel: recent[0]?.ago || '',
+    recent,
     trendSeries,
     defaultTrendKey: defaultTrendKey(trendSeries, records)
   }

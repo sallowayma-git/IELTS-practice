@@ -1,6 +1,7 @@
 export const checklistMessages = {
   "checklist.title": ["清单", "Checklist"],
   "checklist.failed": ["没有保存成功，请重试。", "That was not saved. Please try again."],
+  "checklist.stale-occurrence": ["任务已变化，操作未保存。请核对当前日期后再试。", "The task has changed. Your action was not saved. Check its current date before trying again."],
   "checklist.retry": ["重试", "Retry"],
   "checklist.loading": ["读取中…", "Loading…"],
   "checklist.views": ["清单导航", "Checklist navigation"],
@@ -84,7 +85,8 @@ export const checklistMessages = {
   "checklist.focus-up": ["正计时", "Stopwatch"],
   "checklist.focus-down": ["番茄专注", "Pomodoro"],
   "checklist.delete": ["删除", "Delete"],
-  "checklist.deleted": ["已删除「{title}」", "Deleted “{title}”"],
+  "checklist.deleted": ["即将删除「{title}」", "Deleting “{title}”"],
+  "checklist.delete-failed": ["未能删除「{title}」，请刷新清单后重试。", "Could not delete “{title}”. Refresh the checklist and try again."],
   "checklist.undo": ["撤销", "Undo"],
   "checklist.detail": ["任务详情", "Task details"],
   "checklist.task-title": ["任务名称", "Task name"],

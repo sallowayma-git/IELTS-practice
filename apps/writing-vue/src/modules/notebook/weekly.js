@@ -213,6 +213,11 @@ function dayAria(title, days, describe) {
 
 function volumeBlock(data) {
   const previous = data.previous || null
+  const estimates = count(data.offlineEstimates)
+  const writingNote = [
+    estimates > 0 ? t('notebook.offline-estimates', { p0: estimates }) : '',
+    previousNote(previous, 'writingEssays', t('notebook.passages-2'))
+  ].filter(Boolean).join(' · ')
   const days = list(data.perDay).map((entry) => ({
     day: String(entry.day || ''),
     label: formatWeeklyDay(entry.day, false),
@@ -224,7 +229,7 @@ function volumeBlock(data) {
   return {
     stats: [
       stat(t('notebook.reading'), data.readingSessions != null ? t('notebook.sets-single-passages', { p0: (count(data.readingSuites)), p1: (count(data.readingSingles)) }) : t('notebook.passages', { p0: (count(data.readingAttempts)) }), previousNote(previous, 'readingAttempts', t('notebook.passages-2'))),
-      stat(t('notebook.writing'), t('notebook.passages', { p0: (count(data.writingEssays)) }), previousNote(previous, 'writingEssays', t('notebook.passages-2'))),
+      stat(t('notebook.writing'), t('notebook.passages', { p0: (count(data.writingEssays)) }), writingNote),
       stat(t('notebook.practice-days'), t('notebook.days', { p0: (count(data.activeDays)) }), previousNote(previous, 'activeDays', t('notebook.days-2'))),
       stat(t('notebook.time-spent-reading'), t('notebook.min-2', { p0: (count(data.minutes)) }), previousNote(previous, 'minutes', t('notebook.min-3')))
     ],

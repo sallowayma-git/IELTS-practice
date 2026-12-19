@@ -2,39 +2,45 @@
  * Unified history repository — Tauri SQLite v2 only.
  */
 
-import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from '@/api/tauri-bridge.js'
-import { normalizeHistoryViewModel } from '@/api/history-view-model.js'
+import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from './tauri-bridge.js'
+import { normalizeHistoryViewModel } from './history-view-model.js'
+
+export { isTauriRuntime }
 
 /** Matches backend UI hard-cap on list_history. */
 const LIST_HISTORY_UI_MAX = 200
 
-/**
- * @param {object} query
- */
+function historyFilters(query) {
+  return {
+    activity: query.activity || null,
+    search: query.search || null,
+    startDate: query.startDate || null,
+    endDate: query.endDate || null,
+    minScore: query.minScore ?? null,
+    maxScore: query.maxScore ?? null,
+    scoreScale: query.scoreScale ?? query.score_scale ?? null,
+    taskType: query.taskType ?? query.task_type ?? null
+  }
+}
+
+function exportError(code, recordCount, total) {
+  return Object.assign(new Error(code), { code, recordCount, total })
+}
+
 export async function listHistory(query = {}) {
   const command = query.canonicalAttempts ? 'list_history_attempts' : 'list_history'
   const response = await invokeCommand(command, {
-    query: {
-      activity: query.activity || null,
-      limit: query.limit ?? 20,
-      offset: query.offset ?? 0,
-      search: query.search || null,
-      startDate: query.startDate || null,
-      endDate: query.endDate || null,
-      minScore: query.minScore ?? null,
-      maxScore: query.maxScore ?? null,
-      scoreScale: query.scoreScale ?? query.score_scale ?? null,
-      taskType: query.taskType ?? query.task_type ?? null
-    }
+    query: { ...historyFilters(query), limit: query.limit ?? 20, offset: query.offset ?? 0 }
   })
   const page = unwrapCommandResponse(response, command)
   return {
     source: 'tauri',
     items: (page?.items || []).map(normalizeHistoryViewModel),
-    total: Number(page?.total || 0),
-    limit: Number(page?.limit || query.limit || 20),
-    offset: Number(page?.offset || query.offset || 0),
-    nextCursor: page?.nextCursor || null
+    total: Number(page?.total ?? NaN),
+    limit: Number(page?.limit ?? query.limit ?? 20),
+    offset: Number(page?.offset ?? 0),
+    nextCursor: page?.nextCursor || null,
+    snapshotVersion: page?.snapshotVersion || null
   }
 }
 
@@ -48,43 +54,48 @@ export async function listHistoryActivityDays({ startDay = null, endDay = null }
 }
 
 /**
- * Page through list_history until exhausted (or maxItems).
- * list_history hard-caps each page at 200, so bulk clear/export clients must page.
+ * Read-only LAN clients page through the list command. A second page is only
+ * safe if the host supplies a stable version. A caller's explicit maxItems
+ * remains supported and reports the exact remainder via total and nextCursor.
  * @param {object} query
  * @param {{ maxItems?: number }} [options]
  */
 export async function listHistoryAll(query = {}, options = {}) {
-  const maxItems = Number(options.maxItems || 50_000)
+  const maxItems = options.maxItems ?? Infinity
   const pageLimit = Math.min(LIST_HISTORY_UI_MAX, Math.max(1, Number(query.limit || LIST_HISTORY_UI_MAX)))
   const items = []
-  let offset = 0
-  let total = Infinity
+  const seen = new Set()
+  let snapshotVersion
+  let total
+  do {
+    const offset = items.length
+    const page = await listHistory({ ...query, limit: pageLimit, offset })
+    if (!Number.isSafeInteger(page.total) || page.total < 0) {
+      throw exportError('history.export_unverified', offset)
+    }
+    if (total === undefined) {
+      total = page.total
+      snapshotVersion = page.snapshotVersion
+    }
+    if (page.offset !== offset || page.total !== total || page.snapshotVersion !== snapshotVersion
+      || offset + page.items.length > total || (!page.items.length && offset < total)) {
+      throw exportError('history.export_changed', offset, total)
+    }
+    for (const item of page.items) {
+      if (items.length >= maxItems) break
+      if (!item.id || seen.has(item.id)) throw exportError('history.export_changed', items.length, total)
+      seen.add(item.id)
+      items.push(item)
+    }
+    if (!snapshotVersion && items.length < Math.min(total, maxItems)) {
+      throw exportError('history.export_unverified', items.length, total)
+    }
+  } while (items.length < Math.min(total, maxItems))
 
-  while (items.length < maxItems && offset < total) {
-    const page = await listHistory({
-      ...query,
-      limit: pageLimit,
-      offset
-    })
-    total = Number(page.total || 0)
-    const batch = page.items || []
-    if (batch.length === 0) break
-    items.push(...batch)
-    offset += batch.length
-    if (items.length >= total) break
-  }
-
-  if (items.length > maxItems) {
-    items.length = maxItems
-  }
-
+  const truncated = items.length < total
   return {
-    source: 'tauri',
-    items,
-    total: Number.isFinite(total) ? total : items.length,
-    limit: items.length,
-    offset: 0,
-    nextCursor: null
+    source: 'tauri', items, total, limit: items.length, offset: 0, snapshotVersion,
+    nextCursor: truncated ? String(items.length) : null, truncated
   }
 }
 
@@ -111,28 +122,21 @@ export async function getWritingHistoryStatistics(range = 'all') {
   }
 }
 
-export async function exportHistory(format = 'csv', query = {}) {
+export async function exportHistory(format = 'csv', query = {}, options = {}) {
   const response = await invokeCommand('export_history', {
-    cmd: {
-      format,
-      query: {
-        activity: query.activity || null,
-        limit: query.limit ?? 10000,
-        offset: 0,
-        search: query.search || null,
-        startDate: query.startDate || null,
-        endDate: query.endDate || null,
-        minScore: query.minScore ?? null,
-        maxScore: query.maxScore ?? null,
-        scoreScale: query.scoreScale ?? query.score_scale ?? null,
-        taskType: query.taskType ?? query.task_type ?? null
-      }
-    }
+    cmd: { format, query: historyFilters(query) },
+    persist: options.persist !== false
   })
-  return {
-    source: 'tauri',
-    result: unwrapCommandResponse(response, 'export_history')
+  const result = unwrapCommandResponse(response, 'export_history')
+  const { total, recordCount, truncated } = result || {}
+  if (result?.format !== format || !Number.isSafeInteger(total) || total < 0
+    || !Number.isSafeInteger(recordCount) || recordCount < 0 || typeof truncated !== 'boolean') {
+    throw exportError('history.export_unverified', recordCount, total)
   }
+  if (truncated || recordCount !== total || typeof result.body !== 'string' || !result.body) {
+    throw exportError('history.export_incomplete', recordCount, total)
+  }
+  return { source: 'tauri', result }
 }
 
 export async function deleteHistoryAttempts(attemptIds) {
@@ -142,23 +146,27 @@ export async function deleteHistoryAttempts(attemptIds) {
   return Number(unwrapCommandResponse(response, 'delete_history_attempts') || 0)
 }
 
+function changedScope() {
+  return Object.assign(new Error('history.scope_changed'), { code: 'history.scope_changed' })
+}
+
 /**
  * Clearing is two host calls: a token issued for this scope (only after the
  * user typed the confirmation in the dialog that calls this), then the clear
  * that consumes it. The host refuses a second use or a different scope.
  */
-export async function issueClearHistoryToken(activity = null, expectedVersion = null) {
+export async function issueClearHistoryToken(activity, expectedVersion) {
+  if (!expectedVersion) throw changedScope()
   const response = await invokeCommand('history_issue_clear_token', {
     cmd: { activity: activity || null }, expectedVersion
   })
   return unwrapCommandResponse(response, 'history_issue_clear_token')
 }
 
-export async function clearHistory(activity = null, expectedCount = null, expectedVersion = null) {
+export async function clearHistory(activity, expectedCount, expectedVersion) {
+  if (!Number.isSafeInteger(expectedCount) || expectedCount < 0) throw changedScope()
   const { token, clearableCount } = await issueClearHistoryToken(activity, expectedVersion)
-  if (expectedCount != null && expectedCount !== clearableCount) {
-    throw Object.assign(new Error('history.scope_changed'), { code: 'history.scope_changed' })
-  }
+  if (expectedCount !== clearableCount) throw changedScope()
   const response = await invokeCommand('clear_history', {
     cmd: { activity: activity || null, token }
   })

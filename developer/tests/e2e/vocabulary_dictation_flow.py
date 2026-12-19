@@ -6,6 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 
 SCENARIOS = (
     'typed-flow', 'lost-reply', 'choice-flow', 'mixed-retype', 'hidden-practice', 'hidden-walkman',
+    'hidden-word-list', 'coded-retry', 'retry-batches',
     'known-from-mistake-book', 'favorites-from-mistake-book', 'loop-tip-pauses', 'replay-countdown', 'stats-global-review', 'chapter-pool', 'management-entry', 'scoped-retry', 'scope-removed', 'favorite-removed', 'book-practice', 'book-tools',
 )
 
@@ -16,7 +17,7 @@ DICTATION_MOCK = '''
     const settings = {mode: modes[scenario] || 'dictation', shuffle: false,
         batchSize: 0, autoSubmitWhenCorrect: false, repetitions: 1, feedbackSound: false,
         completionSound: false, keySound: false, retypeOnWrong:scenario === 'mixed-retype',
-        keepAnswerUntilEnter:true, continuous:['hidden-practice','loop-tip-pauses','replay-countdown'].includes(scenario), intervalSeconds:2};
+        keepAnswerUntilEnter:true, continuous:['hidden-practice','hidden-word-list','loop-tip-pauses','replay-countdown'].includes(scenario), intervalSeconds:2};
     const store = new Map([
         ['vocabulary-study-plan', {defaultMode:'dictation'}],
         ['vocabulary-active-list', scenario === 'stats-global-review' ? 'list:test' : 'all'],
@@ -29,11 +30,22 @@ DICTATION_MOCK = '''
     ]);
     const word = (id, term, definition) => ({id, term, normalizedTerm:term, definition,
         phonetic:'secret IPA', example:`I saw a ${term} today`, tags:['listening-spelling']});
-    const first = word('first', 'blueberry', 'n. 蓝莓');
-    const second = word('second', 'cedar', 'n. 雪松');
+    const first = scenario === 'choice-flow' ? word('first', 'every day', '每天') : word('first', 'blueberry', 'n. 蓝莓');
+    const second = scenario === 'choice-flow' ? word('second', 'everyday', '日常的') : word('second', 'cedar', 'n. 雪松');
     if (scenario === 'mixed-retype') second.tags = ['reading'];
     if (scenario === 'stats-global-review') first.review = {dueAt:'2000-01-02T00:00:00Z', lastReviewedAt:'2000-01-01T00:00:00Z'};
     const items = [first, second];
+    const reloadSnapshot = scenario === 'coded-retry' && sessionStorage.getItem(snapKey);
+    if (reloadSnapshot) store.set(snapKey, JSON.parse(reloadSnapshot));
+    if (scenario === 'retry-batches') {
+        settings.wrongWordLoop = false;
+        settings.batchSize = 30;
+        for (let n = 1; n < 30; n++) items.push(word('extra-' + n, 'extra' + n, '其他词'));
+        const queue = items.filter(item => item !== second).map(item => ({itemId:item.id, copy:0}));
+        store.set(snapKey, {version:2, sessionId:'first-batch', poolLabel:'分批练习',
+            pool:{kind:'lists', listIds:['all']}, index:30, queue, restIds:['second'], loop:false,
+            history:queue.map(entry => ({...entry, correct:entry.itemId !== 'first', typed:'answer'}))});
+    }
     const content = new Map([['list:test', {second: {definition:'词表专属释义'}}]]);
     if (scenario === 'book-tools') content.set('all', {
         first: {topic:'场景词', synonymGroup:'training-fixture'},
@@ -74,12 +86,15 @@ DICTATION_MOCK = '''
                 : args.namespace === 'vocabulary-list-content' ? content : new Map())].map(([key,value]) => ({key,value})));
         case 'upsert_setting':
             if (args.cmd.namespace === 'frontend-preferences') store.set(args.cmd.key, args.cmd.value);
+            if (scenario === 'coded-retry' && args.cmd.key === snapKey)
+                sessionStorage.setItem(snapKey, JSON.stringify(args.cmd.value));
             if (args.cmd.namespace === 'vocabulary-list-content') content.set(args.cmd.key, args.cmd.value);
             return ok(args.cmd);
         case 'vocab_list': return ok(items.slice(args.offset, args.offset + args.limit));
         case 'vocab_books': return [{id:'plot', title:'听写课本'}];
         case 'vocab_book_units': return [{id:'a', title:'A 章'}, {id:'b', title:'B 章'}];
-        case 'vocab_book_words': return args.offset ? [] : args.unitId === 'a' ? [first] : [first, second];
+        case 'vocab_book_member_ids': return args.unitId === 'a' ? [first.id] : [first.id, second.id];
+        case 'vocab_book_words': throw new Error('Full book rows requested despite a loaded inventory');
         case 'vocab_dictation_mistakes':
             return ok([{itemId:'first', wrongCount:1}, {itemId:'second', wrongCount:2}]
                 .filter(row => !known.has(row.itemId)).map(row => ({...row, lastWrongAt:'2026-12-01T12:00:00Z'})));
@@ -93,8 +108,11 @@ DICTATION_MOCK = '''
         case 'vocab_record_dictation_answer': {
             const cmd = args.cmd;
             fixture.requests.push(cmd);
+            if (scenario === 'coded-retry' && !reloadSnapshot && cmd.itemId === 'second')
+                return {ok:false, error:{code:'enrichment.error', message:'database busy', retryable:false}};
             const target = items.find(item => item.id === cmd.itemId).term;
-            const result = ok({answerId:cmd.requestId, correct:cmd.skipped ? null : cmd.spellingAnswer === target});
+            const correct = cmd.selectedItemId ? cmd.selectedItemId === cmd.itemId : cmd.spellingAnswer === target;
+            const result = ok({answerId:cmd.requestId, correct:cmd.skipped ? null : correct});
             if (scenario === 'lost-reply' && fixture.requests.length === 1)
                 return new Promise(resolve => { fixture.release = () => resolve(result); });
             return result;
@@ -191,15 +209,18 @@ def check_lost_reply(page, panel, prompt):
 def check_choice_flow(page, panel, prompt):
     start_round(panel)
     expect(prompt.get_by_role('button', name='播放词音')).to_be_visible()
-    prompt.get_by_role('button', name='雪松').click()
+    prompt.get_by_role('button', name='日常的').click()
     page.wait_for_function('dictationTest.requests.length === 1')
     request = page.evaluate('dictationTest.requests[0]')
-    assert (request['practiceMode'], request['spellingAnswer'], request['skipped']) == ('listen_choice', 'cedar', False)
-    expect(prompt.get_by_role('button', name='雪松')).to_be_visible()
+    assert (request['practiceMode'], request['spellingAnswer'], request['skipped']) == ('listen_choice', 'everyday', False)
+    assert (request['itemId'], request['selectedItemId']) == ('first', 'second')
+    expect(prompt.locator('.choice-body__option.is-wrong')).to_contain_text('日常的')
+    assert page.evaluate('dictationTest.snapshot().history[0].correct') is False
     expect(prompt.locator('.choice-body__option:not([disabled])').first).to_be_enabled(timeout=8000)
     page.keyboard.press('5')
     page.wait_for_function('dictationTest.requests.length === 2')
     assert page.evaluate('dictationTest.requests[1].skipped') is True
+    assert 'selectedItemId' not in page.evaluate('dictationTest.requests[1]')
 
 
 def check_mixed_retype(page, panel, prompt):
@@ -214,6 +235,77 @@ def check_mixed_retype(page, panel, prompt):
     expect(prompt.get_by_role('button', name='雪松')).to_be_visible()
     page.wait_for_function('dictationTest.requests.length >= 2')
     assert page.evaluate('dictationTest.requests.map(row => row.practiceMode)') == ['dictation', 'word_choice']
+    assert page.evaluate('dictationTest.requests.map(row => row.selectedItemId)') == [None, 'second']
+
+
+def check_hidden_word_list(page, panel, prompt):
+    start_round(panel)
+    expect(prompt.get_by_role('timer')).to_be_visible()
+    page.get_by_role('link', name='查看词表', exact=True).click()
+    expect(prompt).to_be_hidden()
+    speech_count = page.evaluate('dictationTest.speaks.length')
+    page.wait_for_timeout(4200)
+    assert page.evaluate('dictationTest.requests') == []
+    assert page.evaluate('dictationTest.snapshot().history') == []
+    page.get_by_role('link', name='背词', exact=True).click()
+    resume = panel.get_by_role('button', name='继续', exact=True)
+    expect(resume).to_be_visible()
+    page.wait_for_timeout(2200)
+    assert page.evaluate('dictationTest.requests') == []
+    assert page.evaluate('dictationTest.speaks.length') == speech_count
+    assert page.evaluate('dictationTest.snapshot().index') == 0
+    resume.click()
+    type_answer(prompt, 'blueberry')
+    page.wait_for_function('dictationTest.requests.length === 1')
+    assert page.evaluate('dictationTest.requests[0].itemId') == 'first'
+
+
+def check_coded_retry(page, panel, prompt):
+    start_round(panel)
+    type_answer(prompt, 'blueberry')
+    page.wait_for_function('dictationTest.snapshot()?.outbox.length === 0 && dictationTest.requests.length === 1')
+    type_answer(prompt, 'cedar')
+    expect(panel.locator('[data-dictation-summary]')).to_be_visible()
+    retry = panel.get_by_role('button', name='重试保存')
+    for _ in range(4):
+        retry.click()
+    expect(retry).to_be_enabled()
+    requests = page.evaluate("dictationTest.requests.filter(row => row.itemId === 'second')")
+    assert len(requests) == 5 and all(command == requests[0] for command in requests)
+    assert page.evaluate('dictationTest.snapshot().outbox') == [requests[0]]
+    page.reload()
+    page.wait_for_function('dictationTest.snapshot() === null && dictationTest.requests.length === 1')
+    assert page.evaluate('dictationTest.requests') == [requests[0]]
+    expect(retry).to_have_count(0)
+
+
+def check_retry_batches(page, panel, prompt):
+    panel.get_by_role('button', name='继续', exact=True).click()
+    for text in ('wrong', 'blueberry'):
+        panel.get_by_role('button', name='再练错词（1）').click()
+        expect(prompt).to_be_visible()
+        page.wait_for_function('dictationTest.snapshot()?.retry && dictationTest.snapshot().index === 0')
+        assert queue_ids(page) == ['first']
+        assert page.evaluate('dictationTest.snapshot().restIds') == ['second']
+        type_answer(prompt, text)
+    next_batch = panel.get_by_role('button', name='下一批')
+    expect(next_batch).to_be_visible()
+    page.get_by_role('button', name='复习', exact=True).click()
+    page.get_by_role('button', name='听写', exact=True).click()
+    panel.get_by_role('button', name='继续', exact=True).click()
+    next_batch.click()
+    expect(prompt).to_be_visible()
+    page.wait_for_function("dictationTest.snapshot()?.queue[0]?.itemId === 'second'")
+    assert queue_ids(page) == ['second']
+    expect(panel.locator('.stage__title')).to_have_text('分批练习')
+    type_answer(prompt, 'cedar')
+    expect(panel.locator('[data-dictation-summary]')).to_be_visible()
+    expect(next_batch).to_have_count(0)
+    # The summary renders before the final IPC receipt clears the saved round.
+    page.wait_for_function('dictationTest.snapshot() === null')
+    requests = page.evaluate('dictationTest.requests')
+    assert [row['itemId'] for row in requests] == ['first', 'first', 'second'], requests
+    assert len({row['requestId'] for row in requests}) == 3, requests
 
 
 def check_hidden_practice(page, panel, prompt):
@@ -463,6 +555,9 @@ def check_stats_global_review(page, panel, prompt):
 
 
 CHECKS = {
+    'hidden-word-list': check_hidden_word_list,
+    'coded-retry': check_coded_retry,
+    'retry-batches': check_retry_batches,
     'stats-global-review': check_stats_global_review,
     'replay-countdown': check_replay_countdown,
     'favorites-from-mistake-book': check_favorites_from_mistake_book,

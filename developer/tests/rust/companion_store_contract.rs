@@ -16,7 +16,7 @@ mod tests {
             finish_turn(&conn, bad, "partial", status, json!({})).unwrap();
         }
         let next = start_turn(&conn, Some(&id), "next", None).unwrap();
-        let (turns, count) = prompt_history(&conn, &id, next.user.sequence).unwrap();
+        let (turns, count) = prompt_history(&conn, &id, next.user.sequence, &CoachReplay::default()).unwrap();
         assert_eq!((turns.len(), count), (1, 1));
         assert_eq!(turns[0].question, "one");
         assert_eq!(turns[0].answer, "answer");
@@ -37,6 +37,7 @@ mod tests {
         let reopened = get_detail(&conn, &id, None, None).unwrap();
         assert_eq!(reopened.messages[1].role, "assistant");
         assert_eq!(reopened.messages[1].status, "failed");
+        assert!(json!(reopened.messages[1]).get("clientRequestId").is_none());
         assert_eq!(
             reopened.messages[1].error.as_ref().unwrap().code,
             error.code
@@ -242,6 +243,7 @@ mod tests {
             .unwrap()
             .unwrap()
             .assistant_message;
+        assert_eq!(failed.client_request_id.as_deref(), Some("first"));
         assert_eq!(failed.error.unwrap().code, "companion.interrupted");
         let retry = start_request(
             &conn,
@@ -259,6 +261,8 @@ mod tests {
         assert_eq!(retry.assistant_id, assistant);
         let done = finish_turn(&conn, retry, "完成", "completed", json!({})).unwrap();
         assert_eq!(done.assistant_message.id, assistant);
+        assert_eq!(done.assistant_message.client_request_id.as_deref(), Some("second"));
+        assert!(json!(done.user_message).get("clientRequestId").is_none());
         assert_eq!(
             replay_request(&conn, &thread, "second")
                 .unwrap()
@@ -267,13 +271,10 @@ mod tests {
                 .id,
             assistant
         );
-        assert_eq!(
-            get_detail(&conn, &thread, None, None)
-                .unwrap()
-                .messages
-                .len(),
-            2
-        );
+        let detail = get_detail(&conn, &thread, None, None).unwrap();
+        assert_eq!(detail.messages.len(), 2);
+        assert!(json!(detail.messages[0]).get("clientRequestId").is_none());
+        assert_eq!(json!(detail.messages[1])["clientRequestId"], "second");
     }
 
     #[test]

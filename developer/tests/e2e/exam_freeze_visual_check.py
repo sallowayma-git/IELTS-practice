@@ -95,6 +95,7 @@ MOCK = r"""
     weight: 1, marked: index === 4, changeCount: 0, visitCount: 1, elapsedMs: 0
   }));
   const detail = {
+    submittedAssetFingerprint: asset.fingerprint,
     summary: { id: '__REVIEW__', activity: 'reading', assetId: '__ASSET__', title: asset.title, status: 'completed',
       mode: 'single', durationMs: 1112000 },
     attempt: {
@@ -120,6 +121,8 @@ MOCK = r"""
     ]
   };
   const data = {
+    list_settings: [],
+    timer_read: { elapsedSeconds: 0, shouldAutoSubmit: false },
     endless_list_active: [],
     suite_list_active: [],
     reading_list_assets: [asset],
@@ -219,16 +222,32 @@ def capture(base: str) -> tuple[list[str], dict]:
                     for entry in ("cold", "via-library"):
                         context = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce")
                         page = context.new_page()
+                        errors = []
+                        page.on("pageerror", lambda error: errors.append(error.stack or str(error)))
+                        page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
                         page.clock.set_fixed_time("2026-10-01T09:00:00")
                         page.add_init_script(mock)
-                        if entry == "via-library":
-                            page.goto(f"{base}/#/", wait_until="networkidle")
-                            settle(page, "[data-practice-reading-home]")
-                            page.evaluate("route => { location.hash = route }", route)
-                        else:
-                            page.goto(f"{base}/#{route}", wait_until="networkidle")
-                        settle(page, selector)
                         name = f"{route_name}-{size}-{entry}"
+                        try:
+                            if entry == "via-library":
+                                page.goto(f"{base}/#/", wait_until="networkidle")
+                                settle(page, "[data-practice-reading-home]")
+                                page.evaluate("route => { location.hash = route }", route)
+                            else:
+                                page.goto(f"{base}/#{route}", wait_until="networkidle")
+                            settle(page, selector)
+                        except Exception:
+                            print(json.dumps({"shot": name, "pageErrors": errors}, ensure_ascii=False))
+                            raise
+                        assert not errors, (name, errors)
+                        if route_name == "review":
+                            marks = page.locator("[data-practice-reading-page] :is(.paragraph-dropzone,.match-dropzone)").evaluate_all(
+                                """zones => Object.fromEntries(zones.map(zone => [
+                                    zone.dataset.question, [zone.classList.contains('correct'), zone.classList.contains('wrong')]
+                                ]))"""
+                            )
+                            expected = {f"q{i + 1}": [i % 3 != 0, i % 3 == 0] for i in range(13)}
+                            assert marks == expected, (name, marks)
                         styles = page.evaluate(STYLE_SNAPSHOT, list(STYLE_PROPS))
                         (CURRENT / f"{name}.json").write_text(json.dumps(styles, separators=(",", ":")), encoding="utf-8")
                         page.screenshot(path=str(CURRENT / f"{name}.png"), full_page=False, animations="disabled",

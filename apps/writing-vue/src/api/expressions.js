@@ -1,25 +1,25 @@
-import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
-import { listSettings, upsertSetting } from './settings-repository.js'
+import { invokeData } from './tauri-bridge.js'
+import { upsertSetting } from './settings-repository.js'
 
-export const sources = { reading: '阅读', writing: '写作', listening: '听力', vocabulary: '词汇书' }
+// Released clients stored the Chinese display label. Convert only at the
+// boundary so a locale change cannot alter a round or rewrite old rows.
+const legacyModes = new Map([
+  ['原文定位', 'locate'], ['四选一', 'choice'], ['限时挑战', 'timed'], ['词义判断', 'meaning']
+])
+const modeId = mode => legacyModes.get(mode) ?? mode
 
 export async function expressions(term = null, words = false) {
-  const response = await invokeCommand('vocab_expressions', { term, words })
-  return unwrapCommandResponse(response, 'vocab_expressions')
+  return invokeData('vocab_expressions', { term, words })
 }
 
 const namespace = 'expression-study'
 
-export async function readStudy() {
-  const { items } = await listSettings(namespace)
-  const progress = {}
-  const history = []
-  for (const {key, value} of items) {
-    if (key.startsWith('item:') && typeof value?.identity === 'string') progress[value.identity] = value.state
-    if (key.startsWith('round:') && Array.isArray(value?.results)) history.push(value)
-  }
-  return { progress, history: history.sort((a,b) => b.time - a.time) }
+export const readProgress = () => invokeData('vocab_expression_progress')
+export async function readHistory(limit, offset) {
+  const page = await invokeData('vocab_expression_history', { limit, offset })
+  return { ...page, items: page.items.map(row => ({ ...row, mode: modeId(row.mode) })) }
 }
+export const readResults = roundKey => invokeData('vocab_expression_results', { roundKey })
 
 // SQLite setting keys have a 200-character limit. Preserve the full identity
 // in the value, including long phrases, without truncating it for storage.
@@ -30,5 +30,5 @@ export async function saveStudy(change) {
     const key = Array.from(digest, n => n.toString(16).padStart(2, '0')).join('')
     return upsertSetting(namespace, 'item:' + key, change)
   }
-  return upsertSetting(namespace, 'round:' + change.id, change)
+  return upsertSetting(namespace, 'round:' + change.id, { ...change, mode: modeId(change.mode) })
 }

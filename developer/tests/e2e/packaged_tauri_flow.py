@@ -32,6 +32,7 @@ import wave
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 from webdriver_select import DriverSelectionError, installed_webview2_version, select_native_driver
 
@@ -47,6 +48,7 @@ NOTEBOOK_SCREENSHOT = ROOT / "developer/tests/e2e/reports/notebook-current.png"
 NOTEBOOK_WEEKLY_SCREENSHOT = ROOT / "developer/tests/e2e/reports/notebook-weekly-current.png"
 DRIVER_LOG = ROOT / "developer/tests/e2e/reports/tauri-driver.log"
 LISTENING_SCREENSHOT = ROOT / "developer/tests/e2e/reports/listening-practice-current.png"
+LISTENING_LIBRARY_SCREENSHOT = ROOT / "developer/tests/e2e/reports/listening-library-current.png"
 # Staged over the shipped (empty) `listening` resource so the packaged app seeds
 # a deterministic exam: resource_dir()/listening/manifest.json is read at startup.
 LISTENING_FIXTURE = ROOT / "developer/tests/fixtures/listening-pack"
@@ -233,8 +235,30 @@ FLOW_CHECKS = (
     "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
     "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
     "vocabularyDictation", "passageReview", "writingStreamingEvaluation", "databaseStartupRecovery",
-    "writingDraftNativeClose",
+    "writingDraftNativeClose", "manualRestorePoint", "deviceNames",
 )
+
+
+def flow_report(metadata: dict, executed: dict, error: str | None = None) -> dict:
+    """Compare actual receipts before filling the public report's not_run entries."""
+    checks = {name: executed.get(name, "not_run") for name in FLOW_CHECKS}
+    missing = [name for name, status in checks.items() if status == "not_run"]
+    unexpected = sorted(executed.keys() - checks.keys())
+    failed = [name for name, status in checks.items() if status not in ("passed", "not_run")]
+    problems = []
+    for label, names in (("not run", missing), ("undeclared", unexpected), ("failed", failed)):
+        if names:
+            problems.append(f"{label}: {', '.join(names)}")
+    passed = error is None and not problems
+    report = {"schemaVersion": 2, "generatedAt": datetime.now(timezone.utc).isoformat(),
+              "status": "passed" if passed else "failed", "exitCode": 0 if passed else 1,
+              "target": "packaged-tauri-2", "metadata": metadata, "checks": checks}
+    if not passed:
+        report["error"] = error or "; ".join(problems)
+        report["notRunChecks"] = missing
+        report["unexpectedChecks"] = unexpected
+        report["failedChecks"] = failed
+    return report
 
 
 def blocked(reason: str, missing: list[str]) -> int:
@@ -3251,23 +3275,51 @@ def check_listening_submit_boundary(driver: Driver, app_data: Path, exam: dict, 
     return receipt
 
 
-def capture_route_visual(driver: Driver, route: str, selector: str, screenshot: Path) -> dict:
-    driver.script("location.hash = arguments[0]; return location.hash", [route])
-    wait_for_value(driver, f"""
-        const root = document.querySelector({selector!r});
+class RouteCheck(NamedTuple):
+    name: str
+    route: str
+    selector: str
+    screenshot: Path
+    timeout_seconds: int = 15
+    ready_selector: str = ""
+
+
+def packaged_routes() -> tuple[RouteCheck, ...]:
+    exam_id = urllib.parse.quote(listening_fixture()["exam"]["examId"], safe="")
+    return (
+        RouteCheck("library", "#/", "[data-practice-reading-home]", LIBRARY_SCREENSHOT),
+        RouteCheck("compose", "#/writing", ".compose-page", COMPOSE_SCREENSHOT),
+        RouteCheck("topics", "#/topics", ".topic-manage-page", TOPICS_SCREENSHOT),
+        RouteCheck("settings", "#/settings", "[data-writing-settings]", SETTINGS_SCREENSHOT),
+        RouteCheck("history", "#/history", ".history-page", HISTORY_SCREENSHOT),
+        RouteCheck("listeningLibrary", "#/listening", "[data-listening-library]", LISTENING_LIBRARY_SCREENSHOT,
+                   timeout_seconds=30, ready_selector=f'[data-listening-asset-id] a[href$="#/listening/{exam_id}"]'),
+        RouteCheck("notebook", "#/notebook", "[data-notebook]", NOTEBOOK_SCREENSHOT),
+    )
+
+
+def wait_for_route(driver: Driver, check: RouteCheck) -> None:
+    driver.script("location.hash = arguments[0]", [check.route])
+    wait_for_value(driver, """
+        const [route, selector, readySelector] = arguments;
+        const root = document.querySelector(selector);
+        const ready = readySelector ? root?.querySelector(readySelector) : root;
+        const visible = node => node && node.getBoundingClientRect().width > 0
+          && node.getBoundingClientRect().height > 0 && getComputedStyle(node).visibility === 'visible';
         const transitioning = document.documentElement.hasAttribute('data-route-motion')
           || document.querySelector('.page-enter-active, .page-enter-to, .page-leave-active, .page-leave-to');
-        return location.hash === {route!r}
-          && root
-          && root.getBoundingClientRect().width > 0
-          && root.getBoundingClientRect().height > 0
-          && !transitioning;
-    """)
+        return location.hash === route && visible(root) && visible(ready) && !transitioning;
+    """, check.timeout_seconds, args=[check.route, check.selector, check.ready_selector],
+        label=f"Vue route {check.name} {check.route} waiting for {check.selector} {check.ready_selector}".rstrip())
+
+
+def capture_route_visual(driver: Driver, check: RouteCheck) -> dict:
     # Route transitions (View Transitions, or Vue classes as fallback) can
     # end one frame before the outgoing page is actually gone. Capture stable route pixels only.
     time.sleep(0.45)
     metrics = driver.script(f"""
-        const root = document.querySelector({selector!r});
+        const root = document.querySelector({check.selector!r});
+        if (location.hash !== {check.route!r} || !root) return null;
         const rect = root.getBoundingClientRect();
         const offenders = Array.from(document.body.querySelectorAll('*'))
           .map((element) => {{
@@ -3299,12 +3351,34 @@ def capture_route_visual(driver: Driver, route: str, selector: str, screenshot: 
           offenders
         }};
     """)
-    driver.screenshot(screenshot)
+    driver.screenshot(check.screenshot)
     if not isinstance(metrics, dict) or metrics.get("width", 0) < 320 or metrics.get("height", 0) < 120:
-        raise RuntimeError(f"route {route} root is collapsed: {metrics}")
+        raise RuntimeError(f"route {check.route} root is missing or collapsed: {metrics}")
     if metrics.get("scrollWidth", 0) > metrics.get("viewportWidth", 0) + 24:
-        raise RuntimeError(f"route {route} has unexpected horizontal overflow: {metrics}")
-    return {**metrics, "screenshot": str(screenshot.resolve())}
+        raise RuntimeError(f"route {check.route} has unexpected horizontal overflow: {metrics}")
+    return {**metrics, "screenshot": str(check.screenshot.resolve())}
+
+
+def check_vue_routes(driver: Driver, checks: dict, metadata: dict) -> None:
+    routes = metadata["vueRoutes"] = {}
+    visuals = metadata["uiRouteVisuals"] = {}
+    for check in packaged_routes():
+        receipt = {"route": check.route, "selector": check.selector, "readySelector": check.ready_selector,
+                   "timeoutSeconds": check.timeout_seconds, "status": "failed"}
+        routes[check.name] = receipt
+        try:
+            wait_for_route(driver, check)
+        except Exception as exc:
+            checks["vueRoutes"] = "failed"
+            raise RuntimeError(f"{check.name} ({check.route}) failed to load: {exc}") from exc
+        receipt["status"] = "passed"
+        try:
+            visuals[check.name] = capture_route_visual(driver, check)
+        except Exception as exc:
+            checks["uiRouteVisuals"] = "failed"
+            raise RuntimeError(f"{check.name} ({check.route}) visual check failed: {exc}") from exc
+    checks["vueRoutes"] = "passed"
+    checks["uiRouteVisuals"] = "passed"
 
 
 def main() -> int:
@@ -3346,9 +3420,7 @@ def main() -> int:
     driver_port, native_port = pick_ports(configured_port)
     driver_url = configured_url or f"http://127.0.0.1:{driver_port}"
     driver = Driver(driver_url)
-    # Every declared check starts as "not_run": a skipped check can never be
-    # mistaken for a passing one, and the report always carries the full schema.
-    checks = {name: "not_run" for name in FLOW_CHECKS}
+    checks = {}
     local_now = datetime.now().astimezone()
     weekly_now = weekly_fake_now(local_now).isoformat(timespec="seconds")
     weekday_now = weekday_fake_now(local_now).isoformat(timespec="seconds")
@@ -3431,31 +3503,7 @@ def main() -> int:
         preview = invoke_data(driver, "import_backup_path", {"grantId": manual["grantId"], "dryRun": True})
         require(preview.get("ok"), "manual save cannot be restored")
         checks["manualRestorePoint"] = "passed"
-        for route in ("#/writing", "#/topics", "#/settings", "#/history", "#/notebook", "#/listening", "#/"):
-            reached = driver.script("location.hash=arguments[0]; return location.hash === arguments[0]", [route])
-            if not reached: raise RuntimeError(f"Vue hash route failed: {route}")
-        checks["vueRoutes"] = "passed"
-        metadata["uiRouteVisuals"] = {
-            "library": capture_route_visual(
-                driver, "#/", "[data-practice-reading-home]", LIBRARY_SCREENSHOT
-            ),
-            "compose": capture_route_visual(
-                driver, "#/writing", ".compose-page", COMPOSE_SCREENSHOT
-            ),
-            "topics": capture_route_visual(
-                driver, "#/topics", ".topic-manage-page", TOPICS_SCREENSHOT
-            ),
-            "settings": capture_route_visual(
-                driver, "#/settings", "[data-writing-settings]", SETTINGS_SCREENSHOT
-            ),
-            "history": capture_route_visual(
-                driver, "#/history", ".history-page", HISTORY_SCREENSHOT
-            ),
-            "notebook": capture_route_visual(
-                driver, "#/notebook", "[data-notebook]", NOTEBOOK_SCREENSHOT
-            ),
-        }
-        checks["uiRouteVisuals"] = "passed"
+        check_vue_routes(driver, checks, metadata)
         result = driver.script("return window.__TAURI_INTERNALS__ ? window.__TAURI_INTERNALS__.invoke('reading_list_assets') : null")
         assets = (result or {}).get("data") if isinstance(result, dict) else None
         if not assets: raise RuntimeError("Tauri IPC bridge unavailable or reading_list_assets returned empty")
@@ -3942,17 +3990,12 @@ def main() -> int:
         checks["writingDraftNativeClose"] = "passed"
         metadata["databaseStartupRecovery"] = check_database_startup_recovery(driver, runtime_app, app_data)
         checks["databaseStartupRecovery"] = "passed"
-        status = "passed" if all(v == "passed" for v in checks.values()) else "failed"
-        report = {"schemaVersion": 2, "generatedAt": datetime.now(timezone.utc).isoformat(),
-                  "status": status, "exitCode": 0 if status == "passed" else 1,
-                  "target": "packaged-tauri-2", "metadata": metadata, "checks": checks}
+        report = flow_report(metadata, checks)
     except Exception as exc:
         if driver_log:
             driver_log.flush()
-        report = {"schemaVersion": 2, "generatedAt": datetime.now(timezone.utc).isoformat(),
-                  "status": "failed", "exitCode": 1, "target": "packaged-tauri-2",
-                  "metadata": metadata, "checks": checks, "error": str(exc),
-                  "driverLogTail": log_tail(DRIVER_LOG)}
+        report = flow_report(metadata, checks, str(exc))
+        report["driverLogTail"] = log_tail(DRIVER_LOG)
     finally:
         driver.close()
         stop_process(proc)

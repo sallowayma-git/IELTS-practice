@@ -3,6 +3,7 @@
 //! Lives outside `import/` — product writes must not go through "legacy import".
 
 pub(crate) mod receipt;
+pub mod timeline;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -19,6 +20,15 @@ pub fn persist_completed_attempt(
     attempt: &AttemptRecord,
     fingerprint: &str,
 ) -> DbResult<()> {
+    persist_with_timeline(conn, attempt, fingerprint, None)
+}
+
+pub fn persist_with_timeline(
+    conn: &Connection,
+    attempt: &AttemptRecord,
+    fingerprint: &str,
+    progress: Option<&[crate::reading::ReadingQuestionProgress]>,
+) -> DbResult<()> {
     if conn.is_autocommit()
         || attempt.status != ielts_domain::AttemptStatus::Completed
         || !matches!(attempt.activity, Activity::Reading | Activity::Listening)
@@ -29,6 +39,7 @@ pub fn persist_completed_attempt(
         ));
     }
     upsert_attempt(conn, attempt)?;
+    timeline::finish(conn, attempt, progress)?;
     conn.execute(
         "UPDATE attempts SET submitted_asset_fingerprint = ?1 WHERE id = ?2",
         params![fingerprint, attempt.id],
@@ -38,6 +49,9 @@ pub fn persist_completed_attempt(
         Activity::Listening => crate::project_listening_attempt_events(conn, attempt)?,
         _ => unreachable!(),
     };
+    if attempt.suite_id.is_none() {
+        crate::device_sync::settle_local_submission(conn, &attempt.id)?;
+    }
     Ok(())
 }
 

@@ -225,6 +225,14 @@ export const companionMessages = {
     "重试",
     "Retry"
   ],
+  "companion.reply-unconfirmed": [
+    "暂时无法确认发送结果。核对时会取回已有回复，如果原请求未送达，会再次发送。",
+    "We couldn’t confirm delivery. Checking retrieves the saved reply or sends the original request if it never arrived."
+  ],
+  "companion.check-reply": [
+    "核对发送结果",
+    "Check delivery"
+  ],
   "companion.send-failed": [
     "这次没有成功，请稍后重试。",
     "That did not go through. Please try again."

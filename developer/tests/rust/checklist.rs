@@ -34,6 +34,10 @@ mod tests {
         row(&snapshot(conn, &Utc::now()).unwrap(), id)
     }
 
+    fn current_action(conn: &Connection, kind: &str, id: &str) -> Value {
+        json!({"kind":kind,"id":id,"occurrence":read(conn, id)["occurrence"]})
+    }
+
     fn today() -> NaiveDate {
         date(&local_day(&Utc::now())).unwrap()
     }
@@ -133,7 +137,7 @@ mod tests {
         assert!(read(&conn, &id)["startMinute"].is_null(), "no day, no time");
 
         patch(&conn, &id, json!({"dueDate": day(0), "startMinute": 600, "repeat": "1234567"})).unwrap();
-        let done = act(&conn, json!({"kind": "complete", "id": id})).unwrap();
+        let done = act(&conn, current_action(&conn, "complete", &id)).unwrap();
         for task in done["tasks"].as_array().unwrap() {
             assert_eq!(task["startMinute"], 600, "the record and the next round keep the time");
         }
@@ -161,6 +165,30 @@ mod tests {
         assert_eq!(yesterday["sessions"][2]["start"], at(-30));
         assert_eq!(yesterday["sessions"][2]["end"], at(20));
         assert_eq!(ids(&range(0)), ["point", "first-save", "overnight", "next-day", "too-long"]);
+    }
+
+    #[test]
+    fn overnight_dictation_has_the_same_local_scores_in_day_week_and_month_views() {
+        let (_dir, conn) = db();
+        let (midnight, _) = crate::local_day::day_bounds("2026-12-16").unwrap();
+        let at = |minutes| instant(&midnight).unwrap() + Duration::minutes(minutes);
+        conn.execute("INSERT INTO vocabulary_items(id,term,normalized_term,created_at,updated_at)
+            VALUES('word','a','a','x','x')", []).unwrap();
+        for (id, minute, grade) in [("tue", -5, 3), ("wed", 5, 1)] {
+            let timestamp = at(minute).with_timezone(&chrono::FixedOffset::east_opt(3600).unwrap());
+            conn.execute("INSERT INTO vocabulary_answer_log(id,item_id,session_id,answered_at,recognition,grade,answer_mode,practice_mode)
+                VALUES(?1,'word','night',?2,3,?3,'dictation','dictation')", params![id, timestamp.to_rfc3339(), grade]).unwrap();
+        }
+        let sessions = |from: &str, to: &str| {
+            act(&conn, json!({"kind":"range", "from":from, "to":to})).unwrap()["sessions"].clone()
+        };
+        let tue = sessions("2026-12-15", "2026-12-15");
+        let wed = sessions("2026-12-16", "2026-12-16");
+        assert_eq!(tue[0]["words"], json!({"mode":"dictation", "count":1, "correct":1}));
+        assert_eq!(wed[0]["words"], json!({"mode":"dictation", "count":1, "correct":0}));
+        let expected = json!([tue[0], wed[0]]);
+        assert_eq!(sessions("2026-12-14", "2026-12-20"), expected);
+        assert_eq!(sessions("2026-11-30", "2027-01-10"), expected);
     }
 
     #[test]
@@ -263,10 +291,10 @@ mod tests {
         assert_eq!(act(&conn, json!({"kind": "read"})).unwrap()["tasks"], json!([]));
         let id = act(&conn, new(1)).unwrap()["createdId"].as_str().unwrap().to_string();
         assert_eq!((&read(&conn, &id)["repeat"], &read(&conn, &id)["repeatUntil"]), (&json!("1234567"), &json!(day(1))));
-        act(&conn, json!({"kind": "complete", "id": id})).unwrap();
+        act(&conn, current_action(&conn, "complete", &id)).unwrap();
         assert_eq!((&read(&conn, &id)["status"], &read(&conn, &id)["dueDate"]), (&json!("open"), &json!(day(1))));
-        assert!(act(&conn, json!({"kind": "skipCycle", "id": id})).is_err(), "there is no next one");
-        let last = act(&conn, json!({"kind": "complete", "id": id})).unwrap();
+        assert!(act(&conn, current_action(&conn, "skipCycle", &id)).is_err(), "there is no next one");
+        let last = act(&conn, current_action(&conn, "complete", &id)).unwrap();
         assert_eq!(row(&last, &id)["status"], "done");
         assert_eq!(last["tasks"].as_array().unwrap().len(), 2);
         act(&conn, json!({"kind": "reopen", "id": id})).unwrap();
@@ -281,10 +309,10 @@ mod tests {
         patch(&conn, &id, json!({"repeat": "1234567"})).unwrap();
         assert_eq!(read(&conn, &id)["dueDate"], day(0), "a repeating task needs a date");
         let child = add(&conn, json!({"title": "第一组", "parentId": id}));
-        act(&conn, json!({"kind":"complete","id":child})).unwrap();
-        act(&conn, json!({"kind":"focus","id":id,"seconds":60})).unwrap();
+        act(&conn, current_action(&conn, "complete", &child)).unwrap();
+        act(&conn, json!({"kind":"focus","id":id,"occurrence":read(&conn, &id)["occurrence"],"seconds":60})).unwrap();
 
-        let result = act(&conn, json!({"kind":"complete","id":id})).unwrap();
+        let result = act(&conn, current_action(&conn, "complete", &id)).unwrap();
         let current = row(&result, &id);
         assert_eq!((&current["status"], &current["dueDate"], &current["focusSeconds"]), (&json!("open"), &json!(day(1)), &json!(0)));
         assert_eq!(row(&result, &child)["status"], "open", "subtasks start over");
@@ -293,12 +321,94 @@ mod tests {
         assert_eq!((&copies[0]["dueDate"], &copies[0]["focusSeconds"]), (&json!(day(0)), &json!(60)));
         assert!(copies[0]["repeat"].is_null());
 
-        let skipped = act(&conn, json!({"kind":"skipCycle","id":id})).unwrap();
+        let skipped = act(&conn, current_action(&conn, "skipCycle", &id)).unwrap();
         assert_eq!(row(&skipped, &id)["dueDate"], day(2));
         assert_eq!(skipped["tasks"].as_array().unwrap().iter().filter(|task| task["status"] == "done").count(), 1);
         patch(&conn, &id, json!({"dueDate": null})).unwrap();
         assert!(read(&conn, &id)["repeat"].is_null());
         assert!(act(&conn, json!({"kind":"skipCycle","id":id})).is_err());
+    }
+
+    #[test]
+    fn repeated_clicks_and_late_focus_segments_never_reach_the_next_occurrence() {
+        for kind in ["complete", "skipCycle"] {
+            let (_dir, conn) = db();
+            let parent = add(&conn, json!({"title":"daily","repeat":"1234567"}));
+            let child = add(&conn, json!({"title":"part","parentId":parent,"dueDate":day(3)}));
+            let action = current_action(&conn, kind, &parent);
+            let occurrence = &action["occurrence"];
+            assert!(occurrence.is_string());
+            assert_eq!(read(&conn, &child)["occurrence"], *occurrence);
+            assert!(act(&conn, json!({"kind":kind,"id":parent})).is_err(), "a reused id is ambiguous");
+            let minute = |id: &str| json!({"kind":"focus","id":id,"occurrence":occurrence,"seconds":60});
+            act(&conn, minute(&parent)).unwrap();
+            act(&conn, minute(&parent)).unwrap();
+            act(&conn, minute(&child)).unwrap();
+            let result = act(&conn, action.clone()).unwrap();
+            assert!(act(&conn, action.clone()).is_err(), "the same click was delivered twice");
+            assert!(act(&conn, minute(&parent)).is_err());
+            assert!(act(&conn, minute(&child)).is_err());
+            assert!(act(&conn, json!({"kind":"complete","id":child,"occurrence":occurrence})).is_err());
+            assert_eq!(read(&conn, &parent)["dueDate"], day(1));
+            for id in [&parent, &child] {
+                let task = read(&conn, id);
+                assert_eq!(task["status"], "open");
+                assert_ne!(task["occurrence"], *occurrence);
+                assert_eq!(task["focusSeconds"], 0);
+            }
+            let closed = result["tasks"].as_array().unwrap().iter().filter(|t| t["status"] != "open").collect::<Vec<_>>();
+            assert_eq!(closed.len(), 2);
+            for task in closed {
+                assert_eq!(task["status"], if kind == "complete" { "done" } else { "abandoned" });
+                let id = task["id"].as_str().unwrap();
+                let seconds: i64 = conn.query_row("SELECT sum(seconds) FROM sync_focus WHERE task_id=?1", [id], |row| row.get(0)).unwrap();
+                assert_eq!(seconds, if task["title"] == "daily" { 120 } else { 60 });
+                assert_eq!(task["focusSeconds"], seconds);
+            }
+        }
+    }
+
+    #[test]
+    fn an_old_client_can_refresh_without_losing_unsegmented_focus_time() {
+        let (_dir, conn) = db();
+        let id = add(&conn, json!({"title":"existing","repeat":"1234567"}));
+        // Before sync, saved minutes had only a total on the task.
+        conn.execute("UPDATE checklist_tasks SET focus_seconds=180 WHERE id=?1", [&id]).unwrap();
+        for request in [
+            json!({"kind":"complete","id":id}),
+            json!({"kind":"focus","id":id,"seconds":60}),
+            json!({"kind":"skipCycle","id":id}),
+        ] {
+            assert!(matches!(act(&conn, request), Err(DbError::Validation(code)) if code == STALE_OCCURRENCE));
+        }
+        let refreshed = row(&act(&conn, json!({"kind":"read"})).unwrap(), &id);
+        assert_eq!(refreshed["focusSeconds"], 180);
+        let occurrence = &refreshed["occurrence"];
+        act(&conn, json!({"kind":"focus","id":id,"seconds":60,"occurrence":occurrence})).unwrap();
+        let next = act(&conn, json!({"kind":"skipCycle","id":id,"occurrence":occurrence})).unwrap();
+        assert_eq!(row(&next, &id)["focusSeconds"], 0);
+        let old = next["tasks"].as_array().unwrap().iter().find(|t| t["status"] == "abandoned").unwrap();
+        assert_eq!(old["focusSeconds"], 240);
+        let segment: (String, i64) = conn.query_row("SELECT task_id,seconds FROM sync_focus", [],
+            |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+        assert_eq!(old["id"], segment.0);
+        assert_eq!(segment.1, 60);
+    }
+
+    #[test]
+    fn focus_rejects_a_closed_single_task_and_a_recurrence_changed_by_an_edit() {
+        let (_dir, conn) = db();
+        let id = add(&conn, json!({"title":"one"}));
+        let focus = json!({"kind":"focus","id":id,"seconds":60});
+        act(&conn, focus.clone()).unwrap();
+        act(&conn, json!({"kind":"complete","id":id})).unwrap();
+        assert!(act(&conn, focus).is_err());
+        assert_eq!(read(&conn, &id)["focusSeconds"], 60);
+        let daily = add(&conn, json!({"title":"daily","repeat":"1234567"}));
+        let complete = current_action(&conn, "complete", &daily);
+        patch(&conn, &daily, json!({"dueDate":day(3)})).unwrap();
+        assert!(act(&conn, complete).is_err());
+        assert_eq!(read(&conn, &daily)["dueDate"], day(3));
     }
 
     #[test]
@@ -310,7 +420,7 @@ mod tests {
             let other = add(&conn, json!({"title":"other","listId":"reading","autoCheck":true}));
             submit(&conn, "previous", "one", &Utc::now().to_rfc3339(), "x", "tfng");
             assert_eq!(read_after(&conn, &child)["receipt"]["attemptId"], "previous");
-            let result = act(&conn, json!({"kind":action,"id":parent})).unwrap();
+            let result = act(&conn, current_action(&conn, action, &parent)).unwrap();
             assert_eq!(row(&result, &child)["status"], "open");
             assert_eq!(row(&result, &other)["status"], "open", "the old receipt remains taken");
             let copies: Vec<_> = result["tasks"].as_array().unwrap().iter()

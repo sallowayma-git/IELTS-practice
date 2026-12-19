@@ -14,7 +14,7 @@ use super::timer::{TimerMode, TimerState};
 use crate::reading::assets::{
     get_practice_asset, load_answer_key, load_controls, load_practice_asset_payload,
 };
-use crate::reading::attempt::{get_open_reading_draft_for_scope, ReadingQuestionProgress};
+use crate::reading::attempt::get_open_reading_draft_for_scope;
 use crate::reading::scoring::question_weight;
 use crate::sqlite::{DbError, DbResult};
 
@@ -437,18 +437,8 @@ pub fn submit_suite_all(
             .unwrap_or_default();
         let question_timeline = draft
             .as_ref()
-            .map(|d| {
-                d.answers
-                    .iter()
-                    .map(|a| ReadingQuestionProgress {
-                        question_id: a.question_id.clone(),
-                        change_count: a.change_count,
-                        visit_count: a.visit_count,
-                        elapsed_ms: a.elapsed_ms,
-                        answered_at: a.answered_at.clone(),
-                    })
-                    .collect()
-            })
+            .map(|draft| crate::attempts::timeline::for_submission(&tx, draft))
+            .transpose()?
             .unwrap_or_default();
         let result = submit_suite_passage_in_transaction(
             &tx,

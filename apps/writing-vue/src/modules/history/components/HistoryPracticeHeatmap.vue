@@ -37,6 +37,7 @@ import { t, formatUiDate } from '../../../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
 import { listHistoryActivityDays } from '@/api/history-repository.js'
 import { activityDayCounts, dailyPracticeCounts, practiceDayRange, practiceMonth } from '../practiceCalendar.js'
 
@@ -45,8 +46,11 @@ const props = defineProps({
   onlineSuites: { type: Array, default: () => [] }
 })
 const calendar = useCalendarRoute()
-const currentMonth = practiceMonth(new Date()).start
-const month = ref(currentMonth)
+const { today } = usePracticeClock()
+const thisMonth = computed(() => today.value.slice(0, 7))
+const currentMonth = computed(() => new Date(`${thisMonth.value}-01T00:00:00`))
+const selectedMonth = ref(null)
+const month = computed(() => selectedMonth.value || currentMonth.value)
 const range = computed(() => practiceMonth(month.value))
 const dayCount = computed(() => new Date(range.value.end.getFullYear(), range.value.end.getMonth(), 0).getDate())
 const firstColumn = computed(() => ((range.value.start.getDay() + 6) % 7) + 1)
@@ -82,7 +86,8 @@ function isoOf(day) {
 }
 
 function changeMonth(delta) {
-  month.value = new Date(month.value.getFullYear(), month.value.getMonth() + delta, 1)
+  const next = new Date(month.value.getFullYear(), month.value.getMonth() + delta, 1)
+  selectedMonth.value = next < currentMonth.value ? next : null
 }
 
 watch([range, () => props.revision], async ([monthRange], _, onCleanup) => {

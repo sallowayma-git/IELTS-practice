@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-model-temperatures"
+description = "Enables the save_model_temperatures command without any pre-configured scope."
+commands.allow = ["save_model_temperatures"]
+
+[[permission]]
+identifier = "deny-save-model-temperatures"
+description = "Denies the save_model_temperatures command without any pre-configured scope."
+commands.deny = ["save_model_temperatures"]

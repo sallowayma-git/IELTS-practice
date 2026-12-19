@@ -9,7 +9,7 @@ use rusqlite::{params, params_from_iter, types::Value as SqlValue, Connection};
 use serde_json::Value;
 
 use crate::learning_observations::{
-    current_ledger_epoch, learning_observations_rebuild, read_marker,
+    current_ledger_epoch, learning_observations_rebuild, read_projection_marker,
     validated_learning_event_payload, RawLedgerEvent, LEARNING_OBSERVATION_PROJECTOR_KEY,
     LEARNING_OBSERVATION_PROJECTOR_VERSION,
 };
@@ -116,11 +116,7 @@ fn ensure_fresh(conn: &Connection) -> DbResult<ProjectionHeader> {
     // caller-owned business transaction: a cognitive read may repair derived
     // state, but never blocks a submit.
     learning_observations_rebuild(conn)?;
-    let marker = read_marker(
-        conn,
-        LEARNING_OBSERVATION_PROJECTOR_KEY,
-        LEARNING_OBSERVATION_PROJECTOR_VERSION,
-    )?;
+    let marker = read_projection_marker(conn)?;
     let Some((_, finished_at)) = marker else {
         return Err(DbError::Validation(
             "learning observation projection has no freshness marker after rebuild".into(),
@@ -138,11 +134,7 @@ pub(crate) fn ensure_observations_fresh(conn: &Connection) -> DbResult<()> {
 /// The M2 marker `(source_epoch, finished_at)` when the ledger has not changed
 /// since it was written; `None` means the observations need a rebuild.
 pub(crate) fn fresh_observation_marker(conn: &Connection) -> DbResult<Option<(i64, String)>> {
-    let marker = read_marker(
-        conn,
-        LEARNING_OBSERVATION_PROJECTOR_KEY,
-        LEARNING_OBSERVATION_PROJECTOR_VERSION,
-    )?;
+    let marker = read_projection_marker(conn)?;
     let Some(marker) = marker else {
         return Ok(None);
     };

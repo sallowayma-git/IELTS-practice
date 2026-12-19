@@ -82,11 +82,19 @@
             </ul>
             <div class="reading-sources__actions reading-shelf__actions">
               <RouterLink v-if="source.canOpen" class="btn btn-primary btn-sm" :to="sourceRoute(source)">{{ t('vocabulary.open-the-passage') }}</RouterLink>
-              <RouterLink v-if="source.canPractice" class="btn btn-secondary btn-sm" :to="{ name: 'PracticeReading', params: { assetId: source.id } }">{{ t('vocabulary.practise') }}</RouterLink>
+              <button v-if="isIdictationReading(source.id)" class="btn btn-secondary btn-sm" type="button"
+                :disabled="Boolean(openingExam)" @click="practiceExam(source)">
+                {{ openingExam === source.id ? t('reading.loading') : t('vocabulary.practise') }}
+              </button>
+              <RouterLink v-else-if="source.canPractice" class="btn btn-secondary btn-sm" :to="{ name: 'PracticeReading', params: { assetId: source.id } }">{{ t('vocabulary.practise') }}</RouterLink>
               <button class="btn btn-secondary btn-sm" type="button" :disabled="!source.terms.length" @click="viewSourceWords(source.id)">{{ t('vocabulary.view-words') }}</button>
               <button class="btn btn-ghost btn-sm" type="button" :disabled="exporting" @click="exportTxt(source.id)">{{ t('vocabulary.export-txt') }}</button>
               <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="askRemoveArticle(source)">{{ t('vocabulary.remove-from-shelf') }}</button>
             </div>
+            <p v-if="examError?.id === source.id" class="inline-message inline-message-error" role="alert">
+              {{ t('providers.idictation.practice-unavailable', { reason: examError.message }) }}
+              <RouterLink :to="readingBank">{{ t('providers.idictation.back-to-reading-bank') }}</RouterLink>
+            </p>
           </article>
         </div>
         <nav v-if="shelfPageCount > 1" class="reading-sources__actions" :aria-label="t('vocabulary.reading-shelf-pagination')">
@@ -159,10 +167,11 @@
 <script setup>
 import { t, formatUiDate } from '../../../i18n/index.js'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { listVocab, lookupDictionary, upsertVocab } from '@/api/enrichment-repository.js'
 import { isJiufenAsset } from '@/api/jiufen.js'
 import { isIdictationMaterial, isIdictationReading } from '@/api/idictation.js'
+import { openReading, readingBank } from '../../../../../../plug/idictation/readingLibrary.js'
 import { listReadingAssets } from '@/api/reading-repository.js'
 import { mergeVocabularyWordList } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
@@ -192,6 +201,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'changed', 'locate'])
 const route = useRoute()
+const router = useRouter()
+const openingExam = ref('')
+const examError = ref(null)
 const PAGE_SIZE = 25
 const SHELF_PAGE_SIZE = 20
 const shelfDate = (value) => formatUiDate(value, { dateStyle: 'medium' })
@@ -324,6 +336,21 @@ async function viewSourceWords(assetId) {
   scope.value = assetId
   await nextTick()
   wordHeading.value?.focus()
+}
+
+async function practiceExam(source) {
+  if (openingExam.value) return
+  const origin = route.fullPath
+  openingExam.value = source.id
+  examError.value = null
+  try {
+    const target = await openReading(source)
+    if (route.fullPath === origin) await router.push(target)
+  } catch (failure) {
+    examError.value = { id: source.id, message: failure?.message || String(failure) }
+  } finally {
+    openingExam.value = ''
+  }
 }
 
 function sourceRoute(source, occurrence = null) {

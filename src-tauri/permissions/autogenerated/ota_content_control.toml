@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ota-content-control"
+description = "Enables the ota_content_control command without any pre-configured scope."
+commands.allow = ["ota_content_control"]
+
+[[permission]]
+identifier = "deny-ota-content-control"
+description = "Denies the ota_content_control command without any pre-configured scope."
+commands.deny = ["ota_content_control"]

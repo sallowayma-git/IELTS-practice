@@ -7,7 +7,7 @@
           <p v-if="headerKicker" class="page-header-kicker">{{ headerKicker }}</p>
           <div class="library-workspace-header__title-row">
             <h1 class="library-workspace-header__title">{{ headerTitle }}</h1>
-            <DayMood v-if="activeView === 'overview'" class="overview-mood" :day="dayMoods.today" :size="48" />
+            <DayMood v-if="activeView === 'overview'" class="overview-mood" :day="today" :size="48" />
           </div>
         </div>
         <div v-if="activeView === 'overview'" class="page-header-actions">
@@ -15,8 +15,8 @@
             class="btn-icon-tactile"
             type="button"
             data-action="overview-layout-settings"
-            aria-label="自定义总览"
-            title="自定义总览"
+            :aria-label="t('dashboard.customize')"
+            :title="t('dashboard.customize')"
             @click="dashboardOverviewRef?.openLayoutModal()"
           >
             <DoodleIcon name="settings" tone="plain" />
@@ -223,7 +223,7 @@ import ReaderFilters from '../../../../plug/idictation/ReaderFilters.vue'
 import { readerBusy, readerCards, openReader } from '../../../../plug/idictation/readerLibrary.js'
 import { examCards, openReading, loadReadingCatalog, readingBusy, readingError } from '../../../../plug/idictation/readingLibrary.js'
 import DayMood from '@/modules/day-mood/DayMood.vue'
-import { useDayMoods } from '@/modules/day-mood/useDayMoods.js'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -236,8 +236,7 @@ import { suiteWorkflow } from '@/api/suite-workflow.js'
 import {
   buildBrowseTitle,
   filterReadingAssets,
-  normalizeCategory,
-  normalizeFrequency
+  normalizeCategory
 } from '@/modules/practice-reading/browseFilters'
 import { hasReadingPracticePayload } from '@/modules/practice-reading/readingAssetCore'
 import { beginReadingLibraryQueue, supportsReadingLibraryProgress } from '@/modules/practice-reading/readingLibraryQueue.js'
@@ -254,11 +253,13 @@ import { mergeLibraryProgress } from '@/modules/practice-library/libraryProgress
 const router = useRouter()
 const route = useRoute()
 const dashboardOverviewRef = ref(null)
-const preferences = useTauriPreferences()
 const { loadReadingAssets } = useReadingLibrary()
 const SUITE_FLOW_MODE_STORAGE_KEY = 'suite_flow_mode'
 const SUITE_FREQUENCY_SCOPE_STORAGE_KEY = 'suite_frequency_scope'
 const SUITE_AUTO_ADVANCE_STORAGE_KEY = 'suite_auto_advance_after_submit'
+const preferences = useTauriPreferences([
+  SUITE_FLOW_MODE_STORAGE_KEY, SUITE_FREQUENCY_SCOPE_STORAGE_KEY, 'suite_source_scope', 'browse_view_preferences_v2'
+])
 
 const icons = {
   overview: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>',
@@ -463,10 +464,9 @@ const customSuiteCurrentCategory = computed(() => customSuiteCategories.find(par
 const customSuiteReady = computed(() => customSuiteCategories.every((category) => Boolean(customSuitePickedByCategory.value[category]?.id)))
 const customSuiteOnline = computed(() => Object.values(customSuitePickedByCategory.value).some(asset => asset.provider === 'jiufen'))
 
-const todayLabel = formatTodayLabel()
-const headerKicker = computed(() => activeView.value === 'overview' ? todayLabel : '')
+const { today } = usePracticeClock()
+const headerKicker = computed(() => activeView.value === 'overview' ? formatTodayLabel(today.value) : '')
 const headerTitle = computed(() => activeView.value === 'overview' ? t('reading.overview') : t('reading.more-tools'))
-const dayMoods = useDayMoods()
 
 onMounted(async () => {
   await preferences.hydrate()
@@ -486,7 +486,7 @@ onMounted(async () => {
   scheduleBrowsePositionRestore()
 })
 
-watch([() => route.query.view, () => route.query.part], syncViewFromRoute)
+watch([() => route.query.view, () => route.query.part, () => route.query.source], syncViewFromRoute)
 
 watch(activeView, (value) => {
   if (value === 'browse') {
@@ -564,6 +564,9 @@ function syncViewFromRoute() {
     return
   }
   if (LIBRARY_VIEWS.has(view)) {
+    if (view === 'browse' && route.query.source === 'idictation-exam' && !lanBlocksSource('idictation-exam')) {
+      sourceFilter.value = 'idictation-exam'
+    }
     if (view === 'browse' && ['all', ...customSuiteCategories].includes(route.query.part)) {
       selectedCategory.value = route.query.part
     }

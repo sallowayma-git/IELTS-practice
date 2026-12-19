@@ -1,5 +1,9 @@
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { listHistory, listHistoryActivityDays } from '@/api/history-repository.js'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
+import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
+import { createRequestGate } from '@/utils/request-gate.js'
+import { t } from '@/i18n/index.js'
 import { ACTIVITIES, toRecord } from '@/modules/history/records.js'
 import { buildDashboard } from './dashboardCore.js'
 
@@ -7,40 +11,46 @@ import { buildDashboard } from './dashboardCore.js'
 const RECENT_PER_ACTIVITY = 40
 
 export function useDashboard() {
-  const records = ref([])
-  const days = ref([])
+  const items = shallowRef([])
+  const records = computed(() => items.value.map(toRecord))
+  const days = shallowRef([])
   const loaded = ref(false)
   const loading = ref(false)
-  const error = ref('')
-  const now = ref(new Date())
+  const failed = ref(false)
+  const error = computed(() => failed.value ? t('dashboard.load-failed') : '')
+  const { now, today, resumed } = usePracticeClock()
+  const requests = createRequestGate()
+  let requestedDay
   const dashboard = computed(() => buildDashboard(records.value, days.value, now.value))
 
   async function load() {
+    if (loading.value && requestedDay === today.value) return
+    const request = requests.begin()
+    requestedDay = today.value
     loading.value = true
-    error.value = ''
+    failed.value = false
     try {
-      // Streak and this week span the whole history, so they come from the
-      // per-day aggregate; scores, trends and the recent list only need the
-      // newest few records of each activity.
+      // Streak and the last seven days share one complete activity aggregate.
       const [activityDays, ...pages] = await Promise.all([
         listHistoryActivityDays(),
         ...Object.keys(ACTIVITIES).map((activity) => listHistory({ activity, limit: RECENT_PER_ACTIVITY }))
       ])
+      if (!requests.isCurrent(request)) return
       days.value = activityDays
-      records.value = pages.flatMap((page) => page.items || []).map(toRecord)
+      items.value = pages.flatMap((page) => page.items || [])
       loaded.value = true
     } catch (loadError) {
-      // Technical detail goes to the console; the learner sees a fixed sentence.
-      console.error('读取练习记录失败:', loadError)
-      records.value = []
-      days.value = []
-      error.value = '练习记录读取失败'
+      if (!requests.isCurrent(request)) return
+      console.error('Dashboard history unavailable', loadError)
+      failed.value = true
     } finally {
-      now.value = new Date()
-      loading.value = false
+      if (requests.isCurrent(request)) loading.value = false
     }
   }
 
   onMounted(load)
+  watch([today, resumed], load)
+  useDeviceSyncRefresh(load, { busy: () => loading.value })
+  onBeforeUnmount(requests.invalidate)
   return { dashboard, loaded, loading, error, load }
 }

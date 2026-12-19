@@ -4,7 +4,7 @@
       aria-labelledby="lan-takeover-title" aria-describedby="lan-takeover-body">
       <div class="lan-takeover__card">
         <h2 id="lan-takeover-title">{{ t('lan.overlay-title') }}</h2>
-        <p id="lan-takeover-body">{{ t('lan.overlay-body', { device: deviceName }) }}</p>
+        <p id="lan-takeover-body">{{ device ? t('lan.overlay-body', { device: deviceName }) : t('lan.waiting') }}</p>
         <p v-if="failure" class="inline-message inline-message-error" role="alert">{{ t('lan.take-back-failed', { message: failure }) }}</p>
         <button ref="button" class="btn btn-primary" type="button" :disabled="taking" @click="takeBack">
           {{ taking ? t('lan.taking-back') : t('lan.take-back') }}
@@ -20,53 +20,59 @@ import { useRouter } from 'vue-router'
 import { t } from '@/i18n/index.js'
 import { useLanState } from '@/composables/useLanState.js'
 import { isLanMode } from '@/utils/lan-mode.js'
-
-// While a tablet holds the session the desktop must not write: leave the
-// current page first (route guards flush drafts), lock everything beneath, and
-// reload once control is back so no stale page can overwrite the tablet's saves.
-const SETTINGS_ROUTE = { path: '/settings', hash: '#settings-lan' }
+import { leaveForLan } from './lanTakeover.js'
 
 const router = useRouter()
 const lan = useLanState()
-const shown = ref(false)
+const approving = ref(null)
 const taking = ref(false)
 const failure = ref('')
 const root = ref(null)
 const button = ref(null)
-let entering = false
-
+const pending = computed(() => lan.status.value?.pendingPairId || null)
 const device = computed(() => lan.status.value?.device || null)
 const deviceName = computed(() => device.value?.name || t('lan.device-unknown'))
+const shown = computed(() => Boolean(device.value || (pending.value && pending.value === approving.value)))
 
-function reload() {
-  window.location.reload()
-}
+// Inert controls do not stop history navigation or global shortcuts.
+const removeGuard = router.beforeResolve(() => !shown.value)
 
-async function enter() {
-  entering = true
-  // A guard may veto the navigation; the tablet is connected either way.
-  if (router.currentRoute.value.name !== 'Settings') await router.push(SETTINGS_ROUTE).catch(() => {})
-  entering = false
-  if (!device.value) return
-  shown.value = true
-  await nextTick()
-  button.value?.focus()
-}
+watch(pending, async (id, _, onCleanup) => {
+  if (!id || isLanMode()) return
+  let live = true
+  onCleanup(() => { live = false })
+  const isCurrent = () => live && pending.value === id
+  const approved = await leaveForLan(router, isCurrent)
+  if (approved) {
+    // Lock only after a successful departure, before the host can issue a cookie.
+    approving.value = id
+    await nextTick()
+  }
+  if (!isCurrent()) return
+  try {
+    await lan.resolvePair(id, approved)
+  } catch {
+    // A lost IPC response may still have reached the host.
+    await lan.refresh()
+  }
+}, { immediate: true })
 
-watch(device, (now) => {
-  if (now && !shown.value && !entering) void enter()
-  else if (!now && shown.value) reload()
+// Only a previously issued session can have changed data on the tablet.
+// Both the command response and the state event report the same transition.
+watch(() => Boolean(device.value), (connected) => {
+  if (!connected) window.location.reload()
 })
 
 async function takeBack() {
+  if (taking.value) return
   taking.value = true
   failure.value = ''
   try {
     await lan.disconnect()
-    reload()
   } catch (cause) {
-    taking.value = false
     failure.value = cause?.message || String(cause)
+  } finally {
+    taking.value = false
   }
 }
 
@@ -89,16 +95,20 @@ function swallowKeys(event) {
 
 watch(shown, (on) => {
   lock(on)
+  if (on) {
+    failure.value = ''
+    void nextTick(() => button.value?.focus())
+  }
   const action = on ? 'addEventListener' : 'removeEventListener'
   window[action]('keydown', swallowKeys, true)
-})
+}, { immediate: true })
 
 onMounted(() => {
   if (isLanMode()) return
   lan.retain()
-  if (device.value) void enter()
 })
 onBeforeUnmount(() => {
+  removeGuard()
   if (!isLanMode()) lan.release()
   lock(false)
   window.removeEventListener('keydown', swallowKeys, true)

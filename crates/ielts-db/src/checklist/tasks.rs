@@ -358,12 +358,8 @@ pub(super) fn complete(
         )?;
         return Ok(None);
     };
-    let closed = copy_closed(conn, &task.id, &stamp, receipt, None)?;
-    advance(conn, &task.id, &next, &stamp, Some(&closed))?;
-    conn.execute(
-        "UPDATE checklist_tasks SET focus_seconds=0 WHERE id=?1",
-        [&task.id],
-    )?;
+    let closed = copy_closed(conn, &task.id, &stamp, "done", receipt, None)?;
+    advance(conn, task, &next, &stamp, Some(&closed))?;
     Ok(Some(next))
 }
 
@@ -371,6 +367,7 @@ fn copy_closed(
     conn: &Connection,
     id: &str,
     stamp: &str,
+    status: &str,
     receipt: Option<&str>,
     parent: Option<&str>,
 ) -> DbResult<String> {
@@ -385,8 +382,8 @@ fn copy_closed(
         "INSERT INTO checklist_tasks (id, list_id, parent_id, position, title, note, due_date, start_minute, priority,
             estimated_minutes, origin, skill_probe, why_text, status, closed_at, armed_at, receipt_id, focus_seconds, created_at, updated_at)
          SELECT ?1, list_id, ?5, position, title, note, due_date, start_minute, priority, estimated_minutes, origin,
-            skill_probe, why_text, 'done', ?2, armed_at, ?3, focus_seconds, created_at, ?2 FROM checklist_tasks WHERE id = ?4",
-        params![copy, stamp, receipt, id, parent],
+            skill_probe, why_text, ?6, ?2, armed_at, ?3, focus_seconds, created_at, ?2 FROM checklist_tasks WHERE id = ?4",
+        params![copy, stamp, receipt, id, parent, status],
     )?;
     conn.execute("UPDATE sync_focus SET task_id=?1 WHERE task_id=?2", params![copy, id])?;
     Ok(copy)
@@ -402,18 +399,27 @@ fn next_date(task: &Task, at: &DateTime<Utc>) -> DbResult<Option<String>> {
 }
 
 /// Move a repeating task to `next` and open its subtasks for the new round.
-fn advance(conn: &Connection, id: &str, next: &str, stamp: &str, closed: Option<&str>) -> DbResult<()> {
-    // Move each consumed receipt to its finished copy before reusing the
-    // child id. On a skip there is no completed parent to attach the copy to.
-    let linked = select_tasks(conn, "t.parent_id=?1 AND t.receipt_id IS NOT NULL", [id])?;
+fn advance(conn: &Connection, task: &Task, next: &str, stamp: &str, closed: Option<&str>) -> DbResult<()> {
+    let id = &task.id;
+    let linked = select_tasks(conn,
+        "t.parent_id=?1 AND (t.receipt_id IS NOT NULL OR (t.focus_seconds>0 AND t.status<>'abandoned'))", [id])?;
+    // A skipped round with time already logged needs a home for those segments.
+    // Keep it out of completed work. An untouched skip still creates no record.
+    let focused = task.focus_seconds > 0 || linked.iter().any(|child| child.focus_seconds > 0);
+    let skipped = if closed.is_none() && focused {
+        Some(copy_closed(conn, id, stamp, "abandoned", None, None)?)
+    } else {
+        None
+    };
     for child in linked {
         conn.execute("UPDATE checklist_tasks SET receipt_id=NULL WHERE id=?1", [&child.id])?;
-        let at = child.closed_at.as_deref().ok_or_else(invalid)?;
-        copy_closed(conn, &child.id, at, child.receipt_id.as_deref(), closed)?;
+        let at = child.closed_at.as_deref().unwrap_or(stamp);
+        let status = if child.is_open() && closed.is_none() { "abandoned" } else { "done" };
+        copy_closed(conn, &child.id, at, status, child.receipt_id.as_deref(), closed.or(skipped.as_deref()))?;
         conn.execute("UPDATE checklist_tasks SET focus_seconds=0 WHERE id=?1", [&child.id])?;
     }
     conn.execute(
-        "UPDATE checklist_tasks SET due_date=?1, updated_at=?2 WHERE id=?3",
+        "UPDATE checklist_tasks SET due_date=?1, updated_at=?2, focus_seconds=0 WHERE id=?3",
         params![next, stamp, id],
     )?;
     // Matching is strictly after armed_at. Midnight itself belongs to the next cycle.
@@ -428,12 +434,9 @@ fn advance(conn: &Connection, id: &str, next: &str, stamp: &str, closed: Option<
     Ok(())
 }
 
-pub(super) fn skip_cycle(conn: &Connection, id: &str, now: &DateTime<Utc>) -> DbResult<()> {
-    let task = find(conn, id)?;
-    let Some(next) = next_date(&task, now)?.filter(|_| task.is_open()) else {
-        return Err(invalid());
-    };
-    advance(conn, id, &next, &now.to_rfc3339(), None)
+pub(super) fn skip_cycle(conn: &Connection, task: &Task, now: &DateTime<Utc>) -> DbResult<()> {
+    let next = next_date(task, now)?.ok_or_else(invalid)?;
+    advance(conn, task, &next, &now.to_rfc3339(), None)
 }
 
 pub(super) fn abandon(conn: &Connection, id: &str, now: &DateTime<Utc>) -> DbResult<()> {

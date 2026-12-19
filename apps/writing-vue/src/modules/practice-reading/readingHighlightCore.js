@@ -32,7 +32,7 @@ export function normalizeHighlightSnapshot(value, options = {}) {
       const annotationId = entry.id ?? entry.annotationId
       return {
         id: annotationId ? String(annotationId) : null,
-        scope: /^(passage|questions|listening-[1-4])$/.test(scope) ? scope : 'unknown',
+        scope: /^((passage|questions)(-[1-3])?|listening-[1-4])$/.test(scope) ? scope : 'unknown',
         text,
         kind: entry.kind === 'note' ? 'note' : 'highlight',
         ...(entry.kind !== 'note' && entry.secondary === true ? { secondary: true } : {}),
@@ -49,17 +49,20 @@ export function normalizeHighlightSnapshot(value, options = {}) {
     .filter(Boolean)
 }
 
-export function collectHighlightAnnotationIds(entries) {
-  return new Set(
-    (Array.isArray(entries) ? entries : [])
-      .map((entry) => {
-        const raw = entry?.id
-          || entry?.annotationId
-          || entry?.node?.dataset?.annotationId
-        return raw ? String(raw) : ''
-      })
-      .filter(Boolean)
-  )
+export function activeHighlightRoot(scope, part) {
+  const scoped = /^(passage|questions)-([1-3])$/.exec(scope)
+  if (!scoped) return scope
+  return Number(scoped[2]) === part ? scoped[1] : null
+}
+
+// Older full tests stored passage-relative offsets with no part number.
+// A common phrase alone is insufficient to place it on a different page.
+export function matchesLegacyReadingAnchor(record, fullText, start, end) {
+  const before = normalizeComparableText(record.before)
+  const after = normalizeComparableText(record.after)
+  if (before && !normalizeComparableText(fullText.slice(0, start)).endsWith(before)) return false
+  if (after && !normalizeComparableText(fullText.slice(end)).startsWith(after)) return false
+  return Boolean(before || after) || record.startOffset == null || record.startOffset === start
 }
 
 export function findSequentialTextMatch(fullText, needle, cursor = 0) {
@@ -70,16 +73,6 @@ export function findSequentialTextMatch(fullText, needle, cursor = 0) {
   if (start < 0) return null
   const end = start + text.length
   return { start, end, nextCursor: end }
-}
-
-export function resolveSupersededAnnotationCleanup({
-  previousId,
-  persistedId,
-  generationCurrent,
-  nodeConnected
-} = {}) {
-  if (previousId || !persistedId) return null
-  return generationCurrent && nodeConnected !== false ? null : String(persistedId)
 }
 
 // The host's definition is the display gloss. ECDICT keeps English separately.
@@ -176,9 +169,9 @@ export default {
   normalizeComparableText,
   escapeRegExp,
   normalizeHighlightSnapshot,
-  collectHighlightAnnotationIds,
+  activeHighlightRoot,
+  matchesLegacyReadingAnchor,
   findSequentialTextMatch,
-  resolveSupersededAnnotationCleanup,
   formatDictionaryLookupMeaning,
   formatDictionaryLookupMeta,
   normalizeDictionaryLookupPart,

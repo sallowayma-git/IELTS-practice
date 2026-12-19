@@ -7,11 +7,12 @@ use ielts_domain::{
     Activity, AttemptMode, AttemptRecord, AttemptStatus, EvaluationStatus, WritingFeedbackV4,
     WritingTaskType,
 };
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::get_thread;
+use crate::reading::attempt::retained_correct_answers;
 use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::{DbError, DbResult};
 use crate::{history::load_attempt, load_answer_key, load_practice_asset_payload};
@@ -556,7 +557,8 @@ fn resolve_writing_selector(
     }
     let mode = attempt_mode_str(attempt.mode);
     validate_writing_identity(&selector, &attempt, mode)?;
-    let evaluation = crate::writing::load_evaluation_for_attempt(&tx, attempt_id)?
+    let (evaluation, provider) = crate::writing::load_evaluation_with_provider(&tx, attempt_id)?;
+    let evaluation = evaluation
         .ok_or_else(|| invalid("writing coach requires a completed evaluation with band scores"))?;
     if !matches!(
         evaluation.status,
@@ -578,8 +580,13 @@ fn resolve_writing_selector(
         return Err(invalid("writing attempt has no retained essay text"));
     };
     let task_type = attempt.task_type.map(writing_task_type_str);
-    let feedback = evaluation.feedback.as_ref();
-    let limitations = if evaluation.status == EvaluationStatus::Degraded {
+    let estimate = crate::writing::evaluation::is_writing_estimate(provider.as_deref());
+    let limitations = if estimate {
+        json!([{
+            "code": "offline_word_count_estimate",
+            "message": "Only the prompt and essay are available. The offline word count cannot establish a band or a weak criterion."
+        }])
+    } else if evaluation.status == EvaluationStatus::Degraded {
         json!([{
             "code": "evaluation_degraded",
             "message": "The evaluation was degraded; use only the persisted scores and essay."
@@ -587,13 +594,14 @@ fn resolve_writing_selector(
     } else {
         json!([])
     };
-    let evidence = json!({
-        "identity": {"attemptId": attempt.id, "assetId": attempt.asset_id,
-            "activity": "writing", "taskType": task_type, "mode": mode,
-            "sessionOwnerId": attempt.suite_id},
-        "source": {"title": attempt.title_snapshot, "prompt": attempt.prompt_snapshot,
-            "essay": essay, "taskType": task_type},
-        "result": {"status": "completed",
+    // The offline feedback itself repeats the word-count score. Keep both
+    // out of model evidence while preserving the learner's essay for review.
+    let result = if estimate {
+        json!({"status": "completed", "isEstimate": true})
+    } else {
+        let feedback = evaluation.feedback.as_ref();
+        json!({
+            "status": "completed",
             "score": {"overall": score.overall, "taskResponse": score.task_response,
                 "coherence": score.coherence, "lexical": score.lexical,
                 "grammar": score.grammar},
@@ -601,7 +609,16 @@ fn resolve_writing_selector(
                 "strengths": feedback.and_then(|value| value.strengths.as_ref().or(value.overall.as_ref())),
                 "priority": feedback.and_then(|value| value.priority.as_ref()),
                 "annotations": capped_annotations(feedback),
-            }},
+            }
+        })
+    };
+    let evidence = json!({
+        "identity": {"attemptId": attempt.id, "assetId": attempt.asset_id,
+            "activity": "writing", "taskType": task_type, "mode": mode,
+            "sessionOwnerId": attempt.suite_id},
+        "source": {"title": attempt.title_snapshot, "prompt": attempt.prompt_snapshot,
+            "essay": essay, "taskType": task_type},
+        "result": result,
         "evidenceLimitations": limitations,
     });
     let quote = selection_quote(&selector)?;
@@ -745,39 +762,6 @@ fn evidence_answers(
             Ok(value)
         })
         .collect()
-}
-
-/// Correct answers persisted by the scoring path itself (the submit response's
-/// comparisons), for attempts whose asset revision was not recorded.
-fn retained_correct_answers(
-    conn: &Connection,
-    attempt_id: &str,
-) -> DbResult<Option<serde_json::Map<String, Value>>> {
-    let raw: Option<String> = conn
-        .query_row(
-            "SELECT response_json FROM attempt_idempotency
-             WHERE scope='reading.submit' AND attempt_id=?1 AND response_json IS NOT NULL
-             ORDER BY created_at, idempotency_key LIMIT 1",
-            params![attempt_id],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let Some(comparisons) = raw
-        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-        .and_then(|value| value.get("comparisons").cloned())
-        .and_then(|value| value.as_array().cloned())
-    else {
-        return Ok(None);
-    };
-    let map: serde_json::Map<String, Value> = comparisons
-        .iter()
-        .filter_map(|entry| {
-            let id = entry.get("questionId")?.as_str()?;
-            let correct = entry.get("correctAnswer")?.clone();
-            Some((normalize_question_id(id), correct))
-        })
-        .collect();
-    Ok((!map.is_empty()).then_some(map))
 }
 
 fn parse_selector(raw: Option<&Value>) -> DbResult<Selector> {

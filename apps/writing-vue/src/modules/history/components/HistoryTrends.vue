@@ -249,7 +249,7 @@ function normalizeWidget(widget) {
 }
 const widths = [{ id: 'standard', label: t('history.standard') }, { id: 'wide', label: t('history.full-width') }]
 const preferenceKey = props.dashboard ? 'history-dashboard' : 'history-widgets'
-const preferences = useTauriPreferences()
+const preferences = useTauriPreferences([preferenceKey])
 
 function defaultConfig() {
   if (props.dashboard) return { limit: 15, widgets: ['writing-radar', 'passages', 'duration', 'accuracy', 'score-trends']

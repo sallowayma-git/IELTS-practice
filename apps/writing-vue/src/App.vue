@@ -1,12 +1,13 @@
 <template>
   <div :class="['app-shell', 'atlas-source-ui', shellSkinClass]">
-    <a class="a11y-skip-link" href="#app-main-content">{{ t('shell.skip-to-main-content') }}</a>
+    <a class="a11y-skip-link" href="#app-main-content" @click.prevent="skipToMain" @auxclick.prevent>{{ t('shell.skip-to-main-content') }}</a>
     <div id="a11y-status-live" class="a11y-status-live" role="status" aria-live="polite" aria-atomic="true"></div>
     <ShuiBackground />
     <CrayonDefs v-if="showShellNav" />
     <NavBar v-if="showShellNav" />
     <main
       id="app-main-content"
+      ref="mainContent"
       :class="['app-main', { 'app-main--frameless': !showShellNav, 'app-main--bleed': route.name === 'Notebook', 'app-main--compose': route.name === 'Compose' }]"
       tabindex="-1"
     >
@@ -60,6 +61,14 @@ import { supportsViewTransitions } from './composables/usePageTransition.js'
 import { framelessRouteNames } from './config/frameless-routes.js'
 
 let renewTimer
+const mainContent = ref(null)
+
+// The fragment belongs to Vue Router. Move focus without writing a history entry.
+function skipToMain() {
+  mainContent.value?.focus({ preventScroll: true })
+  mainContent.value?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
 const apiKeyRecovery = ref('')
 const dbDamage = ref(false)
 const showApiKeyRecovery = (event) => { apiKeyRecovery.value = event.detail }

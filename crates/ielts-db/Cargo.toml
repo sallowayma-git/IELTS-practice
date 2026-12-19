@@ -26,6 +26,9 @@ regex = "1"
 keyring = { version = "3", default-features = false, features = ["windows-native", "apple-native", "sync-secret-service", "crypto-rust"] }
 base64 = "0.22"
 
+[dev-dependencies]
+rusqlite = { version = "0.32", features = ["trace"] }
+
 [[test]]
 name = "practice_library_search"
 path = "../../developer/tests/rust/practice_library_search.rs"

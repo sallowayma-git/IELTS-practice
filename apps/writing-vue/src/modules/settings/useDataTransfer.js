@@ -23,6 +23,17 @@ export function pointSource(point) {
   return t(POINT_SOURCES[point?.source] || 'settings.saved-before-change')
 }
 
+function transferError(error, importing = false) {
+  if (error?.code !== 'backup.too_large') return formatUiError(error)
+  return importing ? t('settings.large-backup-import') : t('settings.large-backup-export')
+}
+
+function missingReadingNotice(report) {
+  const ids = report?.unavailableReadingAssets
+  if (!Array.isArray(ids) || !ids.length) return ''
+  return t('settings.missing-reading-versions', { count: ids.length, examples: ids.slice(0, 3).join(', ') })
+}
+
 /** "练习 3 → 5，作文 …" from the dry run's per-class counts. */
 function describeRestoreDelta(report) {
   const delta = report?.delta
@@ -75,7 +86,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
       await createRestorePoint()
       notify('success', t('settings.point-saved'))
     } catch (error) {
-      notify('error', t('settings.point-failed') + ' ' + formatUiError(error))
+      notify('error', t('settings.point-failed') + ' ' + transferError(error))
     } finally {
       busy.value = false
     }
@@ -88,7 +99,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
       const result = await createBackup(appVersion() || '0.1.0')
       notify('success', result.path ? t('settings.exported-to', { p0: (result.path) }) : t('settings.data-exported'))
     } catch (error) {
-      notify('error', t('settings.export-failed') + ' ' + formatUiError(error))
+      notify('error', t('settings.export-failed') + ' ' + transferError(error))
     } finally {
       busy.value = false
     }
@@ -100,13 +111,27 @@ export function useDataTransfer({ appVersion, onRestored }) {
     onRestored?.()
     const attempts = report.attemptImported ?? report.attempt_imported ?? 0
     const settings = report.settingsImported ?? report.settings_imported ?? 0
-    notify('success', t('settings.data-replaced-practices-settings-the-export-contains', { p0: (attempts), p1: (settings) }))
+    const summary = t('settings.data-replaced-practices-settings-the-export-contains', { p0: (attempts), p1: (settings) })
+    notify('success', [summary, missingReadingNotice(report)].filter(Boolean).join(' '))
   }
 
-  async function applyRestore(grantId) {
+  async function commitImport(grantId, ...plans) {
+    try {
+      const { report } = await importBackupPath(grantId, false, ...plans)
+      if (report?.ok === false) throw new Error(report.errors?.join('; ') || t('settings.import-failed-2'))
+      return report
+    } catch (error) {
+      // Failed commits also consume the grant. The next preview needs a fresh one.
+      await refreshPoints()
+      if (error?.code === 'backup.preview_changed') throw new Error(t('settings.restore-preview-changed'))
+      throw error
+    }
+  }
+
+  async function applyRestore(grantId, restorePlanId) {
     await restoreAppearancePreferences(async () => {
-      const { report } = await importBackupPath(grantId, false)
-      if (!report?.ok) throw new Error((report?.errors || []).join('; ') || t('settings.import-failed-2'))
+      const report = await commitImport(grantId, null, restorePlanId)
+      if (!report?.ok || report.dryRun) throw new Error(t('settings.import-failed-2'))
       return report
     }, afterRestore)
   }
@@ -122,7 +147,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
       opener,
       confirmLabel: t('settings.atlas-confirm', { ready }),
       onConfirm: async () => {
-        const { report: result } = await importBackupPath(grantId, false, report.atlasPlanId)
+        const result = await commitImport(grantId, report.atlasPlanId)
         if (!result?.appended) throw new Error(t('settings.import-failed-2'))
         await refreshPoints()
         onRestored?.()
@@ -135,7 +160,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
     if (!grantId) throw new Error(t('settings.file-access-is-unavailable'))
     const { report } = await importBackupPath(grantId, true)
     if (report?.atlasPlanId) return previewHistory(grantId, label, opener, report)
-    if (!report?.ok && (report?.errors || []).length) throw new Error(report.errors.join('; ') || t('settings.file-validation-failed'))
+    if (!report?.ok || !report.restorePlanId) throw new Error(report?.errors?.join('; ') || t('settings.file-validation-failed'))
     const secretRefs = report?.secretRefsImported ?? report?.secret_refs_imported ?? 0
     const warnings = Array.isArray(report?.warnings)
       ? [...new Set(report.warnings.filter(Boolean).map(warning => formatUiError(warning, 'native.restore-warning')))] : []
@@ -145,6 +170,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
         label,
         t('settings.import-replaces-all-data-on-this-device'),
         t('settings.current-incoming', { p0: (describeRestoreDelta(report)) }),
+        missingReadingNotice(report),
         secretRefs > 0 ? t('settings.api-key-references', { p0: (secretRefs) }) : '',
         t('settings.atlas-saves-your-current-data-before-replacing'),
         warnings.length ? `\n${warnings.join('\n')}` : ''
@@ -152,7 +178,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
       keyword: t('settings.confirm-import'),
       confirmLabel: t('settings.confirm-import'),
       opener,
-      onConfirm: () => applyRestore(grantId)
+      onConfirm: () => applyRestore(grantId, report.restorePlanId)
     })
   }
 
@@ -166,7 +192,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
       if (target) await previewAndConfirm(target, opener)
       else notify('info', t('settings.file-selection-canceled'))
     } catch (error) {
-      notify('error', t('settings.import-check-failed') + ' ' + formatUiError(error))
+      notify('error', t('settings.import-check-failed') + ' ' + transferError(error, true))
     } finally {
       busy.value = false
     }

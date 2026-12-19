@@ -25,17 +25,22 @@ async function flushBeforeClose(event) {
   }
 }
 
-export function useDraftLeaveGuard(flush, changesDraft = () => true) {
+export function useDraftLeaveGuard(flush, changesDraft = () => true, onVisibilityChange) {
   onBeforeRouteLeave(flush)
   onBeforeRouteUpdate((to, from) => changesDraft(to, from) ? flush(to, from) : undefined)
 
   // A tablet browser has no close request; backgrounding the tab is the last chance to save.
-  const flushWhenHidden = () => {
-    if (document.visibilityState === 'hidden') void Promise.resolve(flush()).catch(() => {})
+  const visibilityChanged = () => {
+    const hidden = document.visibilityState === 'hidden'
+    if (onVisibilityChange) void Promise.resolve(onVisibilityChange(hidden)).catch(() => {})
+    else if (hidden) void Promise.resolve(flush()).catch(() => {})
   }
 
   onMounted(() => {
-    if (isLanMode()) document.addEventListener('visibilitychange', flushWhenHidden)
+    if (isLanMode()) {
+      document.addEventListener('visibilitychange', visibilityChanged)
+      if (onVisibilityChange && document.visibilityState === 'hidden') visibilityChanged()
+    }
     if (!isTauri()) return
     closeGuards.add(flush)
     closeListener ??= getCurrentWindow().onCloseRequested(flushBeforeClose).catch(failure => {
@@ -45,6 +50,6 @@ export function useDraftLeaveGuard(flush, changesDraft = () => true) {
   })
   onBeforeUnmount(() => {
     closeGuards.delete(flush)
-    document.removeEventListener('visibilitychange', flushWhenHidden)
+    document.removeEventListener('visibilitychange', visibilityChanged)
   })
 }

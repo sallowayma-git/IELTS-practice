@@ -461,10 +461,17 @@ fn insert_attempt_question(
     occurred_at: &str,
 ) {
     conn.execute(
+        "INSERT OR IGNORE INTO practice_assets
+         (id, activity, source_kind, title, schema_version, fingerprint, created_at, updated_at)
+         VALUES (?1,'reading','builtin','Fixture',1,'fixture-edition',?2,?2)",
+        params![asset_id, occurred_at],
+    ).unwrap();
+    conn.execute(
         "INSERT OR IGNORE INTO attempts
-           (id, activity, mode, status, started_at, duration_ms, schema_version, created_at, updated_at)
-         VALUES (?1, 'reading', 'single', 'completed', ?2, 0, 2, ?2, ?2)",
-        params![attempt_id, occurred_at],
+           (id, activity, mode, status, started_at, duration_ms, schema_version, created_at, updated_at,
+            asset_id, submitted_asset_fingerprint)
+         VALUES (?1, 'reading', 'single', 'completed', ?2, 0, 2, ?2, ?2, ?3, 'fixture-edition')",
+        params![attempt_id, occurred_at, asset_id],
     )
     .unwrap();
     let payload = json!({
@@ -497,6 +504,27 @@ fn insert_attempt_question(
         ],
     )
     .unwrap();
+}
+
+#[test]
+fn reused_asset_ids_do_not_discount_a_new_or_unverified_edition() {
+    let (_dir, conn) = open_db();
+    insert_attempt_question(&conn, "first", "a1", "passage", "q1", "2026-08-12T00:00:00Z");
+    insert_attempt_question(&conn, "next", "a2", "passage", "q1", "2026-08-12T01:00:00Z");
+    for revision in [Some("different-edition"), None] {
+        conn.execute(
+            "UPDATE attempts SET submitted_asset_fingerprint=?1 WHERE id='a2'",
+            [revision],
+        ).unwrap();
+        learning_observations_rebuild(&conn).unwrap();
+        learner_model_rebuild(&conn).unwrap();
+        let weight: f64 = conn.query_row(
+            "SELECT familiarity_weight FROM learner_skill_observations WHERE event_id='next'",
+            [], |row| row.get(0),
+        ).unwrap();
+        assert_eq!(weight, 1.0);
+        assert!(repeat_transitions(&conn).is_empty());
+    }
 }
 
 #[test]
@@ -572,6 +600,7 @@ fn insert_question(
     let payload = json!({
         "attemptId": format!("attempt-{event_id}"),
         "assetId": asset_id,
+        "submittedAssetFingerprint": "fixture-edition",
         "questionId": question_id,
         "attemptOrdinal": 1,
         "isCorrect": is_correct,

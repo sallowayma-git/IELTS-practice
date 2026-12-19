@@ -95,6 +95,73 @@ class PackTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ota_channel.build_pack("listening", WRITING, 7, Path(tmp))
 
+    def test_client_import_rejects_invalid_writing_before_exposing_assets(self) -> None:
+        topic = {"sourceId": "item-0", "type": "task2", "prompt": "Discuss education.",
+                 "category": "education", "difficulty": 2}
+        alias = {key: value for key, value in topic.items() if key != "sourceId"}
+        many = [dict(topic, sourceId=f"item-{n}") for n in range(501)]
+        cases = [
+            ([], "writing catalog has no topics"),
+            ([topic, dict(alias, source_id=" item-0 ")], "duplicate writing catalog topic id"),
+            ([{key: value for key, value in topic.items() if key != "prompt"}], "missing field.*prompt"),
+            ([dict(topic, difficulty=6)], "difficulty must be between 1 and 5"),
+            ([dict(topic, type="unknown")], "invalid task type"),
+            (many, "more than 500 topics"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "source"
+            source.mkdir()
+            catalog = source / "bc-task2-2024-12_2025-01.catalog.json"
+            out = Path(tmp) / "out"
+            out.mkdir()
+            for topics, reason in cases:
+                with self.subTest(reason=reason):
+                    catalog.write_text(json.dumps({"topics": topics}), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, reason):
+                        ota_channel.build_pack("writing-topics", source, 7, out)
+                    self.assertEqual(list(out.iterdir()), [])
+            catalog.write_text(json.dumps({"topics": many[:500]}), encoding="utf-8")
+            entry = ota_channel.build_pack("writing-topics", source, 7, out)
+            self.assertTrue((out / entry["file"]).is_file())
+            self.assertEqual(json.loads((out / "content-writing-topics-7.json").read_bytes()), entry)
+
+    def test_client_extractor_enforces_both_archive_limits_before_import(self) -> None:
+        # Headers alone trigger the real client limits without a GiB fixture.
+        huge = tarfile.TarInfo("huge.json")
+        huge.size = 1024 ** 3 + 1
+        directory = tarfile.TarInfo("empty")
+        directory.type = tarfile.DIRTYPE
+        for headers, reason in [
+            (huge.tobuf(), "expands beyond the size limit"),
+            (directory.tobuf() * 20_001, "too many entries"),
+        ]:
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as tmp:
+                data = gzip.compress(headers + bytes(1024), mtime=0)
+                (Path(tmp) / "pack.tar.gz").write_bytes(data)
+                metadata = Path(tmp) / "entry.json"
+                metadata.write_text(json.dumps({
+                    "id": "writing-topics", "version": 7, "file": "pack.tar.gz",
+                    "sha256": publisher.digest(data), "size": len(data),
+                }), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, reason):
+                    ota_channel.client_preflight(metadata)
+
+    def test_content_workflow_requires_client_preflight_before_signing(self) -> None:
+        workflow = (ROOT / ".github/workflows/ota-content.yml").read_text(encoding="utf-8")
+        stages = ["cargo build --locked -p ielts-ota --example ota_pack_preflight",
+                  "ota_channel_test.py", "ota_channel.py pack", "ota_channel.py manifest",
+                  "tauri signer sign", "ota_channel_release.sh publish"]
+        positions = [workflow.index(stage) for stage in stages]
+        self.assertEqual(positions, sorted(positions))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+            ota_channel.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, stderr="unavailable"),
+        ) as invoke:
+            with self.assertRaisesRegex(ValueError, "preflight failed.*unavailable"):
+                ota_channel.build_pack("writing-topics", WRITING, 7, Path(tmp))
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+            self.assertIn("--offline", invoke.call_args.args[0])
+            self.assertIn("--locked", invoke.call_args.args[0])
+
     def test_bundled_markers_match_slots(self) -> None:
         for slot, directory in (("reading", READING), ("writing-topics", WRITING)):
             marker = json.loads((directory / "ota-pack.json").read_text(encoding="utf-8"))
@@ -909,6 +976,12 @@ class ChannelIntegrationTest(unittest.TestCase):
 
 
 class WinningReadingPackTest(unittest.TestCase):
+    @staticmethod
+    def archive(source, marker):
+        data = io.BytesIO()
+        ota_channel.write_deterministic_tar_gz(source, marker, data)
+        return data.getvalue()
+
     def test_new_channel_pack_can_outrank_later_app_with_an_older_commit(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -919,7 +992,7 @@ class WinningReadingPackTest(unittest.TestCase):
             (source / "manifest.json").write_text(json.dumps({"entries": [{"examId": "older"}]}))
             commit_time = int(datetime(2026, 11, 2, 15, 30, tzinfo=timezone.utc).timestamp())
             entry = {"id": "reading", "version": 202611021531, "minAppVersion": "0.2.0"}
-            data = ota_channel.deterministic_tar_gz(source, entry)
+            data = self.archive(source, entry)
             entry.update(size=len(data), sha256=publisher.digest(data))
             manifest = {"content": [entry]}
             self.assertIsNone(ota_channel.winning_reading_entry(manifest, "0.1.0", commit_time))
@@ -931,7 +1004,7 @@ class WinningReadingPackTest(unittest.TestCase):
                 ota_channel.verify_winning_reading_pack(entry, data + b"tampered", bundled)
             (source / "manifest.json").write_bytes(bundled.read_bytes())
             marker = {key: entry[key] for key in ("id", "version", "minAppVersion")}
-            data = ota_channel.deterministic_tar_gz(source, marker)
+            data = self.archive(source, marker)
             entry.update(size=len(data), sha256=publisher.digest(data))
             ota_channel.verify_winning_reading_pack(entry, data, bundled)
 

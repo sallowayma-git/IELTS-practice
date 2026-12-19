@@ -11,7 +11,7 @@ import { t } from '../../i18n/index.js'
  * No model is involved.
  */
 import { dailyReviewOf, dailyTitle } from './daily.js'
-import { formatJournalDate, formatMemoryStatement, formatSkillKey } from '../agent-console/format.js'
+import { formatJournalDate, formatMemoryStatement } from '../agent-console/format.js'
 import { LONG_GAP_DAYS, daysBetween, dayNumber, keyFor, phrase } from './phrasing.js'
 import {
   changeRows,
@@ -212,6 +212,10 @@ export function factSheet(facts, day, context = {}) {
 /** The day's writing line; no line when there is no band to state. */
 function writingSection(writing, day) {
   if (!writing) return null
+  if (writing.scored != null) {
+    const key = writing.band ? 'notebook.writing-scored-subset' : 'notebook.writing-practice-only'
+    return { lines: [t(key, { count: writing.count, scored: writing.scored, band: writing.band ?? '' })] }
+  }
   return { lines: [phrase('writingLine', { count: writing.count, band: writing.band ?? '' }, day)].filter(Boolean) }
 }
 

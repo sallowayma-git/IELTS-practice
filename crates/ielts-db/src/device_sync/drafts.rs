@@ -19,7 +19,7 @@ fn answer_blank(raw: &Value) -> bool {
 /// A draft nobody has typed into.
 pub(super) fn blank_draft(v: &Value) -> bool {
     let text = v["content_text"].as_str().is_none_or(|s| s.trim().is_empty());
-    let answers = v["answers"].as_object().is_none_or(|m| m.values().all(|row| answer_blank(&row[2])));
+    let answers = v["answers"].as_object().is_none_or(|m| m.values().all(|row| answer_blank(&row[answer_col::ANSWER])));
     text && answers
 }
 /// Suites: completed beats active, then more finished passages. Endless
@@ -123,11 +123,15 @@ fn adopt(c: &Connection, key: &str) -> DbResult<bool> {
 }
 /// A failure no later attempt can cure, as opposed to a missing dependency or
 /// a busy database.
-fn refuses(e: &DbError) -> bool {
+pub(super) fn refuses(e: &DbError) -> bool {
     match e {
         DbError::Validation(_) => !waits(e),
         DbError::Sqlite(rusqlite::Error::SqliteFailure(f, _)) => {
-            f.code == rusqlite::ErrorCode::ConstraintViolation && !waits(e)
+            matches!(f.extended_code,
+                rusqlite::ffi::SQLITE_CONSTRAINT_CHECK
+                | rusqlite::ffi::SQLITE_CONSTRAINT_NOTNULL
+                | rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY
+                | rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE)
         }
         _ => false,
     }

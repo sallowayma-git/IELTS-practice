@@ -9,7 +9,7 @@ const { exampleSegments, maskMeaning } = await import(`${base}meaningMask.js`)
 const { buildChoices, firstSense } = await import(`${base}choiceOptions.js`)
 const { MODES, resolveMode } = await import(`${base}dictationModes.js`)
 const queue = await import(`${base}dictationQueue.js`)
-const { buildAnswerCommand, flushOutbox, MAX_REJECTIONS } = await import(`${base}answerOutbox.js`)
+const { buildAnswerCommand, flushOutbox, retryDelay } = await import(`${base}answerOutbox.js`)
 const { effectiveWalkman, meaningSpeech, repetitionClips } = await import(`${base}walkmanText.js`)
 const { createKeyRouter } = await import(`${base}practiceKeys.js`)
 
@@ -171,17 +171,39 @@ test('answer commands: choice terms, skips and list ids', () => {
   assert.ok(!('listId' in skipped) && !('spellingAnswer' in skipped))
 })
 
-test('outbox keeps failed answers queued and drops unsendable ones', async () => {
-  const commands = [{ requestId: '1' }, { requestId: '2' }, { requestId: '3' }]
+test('both choice modes preserve the selected ID even when the spelling matcher accepts the distractor', () => {
+  const target = word('phrase', 'every day', '每天')
+  const distractor = word('adjective', 'everyday', '日常的')
+  const options = buildChoices(target, [target, distractor], { random: () => 0 })
+  const wrong = options.find(option => !option.correct)
+  assert.ok(spellingMatches(target.term, wrong.term))
+  for (const practiceMode of ['word_choice', 'listen_choice']) {
+    const r = round([target.id], false)
+    const base = { round: r, itemId: target.id, practiceMode, requestId: 'r', answeredAt: 'now' }
+    const command = buildAnswerCommand({ ...base, selectedItemId: wrong.itemId, typed: wrong.term, correct: wrong.correct })
+    assert.equal(command.selectedItemId, distractor.id)
+    assert.equal(command.itemId, target.id)
+    assert.equal(command.spellingAnswer, 'everyday')
+    assert.equal(command.skipped, false)
+    const saved = queue.roundSnapshot(queue.queueAnswer(r, command))
+    assert.deepEqual(queue.restoreRound(saved, [target.id]).outbox, [command])
+    assert.ok(!('selectedItemId' in buildAnswerCommand({ ...base, correct: null, selectedItemId: wrong.itemId })))
+  }
+})
+
+test('outbox separates explicit input rejections, successful saves and transport errors', async () => {
+  const commands = [queuedAnswer('1', 'a'), queuedAnswer('2', 'b'), queuedAnswer('3', 'c')]
   const acked = []
-  const read = () => commands.find(command => !acked.includes(command.requestId))
+  const rejected = []
+  const read = eligible => commands.find(command => eligible(command) && !acked.includes(command.requestId) && !rejected.includes(command.requestId))
   const ack = id => acked.push(id)
   const send = async (command) => {
     if (command.requestId === '1') throw Object.assign(new Error('gone'), { code: 'vocab.dictation_item_missing' })
     if (command.requestId === '3') throw new Error('offline')
   }
-  const { failure } = await flushOutbox({ read, ack, send })
-  assert.deepEqual(acked, ['1', '2'])
+  const { failure } = await flushOutbox({ read, ack, send, deadLetter: id => rejected.push(id) })
+  assert.deepEqual(acked, ['2'])
+  assert.deepEqual(rejected, ['1'])
   assert.equal(failure.message, 'offline')
 })
 
@@ -228,6 +250,35 @@ test('next batches come from the frozen rest list without losing words', () => {
   assert.ok(!queue.hasNextBatch({ ...r, restIds: [] }))
 })
 
+test('two missed-word rounds and restarts preserve all 31 or 61 original words, in batches of 30', () => {
+  for (const count of [31, 61]) {
+    const ids = Array.from({ length: count }, (_, i) => String(i + 1))
+    const batch = rest => queue.selectBatch(rest.map(id => ({ id })), { batchSize: 30, shuffle: false })
+    const launch = selection => queue.createRound({ ...selection, sessionId: 's', poolLabel: 'original', loop: false })
+    const reload = current => queue.restoreRound(JSON.parse(JSON.stringify(queue.roundSnapshot(current))), ids)
+    let r = launch(batch(ids))
+    const seen = queue.distinctIds(r)
+    r = queue.answer(r, false)
+    while (!queue.isFinished(r)) r = queue.answer(r, true)
+    for (let retry = 0; retry < 2; retry++) {
+      r = reload(launch(queue.missedBatch(r, new Set())))
+      assert.ok(r.retry)
+      assert.deepEqual(queue.distinctIds(r), ['1'])
+      assert.deepEqual(r.restIds, ids.slice(30))
+      r = reload(queue.answer(r, retry === 1))
+    }
+    while (queue.hasNextBatch(r)) {
+      r = launch(batch(r.restIds))
+      assert.ok(!r.retry)
+      seen.push(...queue.distinctIds(r))
+      while (!queue.isFinished(r)) r = queue.answer(r, true)
+      if (queue.hasNextBatch(r)) r = reload(r)
+    }
+    assert.deepEqual(seen, ids)
+    assert.equal(queue.roundSnapshot(r), null)
+  }
+})
+
 test('inflection masking: doubled consonants, phrases, no stray -d', () => {
   const hide = (text, term) => exampleSegments(text, term, false).map(part => part.text).join('')
   assert.equal(hide('She stopped and was stopping.', 'stop'), 'She ___ and was ___.')
@@ -252,27 +303,93 @@ test('the previous-word card never shows the word now on screen', () => {
   assert.equal(queue.previousAnswer(held, 1).itemId, 'x')
 })
 
-test('a command rejected five times is dead-lettered instead of blocking the queue', async () => {
-  const commands = [{ requestId: '1' }, { requestId: '2' }]
-  const acked = []
-  const dead = []
-  const failures = new Map()
-  const read = () => commands.find(command => !acked.includes(command.requestId) && !dead.includes(command.requestId))
-  const send = async (command) => {
-    if (command.requestId === '1') throw Object.assign(new Error('bad'), { code: 'vocab.something' })
+function queuedAnswer(requestId, itemId = 'last') {
+  return buildAnswerCommand({
+    round: { sessionId: 's' }, itemId, requestId, answeredAt: '2026-12-19T12:00:00Z',
+    practiceMode: 'dictation', correct: false, typed: 'wrong'
+  })
+}
+
+test('five coded write failures retain the last answer through backoff and restart', async () => {
+  const command = queuedAnswer('stable-id')
+  let r = queue.answer(queue.queueAnswer(round(['last'], false), command), false, 'wrong')
+  let time = 0
+  const sent = []
+  const retries = new Map()
+  const options = {
+    read: eligible => r.outbox.find(eligible), now: () => time, retries,
+    ack: id => { r = queue.ackAnswer(r, id) },
+    deadLetter: () => assert.fail('transient errors are retried'),
+    send: async cmd => {
+      sent.push(cmd)
+      if (sent.length <= 5) throw Object.assign(new Error('database busy'), { code: 'enrichment.error', retryable: false })
+    }
   }
-  const options = { read, ack: id => acked.push(id), send, deadLetter: id => dead.push(id), failures }
-  for (let n = 1; n < MAX_REJECTIONS; n++) {
-    const { failure } = await flushOutbox(options)
-    assert.ok(failure, `attempt ${n} keeps the command queued`)
+  for (const delay of [5000, 10000, 20000, 40000, 60000]) {
+    assert.ok((await flushOutbox(options)).failure)
+    assert.equal(retryDelay(retries, time), delay)
+    const attempts = sent.length
+    await flushOutbox(options)
+    assert.equal(sent.length, attempts)
+    time += delay
   }
-  const done = await flushOutbox(options)
-  assert.equal(done.failure, null)
-  assert.deepEqual(dead, ['1'])
-  assert.deepEqual(acked, ['2'])
-  const transport = [{ requestId: 't' }]
-  const result = await flushOutbox({ read: () => transport[0], ack() {}, send: async () => { throw new Error('offline') }, deadLetter: () => assert.fail('transport errors never dead-letter'), failures: new Map() })
-  assert.equal(result.failure.message, 'offline')
+  const snapshot = JSON.parse(JSON.stringify(queue.roundSnapshot(r)))
+  assert.deepEqual(snapshot.outbox, [command])
+  r = queue.restoreRound(snapshot, ['last'])
+  retries.clear()
+  await flushOutbox(options)
+  await flushOutbox(options)
+  assert.deepEqual(sent, Array(6).fill(command))
+  assert.equal(queue.roundSnapshot(r), null)
+})
+
+test('a delayed miss holds only the same word, and manual retry retains request order', async () => {
+  let r = { ...round(['a', 'b']), outbox: [queuedAnswer('1', 'a'), queuedAnswer('2', 'a'), queuedAnswer('3', 'b')] }
+  const sent = []
+  const retries = new Map()
+  const flush = () => flushOutbox({
+    read: eligible => r.outbox.find(eligible), retries, now: () => 0,
+    ack: id => { r = queue.ackAnswer(r, id) },
+    send: async cmd => {
+      sent.push(cmd.requestId)
+      if (sent.length === 1) throw Object.assign(new Error('lost reply'), { code: 'tauri.unknown' })
+    }
+  })
+  await flush()
+  assert.deepEqual(sent, ['1', '3'])
+  retries.clear()
+  await flush()
+  assert.deepEqual(sent, ['1', '3', '1', '2'])
+  assert.deepEqual(r.outbox, [])
+})
+
+test('rejected commands survive an otherwise empty snapshot and old failed commands retry exactly once', async () => {
+  const command = queuedAnswer('failed')
+  let r = queue.queueAnswer(round(['last']), command)
+  r = queue.markKnown(r, 'last')
+  await flushOutbox({
+    read: eligible => r.outbox.find(eligible),
+    ack: () => assert.fail('a rejected command has no receipt'),
+    deadLetter: (id, code) => { r = queue.failAnswer(r, id, code) },
+    send: async () => { throw Object.assign(new Error('invalid'), { code: 'vocab.dictation_invalid_answer' }) }
+  })
+  const saved = JSON.parse(JSON.stringify(queue.roundSnapshot(r)))
+  const restored = queue.restoreRound(saved, [])
+  assert.deepEqual(restored.outbox, [])
+  assert.equal(restored.failed.length, 1)
+  assert.deepEqual(queue.retryFailed(restored).outbox, [command])
+  const legacy = queue.restoreRound({ ...saved, failed: [command, command] }, [])
+  assert.deepEqual(legacy.outbox, [command])
+  assert.deepEqual(legacy.failed, [])
+})
+
+test('a late receipt cannot overwrite a newer panel snapshot after unmount', async () => {
+  let alive = true
+  await flushOutbox({
+    read: () => queuedAnswer('late'), alive: () => alive,
+    send: async () => { alive = false },
+    ack: () => assert.fail('the next mounted panel owns the snapshot')
+  })
 })
 
 test('recall without a meaning falls back to dictation', () => {

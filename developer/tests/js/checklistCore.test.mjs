@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  groupProgress, groupsFor, indexTasks, openCounts,
   addDays, buildGroups, dropAction, nextDate, resolveDrop, withDate, withRepeat, wantsNesting, withoutBlock, countOpen, dayProgress, daysBetween, draftFor, lengthChoices, lengthOf, minuteOfClock, monthGrid, parentCandidates, shiftMonth, subtasksOf, withLength, withStart
 } from '../../../apps/writing-vue/src/modules/checklist/checklistCore.js'
 
@@ -70,6 +71,59 @@ test('a parent may be any open top-level task, and a task with subtasks stays on
   assert.deepEqual(parentCandidates(tasks, tasks[2]).map((row) => row.id), ['b'])
   assert.deepEqual(parentCandidates(tasks, tasks[0]), [])
   assert.deepEqual(parentCandidates(tasks, tasks[1], 'zzz'), [])
+})
+
+test('one snapshot serves progress, list counts and cross-group children with the original ordering', () => {
+  const tomorrow = addDays(TODAY, 1)
+  const rows = [
+    task('dated', { parentId: 'parent', dueDate: tomorrow, minutes: 60 }),
+    task('finished', { parentId: 'parent', status: 'done', closedAt: TODAY }),
+    task('abandoned', { parentId: 'parent', status: 'abandoned', closedAt: TODAY }),
+    task('plain', { parentId: 'parent' }),
+    task('pinned child', { parentId: 'parent', pinned: true }),
+    task('parent', { dueDate: TODAY, minutes: 15 }),
+    task('late', { dueDate: addDays(TODAY, -1), listId: 'writing', minutes: 30 }),
+    task('closed', { status: 'done', closedAt: new Date(TODAY + 'T10:00').toISOString() }),
+    task('dropped', { status: 'abandoned', closedAt: new Date(TODAY + 'T11:00').toISOString() })
+  ]
+  const index = indexTasks(rows)
+  const family = index.byParent.get('parent')
+  assert.equal(family.closed, 2)
+  assert.deepEqual(family.tasks.map((row) => row.id), ['pinned child', 'dated', 'plain', 'finished', 'abandoned'])
+  const today = groupsFor(index, 'today', TODAY)
+  assert.deepEqual(shape(today), [
+    ['overdue', ['late']], ['today', ['parent', '  pinned child', '  dated', '  plain']], ['closed', ['dropped', 'closed']]
+  ])
+  assert.deepEqual(groupProgress(today), { done: 1, total: 3, minutes: 45 })
+  assert.deepEqual(shape(groupsFor(index, 'week', TODAY)), [
+    ['overdue', ['late']], [TODAY, ['parent', '  pinned child', '  plain']], [tomorrow, ['dated']]
+  ])
+  const counts = openCounts(index, TODAY)
+  for (const [view, expected] of [['today', 2], ['week', 3], ['inbox', 1], ['writing', 1], ['reading', 0]]) {
+    const groups = groupsFor(index, view, TODAY)
+    assert.equal(counts.get(view) || 0, expected)
+    assert.equal(groups.filter(({ key }) => key !== 'closed').reduce((sum, group) => sum + group.count, 0), expected)
+    for (const group of groups) assert.equal(group.count, group.rows.filter((row) => !row.depth).length)
+  }
+  assert.equal(rows[0].id, 'dated', 'sorting does not mutate the snapshot')
+})
+
+test('large groups and large sibling sets read parent ids a bounded number of times', () => {
+  for (const size of [100, 1000, 5000]) {
+    for (const siblings of [false, true]) {
+      let reads = 0
+      const tasks = Array.from({ length: size }, (_, i) => Object.defineProperty(
+        task('task-' + i, { dueDate: TODAY }), 'parentId',
+        { get() { reads++; return siblings && i ? 'task-0' : null } }
+      ))
+      const index = indexTasks(tasks)
+      const [group] = groupsFor(index, 'today', TODAY)
+      assert.equal(group.rows.length, size)
+      assert.equal(openCounts(index, TODAY).get('today'), siblings ? 1 : size)
+      assert.equal(index.byParent.get('task-0')?.tasks.length || 0, siblings ? size - 1 : 0)
+      assert.ok(reads <= size * 10, `${size} tasks needed ${reads} parent lookups`)
+    }
+  }
 })
 
 test('leaning right snaps in, and it takes a clear move back to let go', () => {

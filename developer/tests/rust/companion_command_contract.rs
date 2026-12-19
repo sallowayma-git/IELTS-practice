@@ -333,6 +333,43 @@ mod model_tests {
     }
 
     #[tokio::test]
+    async fn writing_tool_keeps_notes_but_omits_synced_word_count_scores_and_feedback() {
+        use ielts_domain::{Activity, AttemptMode, WritingTaskType, dto::SaveDraftCommand};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        db.with_conn(|conn| {
+            ielts_db::save_writing_draft(conn, &SaveDraftCommand {
+                attempt_id: "essay".into(), activity: Activity::Writing, mode: AttemptMode::Bank,
+                asset_id: None, duration_ms: None, content_text: Some("word ".repeat(55)),
+                prompt_snapshot: Some("Discuss both views.".into()), chart_facts: None,
+                task_type: Some(WritingTaskType::Task2), idempotency_key: "draft".into(),
+            })?;
+            ielts_db::start_evaluation(conn, &ielts_db::StartEvaluationCommand {
+                attempt_id: "essay".into(), idempotency_key: "evaluate".into(),
+                task_type: Some("task2".into()), retry_of: None,
+            }, &ielts_db::DeterministicProvider)?;
+            conn.execute_batch(
+                "UPDATE writing_evaluations SET provider_id=NULL, model=NULL;
+                 UPDATE learning_events SET payload_json=json_remove(payload_json,'$.providerId','$.model')
+                   WHERE event_type='writing_evaluation_completed';
+                 INSERT INTO writing_feedback_entries(id,attempt_id,kind,body,created_at,updated_at)
+                   VALUES('note','essay','note','保留笔记','2026-12-10','2026-12-10');"
+            )?;
+            Ok(())
+        }).unwrap();
+        let emit = |_: Event<'_>| {};
+        let tools = tools::CompanionTools::new(&db, "thread", "写作", "reply", &emit);
+        let result = tools.execute(&call("feedback", "get_writing_feedback", json!({"attemptId":"essay"}))).await;
+        let body: Value = serde_json::from_str(&result.model_content).unwrap();
+        let evidence = &body["items"][0]["data"];
+        assert_eq!(evidence["isEstimate"], true);
+        for field in ["score", "feedback", "diagnosis"] {
+            assert!(evidence.get(field).is_none());
+        }
+        assert_eq!(body["items"][1]["data"]["note"], "保留笔记");
+    }
+
+    #[tokio::test]
     async fn nina_has_no_evidence_ledger_tools_and_a_small_fixed_prompt() {
         use ielts_application::{AgentToolExecutor, AgentToolStatus};
         let temp = tempfile::tempdir().unwrap();
@@ -351,6 +388,68 @@ mod model_tests {
         let builtin = ielts_domain::estimate_tokens(&ielts_application::companion::builtin_prompt("Nina"));
         println!("FIXED PROMPT: {} tools, tools {tool_tokens} + soul/policy/rules {builtin} = {}", defs.len(), tool_tokens + builtin);
         assert!(tool_tokens + builtin <= 4_500);
+    }
+
+    #[tokio::test]
+    async fn forget_invalidates_in_flight_history_and_tools_but_retry_keeps_unrelated_turns() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let emit = |_: Event<'_>| {};
+        let (a, b, pending) = db.with_conn(|conn| {
+            let first = store::start_turn(conn, None, "ordinary question", None)?;
+            let a = first.thread.id.clone();
+            store::finish_turn(conn, first, "unrelated", "completed", json!({}))?;
+            // A tool citation need not occur in either thread's frozen profile.
+            let other = store::start_turn(conn, None, "other question", None)?;
+            let b = other.thread.id.clone();
+            store::finish_turn(conn, other, "other answer", "completed", json!({}))?;
+            conn.execute(
+                "INSERT INTO memory_items(id,namespace,scope,canonical_key,normalized_label,
+                 content,source_class,created_by,content_hash,created_at,updated_at)
+                 VALUES('mem-tool','preference','global','pref','private','private',
+                        'user_explicit','local','h','2026-12-10','2026-12-10')", [],
+            )?;
+            let cited = store::start_turn(conn, Some(&a), "cited question", None)?;
+            store::finish_turn(conn, cited, "private answer", "completed",
+                json!({"citations":[{"kind":"memory","id":"mem-tool"}]}))?;
+            let pending = store::start_turn(conn, Some(&a), "continue", None)?;
+            Ok((a, b, pending))
+        }).unwrap();
+        let tools_a = tools::CompanionTools::new(&db, &a, "continue", "a", &emit);
+        let ctx = turn_context(&db, &pending, &tools_a, "continue").unwrap();
+        assert!(json!(ctx.history).to_string().contains("private answer"));
+        assert!(ielts_db::coach_request_memory_ids(&json!(ctx.history)).is_empty());
+        let tools_b = tools::CompanionTools::new(&db, &b, "recall", "b", &emit);
+        let search = call("search", "search_recall", json!({"query":"private","sources":["message"]}));
+        let read = call("read", "get_conversation", json!({"threadId":a}));
+        assert!(tools_b.execute(&search).await.model_content.contains("private answer"));
+        let retry = db.with_conn(|conn| {
+            assert!(tools_a.replay.current(conn)? && tools_b.replay.current(conn)?);
+            ielts_db::forget_memory(conn, &ielts_domain::MemoryForgetCommand {
+                memory_id: "mem-tool".into(), expected_version: 1, actor_type: "user".into(),
+                actor_id: Some("local".into()), reason: "forget".into(),
+            })?;
+            assert!(!tools_a.replay.current(conn)? && !tools_b.replay.current(conn)?);
+            let failed = store::finish_turn(conn, pending, "", "failed", json!({}))?;
+            store::start_turn(conn, Some(&a), "continue", Some(&failed.user_message.id))
+        }).unwrap();
+        let fresh = tools::CompanionTools::new(&db, &a, "continue", "retry", &emit);
+        let ctx = turn_context(&db, &retry, &fresh, "continue").unwrap();
+        let history = json!(ctx.history).to_string();
+        assert!(history.contains("unrelated") && !history.contains("other answer"));
+        assert!(!history.contains("private") && !history.contains("cited question"));
+        let detail = fresh.execute(&read).await.model_content;
+        assert!(detail.contains("unrelated") && !detail.contains("private") && !detail.contains("cited question"));
+        let recall = fresh.execute(&search).await.model_content;
+        assert!(serde_json::from_str::<Value>(&recall).unwrap()["items"].as_array().unwrap().is_empty());
+        db.with_conn(|conn| {
+            assert!(fresh.replay.current(conn)?);
+            store::finish_turn(conn, retry, "complete", "completed", json!({}))?;
+            let ui = store::get_detail(conn, &a, None, None)?;
+            assert_eq!(ui.messages.len(), 6);
+            assert_eq!(ui.messages[3].content, "private answer");
+            Ok(())
+        }).unwrap();
     }
 
     #[tokio::test]

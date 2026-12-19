@@ -43,11 +43,17 @@ fn submissions(
     end: &DateTime<Utc>,
 ) -> DbResult<Vec<Submission>> {
     let (start, end) = (start.to_rfc3339(), end.to_rfc3339());
-    let mut stmt=conn.prepare("SELECT a.id,a.activity,a.asset_id,a.submitted_at,a.score_value,
-        EXISTS(SELECT 1 FROM attempts p WHERE p.asset_id=a.asset_id AND p.id<>a.id AND julianday(p.submitted_at)<julianday(a.submitted_at))
-        FROM attempts a WHERE julianday(a.submitted_at)>=julianday(?1) AND julianday(a.submitted_at)<julianday(?2)
-        AND ((a.activity IN ('reading','listening') AND a.status='completed') OR
-        (a.activity='writing' AND a.status NOT IN ('draft','active') AND trim(a.content_text)<>'')) ORDER BY julianday(a.submitted_at),a.id")?;
+    let estimate = crate::history::writing_estimate_sql();
+    let mut stmt = conn.prepare(&format!(
+        "SELECT h.id,h.activity,h.asset_id,h.submitted_at,
+                CASE WHEN NOT ({estimate}) THEN h.score_value END,
+                EXISTS(SELECT 1 FROM attempts p WHERE p.asset_id=h.asset_id AND p.id<>h.id
+                       AND julianday(p.submitted_at)<julianday(h.submitted_at))
+         FROM attempts h WHERE julianday(h.submitted_at)>=julianday(?1) AND julianday(h.submitted_at)<julianday(?2)
+           AND ((h.activity IN ('reading','listening') AND h.status='completed') OR
+                (h.activity='writing' AND h.status NOT IN ('draft','active') AND trim(h.content_text)<>''))
+         ORDER BY julianday(h.submitted_at),h.id"
+    ))?;
     let mut attempts = stmt
         .query_map(params![start, end], |r| {
             Ok(Submission {
@@ -352,7 +358,8 @@ pub fn weekly_checks(conn: &Connection, window: &WeeklyWindow) -> DbResult<Vec<V
             "probe": task.probe.as_ref().map(|probe| &probe["probeKind"]),
             "hypothesis": if writing {"criterion_needs_review"} else {"accuracy_unstable_on_unseen_material"},
             "execution": execution});
-        if let Some(value) = result {
+        // A submitted essay completes the task even without an eligible band.
+        if let Some(value) = result.filter(|value| !writing || value["band"].is_number()) {
             check["result"] = if writing {
                 json!({"overallBand": value["band"]})
             } else {

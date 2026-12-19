@@ -22,12 +22,17 @@ fn has_practice(facts: &WeekFacts) -> bool {
 }
 
 fn totals(facts: &WeekFacts) -> Value {
-    json!({
+    let mut data = json!({
         "readingAttempts": facts.reading.len() as u32,
         "writingEssays": facts.writing.len() as u32,
         "activeDays": facts.active_days() as u32,
         "minutes": minutes(facts),
-    })
+    });
+    let estimates = facts.writing.iter().filter(|w| w.is_estimate).count();
+    if estimates > 0 {
+        data["offlineEstimates"] = json!(estimates);
+    }
+    data
 }
 
 fn minutes(facts: &WeekFacts) -> u32 {
@@ -80,6 +85,7 @@ mod tests {
             obs_id: format!("obs-{id}"),
             attempt_id: id.into(),
             task_type: "task2".into(),
+            is_estimate: false,
             band: 6.0,
             criteria: Vec::new(),
             day: day(d),

@@ -24,7 +24,7 @@ const SAVE_DEBOUNCE_MS = 300
 const IGNORED_DRAG_TARGETS = 'button, input, textarea, select, a'
 
 export function useCoachWindow(panelRef, { isOpen = () => true } = {}) {
-  const prefs = useTauriPreferences()
+  const prefs = useTauriPreferences([COACH_WINDOW_KEY])
   const desired = ref(null)
   const wide = ref(true)
   const vp = ref({ w: 0, h: 0 })

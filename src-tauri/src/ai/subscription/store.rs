@@ -144,10 +144,18 @@ impl AccountStore {
             &value,
         )
         .map_err(|_| store_error())?;
-        if ielts_db::get_ai_config(&tx, &account.id)
-            .map_err(|_| store_error())?
-            .is_none()
-        {
+        if let Some(config) = ielts_db::get_ai_config(&tx, &account.id).map_err(|_| store_error())? {
+            // A deliberate login can fix an invalid credential. Advance only
+            // its configuration revision, preserving the user's saved choices.
+            // Routine token rotation uses save_account and leaves this alone.
+            if matches!(&config.credential, CredentialSource::Subscription { plugin_id, account_id }
+                if plugin_id == plugin.id && account_id == &account.id && config.id == account.id)
+            {
+                let key = format!("config:{}", account.id);
+                let stored = get_setting(&tx, NS_AI, &key).map_err(|_| store_error())?.ok_or_else(store_error)?;
+                upsert_setting(&tx, NS_AI, &key, &stored.value).map_err(|_| store_error())?;
+            }
+        } else {
             let config = AiConfigDto {
                 id: account.id.clone(),
                 config_name: plugin.display_name.into(),
@@ -439,5 +447,47 @@ pub(super) mod tests {
             .unwrap();
         assert_eq!(data.len(), 1);
         assert!(!data[0].value.to_string().contains("fixture-refresh"));
+    }
+
+    #[test]
+    fn only_an_explicit_login_advances_its_own_saved_profile_revision() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let store = AccountStore::with_vault(db.shared_connection(), Arc::new(MemoryVault::default()));
+        let plugin = PluginManifest {
+            id: "fixture", display_name: "Test", protocol: Default::default(),
+            base_url: "https://fixture.invalid", default_model: "initial",
+            login_methods: &[], experimental: false,
+        };
+        let mut accounts = ["first", "other"].map(|id| AccountInfo {
+            id: id.into(), plugin_id: plugin.id.into(), email: "test@example.invalid".into(),
+            plan: "plus".into(), chatgpt_account_id: id.into(), created_at: "2026-01-01".into(),
+            last_refresh: "2026-01-01".into(), status: AccountStatus::Active,
+        });
+        for account in &accounts {
+            store.save_login_account(account, &plugin).unwrap();
+        }
+        let before = db.with_conn(|conn| {
+            let mut config = ielts_db::get_ai_config(conn, "first")?.unwrap();
+            config.config_name = "Personal profile".into();
+            config.default_model = "mine".into();
+            ielts_db::upsert_ai_config(conn, &config)?;
+            let other = ielts_db::list_ai_configs(conn)?.into_iter().find(|c| c.id == "other").unwrap();
+            ielts_db::set_default_ai_config(conn, Some(&other))?;
+            conn.execute("UPDATE settings SET updated_at='2026-01-01' WHERE namespace='ai' AND key='config:first'", [])?;
+            ielts_db::list_ai_configs(conn)
+        }).unwrap();
+        let revisions = || ["first", "other"].map(|id| {
+            db.with_conn(|conn| ielts_db::ai_config_revision(conn, id)).unwrap().unwrap()
+        });
+        let previous = revisions();
+        accounts[0].last_refresh = "2026-01-02".into();
+        store.save_account(&accounts[0]).unwrap();
+        assert_eq!(revisions(), previous);
+        store.save_login_account(&accounts[0], &plugin).unwrap();
+        let after = revisions();
+        assert_ne!(after[0], previous[0]);
+        assert_eq!(after[1], previous[1]);
+        assert_eq!(db.with_conn(ielts_db::list_ai_configs).unwrap(), before);
     }
 }

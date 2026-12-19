@@ -13,7 +13,7 @@
             <h1>{{ sectionTitle }}</h1>
           </div>
           <div class="history-head__actions">
-            <RouterLink v-if="recordsOpen && !lanHides('expressions')" class="btn btn-secondary btn-sm" to="/expressions?reports=1">专项训练记录</RouterLink>
+            <RouterLink v-if="recordsOpen && !lanHides('expressions')" class="btn btn-secondary btn-sm" to="/expressions?reports=1">{{ t('expressions.reports') }}</RouterLink>
             <button
               v-if="recordsOpen"
               type="button"
@@ -120,7 +120,7 @@
             >
               {{ t('history.select') }}
             </button>
-            <HistoryExportMenu :disabled="loading || total === 0" @export="exportAs" />
+            <HistoryExportMenu :disabled="loading || exporting || total === 0" @export="exportAs" />
           </HistoryToolbar>
         </div>
 
@@ -128,7 +128,7 @@
           v-if="selecting"
           :count="selectedIds.length"
           :has-rows="records.length > 0"
-          :can-clear="canClearHistory"
+          :can-clear="canClearHistory && !deletion"
           :clear-label="clearLabel"
           @delete="askDelete('batch')"
           @select-page="selectPage"
@@ -236,12 +236,12 @@
 
       <AtlasHistoryDialog v-if="importedRecord" :record="importedRecord" @close="importedRecord = null" />
       <HistoryDeleteDialog
-        v-if="deleteMode"
-        :key="deleteMode"
-        :mode="deleteMode"
-        :scope-label="view.activity ? scopeLabel : ''"
-        :count="selectedIds.length"
-        @cancel="deleteMode = ''"
+        v-if="deletion?.mode"
+        :mode="deletion.mode"
+        :scope-label="deletion.activity ? activityLabel(deletion.activity) : ''"
+        :count="deletion.count"
+        :changed="deletion.changed"
+        @cancel="deletion = null"
         @confirm="executeDelete"
       />
       </div>
@@ -254,11 +254,14 @@
 <script setup>
 import { t } from '../i18n/index.js'
 import DoodleIcon from '@/components/DoodleIcon.vue'
-import { ref, reactive, computed, defineAsyncComponent, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, shallowRef, reactive, computed, defineAsyncComponent, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { essays as essaysApi, resolveApiErrorMessage } from '@/api/client.js'
 import { historyRepository } from '@/api/history-repository.js'
+import { normalizeHistoryViewModel } from '@/api/history-view-model.js'
+import { getStorageUsage } from '@/api/settings-repository.js'
 import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
 import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-detail.js'
 import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
 import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
@@ -375,6 +378,7 @@ watch(draft, pushDraft)
 const records = ref([])
 const total = ref(0)
 const loading = ref(false)
+const exporting = ref(false)
 const error = ref('')
 const presentActivities = ref([])
 const onlineSuites = ref([])
@@ -388,6 +392,8 @@ function invalidateWidgets() {
   widgetCache.clear()
   revision.value++
 }
+const { today } = usePracticeClock()
+watch(today, invalidateWidgets)
 const pageNotice = ref({ type: '', message: '' })
 
 const listGate = createRequestGate()
@@ -548,63 +554,130 @@ function openRecord(record) {
 }
 
 // ── Delete (selection → 删除, or the scoped clear-all) ───────────────
-const deleteMode = ref('') // '' | 'batch' | 'all'
+// Keep the dialog's selection independent of live list refreshes. A pending
+// read or write has no mode, so it cannot be confirmed (or confirmed twice).
+const deletion = shallowRef(null)
+watch([() => route.fullPath, selecting], () => { deletion.value = null })
 
-function askDelete(mode) {
-  if (mode === 'batch' && selectedIds.value.length === 0) return
-  if (mode === 'all' && !canClearHistory.value) return
+async function askDelete(mode, changed = false) {
+  if (deletion.value) return
   clearPageNotice()
-  deleteMode.value = mode
+  if (mode === 'batch') {
+    const ids = [...selectedIds.value]
+    if (ids.length) deletion.value = { mode, ids, count: ids.length }
+    return
+  }
+  if (!canClearHistory.value) return
+  const pending = { activity: view.value.activity || null }
+  deletion.value = pending
+  try {
+    const usage = await getStorageUsage()
+    if (deletion.value !== pending) return
+    const key = pending.activity || 'all'
+    const count = usage?.history?.[key]
+    const version = usage?.historyVersions?.[key]
+    if (!Number.isSafeInteger(count) || count < 0 || !version) throw new Error(t('storage.error'))
+    if (count === 0) {
+      setPageNotice('info', t('settings.clearable', { n: count }))
+      return
+    }
+    deletion.value = { ...pending, mode, count, version, changed }
+  } catch (err) {
+    if (deletion.value === pending) setPageNotice('error', resolveApiErrorMessage(err))
+  } finally {
+    if (deletion.value === pending) deletion.value = null
+  }
+}
+
+function reloadHistory(plan) {
+  return Promise.all([
+    loadRecords(true),
+    loadPresentActivities(),
+    plan.mode === 'all' && (!plan.activity || plan.activity === 'reading') ? loadOnlineSuites() : null
+  ])
 }
 
 async function executeDelete() {
-  const mode = deleteMode.value
-  const activity = view.value.activity || null
-  deleteMode.value = ''
+  const plan = deletion.value
+  if (!plan?.mode) return
+  const pending = {}
+  deletion.value = pending
   try {
-    if (mode === 'batch') await essaysApi.batchDelete(selectedIds.value)
-    else await essaysApi.deleteAll(activity)
+    if (plan.mode === 'batch') await essaysApi.batchDelete(plan.ids)
+    else await essaysApi.deleteAll(plan.activity, plan.count, plan.version)
     selectedIds.value = []
-    await Promise.all([
-      loadRecords(true),
-      loadPresentActivities(),
-      mode === 'all' && (!activity || activity === 'reading') ? loadOnlineSuites() : null
-    ])
+    await reloadHistory(plan)
   } catch (err) {
+    if (deletion.value !== pending) return
+    if (err?.code === 'history.scope_changed') {
+      await reloadHistory(plan)
+      if (deletion.value !== pending) return
+      deletion.value = null
+      return askDelete('all', true)
+    }
     console.error('删除失败:', err)
     setPageNotice('error', t('history.could-not-delete-records', { p0: (resolveApiErrorMessage(err)) }))
+  } finally {
+    if (deletion.value === pending) deletion.value = null
   }
 }
 
 // ── Export (respects the tab and every filter) ───────────────────────
-async function exportCsv(snapshot) {
-  const { result } = await historyRepository.exportHistory('csv', toListQuery(snapshot, { limit: 10_000 }))
-  const body = typeof result === 'string' ? result : (result?.body ?? '')
-  if (!body) throw new Error(t('history.history-export-returned-no-content'))
-  downloadTextFile(csvFilename(snapshot), body, 'text/csv;charset=utf-8;')
-  return t('history.history-csv-exported')
-}
+async function markdownSnapshot(query) {
+  if (lanHides('history-bulk')) return historyRepository.listHistoryAll(query)
 
-async function exportMarkdown(snapshot) {
-  const { items } = await historyRepository.listHistoryAll(toListQuery(snapshot))
-  if (items.length === 0) throw new Error(t('history.there-are-no-practice-records-to'))
-  const markdown = buildHistoryMarkdown(items.map(toRecord), { scopeLabel: scopeLabel.value })
-  downloadTextFile(markdownFilename(snapshot.activity), markdown, 'text/markdown;charset=utf-8')
-  return t('history.exported-records-to-markdown', { p0: (items.length) })
+  const { result } = await historyRepository.exportHistory('json', query, { persist: false })
+  const rows = JSON.parse(result.body)
+  const items = Array.isArray(rows) ? rows.map(normalizeHistoryViewModel) : []
+  const ids = new Set(items.map(item => item.id))
+  if (!Array.isArray(rows) || ids.has('') || ids.size !== items.length || items.length !== result.total) {
+    throw Object.assign(new Error('history.export_incomplete'), {
+      code: 'history.export_incomplete', recordCount: ids.size, total: result.total
+    })
+  }
+  return { items, total: result.total }
 }
-
-const EXPORTERS = { csv: exportCsv, markdown: exportMarkdown }
 
 async function exportAs(format) {
-  clearPageNotice()
+  if (exporting.value || loading.value) return
   const snapshot = view.value
   const invalid = validateView(snapshot)
   if (invalid) return setPageNotice('error', invalid)
+  const query = toListQuery(snapshot)
+  const label = scopeLabel.value
+  const scope = [snapshot.activity && label, summaryScopeLabel(snapshot)].filter(Boolean).join(' · ')
+  exporting.value = true
+  clearPageNotice()
   try {
-    setPageNotice('success', await EXPORTERS[format](snapshot))
+    let count, matched
+    if (format === 'markdown') {
+      const { items, total } = await markdownSnapshot(query)
+      count = items.length
+      matched = total
+      if (count !== total) return setPageNotice('error', t('history.export-incomplete', { count, total }))
+      if (!count) return setPageNotice('info', t('history.there-are-no-practice-records-to'))
+      const body = buildHistoryMarkdown(items.map(toRecord), { scopeLabel: label })
+      downloadTextFile(markdownFilename(snapshot.activity), body, 'text/markdown;charset=utf-8')
+    } else {
+      if (format !== 'csv' || lanHides('history-bulk')) return
+      const { result } = await historyRepository.exportHistory('csv', query)
+      count = result.recordCount
+      matched = result.total
+      if (!count) return setPageNotice('info', t('history.there-are-no-practice-records-to'))
+      downloadTextFile(csvFilename(snapshot), result.body, 'text/csv;charset=utf-8;')
+    }
+    setPageNotice('success', t('history.exported-matching-records', {
+      format: format === 'csv' ? 'CSV' : 'Markdown', scope, count, total: matched
+    }))
   } catch (err) {
-    console.error(`导出 ${format} 失败:`, err)
-    setPageNotice('error', t('history.export-failed', { p0: (resolveApiErrorMessage(err)) }))
+    if (err?.code === 'history.export_changed') return setPageNotice('error', t('history.export-changed'))
+    const count = Number.isSafeInteger(err?.recordCount) ? err.recordCount : '—'
+    const total = Number.isSafeInteger(err?.total) ? err.total : '—'
+    if (err?.code === 'history.export_unverified') return setPageNotice('error', t('history.export-unverified', { count, total }))
+    if (err?.code === 'history.export_incomplete') return setPageNotice('error', t('history.export-incomplete', { count, total }))
+    setPageNotice('error', t('history.export-failed', { p0: resolveApiErrorMessage(err) }))
+  } finally {
+    exporting.value = false
   }
 }
 
@@ -664,6 +737,7 @@ useDeviceSyncRefresh(() => {
 }, { busy: () => Boolean(calendar.view), debounceMs: 0, defer: false })
 
 onBeforeUnmount(() => {
+  deletion.value = null
   listGate.invalidate()
   scopeGate.invalidate()
   presentGate.invalidate()

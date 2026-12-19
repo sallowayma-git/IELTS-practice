@@ -24,16 +24,19 @@
         <div v-else-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</div>
         <div v-else-if="!points.length" class="settings-empty">{{ t('settings.no-restore-points-yet-select-export-to') }}</div>
         <div v-else class="list settings-list">
-          <div v-for="point in points" :key="point.grantId" class="list-row settings-list__row">
+          <div v-for="point in points" :key="point.grantId || point.displayPath" class="list-row settings-list__row">
             <div class="list-row-main">
               <time class="time-machine__time" :datetime="point.createdAt || point.modifiedAt || undefined">{{ formatPointTime(point) }}</time>
               <div class="list-row-meta">
                 <span>{{ pointSource(point) }}</span>
                 <span>{{ formatBytes(point.sizeBytes) }}</span>
               </div>
+              <p v-if="point.exceedsRestoreLimit" class="field-help time-machine__large-file">
+                {{ t('settings.large-restore-point', { path: point.displayPath }) }}
+              </p>
             </div>
             <div class="list-row-trail">
-              <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" :aria-label="t('settings.restore-to-this-point') + ' ' + formatPointTime(point)" @click="emit('restore', point)">{{ t('settings.restore-to-this-point') }}</button>
+              <button class="btn btn-ghost btn-sm" type="button" :disabled="busy || point.exceedsRestoreLimit || !point.grantId" :aria-label="t('settings.restore-to-this-point') + ' ' + formatPointTime(point)" @click="emit('restore', point)">{{ t('settings.restore-to-this-point') }}</button>
             </div>
           </div>
         </div>
@@ -70,4 +73,5 @@ useEscapeClose(() => emit('close'))
 <style scoped>
 .time-machine__message { margin: var(--anth-space-3) var(--anth-space-6) 0; }
 .time-machine__time { font-weight: var(--anth-weight-medium); font-variant-numeric: tabular-nums; }
+.time-machine__large-file { overflow-wrap: anywhere; user-select: text; }
 </style>

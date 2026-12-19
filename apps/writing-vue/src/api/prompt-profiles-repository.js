@@ -4,11 +4,7 @@
  * adapter. Original system prompts never cross this boundary.
  */
 
-import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
-
-async function call(command, args) {
-  return unwrapCommandResponse(await invokeCommand(command, args), command)
-}
+import { invokeData as call } from '@/api/tauri-bridge.js'
 
 /** [{ pointId, group, maxChars }] (labels live in the i18n catalog) */
 export const listPromptPoints = () => call('prompt_points_list').then((rows) => rows || [])

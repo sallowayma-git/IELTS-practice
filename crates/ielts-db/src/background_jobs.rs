@@ -16,6 +16,11 @@ use uuid::Uuid;
 
 use crate::sqlite::{DbError, DbResult};
 
+mod reflection;
+pub use reflection::*;
+mod scan;
+pub use scan::{prepare_daily_scan, DailyScan, DailyScanRevision, DAILY_SCAN_BATCH};
+
 pub const DEFAULT_LEASE_TIMEOUT_SECS: i64 = 300;
 pub const DEFAULT_MAX_ATTEMPTS: i64 = 3;
 const DEFAULT_USER_ID: &str = "local";
@@ -347,8 +352,8 @@ fn recover_daily_jobs(
     })
 }
 
-// Stream source timestamps without deduplicating them; only local activity
-// days need a distinct set while the database mutex is held.
+// Stream source timestamps without deduplicating them. Only local activity
+// days need a distinct set on the calendar reader.
 const ACTIVITY_WINDOWS_SQL: &str = "SELECT DISTINCT user_id, ielts_local_day(activity_at) AS activity_day FROM (
            SELECT ?1 AS user_id, COALESCE(submitted_at, started_at) AS activity_at
            FROM attempts
@@ -383,10 +388,6 @@ const ACTIVITY_WINDOWS_SQL: &str = "SELECT DISTINCT user_id, ielts_local_day(act
 /// used to discover activity. A date is the *local* calendar day of the event
 /// (`crate::local_day`), the same day `build_daily_facts` bounds, and only days
 /// before the local today are closed. Malformed timestamps are ignored.
-fn canonical_activity_windows(conn: &Connection, now: &str) -> DbResult<Vec<ActivityWindow>> {
-    canonical_activity_windows_in(conn, now, &chrono::Local)
-}
-
 fn canonical_activity_windows_in<Tz: chrono::TimeZone + Send + 'static>(
     conn: &Connection,
     now: &str,
@@ -407,63 +408,9 @@ fn canonical_activity_windows_in<Tz: chrono::TimeZone + Send + 'static>(
 }
 
 fn enqueue_missing_daily_jobs(conn: &Connection, now: &str) -> DbResult<u64> {
-    let mut enqueued = 0;
-    // Opening the notebook can publish facts before the worker sees a day.
-    // Only request missing commentary when a model is configured.
-    let enrich = crate::list_ai_configs(conn)?.iter().any(|config| config.is_enabled);
-    for window in canonical_activity_windows(conn, now)? {
-        let (user_id, day) = (&window.user_id, &window.day);
-        let dedupe = format!("daily_journal:{user_id}:{day}");
-        if journal_exists(conn, user_id, day, enrich)?
-            || catch_up_job_exists(conn, "daily_journal", user_id, &dedupe)?
-        {
-            continue;
-        }
-        enqueue_job(
-            conn,
-            "daily_journal",
-            user_id,
-            now,
-            DAILY_JOURNAL_PRIORITY,
-            Some(&dedupe),
-            Some(&serde_json::json!({"day": day, "userId": user_id})),
-        )?;
-        enqueued += 1;
-    }
-    Ok(enqueued)
-}
-
-fn journal_exists(conn: &Connection, user_id: &str, day: &str, enrich: bool) -> DbResult<bool> {
-    let latest: Option<(String, bool)> = conn.query_row(
-        "SELECT source_hash, rendered_markdown IS NOT NULL FROM daily_journals
-         WHERE user_id=?1 AND journal_date=?2 ORDER BY version DESC LIMIT 1",
-        params![user_id, day],
-        |row| Ok((row.get(0)?, row.get(1)?)),
-    ).optional()?;
-    let Some((hash, rendered)) = latest else { return Ok(false) };
-    let facts = crate::build_daily_facts(conn, user_id, day)?;
-    let needs_note = enrich && !rendered && facts.daily_review.is_some_and(|r| !r.findings.is_empty());
-    Ok(hash == facts.source_hash && !needs_note)
-}
-
-// Startup is not an explicit user retry. A terminal failure must not acquire a
-// fresh attempts=0 identity on every reboot. Manual enqueue remains available.
-fn catch_up_job_exists(
-    conn: &Connection,
-    job_kind: &str,
-    user_id: &str,
-    dedupe_key: &str,
-) -> DbResult<bool> {
-    let exists: i64 = conn.query_row(
-        "SELECT EXISTS(
-           SELECT 1 FROM background_jobs
-           WHERE job_kind = ?1 AND user_id = ?2 AND dedupe_key = ?3
-             AND status IN ('queued', 'running', 'interrupted', 'failed')
-         )",
-        params![job_kind, user_id, dedupe_key],
-        |row| row.get(0),
-    )?;
-    Ok(exists != 0)
+    // Preserve the synchronous API's single rollback boundary. The desktop
+    // uses an independent reader and bounded writer batches instead.
+    prepare_daily_scan(conn, now, true)?.enqueue_only(conn)
 }
 
 /// Mark a job completed.
@@ -543,7 +490,8 @@ fn reconcile_business_receipts(conn: &Connection, now: &str, owned: Option<(&str
     let (id, worker) = (owned.map(|o| o.0), owned.map(|o| o.1));
     let changed = conn.execute(
         "UPDATE background_jobs
-            SET status='completed', last_error='completed business receipt recovered',
+            SET status='completed',
+                last_error=CASE WHEN status='interrupted' THEN 'completed business receipt recovered' END,
                 locked_at=NULL, locked_by=NULL, heartbeat_at=NULL, updated_at=?1
           WHERE ((?2 IS NULL AND status='interrupted')
                  OR (id=?2 AND locked_by=?3 AND status='running'))

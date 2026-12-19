@@ -6,6 +6,7 @@ mod names;
 use members::{Member, Options, Scope, Signed};
 mod protocol;
 mod scheduler;
+mod session;
 mod wire;
 
 #[cfg(test)]
@@ -37,6 +38,23 @@ use tauri::{AppHandle, Emitter, Manager};
 use wire::{exchange, Identity};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+enum WriterLockError {
+    #[error("sync writer is busy")]
+    Busy,
+    #[error("sync writer failed")]
+    Poisoned,
+}
+
+fn try_writer(
+    writer: &Mutex<Connection>,
+) -> std::result::Result<std::sync::MutexGuard<'_, Connection>, WriterLockError> {
+    writer.try_lock().map_err(|e| match e {
+        std::sync::TryLockError::WouldBlock => WriterLockError::Busy,
+        std::sync::TryLockError::Poisoned(_) => WriterLockError::Poisoned,
+    })
+}
 
 #[derive(Default, Serialize, Clone)]
 struct PeerProgress {
@@ -115,6 +133,9 @@ impl Status {
 #[derive(Default)]
 struct Control {
     view: Status,
+    // None while loading, after a load failure or while saving a change.
+    // The default UI value alone never authorizes an automatic report.
+    applied_secondary: Option<bool>,
     start: bool,
     add: bool,
     cancel: bool,
@@ -162,13 +183,47 @@ impl Control {
     }
 }
 #[derive(Default, Clone)]
-pub struct SyncService(Arc<Mutex<Control>>);
+pub struct SyncService(Arc<Mutex<Control>>, Arc<tokio::sync::Notify>);
 impl SyncService {
     fn state(&self) -> std::sync::MutexGuard<'_, Control> {
         self.0.lock().unwrap_or_else(|p| p.into_inner())
     }
     fn phase(&self, p: &'static str) {
-        self.state().view.phase = p
+        let mut state = self.state();
+        state.view.phase = p;
+        if matches!(p, "reset" | "unavailable") {
+            state.applied_secondary = None;
+        }
+    }
+
+    pub(crate) fn weekly_allowed(&self) -> bool {
+        let state = self.state();
+        !state.stop && state.applied_secondary == Some(false) && !state.view.options.secondary
+    }
+
+    pub(crate) async fn weekly_resumed(&self) {
+        self.1.notified().await;
+    }
+
+    fn loaded_options(&self, options: Option<&Options>) {
+        let mut state = self.state();
+        state.view.options = options.cloned().unwrap_or_default();
+        state.view.phase = if options.is_some() { "offline" } else { "off" };
+        state.applied_secondary = Some(state.view.options.secondary);
+        if !state.view.options.secondary {
+            self.1.notify_one();
+        }
+    }
+
+    fn persisted_options(&self, options: &Options) {
+        let mut state = self.state();
+        if state.view.options.secondary != options.secondary {
+            return;
+        }
+        let previous = state.applied_secondary.replace(options.secondary);
+        if !options.secondary && previous != Some(false) {
+            self.1.notify_one();
+        }
     }
     /// Bound what sync keeps soon, for example after a backup was restored.
     pub fn prune_soon(&self) {
@@ -235,7 +290,10 @@ pub async fn device_sync(
                 match name.as_str() {
                     "ai" => state.view.options.ai = enabled,
                     "files" => state.view.options.files = enabled,
-                    "secondary" => state.view.options.secondary = enabled,
+                    "secondary" => {
+                        state.view.options.secondary = enabled;
+                        state.applied_secondary = None;
+                    }
                     _ => return CommandResponse::success(state.view.clone()),
                 }
                 state.options = Some(state.view.options.clone());
@@ -304,6 +362,7 @@ async fn review_or_decide(
         state.view.counts = counts;
         state.now = true;
         drop(state);
+        crate::app::request_daily_rescan();
         let _ = app.emit("device-sync-applied", ());
     }
     CommandResponse::success(view)
@@ -317,7 +376,7 @@ fn decide_in(
     action: &str,
     request: &Value,
 ) -> Result<bool> {
-    let guard = writer.try_lock().map_err(|_| "busy")?;
+    let guard = try_writer(writer)?;
     let generation = generation_of(&guard)?;
     let restore = action == "restore";
     if restore || request["choice"] == "delete" {
@@ -469,15 +528,18 @@ impl Worker {
     }
     /// Finish submissions that waited for the learner, tell open pages if
     /// anything changed (`applied` counts what a round just wrote).
-    fn settle_held(&self, generation: &str, applied: usize) {
-        let released = match self.writer.try_lock() {
-            Ok(guard) => db::release_held(&guard, generation).unwrap_or(0),
-            Err(_) => 0,
+    fn settle_held(&self, generation: &str, mut applied: usize) -> Result<()> {
+        let result: Result<()> = match try_writer(&self.writer) {
+            Ok(guard) => db::release_held_into(&guard, generation, &mut applied).map_err(Into::into),
+            Err(WriterLockError::Busy) => Ok(()),
+            Err(e) => Err(e.into()),
         };
-        if applied + released > 0 {
+        if applied > 0 {
+            crate::app::request_daily_rescan();
             (self.notify)();
         }
         self.recount();
+        result
     }
     /// Bound what sync keeps. Never blocks: a busy writer means try again soon.
     fn maintain(&self) {
@@ -486,7 +548,7 @@ impl Worker {
         if !asked && Instant::now() < due {
             return;
         }
-        let Ok(guard) = self.writer.try_lock() else { return };
+        let Ok(guard) = try_writer(&self.writer) else { return };
         let done = db::prune(&guard, chrono::Utc::now());
         drop(guard);
         let wait = if done.is_ok() { PRUNE_EVERY } else { PRUNE_RETRY };
@@ -540,7 +602,7 @@ impl Worker {
             members: vec![],
             options: Options::default(),
         };
-        let guard = self.writer.try_lock().map_err(|_| "busy")?;
+        let guard = try_writer(&self.writer)?;
         guard.execute(
             "INSERT INTO sync_binding(singleton,generation) VALUES(1,?1)",
             [&cfg.generation],
@@ -553,7 +615,7 @@ impl Worker {
             .query_row("SELECT generation FROM sync_binding", [], |r| r.get(0))
             .optional()?;
         {
-            let guard = self.writer.try_lock().map_err(|_| "busy")?;
+            let guard = try_writer(&self.writer)?;
             let tx = guard.unchecked_transaction()?;
             tx.execute_batch(
                 "DELETE FROM sync_binding; DELETE FROM sync_changes; DELETE FROM sync_grants;",
@@ -599,7 +661,7 @@ impl Worker {
         let Ok(apply) = db::prepare_signed(key, hash, item, origin) else {
             return Ok(None);
         };
-        let guard = self.writer.try_lock().map_err(|_| "busy")?;
+        let guard = try_writer(&self.writer)?;
         match apply(&guard, &cfg.generation) {
             Ok(outcome) => Ok(Some(outcome)),
             Err(DbError::Validation(_)) => Ok(None),
@@ -710,7 +772,7 @@ impl Worker {
         self.service.active()?;
         db::check_binding(&self.read, &cfg.generation)?;
         if !paired {
-            let guard = self.writer.try_lock().map_err(|_| "busy")?;
+            let guard = try_writer(&self.writer)?;
             if guard.execute(
                 "UPDATE sync_binding SET paired=1 WHERE generation=?1",
                 [&cfg.generation],
@@ -732,7 +794,7 @@ impl Worker {
                     continue;
                 }
                 self.service.active()?;
-                if let Ok(guard) = self.writer.try_lock() {
+                if let Ok(guard) = try_writer(&self.writer) {
                     db::published(&guard, &cfg.generation, key, &item)?;
                 }
             }
@@ -755,7 +817,7 @@ impl Worker {
                 let published:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='head')",[key,&hash],|r|r.get(0))?;
                 drop(tx);
                 if !published && matches!(item,db::Record::Document{..}){
-                    let guard=self.writer.try_lock().map_err(|_|"busy")?;
+                    let guard = try_writer(&self.writer)?;
                     db::published(&guard,&cfg.generation,key,&item)?;
                 }
                 Ok(Some(scope.envelope(key,item)?))
@@ -774,7 +836,7 @@ impl Worker {
         // Each aggregate is committed independently. A broken connection
         // after the first one must not hide those changes from open pages.
         if plan.preview.incoming > 0 {
-            self.settle_held(&cfg.generation, applied);
+            self.settle_held(&cfg.generation, applied)?;
         }
         let report = transfer?;
         // Only exchange names after both approvals, never in discovery or
@@ -810,209 +872,18 @@ impl Worker {
         Ok(())
     }
 
-    fn session(&self, mut cfg: Config) -> Result<()> {
-        let mut start = Instant::now();
-        let mut schedule = Schedule::default();
-        let mut prefer_incoming = true;
-        let own = cfg.identity.id();
-        let discovery = Discovery::new(&own).ok();
-        let mut listeners = Vec::new();
-        let mut catalog = db::Catalog::default();
-        let mut network = None;
-        let mut next_pair = Instant::now();
-        let mut released = Instant::now();
-        self.deliveries.borrow_mut().clear();
-        self.cache.replace(members::Cache::default());
-        {
-            let mut state = self.service.state();
-            state.view.local_id = own.clone();
-            state.view.members = cfg.members.clone();
-            state.view.options = cfg.options.clone();
-            state.view.paired = !cfg.peer.is_empty();
-            state.view.phase = if state.view.paired { "offline" } else { "pair" };
-        }
-        loop {
-            thread::sleep(scheduler::TICK);
-            self.service.active()?;
-            db::check_binding(&self.read, &cfg.generation)?;
-            self.maintain();
-            if released.elapsed() > RELEASE_EVERY {
-                released = Instant::now();
-                self.settle_held(&cfg.generation, 0);
-            }
-            let (add, revoke, options) = {
-                let mut state = self.service.state();
-                (
-                    std::mem::take(&mut state.add),
-                    state.revoke.take(),
-                    state.options.take(),
-                )
-            };
-            if let Some(id) = revoke {
-                cfg.members.retain(|m| m.id != id);
-                if cfg.members.is_empty() {
-                    self.service.state().stop = true;
-                    return Ok(());
-                }
-                cfg.select(0);
-                cfg.persist(self)?;
-                self.deliveries.borrow_mut().remove(&id);
-                let mut state = self.service.state();
-                state.view.peers.remove(&id);
-                state.view.names.retain(&self.names_dir, &cfg.members);
-                state.view.members = cfg.members.clone();
-                state.view.summarize();
-            }
-            if let Some(options) = options {
-                cfg.options = options;
-                cfg.persist(self)?;
-                schedule.wake(Instant::now(), true);
-            }
-            if add {
-                cfg.peer.clear();
-                cfg.target = None;
-                let mut state = self.service.state();
-                state.reset_invitation();
-                state.view.paired = false;
-                state.view.phase = "pair";
-                start = Instant::now();
-                next_pair = start;
-                schedule = Schedule::default();
-            }
-            let (paired, cancel) = {
-                let state = self.service.state();
-                (state.view.paired, state.cancel)
-            };
-            if !paired && (cancel || start.elapsed() > Duration::from_secs(300)) {
-                if !self.service.state().view.members.is_empty() {
-                    // Only the last committed membership may survive a
-                    // cancelled or expired invitation, never a preview.
-                    cfg = self.load()?.ok_or("missing binding")?;
-                    let mut state = self.service.state();
-                    state.reset_invitation();
-                    state.view.members = cfg.members.clone();
-                    state.view.phase = "offline";
-                    state.view.paired = true;
-                    continue;
-                }
-                self.clear()?;
-                let mut state = self.service.state();
-                state.reset_invitation();
-                state.view.local_id.clear();
-                state.view.addresses.clear();
-                state.view.found.clear();
-                state.view.phase = if cancel { "off" } else { "expired" };
-                return Ok(());
-            }
-            if network.is_none_or(|t: Instant| t.elapsed() > Duration::from_secs(5)) {
-                let ips = addresses();
-                listeners.retain(|(ip, _)| ips.contains(ip));
-                for ip in ips {
-                    if listeners.iter().any(|(a, _)| *a == ip) {
-                        continue;
-                    }
-                    if let Ok(l) = TcpListener::bind(addr(ip)) {
-                        l.set_nonblocking(true)?;
-                        listeners.push((ip, l))
-                    }
-                }
-                let current = listeners.iter().map(|(ip, _)| *ip).collect::<Vec<_>>();
-                let mut state = self.service.state();
-                if state.view.addresses != current || network.is_some_and(|t| t.elapsed() > Duration::from_secs(10)) {
-                    schedule.wake(Instant::now(), true);
-                    state.view.addresses = current;
-                }
-                network = Some(Instant::now());
-            }
-            let now = Instant::now();
-            if paired {
-                schedule.update(&cfg.members, now);
-                if schedule.changed(self.watermark()?, now) {
-                    self.recount();
-                }
-            }
-            {
-                let mut state = self.service.state();
-                state.view.expire_contacts(chrono::Utc::now().timestamp_millis());
-                if let Some(d) = &discovery {
-                    d.poll(&own, |prefix, ip| {
-                        schedule.discovered(prefix, ip, now);
-                        let found = &mut state.view.found;
-                        if !found.contains(&ip) && found.len() < 16 {
-                            found.push(ip);
-                        }
-                    });
-                }
-                if let Some(ip) = state.join.take() {
-                    cfg.target = Some(ip);
-                    next_pair = now;
-                    state.view.phase = "connecting";
-                }
-                if std::mem::take(&mut state.now) {
-                    next_pair = now;
-                    schedule.wake(now, true);
-                    self.forget_failures();
-                }
-            }
-            // Alternate ready outbound and inbound connections. Never accept
-            // a socket only to throw it away because another peer is due.
-            let accept = || listeners.iter().find_map(|(_, l)| l.accept().ok())
-                .filter(|(_, ip)| matches!(ip.ip(), std::net::IpAddr::V4(a) if a.is_private()))
-                .map(|(socket, _)| socket);
-            let mut inbound = if prefer_incoming && (paired || cfg.target.is_none()) { accept() } else { None };
-            let outgoing = if paired && inbound.is_none() { schedule.poll(&cfg.members, now) } else { None };
-            if !prefer_incoming && outgoing.is_none() && (paired || cfg.target.is_none()) {
-                inbound = accept();
-            }
-            let (dialing, socket) = if let Some(socket) = inbound {
-                cfg.target = None;
-                (false, Some(socket))
-            } else if let Some((i, socket)) = outgoing {
-                cfg.select(i);
-                (true, socket)
-            } else if !paired && now >= next_pair {
-                let Some(ip) = cfg.target else { continue };
-                (true, TcpStream::connect_timeout(&addr(ip).into(), Duration::from_secs(2)).ok())
-            } else {
-                continue;
-            };
-            prefer_incoming = dialing;
-            let result = match socket {
-                Some(s) => self.round(&mut cfg, &mut catalog, s),
-                None => Err("offline".into()),
-            };
-            let mut state = self.service.state();
-            state.socket = None;
-            if state.stop || state.cancel {
-                continue;
-            }
-            let busy = result.as_ref().is_err_and(|e| e.to_string() == "busy");
-            if dialing && state.view.paired {
-                let p = &state.view.preview;
-                let follow_up = busy || p.incoming + p.outgoing > 0;
-                schedule.finish(&cfg.peer, Instant::now(), result.is_ok() || busy, follow_up);
-            } else if dialing {
-                next_pair = Instant::now() + Duration::from_secs(1);
-            }
-            if result.is_ok() || (busy && state.view.paired) {
-                continue;
-            }
-            if !state.view.paired && cfg.peer.is_empty() {
-                if dialing {
-                    cfg.target = None;
-                }
-                state.view.phase = "pair";
-            } else if state.view.paired && (dialing || state.view.phase == "syncing") {
-                state.view.offline(&cfg.peer);
-            }
-        }
+    fn session(&self, cfg: Config) -> Result<()> {
+        session::Session::new(self, cfg).run()
     }
 
     fn run(&self) {
         let mut pending = self.load();
+        match &pending {
+            Ok(config) => self.service.loaded_options(config.as_ref().map(|cfg| &cfg.options)),
+            Err(_) => self.service.phase("reset"),
+        }
         let names = names::Names::for_binding(&self.names_dir, &pending);
         self.service.state().view.names = names;
-        self.service.phase("off");
         self.recount();
         loop {
             thread::sleep(Duration::from_millis(250));
@@ -1022,11 +893,14 @@ impl Worker {
                     continue;
                 }
                 self.service.state().reset();
-                self.service.phase("off");
+                self.service.loaded_options(None);
                 pending = Ok(None);
             }
             if std::mem::take(&mut self.service.state().start) {
                 pending = self.bind().map(Some);
+                if let Ok(Some(cfg)) = &pending {
+                    self.service.loaded_options(Some(&cfg.options));
+                }
             }
             match std::mem::replace(&mut pending, Ok(None)) {
                 Ok(Some(cfg)) => {
@@ -1041,9 +915,6 @@ impl Worker {
     }
 }
 
-pub fn secondary(app: &AppHandle) -> bool {
-    app.state::<SyncService>().state().view.options.secondary
-}
 pub fn start(app: AppHandle) {
     let service = app.state::<SyncService>().inner().clone();
     let fallback = service.clone();

@@ -27,7 +27,6 @@ import { t } from '@/i18n/index.js'
 import MascotState from '@/components/mascot/MascotState.vue'
 import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
 import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
-import { buildGroups } from './checklistCore.js'
 import { useChecklist } from './useChecklist.js'
 import ListRail from './components/ListRail.vue'
 import QuickAdd from './components/QuickAdd.vue'
@@ -48,7 +47,7 @@ const view = computed(() => {
 })
 const smart = computed(() => SMART.includes(view.value))
 const title = computed(() => smart.value ? t(`checklist.view-${view.value}`) : store.listName(view.value))
-const groups = computed(() => buildGroups(store.tasks, view.value, store.today))
+const groups = computed(() => store.groups(view.value))
 const task = computed(() => store.findTask(String(route.query.task || '')))
 const emptyText = computed(() => t(smart.value ? `checklist.empty-${view.value}` : 'checklist.empty-list'))
 

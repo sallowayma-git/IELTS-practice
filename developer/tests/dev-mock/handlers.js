@@ -26,9 +26,10 @@ import { mockLocalReadingSuites, mockTimerElapsedMs } from './local-reading-suit
 
 const ZERO_MEMORY_CHANGES = { newCandidates: 0, promoted: 0, reinforced: 0, refined: 0, improved: 0, regressed: 0, contradicted: 0, superseded: 0 }
 
-function fail(code, message) {
+function fail(code, message, errorKind) {
   const error = new Error(message)
-  error.envelope = { code, message, retryable: false }
+  error.envelope = { code, message, retryable: errorKind === 'temporary' }
+  if (errorKind) error.envelope.context = { errorKind }
   return error
 }
 
@@ -52,6 +53,11 @@ function backupStatus() {
 /** Mark a handler payload as a bare command result (no CommandResponse envelope). */
 function bare(payload) {
   return { __bareInvoke: true, payload }
+}
+
+// A Rust Result<T, String> rejects invoke with the string itself.
+function rejectBare(message) {
+  throw Object.assign(new Error(message), { __bareInvoke: true })
 }
 
 function writingChartFacts(value) {
@@ -157,11 +163,17 @@ function validateSoulField(key, value) {
 function filterHistory(items, query = {}) {
   const search = String(query.search || '').trim().toLowerCase()
   return items.filter((item) => {
+    if (item.mode === 'memorize') return false
+    const activeSuite = item.status === 'active' && item.mode === 'suite' && item.id === item.suiteId
+    if (!activeSuite && !['completed', 'failed', 'interrupted', 'cancelled'].includes(item.status)) return false
     if (query.activity && item.activity !== query.activity) return false
     if (query.taskType && item.taskType !== query.taskType) return false
-    if (search && !String(item.title || '').toLowerCase().includes(search)) return false
-    if (query.startDate && dateOf(item.submittedAt) < query.startDate) return false
-    if (query.endDate && dateOf(item.submittedAt) > query.endDate) return false
+    if (search && ![item.id, item.title, item.promptSnapshot, item.contentText].some(value => String(value || '').toLowerCase().includes(search))) return false
+    const date = dateOf(item.submittedAt || item.startedAt)
+    if (query.startDate && date < query.startDate) return false
+    if (query.endDate && date > query.endDate) return false
+    if ((query.minScore != null || query.maxScore != null)
+      && (item.scoreValue == null || (query.scoreScale && item.scoreScale !== query.scoreScale))) return false
     if (query.minScore != null && Number(item.scoreValue) < Number(query.minScore)) return false
     if (query.maxScore != null && Number(item.scoreValue) > Number(query.maxScore)) return false
     return true
@@ -169,7 +181,7 @@ function filterHistory(items, query = {}) {
 }
 
 function sortNewestFirst(items) {
-  return [...items].sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)) || String(b.id).localeCompare(String(a.id)))
+  return [...items].sort((a, b) => String(b.submittedAt || b.startedAt).localeCompare(String(a.submittedAt || a.startedAt)) || String(b.id).localeCompare(String(a.id)))
 }
 
 function criteriaOf(detail) {
@@ -327,9 +339,18 @@ function radarStatistics(state, filters = {}) {
   return [...byKind.values()]
 }
 
-function historyCsv(items) {
-  const rows = items.map((item) => [item.submittedAt, item.activity, item.taskType || '', `"${String(item.title).replace(/"/g, '""')}"`, item.scoreDisplay].join(','))
-  return ['submittedAt,activity,taskType,title,score', ...rows].join('\n') + '\n'
+function historyExportBody(items, format) {
+  if (format === 'json') return JSON.stringify(items)
+  const score = item => (item.scoreDisplay || '—') + (item.scoreEstimate ? ' (offline estimate)' : '')
+  if (format === 'markdown') {
+    return ['# IELTS EVO History', ...items.map(item => `- ${item.title} · ${score(item)}`)].join('\n')
+  }
+  const cell = value => /[,"\r\n]/.test(value) ? `"${String(value).replace(/"/g, '""')}"` : value
+  const rows = items.map(item => [
+    item.id, item.activity, item.taskType, item.title, item.status, item.mode, item.submittedAt,
+    item.durationMs, item.scoreValue, item.scoreScale, score(item)
+  ].map(cell).join(','))
+  return ['id,activity,task_type,title,status,mode,submitted_at,duration_ms,score_value,score_scale,score_display', ...rows].join('\n') + '\n'
 }
 
 function clearableIds(state, activity) {
@@ -427,7 +448,7 @@ function recordReadingSubmission(state, cmd, suiteId = null) {
     answers,
     annotations: [],
   }
-  state.history.details[attemptId] = { summary: item, attempt: clone(attempt) }
+  state.history.details[attemptId] = { summary: item, attempt: clone(attempt), submittedAssetFingerprint: asset?.fingerprint || null }
   delete state.reading.drafts[attemptId]
   // Mirror the Tauri ReadingSubmitResult contract (attempt + score + comparisons)
   // so view-model mapping in useReadingAttempt behaves like production.
@@ -891,6 +912,8 @@ export function createHandlers(state, host) {
   const storage = { database: 64 << 20, wal: 2 << 20, attachments: 8 << 20, snapshots: 96 << 20,
     syncBackups: { pairings: 1, decisions: 1, bytes: 36 << 20 },
     operational: 1 << 20, free: 2 << 20, attempts: 52, maintained: null, canCompact: false }
+  const clearTokens = new Map()
+  const restorePlans = new Map()
   const handlers = {
     lan_status: tabletStatus,
     lan_start: () => { tablet = true; return tabletStatus() },
@@ -990,7 +1013,13 @@ export function createHandlers(state, host) {
     reading_suite_owner: ({ attemptId }) => ownOf(state.history.details, attemptId)?.attempt?.suiteId
       || ownOf(state.reading.drafts, attemptId)?.suiteId || null,
     online_suite_create: ({ selections, idempotencyKey }) => bare(onlineSuites.create(selections, idempotencyKey)),
-    online_suite_get: ({ suiteId }) => bare(onlineSuites.get(suiteId)),
+    online_suite_get: ({ suiteId, progressOnly }) => {
+      const suite = onlineSuites.get(suiteId)
+      return bare(progressOnly ? {
+        readyCount: suite.slots.filter(slot => slot.payload).length,
+        loading: suite.slots.some(slot => slot.status === 'loading')
+      } : suite)
+    },
     online_suite_list: () => bare(onlineSuites.list()),
     online_suite_retry: ({ suiteId }) => bare(onlineSuites.get(suiteId)),
     online_suite_save: ({ suiteId, part, answers, durationMs }) => bare(onlineSuites.save(suiteId, part, answers, durationMs) ?? null),
@@ -1010,9 +1039,10 @@ export function createHandlers(state, host) {
     memorize_finish: ({ attemptId }) => ({ id: attemptId, status: 'completed' }),
     list_history: ({ query = {} }) => {
       const matches = sortNewestFirst(filterHistory(state.history.items, query))
-      const limit = Number(query.limit ?? 20)
+      const limit = Math.max(1, Math.min(200, Number(query.limit ?? 20)))
       const offset = Number(query.offset ?? 0)
-      return { items: clone(matches.slice(offset, offset + limit)), total: matches.length, limit, offset, nextCursor: null }
+      const nextCursor = offset + limit < matches.length ? String(offset + limit) : null
+      return { items: clone(matches.slice(offset, offset + limit)), total: matches.length, limit, offset, nextCursor, snapshotVersion: JSON.stringify(matches) }
     },
     history_activity_days: ({ startDay = null, endDay = null } = {}) => {
       const pad = (value) => String(value).padStart(2, '0')
@@ -1048,7 +1078,8 @@ export function createHandlers(state, host) {
     },
     export_history: ({ cmd }) => {
       const items = sortNewestFirst(filterHistory(state.history.items, cmd?.query))
-      return { format: cmd?.format || 'csv', body: historyCsv(items), recordCount: items.length }
+      const format = cmd?.format || 'csv'
+      return { format, body: historyExportBody(items, format), recordCount: items.length, total: items.length, truncated: false }
     },
     delete_history_attempts: ({ cmd }) => {
       const ids = new Set(cmd?.attemptIds || [])
@@ -1059,18 +1090,25 @@ export function createHandlers(state, host) {
     },
     history_issue_clear_token: ({ cmd, expectedVersion }) => {
       const ids = clearableIds(state, cmd?.activity)
-      if (expectedVersion != null && expectedVersion !== JSON.stringify(ids)) {
+      if (expectedVersion !== JSON.stringify(ids)) {
         throw fail('history.scope_changed', 'The selected records changed.')
       }
+      const token = idFrom('clear')
+      clearTokens.set(token, { activity: cmd?.activity || null, version: expectedVersion })
       return {
-        token: 'mock-clear-token',
+        token,
         expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
         clearableCount: ids.length
       }
     },
     clear_history: ({ cmd }) => {
-      if (cmd?.token !== 'mock-clear-token') throw fail('history.clear_token', 'clear confirmation is missing')
       const activity = cmd?.activity || null
+      const confirmed = clearTokens.get(cmd?.token)
+      clearTokens.delete(cmd?.token)
+      if (confirmed?.activity !== activity) throw fail('history.clear_token', 'clear confirmation is missing')
+      if (confirmed.version !== JSON.stringify(clearableIds(state, activity))) {
+        throw fail('history.scope_changed', 'The selected records changed.')
+      }
       const before = state.history.items.length
       for (const item of state.history.items) {
         if (item.mode === 'suite' && (!activity || item.activity === activity)) localSuites.remove(item.id)
@@ -1169,7 +1207,11 @@ export function createHandlers(state, host) {
       }
       return promptProfilesState(state)
     },
-    writing_save_draft: ({ cmd }) => {
+    writing_save_draft: ({ cmd, expectedDraft }) => {
+      const current = ownOf(state.writing.drafts, cmd.attemptId)
+      if (expectedDraft != null && (!current || Object.keys(current).some(key => current[key] !== expectedDraft[key]))) {
+        throw fail('writing.error', 'writing draft changed before cleanup')
+      }
       const chartFacts = writingChartFacts(cmd.chartFacts)
       const draft = {
         attemptId: cmd.attemptId, mode: cmd.mode, assetId: cmd.assetId ?? null,
@@ -1177,7 +1219,7 @@ export function createHandlers(state, host) {
         chartFacts: cmd.taskType === 'task1' && !cmd.assetId ? chartFacts : null,
         taskType: cmd.taskType ?? null,
         wordCount: String(cmd.contentText || '').trim().split(/\s+/).filter(Boolean).length,
-        durationMs: cmd.durationMs ?? ownOf(state.writing.drafts, cmd.attemptId)?.durationMs ?? 0,
+        durationMs: cmd.durationMs ?? current?.durationMs ?? 0,
         updatedAt: new Date().toISOString(),
       }
       state.writing.drafts[cmd.attemptId] = draft
@@ -1262,13 +1304,33 @@ export function createHandlers(state, host) {
       }
       return clone(lexical)
     },
-    list_settings: ({ namespace }) => clone(state.settings.filter((row) => !namespace || row.namespace === namespace)),
+    list_settings: ({ namespace, keys }) => {
+      if (keys != null && (namespace !== 'frontend-preferences' || !Array.isArray(keys) || keys.length > 64
+        || keys.some(key => typeof key !== 'string' || !key.trim() || [...key].length > 200))) {
+        throw fail('settings.invalid_keys', 'Invalid frontend preference keys', 'invalid_input')
+      }
+      return clone(state.settings.filter(row => (!namespace || row.namespace === namespace)
+        && row.namespace !== 'idictation.reading.pending' && (!keys || keys.includes(row.key))))
+    },
     upsert_setting: ({ cmd }) => {
       const entry = { namespace: cmd.namespace, key: cmd.key, value: cmd.value, updatedAt: new Date().toISOString() }
       const index = state.settings.findIndex((row) => row.namespace === cmd.namespace && row.key === cmd.key)
       if (index >= 0) state.settings[index] = entry
       else state.settings.push(entry)
       return clone(entry)
+    },
+    save_model_temperatures: ({ cmd }) => {
+      const entries = Object.entries(cmd)
+      const reset = entries.every(([, value]) => value === null)
+      const valid = ([key, value]) => key === 'temperature_mode'
+        ? reset || ['precise', 'balanced', 'creative', 'custom'].includes(value)
+        : ['temperature_task1', 'temperature_task2'].includes(key)
+          && (reset || (Number.isFinite(value) && value >= 0 && value <= 2))
+      if (!entries.length || !entries.every(valid)) throw fail('settings.invalid_temperature', 'Invalid model temperatures', 'invalid_input')
+      const updatedAt = new Date().toISOString()
+      const rows = state.settings.filter(row => row.namespace !== 'app' || !Object.hasOwn(cmd, row.key))
+      state.settings = rows.concat(entries.map(([key, value]) => ({ namespace: 'app', key, value, updatedAt })))
+      return true
     },
     soul_get: () => clone({ profile: soul.profile, revisions: soul.revisions.slice(0, 8) }),
     soul_update: ({ fields }) => {
@@ -1561,23 +1623,40 @@ export function createHandlers(state, host) {
     },
     backup_mirror_dir_pick: () => { mirrorDir = 'C:/atlas/mirror'; return backupStatus() },
     backup_mirror_dir_set: ({ path }) => { mirrorDir = path || null; return backupStatus() },
-    import_backup_path: ({ dryRun }) => ({
-      dryRun: dryRun !== false,
-      ok: true,
-      attemptImported: 0,
-      settingsImported: 0,
-      secretRefsImported: 0,
-      delta: { current: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 }, incoming: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 } },
-      errors: [],
-      warnings: []
-    }),
+    import_backup_path: ({ grantId, dryRun, restorePlanId, atlasPlanId }) => {
+      const plan = restorePlans.get(grantId)
+      restorePlans.delete(grantId)
+      const point = state.backups.find(entry => entry.grantId === grantId)
+      if (!point) throw fail('backup.path_grant', 'Backup grant unavailable')
+      const version = JSON.stringify([point, state.history.items, state.settings])
+      if (dryRun) {
+        restorePlans.set(grantId, { id: idFrom('restore'), version })
+      } else if (!plan || plan.id !== restorePlanId || plan.version !== version || atlasPlanId) {
+        throw fail('backup.preview_changed', 'Preview the backup again')
+      }
+      return {
+        dryRun, ok: true,
+        ...(dryRun ? { restorePlanId: restorePlans.get(grantId).id } : {}),
+        attemptImported: 0,
+        settingsImported: 0,
+        secretRefsImported: 0,
+        delta: { current: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 }, incoming: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 } },
+        errors: [],
+        warnings: []
+      }
+    },
     get_app_info: () => clone(APP_INFO),
-    install_update: () => null,
-    pause_update_download: () => null,
-    restart_after_update: () => null,
-    ota_check: () => ({ configured: false, currentVersion: APP_INFO.version, app: null, notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。' }),
-    ota_install_content: () => [],
-    ota_open_download_page: () => null,
+    // An unsigned dev build has no cached manifest, installer or active transfer.
+    install_update: () => rejectBare('此构建未配置签名更新通道。'),
+    pause_update_download: () => bare(null),
+    restart_after_update: () => rejectBare('请先下载并验证更新。'),
+    ota_check: () => bare({
+      configured: false, currentVersion: APP_INFO.version, app: null, preparedVersion: null,
+      notes: null, downloadPages: [], content: [], source: null, message: '此构建未配置签名更新通道。'
+    }),
+    ota_install_content: () => rejectBare('请先检查更新。'),
+    ota_content_control: () => bare(false),
+    ota_open_download_page: () => rejectBare('请先检查更新。'),
     cognitive_runtime_status: () => ({ status: 'stopped' }),
     cognitive_runtime_health: () => ({ status: 'stopped', healthy: false }),
     cognitive_runtime_cancel: () => null,
@@ -1756,11 +1835,11 @@ export function createHandlers(state, host) {
       if (state.settings.some(row => row.namespace === 'vocabulary-spelling-attempts' && row.key === attemptId)) return bare(0)
       const attempt = state.history.details[attemptId]?.attempt
       if (attempt?.activity !== 'listening' || attempt.status !== 'completed') {
-        throw fail('vocab.spelling', '需要已完成的听力记录')
+        throw fail('vocab.spelling', '需要已完成的听力记录', 'invalid_input')
       }
       const wrong = new Set(attempt.answers.filter(row => row.isCorrect === false).map(row => row.questionId))
       for (const entry of entries) {
-        if (!entry.term?.trim() || !wrong.delete(entry.questionId)) throw fail('vocab.spelling', '无效的听力错词')
+        if (!entry.term?.trim() || !wrong.delete(entry.questionId)) throw fail('vocab.spelling', '无效的听力错词', 'invalid_input')
       }
       const now = new Date().toISOString()
       for (const entry of entries) {
@@ -1798,13 +1877,13 @@ export function createHandlers(state, host) {
       const tag = Object.hasOwn(tags, listId) ? tags[listId] : null
       const named = /^list:[a-z0-9_-]+$/i.test(listId || '')
       if ((!tag && !named) || !Array.isArray(words) || !config || !progress.version ||
-          !['progress', 'progress-backup'].includes(progress.type)) throw fail('vocab.progress', '进度备份无效')
+          !['progress', 'progress-backup'].includes(progress.type)) throw fail('vocab.progress', '进度备份无效', 'invalid_input')
       const preview = new Set()
       for (const word of words) {
         const key = word?.word?.trim().toLowerCase()
-        if (!key || !word.meaning?.trim() || preview.has(key)) throw fail('vocab.progress', '备份包含无效或重复单词')
+        if (!key || !word.meaning?.trim() || preview.has(key)) throw fail('vocab.progress', '备份包含无效或重复单词', 'invalid_input')
         for (const date of [word.lastReviewed, word.nextReview]) {
-          if (date && !Number.isFinite(new Date(date).getTime())) throw fail('vocab.progress', '备份日期无效')
+          if (date && !Number.isFinite(new Date(date).getTime())) throw fail('vocab.progress', '备份日期无效', 'invalid_input')
         }
         preview.add(key)
       }
@@ -1935,7 +2014,7 @@ export function createHandlers(state, host) {
       const named = listId.startsWith('list:') && Array.isArray(preference?.value)
         ? preference.value.find(list => list?.id === listId && Array.isArray(list.members))
         : null
-      if (!named && !Object.hasOwn(lists, listId)) throw fail('vocab.scope', '此词表不可编辑')
+      if (!named && !Object.hasOwn(lists, listId)) throw fail('vocab.scope', '此词表不可编辑', 'invalid_input')
       const [tag, spellingField] = lists[listId] || []
       const ids = new Set()
       if (named) {
@@ -1986,7 +2065,47 @@ export function createHandlers(state, host) {
     },
     vocab_books: () => bare([]),
     vocab_book_units: () => bare([]),
+    vocab_book_member_ids: () => bare([]),
     vocab_book_words: () => bare([]),
+    vocab_expressions: ({ term, words }) => {
+      const rows = [...vocabulary.values()].filter(item => item.definition).map(item => ({
+        source: 'vocabulary', sourceId: item.id, title: 'Vocabulary', question: '',
+        term: item.term, alternative: '', gloss: item.definition, core: false,
+        category: '', frequency: '', difficulty: '', detail: null
+      }))
+      const sample = [
+        ['supply', 'provide', '提供'], ['build', 'construct', '建造'],
+        ['help', 'assist', '协助'], ['limit', 'restrict', '限制']
+      ]
+      for (const [from, alternative, gloss] of sample) {
+        const entry = { source: 'reading', sourceId: 'sample', title: 'Sample', question: '',
+          term: from, alternative: '', gloss, core: true, category: 'P1', frequency: 'high',
+          difficulty: '', detail: { passage: 'We can ' + alternative + ' it.', meaning: gloss } }
+        rows.push({ ...entry, alternative }, entry)
+      }
+      if (term) return rows.filter(item => [item.term, item.alternative]
+        .some(value => value.toLowerCase() === term.trim().toLowerCase()))
+      return rows.filter(item => !item.alternative === words)
+    },
+    vocab_expression_progress: () => clone(Object.fromEntries(state.settings
+      .filter(row => row.namespace === 'expression-study' && row.key.startsWith('item:')
+        && typeof row.value?.identity === 'string')
+      .map(({ value }) => [value.identity, value.state]))),
+    vocab_expression_history: ({ limit, offset }) => {
+      const rows = state.settings.filter(row => row.namespace === 'expression-study'
+        && row.key.startsWith('round:') && Array.isArray(row.value?.results))
+        .sort((a, b) => b.value.time - a.value.time || a.key.localeCompare(b.key))
+      const items = rows.slice(offset, offset + Math.min(50, Math.max(1, limit)))
+        .map(({ key, value: { mode, time, total, hits, elapsed, results } }) =>
+          ({ key, mode, time, total, hits, elapsed, answered: results.length }))
+      return { items, total: rows.length }
+    },
+    vocab_expression_results: ({ roundKey }) => {
+      const entry = state.settings.find(row => row.namespace === 'expression-study'
+        && row.key.startsWith('round:') && row.key === roundKey)
+      if (!Array.isArray(entry?.value?.results)) throw fail('enrichment.error', 'Missing expression round', 'invalid_input')
+      return clone(entry.value.results)
+    },
     vocab_merge_wordlist: ({ listId, entries }) => {
       const tags = { default: 'ielts-core', custom: 'custom', listening: 'listening',
         'spelling-errors-p1': 'listening-spelling-p1', 'spelling-errors-p4': 'listening-spelling-p4',
@@ -1995,12 +2114,12 @@ export function createHandlers(state, host) {
       const setting = (namespace, key) => state.settings.find(row => row.namespace === namespace && row.key === key)
       const collections = clone(setting('frontend-preferences', 'vocabulary-custom-lists')?.value || [])
       const named = collections.find(list => list.id === listId)
-      if (!tag && !named) throw fail('vocab.wordlist', '目标词表已不可用')
+      if (!tag && !named) throw fail('vocab.wordlist', '目标词表已不可用', 'invalid_input')
       const normalized = entries.map(entry => entry.term.trim().toLowerCase().replace(/^[\s.,;:!?"'()[\]“”‘’]+|[\s.,;:!?"'()[\]“”‘’]+$/gu, ''))
       if (!entries.length || entries.length > 5000 || normalized.some(term => !term || term.length > 200)
           || new Set(normalized).size !== entries.length
           || entries.some(entry => entry.freq != null && (!Number.isFinite(entry.freq) || entry.freq < 0 || entry.freq > 1))) {
-        throw fail('vocab.wordlist', '词表包含无效或重复词条')
+        throw fail('vocab.wordlist', '词表包含无效或重复词条', 'invalid_input')
       }
       const now = new Date().toISOString()
       const content = clone(setting('vocabulary-list-content', listId)?.value || {})
@@ -2052,12 +2171,33 @@ export function createHandlers(state, host) {
       .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.id.localeCompare(b.id))
       .slice(offset, offset + limit).map(shown),
     vocab_list_metadata: () => bare(clone(Object.values(state.vocabLists.metadata))),
+    vocab_wordbook_answer_summary: ({ listId }) => {
+      const rows = new Map()
+      const recognition = new Set(state.settings.filter(row =>
+        row.namespace === 'vocabulary-recognition-sessions').map(row => row.key))
+      const add = (answer, mode, correct) => {
+        if ((answer.listId ?? '') !== (listId ?? '')) return
+        const key = JSON.stringify([answer.itemId, mode])
+        const row = rows.get(key) ?? { itemId: answer.itemId, mode, attempts: 0, correct: 0 }
+        row.attempts++
+        if (correct) row.correct++
+        rows.set(key, row)
+      }
+      for (const answer of state.vocabAnswers ?? []) {
+        if (answer.cycleType != null) continue
+        add(answer, recognition.has(answer.sessionId) ? 'recognition' : 'review', answer.grade >= 2)
+      }
+      for (const answer of state.dictationAnswers ?? []) {
+        if (answer.correct != null || answer.skipped) add(answer, 'dictation', answer.correct)
+      }
+      return bare([...rows.values()])
+    },
     vocab_record_answer: ({ cmd }) => {
       const answers = (state.vocabAnswers ||= [])
       const { requestId, intraGrades = null, ...rest } = cmd
       const stored = answers.find(answer => answer.id === requestId)
       if (stored && JSON.stringify({ ...stored, answeredAt: null }) !== JSON.stringify({ id: requestId, ...rest, intraGrades: undefined, answeredAt: null })) {
-        throw fail('vocab.answer_conflict', '此作答请求已使用')
+        throw fail('vocab.answer_conflict', '此作答请求已使用', 'conflict')
       }
       if (!stored) {
         const { intraGrades: _omit, ...record } = { id: requestId, ...rest, answeredAt: cmd.answeredAt || new Date().toISOString() }
@@ -2074,7 +2214,7 @@ export function createHandlers(state, host) {
       const log = (state.dictationAnswers ||= [])
       const fold = text => String(text || '').toLowerCase().replace(/[^a-z0-9']+/g, '')
       const item = vocabulary.get(cmd.itemId)
-      if (!item) throw fail('vocab.dictation_item_missing', '单词不存在')
+      if (!item) throw fail('vocab.dictation_item_missing', '单词不存在', 'invalid_input')
       const typed = cmd.skipped ? '' : fold(cmd.spellingAnswer)
       const correct = typed ? item.term.split('/').some(part => fold(part) === typed) : null
       if (!log.some(row => row.requestId === cmd.requestId)) {

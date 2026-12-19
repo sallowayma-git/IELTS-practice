@@ -42,6 +42,7 @@ import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n/index.js'
 import { ACTIVITIES, buildTrendSeries } from '../records.js'
 import { fetchWidget, questionGroups, requestFor } from '../widgetData.js'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
 
 const LineChart = defineAsyncComponent(() => import('@/components/LineChart.vue'))
 const HistoryReviewWidget = defineAsyncComponent(() => import('./HistoryReviewWidget.vue'))
@@ -54,7 +55,8 @@ const data = shallowRef([])
 const loading = ref(true)
 const error = ref(false)
 const retry = ref(0)
-const request = computed(() => requestFor(props.widget, props.filters))
+const { today } = usePracticeClock()
+const request = computed(() => requestFor(props.widget, props.filters, today.value))
 watch([() => JSON.stringify(request.value), () => props.revision, retry], async ([keyText], previous, cleanup) => {
   let active = true
   cleanup(() => { active = false })

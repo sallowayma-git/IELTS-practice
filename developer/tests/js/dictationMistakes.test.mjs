@@ -22,6 +22,18 @@ test('localDate honours the utc offset across midnight', () => {
   assert.equal(facets.localDate('nope', 0), '')
 })
 
+test('mistake dates follow each desktop DST offset without a fixed-offset override', () => {
+  globalThis.window = { __LAN_MODE__: true, __LAN_TIME_ZONE__: 'America/New_York' }
+  try {
+    const rows = facets.buildRows([m('apple', '2026-11-01T04:30:00Z'), m('bank', '2026-11-02T04:30:00Z')], items)
+    assert.deepEqual(rows.map(row => row.date), ['2026-11-01', '2026-11-01'])
+    assert.equal(facets.buildFacets(rows).dates[1].count, 2)
+    assert.equal(facets.localDate(rows[1].lastWrongAt, 0), '2026-11-02')
+  } finally {
+    delete globalThis.window
+  }
+})
+
 test('dateLabel names recent days and trims the year', () => {
   const words = { today: 'T', yesterday: 'Y', dayBefore: 'D' }
   assert.equal(facets.dateLabel('2026-12-10', '2026-12-10', words), 'T')

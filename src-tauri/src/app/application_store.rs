@@ -1,4 +1,5 @@
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use ielts_application::{
     AgentStore, AgentThreadStore, ApplicationError, CoachFeedbackStore, CognitiveReadStore,
@@ -22,18 +23,19 @@ use super::state::AppDb;
 pub(crate) struct ApplicationStore<'a> {
     db: &'a AppDb,
     coach_context: Option<ielts_db::ResolvedCoachContext>,
+    pub(crate) coach_replay: ielts_db::CoachReplay,
 }
 
 impl<'a> ApplicationStore<'a> {
     pub(crate) fn new(db: &'a AppDb) -> Self {
-        Self { db, coach_context: None }
+        Self::with_coach_context(db, None)
     }
 
     pub(crate) fn with_coach_context(
         db: &'a AppDb,
         context: Option<ielts_db::ResolvedCoachContext>,
     ) -> Self {
-        Self { db, coach_context: context }
+        Self { db, coach_context: context, coach_replay: Default::default() }
     }
 }
 
@@ -44,9 +46,18 @@ impl WritingEvaluationStore for ApplicationStore<'_> {
         provider_id: &str,
         model: &str,
     ) -> Result<PreparedEvaluation, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::prepare_evaluation(conn, command, provider_id, model))
-            .map_err(writing_error)
+        self.db.with_conn(|conn| {
+            let prepared = ielts_db::prepare_evaluation(conn, command, provider_id, model)?;
+            // The worker and cancel command use different ApplicationStores.
+            // Register under the same lock as the durable start, before events
+            // expose the id. A replay must not steal the original worker's flag.
+            if prepared.existing.is_none() {
+                let mut flags = self.db.evaluation_cancellations.lock().unwrap_or_else(|e| e.into_inner());
+                flags.retain(|_, flag| flag.strong_count() != 0);
+                flags.insert(prepared.evaluation_id.clone(), Arc::downgrade(&prepared.cancelled));
+            }
+            Ok(prepared)
+        }).map_err(writing_error)
     }
 
     fn list_events(
@@ -81,22 +92,32 @@ impl WritingEvaluationStore for ApplicationStore<'_> {
     ) -> Result<EvaluationRunResult, ApplicationError> {
         self.db
             .with_conn(|conn| {
-                ielts_db::finish_evaluation(
+                let result = ielts_db::finish_evaluation(
                     conn, prepared, score, diagnosis, feedback, review_error, lexical,
-                )
+                );
+                self.db.evaluation_cancellations.lock().unwrap_or_else(|e| e.into_inner())
+                    .remove(&prepared.evaluation_id);
+                result
             })
             .map_err(writing_error)
     }
 
     fn request_cancel(&self, evaluation_id: &str) -> Result<bool, ApplicationError> {
-        self.db
-            .with_conn(|conn| ielts_db::request_cancel(conn, evaluation_id))
-            .map_err(writing_error)
+        self.db.with_conn(|conn| {
+            let cancelled = ielts_db::request_cancel(conn, evaluation_id)?;
+            if cancelled {
+                let mut flags = self.db.evaluation_cancellations.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(flag) = flags.remove(evaluation_id).and_then(|flag| flag.upgrade()) {
+                    flag.store(true, Ordering::Release);
+                }
+            }
+            Ok(cancelled)
+        }).map_err(writing_error)
     }
 
-    fn cancel_requested(&self, evaluation_id: &str) -> Result<bool, ApplicationError> {
+    fn can_continue(&self, prepared: &PreparedEvaluation) -> Result<bool, ApplicationError> {
         self.db
-            .with_conn(|conn| ielts_db::evaluation_cancel_requested(conn, evaluation_id))
+            .with_conn(|conn| ielts_db::evaluation_can_continue(conn, prepared))
             .map_err(writing_error)
     }
 }
@@ -187,7 +208,11 @@ impl CoachStore for ApplicationStore<'_> {
             // `list_coach_messages(.., None, limit)` is an ASC cursor and would
             // return the oldest `limit` rows, dropping the question the user
             // just asked once a thread grows past it.
-            .with_conn(|conn| ielts_db::list_recent_coach_turns(conn, thread_id, limit))
+            .with_conn(|conn| {
+                let messages = ielts_db::list_recent_coach_turns(conn, thread_id, limit)?;
+                self.coach_replay.track(messages.iter().map(|message| message.id.as_str()));
+                Ok(messages)
+            })
             .map_err(enrichment_error)
     }
 
@@ -739,6 +764,10 @@ fn journal_error(error: ielts_db::DbError) -> ApplicationError {
 fn dream_error(error: ielts_db::DbError) -> ApplicationError {
     ApplicationError::new("dream.run_failed", error.to_string(), false)
 }
+
+#[cfg(test)]
+#[path = "../../../developer/tests/rust/writing_cancel_delete.rs"]
+mod writing_cancel_delete;
 
 #[cfg(test)]
 mod tests {

@@ -38,15 +38,51 @@ pub(super) async fn payload(
     session: &mut Option<Session>,
     asset_id: &str,
 ) -> Result<PracticeAssetV2Payload, String> {
+    let asset = owned_asset(db, &session.as_ref().ok_or("请先登录九分学长")?.owner, asset_id)?;
+    if let Ok(payload) = db.with_conn(|conn| ielts_db::transient_assets::get(conn, asset_id)) {
+        return Ok(PracticeAssetV2Payload { asset, payload });
+    }
+    submission_payload(db, session, asset, false).await
+}
+
+pub(super) fn owned_asset(db: &AppDb, owner: &str, asset_id: &str) -> Result<PracticeAssetV2, String> {
     if !asset_id.starts_with(PREFIX) {
         return Err("题目不属于九分学长".into());
     }
     let asset = db
         .with_conn(|conn| ielts_db::get_practice_asset(conn, asset_id))
         .map_err(|e| e.to_string())?;
-    check_owner(&asset, &session.as_ref().ok_or("请先登录九分学长")?.owner)?;
-    if let Ok(payload) = db.with_conn(|conn| ielts_db::transient_assets::get(conn, asset_id)) {
-        return Ok(PracticeAssetV2Payload { asset, payload });
+    check_owner(&asset, owner)?;
+    Ok(asset)
+}
+
+pub(super) async fn submission_payload(
+    db: &AppDb,
+    session: &mut Option<Session>,
+    asset: PracticeAssetV2,
+    replay: bool,
+) -> Result<PracticeAssetV2Payload, String> {
+    let asset_id = asset.id.as_str();
+    let cached = db.with_conn(|conn| ielts_db::transient_assets::get(conn, asset_id)).ok();
+    if replay {
+        // Only the immutable mapping is needed to match an old receipt. Never
+        // attach a later edition of the exam to the user's frozen request.
+        if let Some(payload) = cached {
+            return Ok(PracticeAssetV2Payload { asset, payload });
+        }
+        if let Some(questions) = asset.metadata.as_ref()
+            .and_then(|meta| meta["remoteQuestions"].as_array()).filter(|rows| !rows.is_empty())
+        {
+            let payload = json!({"jiufen":{"unitId":asset.source_key, "questions":questions}});
+            return Ok(PracticeAssetV2Payload { asset, payload });
+        }
+    } else {
+        // The cache is useful for study materials but cannot prove that the
+        // provider still accepts this version for a new or corrected request.
+        if let Some(payload) = cached {
+            bound_unit(session, &asset).await?;
+            return Ok(PracticeAssetV2Payload { asset, payload });
+        }
     }
     let (_, mut payload) = bound_unit(session, &asset).await?;
     payload["examId"] = json!(asset_id);
@@ -181,6 +217,7 @@ pub(super) fn command(attempt: &AttemptRecord) -> Submit {
             .collect(),
         duration_ms: Some(attempt.duration_ms),
         question_timeline: vec![],
+        recover_only: false,
     }
 }
 

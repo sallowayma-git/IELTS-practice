@@ -1114,6 +1114,18 @@ export const shellPageMessages = {
     "题库已更新，无需重启。",
     "Question bank updated. No restart needed."
   ],
+  "updates.cancel-content-download": [
+    "取消题库下载",
+    "Cancel question bank download"
+  ],
+  "updates.content-download-cancelled": [
+    "已取消下载，当前题库未变。",
+    "Download cancelled. Your question banks are unchanged."
+  ],
+  "updates.preparing-content": [
+    "正在解包并校验题库…",
+    "Unpacking and checking the question banks…"
+  ],
   "updates.question-bank-update-failed-the-current-bank": [
     "题库更新失败，已保留当前题库：{p0}",
     "Question bank update failed. The current bank is still available: {p0}"
@@ -1386,6 +1398,18 @@ export const shellPageMessages = {
     "恢复到此时间点",
     "Restore to this point"
   ],
+  "settings.large-restore-point": [
+    "此文件超过设置页的 512 MiB 限制。请另存 {path}，数据库快照还需保留旁边的 chart-files 文件夹。若启动时出现数据库恢复页，可在该页选择原文件进行验证和恢复。",
+    "This file exceeds the 512 MiB Settings limit. Save a separate copy of {path} and, for database snapshots, the adjacent chart-files folder. If the database recovery screen appears at startup, select the original file there to verify and restore it."
+  ],
+  "settings.large-backup-import": [
+    "设置页只接受不超过 512 MiB 的 EVO 备份。请保留原文件和配套的 chart-files 文件夹，改选较小的备份。若启动时出现数据库恢复页，可在那里验证并恢复原文件。",
+    "Settings accepts EVO backups up to 512 MiB. Keep the original and any chart-files folder, then select a smaller backup. If the database recovery screen appears at startup, you can verify and restore the original there."
+  ],
+  "settings.large-backup-export": [
+    "文件超过 512 MiB，未创建新文件。自动快照仍按原计划保存，可在时光机中查看。自动快照可能包含私人数据，请仅用于个人恢复。",
+    "The file exceeds 512 MiB. No new file was created. Scheduled snapshots continue to appear in Time Machine. They may contain private data, so keep them for personal recovery only."
+  ],
   "settings.manual-export": [
     "手动导出",
     "Manual export"
@@ -1433,6 +1457,14 @@ export const shellPageMessages = {
   "settings.file-validation-failed": [
     "文件校验失败",
     "File validation failed"
+  ],
+  "settings.restore-preview-changed": [
+    "备份文件或本机数据已变化，未执行导入。请取消并重新预览。",
+    "The backup or local data changed. Nothing was imported. Cancel and preview again."
+  ],
+  "settings.missing-reading-versions": [
+    "本机缺少 {count} 篇原版阅读题面（如 {examples}）。原作答和成绩仍会保留，回看题面需要安装包含对应版本的题库。",
+    "This device lacks the original version of {count} reading passages (including {examples}). Saved answers and scores are kept. Install a pack containing those versions to review the passages."
   ],
   "settings.import-and-replace-all-current-data": [
     "导入数据（替换当前全部数据）",
