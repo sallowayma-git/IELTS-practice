@@ -464,6 +464,7 @@ function readingReviewHarness() {
   const answers = {}
   const noop = () => {}
   const context = { t, suiteWorkflow:{owner:async()=>null}, ref, computed, assetLoadGeneration:0, pageAlive:ref(true), examReady:ref(false),
+    flushReadingEdits:async()=>true,
     idictationExam:ref(false), idictationState:ref(null), idictationPending:ref(false), idictationSending:ref(false),
     draftQueue:{reset:noop},tauriAttemptId:'',props:{assetId:local.assetId,sessionId:local.attemptId},route:{params:{},query:{}},
     asset:ref({id:local.assetId}),payload:ref({}),submission:ref(null),error:ref(''),submitError:ref(''),
