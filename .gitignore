@@ -22,6 +22,11 @@ local.properties
 .DS_Store
 Thumbs.db
 
+# Local toolchains, downloaded SDKs, and delivery artifacts
+/.tools/
+/artifacts/
+developer/tests/android/reports/runtime/
+
 # Local Python caches
-__pycache__/
+**/__pycache__/
 *.py[cod]

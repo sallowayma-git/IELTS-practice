@@ -1,0 +1,7 @@
+test_all_completion_gaps_remain_in_the_stem (test_conversion.ConversionTests.test_all_completion_gaps_remain_in_the_stem) ... ok
+test_exact_pack_and_option_coverage (test_conversion.ConversionTests.test_exact_pack_and_option_coverage) ... ok
+test_generation_is_deterministic_and_artifact_is_current (test_conversion.ConversionTests.test_generation_is_deterministic_and_artifact_is_current) ... ok
+test_paragraph_text_and_emphasis_are_preserved (test_conversion.ConversionTests.test_paragraph_text_and_emphasis_are_preserved) ... ok
+test_unknown_markup_fails_instead_of_silently_losing_content (test_conversion.ConversionTests.test_unknown_markup_fails_instead_of_silently_losing_content) ... ok
+Ran 5 tests in 0.059s
+Verified 9 executed JVM tests with no failures or skips

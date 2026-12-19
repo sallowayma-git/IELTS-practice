@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "upstreamCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+  "packSha256": "b78fbb13af1512baeb655dae52213c8bd41e9b5da40d7878e70a67966bf36255",
+  "assets": [
+    {
+      "id": "p1-high-01",
+      "title": "A Brief History of Tea 茶叶简史",
+      "questions": 13,
+      "explanations": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p1-high-01.json",
+        "sha256": "becb79113bf73eed8e2004694586a4c893859f730e64568add05a795a16b4d9f"
+      }
+    },
+    {
+      "id": "p1-high-24",
+      "title": "Rubber 橡胶",
+      "questions": 13,
+      "explanations": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p1-high-24.json",
+        "sha256": "5bf201118670d43ce3f9972d16d61151e525f3a17a0267a99e2c4036355494aa"
+      }
+    },
+    {
+      "id": "p2-high-09",
+      "title": "Early Approaches to Organisational Design 组织设计",
+      "questions": 13,
+      "explanations": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p2-high-09.json",
+        "sha256": "6827a951caa10b571c8b49d5cb027efa88fa6ef7936a5ecd0be2f7a88782199a"
+      }
+    },
+    {
+      "id": "p2-high-235",
+      "title": "The return of the black-footed ferret 黑足鼬",
+      "questions": 13,
+      "explanations": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p2-high-235.json",
+        "sha256": "e3703da128a8bbfaf354f635df405122528dd97ef6508db0b9cef53333a1a266"
+      }
+    },
+    {
+      "id": "p3-high-229",
+      "title": "All in the family 兄弟姐妹的影响",
+      "questions": 14,
+      "explanations": 14,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p3-high-229.json",
+        "sha256": "122317bf1ae0137dbc70c8a1060cac57bff30a994dc64fa0b68b4dd43aeff27e"
+      }
+    },
+    {
+      "id": "p3-low-44",
+      "title": "Conformity 从众心理",
+      "questions": 14,
+      "explanations": 14,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p3-low-44.json",
+        "sha256": "df8475040c18985a1dd3ca206b7ce85329ba32a4fccac5cd95bc455cc8336d12"
+      }
+    }
+  ]
+}

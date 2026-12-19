@@ -1,0 +1,24 @@
+{
+  "version": "0.1.0-preview",
+  "applicationId": "org.ielts.evo.android.debug",
+  "minSdk": 26,
+  "targetSdk": 37,
+  "compileSdk": 37,
+  "buildCommit": "d823249abd136231cc89224feebe14288b76cb97",
+  "upstreamCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+  "ciRun": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50356874513",
+  "apk": "IELTS-EVO-0.1.0-preview.apk",
+  "apkBytes": 12740693,
+  "apkSha256": "df444981a30241eaeffd2ae134d31526816fae4e945cd61605c1545dfa6ef4db",
+  "certificateSha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+  "readingPackSha256": "b78fbb13af1512baeb655dae52213c8bd41e9b5da40d7878e70a67966bf36255",
+  "roomSchemaVersion": 1,
+  "acceptance": {
+    "status": "passed",
+    "pythonTests": 5,
+    "jvmTests": 9,
+    "instrumentedTests": 22,
+    "lintErrors": 0,
+    "lintWarnings": 9
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "sourceCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+  "normalization": [
+    [" YES ", "true"], ["T", "true"], ["NO", "false"], ["f", "false"],
+    ["NG", "not given"], ["not-given", "not given"], ["a", "A"],
+    ["A) some text", "A"], ["  ‘waterproof   cloth.’  ", "waterproof cloth"],
+    ["black–footed", "black-footed"], ["\t", ""], ["A\u0085B", "A B"]
+  ],
+  "equivalence": [
+    ["waterproof cloth", "WATERPROOF CLOTH", true],
+    ["steam-engines", "steam engines", true],
+    ["NG", "NOT GIVEN", true], ["a", "A", true], ["A", "B", false],
+    ["", "", false], ["  ", "beans", false], ["teens", "teenagers", false],
+    ["stabilise", "stabilize", false], ["Siberian polecat.", "Siberian polecat", true]
+  ]
+}

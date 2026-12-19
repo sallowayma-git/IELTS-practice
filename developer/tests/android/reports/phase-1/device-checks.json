@@ -1,0 +1,520 @@
+{
+  "api-26-phone": {
+    "device": {
+      "sdk": "26",
+      "release": "8.0.0",
+      "screen": "Physical size: 1080x2400",
+      "density": "Physical density: 420"
+    },
+    "instrumentation": [
+      {
+        "name": "repository-and-ui",
+        "tests": 8,
+        "passed": true
+      },
+      {
+        "name": "persist-seed",
+        "tests": 1,
+        "passed": true
+      },
+      {
+        "name": "persist-verify",
+        "tests": 1,
+        "passed": true
+      }
+    ],
+    "checks": [
+      {
+        "name": "root-test-emulator",
+        "passed": true,
+        "seconds": 1.32
+      },
+      {
+        "name": "wait-root-restart",
+        "passed": true,
+        "seconds": 0.0
+      },
+      {
+        "name": "device-sdk",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "device-release",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "device-screen",
+        "passed": true,
+        "seconds": 0.14
+      },
+      {
+        "name": "device-density",
+        "passed": true,
+        "seconds": 0.14
+      },
+      {
+        "name": "install-app",
+        "passed": true,
+        "seconds": 1.73
+      },
+      {
+        "name": "install-tests",
+        "passed": true,
+        "seconds": 0.33
+      },
+      {
+        "name": "airplane-mode",
+        "passed": true,
+        "seconds": 0.03
+      },
+      {
+        "name": "airplane-broadcast",
+        "passed": true,
+        "seconds": 0.03
+      },
+      {
+        "name": "disable-network-links",
+        "passed": true,
+        "seconds": 0.13
+      },
+      {
+        "name": "verify-no-default-route",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "enable-soft-keyboard",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "disable-window_animation_scale",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "disable-transition_animation_scale",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "disable-animator_duration_scale",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "default-font",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "repository-and-ui",
+        "passed": true,
+        "seconds": 88.39
+      },
+      {
+        "name": "persist-seed",
+        "passed": true,
+        "seconds": 0.88
+      },
+      {
+        "name": "force-stop",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "upgrade-install",
+        "passed": true,
+        "seconds": 1.72
+      },
+      {
+        "name": "persist-verify",
+        "passed": true,
+        "seconds": 0.86
+      },
+      {
+        "name": "screenshots",
+        "passed": true,
+        "seconds": 0.3
+      }
+    ]
+  },
+  "api-37-phone": {
+    "device": {
+      "sdk": "37",
+      "release": "17",
+      "screen": "Physical size: 1080x2400",
+      "density": "Physical density: 420"
+    },
+    "instrumentation": [
+      {
+        "name": "repository-and-ui",
+        "tests": 8,
+        "passed": true
+      },
+      {
+        "name": "persist-seed",
+        "tests": 1,
+        "passed": true
+      },
+      {
+        "name": "persist-verify",
+        "tests": 1,
+        "passed": true
+      }
+    ],
+    "checks": [
+      {
+        "name": "root-test-emulator",
+        "passed": true,
+        "seconds": 1.31
+      },
+      {
+        "name": "wait-root-restart",
+        "passed": true,
+        "seconds": 0.0
+      },
+      {
+        "name": "device-sdk",
+        "passed": true,
+        "seconds": 0.02
+      },
+      {
+        "name": "device-release",
+        "passed": true,
+        "seconds": 0.02
+      },
+      {
+        "name": "device-screen",
+        "passed": true,
+        "seconds": 0.05
+      },
+      {
+        "name": "device-density",
+        "passed": true,
+        "seconds": 0.06
+      },
+      {
+        "name": "install-app",
+        "passed": true,
+        "seconds": 0.33
+      },
+      {
+        "name": "install-tests",
+        "passed": true,
+        "seconds": 1.24
+      },
+      {
+        "name": "airplane-mode",
+        "passed": true,
+        "seconds": 0.03
+      },
+      {
+        "name": "airplane-broadcast",
+        "passed": true,
+        "seconds": 1.0
+      },
+      {
+        "name": "disable-network-links",
+        "passed": true,
+        "seconds": 0.12
+      },
+      {
+        "name": "verify-no-default-route",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "enable-soft-keyboard",
+        "passed": true,
+        "seconds": 0.03
+      },
+      {
+        "name": "disable-window_animation_scale",
+        "passed": true,
+        "seconds": 0.04
+      },
+      {
+        "name": "disable-transition_animation_scale",
+        "passed": true,
+        "seconds": 0.02
+      },
+      {
+        "name": "disable-animator_duration_scale",
+        "passed": true,
+        "seconds": 0.03
+      },
+      {
+        "name": "default-font",
+        "passed": true,
+        "seconds": 0.02
+      },
+      {
+        "name": "repository-and-ui",
+        "passed": true,
+        "seconds": 95.68
+      },
+      {
+        "name": "persist-seed",
+        "passed": true,
+        "seconds": 0.95
+      },
+      {
+        "name": "force-stop",
+        "passed": true,
+        "seconds": 0.02
+      },
+      {
+        "name": "upgrade-install",
+        "passed": true,
+        "seconds": 0.11
+      },
+      {
+        "name": "persist-verify",
+        "passed": true,
+        "seconds": 0.81
+      },
+      {
+        "name": "screenshots",
+        "passed": true,
+        "seconds": 0.06
+      }
+    ]
+  },
+  "api-37-large-font": {
+    "device": {
+      "sdk": "37",
+      "release": "17",
+      "screen": "Physical size: 1080x2400",
+      "density": "Physical density: 420"
+    },
+    "instrumentation": [
+      {
+        "name": "large-font-flow",
+        "tests": 1,
+        "passed": true
+      }
+    ],
+    "checks": [
+      {
+        "name": "root-test-emulator",
+        "passed": true,
+        "seconds": 0.0
+      },
+      {
+        "name": "wait-root-restart",
+        "passed": true,
+        "seconds": 0.0
+      },
+      {
+        "name": "device-sdk",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "device-release",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "device-screen",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "device-density",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "install-app",
+        "passed": true,
+        "seconds": 0.1
+      },
+      {
+        "name": "install-tests",
+        "passed": true,
+        "seconds": 0.09
+      },
+      {
+        "name": "airplane-mode",
+        "passed": true,
+        "seconds": 0.03
+      },
+      {
+        "name": "airplane-broadcast",
+        "passed": true,
+        "seconds": 0.04
+      },
+      {
+        "name": "disable-network-links",
+        "passed": true,
+        "seconds": 0.05
+      },
+      {
+        "name": "verify-no-default-route",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "enable-soft-keyboard",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "disable-window_animation_scale",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "disable-transition_animation_scale",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "disable-animator_duration_scale",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "default-font",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "large-font",
+        "passed": true,
+        "seconds": 0.02
+      },
+      {
+        "name": "large-font-flow",
+        "passed": true,
+        "seconds": 6.28
+      },
+      {
+        "name": "reset-font",
+        "passed": true,
+        "seconds": 0.1
+      },
+      {
+        "name": "screenshots",
+        "passed": true,
+        "seconds": 0.13
+      }
+    ]
+  },
+  "api-37-tablet": {
+    "device": {
+      "sdk": "37",
+      "release": "17",
+      "screen": "Physical size: 1080x2400\nOverride size: 1600x1200",
+      "density": "Physical density: 420\nOverride density: 160"
+    },
+    "instrumentation": [
+      {
+        "name": "tablet-flow",
+        "tests": 1,
+        "passed": true
+      }
+    ],
+    "checks": [
+      {
+        "name": "root-test-emulator",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "wait-root-restart",
+        "passed": true,
+        "seconds": 0.0
+      },
+      {
+        "name": "device-sdk",
+        "passed": true,
+        "seconds": 0.03
+      },
+      {
+        "name": "device-release",
+        "passed": true,
+        "seconds": 0.02
+      },
+      {
+        "name": "device-screen",
+        "passed": true,
+        "seconds": 0.04
+      },
+      {
+        "name": "device-density",
+        "passed": true,
+        "seconds": 0.16
+      },
+      {
+        "name": "install-app",
+        "passed": true,
+        "seconds": 0.3
+      },
+      {
+        "name": "install-tests",
+        "passed": true,
+        "seconds": 0.46
+      },
+      {
+        "name": "airplane-mode",
+        "passed": true,
+        "seconds": 0.1
+      },
+      {
+        "name": "airplane-broadcast",
+        "passed": true,
+        "seconds": 0.15
+      },
+      {
+        "name": "disable-network-links",
+        "passed": true,
+        "seconds": 0.09
+      },
+      {
+        "name": "verify-no-default-route",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "enable-soft-keyboard",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "disable-window_animation_scale",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "disable-transition_animation_scale",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "disable-animator_duration_scale",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "default-font",
+        "passed": true,
+        "seconds": 0.01
+      },
+      {
+        "name": "tablet-flow",
+        "passed": true,
+        "seconds": 4.3
+      },
+      {
+        "name": "screenshots",
+        "passed": true,
+        "seconds": 0.09
+      }
+    ]
+  }
+}
