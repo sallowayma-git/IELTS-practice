@@ -21,3 +21,7 @@ local.properties
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Local Python caches
+__pycache__/
+*.py[cod]

@@ -1,5 +1,15 @@
 # EVO-in-Android
 
+## Development tracking
+
+The [Unified Development Project](https://github.com/users/k-undurkhaan-2/projects/11)
+tracks the complete Android roadmap, phase delivery, milestones and acceptance.
+See the [roadmap](developer/project/PROJECT.md) and
+[project operations](developer/project/README.md) for kickoff, acceptance and weekly review.
+Development branches use `phase<number>/<feature>` and pull-request merges require
+separate explicit authorization. Phase 1's accepted preview remains on its development
+branch until the P2 integration delivery is accepted.
+
 ## Original commit publishing
 
 Signed commits pushed to `main` are automatically published to the
