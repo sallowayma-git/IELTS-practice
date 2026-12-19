@@ -1,8 +1,4 @@
-import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
-
-async function call(command, args) {
-  return unwrapCommandResponse(await invokeCommand(command, args), command)
-}
+import { invokeData as call } from './tauri-bridge.js'
 
 export function getPracticeLibraryProgress(activity) {
   return call('practice_library_progress', { activity })

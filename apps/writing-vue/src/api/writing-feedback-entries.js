@@ -1,16 +1,13 @@
-import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData } from '@/api/tauri-bridge.js'
 
 export async function listWritingFeedbackEntries(attemptId) {
-  const command = 'writing_feedback_entries_list'
-  return unwrapCommandResponse(await invokeCommand(command, { attemptId }), command) || []
+  return await invokeData('writing_feedback_entries_list', { attemptId }) || []
 }
 
-export async function saveWritingFeedbackEntry(cmd) {
-  const command = 'writing_feedback_entry_save'
-  return unwrapCommandResponse(await invokeCommand(command, { cmd }), command)
+export function saveWritingFeedbackEntry(cmd) {
+  return invokeData('writing_feedback_entry_save', { cmd })
 }
 
-export async function deleteWritingFeedbackEntry(attemptId, entryId, expectedRevision) {
-  const command = 'writing_feedback_entry_delete'
-  return unwrapCommandResponse(await invokeCommand(command, { attemptId, entryId, expectedRevision }), command)
+export function deleteWritingFeedbackEntry(attemptId, entryId, expectedRevision) {
+  return invokeData('writing_feedback_entry_delete', { attemptId, entryId, expectedRevision })
 }

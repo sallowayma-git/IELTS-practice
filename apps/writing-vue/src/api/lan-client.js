@@ -1,8 +1,6 @@
-import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData as call } from '@/api/tauri-bridge.js'
 
 // Desktop-only commands of the tablet (LAN) server. Each returns the full LanStatus.
-const call = async (command, args) => unwrapCommandResponse(await invokeCommand(command, args), command)
-
 export const getLanStatus = () => call('lan_status')
 export const startLan = () => call('lan_start')
 export const stopLan = () => call('lan_stop')

@@ -1,8 +1,4 @@
-import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
-
-async function call(name, args = {}) {
-  return unwrapCommandResponse(await invokeCommand(name, args), name)
-}
+import { invokeData as call } from './tauri-bridge.js'
 
 export const suiteWorkflow = {
   review: suiteId => call('suite_get_review', { suiteId }),
