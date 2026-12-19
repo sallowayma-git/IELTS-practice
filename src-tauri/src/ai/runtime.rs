@@ -170,6 +170,15 @@ impl AiRuntime {
         self
     }
 
+    pub(crate) fn with_coach_memory_guard(self, conn: Arc<std::sync::Mutex<rusqlite::Connection>>) -> Self {
+        self.with_send_guard(move |body| {
+            let ids = ielts_db::coach_request_memory_ids(body);
+            ids.is_empty() || conn.lock().is_ok_and(|conn| {
+                ielts_db::ensure_coach_memories_current(&conn, &ids).is_ok()
+            })
+        })
+    }
+
     /// Ledger every plain completion and agent call. `complete_with_trace`
     /// callers (the coach) keep their own invocation row and are not ledgered.
     pub(crate) fn with_ledger(mut self, sink: LedgerSink) -> Self {

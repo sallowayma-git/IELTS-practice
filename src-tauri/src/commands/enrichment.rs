@@ -411,6 +411,7 @@ pub async fn coach_run(
     let store = ApplicationStore::with_coach_context(&db, context);
     let load_model = || {
         load_runtime(&db, &vault)
+            .map(|runtime| runtime.with_coach_memory_guard(db.shared_connection()))
             .map_err(|error| ApplicationError::new("enrichment.error", error.to_string(), false))
     };
     let result = match on_delta.0 {

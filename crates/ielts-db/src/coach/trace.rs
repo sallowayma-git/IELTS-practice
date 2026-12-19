@@ -63,6 +63,7 @@ pub fn begin_coach_trace(
     budget: u32,
 ) -> DbResult<String> {
     let tx = conn.unchecked_transaction()?;
+    crate::ensure_coach_memories_current(&tx, &crate::coach_request_memory_ids(request))?;
     let known: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM coach_messages WHERE id=?1 AND thread_id=?2 AND role='user' AND status='completed')",
         params![user_message_id, thread_id], |row| row.get(0))?;
     if !known {
@@ -152,6 +153,7 @@ fn prompt_layout(request: &Value) -> Value {
 /// llm_invocations. Scope/run links preserve the history-deletion redaction path.
 pub fn begin_coach_evidence_round(conn:&Connection,run:&str,round:u32,request:&Value,budget:u32)->DbResult<()> {
     let tx=conn.unchecked_transaction()?;
+    crate::ensure_coach_memories_current(&tx, &crate::coach_request_memory_ids(request))?;
     let (thread,transient):(String,bool)=tx.query_row("SELECT json_extract(r.result_json,'$.threadId'), EXISTS(SELECT 1 FROM agent_context_snapshots s WHERE s.id='context-'||r.id AND json_extract(CASE WHEN json_valid(s.rendered_context) THEN s.rendered_context ELSE '{}' END,'$.storage')='remote_evidence_digest') FROM agent_runs r WHERE r.id=?1 AND r.status='running'",[run],|r|Ok((r.get(0)?,r.get(1)?)))?;
     let rendered=redact_task_instructions(request).to_string();let used=estimate_tokens(&request.to_string());
     if round==0||round>4||used>budget {return Err(DbError::Validation("invalid evidence round budget".into()));}
@@ -285,18 +287,20 @@ pub fn fail_coach_trace(
 /// is not counted twice, and a missing run writes nothing, so a missing trace
 /// never fails the turn.
 pub fn record_turn_memories(conn: &Connection, run_id: &str, memory_ids: &[String]) -> DbResult<()> {
-    let stored: Option<Option<String>> = conn
+    let tx = conn.unchecked_transaction()?;
+    let stored: Option<Option<String>> = tx
         .query_row("SELECT result_json FROM agent_runs WHERE id=?1 AND status='running'", [run_id], |row| row.get(0))
         .optional()?;
     let Some(result_json) = stored else {
         return Ok(());
     };
     let mut used = used_memory_ids(result_json.as_deref());
-    let fresh = new_turn_memories(&used, memory_ids);
+    let mut fresh = new_turn_memories(&used, memory_ids);
+    let deleted = crate::memory::redaction::deleted_references(&tx, &fresh.iter().cloned().collect())?;
+    fresh.retain(|id| !deleted.contains(id));
     if fresh.is_empty() {
         return Ok(());
     }
-    let tx = conn.unchecked_transaction()?;
     let now = chrono::Utc::now().to_rfc3339();
     for memory_id in &fresh {
         tx.execute(
