@@ -598,6 +598,7 @@ fn local_reading_paths(conn: &Connection, table: &BackupTable) -> DbResult<Vec<(
     let key = column_index(table, "source_key")?;
     let fingerprint = column_index(table, "fingerprint")?;
     let pdf = column_index(table, "pdf_only")?;
+    let mut installed = crate::reading::InstalledReadingFiles::open(conn)?;
     let mut local = Vec::new();
     for row in &table.rows {
         if !matches!(&row[activity], BackupSqlValue::Text(value) if value == "reading")
@@ -610,7 +611,7 @@ fn local_reading_paths(conn: &Connection, table: &BackupTable) -> DbResult<Vec<(
         };
         let path = match (&row[key], &row[fingerprint], &row[pdf]) {
             (BackupSqlValue::Text(key), BackupSqlValue::Text(fp), BackupSqlValue::Integer(0)) =>
-                crate::reading::local_builtin_reading_path(conn, id, key, fp)?,
+                installed.verified_path(id, key, fp)?,
             _ => None,
         };
         local.push((id.clone(), path));

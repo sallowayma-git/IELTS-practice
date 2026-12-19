@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -238,6 +238,7 @@ pub fn seed_builtin_reading_pack_for_ota(
     if !blockers.is_empty() {
         return Err(DbError::ReadingPackBlocked(blockers));
     }
+    remember_installed_reading_files(&tx, &manifest)?;
     tx.commit()?;
 
     Ok(ReadingSeedReport {
@@ -245,6 +246,27 @@ pub fn seed_builtin_reading_pack_for_ota(
         declared: manifest.asset_count,
         imported: manifest.entries.len() - retained,
     })
+}
+
+/// Only a successfully verified pack can replace this connection's index.
+/// Restoring a foreign database may remove or unbind every practice_assets
+/// row. The next restore must still be able to find the installed files.
+fn remember_installed_reading_files(conn: &Connection, manifest: &ReadingResourceManifest) -> DbResult<()> {
+    conn.execute_batch(
+        "CREATE TEMP TABLE IF NOT EXISTS installed_reading_files (
+             id TEXT PRIMARY KEY, source_key TEXT, fingerprint TEXT, content_ref TEXT
+         ) WITHOUT ROWID;
+         DELETE FROM temp.installed_reading_files;"
+    )?;
+    let ids: Vec<_> = manifest.entries.iter().map(|entry| &entry.exam_id).collect();
+    conn.execute(
+        "INSERT INTO temp.installed_reading_files
+         SELECT id, source_key, fingerprint, content_ref FROM practice_assets
+         WHERE activity='reading' AND source_kind='builtin' AND pdf_only=0 AND content_ref IS NOT NULL
+           AND id IN (SELECT value FROM json_each(?1))",
+        [serde_json::to_string(&ids)?],
+    )?;
+    Ok(())
 }
 
 /// After checking the file checksum, skip JSON parsing and index writes when
@@ -429,6 +451,9 @@ pub fn upsert_practice_asset(conn: &Connection, asset: &PracticeAssetV2) -> DbRe
             content_ref, schema_version, fingerprint, pdf_only, metadata_json, created_at, updated_at
          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14)
          ON CONFLICT(id) DO UPDATE SET
+            source_key = CASE WHEN practice_assets.activity='reading' AND excluded.activity='reading'
+                                AND practice_assets.source_kind='builtin' AND excluded.source_kind='builtin'
+                              THEN excluded.source_key ELSE practice_assets.source_key END,
             title = excluded.title,
             category = excluded.category,
             difficulty = excluded.difficulty,
@@ -594,15 +619,18 @@ pub fn load_practice_asset_payload_for_activity(
     let content_ref = asset.content_ref.as_deref().ok_or_else(|| {
         DbError::Validation(format!("{activity} asset has no content_ref: {asset_id}"))
     })?;
-    let raw = fs::read_to_string(content_ref)?;
-    let payload: Value = serde_json::from_str(&raw)
-        .map_err(|err| DbError::Validation(format!("asset json: {err}")))?;
+    let payload = read_asset_file(content_ref)?;
 
     let loaded = PracticeAssetV2Payload { asset, payload };
     if expected == Activity::Reading {
         verify_reading_fingerprint(&loaded)?;
     }
     Ok(loaded)
+}
+
+fn read_asset_file(path: &str) -> DbResult<Value> {
+    let raw = fs::read_to_string(path)?;
+    serde_json::from_str(&raw).map_err(|err| DbError::Validation(format!("asset json: {err}")))
 }
 
 fn verify_reading_fingerprint(loaded: &PracticeAssetV2Payload) -> DbResult<()> {
@@ -635,31 +663,35 @@ pub fn load_verified_reading_payload(
     Ok(loaded)
 }
 
-/// A backup's content_ref belongs to the source installation. Only consult
-/// the destination's already installed index and verify the file behind it.
-pub(crate) fn local_builtin_reading_path(
-    conn: &Connection,
-    id: &str,
-    source_key: &str,
-    fingerprint: &str,
-) -> DbResult<Option<String>> {
-    let mut lookup = conn.prepare_cached(
-        "SELECT 1 FROM practice_assets WHERE id = ?1 AND activity = 'reading'
-           AND source_kind = 'builtin' AND source_key = ?2 AND fingerprint = ?3
-           AND pdf_only = 0 AND content_ref IS NOT NULL",
-    )?;
-    if source_key.is_empty() || !lookup.exists(params![id, source_key, fingerprint])? {
-        return Ok(None);
+/// Settings uses the writer that seeded the pack. A fresh recovery or
+/// maintenance connection may only have the destination's existing rows.
+pub(crate) struct InstalledReadingFiles<'a>(rusqlite::Statement<'a>);
+
+impl<'a> InstalledReadingFiles<'a> {
+    pub(crate) fn open(conn: &'a Connection) -> DbResult<Self> {
+        let seeded: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM temp.sqlite_schema WHERE name='installed_reading_files')",
+            [], |row| row.get(0),
+        )?;
+        let sql = if seeded {
+            "SELECT content_ref FROM temp.installed_reading_files
+             WHERE id=?1 AND source_key=?2 AND fingerprint=?3"
+        } else {
+            "SELECT content_ref FROM practice_assets WHERE id=?1 AND source_key=?2 AND fingerprint=?3
+             AND activity='reading' AND source_kind='builtin' AND pdf_only=0 AND content_ref IS NOT NULL"
+        };
+        Ok(Self(conn.prepare(sql)?))
     }
-    let loaded = match load_verified_reading_payload(conn, id) {
-        Ok(loaded) => loaded,
-        Err(DbError::Io(_) | DbError::Validation(_)) => return Ok(None),
-        Err(error) => return Err(error),
-    };
-    if loaded.payload["examId"].as_str() != Some(id) {
-        return Ok(None);
+
+    pub(crate) fn verified_path(&mut self, id: &str, source_key: &str, fingerprint: &str) -> DbResult<Option<String>> {
+        if source_key.is_empty() {
+            return Ok(None);
+        }
+        let path: Option<String> = self.0.query_row(params![id, source_key, fingerprint], |r| r.get(0)).optional()?;
+        let Some(path) = path else { return Ok(None) };
+        let Ok(payload) = read_asset_file(&path) else { return Ok(None) };
+        Ok((payload["examId"].as_str() == Some(id) && fingerprint_payload(&payload) == fingerprint).then_some(path))
     }
-    Ok(loaded.asset.content_ref)
 }
 
 /// Load a reading payload for display in the practice webview.

@@ -165,10 +165,15 @@ fn restore_only_binds_a_verified_local_copy_and_keeps_the_submitted_revision() {
             assert!(asset.content_ref.is_none());
             assert!(opened.is_err());
         }
-        if scenario == "different" {
+        if scenario == "different" || scenario == "other-source" {
             db.with_conn(|c| ielts_db::seed_builtin_reading_pack(c, destination.path())).unwrap();
             let current = db.with_conn(|c| ielts_db::get_practice_asset(c, "passage")).unwrap();
-            assert_ne!(current.fingerprint, fingerprint);
+            assert_eq!(current.fingerprint != fingerprint, scenario == "different");
+            let expected_key = if scenario == "other-source" { "other:passage" } else { "pack:passage" };
+            assert_eq!(current.source_key.as_deref(), Some(expected_key));
+            let grant = grants.issue(&path).unwrap().grant_id;
+            let (again, _) = preview_restore(&db, &paths, &grants, &grant);
+            assert_eq!(again.unavailable_reading_assets, ["passage"]);
         }
         let detail = db.with_conn(|c| ielts_db::get_history_detail(c, "record")).unwrap();
         assert_eq!(detail.submitted_asset_fingerprint.as_deref(), Some(fingerprint.as_str()));
@@ -176,6 +181,87 @@ fn restore_only_binds_a_verified_local_copy_and_keeps_the_submitted_revision() {
         assert_eq!(detail.attempt.answers[0].is_correct, Some(true));
         assert!(foreign_file.exists());
     }
+}
+
+#[test]
+fn a_pre_restore_snapshot_recovers_the_installed_passage_without_restarting() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = test_db(dir.path());
+    let paths = test_paths(dir.path());
+    let grants = BackupImportGrants::default();
+    let file = install_reading_pack(&db, dir.path(), "local", "A");
+    let original = fs::read(&file).unwrap();
+    let origin = tempfile::tempdir().unwrap();
+    let foreign = test_db(origin.path());
+    let foreign_file = install_reading_pack(&foreign, origin.path(), "foreign", "B");
+    let package = foreign.with_conn(|c| ielts_db::create_backup_package(c, "test")).unwrap();
+    let path = origin.path().join("foreign.json");
+    ielts_db::write_backup_file(&package, &path).unwrap();
+
+    let grant = grants.issue(&path).unwrap().grant_id;
+    let (preview, plan) = preview_restore(&db, &paths, &grants, &grant);
+    assert_eq!(preview.unavailable_reading_assets, ["passage"]);
+    assert!(commit_restore(&db, &paths, &grants, &grant, plan.as_deref()).unwrap().ok);
+    let live = || db.with_conn(|c| ielts_db::get_practice_asset(c, "passage")).unwrap();
+    assert!(live().content_ref.is_none());
+    let backups = paths.backups.canonicalize().unwrap();
+    let rollback = || backup_entries(&backups, &grants).unwrap().into_iter()
+        .find(|point| point.source == "restore").unwrap().grant_id;
+    let grant = rollback();
+    let (preview, plan) = preview_restore(&db, &paths, &grants, &grant);
+    assert!(preview.ok && preview.unavailable_reading_assets.is_empty());
+
+    // The local file must still match when the user confirms the rollback.
+    fs::copy(&foreign_file, &file).unwrap();
+    let error = commit_restore(&db, &paths, &grants, &grant, plan.as_deref()).unwrap_err();
+    assert_eq!(error.code, "backup.preview_changed");
+    assert!(live().content_ref.is_none());
+    assert_eq!(backup_entries(&backups, &grants).unwrap().len(), 1);
+    fs::write(&file, original).unwrap();
+
+    let grant = rollback();
+    let (preview, plan) = preview_restore(&db, &paths, &grants, &grant);
+    assert!(preview.ok && preview.unavailable_reading_assets.is_empty());
+    // A different preview must neither replace the local index with the
+    // foreign path nor invalidate the pending rollback.
+    let other = grants.issue(&path).unwrap().grant_id;
+    let (other, _) = preview_restore(&db, &paths, &grants, &other);
+    assert_eq!(other.unavailable_reading_assets, ["passage"]);
+    assert!(live().content_ref.is_none());
+    let report = commit_restore(&db, &paths, &grants, &grant, plan.as_deref()).unwrap();
+    assert!(report.ok && report.unavailable_reading_assets.is_empty());
+    assert_eq!(live().content_ref.as_deref(), file.to_str());
+    let loaded = db.with_conn(|c| ielts_db::load_practice_asset_payload(c, "passage")).unwrap();
+    assert_eq!(loaded.payload["answerKey"]["q1"], "A");
+}
+
+#[test]
+fn failed_restore_preserves_the_local_index_and_other_connections_cannot_borrow_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = test_db(dir.path());
+    let file = install_reading_pack(&db, dir.path(), "local", "A");
+    let package = db.with_conn(|c| ielts_db::create_backup_package(c, "test")).unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let empty = test_db(elsewhere.path());
+    let report = empty.with_conn(|c| ielts_db::import_backup(c, &package, false)).unwrap();
+    assert!(report.ok);
+    assert_eq!(report.unavailable_reading_assets, ["passage"]);
+    let missing = empty.with_conn(|c| ielts_db::get_practice_asset(c, "passage")).unwrap();
+    assert!(missing.content_ref.is_none());
+
+    db.with_conn(|c| {
+        c.execute_batch(
+            "CREATE TEMP TRIGGER fail_restore BEFORE UPDATE OF content_ref ON practice_assets
+             BEGIN SELECT RAISE(ABORT, 'rollback'); END;"
+        )?;
+        let failed = ielts_db::import_backup(c, &package, false)?;
+        assert!(!failed.ok && failed.errors.join(" ").contains("rollback"));
+        c.execute_batch("DROP TRIGGER temp.fail_restore;")?;
+        assert_eq!(ielts_db::get_practice_asset(c, "passage")?.content_ref.as_deref(), file.to_str());
+        let retry = ielts_db::import_backup(c, &package, false)?;
+        assert!(retry.ok && retry.unavailable_reading_assets.is_empty());
+        Ok(())
+    }).unwrap();
 }
 
 #[test]
