@@ -89,8 +89,8 @@ export async function pickBackupImportPath() {
   return unwrapCommandResponse(response, 'pick_backup_import_path') || null
 }
 
-export async function importBackupPath(grantId, dryRun = true, atlasPlanId = null) {
-  const response = await invokeCommand('import_backup_path', { grantId, dryRun, atlasPlanId })
+export async function importBackupPath(grantId, dryRun = true, atlasPlanId = null, restorePlanId = null) {
+  const response = await invokeCommand('import_backup_path', { grantId, dryRun, atlasPlanId, restorePlanId })
   return { source: 'tauri', report: unwrapCommandResponse(response, 'import_backup_path') }
 }
 

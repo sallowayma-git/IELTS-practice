@@ -1,3 +1,5 @@
+import type { ImportBackupReport } from '@/types/generated/domain'
+
 export type AiWireProtocol = 'chat' | 'responses' | 'anthropic'
 export type AiCredentialSource =
   | { kind: 'api_key' }
@@ -55,7 +57,14 @@ export interface BackupImportGrant {
 }
 
 export function pickBackupImportPath(): Promise<BackupImportGrant | null>
-export function importBackupPath(grantId: string, dryRun?: boolean, atlasPlanId?: string | null): Promise<{ source: 'tauri'; report: unknown }>
+type RestoreReport = ImportBackupReport & { restorePlanId?: string }
+type AtlasCounts = { duplicate: number; conflict: number; skipped: number }
+type AtlasPreview = { atlasPlanId: string; format: string; counts: AtlasCounts & { ready: number; historyOnly: number } }
+type AtlasCommit = { appended: AtlasCounts & { imported: number } }
+type ImportResult<T> = Promise<{ source: 'tauri'; report: T }>
+export function importBackupPath(grantId: string, dryRun?: true): ImportResult<RestoreReport | AtlasPreview>
+export function importBackupPath(grantId: string, dryRun: false, atlasPlanId: string): ImportResult<AtlasCommit>
+export function importBackupPath(grantId: string, dryRun: false, atlasPlanId: null, restorePlanId: string): ImportResult<RestoreReport>
 
 export interface BackupSnapshotRef {
   path: string
