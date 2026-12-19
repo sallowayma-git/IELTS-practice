@@ -38,3 +38,8 @@ pub async fn lan_disconnect(app: AppHandle) -> CommandResponse<LanStatus> {
     lan.disconnect().await;
     CommandResponse::success(lan.status().await)
 }
+
+#[tauri::command]
+pub async fn lan_resolve_pair(app: AppHandle, request_id: String, approved: bool) -> CommandResponse<LanStatus> {
+    CommandResponse::success(app.state::<Lan>().resolve_pair(&request_id, approved).await)
+}

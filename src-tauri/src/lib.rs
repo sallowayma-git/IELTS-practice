@@ -118,6 +118,7 @@ fn run_with_database(
             lan::commands::lan_start,
             lan::commands::lan_stop,
             lan::commands::lan_disconnect,
+            lan::commands::lan_resolve_pair,
             app::recovery::db_recovery_status,
             app::recovery::db_recovery_open_directory,
             app::recovery::db_recovery_retry,

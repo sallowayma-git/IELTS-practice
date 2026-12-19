@@ -14,6 +14,7 @@ pub struct LanStatus {
     pub running: bool,
     pub port: Option<u16>,
     pub pairing_code: Option<String>,
+    pub pending_pair_id: Option<String>,
     pub addresses: Vec<LanAddress>,
     pub device: Option<LanDevice>,
 }
@@ -53,6 +54,14 @@ fn address(candidate: net::Candidate, port: u16, token: &str) -> LanAddress {
 
 pub(crate) fn snapshot(shared: &Shared) -> LanStatus {
     let auth = lock(&shared.auth);
+    if let Some(id) = auth.pending_id() {
+        return LanStatus {
+            running: true,
+            port: Some(shared.port),
+            pending_pair_id: Some(id.to_owned()),
+            ..LanStatus::default()
+        };
+    }
     let Some(session) = auth.session() else {
         let addresses = net::local_addresses()
             .into_iter()
@@ -62,6 +71,7 @@ pub(crate) fn snapshot(shared: &Shared) -> LanStatus {
             running: true,
             port: Some(shared.port),
             pairing_code: Some(auth.code().to_owned()),
+            pending_pair_id: None,
             addresses,
             device: None,
         };
@@ -70,6 +80,7 @@ pub(crate) fn snapshot(shared: &Shared) -> LanStatus {
         running: true,
         port: Some(shared.port),
         pairing_code: None,
+        pending_pair_id: None,
         addresses: Vec::new(),
         device: Some(LanDevice {
             name: session.device.clone(),

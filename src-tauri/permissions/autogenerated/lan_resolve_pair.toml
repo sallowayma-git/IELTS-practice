@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lan-resolve-pair"
+description = "Enables the lan_resolve_pair command without any pre-configured scope."
+commands.allow = ["lan_resolve_pair"]
+
+[[permission]]
+identifier = "deny-lan-resolve-pair"
+description = "Denies the lan_resolve_pair command without any pre-configured scope."
+commands.deny = ["lan_resolve_pair"]

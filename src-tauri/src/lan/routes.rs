@@ -11,13 +11,14 @@ use futures_util::stream;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::auth::{lock, PairResult};
+use super::auth::{lock, PairError, PairRequest};
 use super::responses::{fail, json, redirect, session_lost, status_only, text};
 use super::shared::{Shared, COOKIE};
 use super::{assets, bridge, sse};
 use crate::app::audio_protocol::asset_id_from_path;
 
 const KEEP_ALIVE: Duration = Duration::from_secs(15);
+const PAIR_TIMEOUT: Duration = Duration::from_secs(30);
 const SESSION_MAX_AGE: u32 = 30 * 24 * 3600;
 const PAIR_HTML: &str = include_str!("web/pair.html");
 const PAIR_JS: &str = include_str!("web/pair.js");
@@ -77,20 +78,43 @@ fn granted(token: &str) -> Response {
     response
 }
 
+/// The reservation lives exactly as long as the HTTP request. On success
+/// finish_pair has already moved it to Connected, so cancellation is inert.
+struct Reservation<'a> {
+    shared: &'a Shared,
+    id: String,
+}
+
+impl Drop for Reservation<'_> {
+    fn drop(&mut self) {
+        lock(&self.shared.auth).resolve_pair(&self.id, false);
+        self.shared.host.emit_state();
+    }
+}
+
+async fn wait_for_desktop(shared: &Shared, request: PairRequest, device: &str) -> Response {
+    let reservation = Reservation { shared, id: request.id };
+    shared.host.emit_state();
+    if let Ok(Ok(())) = tokio::time::timeout(PAIR_TIMEOUT, request.approval).await {
+        let token = lock(&shared.auth).finish_pair(&reservation.id, device);
+        if let Some(token) = token {
+            return granted(&token);
+        }
+    }
+    fail(StatusCode::PRECONDITION_FAILED, "lan.desktop-not-ready")
+}
+
 pub(crate) async fn pair(State(shared): Shared_, headers: HeaderMap, body: Bytes) -> Response {
     let Ok(body) = serde_json::from_slice::<PairBody>(&body) else {
         return fail(StatusCode::BAD_REQUEST, "lan.bad-request");
     };
-    let result = lock(&shared.auth).pair(&body.secret, device_name(&headers), Instant::now());
+    let result = lock(&shared.auth).pair(&body.secret, Instant::now());
     shared.arm_unlock();
     match result {
-        PairResult::Granted(token) => {
-            shared.host.emit_state();
-            granted(&token)
-        }
-        PairResult::Invalid => fail(StatusCode::UNAUTHORIZED, "lan.pair-invalid"),
-        PairResult::Busy => fail(StatusCode::CONFLICT, "lan.busy"),
-        PairResult::Locked => {
+        Ok(request) => wait_for_desktop(&shared, request, device_name(&headers)).await,
+        Err(PairError::Invalid) => fail(StatusCode::UNAUTHORIZED, "lan.pair-invalid"),
+        Err(PairError::Busy) => fail(StatusCode::CONFLICT, "lan.busy"),
+        Err(PairError::Locked) => {
             let mut response = fail(StatusCode::TOO_MANY_REQUESTS, "lan.pair-locked");
             response.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from_static("30"));
             response

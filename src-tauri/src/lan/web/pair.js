@@ -10,13 +10,14 @@
       : 'Open Settings → General → Tablet access on the computer to see the 6-digit code, and enter it here.',
     label: zh ? '配对码' : 'Pairing code',
     submit: zh ? '连接' : 'Connect',
-    working: zh ? '正在连接…' : 'Connecting…',
+    working: zh ? '正在等待电脑端保存并交接…' : 'Waiting for the computer to save your work…',
     note: zh
       ? '此连接未加密，请只在你信任的网络（如家里的 Wi-Fi）中使用。'
       : 'This connection is not encrypted. Use it only on a network you trust, such as your home Wi-Fi.',
     short: zh ? '请输入 6 位数字。' : 'Enter the 6 digits.',
     invalid: zh ? '配对码不正确或已更换，请在电脑端查看最新的配对码。' : 'That code is wrong or has changed. Check the current code on the computer.',
     busy: zh ? '电脑端已有一台设备在使用。请先在电脑端收回控制，再重试。' : 'Another device is already connected. Take back control on the computer, then try again.',
+    notReady: zh ? '电脑端未完成交接。请先在电脑端处理未保存的内容，再用最新配对码重试。' : 'The computer could not hand over control. Check for unsaved work there, then try the latest pairing code.',
     locked: zh ? '尝试次数过多，已暂时锁定。请稍后再试，或在电脑端重新生成配对码。' : 'Too many attempts. Wait a while, or take back control on the computer to get a new code.',
     unreachable: zh ? '连不上电脑端。请确认平板和电脑在同一个 Wi-Fi，且电脑端应用保持打开。' : 'Cannot reach the computer. Make sure both are on the same Wi-Fi and the app stays open.',
     failed: zh ? '连接失败，请重试。' : 'Connection failed. Please try again.'
@@ -51,6 +52,7 @@
   function failure(response) {
     if (response.status === 401) return copy.invalid
     if (response.status === 409) return copy.busy
+    if (response.status === 412) return copy.notReady
     if (response.status === 429) return copy.locked
     return copy.failed
   }

@@ -122,6 +122,7 @@
     "allow-pause-update-download",
     "allow-journal-get-daily",
     "allow-lan-disconnect",
+    "allow-lan-resolve-pair",
     "allow-lan-start",
     "allow-device-sync",
     "allow-lan-status",
