@@ -599,11 +599,20 @@ const visibleQuestionPayload = computed(() => idictationExam.value && payload.va
   : payload.value && { ...payload.value, questionGroups: payload.value.questionGroups.map(group => ({ ...group, leadHtml: suiteHtml(group.leadHtml), bodyHtml: suiteHtml(group.bodyHtml, true) })) })
 async function openReadingPart(part) {
   if (!idictationExam.value) return openSuitePart(part)
-  if (![1, 2, 3].includes(part)) return
+  if (![1, 2, 3].includes(part) || !examReady.value || submitting.value || leaving.value) return false
+  if (part === idictationPart.value) return true
+  const generation = assetLoadGeneration
+  if (!await flushReadingEdits() || !pageAlive.value || generation !== assetLoadGeneration
+    || submitting.value || leaving.value) return false
+  closeSelectionToolbar()
+  closeDictionaryBubble()
   idictationPart.value = part
   await nextTick()
+  if (!pageAlive.value || generation !== assetLoadGeneration || idictationPart.value !== part) return false
   syncDomAnswers()
   setReadOnlyDomControls(readOnlyMode.value)
+  restoreHighlightsFromRecords(highlightSnapshot.value)
+  return true
 }
 const pageAlive = ref(true)
 const examReady = ref(false)
@@ -1083,6 +1092,7 @@ const {
   removeSelectionHighlight,
   saveDictionaryBubbleWord,
   lookupSelectionWord,
+  closeSelectionToolbar,
   closeDictionaryBubble,
   attachHighlightDocumentListeners,
   detachHighlightDocumentListeners,
@@ -1099,6 +1109,7 @@ const {
   sentenceAnalysisEnabled: () => sentenceAnalysisEnabled.value,
   onSentenceAnalysis: selection => { sentenceSelection.value = selection },
   getAttemptId: () => tauriAttemptId,
+  getReadingPart: () => idictationExam.value ? idictationPart.value : null,
   ensureAttemptId: () => {
     if (materialMode.value || !examReady.value) return ''
     if (!tauriAttemptId) {
@@ -1626,7 +1637,6 @@ async function loadAsset() {
       if (vocabularySourceMode.value) restoreHighlightsFromRecords([])
       return
     }
-    attachHighlightDocumentListeners()
     if (vocabularySourceMode.value) {
       initializeReadingAnswers(data.payload)
       examReady.value = true
@@ -1634,6 +1644,7 @@ async function loadAsset() {
       if (!isCurrent()) return
       setReadOnlyDomControls(true)
       restoreHighlightsFromRecords([])
+      attachHighlightDocumentListeners()
       return
     }
     if (isEndlessMode.value && !(await reconcileEndlessRoute(isCurrent))) {
@@ -1719,6 +1730,7 @@ async function loadAsset() {
       if (!isCurrent()) return
     }
     restoreHighlightsFromRecords(highlightSnapshot.value)
+    attachHighlightDocumentListeners()
     const position = suiteSession.value?.workflow?.passages[currentSuitePassageIndex.value]?.position
     if (position) { document.querySelector('#left')?.scrollTo(0, position.passage || 0); document.querySelector('#right')?.scrollTo(0, position.questions || 0) }
     const questionId = readRouteQueryValue('question')
@@ -2261,7 +2273,9 @@ function openNoteEditor() {
   if (!notesPanelOpen.value) toggleNotesPanel()
 }
 
-function locateNote(note) {
+async function locateNote(note) {
+  const part = /^(?:passage|questions)-([1-3])$/.exec(note.scope)?.[1]
+  if (idictationExam.value && part && !await openReadingPart(Number(part))) return
   // Persisted notes carry an annotation id; unsynced ones are located by their text.
   let anchor = note.id
     ? document.querySelector(`[data-note-id="${escapeCss(note.id)}"], [data-annotation-id="${escapeCss(note.id)}"]`)
@@ -2314,7 +2328,7 @@ async function scrollToQuestion(questionId) {
   if (!normalized) return
   if (idictationExam.value) {
     const section = idictationSections.value?.find(part => part.questionIds.includes(normalized))
-    if (section && section.section !== idictationPart.value) await openReadingPart(section.section)
+    if (section && section.section !== idictationPart.value && !await openReadingPart(section.section)) return
   }
   // Review navigation changes the visible focus without adding practice telemetry.
   activeQuestionId.value = normalized

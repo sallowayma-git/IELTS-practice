@@ -34,12 +34,12 @@ MOCK = r"""
     if (command === 'reading_list_assets') data = Object.keys(payloads).map(asset);
     if (command === 'reading_get_asset_payload') data = {asset: asset(args.assetId), payload: payloads[args.assetId]};
     if (command === 'reading_get_open_draft') data = read('drafts', {})[args.assetId] || null;
-    if (command === 'reading_save_draft') {
+    if (command === 'reading_save_draft' || command === 'idictation_reading_save') {
       data = {id: cmd.attemptId, assetId: cmd.assetId, status: 'draft',
         answers: Object.entries(cmd.answers).map(([questionId, answer]) => ({questionId, answer}))};
       write('drafts', {...read('drafts', {}), [cmd.assetId]: {attempt: data, timer: cmd.timerSnapshot}});
     }
-    if (command === 'reading_submit_attempt') {
+    if (command === 'reading_submit_attempt' || command === 'idictation_reading_submit') {
       const payload = payloads[cmd.assetId];
       data = {attempt: {id: cmd.attemptId, assetId: cmd.assetId, status: 'completed', durationMs: cmd.durationMs},
         score: {correct: 0, total: payload.questionOrder.length, percentage: 0, accuracy: 0},
@@ -57,6 +57,7 @@ MOCK = r"""
     if (command === 'annotation_list' || command === 'annotation_revalidate') data = read('annotations', []).filter(item =>
       item.assetId === args.assetId && item.attemptId === args.attemptId);
     if (command === 'annotation_upsert') {
+      if (window.__pendingHighlight) await window.__pendingHighlight;
       data = {...cmd, id: cmd.id || `note-${crypto.randomUUID()}`};
       write('annotations', [...read('annotations', []).filter(item => item.id !== data.id), data]);
     }
@@ -70,6 +71,8 @@ MOCK = r"""
       data = {elapsedSeconds, shouldAutoSubmit: t.mode === 'countdown' && t.limitSeconds != null && elapsedSeconds >= t.limitSeconds};
     }
     if (command === 'list_history') data = {items: [], total: 0};
+    if (command === 'idictation_reading_review') return {};
+    if (command.startsWith('idictation_reading_')) return data;
     return {ok: true, data};
   };
   window.__TAURI_INTERNALS__ = {invoke};
@@ -275,7 +278,97 @@ def check_matching_highlight_limits(browser, base):
     print('PASS: matching prompts accept marks; heading and matching choices reject marks without breaking drag')
 
 
+def check_full_test_highlights(browser, base):
+    asset_id = 'idictation-reading-fixture'
+    order = ['q1', 'q2', 'q3']
+    payload = {
+        'examId': asset_id, 'meta': {'title': 'Three passages', 'category': 'P1'},
+        'passage': {'blocks': [
+            {'blockId': f'part-{part}', 'html': f'<p>Passage {part} <span class="mark-me">same phrase</span></p>'}
+            for part in range(1, 4)
+        ]},
+        'questionGroups': [
+            {'groupId': f'group-{part}', 'section': part, 'kind': 'short_answer',
+             'questionIds': [qid], 'bodyHtml': f'<p><span class="mark-me">same prompt</span><input name="{qid}"></p>'}
+            for part, qid in enumerate(order, start=1)
+        ],
+        'questionCount': 3, 'questionOrder': order, 'answerKey': dict.fromkeys(order, 'word'),
+        'questionDisplayMap': {qid: str(index) for index, qid in enumerate(order, start=1)}
+    }
+    select = """node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        node.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    }"""
+    with practice(browser, base, asset_id, route='reading', payloads={asset_id: payload}) as page:
+        def switch(part):
+            page.locator('.listening-section-nav__item').nth(part - 1).click()
+            expect(page.locator(f'#left [data-block-id="part-{part}"]')).to_be_visible()
+
+        for part in (1, 2, 3):
+            switch(part)
+            expect(page.locator('.mark-me .hl')).to_have_count(0)
+            for pane in ('#left', '#question-groups'):
+                if part == 1 and pane == '#question-groups':
+                    page.evaluate('() => { window.__pendingHighlight = new Promise(resolve => { window.__save = resolve }) }')
+                page.locator(pane + ' .mark-me').evaluate(select)
+                page.locator('#selbar [data-role=highlight]').click()
+                expect(page.locator(pane + ' .mark-me .hl')).to_have_count(1)
+            if part == 1:
+                page.locator('.listening-section-nav__item').nth(1).click()
+                expect(page.locator('#left [data-block-id="part-1"]')).to_be_visible()
+                page.evaluate('() => window.__save()')
+                expect(page.locator('#left [data-block-id="part-2"]')).to_be_visible()
+        for part in (1, 3, 2):
+            switch(part)
+            expect(page.locator('.mark-me .hl')).to_have_count(2)
+        assert not calls(page, 'annotation_delete')
+        assert len(calls(page, 'annotation_upsert')) == 6
+        target = page.locator('#question-groups .mark-me .hl')
+        removed_id = target.get_attribute('data-annotation-id')
+        target.evaluate(select)
+        page.locator('#selbar [data-role=remove-highlight]').click()
+        expect(target).to_have_count(0)
+        switch(3)
+        page.locator('#submit-btn').click()
+        expect(page).to_have_url(re.compile(r'/reading/idictation-reading-fixture/review/[^/?]+$'))
+        assert [call['id'] for call in calls(page, 'annotation_delete')] == [removed_id]
+        assert len(calls(page, 'annotation_upsert')) == 6
+        assert len(calls(page, 'idictation_reading_submit')) == 1
+        page.reload()
+        expect(page.locator('#left .mark-me .hl')).to_have_count(1)
+        for part in (3, 2, 1):
+            switch(part)
+            expect(page.locator('#left .mark-me .hl')).to_have_count(1)
+            expect(page.locator('#question-groups .mark-me .hl')).to_have_count(0 if part == 2 else 1)
+        assert not calls(page, 'annotation_delete') and not calls(page, 'annotation_upsert')
+    legacy = {'id': 'old-mark', 'assetId': asset_id, 'attemptId': 'old-paper', 'scope': 'passage',
+              'kind': 'highlight', 'anchor': {'text': 'same phrase', 'before': 'Passage 2'}}
+    draft = {'id': 'old-paper', 'assetId': asset_id, 'answers': [], 'annotations': [legacy]}
+    with practice(browser, base, asset_id, draft, route='reading', payloads={asset_id: payload}) as page:
+        expect(page.locator('#left .hl')).to_have_count(0)
+        page.locator('.listening-section-nav__item').nth(1).click()
+        expect(page.locator('#left [data-annotation-id="old-mark"]')).to_have_count(1)
+        page.evaluate('() => { window.__pendingHighlight = new Promise(resolve => { window.__save = resolve }) }')
+        page.locator('#question-groups .mark-me').evaluate(select)
+        page.locator('#selbar [data-role=highlight]').click()
+        page.wait_for_function("() => window.__reviewCalls.some(call => call.command === 'annotation_upsert')")
+        new_mark = page.locator('#question-groups .mark-me .hl')
+        new_id = new_mark.get_attribute('data-annotation-id')
+        new_mark.evaluate(select)
+        page.locator('#selbar [data-role=remove-highlight]').click()
+        page.evaluate('() => window.__save()')
+        page.locator('.listening-section-nav__item').nth(2).click()
+        expect(page.locator('#left [data-block-id="part-3"]')).to_be_visible()
+        assert [call['id'] for call in calls(page, 'annotation_delete')] == [new_id]
+        assert page.evaluate("JSON.parse(localStorage.getItem('annotations'))") == [legacy]
+    print('PASS: three-part highlights survive delayed writes, explicit removal, submit and review reload')
+
+
 def run(browser, base):
+    check_full_test_highlights(browser, base)
     check_matching_highlight_limits(browser, base)
     check_dictionary_by_phase(browser, base)
     check_highlight_replay(browser, base)
