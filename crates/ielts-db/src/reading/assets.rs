@@ -635,6 +635,33 @@ pub fn load_verified_reading_payload(
     Ok(loaded)
 }
 
+/// A backup's content_ref belongs to the source installation. Only consult
+/// the destination's already installed index and verify the file behind it.
+pub(crate) fn local_builtin_reading_path(
+    conn: &Connection,
+    id: &str,
+    source_key: &str,
+    fingerprint: &str,
+) -> DbResult<Option<String>> {
+    let mut lookup = conn.prepare_cached(
+        "SELECT 1 FROM practice_assets WHERE id = ?1 AND activity = 'reading'
+           AND source_kind = 'builtin' AND source_key = ?2 AND fingerprint = ?3
+           AND pdf_only = 0 AND content_ref IS NOT NULL",
+    )?;
+    if source_key.is_empty() || !lookup.exists(params![id, source_key, fingerprint])? {
+        return Ok(None);
+    }
+    let loaded = match load_verified_reading_payload(conn, id) {
+        Ok(loaded) => loaded,
+        Err(DbError::Io(_) | DbError::Validation(_)) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    if loaded.payload["examId"].as_str() != Some(id) {
+        return Ok(None);
+    }
+    Ok(loaded.asset.content_ref)
+}
+
 /// Load a reading payload for display in the practice webview.
 ///
 /// Verify the original payload before removing inline `data-answer` attributes

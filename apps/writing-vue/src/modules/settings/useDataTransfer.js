@@ -28,6 +28,12 @@ function transferError(error, importing = false) {
   return importing ? t('settings.large-backup-import') : t('settings.large-backup-export')
 }
 
+function missingReadingNotice(report) {
+  const ids = report?.unavailableReadingAssets
+  if (!Array.isArray(ids) || !ids.length) return ''
+  return t('settings.missing-reading-versions', { count: ids.length, examples: ids.slice(0, 3).join(', ') })
+}
+
 /** "练习 3 → 5，作文 …" from the dry run's per-class counts. */
 function describeRestoreDelta(report) {
   const delta = report?.delta
@@ -105,7 +111,8 @@ export function useDataTransfer({ appVersion, onRestored }) {
     onRestored?.()
     const attempts = report.attemptImported ?? report.attempt_imported ?? 0
     const settings = report.settingsImported ?? report.settings_imported ?? 0
-    notify('success', t('settings.data-replaced-practices-settings-the-export-contains', { p0: (attempts), p1: (settings) }))
+    const summary = t('settings.data-replaced-practices-settings-the-export-contains', { p0: (attempts), p1: (settings) })
+    notify('success', [summary, missingReadingNotice(report)].filter(Boolean).join(' '))
   }
 
   async function commitImport(grantId, ...plans) {
@@ -163,6 +170,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
         label,
         t('settings.import-replaces-all-data-on-this-device'),
         t('settings.current-incoming', { p0: (describeRestoreDelta(report)) }),
+        missingReadingNotice(report),
         secretRefs > 0 ? t('settings.api-key-references', { p0: (secretRefs) }) : '',
         t('settings.atlas-saves-your-current-data-before-replacing'),
         warnings.length ? `\n${warnings.join('\n')}` : ''

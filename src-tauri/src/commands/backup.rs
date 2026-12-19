@@ -73,6 +73,7 @@ struct RestorePlan {
     id: String,
     source: [u8; 32],
     target_version: i64,
+    unavailable_reading_assets: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -163,13 +164,15 @@ impl BackupImportGrants {
         Ok(grant.clone())
     }
 
-    fn bind_restore(&self, grant_id: &str, source: [u8; 32], target_version: i64) -> Result<String, ErrorEnvelope> {
+    fn bind_restore(
+        &self, grant_id: &str, source: [u8; 32], target_version: i64, unavailable_reading_assets: Vec<String>,
+    ) -> Result<String, ErrorEnvelope> {
         let mut grants = self.grants.lock().map_err(|_| map_path_err("backup grant store unavailable"))?;
         let grant = grants.get_mut(grant_id)
             .filter(|grant| grant.expires_at > Instant::now())
             .ok_or_else(|| map_path_err("backup path grant is invalid or expired"))?;
         let id = uuid::Uuid::new_v4().to_string();
-        grant.restore = Some(RestorePlan { id: id.clone(), source, target_version });
+        grant.restore = Some(RestorePlan { id: id.clone(), source, target_version, unavailable_reading_assets });
         Ok(id)
     }
 
@@ -406,7 +409,16 @@ fn import_backup_package(
     if confirmed.as_ref().is_some_and(|plan| plan.source != source || plan.target_version != target_version) {
         return Err(restore_changed());
     }
-    let report = ielts_db::import_backup(&conn, package, true).map_err(map_db_err)?;
+    let restore = |dry_run| {
+        let expected = confirmed.as_ref().map(|plan| plan.unavailable_reading_assets.as_slice());
+        let report = ielts_db::import_backup_with_reading_check(&conn, package, dry_run, expected)
+            .map_err(map_db_err)?;
+        if expected.is_some_and(|ids| ids != report.unavailable_reading_assets.as_slice()) {
+            return Err(restore_changed());
+        }
+        Ok(report)
+    };
+    let report = restore(true)?;
     if !report.ok {
         return Ok(FileImportReport::Restore { report, restore_plan_id: None });
     }
@@ -414,14 +426,14 @@ fn import_backup_package(
         return Err(restore_changed());
     }
     if confirmed.is_none() {
-        let id = grants.bind_restore(grant_id, source, target_version)?;
+        let id = grants.bind_restore(grant_id, source, target_version, report.unavailable_reading_assets.clone())?;
         return Ok(FileImportReport::Restore { report, restore_plan_id: Some(id) });
     }
     db.snapshot_before_locked(&conn, paths, "restore")?;
     if grants.target_version(db).map_err(map_db_err)? != target_version {
         return Err(restore_changed());
     }
-    let report = ielts_db::import_backup(&conn, package, false).map_err(map_db_err)?;
+    let report = restore(false)?;
     Ok(FileImportReport::Restore { report, restore_plan_id: None })
 }
 

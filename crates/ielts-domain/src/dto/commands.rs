@@ -528,6 +528,10 @@ pub struct ImportBackupReport {
     /// data class. Present on dry runs and real restores alike.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delta: Option<RestoreDelta>,
+    /// Built-in reading revisions with no verified local file. Original
+    /// attempts, answers and submitted fingerprints are still restored.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unavailable_reading_assets: Vec<String>,
     pub errors: Vec<String>,
     pub warnings: Vec<String>,
 }

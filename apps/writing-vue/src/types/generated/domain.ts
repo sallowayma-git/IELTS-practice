@@ -409,6 +409,7 @@ export interface ImportBackupReport {
   tablesImported?: number
   rowsImported?: number
   delta?: RestoreDelta
+  unavailableReadingAssets?: string[]
   errors: string[]
   warnings: string[]
 }

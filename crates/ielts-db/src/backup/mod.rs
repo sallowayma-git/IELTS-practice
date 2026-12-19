@@ -326,6 +326,17 @@ pub fn import_backup(
     package: &BackupPackage,
     dry_run: bool,
 ) -> DbResult<ImportBackupReport> {
+    import_backup_with_reading_check(conn, package, dry_run, None)
+}
+
+/// A Settings confirmation also covers the availability of the original
+/// questions. Files outside SQLite can change without a data_version bump.
+pub fn import_backup_with_reading_check(
+    conn: &Connection,
+    package: &BackupPackage,
+    dry_run: bool,
+    expected_unavailable: Option<&[String]>,
+) -> DbResult<ImportBackupReport> {
     let mut report = empty_report(dry_run);
     match validate_backup(package) {
         Ok(warnings) => report.warnings = warnings,
@@ -350,7 +361,18 @@ pub fn import_backup(
     // the transaction. This verifies CHECK/UNIQUE/FK constraints without
     // leaving any persistent mutation.
     let tx = conn.unchecked_transaction()?;
-    match restore_snapshot(&tx, package).and_then(|()| crate::charts::install(&tx, &package.chart_files, dry_run)) {
+    let tables = table_map(package)?;
+    let local = local_reading_paths(&tx, tables["practice_assets"])?;
+    report.unavailable_reading_assets = local.iter()
+        .filter(|(_, path)| path.is_none()).map(|(id, _)| id.clone()).collect();
+    if expected_unavailable.is_some_and(|expected| expected != report.unavailable_reading_assets.as_slice()) {
+        report.ok = false;
+        report.errors.push("Local reading files changed. Preview the backup again.".into());
+        return Ok(report);
+    }
+    match restore_snapshot(&tx, package, &tables, local)
+        .and_then(|()| crate::charts::install(&tx, &package.chart_files, dry_run))
+    {
         Ok(()) => {
             // Report the package payload, including rows skipped for local settings.
             report.attempt_imported = package.manifest.attempt_count;
@@ -417,6 +439,7 @@ fn empty_report(dry_run: bool) -> ImportBackupReport {
         rows_imported: 0,
         errors: Vec::new(),
         delta: None,
+        unavailable_reading_assets: Vec::new(),
         warnings: Vec::new(),
     }
 }
@@ -568,7 +591,39 @@ fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResul
     Ok(())
 }
 
-fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<()> {
+fn local_reading_paths(conn: &Connection, table: &BackupTable) -> DbResult<Vec<(String, Option<String>)>> {
+    let id = column_index(table, "id")?;
+    let activity = column_index(table, "activity")?;
+    let source = column_index(table, "source_kind")?;
+    let key = column_index(table, "source_key")?;
+    let fingerprint = column_index(table, "fingerprint")?;
+    let pdf = column_index(table, "pdf_only")?;
+    let mut local = Vec::new();
+    for row in &table.rows {
+        if !matches!(&row[activity], BackupSqlValue::Text(value) if value == "reading")
+            || !matches!(&row[source], BackupSqlValue::Text(value) if value == "builtin")
+        {
+            continue;
+        }
+        let BackupSqlValue::Text(id) = &row[id] else {
+            return Err(DbError::Validation("builtin reading id must be text".into()));
+        };
+        let path = match (&row[key], &row[fingerprint], &row[pdf]) {
+            (BackupSqlValue::Text(key), BackupSqlValue::Text(fp), BackupSqlValue::Integer(0)) =>
+                crate::reading::local_builtin_reading_path(conn, id, key, fp)?,
+            _ => None,
+        };
+        local.push((id.clone(), path));
+    }
+    Ok(local)
+}
+
+fn restore_snapshot(
+    tx: &Transaction<'_>,
+    package: &BackupPackage,
+    tables: &HashMap<&str, &BackupTable>,
+    local: Vec<(String, Option<String>)>,
+) -> DbResult<()> {
     // Defer foreign keys for the duration of this restore: the check happens
     // once, in `assert_no_foreign_key_violations` at the end, when the
     // transaction is internally consistent, instead of mid-load.
@@ -582,7 +637,6 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
     tx.execute_batch("DELETE FROM sync_binding; DELETE FROM sync_changes; DELETE FROM sync_origins; DELETE FROM sync_grants;")?;
 
     let version = i64::from(package.manifest.database_schema_version);
-    let tables = table_map(package)?;
     let legacy = package.manifest.schema_version == LEGACY_FORMAT;
     // A restore replaces the user's raw data: the only place these deletes run,
     // and it is an explicit user action (Settings -> restore).
@@ -622,6 +676,12 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
             let values = row.iter().map(sql_value).collect::<Vec<_>>();
             stmt.execute(params_from_iter(values))?;
         }
+    }
+    // Never read paths supplied by a foreign installation. A missing version
+    // keeps its original index identity but cannot open a different file.
+    let mut bind = tx.prepare("UPDATE practice_assets SET content_ref = ?2 WHERE id = ?1")?;
+    for (id, path) in local {
+        bind.execute(params![id, path])?;
     }
     carry_rows_from(tx, version)?;
     // Verify the original package before restoring. Older packages may

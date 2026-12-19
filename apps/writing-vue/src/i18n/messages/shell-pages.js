@@ -1450,6 +1450,10 @@ export const shellPageMessages = {
     "备份文件或本机数据已变化，未执行导入。请取消并重新预览。",
     "The backup or local data changed. Nothing was imported. Cancel and preview again."
   ],
+  "settings.missing-reading-versions": [
+    "本机缺少 {count} 篇原版阅读题面（如 {examples}）。原作答和成绩仍会保留，回看题面需要安装包含对应版本的题库。",
+    "This device lacks the original version of {count} reading passages (including {examples}). Saved answers and scores are kept. Install a pack containing those versions to review the passages."
+  ],
   "settings.import-and-replace-all-current-data": [
     "导入数据（替换当前全部数据）",
     "Import and replace all current data"

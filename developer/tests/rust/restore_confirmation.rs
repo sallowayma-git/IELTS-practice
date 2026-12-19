@@ -97,6 +97,106 @@ fn current_theme(db: &AppDb) -> serde_json::Value {
     db.with_conn(|conn| ielts_db::get_setting(conn, "ui", "theme")).unwrap().unwrap().value
 }
 
+fn install_reading_pack(db: &AppDb, directory: &Path, pack_id: &str, answer: &str) -> PathBuf {
+    use sha2::{Digest, Sha256};
+    let file = directory.join("passage.json");
+    let raw = serde_json::to_vec(&serde_json::json!({
+        "examId":"passage", "answerKey":{"q1":answer}, "questionOrder":["q1"]
+    })).unwrap();
+    let sha256 = format!("{:x}", Sha256::digest(&raw));
+    fs::write(&file, raw).unwrap();
+    fs::write(directory.join("manifest.json"), serde_json::json!({
+        "schemaVersion":1, "packId":pack_id, "assetCount":1,
+        "entries":[{"examId":"passage", "title":"Reading", "file":"passage.json", "sha256":sha256}]
+    }).to_string()).unwrap();
+    db.with_conn(|c| ielts_db::seed_builtin_reading_pack(c, directory)).unwrap();
+    file
+}
+
+#[test]
+fn restore_only_binds_a_verified_local_copy_and_keeps_the_submitted_revision() {
+    let origin = tempfile::tempdir().unwrap();
+    let source = test_db(origin.path());
+    let foreign_file = install_reading_pack(&source, origin.path(), "pack", "A");
+    let package = source.with_conn(|c| {
+        c.execute_batch(
+            "INSERT INTO attempts(id,activity,asset_id,mode,status,started_at,completed_at,schema_version,
+                    created_at,updated_at,submitted_asset_fingerprint)
+             SELECT 'record','reading',id,'single','completed','now','now',1,'now','now',fingerprint
+             FROM practice_assets WHERE id='passage';
+             INSERT INTO attempt_answers(attempt_id,question_id,answer_json,is_correct)
+             VALUES ('record','q1','\"A\"',1);"
+        )?;
+        ielts_db::create_backup_package(c, "test")
+    }).unwrap();
+    let path = origin.path().join("export.json");
+    ielts_db::write_backup_file(&package, &path).unwrap();
+    let fingerprint = source.with_conn(|c| ielts_db::get_practice_asset(c, "passage")).unwrap().fingerprint;
+    // Keep the source file readable: a foreign path must never win simply
+    // because it still happens to exist.
+    for scenario in ["same", "different", "other-source", "damaged", "missing"] {
+        let destination = tempfile::tempdir().unwrap();
+        let paths = test_paths(destination.path());
+        let db = test_db(destination.path());
+        let grants = BackupImportGrants::default();
+        let file = destination.path().join("passage.json");
+        if scenario != "missing" {
+            let pack = if scenario == "other-source" { "other" } else { "pack" };
+            let answer = if scenario == "different" { "B" } else { "A" };
+            install_reading_pack(&db, destination.path(), pack, answer);
+        }
+        if scenario == "damaged" { fs::write(&file, "{}").unwrap(); }
+        let grant = grants.issue(&path).unwrap().grant_id;
+        let (preview, plan) = preview_restore(&db, &paths, &grants, &grant);
+        assert!(preview.ok, "{:?}", preview.errors);
+        assert_eq!(preview.unavailable_reading_assets.is_empty(), scenario == "same");
+        assert!(db.with_conn(|c| ielts_db::get_history_detail(c, "record")).is_err());
+        let restored = commit_restore(&db, &paths, &grants, &grant, plan.as_deref()).unwrap();
+        assert!(restored.ok, "{:?}", restored.errors);
+        assert_eq!(preview.unavailable_reading_assets, restored.unavailable_reading_assets);
+        let asset = db.with_conn(|c| ielts_db::get_practice_asset(c, "passage")).unwrap();
+        assert_eq!(asset.fingerprint, fingerprint);
+        let opened = db.with_conn(|c| ielts_db::load_practice_asset_payload_for_view(c, "passage"));
+        if scenario == "same" {
+            assert_eq!(asset.content_ref.as_deref(), file.to_str());
+            assert_eq!(opened.unwrap().payload["answerKey"]["q1"], "A");
+        } else {
+            assert_eq!(restored.unavailable_reading_assets, ["passage"]);
+            assert!(asset.content_ref.is_none());
+            assert!(opened.is_err());
+        }
+        if scenario == "different" {
+            db.with_conn(|c| ielts_db::seed_builtin_reading_pack(c, destination.path())).unwrap();
+            let current = db.with_conn(|c| ielts_db::get_practice_asset(c, "passage")).unwrap();
+            assert_ne!(current.fingerprint, fingerprint);
+        }
+        let detail = db.with_conn(|c| ielts_db::get_history_detail(c, "record")).unwrap();
+        assert_eq!(detail.submitted_asset_fingerprint.as_deref(), Some(fingerprint.as_str()));
+        assert_eq!(detail.attempt.answers[0].answer, "A");
+        assert_eq!(detail.attempt.answers[0].is_correct, Some(true));
+        assert!(foreign_file.exists());
+    }
+}
+
+#[test]
+fn a_reading_file_that_changes_after_preview_invalidates_the_restore() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = test_paths(dir.path());
+    let db = test_db(dir.path());
+    let file = install_reading_pack(&db, dir.path(), "pack", "A");
+    let package = db.with_conn(|c| ielts_db::create_backup_package(c, "test")).unwrap();
+    let path = dir.path().join("export.json");
+    ielts_db::write_backup_file(&package, &path).unwrap();
+    let grants = BackupImportGrants::default();
+    let grant = grants.issue(&path).unwrap().grant_id;
+    let (preview, plan) = preview_restore(&db, &paths, &grants, &grant);
+    assert!(preview.ok && preview.unavailable_reading_assets.is_empty());
+    fs::write(file, "{}").unwrap();
+    let error = commit_restore(&db, &paths, &grants, &grant, plan.as_deref()).unwrap_err();
+    assert_eq!(error.code, "backup.preview_changed");
+    assert!(!paths.backups.exists());
+}
+
 #[test]
 fn same_path_same_counts_different_content_needs_a_fresh_preview_for_both_shipped_formats() {
     for format in ["json", "db"] {

@@ -22,7 +22,7 @@ async function preview(report, failure) {
     importBackupPath: async (...args) => {
       state.calls.push(args)
       if (!args[1] && failure) throw failure
-      return { report: args[1] ? report : args[2] ? { appended: { imported: 1 } } : { ok: true } }
+      return { report: args[1] ? report : args[2] ? { appended: { imported: 1 } } : { ok: true, unavailableReadingAssets: report.unavailableReadingAssets } }
     }
   }
   const transfer = new Function(...Object.keys(deps), source + '\nreturn useDataTransfer')(...Object.values(deps))
@@ -54,6 +54,13 @@ test('EVO restores still require the replacement keyword and reload preferences'
   assert.deepEqual(state.calls[1], ['grant', false, null, 'reviewed'])
   assert.equal(state.preferences, 1)
   assert.equal(state.changes, 1)
+})
+
+test('missing original passages are disclosed before and after replacement', async () => {
+  const state = await preview({ ok: true, restorePlanId: 'reviewed', unavailableReadingAssets: ['missing'] })
+  assert.match(state.dialog.message, /settings.missing-reading-versions/)
+  await state.dialog.onConfirm()
+  assert.match(state.model.message.value.text, /settings.missing-reading-versions/)
 })
 
 test('an invalid or unbound restore preview cannot open the confirmation', async () => {
