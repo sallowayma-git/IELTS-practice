@@ -518,7 +518,9 @@ fn abandoned_note_keeps_its_backoff_but_late_practice_is_a_new_source() {
     let restart = "2026-08-16T00:06:00Z";
     let report = startup_recovery_with_catch_up(&conn, restart, 300).unwrap();
     assert_eq!(report.journal_jobs_enqueued, 0);
-    assert_eq!(load_job(&conn, &id).unwrap().unwrap().status, "completed");
+    let recovered = load_job(&conn, &id).unwrap().unwrap();
+    assert_eq!(recovered.status, "completed");
+    assert_eq!(recovered.last_error.as_deref(), Some("completed business receipt recovered"));
     conn.execute("UPDATE attempts SET duration_ms=750 WHERE id=?1", [day]).unwrap();
     let revised = ielts_db::ensure_journal(&conn, "local", day).unwrap();
     assert_eq!(revised.version, 2);

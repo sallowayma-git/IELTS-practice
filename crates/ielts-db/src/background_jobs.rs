@@ -490,7 +490,8 @@ fn reconcile_business_receipts(conn: &Connection, now: &str, owned: Option<(&str
     let (id, worker) = (owned.map(|o| o.0), owned.map(|o| o.1));
     let changed = conn.execute(
         "UPDATE background_jobs
-            SET status='completed', last_error='completed business receipt recovered',
+            SET status='completed',
+                last_error=CASE WHEN status='interrupted' THEN 'completed business receipt recovered' END,
                 locked_at=NULL, locked_by=NULL, heartbeat_at=NULL, updated_at=?1
           WHERE ((?2 IS NULL AND status='interrupted')
                  OR (id=?2 AND locked_by=?3 AND status='running'))
