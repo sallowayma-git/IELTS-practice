@@ -13,8 +13,8 @@ import time
 from urllib.parse import urlparse
 
 HERE = Path(__file__).resolve().parent
-ACTIVE = {"Ready", "In Progress", "In Review"}
-STATUSES = ["Todo", "Ready", "In Progress", "In Review", "Done", "Cancelled"]
+ACTIVE = {"Todo", "In Progress", "In Review"}
+STATUSES = ["Backlog", "Todo", "In Progress", "In Review", "Done", "Cancelled"]
 SELECTS = {
     "Status": STATUSES,
     "Phase": ["Unscheduled"] + [f"P{i}" for i in range(1, 9)],
@@ -59,13 +59,14 @@ def unique(rows, description):
     return rows[0] if rows else None
 
 
-def check_dates(start, target):
+def check_dates(start, target=None):
     try:
-        first, last = dt.date.fromisoformat(start), dt.date.fromisoformat(target)
+        first = dt.date.fromisoformat(start)
+        last = dt.date.fromisoformat(target) if target is not None else None
     except (ValueError, TypeError):
-        raise GuardError("Start and target must be ISO dates (YYYY-MM-DD)") from None
-    require(last >= first, "Target date must not precede start date")
-    return first.isoformat(), last.isoformat()
+        raise GuardError("Start and any target must be ISO dates (YYYY-MM-DD)") from None
+    require(last is None or last >= first, "Target date must not precede start date")
+    return first.isoformat(), last.isoformat() if last is not None else None
 
 
 def check_evidence(urls):
@@ -224,7 +225,7 @@ class Project:
         found = self.milestone(phase)
         if found:
             return found
-        body = f"{marker(phase['key'])}\n\n{phase['summary']}\n\nPhase: {self.issue(phase['key'])['html_url']}\nCoordinator: @{self.config['coordinator']}\nDependencies: {', '.join(phase['depends_on']) or 'None'}\nTarget date: set at phase kickoff.\n\nAcceptance:\n" + "\n".join(f"- {x}" for x in phase["acceptance"])
+        body = f"{marker(phase['key'])}\n\n{phase['summary']}\n\nPhase: {self.issue(phase['key'])['html_url']}\nCoordinator: @{self.config['coordinator']}\nDependencies: {', '.join(phase['depends_on']) or 'None'}\nTarget date: unset until agreed.\n\nAcceptance:\n" + "\n".join(f"- {x}" for x in phase["acceptance"])
         if phase.get("historical"):
             body += "\n\nRetrospective record of the 2026-12-19 branch acceptance. Main integration is P2.\n" + "\n".join(phase["evidence"])
         found = self.gh.rest(f"{self.base}/milestones", "POST", {"title": f"Phase {phase['key'][1:]} — {phase['name']}", "description": body})
@@ -240,11 +241,9 @@ class Project:
             self.issues.append(issue)
         if created and historical:
             self.patch(issue, state="closed", state_reason="completed")
-        if kind in {"roadmap", "phase", "governance"} and not issue.get("assignees"):
-            self.patch(issue, assignees=[self.config["coordinator"]])
-        status = "Done" if historical and issue["state"] == "closed" else "Todo"
+        status = "Done" if historical and issue["state"] == "closed" else "Backlog"
         self.set_values(issue, {"Phase": phase, "Workstream": workstream, "Priority": "P1", "Health": "On track", "Status": status}, missing_only=True)
-        # A new historical record must override the asynchronous item-added Todo default.
+        # A new historical record must override the asynchronous item-added Backlog default.
         if created and historical:
             self.set_value(issue, "Status", "Done")
         return issue
@@ -303,7 +302,7 @@ class Project:
         for phase in self.config["phases"]:
             print(f"Preparing phase: {phase['key']}", file=sys.stderr, flush=True)
             body = phase["summary"] + "\n\n## Acceptance\n\n" + "\n".join(f"- {x}" for x in phase["acceptance"])
-            body += "\n\n## Kickoff\n\nCreate and verify the milestone, delivery breakdown, owner and dates before Ready. Creation alone means Todo."
+            body += "\n\n## Kickoff\n\nVerify the milestone, delivery breakdown, phase owner and actual start date before Todo. A target date is optional until agreed. Creation alone means Backlog; assign each delivery when dispatched."
             if phase.get("historical"):
                 body += "\n\n" + ACCEPTANCE + "\nHistorical branch acceptance (2026-12-19); main integration belongs to P2.\n" + "\n".join(phase["evidence"])
             parent = self.ensure_issue(phase["key"], f"[{phase['key']}] {phase['name']}", body, "phase", phase["key"], phase["workstream"], phase.get("historical", False))
@@ -364,6 +363,20 @@ class Project:
             require((issue.get("milestone") or {}).get("number") == milestone["number"], f"Delivery #{issue['number']} has a different milestone")
         require(not any(x["state"] == "open" and "pull_request" in x and ((x.get("milestone") or {}).get("number") == milestone["number"] or self.values(x).get("Phase") == phase["key"]) for x in self.all_issues), "Phase still has open pull requests")
 
+    def check_dispatch(self, issue, phase):
+        require(issue.get("assignees"), f"Delivery #{issue['number']} needs an owner")
+        dependencies = self.gh.pages(f"{self.base}/issues/{issue['number']}/dependencies/blocked_by")
+        linked = {x["number"] for x in dependencies}
+        definition = next((task for task in phase["tasks"] if task["key"] == key_of(issue)), {})
+        for key in definition.get("depends_on", []):
+            require(key in self.by_key and self.by_key[key]["number"] in linked,
+                    f"Delivery #{issue['number']} is missing native dependency {key}")
+        for dependency in dependencies:
+            require(dependency["state"] == "closed" and dependency.get("state_reason") == "completed"
+                    and self.values(dependency).get("Status") == "Done" and has_acceptance(dependency)
+                    and self.values(dependency).get("Health") != "Blocked",
+                    f"Delivery #{issue['number']} dependency #{dependency['number']} has not been accepted")
+
     def start_phase(self, key, start, target, owner):
         start, target = check_dates(start, target)
         require(owner and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", owner), "A GitHub phase owner is required")
@@ -372,42 +385,66 @@ class Project:
         require(parent["state"] == "open", "Cannot start a closed phase")
         self.check_predecessors(phase)
         children = self.deliveries(phase)
-        require(self.values(parent).get("Status") in {"Todo", "Ready"}, "Phase must be Todo or Ready; do not reset active or completed work")
+        require(self.values(parent).get("Status") in {"Backlog", "Todo"}, "Phase must be Backlog or Todo; dispatch further work without resetting an active or completed phase")
         existing = self.milestone(phase)
         require(not existing or existing["state"] == "open", "Phase milestone is closed")
-        require(not existing or not existing.get("due_on") or existing["due_on"][:10] == target, "Existing milestone target differs; reconcile it explicitly")
+        project_target = self.values(parent).get("Target date") or None
+        milestone_target = ((existing or {}).get("due_on") or "")[:10] or None
+        if target is None:
+            require(project_target == milestone_target, "Milestone and phase target dates differ; reconcile them explicitly")
+            target = project_target
+        else:
+            require(project_target in (None, target), "Existing Target date differs; reconcile the schedule explicitly")
+            require(milestone_target in (None, target), "Existing milestone target differs; reconcile it explicitly")
+        start, target = check_dates(start, target)
         require(not parent.get("assignees") or owner in {x["login"] for x in parent["assignees"]}, "Existing phase owner differs; reconcile ownership explicitly")
         for issue in [parent, *children]:
             require(self.values(issue).get("Phase") == key, f"Issue #{issue['number']} has a different Phase")
-            require(self.values(issue).get("Health") != "Blocked", f"Issue #{issue['number']} is blocked")
+            if issue == parent or self.values(issue).get("Status") in ACTIVE:
+                require(self.values(issue).get("Health") != "Blocked", f"Issue #{issue['number']} is blocked")
+                if issue != parent:
+                    self.check_dispatch(issue, phase)
             assigned = issue.get("milestone")
             require(not assigned or (existing and assigned["number"] == existing["number"]), f"Issue #{issue['number']} belongs to another milestone")
-        for field, value in (("Start date", start), ("Target date", target)):
-            require(self.values(parent).get(field) in (None, value), f"Existing {field} differs; reconcile the schedule explicitly")
+        require((self.values(parent).get("Start date") or None) in (None, start), "Existing Start date differs; reconcile the schedule explicitly")
         # Everything above is read-only. Publish milestone and links before changing lifecycle state.
         milestone = self.ensure_milestone(phase)
         description = milestone.get("description") or ""
+        changes = {}
         if START not in description:
-            description += f"\n\n{START}\nStart: {start}\nTarget date: {target}\nPhase owner: @{owner}\n"
-        self.gh.rest(f"{self.base}/milestones/{milestone['number']}", "PATCH", {"due_on": target + "T00:00:00Z", "description": description})
+            changes["description"] = description + f"\n\n{START}\nStart: {start}\nTarget date: {target or 'not scheduled'}\nPhase owner: @{owner}\nDeliveries are assigned individually when dispatched.\n"
+        if target is not None and (milestone.get("due_on") or "")[:10] != target:
+            changes["due_on"] = target + "T00:00:00Z"
+        if changes:
+            self.gh.rest(f"{self.base}/milestones/{milestone['number']}", "PATCH", changes)
         for issue in [parent, *children]:
-            changes = {"milestone": milestone["number"]}
-            if not issue.get("assignees"):
+            changes = {}
+            if (issue.get("milestone") or {}).get("number") != milestone["number"]:
+                changes["milestone"] = milestone["number"]
+            if issue == parent and not issue.get("assignees"):
                 changes["assignees"] = [owner]
-            self.patch(issue, **changes)
+            if changes:
+                self.patch(issue, **changes)
         self.set_value(parent, "Start date", start)
-        self.set_value(parent, "Target date", target)
+        if target is not None:
+            self.set_value(parent, "Target date", target)
         if START not in parent["body"]:
-            self.patch(parent, body=parent["body"] + f"\n\n{START}\nStart: {start}\nTarget: {target}\nPhase owner: @{owner}\n")
+            self.patch(parent, body=parent["body"] + f"\n\n{START}\nStart: {start}\nTarget: {target or 'not scheduled'}\nPhase owner: @{owner}\nDeliveries are assigned individually when dispatched.\n")
         self.reload()
         parent = self.issue(key)
         milestone = self.milestone(phase)
-        require(milestone["state"] == "open" and (milestone.get("due_on") or "")[:10] == target, "Milestone schedule readback failed")
+        require(milestone["state"] == "open" and ((milestone.get("due_on") or "")[:10] or None) == target, "Milestone schedule readback failed")
         for issue in [parent, *self.deliveries(phase)]:
-            require((issue.get("milestone") or {}).get("number") == milestone["number"] and issue.get("assignees"), f"Issue #{issue['number']} binding readback failed")
-        require(self.values(parent).get("Start date") == start and self.values(parent).get("Target date") == target and START in parent["body"], "Phase schedule readback failed")
-        self.set_value(parent, "Status", "Ready")
-        return {"phase": key, "status": "Ready", "milestone": milestone["html_url"]}
+            require((issue.get("milestone") or {}).get("number") == milestone["number"], f"Issue #{issue['number']} binding readback failed")
+            if issue != parent and self.values(issue).get("Status") in ACTIVE:
+                self.check_dispatch(issue, phase)
+        require(owner in {x["login"] for x in parent.get("assignees", [])}, "Phase owner readback failed")
+        require(self.values(parent).get("Start date") == start and (self.values(parent).get("Target date") or None) == target and START in parent["body"], "Phase schedule readback failed")
+        require(self.values(parent).get("Status") in {"Backlog", "Todo"}, "Phase state changed during kickoff; read its state before continuing")
+        self.set_value(parent, "Status", "Todo")
+        self.reload()
+        require(self.values(self.issue(key)).get("Status") == "Todo", "Phase status readback failed")
+        return {"phase": key, "status": "Todo", "milestone": milestone["html_url"]}
 
     def close_phase(self, key, evidence):
         check_evidence(evidence)
@@ -445,6 +482,14 @@ class Project:
         for name in [*SELECTS, "Start date", "Target date"]:
             if name not in self.fields:
                 report("missing-field", None, name)
+        if "Status" in self.fields:
+            options = self.fields["Status"].get("options")
+            if options is None:
+                report("invalid-status-field", None, "Status must be a single-select field")
+            else:
+                for status in STATUSES:
+                    if not any(option["name"] == status for option in options):
+                        report("missing-status-option", None, status)
         for name, layout in VIEWS.items():
             if not any(v["name"] == name and v["layout"] == layout for v in self.project["views"]["nodes"]):
                 report("missing-view", None, name)
@@ -495,6 +540,10 @@ class Project:
             phase_key, status = values.get("Phase"), values.get("Status")
             if not status:
                 report("missing-status", issue, "Set an explicit lifecycle state")
+            elif status not in STATUSES:
+                report("invalid-status", issue, f"Unsupported lifecycle state: {status}")
+            if status in ACTIVE and not issue.get("assignees"):
+                report("missing-assignee", issue, "Dispatched work requires an owner")
             if not management and phase_key not in self.phases:
                 report("missing-phase", issue, "Triage the item into a phase")
             phase = self.phases.get(phase_key)
@@ -508,15 +557,19 @@ class Project:
                     report("kickoff-bypass", issue, "Active work requires an active phase, milestone and owner")
                 if parent == issue and status in ACTIVE:
                     try:
-                        check_dates(values.get("Start date"), values.get("Target date"))
+                        check_dates(values.get("Start date"), values.get("Target date") or None)
                         require(START in (issue.get("body") or ""), "Missing recorded kickoff")
                         require(milestone and milestone["state"] == "open", "Active phase needs an open milestone")
-                        require((milestone.get("due_on") or "")[:10] == values.get("Target date"), "Milestone and phase target dates differ")
+                        require(((milestone.get("due_on") or "")[:10] or None) == (values.get("Target date") or None), "Milestone and phase target dates differ")
                         self.check_predecessors(phase)
-                        for delivery in self.deliveries(phase):
-                            require(delivery.get("assignees"), f"Delivery #{delivery['number']} needs an owner")
+                        self.deliveries(phase)
                     except GuardError as exc:
                         report("invalid-kickoff", issue, str(exc))
+                elif parent != issue and status in ACTIVE and "pull_request" not in issue:
+                    try:
+                        self.check_dispatch(issue, phase)
+                    except GuardError as exc:
+                        report("invalid-dispatch", issue, str(exc))
                 if parent == issue and (status == "Done" or (issue["state"] == "closed" and issue.get("state_reason") == "completed")):
                     if not milestone or milestone["state"] != "closed" or status != "Done":
                         report("incomplete-phase-close", issue, "Phase closure requires Done and a closed milestone")
@@ -565,10 +618,10 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("bootstrap", help="Idempotently seed tracking; never start a phase")
     commands.add_parser("audit", help="Read-only JSON audit; exit 1 when structural errors exist")
-    start = commands.add_parser("start-phase", help="Verify and bind a milestone before Ready")
+    start = commands.add_parser("start-phase", help="Verify phase readiness before Todo; dispatch deliveries individually")
     start.add_argument("phase")
     start.add_argument("--start", required=True)
-    start.add_argument("--target", required=True)
+    start.add_argument("--target", help="Agreed target date; omit to preserve the existing schedule or leave it unset")
     start.add_argument("--owner", required=True)
     close = commands.add_parser("close-phase", help="Accept a reviewed phase and close its milestone")
     close.add_argument("phase")
