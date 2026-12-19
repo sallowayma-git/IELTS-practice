@@ -186,6 +186,7 @@ const fallbackAdapter = (item) => ({
 
 export function toRecord(item) {
   const adapted = (adapters[item.activity] || fallbackAdapter)(item)
+  const estimate = item.activity === 'writing' && item.scoreEstimate === true
   return {
     id: item.id,
     status: item.status,
@@ -194,9 +195,11 @@ export function toRecord(item) {
     occurredAt: item.submittedAt || '',
     durationSec: Number(item.duration) || 0,
     score: {
-      value: item.scoreValue,
+      // The card and export keep the displayed estimate. Numeric consumers
+      // such as trend, comparison, summary and review use scored samples only.
+      value: estimate ? null : item.scoreValue,
       scale: item.scoreScale,
-      label: ACTIVITIES[item.activity]?.scoreLabel || item.scoreLabel,
+      label: estimate ? t('history.offline-estimate') : ACTIVITIES[item.activity]?.scoreLabel || item.scoreLabel,
       display: item.scoreDisplay
     },
     ...adapted,

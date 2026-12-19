@@ -429,6 +429,7 @@ export const listeningHistoryMessages = {
   "history.band-score": ["Band 分数","Band score"],
   "history.the-writing-band-score-must-be": ["写作 Band 分数必须在 0–9 之间","The writing band score must be between 0 and 9."],
   "history.average-band-score": ["平均 Band","Average band score"],
+  "history.offline-estimate": ["离线估分","Offline estimate"],
   "history.no-writing-records-yet-submit-an": ["还没有写作记录。提交一篇作文并获得评分后，会出现在这里。","No writing records yet. Submit an essay and get it scored to see it here."],
   "history.write-an-essay": ["写一篇作文","Write an essay"],
   "history.writing-band-score": ["写作 Band","Writing band score"],

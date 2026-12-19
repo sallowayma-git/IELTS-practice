@@ -219,6 +219,7 @@ export interface HistoryListItemVm {
   submittedAt?: string | null;
   durationMs: number;
   scoreValue?: number | null;
+  scoreEstimate?: boolean;
   scoreScale?: ScoreScale | null;
   scoreLabel: string;
   scoreDisplay: string;
@@ -286,6 +287,7 @@ export interface HistoryListItemVm {
   submittedAt?: string | null
   durationMs: number
   scoreValue?: number | null
+  scoreEstimate?: boolean
   scoreScale?: ScoreScale | null
   scoreLabel: string
   scoreDisplay: string

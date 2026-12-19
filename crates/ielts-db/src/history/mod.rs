@@ -17,6 +17,9 @@ use ielts_domain::{history_item_from_attempt, AttemptRecord, HistoryListItemVm};
 use crate::attempts::{parse_writing_task_type, writing_task_type_str};
 use crate::safety::with_delete_gate;
 use crate::sqlite::{DbError, DbResult};
+use crate::writing::evaluation::{
+    is_writing_estimate, DETERMINISTIC_PROVIDER_ID, EVALUATION_PROVIDER_SQL, LATEST_EVALUATION_ORDER,
+};
 
 /// The most attempts one bulk delete may name. A selection is a screenful, not
 /// a table.
@@ -262,24 +265,39 @@ fn select_items(
     } else {
         ("attempts", "NULL", "NULL")
     };
+    let estimate = writing_estimate_sql();
     let mut stmt = conn.prepare(&format!(
         "SELECT h.id, h.activity, h.asset_id, h.mode, h.suite_id, h.status, h.started_at, h.submitted_at,
                 h.completed_at, h.duration_ms, h.score_value, h.score_scale, h.correct_count,
                 h.question_count, h.title_snapshot, NULL, NULL, h.schema_version, h.task_type,
-                {progress_sql}, {elapsed_sql}
+                {progress_sql}, {elapsed_sql}, {estimate}
          FROM {source} h {tail}"
     ))?;
     let rows = stmt.query_map(values, |row| {
-        Ok((map_attempt_row(row)?, row.get::<_, Option<u32>>(19)?, row.get::<_, Option<u64>>(20)?))
+        Ok((map_attempt_row(row)?, row.get::<_, Option<u32>>(19)?,
+            row.get::<_, Option<u64>>(20)?, row.get::<_, bool>(21)?))
     })?;
     rows.map(|row| {
-        let (attempt, progress, elapsed_ms) = row?;
+        let (attempt, progress, elapsed_ms, estimate) = row?;
         let mut item = history_item_from_attempt(&attempt);
+        item.score_estimate = estimate.then_some(true);
         item.suite_progress = progress;
         item.duration_ms = elapsed_ms.unwrap_or(item.duration_ms);
         Ok((item, attempt.started_at))
     })
     .collect()
+}
+
+/// For an attempt aliased as h, match the evaluation shown on its result page.
+/// Missing legacy providers stay eligible for historical statistics.
+pub(crate) fn writing_estimate_sql() -> String {
+    format!(
+        "CASE WHEN h.activity='writing' AND h.score_value IS NOT NULL THEN COALESCE((
+             SELECT lower(trim({EVALUATION_PROVIDER_SQL}))='{DETERMINISTIC_PROVIDER_ID}'
+             FROM writing_evaluations e WHERE e.attempt_id=h.id
+             ORDER BY {LATEST_EVALUATION_ORDER} LIMIT 1
+         ), 0) ELSE 0 END"
+    )
 }
 
 /// What the records list shows as handed in within `[from, to)`, one row per
@@ -353,7 +371,7 @@ pub struct HistoryActivityDay {
 
 pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<HistoryDetailResponse> {
     let attempt = load_attempt(conn, attempt_id)?;
-    let summary = history_item_from_attempt(&attempt);
+    let mut summary = history_item_from_attempt(&attempt);
     let submitted_asset_fingerprint = conn.query_row(
         "SELECT submitted_asset_fingerprint FROM attempts WHERE id = ?1",
         [attempt_id],
@@ -364,6 +382,8 @@ pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<Histo
     } else {
         (None, None)
     };
+    summary.score_estimate = (summary.score_value.is_some()
+        && is_writing_estimate(evaluation_provider.as_deref())).then_some(true);
     let task_type = attempt
         .task_type
         .or_else(|| evaluation.as_ref().and_then(|result| result.task_type));
@@ -470,11 +490,9 @@ pub fn writing_history_statistics(
             SELECT attempt_id, id,
                    ROW_NUMBER() OVER (
                        PARTITION BY attempt_id
-                       ORDER BY COALESCE(completed_at, updated_at, started_at) DESC, id DESC
+                       ORDER BY {LATEST_EVALUATION_ORDER}
                    ) AS row_number
             FROM writing_evaluations
-            WHERE lower(status) IN ('completed', 'degraded')
-              AND result_json IS NOT NULL
          )
          SELECT a.task_type,
                 COALESCE(a.completed_at, a.submitted_at, a.started_at),
@@ -486,6 +504,8 @@ pub fn writing_history_statistics(
          INNER JOIN writing_evaluations e ON e.id = latest_evaluation.id
          WHERE a.activity = 'writing'
            AND a.mode != 'memorize'
+           AND lower(e.status) IN ('completed', 'degraded') AND e.result_json IS NOT NULL
+           AND lower(trim(COALESCE({EVALUATION_PROVIDER_SQL}, ''))) <> '{DETERMINISTIC_PROVIDER_ID}'
            AND lower(a.status) IN ('completed', 'cancelled', 'failed', 'interrupted')
            AND a.task_type IS NOT NULL
            {range_clause}
@@ -1038,6 +1058,13 @@ fn redact_coach_thread_requests(conn: &Connection, thread_id: &str) -> DbResult<
     Ok(())
 }
 
+fn exported_score(item: &HistoryListItemVm) -> String {
+    match item.score_estimate {
+        Some(true) => format!("{} (offline estimate)", item.score_display),
+        _ => item.score_display.clone(),
+    }
+}
+
 fn render_csv(items: &[HistoryListItemVm]) -> String {
     let mut out = String::from("id,activity,task_type,title,status,mode,submitted_at,duration_ms,score_value,score_scale,score_display\n");
     for item in items {
@@ -1058,7 +1085,7 @@ fn render_csv(items: &[HistoryListItemVm]) -> String {
                     ScoreScale::Band9 => "band9",
                 })
                 .unwrap_or(""),
-            csv_escape(&item.score_display),
+            csv_escape(&exported_score(item)),
         ));
     }
     out
@@ -1076,7 +1103,7 @@ fn render_markdown(items: &[HistoryListItemVm]) -> String {
                 .map(writing_task_type_str)
                 .unwrap_or("未标注"),
             md_escape(&item.title),
-            item.score_display,
+            exported_score(item),
             item.submitted_at.as_deref().unwrap_or("—"),
             item.duration_ms
         ));

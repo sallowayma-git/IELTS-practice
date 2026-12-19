@@ -153,6 +153,19 @@ assert.deepEqual(writingRecord.detailRoute, { name: 'Result', params: { sessionI
 assert.equal(toRecord(writingUnknown).subtitle, '未标注')
 assert.equal(toRecord(writingUnknown).kind, 'unlabeled')
 
+const estimated = toRecord(normalizeHistoryViewModel({
+  id: 'offline-essay', activity: 'writing', taskType: 'task2',
+  scoreValue: 8, scoreScale: 'band9', scoreEstimate: true
+}))
+assert.equal(estimated.raw.scoreValue, 8)
+assert.deepEqual(estimated.score, { value: null, scale: 'band9', label: '离线估分', display: '8.0' })
+assert.equal(scoreTone(estimated), '')
+assert.deepEqual(buildTrendSeries([estimated]), [])
+assert.deepEqual(summaryStats([estimated, writingRecord]), [
+  { activity: 'writing', label: '写作 2 篇', detail: '平均 Band 6.5' }
+])
+assert.deepEqual(estimated.detailRoute, { name: 'Result', params: { sessionId: 'offline-essay' } })
+
 // A reading record without review identifiers has no route (the page reports it).
 assert.equal(toRecord(normalizeHistoryViewModel({ id: 'orphan', activity: 'reading' })).detailRoute, null)
 

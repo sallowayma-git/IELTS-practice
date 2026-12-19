@@ -18,14 +18,21 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
     let (scope, binds) = build_where(&HistoryFilter::from(&query.filters))?;
     let completed = format!("{scope} AND status='completed'");
     let source = HISTORY_RECORDS_SOURCE;
+    let estimate = writing_estimate_sql();
+    let scored = format!("{completed} AND score_value IS NOT NULL AND NOT ({estimate})");
     let sql = match query.projection {
         Projection::Summary => format!(
-            "SELECT json_object('activity',activity,'count',COUNT(*),'suites',SUM(CASE WHEN id=suite_id THEN 1 ELSE 0 END),
+            "WITH practice AS MATERIALIZED (
+               SELECT id,activity,suite_id,correct_count,question_count,
+                      CASE WHEN NOT ({estimate}) THEN score_value END AS score_value
+               FROM {source} h {completed}
+             )
+             SELECT json_object('activity',activity,'count',COUNT(*),'suites',SUM(CASE WHEN id=suite_id THEN 1 ELSE 0 END),
                 'sum',TOTAL(score_value),'scored',COUNT(score_value),
                 'marks',TOTAL(CASE WHEN score_value IS NOT NULL AND correct_count IS NOT NULL THEN question_count END),
                 'correct',TOTAL(CASE WHEN score_value IS NOT NULL AND question_count>0 THEN correct_count END),
                 'covered',COUNT(CASE WHEN score_value IS NOT NULL AND question_count>0 THEN correct_count END))
-             FROM {source} h {completed} GROUP BY activity"),
+             FROM practice GROUP BY activity"),
         Projection::Rhythm => format!(
             "SELECT json_object('day',date(COALESCE(submitted_at,started_at),'localtime'),
               'count',COUNT(*),'seconds',TOTAL(COALESCE({SUITE_ELAPSED_SQL},duration_ms))/1000)
@@ -37,13 +44,13 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
                SELECT activity, id=suite_id AS suite, score_value, COALESCE(submitted_at,started_at) AS at_time,
                  ROW_NUMBER() OVER (PARTITION BY activity ORDER BY COALESCE(submitted_at,started_at) DESC,id DESC) AS position,
                  COUNT(*) OVER (PARTITION BY activity) AS n
-               FROM {source} h {completed} AND score_value IS NOT NULL)
+               FROM {source} h {scored})
              SELECT json_object('activity',activity,'suite',suite,'value',score_value,'at',at_time,'total',n)
              FROM ranked WHERE position<=30 ORDER BY position DESC"),
         Projection::Stability => format!(
             "WITH ranked AS (
               SELECT activity,score_value,ROW_NUMBER() OVER (PARTITION BY activity ORDER BY score_value) AS pos,
-                 COUNT(*) OVER (PARTITION BY activity) AS n FROM {source} h {completed} AND score_value IS NOT NULL)
+                 COUNT(*) OVER (PARTITION BY activity) AS n FROM {source} h {scored})
              SELECT json_object('activity',activity,'n',n,'low',MIN(score_value),'high',MAX(score_value),
                'q1',MAX(CASE WHEN pos=1+(n-1)/4 THEN score_value END),
                'median',AVG(CASE WHEN pos IN ((n+1)/2,(n+2)/2) THEN score_value END),
@@ -53,7 +60,7 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
             "SELECT json_object('day',strftime('%w',COALESCE(submitted_at,started_at),'localtime'),
                'hour',CAST(strftime('%H',COALESCE(submitted_at,started_at),'localtime') AS INTEGER)/4,
                'n',COUNT(*),'value',AVG(score_value))
-             FROM {source} h {completed} AND score_value IS NOT NULL
+             FROM {source} h {scored}
              GROUP BY strftime('%w',COALESCE(submitted_at,started_at),'localtime'),
                CAST(strftime('%H',COALESCE(submitted_at,started_at),'localtime') AS INTEGER)/4"),
         Projection::Passages => format!(
