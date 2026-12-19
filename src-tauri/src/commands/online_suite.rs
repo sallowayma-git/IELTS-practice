@@ -84,7 +84,8 @@ fn summary_wire(summary: RemoteSuiteSummary) -> Value {
     })
 }
 
-fn suite_wire(suite: RemoteSuite) -> Value {
+fn suite_wire(suite: RemoteSuite, loading: bool) -> Value {
+    let first_missing = suite.parts.iter().find(|slot| slot.snapshot.is_none()).map(|slot| slot.selection.part);
     let slots: Vec<_> = suite.parts.into_iter().map(|slot| {
         let status = if slot.result.is_some() {
             "completed"
@@ -92,8 +93,14 @@ fn suite_wire(suite: RemoteSuite) -> Value {
             "submitting"
         } else if slot.snapshot.is_some() {
             "ready"
+        } else if first_missing != Some(slot.selection.part) {
+            "waiting"
+        } else if slot.load_error.is_some() {
+            "failed"
+        } else if loading {
+            "loading"
         } else {
-            "pending"
+            "interrupted"
         };
         let mut wire = json!({
             "part":format!("P{}", slot.selection.part), "provider":slot.selection.provider, "assetId":slot.selection.unit_id,
@@ -151,18 +158,16 @@ fn freeze(loaded: PracticeAssetV2Payload) -> RemoteSuiteSnapshot {
     }
 }
 
-async fn load_passages(app: AppHandle, owner: String, suite_id: String, _job: RunningJob) {
+async fn load_passages(
+    app: AppHandle,
+    owner: String,
+    suite_id: String,
+    selections: Vec<RemoteSuiteSelection>,
+    _job: RunningJob,
+) {
     let db = app.state::<AppDb>();
     let account = app.state::<Account>();
-    let Ok(suite) = db.with_conn(|conn| store::get(conn, &owner, &suite_id)) else {
-        return;
-    };
-    for slot in suite
-        .parts
-        .into_iter()
-        .filter(|slot| slot.snapshot.is_none())
-    {
-        let selection = slot.selection;
+    for selection in selections {
         let loaded = if selection.provider == RemoteSuiteProvider::Local {
             local_passage(&db, &selection.unit_id, selection.part)
         } else {
@@ -189,10 +194,21 @@ async fn load_passages(app: AppHandle, owner: String, suite_id: String, _job: Ru
     }
 }
 
-fn start_loading(app: &AppHandle, owner: String, suite_id: String) {
-    if let Some(job) = app.state::<OnlineSuiteWork>().claim(&suite_id, Job::Load) {
-        tauri::async_runtime::spawn(load_passages(app.clone(), owner, suite_id, job));
+fn start_loading(app: &AppHandle, owner: String, mut suite: RemoteSuite) -> Result<Value, String> {
+    let suite_id = suite.summary.id.clone();
+    let mut selections = Vec::new();
+    for part in suite.parts.iter_mut().filter(|part| part.snapshot.is_none()) {
+        part.load_error = None;
+        selections.push(part.selection.clone());
     }
+    if selections.is_empty() {
+        return Ok(suite_wire(suite, false));
+    }
+    if let Some(job) = app.state::<OnlineSuiteWork>().claim(&suite_id, Job::Load) {
+        db_result(app.state::<AppDb>().with_conn(|conn| store::reset_load_errors(conn, &owner, &suite_id)))?;
+        tauri::async_runtime::spawn(load_passages(app.clone(), owner, suite_id, selections, job));
+    }
+    Ok(suite_wire(suite, true))
 }
 
 #[tauri::command]
@@ -226,15 +242,25 @@ pub(crate) async fn online_suite_create(
     }
     let request = idempotency_key.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     let suite = db_result(db.with_conn(|conn| store::create(conn, &owner, &selected, &request)))?;
-    start_loading(&app, owner, suite.summary.id.clone());
-    Ok(suite_wire(suite))
+    start_loading(&app, owner, suite)
 }
 
 #[tauri::command]
-pub(crate) async fn online_suite_get(app: AppHandle, suite_id: String) -> Result<Value, String> {
+pub(crate) async fn online_suite_get(
+    app: AppHandle,
+    suite_id: String,
+    progress_only: Option<bool>,
+) -> Result<Value, String> {
     let db = app.state::<AppDb>();
     let owner = practice::suite_owner_scope(&app.state::<Account>(), &db).await?;
     let work = app.state::<OnlineSuiteWork>();
+    // Sample the worker first. If it just finished, the following DB read will
+    // see the terminal state, or the client will perform one more progress poll.
+    let loading = work.running(&suite_id, Job::Load);
+    if progress_only.unwrap_or(false) {
+        let (ready, failed) = db_result(db.with_conn(|conn| store::load_progress(conn, &owner, &suite_id)))?;
+        return Ok(json!({"readyCount":ready, "loading":loading && !failed && ready < 3}));
+    }
     let suite = db_result(db.with_conn(|conn| {
         let mut suite = store::get(conn, &owner, &suite_id)?;
         if !work.running(&suite_id, Job::Submit) {
@@ -252,7 +278,7 @@ pub(crate) async fn online_suite_get(app: AppHandle, suite_id: String) -> Result
         }
         Ok(suite)
     }))?;
-    Ok(suite_wire(suite))
+    Ok(suite_wire(suite, loading))
 }
 
 #[tauri::command]
@@ -270,8 +296,7 @@ pub(crate) async fn online_suite_retry(app: AppHandle, suite_id: String) -> Resu
     let db = app.state::<AppDb>();
     let owner = practice::suite_owner_scope(&app.state::<Account>(), &db).await?;
     let suite = db_result(db.with_conn(|conn| store::get(conn, &owner, &suite_id)))?;
-    start_loading(&app, owner, suite_id);
-    Ok(suite_wire(suite))
+    start_loading(&app, owner, suite)
 }
 
 #[tauri::command]
@@ -419,8 +444,9 @@ pub(crate) async fn online_suite_submit(
             store::finish_submit(conn, &owner, &suite_id, part_number, &result)
         }))?;
     }
+    let loading = app.state::<OnlineSuiteWork>().running(&suite_id, Job::Load);
     let suite = db_result(db.with_conn(|conn| store::get(conn, &owner, &suite_id)))?;
-    Ok(suite_wire(suite))
+    Ok(suite_wire(suite, loading))
 }
 
 #[tauri::command]
@@ -433,7 +459,7 @@ pub(crate) async fn online_suite_restart(
     let owner = practice::suite_owner_scope(&app.state::<Account>(), &db).await?;
     let request = idempotency_key.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     let suite = db_result(db.with_conn(|conn| store::restart(conn, &owner, &suite_id, &request)))?;
-    Ok(suite_wire(suite))
+    Ok(suite_wire(suite, false))
 }
 
 #[cfg(test)]

@@ -22,5 +22,7 @@ export const providerMessages = {
   "providers.jiufen.jiufen-unsubmitted-drafts": ["九分学长 · 未提交草稿","Jiufen · Unsubmitted drafts"],
   "providers.jiufen.continue": ["继续作答 ·","Continue ·"],
   "providers.jiufen.receipt-recovered": ["已核对《{title}》的交卷回执，答对 {correct}/{total} 题。成绩已记入历史。","Submission verified for {title}. {correct}/{total} correct. Your result was saved to history."],
+  "providers.jiufen.passage-load-failed": ["篇目加载失败","Passage load failed"],
+  "providers.jiufen.loading-interrupted": ["加载中断","Loading interrupted"],
   "providers.jiufen.could-not-load-local-drafts": ["未能读取本地草稿：{p0}","Could not load local drafts: {p0}"]
 }

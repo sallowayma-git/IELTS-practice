@@ -992,7 +992,13 @@ export function createHandlers(state, host) {
     reading_suite_owner: ({ attemptId }) => ownOf(state.history.details, attemptId)?.attempt?.suiteId
       || ownOf(state.reading.drafts, attemptId)?.suiteId || null,
     online_suite_create: ({ selections, idempotencyKey }) => bare(onlineSuites.create(selections, idempotencyKey)),
-    online_suite_get: ({ suiteId }) => bare(onlineSuites.get(suiteId)),
+    online_suite_get: ({ suiteId, progressOnly }) => {
+      const suite = onlineSuites.get(suiteId)
+      return bare(progressOnly ? {
+        readyCount: suite.slots.filter(slot => slot.payload).length,
+        loading: suite.slots.some(slot => slot.status === 'loading')
+      } : suite)
+    },
     online_suite_list: () => bare(onlineSuites.list()),
     online_suite_retry: ({ suiteId }) => bare(onlineSuites.get(suiteId)),
     online_suite_save: ({ suiteId, part, answers, durationMs }) => bare(onlineSuites.save(suiteId, part, answers, durationMs) ?? null),

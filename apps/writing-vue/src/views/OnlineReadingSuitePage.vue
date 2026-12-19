@@ -27,14 +27,17 @@
       @edit="edit(selected.part, $event)" />
     <section v-else class="online-suite__placeholder" aria-live="polite">
       <p v-if="selected?.error">{{ selected.error }}</p>
-      <p v-else-if="selected">{{ selected.part !== 'P1' && selected.status === 'pending' ? t('reading.waiting-for-the-previous-passage') : t('reading.loading-this-passage') }}</p>
+      <p v-else-if="selected?.status === 'waiting'">{{ t('reading.waiting-for-the-previous-passage') }}</p>
+      <p v-else-if="selected?.status === 'interrupted'">{{ t('providers.jiufen.loading-interrupted') }}</p>
+      <p v-else-if="selected">{{ t('reading.loading-this-passage') }}</p>
       <p v-else-if="!error">{{ t('reading.loading-the-set') }}</p>
-      <button v-if="selected?.error" type="button" :disabled="busy" @click="retry">{{ t('reading.retry-loading') }}</button>
-      <button v-else-if="!suite && error" type="button" :disabled="busy" @click="reload">{{ t('history.retry') }}</button>
+      <button v-if="stoppedLoad" type="button" :disabled="busy || retryPending" @click="retry">{{ t('reading.retry-loading') }}</button>
     </section>
 
     <footer class="online-suite__footer">
-      <p v-if="error" role="alert" data-online-suite-error>{{ error }}</p>
+      <p v-if="error" role="alert" data-online-suite-error>{{ error }}
+        <button v-if="reloadError" type="button" :disabled="busy || retryPending" @click="reload()">{{ t('history.retry') }}</button>
+      </p>
       <p v-else-if="selected?.status === 'completed'">{{ t('reading.this-passage') }} {{ selected.correct }}/{{ selected.total }} {{ t('reading.correct-2') }}</p>
       <p v-else-if="selected?.error && selected.payload" role="status">{{ selected.error }}</p>
       <span v-else></span>
@@ -67,6 +70,8 @@ const selectedPart = ref(requestedPart)
 const error = ref('')
 const message = ref('')
 const busy = ref(false)
+const retryPending = ref(false)
+const stoppedLoad = computed(() => suite.value?.slots.some(slot => ['failed', 'interrupted'].includes(slot.status)))
 const complete = computed(() => suite.value?.status === 'completed')
 const selected = computed(() => suite.value?.slots.find(slot => slot.part === selectedPart.value))
 const reviewQuestion = computed(() => selectedPart.value === requestedPart && selected.value?.review
@@ -87,7 +92,7 @@ let pollTimer
 let disposed = false
 let restarting = false
 let requestVersion = 0
-let reloadError = ''
+const reloadError = ref('')
 let startClock = null
 let restartKey
 
@@ -102,34 +107,57 @@ function slotLabel(slot) {
   if (slot.status === 'completed') return t('reading.graded')
   if (slot.status === 'submitting') return t('reading.awaiting-submission-receipt')
   if (slot.payload) return t('reading.ready-to-answer')
-  if (slot.error) return t('history.could-not-load-history')
-  return slot.status === 'pending' ? t('reading.waiting-to-load') : t('reading.loading')
+  if (slot.status === 'failed') return t('providers.jiufen.passage-load-failed')
+  if (slot.status === 'interrupted') return t('providers.jiufen.loading-interrupted')
+  return slot.status === 'waiting' ? t('reading.waiting-to-load') : t('reading.loading')
+}
+
+function scheduleProgress() {
+  clearTimeout(pollTimer)
+  if (!disposed && !busy.value && !reloadError.value && suite.value?.slots.some(slot => slot.status === 'loading')) {
+    pollTimer = setTimeout(checkProgress, 1200)
+  }
+}
+
+async function checkProgress() {
+  const version = requestVersion
+  if (disposed || busy.value) return
+  try {
+    const progress = await api.progress(props.suiteId)
+    if (disposed || version !== requestVersion) return
+    const ready = suite.value.slots.filter(slot => slot.payload).length
+    if (progress.loading && progress.readyCount === ready) return scheduleProgress()
+    await reload()
+  } catch (failure) {
+    if (!disposed && version === requestVersion) reportReloadError(failure)
+  }
+}
+
+function reportReloadError(failure) {
+  reloadError.value = failure.message || String(failure)
+  if (!error.value) error.value = reloadError.value
 }
 
 function updateSuite(next) {
   if (!next || disposed) return
+  if (reloadError.value && error.value === reloadError.value) error.value = ''
+  reloadError.value = ''
   suite.value = next
   if (selected.value?.payload && !isLocked(selected.value) && startClock === null) startClock = performance.now()
-  clearTimeout(pollTimer)
-  if (next.slots.some(slot => !slot.error && ['pending', 'loading'].includes(slot.status))) {
-    pollTimer = setTimeout(() => void reload(), 1200)
-  }
+  scheduleProgress()
 }
 
 async function reload({ resume = false } = {}) {
+  clearTimeout(pollTimer)
   const version = ++requestVersion
   try {
     const next = await api.get(props.suiteId)
     if (disposed || version !== requestVersion) return
-    if (reloadError && error.value === reloadError) error.value = ''
-    reloadError = ''
     updateSuite(next)
-    if (resume && next.slots.some(slot => ['pending', 'loading'].includes(slot.status))) void retry()
+    if (resume && next.slots.some(slot => slot.status === 'interrupted')) void retry()
   } catch (failure) {
     if (version !== requestVersion || disposed) return
-    reloadError = failure.message
-    if (!error.value) error.value = reloadError
-    if (suite.value) pollTimer = setTimeout(() => void reload(), 4000)
+    reportReloadError(failure)
   }
 }
 
@@ -193,12 +221,18 @@ async function selectPart(part) {
 }
 
 async function retry() {
+  if (disposed || retryPending.value || busy.value) return
+  retryPending.value = true
   error.value = ''
+  clearTimeout(pollTimer)
+  const version = ++requestVersion
   try {
-    await api.retry(props.suiteId)
-    await reload()
+    const next = await api.retry(props.suiteId)
+    if (version === requestVersion) updateSuite(next)
   } catch (failure) {
-    error.value = failure.message
+    if (!disposed && version === requestVersion) reportReloadError(failure)
+  } finally {
+    retryPending.value = false
   }
 }
 
@@ -221,6 +255,7 @@ async function submit(part) {
     await reload()
   } finally {
     busy.value = false
+    scheduleProgress()
   }
 }
 

@@ -12,7 +12,9 @@ const onlineSuitePage = readFileSync(new URL('../../../apps/writing-vue/src/view
   .split('<script setup>')[1].split('</script>')[0].replace(/^import [^\n]*\n/gm, '')
 
 function mountOnlineSuite(suite, api, { query = {}, push = async () => {} } = {}) {
-  let guard, routeChanged, mounted
+  let guard, routeChanged, mounted, unmount
+  const timers = new Map()
+  let nextTimer = 0
   let clock = 0
   const open = new Function('deps', `
     const { computed, ref, api, mount, leave, performance } = deps
@@ -22,19 +24,31 @@ function mountOnlineSuite(suite, api, { query = {}, push = async () => {} } = {}
     const onMounted = mount
     const useDraftLeaveGuard = leave
     const t = key => key
-    const onBeforeUnmount = () => {}
-    const setTimeout = () => 1
-    const clearTimeout = () => {}
+    const { onBeforeUnmount, setTimeout, clearTimeout } = deps
     ${onlineSuitePage}
-    return { answersForSelected: () => answersFor(selected.value), edit, selectPart, submit, restart, flush, error }
+    return { answersForSelected: () => answersFor(selected.value), edit, selectPart, submit, restart, flush, error, retry, suite }
   `)({
     ...vue, api: { get: async () => suite, ...api }, router: { push }, route: { query },
     mount: callback => { mounted = callback },
+    onBeforeUnmount: callback => { unmount = callback },
+    setTimeout: (callback, delay) => {
+      const id = ++nextTimer
+      timers.set(id, { callback, delay })
+      return id
+    },
+    clearTimeout: id => timers.delete(id),
     leave: (callback, changed) => { guard = callback; routeChanged = changed },
     performance: { now: () => clock }
   })
   mounted()
-  return { ...open, guard, routeChanged, elapse: value => { clock += value } }
+  return {
+    ...open, guard, routeChanged, unmount, timers, elapse: value => { clock += value },
+    async poll() {
+      const [id, timer] = [...timers].find(([, entry]) => entry.delay === 1200)
+      timers.delete(id)
+      await timer.callback()
+    }
+  }
 }
 
 function onlineSuiteFixture() {
@@ -43,6 +57,70 @@ function onlineSuiteFixture() {
     answers: { q1: 'A', q2: 'stored answer' }, durationMs: 99
   })) }
 }
+
+test('a failed second passage stops polling while the third waits', async () => {
+  const initial = onlineSuiteFixture()
+  initial.slots[1] = { part: 'P2', status: 'loading' }
+  initial.slots.push({ part: 'P3', status: 'waiting' })
+  let next = initial
+  const page = mountOnlineSuite(initial, {
+    get: async () => next,
+    progress: async () => ({ readyCount: 1, loading: false })
+  })
+  await Promise.resolve()
+  next = structuredClone(initial)
+  next.slots[1] = { part: 'P2', status: 'failed', error: 'timeout' }
+  await page.poll()
+  assert.equal(page.suite.value.slots[1].status, 'failed')
+  assert.equal(page.timers.size, 0)
+})
+
+test('a slow last-passage retry polls only progress until it can display the new snapshot', async () => {
+  const failed = onlineSuiteFixture()
+  failed.slots.push({ part: 'P3', status: 'failed', error: 'timeout' })
+  const loading = structuredClone(failed)
+  loading.slots[2] = { part: 'P3', status: 'loading' }
+  const ready = structuredClone(failed)
+  ready.slots[2] = { part: 'P3', status: 'ready', payload: { title: 'Third passage' } }
+  let gets = 0, running = true
+  const page = mountOnlineSuite(failed, {
+    get: async () => ++gets === 1 ? failed : ready,
+    retry: async () => loading,
+    progress: async () => ({ readyCount: running ? 2 : 3, loading: running })
+  })
+  await Promise.resolve()
+  assert.equal(page.timers.size, 0)
+  await page.retry()
+  await page.poll()
+  assert.equal(gets, 1)
+  assert.equal(page.suite.value.slots[2].status, 'loading')
+  running = false
+  await page.poll()
+  assert.equal(gets, 2)
+  assert.equal(page.suite.value.slots[2].payload.title, 'Third passage')
+  assert.equal(page.timers.size, 0)
+})
+
+test('an interrupted suite resumes once and leaving cancels an in-flight progress response', async () => {
+  const initial = onlineSuiteFixture()
+  initial.slots[1] = { part: 'P2', status: 'interrupted' }
+  let retries = 0, release
+  const page = mountOnlineSuite(initial, {
+    retry: async () => {
+      retries++
+      return { ...initial, slots: [initial.slots[0], { part: 'P2', status: 'loading' }] }
+    },
+    progress: () => new Promise(resolve => { release = resolve })
+  })
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(retries, 1)
+  const pending = page.poll()
+  page.unmount()
+  release({ readyCount: 1, loading: true })
+  await pending
+  assert.equal(page.timers.size, 0)
+})
 
 test('online suite switches and closes keeping typed fill-ins and without replacing stored answers', async () => {
   const suite = onlineSuiteFixture()
