@@ -2034,6 +2034,7 @@ export function createHandlers(state, host) {
     },
     vocab_books: () => bare([]),
     vocab_book_units: () => bare([]),
+    vocab_book_member_ids: () => bare([]),
     vocab_book_words: () => bare([]),
     vocab_merge_wordlist: ({ listId, entries }) => {
       const tags = { default: 'ielts-core', custom: 'custom', listening: 'listening',

@@ -417,6 +417,7 @@ fn run_with_database(
             commands::vocabulary_books::vocab_merge_wordlist,
             commands::vocabulary_books::vocab_record_listening_spelling,
             commands::vocabulary_books::vocab_book_units,
+            commands::vocabulary_books::vocab_book_member_ids,
             commands::vocabulary_books::vocab_book_words,
             commands::enrichment::coach_ensure_thread,
             commands::enrichment::coach_list_messages,

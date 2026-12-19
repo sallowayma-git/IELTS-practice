@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vocab-book-member-ids"
+description = "Enables the vocab_book_member_ids command without any pre-configured scope."
+commands.allow = ["vocab_book_member_ids"]
+
+[[permission]]
+identifier = "deny-vocab-book-member-ids"
+description = "Denies the vocab_book_member_ids command without any pre-configured scope."
+commands.deny = ["vocab_book_member_ids"]

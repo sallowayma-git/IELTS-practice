@@ -2,18 +2,17 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { t, formatUiError } from '../../i18n/index.js'
 import { idictation } from '@/api/idictation.js'
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
-import { deleteVocab, listVocab, upsertVocab } from '@/api/enrichment-repository.js'
-import { listBooks, listVocabularyMetadata, listBookUnits, listBookWords, loadWordbookAnswerSummary, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
+import { deleteVocab, upsertVocab } from '@/api/enrichment-repository.js'
+import { listBooks, listVocabularyMetadata, listBookUnits, listBookMemberIds, loadWordbookAnswerSummary, mergeVocabularyWordList, removeCapturedVocabItems, restoreVocabularyProgress } from '@/api/vocabulary-books.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { APP_SLUG } from '@/config/branding.js'
 import { readPreferenceStrict, reloadTauriPreferences, useTauriPreferences } from '@/composables/useTauriPreferences.js'
-import { loadVocabulary } from './loadVocabulary.js'
 import { accumulatedSpellingCount } from './listeningSpelling.js'
 import { buildShareableWordList, buildVocabularyProgress, readVocabularyImport, parseVocabularyFile, parseVocabularyProgress, stageVocabularyImport, vocabularyKey } from './vocabFileIO.js'
 import { readVocabNotes, saveVocabNote, vocabNoteFor } from './vocabNotes.js'
 import { vocabStudyPlanForList } from './vocabStudyPlan.js'
 import { changeDictationFavorite, dictationListTitle, DICTATION_FAVORITES_ID } from './vocabDictationCore.js'
-import { VOCAB_STUDY_LISTS, bookStudyListId, builtInVocabulary, dataListId, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, updateCustomVocabLists, viewScopeOf, withListContent, studyWordStatus } from './vocabStudyLists.js'
+import { VOCAB_STUDY_LISTS, bookStudyListId, bookVocabulary, builtInVocabulary, dataListId, decodeBookStudyListId, loadCoreVocabularyIndex, loadCustomVocabLists, loadPersonalVocabulary, namedVocabulary, orderCoreVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, updateCustomVocabLists, viewScopeOf, withListContent, studyWordStatus } from './vocabStudyLists.js'
 import { lanBlocksProvider, lanHides } from '@/utils/lan-mode.js'
 import { WORD_SORTERS, matchesBin, sortVocabRows, vocabStatus } from './vocabListView.js'
 
@@ -26,7 +25,7 @@ const DEFAULT_SCOPE = 'all'
  * words and word lists. Views own only their own layout and dialogs.
  */
 export function useVocabularyLibrary({
-  initialListId = DEFAULT_SCOPE, masteryCount = 4, rememberKey = '', onChanged = () => {}, onRestored = () => {}
+  initialListId = DEFAULT_SCOPE, initialInventory, masteryCount = 4, rememberKey = '', onChanged = () => {}, onRestored = () => {}
 } = {}) {
   const preferences = useTauriPreferences()
   const allItems = ref([])
@@ -247,7 +246,7 @@ export function useVocabularyLibrary({
   }
 
   // `silent` refreshes in place for device sync: no loading state, and a failure keeps what is shown.
-  async function load({ silent = false } = {}) {
+  async function load({ silent = false, inventory } = {}) {
     const generation = ++loadGeneration
     const book = bookId.value
     const unit = unitId.value
@@ -256,11 +255,11 @@ export function useVocabularyLibrary({
       loadError.value = ''
     }
     try {
-      const [catalogue, personal, sections, scoped, savedLists, savedNotes, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder, mistakes] = await Promise.all([
+      const [catalogue, personal, sections, members, savedLists, savedNotes, contentSettings, orderSettings, spellingSettings, savedMetadata, savedPlan, lexiconOrder, mistakes] = await Promise.all([
         listBooks(),
-        loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items),
+        inventory ?? loadPersonalVocabulary(),
         book ? listBookUnits(book) : [],
-        book ? loadVocabulary((limit, offset) => listBookWords(book, unit, limit, offset)) : [],
+        book ? listBookMemberIds(book, unit) : [],
         loadCustomVocabLists(),
         readVocabNotes(),
         listSettings('vocabulary-list-content'),
@@ -272,6 +271,7 @@ export function useVocabularyLibrary({
         loadWordbookAnswerSummary(null).catch(() => [])
       ])
       if (generation !== loadGeneration) return
+      const scoped = book ? bookVocabulary(members, personal) : []
       namedLists.value = savedLists
       const known = viewScopeOf(scope.value) || VOCAB_STUDY_LISTS.some(entry => entry.id === scope.value)
         || savedLists.some(entry => entry.id === scope.value) || (book && (catalogue || []).some(entry => entry.id === book))
@@ -306,7 +306,7 @@ export function useVocabularyLibrary({
       const saved = await readPreferenceStrict(rememberKey, null).catch(() => null)
       if (mounted && typeof saved === 'string' && saved) applyListId(saved)
     }
-    await load()
+    await load({ inventory: initialInventory?.() })
   }
 
   function resetFilters() {
@@ -326,17 +326,14 @@ export function useVocabularyLibrary({
 
   function chooseScope(value) {
     scope.value = value
-    unitId.value = ''
-    resetFilters()
-    remember()
-    return load()
+    return chooseUnit('')
   }
 
   function chooseUnit(value) {
     unitId.value = value
     resetFilters()
     remember()
-    return load()
+    return load({ inventory: loading.value || loadError.value ? undefined : allItems.value })
   }
 
   async function notifyChanged() {
@@ -348,7 +345,7 @@ export function useVocabularyLibrary({
   async function refreshSourceItems() {
     onChanged()
     try {
-      const items = await loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items)
+      const items = await loadPersonalVocabulary()
       if (mounted) allItems.value = items
     } catch {
       if (mounted) actionError.value = t('vocabulary.could-not-refresh-the-word-list')

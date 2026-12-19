@@ -29,6 +29,7 @@
           :initial-import-file="initialImportFile" @close="returnToSettings" @changed="onWordsChanged" @restored="onProgressRestored" />
       </template>
       <VocabularyWordList v-else-if="wordsView" :mastery-count="globalPlan.masteryCount"
+        :initial-inventory="loading ? startupInventory : undefined"
         :initial-tool="readingSourcesRequested ? 'reading-sources' : ''" @changed="onWordsChanged" @study="studySelection"
         @dictate="startDictationFromManagement" />
 
@@ -179,10 +180,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { useRoute, useRouter } from 'vue-router'
 import { initializeCoreVocabulary, listVocabularyMetadata } from '@/api/vocabulary-books.js'
 import { listSettings } from '@/api/settings-repository.js'
-import { dataListId, loadCustomVocabLists, loadStudyVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, VOCAB_STUDY_LISTS, withListContent } from '@/modules/vocabulary/vocabStudyLists.js'
-import { listVocab } from '@/api/enrichment-repository.js'
+import { dataListId, loadCustomVocabLists, loadPersonalVocabulary, loadStudyVocabulary, orderRestoredVocabulary, scopedVocabularyMetadata, spellingEvidenceForList, studyListCounts, VOCAB_STUDY_LISTS, withListContent } from '@/modules/vocabulary/vocabStudyLists.js'
 import { reloadTauriPreferences, readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
-import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
 import { accumulatedSpellingCount } from '@/modules/vocabulary/listeningSpelling.js'
 import { readVocabNotes } from '@/modules/vocabulary/vocabNotes.js'
 import { buildQueue, restoreSession } from '@/modules/vocabulary/vocabSessionCore.js'
@@ -313,9 +312,18 @@ const counts = computed(() => vocabCounts(studyItems.value, Date.now()))
 const masteredCount = computed(() => studyItems.value.filter(item =>
   (item.review?.correctCount ?? 0) >= studyPlan.value.masteryCount).length)
 
-async function refreshItems() {
+// A direct visit to the word list mounts the queue and the list together.
+// Both need the inventory after seeding. Never cache it across later edits.
+let startupRead
+function startupInventory() {
+  if (!loading.value) return error.value ? undefined : libraryItems.value
+  startupRead ??= initializeCoreVocabulary().then(loadPersonalVocabulary)
+  return startupRead
+}
+
+async function refreshItems(read = loadPersonalVocabulary) {
   const generation = ++loadGeneration
-  const rows = await loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items, 500)
+  const rows = await read()
   if (!alive || generation !== loadGeneration) return null
   libraryItems.value = rows
   return rows
@@ -415,9 +423,8 @@ async function initialize() {
   loading.value = true
   error.value = ''
   try {
-    await initializeCoreVocabulary()
     const [rows, savedPlan, savedList, lists] = await Promise.all([
-      refreshItems(), readPreferenceStrict(PLAN_KEY, defaultPlan),
+      refreshItems(startupInventory), readPreferenceStrict(PLAN_KEY, defaultPlan),
       readPreferenceStrict(ACTIVE_LIST_KEY, 'default'), loadCustomVocabLists()
     ])
     if (!alive || !rows) return
@@ -437,6 +444,7 @@ async function initialize() {
     console.error(t('vocabulary.could-not-load-vocabulary-progress'), loadError)
     if (alive) error.value = t('vocabulary.retry-loading-local-learning-progress')
   } finally {
+    startupRead = undefined
     if (alive) loading.value = false
   }
 }

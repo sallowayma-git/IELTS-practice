@@ -27,6 +27,16 @@ pub fn vocab_book_units(db: State<'_, AppDb>, book_id: String) -> Result<Vec<boo
 }
 
 #[tauri::command]
+pub fn vocab_book_member_ids(
+    db: State<'_, AppDb>,
+    book_id: String,
+    unit_id: Option<String>,
+) -> Result<Vec<String>, String> {
+    db.with_conn(|conn| books::list_member_ids(conn, &book_id, unit_id.as_deref()))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn vocab_book_words(
     db: State<'_, AppDb>,
     book_id: String,

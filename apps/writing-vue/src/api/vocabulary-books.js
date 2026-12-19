@@ -2,6 +2,8 @@ import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
 
 export const listBooks = () => invokeCommand('vocab_books')
 export const listBookUnits = (bookId) => invokeCommand('vocab_book_units', { bookId })
+export const listBookMemberIds = (bookId, unitId) =>
+  invokeCommand('vocab_book_member_ids', { bookId, unitId: unitId || null })
 export const listBookWords = (bookId, unitId, limit, offset) =>
   invokeCommand('vocab_book_words', { bookId, unitId: unitId || null, limit, offset })
 

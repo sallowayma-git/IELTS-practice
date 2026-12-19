@@ -212,6 +212,7 @@ import VocabularyWalkman from '../../../../../../plug/idictation/VocabularyWalkm
 
 const props = defineProps({
   masteryCount: { type: Number, default: 4 },
+  initialInventory: Function,
   initialTool: { type: String, default: '' }
 })
 const emit = defineEmits(['changed', 'study', 'dictate'])
@@ -221,6 +222,7 @@ const CARD_LABELS = {
   copy: 'vocabulary.copy-spelling', pronunciation: 'vocabulary.pronunciation-practice'
 }
 const library = useVocabularyLibrary({
+  initialInventory: props.initialInventory,
   initialListId: 'all', masteryCount: props.masteryCount, rememberKey: SCOPE_KEY, onChanged: () => emit('changed')
 })
 const lib = reactive(library)

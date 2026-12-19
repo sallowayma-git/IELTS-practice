@@ -1,7 +1,8 @@
 import { t } from '../../i18n/index.js'
 import { listSettings } from '@/api/settings-repository.js'
 import { setPreferenceDurable } from '@/composables/useTauriPreferences.js'
-import { listBooks, listBookUnits, listBookWords } from '@/api/vocabulary-books.js'
+import { listBooks, listBookMemberIds, listBookUnits } from '@/api/vocabulary-books.js'
+import { listVocab } from '@/api/enrichment-repository.js'
 import { loadVocabulary } from './loadVocabulary.js'
 import { indexCoreVocabulary, orderCoreVocabulary, projectLegacyReadingPhonetic } from './vocabFileIO.js'
 import { vocabNoteFor } from './vocabNotes.js'
@@ -97,6 +98,18 @@ export function namedVocabulary(list, items) {
   return [...new Set(list.members)].map(id => inventory.get(id)).filter(Boolean)
 }
 
+export function loadPersonalVocabulary() {
+  return loadVocabulary(async (limit, offset) => (await listVocab(limit, offset)).items)
+}
+
+export function bookVocabulary(members, items) {
+  // A concurrent import can change membership between the two reads. Never
+  // start a partial queue. A regular reload will fetch a fresh inventory.
+  const selected = namedVocabulary({ members }, items)
+  if (selected.length !== members.length) throw new Error('Vocabulary book membership changed')
+  return selected
+}
+
 export function bookStudyListId(bookId, unitId) {
   const book = `book:${encodeURIComponent(bookId)}`
   return unitId ? `${book}/unit:${encodeURIComponent(unitId)}` : book
@@ -146,7 +159,7 @@ export async function loadStudyVocabulary(listId, allItems) {
     const chosenUnit = units?.find(entry => entry.id === unitId)
     if (chosenBook && (!unitId || chosenUnit)) {
       return {
-        items: await loadVocabulary((limit, offset) => listBookWords(bookId, unitId, limit, offset)),
+        items: bookVocabulary(await listBookMemberIds(bookId, unitId), allItems),
         title: chosenUnit?.title || chosenBook.title,
         listId: bookStudyListId(bookId, unitId)
       }

@@ -93,7 +93,8 @@ DICTATION_MOCK = '''
         case 'vocab_list': return ok(items.slice(args.offset, args.offset + args.limit));
         case 'vocab_books': return [{id:'plot', title:'听写课本'}];
         case 'vocab_book_units': return [{id:'a', title:'A 章'}, {id:'b', title:'B 章'}];
-        case 'vocab_book_words': return args.offset ? [] : args.unitId === 'a' ? [first] : [first, second];
+        case 'vocab_book_member_ids': return args.unitId === 'a' ? [first.id] : [first.id, second.id];
+        case 'vocab_book_words': throw new Error('Full book rows requested despite a loaded inventory');
         case 'vocab_dictation_mistakes':
             return ok([{itemId:'first', wrongCount:1}, {itemId:'second', wrongCount:2}]
                 .filter(row => !known.has(row.itemId)).map(row => ({...row, lastWrongAt:'2026-12-01T12:00:00Z'})));
