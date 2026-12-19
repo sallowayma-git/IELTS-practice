@@ -359,6 +359,12 @@ fn message_view(message: CoachMessage, feedback: Option<String>) -> Conversation
         }),
         id: message.id,
         thread_id: message.thread_id,
+        client_request_id: if message.role == "assistant" {
+            payload["clientRequestIds"].as_array().and_then(|ids| ids.last())
+                .and_then(Value::as_str).map(str::to_owned)
+        } else {
+            None
+        },
         role: message.role,
         content: message.content,
         status: message.status,

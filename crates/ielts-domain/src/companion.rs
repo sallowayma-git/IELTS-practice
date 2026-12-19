@@ -148,6 +148,10 @@ pub struct ConversationMessage {
     pub reference_labels: Option<Vec<String>>,
     pub id: String,
     pub thread_id: String,
+    /// Latest attempt for this answer, including a retry of the same user message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub client_request_id: Option<String>,
     #[cfg_attr(feature = "ts-export", ts(type = "'user' | 'assistant'"))]
     pub role: String,
     pub content: String,
