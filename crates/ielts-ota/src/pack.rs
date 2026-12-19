@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! <root>/<id>/<version>/...        an extracted pack (immutable once named)
+//! <root>/<id>/<version>-repair-<n>/...    another copy of the same version
 //! <root>/<id>/<version>/ota-pack.json
 //! <root>/<id>/active.json          which version the app should load
 //! <root>/<id>/.staging-*           extraction in progress (deleted on prune)
@@ -11,6 +12,7 @@
 //! (`{"id","version","minAppVersion"}`), so choosing between the bundled
 //! pack and a downloaded one is one version comparison.
 
+use std::collections::HashSet;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
@@ -46,6 +48,24 @@ pub fn read_marker(dir: &Path) -> Option<PackMarker> {
 struct ActiveRecord {
     version: u64,
     sha256: String,
+    // Old markers always point at the plain numeric directory. Never take a
+    // path from the marker, even when selecting a replacement of that version.
+    #[serde(default)]
+    copy: u32,
+}
+
+fn installation_name(version: u64, copy: u32) -> String {
+    match copy {
+        0 => version.to_string(),
+        n => format!("{version}-repair-{n}"),
+    }
+}
+
+fn installation_id(name: &str) -> Option<(u64, u32)> {
+    let (version, copy) = name.split_once("-repair-").unwrap_or((name, "0"));
+    let version = version.parse().ok()?;
+    let copy = copy.parse().ok()?;
+    (installation_name(version, copy) == name).then_some((version, copy))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -80,11 +100,18 @@ impl ContentStore {
         self.slot(id).join(version.to_string())
     }
 
+    fn active_record(&self, id: &str) -> io::Result<Option<ActiveRecord>> {
+        match fs::read(self.slot(id).join(ACTIVE_FILE)) {
+            Ok(raw) => Ok(serde_json::from_slice(&raw).ok()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     /// The downloaded pack the app should load, if any and still valid.
     fn active(&self, id: &str, app: &Version) -> Option<ResolvedPack> {
-        let raw = fs::read(self.slot(id).join(ACTIVE_FILE)).ok()?;
-        let record: ActiveRecord = serde_json::from_slice(&raw).ok()?;
-        let dir = self.version_dir(id, record.version);
+        let record = self.active_record(id).ok()??;
+        let dir = self.slot(id).join(installation_name(record.version, record.copy));
         let marker = read_marker(&dir)?;
         let compatible = marker
             .min_app_version
@@ -101,10 +128,7 @@ impl ContentStore {
 
     /// Version named by `active.json`, whether or not it currently wins.
     pub fn active_version(&self, id: &str) -> Option<u64> {
-        let raw = fs::read(self.slot(id).join(ACTIVE_FILE)).ok()?;
-        serde_json::from_slice::<ActiveRecord>(&raw)
-            .ok()
-            .map(|record| record.version)
+        self.active_record(id).ok()?.map(|record| record.version)
     }
 
     /// Bundled pack unless a newer, compatible download is active. A newer
@@ -121,42 +145,47 @@ impl ContentStore {
         }
     }
 
-    /// Extract a verified `.tar.gz` and move it to `<id>/<version>`. The
-    /// pack is not active until [`ContentStore::activate`].
+    /// Publish into an unused directory. A previous copy can still back
+    /// download-only exams after a fallback, even with no active marker.
     pub fn install(&self, id: &str, version: u64, archive: &[u8]) -> Result<PathBuf, OtaError> {
         if !is_safe_name(id) {
             return Err(OtaError::Pack(format!("invalid pack id {id:?}")));
         }
         let slot = self.slot(id);
         fs::create_dir_all(&slot)?;
-        let staging = slot.join(format!(".staging-{version}-{}", std::process::id()));
-        remove_dir_if_exists(&staging)?;
-        let result = extract(archive, &staging).and_then(|()| {
-            let marker = read_marker(&staging)
-                .ok_or_else(|| OtaError::Pack(format!("pack has no valid {MARKER_FILE}")))?;
-            if marker.id != id || marker.version != version {
-                return Err(OtaError::Pack(format!(
-                    "pack marker says {}@{}, manifest says {id}@{version}",
-                    marker.id, marker.version
-                )));
-            }
-            let target = self.version_dir(id, version);
-            remove_dir_if_exists(&target)?;
-            fs::rename(&staging, &target)?;
-            Ok(target)
-        });
-        if result.is_err() {
-            let _ = remove_dir_if_exists(&staging);
+        let staging = tempfile::Builder::new().prefix(".staging-").tempdir_in(&slot)?;
+        extract(archive, staging.path())?;
+        let marker = read_marker(staging.path())
+            .ok_or_else(|| OtaError::Pack(format!("pack has no valid {MARKER_FILE}")))?;
+        if marker.id != id || marker.version != version {
+            return Err(OtaError::Pack(format!(
+                "pack marker says {}@{}, manifest says {id}@{version}",
+                marker.id, marker.version
+            )));
         }
-        result
+        for copy in 0..=u32::MAX {
+            let target = slot.join(installation_name(version, copy));
+            if target.try_exists()? {
+                continue;
+            }
+            fs::rename(staging.path(), &target)?;
+            let _ = staging.keep();
+            return Ok(target);
+        }
+        Err(OtaError::Pack("no free pack directory".into()))
     }
 
-    /// Point the slot at `version` (written atomically via rename).
+    /// Activate a legacy, plain numeric directory.
     pub fn activate(&self, id: &str, version: u64, sha256: &str) -> Result<(), OtaError> {
+        self.write_active(id, version, sha256, 0)
+    }
+
+    fn write_active(&self, id: &str, version: u64, sha256: &str, copy: u32) -> Result<(), OtaError> {
         let slot = self.slot(id);
         let record = ActiveRecord {
             version,
             sha256: sha256.into(),
+            copy,
         };
         let tmp = slot.join(format!("{ACTIVE_FILE}.tmp"));
         fs::write(
@@ -176,15 +205,21 @@ impl ContentStore {
         id: &str,
         version: u64,
         sha256: &str,
+        dir: &Path,
         apply: impl FnOnce() -> Result<T, OtaError>,
     ) -> Result<T, OtaError> {
+        let (_, copy) = dir.file_name()
+            .and_then(|part| part.to_str())
+            .and_then(installation_id)
+            .filter(|(v, _)| *v == version && dir.parent() == Some(self.slot(id).as_path()))
+            .ok_or_else(|| OtaError::Pack("invalid activation directory".into()))?;
         let active = self.slot(id).join(ACTIVE_FILE);
         let previous = match fs::read(&active) {
             Ok(bytes) => Some(bytes),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error.into()),
         };
-        self.activate(id, version, sha256)?;
+        self.write_active(id, version, sha256, copy)?;
         match apply() {
             Ok(value) => Ok(value),
             Err(error) => {
@@ -203,27 +238,41 @@ impl ContentStore {
         }
     }
 
-    /// Keep every version still referenced by the database, even after its
+    /// Keep each directory still referenced by the database, even after its
     /// active marker was removed or a newer bundle became the default.
     pub fn prune_unreferenced(
         &self,
         id: &str,
-        keep: &[u64],
         content_refs: &[PathBuf],
     ) -> Result<usize, OtaError> {
         let slot = self.slot(id);
-        let mut retained = keep.to_vec();
+        let mut retained = HashSet::new();
+        if let Some(record) = self.active_record(id)? {
+            retained.insert(slot.join(installation_name(record.version, record.copy)));
+        }
         for path in content_refs {
-            if let Ok(relative) = path.strip_prefix(&slot) {
-                if let Some(version) = relative.components().next()
-                    .and_then(|part| part.as_os_str().to_str())
-                    .and_then(|name| name.parse::<u64>().ok())
-                {
-                    retained.push(version);
-                }
+            if let Some(Component::Normal(name)) = path.strip_prefix(&slot).ok()
+                .and_then(|relative| relative.components().next())
+            {
+                retained.insert(slot.join(name));
             }
         }
-        self.prune(id, &retained)
+        let Ok(entries) = fs::read_dir(&slot) else {
+            return Ok(0);
+        };
+        let mut removed = 0;
+        for entry in entries {
+            let entry = entry?;
+            let name = entry.file_name();
+            let managed = name.to_str().is_some_and(|name| {
+                name.starts_with(".staging-") || installation_id(name).is_some()
+            });
+            if managed && !retained.contains(&entry.path()) && entry.file_type()?.is_dir() {
+                fs::remove_dir_all(entry.path())?;
+                removed += 1;
+            }
+        }
+        Ok(removed)
     }
 
     /// Forget the active download (the app falls back to the bundled pack).
@@ -232,38 +281,6 @@ impl ContentStore {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error.into()),
             _ => Ok(()),
         }
-    }
-
-    /// Drop a version directory that never became active.
-    pub fn discard(&self, id: &str, version: u64) -> Result<(), OtaError> {
-        remove_dir_if_exists(&self.slot(id).join(version.to_string())).map_err(Into::into)
-    }
-
-    /// Remove every version directory and staging leftover except `keep`.
-    pub fn prune(&self, id: &str, keep: &[u64]) -> Result<usize, OtaError> {
-        let Ok(entries) = fs::read_dir(self.slot(id)) else {
-            return Ok(0);
-        };
-        let mut removed = 0;
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let stale = name.starts_with(".staging-")
-                || name
-                    .parse::<u64>()
-                    .is_ok_and(|version| !keep.contains(&version));
-            if stale && entry.path().is_dir() {
-                fs::remove_dir_all(entry.path())?;
-                removed += 1;
-            }
-        }
-        Ok(removed)
-    }
-}
-
-fn remove_dir_if_exists(path: &Path) -> io::Result<()> {
-    match fs::remove_dir_all(path) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
     }
 }
 
@@ -398,7 +415,7 @@ pub(crate) mod tests {
 
         fs::create_dir_all(temp.path().join("ota/reading/9")).unwrap();
         fs::create_dir_all(temp.path().join("ota/reading/.staging-12-1")).unwrap();
-        assert_eq!(store.prune("reading", &[11]).unwrap(), 2);
+        assert_eq!(store.prune_unreferenced("reading", &[]).unwrap(), 2);
         assert!(dir.is_dir());
 
         store.deactivate("reading").unwrap();
@@ -414,7 +431,8 @@ pub(crate) mod tests {
         let store = ContentStore::new(temp.path());
         fs::create_dir_all(temp.path().join("reading/active.json.tmp")).unwrap();
         let ran = std::cell::Cell::new(false);
-        assert!(store.activate_and_apply("reading", 2, "hash", || {
+        let next = store.version_dir("reading", 2);
+        assert!(store.activate_and_apply("reading", 2, "hash", &next, || {
             ran.set(true);
             Ok(())
         }).is_err());
@@ -429,7 +447,8 @@ pub(crate) mod tests {
         fs::create_dir_all(temp.path().join("reading")).unwrap();
         store.activate("reading", 1, "old").unwrap();
         let before = fs::read(temp.path().join("reading/active.json")).unwrap();
-        let result: Result<(), OtaError> = store.activate_and_apply("reading", 2, "new", || {
+        let next = store.version_dir("reading", 2);
+        let result: Result<(), OtaError> = store.activate_and_apply("reading", 2, "new", &next, || {
             Err(OtaError::Pack("import rejected".into()))
         });
         assert!(result.is_err());
@@ -442,7 +461,8 @@ pub(crate) mod tests {
         let temp = tempfile::tempdir().unwrap();
         let store = ContentStore::new(temp.path());
         fs::create_dir_all(temp.path().join("reading")).unwrap();
-        let result: Result<(), OtaError> = store.activate_and_apply("reading", 2, "new", || {
+        let next = store.version_dir("reading", 2);
+        let result: Result<(), OtaError> = store.activate_and_apply("reading", 2, "new", &next, || {
             Err(OtaError::Pack("import rejected".into()))
         });
         assert!(result.is_err());
@@ -457,10 +477,54 @@ pub(crate) mod tests {
             fs::create_dir_all(temp.path().join(format!("reading/{version}"))).unwrap();
         }
         let refs = vec![temp.path().join("reading/2/new-exam.json")];
-        assert_eq!(store.prune_unreferenced("reading", &[3], &refs).unwrap(), 1);
+        store.activate("reading", 3, "active").unwrap();
+        assert_eq!(store.prune_unreferenced("reading", &refs).unwrap(), 1);
         assert!(temp.path().join("reading/2").is_dir());
         assert!(temp.path().join("reading/3").is_dir());
         assert!(!temp.path().join("reading/1").exists());
+    }
+
+    #[test]
+    fn repair_keeps_legacy_and_replacement_paths_distinct_even_on_restart() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = ContentStore::new(temp.path());
+        let bundle = bundled(temp.path(), 1);
+        let archive = tar_gz(&[
+            (MARKER_FILE, &marker("reading", 2, None)),
+            ("b.json", b"good"),
+        ]);
+        let old = store.install("reading", 2, &archive).unwrap();
+        let active = temp.path().join("reading/active.json");
+        fs::write(&active, br#"{"version":2,"sha256":"old"}"#).unwrap();
+        assert_eq!(store.resolve("reading", &bundle, &v("1.0.0")).dir, old);
+        fs::write(old.join("b.json"), b"original").unwrap();
+        store.deactivate("reading").unwrap();
+        let refs = [old.join("b.json")];
+        // Interruption before marker replacement leaves the old reference live.
+        let abandoned = store.install("reading", 2, &archive).unwrap();
+        assert_ne!(old, abandoned);
+        assert_eq!(store.prune_unreferenced("reading", &refs).unwrap(), 1);
+        assert!(!abandoned.exists());
+        let repair = store.install("reading", 2, &archive).unwrap();
+        store.activate_and_apply("reading", 2, "verified", &repair, || Ok(())).unwrap();
+        let restarted = ContentStore::new(temp.path());
+        assert_eq!(restarted.resolve("reading", &bundle, &v("1.0.0")).dir, repair);
+        assert_eq!(restarted.prune_unreferenced("reading", &refs).unwrap(), 0);
+        assert_eq!(fs::read(&refs[0]).unwrap(), b"original");
+        assert_eq!(fs::read(repair.join("b.json")).unwrap(), b"good");
+        // A failed second repair restores the exact copy, not just its version.
+        let failed = store.install("reading", 2, &archive).unwrap();
+        let rejected: Result<(), _> = store.activate_and_apply("reading", 2, "retry", &failed, || {
+            Err(OtaError::Pack("blocked".into()))
+        });
+        assert!(rejected.is_err());
+        assert_eq!(store.resolve("reading", &bundle, &v("1.0.0")).dir, repair);
+        assert_eq!(store.prune_unreferenced("reading", &[]).unwrap(), 2);
+        assert!(repair.is_dir());
+        assert!(!old.exists());
+        assert!(!failed.exists());
+        fs::write(active, br#"{"version":2,"sha256":"bad","copy":"../outside"}"#).unwrap();
+        assert_eq!(store.resolve("reading", &bundle, &v("1.0.0")).dir, bundle);
     }
 
     #[test]

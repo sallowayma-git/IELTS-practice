@@ -489,25 +489,12 @@ fn install_pack(
     sha256: &str,
     archive: &[u8],
 ) -> Result<String, ContentInstallError> {
-    if id == "reading" {
-        let target = store.version_dir(id, version);
-        let indexed = db
-            .with_conn(reading_content_refs)
-            .map_err(|error| error.to_string())?;
-        if indexed.iter().any(|path| path.starts_with(&target)) {
-            return Err("该阅读题库版本仍有本地题目引用，无法覆盖。".to_owned().into());
-        }
-    }
+    let resource = slot_resource(id).ok_or_else(|| format!("未知题库 {id}"))?;
+    let bundled = bundled_dir(app, resource)?;
+    let previous = store.resolve(id, &bundled, &app_version(app)).dir;
     let dir = store
         .install(id, version, archive)
         .map_err(|error| error.to_string())?;
-    let previous = slot_resource(id)
-        .and_then(|resource| bundled_dir(app, resource).ok())
-        .map(|bundled| store.resolve(id, &bundled, &app_version(app)).dir);
-    let Some(previous) = previous else {
-        let _ = store.discard(id, version);
-        return Err(format!("未知题库 {id}").into());
-    };
     activate_prepared_pack(store, db, id, version, sha256, &dir, &previous)
 }
 
@@ -526,7 +513,7 @@ fn activate_prepared_pack(
     }
     let mut reading_blockers = Vec::new();
     let summary = store
-        .activate_and_apply(id, version, sha256, || {
+        .activate_and_apply(id, version, sha256, dir, || {
             seed_slot(db, id, dir, ReadingPackImport::Live).map_err(|error| {
                 let message = error.to_string();
                 if let ielts_db::DbError::ReadingPackBlocked(blockers) = error {
@@ -609,13 +596,12 @@ fn require_reading_superset(previous: &Path, next: &Path) -> Result<(), String> 
 /// cannot add a file reference between the query and directory removal.
 fn prune_content(store: &ContentStore, db: &AppDb, id: &str) -> Result<(), String> {
     db.with_conn(|conn| {
-        let keep: Vec<u64> = store.active_version(id).into_iter().collect();
         let refs = if id == "reading" {
             reading_content_refs(conn)?
         } else {
             Vec::new()
         };
-        store.prune_unreferenced(id, &keep, &refs)
+        store.prune_unreferenced(id, &refs)
             .map_err(|error| ielts_db::DbError::Message(error.to_string()))?;
         Ok(())
     }).map_err(|error| error.to_string())
