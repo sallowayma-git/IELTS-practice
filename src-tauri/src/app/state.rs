@@ -1,6 +1,8 @@
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use ielts_domain::ErrorEnvelope;
 use serde::Serialize;
@@ -104,6 +106,7 @@ pub enum IntegrityStatus {
 pub struct AppDb {
     conn: Arc<Mutex<rusqlite::Connection>>,
     integrity: IntegrityStatus,
+    pub(crate) evaluation_cancellations: Mutex<HashMap<String, Weak<AtomicBool>>>,
     pub(crate) subscriptions: crate::ai::subscription::SubscriptionRegistry,
     pub path: PathBuf,
 }
@@ -214,6 +217,7 @@ impl AppDb {
         let conn = Arc::new(Mutex::new(conn));
         Self {
             subscriptions: crate::ai::subscription::SubscriptionRegistry::new(Arc::clone(&conn)),
+            evaluation_cancellations: Mutex::default(),
             conn,
             integrity: IntegrityStatus::Ok,
             path,

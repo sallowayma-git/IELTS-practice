@@ -4,6 +4,9 @@
 //! Checkpoints after each stage. Cancel aborts executor only; inputs remain.
 //! Retries create lineage via `retry_of` without losing prior evaluation rows.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -122,6 +125,9 @@ pub struct EvaluationHandle {
 #[derive(Debug, Clone)]
 pub struct PreparedEvaluation {
     pub evaluation_id: String,
+    /// Owned by the executing task. A committed cancellation survives removal
+    /// of the SQLite row, even if a restore later puts an old row back.
+    pub cancelled: Arc<AtomicBool>,
     pub essay: String,
     pub prompt: Option<String>,
     pub chart_facts: Option<String>,
@@ -341,6 +347,7 @@ pub fn prepare_evaluation(
             let events = list_events(&tx, &eval_id, 0)?;
             return Ok(PreparedEvaluation {
                 evaluation_id: eval_id,
+                cancelled: Arc::default(),
                 essay: String::new(),
                 prompt: None,
                 chart_facts: None,
@@ -464,6 +471,7 @@ pub fn prepare_evaluation(
 
     Ok(PreparedEvaluation {
         evaluation_id: evaluation_id.clone(),
+        cancelled: Arc::default(),
         essay: draft.content_text,
         prompt: draft.prompt_snapshot,
         chart_facts,
@@ -529,6 +537,12 @@ pub fn finish_evaluation(
     // durable transitions with cancellation on other connections.
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let session = require_evaluation_state(&tx, &prepared.evaluation_id)?;
+    if prepared.handle.evaluation_id != session.evaluation_id
+        || prepared.handle.attempt_id != session.attempt_id
+        || prepared.handle.retry_of != session.retry_of
+    {
+        return Err(DbError::Validation("writing evaluation session changed".into()));
+    }
     if evaluation_is_terminal(&session) {
         let mut evaluation = load_recoverable_evaluation(&tx, &prepared.evaluation_id, session.stage)?;
         evaluation.status = session.status;
@@ -539,6 +553,9 @@ pub fn finish_evaluation(
             evaluation,
             events,
         });
+    }
+    if prepared.cancelled.load(Ordering::Acquire) {
+        return Err(DbError::Validation("writing evaluation was cancelled".into()));
     }
     if lexical.as_ref().is_some_and(|result| {
         !matches!(
@@ -880,8 +897,8 @@ fn finalize_failed(
     })
 }
 
-/// Whether the learner cancelled this evaluation. Callers check it before
-/// starting further paid model work for a run that is already being discarded.
+/// A missing evaluation cannot be distinguished from a cancelled one that
+/// has since been deleted. A completed evaluation is not a cancellation.
 pub fn evaluation_cancel_requested(conn: &Connection, evaluation_id: &str) -> DbResult<bool> {
     let status: Option<String> = conn
         .query_row(
@@ -890,7 +907,28 @@ pub fn evaluation_cancel_requested(conn: &Connection, evaluation_id: &str) -> Db
             |row| row.get(0),
         )
         .optional()?;
-    Ok(status.as_deref() == Some("interrupted"))
+    Ok(matches!(status.as_deref(), None | Some("interrupted")))
+}
+
+/// Model work requires a positive match with the original, still live session.
+pub fn evaluation_can_continue(conn: &Connection, prepared: &PreparedEvaluation) -> DbResult<bool> {
+    let handle = &prepared.handle;
+    if prepared.cancelled.load(Ordering::Acquire)
+        || prepared.existing.is_some()
+        || prepared.evaluation_id != handle.evaluation_id
+    {
+        return Ok(false);
+    }
+    Ok(conn.query_row(
+        "SELECT EXISTS(
+            SELECT 1 FROM writing_evaluations e JOIN attempts a ON a.id = e.attempt_id
+             WHERE e.id = ?1 AND e.attempt_id = ?2 AND e.retry_of IS ?3
+               AND e.status IN ('queued', 'running') AND e.completed_at IS NULL
+               AND a.activity = 'writing'
+         )",
+        params![prepared.evaluation_id, handle.attempt_id, handle.retry_of],
+        |row| row.get(0),
+    )?)
 }
 
 pub fn request_cancel(conn: &Connection, evaluation_id: &str) -> DbResult<bool> {
