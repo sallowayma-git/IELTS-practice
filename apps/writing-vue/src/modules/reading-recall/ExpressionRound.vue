@@ -4,7 +4,7 @@ import { bundledContext, choices, contextFor, normalize } from './expressions.js
 import { getReadingAssetPayload } from '@/api/reading-repository.js'
 import { buildRecall } from './buildRecall.js'
 
-const props = defineProps({ round: Object, bank: Array, busy: Boolean })
+const props = defineProps({ round: Object, busy: Boolean })
 const emit = defineEmits(['answer','finish'])
 const { mode, rows, level, reverse } = props.round
 const locating = mode === '原文定位'
@@ -26,7 +26,7 @@ let ended = false
 async function prepare() {
   selected.value = ''
   context.value = null
-  options.value = locating ? [] : choices(row.value, props.bank, reverse)
+  options.value = locating ? [] : choices(row.value, props.round.choicePool)
   const item = row.value
   if (item.detail?.passage) {
     context.value = bundledContext(item)

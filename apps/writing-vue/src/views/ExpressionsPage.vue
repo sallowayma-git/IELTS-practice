@@ -1,11 +1,12 @@
 <script setup>
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
-import { expressions, sources, readStudy, saveStudy } from '@/api/expressions.js'
+import { expressions, sources, readProgress, saveStudy } from '@/api/expressions.js'
 import { getReadingAssetPayload } from '@/api/reading-repository.js'
 import { buildRecall } from '@/modules/reading-recall/buildRecall.js'
-import { bundledContext, catalog, shuffled, record, status, contextFor } from '@/modules/reading-recall/expressions.js'
+import { bundledContext, catalog, choicePool, shuffled, record, status, contextFor } from '@/modules/reading-recall/expressions.js'
 import ExpressionRound from '@/modules/reading-recall/ExpressionRound.vue'
+import ExpressionReports from '@/modules/reading-recall/ExpressionReports.vue'
 
 const route = useRoute()
 const words = ref(!!route.query.words)
@@ -20,12 +21,12 @@ const reveal = ref('')
 const page = ref(0)
 const detail = shallowRef(null)
 const round = shallowRef(null)
-const loading = ref(true)
+const loading = ref(!reports.value)
 const busy = ref(false)
 const error = ref('')
 const failedChange = shallowRef(null)
-const progress = ref({})
-const history = ref([])
+const progress = ref(null)
+const latestReport = shallowRef(null)
 const now = ref(Date.now())
 onBeforeRouteLeave(() => !busy.value && !failedChange.value)
 const filters = ref({})
@@ -45,12 +46,15 @@ const visible = computed(() => {
     return status(p, now.value) === f.state
   })
 })
-const options = key => [...new Set(bank.value.map(r => r[key]).filter(Boolean))]
+const options = computed(() => Object.fromEntries(['source', 'category', 'difficulty', 'kind'].map(key =>
+  [key, [...new Set(bank.value.map(r => r[key]).filter(Boolean))]])))
 const articles = computed(() => [...new Map(bank.value.filter(r => (r.source === 'reading' || r.detail?.articleCount != null) &&
   (!filters.value.source || filters.value.source === r.source) &&
   (!filters.value.category || r.category === filters.value.category)).map(r => [r.sourceId,r.title]))])
 const unique = rows => [...new Map(rows.map(row => [row.key, row])).values()]
 const concepts = computed(() => unique(bank.value))
+const forwardChoices = computed(() => choicePool(concepts.value))
+const reverseChoices = computed(() => choicePool(concepts.value, true))
 const eligible = computed(() => unique(visible.value.filter(r =>
   mode.value !== '原文定位' || (r.source === 'reading' && (r.id || (level.value !== '实战' && r.detail?.passage)))
 )))
@@ -79,10 +83,9 @@ async function load(asWords) {
   detail.value = null
   error.value = ''
   try {
-    const [entries, saved] = await Promise.all([expressions(null, asWords), readStudy()])
+    const [entries, saved] = await Promise.all([expressions(null, asWords), progress.value ?? readProgress()])
     bank.value = catalog(entries)
-    progress.value = saved.progress || {}
-    history.value = saved.history || []
+    progress.value = saved
   } catch {
     error.value = '未能读取本地表达库或学习进度。'
   } finally {
@@ -115,16 +118,22 @@ function start() {
   const startTime = Date.now()
   const priority = row => progress.value[row.key]?.due ?? startTime
   pool.sort((a,b) => priority(a) - priority(b))
+  const reversed = mode.value === '四选一' && reverse.value
   round.value = { mode: mode.value, rows: pool.slice(0,count.value), level: level.value,
-    reverse: mode.value === '四选一' && reverse.value }
+    reverse: reversed, choicePool: mode.value === '原文定位' ? null : reversed ? reverseChoices.value : forwardChoices.value }
   window.scrollTo(0,0)
 }
 function finish(report) {
   round.value = null
   if (!report.results.length) return
-  history.value.unshift({ ...report, words:words.value })
+  latestReport.value = { ...report, words:words.value }
   reports.value = true
-  save(history.value[0])
+  save(latestReport.value)
+}
+function closeReports() {
+  reports.value = false
+  latestReport.value = null
+  if (progress.value === null) load(words.value)
 }
 async function inspect(row) {
   if (row.detail) {
@@ -139,7 +148,7 @@ async function inspect(row) {
     if (detail.value?.row === row) detail.value = {row, stem:'原题暂时无法读取'}
   }
 }
-onMounted(() => load(words.value))
+onMounted(() => { if (!reports.value) load(words.value) })
 </script>
 
 <template>
@@ -149,24 +158,14 @@ onMounted(() => load(words.value))
     </p>
     <p v-if="loading">正在读取表达库…</p>
     <p v-else-if="error" role="alert">{{ error }} <button @click="load(words)">重试</button></p>
-    <ExpressionRound v-else-if="round" :bank="concepts" :round="round" :busy="busy || !!failedChange" @answer="answer" @finish="finish" />
-    <template v-else-if="reports">
-      <button @click="reports=false">← 返回训练</button>
-      <h1>专项训练记录</h1>
-      <p v-if="!history.length">完成训练后，这里会显示每轮作答和错题。</p>
-      <details v-for="(report,i) in history" :key="report.time" class="sheet" :open="i===0">
-        <summary>{{ new Date(report.time).toLocaleString() }} · {{ report.mode }} · 答对 {{ report.hits }} / {{ report.total }} · 已答 {{ report.results.length }} · {{ report.elapsed }} 秒</summary>
-        <p v-for="result in report.results" :key="result.key">
-          {{ result.correct ? '✓' : '×' }} {{ result.from }} → {{ result.to }} · {{ result.title }} {{ result.id }}
-          <small v-if="!result.correct">　你的选择　{{ result.value || '不确定' }}</small>
-        </p>
-      </details>
-    </template>
+    <ExpressionRound v-else-if="round" :round="round" :busy="busy || !!failedChange" @answer="answer" @finish="finish" />
+    <p v-else-if="reports && busy" role="status">正在保存训练记录…</p>
+    <ExpressionReports v-else-if="reports" :latest="latestReport" @close="closeReports" />
     <template v-else>
       <div class="row">
         <RouterLink to="/?view=more">← 更多</RouterLink>
         <button :disabled="busy || !!failedChange" @click="load(!words)">{{ words ? '同义替换' : '分篇词汇' }}</button>
-        <button @click="reports=true">训练记录</button>
+        <button :disabled="busy || !!failedChange" @click="reports=true">训练记录</button>
       </div>
       <h1>{{ words ? '分篇词汇' : '同义替换' }}</h1>
       <div class="row stats">
@@ -194,12 +193,12 @@ onMounted(() => load(words.value))
       <div class="row">
         <input v-model="filters.search" type="search" placeholder="搜索英文、中文或篇名">
         <select v-model="mask" aria-label="遮挡"><option value="">双栏对照</option><option value="to">遮挡右栏</option><option value="from">遮挡左栏</option></select>
-        <select v-model="filters.source" aria-label="来源" @change="filters.sourceId=undefined"><option :value="undefined">全部来源</option><option v-for="s in options('source')" :key="s" :value="s">{{ sources[s] }}</option></select>
-        <select v-model="filters.category" aria-label="篇类" @change="filters.sourceId=undefined"><option :value="undefined">全部 Passage</option><option v-for="s in options('category')" :key="s">{{ s }}</option></select>
+        <select v-model="filters.source" aria-label="来源" @change="filters.sourceId=undefined"><option :value="undefined">全部来源</option><option v-for="s in options.source" :key="s" :value="s">{{ sources[s] }}</option></select>
+        <select v-model="filters.category" aria-label="篇类" @change="filters.sourceId=undefined"><option :value="undefined">全部 Passage</option><option v-for="s in options.category" :key="s">{{ s }}</option></select>
         <select v-model="filters.sourceId" aria-label="篇名"><option :value="undefined">全部篇目与分组</option><option v-for="[key,title] in articles" :key="key" :value="key">{{ title }}</option></select>
         <select v-for="(label,key) in {difficulty:'难度',kind:'类型',frequency:'频率',state:'学习状态'}" :key="key" v-model="filters[key]" :aria-label="label">
           <option :value="undefined">{{ label }}</option>
-          <option v-for="s in key==='state' ? ['未学习','学习中','待复习','已掌握','历史错题','收藏'] : key==='frequency' ? ['高频','跨篇重复','解题核心'] : options(key)" :key="s">{{ s }}</option>
+          <option v-for="s in key==='state' ? ['未学习','学习中','待复习','已掌握','历史错题','收藏'] : key==='frequency' ? ['高频','跨篇重复','解题核心'] : options[key]" :key="s">{{ s }}</option>
         </select>
         <button @click="filters={}">清除筛选</button>
       </div>
