@@ -21,14 +21,13 @@ function loadModule(relativePath, injected = {}) {
     .replace(/import\s+\{([^}]+)\}\s+from\s+'vue'/g, 'const {$1} = __deps.vue')
     .replace(/import\s+\{([^}]+)\}\s+from\s+'\.\/api'/g, 'const {$1} = __deps.api')
     .replace(/import\s+\{([^}]+)\}\s+from\s+'\.\/contracts'/g, 'const {$1} = __deps.contracts')
-    .replace(/import\s+\{([^}]+)\}\s+from\s+'\.\/readingLibraryCore\.js'/g, 'const {$1} = __deps.readingLibraryCore')
     .replace(/import\s+\{([^}]+)\}\s+from\s+'\.\/readingAssetCore\.js'/g, 'const {$1} = __deps.readingAssetCore')
-    .replace(/import\s+\{([^}]+)\}\s+from\s+'\.\/readingHistoryCore\.js'/g, 'const {$1} = __deps.readingHistoryCore')
     .replace(/^interface\s+\w+\s*\{[^\r\n]*\}\s*$/gm, '')
     .replace(/^interface\s+\w+\s*\{[\s\S]*?^\}\s*$/gm, '')
     .replace(/\bref<[^>]+>\(/g, 'ref(')
     .replace(/dependencies\s*:\s*(?:ReadingLibraryDependencies|ReadingHistoryDependencies|ReadingAssetDependencies)/g, 'dependencies')
     .replace(/assetId\s*:\s*string/g, 'assetId')
+    .replace(/\bpayload\s*:\s*unknown\b/g, 'payload')
     .replace(/options\s*:\s*\{\s*afterLoad\?:\s*\(asset\s*:\s*ReadingAsset\)\s*=>\s*Promise<void>\s*\|\s*void\s*\}/g, 'options')
     .replace(/export function /g, 'function ')
     .concat('\nmodule.exports = { ')
@@ -45,9 +44,7 @@ function loadModule(relativePath, injected = {}) {
       i18n: { t },
       api: {},
       contracts: {},
-      readingLibraryCore: {},
       readingAssetCore: {},
-      readingHistoryCore: {},
       ...injected
     }
   }
@@ -62,9 +59,7 @@ function toPlain(value) {
 function testUseReadingLibraryLoadsAssets() {
   const calls = []
   const expected = { data: [{ id: 'p1-high-01' }] }
-  const readingLibraryCore = loadModule('apps/writing-vue/src/modules/practice-reading/readingLibraryCore.js')
   const { useReadingLibrary } = loadModule('apps/writing-vue/src/modules/practice-reading/useReadingLibrary.ts', {
-    readingLibraryCore,
     api: {
       readingLibraryApi: {
         listAssets: async () => {
@@ -89,10 +84,7 @@ function testUseReadingLibraryLoadsAssets() {
 }
 
 function testUseReadingHistoryExposesArchiveBackupOnly() {
-  const readingHistoryCore = loadModule('apps/writing-vue/src/modules/practice-reading/readingHistoryCore.js')
-  const { useReadingHistoryWithDependencies } = loadModule('apps/writing-vue/src/modules/practice-reading/useReadingHistory.ts', {
-    readingHistoryCore
-  })
+  const { useReadingHistoryWithDependencies } = loadModule('apps/writing-vue/src/modules/practice-reading/useReadingHistory.ts')
   const calls = []
   const history = useReadingHistoryWithDependencies({
     api: {
