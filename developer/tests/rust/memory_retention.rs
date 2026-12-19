@@ -38,6 +38,35 @@ fn set_profile(conn: &Connection, raw: &str) {
 }
 
 #[test]
+fn a_practice_receipt_revokes_model_history_without_erasing_the_local_transcript() {
+    let conn = fixture();
+    let append = |role: &str, content: &str| append_coach_message(&conn, &AppendCoachMessageCommand {
+        thread_id: "practice".into(), role: role.into(), content: content.into(),
+        structured_payload: None, status: "completed".into(),
+    }).unwrap();
+    append("user", "original question");
+    let answer = append("assistant", SECRET);
+    conn.execute(
+        "INSERT INTO coach_strategy_assignments_v0
+           (id,user_id,coach_message_id,strategy_id,skills_addressed_json,memory_ids_used_json,followup_type,created_at)
+         VALUES('assignment','local',?1,'concise_direct_v1','[]',?2,'none',?3)",
+        params![answer.id, json!([FORGOTTEN]).to_string(), NOW],
+    ).unwrap();
+    append("user", "new question");
+    append("assistant", "unrelated");
+    let replay = CoachReplay::default();
+    let before = list_recent_coach_turns(&conn, "practice", 10).unwrap();
+    assert_eq!(before.len(), 4);
+    replay.track(before.iter().map(|item| item.id.as_str()));
+    assert!(replay.current(&conn).unwrap());
+    forget(&conn);
+    assert!(!replay.current(&conn).unwrap());
+    let visible = list_recent_coach_turns(&conn, "practice", 10).unwrap();
+    assert_eq!(visible, before[2..]);
+    assert_eq!(list_recent_coach_messages(&conn, "practice", 10).unwrap(), before);
+}
+
+#[test]
 fn permanent_forget_revokes_old_profiles_and_in_flight_coach_requests_only() {
     let conn = fixture();
     let forgotten = json!({"id":FORGOTTEN,"statement":SECRET});

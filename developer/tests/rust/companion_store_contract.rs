@@ -16,7 +16,7 @@ mod tests {
             finish_turn(&conn, bad, "partial", status, json!({})).unwrap();
         }
         let next = start_turn(&conn, Some(&id), "next", None).unwrap();
-        let (turns, count) = prompt_history(&conn, &id, next.user.sequence).unwrap();
+        let (turns, count) = prompt_history(&conn, &id, next.user.sequence, &CoachReplay::default()).unwrap();
         assert_eq!((turns.len(), count), (1, 1));
         assert_eq!(turns[0].question, "one");
         assert_eq!(turns[0].answer, "answer");

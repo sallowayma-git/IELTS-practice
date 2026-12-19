@@ -391,6 +391,68 @@ mod model_tests {
     }
 
     #[tokio::test]
+    async fn forget_invalidates_in_flight_history_and_tools_but_retry_keeps_unrelated_turns() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let emit = |_: Event<'_>| {};
+        let (a, b, pending) = db.with_conn(|conn| {
+            let first = store::start_turn(conn, None, "ordinary question", None)?;
+            let a = first.thread.id.clone();
+            store::finish_turn(conn, first, "unrelated", "completed", json!({}))?;
+            // A tool citation need not occur in either thread's frozen profile.
+            let other = store::start_turn(conn, None, "other question", None)?;
+            let b = other.thread.id.clone();
+            store::finish_turn(conn, other, "other answer", "completed", json!({}))?;
+            conn.execute(
+                "INSERT INTO memory_items(id,namespace,scope,canonical_key,normalized_label,
+                 content,source_class,created_by,content_hash,created_at,updated_at)
+                 VALUES('mem-tool','preference','global','pref','private','private',
+                        'user_explicit','local','h','2026-12-10','2026-12-10')", [],
+            )?;
+            let cited = store::start_turn(conn, Some(&a), "cited question", None)?;
+            store::finish_turn(conn, cited, "private answer", "completed",
+                json!({"citations":[{"kind":"memory","id":"mem-tool"}]}))?;
+            let pending = store::start_turn(conn, Some(&a), "continue", None)?;
+            Ok((a, b, pending))
+        }).unwrap();
+        let tools_a = tools::CompanionTools::new(&db, &a, "continue", "a", &emit);
+        let ctx = turn_context(&db, &pending, &tools_a, "continue").unwrap();
+        assert!(json!(ctx.history).to_string().contains("private answer"));
+        assert!(ielts_db::coach_request_memory_ids(&json!(ctx.history)).is_empty());
+        let tools_b = tools::CompanionTools::new(&db, &b, "recall", "b", &emit);
+        let search = call("search", "search_recall", json!({"query":"private","sources":["message"]}));
+        let read = call("read", "get_conversation", json!({"threadId":a}));
+        assert!(tools_b.execute(&search).await.model_content.contains("private answer"));
+        let retry = db.with_conn(|conn| {
+            assert!(tools_a.replay.current(conn)? && tools_b.replay.current(conn)?);
+            ielts_db::forget_memory(conn, &ielts_domain::MemoryForgetCommand {
+                memory_id: "mem-tool".into(), expected_version: 1, actor_type: "user".into(),
+                actor_id: Some("local".into()), reason: "forget".into(),
+            })?;
+            assert!(!tools_a.replay.current(conn)? && !tools_b.replay.current(conn)?);
+            let failed = store::finish_turn(conn, pending, "", "failed", json!({}))?;
+            store::start_turn(conn, Some(&a), "continue", Some(&failed.user_message.id))
+        }).unwrap();
+        let fresh = tools::CompanionTools::new(&db, &a, "continue", "retry", &emit);
+        let ctx = turn_context(&db, &retry, &fresh, "continue").unwrap();
+        let history = json!(ctx.history).to_string();
+        assert!(history.contains("unrelated") && !history.contains("other answer"));
+        assert!(!history.contains("private") && !history.contains("cited question"));
+        let detail = fresh.execute(&read).await.model_content;
+        assert!(detail.contains("unrelated") && !detail.contains("private") && !detail.contains("cited question"));
+        let recall = fresh.execute(&search).await.model_content;
+        assert!(serde_json::from_str::<Value>(&recall).unwrap()["items"].as_array().unwrap().is_empty());
+        db.with_conn(|conn| {
+            assert!(fresh.replay.current(conn)?);
+            store::finish_turn(conn, retry, "complete", "completed", json!({}))?;
+            let ui = store::get_detail(conn, &a, None, None)?;
+            assert_eq!(ui.messages.len(), 6);
+            assert_eq!(ui.messages[3].content, "private answer");
+            Ok(())
+        }).unwrap();
+    }
+
+    #[tokio::test]
     async fn companion_routes_by_thread_across_interleaved_turns_and_retry() {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::app::state::test_support::test_db(temp.path());

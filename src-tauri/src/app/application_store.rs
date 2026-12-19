@@ -23,18 +23,19 @@ use super::state::AppDb;
 pub(crate) struct ApplicationStore<'a> {
     db: &'a AppDb,
     coach_context: Option<ielts_db::ResolvedCoachContext>,
+    pub(crate) coach_replay: ielts_db::CoachReplay,
 }
 
 impl<'a> ApplicationStore<'a> {
     pub(crate) fn new(db: &'a AppDb) -> Self {
-        Self { db, coach_context: None }
+        Self::with_coach_context(db, None)
     }
 
     pub(crate) fn with_coach_context(
         db: &'a AppDb,
         context: Option<ielts_db::ResolvedCoachContext>,
     ) -> Self {
-        Self { db, coach_context: context }
+        Self { db, coach_context: context, coach_replay: Default::default() }
     }
 }
 
@@ -207,7 +208,11 @@ impl CoachStore for ApplicationStore<'_> {
             // `list_coach_messages(.., None, limit)` is an ASC cursor and would
             // return the oldest `limit` rows, dropping the question the user
             // just asked once a thread grows past it.
-            .with_conn(|conn| ielts_db::list_recent_coach_turns(conn, thread_id, limit))
+            .with_conn(|conn| {
+                let messages = ielts_db::list_recent_coach_turns(conn, thread_id, limit)?;
+                self.coach_replay.track(messages.iter().map(|message| message.id.as_str()));
+                Ok(messages)
+            })
             .map_err(enrichment_error)
     }
 

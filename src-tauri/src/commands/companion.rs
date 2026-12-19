@@ -480,7 +480,7 @@ async fn generate(
         } else {
             db_error(error)
         }
-    })?.with_coach_memory_guard(db.shared_connection());
+    })?.with_coach_memory_guard(db.shared_connection(), tools.replay.clone());
     let prompt = referenced_prompt(&turn.user);
     let context = turn_context(db, turn, tools, &prompt)?;
     let command = RunAgentCommand {
@@ -520,7 +520,7 @@ fn turn_context(
         let name = store::name(conn)?;
         let custom = ielts_db::active_prompt_override(conn, COACH_COMPANION)?.map(|(body, _, _)| body);
         let frozen = store::load_frozen_profile(conn, &turn.thread.id)?;
-        let (history, count) = store::prompt_history(conn, &turn.thread.id, turn.user.sequence)?;
+        let (history, count) = store::prompt_history(conn, &turn.thread.id, turn.user.sequence, &tools.replay)?;
         Ok(context(&name, custom.as_deref(), &frozen, history, count, prompt, tool_tokens))
     })
     .map_err(db_error)

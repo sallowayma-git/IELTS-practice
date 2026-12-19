@@ -15,9 +15,12 @@ mod cards;
 pub mod companion;
 mod context;
 mod profile;
+mod replay;
 mod trace;
 pub use cards::*;
 pub use profile::*;
+pub use replay::CoachReplay;
+pub(crate) use replay::REPLAY_ALLOWED;
 pub use trace::*;
 pub use context::{resolve_provider_coach_context, resolve_coach_context, resolve_reading_coach_context, ResolvedCoachContext};
 
@@ -433,14 +436,14 @@ fn recent_coach_messages(
     limit: u32,
     turns_only: bool,
 ) -> DbResult<Vec<CoachMessage>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare(&format!(
         "SELECT id, thread_id, role, content, structured_payload, status, created_at, sequence
-         FROM coach_messages
+         FROM coach_messages m
          WHERE thread_id = ?1
-           AND (?3 = 0 OR (status = 'completed' AND role IN ('user', 'assistant')))
+           AND (?3 = 0 OR (status = 'completed' AND role IN ('user', 'assistant') AND {REPLAY_ALLOWED}))
          ORDER BY sequence DESC
          LIMIT ?2",
-    )?;
+    ))?;
     let rows = stmt.query_map(params![thread_id, limit.min(500) as i64, turns_only], |r| {
         message_from_row(r, 0)
     })?;

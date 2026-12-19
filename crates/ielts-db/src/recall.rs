@@ -1,6 +1,7 @@
 use rusqlite::{params, Connection};
 use serde::Serialize;
 
+use crate::coach::REPLAY_ALLOWED;
 use crate::DbResult;
 
 #[derive(Serialize)]
@@ -99,6 +100,8 @@ pub fn search_recall(
              (source <> 'journal' OR EXISTS (
                 SELECT 1 FROM daily_journals j WHERE j.id=h.ref_id
                   AND j.user_id='local' AND j.status='published'))
+             AND (source <> 'message' OR EXISTS (
+                SELECT 1 FROM coach_messages m WHERE m.id=h.ref_id AND {REPLAY_ALLOWED}))
              AND (source <> 'memory' OR EXISTS (
                 SELECT 1 FROM memory_items m WHERE m.id=h.ref_id AND m.user_id='local'
                   AND m.status='active' AND (m.valid_to IS NULL OR julianday(m.valid_to)>julianday('now'))))

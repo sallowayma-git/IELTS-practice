@@ -170,11 +170,16 @@ impl AiRuntime {
         self
     }
 
-    pub(crate) fn with_coach_memory_guard(self, conn: Arc<std::sync::Mutex<rusqlite::Connection>>) -> Self {
+    pub(crate) fn with_coach_memory_guard(
+        self,
+        conn: Arc<std::sync::Mutex<rusqlite::Connection>>,
+        replay: ielts_db::CoachReplay,
+    ) -> Self {
         self.with_send_guard(move |body| {
             let ids = ielts_db::coach_request_memory_ids(body);
-            ids.is_empty() || conn.lock().is_ok_and(|conn| {
+            conn.lock().is_ok_and(|conn| {
                 ielts_db::ensure_coach_memories_current(&conn, &ids).is_ok()
+                    && replay.current(&conn).unwrap_or(false)
             })
         })
     }

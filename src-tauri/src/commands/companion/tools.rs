@@ -5,7 +5,7 @@ use ielts_application::{
     AgentToolCall, AgentToolDefinition, AgentToolExecution, AgentToolExecutor, AgentToolStatus,
 };
 use ielts_db::coach::companion::{self as store, MemoryCard, Reference, ScheduleEdit, ToolStep};
-use ielts_db::{checklist, DbError, DbResult};
+use ielts_db::{checklist, CoachReplay, DbError, DbResult};
 use ielts_domain::Activity;
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::{json, Value};
@@ -16,6 +16,7 @@ use crate::{agent::LearningReadTools, app::state::AppDb};
 pub(super) struct CompanionTools<'a> {
     db: &'a AppDb,
     pub(super) thread_id: &'a str,
+    pub(super) replay: CoachReplay,
     read: LearningReadTools<'a>,
     user_text: &'a str,
     references: &'a [Value],
@@ -48,6 +49,7 @@ impl<'a> CompanionTools<'a> {
         Self {
             db,
             thread_id,
+            replay: CoachReplay::default(),
             read: LearningReadTools::new(db),
             user_text,
             references: &[],
@@ -304,7 +306,7 @@ impl CompanionTools<'_> {
             if tool.name == "read_reference" {
                 return read_reference(conn, self.references, &args);
             }
-            load_tool(conn, tool.name, &args, self.thread_id)
+            load_tool(conn, tool.name, &args, self.thread_id, &self.replay)
         }) {
             Ok(rows) => tool_rows(rows),
             Err(error) => rejected(&error.to_string()),
@@ -612,12 +614,12 @@ fn excerpt(text: &str, args: &Value, offset: usize) -> Vec<RowData> {
     )]
 }
 
-fn load_tool(conn: &Connection, name: &str, args: &Value, thread_id: &str) -> DbResult<Vec<RowData>> {
+fn load_tool(conn: &Connection, name: &str, args: &Value, thread_id: &str, replay: &CoachReplay) -> DbResult<Vec<RowData>> {
     match name {
-        "search_recall" => search(conn, args),
+        "search_recall" => search(conn, args, replay),
         "list_recent_conversations" => Ok(store::recent_thread_index(conn, thread_id)?
             .into_iter().map(|row| (row, None)).collect()),
-        "get_conversation" => conversation(conn, args, thread_id),
+        "get_conversation" => conversation(conn, args, thread_id, replay),
         "list_recent_practice" => {
             let activity = serde_json::from_value::<Activity>(args["activity"].clone()).ok();
             Ok(store::list_recent_practice(conn, activity, limited(args))?
@@ -637,7 +639,7 @@ fn load_tool(conn: &Connection, name: &str, args: &Value, thread_id: &str) -> Db
     }
 }
 
-fn search(conn: &Connection, args: &Value) -> DbResult<Vec<RowData>> {
+fn search(conn: &Connection, args: &Value, replay: &CoachReplay) -> DbResult<Vec<RowData>> {
     let input = keyed(args, "query")?;
     let mut sources = args["sources"]
         .as_array()
@@ -651,7 +653,9 @@ fn search(conn: &Connection, args: &Value) -> DbResult<Vec<RowData>> {
     if sources.is_empty() {
         sources.extend(["memory", "journal", "weekly", "writing", "mistake"].map(str::to_owned));
     }
-    ielts_db::recall::search_recall(conn, &input, &sources, limited(args))?
+    let hits = ielts_db::recall::search_recall(conn, &input, &sources, limited(args))?;
+    replay.track(hits.iter().filter(|hit| hit.source == "message").map(|hit| hit.ref_id.as_str()));
+    hits
         .into_iter()
         .map(|hit| {
             let reference = match hit.source.as_str() {
@@ -683,7 +687,7 @@ fn search(conn: &Connection, args: &Value) -> DbResult<Vec<RowData>> {
         .collect()
 }
 
-fn conversation(conn: &Connection, args: &Value, thread_id: &str) -> DbResult<Vec<RowData>> {
+fn conversation(conn: &Connection, args: &Value, thread_id: &str, replay: &CoachReplay) -> DbResult<Vec<RowData>> {
     let id = match args.get("threadId") {
         Some(_) => keyed(args, "threadId")?,
         None => thread_id.to_owned(),
@@ -692,6 +696,7 @@ fn conversation(conn: &Connection, args: &Value, thread_id: &str) -> DbResult<Ve
         .as_u64()
         .and_then(|n| u32::try_from(n).ok());
     let detail = store::conversation_for_tool(conn, &id, around, limited(args))?;
+    replay.track(detail.messages.iter().map(|message| message.id.as_str()));
     let reference = reference("thread", &id, &detail.thread.title);
     Ok(detail
         .messages
