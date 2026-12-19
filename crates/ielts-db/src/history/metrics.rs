@@ -15,7 +15,13 @@ pub struct WidgetQuery {
 enum Projection { Summary, Rhythm, Scores, Questions, Radar, Revisions, Passages, Stability, Hours }
 
 pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> {
-    let (scope, binds) = build_where(&HistoryFilter::from(&query.filters))?;
+    let filter = HistoryFilter::from(&query.filters);
+    if filter.start_date.is_some() || filter.end_date.is_some()
+        || matches!(query.projection, Projection::Rhythm | Projection::Hours)
+    {
+        register_history_clock(conn, Local)?;
+    }
+    let (scope, mut binds) = build_where(&filter)?;
     let completed = format!("{scope} AND status='completed'");
     let source = HISTORY_RECORDS_SOURCE;
     let estimate = writing_estimate_sql();
@@ -33,16 +39,22 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
                 'correct',TOTAL(CASE WHEN score_value IS NOT NULL AND question_count>0 THEN correct_count END),
                 'covered',COUNT(CASE WHEN score_value IS NOT NULL AND question_count>0 THEN correct_count END))
              FROM practice GROUP BY activity"),
-        Projection::Rhythm => format!(
-            "SELECT json_object('day',date(COALESCE(submitted_at,started_at),'localtime'),
-              'count',COUNT(*),'seconds',TOTAL(COALESCE({SUITE_ELAPSED_SQL},duration_ms))/1000)
-             FROM {source} h {completed}
-             AND date(COALESCE(submitted_at,started_at),'localtime') BETWEEN date('now','localtime','-6 days') AND date('now','localtime')
-             GROUP BY date(COALESCE(submitted_at,started_at),'localtime')"),
+        Projection::Rhythm => {
+            let today = Local::now().date_naive();
+            binds.push(Box::new((today - chrono::Duration::days(6)).to_string()));
+            binds.push(Box::new(today.to_string()));
+            format!(
+                "SELECT json_object('day',day,'count',COUNT(*),'seconds',TOTAL(elapsed)/1000)
+                 FROM (
+                   SELECT date(ielts_history_time(COALESCE(submitted_at,started_at))) AS day,
+                          COALESCE({SUITE_ELAPSED_SQL},duration_ms) AS elapsed
+                   FROM {source} h {completed}
+                 ) WHERE day BETWEEN ? AND ? GROUP BY day")
+        }
         Projection::Scores => format!(
             "WITH ranked AS (
                SELECT activity, id=suite_id AS suite, score_value, COALESCE(submitted_at,started_at) AS at_time,
-                 ROW_NUMBER() OVER (PARTITION BY activity ORDER BY COALESCE(submitted_at,started_at) DESC,id DESC) AS position,
+                 ROW_NUMBER() OVER (PARTITION BY activity ORDER BY julianday(COALESCE(submitted_at,started_at)) DESC,id DESC) AS position,
                  COUNT(*) OVER (PARTITION BY activity) AS n
                FROM {source} h {scored})
              SELECT json_object('activity',activity,'suite',suite,'value',score_value,'at',at_time,'total',n)
@@ -57,12 +69,13 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
                'q3',MAX(CASE WHEN pos=1+3*(n-1)/4 THEN score_value END))
              FROM ranked GROUP BY activity,n"),
         Projection::Hours => format!(
-            "SELECT json_object('day',strftime('%w',COALESCE(submitted_at,started_at),'localtime'),
-               'hour',CAST(strftime('%H',COALESCE(submitted_at,started_at),'localtime') AS INTEGER)/4,
-               'n',COUNT(*),'value',AVG(score_value))
-             FROM {source} h {scored}
-             GROUP BY strftime('%w',COALESCE(submitted_at,started_at),'localtime'),
-               CAST(strftime('%H',COALESCE(submitted_at,started_at),'localtime') AS INTEGER)/4"),
+            "SELECT json_object('day',weekday,'hour',block,'n',COUNT(*),'value',AVG(score_value))
+             FROM (
+               SELECT strftime('%w',ielts_history_time(COALESCE(submitted_at,started_at))) AS weekday,
+                      CAST(strftime('%H',ielts_history_time(COALESCE(submitted_at,started_at))) AS INTEGER)/4 AS block,
+                      score_value
+               FROM {source} h {scored}
+             ) WHERE weekday IS NOT NULL GROUP BY weekday,block"),
         Projection::Passages => format!(
             "SELECT json_object('passage',upper(p.category),'kind',q.question_kind,'correct',SUM(q.is_correct),'n',COUNT(*))
              FROM (SELECT id,asset_id FROM attempts {completed} AND activity='reading') a

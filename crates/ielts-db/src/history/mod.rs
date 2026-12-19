@@ -4,6 +4,7 @@ mod metrics;
 pub use metrics::{widget_metrics, WidgetQuery};
 
 use std::io::Write;
+use chrono::{DateTime, Local, NaiveDate, TimeZone};
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension, ToSql};
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale, WritingTaskType};
@@ -63,6 +64,25 @@ impl From<&ListHistoryQuery> for HistoryFilter {
     }
 }
 
+/// Keep imported offsets until conversion. SQLite then sees a wall clock
+/// with no offset, so date() and strftime() agree even at a DST boundary.
+/// Older date-only rows already name a calendar day, with no instant to move.
+fn register_history_clock<Tz: TimeZone + Send + 'static>(conn: &Connection, zone: Tz) -> DbResult<()> {
+    use rusqlite::functions::FunctionFlags;
+    conn.create_scalar_function(
+        "ielts_history_time", 1, FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        move |ctx| Ok(ctx.get::<Option<String>>(0)?.and_then(|stamp| {
+            let stamp = stamp.trim();
+            if stamp.len() == 10 {
+                return NaiveDate::parse_from_str(stamp, "%Y-%m-%d").ok().map(|date| date.to_string());
+            }
+            let at = DateTime::parse_from_rfc3339(stamp).ok()?;
+            Some(at.with_timezone(&zone).naive_local().format("%Y-%m-%d %H:%M").to_string())
+        })),
+    )?;
+    Ok(())
+}
+
 fn build_where(filter: &HistoryFilter) -> DbResult<(String, Vec<Box<dyn ToSql>>)> {
     let mut clauses: Vec<String> = Vec::new();
     let mut binds: Vec<Box<dyn ToSql>> = Vec::new();
@@ -78,11 +98,11 @@ fn build_where(filter: &HistoryFilter) -> DbResult<(String, Vec<Box<dyn ToSql>>)
         binds.push(Box::new(activity_str(activity).to_string()));
     }
     if let Some(start) = &filter.start_date {
-        clauses.push("date(COALESCE(submitted_at, started_at)) >= date(?)".into());
+        clauses.push("date(ielts_history_time(COALESCE(submitted_at, started_at))) >= date(?)".into());
         binds.push(Box::new(start.clone()));
     }
     if let Some(end) = &filter.end_date {
-        clauses.push("date(COALESCE(submitted_at, started_at)) <= date(?)".into());
+        clauses.push("date(ielts_history_time(COALESCE(submitted_at, started_at))) < date(?, '+1 day')".into());
         binds.push(Box::new(end.clone()));
     }
     if let Some(scale) = resolve_score_filter_scale(filter)? {
@@ -189,7 +209,7 @@ fn validate_score_range(min: Option<f64>, max: Option<f64>, scale: ScoreScale) -
 
 /// Normal pages stay bounded. Exports use an independent SQLite cursor.
 const LIST_HISTORY_UI_MAX: u32 = 200;
-const HISTORY_ORDER: &str = "ORDER BY COALESCE(h.submitted_at, h.started_at) DESC, h.id DESC";
+const HISTORY_ORDER: &str = "ORDER BY julianday(COALESCE(h.submitted_at, h.started_at)) DESC, h.id DESC";
 
 /// UI-facing list: hard-caps `limit` at 200 so normal pages stay bounded.
 pub fn list_history(conn: &Connection, query: &ListHistoryQuery) -> DbResult<ListHistoryPage> {
@@ -208,6 +228,9 @@ fn history_selection(
     filter: &HistoryFilter,
     grouped: bool,
 ) -> DbResult<(String, Vec<Box<dyn ToSql>>, u32)> {
+    if filter.start_date.is_some() || filter.end_date.is_some() {
+        register_history_clock(conn, Local)?;
+    }
     let (mut where_sql, binds) = build_where(filter)?;
     if grouped { where_sql = where_sql.replace(RETAINABLE_TERMINAL_STATUS_SQL, RECORD_STATUS_SQL); }
     let source = if grouped { HISTORY_RECORDS_SOURCE } else { "attempts" };
@@ -360,10 +383,18 @@ pub fn history_activity_days(
     start_day: Option<&str>,
     end_day: Option<&str>,
 ) -> DbResult<Vec<HistoryActivityDay>> {
-    crate::local_day::register_local_day_fn(conn, chrono::Local)?;
+    register_history_clock(conn, Local)?;
+    activity_days(conn, start_day, end_day)
+}
+
+fn activity_days(
+    conn: &Connection,
+    start_day: Option<&str>,
+    end_day: Option<&str>,
+) -> DbResult<Vec<HistoryActivityDay>> {
     let sql = format!(
         "SELECT day, activity, COUNT(*) FROM (
-           SELECT ielts_local_day(submitted_at) AS day, activity FROM {HISTORY_RECORDS_SOURCE}
+           SELECT date(ielts_history_time(submitted_at)) AS day, activity FROM {HISTORY_RECORDS_SOURCE}
            WHERE mode != 'memorize' AND lower(status) = 'completed' AND submitted_at IS NOT NULL
          )
          WHERE day IS NOT NULL AND (?1 IS NULL OR day >= ?1) AND (?2 IS NULL OR day <= ?2)
@@ -492,10 +523,23 @@ pub fn writing_history_statistics(
     conn: &Connection,
     query: &WritingHistoryStatisticsQuery,
 ) -> DbResult<WritingHistoryStatistics> {
+    writing_history_statistics_at(conn, query, Local::now())
+}
+
+fn writing_history_statistics_at<Tz: TimeZone + Send + 'static>(
+    conn: &Connection,
+    query: &WritingHistoryStatisticsQuery,
+    now: DateTime<Tz>,
+) -> DbResult<WritingHistoryStatistics> {
+    // Practice belongs to the submission, even if grading finishes next month.
+    let mut today = None;
     let range_clause = match query.range {
         WritingHistoryStatisticsRange::All => "",
         WritingHistoryStatisticsRange::Monthly => {
-            " AND date(COALESCE(a.completed_at, a.submitted_at, a.started_at)) >= date('now', 'start of month')"
+            register_history_clock(conn, now.timezone())?;
+            today = Some(now.date_naive().to_string());
+            " AND date(ielts_history_time(COALESCE(a.submitted_at, a.started_at))) >= date(?1, 'start of month')
+              AND date(ielts_history_time(COALESCE(a.submitted_at, a.started_at))) < date(?1, 'start of month', '+1 month')"
         }
         WritingHistoryStatisticsRange::Task1 => " AND a.task_type = 'task1'",
         WritingHistoryStatisticsRange::Task2 => " AND a.task_type = 'task2'",
@@ -510,7 +554,7 @@ pub fn writing_history_statistics(
             FROM writing_evaluations
          )
          SELECT a.task_type,
-                COALESCE(a.completed_at, a.submitted_at, a.started_at),
+                COALESCE(a.submitted_at, a.started_at),
                 CASE WHEN json_valid(e.result_json) THEN json_extract(e.result_json, '$.score') END
          FROM attempts a
          INNER JOIN latest_evaluation
@@ -524,10 +568,10 @@ pub fn writing_history_statistics(
            AND lower(a.status) IN ('completed', 'cancelled', 'failed', 'interrupted')
            AND a.task_type IS NOT NULL
            {range_clause}
-         ORDER BY COALESCE(a.completed_at, a.submitted_at, a.started_at) DESC, a.id DESC"
+         ORDER BY julianday(COALESCE(a.submitted_at, a.started_at)) DESC, a.id DESC"
     );
     let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map([], |row| {
+    let rows = stmt.query_map(params_from_iter(today), |row| {
         Ok((
             row.get::<_, String>(0)?,
             row.get::<_, String>(1)?,
@@ -1301,6 +1345,10 @@ fn parse_status(raw: &str) -> AttemptStatus {
 #[cfg(test)]
 #[path = "../../../../developer/tests/rust/history_export.rs"]
 mod export_tests;
+
+#[cfg(test)]
+#[path = "../../../../developer/tests/rust/history_days.rs"]
+mod day_tests;
 
 #[cfg(test)]
 mod tests {
