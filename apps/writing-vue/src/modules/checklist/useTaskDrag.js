@@ -14,7 +14,7 @@ const CONTROLS = '.cl-check, .cl-start, .cl-more, .cl-row[aria-busy="true"]'
  * `groups()` and `view()` read the current list, `move(action)` saves a drop.
  * Returns `drag`: null, or `{ row, box, left, top, lean, line, drop }`.
  */
-export function useTaskDrag({ root, groups, view, today, move }) {
+export function useTaskDrag({ root, groups, view, today, move, folded, subtasks }) {
   const drag = shallowRef(null)
   const press = ref(null)
   let pointer = null
@@ -57,9 +57,10 @@ export function useTaskDrag({ root, groups, view, today, move }) {
     const spot = groupAt(shown, pointer.y)
     const locked = spot.key === 'overdue' && start.key !== 'overdue'
     const rows = withoutBlock(spot.rows, row.task.id)
+    const nodes = rowNodes(spot.key)
     const drop = locked ? null : resolveDrop({
-      rows, gap: gapAt(rows, pointer.y), task: row.task, nested: start.nested,
-      hasChildren: origin.rows.some((item) => item.depth && item.parent?.id === row.task.id)
+      rows, gap: gapAt(nodes, rows, pointer.y), task: row.task, nested: start.nested,
+      hasChildren: subtasks(row.task.id).length > 0
     })
     const depth = drop ? drop.depth : row.depth
     const still = drop && spot.key === start.key && drop.parentId === (row.depth ? row.task.parentId : null)
@@ -75,30 +76,40 @@ export function useTaskDrag({ root, groups, view, today, move }) {
       lean: Math.max(-7, Math.min(7, (travelled - snapped) * 0.25)),
       depth,
       hostId: depth ? drop?.parentId : null,
-      line: drop && !still ? { left: listLeft + snapped, top: lineAt(spot, rows, drop.gap), width: start.box.width + (row.depth - depth) * CHILD_INDENT } : null,
+      line: drop && !still ? { left: listLeft + snapped, top: lineAt(spot, nodes, rows, drop.gap), width: start.box.width + (row.depth - depth) * CHILD_INDENT } : null,
       drop: still ? null : drop
     }
   }
 
-  const nodeOf = (id) => root.value.querySelector(`[data-study-id="${CSS.escape(id)}"]`)
   const sectionOf = (key) => root.value.querySelector(`[data-group="${key}"]`)
+
+  // A folded group still has ordered rows for the drop anchor, but only its
+  // heading has geometry. For a visible group, look up all its nodes at once.
+  function rowNodes(key) {
+    const nodes = new Map()
+    if (folded.has(key)) return nodes
+    for (const node of sectionOf(key).querySelectorAll('[data-study-id]')) nodes.set(node.dataset.studyId, node)
+    return nodes
+  }
 
   function groupAt(shown, y) {
     return shown.filter((group) => sectionOf(group.key).getBoundingClientRect().top <= y).at(-1) || shown[0]
   }
 
-  function gapAt(rows, y) {
+  function gapAt(nodes, rows, y) {
+    if (!nodes.size) return rows.length
     const below = rows.findIndex((row) => {
-      const box = nodeOf(row.task.id).getBoundingClientRect()
-      return box.height && y < box.top + box.height / 2
+      const box = nodes.get(row.task.id)?.getBoundingClientRect()
+      return box?.height && y < box.top + box.height / 2
     })
     return below < 0 ? rows.length : below
   }
 
-  function lineAt(group, rows, gap) {
-    const box = (id) => nodeOf(id).getBoundingClientRect()
-    if (gap > 0 && box(rows[gap - 1].task.id).height) return box(rows[gap - 1].task.id).bottom
-    if (gap < rows.length && box(rows[gap].task.id).height) return box(rows[gap].task.id).top
+  function lineAt(group, nodes, rows, gap) {
+    const above = nodes.get(rows[gap - 1]?.task.id)?.getBoundingClientRect()
+    const below = nodes.get(rows[gap]?.task.id)?.getBoundingClientRect()
+    if (above?.height) return above.bottom
+    if (below?.height) return below.top
     return sectionOf(group.key).querySelector('.cl-group__head').getBoundingClientRect().bottom
   }
 
@@ -117,18 +128,24 @@ export function useTaskDrag({ root, groups, view, today, move }) {
   }
 
   async function onUp() {
-    const { row } = press.value
+    const { row, key } = press.value
     const held = drag.value
     const drop = held?.drop
     if (held) swallowClick()
     if (!drop) return finish()
+    const spot = groups().find((group) => group.key === held.key)
+    const origin = groups().find((group) => group.key === key)
+    const current = origin?.rows.find((item) => item.task.id === row.task.id)
+    if (!spot || !current || current.task.occurrence !== row.task.occurrence) return finish()
     stop()
     // Keep the copy in place until the list has the new order.
     settling = true
-    const spot = groups().find((group) => group.key === held.key)
-    await move(dropAction({ task: row.task, drop, key: held.key, view: view(), today: today(), rows: spot.rows }))
-    settling = false
-    drag.value = null
+    try {
+      await move(dropAction({ task: current.task, drop, key: held.key, view: view(), today: today(), rows: spot.rows }))
+    } finally {
+      settling = false
+      drag.value = null
+    }
   }
 
   function onKey(event) {

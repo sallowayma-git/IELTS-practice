@@ -63,7 +63,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n/index.js'
 import { openFocusClock } from '@/modules/focus-clock/focusClock.js'
-import { AUTO_CHECK_LISTS, PRACTICE_LISTS, subtasksOf } from '../checklistCore.js'
+import { AUTO_CHECK_LISTS, PRACTICE_LISTS } from '../checklistCore.js'
 import { clock } from '@/modules/calendar/calendarCore.js'
 import { dayText, lateText, originText, receiptText, repeatText } from '../taskText.js'
 import { useChecklist } from '../useChecklist.js'
@@ -99,7 +99,7 @@ const dateLabel = computed(() => {
   return startMinute == null ? day : `${day} ${clock(startMinute)}`
 })
 const parent = computed(() => props.task.parentId && store.findTask(props.task.parentId))
-const children = computed(() => subtasksOf(store.tasks, props.task.id))
+const children = computed(() => store.subtasks(props.task.id))
 const origin = computed(() => originText(props.task))
 const practising = computed(() => PRACTICE_LISTS.includes(props.task.listId))
 

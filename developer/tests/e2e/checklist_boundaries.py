@@ -35,12 +35,13 @@ IPC = r"""
 """
 
 
-def prepare(page, url):
+def prepare(page, url, *, real_clock=False):
     install_tauri_mock(page)
     page.route("**/__checklist_qa.js", lambda route: route.fulfill(
         content_type="text/javascript", body=MOCK.replace("../../../apps/writing-vue/src/", "/src/")))
     page.add_init_script(IPC)
-    page.clock.install()
+    if not real_clock:
+        page.clock.install()
     page.goto(url + "/#/checklist?view=inbox")
     expect(page.locator("[data-checklist-page] .cl-row").first).to_be_visible()
     page.evaluate("""async () => {
@@ -226,6 +227,90 @@ def check_calendar_delete_queue(page):
     expect(second).to_have_count(0)
 
 
+def check_folded_drop(page):
+    day = page.evaluate("""async () => {
+      const qa = checklistQa
+      const next = new Date(qa.store.today + 'T00:00Z')
+      next.setUTCDate(next.getUTCDate() + 1)
+      const dueDate = next.toISOString().slice(0,10)
+      qa.destination = (await qa.store.add({ title: 'Destination', dueDate })).createdId
+      location.hash = '#/checklist?view=week'
+      return dueDate
+    }""")
+    group = page.locator(f'[data-group="{day}"]')
+    toggle = group.locator(".cl-group__toggle")
+    toggle.click()
+    expect(group.locator(".cl-row")).to_have_count(0)
+    start = daily_row(page).locator(".cl-row__main").bounding_box()
+    target = toggle.bounding_box()
+    x = start["x"] + 32
+    page.mouse.move(x, start["y"] + start["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(x, target["y"] + target["height"] / 2, steps=6)
+    page.mouse.up()
+    page.wait_for_function("day => checklistQa.task().dueDate === day", arg=day)
+    assert page.evaluate("""() => {
+      const qa = checklistQa
+      const [move] = qa.requests('move')
+      return move.anchor.id === qa.destination && move.anchor.after && !qa.task().parentId
+    }""")
+    expect(group.locator(".cl-row")).to_have_count(0)
+    toggle.click()
+    expect(daily_row(page)).to_be_visible()
+
+
+def measure_large_groups(page):
+    # Synthetic snapshots exercise the renderer beyond the 500-open production cap.
+    for size in (100, 1000, 5000):
+        timings = page.evaluate("""async size => {
+          const qa = checklistQa
+          const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          const button = () => document.querySelector('[data-group="open"] .cl-group__toggle')
+          if (button().ariaExpanded === 'false') {
+            button().click()
+            await paint()
+          }
+          const measurements = []
+          let reads = 0
+          const measure = async (phase, action) => {
+            reads = 0
+            const start = performance.now()
+            await action()
+            await paint()
+            measurements.push({
+              phase, size, reads, ms: Math.round(performance.now() - start),
+              nodes: document.querySelectorAll('.cl-groups *').length,
+              rows: document.querySelectorAll('[data-group="open"] .cl-row').length
+            })
+          }
+          const today = qa.store.today
+          const lists = qa.store.lists
+          const template = { ...qa.store.tasks[0], status: 'open', listId: 'inbox', parentId: null,
+            pinned: false, dueDate: null, repeat: null, occurrence: null, closedAt: null }
+          const fixture = Array.from({ length: size }, (_, i) => ({
+            ...template, id: 'bench-' + size + '-' + i, title: 'Task ' + i, position: i
+          }))
+          qa.model.run = ({ action }) => {
+            if (action.kind === 'complete') {
+              const task = fixture.find(row => row.id === action.id)
+              task.status = 'done'
+              task.closedAt = new Date().toISOString()
+            }
+            const tasks = fixture.map(row => ({ ...row, get parentId() { reads++; return null } }))
+            return { today, lists, tasks }
+          }
+          await measure('render', () => qa.store.load())
+          await measure('complete', () => qa.store.toggle(qa.store.findTask(fixture[0].id)))
+          await measure('fold', () => button().click())
+          return measurements
+        }""", size)
+        print(timings)
+        render, complete, fold = timings
+        assert [row["rows"] for row in timings] == [size, size - 1, 0]
+        assert all(row["reads"] < size * 25 for row in timings), timings
+        assert fold["nodes"] < render["nodes"] and fold["nodes"] < complete["nodes"]
+
+
 def main():
     port = free_tcp_port()
     url = f"http://127.0.0.1:{port}"
@@ -236,12 +321,13 @@ def main():
             for check in (
                 check_double_click, check_pause_complete_resume, check_stale_clock,
                 check_undo_boundary, check_second_delete, check_calendar_delete_queue,
+                check_folded_drop, measure_large_groups,
             ):
                 page = browser.new_page(reduced_motion="reduce", viewport={"width": 1440, "height": 900})
                 errors = []
                 page.on("pageerror", lambda exc: errors.append(str(exc)))
                 try:
-                    prepare(page, url)
+                    prepare(page, url, real_clock=check is measure_large_groups)
                     check(page)
                     assert not errors, errors
                 finally:

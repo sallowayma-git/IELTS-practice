@@ -90,7 +90,7 @@ const dates = computed(() => {
   ]
 })
 
-const hasSubtasks = computed(() => store.tasks.some((other) => other.parentId === task.value.id))
+const hasSubtasks = computed(() => store.subtasks(task.value.id).length > 0)
 const items = computed(() => {
   const remove = { id: 'delete', icon: 'delete', label: t('checklist.delete'), danger: true, run: then(() => store.remove(task.value)) }
   if (!open.value) {

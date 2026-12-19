@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, readonly, ref, shallowR
 import { checklistAction } from '@/api/checklist-repository.js'
 import { t, formatUiError } from '@/i18n/index.js'
 import { weeklyTarget } from '@/modules/notebook/weekly.js'
-import { localDayOf } from './checklistCore.js'
+import { groupsFor, indexTasks, localDayOf, openCounts } from './checklistCore.js'
 import { lanHides, lanRefusalMessage } from '@/utils/lan-mode.js'
 import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 
@@ -33,11 +33,14 @@ const today = computed(() => snapshot.value.today)
 const removing = (id) => Boolean(id && (removal.value?.id === id || committing.has(id)))
 const visible = (task) => !removing(task.id) && !removing(task.parentId)
 const tasks = computed(() => removal.value || committing.size ? snapshot.value.tasks.filter(visible) : snapshot.value.tasks)
+const index = computed(() => indexTasks(tasks.value))
+const counts = computed(() => openCounts(index.value, today.value))
+const byList = computed(() => new Map(lists.value.map((list) => [list.id, list])))
 const message = computed(() => error.value || Array.from(failedRemovals.values(),
   ({ title }) => t('checklist.delete-failed', { title })).join(' '))
 
 function accept(result) {
-  snapshot.value = { today: result.today, lists: result.lists, tasks: result.tasks }
+  snapshot.value = { today: result.today || localDayOf(Date.now()), lists: result.lists, tasks: result.tasks }
   loaded.value = true
 }
 
@@ -176,8 +179,15 @@ function closeMenu() {
   if (target?.isConnected) target.focus({ preventScroll: true })
 }
 
-const findTask = (id) => tasks.value.find((task) => task.id === id) || null
-const findList = (id) => lists.value.find((list) => list.id === id) || null
+const findTask = (id) => index.value.byId.get(id) || null
+const findList = (id) => byList.value.get(id) || null
+const groups = (view) => groupsFor(index.value, view, today.value)
+const countOpen = (view) => counts.value.get(view) || 0
+const subtasks = (id) => index.value.byParent.get(id)?.tasks || []
+function progress(id) {
+  const family = index.value.byParent.get(id)
+  return family ? `${family.closed}/${family.tasks.length}` : ''
+}
 
 /** Built-in lists follow the interface language; the learner's own keep their name. */
 function listName(id) {
@@ -190,7 +200,7 @@ const store = reactive({
   lists, tasks, today,
   loaded: readonly(loaded), error: message, removal: readonly(removal), lastRemoved: readonly(lastRemoved), visible, menu,
   load, add, update, act, run, pending, toggle, remove, undoRemove, commitRemoval, practiceRoute,
-  openMenu, closeMenu, findTask, findList, listName
+  openMenu, closeMenu, findTask, findList, listName, groups, countOpen, subtasks, progress
 })
 
 /** A change in flight, an undo window, a menu or dialog, or a field being typed in. */

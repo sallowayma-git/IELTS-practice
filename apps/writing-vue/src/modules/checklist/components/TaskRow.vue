@@ -30,7 +30,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n/index.js'
-import { PRACTICE_LISTS, subtasksOf } from '../checklistCore.js'
+import { PRACTICE_LISTS } from '../checklistCore.js'
 import { receiptText, repeatText, whenText } from '../taskText.js'
 import { useChecklist } from '../useChecklist.js'
 import ChecklistIcon from './ChecklistIcon.vue'
@@ -51,10 +51,7 @@ const list = computed(() => store.findList(task.value.listId))
 const closed = computed(() => task.value.status !== 'open')
 const late = computed(() => !closed.value && task.value.dueDate < store.today)
 const startable = computed(() => !props.readonly && !closed.value && !props.row.depth && PRACTICE_LISTS.includes(task.value.listId))
-const progress = computed(() => {
-  const children = subtasksOf(store.tasks, task.value.id)
-  return children.length ? `${children.filter((child) => child.status !== 'open').length}/${children.length}` : ''
-})
+const progress = computed(() => store.progress(task.value.id))
 
 async function start() {
   const route = await store.practiceRoute(task.value)
