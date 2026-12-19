@@ -4,30 +4,34 @@
 //! Pure logic (manifest, policy, sources, pack store) lives in `ielts-ota`.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use ielts_db::ReadingPackImport;
 use ielts_ota::fetch::{download_verified, fetch_manifest, Progress, Transport, VerifiedManifest};
-use ielts_ota::manifest::{parse_version, OtaManifest};
-use ielts_ota::pack::{ContentStore, PackOrigin};
+use ielts_ota::manifest::{parse_version, ContentPack, OtaManifest};
+use ielts_ota::pack::{ContentStore, PackOrigin, StagedPack};
 pub use ielts_ota::pack::WRITING_CATALOG_FILE;
 use ielts_ota::policy::{
     decide_app, decide_content, AppDecision, AppTier, ContentDecision, ContentState,
 };
 use ielts_ota::publication_store::{PublicationError, PublicationStore};
-use ielts_ota::sources::SourceConfig;
+use ielts_ota::sources::{Candidate, SourceConfig};
 use semver::Version;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{ipc::Channel, AppHandle, Manager, State};
+use tokio::sync::watch;
+use tokio::time::Instant;
 
 use crate::app::state::{AppDb, AppPaths};
 
 const OTA_CHANNEL: &str = "ielts-evo-ota-stable";
 const BUNDLED_SOURCES: &str = include_str!("../../ota/sources.json");
 const PROBE_TIMEOUT: Duration = Duration::from_secs(12);
-const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
+const DOWNLOAD_BUDGET: Duration = Duration::from_secs(600);
+const READ_IDLE_TIMEOUT: Duration = Duration::from_secs(8);
+const ACTIVATION_ACK_TIMEOUT: Duration = Duration::from_secs(10);
 const DESKTOP_RELEASES: &str = "https://github.com/sallowayma-git/IELTS-practice/releases";
 
 /// Content slots the app knows how to load: (pack id, bundled resource dir).
@@ -39,8 +43,9 @@ const CONTENT_SLOTS: [(&str, &str); 2] =
 #[derive(Default)]
 pub struct OtaState {
     last_check: Mutex<Option<VerifiedManifest>>,
-    /// One content install at a time.
-    installing: tokio::sync::Mutex<()>,
+    /// The command owns the only long-lived strong reference. Dropping it
+    /// releases this slot even if the command exits during a download.
+    installing: Mutex<Weak<ContentTransfer>>,
 }
 
 impl OtaState {
@@ -71,6 +76,30 @@ impl OtaState {
 
     fn cached(&self) -> Option<VerifiedManifest> {
         self.last_check.lock().ok().and_then(|slot| slot.clone())
+    }
+
+    fn begin_content(&self) -> Result<Arc<ContentTransfer>, String> {
+        let mut current = self.installing.lock().map_err(|error| error.to_string())?;
+        if current.upgrade().is_some() {
+            return Err("题库更新正在进行中。".into());
+        }
+        let transfer = Arc::new(ContentTransfer {
+            id: uuid::Uuid::new_v4().to_string(),
+            phase: watch::channel(ContentPhase::Downloading).0,
+        });
+        *current = Arc::downgrade(&transfer);
+        Ok(transfer)
+    }
+
+    fn control_content(&self, id: &str, action: ContentAction) -> Result<bool, String> {
+        let current = self.installing.lock().map_err(|error| error.to_string())?;
+        let Some(transfer) = current.upgrade().filter(|transfer| transfer.id == id) else {
+            return Ok(false);
+        };
+        Ok(transfer.advance(match action {
+            ContentAction::Cancel => ContentPhase::Cancelled,
+            ContentAction::Install => ContentPhase::Installing,
+        }))
     }
 
     /// Fastest sources first, as measured by the last manifest probe.
@@ -139,9 +168,17 @@ pub struct HttpTransport {
 
 impl HttpTransport {
     pub fn new(timeout: Duration) -> Result<Self, String> {
-        let client = reqwest::Client::builder()
+        Self::with_timeouts(timeout, timeout)
+    }
+
+    fn with_timeouts(timeout: Duration, idle: Duration) -> Result<Self, String> {
+        let builder = reqwest::Client::builder();
+        #[cfg(test)]
+        let builder = builder.no_proxy();
+        let client = builder
             .user_agent(concat!("IELTS-EVO-OTA/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(8))
+            .read_timeout(idle)
             .timeout(timeout)
             .build()
             .map_err(|error| error.to_string())?;
@@ -367,9 +404,75 @@ pub fn ota_open_download_page(
 
 // ---------------------------------------------------------------- content install
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ContentAction {
+    Cancel,
+    Install,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ContentPhase {
+    Downloading,
+    Ready,
+    Installing,
+    Cancelled,
+}
+
+struct ContentTransfer {
+    id: String,
+    phase: watch::Sender<ContentPhase>,
+}
+
+impl ContentTransfer {
+    fn advance(&self, next: ContentPhase) -> bool {
+        use ContentPhase::*;
+        self.phase.send_if_modified(|current| {
+            if !matches!((*current, next),
+                (Downloading, Ready | Cancelled) | (Ready, Installing | Cancelled))
+            {
+                return false;
+            }
+            *current = next;
+            true
+        })
+    }
+
+    fn cancelled(&self) -> bool {
+        *self.phase.borrow() == ContentPhase::Cancelled
+    }
+
+    // A close or navigation racing with the last progress event must still
+    // cancel. Wait for the UI to acquire its navigation guard before writing.
+    async fn wait_for_activation(&self, timeout: Duration) -> Result<bool, String> {
+        let mut phase = self.phase.subscribe();
+        let decision = tokio::time::timeout(
+            timeout,
+            phase.wait_for(|stage| *stage != ContentPhase::Ready),
+        )
+        .await
+        .map_err(|_| {
+            self.advance(ContentPhase::Cancelled);
+            "等待题库切换确认超时，已保留当前题库。"
+        })?
+        .map_err(|error| error.to_string())?;
+        Ok(*decision == ContentPhase::Installing)
+    }
+}
+
+#[tauri::command]
+pub fn ota_content_control(
+    state: State<'_, OtaState>,
+    transfer_id: String,
+    action: ContentAction,
+) -> Result<bool, String> {
+    state.control_content(&transfer_id, action)
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OtaContentEvent {
+    pub transfer_id: String,
     pub id: String,
     pub stage: String,
     pub downloaded_bytes: u64,
@@ -401,6 +504,65 @@ impl From<String> for ContentInstallError {
     }
 }
 
+struct ContentDownload<'a> {
+    transfer: &'a ContentTransfer,
+    transport: &'a dyn Transport,
+    store: &'a ContentStore,
+    deadline: Instant,
+    events: &'a Channel<OtaContentEvent>,
+}
+
+impl ContentDownload<'_> {
+    fn send(&self, pack: &ContentPack, stage: &str, done: u64, message: &str) {
+        let sent = self.events.send(OtaContentEvent {
+            transfer_id: self.transfer.id.clone(),
+            id: pack.id.clone(),
+            stage: stage.into(),
+            downloaded_bytes: done,
+            total_bytes: pack.size,
+            message: message.into(),
+        });
+        if sent.is_err() {
+            self.transfer.advance(ContentPhase::Cancelled);
+        }
+    }
+
+    async fn prepare(&self, pack: &ContentPack, sources: &[Candidate]) -> Result<StagedPack, String> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        let mut phase = self.transfer.phase.subscribe();
+        // The UI renders whole percentages. Avoid queuing thousands of IPC
+        // messages in front of a cancellation or the final ready event.
+        let last = AtomicU64::new(u64::MAX);
+        let progress = |done: u64, _| {
+            let percent = done * 100 / pack.size.max(1);
+            if last.swap(percent, Ordering::Relaxed) != percent {
+                self.send(pack, "downloading", done, "正在下载题库更新。");
+            }
+        };
+        let (archive, _) = tokio::select! {
+            biased;
+            _ = phase.wait_for(|stage| *stage == ContentPhase::Cancelled) => {
+                return Err("题库下载已取消。".into());
+            }
+            result = download_verified(
+                self.transport, sources, &pack.sha256, pack.size, self.deadline, &progress,
+            ) => result.map_err(|error| error.to_string())?,
+        };
+        self.send(pack, "verifying", pack.size, "正在解包并校验题库。");
+        let store = self.store.clone();
+        let (id, version) = (pack.id.clone(), pack.version);
+        tokio::task::spawn_blocking(move || {
+            store.stage(&id, version, &archive, || {
+                phase.has_changed().is_err() || *phase.borrow() == ContentPhase::Cancelled
+            })
+        })
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())
+    }
+}
+
 #[tauri::command]
 pub async fn ota_install_content(
     app: AppHandle,
@@ -409,17 +571,23 @@ pub async fn ota_install_content(
     state: State<'_, OtaState>,
     on_event: Channel<OtaContentEvent>,
 ) -> Result<Vec<OtaContentResult>, String> {
-    let _guard = state
-        .installing
-        .try_lock()
-        .map_err(|_| "题库更新正在进行中。")?;
+    let transfer = state.begin_content()?;
     let check = state.cached().ok_or("请先检查更新。")?;
     let current = app_version(&app);
     let installed = installed_versions(&app, &paths);
     let config = source_config(&paths);
-    let transport = HttpTransport::new(DOWNLOAD_TIMEOUT)?;
+    let transport = HttpTransport::with_timeouts(DOWNLOAD_BUDGET, READ_IDLE_TIMEOUT)?;
     let store = content_store(&paths);
-    let mut results = Vec::new();
+    let download = ContentDownload {
+        transfer: &transfer,
+        transport: &transport,
+        store: &store,
+        deadline: Instant::now() + DOWNLOAD_BUDGET,
+        events: &on_event,
+    };
+    // Stage the entire batch before switching either slot. Cancelling the
+    // second download cannot leave the first pack installed.
+    let mut prepared = Vec::new();
     for pack in &check.manifest.content {
         let Some((_, version)) = installed.iter().find(|(id, _)| *id == pack.id) else {
             continue;
@@ -427,45 +595,44 @@ pub async fn ota_install_content(
         if decide_content(&current, pack, *version).state != ContentState::Available {
             continue;
         }
-        let send = |stage: &str, done: u64, message: &str| {
-            let _ = on_event.send(OtaContentEvent {
-                id: pack.id.clone(),
-                stage: stage.into(),
-                downloaded_bytes: done,
-                total_bytes: pack.size,
-                message: message.into(),
-            });
-        };
-        send("downloading", 0, "正在下载题库更新。");
         let candidates = config.channel_candidates(&pack.file, &check.source_order);
-        let progress = |done: u64, _: Option<u64>| send("downloading", done, "正在下载题库更新。");
-        let outcome =
-            match download_verified(&transport, &candidates, &pack.sha256, pack.size, &progress)
-                .await
-            {
-                Ok((archive, _source)) => {
-                    send("installing", pack.size, "校验通过，正在导入题库。");
-                    install_pack(
-                        &app,
-                        &store,
-                        &db,
-                        &pack.id,
-                        pack.version,
-                        &pack.sha256,
-                        &archive,
-                    )
-                }
-                Err(error) => Err(error.to_string().into()),
-            };
+        prepared.push((pack, download.prepare(pack, &candidates).await));
+        if transfer.cancelled() {
+            return Ok(Vec::new());
+        }
+    }
+
+    if let Some((pack, _)) = prepared.iter().find(|(_, staged)| staged.is_ok()) {
+        if !transfer.advance(ContentPhase::Ready) {
+            return Ok(Vec::new());
+        }
+        download.send(pack, "ready", pack.size, "校验通过，正在导入题库。");
+        if !transfer.wait_for_activation(ACTIVATION_ACK_TIMEOUT).await? {
+            return Ok(Vec::new());
+        }
+        if !state.cached().is_some_and(|latest| latest.manifest == check.manifest) {
+            return Err("更新版本已变化，请重新检查更新。".into());
+        }
+    }
+
+    let mut results = Vec::new();
+    let mut activated = Vec::new();
+    for (pack, staged) in prepared {
+        let outcome = match staged {
+            Ok(staged) => install_pack(&app, &store, &db, pack, staged),
+            Err(error) => Err(error.into()),
+        };
         let (ok, message, reading_blockers) = match outcome {
-            Ok(message) => (true, message, Vec::new()),
+            Ok(message) => {
+                activated.push(pack);
+                (true, message, Vec::new())
+            }
             Err(error) => (
                 false,
                 format!("更新失败，已保留当前题库：{error}"),
                 error.reading_blockers,
             ),
         };
-        send(if ok { "installed" } else { "failed" }, pack.size, &message);
         results.push(OtaContentResult {
             id: pack.id.clone(),
             version: pack.version,
@@ -473,6 +640,16 @@ pub async fn ota_install_content(
             message,
             reading_blockers,
         });
+    }
+    // Unlock navigation before potentially slow file removal. The content
+    // command still owns the slot, so a second batch cannot stage files here.
+    if let Some(last) = activated.last() {
+        download.send(last, "cleanup", last.size, "正在清理旧题库文件。");
+        for pack in activated {
+            if let Err(error) = prune_content(&store, &db, &pack.id) {
+                tracing::warn!(id = %pack.id, %error, "deferred content cleanup to startup");
+            }
+        }
     }
     Ok(results)
 }
@@ -484,18 +661,15 @@ fn install_pack(
     app: &AppHandle,
     store: &ContentStore,
     db: &AppDb,
-    id: &str,
-    version: u64,
-    sha256: &str,
-    archive: &[u8],
+    pack: &ContentPack,
+    staged: StagedPack,
 ) -> Result<String, ContentInstallError> {
+    let id = &pack.id;
     let resource = slot_resource(id).ok_or_else(|| format!("未知题库 {id}"))?;
     let bundled = bundled_dir(app, resource)?;
     let previous = store.resolve(id, &bundled, &app_version(app)).dir;
-    let dir = store
-        .install(id, version, archive)
-        .map_err(|error| error.to_string())?;
-    activate_prepared_pack(store, db, id, version, sha256, &dir, &previous)
+    let dir = staged.publish().map_err(|error| error.to_string())?;
+    activate_prepared_pack(store, db, id, pack.version, &pack.sha256, &dir, &previous)
 }
 
 fn activate_prepared_pack(
@@ -526,9 +700,6 @@ fn activate_prepared_pack(
             message: error.to_string(),
             reading_blockers,
         })?;
-    // On errors above retain the candidate: its marker may still be active if
-    // restoring the old marker failed. Startup can safely prune it later.
-    let _ = prune_content(store, db, id);
     tracing::info!(id, version, "content pack activated");
     Ok(summary)
 }
@@ -914,6 +1085,8 @@ mod tests {
         activate_prepared_pack(&store, &db, "reading", 2, "new", &next, &old).unwrap();
         assert_eq!(store.active_version("reading"), Some(2));
         assert_eq!(reading_rows(&db).len(), 2);
+        assert!(old.exists());
+        prune_content(&store, &db, "reading").unwrap();
         assert!(!old.exists());
         assert!(next.join("b.json").is_file());
     }
@@ -921,6 +1094,11 @@ mod tests {
     include!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../developer/tests/rust/ota_reading_practice.rs"
+    ));
+
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../developer/tests/rust/ota_content_download.rs"
     ));
 
     #[test]

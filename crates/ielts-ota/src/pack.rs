@@ -88,6 +88,29 @@ pub struct ContentStore {
     root: PathBuf,
 }
 
+/// The temporary directory owns all extracted files until the caller commits.
+/// Dropping an interrupted batch cannot change any active directory or marker.
+pub struct StagedPack {
+    staging: tempfile::TempDir,
+    slot: PathBuf,
+    version: u64,
+}
+
+impl StagedPack {
+    pub fn publish(self) -> Result<PathBuf, OtaError> {
+        for copy in 0..=u32::MAX {
+            let target = self.slot.join(installation_name(self.version, copy));
+            if target.try_exists()? {
+                continue;
+            }
+            fs::rename(self.staging.path(), &target)?;
+            let _ = self.staging.keep();
+            return Ok(target);
+        }
+        Err(OtaError::Pack("no free pack directory".into()))
+    }
+}
+
 impl ContentStore {
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self { root: root.into() }
@@ -149,13 +172,23 @@ impl ContentStore {
     /// Publish into an unused directory. A previous copy can still back
     /// download-only exams after a fallback, even with no active marker.
     pub fn install(&self, id: &str, version: u64, archive: &[u8]) -> Result<PathBuf, OtaError> {
+        self.stage(id, version, archive, || false)?.publish()
+    }
+
+    pub fn stage(
+        &self,
+        id: &str,
+        version: u64,
+        archive: &[u8],
+        cancelled: impl Fn() -> bool,
+    ) -> Result<StagedPack, OtaError> {
         if !is_safe_name(id) {
             return Err(OtaError::Pack(format!("invalid pack id {id:?}")));
         }
         let slot = self.slot(id);
         fs::create_dir_all(&slot)?;
         let staging = tempfile::Builder::new().prefix(".staging-").tempdir_in(&slot)?;
-        extract(archive, staging.path())?;
+        extract(archive, staging.path(), cancelled)?;
         let marker = read_marker(staging.path())
             .ok_or_else(|| OtaError::Pack(format!("pack has no valid {MARKER_FILE}")))?;
         if marker.id != id || marker.version != version {
@@ -164,16 +197,7 @@ impl ContentStore {
                 marker.id, marker.version
             )));
         }
-        for copy in 0..=u32::MAX {
-            let target = slot.join(installation_name(version, copy));
-            if target.try_exists()? {
-                continue;
-            }
-            fs::rename(staging.path(), &target)?;
-            let _ = staging.keep();
-            return Ok(target);
-        }
-        Err(OtaError::Pack("no free pack directory".into()))
+        Ok(StagedPack { staging, slot, version })
     }
 
     /// Activate a legacy, plain numeric directory.
@@ -285,11 +309,22 @@ impl ContentStore {
     }
 }
 
+struct CancellableReader<R, F>(R, F);
+
+impl<R: Read, F: Fn() -> bool> Read for CancellableReader<R, F> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if (self.1)() {
+            return Err(io::Error::other("pack extraction cancelled"));
+        }
+        self.0.read(buffer)
+    }
+}
+
 /// Extract regular files and directories only; every path must stay inside
 /// `dest` (no absolute paths, `..`, links or devices).
-fn extract(archive: &[u8], dest: &Path) -> Result<(), OtaError> {
+fn extract(archive: &[u8], dest: &Path, cancelled: impl Fn() -> bool) -> Result<(), OtaError> {
     fs::create_dir_all(dest)?;
-    let mut tar = tar::Archive::new(GzDecoder::new(archive));
+    let mut tar = tar::Archive::new(CancellableReader(GzDecoder::new(archive), cancelled));
     let mut budget = MAX_EXTRACTED_BYTES;
     for (index, entry) in tar.entries()?.enumerate() {
         if index >= MAX_ENTRIES {
@@ -532,6 +567,21 @@ pub(crate) mod tests {
         assert!(!failed.exists());
         fs::write(active, br#"{"version":2,"sha256":"bad","copy":"../outside"}"#).unwrap();
         assert_eq!(store.resolve("reading", &bundle, &v("1.0.0")).dir, bundle);
+    }
+
+    #[test]
+    fn cancelled_extraction_and_unconfirmed_batch_do_not_publish_or_replace_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = ContentStore::new(temp.path());
+        let archive = tar_gz(&[(MARKER_FILE, &marker("reading", 2, None)), ("a.json", b"new")]);
+        let old = store.install("reading", 2, &archive).unwrap();
+        store.activate("reading", 2, "old").unwrap();
+        fs::write(old.join("a.json"), b"old").unwrap();
+        assert!(store.stage("reading", 2, &archive, || true).is_err());
+        drop(store.stage("reading", 2, &archive, || false).unwrap());
+        assert_eq!(fs::read(old.join("a.json")).unwrap(), b"old");
+        assert_eq!(store.active_version("reading"), Some(2));
+        assert_eq!(fs::read_dir(temp.path().join("reading")).unwrap().count(), 2);
     }
 
     #[test]

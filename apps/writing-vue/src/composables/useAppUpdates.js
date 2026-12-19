@@ -25,7 +25,8 @@ const state = reactive({
   message: t('updates.no-update-check-yet'),
   app: { installing: false, restarting: false, preparedVersion: null, downloadedBytes: 0, contentLength: null,
     canPause: false, pausedVersion: null },
-  content: { installing: false, downloadedBytes: 0, totalBytes: 0, results: [] },
+  content: { downloading: false, cancelling: false, installing: false, cleaning: false,
+    downloadedBytes: 0, totalBytes: 0, results: [] },
   promptVisible: false
 })
 
@@ -37,6 +38,7 @@ const hasActionable = computed(
   () => appTier.value !== 'upToDate' || availableContent.value.length > 0
 )
 const appProgressPercent = computed(() => percent(state.app.downloadedBytes, state.app.contentLength))
+const contentBusy = computed(() => state.content.downloading || state.content.installing || state.content.cleaning)
 const contentProgressPercent = computed(() => percent(state.content.downloadedBytes, state.content.totalBytes))
 
 function percent(done, total) {
@@ -84,12 +86,12 @@ function showStatus(status) {
 }
 
 watch(uiLocale, () => {
-  if (state.app.installing || state.app.restarting || state.content.installing) return
+  if (state.app.installing || state.app.restarting || contentBusy.value) return
   state.message = state.status ? statusCopy(state.status) : t('updates.no-update-check-yet')
 })
 
 async function check() {
-  if (state.app.restarting) return state.status
+  if (state.app.restarting || contentBusy.value) return state.status
   state.checking = true
   try {
     showStatus(await fetchStatus())
@@ -102,36 +104,99 @@ async function check() {
   return state.status
 }
 
-async function installContent() {
-  if (state.content.installing || state.app.restarting) return
-  state.content.installing = true
-  state.content.results = []
-  state.content.downloadedBytes = 0
-  state.content.totalBytes = 0
-  const onEvent = new Channel()
-  onEvent.onmessage = (event) => {
-    state.content.downloadedBytes = Number(event?.downloadedBytes || 0)
-    state.content.totalBytes = Number(event?.totalBytes || 0)
-    if (event?.message) state.message = formatUiError(event.message, 'native.ota-downloading')
+let activeContent = null
+
+function sendContentDecision(transfer) {
+  if (!transfer.id || transfer.decision) return transfer.decision
+  const action = transfer.cancelled ? 'cancel' : 'install'
+  transfer.decision = invokeCommand('ota_content_control', { transferId: transfer.id, action })
+    .catch(error => {
+      // Without a positive acknowledgement the host discards the staging
+      // directories. Only the original command can finish this transfer.
+      if (activeContent === transfer && !transfer.cancelled) state.message = errorText(error)
+    })
+  return transfer.decision
+}
+
+function cancelContent() {
+  const transfer = activeContent
+  if (!transfer || !state.content.downloading) return
+  transfer.cancelled = true
+  state.content.cancelling = true
+  state.message = t('updates.content-download-cancelled')
+  // If the first progress event has not arrived yet, it will send this
+  // decision as soon as the host supplies the transfer ID.
+  return sendContentDecision(transfer)
+}
+
+function leaveUpdates() {
+  if (state.content.installing || state.app.restarting) return false
+  void cancelContent()
+  return true
+}
+
+function contentProgress(transfer, event) {
+  if (activeContent !== transfer || !event?.transferId || state.content.cleaning) return
+  transfer.id ||= event.transferId
+  if (transfer.id !== event.transferId) return
+  if (state.content.installing) {
+    if (event.stage === 'cleanup') {
+      state.content.cleaning = true
+      state.content.installing = false
+    }
+    return
   }
+  if (transfer.cancelled) {
+    void sendContentDecision(transfer)
+    return
+  }
+  state.content.downloadedBytes = Number(event.downloadedBytes || 0)
+  state.content.totalBytes = Number(event.totalBytes || 0)
+  if (event.stage === 'ready') {
+    // Acquire the route and dialog guard before allowing the host to write.
+    state.content.installing = true
+    state.content.downloading = false
+    state.message = t('settings.updating')
+    void sendContentDecision(transfer)
+  } else if (event.stage === 'verifying') {
+    state.message = t('updates.preparing-content')
+  } else if (event.message) {
+    state.message = formatUiError(event.message, 'native.ota-downloading')
+  }
+}
+
+async function installContent() {
+  if (contentBusy.value || state.checking || state.app.installing || state.app.restarting) return
+  const transfer = { id: null, cancelled: false, decision: null }
+  const onEvent = new Channel()
+  activeContent = transfer
+  Object.assign(state.content, { downloading: true, results: [], downloadedBytes: 0, totalBytes: 0 })
+  state.message = t('native.ota-downloading')
+  onEvent.onmessage = event => contentProgress(transfer, event)
   try {
     const results = await invokeCommand('ota_install_content', { onEvent })
+    if (transfer.cancelled) return
     state.content.results = results || []
-    const failed = state.content.results.filter((item) => !item.ok)
-    state.message = failed.length
-      ? [...new Set(failed.map(item => formatUiError(item.message, 'native.ota-bank-install-failed')))].join(' · ')
-      : t('updates.question-bank-updated-no-restart-needed')
-    if (state.content.results.some((item) => item.ok) && typeof window !== 'undefined') {
+  } catch (error) {
+    if (!transfer.cancelled) state.message = t('updates.question-bank-update-failed-the-current-bank', { p0: errorText(error) })
+    return
+  } finally {
+    onEvent.onmessage = () => {}
+    activeContent = null
+    Object.assign(state.content, { downloading: false, cancelling: false, installing: false, cleaning: false })
+  }
+  const failed = state.content.results.filter(item => !item.ok)
+  const failure = [...new Set(failed.map(item => formatUiError(item.message, 'native.ota-bank-install-failed')))].join(' · ')
+  if (state.content.results.some(item => item.ok)) {
+    state.message = t('updates.question-bank-updated-no-restart-needed')
+    if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('ielts:content-updated', { detail: state.content.results }))
     }
-    await check()
-    // Availability is separate from the outcome of the install we just ran.
-    if (failed.length) state.message = [...new Set(failed.map(item => formatUiError(item.message, 'native.ota-bank-install-failed')))].join(' · ')
-  } catch (error) {
-    state.message = t('updates.question-bank-update-failed-the-current-bank', { p0: (errorText(error)) })
-  } finally {
-    state.content.installing = false
   }
+  if (failure) state.message = failure
+  await check()
+  // Refresh availability outside the navigation guard without losing errors.
+  if (failure) state.message = failure
 }
 
 async function pauseDownload() {
@@ -144,7 +209,7 @@ async function pauseDownload() {
 }
 
 async function installApp() {
-  if (state.app.installing || state.app.preparedVersion) return
+  if (contentBusy.value || state.app.installing || state.app.preparedVersion) return
   const expectedVersion = state.status?.app?.latestVersion
   if (!expectedVersion) return
   state.app.installing = true
@@ -177,7 +242,7 @@ async function installApp() {
 }
 
 async function restart() {
-  if (state.checking || state.content.installing || state.app.installing || state.app.restarting || !state.app.preparedVersion) return
+  if (state.checking || contentBusy.value || state.app.installing || state.app.restarting || !state.app.preparedVersion) return
   state.app.restarting = true
   state.message = t('updates.verifying-the-installer-again')
   try {
@@ -231,7 +296,7 @@ function scheduleStartupCheck(isEnabled = async () => true) {
         state.promptVisible = false
         return
       }
-      if (state.checking || state.content.installing || state.app.installing || state.app.restarting || state.app.preparedVersion) return
+      if (state.checking || contentBusy.value || state.app.installing || state.app.restarting || state.app.preparedVersion) return
       const remaining = readTime(LAST_CHECK_KEY) + STARTUP_INTERVAL_MS - Date.now()
       if (remaining > 0 && remaining <= STARTUP_INTERVAL_MS) {
         delay = remaining
@@ -240,7 +305,7 @@ function scheduleStartupCheck(isEnabled = async () => true) {
       const previousStatus = state.status
       const status = await fetchStatus()
       writeTime(LAST_CHECK_KEY, Date.now())
-      if (state.status !== previousStatus || state.checking || state.content.installing || state.app.installing || state.app.restarting || state.app.preparedVersion) return
+      if (state.status !== previousStatus || state.checking || contentBusy.value || state.app.installing || state.app.restarting || state.app.preparedVersion) return
       showStatus(status)
       state.promptVisible = !state.app.preparedVersion && hasActionable.value && Date.now() >= Math.max(snoozeUntil, readTime(SNOOZE_KEY))
     } catch {
@@ -270,8 +335,11 @@ export function useAppUpdates() {
     hasActionable,
     appProgressPercent,
     contentProgressPercent,
+    contentBusy,
     check,
     installContent,
+    cancelContent,
+    leaveUpdates,
     installApp,
     pauseDownload,
     restart,

@@ -26,14 +26,23 @@
           </li>
         </ul>
         <progress
-          v-if="updates.state.content.installing"
+          v-if="updates.contentBusy.value"
           class="update-progress"
           :value="updates.contentProgressPercent.value ?? undefined"
           :max="updates.contentProgressPercent.value == null ? undefined : 100"
           :aria-label="t('settings.question-bank-download-progress')"
         />
-        <button class="btn btn-primary" type="button" :disabled="updateBusy" @click="updates.installContent()">
-          {{ updates.state.content.installing ? t('settings.updating') : t('settings.update-question-bank-now') }}
+        <button
+          v-if="updates.state.content.downloading"
+          class="btn btn-secondary"
+          type="button"
+          :disabled="updates.state.content.cancelling"
+          @click="updates.cancelContent()"
+        >
+          {{ t('updates.cancel-content-download') }}
+        </button>
+        <button v-else class="btn btn-primary" type="button" :disabled="updateBusy" @click="updates.installContent()">
+          {{ updates.contentBusy.value ? t('settings.updating') : t('settings.update-question-bank-now') }}
         </button>
       </section>
 
@@ -122,12 +131,11 @@ const emit = defineEmits(['close'])
 
 const updates = useAppUpdates()
 const updateBusy = computed(() =>
-  updates.state.checking || updates.state.content.installing || updates.state.app.installing || updates.state.app.restarting
+  updates.state.checking || updates.contentBusy.value || updates.state.app.installing || updates.state.app.restarting
 )
 
 function closeUpdateDialog() {
-  if (updates.state.content.installing || updates.state.app.restarting) return
-  emit('close')
+  if (updates.leaveUpdates()) emit('close')
 }
 const root = ref(null)
 const scrim = useScrimDismiss(closeUpdateDialog)
@@ -161,7 +169,7 @@ function contentLabel(id) {
 
 onMounted(async () => {
   updates.dismissPrompt()
-  if (!updates.state.app.installing && !updates.state.app.preparedVersion) await updates.check()
+  if (!updateBusy.value && !updates.state.app.preparedVersion) await updates.check()
 })
 </script>
 

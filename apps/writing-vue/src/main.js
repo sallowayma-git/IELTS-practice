@@ -235,12 +235,11 @@ router.beforeEach((to) => {
     return true
 })
 
-// Replacing an active question bank must finish before a new exam can open,
-// including browser back, shortcuts, and navigation already loading a route.
+// Leaving cancels any pending download. Only an acknowledged bank switch
+// or app restart blocks navigation, including back and in-flight routes.
 router.beforeResolve((to, from) => {
     if (from.name === 'Settings' && to.name !== 'Settings') {
-        const { state } = useAppUpdates()
-        return !state.content.installing && !state.app.restarting
+        return useAppUpdates().leaveUpdates()
     }
     return true
 })

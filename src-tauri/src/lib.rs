@@ -168,6 +168,7 @@ fn run_with_database(
             commands::diagnostics::pause_update_download,
             commands::diagnostics::restart_after_update,
             commands::ota::ota_check,
+            commands::ota::ota_content_control,
             commands::ota::ota_install_content,
             commands::ota::ota_open_download_page,
             commands::history::list_history,

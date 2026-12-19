@@ -1114,6 +1114,18 @@ export const shellPageMessages = {
     "题库已更新，无需重启。",
     "Question bank updated. No restart needed."
   ],
+  "updates.cancel-content-download": [
+    "取消题库下载",
+    "Cancel question bank download"
+  ],
+  "updates.content-download-cancelled": [
+    "已取消下载，当前题库未变。",
+    "Download cancelled. Your question banks are unchanged."
+  ],
+  "updates.preparing-content": [
+    "正在解包并校验题库…",
+    "Unpacking and checking the question banks…"
+  ],
   "updates.question-bank-update-failed-the-current-bank": [
     "题库更新失败，已保留当前题库：{p0}",
     "Question bank update failed. The current bank is still available: {p0}"

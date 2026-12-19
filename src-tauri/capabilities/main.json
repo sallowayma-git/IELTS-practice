@@ -153,6 +153,7 @@
     "allow-memory-put-explicit-preference",
     "allow-memory-record-feedback",
     "allow-ota-check",
+    "allow-ota-content-control",
     "allow-ota-install-content",
     "allow-ota-open-download-page",
     "allow-pick-backup-import-path",
