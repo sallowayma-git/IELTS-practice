@@ -892,6 +892,7 @@ export function createHandlers(state, host) {
     syncBackups: { pairings: 1, decisions: 1, bytes: 36 << 20 },
     operational: 1 << 20, free: 2 << 20, attempts: 52, maintained: null, canCompact: false }
   const clearTokens = new Map()
+  const restorePlans = new Map()
   const handlers = {
     lan_status: tabletStatus,
     lan_start: () => { tablet = true; return tabletStatus() },
@@ -1573,16 +1574,28 @@ export function createHandlers(state, host) {
     },
     backup_mirror_dir_pick: () => { mirrorDir = 'C:/atlas/mirror'; return backupStatus() },
     backup_mirror_dir_set: ({ path }) => { mirrorDir = path || null; return backupStatus() },
-    import_backup_path: ({ dryRun }) => ({
-      dryRun: dryRun !== false,
-      ok: true,
-      attemptImported: 0,
-      settingsImported: 0,
-      secretRefsImported: 0,
-      delta: { current: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 }, incoming: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 } },
-      errors: [],
-      warnings: []
-    }),
+    import_backup_path: ({ grantId, dryRun, restorePlanId, atlasPlanId }) => {
+      const plan = restorePlans.get(grantId)
+      restorePlans.delete(grantId)
+      const point = state.backups.find(entry => entry.grantId === grantId)
+      if (!point) throw fail('backup.path_grant', 'Backup grant unavailable')
+      const version = JSON.stringify([point, state.history.items, state.settings])
+      if (dryRun) {
+        restorePlans.set(grantId, { id: idFrom('restore'), version })
+      } else if (!plan || plan.id !== restorePlanId || plan.version !== version || atlasPlanId) {
+        throw fail('backup.preview_changed', 'Preview the backup again')
+      }
+      return {
+        dryRun, ok: true,
+        ...(dryRun ? { restorePlanId: restorePlans.get(grantId).id } : {}),
+        attemptImported: 0,
+        settingsImported: 0,
+        secretRefsImported: 0,
+        delta: { current: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 }, incoming: { attempts: 0, essays: 0, coachMessages: 0, memories: 0 } },
+        errors: [],
+        warnings: []
+      }
+    },
     get_app_info: () => clone(APP_INFO),
     install_update: () => null,
     pause_update_download: () => null,

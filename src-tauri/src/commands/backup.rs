@@ -17,6 +17,7 @@ use ielts_db::safety::MAX_BACKUP_BYTES;
 use ielts_domain::dto::{BackupManifest, BackupPackage, CommandResponse, ImportBackupReport};
 use ielts_domain::ErrorEnvelope;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use tauri::State;
 use tauri_plugin_dialog::DialogExt;
 
@@ -65,15 +66,26 @@ pub struct BackupImportGrant {
     pub expires_at: String,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
+struct RestorePlan {
+    id: String,
+    source: [u8; 32],
+    target_version: i64,
+}
+
+#[derive(Clone, Debug)]
 struct BackupGrantRecord {
     path: PathBuf,
     expires_at: Instant,
+    restore: Option<RestorePlan>,
 }
 
 #[derive(Default)]
 pub struct BackupImportGrants {
     grants: Mutex<HashMap<String, BackupGrantRecord>>,
+    // data_version is comparable only on the same connection, and only
+    // reflects commits by other connections. This reader never writes.
+    observer: Mutex<Option<rusqlite::Connection>>,
 }
 
 impl BackupImportGrants {
@@ -121,6 +133,7 @@ impl BackupImportGrants {
             BackupGrantRecord {
                 path: canonical.clone(),
                 expires_at,
+                restore: None,
             },
         );
         Ok(BackupImportGrant {
@@ -133,7 +146,7 @@ impl BackupImportGrants {
         })
     }
 
-    fn resolve(&self, grant_id: &str, consume: bool) -> Result<PathBuf, String> {
+    fn resolve(&self, grant_id: &str, consume: bool) -> Result<BackupGrantRecord, String> {
         let mut grants = self
             .grants
             .lock()
@@ -143,13 +156,42 @@ impl BackupImportGrants {
         if consume {
             return grants
                 .remove(grant_id)
-                .map(|grant| grant.path)
                 .ok_or_else(|| "backup path grant is invalid or expired".into());
         }
-        grants
-            .get(grant_id)
-            .map(|grant| grant.path.clone())
-            .ok_or_else(|| "backup path grant is invalid or expired".into())
+        let grant = grants.get_mut(grant_id).ok_or("backup path grant is invalid or expired")?;
+        // A new preview supersedes the last one, even if parsing now fails.
+        grant.restore = None;
+        Ok(grant.clone())
+    }
+
+    fn bind_restore(&self, grant_id: &str, source: [u8; 32], target_version: i64) -> Result<String, ErrorEnvelope> {
+        let mut grants = self.grants.lock().map_err(|_| map_path_err("backup grant store unavailable"))?;
+        let grant = grants.get_mut(grant_id)
+            .filter(|grant| grant.expires_at > Instant::now())
+            .ok_or_else(|| map_path_err("backup path grant is invalid or expired"))?;
+        let id = uuid::Uuid::new_v4().to_string();
+        grant.restore = Some(RestorePlan { id: id.clone(), source, target_version });
+        Ok(id)
+    }
+
+    fn target_version(&self, db: &AppDb) -> ielts_db::DbResult<i64> {
+        let mut observer = self.observer.lock()
+            .map_err(|_| ielts_db::DbError::Message("restore observer unavailable".into()))?;
+        let reader = match &mut *observer {
+            Some(reader) => reader,
+            slot @ None => slot.insert(ielts_db::open_connection(&ielts_db::DbOpenOptions::read_only(&db.path))?),
+        };
+        Ok(reader.query_row("PRAGMA data_version", [], |row| row.get(0))?)
+    }
+}
+
+fn restore_changed() -> ErrorEnvelope {
+    ErrorEnvelope {
+        code: "backup.preview_changed".into(),
+        message: "The backup or local data changed. Preview it again.".into(),
+        retryable: false,
+        context: None,
+        cause_id: None,
     }
 }
 
@@ -325,27 +367,67 @@ pub fn pick_backup_import_path(
     }
 }
 
+/// SQLite snapshots are converted into packages with a fresh created_at
+/// (and therefore a fresh manifest checksum) on every read. Hash the actual
+/// payload being imported, including attachments, without cloning it.
+fn restore_source(package: &BackupPackage) -> ielts_db::DbResult<[u8; 32]> {
+    let mut digest = Sha256::new();
+    serde_json::to_writer(&mut digest, &(
+        package.manifest.schema_version,
+        package.manifest.database_schema_version,
+        &package.database,
+        &package.settings,
+        &package.secret_refs,
+        &package.attempts,
+        &package.chart_files,
+    ))?;
+    Ok(digest.finalize().into())
+}
+
 fn import_backup_package(
     db: &AppDb,
     paths: &AppPaths,
+    grants: &BackupImportGrants,
+    grant_id: &str,
     package: &BackupPackage,
-    dry_run: bool,
-) -> Result<ImportBackupReport, ErrorEnvelope> {
+    confirmed: Option<RestorePlan>,
+) -> Result<FileImportReport, ErrorEnvelope> {
+    let source = restore_source(package).map_err(map_db_err)?;
     // Keep the lock through commit so the snapshot captures the exact state
     // the restore replaces. VACUUM INTO runs after the dry-run rollback.
     let conn = db.lock_conn().map_err(map_db_err)?;
-    let preview = ielts_db::import_backup(&conn, package, true).map_err(map_db_err)?;
-    if dry_run || !preview.ok {
-        return Ok(preview);
+    let target_version = grants.target_version(db).map_err(map_db_err)?;
+    if confirmed.as_ref().is_some_and(|plan| plan.source != source || plan.target_version != target_version) {
+        return Err(restore_changed());
+    }
+    let report = ielts_db::import_backup(&conn, package, true).map_err(map_db_err)?;
+    if !report.ok {
+        return Ok(FileImportReport::Restore { report, restore_plan_id: None });
+    }
+    if grants.target_version(db).map_err(map_db_err)? != target_version {
+        return Err(restore_changed());
+    }
+    if confirmed.is_none() {
+        let id = grants.bind_restore(grant_id, source, target_version)?;
+        return Ok(FileImportReport::Restore { report, restore_plan_id: Some(id) });
     }
     db.snapshot_before_locked(&conn, paths, "restore")?;
-    ielts_db::import_backup(&conn, package, false).map_err(map_db_err)
+    if grants.target_version(db).map_err(map_db_err)? != target_version {
+        return Err(restore_changed());
+    }
+    let report = ielts_db::import_backup(&conn, package, false).map_err(map_db_err)?;
+    Ok(FileImportReport::Restore { report, restore_plan_id: None })
 }
 
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum FileImportReport {
-    Restore(ImportBackupReport),
+    Restore {
+        #[serde(flatten)]
+        report: ImportBackupReport,
+        #[serde(rename = "restorePlanId", skip_serializing_if = "Option::is_none")]
+        restore_plan_id: Option<String>,
+    },
     Preview {
         #[serde(rename = "atlasPlanId")]
         atlas_plan_id: String,
@@ -363,14 +445,14 @@ enum SelectedImport {
 }
 
 fn selected_import(path: &Path) -> ielts_db::DbResult<SelectedImport> {
+    if path.metadata()?.len() > MAX_BACKUP_BYTES {
+        return Err(ielts_db::DbError::Validation("导入文件超过 512 MiB".into()));
+    }
     if !path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
     {
         return ielts_db::read_restore_point(path).map(SelectedImport::Restore);
-    }
-    if path.metadata()?.len() > MAX_BACKUP_BYTES {
-        return Err(ielts_db::DbError::Validation("导入文件超过 512 MiB".into()));
     }
     let raw = std::fs::read_to_string(path)?;
     match serde_json::from_str(raw.trim_start_matches('\u{feff}')) {
@@ -396,7 +478,7 @@ fn import_history(
         });
     }
     if Some(preview.plan_id.as_str()) != plan_id {
-        return Err(map_path_err("文件或本机记录已改变，请重新预览。"));
+        return Err(restore_changed());
     }
     if preview.counts.ready > 0 {
         db.snapshot_before_locked(&conn, paths, "import")?;
@@ -406,6 +488,36 @@ fn import_history(
         crate::app::request_daily_rescan();
     }
     Ok(FileImportReport::Appended { appended })
+}
+
+fn import_selected(
+    db: &AppDb,
+    paths: &AppPaths,
+    grants: &BackupImportGrants,
+    grant_id: &str,
+    dry_run: bool,
+    atlas_plan_id: Option<&str>,
+    restore_plan_id: Option<&str>,
+) -> Result<FileImportReport, ErrorEnvelope> {
+    // Consume on every commit attempt, including stale or mismatched plans.
+    let grant = grants.resolve(grant_id, !dry_run).map_err(map_path_err)?;
+    let selected = selected_import(&grant.path)
+        .map_err(|error| if dry_run { map_db_err(error) } else { restore_changed() })?;
+    match selected {
+        SelectedImport::History(raw) if restore_plan_id.is_none() && grant.restore.is_none() => {
+            import_history(db, paths, &raw, dry_run, atlas_plan_id)
+        }
+        SelectedImport::Restore(package) if atlas_plan_id.is_none() => {
+            let confirmed = if dry_run {
+                None
+            } else {
+                Some(grant.restore.filter(|plan| Some(plan.id.as_str()) == restore_plan_id)
+                    .ok_or_else(restore_changed)?)
+            };
+            import_backup_package(db, paths, grants, grant_id, &package, confirmed)
+        }
+        _ => Err(restore_changed()),
+    }
 }
 
 #[tauri::command(async)]
@@ -418,25 +530,15 @@ pub fn import_backup_path(
     grant_id: String,
     dry_run: bool,
     atlas_plan_id: Option<String>,
+    restore_plan_id: Option<String>,
 ) -> CommandResponse<FileImportReport> {
-    let canon = match grants.resolve(&grant_id, !dry_run) {
-        Ok(path) => path,
-        Err(error) => return CommandResponse::failure(map_path_err(error)),
-    };
-    let package = match selected_import(&canon) {
-        Ok(SelectedImport::History(raw)) => {
-            return match import_history(&db, &paths, &raw, dry_run, atlas_plan_id.as_deref()) {
-                Ok(report) => CommandResponse::success(report),
-                Err(error) => CommandResponse::failure(error),
-            };
-        }
-        Ok(SelectedImport::Restore(_)) if atlas_plan_id.is_some() => {
-            return CommandResponse::failure(map_path_err("导入文件已改变，请重新预览。"));
-        }
-        Ok(SelectedImport::Restore(p)) => p,
-        Err(e) => return CommandResponse::failure(map_db_err(e)),
-    };
-    let result = import_backup_package(&db, &paths, &package, dry_run).and_then(|mut report| {
+    let result = import_selected(
+        &db, &paths, &grants, &grant_id, dry_run,
+        atlas_plan_id.as_deref(), restore_plan_id.as_deref(),
+    ).and_then(|result| {
+        let FileImportReport::Restore { mut report, restore_plan_id } = result else {
+            return Ok(result);
+        };
         if report.ok && report.secret_refs_imported > 0 {
             report.warnings.push(
                 "备份只包含 API Key 的引用，不包含密钥本身：同一设备且本机凭据记录仍在时可继续使用；换设备后必须重新填写 API Key。"
@@ -465,17 +567,13 @@ pub fn import_backup_path(
                     );
                 }
             }
+            crate::app::request_daily_rescan();
+            sync.prune_soon();
         }
-        Ok(report)
+        Ok(FileImportReport::Restore { report, restore_plan_id })
     });
     match result {
-        Ok(report) => {
-            if report.ok && !dry_run {
-                crate::app::request_daily_rescan();
-                sync.prune_soon();
-            }
-            CommandResponse::success(FileImportReport::Restore(report))
-        }
+        Ok(report) => CommandResponse::success(report),
         Err(error) => CommandResponse::failure(error),
     }
 }
@@ -483,7 +581,8 @@ pub fn import_backup_path(
 #[cfg(test)]
 mod tests {
     include!("../../../developer/tests/rust/atlas_backup.rs");
-    use super::{backup_entries, import_backup_package, restore_point, BackupImportGrants};
+    include!("../../../developer/tests/rust/restore_confirmation.rs");
+    use super::{backup_entries, import_selected, restore_point, BackupImportGrants};
     use crate::app::state::test_support::{test_db, test_paths};
     use std::{fs, time::Duration};
 
@@ -502,16 +601,23 @@ mod tests {
             .unwrap();
         let mut tampered = package.clone();
         tampered.manifest.checksum_sha256 = "tampered".into();
-        let rejected = import_backup_package(&db, &paths, &tampered, false).unwrap();
+        let grants = BackupImportGrants::default();
+        let file = dir.path().join("selection.json");
+        ielts_db::write_backup_file(&tampered, &file).unwrap();
+        let grant = grants.issue(&file).unwrap().grant_id;
+        let (rejected, plan) = preview_restore(&db, &paths, &grants, &grant);
         assert!(!rejected.ok);
+        assert!(plan.is_none());
         assert!(!paths.backups.exists());
 
-        let preview = import_backup_package(&db, &paths, &package, true).unwrap();
+        fs::write(&file, serde_json::to_vec(&package).unwrap()).unwrap();
+        let (preview, plan) = preview_restore(&db, &paths, &grants, &grant);
         assert!(preview.ok && preview.dry_run);
         assert!(!paths.backups.exists());
 
-        let restored = import_backup_package(&db, &paths, &package, false).unwrap();
+        let restored = commit_restore(&db, &paths, &grants, &grant, plan.as_deref()).unwrap();
         assert!(restored.ok && !restored.dry_run);
+        assert!(commit_restore(&db, &paths, &grants, &grant, plan.as_deref()).is_err());
         let snapshots: Vec<_> = fs::read_dir(&paths.backups)
             .unwrap()
             .map(|entry| entry.unwrap().path())
@@ -563,13 +669,10 @@ mod tests {
         for (source, value) in [("daily", "light"), ("export", "sepia")] {
             let entry = entries.iter().find(|entry| entry.source == source).unwrap();
             assert!(entry.created_at.is_some());
-            let file = grants.resolve(&entry.grant_id, true).unwrap();
-            let package = ielts_db::read_restore_point(&file).unwrap();
-            assert!(
-                import_backup_package(&db, &paths, &package, false)
-                    .unwrap()
-                    .ok
-            );
+            let (report, plan) = preview_restore(&db, &paths, &grants, &entry.grant_id);
+            assert!(report.ok && report.dry_run);
+            let restored = commit_restore(&db, &paths, &grants, &entry.grant_id, plan.as_deref()).unwrap();
+            assert!(restored.ok && !restored.dry_run);
             let live = db
                 .with_conn(|conn| ielts_db::get_setting(conn, "ui", "theme"))
                 .unwrap();
@@ -609,9 +712,13 @@ mod tests {
                 Ok(package)
             })
             .unwrap();
+        let grants = BackupImportGrants::default();
+        let file = dir.path().join("selection.json");
+        ielts_db::write_backup_file(&package, &file).unwrap();
+        let grant = grants.issue(&file).unwrap().grant_id;
+        let (_, plan) = preview_restore(&db, &paths, &grants, &grant);
         fs::write(&paths.backups, b"blocks snapshot directory creation").unwrap();
-
-        let error = import_backup_package(&db, &paths, &package, false).unwrap_err();
+        let error = commit_restore(&db, &paths, &grants, &grant, plan.as_deref()).unwrap_err();
         assert_eq!(error.code, "db.snapshot_failed");
         let live = db
             .with_conn(|conn| ielts_db::get_setting(conn, "ui", "theme"))
@@ -633,7 +740,7 @@ mod tests {
             .issue_with_ttl(&path, Duration::from_secs(60))
             .unwrap();
         assert_eq!(
-            grants.resolve(&grant.grant_id, false).unwrap(),
+            grants.resolve(&grant.grant_id, false).unwrap().path,
             path.canonicalize().unwrap()
         );
         assert!(grants.resolve(&grant.grant_id, true).is_ok());

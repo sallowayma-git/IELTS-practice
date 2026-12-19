@@ -1434,6 +1434,10 @@ export const shellPageMessages = {
     "文件校验失败",
     "File validation failed"
   ],
+  "settings.restore-preview-changed": [
+    "备份文件或本机数据已变化，未执行导入。请取消并重新预览。",
+    "The backup or local data changed. Nothing was imported. Cancel and preview again."
+  ],
   "settings.import-and-replace-all-current-data": [
     "导入数据（替换当前全部数据）",
     "Import and replace all current data"

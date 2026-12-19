@@ -103,10 +103,23 @@ export function useDataTransfer({ appVersion, onRestored }) {
     notify('success', t('settings.data-replaced-practices-settings-the-export-contains', { p0: (attempts), p1: (settings) }))
   }
 
-  async function applyRestore(grantId) {
+  async function commitImport(grantId, ...plans) {
+    try {
+      const { report } = await importBackupPath(grantId, false, ...plans)
+      if (report?.ok === false) throw new Error(report.errors?.join('; ') || t('settings.import-failed-2'))
+      return report
+    } catch (error) {
+      // Failed commits also consume the grant. The next preview needs a fresh one.
+      await refreshPoints()
+      if (error?.code === 'backup.preview_changed') throw new Error(t('settings.restore-preview-changed'))
+      throw error
+    }
+  }
+
+  async function applyRestore(grantId, restorePlanId) {
     await restoreAppearancePreferences(async () => {
-      const { report } = await importBackupPath(grantId, false)
-      if (!report?.ok) throw new Error((report?.errors || []).join('; ') || t('settings.import-failed-2'))
+      const report = await commitImport(grantId, null, restorePlanId)
+      if (!report?.ok || report.dryRun) throw new Error(t('settings.import-failed-2'))
       return report
     }, afterRestore)
   }
@@ -122,7 +135,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
       opener,
       confirmLabel: t('settings.atlas-confirm', { ready }),
       onConfirm: async () => {
-        const { report: result } = await importBackupPath(grantId, false, report.atlasPlanId)
+        const result = await commitImport(grantId, report.atlasPlanId)
         if (!result?.appended) throw new Error(t('settings.import-failed-2'))
         await refreshPoints()
         onRestored?.()
@@ -135,7 +148,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
     if (!grantId) throw new Error(t('settings.file-access-is-unavailable'))
     const { report } = await importBackupPath(grantId, true)
     if (report?.atlasPlanId) return previewHistory(grantId, label, opener, report)
-    if (!report?.ok && (report?.errors || []).length) throw new Error(report.errors.join('; ') || t('settings.file-validation-failed'))
+    if (!report?.ok || !report.restorePlanId) throw new Error(report?.errors?.join('; ') || t('settings.file-validation-failed'))
     const secretRefs = report?.secretRefsImported ?? report?.secret_refs_imported ?? 0
     const warnings = Array.isArray(report?.warnings)
       ? [...new Set(report.warnings.filter(Boolean).map(warning => formatUiError(warning, 'native.restore-warning')))] : []
@@ -152,7 +165,7 @@ export function useDataTransfer({ appVersion, onRestored }) {
       keyword: t('settings.confirm-import'),
       confirmLabel: t('settings.confirm-import'),
       opener,
-      onConfirm: () => applyRestore(grantId)
+      onConfirm: () => applyRestore(grantId, report.restorePlanId)
     })
   }
 
