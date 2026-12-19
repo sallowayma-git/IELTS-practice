@@ -208,6 +208,119 @@ test('listening restores its saved Part, question and position and excludes clos
   assert.equal(restored.elapsed(),1500)
 })
 
+function tabletDraftGuard() {
+  const document = new EventTarget()
+  const hooks = {}
+  const useDraftLeaveGuard = new Function('document', 'hooks', `
+    const isLanMode = () => true, isTauri = () => false
+    const onBeforeRouteLeave = fn => hooks.leave = fn
+    const onBeforeRouteUpdate = fn => hooks.update = fn
+    const onMounted = fn => hooks.mount = fn
+    const onBeforeUnmount = fn => hooks.unmount = fn
+    ${read('apps/writing-vue/src/modules/reading-unified/composables/useDraftLeaveGuard.js')
+      .replace(/^import .*$/gm, '').replace(/export /g, '')}
+    return useDraftLeaveGuard
+  `)(document, hooks)
+  return {
+    hooks, useDraftLeaveGuard,
+    visibility(state) {
+      document.visibilityState = state
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+  }
+}
+
+test('tablet background saves suspend only foreground time, independently of save results and real leave', async () => {
+  const { hooks, visibility, useDraftLeaveGuard } = tabletDraftGuard()
+  const source = read('apps/writing-vue/src/views/ListeningExamPage.vue')
+  const begin = source.indexOf('function flushListeningDraft()')
+  const end = source.indexOf('onBeforeUnmount(() => draftQueue.reset())', begin)
+  let mono = 0, pauses = 0, finish
+  const snapshots = []
+  const draftClock = createListeningDraftClock(() => mono, () => 5000)
+  const draftQueue = {
+    save() {
+      snapshots.push(draftClock.snapshot())
+      return new Promise(resolve => { finish = resolve })
+    }
+  }
+  const ctx = {
+    draftClock, draftQueue, loading: ref(false), submitting: ref(false), attemptId: ref('draft'),
+    useDraftLeaveGuard, canWriteDraft: () => true, pauseDraftPlayback: () => pauses++,
+    flushReadingNotes: async () => true, flushHighlightWrites: async () => true
+  }
+  new Function(...Object.keys(ctx), source.slice(begin, end))(...Object.values(ctx))
+  hooks.mount()
+  draftClock.start()
+  mono += 1200
+  visibility('hidden')
+  assert.equal(snapshots[0].pausedAtMs - snapshots[0].anchorMs, 1200)
+  finish(true)
+  await Promise.resolve()
+  mono += 9000
+  visibility('visible')
+  mono += 800
+  assert.equal(draftClock.elapsed(), 2000)
+  visibility('hidden')
+  mono += 10000
+  visibility('visible') // The earlier save is still pending.
+  mono += 100
+  finish(false)
+  await Promise.resolve()
+  mono += 400
+  assert.equal(draftClock.elapsed(), 2500)
+  assert.equal(pauses, 2)
+  draftClock.pause()
+  visibility('hidden')
+  finish(true)
+  visibility('visible')
+  mono += 3000
+  assert.equal(draftClock.elapsed(), 2500, 'a manually paused clock stays paused')
+  draftClock.start()
+  draftQueue.save = async () => false
+  assert.equal(await hooks.leave(), false)
+  mono += 100
+  assert.equal(draftClock.elapsed(), 2600, 'blocked leave resumes the foreground clock')
+  draftQueue.save = async () => true
+  assert.equal(await hooks.leave(), true)
+  visibility('visible')
+  mono += 2000
+  assert.equal(draftClock.elapsed(), 2600, 'successful leave stays paused')
+  hooks.unmount()
+  visibility('hidden')
+  assert.equal(pauses, 5, 'unmount removed the visibility handler')
+})
+
+test('a hidden tab can finish loading or retry submission without starting the clock early', () => {
+  let mono = 0
+  const clock = createListeningDraftClock(() => mono)
+  clock.setHidden(true)
+  clock.restore(500)
+  clock.start()
+  mono += 1200
+  assert.equal(clock.elapsed(), 500)
+  assert.equal(clock.pause(), true)
+  clock.start()
+  mono += 1000
+  clock.setHidden(false)
+  mono += 200
+  assert.equal(clock.elapsed(), 700)
+})
+
+test('other draft guards still save on hide only and respect their route predicate', () => {
+  const { hooks, visibility, useDraftLeaveGuard } = tabletDraftGuard()
+  let saves = 0
+  useDraftLeaveGuard(() => { saves++ }, (to, from) => to.path !== from.path)
+  hooks.mount()
+  visibility('hidden')
+  visibility('visible')
+  hooks.update({ path: '/a' }, { path: '/a' })
+  assert.equal(saves, 1)
+  hooks.update({ path: '/b' }, { path: '/a' })
+  assert.equal(saves, 2)
+  hooks.unmount()
+})
+
 test('listening seeks to the saved time only once the current recording has metadata, without play', () => {
   const source = read('apps/writing-vue/src/modules/practice-listening/components/ListeningAudioBar.vue')
   const readDuration = source.slice(source.indexOf('function readDuration('),source.indexOf('function pauseAtCurrentPosition('))

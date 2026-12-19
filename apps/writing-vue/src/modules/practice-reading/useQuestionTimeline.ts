@@ -49,6 +49,7 @@ export interface PersistedQuestionTimelineEntry {
 interface QuestionTimelineOptions {
   payloadSource?: () => { questionOrder?: string[] } | null | undefined
   readOnlySource?: () => boolean | undefined
+  elapsedClock?: () => number
   getRawAnswer?: (questionId: string) => unknown
   getDisplayLabel?: (questionId: string) => string
   trackRevisions?: boolean
@@ -76,6 +77,7 @@ export function useQuestionTimeline(options: QuestionTimelineOptions = {}) {
   const {
     payloadSource = () => null,
     readOnlySource = () => false,
+    elapsedClock = Date.now,
     getRawAnswer = () => '',
     getDisplayLabel = (questionId: string) => questionId,
     onInteraction = () => {}
@@ -108,10 +110,10 @@ export function useQuestionTimeline(options: QuestionTimelineOptions = {}) {
     return current
   }
 
-  function flushActiveQuestionVisit(nowMs = Date.now()) {
+  function flushActiveQuestionVisit(nowMs = elapsedClock()) {
     const questionId = activeQuestionVisit.questionId
-    const startedAtMs = Number(activeQuestionVisit.startedAtMs) || 0
-    if (!questionId || !startedAtMs || nowMs <= startedAtMs) return
+    const startedAtMs = activeQuestionVisit.startedAtMs
+    if (!questionId || nowMs <= startedAtMs) return
     const entry = getOrCreateEntry(questionId)
     if (!entry) return
     entry.elapsedMs = Math.max(0, Number(entry.elapsedMs) || 0) + Math.max(0, nowMs - startedAtMs)
@@ -136,7 +138,7 @@ export function useQuestionTimeline(options: QuestionTimelineOptions = {}) {
     const normalized = normalizeQuestionId(questionId)
     if (!normalized) return
     activeQuestionId.value = normalized
-    const nowMs = Date.now()
+    const nowMs = elapsedClock()
     const previous = activeQuestionVisit.questionId
     if (previous) flushActiveQuestionVisit(nowMs)
     if (options.trackRevisions && previous && previous !== normalized && !firstVisits.has(previous) && !resumed.has(previous)) {

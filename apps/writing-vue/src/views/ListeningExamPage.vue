@@ -535,6 +535,7 @@ const { error: draftError, saving: draftSaving } = draftQueue
 const timeline = useQuestionTimeline({
   payloadSource: () => payload.value,
   readOnlySource: () => readOnlyAnswers.value,
+  elapsedClock: draftClock.elapsed,
   getRawAnswer: (questionId) => getRawAnswer(questionId),
   getDisplayLabel: (questionId) => String(
     payload.value?.questionDisplayMap?.[questionId] || String(questionId || '').replace(/^q/i, '')
@@ -985,9 +986,9 @@ async function submitAnswers() {
   if (isPreview.value || submitting.value || readOnlyAnswers.value || !payload.value) return
   submitting.value = true
   submitError.value = ''
-  draftClock.pause()
-  pauseDraftPlayback()
+  const wasRunning = draftClock.pause()
   try {
+    pauseDraftPlayback()
     if (!await draftQueue.save()) return
     if (!await flushHighlightWrites() || !await flushReadingNotes()) return
     if (!attemptId.value) attemptId.value = listeningAttempt.newAttemptId()
@@ -1026,7 +1027,7 @@ async function submitAnswers() {
       : t('listening.submission-failed-try-again-later')
   } finally {
     submitting.value = false
-    if (!submitted.value) draftClock.start()
+    if (!submitted.value && wasRunning) draftClock.start()
   }
   if (committedReview.value) await openCommittedReview()
 }
@@ -1174,16 +1175,35 @@ onMounted(initialize)
 onMounted(() => document.addEventListener('selectionchange', captureTranscriptWord))
 onBeforeUnmount(() => document.removeEventListener('selectionchange', captureTranscriptWord))
 
+function flushListeningDraft() {
+  return attemptId.value ? draftQueue.save() : draftQueue.flush()
+}
+
+async function handleTabVisibility(hidden) {
+  draftClock.setHidden(hidden)
+  if (!hidden || loading.value) return
+  const pending = [flushReadingNotes(), flushHighlightWrites()]
+  if (canWriteDraft() && !submitting.value) {
+    pauseDraftPlayback()
+    pending.push(flushListeningDraft())
+  }
+  await Promise.all(pending)
+}
+
 useDraftLeaveGuard(async () => {
   if (!await flushReadingNotes() || !await flushHighlightWrites()) return false
-  if (!canWriteDraft()) return
+  if (loading.value || !canWriteDraft()) return
   if (submitting.value) return false
-  draftClock.pause()
-  pauseDraftPlayback()
-  const saved = await (attemptId.value ? draftQueue.save() : draftQueue.flush())
-  if (!saved) draftClock.start()
-  return saved
-}, (to, from) => to.path !== from.path)
+  const wasRunning = draftClock.pause()
+  let saved = false
+  try {
+    pauseDraftPlayback()
+    saved = await flushListeningDraft()
+    return saved
+  } finally {
+    if (!saved && wasRunning) draftClock.start()
+  }
+}, (to, from) => to.path !== from.path, handleTabVisibility)
 onBeforeUnmount(() => draftQueue.reset())
 </script>
 
