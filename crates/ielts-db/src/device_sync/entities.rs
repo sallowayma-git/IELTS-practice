@@ -72,18 +72,31 @@ impl Spec {
             .collect::<Vec<_>>();
         format!("json_object({})", pairs.join(","))
     }
-    pub(super) fn one(&self, c: &Connection, id: &str) -> DbResult<Option<Value>> {
-        let sql = format!(
-            "SELECT {} FROM {} WHERE {}=?1 AND ({})",
+    // json_array is the public identity used by the catalog and frozen triggers.
+    // Equality on the individual columns lets SQLite seek the original primary key.
+    fn select_one(&self) -> String {
+        let predicate = self.2.split(',')
+            .map(|column| format!("{column}=?"))
+            .collect::<Vec<_>>()
+            .join(" AND ");
+        format!(
+            "SELECT {} FROM {} WHERE {predicate} AND ({})",
             self.object(),
             self.1,
-            self.identity(""),
             self.filter("")
-        );
-        let raw: Option<String> = c
-            .prepare_cached(&sql)?
-            .query_row([id], |r| r.get(0))
-            .optional()?;
+        )
+    }
+    pub(super) fn one(&self, c: &Connection, id: &str) -> DbResult<Option<Value>> {
+        let mut stmt = c.prepare_cached(&self.select_one())?;
+        let raw: Option<String> = if stmt.parameter_count() == 1 {
+            stmt.query_row([id], |r| r.get(0)).optional()?
+        } else {
+            let keys: Vec<String> = serde_json::from_str(id).map_err(|_| invalid())?;
+            if keys.len() != stmt.parameter_count() || serde_json::to_string(&keys).map_err(|_| invalid())? != id {
+                return Err(invalid());
+            }
+            stmt.query_row(params_from_iter(keys), |r| r.get(0)).optional()?
+        };
         raw.map(|s| serde_json::from_str(&s).map_err(|_| invalid()))
             .transpose()
     }
@@ -480,6 +493,65 @@ pub(super) fn project(c: &Connection, key: &str, v: &Value, replace: bool) -> Db
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn composite_lookups_seek_every_key_column_and_reject_aliases() {
+        let mut c = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut c).unwrap();
+        for spec in SPECS.iter().filter(|s| s.2.contains(',')) {
+            let sql = format!("EXPLAIN QUERY PLAN {}", spec.select_one());
+            let args = params_from_iter(spec.2.split(','));
+            let plan: String = c.query_row(&sql, args, |r| r.get(3)).unwrap();
+            assert!(plan.contains("SEARCH"), "{plan}");
+            for col in spec.2.split(',') {
+                assert!(plan.contains(&format!("{col}=?")), "{plan}");
+            }
+            for bad in [r#"["only"]"#, r#"["a",1]"#, r#"["a", "b"]"#, "garbage"] {
+                assert!(spec.one(&c, bad).is_err(), "{} {bad}", spec.0);
+            }
+        }
+    }
+
+    #[test]
+    fn cold_rating_catalog_matches_legacy_keys_and_digests_and_stays_idle() {
+        let mut c = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut c).unwrap();
+        c.execute("INSERT INTO sync_binding VALUES(1,'test',1)", []).unwrap();
+        let asset = "a:题,\"\\\n";
+        c.execute("INSERT INTO practice_assets(schema_version,id,activity,source_kind,title,fingerprint,created_at,updated_at)
+            VALUES(1,?1,'reading','builtin','t','v1','now','now')", [asset]).unwrap();
+        let spec = split("v:rating:x").unwrap().0;
+        for (first, last) in [(1, 1_000), (1_001, 10_000)] {
+            c.execute("WITH RECURSIVE days(n) AS (
+                SELECT ?1 UNION ALL SELECT n+1 FROM days WHERE n<?2
+            ) INSERT INTO practice_review_ratings(asset_id,rated_day,grade,rated_at)
+                SELECT ?3,date('2000-01-01','+'||n||' days'),n%4,'now' FROM days",
+                params![first, last, asset]).unwrap();
+            let mut catalog = Catalog::default();
+            let started = std::time::Instant::now();
+            catalog.refresh(&c, "test").unwrap();
+            let cold = started.elapsed();
+            let before = catalog.index.clone();
+            let serial = catalog.watermark();
+            let started = std::time::Instant::now();
+            catalog.refresh(&c, "test").unwrap();
+            eprintln!("{last} ratings, cold {cold:?}, idle {:?}", started.elapsed());
+            assert_eq!(catalog.index, before);
+            assert_eq!(catalog.watermark(), serial);
+            let sql = format!("SELECT {},{} FROM {}", spec.identity(""), spec.object(), spec.1);
+            let mut q = c.prepare(&sql).unwrap();
+            let mut rows = q.query([]).unwrap();
+            let mut count = 0;
+            while let Some(row) = rows.next().unwrap() {
+                let key = format!("v:rating:{}", row.get::<_, String>(0).unwrap());
+                let body = serde_json::from_str(&row.get::<_, String>(1).unwrap()).unwrap();
+                let legacy = Record::Document { body, parents: vec![] };
+                assert_eq!(catalog.index[&key], digest(&legacy).unwrap());
+                count += 1;
+            }
+            assert_eq!(count, last);
+        }
+    }
 
     #[test]
     fn either_mistake_sync_order_and_later_renames_are_immediately_searchable() {
