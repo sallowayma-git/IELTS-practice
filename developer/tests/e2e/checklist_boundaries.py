@@ -136,6 +136,96 @@ def check_stale_clock(page):
     expect(page.locator(".cl-error")).to_have_count(0)
 
 
+def remove_row(page, row):
+    row.click(button="right")
+    page.locator('[data-menu="delete"]').click()
+    expect(page.locator("[data-checklist-toast] button")).to_be_visible()
+    return page.evaluate("checklistQa.store.removal.token")
+
+
+def check_undo_boundary(page):
+    row = daily_row(page)
+    first = remove_row(page, row)
+    page.locator("[data-checklist-toast] button").click()
+    expect(row).to_be_visible()
+    page.clock.fast_forward(5100)
+    assert page.evaluate("checklistQa.requests('remove').length === 0")
+    page.evaluate("checklistQa.hold = 'remove'")
+    second = remove_row(page, row)
+    assert not page.evaluate("token => checklistQa.store.undoRemove(token)", first)
+    page.clock.fast_forward(5100)
+    page.wait_for_function("!!checklistQa.release")
+    expect(page.locator("[data-checklist-toast]")).to_have_count(0)
+    assert not page.evaluate("token => checklistQa.store.undoRemove(token)", second)
+    expect(row).to_have_count(0)
+    page.evaluate("checklistQa.release(true)")
+    page.evaluate("checklistQa.store.load()")
+    expect(row).to_have_count(0)
+    assert page.evaluate("checklistQa.requests('remove').length === 1")
+    page.evaluate("""() => {
+      const qa = checklistQa
+      qa.store.remove(qa.store.tasks.find(task => task.listId === 'inbox'))
+      window.dispatchEvent(new Event('pagehide'))
+      window.dispatchEvent(new Event('pagehide'))
+    }""")
+    expect(page.locator("[data-checklist-toast]")).to_have_count(0)
+    page.clock.fast_forward(5100)
+    page.evaluate("checklistQa.store.load()")
+    assert page.evaluate("checklistQa.requests('remove').length === 2")
+
+
+def check_second_delete(page):
+    second_id = page.evaluate("async () => (await checklistQa.store.add({ title: 'Second' })).createdId")
+    second = page.locator(f'.cl-groups [data-study-id="{second_id}"]')
+    page.evaluate("checklistQa.hold = 'remove'")
+    first_token = remove_row(page, daily_row(page))
+    remove_row(page, second)
+    page.wait_for_function("!!checklistQa.release")
+    expect(page.locator("[data-checklist-toast]")).to_contain_text("Second")
+    assert not page.evaluate("token => checklistQa.store.undoRemove(token)", first_token)
+    expect(second).to_have_count(0)
+    expect(daily_row(page)).to_have_count(0)
+    page.evaluate("checklistQa.release(false)")
+    expect(daily_row(page)).to_be_visible()
+    expect(page.locator(".cl-error")).to_contain_text("Daily")
+    expect(page.locator("[data-checklist-toast]")).to_contain_text("Second")
+    page.locator("[data-checklist-toast] button").click()
+    page.clock.fast_forward(5100)
+    expect(second).to_be_visible()
+    assert page.evaluate("checklistQa.requests('remove').length === 1")
+
+
+def check_calendar_delete_queue(page):
+    page.evaluate("""async () => {
+      const qa = checklistQa
+      qa.second = (await qa.store.add({ title: 'Second', dueDate: qa.store.today })).createdId
+      qa.child = (await qa.store.add({ title: 'Part', parentId: qa.daily, dueDate: qa.store.today })).createdId
+      qa.hold = 'remove'
+      location.hash = '#/checklist?calendar=day'
+    }""")
+    first, second, child = [
+        page.locator(f'[data-cal-item="{key}"]')
+        for key in page.evaluate("[checklistQa.daily, checklistQa.second, checklistQa.child]")
+    ]
+    expect(child).to_be_visible()
+    remove_row(page, first)
+    expect(child).to_have_count(0)
+    remove_row(page, second)
+    page.wait_for_function("!!checklistQa.release")
+    page.clock.fast_forward(5100)
+    expect(page.locator("[data-checklist-toast]")).to_have_count(0)
+    expect(second).to_have_count(0)
+    page.evaluate("checklistQa.release(false)")
+    page.wait_for_function("checklistQa.requests('remove').length === 2")
+    expect(first).to_be_visible()
+    expect(child).to_be_visible()
+    expect(second).to_have_count(0)
+    expect(page.locator(".cal-main [role=alert]")).to_contain_text("Daily")
+    page.locator(".cal-main [role=alert] button").click()
+    expect(page.locator(".cal-main [role=alert]")).to_have_count(0)
+    expect(second).to_have_count(0)
+
+
 def main():
     port = free_tcp_port()
     url = f"http://127.0.0.1:{port}"
@@ -143,7 +233,10 @@ def main():
     try:
         wait_for_server(server, url)
         with sync_playwright() as pw, pw.chromium.launch() as browser:
-            for check in (check_double_click, check_pause_complete_resume, check_stale_clock):
+            for check in (
+                check_double_click, check_pause_complete_resume, check_stale_clock,
+                check_undo_boundary, check_second_delete, check_calendar_delete_queue,
+            ):
                 page = browser.new_page(reduced_motion="reduce", viewport={"width": 1440, "height": 900})
                 errors = []
                 page.on("pageerror", lambda exc: errors.append(str(exc)))

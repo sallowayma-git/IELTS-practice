@@ -13,11 +13,16 @@ const UNDO_MS = 5000
 const snapshot = shallowRef({ today: localDayOf(Date.now()), lists: [], tasks: [] })
 const loaded = ref(false)
 const error = ref('')
-/** The task waiting out its undo window: hidden everywhere, not yet deleted. */
-const removal = ref(null)
+/** One undo window, any number of queued deletes. An old timer or click can
+ * settle only its own token, even if the same task was removed twice. */
+const removal = shallowRef(null)
+const committing = reactive(new Map())
+const failedRemovals = reactive(new Map())
+const lastRemoved = shallowRef(null)
+let removalSequence = 0
+let removalTimer
 /** Right-click menu: the task, where it opens, and what to focus afterwards. */
 const menu = shallowRef(null)
-let removalTimer
 /** Changes sent and not yet answered; a background reload waits for them. */
 const working = ref(0)
 const transitioning = reactive(new Set())
@@ -25,10 +30,11 @@ let queue = Promise.resolve()
 
 const lists = computed(() => snapshot.value.lists)
 const today = computed(() => snapshot.value.today)
-const tasks = computed(() => {
-  const hidden = removal.value?.id
-  return hidden ? snapshot.value.tasks.filter((task) => task.id !== hidden && task.parentId !== hidden) : snapshot.value.tasks
-})
+const removing = (id) => Boolean(id && (removal.value?.id === id || committing.has(id)))
+const visible = (task) => !removing(task.id) && !removing(task.parentId)
+const tasks = computed(() => removal.value || committing.size ? snapshot.value.tasks.filter(visible) : snapshot.value.tasks)
+const message = computed(() => error.value || Array.from(failedRemovals.values(),
+  ({ title }) => t('checklist.delete-failed', { title })).join(' '))
 
 function accept(result) {
   snapshot.value = { today: result.today, lists: result.lists, tasks: result.tasks }
@@ -63,7 +69,17 @@ function run(action) {
   return sent
 }
 
-const load = () => run({ kind: 'read' })
+const read = () => run({ kind: 'read' })
+async function load() {
+  const acknowledged = [...failedRemovals.values()]
+  const result = await read()
+  if (result) {
+    for (const op of acknowledged) {
+      if (failedRemovals.get(op.id)?.token === op.token) failedRemovals.delete(op.id)
+    }
+  }
+  return result
+}
 const add = (task) => run({ kind: 'add', task })
 const update = (id, patch) => run({ kind: 'update', id, patch })
 const pending = (task) => transitioning.has(task.id) || Boolean(task.parentId && transitioning.has(task.parentId))
@@ -88,24 +104,37 @@ function toggle(task) {
   return act(task.status === 'open' ? 'complete' : 'reopen', task.id, task)
 }
 
-async function commitRemoval() {
+async function commitRemoval(token = removal.value?.token) {
+  const op = removal.value
+  if (!op || op.token !== token) return
   clearTimeout(removalTimer)
-  const task = removal.value
-  if (!task) return
-  await act('remove', task.id)
-  if (removal.value?.id === task.id) removal.value = null
+  committing.set(op.id, token)
+  removal.value = null
+  const result = await run({ kind: 'remove', id: op.id })
+  if (committing.get(op.id) !== token) return
+  if (result) lastRemoved.value = op
+  else {
+    failedRemovals.set(op.id, op)
+    error.value = ''
+  }
+  committing.delete(op.id)
 }
 
 /** Hide now, delete after the undo window. A second delete settles the first. */
-async function remove(task) {
-  await commitRemoval()
-  removal.value = task
-  removalTimer = setTimeout(commitRemoval, UNDO_MS)
+function remove(task) {
+  if (!visible(task) || pending(task)) return
+  void commitRemoval()
+  const token = ++removalSequence
+  failedRemovals.delete(task.id)
+  removal.value = { token, id: task.id, title: task.title }
+  removalTimer = setTimeout(() => { void commitRemoval(token) }, UNDO_MS)
 }
 
-function undoRemove() {
+function undoRemove(token = removal.value?.token) {
+  if (!removal.value || removal.value.token !== token) return false
   clearTimeout(removalTimer)
   removal.value = null
+  return true
 }
 
 /** Where practising a task happens. Starting it also binds the next submission to it. */
@@ -159,7 +188,7 @@ function listName(id) {
 
 const store = reactive({
   lists, tasks, today,
-  loaded: readonly(loaded), error: readonly(error), removal: readonly(removal), menu,
+  loaded: readonly(loaded), error: message, removal: readonly(removal), lastRemoved: readonly(lastRemoved), visible, menu,
   load, add, update, act, run, pending, toggle, remove, undoRemove, commitRemoval, practiceRoute,
   openMenu, closeMenu, findTask, findList, listName
 })
@@ -174,9 +203,9 @@ function learnerIsBusy() {
 /** Shared state. `live` keeps it fresh while the caller is mounted. */
 export function useChecklist({ live = false } = {}) {
   if (live) {
-    useDeviceSyncRefresh(() => load(), { busy: learnerIsBusy })
+    useDeviceSyncRefresh(read, { busy: learnerIsBusy })
     let timer
-    const refresh = () => { void load() }
+    const refresh = () => { void read() }
     const onDayChange = () => { if (localDayOf(Date.now()) !== today.value) refresh() }
     onMounted(() => {
       refresh()

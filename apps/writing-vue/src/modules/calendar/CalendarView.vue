@@ -29,7 +29,7 @@
     </aside>
 
     <main class="cal-main">
-      <p v-if="problem" class="inline-message inline-message-error" role="alert">{{ problem }} <button type="button" class="btn btn-ghost btn-sm" @click="cal.load">{{ t('checklist.retry') }}</button></p>
+      <p v-if="problem" class="inline-message inline-message-error" role="alert">{{ problem }} <button type="button" class="btn btn-ghost btn-sm" @click="retry">{{ t('checklist.retry') }}</button></p>
       <MonthView v-if="cal.view === 'month'" :days="cal.days" :items="items" :date="cal.date" :today="cal.store.today" :held-key="drag?.key" :selected-id="cal.task?.id" @go="goToDay" @open="openItem" />
       <TimeView v-else :days="cal.days" :items="items" :today="cal.store.today" :layers="cal.layers" :held-key="drag?.key" :selected-id="cal.task?.id" @go="goToDay" @open="openItem" />
     </main>
@@ -64,7 +64,7 @@ const importedRecord = shallowRef(null)
 const slot = shallowRef(null)
 
 const waiting = computed(() => cal.unscheduled.map((task) => ({ key: task.id, kind: 'task', day: null, start: null, end: null, ghost: false, task })))
-const movable = (item) => item?.kind === 'task' && !item.ghost && item.task.status === 'open'
+const movable = (item) => item?.kind === 'task' && !item.ghost && item.task.status === 'open' && !cal.store.pending(item.task)
 const { drag, onPointerdown } = useCalendarDrag({
   find: (key) => [...cal.items, ...waiting.value].find((item) => item.key === key && movable(item)) || null,
   save: (item, patch) => cal.store.update(item.task.id, patch),
@@ -78,6 +78,7 @@ const items = computed(() => {
   return [...cal.items.filter((item) => item.key !== held?.key), held?.day && held, draft].filter(Boolean)
 })
 const problem = computed(() => cal.error || cal.store.error)
+const retry = () => cal.error ? cal.load() : cal.store.load()
 
 const title = computed(() => {
   const name = (day, options) => formatUiDate(`${day}T12:00:00`, options)
