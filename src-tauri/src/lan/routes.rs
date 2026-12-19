@@ -49,10 +49,16 @@ pub(crate) async fn pair_css() -> Response {
 }
 
 pub(crate) async fn shim(State(shared): Shared_, headers: HeaderMap) -> Response {
-    match shared.authorize(&headers) {
-        Some(_) => text(JS, SHIM_JS),
-        None => session_lost(),
+    if shared.authorize(&headers).is_none() {
+        return session_lost();
     }
+    // SQLite and the calendar use the desktop's local zone. A tablet needs
+    // the zone name, since the offset can differ for each practice instant.
+    let zone = json!(iana_time_zone::get_timezone().ok());
+    let script = format!("{SHIM_JS}\n;window.__LAN_TIME_ZONE__ = {zone};\n");
+    let mut response = Response::new(Body::from(script));
+    response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(JS));
+    response
 }
 
 /// "iPad", "Android"...: only for the desktop's "who is connected" line.
