@@ -2164,6 +2164,7 @@ dependencies = [
  "base64 0.22.1",
  "flate2",
  "hex",
+ "ielts-db",
  "minisign-verify",
  "rusqlite",
  "semver",

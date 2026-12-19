@@ -12,6 +12,7 @@ use ielts_db::ReadingPackImport;
 use ielts_ota::fetch::{download_verified, fetch_manifest, Progress, Transport, VerifiedManifest};
 use ielts_ota::manifest::{parse_version, OtaManifest};
 use ielts_ota::pack::{ContentStore, PackOrigin};
+pub use ielts_ota::pack::WRITING_CATALOG_FILE;
 use ielts_ota::policy::{
     decide_app, decide_content, AppDecision, AppTier, ContentDecision, ContentState,
 };
@@ -27,7 +28,6 @@ const OTA_CHANNEL: &str = "ielts-evo-ota-stable";
 const BUNDLED_SOURCES: &str = include_str!("../../ota/sources.json");
 const PROBE_TIMEOUT: Duration = Duration::from_secs(12);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
-pub const WRITING_CATALOG_FILE: &str = "bc-task2-2024-12_2025-01.catalog.json";
 const DESKTOP_RELEASES: &str = "https://github.com/sallowayma-git/IELTS-practice/releases";
 
 /// Content slots the app knows how to load: (pack id, bundled resource dir).
@@ -983,6 +983,7 @@ mod tests {
 
     #[test]
     fn bundled_packs_carry_markers() {
+        assert_eq!(WRITING_CATALOG_FILE, "bc-task2-2024-12_2025-01.catalog.json");
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         for (id, dir) in [
             ("reading", "assets/resource-pack/reading"),

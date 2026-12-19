@@ -25,6 +25,7 @@ use crate::manifest::{is_safe_name, parse_version};
 use crate::OtaError;
 
 pub const MARKER_FILE: &str = "ota-pack.json";
+pub const WRITING_CATALOG_FILE: &str = "bc-task2-2024-12_2025-01.catalog.json";
 const ACTIVE_FILE: &str = "active.json";
 const MAX_ENTRIES: usize = 20_000;
 const MAX_EXTRACTED_BYTES: u64 = 1024 * 1024 * 1024;
@@ -300,11 +301,17 @@ fn extract(archive: &[u8], dest: &Path) -> Result<(), OtaError> {
         match entry.header().entry_type() {
             tar::EntryType::Directory => fs::create_dir_all(&target)?,
             tar::EntryType::Regular => {
+                if entry.size() > budget {
+                    return Err(OtaError::Pack("pack expands beyond the size limit".into()));
+                }
                 if let Some(parent) = target.parent() {
                     fs::create_dir_all(parent)?;
                 }
                 let mut file = fs::File::create(&target)?;
                 let copied = io::copy(&mut (&mut entry).take(budget + 1), &mut file)?;
+                if copied != entry.size() {
+                    return Err(OtaError::Pack("incomplete pack entry".into()));
+                }
                 budget = budget
                     .checked_sub(copied)
                     .ok_or_else(|| OtaError::Pack("pack expands beyond the size limit".into()))?;
