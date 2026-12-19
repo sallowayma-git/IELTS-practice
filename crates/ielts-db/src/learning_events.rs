@@ -528,6 +528,7 @@ fn reading_projection_events(
             occurred_at.to_string(),
         ));
     }
+    mark_answer_rounds(conn, attempt, &mut events)?;
     // Chronology is frozen when an event is first recorded. History deletion
     // must not renumber it; all other fields still come from the source attempt
     // and pass the normal payload/hash comparison.
@@ -637,7 +638,29 @@ fn listening_projection_events(
             occurred_at.to_string(),
         ));
     }
+    mark_answer_rounds(conn, attempt, &mut events)?;
     Ok(events)
+}
+
+/// Missing changeCountVersion means the original per-input convention. Keep
+/// the event schema and idempotency key unchanged. A synced attempt carries its
+/// original events but no local receipts, so reuse a surviving version marker.
+fn mark_answer_rounds(
+    conn: &Connection,
+    attempt: &AttemptRecord,
+    events: &mut [NewLearningEvent],
+) -> DbResult<()> {
+    use crate::attempts::timeline::{ledger_version, read, ROUND_VERSION};
+    let version = match read(conn, &attempt.id)? {
+        Some(state) => state.change_count_version,
+        None => ledger_version(conn, &attempt.id)?,
+    };
+    if version == Some(ROUND_VERSION) {
+        for event in events {
+            event.payload["changeCountVersion"] = json!(ROUND_VERSION);
+        }
+    }
+    Ok(())
 }
 
 /// Fields owned by the answered/unanswered split. An event recorded before the

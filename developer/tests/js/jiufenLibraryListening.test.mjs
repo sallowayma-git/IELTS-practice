@@ -245,7 +245,7 @@ test('tablet background saves suspend only foreground time, independently of sav
     }
   }
   const ctx = {
-    draftClock, draftQueue, loading: ref(false), submitting: ref(false), attemptId: ref('draft'),
+    draftClock, draftQueue, timeline: { commitPendingText() {} }, loading: ref(false), submitting: ref(false), attemptId: ref('draft'),
     useDraftLeaveGuard, canWriteDraft: () => true, pauseDraftPlayback: () => pauses++,
     flushReadingNotes: async () => true, flushHighlightWrites: async () => true
   }

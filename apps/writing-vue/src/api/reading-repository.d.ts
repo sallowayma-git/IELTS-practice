@@ -27,7 +27,7 @@ export interface ReadingPayload { [key: string]: unknown }
 export interface ReadingAssetEnvelope { asset: PracticeAssetV2 | null; payload: ReadingPayload | null }
 export interface ReadingDraftInput {
   attemptId: string; assetId: string; answers?: Record<string, unknown>; markedQuestions?: string[]
-  questionTimeline?: Array<{ questionId: string; changeCount?: number; visitCount?: number; elapsedMs?: number; answeredAt?: string | null }>
+  questionTimeline?: Array<{ questionId: string; changeCount?: number; changeCountVersion?: number; editingFrom?: string; visitCount?: number; elapsedMs?: number; answeredAt?: string | null }>
   assetRevision?: number | null; assetFingerprint?: string | null
   titleSnapshot?: string | null; idempotencyKey?: string
   timerSnapshot?: Record<string, unknown> | null
@@ -46,6 +46,7 @@ export function getOpenReadingDraft(
 ): Promise<{
   source: 'tauri'
   attempt: AttemptRecord | null
+  timelineState?: { changeCountVersion?: number; editing?: Record<string, { from: string }> }
   assetVersionUnavailable: boolean
   previousVersionAttempt: AttemptRecord | null
   timer: unknown

@@ -20,6 +20,10 @@ pub(super) struct Pending {
     pub asset_id: String,
     pub attempt_id: String,
     pub request: Value,
+    // Local only. A recovered receipt must use the timing and counters of
+    // the original answers even when the open draft has since changed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    question_timeline: Vec<ielts_db::reading::ReadingQuestionProgress>,
     #[serde(default)]
     pub phase: Phase,
     #[serde(default)]
@@ -133,6 +137,7 @@ pub(super) fn prepare(
         asset_id: cmd.asset_id.clone(),
         attempt_id: cmd.attempt_id.clone(),
         request,
+        question_timeline: cmd.question_timeline.clone(),
         phase: Phase::Prepared,
         revision: Some(revision),
         receipt: None,
@@ -209,6 +214,7 @@ fn preserve_later_edits(
     let mut later = draft.clone();
     later.id = format!("idictation-recovered-{}", uuid::Uuid::new_v4());
     ielts_db::upsert_attempt(conn, &later)?;
+    ielts_db::attempts::timeline::recover_draft(conn, &draft.id, &later, None)?;
     if let Some(mut timer) = load_reading_timer_state(conn, TimerOwnerScope::Attempt, &draft.id)? {
         timer.pause(chrono::Utc::now().timestamp_millis());
         save_reading_timer_state(conn, TimerOwnerScope::Attempt, &later.id, &timer)?;
@@ -240,7 +246,12 @@ pub(super) fn finish(
     verified.attempt.id = draft.id;
     verified.attempt.started_at = draft.started_at;
     for answer in &mut verified.attempt.answers {
-        if let Some(row) = draft.answers.iter()
+        if let Some(row) = pending.question_timeline.iter().find(|row| row.question_id == answer.question_id) {
+            answer.visit_count = row.visit_count;
+            answer.change_count = row.change_count;
+            answer.elapsed_ms = row.elapsed_ms;
+            answer.answered_at = row.answered_at.clone();
+        } else if let Some(row) = draft.answers.iter()
             .find(|a| a.question_id == answer.question_id && a.answer == answer.answer)
         {
             answer.visit_count = row.visit_count;
@@ -249,7 +260,9 @@ pub(super) fn finish(
             answer.answered_at = row.answered_at.clone();
         }
     }
-    ielts_db::persist_completed_attempt(&tx, &verified.attempt, &asset.fingerprint)?;
+    ielts_db::attempts::persist_with_timeline(
+        &tx, &verified.attempt, &asset.fingerprint, Some(&pending.question_timeline),
+    )?;
     settings::upsert_setting(&tx, PENDING, &format!("receipt:{}", pending.attempt_id),
         &json!({"assetId":pending.asset_id, "resultId":verified.source_result_id,
             "round":pending.request["key"], "requestDigest":digest(&pending.request),

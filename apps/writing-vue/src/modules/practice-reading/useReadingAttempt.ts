@@ -77,6 +77,8 @@ interface SubmissionExtras {
 interface ReadingQuestionProgress {
   questionId: string
   changeCount?: number
+  changeCountVersion?: number
+  editingFrom?: string
   visitCount?: number
   elapsedMs?: number
   answeredAt?: string | null

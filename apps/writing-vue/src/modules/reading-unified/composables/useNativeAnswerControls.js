@@ -73,6 +73,9 @@ export function useNativeAnswerControls(options) {
   function handleQuestionInput(event) {
     const target = event.target
     if (!target?.name) return
+    const confirm = event.type === 'focusout' || event.type === 'keydown'
+    if (confirm && target.type !== 'text' && target.tagName !== 'TEXTAREA') return
+    if (event.type === 'keydown' && (event.key !== 'Enter' || target.tagName === 'TEXTAREA' || event.keyCode === 229)) return
     if (event.type === 'compositionstart' || event.isComposing) {
       composing.add(target)
       return
@@ -87,7 +90,13 @@ export function useNativeAnswerControls(options) {
     if (!questionId) return
     if (target.type === 'radio' && !target.checked) return
     const option = target.type === 'radio' || target.tagName === 'SELECT'
-    setAnswer(questionId, option ? target.value.trim() : target.value)
+    if (option) {
+      setAnswer(questionId, target.value.trim())
+    } else {
+      const settled = confirm || event.type === 'change'
+      setAnswer(questionId, target.value, { text: settled ? 'confirm' : 'edit' })
+      if (settled) return
+    }
     onAnswerInput([questionId])
   }
 

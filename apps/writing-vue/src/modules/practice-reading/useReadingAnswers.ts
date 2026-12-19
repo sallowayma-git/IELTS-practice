@@ -10,12 +10,13 @@ interface ReadingPayload {
 interface AnswerMutationOptions {
   track?: boolean
   syncNative?: boolean
+  text?: 'edit' | 'confirm'
 }
 
 interface ReadingAnswersOptions {
   payloadSource?: MaybeRefOrGetter<ReadingPayload | null | undefined>
   readOnlySource?: MaybeRefOrGetter<boolean | undefined>
-  onTrack?: (questionId: string, previousFingerprint: string, nextFingerprint: string) => void
+  onTrack?: (questionId: string, previousFingerprint: string, nextFingerprint: string, text?: AnswerMutationOptions['text']) => void
   onSyncNative?: (questionId: string) => void
   onMutate?: (questionId: string, value: ReadingAnswerValue, metadata: {
     changed: boolean
@@ -129,7 +130,7 @@ export function useReadingAnswers(options: ReadingAnswersOptions = {}) {
     const nextFingerprint = getAnswerFingerprint(next)
     answers[normalizedQuestionId] = next
     if (assignOptions.track && typeof options.onTrack === 'function') {
-      options.onTrack(normalizedQuestionId, previousFingerprint, nextFingerprint)
+      options.onTrack(normalizedQuestionId, previousFingerprint, nextFingerprint, assignOptions.text)
     }
     if (assignOptions.syncNative && typeof options.onSyncNative === 'function') {
       options.onSyncNative(normalizedQuestionId)

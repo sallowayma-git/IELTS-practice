@@ -29,6 +29,7 @@ fn timeline() -> Vec<ListeningQuestionProgress> {
         visit_count: 2,
         elapsed_ms: 800,
         answered_at: Some("2026-11-01T10:00:00Z".into()),
+        ..Default::default()
     }]
 }
 
@@ -360,6 +361,76 @@ fn submit_writes_one_attempt_event_and_one_event_per_question() {
     assert_eq!(q6.payload["answered"], false);
     assert_eq!(q6.payload["marked"], true);
     assert_eq!(q6.payload["section"], 4);
+}
+
+#[test]
+fn open_text_edit_round_trips_until_submit_and_only_its_version_survives() {
+    let (_dir, conn, _pack, sha) = seeded();
+    let id = "listen-rounds";
+    let mut progress = ListeningQuestionProgress {
+        question_id: "q1".into(),
+        change_count_version: Some(2),
+        editing_from: Some("cotton".into()),
+        visit_count: 2,
+        ..Default::default()
+    };
+    let draft = ListeningDraftCommand {
+        attempt_id: id.into(),
+        asset_id: "l1-test".into(),
+        asset_revision: None,
+        asset_fingerprint: Some(sha.clone()),
+        answers: json!({"q1": "water "}),
+        marked_questions: vec!["q1".into()],
+        question_timeline: vec![progress.clone()],
+        title_snapshot: None,
+        timer_snapshot: None,
+        idempotency_key: "round-draft".into(),
+    };
+    save_listening_draft(&conn, &draft).unwrap();
+    let restored = ielts_db::listening::attempt::get_open_listening_draft_with_position(&conn, "l1-test")
+        .unwrap().unwrap();
+    let restored = json!(restored);
+    assert_eq!(restored["timelineState"]["changeCountVersion"], 2);
+    assert_eq!(restored["timelineState"]["editing"]["q1"]["from"], "cotton");
+    assert_eq!(restored["answers"][0]["answer"], "water ");
+    assert_eq!(restored["answers"][0]["changeCount"], 0);
+    assert_eq!(restored["answers"][0]["marked"], true);
+    progress.change_count = 1;
+    progress.editing_from = None;
+    let submit = ListeningSubmitCommand {
+        attempt_id: id.into(),
+        asset_id: "l1-test".into(),
+        asset_revision: None,
+        asset_fingerprint: Some(sha),
+        answers: json!({"q1": "waterproof"}),
+        marked_questions: vec!["q1".into()],
+        question_timeline: vec![progress],
+        title_snapshot: None,
+        duration_ms: Some(1500),
+        idempotency_key: "round-submit".into(),
+    };
+    let result = submit_listening_attempt(&conn, &submit).unwrap();
+    assert_eq!(result.correct_count, 1.0);
+    assert!(!result.idempotent_replay);
+    assert!(submit_listening_attempt(&conn, &submit).unwrap().idempotent_replay);
+    let stored: String = conn.query_row(
+        "SELECT response_json FROM attempt_idempotency WHERE scope='practice.timeline' AND attempt_id=?1",
+        [id], |row| row.get(0),
+    ).unwrap();
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&stored).unwrap(), json!({"changeCountVersion":2}));
+    let query = SearchLearningEventsQuery { attempt_id: Some(id.into()), limit: 20, ..Default::default() };
+    let events = list_learning_events_filtered(&conn, &query).unwrap();
+    assert!(events.iter().all(|event| event.payload["changeCountVersion"] == 2));
+    let q1 = events.iter().find(|event| event.question_id.as_deref() == Some("q1")).unwrap();
+    assert_eq!(q1.payload["firstTryCorrect"], false);
+    assert_eq!(q1.payload["marked"], true);
+    // Synced attempts have the ledger, not the originating device's local receipt.
+    conn.execute("DELETE FROM attempt_idempotency WHERE scope='practice.timeline' AND attempt_id=?1", [id]).unwrap();
+    conn.execute("DELETE FROM learning_events WHERE attempt_id=?1 AND question_id='q1'", [id]).unwrap();
+    assert_eq!(ielts_db::learning_events_rebuild(&conn, 20).unwrap().inserted_events, 1);
+    assert!(ielts_db::learning_events_verify(&conn).unwrap().consistent);
+    let rebuilt = list_learning_events_filtered(&conn, &query).unwrap();
+    assert_eq!(rebuilt.iter().find(|e| e.question_id.as_deref() == Some("q1")).unwrap().payload, q1.payload);
 }
 
 #[test]

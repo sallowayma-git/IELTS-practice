@@ -1664,6 +1664,94 @@ fn maintenance_settles_legacy_orphaned_checkpoints_even_without_pairing() {
 }
 
 #[test]
+fn a_round_checkpoint_follows_the_answer_row_and_never_changes_the_flag_resolution() {
+    use ielts_db::device_sync::merge::merge;
+    let row = |q: &str, text: &str, mark: i64| {
+        json!(["r",q,json!(text).to_string(),null,1,"text",0,1,0,mark,null])
+    };
+    let base = json!({
+        "answers":{"q1":row("q1","old",0),"q2":row("q2","start",0)},
+        "timelineState":{"changeCountVersion":2}
+    });
+    let mut a = base.clone();
+    a["updated_at"] = json!("2026-12-12T00:00:00Z");
+    a["answers"]["q1"] = row("q1","typed",0);
+    a["timelineState"]["editing"] = json!({"q1":{"from":"old","currentHash":"a"}});
+    let mut b = base.clone();
+    b["updated_at"] = json!("2026-12-13T00:00:00Z");
+    b["answers"]["q1"] = row("q1","old",1);
+    b["answers"]["q2"] = row("q2","other",0);
+    b["timelineState"]["editing"] = json!({"q2":{"from":"start","currentHash":"b"}});
+    for (left, right) in [(&a, &b), (&b, &a)] {
+        let mixed = merge("v:draft:r", &base, left, right);
+        assert!(mixed.loser.is_none());
+        assert_eq!(mixed.body["answers"]["q1"], row("q1","typed",1));
+        assert_eq!(mixed.body["timelineState"]["editing"], json!({
+            "q1":{"from":"old","currentHash":"a"},"q2":{"from":"start","currentHash":"b"}
+        }));
+    }
+    b["answers"]["q1"] = row("q1","winning",1);
+    b["timelineState"]["editing"]["q1"] = json!({"from":"different","currentHash":"winner"});
+    for (left, right) in [(&a, &b), (&b, &a)] {
+        let conflict = merge("v:draft:r", &base, left, right);
+        assert_eq!(conflict.body["answers"], b["answers"]);
+        assert_eq!(conflict.body["timelineState"], b["timelineState"]);
+        assert!(conflict.loser.is_some());
+    }
+}
+
+#[test]
+fn legacy_drafts_omit_timeline_state_and_an_open_edit_can_finish_on_a_peer() {
+    use ielts_db::reading::get_open_reading_draft_with_timer;
+    let ((a, _dir), (b, _other_dir)) = (reader(), reader());
+    let k = "v:draft:practice";
+    let mut cmd = json!({
+        "attemptId":"practice","assetId":"p1","answers":{"q1":"TR "},"idempotencyKey":"save",
+        "questionTimeline":[{"questionId":"q1","visitCount":1,"elapsedMs":25,"changeCount":0}]
+    });
+    let old: ielts_db::reading::ReadingDraftCommand = serde_json::from_value(cmd.clone()).unwrap();
+    assert_eq!(json!(old)["questionTimeline"], cmd["questionTimeline"]);
+    ielts_db::save_reading_draft(&a, &old).unwrap();
+    let legacy = get(&a, k);
+    let db::Record::Document { body, .. } = &legacy else { panic!("expected draft") };
+    assert!(body.get("timelineState").is_none());
+    deliver(&b, k, &legacy).unwrap();
+    assert_eq!(db::digest(&get(&b, k)).unwrap(), db::digest(&legacy).unwrap());
+    let open = || get_open_reading_draft_with_timer(&b, "p1", None, None).unwrap().unwrap();
+    assert!(open().timeline_state.is_none());
+    db::published(&a, "test", k, &legacy).unwrap();
+    cmd["questionTimeline"][0]["changeCountVersion"] = json!(2);
+    cmd["questionTimeline"][0]["editingFrom"] = json!("");
+    cmd["answers"]["q1"] = json!("TRU ");
+    ielts_db::save_reading_draft(&a, &serde_json::from_value(cmd.clone()).unwrap()).unwrap();
+    let checkpoint = get(&a, k);
+    settle(&b, k, &checkpoint);
+    let restored = json!(open());
+    assert_eq!(restored["attempt"]["answers"][0]["answer"], "TRU ");
+    assert_eq!(restored["attempt"]["answers"][0]["changeCount"], 0);
+    assert_eq!(restored["timelineState"]["editing"]["q1"]["from"], "");
+    assert_eq!(db::digest(&get(&b, k)).unwrap(), db::digest(&checkpoint).unwrap());
+    cmd["answers"]["q1"] = json!("TRUE");
+    cmd["idempotencyKey"] = json!("finish");
+    cmd["questionTimeline"][0].as_object_mut().unwrap().remove("editingFrom");
+    let finish = serde_json::from_value(cmd).unwrap();
+    for replay in [false, true] {
+        assert_eq!(ielts_db::submit_reading_attempt(&b, &finish).unwrap().idempotent_replay, replay);
+    }
+    assert_eq!(count(&b, "SELECT count(*) FROM learning_events WHERE question_id='q1'
+        AND json_extract(payload_json,'$.changeCountVersion')=2
+        AND json_extract(payload_json,'$.firstTryCorrect')=1"), 1);
+    a.execute("UPDATE attempts SET updated_at='2020-01-01T00:00:00Z' WHERE id='practice'", []).unwrap();
+    let done = get(&b, "a:practice");
+    deliver(&a, "a:practice", &done).unwrap();
+    let state: String = a.query_row("SELECT response_json FROM attempt_idempotency
+        WHERE scope='practice.timeline' AND attempt_id='practice'", [], |r| r.get(0)).unwrap();
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&state).unwrap(), json!({"changeCountVersion":2}));
+    assert_eq!(db::digest(&get(&a, "a:practice")).unwrap(), db::digest(&done).unwrap());
+    assert!(ielts_db::learning_events_verify(&a).unwrap().consistent);
+}
+
+#[test]
 fn local_reading_submission_settles_the_pending_answers_once() {
     let ((c, _dir), (peer, _other_dir)) = (reader(), reader());
     let command = |answer: &str, token: &str| json!({

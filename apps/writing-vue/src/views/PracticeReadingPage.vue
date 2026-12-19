@@ -623,6 +623,7 @@ async function openReadingPart(part) {
   const generation = assetLoadGeneration
   if (!await flushReadingEdits() || !pageAlive.value || generation !== assetLoadGeneration
     || submitting.value || leaving.value) return false
+  commitPendingText()
   closeSelectionToolbar()
   closeDictionaryBubble()
   idictationPart.value = part
@@ -687,6 +688,7 @@ const {
   flushActiveQuestionVisit,
   recordQuestionVisit,
   recordAnswerTimeline,
+  commitPendingText,
   hydrateFromDraftAnswers,
   hydrateFromSubmission,
   reset: resetQuestionTimeline,
@@ -699,7 +701,8 @@ const {
   readOnlySource: () => readOnlyMode.value,
   getRawAnswer: (questionId) => getRawAnswer(questionId),
   getDisplayLabel: (questionId) => getDisplayLabel(questionId),
-  onInteraction: () => recordInteraction()
+  onInteraction: () => recordInteraction(),
+  onTextCommit: () => scheduleDraftAutosave()
 })
 
 const { isMarkedQuestion, toggleMarkedQuestion } = useMarkedQuestions({
@@ -826,6 +829,7 @@ useDraftLeaveGuard(async (to) => {
   if (props.embeddedSuiteReview || suiteSession.value?.status === 'completed') return true
   if (!canWriteDraft()) return
   if (submitting.value) return false
+  if (to) commitPendingText()
   if (isEndlessMode.value) return draftQueue.flush()
   const wasRunning = timerRunning.value
   stopPracticeTimer()
@@ -1884,7 +1888,7 @@ function retryProviderReview() {
 async function hydrateOpenDraft(assetId, suiteId = null, endlessSessionId = null, isCurrent = () => true, savedDraft = null) {
   try {
     const scope = { suiteId, endlessSessionId }
-    const { attempt, timer } = savedDraft || await getOpenReadingDraft(
+    const { attempt, timer, timelineState } = savedDraft || await getOpenReadingDraft(
       assetId,
       String(suiteId || '').trim() || null,
       String(endlessSessionId || '').trim() || null
@@ -1903,7 +1907,7 @@ async function hydrateOpenDraft(assetId, suiteId = null, endlessSessionId = null
     // Every saved answer is restored, typed text included: the next autosave
     // replaces the stored set with whatever the store holds.
     const answers = attempt.answers || []
-    hydrateFromDraftAnswers(answers)
+    hydrateFromDraftAnswers(answers, timelineState)
     for (const entry of answers) {
       const questionId = String(entry.questionId || entry.question_id || '').trim()
       if (questionId && entry.answer != null) assignAnswer(questionId, entry.answer)
@@ -2176,6 +2180,7 @@ async function submitSingleAttempt(input) {
 
 const modeFlow = useReadingModeFlow({
   flushDraft: async () => {
+    commitPendingText()
     if (!await flushReadingNotes()) {
       submitError.value = notesError.value
       return false
@@ -2288,6 +2293,7 @@ async function openSuitePart(link) {
   suiteSwitchAssetId.value = link.assetId
   if (link.sessionId) stopPracticeTimer()
   try {
+    commitPendingText()
     if (canWriteDraft() && !await draftQueue.save()) return
     if (!link.sessionId && suiteSession.value.workflow) {
       suiteSession.value = await suiteWorkflow.progress({ suiteId: activeSuiteSessionId.value, assetId: asset.value.id, timerSnapshot: getPracticeTimerSnapshot(), nextIndex: target, position: suitePosition() })

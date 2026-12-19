@@ -215,6 +215,7 @@ fn draft_patch_and_idempotent_submit() {
                 visit_count: 3,
                 elapsed_ms: 900,
                 answered_at: Some("2026-07-13T00:00:00Z".into()),
+                ..Default::default()
             }],
             asset_revision: Some(asset.schema_version),
             asset_fingerprint: Some(asset.fingerprint.clone()),
@@ -256,6 +257,7 @@ fn draft_patch_and_idempotent_submit() {
                 visit_count: 3,
                 elapsed_ms: 900,
                 answered_at: Some("2026-07-13T00:00:00Z".into()),
+                ..Default::default()
             }],
             duration_ms: Some(90_000),
             title_snapshot: Some("Demo Passage".into()),
@@ -320,6 +322,7 @@ fn draft_marks_and_timeline_restore_from_canonical_answers() {
                 visit_count: 5,
                 elapsed_ms: 1200,
                 answered_at: Some("2026-07-13T01:02:03Z".into()),
+                ..Default::default()
             }],
             asset_revision: Some(asset.schema_version),
             asset_fingerprint: Some(asset.fingerprint),

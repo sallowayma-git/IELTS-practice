@@ -109,6 +109,7 @@ export async function getOpenReadingDraft(assetId, suiteId = null, endlessSessio
   return {
     source: 'tauri',
     attempt: draft?.attempt || null,
+    timelineState: draft?.timelineState,
     assetVersionUnavailable: draft?.assetVersionUnavailable === true,
     previousVersionAttempt: draft?.previousVersionAttempt || null,
     timer: draft?.timer || null

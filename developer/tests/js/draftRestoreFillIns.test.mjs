@@ -19,12 +19,22 @@ function slice(source, startMarker, endMarker) {
   return source.slice(start, end)
 }
 
-function realAnswerStore(payload, options = {}) {
+function loadPracticeModule(name, imports = {}) {
   const module = { exports: {} }
-  const compiled = ts.transpileModule(src('modules/practice-reading/useReadingAnswers.ts'),
+  const compiled = ts.transpileModule(src('modules/practice-reading/' + name + '.ts'),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  new Function('require', 'module', 'exports', compiled)(appRequire, module, module.exports)
-  const store = module.exports.useReadingAnswers({ payloadSource: () => payload, ...options })
+  new Function('require', 'module', 'exports', compiled)(id => imports[id] || appRequire(id), module, module.exports)
+  return module.exports
+}
+
+const answers = loadPracticeModule('useReadingAnswers')
+const ids = loadPracticeModule('readingQuestionIds')
+const { useQuestionTimeline } = loadPracticeModule('useQuestionTimeline', {
+  './useReadingAnswers': answers, './readingQuestionIds': ids
+})
+
+function realAnswerStore(payload, options = {}) {
+  const store = answers.useReadingAnswers({ payloadSource: () => payload, ...options })
   store.initializeAnswers(payload)
   return store
 }
@@ -35,6 +45,137 @@ const savedRows = [
   { questionId: 'q6', answer: 'wheat' },
   { question_id: 'q7', answer: 'cooking' }
 ]
+
+function practiceRound() {
+  let elapsed = 0, interactions = 0
+  const timeline = useQuestionTimeline({
+    payloadSource: () => payload, getRawAnswer: id => store.getRawAnswer(id),
+    elapsedClock: () => elapsed, trackRevisions: true, onInteraction: () => interactions++
+  })
+  const store = realAnswerStore(payload, { onTrack: timeline.recordAnswerTimeline })
+  const source = src('modules/reading-unified/composables/useNativeAnswerControls.js')
+    .replace(/import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"]/g, '').replace(/export /g, '')
+  const create = new Function('normalizeQuestionId', source + '\nreturn useNativeAnswerControls')(ids.normalizeQuestionId)
+  const controls = create({ ...store, readOnlySource: () => false })
+  const target = { name: 'q6', type: 'text', tagName: 'INPUT', value: '' }
+  return {
+    store, timeline, interactions: () => interactions,
+    row: () => timeline.buildPersistedQuestionTimeline().find(entry => entry.questionId === 'q6'),
+    send(type, value = target.value, options = {}) {
+      elapsed += 100
+      target.value = value
+      controls.handleQuestionInput({ type, target, ...options })
+    }
+  }
+}
+
+for (const input of ['typed', 'pasted', 'composed']) {
+  test(input + ' waterproof is one first answer regardless of input, change and blur event count', () => {
+    const p = practiceRound()
+    if (input === 'typed') {
+      for (let end = 1; end <= 10; end++) {
+        p.send('input', 'waterproof'.slice(0, end))
+        assert.equal(p.row().answeredAt, null, 'an autosave must not finish the answer')
+      }
+    } else if (input === 'composed') {
+      p.send('compositionstart')
+      p.send('input', 'water', { isComposing: true })
+      p.send('keydown', 'water', { key: 'Enter', keyCode: 229 })
+      assert.equal(p.store.getRawAnswer('q6'), '')
+      p.send('compositionend', 'waterproof')
+      p.send('input')
+    } else {
+      p.send('input', 'waterproof', { inputType: 'insertFromPaste' })
+    }
+    assert.equal(p.store.snapshotAnswers().q6, 'waterproof')
+    assert.equal(p.row().editingFrom, '')
+    p.send('change')
+    p.send('focusout')
+    p.timeline.commitPendingText()
+    assert.equal(p.row().changeCountVersion, 2)
+    assert.equal(p.row().changeCount, 0)
+    assert.equal(p.row().editingFrom, undefined)
+    assert.ok(p.row().answeredAt)
+    assert.equal(p.interactions(), 1)
+  })
+}
+
+test('only a distinct confirmed answer counts, including a final edit still focused on submit', () => {
+  const p = practiceRound()
+  p.send('input', 'cotton')
+  p.timeline.recordQuestionVisit('q7')
+  p.send('input', 'cot')
+  p.send('input', 'cotton ')
+  p.send('focusout')
+  assert.equal(p.row().changeCount, 0)
+  p.send('input', '')
+  p.send('input', 'water')
+  assert.equal(p.row().changeCount, 0)
+  p.send('input', 'waterproof')
+  p.send('keydown', undefined, { key: 'Enter' })
+  p.send('change')
+  assert.equal(p.row().changeCount, 1)
+  assert.equal(p.timeline.buildRevisions().q6.answer, 'cotton')
+  p.send('input', 'museum')
+  p.timeline.commitPendingText()
+  assert.equal(p.row().changeCount, 2)
+  assert.equal(p.interactions(), 3)
+  assert.ok(p.row().elapsedMs > 0, 'a visit can start at zero on the listening clock')
+})
+
+test('resuming an open edit keeps the committed baseline and raw unfinished text', () => {
+  for (const [from, expectedChanges] of [['', 0], ['cotton', 1], ['waterproof', 0]]) {
+    const p = practiceRound()
+    if (from) p.send('change', from)
+    p.send('input', 'water ')
+    const draft = { ...p.row(), answer: p.store.getRawAnswer('q6') }
+    const resumed = practiceRound()
+    resumed.timeline.hydrateFromDraftAnswers([draft], {
+      changeCountVersion: 2, editing: { q6: { from: draft.editingFrom } }
+    })
+    resumed.store.assignAnswer('q6', draft.answer)
+    assert.equal(resumed.store.snapshotAnswers().q6, 'water ')
+    resumed.send('input', 'waterproof')
+    resumed.timeline.commitPendingText()
+    assert.equal(resumed.row().changeCount, expectedChanges)
+  }
+})
+
+test('independent edits merged from two devices settle only when each field is confirmed', () => {
+  const p = practiceRound()
+  const rows = [{ questionId: 'q6', answer: 'water' }, { questionId: 'q7', answer: 'ink' }]
+  p.timeline.hydrateFromDraftAnswers(rows, {
+    changeCountVersion: 2, editing: { q6: { from: '' }, q7: { from: 'pen' } }
+  })
+  for (const row of rows) p.store.assignAnswer(row.questionId, row.answer)
+  p.send('input', 'waterproof')
+  p.send('focusout')
+  assert.equal(p.row().changeCount, 0)
+  const other = () => p.timeline.buildPersistedQuestionTimeline().find(row => row.questionId === 'q7')
+  assert.equal(other().editingFrom, 'pen')
+  assert.equal(other().changeCount, 0)
+  p.timeline.commitPendingText()
+  p.timeline.commitPendingText()
+  assert.equal(other().changeCount, 1)
+  assert.equal(other().editingFrom, undefined)
+})
+
+test('legacy counts survive resume and option switches still count immediately', () => {
+  const p = practiceRound()
+  p.timeline.hydrateFromDraftAnswers([{ question_id: 'q6', answer: 'old', change_count: 7 }])
+  p.store.assignAnswer('q6', 'old')
+  p.send('input', 'new')
+  p.send('change')
+  assert.equal(p.row().changeCount, 8)
+  assert.equal(p.row().changeCountVersion, undefined)
+  p.timeline.reset()
+  p.store.initializeAnswers()
+  for (const letter of ['A', 'B', 'B', 'C']) {
+    p.send('input', '', { target: { type: 'radio', name: 'q6', checked: true, value: letter } })
+  }
+  assert.equal(p.row().changeCountVersion, 2)
+  assert.equal(p.row().changeCount, 2)
+})
 
 test('draft edits keep spaces while completion, comparisons and timeline use normalized answers', () => {
   const changes = []

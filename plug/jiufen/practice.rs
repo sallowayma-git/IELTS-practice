@@ -1041,7 +1041,10 @@ pub(super) async fn submit(account: &Account, db: &AppDb, cmd: Submit) -> Result
         }
         result["attempt"] = json!(record);
         result["recoveredDraftId"] = json!(recovered_draft);
-        ielts_db::persist_completed_attempt(&tx, &record, &loaded.asset.fingerprint)?;
+        ielts_db::attempts::persist_with_timeline(
+            &tx, &record, &loaded.asset.fingerprint,
+            Some(frozen.command.as_ref().map(|cmd| cmd.question_timeline.as_slice()).unwrap_or_default()),
+        )?;
         if loaded.asset.activity == Activity::Listening {
             ielts_db::listening::attempt::finish_listening_draft(
                 &tx, &record.id, recovered_draft.as_deref(),
@@ -1080,7 +1083,8 @@ fn preserve_changed_draft(
     }
     // Keep edits made while the first submission was unresolved as an ordinary
     // local draft. They must neither overwrite that result nor be sent silently.
-    if latest_body["parts"] != frozen.body["parts"] {
+    let latest_changed = latest_body["parts"] != frozen.body["parts"];
+    if latest_changed {
         draft.answers = questions
             .iter()
             .map(|q| {
@@ -1106,6 +1110,9 @@ fn preserve_changed_draft(
     }
     draft.id = format!("jiufen-recovered-{}", uuid::Uuid::new_v4());
     ielts_db::upsert_attempt(conn, &draft).map_err(|e| e.to_string())?;
+    ielts_db::attempts::timeline::recover_draft(
+        conn, &latest.attempt_id, &draft, latest_changed.then_some(latest.question_timeline.as_slice()),
+    ).map_err(|e| e.to_string())?;
     if draft.activity == Activity::Reading {
         use ielts_db::modes::timer::{
             load_reading_timer_state, save_reading_timer_state, TimerOwnerScope, TimerState,

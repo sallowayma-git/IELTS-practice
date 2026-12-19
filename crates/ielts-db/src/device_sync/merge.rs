@@ -28,7 +28,7 @@ const TEXT: &[&str] = &[
     "note", "note_text", "definition", "content_text", "body", "example", "why_text",
 ];
 /// Always taken whole from one side.
-const ATOMS: &[&str] = &["timer", "parts", "position"];
+const ATOMS: &[&str] = &["timer", "parts", "position", "timelineState"];
 /// Both sides changed a number: the larger one stands.
 const LARGER: &[&str] = &["duration_ms", "revision"];
 /// Moved as one unit, per document kind.
@@ -470,6 +470,51 @@ fn with_segments(mut v: Value) -> Option<Value> {
     Some(v)
 }
 
+// The review flag is merged separately. Every other column, including the
+// revision count, belongs to one source row and its unfinished text edit.
+fn owns_row(source: &Value, question: &str, row: &Value) -> bool {
+    let (Some(x), Some(y)) = (source["answers"][question].as_array(), row.as_array()) else {
+        return false;
+    };
+    x.len() == y.len() && x.iter().zip(y).enumerate().all(|(i, (a, b))| i == answer_col::MARKED || a == b)
+}
+
+fn merge_draft_timeline(body: &mut Value, base: &Value, winner: &Value, other: &Value) {
+    let key = "timelineState";
+    if winner.get(key).is_none() && other.get(key).is_none() {
+        return;
+    }
+    let Some(rows) = body["answers"].as_object() else { return };
+    let mut editing = Map::new();
+    let mut by_round = !rows.is_empty();
+    for (q, row) in rows {
+        let left = owns_row(winner, q, row);
+        let right = owns_row(other, q, row);
+        let owner = if right && (!left || winner[key]["editing"][q] == base[key]["editing"][q]) {
+            other
+        } else {
+            winner
+        };
+        if let Some(edit) = owner[key]["editing"].get(q) {
+            editing.insert(q.clone(), edit.clone());
+        }
+        // Never relabel counters contributed by a legacy draft.
+        by_round &= owner[key]["changeCountVersion"] == crate::attempts::timeline::ROUND_VERSION;
+    }
+    let mut state = Map::new();
+    if by_round {
+        state.insert("changeCountVersion".into(), crate::attempts::timeline::ROUND_VERSION.into());
+    }
+    if !editing.is_empty() {
+        state.insert("editing".into(), Value::Object(editing));
+    }
+    if !state.is_empty() {
+        body[key] = Value::Object(state);
+    } else if let Some(root) = body.as_object_mut() {
+        root.remove(key);
+    }
+}
+
 /// `base` is the common ancestor, `Null` when there is none.
 pub fn merge(key: &str, base: &Value, a: &Value, b: &Value) -> Merged {
     let keep = |body: &Value| Merged { body: body.clone(), loser: None };
@@ -502,6 +547,10 @@ pub fn merge(key: &str, base: &Value, a: &Value, b: &Value) -> Merged {
     let mut body = ctx.val("", "", base_obj, Some(&x), Some(&y)).unwrap_or_else(|| if a_wins { a.clone() } else { b.clone() });
     if arithmetic {
         body = with_segments(body.clone()).unwrap_or(body);
+    }
+    if key.starts_with("v:draft:") {
+        let (winner, other) = if a_wins { (a, b) } else { (b, a) };
+        merge_draft_timeline(&mut body, base, winner, other);
     }
     let loser = match ctx.lost {
         [true, _] => Some(Side::A),

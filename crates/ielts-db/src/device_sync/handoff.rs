@@ -2,6 +2,7 @@
 //! timer, attach to somebody else's account or overwrite a terminal attempt.
 use super::entities::Spec;
 use super::*;
+use crate::attempts::timeline;
 use crate::modes::{
     load_reading_timer_state, save_reading_timer_state, TimerOwnerScope, TimerState,
 };
@@ -47,6 +48,13 @@ fn draft(c: &Connection, id: &str, v: &mut Value) -> DbResult<()> {
     v["answers"] = json!(answers);
     if v["status"] == "completed" {
         v["events"] = json!(EVENT.read(c, id)?);
+    } else if matches!(v["activity"].as_str(), Some("reading" | "listening")) {
+        if let Some(mut state) = timeline::read(c, id)? {
+            state.editing.retain(|q, edit| edit_matches(v, q, edit));
+            if !state.is_empty() {
+                v["timelineState"] = json!(state);
+            }
+        }
     }
     if v["activity"] == "listening" {
         v["position"] = crate::settings::get_setting(c, "listening_draft", id)?
@@ -54,6 +62,27 @@ fn draft(c: &Connection, id: &str, v: &mut Value) -> DbResult<()> {
             .unwrap_or_default();
     }
     Ok(())
+}
+
+fn edit_matches(v: &Value, question: &str, edit: &timeline::TextEdit) -> bool {
+    let raw = &v["answers"][question][answer_col::ANSWER];
+    json_field(raw).is_ok_and(|answer| crate::reading::fingerprint_payload(&answer) == edit.current_hash)
+}
+
+// Version-one answer rows keep their fixed layout. Older drafts omit this
+// whole property, including after a peer without round tracking edited them.
+fn timeline_state(v: &Value) -> DbResult<timeline::TimelineState> {
+    let Some(raw) = v.get("timelineState") else { return Ok(Default::default()) };
+    let state: timeline::TimelineState = serde_json::from_value(raw.clone()).map_err(|_| invalid())?;
+    if !matches!(v["activity"].as_str(), Some("reading" | "listening"))
+        || !matches!(v["status"].as_str(), Some("draft" | "active"))
+        || state.is_empty() || json!(&state) != *raw
+        || state.change_count_version.is_some_and(|n| n != timeline::ROUND_VERSION)
+        || state.editing.iter().any(|(q, edit)| !edit_matches(v, q, edit))
+    {
+        return Err(invalid());
+    }
+    Ok(state)
 }
 
 fn passage() -> Spec {
@@ -121,7 +150,7 @@ pub(super) fn extend(c: &Connection, kind: &str, id: &str, v: &mut Value) -> DbR
 // Validate embedded arrays before a draft can be held for a later merge.
 pub(super) fn validate_rows(kind: &str, id: &str, body: &Value) -> DbResult<()> {
     if kind == "draft" {
-        return validate_checkpoint(id, body);
+        return validate_checkpoint(id, body).map(|_| ());
     }
     if kind != "suite" {
         return Ok(());
@@ -133,7 +162,7 @@ pub(super) fn validate_rows(kind: &str, id: &str, body: &Value) -> DbResult<()> 
     Ok(())
 }
 
-fn validate_checkpoint(id: &str, v: &Value) -> DbResult<()> {
+fn validate_checkpoint(id: &str, v: &Value) -> DbResult<timeline::TimelineState> {
     let answers = v["answers"].as_object().ok_or_else(invalid)?;
     if v["id"] != id || answers.len() > 500 {
         return Err(invalid());
@@ -152,7 +181,7 @@ fn validate_checkpoint(id: &str, v: &Value) -> DbResult<()> {
             validate_event(id, "reading", &[], raw.as_array().ok_or_else(invalid)?)?;
         }
     }
-    Ok(())
+    timeline_state(v)
 }
 
 fn store_attempt(c: &Connection, spec: &Spec, id: &str, v: &Value, replace: bool) -> DbResult<()> {
@@ -201,7 +230,7 @@ fn store_attempt(c: &Connection, spec: &Spec, id: &str, v: &Value, replace: bool
     } else {
         spec.write(c, id, v, replace)?;
     }
-    validate_checkpoint(id, v)?;
+    let state = validate_checkpoint(id, v)?;
     if replace {
         crate::safety::with_delete_gate(c, || {
             c.execute("DELETE FROM attempt_answers WHERE attempt_id=?1", [id])?;
@@ -215,6 +244,9 @@ fn store_attempt(c: &Connection, spec: &Spec, id: &str, v: &Value, replace: bool
         for raw in v["events"].as_array().ok_or_else(invalid)? {
             EVENT.insert(c, id, raw.as_array().ok_or_else(invalid)?)?;
         }
+        timeline::adopt_submission(c, id)?;
+    } else if matches!(v["activity"].as_str(), Some("reading" | "listening")) {
+        timeline::write(c, id, state)?;
     }
     if v["activity"] == "writing" {
         let text = v["content_text"].as_str().ok_or_else(invalid)?;

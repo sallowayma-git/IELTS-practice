@@ -33,6 +33,9 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
     let outcome = match status.as_deref() {
         None => {
             write_new(tx, key, expected, record, false)?;
+            if attempt[attempt_col::ACTIVITY] != "writing" {
+                crate::attempts::timeline::adopt_submission(tx, id)?;
+            }
             if let Some(held) = pending(tx, key)? {
                 // An older backup can carry a waiting payload without its
                 // draft. Reconcile it against the newly inserted submission.
@@ -154,6 +157,9 @@ pub(super) fn completed(tx: &Connection, key: &str, record: &Record, id: &str) -
     for row in events {
         EVENT.upsert(tx, id, row, "id")?;
     }
+    if attempt[attempt_col::ACTIVITY] != "writing" {
+        crate::attempts::timeline::adopt_submission(tx, id)?;
+    }
     Ok(Outcome::Applied)
 }
 
@@ -193,6 +199,9 @@ fn open(tx: &Connection, key: &str, expected: &str, record: &Record, id: &str) -
         return Ok(Outcome::Settled);
     }
     write_new(tx, key, expected, record, true)?;
+    if attempt[attempt_col::ACTIVITY] != "writing" {
+        crate::attempts::timeline::adopt_submission(tx, id)?;
+    }
     settlement::drafts(tx, id, Some(&draft))?;
     crate::settings::delete_setting(tx, "listening_draft", id)?;
     drop_pending(tx, key)?;

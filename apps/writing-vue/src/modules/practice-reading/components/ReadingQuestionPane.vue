@@ -1,6 +1,7 @@
 <template>
   <section id="right" class="pane reading-pane question-panel"
     @input="$emit('question-input', $event)" @change="$emit('question-input', $event)"
+    @focusout="$emit('question-input', $event)" @keydown.enter="$emit('question-input', $event)"
     @compositionstart="$emit('question-input', $event)" @compositionend="$emit('question-input', $event)">
     <slot name="review-tools" />
     <div id="question-groups">

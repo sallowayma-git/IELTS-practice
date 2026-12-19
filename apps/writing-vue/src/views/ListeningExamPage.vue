@@ -536,6 +536,7 @@ const timeline = useQuestionTimeline({
   payloadSource: () => payload.value,
   readOnlySource: () => readOnlyAnswers.value,
   elapsedClock: draftClock.elapsed,
+  onTextCommit: scheduleDraftSave,
   getRawAnswer: (questionId) => getRawAnswer(questionId),
   getDisplayLabel: (questionId) => String(
     payload.value?.questionDisplayMap?.[questionId] || String(questionId || '').replace(/^q/i, '')
@@ -835,7 +836,9 @@ async function selectSection(section) {
 
 function handleQuestionInput(event) {
   if (readOnlyAnswers.value) return
-  activeQuestionId.value = nativeControls.resolveNativeQuestionIds(event.target)[0] || activeQuestionId.value
+  if (event.type !== 'focusout' && event.type !== 'keydown') {
+    activeQuestionId.value = nativeControls.resolveNativeQuestionIds(event.target)[0] || activeQuestionId.value
+  }
   nativeControls.handleQuestionInput(event)
 }
 
@@ -924,7 +927,7 @@ async function restoreDraft(savedDraft = null) {
     // never look like a learner edit, and the saved change/visit counts own
     // that question from here on.
     const answers = draft.answers || []
-    timeline.hydrateFromDraftAnswers(answers)
+    timeline.hydrateFromDraftAnswers(answers, draft.timelineState)
     for (const entry of answers) {
       const questionId = String(entry?.questionId ?? entry?.question_id ?? '').trim()
       if (!questionId) continue
@@ -984,6 +987,7 @@ async function collectSpellingWords(submission, gradedPayload = payload.value) {
 
 async function submitAnswers() {
   if (isPreview.value || submitting.value || readOnlyAnswers.value || !payload.value) return
+  timeline.commitPendingText()
   submitting.value = true
   submitError.value = ''
   const wasRunning = draftClock.pause()
@@ -1194,6 +1198,7 @@ useDraftLeaveGuard(async () => {
   if (!await flushReadingNotes() || !await flushHighlightWrites()) return false
   if (loading.value || !canWriteDraft()) return
   if (submitting.value) return false
+  timeline.commitPendingText()
   const wasRunning = draftClock.pause()
   let saved = false
   try {

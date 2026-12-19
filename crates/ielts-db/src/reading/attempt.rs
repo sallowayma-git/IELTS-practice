@@ -10,7 +10,7 @@ use ielts_domain::dto::{
 };
 
 use crate::attempts::upsert_attempt;
-use crate::attempts::persist_completed_attempt;
+use crate::attempts::{persist_with_timeline, timeline};
 use crate::modes::timer::{
     load_reading_timer_state, save_reading_timer_state, TimerOwnerScope, TimerState,
 };
@@ -114,11 +114,15 @@ pub struct ReadingSubmitCommand {
     pub idempotency_key: String,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ReadingQuestionProgress {
     pub question_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_count_version: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editing_from: Option<String>,
     #[serde(default)]
     pub change_count: u32,
     #[serde(default)]
@@ -157,6 +161,8 @@ impl ReadingSubmitResult {
 #[serde(rename_all = "camelCase")]
 pub struct ReadingOpenDraft {
     pub attempt: AttemptRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline_state: Option<timeline::TimelineState>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub asset_version_unavailable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -242,6 +248,7 @@ pub(crate) fn save_reading_draft_in_scope(
         annotations: vec![],
     };
     upsert_attempt(conn, &attempt)?;
+    timeline::save_draft(conn, &attempt, &cmd.question_timeline)?;
     conn.execute(
         "UPDATE attempts SET submitted_asset_fingerprint = ?1 WHERE id = ?2 AND submitted_asset_fingerprint IS NOT ?1",
         params![asset.fingerprint, attempt.id],
@@ -375,7 +382,7 @@ pub(crate) fn submit_reading_attempt_in_scope(
         annotations: vec![],
     };
 
-    persist_completed_attempt(conn, &attempt, &loaded.asset.fingerprint)?;
+    persist_with_timeline(conn, &attempt, &loaded.asset.fingerprint, Some(&cmd.question_timeline))?;
 
     let result = ReadingSubmitResult {
         attempt: attempt.clone(),
@@ -643,7 +650,8 @@ pub fn get_selected_open_reading_draft(
     } else {
         None
     };
-    Ok(Some(ReadingOpenDraft { attempt, timer, asset_version_unavailable, previous_version_attempt }))
+    let timeline_state = timeline::load(conn, &attempt)?;
+    Ok(Some(ReadingOpenDraft { attempt, timer, timeline_state, asset_version_unavailable, previous_version_attempt }))
 }
 
 fn get_open_reading_draft_for_identity(
