@@ -21,9 +21,9 @@ class ReadingScorerTest {
             assertEquals(c.toString(), c[2].jsonPrimitive.boolean, ReadingScorer.equivalent(c[0].jsonPrimitive.content, c[1].jsonPrimitive.content))
         }
     }
-    @Test fun allEightyQuestionsScoreAndBlankAnswersDoNot() {
-        assertEquals(6, pack.assets.size)
-        assertEquals(80, pack.assets.sumOf { it.questions.size })
+    @Test fun allApprovedQuestionsScoreAndBlankAnswersDoNot() {
+        assertEquals(12, pack.assets.size)
+        assertEquals(160, pack.assets.sumOf { it.questions.size })
         for (asset in pack.assets) {
             val full = ReadingScorer.score(asset, asset.questions.associate { it.id to it.correctAnswers })
             assertEquals(asset.id, asset.questions.size.toDouble(), full.correct, 0.0)
@@ -33,6 +33,31 @@ class ReadingScorerTest {
             assertEquals(0.0, blank.correct, 0.0)
             assertTrue(blank.comparisons.all { it.isCorrect == false })
         }
+    }
+    @Test fun additionsMatchIndependentScoringFixtures() {
+        val fixture = EvoJson.parseToJsonElement(resource("p2-scoring-cases.json")).jsonObject
+        assertEquals(pack.sourceCommit, fixture.getValue("sourceCommit").jsonPrimitive.content)
+        val assets = fixture.getValue("assets").jsonArray
+        assertEquals(pack.assets.drop(6).map { it.id }, assets.map { it.jsonObject.getValue("id").jsonPrimitive.content })
+        for (entry in assets) {
+            val item = entry.jsonObject
+            val asset = pack.assets.single { it.id == item.getValue("id").jsonPrimitive.content }
+            for (example in item.getValue("cases").jsonArray) {
+                val case = example.jsonObject
+                val label = "${asset.id}: ${case.getValue("name").jsonPrimitive.content}"
+                val answers = case.getValue("answers").jsonObject.mapValues { (_, value) -> value.jsonArray.map { it.jsonPrimitive.content } }
+                val expectedIds = case.getValue("correctIds").jsonArray.map { it.jsonPrimitive.content }
+                val score = ReadingScorer.score(asset, answers)
+                assertEquals(label, item.getValue("total").jsonPrimitive.double, score.total, 0.0)
+                assertEquals(label, expectedIds.size.toDouble(), score.correct, 0.0)
+                assertEquals(label, expectedIds, score.comparisons.filter { it.isCorrect == true }.map { it.questionId })
+            }
+        }
+    }
+    @Test fun phaseOneSnapshotsStillDecodeExactly() {
+        val original = EvoJson.decodeFromString<ReadingPack>(resource("phase1-pack.json"))
+        assertEquals(original.assets, pack.assets.take(6))
+        assertEquals(original, EvoJson.decodeFromString<ReadingPack>(EvoJson.encodeToString(ReadingPack.serializer(), original)))
     }
     @Test fun sharedChoicesAreOrderIndependentAndRetainPartialCredit() {
         val asset = pack.assets.single { it.id == "p2-high-09" }

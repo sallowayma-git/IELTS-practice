@@ -14,7 +14,7 @@ conversion script preserves the original reading text, questions, answers and
 explanations while replacing desktop-specific interaction instructions with
 native selection instructions.
 
-The six passages are an internal evaluation selection. This project makes no
+The twelve passages are an internal evaluation selection. This project makes no
 additional claim to ownership of third-party exam materials or permission for
 commercial redistribution beyond the rights granted by their owners.
 

@@ -4193,6 +4193,4119 @@
           "sharedSelection": false
         }
       ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "p1-medium-20",
+      "title": "The Development of Plastics 塑料的发展史",
+      "category": "P1",
+      "frequency": "high",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p1-medium-20.json",
+        "sha256": "f18cdef2b6b3c62f45ae0e0611c73023f463355819d470d62295bb8e1462603e"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "READING PASSAGE 1",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "You should spend about 20 minutes on Questions 1-13, which are based on Reading Passage 1 below.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "The Development of Plastics",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "The first plastics were developed as a substitute for natural rubber. Chemically, rubber is a polymer—a compound containing large molecules that are formed by the bonding of many smaller, simpler units, repeated over and over again. The same bonding principle—polymerization—is the basis of the creation of a huge range of plastics by the chemical industry.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "The first plastic was developed as a result of a competition in the USA. In the 1860s, \\$10,000 was offered to anybody who could replace ivory—supplies of which were declining—with something equally good as a material for making billiard balls. The prize was won by John Wesley Hyatt, with a material called celluloid. Celluloid was made by dissolving cellulose, a carbohydrate obtained from plants, in a solution of camphor dissolved in ethanol. This new material rapidly found other applications in the manufacture of everyday products such as knife handles and detachable collars and cuffs. But perhaps the best-known celluloid product was photographic film, without which the film industry could never have taken off at the end of the 19th century.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Celluloid can be repeatedly softened and reshaped by heat, and is known as a thermoplastic. In 1907, Leo Baekeland (1863–1944), a Belgian chemist working in the USA, invented a different kind of plastic by causing phenol and formaldehyde to react together. Baekeland called it Bakelite, and it was the first of the thermosets—plastics that can be cast and moulded while hot, but cannot be softened by heat and reshaped once they have set. Bakelite was a good insulator, and was resistant to water and acid. With these properties it was soon being used in the manufacture of electrical switches as well as a variety of domestic items.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "As the century went on, the range of newly developed plastics increased. Chemists began looking for other small molecules that could be strung together to make polymers. In the 1930s, chemists in Britain discovered that the gas ethylene would polymerize under heat and pressure to form a thermoplastic they called polythene. Polypropylene followed in the 1950s. Both are used to make bottles, pipes and plastic bags. A small change in the starting material—replacing a hydrogen atom in ethylene with a chlorine atom—produced rigid PVC (polyvinyl chloride), a fireproof plastic suitable for drains and gutters. By adding certain chemicals, a soft form of PVC can be produced, suitable as a substitute for rubber in items such as waterproof clothing. A closely related plastic is Teflon or PTFE (polytetrafluoroethylene). It produces very little friction, making it ideal for products such as non-stick frying pans.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Polystyrene, a hard, clear material like glass, was developed during the 1930s in Germany, and its applications included food containers and toys. Expanded polystyrene is rigid and is widely used in packaging and insulation. Polyurethane, developed in the same country, was commonly produced as a foam, which was very useful in the production of insulating materials.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "In the 1930s, the first of the man-made fibres was created—nylon. Its inventor was a chemist called Wallace Carothers (1896–1937), who worked for the Du Pont company in the USA. He found that under the right conditions two particular chemicals would form a polymer that could be pumped out through holes and then stretched to form long glossy threads that could be woven like silk. Its first use was to make parachutes for the US armed forces in World War II. In the postwar years, it completely replaced silk in the manufacture of stockings.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Many other synthetic fibres joined nylon, including Orlon, Acrilan, and Terylene. Today most garments are made of a blend of natural fibres, such as cotton and wool, and man-made fibres that make fabrics easier to look after.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Despite its enormous usefulness, plastic has its drawbacks. In fact, one of its great strengths—its indestructibility—is its greatest disadvantage. Beaches all over the world, even on the remotest island, are littered with plastic bottles that nothing can destroy. Nor is it very easy to recycle plastics, as different types of plastic are often found in the same items and call for different treatments.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Plastics can be made biodegradable by incorporating into their structure a material such as starch, which is attacked by bacteria and causes the plastic to fall apart. Other materials can be incorporated that gradually decay in sunlight—although bottles made of such materials have to be stored in the dark, to ensure they do not disintegrate before they have been used.",
+          "spans": []
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "table_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 1–7",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Complete the table. Write NO MORE THAN THREE WORDS from the text for each answer.",
+              "spans": []
+            },
+            {
+              "kind": "heading",
+              "text": "Early types of plastic",
+              "spans": []
+            },
+            {
+              "kind": "table_row",
+              "text": "Name: Celluloid\nDate: 1860s\nCountry of origin: USA\nProperties: can be softened and reshaped by heat\nCommon uses: • billiard balls (original use)\n• cutlery\n• clothing\n• 1 〔1〕",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 16,
+                  "end": 20,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 28,
+                  "end": 45,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 51,
+                  "end": 61,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 100,
+                  "end": 111,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 168,
+                  "end": 169,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 170,
+                  "end": 173,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "table_row",
+              "text": "Name: 2 〔2〕\nDate: 1907\nCountry of origin: USA\nProperties: can’t be softened after setting; good insulator; resistant to water and acid\nCommon uses: • 3 〔3〕\n• household objects",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 6,
+                  "end": 7,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 8,
+                  "end": 11,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 12,
+                  "end": 16,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 23,
+                  "end": 40,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 46,
+                  "end": 56,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 135,
+                  "end": 146,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 150,
+                  "end": 151,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 152,
+                  "end": 155,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "table_row",
+              "text": "Name: Polythene\nDate: 1930s\nCountry of origin: 4 〔4〕\nProperties: can be softened and reshaped by heat\nCommon uses: • bottles\n• pipes\n• plastic bags",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 16,
+                  "end": 20,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 28,
+                  "end": 45,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 47,
+                  "end": 48,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 49,
+                  "end": 52,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 53,
+                  "end": 63,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 102,
+                  "end": 113,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "table_row",
+              "text": "Name: Polypropylene\nDate: 1950s\nCountry of origin:\nProperties:\nCommon uses: • bottles\n• pipes\n• plastic bags",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 20,
+                  "end": 24,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 32,
+                  "end": 49,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 51,
+                  "end": 61,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 63,
+                  "end": 74,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "table_row",
+              "text": "Name: Rigid PVC\nDate:\nCountry of origin:\nProperties: is 5 〔5〕\nCommon uses: • external piping",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 16,
+                  "end": 20,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 22,
+                  "end": 39,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 41,
+                  "end": 51,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 56,
+                  "end": 57,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 58,
+                  "end": 61,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 62,
+                  "end": 73,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "table_row",
+              "text": "Name: Soft PVC\nDate:\nCountry of origin:\nProperties:\nCommon uses: • outdoor clothing",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 15,
+                  "end": 19,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 21,
+                  "end": 38,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 40,
+                  "end": 50,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 52,
+                  "end": 63,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "table_row",
+              "text": "Name: Polystyrene\nDate: 1930s\nCountry of origin: Germany\nProperties: resembles 6 〔6〕\nCommon uses: • food containers\n• toys",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 18,
+                  "end": 22,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 30,
+                  "end": 47,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 57,
+                  "end": 67,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 79,
+                  "end": 80,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 81,
+                  "end": 84,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 85,
+                  "end": 96,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "table_row",
+              "text": "Name: Polyurethane\nDate:\nCountry of origin: Germany\nProperties: usually manufactured as a 7 〔7〕\nCommon uses: • insulation",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 19,
+                  "end": 23,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 25,
+                  "end": 42,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 52,
+                  "end": 62,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 90,
+                  "end": 91,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 92,
+                  "end": 95,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 96,
+                  "end": 107,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "1",
+              "prompt": "第 1 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "photographic film"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第1题\n答案：photographic film\n对应内容：photographic film\n定位：第2段，末句\n原文：But perhaps the best-known celluloid product was photographic film, without which the film industry could never have taken off at the end of the 19th century.\n译文：不过，赛璐珞最著名的产品或许是摄影胶片；没有它，电影业就不可能在19世纪末兴起。\n解析：题干把空格放在 Celluloid 的“Common uses”栏。原文直接说其最著名的产品是 photographic film，因此标准答案为 photographic film。题干已明确用途语境时，省略修饰语 photographic 后的 film 仍语法完整并指向同一对象。"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "2",
+              "prompt": "第 2 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "Bakelite"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第2题\n答案：Bakelite\n对应内容：Bakelite\n定位：第3段，第3句\n原文：Baekeland called it Bakelite, and it was the first of the thermosets—plastics that can be cast and moulded while hot, but cannot be softened by heat and reshaped once they have set.\n译文：贝克兰将其命名为胶木；它是第一种热固性塑料，这类塑料可在受热时浇铸成型，但定型后不能再次受热软化并重塑。\n解析：表格给出的年份、国家及“定型后不能再次受热软化”等性质都对应第3段。原文明示 Baekeland called it Bakelite，所以应填专有名称 Bakelite。"
+            },
+            {
+              "id": "q3",
+              "displayNumber": "3",
+              "prompt": "第 3 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "electrical switches"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第3题\n答案：electrical switches\n对应内容：electrical switches\n定位：第3段，末句\n原文：With these properties it was soon being used in the manufacture of electrical switches as well as a variety of domestic items.\n译文：凭借这些性质，它很快被用于制造电气开关以及各种家居用品。\n解析：空格位于 Bakelite 的“Common uses”栏。原文把 electrical switches 与 domestic items 并列为用途；表格已经给出 household objects，因此空格对应 electrical switches。题干已明确用途语境时，省略修饰语 electrical 后的 switches 仍语法完整并指向同一对象。"
+            },
+            {
+              "id": "q4",
+              "displayNumber": "4",
+              "prompt": "第 4 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "Britain"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第4题\n答案：Britain\n对应内容：Britain\n定位：第4段，第3句\n原文：In the 1930s, chemists in Britain discovered that the gas ethylene would polymerize under heat and pressure to form a thermoplastic they called polythene.\n译文：20世纪30年代，英国的化学家发现乙烯气体在加热加压下会聚合，形成一种被他们称为聚乙烯的热塑性塑料。\n解析：表格询问 Polythene 的起源国家。第4段明确写到“chemists in Britain”发现乙烯可聚合成 polythene，因此答案是 Britain。"
+            },
+            {
+              "id": "q5",
+              "displayNumber": "5",
+              "prompt": "第 5 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "fireproof"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第5题\n答案：fireproof\n对应内容：fireproof\n定位：第4段，第6句\n原文：A small change in the starting material—replacing a hydrogen atom in ethylene with a chlorine atom—produced rigid PVC (polyvinyl chloride), a fireproof plastic suitable for drains and gutters.\n译文：只需稍微改变原料——用一个氯原子替代乙烯中的一个氢原子——就能制成硬质PVC（聚氯乙烯），这是一种适用于排水管和檐沟的防火塑料。\n解析：题干结构是“Rigid PVC is ________”，原文把 rigid PVC 描述为“a fireproof plastic”。最直接、语法最自然的答案是 fireproof；若保留原文中的冠词或中心名词，也可写 a fireproof plastic 或 fireproof plastic，这些形式均保留了题目所问的 fireproof 性质并符合三词上限。"
+            },
+            {
+              "id": "q6",
+              "displayNumber": "6",
+              "prompt": "第 6 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "glass"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第6题\n答案：glass\n对应内容：glass\n定位：第5段，第1句\n原文：Polystyrene, a hard, clear material like glass, was developed during the 1930s in Germany, and its applications included food containers and toys.\n译文：聚苯乙烯是一种像玻璃一样坚硬、透明的材料，于20世纪30年代在德国研制出来，用途包括食品容器和玩具。\n解析：题干中的 resembles 与原文的 like 对应；原文说 Polystyrene 是“a hard, clear material like glass”，所以比较对象是 glass。"
+            },
+            {
+              "id": "q7",
+              "displayNumber": "7",
+              "prompt": "第 7 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "foam"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "第7题\n答案：foam\n对应内容：foam\n定位：第5段，末句\n原文：Polyurethane, developed in the same country, was commonly produced as a foam, which was very useful in the production of insulating materials.\n译文：同样在德国研制出的聚氨酯通常被制成泡沫，这对生产隔热材料很有用。\n解析：表格已经给出“usually manufactured as a”，原文对应“was commonly produced as a foam”。空格只需填中心词 foam；若再写 a foam 会与题干已有的 a 重复。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": false,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-2",
+          "kind": "true_false_not_given",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 8-13",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Do the following statements agree with the information in Reading Passage 1?",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "In boxes 8-13 on your answer sheet, write:",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "TRUE if the statement agrees with the information",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "FALSE if the statement contradicts the information",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 5,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "NOT GIVEN if there is no information about this",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 9,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q8",
+              "displayNumber": "8",
+              "prompt": "8 The chemical structure of rubber is very different from that of plastics.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "FALSE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：The chemical structure of rubber is very different from that of plastics.\n题目翻译：橡胶的化学结构与塑料非常不同。\n答案：FALSE\n解析：PDF 第一段说 rubber is a polymer，并说同一种 polymerization 原理是制造大量塑料的基础。因此“very different”与原文相反。"
+            },
+            {
+              "id": "q9",
+              "displayNumber": "9",
+              "prompt": "9 John Wesley Hyatt was an industrial chemist.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：John Wesley Hyatt was an industrial chemist.\n题目翻译：John Wesley Hyatt 是一名工业化学家。\n答案：NOT GIVEN\n解析：PDF 只说明 John Wesley Hyatt 赢得竞赛并使用 celluloid，没有说明他是否是 industrial chemist。"
+            },
+            {
+              "id": "q10",
+              "displayNumber": "10",
+              "prompt": "10 Celluloid and Bakelite react in the same way to heat.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "FALSE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Celluloid and Bakelite react in the same way to heat.\n题目翻译：Celluloid 和 Bakelite 对热的反应方式相同。\n答案：FALSE\n解析：PDF 第三段说 Celluloid 可反复受热软化和重塑；Bakelite 定型后不能被热软化。两者对热反应不同。"
+            },
+            {
+              "id": "q11",
+              "displayNumber": "11",
+              "prompt": "11 If an object is made of several plastics, these prove hard to break down and reuse.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "TRUE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：If an object is made of several plastics, these prove hard to break down and reuse.\n题目翻译：如果一个物品由多种塑料制成，它们会很难分解和再利用。\n答案：TRUE\n解析：PDF 最后一段说塑料不容易回收，因为同一物品里常有不同类型塑料，且需要不同处理方式。这与题干含义一致。"
+            },
+            {
+              "id": "q12",
+              "displayNumber": "12",
+              "prompt": "12 Adding starch to plastic makes it more durable.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "FALSE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Adding starch to plastic makes it more durable.\n题目翻译：向塑料中加入淀粉会让它更耐用。\n答案：FALSE\n解析：PDF 说加入 starch 会让塑料被细菌攻击并 fall apart，目的是更易降解，不是更耐用。"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "13",
+              "prompt": "13 Containers which are designed to decompose need particular storage conditions.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "TRUE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Containers which are designed to decompose need particular storage conditions.\n题目翻译：设计为可分解的容器需要特殊储存条件。\n答案：TRUE\n解析：PDF 最后一句说这类瓶子必须 stored in the dark，避免使用前 disintegrate。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "p1-medium-33",
+      "title": "The Pyramid of Cestius 罗马金字塔",
+      "category": "P1",
+      "frequency": "high",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p1-medium-33.json",
+        "sha256": "8d17ddc9551f3c14a628d4d4d92b50ffe6661599f4a5ab9cfddd52726df189bc"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "READING PASSAGE 1",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "You should spend about 20 minutes on Questions 1–13, which are based on Reading Passage 1 below.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "The Pyramid of Cestius",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "A 2,000-year-old pyramid in the city of Rome has been restored by archaeologists.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Though Rome draws tourists from around the world to its many impressive sites, one notable monument there has never attracted nearly as much interest: the Pyramid of Cestius. But why would there be a pyramid in Italy? After the Roman conquest of Egypt in 30 B.C., Egyptian architectural style became the fashion in Rome.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Though obelisks and other monuments inspired by Egypt's great pyramids sprang up around the city, only two actual pyramids are known to have been built. The only one left standing, the Pyramid of Cestius, was designed as the burial pyramid for a Roman politician named Caius Cestius, who ordered that the building work be completed within a period of 330 days. Construction took place at some point between 18 B.C. and 12 B.C. Cestius' pyramid had a layer of white Carrara marble on the outside, and was constructed from brick held together by a basic kind of cement on the inside. One of the things that strikes you when you look at the pyramid is how steep it is, so that the shape of Cestius' pyramid is quite unlike that of typical Egyptian ones. This is a difference that could have been the result of inaccurate information sent back to Rome by soldiers who saw the pyramids in person in Egypt. Alternatively, Roman builders could have drawn inspiration from the pyramids in Nubia, a region located in what is today northern Sudan and southern Egypt.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "At the time of its construction, since there was a strict Roman law prohibiting the placement of tombs within the city itself, the Pyramid of Cestius would have stood in the countryside. Rome grew enormously during the next two centuries, and, by the 3rd century A.D., the pyramid would have been surrounded by buildings. We also know that in the 3rd century A.D., the Pyramid of Cestius was hidden behind a high wall on the orders of Emperor Aurelian; this probably helped it survive throughout the centuries to come, even as other ancient monuments disappeared. By the Middle Ages, the pyramid was covered in vegetation and thick dirt, and popular myth had developed that it might be a tomb for one of the twin brothers Romulus and Remus, who were regarded as the men who had established the city of Rome. Cestius' actual tomb within the pyramid and the inscription identifying the pyramid as his weren't rediscovered until the 1660s, when the pyramid underwent restoration. During excavations, when trees and plants were cleared away, two marble bases were found in front of the pyramid, as well as fragments of bronze statues that had once stood on them, on either side of the pyramid. The people employed to excavate the pyramid did not find the urn that would have contained Cestius' remains, but they did come across a tunnel. It was quite possible, therefore, that robbers had at some earlier time removed the contents of the tomb. But while some of the features of Cestius' tomb no longer exist, at least the pyramid itself has survived.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "Today, the foundations of Cestius' pyramid rest below street level near an intersection with heavy traffic, so that passing tourists and residents could easily fail to notice its full height of 119 feet. Across the intersection is the Piramide station, located on Line B of the Rome Metro. In 2011, the Japanese clothing-company entrepreneur Yuzo Yagi, president of Yagi Tsusho Ltd, announced his intention to help the Italian government pay for an ambitious renovation of the Pyramid of Cestius. 'It's an act of gratitude,' he later told journalists. 'Our company has grown thanks to Italy.' Work began at the site shortly after Yagi signed an official agreement with the Special Superintendency for the Archaeological Heritage of Rome, and was completed ahead of schedule thanks to his 2-million-euro contribution.",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "As archaeologist Leonardo Guarnieri explained to journalists, officials are now conducting tours of the newly renovated pyramid twice a month by reservation. Visitors who take advantage of the tour can make their way through a narrow corridor in order to enter the burial chamber itself. It is within these walls that they can admire the frescoes: watercolour paintings typical of the time. In the chamber, it is possible to make out four frescoes of the winged Roman goddess of war, Victoria, a figure from Roman legend, as well as a series of vases, the type that would have been used for special rituals and purification purposes. We know from the writings of earlier visitors that there used to be more here, but the majority have disappeared over time. Only one problem remains now that the restoration is complete. The white exterior of the Pyramid of Cestius will have to be cleaned every few months to remove the layer of urban pollution. A team of free-climbers will be employed to do the job, in order to avoid placing builders' scaffolding around the newly welcoming monument.",
+          "spans": []
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "true_false_not_given",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 1–7",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Do the following statements agree with the information in Reading Passage 1?",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "In boxes 1–7 on your answer sheet, write:",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "TRUE if the statement agrees with the information",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "FALSE if the statement contradicts the information",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 5,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "NOT GIVEN if there is no information about this",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 9,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "1",
+              "prompt": "1. The Pyramid of Cestius has always been one of Rome's most popular tourist attractions.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "FALSE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：The Pyramid of Cestius has always been one of Rome's most popular tourist attractions.\n题目翻译：塞斯提乌斯金字塔一直是罗马最受欢迎的景点之一。\n答案：FALSE\n解析：开篇明确说这座纪念物长期“never attracted nearly as much interest”，并非一直热门。"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "2",
+              "prompt": "2. The construction of the Pyramid was completed before Cestius' death.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：The construction of the Pyramid was completed before Cestius' death.\n题目翻译：金字塔在塞斯提乌斯去世前已建成。\n答案：NOT GIVEN\n解析：文中给了建造时间区间和“330天内完工”的要求，但没有给出其去世时间，无法比较先后。"
+            },
+            {
+              "id": "q3",
+              "displayNumber": "3",
+              "prompt": "3. In the Middle Ages, people thought an original founder of Rome was buried in the Pyramid of Cestius.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "TRUE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：In the Middle Ages, people thought an original founder of Rome was buried in the Pyramid of Cestius.\n题目翻译：中世纪时人们认为罗马建城者之一埋葬在这座金字塔里。\n答案：TRUE\n解析：第四段提到民间神话认为墓主可能是 Romulus 或 Remus（罗马建城传说中的双胞胎兄弟）。"
+            },
+            {
+              "id": "q4",
+              "displayNumber": "4",
+              "prompt": "4. Today, the height of the Pyramid is something that tourists and residents immediately notice.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "FALSE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Today, the height of the Pyramid is something that tourists and residents immediately notice.\n题目翻译：今天游客和居民会立刻注意到这座金字塔的高度。\n答案：FALSE\n解析：第五段说路口环境与地势导致人们“could easily fail to notice its full height”。"
+            },
+            {
+              "id": "q5",
+              "displayNumber": "5",
+              "prompt": "5. Japanese businessman Yuzo Yagi was an admirer of both Italian and Egyptian architecture.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Japanese businessman Yuzo Yagi was an admirer of both Italian and Egyptian architecture.\n题目翻译：日本商人 Yuzo Yagi 同时欣赏意大利和埃及建筑。\n答案：NOT GIVEN\n解析：文中仅写他出于“感恩”资助修复，没有提到他对埃及建筑的审美偏好。"
+            },
+            {
+              "id": "q6",
+              "displayNumber": "6",
+              "prompt": "6. The restoration of the Pyramid of Cestius, which was funded by Yuzo Yagi, finished earlier than expected.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "TRUE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：The restoration of the Pyramid of Cestius, which was funded by Yuzo Yagi, finished earlier than expected.\n题目翻译：由 Yuzo Yagi 资助的修复工程比预期更早完成。\n答案：TRUE\n解析：第五段直接写修复“was completed ahead of schedule”。"
+            },
+            {
+              "id": "q7",
+              "displayNumber": "7",
+              "prompt": "7. Most of the original frescoes inside Cestius' tomb have survived to this day.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "FALSE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Most of the original frescoes inside Cestius' tomb have survived to this day.\n题目翻译：墓室内大部分原始壁画至今仍保存完好。\n答案：FALSE\n解析：第六段指出早期访客记录中的很多内容已消失，“the majority have disappeared over time”。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-2",
+          "kind": "short_answer",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 8-13",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Complete the notes below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose ONE WORD ONLY from the passage for each answer.",
+              "spans": []
+            },
+            {
+              "kind": "heading",
+              "text": "History of the Pyramid of Cestius",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Construction of Cestius' pyramid",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 32,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "• it was made from 8 〔8〕 , cement and marble",
+              "spans": [
+                {
+                  "start": 21,
+                  "end": 25,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "• its 9 〔9〕 is different to the pyramids found in Egypt",
+              "spans": [
+                {
+                  "start": 8,
+                  "end": 12,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "• it was originally built in the 10 〔10〕 as building tombs in the city was forbidden",
+              "spans": [
+                {
+                  "start": 36,
+                  "end": 41,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "• Emperor Aurelian ordered that a wall had to be built around it",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Restoration of Cestius' pyramid in the 1660s",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 44,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "• In the 1660s, some broken 11 〔11〕 were found next to it",
+              "spans": [
+                {
+                  "start": 31,
+                  "end": 36,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "• the 12 〔12〕 inside the tomb suggests that robbers had been there",
+              "spans": [
+                {
+                  "start": 9,
+                  "end": 14,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "• the frescoes show mythological scenes, and images of vases",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Restoration of Cestius' pyramid today",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 37,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "• a Japanese businessman paid for its restoration",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "• climbers are helping to get rid of signs of 13 〔13〕",
+              "spans": [
+                {
+                  "start": 49,
+                  "end": 53,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q8",
+              "displayNumber": "8",
+              "prompt": "第 8 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "brick"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：it was made from ______, cement and marble\n题目翻译：它由 ______、水泥和大理石建成。\n答案：brick\n解析：第三段写内部结构是“constructed from brick ... and cement”，外层有 white Carrara marble，对应 brick。"
+            },
+            {
+              "id": "q9",
+              "displayNumber": "9",
+              "prompt": "第 9 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "shape"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：its ______ is different to the pyramids found in Egypt\n题目翻译：它的 ______ 与埃及金字塔不同。\n答案：shape\n解析：第三段明确说 Cestius 金字塔的“shape ... unlike typical Egyptian ones”。"
+            },
+            {
+              "id": "q10",
+              "displayNumber": "10",
+              "prompt": "第 10 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "countryside"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：it was originally built in the ______ as building tombs in the city was forbidden\n题目翻译：由于城内禁建墓葬，它最初建在 ______。\n答案：countryside\n解析：第四段指出依据罗马法律，墓葬需建在城外，因此当时位置在 countryside。"
+            },
+            {
+              "id": "q11",
+              "displayNumber": "11",
+              "prompt": "第 11 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "statues"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：In the 1660s, some broken ______ were found next to it\n题目翻译：17世纪60年代，人们在其旁发现了破碎的 ______。\n答案：statues\n解析：第四段写修复挖掘时发现青铜雕像碎片“fragments of bronze statues”。"
+            },
+            {
+              "id": "q12",
+              "displayNumber": "12",
+              "prompt": "第 12 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "tunnel"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：the ______ inside the tomb suggests that robbers had been there\n题目翻译：墓室内的 ______ 表明盗墓者曾到过。\n答案：tunnel\n解析：第四段提到挖掘者发现了一条 tunnel，据此推测墓室内容物可能早被盗走。"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "13",
+              "prompt": "第 13 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "pollution"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：climbers are helping to get rid of signs of ______\n题目翻译：攀爬团队正在帮助清除 ______ 的痕迹。\n答案：pollution\n解析：第六段说外立面需定期清理“urban pollution”，对应 pollution。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "p2-low-06",
+      "title": "Biomimicry 仿生学",
+      "category": "P2",
+      "frequency": "medium",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p2-low-06.json",
+        "sha256": "76fd534bb8aab0b995d185ba19faf7ff34cbd04ad4020471bb5cce973a9c97f9"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "READING PASSAGE 2",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "You should spend about 20 minutes on Questions 14–26, which are based on Reading Passage 2 below.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "Biomimicry",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "A Velcro, now commonly used instead of buttons and zippers, is probably the most famous example of ‘biomimicry', where technologists turn to nature for inspiration. In 1948, scientist Georges de Mestral was walking through long grass when he noticed that dozens of seeds had attached themselves to his trousers. Under a microscope, de Mestral noted the hook-and-loop system the seed cases used to stick so firmly, and was inspired.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "B US biologist Janine Benyus wrote a book on the subject called Biomimicry: Innovation Inspired by Nature. Published in 1997, the book set off the current wave of technology modelled on nature. According to Benyus, our ancestors were practised in the art of biomimicry. 'I think it's an old impulse for humans to take their cues from other organisms,' she says, referring to African tribes that found edible plants by observing the dining habits of chimpanzees. But lately we've become more focused on what we can make ourselves. Benyus thinks our drift away from nature started with the advent of agriculture: ‘When we broke free from the challenges of hunting and gathering and learnt to stock our cupboards, we fooled ourselves into believing that we didn't need other organisms at all,' she says.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "C The scientific, industrial, petrochemical and genetic engineering revolutions have repeatedly reinforced the idea that we are liberated from biological constraints. In recent years, however, the illusion that we are independent of nature has been shattered by the spectre of global warming and the looming end to fossil fuel supplies. Since few of us would be willing to forgo the products and services we've grown accustomed to – food, water, shelter, the conveniences that modern technology brings – the challenge is to meet the complex demands of civilisation within the bounds of sustainability. ‘Nature has learnt to fly, live in the depths of the ocean and craft miracle materials,' writes Benyus. ‘Living creatures have done everything we want to do, without guzzling fossil fuel or polluting the planet. What better models could there be?'",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "D There are no better models, according to Tim Finnigan, a marine engineer at the University of Sydney. In his quest to harness the world's waves and tides for renewable energy more efficiently, Finnigan has taken his cues from aquatic life. With their streamlined bodies and stiff, high tail fins, sharks convert up to 90 per cent of their body energy into forward thrust. Inspired by such efficient hydrodynamics, but turning the theory on its head, Finnigan designed his tidal stream generator: an 18-metre-long biomimetic shark tail with a fin spanning 15 metres. ‘Rather than have a body moving through a stationary fluid, we have fluid that's moving past a stationary body,' says Finnigan.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "E Then there's Finnigan's biomimetic forest of giant seaweed. ‘As a diver I've looked at the way motions occur under water in the presence of waves,' he says. 'I see plants that move quite dramatically and yet they never seem to be pulled out, even in the most dramatic waves.' The trouble with conventional designs, according to Finnigan, is that they're made to stand rigidly against the power of the ocean. ‘The structures we try to build in the ocean just never end up being strong enough to survive out there,' says Finnigan. In the manner of aquatic plants and animals, Finnigan's designs respond to changing current or wave conditions by reorienting to maximise energy capture. And in severe weather, to avoid a battering, his wave energy generator will lie flat against the ocean floor.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "F While conventional architects were designing buildings dependent on expensive air conditioning systems, when Mick Pearce tried to do the same, he struck a problem. 'We were building office blocks for a client in Zimbabwe and we ran out of funds. So we looked for ways to make a building without traditional air conditioning.' One day, driving through the grasslands, he saw a large mound created by termites, the ant-like insect common in Africa. He noticed that air entering at the base of the mound was mixed with water drawn from subterranean levels by the termites, causing evaporative cooling. Pearce wanted to reproduce this principle but he needed an alternative system, and in his building massive fans were employed at the base of the structure to lower the temperature of the circulating air. Pearce's termite-inspired cooling system cut energy use to 10 per cent of a similar air-conditioned building.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "G Photosynthesis is the process by which green plants use energy from the sun to convert water and carbon dioxide into carbohydrates and oxygen. Plants can manage it with humbling ease. But, as the 40 researchers from 11 institutes who have collaborated to form the Australian Artificial Photosynthesis Network have realised, it is very complex. However, there is one aspect working in our favour. In nature, environmental variables like temperature, carbon dioxide and light availability limit the rate of photosynthesis. In a laboratory these variables can be optimized. ‘We don't have to cope with drought or frost. We can work with a highly controlled, specified set of conditions,' says Tom Collings, the group's spokesman.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "table_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 14–18",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Reading Passage 2 has seven paragraphs, A–G.",
+              "spans": [
+                {
+                  "start": 40,
+                  "end": 43,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "Which paragraph contains the following information?",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "NB You may use any letter more than once.",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 41,
+                  "bold": false,
+                  "italic": true
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "14",
+              "prompt": "14 a reference to a natural process that appears simpler than it actually is",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                }
+              ],
+              "correctAnswers": [
+                "G"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（1）题目 14：a reference to a natural process that appears simpler than it actually is\n题目翻译：提到一种看起来比实际情况简单的自然过程。\n答案：G\n定位：正文 G 段，第2至3句\n原文：Plants can manage it with humbling ease. But, as the 40 researchers from 11 institutes who have collaborated to form the Australian Artificial Photosynthesis Network have realised, it is very complex.\n译文：植物能够轻而易举地完成这一过程；但由11家机构的40名研究者组成的团队认识到，它其实非常复杂。\n\n解析：题干的 appears simpler 对应 humbling ease，而 actually is 对应 very complex；所指过程是光合作用，因此选 G。"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "15",
+              "prompt": "15 a description of an invention that can protect itself under extreme conditions",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                }
+              ],
+              "correctAnswers": [
+                "E"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（2）题目 15：a description of an invention that can protect itself under extreme conditions\n题目翻译：描述一项能够在极端条件下保护自身的发明。\n答案：E\n定位：正文 E 段，末句\n原文：And in severe weather, to avoid a battering, his wave energy generator will lie flat against the ocean floor.\n译文：在恶劣天气中，为避免受到猛烈冲击，他的波浪能发电机会平躺在海床上。\n\n解析：severe weather 对应 extreme conditions，lie flat to avoid a battering 就是装置主动改变姿态保护自身，因此选 E。"
+            },
+            {
+              "id": "q3",
+              "displayNumber": "16",
+              "prompt": "16 the reasons why humans no longer feel they are free from nature",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                }
+              ],
+              "correctAnswers": [
+                "C"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（3）题目 16：the reasons why humans no longer feel they are free from nature\n题目翻译：人类不再认为自己能够脱离自然的原因。\n答案：C\n定位：正文 C 段，第2句\n原文：the illusion that we are independent of nature has been shattered by the spectre of global warming and the looming end to fossil fuel supplies.\n译文：人类独立于自然的幻想，已被全球变暖的威胁和化石燃料即将耗尽的前景打破。\n\n解析：原文明列全球变暖与化石燃料将耗尽这两个原因，直接解释为何 independent of nature 的想法被打破，因此选 C。"
+            },
+            {
+              "id": "q4",
+              "displayNumber": "17",
+              "prompt": "17 a reference to an animal that influenced the diet of some humans",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                }
+              ],
+              "correctAnswers": [
+                "B"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（4）题目 17：a reference to an animal that influenced the diet of some humans\n题目翻译：提到一种影响某些人饮食选择的动物。\n答案：B\n定位：正文 B 段，第4句\n原文：African tribes that found edible plants by observing the dining habits of chimpanzees.\n译文：非洲部落通过观察黑猩猩的饮食习惯来寻找可食用植物。\n\n解析：animal 指 chimpanzees；部落依据其 dining habits 寻找 edible plants，正是动物影响人类饮食选择，因此选 B。"
+            },
+            {
+              "id": "q5",
+              "displayNumber": "18",
+              "prompt": "18 specific reasons why science should copy nature",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                }
+              ],
+              "correctAnswers": [
+                "C"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（5）题目 18：specific reasons why science should copy nature\n题目翻译：科学应当模仿自然的具体原因。\n答案：C\n定位：正文 C 段，末两句\n原文：Nature has learnt to fly, live in the depths of the ocean and craft miracle materials,’ writes Benyus. ‘Living creatures have done everything we want to do, without guzzling fossil fuel or polluting the planet.\n译文：自然已经学会飞行、在深海中生存并制造奇妙材料；生物无需大量消耗化石燃料或污染地球，就完成了我们想做的一切。\n\n解析：原文列出自然已经解决的技术问题，并强调其低能耗、低污染，构成科学模仿自然的具体理由，因此选 C。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-2",
+          "kind": "matching",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 19–23",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Look at the following statements (Questions 19–23) and the list of researchers below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Match each statement with the correct researcher, A–E.",
+              "spans": [
+                {
+                  "start": 50,
+                  "end": 53,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "NB You may use any letter more than once.",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 41,
+                  "bold": false,
+                  "italic": true
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q6",
+              "displayNumber": "19",
+              "prompt": "19 Designs often fail when they try to resist natural forces.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Georges de Mestral"
+                },
+                {
+                  "value": "B",
+                  "label": "Janine Benyus"
+                },
+                {
+                  "value": "C",
+                  "label": "Tim Finnigan"
+                },
+                {
+                  "value": "D",
+                  "label": "Mick Pearce"
+                },
+                {
+                  "value": "E",
+                  "label": "Tom Collings"
+                }
+              ],
+              "correctAnswers": [
+                "C"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（1）题目 19：Designs often fail when they try to resist natural forces.\n题目翻译：设计在试图抵抗自然力量时往往会失败。\n答案：C\n定位：正文 E 段，第4至5句\n原文：The trouble with conventional designs, according to Finnigan, is that they’re made to stand rigidly against the power of the ocean. ‘The structures we try to build in the ocean just never end up being strong enough to survive out there,’ says Finnigan.\n译文：Finnigan认为，传统设计的问题在于刚性抵抗海洋力量；人类试图在海中建造的结构最终总是不够坚固，无法在那里生存。\n\n解析：stand rigidly against 对应 resist，never end up being strong enough to survive 对应 fail；该观点来自 Tim Finnigan，因此选 C。"
+            },
+            {
+              "id": "q7",
+              "displayNumber": "20",
+              "prompt": "20 Science has certain key advantages over nature.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Georges de Mestral"
+                },
+                {
+                  "value": "B",
+                  "label": "Janine Benyus"
+                },
+                {
+                  "value": "C",
+                  "label": "Tim Finnigan"
+                },
+                {
+                  "value": "D",
+                  "label": "Mick Pearce"
+                },
+                {
+                  "value": "E",
+                  "label": "Tom Collings"
+                }
+              ],
+              "correctAnswers": [
+                "E"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（2）题目 20：Science has certain key advantages over nature.\n题目翻译：与自然相比，科学拥有某些关键优势。\n答案：E\n定位：正文 G 段，末三句\n原文：In a laboratory these variables can be optimized. ‘We don’t have to cope with drought or frost. We can work with a highly controlled, specified set of conditions,’ says Tom Collings\n译文：在实验室里，这些变量可以得到优化。Tom Collings说，我们无需应对干旱或霜冻，可以在高度受控的特定条件下工作。\n\n解析：实验室能够优化变量、避开旱霜并控制条件，这些就是 science 相对 nature 的优势；发言者是 Tom Collings，因此选 E。"
+            },
+            {
+              "id": "q8",
+              "displayNumber": "21",
+              "prompt": "21 People have been copying nature for thousands of years.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Georges de Mestral"
+                },
+                {
+                  "value": "B",
+                  "label": "Janine Benyus"
+                },
+                {
+                  "value": "C",
+                  "label": "Tim Finnigan"
+                },
+                {
+                  "value": "D",
+                  "label": "Mick Pearce"
+                },
+                {
+                  "value": "E",
+                  "label": "Tom Collings"
+                }
+              ],
+              "correctAnswers": [
+                "B"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（3）题目 21：People have been copying nature for thousands of years.\n题目翻译：人类数千年来一直在模仿自然。\n答案：B\n定位：正文 B 段，第3至4句\n原文：According to Benyus, our ancestors were practised in the art of biomimicry. ‘I think it’s an old impulse for humans to take their cues from other organisms,’ she says\n译文：Benyus认为，我们的祖先早已熟习仿生；人类从其他生物那里获得启示是一种古老的冲动。\n\n解析：ancestors 与 old impulse 对应题干的 thousands of years；这一判断由 Janine Benyus 提出，因此选 B。"
+            },
+            {
+              "id": "q9",
+              "displayNumber": "22",
+              "prompt": "22 A shortage of money can inspire innovative design.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Georges de Mestral"
+                },
+                {
+                  "value": "B",
+                  "label": "Janine Benyus"
+                },
+                {
+                  "value": "C",
+                  "label": "Tim Finnigan"
+                },
+                {
+                  "value": "D",
+                  "label": "Mick Pearce"
+                },
+                {
+                  "value": "E",
+                  "label": "Tom Collings"
+                }
+              ],
+              "correctAnswers": [
+                "D"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（4）题目 22：A shortage of money can inspire innovative design.\n题目翻译：资金短缺能够激发创新设计。\n答案：D\n定位：正文 F 段，第2至3句\n原文：We were building office blocks for a client in Zimbabwe and we ran out of funds. So we looked for ways to make a building without traditional air conditioning.\n译文：我们为津巴布韦的一位客户建造办公楼时资金用尽，于是开始寻找不用传统空调建楼的方法。\n\n解析：ran out of funds 是资金短缺，So we looked for ways 明确显示它促成了新的设计方案；发言者是 Mick Pearce，因此选 D。"
+            },
+            {
+              "id": "q10",
+              "displayNumber": "23",
+              "prompt": "23 The discovery that humans could produce food themselves caused them to turn away from nature.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "Georges de Mestral"
+                },
+                {
+                  "value": "B",
+                  "label": "Janine Benyus"
+                },
+                {
+                  "value": "C",
+                  "label": "Tim Finnigan"
+                },
+                {
+                  "value": "D",
+                  "label": "Mick Pearce"
+                },
+                {
+                  "value": "E",
+                  "label": "Tom Collings"
+                }
+              ],
+              "correctAnswers": [
+                "B"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（5）题目 23：The discovery that humans could produce food themselves caused them to turn away from nature.\n题目翻译：人类发现能够自行生产食物后，开始远离自然。\n答案：B\n定位：正文 B 段，末两句\n原文：Benyus thinks our drift away from nature started with the advent of agriculture: ‘When we broke free from the challenges of hunting and gathering and learnt to stock our cupboards, we fooled ourselves into believing that we didn’t need other organisms at all,’\n译文：Benyus认为，人类远离自然始于农业出现；摆脱狩猎采集并学会储存食物后，我们误以为完全不再需要其他生物。\n\n解析：advent of agriculture 对应人类自行生产食物，drift away from nature 直接对应 turn away from nature；观点来自 Janine Benyus，因此选 B。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-3",
+          "kind": "summary_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 24–26",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Complete the summary below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose ONE WORD ONLY from the passage for each answer.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 20,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "heading",
+              "text": "A building project in Zimbabwe",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Mick Pearce designed a cooling system radically different from those usually used by architects. The design of his office block can be compared to that of a termite's 24 〔24〕 . Termites use 25 〔25〕 to cool the air, but in Pearce's system this cooling effect was produced by 26 〔26〕 .",
+              "spans": [
+                {
+                  "start": 167,
+                  "end": 169,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 170,
+                  "end": 175,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 190,
+                  "end": 192,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 193,
+                  "end": 198,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 274,
+                  "end": 276,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 277,
+                  "end": 282,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q11",
+              "displayNumber": "24",
+              "prompt": "第 24 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "mound"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（1）题目 24：Mick Pearce designed a cooling system radically different from those usually used by architects. The design of his office block can be compared to that of a termite’s ________. Termites use ________ to cool the air, but in Pearce’s system this cooling effect was produced by ________.\n题目翻译：他的办公楼设计可以与白蚁的________相比。\n答案：mound\n定位：正文 F 段，第4句\n原文：he saw a large mound created by termites\n译文：他看到一个由白蚁建造的大土丘。\n\n解析：题干已给出 termite’s，空格需要白蚁建造物的核心名词；原文对应词是 mound。"
+            },
+            {
+              "id": "q12",
+              "displayNumber": "25",
+              "prompt": "第 25 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "water"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（2）题目 25：Mick Pearce designed a cooling system radically different from those usually used by architects. The design of his office block can be compared to that of a termite’s ________. Termites use ________ to cool the air, but in Pearce’s system this cooling effect was produced by ________.\n题目翻译：白蚁使用________来冷却空气。\n答案：water\n定位：正文 F 段，第5句\n原文：air entering at the base of the mound was mixed with water drawn from subterranean levels by the termites, causing evaporative cooling.\n译文：进入土丘底部的空气与白蚁从地下引来的水混合，从而产生蒸发冷却。\n\n解析：题干问白蚁用什么冷却空气；原文说明空气与 water 混合后产生 evaporative cooling，因此填 water。"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "26",
+              "prompt": "第 26 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "fans"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "（3）题目 26：Mick Pearce designed a cooling system radically different from those usually used by architects. The design of his office block can be compared to that of a termite’s ________. Termites use ________ to cool the air, but in Pearce’s system this cooling effect was produced by ________.\n题目翻译：在 Pearce 的系统中，这种冷却效果由________产生。\n答案：fans\n定位：正文 F 段，第6句\n原文：in his building massive fans were employed at the base of the structure to lower the temperature of the circulating air.\n译文：在他的建筑中，结构底部使用了大型风扇来降低循环空气的温度。\n\n解析：题干的 produced by 对应原文 were employed；实际产生冷却效果的设备核心名词是 fans。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "p2-high-14",
+      "title": "Should space be explored by robots or by humans 人机太空探索",
+      "category": "P2",
+      "frequency": "low",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p2-high-14.json",
+        "sha256": "6b8fc7852656abc6c303e953fc31a1a03067e784c63cad81275e33f1efd2a11a"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "READING PASSAGE 2",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "You should spend about 20 minutes on Questions 14–26, which are based on Reading Passage 2 below.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "Should space be explored by robots or by humans?",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "A The advisability of humans participating directly in space travel continues to cause many debates. There is no doubt that the presence of people on board a space vehicle makes its design much more complex and challenging, and produces a large increase in costs, since safety requirements are greatly increased, and the performance of the technology providing necessities for human passengers such as oxygen, food and water must be guaranteed. Moreover, the systems required are bulky and costly, and their complexity increases for long-duration missions. Meanwhile, advances in electronics and computer science allow increasingly complex tasks to be entrusted to robots, and unmanned space probes are becoming lighter, smaller and more convenient.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "B However, experience has shown that the idea of humans in space is popular with the public. Humans can also be useful; there are many cases when only direct intervention by an astronaut or cosmonaut can correct the malfunction of an automatic device. Astronauts and cosmonauts have proved that they can adapt to conditions of weightlessness and work in space without encountering too many problems, as was seen in the operations to repair and to upgrade the Hubble Space Telescope. One human characteristic which is particularly precious in space missions, and which so far is lacking in robots, is the ability to perform a great variety of tasks. In addition, robots are not good at reacting to situations they have not been specifically prepared for. This is especially important in the case of deep space missions. While in the case of the Moon it is possible for someone on Earth to ‘tele-operate’ a robotic device such as a probe, as the two-way link time is only a couple of seconds, on Mars the two-way link time is several minutes, so sending instructions from Earth is more difficult.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "C Many of the promises of artificial intelligence are still far from being fulfilled. The construction of machines simulating human logical reasoning moves towards ever more distant dates. The more the performance of computers improves, the more we realise how difficult it is to build machines which display logical abilities. In the past it was confidently predicted that we would soon have fully automated factories in which all operations were performed without any human intervention, and forecasts of the complete substitution of workers by robots in many production areas were made. Today, these perspectives are being revised. It seems that all machines, even the smartest ones, must cooperate with humans. Rather than replacing humans, the present need appears to be for an intelligent machine capable of helping a human operator without replacing him or her. The word ‘cobot’, from ‘collaborative robot’, has been invented to designate this type of robot.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "D A similar trend is also apparent in the field of space exploration. Tasks which were in the past entrusted only to machines are now performed by human beings, sometimes with the aim of using simpler and less costly devices, sometimes to obtain better performance. In many cases, to involve a person in the control loop is a welcome simplification which may lower the cost of a mission without compromising safety. Many operations originally designed to be performed under completely automatic control can be performed more efficiently by astronauts, perhaps helped by their ‘cobots’. The human-machine relationship must evolve towards a closer collaboration.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "E One way this could happen is by adopting the Mars Outposts approach, proposed by the Planetary Society. This would involve sending a number of robotic research stations to Mars, equipped with permanent communications and navigational systems. They would perform research, and establish the infrastructure needed to prepare future landing sites for the exploration of Mars by humans. It has also been suggested that in the most difficult environments, as on Venus or Jupiter, robots could be controlled by human beings located in spaceships which remain in orbit around the planet. In this case, the link time for communication between humans and robots would be far less than it would be from Earth.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "F But if space is to be more than a place to build automatic laboratories or set up industrial enterprises in the vicinity of our planet, the presence of humans is essential. They must learn how to voyage through space towards destinations which will be not only scientific bases but also places to live. If space is a frontier, that frontier must see the presence of people. So the aim for humankind in the future will be not just the exploration of space, but its colonisation. The result of exploring and living in space may be a deep change in the views which humankind has of itself. And this process is already under way. The images of Earth taken from the Moon in the Apollo programme have given humankind a new consciousness of its fragility, its smallness, and its unity. These impressions have triggered a realisation of the need to protect and preserve it, for it is the place in the solar system most suitable for us and above all it is the only place we have, at least for now.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "matching",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 14–19",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Reading Passage 2 has six paragraphs, A–F.",
+              "spans": [
+                {
+                  "start": 38,
+                  "end": 41,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose the correct heading for each paragraph from the list of headings below.",
+              "spans": []
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "14",
+              "prompt": "Choose the heading for Paragraph A.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Robots on Earth – a re-evaluation"
+                },
+                {
+                  "value": "ii",
+                  "label": "The barriers to cooperation in space exploration"
+                },
+                {
+                  "value": "iii",
+                  "label": "Some limitations of robots in space"
+                },
+                {
+                  "value": "iv",
+                  "label": "Reduced expectations for space exploration"
+                },
+                {
+                  "value": "v",
+                  "label": "A general reconsideration of human/robot responsibilities in space"
+                },
+                {
+                  "value": "vi",
+                  "label": "Problems in using humans for space exploration"
+                },
+                {
+                  "value": "vii",
+                  "label": "The danger to humans of intelligent machines"
+                },
+                {
+                  "value": "viii",
+                  "label": "Space settlement and the development of greater self-awareness"
+                },
+                {
+                  "value": "ix",
+                  "label": "Possible examples of cooperation in space"
+                }
+              ],
+              "correctAnswers": [
+                "vi"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · 载人会增加设计难度，A段讨论人类参与太空探索带来的问题。\n原文：the presence of people on board a space vehicle makes its design much more complex and challenging"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "15",
+              "prompt": "Choose the heading for Paragraph B.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Robots on Earth – a re-evaluation"
+                },
+                {
+                  "value": "ii",
+                  "label": "The barriers to cooperation in space exploration"
+                },
+                {
+                  "value": "iii",
+                  "label": "Some limitations of robots in space"
+                },
+                {
+                  "value": "iv",
+                  "label": "Reduced expectations for space exploration"
+                },
+                {
+                  "value": "v",
+                  "label": "A general reconsideration of human/robot responsibilities in space"
+                },
+                {
+                  "value": "vi",
+                  "label": "Problems in using humans for space exploration"
+                },
+                {
+                  "value": "vii",
+                  "label": "The danger to humans of intelligent machines"
+                },
+                {
+                  "value": "viii",
+                  "label": "Space settlement and the development of greater self-awareness"
+                },
+                {
+                  "value": "ix",
+                  "label": "Possible examples of cooperation in space"
+                }
+              ],
+              "correctAnswers": [
+                "iii"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · 机器人难以应对未预设的情形，B段重点是机器人在太空中的局限。\n原文：robots are not good at reacting to situations they have not been specifically prepared for"
+            },
+            {
+              "id": "q3",
+              "displayNumber": "16",
+              "prompt": "Choose the heading for Paragraph C.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Robots on Earth – a re-evaluation"
+                },
+                {
+                  "value": "ii",
+                  "label": "The barriers to cooperation in space exploration"
+                },
+                {
+                  "value": "iii",
+                  "label": "Some limitations of robots in space"
+                },
+                {
+                  "value": "iv",
+                  "label": "Reduced expectations for space exploration"
+                },
+                {
+                  "value": "v",
+                  "label": "A general reconsideration of human/robot responsibilities in space"
+                },
+                {
+                  "value": "vi",
+                  "label": "Problems in using humans for space exploration"
+                },
+                {
+                  "value": "vii",
+                  "label": "The danger to humans of intelligent machines"
+                },
+                {
+                  "value": "viii",
+                  "label": "Space settlement and the development of greater self-awareness"
+                },
+                {
+                  "value": "ix",
+                  "label": "Possible examples of cooperation in space"
+                }
+              ],
+              "correctAnswers": [
+                "i"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · C段修正机器人全面取代人类的预期，转向人机合作。\n原文：Rather than replacing humans, the present need appears to be for an intelligent machine capable of helping a human operator"
+            },
+            {
+              "id": "q4",
+              "displayNumber": "17",
+              "prompt": "Choose the heading for Paragraph D.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Robots on Earth – a re-evaluation"
+                },
+                {
+                  "value": "ii",
+                  "label": "The barriers to cooperation in space exploration"
+                },
+                {
+                  "value": "iii",
+                  "label": "Some limitations of robots in space"
+                },
+                {
+                  "value": "iv",
+                  "label": "Reduced expectations for space exploration"
+                },
+                {
+                  "value": "v",
+                  "label": "A general reconsideration of human/robot responsibilities in space"
+                },
+                {
+                  "value": "vi",
+                  "label": "Problems in using humans for space exploration"
+                },
+                {
+                  "value": "vii",
+                  "label": "The danger to humans of intelligent machines"
+                },
+                {
+                  "value": "viii",
+                  "label": "Space settlement and the development of greater self-awareness"
+                },
+                {
+                  "value": "ix",
+                  "label": "Possible examples of cooperation in space"
+                }
+              ],
+              "correctAnswers": [
+                "v"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · D段提出重新考虑太空探索中人与机器的分工，并加强合作。\n原文：The human-machine relationship must evolve towards a closer collaboration"
+            },
+            {
+              "id": "q5",
+              "displayNumber": "18",
+              "prompt": "Choose the heading for Paragraph E.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Robots on Earth – a re-evaluation"
+                },
+                {
+                  "value": "ii",
+                  "label": "The barriers to cooperation in space exploration"
+                },
+                {
+                  "value": "iii",
+                  "label": "Some limitations of robots in space"
+                },
+                {
+                  "value": "iv",
+                  "label": "Reduced expectations for space exploration"
+                },
+                {
+                  "value": "v",
+                  "label": "A general reconsideration of human/robot responsibilities in space"
+                },
+                {
+                  "value": "vi",
+                  "label": "Problems in using humans for space exploration"
+                },
+                {
+                  "value": "vii",
+                  "label": "The danger to humans of intelligent machines"
+                },
+                {
+                  "value": "viii",
+                  "label": "Space settlement and the development of greater self-awareness"
+                },
+                {
+                  "value": "ix",
+                  "label": "Possible examples of cooperation in space"
+                }
+              ],
+              "correctAnswers": [
+                "ix"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · E段以火星机器人站等设想说明人机合作的可能形式。\n原文：This would involve sending a number of robotic research stations to Mars"
+            },
+            {
+              "id": "q6",
+              "displayNumber": "19",
+              "prompt": "Choose the heading for Paragraph F.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "i",
+                  "label": "Robots on Earth – a re-evaluation"
+                },
+                {
+                  "value": "ii",
+                  "label": "The barriers to cooperation in space exploration"
+                },
+                {
+                  "value": "iii",
+                  "label": "Some limitations of robots in space"
+                },
+                {
+                  "value": "iv",
+                  "label": "Reduced expectations for space exploration"
+                },
+                {
+                  "value": "v",
+                  "label": "A general reconsideration of human/robot responsibilities in space"
+                },
+                {
+                  "value": "vi",
+                  "label": "Problems in using humans for space exploration"
+                },
+                {
+                  "value": "vii",
+                  "label": "The danger to humans of intelligent machines"
+                },
+                {
+                  "value": "viii",
+                  "label": "Space settlement and the development of greater self-awareness"
+                },
+                {
+                  "value": "ix",
+                  "label": "Possible examples of cooperation in space"
+                }
+              ],
+              "correctAnswers": [
+                "viii"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · F段讨论太空定居，并进一步说明这如何改变人类对自身和地球的认识。\n原文：not just the exploration of space, but its colonisation"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": false,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-2",
+          "kind": "multi_choice",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 20 and 21",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose TWO letters, A–E.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 10,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 20,
+                  "end": 23,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "According to the writer, which TWO predictions about artificial intelligence have not yet been fulfilled?",
+              "spans": [
+                {
+                  "start": 31,
+                  "end": 34,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q7",
+              "displayNumber": "20",
+              "prompt": "Questions 20–21",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "A"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · 完全无需人类介入的自动化工厂曾被预测，但文中说这一前景正在修正。\n原文：fully automated factories in which all operations were performed without any human intervention"
+            },
+            {
+              "id": "q8",
+              "displayNumber": "21",
+              "prompt": "Questions 20–21",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "D"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · 模拟人类逻辑推理的机器仍未实现，因此对应机器像人一样思考的预测。\n原文：The construction of machines simulating human logical reasoning moves towards ever more distant dates"
+            }
+          ],
+          "options": [
+            {
+              "value": "A",
+              "label": "Robots will work independently of humans."
+            },
+            {
+              "value": "B",
+              "label": "Robots will begin to oppose human interests."
+            },
+            {
+              "value": "C",
+              "label": "Robots will be used to help humans perform tasks more efficiently."
+            },
+            {
+              "value": "D",
+              "label": "Robots will think in the same way as humans."
+            },
+            {
+              "value": "E",
+              "label": "Robots will become too costly to use on space missions."
+            }
+          ],
+          "selectionLimit": 2,
+          "allowOptionReuse": true,
+          "sharedSelection": true
+        },
+        {
+          "id": "group-3",
+          "kind": "summary_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 22–26",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Complete the summary below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose ONE WORD ONLY from the passage for each answer.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 20,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "heading",
+              "text": "Humans in space – the Mars Outposts approach and its implications",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "One way of exploring space would be through collaboration between humans and robots. For example, when exploring the planet Mars, robots could be used to set up 22 〔22〕 and do initial research before humans arrive. In other cases, humans could stay in orbiting 23 〔23〕 and give orders to robots working on the surface of the planet. This would increase the speed of 24 〔24〕 with the robots.",
+              "spans": [
+                {
+                  "start": 161,
+                  "end": 163,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 164,
+                  "end": 169,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 261,
+                  "end": 263,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 264,
+                  "end": 269,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 366,
+                  "end": 368,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 369,
+                  "end": 374,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "In such ways, robots might be used to work in space in commercial enterprises or 25 〔25〕 . However, the final aim of humankind may be the 26 〔26〕 of space, and this could in turn change people's attitudes towards Earth.",
+              "spans": [
+                {
+                  "start": 81,
+                  "end": 83,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 84,
+                  "end": 89,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 138,
+                  "end": 140,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 141,
+                  "end": 146,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q9",
+              "displayNumber": "22",
+              "prompt": "第 22 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "infrastructure"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · 机器人先建立基础设施并准备未来着陆地点，填 infrastructure。\n原文：establish the infrastructure needed to prepare future landing sites"
+            },
+            {
+              "id": "q10",
+              "displayNumber": "23",
+              "prompt": "第 23 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "spaceships"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · 人类可留在环绕行星的飞船中遥控机器人，填 spaceships。\n原文：human beings located in spaceships which remain in orbit around the planet"
+            },
+            {
+              "id": "q11",
+              "displayNumber": "24",
+              "prompt": "第 24 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "communication"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · 缩短人机通信时间意味着通信速度提高，填 communication。\n原文：the link time for communication between humans and robots would be far less"
+            },
+            {
+              "id": "q12",
+              "displayNumber": "25",
+              "prompt": "第 25 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "laboratories"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · 文中将自动实验室与工业企业并列，填 laboratories。\n原文：a place to build automatic laboratories or set up industrial enterprises"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "26",
+              "prompt": "第 26 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "colonisation"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "EVO 补充解析 · 人类的最终目标可能包括太空殖民，填 colonisation。\n原文：not just the exploration of space, but its colonisation"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "p3-high-15",
+      "title": "Whale Culture 鲸鱼文化",
+      "category": "P3",
+      "frequency": "medium",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p3-high-15.json",
+        "sha256": "84ecb89035fda6d4e993e7e25c15f594a3b565deba9fb712bf5f0e499dda4b78"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "Whale Culture",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "A Most social scientists stubbornly resist the idea that animals have culture. Even such advanced cetacean mammals as whales and dolphins clearly don't have art, literature, or architecture. But patient observation over many years has begun to reveal behaviours that can only be learnt from other whales. And that, say whale biologists, constitutes culture.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "B So far, humpback and killer whales provide the best evidence of culture in cetaceans, and the song of the male humpback is among the most striking examples. Humpback populations in different oceans sing different songs, but within the same ocean they all stick to the same one. However, during the breeding season the sounds change, as it appears that females are drawn to novel songs. One male might add an extra set of groans; another might drop a series of grunts. Soon all the other males have altered their own rendition to incorporate the changes until they are once again singing the same song. Since this occurs among thousands of whales spread across a vast part of the planet, the change cannot be in response to any factor in the animal's environment. The latest version of the song can be learnt only from other whales – almost certainly by imitation.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "C Culture plays an even bigger part in the life of killer whales. Nowhere is this more obvious than along the north-west coast of America, where killer whales are split into two distinct populations – 'residents' and 'transients'. They live in the same stretch of water, but they don't mingle. In effect, they belong to two quite separate cultures. Residents live in stable groups, or ‘pods', made up of two or three mothers and their offspring - perhaps 20 whales in all. Calves stay with their mothers throughout adulthood, and in many years of observation no one has ever seen a whale switch pods. Transients travel in smaller, more changeable groups of between three and six.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "D One of the most obvious distinctions between the transient and resident societies is the way they impart information. Killer whales detect prey with a range of echo-locating clicks, but converse with a vocabulary of squeaks, whistles and whines. Transients have only a few such calls, and all transient societies share the same ones. Residents have a much more extensive repertoire, and each family group has its own unique and distinctive set of calls. Despite regular interaction between them, each resident pod sticks firmly to its own dialect. Research shows these dialects are maintained for at least 40 years.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "E To qualify as part of killer whale culture, dialects must be learnt from other members of the pod. Animals with different dialects share the same waters, so the variation can't be a product of physical environment. ‘And we can throw out the notion that dialects are inherited,' says Lance Barrett-Lennard of the University of British Columbia. He has spent the past seven years analysing DNA from 270 whales. His paternity tests reveal that female killer whales invariably attract mates from outside their own pod – males with a very different dialect. If dialects were programmed by genetics, call patterns from both father and mother would be passed on to the calf. ‘A calf uses the calls of its maternal pod very precisely. There's no input from the father,' says Barrett-Lennard.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "F The question still remains – is this culture? It is, according to Frans de Waal of Emory University in Atlanta, who argues that culture is just another biological adaptation that has evolved in many creatures. One benefit of viewing culture in this way is that you can start to understand how and why it might have arisen in these creatures. Whales have several biological attributes that give them an advantage in social learning. Apart from their advanced mental abilities, they are adept at recognising sounds: ideal for communicating in the marine environment. Many species spend years rearing their offspring, and live in small, stable, multi-generational societies, a social system that provides ample opportunity for teaching and learning.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "G But why have cetaceans evolved the ability to learn from other group members? Experts in whale biology believe that ecological factors and the need to adapt to sudden changes in the environment played a large part in the emergence of culture. Although the ocean is a relatively stable habitat in many ways, it is highly changeable in one crucial respect – the availability of food. One moment there might be a plentiful supply of fish, the next they've disappeared. When that happens, the past experience of senior members of the group – and the ability to share this knowledge – is a huge asset. The dialects of killer whales allow members of the group to identify each other, enabling them to share information about food hot spots. Among resident killer whales, it also allows females to avoid inbreeding by picking out a mate with a strange dialect from outside their pod, says Barrett-Lennard.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "H The importance of sharing information seems to have led to biological changes in at least some species of whale. Female killer whales, like humans, are very unusual in that they live up to a quarter of a century after they have had their descendants. And what whale matriarchs offer is the most important thing of all – cultural knowledge, vital for the group's survival, passed directly from one generation to the next.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "yes_no_not_given",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 27–31",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Do the following statements agree with the views of the writer in Reading Passage 3?",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "In boxes 27–31 on your answer sheet, write:",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "YES if the statement agrees with the claims of the writer",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 3,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "NO if the statement contradicts the claims of the writer",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 2,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "NOT GIVEN if it is impossible to say what the writer thinks about this",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 9,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "27",
+              "prompt": "27 Resident killer whales appear to remain with their maternal group for life.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "YES"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(1) 题目 27：Resident killer whales appear to remain with their maternal group for life. （定居型虎鲸似乎终生留在其母系群体中。）\n答案：YES\n解析：定位第3段（C段）。原文提到：\"Calves stay with their mothers throughout adulthood... no one has ever seen a whale switch pods\"（幼崽在整个成年期都和母亲呆在一起……从未有人见过一头鲸鱼转换豆荚）。"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "28",
+              "prompt": "28 Resident killer whales have a more restricted range of calls than transients.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NO"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(2) 题目 28：Resident killer whales have a more restricted range of calls than transients. （定居型虎鲸的叫声范围比过客型更受限。）\n答案：NO\n解析：定位第4段（D段）。原文对比指出，过客型只有几种叫声，而\"Residents have a much more extensive repertoire\"（定居型拥有更广泛的曲目）。题干说反了。"
+            },
+            {
+              "id": "q3",
+              "displayNumber": "29",
+              "prompt": "29 There is a vocabulary of sounds which is common to all transient killer whales.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "YES"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(3) 题目 29：There is a vocabulary of sounds which is common to all transient killer whales. （有一套所有过客型虎鲸通用的声音词汇。）\n答案：YES\n解析：定位第4段（D段）。原文提到：\"all transient societies share the same ones\"（所有过客型社会都共享相同的叫声）。"
+            },
+            {
+              "id": "q4",
+              "displayNumber": "30",
+              "prompt": "30 Resident killer whales share the dialects of other resident communities living in the same waters.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NO"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(4) 题目 30：Resident killer whales share the dialects of other resident communities living in the same waters. （定居型虎鲸与生活在同一水域的其他定居型群体共享方言。）\n答案：NO\n解析：定位第4段（D段）。原文提到：\"each family group has its own unique and distinctive set of calls... each resident pod sticks firmly to its own dialect\"（每个家庭组都有自己独特且与众不同的叫声集……每个定居型豆荚都坚定地坚持自己的方言）。"
+            },
+            {
+              "id": "q5",
+              "displayNumber": "31",
+              "prompt": "31 The dialects of transient killer whales remain constant over time.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "YES",
+                  "label": "YES"
+                },
+                {
+                  "value": "NO",
+                  "label": "NO"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(5) 题目 31：The dialects of transient killer whales remain constant over time. （过客型虎鲸的方言随时间保持不变。）\n答案：NOT GIVEN\n解析：第4段提到定居型（resident）的方言保持至少40年（maintained for at least 40 years），但对于过客型（transient），只说了它们共享相同的叫声，没有明确提及是否随时间保持不变（constant over time）。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-2",
+          "kind": "summary_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 32–34",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Complete the summary below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose NO MORE THAN TWO WORDS from the passage for each answer.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 29,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "It has been observed that resident killer whales invariably live in fixed family groups, known as 32 〔32〕 . Each of these has its own unique set of calls, despite close contact with other family groups. As the same areas of ocean contain many different groups with widely varying dialects, it is clear that these differences could not have emerged as a result of the whales' 33 〔33〕 .",
+              "spans": [
+                {
+                  "start": 98,
+                  "end": 100,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 101,
+                  "end": 106,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 375,
+                  "end": 377,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 378,
+                  "end": 383,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "According to tests conducted by Lance Barrett-Lennard, a calf communicates exclusively with the dialect of the group to which its 34 〔34〕 belongs. Barrett-Lennard also rejects the idea that the call patterns are inherited.",
+              "spans": [
+                {
+                  "start": 130,
+                  "end": 132,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 133,
+                  "end": 138,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q6",
+              "displayNumber": "32",
+              "prompt": "第 32 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "pods"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(1) 题目 32：It has been observed that resident killer whales invariably live in fixed family groups, known as 32 \\___\\___. （据观察，定居型虎鲸总是生活在固定的家庭群体中，被称为32 \\___\\___。）\n答案：pods\n解析：定位第3段（C段）。原文：\"Residents live in stable groups, or 'pods'\"（定居型生活在稳定的群体，或称“豆荚”）。"
+            },
+            {
+              "id": "q7",
+              "displayNumber": "33",
+              "prompt": "第 33 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "physical environment"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(2) 题目 33：...it is clear that these differences could not have emerged as a result of the whales' 33 \\___\\___. （……很明显，这些差异不可能是鲸鱼的33 \\___\\___造成的结果。）\n答案：physical environment\n解析：定位第5段（E段）。原文：\"Animals with different dialects share the same waters, so the variation can't be a product of physical environment\"（拥有不同方言的动物共享同一片水域，因此这种变异不可能是物理环境的产物）。"
+            },
+            {
+              "id": "q8",
+              "displayNumber": "34",
+              "prompt": "第 34 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "mother"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(3) 题目 34：...a calf communicates exclusively with the dialect of the group to which its 34 \\___\\___ belongs. （……幼崽完全使用其34 \\___\\___所属群体的方言进行交流。）\n答案：mother\n解析：定位第5段（E段）。原文：\"A calf uses the calls of its maternal pod very precisely. There is no input from the father\"（幼崽非常精确地使用其母系豆荚的叫声。没有来自父亲的输入）。\"Maternal pod\" 对应 \"group to which its mother belongs\"。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-3",
+          "kind": "multi_choice",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 35–37",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose THREE letters, A–F.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 12,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 22,
+                  "end": 25,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "Which THREE of the following features of whales are mentioned in the passage?",
+              "spans": [
+                {
+                  "start": 6,
+                  "end": 11,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q9",
+              "displayNumber": "35",
+              "prompt": "Questions 35–36–37",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "A"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Which THREE of the following features of whales are mentioned in the passage? （文章提到了鲸鱼的哪三个特征？）\n答案 35：A intelligence\n解析：定位第6段（F段）。原文：\"Apart from their advanced mental abilities\"（除了它们先进的心智能力），对应 intelligence。"
+            },
+            {
+              "id": "q10",
+              "displayNumber": "36",
+              "prompt": "Questions 35–36–37",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "C"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Which THREE of the following features of whales are mentioned in the passage? （文章提到了鲸鱼的哪三个特征？）\n答案 36：C sensitivity to sound\n解析：定位第6段（F段）。原文：\"they are adept at recognising sounds\"（它们擅长识别声音），对应 sensitivity to sound。"
+            },
+            {
+              "id": "q11",
+              "displayNumber": "37",
+              "prompt": "Questions 35–36–37",
+              "control": "shared_choice",
+              "options": [],
+              "correctAnswers": [
+                "D"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "题目：Which THREE of the following features of whales are mentioned in the passage? （文章提到了鲸鱼的哪三个特征？）\n答案 37：D prolonged life span\n解析：定位第8段（H段）。原文：\"they live up to a quarter of a century after they have had their descendants\"（它们在有了后代后还能生活长达四分之一个世纪），对应 prolonged life span。\n_(排除项：B 体力未提及；E 生育期长短未提及；F 适应多种食物未提及，只提到了食物供应的变化)_"
+            }
+          ],
+          "options": [
+            {
+              "value": "A",
+              "label": "intelligence"
+            },
+            {
+              "value": "B",
+              "label": "physical strength"
+            },
+            {
+              "value": "C",
+              "label": "sensitivity to sound"
+            },
+            {
+              "value": "D",
+              "label": "prolonged life span"
+            },
+            {
+              "value": "E",
+              "label": "lengthy period of fertility"
+            },
+            {
+              "value": "F",
+              "label": "adaptability to a variety of foods"
+            }
+          ],
+          "selectionLimit": 3,
+          "allowOptionReuse": true,
+          "sharedSelection": true
+        },
+        {
+          "id": "group-4",
+          "kind": "table_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 38–40",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Reading Passage 3 has eight paragraphs, A–H.",
+              "spans": [
+                {
+                  "start": 40,
+                  "end": 43,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "Which paragraph contains the following information?",
+              "spans": []
+            }
+          ],
+          "questions": [
+            {
+              "id": "q12",
+              "displayNumber": "38",
+              "prompt": "38 an example of the kind of information passed by whales to each other",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                },
+                {
+                  "value": "H",
+                  "label": "H"
+                }
+              ],
+              "correctAnswers": [
+                "G"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(1) 题目 38：an example of the kind of information passed by whales to each other （鲸鱼互相传递信息类型的一个例子）\n答案：G\n解析：定位第7段（G段）。原文：\"enabling them to share information about food hot spots\"（使它们能够分享关于食物热点的信息）。"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "39",
+              "prompt": "39 a reference to variations in communication styles between different cultures within one species",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                },
+                {
+                  "value": "H",
+                  "label": "H"
+                }
+              ],
+              "correctAnswers": [
+                "D"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(2) 题目 39：a reference to variations in communication styles between different cultures within one species （提到同一物种内不同文化之间交流风格的差异）\n答案：D\n解析：定位第4段（D段）。该段详细对比了transients（过客型）和residents（定居型）在叫声（vocabulary/repertoire）上的差异。"
+            },
+            {
+              "id": "q14",
+              "displayNumber": "40",
+              "prompt": "40 ways in which the skills of whales are favourable for the development of culture",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                },
+                {
+                  "value": "G",
+                  "label": "G"
+                },
+                {
+                  "value": "H",
+                  "label": "H"
+                }
+              ],
+              "correctAnswers": [
+                "F"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(3) 题目 40：ways in which the skills of whales are favourable for the development of culture （鲸鱼的技能有利于文化发展的方式）\n答案：F\n解析：定位第6段（F段）。原文列举了鲸鱼的生物属性（attributes）：\"recognising sounds\", \"live in small, stable, multi-generational societies\"，并指出这为教学和学习提供了机会，即有利于文化发展。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "p3-low-07",
+      "title": "Star Performers 明星员工",
+      "category": "P3",
+      "frequency": "medium",
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p3-low-07.json",
+        "sha256": "2fce740e41d5b09cb79f78baed9dd94ab90b5f85649828d4f681677f7cae44b7"
+      },
+      "passage": [
+        {
+          "kind": "heading",
+          "text": "READING PASSAGE 3",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "You should spend about 20 minutes on Questions 27–40, which are based on Reading Passage 3 below.",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "Star Performers",
+          "spans": []
+        },
+        {
+          "kind": "heading",
+          "text": "Most organisations are looking for talent. But what if they've got it wrong, asks Jeffrey Pfeffer",
+          "spans": []
+        },
+        {
+          "kind": "paragraph",
+          "text": "A One widely held assumption about talent is that it is a reasonably fixed characteristic and it is therefore the job of organisations to identify, recruit and retain star performers. This belief affects the way people are managed in the workplace. Most recruitment decisions are influenced by the skills and abilities of an individual rather than their aptitude and attitude. In terms of career development, organisations invest in staff who have been selected to reach higher-level positions, while ignoring front-line employees and people with less perceived potential. This idea, that talent is a fixed, identifiable characteristic – and that those firms with the best people do the best – is both flawed and harmful to people and organisations. There is a lot of evidence on this point, and it is useful to highlight some of the most pertinent arguments.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "B First, are there stars? There is no question that in every field, from sports to computer programming to music, there are people who are better than the rest. As psychologist Dean Keith Simonton, who has spent his career studying greatness, has said, 'Wherever you look, the same story can be told. Identify the ten per cent who have achieved the most in a certain endeavour. Count the accomplishments they have to their credit. Now tally the accomplishments of the remaining 90 per cent. The first tally will equal or surpass the second.' For instance, in music, 16 individuals have produced about 50 per cent of the Western classical music that is performed and recorded today, while another 235 composers have produced the remaining half. The more interesting questions concern not the existence of stars, but whether these stars can be reliably identified and, even more importantly, whether their talent is a fixed aspect or can be altered.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "C Identifying the best people is tricky. Quality of performance changes over time and this is true whether we are talking about professors or footballers. If performance naturally varies, any measurement taken at a single point in time, such as when someone is being hired, will have error and imprecision. Therefore, single assessments of talent are likely to contain mistakes in their categorisation of people. Also, judgements about performance and ability depend on the standards used to judge what is good and bad. It should surprise no-one that for Bach to be considered a great musician, standards of music needed to change to embrace the qualities that his compositions possessed. Similarly, artists and art come in and out of fashion, which means that what is genius depends not only on a person's ability, but on the prevailing standards used to evaluate output.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "D Finally, it is difficult to evaluate people and their abilities with precision. In the domain of work, research shows that the best predictors of job performance tend to be measures of intelligence. But even these measures correlate only loosely with performance, which means that more than 80 per cent of the variation in performance is unexplained by even the best predictors. Even in the sports arena, where one would think natural ability would be readily assessed because sports teams spend lots of resources on identifying talent, mistakes get made. Basketball star Michael Jordan was dropped by his high-school basketball coach and a number of top American football quarterbacks were available early in their careers because they were not considered good enough by various teams.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "E This leads on to the next question: is talent born or made? Should organisations assume that almost anyone can become a star performer, which implies that there ought to be a greater emphasis on motivation and development, or do they just figure out who is good and who isn't? Here the evidence is clear: talent is at least as much 'created' as inherent and, more importantly, the customary way companies think about identifying talent almost certainly works to destroy a lot of untapped potential. Decades of research by K. Anders Ericsson, professor of psychology at Florida State University, show that exceptional performance doesn't happen without around ten years of nearly daily, deliberate practice for about four hours a day, by people who, with the assistance of their coaches, have access to the best techniques. Once achieved, exceptional performance can't be maintained without relentless effort. So performance may be as much a consequence of training as it is of innate ability, which suggests that performance can be altered by how people are managed.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "text": "F Further research by Stanford psychology professor Carol Dweck shows that the tendency of organisations to see performance results as an opportunity for an 'assessment' of ability, results in lower performance and poor motivation. Dweck identified two sets of goals that people bring to a performance context: 'performance goals, where the purpose is to validate one's ability or avoid demonstrating a lack of ability, and learning goals, where the aim is to acquire new knowledge and skills'. People with performance goals have been shown to be more prone to helpless behaviour and debilitation after a setback, while people with learning goals strive for higher performance. The implications for managing people and talent are clear. Seeing talent as fixed and job performance as a way of classifying people creates a self-fulfilling prophecy in which ability and intelligence do become fixed. By contrast, seeing ability as malleable leads to a different sort of self-fulfilling prophecy, in which individuals and their employers may invest in ways to enhance performance.",
+          "spans": [
+            {
+              "start": 0,
+              "end": 1,
+              "bold": true,
+              "italic": false
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "kind": "table_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 27–32",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Reading Passage 3 has six paragraphs, A–F.",
+              "spans": [
+                {
+                  "start": 38,
+                  "end": 41,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "Which paragraph contains the following information?",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "NB You may use any letter more than once.",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 41,
+                  "bold": false,
+                  "italic": true
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q1",
+              "displayNumber": "27",
+              "prompt": "27 disagreement with the view that employing talented people enables companies to achieve top performance",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                }
+              ],
+              "correctAnswers": [
+                "A"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(1) 题目 27：disagreement with the view that employing talented people enables companies to achieve top performance （不同意“雇用有才华的人能使公司取得最佳业绩”的观点）\n答案：A\n解析：A段末尾明确指出，“拥有最优秀人才的公司表现最好”的观点“既有缺陷，又是有害的”。"
+            },
+            {
+              "id": "q2",
+              "displayNumber": "28",
+              "prompt": "28 a description of what individuals have to do on a regular basis to improve their performance",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                }
+              ],
+              "correctAnswers": [
+                "E"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(2) 题目 28：a description of what individuals have to do on a regular basis to improve their performance （描述个人为提高表现需要定期做什么）\n答案：E\n解析：E段中部描述了埃里克森的研究，指出卓越表现需要“around ten years of nearly daily, deliberate practice for about four hours a day”。"
+            },
+            {
+              "id": "q3",
+              "displayNumber": "29",
+              "prompt": "29 the evidence that exceptional talent exists in all areas of life",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                }
+              ],
+              "correctAnswers": [
+                "B"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(3) 题目 29：the evidence that exceptional talent exists in all areas of life （证明杰出人才存在于生活各个领域的证据）\n答案：B\n解析：B段开头就说“in every field, from sports to computer programming to music, there are people who are better than the rest”，证明了明星员工的存在。"
+            },
+            {
+              "id": "q4",
+              "displayNumber": "30",
+              "prompt": "30 how different ways of evaluating achievement at work can cause different reactions in employees",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                }
+              ],
+              "correctAnswers": [
+                "F"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(4) 题目 30：how different ways of evaluating achievement at work can cause different reactions in employees （不同的工作成就评估方式如何导致员工的不同反应）\n答案：F\n解析：F段对比了“performance goals”（绩效目标）和“learning goals”（学习目标）两种评估框架，并说明了它们如何导致员工在面对挫折时产生截然不同的反应（无助 vs. 努力）。"
+            },
+            {
+              "id": "q5",
+              "displayNumber": "31",
+              "prompt": "31 the belief that the time when an assessment is carried out affects its accuracy",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                }
+              ],
+              "correctAnswers": [
+                "C"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(5) 题目 31：the belief that the time when an assessment is carried out affects its accuracy （认为评估进行的时间会影响其准确性的信念）\n答案：C\n解析：C段前半部分指出，由于表现会随时间变化，在“a single point in time”（单一时间点）进行的任何测量都会有误差和不精确性。"
+            },
+            {
+              "id": "q6",
+              "displayNumber": "32",
+              "prompt": "32 the extent to which different talented individuals have contributed to their particular area of achievement",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "A",
+                  "label": "A"
+                },
+                {
+                  "value": "B",
+                  "label": "B"
+                },
+                {
+                  "value": "C",
+                  "label": "C"
+                },
+                {
+                  "value": "D",
+                  "label": "D"
+                },
+                {
+                  "value": "E",
+                  "label": "E"
+                },
+                {
+                  "value": "F",
+                  "label": "F"
+                }
+              ],
+              "correctAnswers": [
+                "B"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(6) 题目 32：the extent to which different talented individuals have contributed to their particular area of achievement （不同才华的个人对其特定成就领域的贡献程度）\n答案：B\n解析：B段用音乐领域的例子量化了不同个体的贡献程度：“16 individuals have produced about 50 per cent... while another 235 composers have produced the remaining half.”。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-2",
+          "kind": "sentence_completion",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 33–35",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Answer the questions below.",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Choose NO MORE THAN TWO WORDS AND/OR A NUMBER from the passage for each answer.",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 45,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "33 How many Western classical composers are identified as exceptionally talented? 〔33〕",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 2,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 82,
+                  "end": 86,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "34 Which composer initially received little recognition for his work? 〔34〕",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 2,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 70,
+                  "end": 74,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "text": "35 Who can help improve the performance of people practising daily? 〔35〕",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 2,
+                  "bold": true,
+                  "italic": false
+                },
+                {
+                  "start": 68,
+                  "end": 72,
+                  "bold": true,
+                  "italic": false
+                }
+              ]
+            }
+          ],
+          "questions": [
+            {
+              "id": "q7",
+              "displayNumber": "33",
+              "prompt": "第 33 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "16"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(1) 题目 33：How many Western classical composers are identified as exceptionally talented? （有多少位西方古典作曲家被认定为特别有才华？）\n答案：16\n解析：B段的例子中，那批贡献了50%音乐的“16 individuals”就是被认定为“star”或“exceptionally talented”的作曲家。"
+            },
+            {
+              "id": "q8",
+              "displayNumber": "34",
+              "prompt": "第 34 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "Bach"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(2) 题目 34：Which composer initially received little recognition for his work? （哪位作曲家最初其作品认可度不高？）\n答案：Bach\n解析：C段举例说，“for Bach to be considered a great musician, standards of music needed to change...”，暗示他最初未被广泛认可。"
+            },
+            {
+              "id": "q9",
+              "displayNumber": "35",
+              "prompt": "第 35 空",
+              "control": "text",
+              "options": [],
+              "correctAnswers": [
+                "coaches"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(3) 题目 35：Who can help improve the performance of people practising daily? （谁能帮助每天练习的人提高表现？）\n答案：coaches\n解析：E段提到，卓越表现的达成需要“with the assistance of their coaches”。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        },
+        {
+          "id": "group-3",
+          "kind": "true_false_not_given",
+          "blocks": [
+            {
+              "kind": "heading",
+              "text": "Questions 36–40",
+              "spans": []
+            },
+            {
+              "kind": "paragraph",
+              "text": "Do the following statements agree with the information in Reading Passage 3?",
+              "spans": []
+            }
+          ],
+          "questions": [
+            {
+              "id": "q10",
+              "displayNumber": "36",
+              "prompt": "36 Companies usually hire people on the basis of their character.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "FALSE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(1) 题目 36：Companies usually hire people on the basis of their character. （公司通常依据品格招聘员工。）\n答案：FALSE\n解析：A段中部说，招聘决策主要受“skills and abilities”（技能和能力）影响，而非“aptitude and attitude”（资质和态度，更接近品格）。"
+            },
+            {
+              "id": "q11",
+              "displayNumber": "37",
+              "prompt": "37 There are some areas of sport that have a greater proportion of talent than others.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(2) 题目 37：There are some areas of sport that have a greater proportion of talent than others. （某些体育领域比其他领域拥有更高比例的人才。）\n答案：NOT GIVEN\n解析：文中只说各领域都有明星，以及在体育领域识别人才也会出错，但并未比较不同体育领域的人才比例。"
+            },
+            {
+              "id": "q12",
+              "displayNumber": "38",
+              "prompt": "38 Measures of intelligence accurately predict performance at work.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "FALSE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(3) 题目 38：Measures of intelligence accurately predict performance at work. （智力测量能准确预测工作表现。）\n答案：FALSE\n解析：D段说，即使是最好的预测指标（智力测量），也只与表现“correlate only loosely”（松散相关），超过80%的差异无法解释，因此并非“准确预测”。"
+            },
+            {
+              "id": "q13",
+              "displayNumber": "39",
+              "prompt": "39 There are cases in which talented sportspeople have been overlooked.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "TRUE"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(4) 题目 39：There are cases in which talented sportspeople have been overlooked. （存在有才华的运动员被忽视的情况。）\n答案：TRUE\n解析：D段后半部分举了迈克尔·乔丹和一些橄榄球四分卫早期不被看好的例子，证明了有才华者被忽视的情况确实存在。"
+            },
+            {
+              "id": "q14",
+              "displayNumber": "40",
+              "prompt": "40 Newly formed organisations have the most highly motivated staff.",
+              "control": "choice",
+              "options": [
+                {
+                  "value": "TRUE",
+                  "label": "TRUE"
+                },
+                {
+                  "value": "FALSE",
+                  "label": "FALSE"
+                },
+                {
+                  "value": "NOT GIVEN",
+                  "label": "NOT GIVEN"
+                }
+              ],
+              "correctAnswers": [
+                "NOT GIVEN"
+              ],
+              "matchMode": "single",
+              "weight": 1.0,
+              "explanation": "(5) 题目 40：Newly formed organisations have the most highly motivated staff. （新成立的组织拥有最有动力的员工。）\n答案：NOT GIVEN\n解析：文章完全没有讨论新成立组织与员工动机之间的关系。"
+            }
+          ],
+          "options": [],
+          "selectionLimit": 1,
+          "allowOptionReuse": true,
+          "sharedSelection": false
+        }
+      ]
     }
   ]
 }

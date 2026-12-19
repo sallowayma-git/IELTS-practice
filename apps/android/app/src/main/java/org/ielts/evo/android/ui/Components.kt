@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.SpanStyle
@@ -37,6 +38,13 @@ fun RichBlock(block: ContentBlock, modifier: Modifier = Modifier, passage: Boole
             addStyle(SpanStyle(fontWeight = if (span.bold) FontWeight.SemiBold else null,
                 fontStyle = if (span.italic) FontStyle.Italic else null), span.start, span.end)
         }
+    }
+    if (block.kind == "table_row") {
+        OutlinedCard(modifier.fillMaxWidth().testTag("table-row"), shape = RoundedCornerShape(12.dp)) {
+            Text(annotated, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 29.sp))
+        }
+        return
     }
     Text(annotated, modifier, color = MaterialTheme.colorScheme.onSurface,
         style = if (block.kind == "heading") MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)

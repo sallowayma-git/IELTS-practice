@@ -1,0 +1,62 @@
+openjdk version "17.0.21.1" 2026-11-17
+OpenJDK Runtime Environment Temurin-17.0.21.1+2 (build 17.0.21.1+2)
+OpenJDK 64-Bit Server VM Temurin-17.0.21.1+2 (build 17.0.21.1+2, mixed mode, sharing)
+Python 3.12.16
+
+------------------------------------------------------------
+Gradle 9.6.0
+------------------------------------------------------------
+
+Build time:    2026-06-18 23:19:03 UTC
+Revision:      3f750f03d77e42327c5f9fcb9992110088330a32
+
+Kotlin:        2.3.21
+Groovy:        4.0.32
+Ant:           Apache Ant(TM) version 1.10.17 compiled on April 6 2026
+Launcher JVM:  17.0.21.1 (Eclipse Adoptium 17.0.21.1+2)
+Daemon JVM:    /usr/lib/jvm/temurin-17-jdk-amd64 (no Daemon JVM specified, using current Java home)
+OS:            Linux 7.0.0-1021-aws amd64
+
+WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Android CLI will be used instead.
+The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+
+Tip: For the best experience using Android CLI with agents, we strongly recommend running android init to install the necessary skills and resources.
+
+Installed packages:
+  build-tools/34.0.0                         34.0.0                            Android SDK Build-Tools 34             
+  build-tools/35.0.0                         35.0.0                            Android SDK Build-Tools 35             
+  build-tools/35.0.1                         35.0.1                            Android SDK Build-Tools 35.0.1         
+  build-tools/36.0.0                         36.0.0                            Android SDK Build-Tools 36             
+  build-tools/36.1.0                         36.1.0                            Android SDK Build-Tools 36.1           
+  build-tools/37.0.0                         37.0.0                            Android SDK Build-Tools 37             
+  cmake/3.31.5                               3.31.5                            CMake 3.31.5                           
+  cmake/4.1.2                                4.1.2                             CMake 4.1.2                            
+  cmdline-tools/latest                       unknown         ->        24.0.0  Android SDK Command-line Tools (latest)
+  extras/android/m2repository                47.0.0                            Android Support Repository             
+  extras/google/google_play_services         49.0.0                            Google Play services                   
+  extras/google/m2repository                 58.0.0                            Google Repository                      
+  ndk/27.3.13750724                          27.3.13750724                     NDK (Side by side) 27.3.13750724       
+  ndk/29.0.14206865                          29.0.14206865                     NDK (Side by side) 29.0.14206865       
+  ndk/30.0.16248370                          30.0.16248370                     NDK (Side by side) 30.0.16248370       
+  platform-tools                             37.0.3                            Android SDK Platform-Tools             
+  platforms/android-34                       3.0.0                             Android SDK Platform 34                
+  platforms/android-34-ext10                 1.0.0                             Android SDK Platform 34-ext10          
+  platforms/android-34-ext11                 1.0.0                             Android SDK Platform 34-ext11          
+  platforms/android-34-ext12                 1.0.0                             Android SDK Platform 34-ext12          
+  platforms/android-34-ext8                  1.0.0                             Android SDK Platform 34-ext8           
+  platforms/android-35                       2.0.0                             Android SDK Platform 35                
+  platforms/android-35-ext14                 1.0.0                             Android SDK Platform 35-ext14          
+  platforms/android-35-ext15                 1.0.0                             Android SDK Platform 35-ext15          
+  platforms/android-36                       2.0.0                             Android SDK Platform 36                
+  platforms/android-36-ext18                 1.0.0                             Android SDK Platform 36-ext18          
+  platforms/android-36-ext19                 1.0.0                             Android SDK Platform 36-ext19          
+  platforms/android-36.1                     1.0.0                             Android SDK Platform 36.1              
+  platforms/android-37.0                     2.0.0                             Android SDK Platform 37.0              
+  platforms/android-37.1                     1.0.0                             Android SDK Platform 37.1              
+  platforms/android-37.2                     2.0.0                             Android SDK Platform 37.2              
+  platforms/android-37.2-beta1               1.0.0                             Android SDK Platform 37.2-beta1        
+  platforms/android-37.2-beta2               2.0.0                             Android SDK Platform 37.2-beta2        
+  platforms/android-37.2-beta3               3.0.0                             Android SDK Platform 37.2-beta3        
+  platforms/android-37.2-ext25               1.0.0                             Android SDK Platform 37.2-ext25        
+  platforms/android-38.0-beta1               1.0.0                             Android SDK Platform 38.0-beta1        
