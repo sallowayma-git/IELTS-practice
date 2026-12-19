@@ -137,12 +137,12 @@ def main():
         elif args.tablet_only:
             instrument("tablet-flow", "org.ielts.evo.android.PracticeUiTest#wideWindowShowsPassageAndQuestionsTogether", wide=True)
         else:
-            classes = ["org.ielts.evo.android.RoomReadingRepositoryTest", "org.ielts.evo.android.EvoViewModelPersistenceTest"]
+            classes = ["org.ielts.evo.android.RoomReadingRepositoryTest", "org.ielts.evo.android.EvoViewModelPersistenceTest", "org.ielts.evo.android.EvoViewModelClockTest"]
             classes += ["org.ielts.evo.android.PracticeUiTest#" + method for method in (
                 "readingCanBeResumedReviewedAndFoundInHistory", "darkThemeKeepsLibraryReadable",
                 "allSixPassagesCanBeAnsweredAndSubmittedWithNativeControls", "textEntryStaysVisibleAboveTheKeyboard",
             )]
-            instrument("repository-and-ui", ",".join(classes), expected_tests=8)
+            instrument("repository-and-ui", ",".join(classes), expected_tests=14)
             instrument("persist-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
             run("force-stop", "shell", "am", "force-stop", PACKAGE)
             run("upgrade-install", "install", "-r", "-t", args.apk.resolve())

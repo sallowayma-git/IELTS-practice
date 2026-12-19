@@ -39,6 +39,7 @@ data class EvoUiState(
 class EvoViewModel(
     private val repository: ReadingRepository,
     private val preferences: DisplayPreferences,
+    private val nowMs: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(EvoUiState())
     val state = mutableState.asStateFlow()
@@ -76,7 +77,7 @@ class EvoViewModel(
             while (true) {
                 delay(1000)
                 if (mutableState.value.session != null && mutableState.value.screen == Screen.PRACTICE) {
-                    mutableState.update { it.copy(elapsedMs = clock.elapsed(SystemClock.elapsedRealtime())) }
+                    mutableState.update { it.copy(elapsedMs = clock.elapsed(nowMs())) }
                     if (++ticks % 5 == 0 && foreground && !mutableState.value.busy && !mutableState.value.session!!.draft.manuallyPaused) {
                         edit { it }
                     }
@@ -101,7 +102,7 @@ class EvoViewModel(
         try {
             val session = repository.openDraft(assetId)
             clock = PracticeClock(session.draft.durationMs)
-            clock.setActive(foreground && !session.draft.manuallyPaused, SystemClock.elapsedRealtime())
+            clock.setActive(foreground && !session.draft.manuallyPaused, nowMs())
             mutableState.update { it.copy(screen = Screen.PRACTICE, session = session, review = null, busy = false,
                 elapsedMs = session.draft.durationMs, savedRevision = session.draft.revision, saveError = null, jumpSerial = 0) }
         } catch (e: Exception) { if (e is CancellationException) throw e; mutableState.update { it.copy(busy = false, error = "无法打开练习，请重试。") } }
@@ -111,7 +112,7 @@ class EvoViewModel(
         val current = mutableState.value
         val session = current.session ?: return
         if (current.busy || current.screen != Screen.PRACTICE) return
-        val draft = transform(session.draft).copy(revision = session.draft.revision + 1, durationMs = clock.elapsed(SystemClock.elapsedRealtime()))
+        val draft = transform(session.draft).copy(revision = session.draft.revision + 1, durationMs = clock.elapsed(nowMs()))
         mutableState.update { it.copy(session = session.copy(draft = draft), elapsedMs = draft.durationMs) }
         saves.trySend(Save(draft))
     }
@@ -142,6 +143,7 @@ class EvoViewModel(
         mutableState.update { it.copy(busy = true) }
         val saved = flush(session.draft)
         mutableState.update { it.copy(busy = false) }
+        reconcileClock()
         if (saved) {
             edit(transform)
             if (jump) mutableState.update { it.copy(jumpSerial = it.jumpSerial + 1) }
@@ -154,14 +156,21 @@ class EvoViewModel(
     fun togglePause() {
         val draft = mutableState.value.session?.draft ?: return
         if (mutableState.value.busy) return
-        clock.setActive(foreground && draft.manuallyPaused, SystemClock.elapsedRealtime())
+        clock.setActive(foreground && draft.manuallyPaused, nowMs())
         edit { it.copy(manuallyPaused = !it.manuallyPaused) }
     }
     fun foreground(active: Boolean) {
         foreground = active
-        val draft = mutableState.value.session?.draft ?: return
-        clock.setActive(active && !draft.manuallyPaused && mutableState.value.screen == Screen.PRACTICE && !mutableState.value.busy, SystemClock.elapsedRealtime())
+        reconcileClock()
         if (!active) edit { it }
+    }
+
+    private fun reconcileClock() {
+        val current = mutableState.value
+        clock.setActive(
+            foreground && current.screen == Screen.PRACTICE && !current.busy && current.session?.draft?.manuallyPaused == false,
+            nowMs(),
+        )
     }
     fun retrySave() = edit { it }
 
@@ -175,12 +184,12 @@ class EvoViewModel(
         val current = mutableState.value
         if (current.busy) return@launch
         if (current.screen == Screen.PRACTICE && current.session != null) {
-            clock.setActive(false, SystemClock.elapsedRealtime())
-            val draft = current.session.draft.copy(durationMs = clock.elapsed(SystemClock.elapsedRealtime()), revision = current.session.draft.revision + 1)
+            clock.setActive(false, nowMs())
+            val draft = current.session.draft.copy(durationMs = clock.elapsed(nowMs()), revision = current.session.draft.revision + 1)
             mutableState.update { it.copy(busy = true, session = current.session.copy(draft = draft)) }
             if (!flush(draft)) {
                 mutableState.update { it.copy(busy = false) }
-                clock.setActive(foreground && !draft.manuallyPaused, SystemClock.elapsedRealtime())
+                clock.setActive(foreground && !draft.manuallyPaused, nowMs())
                 return@launch
             }
         }
@@ -191,12 +200,12 @@ class EvoViewModel(
         val current = mutableState.value
         val session = current.session ?: return@launch
         if (current.busy) return@launch
-        clock.setActive(false, SystemClock.elapsedRealtime())
-        val draft = session.draft.copy(durationMs = clock.elapsed(SystemClock.elapsedRealtime()), revision = session.draft.revision + 1)
+        clock.setActive(false, nowMs())
+        val draft = session.draft.copy(durationMs = clock.elapsed(nowMs()), revision = session.draft.revision + 1)
         mutableState.update { it.copy(busy = true, session = session.copy(draft = draft)) }
         if (!flush(draft)) {
             mutableState.update { it.copy(busy = false) }
-            clock.setActive(foreground && !draft.manuallyPaused, SystemClock.elapsedRealtime())
+            clock.setActive(foreground && !draft.manuallyPaused, nowMs())
             return@launch
         }
         try {
@@ -205,7 +214,7 @@ class EvoViewModel(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             mutableState.update { it.copy(busy = false, error = "提交失败，草稿已保留。请重试。") }
-            clock.setActive(foreground && !draft.manuallyPaused, SystemClock.elapsedRealtime())
+            clock.setActive(foreground && !draft.manuallyPaused, nowMs())
         }
     }
 
@@ -226,4 +235,3 @@ class EvoViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T = EvoViewModel(repository, preferences) as T
     }
 }
-
