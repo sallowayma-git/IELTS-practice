@@ -253,7 +253,12 @@ pub async fn writing_start_evaluation(
             Some(config) => {
                 let vault = app.state::<AppVault>();
                 match load_writing_runtime(&db, &vault, config) {
-                    Ok(runtime) => EvaluationBackend::Language(runtime),
+                    Ok(runtime) => {
+                        let cancelled = prepared.cancelled.clone();
+                        EvaluationBackend::Language(runtime.with_send_guard(move |_| {
+                            !cancelled.load(std::sync::atomic::Ordering::Acquire)
+                        }))
+                    }
                     Err(error) => {
                         EvaluationBackend::Unavailable(ModelError::new(error.to_string(), false))
                     }
