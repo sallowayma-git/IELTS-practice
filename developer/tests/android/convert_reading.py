@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic, standard-library-only conversion of the pinned six-passage pack.
+"""Deterministic, standard-library-only conversion of the pinned reading pack.
 
 Only the HTML vocabulary present in the audited inputs is supported. Unsupported
 tags, missing controls/options, unmapped explanations and stale artifacts fail.
@@ -8,6 +8,7 @@ No HTML or JavaScript is executed or shipped as a rendering dependency.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from dataclasses import dataclass, field
 import hashlib
 from html.parser import HTMLParser
@@ -17,10 +18,13 @@ import re
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
-COMMIT = "ca4f15bd497aa5deb17316b5e580ffe456582a87"
-IDS = ("p1-high-01", "p1-high-24", "p2-high-09", "p2-high-235", "p3-high-229", "p3-low-44")
+COVERAGE = json.loads((HERE / "coverage.json").read_text(encoding="utf-8"))
+COMMIT = COVERAGE["sourceCommit"]
+IDS = tuple(a["id"] for a in COVERAGE["assets"])
+ENTRIES = {a["id"]: a for a in COVERAGE["assets"]}
 OUTPUT = ROOT / "apps/android/app/src/main/assets/reading/pack.json"
 ALLOWED = {"div", "p", "h1", "h2", "h3", "h4", "h5", "h6", "span", "strong", "em", "b", "i", "u", "br", "input", "label", "select", "option", "ul", "ol", "li"}
+ALLOWED |= {"table", "caption", "thead", "tbody", "tr", "th", "td"}
 BLOCKS = {"div", "p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li"}
 VOID = {"input", "br"}
 
@@ -88,6 +92,74 @@ def clean(text):
     return re.sub(r"\s+", " ", text).strip()
 
 
+def table_rows(table):
+    """Accept only audited rectangular tables, never flatten unknown layouts."""
+    rows = []
+
+    def children(node, allowed):
+        result = []
+        for child in node.children:
+            if isinstance(child, str):
+                if child.strip():
+                    raise ValueError("Text outside table cells")
+            elif child.tag not in allowed:
+                raise ValueError(f"Unsupported table structure: {child.tag}")
+            else:
+                result.append(child)
+        return result
+
+    for child in children(table, {"caption", "thead", "tbody", "tr"}):
+        if child.tag == "caption":
+            continue
+        rows.extend([child] if child.tag == "tr" else children(child, {"tr"}))
+    cells = [children(row, {"th", "td"}) for row in rows]
+    if len(cells) < 2 or not cells[0] or any(len(row) != len(cells[0]) for row in cells):
+        raise ValueError("Non-rectangular or empty table")
+    if any(c.tag != "th" for c in cells[0]):
+        raise ValueError("Missing table column headers")
+    if sum(n.tag == "caption" for n in table.walk()) > 1:
+        raise ValueError("Ambiguous table caption")
+    for row in cells:
+        for cell in row:
+            if any(cell.attrs.get(key, "1") != "1" for key in ("rowspan", "colspan")):
+                raise ValueError("Merged table cells are unsupported")
+            if any(n.tag == "table" for n in cell.walk()):
+                raise ValueError("Nested tables are unsupported")
+    if any(n.tag in {"input", "select"} for cell in cells[0] for n in cell.walk()):
+        raise ValueError("Controls in table headers")
+    return cells
+
+
+def matrix_questions(table, question_ids):
+    rows = table_rows(table)
+    headers = [clean(plain(cell)) for cell in rows[0]]
+    if headers[0] or any(not re.fullmatch(r"[A-Z]", h) for h in headers[1:]) or len(set(headers)) != len(headers):
+        raise ValueError("Invalid radio matrix headers")
+    result = {}
+    for row in rows[1:]:
+        if any(n.tag in {"input", "select"} for n in row[0].walk()):
+            raise ValueError("Control in matrix prompt")
+        prompt = clean(plain(row[0]))
+        qid = None
+        for header, cell in zip(headers[1:], row[1:]):
+            controls = [n for n in cell.walk() if n.tag in {"input", "select"}]
+            if len(controls) != 1 or clean(plain(cell)):
+                raise ValueError("Invalid radio matrix cell")
+            control = controls[0]
+            name = control.attrs.get("name")
+            if control.tag != "input" or control.attrs.get("type") != "radio" or control.attrs.get("value") != header:
+                raise ValueError("Radio matrix option/header mismatch")
+            if name not in question_ids or (qid is not None and qid != name):
+                raise ValueError("Radio matrix question mismatch")
+            qid = name
+        if not prompt or qid in result:
+            raise ValueError("Empty or duplicate radio matrix prompt")
+        result[qid] = (prompt, [choice(h, h) for h in headers[1:]])
+    if list(result) != question_ids:
+        raise ValueError("Incomplete or reordered radio matrix")
+    return result
+
+
 def content_blocks(root, display, skip=frozenset()):
     result = []
 
@@ -113,7 +185,11 @@ def content_blocks(root, display, skip=frozenset()):
         chars = [v for n in nodes for v in inline(n)]
         normalized = []
         for c, b, i in chars:
-            if c.isspace():
+            if c == "\n" and kind == "table_row":
+                while normalized and normalized[-1][0] == " ":
+                    normalized.pop()
+                normalized.append((c, False, False))
+            elif c.isspace():
                 if normalized and normalized[-1][0] != " ":
                     normalized.append((" ", b, i))
             else:
@@ -149,11 +225,26 @@ def content_blocks(root, display, skip=frozenset()):
     def visit(node):
         if node in skip:
             return
+        if node.tag == "table":
+            rows = table_rows(node)
+            headers = [clean(plain(cell)) for cell in rows[0]]
+            if any(not h for h in headers) or len(set(headers)) != len(headers):
+                raise ValueError("Empty or duplicate text table headers")
+            for caption in (n for n in node.walk() if n.tag == "caption"):
+                emit(caption.children, "heading")
+            for row in rows[1:]:
+                fields = []
+                for index, (header, cell) in enumerate(zip(headers, row)):
+                    if index:
+                        fields.append("\n")
+                    fields.extend([Node("strong", {}, [header]), ": ", *cell.children])
+                emit(fields, "table_row")
+            return
         pending = []
         for child in node.children:
             if isinstance(child, Node) and child in skip:
                 continue
-            if isinstance(child, Node) and child.tag in BLOCKS and not child.has_class("match-dropzone"):
+            if isinstance(child, Node) and child.tag in BLOCKS | {"table"} and not child.has_class("match-dropzone"):
                 emit(pending, "heading" if node.tag.startswith("h") else "paragraph")
                 pending = []
                 visit(child)
@@ -182,15 +273,45 @@ def explanation_map(payload):
             qid = item.get("questionId") or reverse.get(str(item.get("questionNumber")))
             if qid not in payload["questionOrder"]:
                 raise ValueError(f"Unmapped explanation: {item}")
-            if item.get("text"):
-                result[qid] = result.get(qid, "") + ("\n\n" if qid in result else "") + item["text"]
+            if "questionNumber" in item and str(item["questionNumber"]) != payload["questionDisplayMap"][qid]:
+                raise ValueError(f"Conflicting explanation number: {qid}")
+            if qid in result or not item.get("text", "").strip():
+                raise ValueError(f"Duplicate or empty explanation: {qid}")
+            result[qid] = item["text"]
     return result
+
+
+def validate_source(payload, entry):
+    ids = payload["questionOrder"]
+    display = payload["questionDisplayMap"]
+    if payload["examId"] != entry["id"] or payload["schemaVersion"] != "ReadingExamSourceV1":
+        raise ValueError("Unexpected source identity or schema")
+    if len(ids) != entry["questionCount"] or len(set(ids)) != len(ids) or set(ids) != set(payload["answerKey"]) or set(ids) != set(display):
+        raise ValueError("Incomplete or duplicate question/answer/display mapping")
+    if len(set(display.values())) != len(display) or any(not str(v).isdigit() for v in display.values()):
+        raise ValueError("Duplicate or invalid display number")
+    if any(not a or (isinstance(a, list) and any(not v for v in a)) for a in payload["answerKey"].values()):
+        raise ValueError("Empty answer definition")
+    if any(payload["meta"][key] != entry[key] for key in ("category", "frequency")):
+        raise ValueError("Source metadata differs from coverage")
+    groups = payload["questionGroups"]
+    if len(groups) != len(entry["groups"]) or len({g["groupId"] for g in groups}) != len(groups):
+        raise ValueError("Incomplete or duplicate group mapping")
+    for group, expected in zip(groups, entry["groups"]):
+        actual = (group["groupId"], group["kind"], group["questionIds"], [display[q] for q in group["questionIds"]])
+        if actual != (expected["id"], expected["sourceKind"], expected["questionIds"], expected["displayNumbers"]):
+            raise ValueError("Group coverage mismatch")
+    if [q for g in groups for q in g["questionIds"]] != ids:
+        raise ValueError("Incomplete or reordered question mapping")
 
 
 def convert_asset(exam_id):
     raw = (HERE / "upstream" / f"{exam_id}.json").read_bytes()
+    entry = ENTRIES[exam_id]
+    if hashlib.sha256(raw).hexdigest() != entry["sha256"]:
+        raise ValueError(f"Source hash mismatch: {exam_id}")
     payload = json.loads(raw)
-    assert payload["examId"] == exam_id and payload["schemaVersion"] == "ReadingExamSourceV1"
+    validate_source(payload, entry)
     display = payload["questionDisplayMap"]
     passage_html = "\n".join(b["html"] for b in payload["passage"]["blocks"])
     # Four pinned legacy payloads include their former host's closing section
@@ -200,9 +321,21 @@ def convert_asset(exam_id):
     passage_skip = {n for n in passage_tree.walk() if n.has_class("paragraph-dropzone")}
     explanations = explanation_map(payload)
     groups = []
-    for group in payload["questionGroups"]:
+    for group, coverage in zip(payload["questionGroups"], entry["groups"]):
         tree = TreeParser(group["bodyHtml"]).root
         nodes = list(tree.walk())
+        tables = [n for n in nodes if n.tag == "table"]
+        matrix = {}
+        if coverage["structure"] in {"radio_matrix", "text_table"}:
+            if len(tables) != 1:
+                raise ValueError("Expected one audited table")
+            table_rows(tables[0])
+            if coverage["structure"] == "radio_matrix":
+                matrix = matrix_questions(tables[0], group["questionIds"])
+            elif any(n.tag == "select" or n.attrs.get("type", "text") != "text" for n in tables[0].walk() if n.tag in {"input", "select"}):
+                raise ValueError("Unexpected control in text table")
+        elif tables:
+            raise ValueError("Table outside audited coverage")
         pools = {n for n in nodes if n.has_class("options-pool") or n.has_class("headings-pool")}
         options = []
         for pool in pools:
@@ -225,6 +358,8 @@ def convert_asset(exam_id):
         if len({o["value"] for o in options}) != len(options):
             raise ValueError("Duplicate options")
         skip = set(pools)
+        if matrix:
+            skip.update(tables)
         if shared:
             skip.update(n.parent for n in inputs)
         questions = []
@@ -242,7 +377,10 @@ def convert_asset(exam_id):
             prompt = f"第 {display[qid]} 空"
             qoptions = options
             control = "text"
-            if shared:
+            if matrix:
+                prompt, qoptions = matrix[qid]
+                control = "choice"
+            elif shared:
                 control = "shared_choice"
                 prompt = f"Questions {'–'.join(display[i] for i in group['questionIds'])}"
             elif controls and controls[0].attrs.get("type") == "radio":
@@ -259,15 +397,17 @@ def convert_asset(exam_id):
                     prompt = clean(plain(anchor))
                     skip.add(anchor)
                 elif any("data-heading" in n.attrs for n in nodes):
-                    paragraph = find_anchor(passage_tree, qid)
-                    label = next((n.attrs["data-paragraph"] for n in paragraph.walk() if "data-paragraph" in n.attrs), None) if paragraph else None
-                    if not label:
-                        raise ValueError(f"Missing paragraph for heading question: {qid}")
+                    paragraphs = [n for n in passage_tree.walk() if n.attrs.get("data-question") == qid and "data-paragraph" in n.attrs]
+                    if len(paragraphs) != 1 or not paragraphs[0].attrs["data-paragraph"]:
+                        raise ValueError(f"Missing or ambiguous paragraph for heading question: {qid}")
+                    label = paragraphs[0].attrs["data-paragraph"]
                     prompt = f"Choose the heading for Paragraph {label}."
             elif not controls:
                 raise ValueError(f"No native control for {exam_id}/{qid}")
             if control == "choice" and not qoptions:
                 raise ValueError(f"Missing options: {qid}")
+            if len({o["value"] for o in qoptions}) != len(qoptions):
+                raise ValueError(f"Duplicate question options: {qid}")
             if qoptions and any(str(a) not in {o['value'] for o in qoptions} for a in (correct if isinstance(correct, list) else [correct])):
                 raise ValueError(f"Answer outside option bank: {qid}")
             questions.append({
@@ -277,9 +417,15 @@ def convert_asset(exam_id):
                 "matchMode": "alternatives" if isinstance(correct, list) else "single",
                 "weight": 1.0, "explanation": explanations.get(qid, ""),
             })
+        blocks = content_blocks(tree, display, skip)
+        if coverage["structure"] in {"text_gaps", "text_table", "word_bank"}:
+            text = " ".join(b["text"] for b in blocks)
+            for qid in group["questionIds"]:
+                if text.count(f"〔{display[qid]}〕") != 1:
+                    raise ValueError(f"Missing or duplicate gap: {exam_id}/{qid}")
         groups.append({
             "id": group["groupId"], "kind": group["kind"],
-            "blocks": content_blocks(tree, display, skip), "questions": questions,
+            "blocks": blocks, "questions": questions,
             "options": options if shared else [], "selectionLimit": len(questions) if shared else 1,
             "allowOptionReuse": group.get("allowOptionReuse", True), "sharedSelection": shared,
         })
@@ -291,7 +437,7 @@ def convert_asset(exam_id):
     return {
         "schemaVersion": 1, "id": exam_id, "title": payload["meta"]["title"],
         "category": payload["meta"]["category"], "frequency": payload["meta"]["frequency"],
-        "source": {"commit": COMMIT, "path": f"assets/resource-pack/reading/payloads/{exam_id}.json", "sha256": hashlib.sha256(raw).hexdigest()},
+        "source": {"commit": COMMIT, "path": entry["sourcePath"], "sha256": hashlib.sha256(raw).hexdigest()},
         "passage": content_blocks(passage_tree, display, passage_skip), "groups": groups,
     }
 
@@ -301,9 +447,12 @@ def encoded(value):
 
 
 def build_pack():
+    if COVERAGE["schemaVersion"] != 1 or len(ENTRIES) != len(IDS) or len(IDS) != COVERAGE["expectedPassages"]:
+        raise ValueError("Invalid coverage manifest")
     assets = [convert_asset(i) for i in IDS]
     count = sum(len(g["questions"]) for a in assets for g in a["groups"])
-    assert count == 80, count
+    if count != COVERAGE["expectedQuestions"] or Counter(a["category"] for a in assets) != COVERAGE["categoryCounts"]:
+        raise ValueError("Pack coverage totals differ from the approved matrix")
     return {"schemaVersion": 1, "sourceCommit": COMMIT, "assets": assets}
 
 
@@ -311,14 +460,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Verify generated content without changing files")
     args = parser.parse_args()
-    data = encoded(build_pack())
+    pack = build_pack()
+    data = encoded(pack)
     if args.check:
         if not OUTPUT.exists() or OUTPUT.read_bytes() != data:
             raise SystemExit("Reading pack is missing or stale; run convert_reading.py")
     else:
         OUTPUT.parent.mkdir(parents=True, exist_ok=True)
         OUTPUT.write_bytes(data)
-    print(f"Reading pack verified: 6 passages, 80 questions, SHA256 {hashlib.sha256(data).hexdigest()}")
+    count = sum(len(g["questions"]) for a in pack["assets"] for g in a["groups"])
+    print(f"Reading pack verified: {len(pack['assets'])} passages, {count} questions, SHA256 {hashlib.sha256(data).hexdigest()}")
 
 
 if __name__ == "__main__":
