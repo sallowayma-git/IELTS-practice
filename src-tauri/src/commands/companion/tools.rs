@@ -797,8 +797,14 @@ fn writing_feedback(conn: &Connection, args: &Value) -> DbResult<Vec<RowData>> {
     let link = reference("writing", &id, &data.summary.title);
     let mut rows = Vec::new();
     if let Some(evaluation) = data.evaluation {
-        rows.push((json!({"score":evaluation.score,"feedback":clip_json_text(&json!(evaluation.feedback),1800),
-            "diagnosis":clip_json_text(&json!(evaluation.diagnosis),850)}),Some(link.clone())));
+        // Offline feedback repeats the word-count score. Keep learner notes below.
+        let result = if data.summary.score_estimate == Some(true) {
+            json!({"isEstimate":true, "limitation":"offline_word_count_estimate"})
+        } else {
+            json!({"score":evaluation.score,"feedback":clip_json_text(&json!(evaluation.feedback),1800),
+                "diagnosis":clip_json_text(&json!(evaluation.diagnosis),850)})
+        };
+        rows.push((result, Some(link.clone())));
     }
     let mut stmt = conn.prepare("SELECT substr(body,1,450) FROM writing_feedback_entries WHERE attempt_id=?1 ORDER BY updated_at DESC LIMIT 5")?;
     let notes = stmt.query_map([id], |row| row.get::<_, String>(0))?;
@@ -809,16 +815,8 @@ fn writing_feedback(conn: &Connection, args: &Value) -> DbResult<Vec<RowData>> {
 }
 
 fn weekly_digest(conn: &Connection) -> DbResult<Vec<RowData>> {
-    let last = conn.query_row("SELECT d.run_id,d.digest_json FROM weekly_digests d JOIN dream_runs r ON r.id=d.run_id
-        WHERE r.user_id='local' AND r.status='completed' ORDER BY d.updated_at DESC,d.run_id DESC LIMIT 1",[],
-        |row|Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?))).optional()?;
-    Ok(last
+    Ok(ielts_db::weekly_report::store::latest_companion_digest(conn)?
         .into_iter()
-        .map(|(id, digest)| {
-            (
-                json!({"digest":digest.chars().take(1800).collect::<String>()}),
-                Some(reference("journal", &id, "周记")),
-            )
-        })
+        .map(|(id, digest)| (json!({"digest":digest}), Some(reference("journal", &id, "周记"))))
         .collect())
 }

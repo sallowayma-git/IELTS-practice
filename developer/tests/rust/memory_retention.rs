@@ -214,6 +214,10 @@ fn legacy_reads_exports_and_late_weekly_writes_filter_without_rewriting_the_live
     conn.execute("UPDATE weekly_digests SET digest_json=?1", [&raw]).unwrap();
     set_profile(&conn, &json!({"memories":[{"id":FORGOTTEN,"statement":SECRET}]}).to_string());
     assert!(list_weekly_reports(&conn, "local", 10).unwrap()[0].memory_changes[0].statement.is_empty());
+    let (id, text) = weekly_report::store::latest_companion_digest(&conn).unwrap().unwrap();
+    assert_eq!(id, run);
+    assert_eq!(text, report.display_title);
+    assert!(!text.contains(SECRET));
     let package = create_backup_package(&conn, "legacy").unwrap();
     assert!(!serde_json::to_string(&package).unwrap().contains(SECRET));
     let dir = tempfile::tempdir().unwrap();

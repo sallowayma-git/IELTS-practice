@@ -333,6 +333,43 @@ mod model_tests {
     }
 
     #[tokio::test]
+    async fn writing_tool_keeps_notes_but_omits_synced_word_count_scores_and_feedback() {
+        use ielts_domain::{Activity, AttemptMode, WritingTaskType, dto::SaveDraftCommand};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        db.with_conn(|conn| {
+            ielts_db::save_writing_draft(conn, &SaveDraftCommand {
+                attempt_id: "essay".into(), activity: Activity::Writing, mode: AttemptMode::Bank,
+                asset_id: None, duration_ms: None, content_text: Some("word ".repeat(55)),
+                prompt_snapshot: Some("Discuss both views.".into()), chart_facts: None,
+                task_type: Some(WritingTaskType::Task2), idempotency_key: "draft".into(),
+            })?;
+            ielts_db::start_evaluation(conn, &ielts_db::StartEvaluationCommand {
+                attempt_id: "essay".into(), idempotency_key: "evaluate".into(),
+                task_type: Some("task2".into()), retry_of: None,
+            }, &ielts_db::DeterministicProvider)?;
+            conn.execute_batch(
+                "UPDATE writing_evaluations SET provider_id=NULL, model=NULL;
+                 UPDATE learning_events SET payload_json=json_remove(payload_json,'$.providerId','$.model')
+                   WHERE event_type='writing_evaluation_completed';
+                 INSERT INTO writing_feedback_entries(id,attempt_id,kind,body,created_at,updated_at)
+                   VALUES('note','essay','note','保留笔记','2026-12-10','2026-12-10');"
+            )?;
+            Ok(())
+        }).unwrap();
+        let emit = |_: Event<'_>| {};
+        let tools = tools::CompanionTools::new(&db, "thread", "写作", "reply", &emit);
+        let result = tools.execute(&call("feedback", "get_writing_feedback", json!({"attemptId":"essay"}))).await;
+        let body: Value = serde_json::from_str(&result.model_content).unwrap();
+        let evidence = &body["items"][0]["data"];
+        assert_eq!(evidence["isEstimate"], true);
+        for field in ["score", "feedback", "diagnosis"] {
+            assert!(evidence.get(field).is_none());
+        }
+        assert_eq!(body["items"][1]["data"]["note"], "保留笔记");
+    }
+
+    #[tokio::test]
     async fn nina_has_no_evidence_ledger_tools_and_a_small_fixed_prompt() {
         use ielts_application::{AgentToolExecutor, AgentToolStatus};
         let temp = tempfile::tempdir().unwrap();

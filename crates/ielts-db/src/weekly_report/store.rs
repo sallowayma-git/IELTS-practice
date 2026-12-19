@@ -156,18 +156,34 @@ pub fn previous_weekly_digest(
     Ok(Some(summary))
 }
 
-/// Return only visible prose, never the indexed audit, memory or profile JSON.
-pub(crate) fn recall_excerpt(run_id: &str, raw: &str, term: &str) -> Option<String> {
-    let report = parse_report(run_id, raw)?;
-    let mut lines = vec![report.display_title];
-    if let Some(n) = report.narrative {
-        lines.extend(n.body);
-        for items in [n.next_steps, n.changes, n.strengths, n.weaknesses] {
-            lines.extend(items.into_iter().map(|item| item.text));
+/// Share the visible text projection. The stored JSON also contains memory
+/// changes, profile edits and audit data which do not belong in a tool result.
+fn visible_lines(report: &WeeklyReport) -> Vec<&str> {
+    let mut lines = vec![report.display_title.as_str()];
+    if let Some(n) = &report.narrative {
+        lines.extend(n.body.iter().map(String::as_str));
+        for items in [&n.next_steps, &n.changes, &n.strengths, &n.weaknesses] {
+            lines.extend(items.iter().map(|item| item.text.as_str()));
         }
     }
+    lines
+}
+
+pub fn latest_companion_digest(conn: &Connection) -> DbResult<Option<(String, String)>> {
+    let latest = candidates(conn, "local")?.into_iter()
+        .filter(|candidate| candidate.rank.0)
+        .max_by_key(|candidate| (window_order(&candidate.report), candidate.rank.clone()));
+    let Some(Candidate { rank, report }) = latest else { return Ok(None) };
+    let mut text = serde_json::Value::String(visible_lines(&report).join("\n"));
+    resolve_references(&mut text, &report.facts);
+    Ok(Some((rank.3, text.as_str().unwrap_or_default().chars().take(1800).collect())))
+}
+
+pub(crate) fn recall_excerpt(run_id: &str, raw: &str, term: &str) -> Option<String> {
+    let report = parse_report(run_id, raw)?;
+    let lines = visible_lines(&report);
     let line = lines.into_iter().find(|s| "周记".contains(term) || s.to_lowercase().contains(term))?;
-    let mut value = serde_json::Value::String(line);
+    let mut value = serde_json::Value::String(line.to_owned());
     resolve_references(&mut value, &report.facts);
     Some(value.as_str()?.chars().take(160).collect())
 }
