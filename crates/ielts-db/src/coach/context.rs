@@ -557,7 +557,8 @@ fn resolve_writing_selector(
     }
     let mode = attempt_mode_str(attempt.mode);
     validate_writing_identity(&selector, &attempt, mode)?;
-    let evaluation = crate::writing::load_evaluation_for_attempt(&tx, attempt_id)?
+    let (evaluation, provider) = crate::writing::load_evaluation_with_provider(&tx, attempt_id)?;
+    let evaluation = evaluation
         .ok_or_else(|| invalid("writing coach requires a completed evaluation with band scores"))?;
     if !matches!(
         evaluation.status,
@@ -579,8 +580,13 @@ fn resolve_writing_selector(
         return Err(invalid("writing attempt has no retained essay text"));
     };
     let task_type = attempt.task_type.map(writing_task_type_str);
-    let feedback = evaluation.feedback.as_ref();
-    let limitations = if evaluation.status == EvaluationStatus::Degraded {
+    let estimate = crate::writing::evaluation::is_writing_estimate(provider.as_deref());
+    let limitations = if estimate {
+        json!([{
+            "code": "offline_word_count_estimate",
+            "message": "Only the prompt and essay are available. The offline word count cannot establish a band or a weak criterion."
+        }])
+    } else if evaluation.status == EvaluationStatus::Degraded {
         json!([{
             "code": "evaluation_degraded",
             "message": "The evaluation was degraded; use only the persisted scores and essay."
@@ -588,13 +594,14 @@ fn resolve_writing_selector(
     } else {
         json!([])
     };
-    let evidence = json!({
-        "identity": {"attemptId": attempt.id, "assetId": attempt.asset_id,
-            "activity": "writing", "taskType": task_type, "mode": mode,
-            "sessionOwnerId": attempt.suite_id},
-        "source": {"title": attempt.title_snapshot, "prompt": attempt.prompt_snapshot,
-            "essay": essay, "taskType": task_type},
-        "result": {"status": "completed",
+    // The offline feedback itself repeats the word-count score. Keep both
+    // out of model evidence while preserving the learner's essay for review.
+    let result = if estimate {
+        json!({"status": "completed", "isEstimate": true})
+    } else {
+        let feedback = evaluation.feedback.as_ref();
+        json!({
+            "status": "completed",
             "score": {"overall": score.overall, "taskResponse": score.task_response,
                 "coherence": score.coherence, "lexical": score.lexical,
                 "grammar": score.grammar},
@@ -602,7 +609,16 @@ fn resolve_writing_selector(
                 "strengths": feedback.and_then(|value| value.strengths.as_ref().or(value.overall.as_ref())),
                 "priority": feedback.and_then(|value| value.priority.as_ref()),
                 "annotations": capped_annotations(feedback),
-            }},
+            }
+        })
+    };
+    let evidence = json!({
+        "identity": {"attemptId": attempt.id, "assetId": attempt.asset_id,
+            "activity": "writing", "taskType": task_type, "mode": mode,
+            "sessionOwnerId": attempt.suite_id},
+        "source": {"title": attempt.title_snapshot, "prompt": attempt.prompt_snapshot,
+            "essay": essay, "taskType": task_type},
+        "result": result,
         "evidenceLimitations": limitations,
     });
     let quote = selection_quote(&selector)?;

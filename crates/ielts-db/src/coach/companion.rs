@@ -742,16 +742,18 @@ pub fn list_recent_practice(
 ) -> DbResult<Vec<RecentAttempt>> {
     let activity_key =
         serde_json::to_value(activity).map_err(|error| DbError::Message(error.to_string()))?;
-    let mut stmt = conn.prepare(
-        "SELECT a.id, a.asset_id, COALESCE(a.title_snapshot, p.title), a.correct_count, a.question_count,
-                a.score_value, a.score_scale, a.activity
-         FROM attempts a LEFT JOIN practice_assets p ON p.id=a.asset_id
-         WHERE (?1 IS NULL OR a.activity=?1) AND a.asset_id IS NOT NULL AND a.asset_id!=''
-           AND (a.completed_at IS NOT NULL OR a.submitted_at IS NOT NULL)
-         ORDER BY COALESCE(a.completed_at,a.submitted_at) DESC, a.id DESC LIMIT ?2",
-    )?;
+    let estimate = crate::history::writing_estimate_sql();
+    let mut stmt = conn.prepare(&format!(
+        "SELECT h.id, h.asset_id, COALESCE(h.title_snapshot, p.title), h.correct_count, h.question_count,
+                h.score_value, h.score_scale, h.activity, {estimate}
+         FROM attempts h LEFT JOIN practice_assets p ON p.id=h.asset_id
+         WHERE (?1 IS NULL OR h.activity=?1) AND h.asset_id IS NOT NULL AND h.asset_id!=''
+           AND (h.completed_at IS NOT NULL OR h.submitted_at IS NOT NULL)
+         ORDER BY COALESCE(h.completed_at,h.submitted_at) DESC, h.id DESC LIMIT ?2",
+    ))?;
     let rows = stmt.query_map(params![activity_key.as_str(), limit.clamp(1, 12)], |row| {
         let activity = parse_activity(row.get::<_, String>(7)?)?;
+        let estimated: bool = row.get(8)?;
         let label = row
             .get::<_, Option<String>>(2)?
             .unwrap_or_else(|| activity_name(activity).into());
@@ -759,8 +761,8 @@ pub fn list_recent_practice(
             reference: attempt_reference(row.get(0)?, label, activity, row.get(1)?),
             correct_count: row.get(3)?,
             question_count: row.get(4)?,
-            score: row.get(5)?,
-            score_scale: row.get(6)?,
+            score: if estimated { None } else { row.get(5)? },
+            score_scale: if estimated { None } else { row.get(6)? },
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
