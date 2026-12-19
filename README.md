@@ -1,6 +1,6 @@
 # EVO-in-Android
 
-A native, offline Android reading client for IELTS EVO. Phase 1 provides six curated passages (80 scored question slots), drafts, a foreground-only practice timer, answer review and local history. All reading and question interfaces use Jetpack Compose.
+A native, offline Android reading client for IELTS EVO. The curated pack provides twelve passages (160 scored question slots), drafts, a foreground-only practice timer, answer review and local history. All reading and question interfaces use Jetpack Compose. The [approved content coverage](developer/tests/android/COVERAGE.md) retains the original six-passage Phase 1 selection and adds six validated inputs.
 
 The upstream content and scoring baseline is [IELTS-practice at ca4f15bd497aa5deb17316b5e580ffe456582a87](https://github.com/sallowayma-git/IELTS-practice/tree/ca4f15bd497aa5deb17316b5e580ffe456582a87). The Android application is independently buildable and stores its own versioned Room database.
 
