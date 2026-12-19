@@ -10,13 +10,24 @@ use std::collections::BTreeMap;
 /// A draft edited more recently than this is the learner's, not a leftover.
 const IDLE_MS: i64 = 120_000;
 /// Columns that follow the evaluation: score, grading counts, last change.
-const DERIVED: [usize; 5] = [9, 10, 11, 12, 18];
+const DERIVED: &[usize] = &[
+    attempt_col::SCORE, attempt_col::SCALE, attempt_col::CORRECT,
+    attempt_col::QUESTIONS, attempt_col::UPDATED,
+];
+
+fn pending(tx: &Connection, key: &str) -> DbResult<Option<Record>> {
+    let held = stored(tx, key, "pending")?;
+    if let Some(record) = &held {
+        validate(key, record)?;
+    }
+    Ok(held)
+}
 
 pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record) -> DbResult<Outcome> {
     let Record::Attempt { attempt, .. } = record else {
         return Err(invalid());
     };
-    let id = attempt[0].as_str().ok_or_else(invalid)?;
+    let id = attempt[attempt_col::ID].as_str().ok_or_else(invalid)?;
     let status: Option<String> = tx
         .query_row("SELECT status FROM attempts WHERE id=?1", [id], |r| r.get(0))
         .optional()?;
@@ -29,7 +40,7 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
             // A local submission may have finished while another was waiting.
             // Settle that one before the new arrival can retire its payload.
             let mut first = Outcome::Settled;
-            if let Some(held) = stored(tx, key, "pending")? {
+            if let Some(held) = pending(tx, key)? {
                 if digest(&held)? != expected {
                     first = completed(tx, key, &held, id)?;
                 }
@@ -38,7 +49,7 @@ pub(super) fn apply(tx: &Connection, key: &str, expected: &str, record: &Record)
             Ok(if first == Outcome::Applied { first } else { next })
         }
         Some("draft" | "active") => {
-            if let Some(held) = stored(tx, key, "pending")? {
+            if let Some(held) = pending(tx, key)? {
                 if digest(&held)? != expected {
                     return another_submission(tx, key, &held, record, id);
                 }
@@ -71,10 +82,10 @@ fn same_submission(a: &Record, b: &Record) -> bool {
     f == g && core(x) == core(y) && p == q
 }
 /// Rows of both sides by id; on the same id the later `stamp` column wins.
-fn union_rows(a: &[Row], b: &[Row], stamp: usize) -> Vec<Row> {
+fn union_rows(a: &[Row], b: &[Row], id_col: usize, stamp: usize) -> Vec<Row> {
     let mut by_id: BTreeMap<String, Row> = BTreeMap::new();
     for row in a.iter().chain(b) {
-        let id = row[1].as_str().unwrap_or("").to_owned();
+        let id = row[id_col].as_str().unwrap_or("").to_owned();
         let rank = |r: &Row| (r[stamp].as_str().and_then(instant), canonical(&Value::Array(r.clone())));
         match by_id.get(&id) {
             Some(old) if rank(old) >= rank(row) => (),
@@ -90,13 +101,13 @@ fn join(local: &Record, remote: &Record) -> Option<Record> {
         Record::Attempt { attempt: y, evaluations: e2, events: v2, .. }) = (local, remote) else {
         return None;
     };
-    let rank = |r: &Row| (r[18].as_str().and_then(instant), canonical(&Value::Array(r.clone())));
+    let rank = |r: &Row| (r[attempt_col::UPDATED].as_str().and_then(instant), canonical(&Value::Array(r.clone())));
     Some(Record::Attempt {
         fingerprint: fingerprint.clone(),
         attempt: if rank(x) >= rank(y) { x.clone() } else { y.clone() },
         answers: answers.clone(),
-        evaluations: union_rows(e1, e2, 9),
-        events: union_rows(v1, v2, 14),
+        evaluations: union_rows(e1, e2, evaluation_col::ID, evaluation_col::UPDATED),
+        events: union_rows(v1, v2, event_col::ID, event_col::UPDATED),
     })
 }
 fn completed(tx: &Connection, key: &str, record: &Record, id: &str) -> DbResult<Outcome> {
@@ -122,9 +133,9 @@ fn completed(tx: &Connection, key: &str, record: &Record, id: &str) -> DbResult<
     let Record::Attempt { attempt, evaluations, events, .. } = &joined else {
         return Err(invalid());
     };
-    let derived = DERIVED.iter().map(|i| format!("{}=json_extract(?1,'$[{i}]')", ATTEMPT.1.split(',').nth(*i).unwrap_or("id")));
+    let derived = ATTEMPT.assignments(Some(DERIVED));
     tx.execute(
-        &format!("UPDATE attempts SET {} WHERE id=?2", derived.collect::<Vec<_>>().join(",")),
+        &format!("UPDATE attempts SET {derived} WHERE id=?2"),
         [&serde_json::json!(attempt).to_string(), id],
     )?;
     for row in evaluations {
@@ -155,15 +166,16 @@ fn differs(draft: &Value, record: &Record) -> bool {
     if blank_draft(draft) {
         return false;
     }
-    if attempt[1] == "writing" {
+    if attempt[attempt_col::ACTIVITY] == "writing" {
         let text = |v: &Value| v.as_str().unwrap_or("").trim().to_owned();
-        return text(&draft["content_text"]) != text(&attempt[15]);
+        return text(&draft["content_text"]) != text(&attempt[attempt_col::CONTENT]);
     }
     let given = |rows: Vec<(&Value, &Value)>| {
         rows.into_iter().map(|(q, a)| (q.to_string(), a.to_string())).collect::<BTreeMap<_, _>>()
     };
-    let mine = draft["answers"].as_object().into_iter().flatten().map(|(_, r)| (&r[1], &r[2])).collect();
-    let theirs = answers.iter().map(|r| (&r[1], &r[2])).collect();
+    let mine = draft["answers"].as_object().into_iter().flatten()
+        .map(|(_, r)| (&r[answer_col::QUESTION], &r[answer_col::ANSWER])).collect();
+    let theirs = answers.iter().map(|r| (&r[answer_col::QUESTION], &r[answer_col::ANSWER])).collect();
     given(mine) != given(theirs)
 }
 fn open(tx: &Connection, key: &str, expected: &str, record: &Record, id: &str) -> DbResult<Outcome> {

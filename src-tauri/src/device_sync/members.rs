@@ -206,14 +206,7 @@ impl Scope {
                 .is_none_or(|(revision, signer, _)| revision != h || self.policy.allowed.contains(signer))
     }
     pub fn accepts(&self, item: &db::Record) -> bool {
-        self.policy.files
-            || match item {
-                db::Record::Attempt { attempt, .. } => {
-                    attempt.get(22).is_some_and(serde_json::Value::is_null)
-                }
-                db::Record::Document { body, .. } => body["chart_image_snapshot"].is_null(),
-                _ => true,
-            }
+        self.policy.files || item.without_chart_image()
     }
     pub fn envelope(&self, k: &str, item: db::Record) -> Result<Signed> {
         let h = db::digest(&item)?;

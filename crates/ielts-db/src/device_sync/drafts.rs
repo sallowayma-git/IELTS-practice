@@ -19,7 +19,7 @@ fn answer_blank(raw: &Value) -> bool {
 /// A draft nobody has typed into.
 pub(super) fn blank_draft(v: &Value) -> bool {
     let text = v["content_text"].as_str().is_none_or(|s| s.trim().is_empty());
-    let answers = v["answers"].as_object().is_none_or(|m| m.values().all(|row| answer_blank(&row[2])));
+    let answers = v["answers"].as_object().is_none_or(|m| m.values().all(|row| answer_blank(&row[answer_col::ANSWER])));
     text && answers
 }
 /// Suites: completed beats active, then more finished passages. Endless

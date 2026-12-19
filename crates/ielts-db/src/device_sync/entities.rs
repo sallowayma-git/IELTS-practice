@@ -2,7 +2,7 @@
 //! SQL. No table names, clauses, paths or executable actions come from a peer.
 use super::*;
 use super::words;
-use rusqlite::params;
+use rusqlite::{params, params_from_iter};
 use serde_json::json;
 
 pub(super) struct Spec(

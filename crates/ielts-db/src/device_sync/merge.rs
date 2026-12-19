@@ -5,7 +5,7 @@
 //! learner: a field changed on both sides goes to one winner chosen per
 //! document pair, and what the winner overwrote is reported so the caller can
 //! keep it as a copy.
-use super::schedule;
+use super::{answer_col, schedule};
 use chrono::{DateTime, NaiveDateTime};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -269,8 +269,8 @@ impl Ctx {
     // The review flag is independent of the answer and its grading metadata.
     fn answer_row(&mut self, base: Option<&Value>, a: Option<&Value>, b: Option<&Value>) -> Option<Value> {
         let mut row = self.whole(base, a, b)?;
-        let marked = |v: &Value| v.get(9).and_then(Value::as_i64);
-        if let (Some(x), Some(y), Some(flag)) = (a.and_then(marked), b.and_then(marked), row.get_mut(9)) {
+        let marked = |v: &Value| v.get(answer_col::MARKED).and_then(Value::as_i64);
+        if let (Some(x), Some(y), Some(flag)) = (a.and_then(marked), b.and_then(marked), row.get_mut(answer_col::MARKED)) {
             let old = base.and_then(marked).unwrap_or(0);
             *flag = Value::from(if x == old { y } else { x });
         }
@@ -287,7 +287,7 @@ impl Ctx {
         // Revisiting a question changes timestamps and counters even if the
         // learner never edited the answer. Keep the row of the actual edit.
         let answer = |row: Option<&Value>| {
-            row.and_then(|r| r.get(2)).and_then(Value::as_str)
+            row.and_then(|r| r.get(answer_col::ANSWER)).and_then(Value::as_str)
                 .and_then(|s| serde_json::from_str::<Value>(s).ok())
                 .unwrap_or_default()
         };
@@ -310,7 +310,7 @@ impl Ctx {
 
 /// An answer row `[attempt, question, answer_json, ...]` the learner filled in.
 fn answered(row: Option<&Value>) -> bool {
-    let raw = row.and_then(|r| r.get(2)).and_then(Value::as_str);
+    let raw = row.and_then(|r| r.get(answer_col::ANSWER)).and_then(Value::as_str);
     match raw.and_then(|s| serde_json::from_str::<Value>(s).ok()) {
         None | Some(Value::Null) => false,
         Some(Value::String(s)) => !s.trim().is_empty(),

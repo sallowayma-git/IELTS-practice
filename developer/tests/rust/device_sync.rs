@@ -618,6 +618,71 @@ fn favorite_preserves_unknown_fields_and_removal_blocks_resurrection() {
     settle(&c, k, &f);
 }
 
+// Fixed legacy frames, deliberately independent of the production field mapping.
+fn legacy_frames() -> [(&'static str, String); 2] {
+    use sha2::{Digest, Sha256};
+    let event_key = hex::encode(Sha256::digest(b"attempt_completed|r|v1"));
+    let reading = concat!(
+        r#"{"Attempt":{"fingerprint":"fp","attempt":["r","reading","p","single","completed","start","submit","end",125,0.5,"ratio",1.0,2,"title",null,null,1,"created","updated",null,"fp",null,null],"#,
+        r#""answers":[["r","q1","\"A\"",1,1.0,"choice",2,1,3,0,"stamp"],["r","q2","[]",0,1.0,null,0,0,0,1,null]],"evaluations":[],"#,
+        r#""events":[["r","event","attempt_completed","reading_attempt","r","EVENT_KEY","reading","p",null,null,"now","{}",1,"created","updated"]]}}"#,
+    ).replace("EVENT_KEY", &event_key);
+    let writing = concat!(
+        r#"{"Attempt":{"fingerprint":null,"attempt":["w","writing",null,"freeform","completed","start",null,null,0,7.0,"band9",null,null,"title","prompt","essay",1,"created","updated","task1",null,"facts","data:image/png;base64,iVBORw0KGgo="],"#,
+        r#""answers":[],"evaluations":[["w","e1","completed","done","r","p","{}","start","end","updated"],["w","e2","degraded","done","r","p",null,null,null,"later"]],"events":[]}}"#,
+    ).to_owned();
+    [("a:r", reading), ("a:w", writing)]
+}
+
+#[test]
+fn legacy_rows_round_trip_byte_for_byte_with_chart_storage_and_original_order() {
+    use sha2::{Digest, Sha256};
+    let a = Desktop::new();
+    let b = database();
+    asset(&lock(&a), "p");
+    asset(&b, "p");
+    for (key, frame) in legacy_frames() {
+        let record: db::Record = serde_json::from_str(&frame).unwrap();
+        let hash = hex::encode(Sha256::digest(frame.as_bytes()));
+        assert_eq!(db::digest(&record).unwrap(), hash);
+        assert_eq!(record.without_chart_image(), key == "a:r");
+        import_record(&lock(&a), &a.cfg.generation, key, &hash, &record).unwrap();
+        let first = get(&a.worker.read, key);
+        assert_eq!(serde_json::to_string(&first).unwrap(), frame);
+        deliver(&b, key, &first).unwrap();
+        let second = get(&b, key);
+        assert_eq!(serde_json::to_string(&second).unwrap(), frame);
+        assert_eq!(import_outcome(&lock(&a), &a.cfg.generation, key, &hash, &second), db::Outcome::Settled);
+    }
+    assert_eq!(count(&a.worker.read, "SELECT count(*) FROM attempts WHERE chart_image_snapshot LIKE 'chart:v1:%'"), 1);
+    assert_eq!(count(&a.worker.read, "SELECT count(*) FROM chart_files"), 1);
+}
+
+#[test]
+fn malformed_rows_are_rejected_before_the_writer_even_when_the_digest_matches() {
+    for (key, frame) in legacy_frames() {
+        for path in ["/Attempt/attempt", "/Attempt/answers/0", "/Attempt/events/0", "/Attempt/evaluations/0"] {
+            let raw: Value = serde_json::from_str(&frame).unwrap();
+            let Some(row) = raw.pointer(path).and_then(Value::as_array) else { continue };
+            let mut short = row.to_vec();
+            short.pop();
+            let mut wrong = row.to_vec();
+            *wrong.last_mut().unwrap() = json!(7);
+            for bad in [short, wrong] {
+                let mut changed = raw.clone();
+                *changed.pointer_mut(path).unwrap() = Value::Array(bad);
+                let item: db::Record = serde_json::from_value(changed).unwrap();
+                assert!(db::prepare(key, &db::digest(&item).unwrap(), &item).is_err(), "{path}");
+            }
+        }
+    }
+    let draft = db::Record::Document {
+        body: json!({"id":"r","status":"draft","answers":{"q1":["r","q1","[]"]}}),
+        parents: vec![],
+    };
+    assert!(db::prepare("v:draft:r", &db::digest(&draft).unwrap(), &draft).is_err());
+}
+
 #[test]
 fn answer_parent_and_asset_mismatches_rollback_whole_graph() {
     let a = database();

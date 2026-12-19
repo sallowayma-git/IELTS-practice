@@ -42,7 +42,7 @@ fn draft(c: &Connection, id: &str, v: &mut Value) -> DbResult<()> {
     }
     let mut answers = BTreeMap::new();
     for row in ANSWER.read(c, id)? {
-        answers.insert(row[1].as_str().ok_or_else(invalid)?.to_owned(), row);
+        answers.insert(row[answer_col::QUESTION].as_str().ok_or_else(invalid)?.to_owned(), row);
     }
     v["answers"] = json!(answers);
     if v["status"] == "completed" {
@@ -118,6 +118,43 @@ pub(super) fn extend(c: &Connection, kind: &str, id: &str, v: &mut Value) -> DbR
     Ok(())
 }
 
+// Validate embedded arrays before a draft can be held for a later merge.
+pub(super) fn validate_rows(kind: &str, id: &str, body: &Value) -> DbResult<()> {
+    if kind == "draft" {
+        return validate_checkpoint(id, body);
+    }
+    if kind != "suite" {
+        return Ok(());
+    }
+    let parts = body["parts"].as_array().filter(|p| p.len() == 3).ok_or_else(invalid)?;
+    for child in parts.iter().map(|p| &p["attempt"]).filter(|a| !a.is_null()) {
+        validate_checkpoint(child["id"].as_str().ok_or_else(invalid)?, child)?;
+    }
+    Ok(())
+}
+
+fn validate_checkpoint(id: &str, v: &Value) -> DbResult<()> {
+    let answers = v["answers"].as_object().ok_or_else(invalid)?;
+    if v["id"] != id || answers.len() > 500 {
+        return Err(invalid());
+    }
+    for (question, raw) in answers {
+        let row = raw.as_array().ok_or_else(invalid)?;
+        ANSWER.validate(id, row)?;
+        if row[answer_col::QUESTION].as_str() != Some(question.as_str()) {
+            return Err(invalid());
+        }
+        json_field(&row[answer_col::ANSWER])?;
+    }
+    if v["status"] == "completed" {
+        let events = v["events"].as_array().filter(|e| e.len() <= 1000).ok_or_else(invalid)?;
+        for raw in events {
+            validate_event(id, "reading", &[], raw.as_array().ok_or_else(invalid)?)?;
+        }
+    }
+    Ok(())
+}
+
 fn store_attempt(c: &Connection, spec: &Spec, id: &str, v: &Value, replace: bool) -> DbResult<()> {
     let old: Option<(String, String, Option<String>, Option<String>)> = c
         .query_row(
@@ -164,33 +201,19 @@ fn store_attempt(c: &Connection, spec: &Spec, id: &str, v: &Value, replace: bool
     } else {
         spec.write(c, id, v, replace)?;
     }
-    let answers = v["answers"].as_object().ok_or_else(invalid)?;
-    if answers.len() > 500 {
-        return Err(invalid());
-    }
+    validate_checkpoint(id, v)?;
     if replace {
         crate::safety::with_delete_gate(c, || {
             c.execute("DELETE FROM attempt_answers WHERE attempt_id=?1", [id])?;
             Ok(())
         })?;
     }
-    for (question, raw) in answers {
-        let row: Row = serde_json::from_value(raw.clone()).map_err(|_| invalid())?;
-        if row.get(1) != Some(&json!(question)) {
-            return Err(invalid());
-        }
-        json_field(row.get(2).ok_or_else(invalid)?)?;
-        ANSWER.insert(c, id, &row)?;
+    for raw in v["answers"].as_object().ok_or_else(invalid)?.values() {
+        ANSWER.insert(c, id, raw.as_array().ok_or_else(invalid)?)?;
     }
     if v["status"] == "completed" {
-        let events: Vec<Row> =
-            serde_json::from_value(v["events"].clone()).map_err(|_| invalid())?;
-        for row in events {
-            if row.get(6) != Some(&json!("reading")) {
-                return Err(invalid());
-            }
-            json_field(row.get(11).ok_or_else(invalid)?)?;
-            EVENT.insert(c, id, &row)?;
+        for raw in v["events"].as_array().ok_or_else(invalid)? {
+            EVENT.insert(c, id, raw.as_array().ok_or_else(invalid)?)?;
         }
     }
     if v["activity"] == "writing" {

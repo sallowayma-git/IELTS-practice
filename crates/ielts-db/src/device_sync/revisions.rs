@@ -364,7 +364,8 @@ fn title_of(c: &Connection, k: &str, r: &Record) -> String {
         c.query_row("SELECT coalesce(title_snapshot,substr(content_text,1,60)) FROM attempts WHERE id=?1", [id], |r| r.get(0)).ok().flatten()
     };
     let named = match r {
-        Record::Attempt { attempt, .. } => attempt[13].as_str().map(str::to_owned).or_else(|| attempt[15].as_str().map(first_line)),
+        Record::Attempt { attempt, .. } => attempt.get(attempt_col::TITLE).and_then(Value::as_str)
+            .map(str::to_owned).or_else(|| attempt.get(attempt_col::CONTENT).and_then(Value::as_str).map(first_line)),
         Removal { target } => target.strip_prefix("a:").and_then(attempt_title),
         Record::Favorite => None,
         Document { body, .. } => {
@@ -578,7 +579,9 @@ fn capability(c: &Connection, key: &str, copy: &Record) -> DbResult<&'static str
     }
     let text_or_none = |writing: bool| if writing { "text" } else { "none" };
     match copy {
-        Record::Attempt { attempt, .. } => Ok(text_or_none(attempt[1] == "writing")),
+        Record::Attempt { attempt, .. } => Ok(text_or_none(
+            attempt.get(attempt_col::ACTIVITY).and_then(Value::as_str) == Some("writing")
+        )),
         Document { body, .. } if key.starts_with("v:draft:") => {
             let id = &key["v:draft:".len()..];
             let open: bool = c.query_row(
@@ -591,7 +594,7 @@ fn capability(c: &Connection, key: &str, copy: &Record) -> DbResult<&'static str
 }
 fn text_of(copy: &Record) -> String {
     let field = match copy {
-        Record::Attempt { attempt, .. } => attempt[15].as_str(),
+        Record::Attempt { attempt, .. } => attempt.get(attempt_col::CONTENT).and_then(Value::as_str),
         Document { body, .. } => body["content_text"].as_str(),
         _ => None,
     };
