@@ -517,23 +517,6 @@ fn frozen_profile(conn: &Connection) -> DbResult<Value> {
     }))
 }
 
-pub(crate) fn forget_frozen_memory(conn: &Connection, memory_id: &str) -> DbResult<()> {
-    conn.execute(
-        "UPDATE coach_threads SET learner_profile_json = json_set(
-            learner_profile_json, '$.global_memories',
-            (SELECT json_group_array(json(entry.value) ORDER BY entry.key)
-             FROM json_each(learner_profile_json, '$.global_memories') AS entry
-             WHERE json_extract(entry.value, '$.id') IS NOT ?1)
-         )
-         WHERE kind='companion' AND EXISTS (
-            SELECT 1 FROM json_each(learner_profile_json, '$.global_memories') AS entry
-            WHERE json_extract(entry.value, '$.id') = ?1
-         )",
-        [memory_id],
-    )?;
-    Ok(())
-}
-
 pub fn load_frozen_profile(conn: &Connection, id: &str) -> DbResult<Value> {
     // Keep the frozen text and order, but recheck which of its references
     // still qualify as active global memories before sending them to a model.
