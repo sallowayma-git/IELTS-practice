@@ -31,9 +31,49 @@ fn complete_asset_payload_is_loaded_with_indexed_fingerprint() {
     assert_eq!(loaded.payload["questionCount"], 4);
 
     std::fs::write(&path, br#"{"examId":"p1-demo","questionCount":99}"#).unwrap();
-    // Integrity is checked at import; loads trust the indexed fingerprint.
-    let again = load_practice_asset_payload(&conn, "p1-demo").unwrap();
-    assert_eq!(again.asset.fingerprint, loaded.asset.fingerprint);
+    for result in [
+        load_practice_asset_payload(&conn, "p1-demo"),
+        load_practice_asset_payload_for_view(&conn, "p1-demo"),
+    ] {
+        assert!(result.unwrap_err().to_string().contains("fingerprint mismatch"));
+    }
+}
+
+#[test]
+fn replaced_answer_key_cannot_grade_an_open_draft_but_autosave_and_replay_still_work() {
+    let (dir, conn) = open_db();
+    let path = dir.path().join("p1-demo.json");
+    let original = sample_payload();
+    std::fs::write(&path, original.to_string()).unwrap();
+    import_asset_payload_file(&conn, &path).unwrap();
+    let opened = load_practice_asset_payload_for_view(&conn, "p1-demo").unwrap();
+    let request = json!({
+        "assetId": "p1-demo", "attemptId": "replaced", "idempotencyKey": "replaced",
+        "answers": {"q2": "A"}, "assetFingerprint": opened.asset.fingerprint
+    });
+    let draft: ReadingDraftCommand = serde_json::from_value(request.clone()).unwrap();
+    let submit: ReadingSubmitCommand = serde_json::from_value(request).unwrap();
+    let mut changed = original.clone();
+    changed["answerKey"]["q2"] = json!("B");
+    std::fs::write(&path, changed.to_string()).unwrap();
+
+    // Even a valid replacement of the same file size must not grade this work.
+    save_reading_draft(&conn, &draft).unwrap();
+    let error = submit_reading_attempt(&conn, &submit).unwrap_err();
+    assert!(error.to_string().contains("fingerprint mismatch"));
+    let saved = ielts_db::get_open_reading_draft(&conn, "p1-demo").unwrap().unwrap();
+    assert_eq!(saved.answers[0].answer, "A");
+    assert_eq!(saved.answers[0].is_correct, None);
+    assert_eq!(saved.id, "replaced");
+
+    // Reformatting the same JSON does not change its canonical fingerprint.
+    std::fs::write(&path, serde_json::to_vec_pretty(&original).unwrap()).unwrap();
+    let result = submit_reading_attempt(&conn, &submit).unwrap();
+    assert_eq!(result.score.correct, 1.);
+    std::fs::write(&path, changed.to_string()).unwrap();
+    let replay = submit_reading_attempt(&conn, &submit).unwrap();
+    assert!(replay.idempotent_replay);
+    assert_eq!(replay.score.correct, 1.);
 }
 
 #[test]

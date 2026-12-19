@@ -878,7 +878,7 @@ mod tests {
         let bundled = temp.path().join("bundle");
         let downloaded = store_root.join("reading/2");
         reading_fixture(&bundled, 1, &["a"]);
-        reading_fixture(&downloaded, 2, &["a", "b"]);
+        reading_fixture_with_answer(&downloaded, 2, &["a", "b"], "FALSE");
         seed_slot(&db, "reading", &downloaded, ReadingPackImport::Startup).unwrap();
         store.activate("reading", 2, "download").unwrap();
         db.with_conn(|conn| {
@@ -904,6 +904,13 @@ mod tests {
              WHERE at.id = 'history-b'", [], |row| row.get(0),
         )?)).unwrap();
         assert!(Path::new(&history_ref).is_file());
+        db.with_conn(|conn| {
+            let recovered = ielts_db::load_practice_asset_payload_for_view(conn, "a")?;
+            let retained = ielts_db::load_practice_asset_payload_for_view(conn, "b")?;
+            assert_eq!(recovered.payload["answerKey"]["q1"], "TRUE");
+            assert_eq!(retained.payload["answerKey"]["q1"], "FALSE");
+            Ok(())
+        }).unwrap();
     }
 
     #[test]

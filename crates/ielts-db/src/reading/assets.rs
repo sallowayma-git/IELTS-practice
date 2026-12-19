@@ -154,18 +154,21 @@ pub fn seed_builtin_reading_pack_for_ota(
             )));
         }
         let payload_path = pack_dir.join(relative);
-        if reading_row_is_current(&tx, entry, &manifest.pack_id, &payload_path)? {
-            continue;
-        }
-        let raw = fs::read_to_string(&payload_path)?;
-        let raw_hash = hex::encode(Sha256::digest(raw.as_bytes()));
+        // The manifest can be unchanged while one installed file has been
+        // damaged or replaced. Reject the whole candidate before committing
+        // its index so the startup fallback can re-activate the bundled pack.
+        let raw = fs::read(&payload_path)?;
+        let raw_hash = hex::encode(Sha256::digest(&raw));
         if raw_hash != entry.sha256 {
             return Err(DbError::Validation(format!(
                 "reading resource checksum mismatch: {}",
                 entry.exam_id
             )));
         }
-        let payload: Value = serde_json::from_str(&raw).map_err(|err| {
+        if reading_row_is_current(&tx, entry, &manifest.pack_id, &payload_path)? {
+            continue;
+        }
+        let payload: Value = serde_json::from_slice(&raw).map_err(|err| {
             DbError::Validation(format!("reading resource {}: {err}", entry.exam_id))
         })?;
         let payload_id = payload
@@ -244,10 +247,8 @@ pub fn seed_builtin_reading_pack_for_ota(
     })
 }
 
-/// True when the indexed row was already derived from exactly this manifest
-/// entry at this location: the payload was hashed when the row was written, so
-/// launch needs neither to read nor to hash it again. `content_ref` is part of
-/// the match because it is an absolute path that moves with the install dir.
+/// After checking the file checksum, skip JSON parsing and index writes when
+/// the derivation, metadata and absolute install path are unchanged.
 fn reading_row_is_current(
     conn: &Connection,
     entry: &ReadingResourceEntry,
@@ -563,10 +564,9 @@ pub fn get_practice_asset(conn: &Connection, asset_id: &str) -> DbResult<Practic
 
 /// Load the complete JSON payload for one asset whose activity is `expected`.
 ///
-/// `practice_assets` remains the queryable index. The payload stays in the
-/// referenced resource file. Its integrity is verified once, at seed/install
-/// time, when `practice_assets.fingerprint` is written; loads trust the index
-/// and never re-hash (this runs on every autosave and submit).
+/// The reading view and scorer verify the same parsed file before using it.
+/// Autosaves use the indexed revision without opening the file. Remote
+/// providers own their revisions and can refresh transient presentation data.
 pub fn load_practice_asset_payload_for_activity(
     conn: &Connection,
     asset_id: &str,
@@ -598,7 +598,21 @@ pub fn load_practice_asset_payload_for_activity(
     let payload: Value = serde_json::from_str(&raw)
         .map_err(|err| DbError::Validation(format!("asset json: {err}")))?;
 
-    Ok(PracticeAssetV2Payload { asset, payload })
+    let loaded = PracticeAssetV2Payload { asset, payload };
+    if expected == Activity::Reading {
+        verify_reading_fingerprint(&loaded)?;
+    }
+    Ok(loaded)
+}
+
+fn verify_reading_fingerprint(loaded: &PracticeAssetV2Payload) -> DbResult<()> {
+    if fingerprint_payload(&loaded.payload) != loaded.asset.fingerprint {
+        return Err(DbError::Validation(format!(
+            "reading asset fingerprint mismatch: {}",
+            loaded.asset.id
+        )));
+    }
+    Ok(())
 }
 
 /// Load the complete JSON payload for one reading asset.
@@ -609,29 +623,23 @@ pub fn load_practice_asset_payload(
     load_practice_asset_payload_for_activity(conn, asset_id, Activity::Reading)
 }
 
-/// Load a reading payload and prove the file still matches the indexed
-/// fingerprint. Only install-time paths (startup seeding, bundle preservation,
-/// one-off migrations) call this: they must know whether the file behind an old
-/// index row changed before trusting it. Runtime loads skip the hash.
+/// Explicit verification also covers a transient provider with no local file.
 pub fn load_verified_reading_payload(
     conn: &Connection,
     asset_id: &str,
 ) -> DbResult<PracticeAssetV2Payload> {
     let loaded = load_practice_asset_payload(conn, asset_id)?;
-    if fingerprint_payload(&loaded.payload) != loaded.asset.fingerprint {
-        return Err(DbError::Validation(format!(
-            "reading asset fingerprint mismatch: {asset_id}"
-        )));
+    if loaded.asset.content_ref.is_none() {
+        verify_reading_fingerprint(&loaded)?;
     }
     Ok(loaded)
 }
 
 /// Load a reading payload for display in the practice webview.
 ///
-/// Identical to [`load_practice_asset_payload`] (same indexed
-/// `asset.fingerprint`, no runtime re-hash), except that inline `data-answer` attributes some
-/// generated question HTML carries are removed so answers never sit in the
-/// practice DOM. Scoring keeps using the unmodified payload's `answerKey`.
+/// Verify the original payload before removing inline `data-answer` attributes
+/// so answers never sit in the practice DOM. Scoring loads the unmodified
+/// payload again and checks the revision supplied by the practice page.
 pub fn load_practice_asset_payload_for_view(
     conn: &Connection,
     asset_id: &str,
@@ -950,6 +958,13 @@ mod resource_pack_tests {
                 .payload["answerKey"]["q1"],
             "A"
         );
+        // Same path, same metadata, same size, valid JSON and a new answer.
+        let replaced = raw.replace(r#""A""#, r#""B""#);
+        fs::write(pack.join("payloads/p1-test-1.json"), replaced).unwrap();
+        let error = seed_builtin_reading_pack(&conn, &pack).unwrap_err();
+        assert!(error.to_string().contains("checksum mismatch"));
+        fs::write(pack.join("payloads/p1-test-1.json"), raw).unwrap();
+        assert_eq!(load_practice_asset_payload(&conn, "p1-test-1").unwrap().payload, payload);
     }
 
     #[test]
