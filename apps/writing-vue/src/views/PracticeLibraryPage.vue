@@ -236,8 +236,7 @@ import { suiteWorkflow } from '@/api/suite-workflow.js'
 import {
   buildBrowseTitle,
   filterReadingAssets,
-  normalizeCategory,
-  normalizeFrequency
+  normalizeCategory
 } from '@/modules/practice-reading/browseFilters'
 import { hasReadingPracticePayload } from '@/modules/practice-reading/readingAssetCore'
 import { beginReadingLibraryQueue, supportsReadingLibraryProgress } from '@/modules/practice-reading/readingLibraryQueue.js'

@@ -7,9 +7,7 @@ import { isJiufenAsset } from '@/api/jiufen.js'
 import { isIdictationMaterial, isIdictationReading } from '@/api/idictation.js'
 import {
   listReadingAssets,
-  getReadingAssetPayload,
-  saveReadingDraft,
-  newKey as readingKey
+  getReadingAssetPayload
 } from '@/api/reading-repository.js'
 import {
   createSuite,
