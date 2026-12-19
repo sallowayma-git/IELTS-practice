@@ -1,6 +1,6 @@
 # Preparing a later upstream contribution
 
-Phase 1 is developed in `k-undurkhaan-2/EVO-in-Android` on `codex/android-phase-1`. Its content and scoring baseline is `sallowayma-git/IELTS-practice` commit `ca4f15bd497aa5deb17316b5e580ffe456582a87`. The requested future target name is `EVO-in-Andriod`; creating that branch, cross-repository synchronization, opening a contribution PR and merging it are separate follow-up work.
+Phase 1 is developed in `k-undurkhaan-2/EVO-in-Android` on `codex/android-phase-1`. Its content and scoring baseline is `sallowayma-git/IELTS-practice` commit `ca4f15bd497aa5deb17316b5e580ffe456582a87`. The requested future product-contribution target is `EVO-in-Andriod`; creating that branch, opening a contribution PR and merging it are separate follow-up work. This is distinct from the existing Source-to-Base publication to `EVO-in-Android`, documented in the [root README](../../../README.md#original-commit-publishing). That workflow automatically forwards original signed commits after they reach this repository's `main`.
 
 ## Moving the implementation
 
