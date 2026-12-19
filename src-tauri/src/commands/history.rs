@@ -261,17 +261,16 @@ fn mistake_response<T>(result: ielts_db::DbResult<T>) -> CommandResponse<T> {
     }
 }
 
-/// Validate a bulk delete before anything is touched. A snapshot is taken only
-/// when rows will actually go, so a rejected or empty request never evicts a
-/// restore point.
-fn prepare_bulk_delete(db: &AppDb, paths: &AppPaths, ids: &[String]) -> Result<(), ErrorEnvelope> {
-    let deletable = db
-        .with_conn(|conn| ielts_db::count_deletable_history_attempts(conn, ids))
-        .map_err(map_db_err)?;
-    if deletable == 0 {
-        return Ok(());
+/// Sync writes share this lock. Resolve the entire selection once and
+/// snapshot the exact state that its transaction will replace.
+fn delete_selected(db: &AppDb, paths: &AppPaths, ids: &[String]) -> Result<u32, ErrorEnvelope> {
+    let conn = db.lock_conn().map_err(map_db_err)?;
+    let deletion = ielts_db::prepare_history_deletion(&conn, ids).map_err(map_db_err)?;
+    if deletion.count() == 0 {
+        return Ok(0);
     }
-    db.snapshot_before(paths, "bulk-delete")
+    db.snapshot_before_locked(&conn, paths, "bulk-delete")?;
+    deletion.commit().map_err(map_db_err)
 }
 
 #[tauri::command]
@@ -280,15 +279,13 @@ pub fn delete_history_attempts(
     paths: State<'_, AppPaths>,
     cmd: DeleteHistoryAttemptsCommand,
 ) -> CommandResponse<u32> {
-    if let Err(error) = prepare_bulk_delete(&db, &paths, &cmd.attempt_ids) {
-        return CommandResponse::failure(error);
-    }
-    match db.with_conn(|conn| ielts_db::delete_history_attempts(conn, &cmd.attempt_ids)) {
+    match delete_selected(&db, &paths, &cmd.attempt_ids) {
+        Ok(0) => CommandResponse::success(0),
         Ok(deleted) => {
             crate::app::request_daily_rescan();
             CommandResponse::success(deleted)
         }
-        Err(error) => CommandResponse::failure(map_db_err(error)),
+        Err(error) => CommandResponse::failure(error),
     }
 }
 
@@ -369,6 +366,15 @@ pub fn export_history(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::state::test_support::{test_db, test_paths};
+
+    fn seed_history(db: &AppDb) {
+        db.lock_conn().unwrap().execute_batch(
+            "INSERT INTO attempts(schema_version,id,activity,mode,status,started_at,content_text,created_at,updated_at)
+             VALUES (1,'old','writing','freeform','completed','now','original','now','now'),
+                    (1,'draft','writing','freeform','draft','now','unfinished','now','now')",
+        ).unwrap();
+    }
 
     #[test]
     fn a_clear_token_is_single_use_and_scoped() {
@@ -388,17 +394,64 @@ mod tests {
 
     #[test]
     fn a_rejected_bulk_delete_takes_no_snapshot() {
-        use crate::app::state::test_support::{test_db, test_paths};
         let dir = tempfile::tempdir().unwrap();
         let paths = test_paths(dir.path());
         let db = test_db(dir.path());
+        seed_history(&db);
         // Unknown ids are harmless replays: nothing to delete, so no restore point.
-        assert!(prepare_bulk_delete(&db, &paths, &["missing".into()]).is_ok());
+        assert_eq!(delete_selected(&db, &paths, &["missing".into()]).unwrap(), 0);
         assert!(!paths.backups.exists(), "nothing deletable, so no restore point");
+        assert!(delete_selected(&db, &paths, &["old".into(), "draft".into()]).is_err());
         // Over the cap: refused before any snapshot.
         let too_many: Vec<String> = (0..201).map(|index| format!("x{index}")).collect();
-        assert!(prepare_bulk_delete(&db, &paths, &too_many).is_err());
+        assert!(delete_selected(&db, &paths, &too_many).is_err());
         assert!(!paths.backups.exists(), "a rejected call must not evict restore points");
+    }
+
+    #[test]
+    fn bulk_delete_keeps_every_attempt_if_the_snapshot_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = test_paths(dir.path());
+        let db = test_db(dir.path());
+        seed_history(&db);
+        std::fs::write(&paths.backups, b"not a directory").unwrap();
+        let failure = delete_selected(&db, &paths, &["old".into()]).unwrap_err();
+        assert_eq!(failure.code, "db.snapshot_failed");
+        let conn = db.lock_conn().unwrap();
+        assert_eq!(conn.query_row("SELECT count(*) FROM attempts", [], |r| r.get::<_, u32>(0)).unwrap(), 2);
+    }
+
+    #[test]
+    fn bulk_delete_snapshot_includes_every_write_that_won_the_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = test_paths(dir.path());
+        let db = test_db(dir.path());
+        seed_history(&db);
+        let writer = db.shared_connection();
+        let start = std::sync::Barrier::new(2);
+        let updated = std::thread::scope(|scope| {
+            let sync = scope.spawn(|| {
+                start.wait();
+                writer.lock().unwrap().execute(
+                    "UPDATE attempts SET content_text='synced' WHERE id='old'", [],
+                ).unwrap()
+            });
+            start.wait();
+            let ids = ["old".into(), "old".into(), "missing".into()];
+            assert_eq!(delete_selected(&db, &paths, &ids).unwrap(), 1);
+            sync.join().unwrap()
+        });
+        let files = std::fs::read_dir(&paths.backups).unwrap()
+            .map(|entry| entry.unwrap().path()).collect::<Vec<_>>();
+        assert_eq!(files.len(), 1);
+        let copy = ielts_db::open_connection(&ielts_db::DbOpenOptions::read_only(&files[0])).unwrap();
+        let saved: String = copy.query_row(
+            "SELECT content_text FROM attempts WHERE id='old'", [], |r| r.get(0),
+        ).unwrap();
+        assert_eq!(saved, if updated == 1 { "synced" } else { "original" });
+        let conn = db.lock_conn().unwrap();
+        let live: String = conn.query_row("SELECT group_concat(id) FROM attempts", [], |r| r.get(0)).unwrap();
+        assert_eq!(live, "draft");
     }
 
     #[test]

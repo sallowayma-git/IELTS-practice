@@ -64,9 +64,10 @@ pub fn vocab_restore_progress(
     paths: State<'_, AppPaths>,
     progress: serde_json::Value,
 ) -> Result<String, String> {
-    db.snapshot_before(&paths, "vocab-progress-import")
+    let conn = db.lock_conn().map_err(|error| error.to_string())?;
+    db.snapshot_before_locked(&conn, &paths, "vocab-progress-import")
         .map_err(|error| error.message)?;
-    db.with_conn(|conn| ielts_db::vocab::progress::restore_payload(conn, progress))
+    ielts_db::vocab::progress::restore_payload(&conn, progress)
         .map_err(|error| error.to_string())
 }
 

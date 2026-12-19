@@ -625,57 +625,69 @@ pub fn delete_attempt(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
     Ok(deleted)
 }
 
-/// Validate a bulk-delete request without changing anything and return how
-/// many of its ids are erasable now. Hosts take a snapshot only when this is
-/// non-zero, so a rejected or empty request never evicts a restore point.
-pub fn count_deletable_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
+/// A terminal selection borrows the connection that resolved it. Keep the
+/// writer locked until commit, including any pre-delete snapshot.
+pub struct HistoryDeletion<'a> {
+    conn: &'a Connection,
+    attempts: Vec<String>,
+    empty_suites: Vec<String>,
+}
+
+pub fn prepare_history_deletion<'a>(
+    conn: &'a Connection,
+    attempt_ids: &[String],
+) -> DbResult<HistoryDeletion<'a>> {
     let (ids, suites) = expand_history_targets(conn, attempt_ids)?;
-    let mut count = 0;
-    for suite_id in &suites {
-        count += u32::from(suite_is_orphaned(conn, suite_id)?);
-    }
-    for id in &ids {
-        ensure_history_attempt(conn, id)?;
-        let exists: bool = conn.query_row(
-            "SELECT EXISTS(SELECT 1 FROM attempts WHERE id = ?1)",
-            params![id],
-            |row| row.get(0),
-        )?;
-        if exists {
-            count += 1;
+    let mut attempts = Vec::with_capacity(ids.len());
+    for id in ids {
+        if is_deletable_history_attempt(conn, &id)? {
+            attempts.push(id);
         }
     }
-    Ok(count)
+    let mut empty_suites = Vec::new();
+    for id in suites {
+        if suite_is_orphaned(conn, &id)? {
+            empty_suites.push(id);
+        }
+    }
+    Ok(HistoryDeletion { conn, attempts, empty_suites })
+}
+
+impl HistoryDeletion<'_> {
+    pub fn count(&self) -> u32 {
+        (self.attempts.len() + self.empty_suites.len()) as u32
+    }
+
+    pub fn commit(self) -> DbResult<u32> {
+        if self.count() == 0 {
+            return Ok(0);
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        let mut deleted = 0;
+        for id in self.attempts {
+            deleted += u32::from(delete_attempt_graph_in_transaction(&tx, &id)?);
+        }
+        if deleted > 0 {
+            crate::learning_observations::learning_observations_rebuild_in_transaction(&tx)?;
+        }
+        // Non-empty suites disappear with their last attempt.
+        for id in self.empty_suites {
+            deleted += u32::from(delete_suite_if_orphaned(&tx, &id)?);
+        }
+        tx.commit()?;
+        Ok(deleted)
+    }
+}
+
+pub fn count_deletable_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
+    Ok(prepare_history_deletion(conn, attempt_ids)?.count())
 }
 
 /// Delete a visible history selection atomically. A stale UI must never turn a
 /// bulk operation into a half-deleted list, and it must not be able to erase a
 /// draft/reviewing workflow that history intentionally hides.
 pub fn delete_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
-    let (ids, suites) = expand_history_targets(conn, attempt_ids)?;
-    if ids.is_empty() && suites.is_empty() {
-        return Ok(0);
-    }
-    let tx = conn.unchecked_transaction()?;
-    for id in &ids {
-        ensure_history_attempt(&tx, id)?;
-    }
-    let mut deleted = 0u32;
-    for id in &ids {
-        if delete_attempt_graph_in_transaction(&tx, id)? {
-            deleted += 1;
-        }
-    }
-    if deleted > 0 {
-        crate::learning_observations::learning_observations_rebuild_in_transaction(&tx)?;
-    }
-    // A requested suite that never had attempts (cancelled/failed/interrupted)
-    // is not reached by the attempt loop above.
-    for suite_id in &suites {
-        deleted += u32::from(delete_suite_if_orphaned(&tx, suite_id)?);
-    }
-    tx.commit()?;
-    Ok(deleted)
+    prepare_history_deletion(conn, attempt_ids)?.commit()
 }
 
 /// Expand a delete request into attempt ids plus the suite ids named directly.
@@ -864,7 +876,7 @@ fn normalized_history_ids(input: &[String]) -> DbResult<Vec<String>> {
     Ok(ids)
 }
 
-fn ensure_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<()> {
+fn is_deletable_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
     let active_suite: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM attempts a JOIN reading_suites s ON s.id=a.suite_id WHERE a.id=?1 AND s.status='active')", [attempt_id], |r|r.get(0))?;
     if active_suite { return Err(DbError::Validation("进行中的套题记录不能删除".into())); }
     let row: Option<(String, String)> = conn
@@ -877,7 +889,7 @@ fn ensure_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<()> {
     let Some((mode, status)) = row else {
         // Missing IDs are harmless replays: the final observable result is
         // still “not in history”, while all existing IDs remain atomic.
-        return Ok(());
+        return Ok(false);
     };
     let is_terminal = matches!(
         status.as_str(),
@@ -888,7 +900,7 @@ fn ensure_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<()> {
             "only terminal history attempts may be deleted".into(),
         ));
     }
-    Ok(())
+    Ok(true)
 }
 
 /// Delete an attempt together with every non-FK logical edge that would
