@@ -72,6 +72,9 @@ export const practiceAssets = {
       err.code = 'not_found'
       throw err
     }
+    if (meta.sourceKind === 'builtin' && !meta.contentRef && !meta.payloadRef) {
+      throw new Error(t('reading.this-version-is-not-installed'))
+    }
     const loaded = await getReadingAssetPayload(normalizedAssetId)
     return {
       ...meta,

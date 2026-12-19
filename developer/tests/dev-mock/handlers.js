@@ -427,7 +427,7 @@ function recordReadingSubmission(state, cmd, suiteId = null) {
     answers,
     annotations: [],
   }
-  state.history.details[attemptId] = { summary: item, attempt: clone(attempt) }
+  state.history.details[attemptId] = { summary: item, attempt: clone(attempt), submittedAssetFingerprint: asset?.fingerprint || null }
   delete state.reading.drafts[attemptId]
   // Mirror the Tauri ReadingSubmitResult contract (attempt + score + comparisons)
   // so view-model mapping in useReadingAttempt behaves like production.

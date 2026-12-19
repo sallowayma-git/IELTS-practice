@@ -420,7 +420,7 @@ import { useRoute, useRouter } from 'vue-router'
 import DraftSaveNotice from '@/components/DraftSaveNotice.vue'
 import { useDraftSaveQueue } from '@/modules/reading-unified/composables/useDraftSaveQueue.js'
 import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
-import { practiceReadingSuite, practiceSessions } from '@/api/practice-client.js'
+import { practiceReadingSuite } from '@/api/practice-client.js'
 import { loadLocalCompletedDetail } from '@/api/local-practice-record.js'
 import { mapHistoryDetailToSubmission } from '@/api/history-repository.js'
 import LocalPracticeRecord from '@/components/LocalPracticeRecord.vue'
@@ -1587,7 +1587,7 @@ async function loadAsset() {
   let restoredTimer = null
   let savedDraft = null
   const openExam = idictationExam.value && !replaySessionId && !vocabularySourceMode.value
-  localRecordLoading.value = openExam || (isJiufenAsset(normalizedAssetId) && Boolean(replaySessionId || route.query.resume === '1'))
+  localRecordLoading.value = openExam || Boolean(replaySessionId) || (isJiufenAsset(normalizedAssetId) && route.query.resume === '1')
   try {
     let savedDetail = null
     if (openExam) {
@@ -1604,20 +1604,20 @@ async function loadAsset() {
         if (index>=0) {await router.replace({name:'PracticeReadingSuiteReview',params:{sessionId:owner},query:{suiteSessionId:owner,part:String(index),...(route.query.question ? {question:route.query.question}:{})}});return}
       }
     }
-    if (isJiufenAsset(normalizedAssetId)) {
-      if (replaySessionId) {
-        savedDetail = await loadLocalCompletedDetail('reading', normalizedAssetId, replaySessionId).catch(failure => {
-          if (isCurrent()) localRecord.value = null
-          throw failure
-        })
-        if (!isCurrent()) return
-        localRecord.value = savedDetail.attempt
-      } else if (route.query.resume === '1') {
-        savedDraft = await getOpenReadingDraft(normalizedAssetId)
-        if (!isCurrent()) return
-        localRecord.value = savedDraft.attempt
-        if (!localRecord.value) throw new Error(t('listening.this-draft-no-longer-exists-return'))
-      }
+    if (replaySessionId) {
+      // The original answers stay available even if the bundled passage is
+      // absent on this device or has been replaced since the attempt.
+      savedDetail = await loadLocalCompletedDetail('reading', normalizedAssetId, replaySessionId).catch(failure => {
+        if (isCurrent()) localRecord.value = null
+        throw failure
+      })
+      if (!isCurrent()) return
+      localRecord.value = savedDetail.attempt
+    } else if (isJiufenAsset(normalizedAssetId) && route.query.resume === '1') {
+      savedDraft = await getOpenReadingDraft(normalizedAssetId)
+      if (!isCurrent()) return
+      localRecord.value = savedDraft.attempt
+      if (!localRecord.value) throw new Error(t('listening.this-draft-no-longer-exists-return'))
     }
     if (!savedDraft && !replaySessionId && isTauriRuntime() && !materialMode.value
       && !vocabularySourceMode.value && !isMemorizeMode.value) {
@@ -1791,11 +1791,8 @@ watch(
   { flush: 'post' }
 )
 
-async function loadSubmittedSession(sessionId, isCurrent = () => true, savedDetail = null) {
-  const detail = savedDetail || await practiceSessions.getState('reading', sessionId)
-  const loadedSubmission = savedDetail
-    ? mapHistoryDetailToSubmission(savedDetail)
-    : detail?.submission
+async function loadSubmittedSession(sessionId, isCurrent, detail) {
+  const loadedSubmission = mapHistoryDetailToSubmission(detail)
   if (!isCurrent() || materialMode.value) return
   if (loadedSubmission?.status !== 'completed') {
     throw new Error(t('reading.no-submitted-reading-record-was-found'))
@@ -1805,7 +1802,16 @@ async function loadSubmittedSession(sessionId, isCurrent = () => true, savedDeta
   if (expectedAssetId && actualAssetId && expectedAssetId !== actualAssetId) {
     throw new Error(t('reading.the-reading-record-does-not-match'))
   }
-  if (detail?.submittedAssetFingerprint && detail.submittedAssetFingerprint !== asset.value?.fingerprint) {
+  const matchedImport = detail.attempt.annotations?.find(item => item.scope === 'source' && item.kind === 'zyz-import'
+    && item.assetId === actualAssetId && item.attemptId === sessionId)
+  const inSuite = activeSuiteSessionId.value && detail.attempt.suiteId === activeSuiteSessionId.value
+    && suiteSession.value?.sequence?.some(item => item.assetId === actualAssetId && item.attemptId === sessionId)
+  const frozen = inSuite && suiteSession.value?.workflow?.passages?.find(item => item.assetId === actualAssetId)
+  const fingerprint = detail.submittedAssetFingerprint || frozen?.fingerprint || matchedImport?.anchor?.matchedFingerprint
+  if (asset.value?.sourceKind === 'builtin' && !fingerprint) {
+    throw new Error(t('reading.unverified-history-version'))
+  }
+  if (fingerprint && fingerprint !== asset.value?.fingerprint) {
     localRecord.value = detail.attempt
     throw new Error(t('reading.the-library-version-used-for-this'))
   }

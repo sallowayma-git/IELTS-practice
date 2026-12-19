@@ -77,6 +77,8 @@ export const readingMessages = {
   "reading.could-not-load-set-progress-opening": ["加载套题进度失败，继续回放已提交阅读记录:","Could not load set progress. Opening the submitted reading record:"],
   "reading.could-not-load-reading-material": ["加载阅读资源失败:","Could not load reading material:"],
   "reading.this-passage-is-unavailable-your-local": ["题面暂不可用，已保留本地作答：{p0}","This passage is unavailable. Your local answers were kept. {p0}"],
+  "reading.this-version-is-not-installed": ["本机缺少匹配的阅读题面。请安装包含原版题目的题库。","The matching passage is missing on this device. Install a reading pack containing the original version."],
+  "reading.unverified-history-version": ["旧记录没有可核对的题面版本，仅显示保存的作答和成绩。","The original passage version cannot be verified. Only the saved answers and score are shown."],
   "reading.you-ve-already-covered-all-passages": ["{p0} 范围内的题目均已做过，本次含重复题。","You’ve already covered all passages in {p0}. This attempt includes repeats."],
   "reading.no-submitted-reading-record-was-found": ["未找到可回放的阅读提交记录","No submitted reading record was found to review."],
   "reading.the-reading-record-does-not-match": ["阅读回放记录与当前题目不匹配","The reading record does not match this passage."],

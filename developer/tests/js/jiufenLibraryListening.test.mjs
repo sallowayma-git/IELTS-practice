@@ -446,7 +446,7 @@ test('iDictation writable routes wait for a live owner and a frozen draft resume
 test('a draft requested on the reading review route cannot unlock review tools', async () => {
   const h = readingReviewHarness()
   h.context.isJiufenAsset = () => false
-  h.context.practiceSessions = { getState: async () => ({ submission: { ...h.local, status: 'draft' } }) }
+  h.context.mapHistoryDetailToSubmission = () => ({ ...h.local, status: 'draft' })
   await h.loadAsset()
   assert.match(h.context.error.value, /未找到可回放/)
   assert.equal(h.reviewMode.value, false)
@@ -468,6 +468,35 @@ test('an older completed reading keeps its saved answers when the asset has chan
   assert.equal(h.reviewMode.value, false)
   assert.equal(h.readOnlyMode.value, true)
   assert.equal(h.canSubmit.value, false)
+})
+
+test('restored builtin history shows local answers if the installed version is missing or unverified', async () => {
+  for (const state of ['missing', 'changed', 'unverified', 'same', 'matchedImport']) {
+    const h = readingReviewHarness()
+    const c = h.context
+    c.isJiufenAsset = () => false
+    c.asset.value = { id: h.local.assetId, sourceKind: 'builtin', fingerprint: 'installed' }
+    const attempt = { id: h.local.attemptId, assetId: h.local.assetId, status: 'completed', answers: [{ questionId: 'q1', answer: 'A' }] }
+    if (state === 'matchedImport') attempt.annotations = [{
+      scope: 'source', kind: 'zyz-import', assetId: h.local.assetId, attemptId: attempt.id, anchor: { matchedFingerprint: 'installed' }
+    }]
+    c.loadLocalCompletedDetail = async () => ({
+      attempt, submittedAssetFingerprint: state === 'same' ? 'installed' : state === 'changed' ? 'previous' : null
+    })
+    if (state === 'missing') c.loadReadingAsset = async () => { throw new Error(t('reading.this-version-is-not-installed')) }
+    await h.loadAsset()
+    assert.equal(h.readOnlyMode.value, true)
+    assert.equal(h.canSubmit.value, false)
+    assert.equal(c.timerStarts, 0)
+    if (state === 'same' || state === 'matchedImport') {
+      assert.equal(h.reviewMode.value, true)
+    } else {
+      assert.equal(h.reviewMode.value, false)
+      assert.deepEqual(c.localRecord.value, attempt)
+      assert.ok(c.error.value)
+      assert.deepEqual(h.answers, {})
+    }
+  }
 })
 
 test('a slow provider does not delay the completed reading review', async () => {
