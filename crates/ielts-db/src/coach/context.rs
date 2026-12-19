@@ -7,11 +7,12 @@ use ielts_domain::{
     Activity, AttemptMode, AttemptRecord, AttemptStatus, EvaluationStatus, WritingFeedbackV4,
     WritingTaskType,
 };
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::get_thread;
+use crate::reading::attempt::retained_correct_answers;
 use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::{DbError, DbResult};
 use crate::{history::load_attempt, load_answer_key, load_practice_asset_payload};
@@ -745,39 +746,6 @@ fn evidence_answers(
             Ok(value)
         })
         .collect()
-}
-
-/// Correct answers persisted by the scoring path itself (the submit response's
-/// comparisons), for attempts whose asset revision was not recorded.
-fn retained_correct_answers(
-    conn: &Connection,
-    attempt_id: &str,
-) -> DbResult<Option<serde_json::Map<String, Value>>> {
-    let raw: Option<String> = conn
-        .query_row(
-            "SELECT response_json FROM attempt_idempotency
-             WHERE scope='reading.submit' AND attempt_id=?1 AND response_json IS NOT NULL
-             ORDER BY created_at, idempotency_key LIMIT 1",
-            params![attempt_id],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let Some(comparisons) = raw
-        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-        .and_then(|value| value.get("comparisons").cloned())
-        .and_then(|value| value.as_array().cloned())
-    else {
-        return Ok(None);
-    };
-    let map: serde_json::Map<String, Value> = comparisons
-        .iter()
-        .filter_map(|entry| {
-            let id = entry.get("questionId")?.as_str()?;
-            let correct = entry.get("correctAnswer")?.clone();
-            Some((normalize_question_id(id), correct))
-        })
-        .collect();
-    Ok((!map.is_empty()).then_some(map))
 }
 
 fn parse_selector(raw: Option<&Value>) -> DbResult<Selector> {

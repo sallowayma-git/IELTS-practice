@@ -19,6 +19,53 @@ use crate::reading::assets::{load_answer_key, load_controls, load_kinds};
 use crate::reading::scoring::{score_attempt, AnswerComparison, ScoreSummary};
 use crate::sqlite::{DbError, DbResult};
 
+/// The exact submission fingerprint still controls grading. Only a cosmetic
+/// title change may be ignored when comparing two completed attempts.
+fn record_comparison_revision(
+    conn: &Connection,
+    asset_id: &str,
+    fingerprint: &str,
+    payload: &Value,
+    evidence: &mut Value,
+) -> DbResult<()> {
+    let mut comparable = payload.clone();
+    // Older receipts lack a comparison hash. A title snapshot is sufficient
+    // only if substituting it reproduces the *entire* original fingerprint.
+    let title_path = if comparable.pointer("/meta/title").is_some() { "/meta/title" } else { "/title" };
+    let title = payload.pointer(title_path).and_then(Value::as_str);
+    let mut previous = conn.prepare(
+        "SELECT DISTINCT title_snapshot, submitted_asset_fingerprint FROM attempts
+         WHERE activity='reading' AND status='completed' AND asset_id=?1
+           AND submitted_asset_fingerprint <> ?2 AND title_snapshot <> ?3
+           AND length(submitted_asset_fingerprint) = 64
+         ORDER BY submitted_asset_fingerprint, title_snapshot",
+    )?;
+    let rows = previous.query_map(params![asset_id, fingerprint, title], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
+    let mut equivalent = Vec::new();
+    for row in rows {
+        let (title, old) = row?;
+        if let Some(slot) = comparable.pointer_mut(title_path) {
+            *slot = Value::String(title);
+        }
+        if super::assets::fingerprint_payload(&comparable) == old {
+            equivalent.push(old);
+        }
+    }
+    if !equivalent.is_empty() {
+        evidence["equivalentFingerprints"] = serde_json::json!(equivalent);
+    }
+    if let Some(root) = comparable.as_object_mut() {
+        root.remove("title");
+    }
+    if let Some(meta) = comparable.get_mut("meta").and_then(Value::as_object_mut) {
+        meta.remove("title");
+    }
+    evidence["comparisonFingerprint"] = Value::String(super::assets::fingerprint_payload(&comparable));
+    Ok(())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
@@ -345,6 +392,7 @@ pub(crate) fn submit_reading_attempt_in_scope(
         "score": summary,
         "comparisons": comparisons,
     });
+    record_comparison_revision(conn, &cmd.asset_id, &loaded.asset.fingerprint, &loaded.payload, &mut evidence)?;
     if let Some(revisions) = revisions.filter(|rows| !rows.is_empty()) {
         let mut changes = Vec::new();
         for item in &comparisons {
@@ -372,6 +420,36 @@ pub(crate) fn submit_reading_attempt_in_scope(
         params![cmd.idempotency_key, cmd.attempt_id, response_json, now],
     )?;
     Ok(result)
+}
+
+/// Read the key retained by the scorer, independent of the installed edition.
+pub(crate) fn retained_correct_answers(
+    conn: &Connection,
+    attempt_id: &str,
+) -> DbResult<Option<serde_json::Map<String, Value>>> {
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT response_json FROM attempt_idempotency
+             WHERE scope='reading.submit' AND attempt_id=?1 AND response_json IS NOT NULL
+             ORDER BY created_at, idempotency_key LIMIT 1",
+            params![attempt_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(receipt) = raw.and_then(|raw| serde_json::from_str::<Value>(&raw).ok()) else {
+        return Ok(None);
+    };
+    let map: serde_json::Map<String, Value> = receipt["comparisons"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let id = entry.get("questionId")?.as_str()?;
+            let correct = entry.get("correctAnswer")?.clone();
+            Some((super::scoring::normalize_question_id(id), correct))
+        })
+        .collect();
+    Ok((!map.is_empty()).then_some(map))
 }
 
 #[derive(Debug)]

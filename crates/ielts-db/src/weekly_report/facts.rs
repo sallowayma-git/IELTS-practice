@@ -66,6 +66,8 @@ pub struct MissFact {
     pub obs_id: String,
     pub attempt_id: String,
     pub asset_id: String,
+    /// Comparable only when both submissions have a known question revision.
+    pub revision: Option<String>,
     pub title: String,
     pub question_id: String,
     /// "q5" when the passage numbers its questions, else the normalized id.
@@ -224,7 +226,7 @@ fn reading_facts(conn: &Connection, window: &[Obs], assets: &mut AssetBook<'_>, 
                 obs_id: o.id.clone(),
                 attempt_id: attempt.to_owned(),
                 asset_id: asset.to_owned(),
-                title: assets.title(asset),
+                title: assets.title(asset, attempt),
                 day: local_day(&o.at, offset),
                 total: total.max(correct + wrong),
                 correct,
@@ -261,13 +263,15 @@ fn miss_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOf
         .filter(|o| o.kind == "reading.question.outcome" && o.polarity.as_deref() == Some("negative"))
         .map(|o| {
             let (asset, qid) = (field(&o.payload, "assetId"), field(&o.payload, "questionId"));
+            let attempt = field(&o.payload, "attemptId");
             MissFact {
                 obs_id: o.id.clone(),
-                attempt_id: field(&o.payload, "attemptId").to_owned(),
+                attempt_id: attempt.to_owned(),
                 asset_id: asset.to_owned(),
-                title: assets.title(asset),
+                revision: o.payload["comparisonRevision"].as_str().map(str::to_owned),
+                title: assets.title(asset, attempt),
                 question_id: normalize_question_id(qid),
-                label: assets.label(asset, qid),
+                label: assets.label(asset, attempt, qid),
                 qtype: o.payload.get("questionKind").and_then(Value::as_str).unwrap_or("unknown").to_owned(),
                 day: local_day(&o.at, offset),
             }
@@ -288,7 +292,7 @@ fn redo_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOf
                 group
                     .iter()
                     .filter(|o| o.kind == kind)
-                    .map(|o| assets.label(asset, field(&o.payload, "questionId")))
+                    .map(|o| assets.label(asset, attempt, field(&o.payload, "questionId")))
                     .collect()
             };
             let fixed = labels(assets, "reading.repeat.corrected");
@@ -299,7 +303,7 @@ fn redo_facts(window: &[Obs], assets: &mut AssetBook<'_>, offset: Option<FixedOf
             RedoFact {
                 attempt_id: attempt.to_owned(),
                 asset_id: asset.to_owned(),
-                title: assets.title(asset),
+                title: assets.title(asset, attempt),
                 day: local_day(&group[0].at, offset),
                 fixed,
                 still_wrong,

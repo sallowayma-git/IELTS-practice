@@ -2,7 +2,7 @@
 //!
 //! This module deliberately has no model, network, Coach, or business-record
 //! write path. The three observation tables are derived state: they can be
-//! deleted and rebuilt from `learning_events` at any time.
+//! deleted and rebuilt from the ledger and immutable submission revisions.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,6 +17,9 @@ use crate::sqlite::{DbError, DbResult};
 
 pub const LEARNING_OBSERVATION_PROJECTOR_KEY: &str = "learning_observation_v1";
 pub const LEARNING_OBSERVATION_PROJECTOR_VERSION: i64 = 3;
+// Invalidate the freshness marker, not the IDs of unchanged observations
+// already cited by saved reports and memories.
+const OBSERVATION_BUILD_VERSION: i64 = 4;
 const SHORT_REPEAT_GAP_HOURS: f64 = 24.0;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +66,7 @@ struct LedgerEvent {
     activity: Option<String>,
     asset_id: Option<String>,
     attempt_id: Option<String>,
+    reading_revision: Option<String>,
     question_id: Option<String>,
     occurred_at: String,
     payload: Value,
@@ -104,6 +108,7 @@ impl From<RawLedgerEvent> for LedgerEvent {
             activity: event.activity,
             asset_id: event.asset_id,
             attempt_id: event.attempt_id,
+            reading_revision: None,
             question_id: event.question_id,
             occurred_at: event.occurred_at,
             payload,
@@ -404,9 +409,13 @@ pub(crate) fn write_projection_marker(conn: &Connection, source_epoch: i64) -> D
     write_marker(
         conn,
         LEARNING_OBSERVATION_PROJECTOR_KEY,
-        LEARNING_OBSERVATION_PROJECTOR_VERSION,
+        OBSERVATION_BUILD_VERSION,
         source_epoch,
     )
+}
+
+pub(crate) fn read_projection_marker(conn: &Connection) -> DbResult<Option<(i64, String)>> {
+    read_marker(conn, LEARNING_OBSERVATION_PROJECTOR_KEY, OBSERVATION_BUILD_VERSION)
 }
 
 /// UPSERT one projection's freshness marker.
@@ -494,7 +503,57 @@ pub fn learning_observations_verify(
     })
 }
 
+/// Only multi-edition assets need their receipts inspected. A new receipt
+/// can also identify an older attempt with the exact same submission hash.
+fn reading_revisions(conn: &Connection) -> DbResult<BTreeMap<String, (String, String)>> {
+    let mut query = conn.prepare(
+        "WITH submitted AS (
+            SELECT id, asset_id, submitted_asset_fingerprint AS fingerprint FROM attempts
+            WHERE activity='reading' AND status='completed' AND asset_id IS NOT NULL
+              AND trim(submitted_asset_fingerprint) <> ''
+         ), changed AS (
+            SELECT asset_id FROM submitted GROUP BY asset_id HAVING COUNT(DISTINCT fingerprint) > 1
+         )
+         SELECT s.id, s.asset_id, s.fingerprint,
+                CASE WHEN s.asset_id IN (SELECT asset_id FROM changed) THEN (
+                    SELECT CASE WHEN json_valid(response_json)
+                                THEN json_extract(response_json, '$.comparisonFingerprint',
+                                                  '$.equivalentFingerprints') END
+                    FROM attempt_idempotency WHERE scope='reading.submit' AND attempt_id=s.id
+                    ORDER BY created_at, idempotency_key LIMIT 1
+                ) END
+         FROM submitted s ORDER BY s.id",
+    )?;
+    let rows = query.query_map([], |row| Ok((
+        row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?,
+        row.get::<_, Option<String>>(3)?,
+    )))?;
+    let mut aliases = BTreeMap::new();
+    let mut attempts = BTreeMap::new();
+    let hash = |value: &str| value.len() == 64 && value.bytes().all(|c| c.is_ascii_hexdigit());
+    for row in rows {
+        let (id, asset, fingerprint, comparison) = row?;
+        let proof = comparison.and_then(|raw|
+            serde_json::from_str::<(String, Option<Vec<String>>)>(&raw).ok()
+        );
+        if let Some((alias, older)) = proof.filter(|(alias, _)| hash(alias)) {
+            for old in older.into_iter().flatten().filter(|old| hash(old)) {
+                aliases.insert((asset.clone(), old), alias.clone());
+            }
+            aliases.insert((asset.clone(), fingerprint.clone()), alias);
+        }
+        attempts.insert(id, (asset, fingerprint));
+    }
+    for revision in attempts.values_mut() {
+        if let Some(alias) = aliases.get(&*revision) {
+            revision.1 = alias.clone();
+        }
+    }
+    Ok(attempts)
+}
+
 fn load_ledger_events(conn: &Connection) -> DbResult<Vec<LedgerEvent>> {
+    let revisions = reading_revisions(conn)?;
     let mut statement = conn.prepare(
         "SELECT id, user_id, event_type, source_id, activity, asset_id, attempt_id, question_id,
                 occurred_at, payload_json, schema_version, sensitivity, consolidation_state
@@ -518,8 +577,20 @@ fn load_ledger_events(conn: &Connection) -> DbResult<Vec<LedgerEvent>> {
             consolidation_state: row.get(12)?,
         })
     })?;
-    let raw = rows.collect::<Result<Vec<_>, _>>()?;
-    Ok(raw.into_iter().map(LedgerEvent::from).collect())
+    rows.map(|row| {
+        let mut event = LedgerEvent::from(row?);
+        if event.activity.as_deref() == Some("reading") {
+            event.reading_revision = match event.attempt_id.as_ref() {
+                Some(id) => revisions.get(id)
+                    .filter(|(asset, _)| Some(asset) == event.asset_id.as_ref())
+                    .map(|(_, version)| version.clone()),
+                // Standalone ledger imports can carry their own frozen identity.
+                None => event.payload["submittedAssetFingerprint"].as_str()
+                    .filter(|value| !value.trim().is_empty()).map(str::to_owned),
+            };
+        }
+        Ok(event)
+    }).collect()
 }
 
 fn build_projection(events: &[LedgerEvent]) -> ProjectionBuild {
@@ -603,6 +674,9 @@ fn project_reading_attempt(event: &LedgerEvent) -> Result<Vec<ObservationCandida
         "durationMs": payload.duration_ms,
         "mode": payload.mode,
     });
+    if let Some(revision) = &event.reading_revision {
+        score_payload["comparisonRevision"] = json!(revision);
+    }
     // Events recorded before the answered/unanswered split carry no counts;
     // their observations stay byte-identical.
     if let (Some(answered), Some(unanswered)) = (payload.answered_count, payload.unanswered_count) {
@@ -647,6 +721,9 @@ fn project_reading_question(event: &LedgerEvent) -> Result<Vec<ObservationCandid
     });
     if let Some(answered) = payload.answered {
         base_payload["answered"] = json!(answered);
+    }
+    if let Some(revision) = &event.reading_revision {
+        base_payload["comparisonRevision"] = json!(revision);
     }
     let outcome = match payload.evidence_correct() {
         Some(true) => (Some("positive".into()), Some(1.0), "correct"),
@@ -875,21 +952,23 @@ fn project_coach(event: &LedgerEvent) -> Result<Vec<ObservationCandidate>, Strin
 }
 
 fn project_reading_repeats(events: &[ReadingQuestionEvent]) -> Vec<ObservationCandidate> {
-    let mut grouped: BTreeMap<(String, String, String), Vec<ReadingQuestionEvent>> =
+    let mut grouped: BTreeMap<(&str, &str, &str, &str), Vec<&ReadingQuestionEvent>> =
         BTreeMap::new();
     for question in events {
+        let Some(revision) = question.event.reading_revision.as_deref() else { continue };
         grouped
             .entry((
-                question.event.user_id.clone(),
-                question.asset_id.clone(),
-                question.question_id.clone(),
+                &question.event.user_id,
+                &question.asset_id,
+                &question.question_id,
+                revision,
             ))
             .or_default()
-            .push(question.clone());
+            .push(question);
     }
 
     let mut output = Vec::new();
-    for ((_user_id, asset_id, question_id), mut observations) in grouped {
+    for ((_user_id, asset_id, question_id, revision), mut observations) in grouped {
         observations.sort_by(|left, right| {
             left.event
                 .occurred_at
@@ -898,19 +977,19 @@ fn project_reading_repeats(events: &[ReadingQuestionEvent]) -> Vec<ObservationCa
                 .then_with(|| left.attempt_id.cmp(&right.attempt_id))
                 .then_with(|| left.event.id.cmp(&right.event.id))
         });
-        let mut last_scored: Option<ReadingQuestionEvent> = None;
+        let mut last_scored: Option<&ReadingQuestionEvent> = None;
         for current in observations {
             let Some(current_is_correct) = current.is_correct else {
                 // Keep the unscored observation in the base stream, but never
                 // let it replace the last scored state used for transitions.
                 continue;
             };
-            let previous = last_scored.clone();
+            let previous = last_scored;
             let state = question_transition_state(
                 previous.as_ref().and_then(|event| event.is_correct),
                 Some(current_is_correct),
             );
-            last_scored = Some(current.clone());
+            last_scored = Some(current);
             let Some(previous) = previous else {
                 continue;
             };
@@ -946,6 +1025,7 @@ fn project_reading_repeats(events: &[ReadingQuestionEvent]) -> Vec<ObservationCa
                     "currentEventId": current.event.id,
                     "previousAttemptId": previous.attempt_id,
                     "currentAttemptId": current.attempt_id,
+                    "comparisonRevision": revision,
                     "assetId": asset_id,
                     "questionId": question_id,
                     "previousCorrect": previous.is_correct,
