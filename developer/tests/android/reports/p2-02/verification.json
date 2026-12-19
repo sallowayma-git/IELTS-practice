@@ -1,0 +1,1408 @@
+{
+  "sourceCommit": "367c4d992d3bdd7ee999e79be56fb926b13460af",
+  "workflow": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50508495954",
+  "upstreamCommit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+  "packSha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+  "categories": {
+    "P1": 4,
+    "P2": 4,
+    "P3": 4
+  },
+  "passages": 12,
+  "scoredSlots": 160,
+  "explanations": 160,
+  "independentScoringScenarios": 28,
+  "jvm": [
+    {
+      "name": "org.ielts.evo.android.PracticeClockTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-19T15:59:57.206Z",
+      "hostname": "runnervmee2he",
+      "time": "0.008"
+    },
+    {
+      "name": "org.ielts.evo.android.ReadingScorerTest",
+      "tests": "9",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-19T15:59:57.224Z",
+      "hostname": "runnervmee2he",
+      "time": "0.792"
+    }
+  ],
+  "lint": {
+    "Warning": 9
+  },
+  "apks": [
+    {
+      "name": "app-debug.apk",
+      "size": 12780485,
+      "sha256": "5ad9e79cd8eb537c525b4b0f5a1af85c8787659859fa8b16f5025c1e8a32de43"
+    },
+    {
+      "name": "app-debug-androidTest.apk",
+      "size": 1209856,
+      "sha256": "edc9933766c0ab268a57f088b25dee4e9b9c91f8eff8b907a74f56d537e44b69"
+    }
+  ],
+  "assets": [
+    {
+      "id": "p1-high-01",
+      "title": "A Brief History of Tea 茶叶简史",
+      "questions": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p1-high-01.json",
+        "sha256": "becb79113bf73eed8e2004694586a4c893859f730e64568add05a795a16b4d9f"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "matching",
+          "semanticType": "headings",
+          "structure": "heading_bank",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8"
+          ],
+          "displayNumbers": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "matching",
+          "semanticType": "features",
+          "structure": "choice_bank",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "9",
+            "10",
+            "11",
+            "12",
+            "13"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    },
+    {
+      "id": "p1-high-24",
+      "title": "Rubber 橡胶",
+      "questions": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p1-high-24.json",
+        "sha256": "5bf201118670d43ce3f9972d16d61151e525f3a17a0267a99e2c4036355494aa"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "true_false_not_given",
+          "semanticType": "true_false_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6"
+          ],
+          "displayNumbers": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q7",
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    },
+    {
+      "id": "p2-high-09",
+      "title": "Early Approaches to Organisational Design 组织设计",
+      "questions": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p2-high-09.json",
+        "sha256": "6827a951caa10b571c8b49d5cb027efa88fa6ef7936a5ecd0be2f7a88782199a"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q1",
+            "q2"
+          ],
+          "displayNumbers": [
+            "14",
+            "15"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q3",
+            "q4"
+          ],
+          "displayNumbers": [
+            "16",
+            "17"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q5",
+            "q6"
+          ],
+          "displayNumbers": [
+            "18",
+            "19"
+          ]
+        },
+        {
+          "id": "group-4",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q7",
+            "q8"
+          ],
+          "displayNumbers": [
+            "20",
+            "21"
+          ]
+        },
+        {
+          "id": "group-5",
+          "sourceKind": "matching",
+          "semanticType": "features",
+          "structure": "choice_bank",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "22",
+            "23",
+            "24",
+            "25",
+            "26"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    },
+    {
+      "id": "p2-high-235",
+      "title": "The return of the black-footed ferret 黑足鼬",
+      "questions": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p2-high-235.json",
+        "sha256": "e3703da128a8bbfaf354f635df405122528dd97ef6508db0b9cef53333a1a266"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "sentence_completion",
+          "semanticType": "sentence_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3"
+          ],
+          "displayNumbers": [
+            "14",
+            "15",
+            "16"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "matching",
+          "semanticType": "features",
+          "structure": "choice_bank",
+          "questionIds": [
+            "q4",
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9"
+          ],
+          "displayNumbers": [
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "matching",
+          "semanticType": "information",
+          "structure": "choice_bank",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "23",
+            "24",
+            "25",
+            "26"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    },
+    {
+      "id": "p3-high-229",
+      "title": "All in the family 兄弟姐妹的影响",
+      "questions": 14,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p3-high-229.json",
+        "sha256": "122317bf1ae0137dbc70c8a1060cac57bff30a994dc64fa0b68b4dd43aeff27e"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "yes_no_not_given",
+          "semanticType": "yes_no_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4"
+          ],
+          "displayNumbers": [
+            "27",
+            "28",
+            "29",
+            "30"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "single_choice",
+          "semanticType": "single_choice",
+          "structure": "radios",
+          "questionIds": [
+            "q5",
+            "q6",
+            "q7",
+            "q8"
+          ],
+          "displayNumbers": [
+            "31",
+            "32",
+            "33",
+            "34"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "word_bank",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "displayNumbers": [
+            "35",
+            "36",
+            "37",
+            "38",
+            "39",
+            "40"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    },
+    {
+      "id": "p3-low-44",
+      "title": "Conformity 从众心理",
+      "questions": 14,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p3-low-44.json",
+        "sha256": "df8475040c18985a1dd3ca206b7ce85329ba32a4fccac5cd95bc455cc8336d12"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "yes_no_not_given",
+          "semanticType": "yes_no_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4"
+          ],
+          "displayNumbers": [
+            "27",
+            "28",
+            "29",
+            "30"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q5",
+            "q6",
+            "q7",
+            "q8",
+            "q9"
+          ],
+          "displayNumbers": [
+            "31",
+            "32",
+            "33",
+            "34",
+            "35"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "sentence_completion",
+          "semanticType": "note_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "displayNumbers": [
+            "36",
+            "37",
+            "38",
+            "39",
+            "40"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    },
+    {
+      "id": "p1-medium-20",
+      "title": "The Development of Plastics 塑料的发展史",
+      "questions": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p1-medium-20.json",
+        "sha256": "f18cdef2b6b3c62f45ae0e0611c73023f463355819d470d62295bb8e1462603e"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "table_completion",
+          "semanticType": "table_completion",
+          "structure": "text_table",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7"
+          ],
+          "displayNumbers": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "true_false_not_given",
+          "semanticType": "true_false_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    },
+    {
+      "id": "p1-medium-33",
+      "title": "The Pyramid of Cestius 罗马金字塔",
+      "questions": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p1-medium-33.json",
+        "sha256": "8d17ddc9551f3c14a628d4d4d92b50ffe6661599f4a5ab9cfddd52726df189bc"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "true_false_not_given",
+          "semanticType": "true_false_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6",
+            "q7"
+          ],
+          "displayNumbers": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "short_answer",
+          "semanticType": "note_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q8",
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    },
+    {
+      "id": "p2-low-06",
+      "title": "Biomimicry 仿生学",
+      "questions": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p2-low-06.json",
+        "sha256": "76fd534bb8aab0b995d185ba19faf7ff34cbd04ad4020471bb5cce973a9c97f9"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "table_completion",
+          "semanticType": "information",
+          "structure": "radio_matrix",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5"
+          ],
+          "displayNumbers": [
+            "14",
+            "15",
+            "16",
+            "17",
+            "18"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "matching",
+          "semanticType": "features",
+          "structure": "choice_bank",
+          "questionIds": [
+            "q6",
+            "q7",
+            "q8",
+            "q9",
+            "q10"
+          ],
+          "displayNumbers": [
+            "19",
+            "20",
+            "21",
+            "22",
+            "23"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "24",
+            "25",
+            "26"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    },
+    {
+      "id": "p2-high-14",
+      "title": "Should space be explored by robots or by humans 人机太空探索",
+      "questions": 13,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p2-high-14.json",
+        "sha256": "6b8fc7852656abc6c303e953fc31a1a03067e784c63cad81275e33f1efd2a11a"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "matching",
+          "semanticType": "headings",
+          "structure": "heading_bank",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6"
+          ],
+          "displayNumbers": [
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q7",
+            "q8"
+          ],
+          "displayNumbers": [
+            "20",
+            "21"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11",
+            "q12",
+            "q13"
+          ],
+          "displayNumbers": [
+            "22",
+            "23",
+            "24",
+            "25",
+            "26"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    },
+    {
+      "id": "p3-high-15",
+      "title": "Whale Culture 鲸鱼文化",
+      "questions": 14,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p3-high-15.json",
+        "sha256": "84ecb89035fda6d4e993e7e25c15f594a3b565deba9fb712bf5f0e499dda4b78"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "yes_no_not_given",
+          "semanticType": "yes_no_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5"
+          ],
+          "displayNumbers": [
+            "27",
+            "28",
+            "29",
+            "30",
+            "31"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "summary_completion",
+          "semanticType": "summary_completion",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q6",
+            "q7",
+            "q8"
+          ],
+          "displayNumbers": [
+            "32",
+            "33",
+            "34"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "multi_choice",
+          "semanticType": "multiple_choice",
+          "structure": "shared_choices",
+          "questionIds": [
+            "q9",
+            "q10",
+            "q11"
+          ],
+          "displayNumbers": [
+            "35",
+            "36",
+            "37"
+          ]
+        },
+        {
+          "id": "group-4",
+          "sourceKind": "table_completion",
+          "semanticType": "information",
+          "structure": "radio_matrix",
+          "questionIds": [
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "displayNumbers": [
+            "38",
+            "39",
+            "40"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    },
+    {
+      "id": "p3-low-07",
+      "title": "Star Performers 明星员工",
+      "questions": 14,
+      "source": {
+        "commit": "ca4f15bd497aa5deb17316b5e580ffe456582a87",
+        "path": "assets/resource-pack/reading/payloads/p3-low-07.json",
+        "sha256": "2fce740e41d5b09cb79f78baed9dd94ab90b5f85649828d4f681677f7cae44b7"
+      },
+      "groups": [
+        {
+          "id": "group-1",
+          "sourceKind": "table_completion",
+          "semanticType": "information",
+          "structure": "radio_matrix",
+          "questionIds": [
+            "q1",
+            "q2",
+            "q3",
+            "q4",
+            "q5",
+            "q6"
+          ],
+          "displayNumbers": [
+            "27",
+            "28",
+            "29",
+            "30",
+            "31",
+            "32"
+          ]
+        },
+        {
+          "id": "group-2",
+          "sourceKind": "sentence_completion",
+          "semanticType": "short_answer",
+          "structure": "text_gaps",
+          "questionIds": [
+            "q7",
+            "q8",
+            "q9"
+          ],
+          "displayNumbers": [
+            "33",
+            "34",
+            "35"
+          ]
+        },
+        {
+          "id": "group-3",
+          "sourceKind": "true_false_not_given",
+          "semanticType": "true_false_not_given",
+          "structure": "radios",
+          "questionIds": [
+            "q10",
+            "q11",
+            "q12",
+            "q13",
+            "q14"
+          ],
+          "displayNumbers": [
+            "36",
+            "37",
+            "38",
+            "39",
+            "40"
+          ]
+        }
+      ],
+      "nativeControlJourneys": {
+        "API26": "passed",
+        "API37": "passed"
+      }
+    }
+  ],
+  "profiles": [
+    {
+      "api": "26",
+      "profile": "phone",
+      "executions": 20,
+      "device": {
+        "sdk": "26",
+        "release": "8.0.0",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420"
+      },
+      "checks": [
+        {
+          "name": "root-test-emulator",
+          "passed": true,
+          "attempts": [
+            {
+              "number": 1,
+              "passed": true,
+              "log": "root-test-emulator-attempt-1.txt"
+            }
+          ],
+          "seconds": 1.32
+        },
+        {
+          "name": "device-sdk",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "device-release",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "device-screen",
+          "passed": true,
+          "seconds": 0.13
+        },
+        {
+          "name": "device-density",
+          "passed": true,
+          "seconds": 0.13
+        },
+        {
+          "name": "install-app",
+          "passed": true,
+          "seconds": 3.81
+        },
+        {
+          "name": "install-tests",
+          "passed": true,
+          "seconds": 1.05
+        },
+        {
+          "name": "airplane-mode",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "airplane-broadcast",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "disable-network-links",
+          "passed": true,
+          "seconds": 0.15
+        },
+        {
+          "name": "verify-no-default-route",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "enable-soft-keyboard",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "disable-window_animation_scale",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "disable-transition_animation_scale",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "disable-animator_duration_scale",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "default-font",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "repository-and-ui",
+          "passed": true,
+          "seconds": 154.1
+        },
+        {
+          "name": "persist-seed",
+          "passed": true,
+          "seconds": 0.8
+        },
+        {
+          "name": "force-stop",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "upgrade-install",
+          "passed": true,
+          "seconds": 3.67
+        },
+        {
+          "name": "persist-verify",
+          "passed": true,
+          "seconds": 1.01
+        },
+        {
+          "name": "screenshots",
+          "passed": true,
+          "seconds": 0.06
+        }
+      ]
+    },
+    {
+      "api": "37.0",
+      "profile": "phone",
+      "executions": 20,
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420"
+      },
+      "checks": [
+        {
+          "name": "root-test-emulator",
+          "passed": true,
+          "attempts": [
+            {
+              "number": 1,
+              "passed": true,
+              "log": "root-test-emulator-attempt-1.txt"
+            }
+          ],
+          "seconds": 1.24
+        },
+        {
+          "name": "device-sdk",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "device-release",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "device-screen",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "device-density",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "install-app",
+          "passed": true,
+          "seconds": 1.44
+        },
+        {
+          "name": "install-tests",
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "name": "airplane-mode",
+          "passed": true,
+          "seconds": 0.04
+        },
+        {
+          "name": "airplane-broadcast",
+          "passed": true,
+          "seconds": 1.02
+        },
+        {
+          "name": "disable-network-links",
+          "passed": true,
+          "seconds": 0.48
+        },
+        {
+          "name": "verify-no-default-route",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "enable-soft-keyboard",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "disable-window_animation_scale",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "disable-transition_animation_scale",
+          "passed": true,
+          "seconds": 0.04
+        },
+        {
+          "name": "disable-animator_duration_scale",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "default-font",
+          "passed": true,
+          "seconds": 0.07
+        },
+        {
+          "name": "repository-and-ui",
+          "passed": true,
+          "seconds": 193.43
+        },
+        {
+          "name": "persist-seed",
+          "passed": true,
+          "seconds": 0.88
+        },
+        {
+          "name": "force-stop",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "upgrade-install",
+          "passed": true,
+          "seconds": 0.16
+        },
+        {
+          "name": "persist-verify",
+          "passed": true,
+          "seconds": 1.03
+        },
+        {
+          "name": "screenshots",
+          "passed": true,
+          "seconds": 0.02
+        }
+      ]
+    },
+    {
+      "api": "37.0",
+      "profile": "large-font",
+      "executions": 1,
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420"
+      },
+      "checks": [
+        {
+          "name": "root-test-emulator",
+          "passed": true,
+          "attempts": [
+            {
+              "number": 1,
+              "passed": true,
+              "log": "root-test-emulator-attempt-1.txt"
+            }
+          ],
+          "seconds": 0.02
+        },
+        {
+          "name": "device-sdk",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "device-release",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "device-screen",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "device-density",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "install-app",
+          "passed": true,
+          "seconds": 0.11
+        },
+        {
+          "name": "install-tests",
+          "passed": true,
+          "seconds": 0.11
+        },
+        {
+          "name": "airplane-mode",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "airplane-broadcast",
+          "passed": true,
+          "seconds": 0.04
+        },
+        {
+          "name": "disable-network-links",
+          "passed": true,
+          "seconds": 0.07
+        },
+        {
+          "name": "verify-no-default-route",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "enable-soft-keyboard",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "disable-window_animation_scale",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "disable-transition_animation_scale",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "disable-animator_duration_scale",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "default-font",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "large-font",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "large-font-flow",
+          "passed": true,
+          "seconds": 11.4
+        },
+        {
+          "name": "reset-font",
+          "passed": true,
+          "seconds": 0.24
+        },
+        {
+          "name": "screenshots",
+          "passed": true,
+          "seconds": 0.16
+        }
+      ]
+    },
+    {
+      "api": "37.0",
+      "profile": "tablet",
+      "executions": 1,
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400\nOverride size: 1600x1200",
+        "density": "Physical density: 420\nOverride density: 160"
+      },
+      "checks": [
+        {
+          "name": "root-test-emulator",
+          "passed": true,
+          "attempts": [
+            {
+              "number": 1,
+              "passed": true,
+              "log": "root-test-emulator-attempt-1.txt"
+            }
+          ],
+          "seconds": 0.03
+        },
+        {
+          "name": "device-sdk",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "device-release",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "device-screen",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "device-density",
+          "passed": true,
+          "seconds": 0.04
+        },
+        {
+          "name": "install-app",
+          "passed": true,
+          "seconds": 0.32
+        },
+        {
+          "name": "install-tests",
+          "passed": true,
+          "seconds": 0.44
+        },
+        {
+          "name": "airplane-mode",
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "name": "airplane-broadcast",
+          "passed": true,
+          "seconds": 0.26
+        },
+        {
+          "name": "disable-network-links",
+          "passed": true,
+          "seconds": 0.12
+        },
+        {
+          "name": "verify-no-default-route",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "enable-soft-keyboard",
+          "passed": true,
+          "seconds": 0.04
+        },
+        {
+          "name": "disable-window_animation_scale",
+          "passed": true,
+          "seconds": 0.03
+        },
+        {
+          "name": "disable-transition_animation_scale",
+          "passed": true,
+          "seconds": 0.01
+        },
+        {
+          "name": "disable-animator_duration_scale",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "default-font",
+          "passed": true,
+          "seconds": 0.02
+        },
+        {
+          "name": "tablet-flow",
+          "passed": true,
+          "seconds": 7.78
+        },
+        {
+          "name": "screenshots",
+          "passed": true,
+          "seconds": 0.11
+        }
+      ]
+    }
+  ]
+}

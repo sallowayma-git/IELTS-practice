@@ -1,0 +1,78 @@
+build	Verify reading content	﻿2026-12-19T16:03:35.7062062Z ##[group]Run python developer/tests/android/convert_reading.py --check
+build	Verify reading content	2026-12-19T16:03:35.7062664Z ^[[36;1mpython developer/tests/android/convert_reading.py --check^[[0m
+build	Verify reading content	2026-12-19T16:03:35.7063221Z ^[[36;1mpython -m unittest discover -s developer/tests/android -p 'test_*.py' -v^[[0m
+build	Verify reading content	2026-12-19T16:03:36.1776879Z shell: /usr/bin/bash -e {0}
+build	Verify reading content	2026-12-19T16:03:36.1777541Z env:
+build	Verify reading content	2026-12-19T16:03:36.1778553Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify reading content	2026-12-19T16:03:36.1779103Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Verify reading content	2026-12-19T16:03:36.1779570Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify reading content	2026-12-19T16:03:36.1780039Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify reading content	2026-12-19T16:03:36.1780498Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify reading content	2026-12-19T16:03:36.1781123Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Verify reading content	2026-12-19T16:03:36.1781616Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Verify reading content	2026-12-19T16:03:36.1782234Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Verify reading content	2026-12-19T16:03:36.1782668Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Verify reading content	2026-12-19T16:03:36.1783028Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Verify reading content	2026-12-19T16:03:36.1783447Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Verify reading content	2026-12-19T16:03:36.1783932Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Verify reading content	2026-12-19T16:03:36.1784653Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Verify reading content	2026-12-19T16:03:36.1785221Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Verify reading content	2026-12-19T16:03:36.1785692Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Verify reading content	2026-12-19T16:03:36.1786220Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Verify reading content	2026-12-19T16:03:36.1786643Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Verify reading content	2026-12-19T16:03:36.1787003Z ##[endgroup]
+build	Verify reading content	2026-12-19T16:03:37.4209190Z Reading pack verified: 12 passages, 160 questions, SHA256 81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef
+build	Verify reading content	2026-12-19T16:03:38.7755597Z test_all_completion_gaps_remain_in_the_stem (test_conversion.ConversionTests.test_all_completion_gaps_remain_in_the_stem) ... ok
+build	Verify reading content	2026-12-19T16:03:38.7797260Z test_ambiguous_heading_and_matrix_mappings_fail (test_conversion.ConversionTests.test_ambiguous_heading_and_matrix_mappings_fail) ... ok
+build	Verify reading content	2026-12-19T16:03:38.7819098Z test_exact_pack_and_option_coverage (test_conversion.ConversionTests.test_exact_pack_and_option_coverage) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8476054Z test_generation_is_deterministic_and_artifact_is_current (test_conversion.ConversionTests.test_generation_is_deterministic_and_artifact_is_current) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8484281Z test_independent_scoring_vectors_match_pinned_source_answers (test_conversion.ConversionTests.test_independent_scoring_vectors_match_pinned_source_answers) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8589931Z test_missing_duplicate_and_conflicting_mappings_fail (test_conversion.ConversionTests.test_missing_duplicate_and_conflicting_mappings_fail) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8608652Z test_missing_gap_fails_even_with_a_pinned_source_hash (test_conversion.ConversionTests.test_missing_gap_fails_even_with_a_pinned_source_hash) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8620988Z test_original_six_assets_are_unchanged (test_conversion.ConversionTests.test_original_six_assets_are_unchanged) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8621990Z test_paragraph_keyed_headings_and_three_choice_bank (test_conversion.ConversionTests.test_paragraph_keyed_headings_and_three_choice_bank) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8624009Z test_paragraph_text_and_emphasis_are_preserved (test_conversion.ConversionTests.test_paragraph_text_and_emphasis_are_preserved) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8625177Z test_radio_matrices_preserve_prompts_options_and_reuse (test_conversion.ConversionTests.test_radio_matrices_preserve_prompts_options_and_reuse) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8635425Z test_source_hash_is_checked_before_conversion (test_conversion.ConversionTests.test_source_hash_is_checked_before_conversion) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8636557Z test_text_table_keeps_caption_columns_empty_cells_and_gaps (test_conversion.ConversionTests.test_text_table_keeps_caption_columns_empty_cells_and_gaps) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8637822Z test_unknown_markup_fails_instead_of_silently_losing_content (test_conversion.ConversionTests.test_unknown_markup_fails_instead_of_silently_losing_content) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8640367Z test_unsupported_tables_fail (test_conversion.ConversionTests.test_unsupported_tables_fail) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8650143Z test_offline_transport_after_restart_is_reconnected (test_device_preparation.EmulatorPreparationTests.test_offline_transport_after_restart_is_reconnected) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8656873Z test_persistent_disconnect_stops_after_three_attempts (test_device_preparation.EmulatorPreparationTests.test_persistent_disconnect_stops_after_three_attempts) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8662007Z test_preparation_timeout_is_bounded_and_fails_after_retries (test_device_preparation.EmulatorPreparationTests.test_preparation_timeout_is_bounded_and_fails_after_retries) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8667737Z test_root_disconnect_recovers_with_verified_uid_and_retained_logs (test_device_preparation.EmulatorPreparationTests.test_root_disconnect_recovers_with_verified_uid_and_retained_logs) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8672066Z test_root_permission_failure_is_not_retried (test_device_preparation.EmulatorPreparationTests.test_root_permission_failure_is_not_retried) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8675790Z test_successful_root_command_still_requires_root_shell (test_device_preparation.EmulatorPreparationTests.test_successful_root_command_still_requires_root_shell) ... ok
+build	Verify reading content	2026-12-19T16:03:38.8676288Z 
+build	Verify reading content	2026-12-19T16:03:38.8676561Z ----------------------------------------------------------------------
+build	Verify reading content	2026-12-19T16:03:38.8677026Z Ran 21 tests in 0.146s
+build	Verify reading content	2026-12-19T16:03:38.8677206Z 
+build	Verify reading content	2026-12-19T16:03:38.8677329Z OK
+build	Test, lint and assemble	2026-12-19T16:04:01.4595738Z > Task :app:assembleDebug
+build	Test, lint and assemble	2026-12-19T16:04:18.0510677Z > Task :app:assembleDebugAndroidTest
+build	Test, lint and assemble	2026-12-19T16:04:18.1509214Z BUILD SUCCESSFUL in 34s
+build	Verify executed test reports	﻿2026-12-19T16:04:18.4907505Z ##[group]Run python developer/tests/android/verify_build_reports.py
+build	Verify executed test reports	2026-12-19T16:04:18.4908086Z ^[[36;1mpython developer/tests/android/verify_build_reports.py^[[0m
+build	Verify executed test reports	2026-12-19T16:04:18.4908552Z ^[[36;1mgit diff --exit-code -- apps/android/app/schemas^[[0m
+build	Verify executed test reports	2026-12-19T16:04:18.4947921Z shell: /usr/bin/bash -e {0}
+build	Verify executed test reports	2026-12-19T16:04:18.4948307Z env:
+build	Verify executed test reports	2026-12-19T16:04:18.4948658Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify executed test reports	2026-12-19T16:04:18.4949183Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Verify executed test reports	2026-12-19T16:04:18.4949676Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify executed test reports	2026-12-19T16:04:18.4950127Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify executed test reports	2026-12-19T16:04:18.4950606Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify executed test reports	2026-12-19T16:04:18.4951104Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Verify executed test reports	2026-12-19T16:04:18.4951629Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Verify executed test reports	2026-12-19T16:04:18.4952188Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Verify executed test reports	2026-12-19T16:04:18.4952711Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Verify executed test reports	2026-12-19T16:04:18.4953078Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Verify executed test reports	2026-12-19T16:04:18.4953495Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Verify executed test reports	2026-12-19T16:04:18.4953880Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Verify executed test reports	2026-12-19T16:04:18.4954229Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Verify executed test reports	2026-12-19T16:04:18.4954583Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Verify executed test reports	2026-12-19T16:04:18.4955292Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Verify executed test reports	2026-12-19T16:04:18.4955860Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Verify executed test reports	2026-12-19T16:04:18.4956258Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Verify executed test reports	2026-12-19T16:04:18.4956863Z ##[endgroup]
+build	Verify executed test reports	2026-12-19T16:04:18.7301183Z Verified 11 executed JVM tests with no failures or skips
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-19T16:04:34.6350951Z BUILD SUCCESSFUL in 6s
