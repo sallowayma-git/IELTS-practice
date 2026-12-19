@@ -664,6 +664,8 @@ const runState = ref('idle')
 const lastRun = ref(null)
 const lastRunAt = ref('')
 const activeRunId = ref('')
+let workspaceThreadId = crypto.randomUUID()
+const recentTurns = ref([])
 const outputText = ref('默认工作区准备好后，运行结果会出现在这里。')
 const workspaceLocked = computed(() => workspaceBusy.value || runState.value === 'running')
 
@@ -766,8 +768,21 @@ async function initializeWorkspace() {
   }
 }
 
+function newWorkspaceConversation() {
+  if (workspaceLocked.value) return
+  workspaceThreadId = crypto.randomUUID()
+  recentTurns.value = []
+  lastRun.value = null
+  lastRunAt.value = ''
+  selectedFile.value = ''
+  promptText.value = ''
+  outputText.value = '已开始新对话。'
+  runState.value = 'idle'
+}
+
 async function runAgent() {
   if (!canRun.value) return
+  const submitted = promptText.value
   runState.value = 'running'
   lastRun.value = null
   activeRunId.value = crypto.randomUUID()
@@ -778,9 +793,14 @@ async function runAgent() {
     workspaceGrant.value = await agentRepository.getWorkspace()
     const outcome = await agentRepository.run({
       grantId: workspaceGrant.value.grantId,
-      prompt: promptText.value,
+      threadId: workspaceThreadId,
+      prompt: submitted,
       runId: activeRunId.value
     })
+    recentTurns.value = [...recentTurns.value, {
+      id: activeRunId.value, question: submitted.trim(), answer: outcome.content
+    }].slice(-8)
+    if (promptText.value === submitted) promptText.value = ''
     const record = await agentRepository.getRun(outcome.runId)
     if (!record) throw new Error(`Agent run ${outcome.runId} could not be reloaded from SQLite`)
     const run = agentRepository.normalizeRun(outcome, record)
@@ -1211,9 +1231,18 @@ onMounted(() => {
                 <span class="agent-model-badge">{{ modelLabel }}</span>
               </div>
 
+              <details v-if="recentTurns.length" class="agent-recent-turns">
+                <summary>查看最近 {{ recentTurns.length }} 轮对话</summary>
+                <dl v-for="turn in recentTurns" :key="turn.id">
+                  <dt>{{ turn.question }}</dt>
+                  <dd>{{ turn.answer }}</dd>
+                </dl>
+              </details>
+
               <label class="agent-prompt-editor">
                 <span class="sr-only">协作提示词</span>
-                <textarea v-model="promptText" rows="8" spellcheck="false"></textarea>
+                <textarea v-model="promptText" rows="8" spellcheck="false"
+                  :placeholder="recentTurns.length ? '继续追问，或新建对话开始另一项任务' : '输入工作区任务'"></textarea>
                 <span class="agent-prompt-editor__meta">{{ promptText.length }} 字符</span>
               </label>
 
@@ -1227,7 +1256,9 @@ onMounted(() => {
               </div>
 
               <div class="agent-prompt-footer">
-                <span class="agent-prompt-footer__hint">{{ workspaceGrant ? '准备好后运行 Agent' : '正在准备默认工作区' }}</span>
+                <span class="agent-prompt-footer__hint">对话仅在当前页面继续</span>
+                <button v-if="runState !== 'running'" class="agent-text-button" type="button"
+                  :disabled="workspaceLocked" @click="newWorkspaceConversation">新对话</button>
                 <button
                   v-if="runState === 'running'"
                   class="agent-text-button"

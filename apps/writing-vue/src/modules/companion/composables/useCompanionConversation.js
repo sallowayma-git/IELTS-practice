@@ -156,7 +156,9 @@ export function useCompanionConversation(hooks = {}) {
         references,
         retryUserMessageId,
         clientRequestId
-      }, onEvent))
+      }, event => {
+        if (activeRequestId === clientRequestId) onEvent(event)
+      }))
     } catch (error) {
       await recover(error, content, references)
     } finally {

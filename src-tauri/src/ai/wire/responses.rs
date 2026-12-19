@@ -2,7 +2,7 @@
 
 use ielts_application::{AgentToolCall, ReasoningEcho, TokenUsage};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::chat::{supports_temperature, read_string, stream_failure};
 use super::ir::{CanonicalEvent, CanonicalRequest, Message};
@@ -25,7 +25,7 @@ impl WireAdapter for ResponsesAdapter {
             )
     }
 
-    fn build(&self, request: &CanonicalRequest, _base_url: &str) -> Value {
+    fn build(&self, request: &CanonicalRequest, base_url: &str) -> Value {
         let mut body = json!({
             "model": request.model,
             "input": input_messages(&request.messages),
@@ -53,9 +53,7 @@ impl WireAdapter for ResponsesAdapter {
         if supports_temperature(&request.model) {
             body["temperature"] = json!(request.temperature);
         }
-        if let Some(key) = &request.cache_key {
-            body["prompt_cache_key"] = json!(key);
-        }
+        super::apply_routing(&mut body, base_url, super::WireProtocol::OpenAiResponses, request.cache_key.as_deref());
         if request.stream {
             self.enable_stream(&mut body);
         }
@@ -104,6 +102,43 @@ impl WireAdapter for ResponsesAdapter {
 struct ResponsesDecoder {
     arguments: HashMap<String, String>,
     encrypted: Vec<Value>,
+    emitted_calls: HashSet<String>,
+    emitted_text: bool,
+}
+
+impl ResponsesDecoder {
+    fn finish_call(&mut self, item: &Value) -> Result<Option<CanonicalEvent>, String> {
+        let id = item["call_id"].as_str().ok_or("AI Responses tool call is incomplete")?;
+        if self.emitted_calls.contains(id) {
+            return Ok(None);
+        }
+        if self.emitted_calls.len() >= 128 {
+            return Err("AI Responses returned too many tool calls".into());
+        }
+        let mut complete = item.clone();
+        let buffered = item["id"].as_str().and_then(|id| self.arguments.remove(id));
+        if item["arguments"].as_str().is_none_or(str::is_empty) {
+            if let Some(arguments) = buffered {
+                complete["arguments"] = json!(arguments);
+            }
+        }
+        let call = tool_call(&complete)?;
+        self.emitted_calls.insert(id.to_owned());
+        Ok(Some(call))
+    }
+
+    // Some gateways deliver only response.completed. Full streams repeat
+    // the same items here, so a call must never run twice.
+    fn remaining_output(&mut self, response: &Value, events: &mut Vec<CanonicalEvent>) -> Result<(), String> {
+        for item in response["output"].as_array().into_iter().flatten() {
+            match item["type"].as_str() {
+                Some("message") if !self.emitted_text => events.extend(message_events(item)),
+                Some("function_call") => events.extend(self.finish_call(item)?),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
 }
 
 impl StreamDecoder for ResponsesDecoder {
@@ -122,10 +157,11 @@ impl StreamDecoder for ResponsesDecoder {
             Some("response.created" | "response.in_progress") => {
                 Ok(vec![metadata(&value["response"])])
             }
-            Some("response.output_text.delta") => Ok(read_string(&value, "delta")
-                .map(CanonicalEvent::TextDelta)
-                .into_iter()
-                .collect()),
+            Some("response.output_text.delta") => {
+                let text = read_string(&value, "delta").filter(|text| !text.is_empty());
+                self.emitted_text |= text.is_some();
+                Ok(text.map(CanonicalEvent::TextDelta).into_iter().collect())
+            }
             Some("response.function_call_arguments.delta") => {
                 let id = value["item_id"].as_str().ok_or("AI Responses argument fragment has no item ID")?;
                 let fragment = value["delta"].as_str().ok_or("AI Responses argument fragment is invalid")?;
@@ -140,14 +176,7 @@ impl StreamDecoder for ResponsesDecoder {
                 Ok(Vec::new())
             }
             Some("response.output_item.done") if value["item"]["type"] == "function_call" => {
-                let mut item = value["item"].clone();
-                let buffered = item["id"].as_str().and_then(|id|self.arguments.remove(id));
-                if item["arguments"].as_str().is_none_or(str::is_empty) {
-                    if let Some(arguments) = buffered {
-                        item["arguments"] = json!(arguments);
-                    }
-                }
-                Ok(vec![tool_call(&item)?])
+                Ok(self.finish_call(&value["item"])?.into_iter().collect())
             }
             Some("response.output_item.done") if value["item"]["type"] == "reasoning" => {
                 if let Some(item) = encrypted_item(&value["item"]) {
@@ -165,6 +194,9 @@ impl StreamDecoder for ResponsesDecoder {
                 events.extend(read_usage(response).map(CanonicalEvent::Usage));
                 match finish_reason(response, kind.and_then(|kind| kind.strip_prefix("response."))) {
                     Ok(reason) => {
+                        if reason == "stop" {
+                            self.remaining_output(response, &mut events)?;
+                        }
                         let mut encrypted = std::mem::take(&mut self.encrypted);
                         if encrypted.is_empty() {
                             encrypted.extend(response["output"].as_array().into_iter().flatten().filter_map(encrypted_item));
@@ -348,7 +380,7 @@ mod tests {
             temperature: 0.0,
             cache_key: Some("session".into()),
         };
-        let body = ResponsesAdapter.build(&CanonicalRequest::agent("gpt-4o", &request), "");
+        let body = ResponsesAdapter.build(&CanonicalRequest::agent("gpt-4o", &request), "https://api.openai.com/v1");
         assert_eq!(body["instructions"], "instructions");
         assert_eq!(body["input"][0]["content"][0]["type"], "input_text");
         assert_eq!(body["input"][1]["content"][0]["type"], "output_text");

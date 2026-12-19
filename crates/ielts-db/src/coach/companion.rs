@@ -380,6 +380,16 @@ pub fn get_detail(
     before: Option<u32>,
     limit: Option<usize>,
 ) -> DbResult<ThreadDetail> {
+    read_detail(conn, id, before, limit, false)
+}
+
+fn read_detail(
+    conn: &Connection,
+    id: &str,
+    before: Option<u32>,
+    limit: Option<usize>,
+    completed_only: bool,
+) -> DbResult<ThreadDetail> {
     let thread = thread_summary(conn, id)?;
     let limit = limit.unwrap_or(40).clamp(1, 100);
     let mut stmt = conn.prepare(
@@ -388,10 +398,16 @@ pub fn get_detail(
                  AND f.feedback_kind IN ('thumbs_up','thumbs_down')
                  ORDER BY f.created_at, f.id LIMIT 1)
          FROM coach_messages m WHERE m.thread_id=?1 AND m.sequence < ?2 AND m.role IN ('user','assistant') AND m.status!='streaming'
+           AND (NOT ?4 OR m.status='completed')
+           AND (NOT ?5 OR m.role='assistant' OR EXISTS (
+               SELECT 1 FROM coach_messages a WHERE a.thread_id=m.thread_id
+                 AND a.sequence=m.sequence+1 AND a.role='assistant' AND a.status='completed'
+           ))
          ORDER BY m.sequence DESC LIMIT ?3",
     )?;
     let rows = stmt.query_map(
-        params![id, before.map_or(i64::MAX, i64::from), limit + 1],
+        params![id, before.map_or(i64::MAX, i64::from), limit + 1, completed_only,
+            completed_only && thread.kind == "companion"],
         |row| Ok(message_view(message_from_row(row, 0)?, row.get(8)?)),
     )?;
     let mut messages = rows.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -645,11 +661,11 @@ pub fn request_thread(conn: &Connection, request_id: &str) -> DbResult<Option<St
 
 /// Call while holding the owning thread's gate, so a streaming row here is
 /// abandoned work and cannot still belong to a running tool loop.
-pub fn replay_request(conn: &Connection, request_id: &str) -> DbResult<Option<SendResult>> {
+pub fn replay_request(conn: &Connection, thread_id: &str, request_id: &str) -> DbResult<Option<SendResult>> {
     let assistant = conn
         .query_row(
-            &format!("SELECT {MESSAGE_COLUMNS} FROM coach_messages WHERE {REQUEST_PREDICATE}"),
-            [request_id],
+            &format!("SELECT {MESSAGE_COLUMNS} FROM coach_messages WHERE {REQUEST_PREDICATE} AND thread_id=?2"),
+            params![request_id, thread_id],
             |row| message_from_row(row, 0),
         )
         .optional()?;
@@ -807,7 +823,7 @@ pub fn attempt_ref(conn: &Connection, id: &str) -> DbResult<Option<Reference>> {
         .optional()?)
 }
 
-pub fn recent_thread_index(conn: &Connection, current: &str) -> DbResult<Value> {
+pub fn recent_thread_index(conn: &Connection, current: &str) -> DbResult<Vec<Value>> {
     let mut stmt = conn.prepare(
         "SELECT id,title FROM coach_threads
         WHERE id!=?1 AND last_message_at IS NOT NULL ORDER BY last_message_at DESC,id DESC LIMIT 5",
@@ -815,36 +831,32 @@ pub fn recent_thread_index(conn: &Connection, current: &str) -> DbResult<Value> 
     let rows = stmt.query_map([current], |row| Ok(json!({
         "id": row.get::<_,String>(0)?, "title": row.get::<_,Option<String>>(1)?.unwrap_or_else(||"练习对话".into())
     })))?;
-    Ok(json!(rows.collect::<rusqlite::Result<Vec<_>>>()?))
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
 pub fn prompt_history(
     conn: &Connection,
     thread_id: &str,
     before: u32,
-) -> DbResult<(Vec<(String, String)>, usize)> {
+) -> DbResult<(Vec<CompletedTurn>, usize)> {
+    // The user row is already completed while the reply is still streaming.
+    // Bound the window only after matching successful pairs in this thread.
     let mut stmt = conn.prepare(
-        "SELECT role,content,count(*) OVER () FROM coach_messages
-        WHERE thread_id=?1 AND sequence<?2 AND role IN ('user','assistant') AND status='completed'
-        ORDER BY sequence DESC LIMIT 16",
+        "SELECT u.content,a.content,count(*) OVER () FROM coach_messages a
+         JOIN coach_messages u ON u.thread_id=a.thread_id AND u.sequence=a.sequence-1
+         WHERE a.thread_id=?1 AND a.sequence<?2 AND a.role='assistant' AND a.status='completed'
+           AND u.role='user' AND u.status='completed'
+         ORDER BY a.sequence DESC LIMIT ?3",
     )?;
-    let rows = stmt
-        .query_map(params![thread_id, before], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, usize>(2)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    let count = rows.first().map_or(0, |row| row.2);
-    Ok((
-        rows.into_iter()
-            .rev()
-            .map(|(role, content, _)| (role, content))
-            .collect(),
-        count,
-    ))
+    let mut rows = stmt.query(params![thread_id, before, HISTORY_TURNS])?;
+    let mut turns = Vec::new();
+    let mut count = 0;
+    while let Some(row) = rows.next()? {
+        count = row.get(2)?;
+        turns.push(CompletedTurn { question: row.get(0)?, answer: row.get(1)? });
+    }
+    turns.reverse();
+    Ok((turns, count))
 }
 
 pub fn conversation_for_tool(
@@ -859,7 +871,7 @@ pub fn conversation_for_tool(
             .saturating_add((limit / 2) as u32)
             .saturating_add(1)
     });
-    get_detail(conn, id, before, Some(limit))
+    read_detail(conn, id, before, Some(limit), true)
 }
 
 pub fn profile_hints(conn: &Connection) -> DbResult<(bool, bool)> {

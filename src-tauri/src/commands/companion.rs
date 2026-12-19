@@ -336,15 +336,25 @@ async fn send(
     let existing = db
         .with_conn(|conn| store::request_thread(conn, &request.client_request_id))
         .map_err(db_error)?;
+    if let (Some(owner), Some(target)) = (&existing, &request.thread_id) {
+        if owner != target {
+            return Err(ErrorEnvelope::new("companion.invalid_request", "请求与目标会话不匹配", false));
+        }
+    }
     let mut gate = match existing.as_ref().or(request.thread_id.as_ref()) {
         Some(id) => Some(lock_coach_thread(id).await),
         None => None,
     };
-    if existing.is_some() {
+    if let Some(owner) = existing {
         let saved = db
-            .with_conn(|conn| store::replay_request(conn, &request.client_request_id))
+            .with_conn(|conn| store::replay_request(conn, &owner, &request.client_request_id))
             .map_err(db_error)?
             .ok_or_else(|| ErrorEnvelope::new("companion.not_found", "对话或消息不存在", false))?;
+        if saved.user_message.content != content
+            || request.retry_user_message_id.as_ref().is_some_and(|id| id != &saved.user_message.id)
+        {
+            return Err(ErrorEnvelope::new("companion.invalid_request", "请求与原问题不匹配", false));
+        }
         emit(Event::Thread {
             thread: &saved.thread,
         });
@@ -380,7 +390,7 @@ async fn send(
             title: &turn.thread.title,
         });
     }
-    let tools = tools::CompanionTools::new(db, &turn.user.content, &turn.assistant_id, emit)
+    let tools = tools::CompanionTools::new(db, &turn.thread.id, &turn.user.content, &turn.assistant_id, emit)
         .with_references(turn_references(&turn.user));
     let mut draft = String::new();
     let reply = if running.token().is_cancelled() {
@@ -472,28 +482,7 @@ async fn generate(
         }
     })?;
     let prompt = referenced_prompt(&turn.user);
-    let tool_tokens = ielts_application::companion::tool_tokens(&tools.definitions());
-    let context = db
-        .with_conn(|conn| {
-            let name = store::name(conn)?;
-            let custom =
-                ielts_db::active_prompt_override(conn, COACH_COMPANION)?.map(|(body, _, _)| body);
-            let frozen = store::load_frozen_profile(conn, &turn.thread.id)?;
-            let recent = store::recent_thread_index(conn, &turn.thread.id)?;
-            let (history, count) =
-                store::prompt_history(conn, &turn.thread.id, turn.user.sequence)?;
-            Ok(context(
-                &name,
-                custom.as_deref(),
-                &frozen,
-                &recent,
-                history,
-                count,
-                &prompt,
-                tool_tokens,
-            ))
-        })
-        .map_err(db_error)?;
+    let context = turn_context(db, turn, tools, &prompt)?;
     let command = RunAgentCommand {
         run_id: run_id.into(),
         provider_id: model.config.provider.clone(),
@@ -520,6 +509,23 @@ async fn generate(
     .await
 }
 
+fn turn_context(
+    db: &AppDb,
+    turn: &store::Turn,
+    tools: &tools::CompanionTools<'_>,
+    prompt: &str,
+) -> Result<ielts_application::companion::Context> {
+    let tool_tokens = ielts_application::companion::tool_tokens(&tools.definitions());
+    db.with_conn(|conn| {
+        let name = store::name(conn)?;
+        let custom = ielts_db::active_prompt_override(conn, COACH_COMPANION)?.map(|(body, _, _)| body);
+        let frozen = store::load_frozen_profile(conn, &turn.thread.id)?;
+        let (history, count) = store::prompt_history(conn, &turn.thread.id, turn.user.sequence)?;
+        Ok(context(&name, custom.as_deref(), &frozen, history, count, prompt, tool_tokens))
+    })
+    .map_err(db_error)
+}
+
 async fn run_model(
     db: &AppDb,
     model: &impl ielts_application::AgentModel,
@@ -531,12 +537,13 @@ async fn run_model(
     emit: &(dyn Fn(Event<'_>) + Sync),
 ) -> Result<String> {
     let mut last_round = 0;
-    let outcome = AgentService::run_streaming(
+    let outcome = AgentService::run_coach_streaming(
         &ApplicationStore::new(db),
         model,
         tools,
         command,
         cancel,
+        tools.thread_id,
         history,
         &mut |round, text| {
             if text.is_empty() {

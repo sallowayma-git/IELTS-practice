@@ -831,6 +831,32 @@
   min-height: 540px;
 }
 
+.agent-recent-turns {
+  margin: 14px 16px 0;
+  max-height: 260px;
+  overflow: auto;
+  color: var(--anth-ink-soft);
+  font-size: var(--anth-text-sm);
+  line-height: var(--anth-leading-relaxed);
+}
+
+.agent-recent-turns summary {
+  cursor: pointer;
+}
+
+.agent-recent-turns dl {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-recent-turns dt {
+  font-weight: var(--anth-weight-semibold);
+}
+
+.agent-recent-turns dd {
+  margin: 6px 0 0;
+}
+
 .agent-prompt-editor {
   position: relative;
   flex: 1;

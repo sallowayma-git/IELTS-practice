@@ -338,6 +338,26 @@ def run_checks(base_url):
                         raise AssertionError("mobile: hydrated tool call was not rendered")
                     if "fake-agent-model" not in geometry["interaction"]["metadata"]:
                         raise AssertionError("mobile: trace metadata was not rendered")
+                    def workspace_requests():
+                        return page.evaluate("window.__agentCommandLog.filter(x => x.command === 'agent_run').map(x => x.args.request)")
+
+                    editor = page.locator(".agent-prompt-editor textarea")
+                    if editor.input_value():
+                        raise AssertionError("mobile: completed task is still queued for submission")
+                    editor.fill("继续追问")
+                    page.locator(".agent-run-button").click()
+                    page.wait_for_function("document.querySelectorAll('.agent-recent-turns dl').length === 2")
+                    requests = workspace_requests()
+                    if not requests[0].get("threadId") or len({r["threadId"] for r in requests}) != 1:
+                        raise AssertionError("mobile: retry or follow-up lost its thread")
+                    page.locator(".agent-prompt-footer").get_by_text("新对话", exact=True).click()
+                    if page.locator(".agent-recent-turns").count():
+                        raise AssertionError("mobile: new conversation retained prior turns")
+                    editor.fill("独立任务")
+                    page.locator(".agent-run-button").click()
+                    page.wait_for_function("document.querySelectorAll('.agent-recent-turns dl').length === 1")
+                    if workspace_requests()[-1]["threadId"] == requests[0]["threadId"]:
+                        raise AssertionError("mobile: new conversation reused its previous thread")
                     # Real button interactions, with a stateful IPC fixture.
                     # SQLite propagation/atomicity is tested separately in Rust.
                     page.locator('.agent-evo-tabs button').filter(has_text='近期变化').click()

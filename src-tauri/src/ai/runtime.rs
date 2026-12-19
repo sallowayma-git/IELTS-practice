@@ -1133,9 +1133,8 @@ impl ChatResponse {
 //
 // Provider docs consulted 2026-10-05 for the echo rule:
 //   DeepSeek   https://api-docs.deepseek.com/guides/thinking_mode
-//              With `tools`, the `reasoning_content` of a tool-calling turn MUST
-//              be passed back in the later requests of that turn. Without tools
-//              it need not be passed back.
+//              Tool-enabled thinking requests require reasoning for prior
+//              assistant messages. ChatAdapter quotes saved answers as data.
 //   OpenRouter https://openrouter.ai/docs/use-cases/reasoning-tokens
 //              Pass `reasoning_details` (and `reasoning`) of a tool-calling reply
 //              back unmodified to keep reasoning continuity. Usage reports
@@ -1143,8 +1142,7 @@ impl ChatResponse {
 //              `completion_tokens`.
 //   OpenAI     https://developers.openai.com/api/docs/guides/reasoning
 //              Chat Completions returns no reasoning text, so there is nothing to
-//              echo (the "pass reasoning items back" rule is Responses API only,
-//              which this gateway does not use). Reasoning tokens are in usage.
+//              echo. Responses uses its own encrypted reasoning items.
 // So the agent loop keeps the echo fields of a tool-calling reply in memory
 // (`ReasoningEcho`: redacted Debug, serde-skipped) for the rest of that single
 // run only: never persisted, logged, shown, or sent to Python. A reply without
@@ -1312,7 +1310,7 @@ struct AgentResponseMessage {
     #[serde(default)]
     content: Option<WireContent>,
     #[serde(default)]
-    tool_calls: Vec<WireToolCall>,
+    tool_calls: Option<Vec<WireToolCall>>,
     // Echo-only (see the reasoning-separation note above).
     #[serde(default)]
     reasoning_content: Option<Value>,
@@ -1325,7 +1323,7 @@ struct AgentResponseMessage {
 impl AgentResponseMessage {
     /// The provider-required echo of a TOOL-CALLING reply; `None` otherwise.
     fn take_reasoning_echo(&mut self) -> Option<ReasoningEcho> {
-        if self.tool_calls.is_empty() {
+        if self.tool_calls.as_ref().is_none_or(Vec::is_empty) {
             return None;
         }
         let fields = [
@@ -1398,6 +1396,7 @@ fn parse_agent_response(
             .filter(|content| !content.is_empty()),
         tool_calls: message
             .tool_calls
+            .unwrap_or_default()
             .into_iter()
             .map(|call| AgentToolCall {
                 id: call.id,
@@ -2178,6 +2177,7 @@ fn transport_error(error: &reqwest::Error, retryable: bool) -> ModelError {
 #[cfg(test)]
 mod tests {
     include!("../../../developer/tests/rust/writing_live_progress_transport.rs");
+    include!("../../../developer/tests/rust/companion_runtime.rs");
 
     use super::*;
     use ielts_application::AgentMessage;

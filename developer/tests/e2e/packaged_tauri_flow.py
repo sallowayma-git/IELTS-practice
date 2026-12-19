@@ -638,7 +638,15 @@ class FakeAgentProvider:
                     return
                 messages = body.get("messages") or []
                 tool_results = [message for message in messages if message.get("role") == "tool"]
-                if tool_results:
+                if any(m.get("tool_calls") == [] for m in messages):
+                    self.send_error(400, "empty tool_calls in assistant history")
+                    return
+                prompt = (messages[-1].get("content") or "") if messages else ""
+                if prompt.startswith("continuity-"):
+                    message = {"content": f"reply to {prompt}", "tool_calls": None}
+                    body_request_id = "chatcmpl-continuity"
+                    header_request_id = "packaged-continuity"
+                elif tool_results:
                     try:
                         tool_result = json.loads(tool_results[-1].get("content") or "")
                     except (TypeError, json.JSONDecodeError):
@@ -876,6 +884,46 @@ def invoke_data(driver: Driver, command: str, arguments: dict):
     return value["data"]
 
 
+def check_conversation_continuity(driver, provider, workspace_id, first_answer):
+    """Interleave real Tauri sessions against a strict local Chat endpoint."""
+    def dialogue():
+        return [m for m in provider.requests[-1]["messages"] if m["role"] != "system"]
+
+    def user(prompt):
+        return {"role": "user", "content": prompt}
+
+    def assistant(answer):
+        return {"role": "assistant", "content": answer}
+
+    def workspace(thread, prompt):
+        grant = invoke_data(driver, "agent_get_workspace", {})
+        invoke_data(driver, "agent_run", {"request": {
+            "grantId": grant["grantId"], "threadId": thread,
+            "runId": str(uuid.uuid4()), "prompt": prompt,
+        }})
+
+    def navi(thread, prompt):
+        reply = invoke_data(driver, "companion_send", {"request": {
+            "threadId": thread, "clientRequestId": str(uuid.uuid4()), "content": prompt,
+        }})
+        require(reply["assistantMessage"]["content"] == f"reply to {prompt}", "Navi reply mismatch")
+        return reply["thread"]["id"]
+
+    first_question = dialogue()[0]
+    workspace(str(uuid.uuid4()), "continuity-workspace-b")
+    require(dialogue() == [user("continuity-workspace-b")], "New workspace inherited another dialogue")
+    workspace(workspace_id, "continuity-workspace-a2")
+    require(dialogue() == [first_question, assistant(first_answer), user("continuity-workspace-a2")],
+            "Workspace did not restore exactly its own completed exchange after grant renewal")
+    a = navi(None, "continuity-navi-a1")
+    b = navi(None, "continuity-navi-b1")
+    require(a != b and dialogue() == [user("continuity-navi-b1")], "Navi conversations mixed")
+    require(navi(a, "continuity-navi-a2") == a, "Navi switched threads on follow-up")
+    require(dialogue() == [user("continuity-navi-a1"), assistant("reply to continuity-navi-a1"),
+                           user("continuity-navi-a2")], "Navi lost or mixed conversation history")
+    require("continuity-navi-b1" not in json.dumps(provider.requests[-1]), "Another title leaked into A")
+
+
 def check_device_names(driver: Driver) -> dict:
     """Use the real host and controls without starting discovery or opening a socket."""
     pool = set("Etude Prelude Nocturne Aria Concerto Symphony Coda Scherzo Caprice Motif Sonata Rhapsody Fugue "
@@ -919,8 +967,11 @@ def evidence_agent_wire(snapshot: dict, model: str) -> dict:
     for message in snapshot['messages']:
         row = dict(message)
         if row['role'] == 'assistant':
-            row['tool_calls'] = [{"id": call['id'], "type": "function", "function": {
-                "name": call['name'], "arguments": call['argumentsJson']}} for call in row.pop('toolCalls', [])]
+            calls = row.pop('tool_calls', []) or row.pop('toolCalls', [])
+            if calls:
+                row.setdefault('content', None)
+                row['tool_calls'] = [{"id": call['id'], "type": "function", "function": {
+                    "name": call['name'], "arguments": call['argumentsJson']}} for call in calls]
         messages.append(row)
     return {"model": model, "messages": messages, "temperature": snapshot['temperature'],
             "tool_choice": "auto",
@@ -998,6 +1049,9 @@ def assert_coach_receipt(conn, payload: dict, message: dict, provider: FakeCoach
             'Coach evidence round snapshot hash/linkage mismatch')
     wire = evidence_agent_wire(json.loads(round_snapshot['rendered_context']), "packaged-coach-requested")
     actual = provider.requests[index]
+    require(all('tool_calls' not in msg or (isinstance(msg['tool_calls'], list) and msg['tool_calls'])
+                for msg in actual['messages'] if msg['role'] == 'assistant'),
+            "Chat Completions must omit empty assistant tool_calls")
     # Rust serializes f32 temperature as its exact widened value on the wire.
     require({k: v for k, v in wire.items() if k != "temperature"}
             == {k: v for k, v in actual.items() if k != "temperature"}
@@ -3498,11 +3552,12 @@ def main() -> int:
             raise RuntimeError(f"default grant escaped the staged installation subdirectory: {default_grant}")
         checks["agentDefaultWorkspace"] = "passed"
         client_run_id = str(uuid.uuid4())
+        workspace_thread = str(uuid.uuid4())
         agent_run = driver.script("""
             return window.__TAURI_INTERNALS__.invoke('agent_run', {request: {
-              grantId: arguments[0], prompt: arguments[1], configId: null, runId: arguments[2]
+              grantId: arguments[0], prompt: arguments[1], configId: null, runId: arguments[2], threadId: arguments[3]
             }});
-        """, [grant_data["grantId"], "请先阅读已选上下文，提炼关键事实，再给出一份简洁、可执行的学习建议。", client_run_id])
+        """, [grant_data["grantId"], "请先阅读已选上下文，提炼关键事实，再给出一份简洁、可执行的学习建议。", client_run_id, workspace_thread])
         agent_outcome = (agent_run or {}).get("data") if isinstance(agent_run, dict) else None
         if not isinstance(agent_run, dict) or not agent_run.get("ok") or not isinstance(agent_outcome, dict):
             raise RuntimeError(f"packaged Agent run failed over IPC: {agent_run}")
@@ -3546,6 +3601,10 @@ def main() -> int:
             "providerRounds": model_calls(fake_agent_provider),
             "workspacePath": grant_data["displayPath"],
         }
+        check_conversation_continuity(driver, fake_agent_provider, workspace_thread, agent_outcome["content"])
+        agent_calls = model_calls(fake_agent_provider)
+        require(agent_calls == 7, f"Unexpected Agent and Navi model call count {agent_calls}")
+        metadata["agentWorkspaceRun"]["conversationContinuity"] = "passed"
         checks["agentWorkspaceRun"] = "passed"
         archive = driver.script(
             "return window.__TAURI_INTERNALS__.invoke('reading_export_archive')"
@@ -3585,7 +3644,7 @@ def main() -> int:
             driver, Path(isolated_app_data.name), str(asset_id), payload_data["payload"], fake_coach_provider, checks,
             runtime_app.parent,
         )
-        require(model_calls(fake_agent_provider) == 2, "Coach requests contaminated Agent provider")
+        require(model_calls(fake_agent_provider) == agent_calls, "Coach requests contaminated Agent provider")
         checks["coachReceipts"] = "passed"
         require(daily_task(driver, daily_id)["status"] == "open", "blank coach submission counted as practice")
         metadata["mistakeBook"] = check_mistake_book(driver)
