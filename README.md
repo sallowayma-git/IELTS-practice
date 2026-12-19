@@ -13,6 +13,16 @@ The upstream content and scoring baseline is [IELTS-practice at ca4f15bd497aa5de
 
 The accepted Phase 1 baseline is preserved on `codex/android-phase-1`; main integration is tracked by [P2-01](https://github.com/k-undurkhaan-2/EVO-in-Android/issues/6). The existing publication workflow below forwards original signed commits from this repository's `main` to Base's `EVO-in-Android` branch. A later product contribution to the separately requested `EVO-in-Andriod` target remains follow-up work and requires its own review and merge authorization.
 
+## Development tracking
+
+The [Unified Development Project](https://github.com/users/k-undurkhaan-2/projects/11)
+tracks the complete Android roadmap, phase delivery, milestones and acceptance.
+See the [roadmap](developer/project/PROJECT.md) and
+[project operations](developer/project/README.md) for kickoff, acceptance and weekly review.
+Development branches use `phase<number>/<feature>` and pull-request merges require
+separate explicit authorization. Phase 1's development-branch acceptance and the P2
+main integration delivery are tracked separately.
+
 ## Original commit publishing
 
 Signed commits pushed to `main` are automatically published to the

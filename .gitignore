@@ -25,6 +25,8 @@ Thumbs.db
 # Local toolchains, downloaded SDKs, and delivery artifacts
 /.tools/
 /artifacts/
-**/__pycache__/
-*.pyc
 developer/tests/android/reports/runtime/
+
+# Local Python caches
+**/__pycache__/
+*.py[cod]

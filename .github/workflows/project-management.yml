@@ -1,0 +1,24 @@
+name: Project management checks
+
+on:
+  pull_request:
+    paths: ['developer/project/**', '.github/workflows/project-management.yml']
+  push:
+    branches: [main, 'phase*/**']
+    paths: ['developer/project/**', '.github/workflows/project-management.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lifecycle-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s developer/project -p 'test_*.py' -v
+      - run: python -m json.tool developer/project/roadmap.json > /dev/null
