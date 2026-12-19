@@ -1169,7 +1169,11 @@ export function createHandlers(state, host) {
       }
       return promptProfilesState(state)
     },
-    writing_save_draft: ({ cmd }) => {
+    writing_save_draft: ({ cmd, expectedDraft }) => {
+      const current = ownOf(state.writing.drafts, cmd.attemptId)
+      if (expectedDraft != null && (!current || Object.keys(current).some(key => current[key] !== expectedDraft[key]))) {
+        throw fail('writing.error', 'writing draft changed before cleanup')
+      }
       const chartFacts = writingChartFacts(cmd.chartFacts)
       const draft = {
         attemptId: cmd.attemptId, mode: cmd.mode, assetId: cmd.assetId ?? null,
@@ -1177,7 +1181,7 @@ export function createHandlers(state, host) {
         chartFacts: cmd.taskType === 'task1' && !cmd.assetId ? chartFacts : null,
         taskType: cmd.taskType ?? null,
         wordCount: String(cmd.contentText || '').trim().split(/\s+/).filter(Boolean).length,
-        durationMs: cmd.durationMs ?? ownOf(state.writing.drafts, cmd.attemptId)?.durationMs ?? 0,
+        durationMs: cmd.durationMs ?? current?.durationMs ?? 0,
         updatedAt: new Date().toISOString(),
       }
       state.writing.drafts[cmd.attemptId] = draft

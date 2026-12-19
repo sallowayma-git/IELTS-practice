@@ -225,6 +225,21 @@ assert.equal(unanswered.isCorrect, false)
 assert.equal(unanswered.marked, true)
 
 const mockEssay = '  🧭 Universities must equips students.\r\nPractical projects make very big changes.  '
+const cleanupDraft = {
+  attemptId: 'cleanup-draft', mode: 'freeform', taskType: 'task1',
+  contentText: 'The train share doubled.', chartFacts: 'Train | 25'
+}
+const beforeCleanup = handlers.writing_save_draft({ cmd: cleanupDraft })
+const cleaned = { ...cleanupDraft, chartFacts: null }
+const changedDraft = { ...beforeCleanup, chartFacts: 'Train | 50' }
+state.writing.drafts[cleanupDraft.attemptId] = changedDraft
+assert.throws(
+  () => handlers.writing_save_draft({ cmd: cleaned, expectedDraft: beforeCleanup }),
+  error => error.envelope?.code === 'writing.error'
+)
+assert.deepEqual(handlers.writing_get_draft(cleanupDraft), changedDraft)
+assert.equal(handlers.writing_save_draft({ cmd: cleaned, expectedDraft: changedDraft }).chartFacts, null)
+
 const mockAttempt = 'writing-canonical-contract'
 handlers.writing_save_draft({ cmd: {
   attemptId: mockAttempt, activity: 'writing', mode: 'freeform',
