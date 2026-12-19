@@ -191,13 +191,9 @@ assert.equal('timerSnapshot' in listeningDraft, false, 'save returns the Attempt
 assert.equal('idempotencyKey' in listeningDraft, false, 'save returns the AttemptRecord wire, not the command')
 assert.deepEqual(handlers.listening_get_open_draft({ assetId: listeningAsset.id }), listeningDraft)
 
-// check_mock_contracts.py reads every quoted `activity.suffix` literal as a
-// skill key, so build the envelope code from parts instead of spelling it.
-const listeningErrorCode = ['listening', 'error'].join('.')
-
 assert.throws(
   () => handlers.listening_submit_attempt({ cmd: { attemptId: 'listening-missing', assetId: 'missing', answers: {} } }),
-  (error) => error.envelope.code === listeningErrorCode && /listening asset not found/.test(error.message)
+  (error) => error.envelope.code === 'listening.error' && /listening asset not found/.test(error.message)
 )
 
 const listeningSubmit = handlers.listening_submit_attempt({ cmd: {
@@ -235,7 +231,7 @@ const changedDraft = { ...beforeCleanup, chartFacts: 'Train | 50' }
 state.writing.drafts[cleanupDraft.attemptId] = changedDraft
 assert.throws(
   () => handlers.writing_save_draft({ cmd: cleaned, expectedDraft: beforeCleanup }),
-  error => error.envelope?.code === 'writing.error'
+  error => error.envelope?.code === 'writing.error' && /writing draft changed before cleanup/.test(error.message)
 )
 assert.deepEqual(handlers.writing_get_draft(cleanupDraft), changedDraft)
 assert.equal(handlers.writing_save_draft({ cmd: cleaned, expectedDraft: changedDraft }).chartFacts, null)

@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import check_mock_contracts
 import ota_channel
 import prepare_tauri_release
 import release_evidence
@@ -54,6 +55,29 @@ def workflow_block(document: str, key: str, indent: int = 0) -> str:
             end = index
             break
     return "\n".join(lines[start:end])
+
+
+class MockEnvelopeTests(unittest.TestCase):
+    def test_only_envelope_comparisons_accept_native_error_codes(self):
+        context = {"error_codes": check_mock_contracts.command_error_codes(),
+                   "skills": {"reading.tfng"}, "criteria": set()}
+        source = """
+            error.envelope?.code === 'writing.error'
+            error.envelope?.code === 'writing.topic_changed'
+            error.envelope.code === 'listening.error'
+            error.envelope.code === 'writing.invented_error'
+            error.envelope.code === 'reading.tfng'
+            const skill = 'writing.error'
+            const other = 'writing.topic_changed'
+        """
+        failures = []
+        with patch.object(check_mock_contracts, "read", return_value=source):
+            check_mock_contracts.check_file(Path("integrationContracts.test.mjs"), context, failures)
+        self.assertEqual(len(failures), 4)
+        self.assertIn("error code 'writing.invented_error'", failures[0])
+        self.assertIn("error code 'reading.tfng'", failures[1])
+        self.assertIn("skill key 'writing.error'", failures[2])
+        self.assertIn("skill key 'writing.topic_changed'", failures[3])
 
 
 class WorkflowTriggerTests(unittest.TestCase):

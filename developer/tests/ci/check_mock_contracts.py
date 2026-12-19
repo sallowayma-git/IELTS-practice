@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SCAN_DIRS = (ROOT / "developer/tests/e2e", ROOT / "developer/tests/js")
-SCAN_SUFFIXES = {".py", ".js", ".mjs"}
+SCAN_SUFFIXES = {".py", ".js", ".mjs", ".cjs"}
 RUST_DIRS = (ROOT / "src-tauri/src", ROOT / "crates")
 MIGRATIONS = ROOT / "crates/ielts-db/migrations"
 
@@ -30,7 +30,6 @@ SKILL_KEY_ALLOWLIST = {
     ("test_packaged_weekly.py", "reading.attempt.score"): "negative observation_type fixture: attempt totals are not scored question outcomes",
     ("notebookPhrasing.test.mjs", "writing.new_criterion"): "deliberate ASCII-label fallback: a real label would not exercise bracketing",
     ("notebookPhrasing.test.mjs", "writing.task1"): "deliberate all-ASCII list fixture for bracketing",
-    ("integrationContracts.test.mjs", "writing.topic_changed"): "native error code for a stale catalog revision",
     ("writing_personal_feedback.py", "writing.feedback_conflict"): "Tauri ErrorEnvelope code for a stale personal note or revision write",
     ("writing_simulation_flow.py", "writing.simulation_revision_conflict"): "Tauri ErrorEnvelope code for a stale simulation draft revision",
     ("writing_simulation_flow.py", "writing.error"): "existing assessment validation error code used when an empty task is submitted for scoring",
@@ -57,6 +56,10 @@ COMMAND_PATTERNS = (
     re.compile(r"""case\s+['"]([a-z][a-z0-9_]*)['"]\s*:"""),
 )
 SKILL_KEY = re.compile(r"""['"]((?:reading|writing|listening)\.[a-z][a-z0-9_.]*)['"]""")
+ENVELOPE_COMPARISON = re.compile(r"""\.envelope\??\.code\s*===\s*(?=['"])""")
+RUST_ENVELOPE_CODE = re.compile(
+    r'\bErrorEnvelope\s*(?:\{\s*code\s*:|::new\()\s*"((?:reading|writing|listening)\.[a-z][a-z0-9_.]*)"'
+)
 PROMPT_POINT_VALUE = r"""(?:'[^'\n]*'|"[^"\n]*"|[-+]?\d+(?:\.\d+)?|\b(?:false|true|null)\b)"""
 PROMPT_POINT = re.compile(r"""\b(?:pointId['"]?\s*:|data-prompt-point\s*=)\s*(""" + PROMPT_POINT_VALUE + ")")
 CUSTOMIZED_POINTS = re.compile(r"""\bcustomizedPoints['"]?\s*:\s*\[([^\]]*)\]""")
@@ -90,6 +93,11 @@ def registered_commands() -> set[str]:
     if not names:
         raise SystemExit("could not parse generate_handler! command list from lib.rs")
     return names
+
+
+def command_error_codes() -> set[str]:
+    commands = ROOT / "src-tauri/src/commands"
+    return {code for path in commands.rglob("*.rs") for code in RUST_ENVELOPE_CODE.findall(read(path))}
 
 
 def skill_catalog() -> set[str]:
@@ -194,10 +202,17 @@ def check_file(path: Path, ctx: dict, failures: list[str]) -> None:
         if literal[0] not in "\"'" or literal[1:-1] not in ctx["prompt_points"]:
             fail(offset, f"prompt-point ID {literal} is not in PROMPT_POINTS")
 
+    # JS error assertions compare the Tauri envelope, even when its code
+    # shares a namespace with skills. Validate just that literal as a code.
+    error_offsets = {m.end() for m in ENVELOPE_COMPARISON.finditer(text)} if path.suffix != ".py" else set()
     for match in SKILL_KEY.finditer(text):
         if match.start() in prompt_point_offsets:
             continue
         key = match.group(1)
+        if match.start() in error_offsets:
+            if key not in ctx["error_codes"]:
+                fail(match.start(), f"error code '{key}' is not emitted by the Tauri commands")
+            continue
         if key in ctx["skills"] or key.split(".", 1)[1] in ctx["criteria"] and key.startswith("writing."):
             continue
         if (path.name, key) in SKILL_KEY_ALLOWLIST:
@@ -228,6 +243,7 @@ def check_file(path: Path, ctx: dict, failures: list[str]) -> None:
 def main() -> int:
     ctx = {
         "commands": registered_commands(),
+        "error_codes": command_error_codes(),
         "skills": skill_catalog(),
         "criteria": writing_criteria(),
         "prompt_points": prompt_points(),
