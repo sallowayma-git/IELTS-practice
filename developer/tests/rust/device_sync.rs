@@ -2,6 +2,30 @@ use super::*;
 use ielts_db::{backup, migrate::migrate};
 use rusqlite::params;
 
+#[tokio::test]
+async fn weekly_permission_waits_for_device_options_and_for_a_saved_resume() {
+    let service = SyncService::default();
+    assert!(!service.weekly_allowed(), "the default view is not a loaded setting");
+    service.loaded_options(Some(&Options { secondary: true, ..Default::default() }));
+    assert!(!service.weekly_allowed());
+    service.state().view.options.secondary = false;
+    assert!(!service.weekly_allowed(), "a resume is still being persisted");
+    service.persisted_options(&Options::default());
+    tokio::time::timeout(Duration::from_secs(1), service.weekly_resumed()).await.unwrap();
+    assert!(service.weekly_allowed());
+    service.state().view.options.secondary = true;
+    assert!(!service.weekly_allowed(), "pause takes effect before the next worker tick");
+    service.persisted_options(&Options::default());
+    assert!(!service.weekly_allowed(), "an obsolete save cannot resume a paused device");
+    for phase in ["reset", "unavailable"] {
+        service.loaded_options(None);
+        assert!(service.weekly_allowed(), "a device with no binding is ready");
+        service.phase(phase);
+        assert!(!service.weekly_allowed());
+        assert_eq!(service.state().view.phase, phase);
+    }
+}
+
 #[test]
 fn every_backup_table_has_an_explicit_sync_policy() {
     let included = "sync_revisions sync_schedules sync_focus attempts attempt_answers writing_evaluations learning_events settings";
@@ -592,6 +616,71 @@ fn favorite_preserves_unknown_fields_and_removal_blocks_resurrection() {
     cat.refresh(&c, "test").unwrap();
     assert_eq!(cat.index[k], db::REMOVED);
     settle(&c, k, &f);
+}
+
+// Fixed legacy frames, deliberately independent of the production field mapping.
+fn legacy_frames() -> [(&'static str, String); 2] {
+    use sha2::{Digest, Sha256};
+    let event_key = hex::encode(Sha256::digest(b"attempt_completed|r|v1"));
+    let reading = concat!(
+        r#"{"Attempt":{"fingerprint":"fp","attempt":["r","reading","p","single","completed","start","submit","end",125,0.5,"ratio",1.0,2,"title",null,null,1,"created","updated",null,"fp",null,null],"#,
+        r#""answers":[["r","q1","\"A\"",1,1.0,"choice",2,1,3,0,"stamp"],["r","q2","[]",0,1.0,null,0,0,0,1,null]],"evaluations":[],"#,
+        r#""events":[["r","event","attempt_completed","reading_attempt","r","EVENT_KEY","reading","p",null,null,"now","{}",1,"created","updated"]]}}"#,
+    ).replace("EVENT_KEY", &event_key);
+    let writing = concat!(
+        r#"{"Attempt":{"fingerprint":null,"attempt":["w","writing",null,"freeform","completed","start",null,null,0,7.0,"band9",null,null,"title","prompt","essay",1,"created","updated","task1",null,"facts","data:image/png;base64,iVBORw0KGgo="],"#,
+        r#""answers":[],"evaluations":[["w","e1","completed","done","r","p","{}","start","end","updated"],["w","e2","degraded","done","r","p",null,null,null,"later"]],"events":[]}}"#,
+    ).to_owned();
+    [("a:r", reading), ("a:w", writing)]
+}
+
+#[test]
+fn legacy_rows_round_trip_byte_for_byte_with_chart_storage_and_original_order() {
+    use sha2::{Digest, Sha256};
+    let a = Desktop::new();
+    let b = database();
+    asset(&lock(&a), "p");
+    asset(&b, "p");
+    for (key, frame) in legacy_frames() {
+        let record: db::Record = serde_json::from_str(&frame).unwrap();
+        let hash = hex::encode(Sha256::digest(frame.as_bytes()));
+        assert_eq!(db::digest(&record).unwrap(), hash);
+        assert_eq!(record.without_chart_image(), key == "a:r");
+        import_record(&lock(&a), &a.cfg.generation, key, &hash, &record).unwrap();
+        let first = get(&a.worker.read, key);
+        assert_eq!(serde_json::to_string(&first).unwrap(), frame);
+        deliver(&b, key, &first).unwrap();
+        let second = get(&b, key);
+        assert_eq!(serde_json::to_string(&second).unwrap(), frame);
+        assert_eq!(import_outcome(&lock(&a), &a.cfg.generation, key, &hash, &second), db::Outcome::Settled);
+    }
+    assert_eq!(count(&a.worker.read, "SELECT count(*) FROM attempts WHERE chart_image_snapshot LIKE 'chart:v1:%'"), 1);
+    assert_eq!(count(&a.worker.read, "SELECT count(*) FROM chart_files"), 1);
+}
+
+#[test]
+fn malformed_rows_are_rejected_before_the_writer_even_when_the_digest_matches() {
+    for (key, frame) in legacy_frames() {
+        for path in ["/Attempt/attempt", "/Attempt/answers/0", "/Attempt/events/0", "/Attempt/evaluations/0"] {
+            let raw: Value = serde_json::from_str(&frame).unwrap();
+            let Some(row) = raw.pointer(path).and_then(Value::as_array) else { continue };
+            let mut short = row.to_vec();
+            short.pop();
+            let mut wrong = row.to_vec();
+            *wrong.last_mut().unwrap() = json!(7);
+            for bad in [short, wrong] {
+                let mut changed = raw.clone();
+                *changed.pointer_mut(path).unwrap() = Value::Array(bad);
+                let item: db::Record = serde_json::from_value(changed).unwrap();
+                assert!(db::prepare(key, &db::digest(&item).unwrap(), &item).is_err(), "{path}");
+            }
+        }
+    }
+    let draft = db::Record::Document {
+        body: json!({"id":"r","status":"draft","answers":{"q1":["r","q1","[]"]}}),
+        parents: vec![],
+    };
+    assert!(db::prepare("v:draft:r", &db::digest(&draft).unwrap(), &draft).is_err());
 }
 
 #[test]
@@ -1477,6 +1566,244 @@ fn a_listening_resume_position_arrives_when_the_draft_is_opened() {
     assert_eq!(at(&b), 30000);
 }
 
+fn listening_version(answer: &str, status: &str, visits: i64) -> Db {
+    let c = database();
+    c.execute("INSERT INTO practice_assets(schema_version,id,activity,source_kind,title,fingerprint,created_at,updated_at)
+        VALUES(1,'l1','listening','builtin','t','fp','now','now')", []).unwrap();
+    c.execute("INSERT INTO attempts(schema_version,id,activity,asset_id,mode,status,started_at,created_at,updated_at)
+        VALUES(1,'ld','listening','l1','single',?1,'now','now','2020-01-01T00:00:00Z')", [status]).unwrap();
+    c.execute("INSERT INTO attempt_answers(attempt_id,question_id,answer_json,visit_count)
+        VALUES('ld','q1',?1,?2)", params![json!(answer).to_string(), visits]).unwrap();
+    c
+}
+
+fn copy_texts(c: &Connection) -> Vec<String> {
+    let page = db::review_section(c, 0, Some("copies")).unwrap();
+    let mut texts: Vec<_> = page["items"].as_array().unwrap().iter().map(|row| {
+        assert_eq!(row["restore"], "text");
+        let key = row["key"].as_str().unwrap();
+        let revision = row["revision"].as_str().unwrap();
+        assert!(db::restore(c, "test", key, revision).is_err());
+        db::copy_text(c, "test", key, revision).unwrap()
+    }).collect();
+    texts.sort();
+    texts
+}
+
+#[test]
+fn remote_submission_settles_both_keys_and_only_archives_distinct_answers() {
+    for (mine, waiting, expected) in [
+        ("", "final", vec![]),
+        ("mine", "mine", vec!["q1\tmine"]),
+        ("mine", "peer", vec!["q1\tmine", "q1\tpeer"]),
+    ] {
+        let c = listening_version(mine, "draft", 1);
+        let peer = listening_version(waiting, "draft", 2);
+        let checkpoint = get(&peer, "v:draft:ld");
+        settle(&c, "v:draft:ld", &checkpoint);
+        assert_eq!(db::counts(&c).unwrap().drafts, 1);
+        let done = get(&listening_version("final", "completed", 3), "a:ld");
+        deliver(&c, "a:ld", &done).unwrap();
+        assert_eq!((pending(&c, "v:draft:ld"), pending(&c, "a:ld")), (0, 0));
+        assert_eq!(copy_texts(&c), expected);
+        settle(&c, "v:draft:ld", &checkpoint);
+        let revisited = get(&listening_version(waiting, "draft", 10), "v:draft:ld");
+        settle(&c, "v:draft:ld", &revisited);
+        settle(&c, "a:ld", &done);
+        assert_eq!(copy_texts(&c), expected);
+        assert_eq!(db::counts(&c).unwrap().drafts, 0);
+        assert_eq!(db::digest(&get(&c, "a:ld")).unwrap(), db::digest(&done).unwrap());
+        assert!(db::export(&c, "v:draft:ld").unwrap().is_none());
+    }
+}
+
+#[test]
+fn deferred_submission_keeps_both_keys_until_the_editor_goes_idle() {
+    let c = listening_version("mine", "active", 1);
+    c.execute("UPDATE attempts SET updated_at=?1", [chrono::Utc::now().to_rfc3339()]).unwrap();
+    let checkpoint = get(&listening_version("peer", "draft", 1), "v:draft:ld");
+    let done = get(&listening_version("final", "completed", 2), "a:ld");
+    settle(&c, "v:draft:ld", &checkpoint);
+    settle(&c, "a:ld", &done);
+    assert_eq!(db::release_held(&c, "test").unwrap(), 0);
+    assert_eq!((pending(&c, "v:draft:ld"), pending(&c, "a:ld")), (1, 1));
+    c.execute("UPDATE attempts SET updated_at='2020-01-01T00:00:00Z'", []).unwrap();
+    assert_eq!(db::release_held(&c, "test").unwrap(), 1);
+    assert_eq!((pending(&c, "v:draft:ld"), pending(&c, "a:ld")), (0, 0));
+    assert_eq!(copy_texts(&c), ["q1\tmine", "q1\tpeer"]);
+    settle(&c, "v:draft:ld", &checkpoint);
+    assert_eq!(db::release_held(&c, "test").unwrap(), 0);
+}
+
+#[test]
+fn late_checkpoint_after_submission_is_copyable_without_reopening_the_attempt() {
+    let c = listening_version("final", "completed", 1);
+    let late = get(&listening_version("other", "draft", 1), "v:draft:ld");
+    for _ in 0..2 {
+        settle(&c, "v:draft:ld", &late);
+        assert_eq!(copy_texts(&c), ["q1\tother"]);
+        assert_eq!(db::counts(&c).unwrap().drafts, 0);
+        assert_eq!(count(&c, "SELECT count(*) FROM attempts WHERE status='completed'"), 1);
+    }
+}
+
+#[test]
+fn maintenance_settles_legacy_orphaned_checkpoints_even_without_pairing() {
+    let c = listening_version("final", "completed", 1);
+    let old = get(&listening_version("recover", "draft", 2), "v:draft:ld");
+    c.execute("INSERT INTO sync_revisions VALUES('v:draft:ld',?1,?2,'pending','2020-01-01')",
+        params![db::digest(&old).unwrap(), serde_json::to_string(&old).unwrap()]).unwrap();
+    unpair(&c);
+    for _ in 0..2 {
+        db::prune(&c, chrono::Utc::now()).unwrap();
+        let counts = db::counts(&c).unwrap();
+        assert_eq!((counts.drafts, counts.copies), (0, 1));
+    }
+    c.execute("INSERT INTO sync_binding VALUES(1,'test',1)", []).unwrap();
+    assert_eq!(copy_texts(&c), ["q1\trecover"]);
+}
+
+#[test]
+fn a_round_checkpoint_follows_the_answer_row_and_never_changes_the_flag_resolution() {
+    use ielts_db::device_sync::merge::merge;
+    let row = |q: &str, text: &str, mark: i64| {
+        json!(["r",q,json!(text).to_string(),null,1,"text",0,1,0,mark,null])
+    };
+    let base = json!({
+        "answers":{"q1":row("q1","old",0),"q2":row("q2","start",0)},
+        "timelineState":{"changeCountVersion":2}
+    });
+    let mut a = base.clone();
+    a["updated_at"] = json!("2026-12-12T00:00:00Z");
+    a["answers"]["q1"] = row("q1","typed",0);
+    a["timelineState"]["editing"] = json!({"q1":{"from":"old","currentHash":"a"}});
+    let mut b = base.clone();
+    b["updated_at"] = json!("2026-12-13T00:00:00Z");
+    b["answers"]["q1"] = row("q1","old",1);
+    b["answers"]["q2"] = row("q2","other",0);
+    b["timelineState"]["editing"] = json!({"q2":{"from":"start","currentHash":"b"}});
+    for (left, right) in [(&a, &b), (&b, &a)] {
+        let mixed = merge("v:draft:r", &base, left, right);
+        assert!(mixed.loser.is_none());
+        assert_eq!(mixed.body["answers"]["q1"], row("q1","typed",1));
+        assert_eq!(mixed.body["timelineState"]["editing"], json!({
+            "q1":{"from":"old","currentHash":"a"},"q2":{"from":"start","currentHash":"b"}
+        }));
+    }
+    b["answers"]["q1"] = row("q1","winning",1);
+    b["timelineState"]["editing"]["q1"] = json!({"from":"different","currentHash":"winner"});
+    for (left, right) in [(&a, &b), (&b, &a)] {
+        let conflict = merge("v:draft:r", &base, left, right);
+        assert_eq!(conflict.body["answers"], b["answers"]);
+        assert_eq!(conflict.body["timelineState"], b["timelineState"]);
+        assert!(conflict.loser.is_some());
+    }
+}
+
+#[test]
+fn legacy_drafts_omit_timeline_state_and_an_open_edit_can_finish_on_a_peer() {
+    use ielts_db::reading::get_open_reading_draft_with_timer;
+    let ((a, _dir), (b, _other_dir)) = (reader(), reader());
+    let k = "v:draft:practice";
+    let mut cmd = json!({
+        "attemptId":"practice","assetId":"p1","answers":{"q1":"TR "},"idempotencyKey":"save",
+        "questionTimeline":[{"questionId":"q1","visitCount":1,"elapsedMs":25,"changeCount":0}]
+    });
+    let old: ielts_db::reading::ReadingDraftCommand = serde_json::from_value(cmd.clone()).unwrap();
+    assert_eq!(json!(old)["questionTimeline"], cmd["questionTimeline"]);
+    ielts_db::save_reading_draft(&a, &old).unwrap();
+    let legacy = get(&a, k);
+    let db::Record::Document { body, .. } = &legacy else { panic!("expected draft") };
+    assert!(body.get("timelineState").is_none());
+    deliver(&b, k, &legacy).unwrap();
+    assert_eq!(db::digest(&get(&b, k)).unwrap(), db::digest(&legacy).unwrap());
+    let open = || get_open_reading_draft_with_timer(&b, "p1", None, None).unwrap().unwrap();
+    assert!(open().timeline_state.is_none());
+    db::published(&a, "test", k, &legacy).unwrap();
+    cmd["questionTimeline"][0]["changeCountVersion"] = json!(2);
+    cmd["questionTimeline"][0]["editingFrom"] = json!("");
+    cmd["answers"]["q1"] = json!("TRU ");
+    ielts_db::save_reading_draft(&a, &serde_json::from_value(cmd.clone()).unwrap()).unwrap();
+    let checkpoint = get(&a, k);
+    settle(&b, k, &checkpoint);
+    let restored = json!(open());
+    assert_eq!(restored["attempt"]["answers"][0]["answer"], "TRU ");
+    assert_eq!(restored["attempt"]["answers"][0]["changeCount"], 0);
+    assert_eq!(restored["timelineState"]["editing"]["q1"]["from"], "");
+    assert_eq!(db::digest(&get(&b, k)).unwrap(), db::digest(&checkpoint).unwrap());
+    cmd["answers"]["q1"] = json!("TRUE");
+    cmd["idempotencyKey"] = json!("finish");
+    cmd["questionTimeline"][0].as_object_mut().unwrap().remove("editingFrom");
+    let finish = serde_json::from_value(cmd).unwrap();
+    for replay in [false, true] {
+        assert_eq!(ielts_db::submit_reading_attempt(&b, &finish).unwrap().idempotent_replay, replay);
+    }
+    assert_eq!(count(&b, "SELECT count(*) FROM learning_events WHERE question_id='q1'
+        AND json_extract(payload_json,'$.changeCountVersion')=2
+        AND json_extract(payload_json,'$.firstTryCorrect')=1"), 1);
+    a.execute("UPDATE attempts SET updated_at='2020-01-01T00:00:00Z' WHERE id='practice'", []).unwrap();
+    let done = get(&b, "a:practice");
+    deliver(&a, "a:practice", &done).unwrap();
+    let state: String = a.query_row("SELECT response_json FROM attempt_idempotency
+        WHERE scope='practice.timeline' AND attempt_id='practice'", [], |r| r.get(0)).unwrap();
+    assert_eq!(serde_json::from_str::<serde_json::Value>(&state).unwrap(), json!({"changeCountVersion":2}));
+    assert_eq!(db::digest(&get(&a, "a:practice")).unwrap(), db::digest(&done).unwrap());
+    assert!(ielts_db::learning_events_verify(&a).unwrap().consistent);
+}
+
+#[test]
+fn local_reading_submission_settles_the_pending_answers_once() {
+    let ((c, _dir), (peer, _other_dir)) = (reader(), reader());
+    let command = |answer: &str, token: &str| json!({
+        "attemptId":"practice", "assetId":"p1", "answers":{"q1":answer}, "idempotencyKey":token,
+    });
+    for (db, answer) in [(&c, "TRUE"), (&peer, "FALSE")] {
+        ielts_db::save_reading_draft(db, &serde_json::from_value(command(answer, "save")).unwrap()).unwrap();
+    }
+    let k = "v:draft:practice";
+    let checkpoint = get(&peer, k);
+    settle(&c, k, &checkpoint);
+    assert_eq!(pending(&c, k), 1);
+    let cmd = serde_json::from_value(command("TRUE", "submit")).unwrap();
+    for replay in [false, true] {
+        assert_eq!(ielts_db::submit_reading_attempt(&c, &cmd).unwrap().idempotent_replay, replay);
+        assert_eq!(pending(&c, k), 0);
+        assert!(copy_texts(&c).iter().any(|s| s.contains("FALSE")));
+        settle(&c, k, &checkpoint);
+        assert_eq!(kept(&c), 1);
+        assert_eq!(count(&c, "SELECT count(*) FROM learning_events WHERE event_type='attempt_completed'"), 1);
+    }
+}
+
+#[test]
+fn local_submit_and_both_pending_keys_commit_or_roll_back_together() {
+    let (c, peer, other) = (database(), database(), database());
+    draft(&c);
+    draft(&peer);
+    write(&peer, "peer checkpoint");
+    c.execute("UPDATE writing_drafts SET updated_at=?1", [chrono::Utc::now().to_rfc3339()]).unwrap();
+    let checkpoint = get(&peer, "v:draft:d");
+    settle(&c, "v:draft:d", &checkpoint);
+    attempt(&other, "d", "peer submission");
+    settle(&c, "a:d", &get(&other, "a:d"));
+    let cmd = ielts_domain::dto::SubmitAttemptCommand {
+        attempt_id: "d".into(), idempotency_key: "one-submit".into(),
+    };
+    c.execute_batch("CREATE TRIGGER fail_receipt BEFORE INSERT ON attempt_idempotency
+        BEGIN SELECT RAISE(ABORT,'receipt unavailable'); END;").unwrap();
+    assert!(ielts_db::submit_writing_attempt(&c, &cmd).is_err());
+    assert_eq!((pending(&c, "v:draft:d"), pending(&c, "a:d"), kept(&c)), (1, 1, 0));
+    c.execute_batch("DROP TRIGGER fail_receipt").unwrap();
+    for _ in 0..2 {
+        ielts_db::submit_writing_attempt(&c, &cmd).unwrap();
+        settle(&c, "v:draft:d", &checkpoint);
+        assert_eq!((pending(&c, "v:draft:d"), pending(&c, "a:d")), (0, 0));
+        assert_eq!(copy_texts(&c), ["peer checkpoint", "peer submission"]);
+        assert_eq!(essay(&c), "one\ntwo");
+        assert_eq!(count(&c, "SELECT count(*) FROM attempt_idempotency WHERE scope='writing.submit'"), 1);
+    }
+}
+
 // ---- the development layout of schema 11, as it really was --------------------
 
 /// A database file in the layout commit d9d83943 created, with learning rows,
@@ -1905,17 +2232,123 @@ fn held_submissions_are_released_without_a_peer_and_pages_are_told() {
     attempt(&other, "d", "submitted");
     let r = get(&other, "a:d");
     import_outcome(&lock(&a), &generation, "a:d", &db::digest(&r).unwrap(), &r);
-    a.worker.settle_held(&generation, 0);
+    a.worker.settle_held(&generation, 0).unwrap();
     assert_eq!((told(&a), a.worker.service.state().view.counts.drafts), (0, 0));
     lock(&a).execute("UPDATE writing_drafts SET updated_at='2020-01-01T00:00:00Z'", []).unwrap();
     lock(&a).execute("UPDATE attempts SET updated_at='2020-01-01T00:00:00Z'", []).unwrap();
-    a.worker.settle_held(&generation, 0);
+    a.worker.settle_held(&generation, 0).unwrap();
     assert_eq!(told(&a), 1);
     assert_eq!(db::digest(&get(&lock(&a), "a:d")).unwrap(), db::digest(&r).unwrap());
     // A busy writer is skipped, never waited for.
     let guard = lock(&a);
-    a.worker.settle_held(&generation, 0);
+    a.worker.settle_held(&generation, 0).unwrap();
     drop(guard);
+}
+
+fn queue_submissions(d: &Desktop, order: &[&str]) {
+    let other = database();
+    let c = lock(d);
+    let now = chrono::Utc::now().to_rfc3339();
+    for conn in [&*c, &*other] {
+        conn.execute("INSERT INTO practice_assets(schema_version,id,activity,source_kind,title,fingerprint,created_at,updated_at)
+            VALUES(1,'topic','writing','builtin','topic','fp','now','now')", []).unwrap();
+    }
+    for &id in order {
+        c.execute("INSERT INTO attempts(schema_version,id,activity,mode,status,started_at,created_at,updated_at)
+            VALUES(1,?1,'writing','freeform','draft','now','now',?2)", params![id, now]).unwrap();
+        c.execute("INSERT INTO writing_drafts(attempt_id,content_text,updated_at) VALUES(?1,'essay',?2)",
+            params![id, now]).unwrap();
+        attempt(&other, id, if id == "changed" { "new topic" } else { "essay" });
+        if id == "changed" {
+            other.execute("UPDATE attempts SET mode='bank',asset_id='topic' WHERE id=?1", [id]).unwrap();
+        }
+        other.execute("INSERT INTO writing_evaluations(id,attempt_id,status,stage,rubric_version,prompt_version,updated_at)
+            VALUES('grade-'||?1,?1,'completed','done','r','p','now')", [id]).unwrap();
+        let key = format!("a:{id}");
+        let item = get(&other, &key);
+        let outcome = import_outcome(&c, &d.cfg.generation, &key, &db::digest(&item).unwrap(), &item);
+        assert_eq!(outcome, db::Outcome::Settled);
+    }
+    c.execute_batch("UPDATE attempts SET updated_at='2020-01-01T00:00:00Z';
+        UPDATE writing_drafts SET updated_at='2020-01-01T00:00:00Z'").unwrap();
+}
+
+#[test]
+fn changed_topic_never_blocks_other_held_submissions_or_duplicates_grades() {
+    for order in [["changed", "one", "two"], ["one", "changed", "two"], ["one", "two", "changed"]] {
+        let d = Desktop::new();
+        queue_submissions(&d, &order);
+        let c = &d.worker.read;
+        assert_eq!(db::counts(c).unwrap().submissions, 3);
+        d.worker.settle_held(&d.cfg.generation, 0).unwrap();
+        assert_eq!(told(&d), 1);
+        let counts = db::counts(c).unwrap();
+        assert_eq!((counts.submissions, counts.copies), (0, 1));
+        assert_eq!(count(c, "SELECT count(*) FROM attempts WHERE status='completed'"), 2);
+        assert_eq!(count(c, "SELECT count(*) FROM attempts WHERE id='changed' AND mode='freeform' AND status='draft'"), 1);
+        let copy = &db::review_section(c, 0, Some("copies")).unwrap()["items"][0];
+        assert_eq!(copy["key"], "a:changed");
+        assert_eq!(db::copy_text(c, &d.cfg.generation, "a:changed", copy["revision"].as_str().unwrap()).unwrap(), "new topic");
+        d.worker.settle_held(&d.cfg.generation, 0).unwrap();
+        assert_eq!(told(&d), 1);
+        assert_eq!(count(c, "SELECT count(*) FROM writing_evaluations"), 2);
+    }
+}
+
+#[test]
+fn failed_held_write_rolls_back_only_that_entry_and_retains_its_original_frame() {
+    let d = Desktop::new();
+    queue_submissions(&d, &["one", "two"]);
+    attempt(&lock(&d), "another", "existing");
+    lock(&d).execute("INSERT INTO writing_evaluations(id,attempt_id,status,stage,rubric_version,prompt_version,updated_at)
+        VALUES('grade-one','another','completed','done','r','p','now')", []).unwrap();
+    let c = &d.worker.read;
+    assert_eq!(db::release_held(&lock(&d), &d.cfg.generation).unwrap(), 1);
+    assert_eq!(count(c, "SELECT count(*) FROM attempts WHERE id='one' AND status='draft'"), 1);
+    assert_eq!(count(c, "SELECT count(*) FROM attempts WHERE id='two' AND status='completed'"), 1);
+    assert_eq!(count(c, "SELECT count(*) FROM writing_evaluations WHERE attempt_id='another'"), 1);
+    assert_eq!(count(c, "SELECT count(*) FROM sync_revisions WHERE object_key='a:one' AND state='kept'"), 1);
+    assert_eq!(db::counts(c).unwrap().submissions, 0);
+}
+
+#[test]
+fn missing_asset_waits_until_available_without_retiring_the_submission() {
+    let (a, b) = (database(), database());
+    reading_attempt(&a);
+    let record = get(&a, "a:r");
+    b.execute("INSERT INTO sync_revisions VALUES('a:r',?1,?2,'pending','now')",
+        params![db::digest(&record).unwrap(), serde_json::to_string(&record).unwrap()]).unwrap();
+    assert_eq!(db::release_held(&b, "test").unwrap(), 0);
+    assert_eq!(pending(&b, "a:r"), 1);
+    asset(&b, "p");
+    assert_eq!(db::release_held(&b, "test").unwrap(), 1);
+    assert_eq!(pending(&b, "a:r"), 0);
+    assert_eq!(db::release_held(&b, "test").unwrap(), 0);
+}
+
+#[test]
+fn aborted_held_pass_reports_prior_commits_and_leaves_remaining_work_queued() {
+    for failure in ["binding", "database"] {
+        let d = Desktop::new();
+        lock(&d).execute("INSERT INTO sync_revisions VALUES('a:bad','bad','null','pending','2000-01-01')", []).unwrap();
+        queue_submissions(&d, &["one", "two", "three"]);
+        let trigger = if failure == "binding" {
+            "CREATE TRIGGER interrupt AFTER UPDATE ON attempts WHEN NEW.id='one'
+             BEGIN UPDATE sync_binding SET generation='new'; END;"
+        } else {
+            "CREATE TRIGGER interrupt BEFORE UPDATE ON attempts WHEN NEW.id='two'
+             BEGIN SELECT RAISE(ABORT,'writer failed'); END;"
+        };
+        lock(&d).execute_batch(trigger).unwrap();
+        assert!(d.worker.settle_held(&d.cfg.generation, 0).is_err());
+        assert_eq!(told(&d), 1);
+        let c = &d.worker.read;
+        assert_eq!(db::counts(c).unwrap().submissions, 2);
+        assert_eq!(count(c, "SELECT count(*) FROM attempts WHERE status='completed'"), 1);
+        let copy = &db::review_section(c, 0, Some("copies")).unwrap()["items"][0];
+        assert_eq!(copy["key"], "a:bad");
+        assert_eq!(copy["restore"], "none");
+    }
 }
 
 #[test]
@@ -2275,6 +2708,95 @@ fn counts_say_what_waits_without_listing_it() {
     let counts = db::counts(&c).unwrap();
     assert_eq!((counts.requests, counts.copies, counts.drafts), (1, 2, 1));
     assert_eq!(db::review(&c, 0).unwrap()["waiting"], 1);
+}
+
+#[test]
+fn session_progress_distinguishes_writer_contention_from_network_failure() {
+    use session::{Next, RoundResult, Session};
+    let (mut a, _peer) = pair();
+    a.cfg.select(0);
+    let id = a.cfg.peer.clone();
+    let worker = &a.worker;
+    let service = &worker.service;
+    let mut owner = Session::new(worker, a.cfg);
+    let mut phases = vec![service.state().view.phase];
+    assert_eq!(owner.configure().unwrap(), Next::Poll { paired: true });
+    let now = Instant::now();
+    let connected = || {
+        // A successful round publishes received counts before finishing.
+        let mut state = service.state();
+        let progress = state.view.peers.entry(id.clone()).or_default();
+        progress.phase = "done";
+        progress.received = 3;
+        state.view.summarize();
+    };
+    connected();
+    owner.finish_round(true, RoundResult::Done, now);
+    phases.push(service.state().view.phase);
+    let guard = try_writer(&worker.writer).unwrap();
+    let blocked: super::Result<()> = try_writer(&worker.writer).map(drop).map_err(Into::into);
+    drop(guard);
+    let result = RoundResult::from(blocked);
+    assert_eq!(result, RoundResult::Busy);
+    owner.finish_round(true, result, now);
+    phases.push(service.state().view.phase);
+    let unrelated: super::Result<()> = Err("busy".into());
+    owner.finish_round(true, RoundResult::from(unrelated), now);
+    phases.push(service.state().view.phase);
+    assert_eq!(service.state().view.peers[&id].received, 3);
+    connected();
+    owner.finish_round(false, RoundResult::Done, now);
+    phases.push(service.state().view.phase);
+    assert_eq!(phases, ["offline", "done", "done", "offline", "done"]);
+}
+
+#[test]
+fn session_applies_saved_options_before_resuming_and_stops_at_the_last_revocation() {
+    use session::{Next, Session};
+    let (mut a, b) = pair();
+    let c = Desktop::new();
+    a.trust(&c);
+    a.cfg.select(0);
+    let worker = &a.worker;
+    let service = &worker.service;
+    let mut owner = Session::new(worker, a.cfg);
+    assert!(!service.weekly_allowed(), "starting the session cannot grant an unknown preference");
+    for secondary in [true, false] {
+        {
+            let mut state = service.state();
+            state.view.options.secondary = secondary;
+            state.applied_secondary = None;
+            state.options = Some(state.view.options.clone());
+        }
+        assert!(!service.weekly_allowed());
+        assert_eq!(owner.configure().unwrap(), Next::Poll { paired: true });
+        assert_eq!(service.weekly_allowed(), !secondary);
+    }
+    let revoked = b.cfg.identity.id();
+    worker.deliveries.borrow_mut().entry(revoked.clone()).or_default();
+    service.state().view.peers.entry(revoked.clone()).or_default();
+    service.state().revoke = Some(revoked.clone());
+    assert_eq!(owner.configure().unwrap(), Next::Poll { paired: true });
+    assert!(!worker.deliveries.borrow().contains_key(&revoked));
+    assert!(!service.state().view.peers.contains_key(&revoked));
+    assert_eq!(service.state().view.members.len(), 1);
+    assert_eq!(service.state().view.members[0].id, c.cfg.identity.id());
+    service.state().revoke = Some(c.cfg.identity.id());
+    assert_eq!(owner.configure().unwrap(), Next::Stop);
+    assert!(service.state().stop);
+    assert!(!service.weekly_allowed());
+}
+
+#[test]
+fn cancelling_the_first_invitation_closes_the_unconfirmed_binding() {
+    let d = Desktop::new();
+    let service = &d.worker.service;
+    let mut owner = session::Session::new(&d.worker, d.cfg);
+    assert_eq!(service.state().view.phase, "pair");
+    service.state().cancel_invitation();
+    assert_eq!(owner.configure().unwrap(), session::Next::Stop);
+    assert_eq!(service.state().view.phase, "off");
+    assert_eq!(count(&d.worker.read, "SELECT count(*) FROM sync_binding"), 0);
 }
 
 #[test]

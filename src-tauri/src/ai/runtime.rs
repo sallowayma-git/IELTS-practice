@@ -79,6 +79,7 @@ pub(crate) struct AiProviderConfig {
 
 /// Receives one `llm_invocations` row per ledgered gateway call.
 pub(crate) type LedgerSink = Arc<dyn Fn(ielts_db::LlmInvocationRecord) + Send + Sync>;
+type SendGuard = Box<dyn Fn(&Value) -> bool + Send + Sync>;
 
 #[derive(Debug, Default)]
 struct MessagesLimits {
@@ -103,6 +104,7 @@ pub(crate) struct AiRuntime {
     messages_limits: tokio::sync::OnceCell<MessagesLimits>,
     transport_retries: u32,
     ledger: Option<LedgerSink>,
+    send_guard: Option<SendGuard>,
 }
 
 /// How long an endpoint that refused a streamed request is sent plain requests
@@ -148,7 +150,7 @@ impl AiRuntime {
         let client = builder.build().map_err(|error| {
             ielts_db::DbError::Message(format!("failed to build AI HTTP client: {error}"))
         })?;
-        Ok(Self { config, credential, context_window, client, messages_limits: Default::default(), transport_retries: MAX_RETRIES, ledger: None })
+        Ok(Self { config, credential, context_window, client, messages_limits: Default::default(), transport_retries: MAX_RETRIES, ledger: None, send_guard: None })
     }
 
     fn uses_subscription(&self) -> bool {
@@ -159,6 +161,22 @@ impl AiRuntime {
     pub(crate) fn with_transport_retries(mut self, retries: u32) -> Self {
         self.transport_retries = retries;
         self
+    }
+
+    /// A retry or a subscription credential refresh may outlive its caller's
+    /// authorization. Check again immediately before each provider request.
+    pub(crate) fn with_send_guard(mut self, guard: impl Fn(&Value) -> bool + Send + Sync + 'static) -> Self {
+        self.send_guard = Some(Box::new(guard));
+        self
+    }
+
+    pub(crate) fn with_coach_memory_guard(self, conn: Arc<std::sync::Mutex<rusqlite::Connection>>) -> Self {
+        self.with_send_guard(move |body| {
+            let ids = ielts_db::coach_request_memory_ids(body);
+            ids.is_empty() || conn.lock().is_ok_and(|conn| {
+                ielts_db::ensure_coach_memories_current(&conn, &ids).is_ok()
+            })
+        })
     }
 
     /// Ledger every plain completion and agent call. `complete_with_trace`
@@ -230,9 +248,20 @@ impl AiRuntime {
 /// Writes ledger rows under the host connection's lock. A failed write is logged
 /// and dropped: spend bookkeeping must never fail the user's call.
 pub(crate) fn usage_ledger(conn: Arc<std::sync::Mutex<rusqlite::Connection>>) -> LedgerSink {
-    Arc::new(move |record| match conn.lock() {
+    run_usage_ledger(conn, None)
+}
+
+pub(super) fn run_usage_ledger(
+    conn: Arc<std::sync::Mutex<rusqlite::Connection>>,
+    run: Option<(String, String)>,
+) -> LedgerSink {
+    Arc::new(move |mut record| match conn.lock() {
         Ok(conn) => {
-            if let Err(error) = ielts_db::record_llm_invocation(&conn, &record) {
+            let run_id = run.as_ref().map(|(id, provider)| {
+                record.provider.clone_from(provider);
+                id.as_str()
+            });
+            if let Err(error) = ielts_db::record_llm_invocation_for_run(&conn, &record, run_id) {
                 tracing::warn!(%error, "llm usage ledger write failed");
             }
         }
@@ -758,6 +787,13 @@ impl AiRuntime {
             let endpoint = adapter.endpoint(credentials.base_url(&self.config.base_url));
             let (request, prepared) = credentials.request(&self.client, &endpoint, adapter, body);
             let streamed = prepared.as_ref().map_or(body, |wire| &wire.body)["stream"] == true;
+            if self.send_guard.as_ref().is_some_and(|allow| !allow(body)) {
+                let error = ModelError::classed("请求已失效，请重新发起。", false, "interrupted");
+                return Err(Rejected {
+                    failure: ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, None),
+                    status_and_body: None,
+                });
+            }
             // A per-request deadline overrides the client default through the body read.
             let (failure, rejected, wait) = match request.timeout(timeout).send().await {
                 Ok(response) if response.status().is_success() => {
@@ -2972,6 +3008,19 @@ mod tests {
             }
             assert!(!body.to_string().contains(COT), "{name}");
         }
+    }
+
+    #[tokio::test]
+    async fn invalidated_request_stops_before_transport_retry() {
+        let (runtime, server) = http_fixture(vec![(503, "{}", false)]);
+        let sent = std::sync::atomic::AtomicBool::new(false);
+        let runtime = runtime.with_send_guard(move |_| {
+            !sent.swap(true, std::sync::atomic::Ordering::AcqRel)
+        });
+        let failure = runtime.complete_with_trace(fixture_completion_request()).await.unwrap_err();
+        server.join().unwrap();
+        assert_eq!(failure.retry_count, 1);
+        assert!(!failure.error.retryable);
     }
 
     #[tokio::test]

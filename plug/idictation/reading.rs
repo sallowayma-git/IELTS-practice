@@ -17,6 +17,26 @@ use tauri::{AppHandle, Manager, State};
 const PREFIX: &str = "idictation-reading-";
 const PENDING: &str = "idictation.reading.pending";
 
+#[path = "reading_submission.rs"]
+mod submission;
+
+#[tauri::command]
+pub fn idictation_reading_state(
+    account: State<'_, Account>,
+    db: State<'_, AppDb>,
+    asset_id: String,
+    attempt_id: Option<String>,
+) -> Result<Value, String> {
+    let mut state = db.with_conn(|conn| submission::state(conn, &asset_id, attempt_id.as_deref()))
+        .map_err(|error| error.to_string())?;
+    // A busy or disconnected account must not delay inspecting a saved draft.
+    let active = account.0.try_lock().is_ok_and(|session| {
+        session.owner.is_some() && session.reading.active.as_ref().is_some_and(|row| row.asset_id == asset_id)
+    });
+    state["sessionReady"] = json!(active);
+    Ok(state)
+}
+
 #[derive(Default)]
 pub(super) struct ReadingSession {
     catalog: HashSet<String>,
@@ -36,6 +56,58 @@ fn digest(value: &Value) -> String {
 
 fn pending_key(owner: &str, test: &str) -> String {
     digest(&json!([owner, test]))
+}
+
+fn reading_asset_id(owner: &str, exam: &Exam) -> String {
+    format!("{PREFIX}{}", digest(&json!([owner, exam.test_id, exam.fingerprint])))
+}
+
+fn saved_test_id(conn: &rusqlite::Connection, asset_id: &str) -> ielts_db::DbResult<String> {
+    let invalid = || DbError::Validation("练习记录与爱听写真题不一致".into());
+    if !asset_id.starts_with(PREFIX) {
+        return Err(invalid());
+    }
+    let loaded = reading::load_practice_asset_payload(conn, asset_id)?;
+    let source = &loaded.payload["idictation"];
+    if source["subject"] != "reading" || loaded.payload["examId"] != asset_id {
+        return Err(invalid());
+    }
+    source["testId"].as_str().filter(|id| id.parse::<u64>().is_ok_and(|n| n > 0))
+        .map(str::to_owned).ok_or_else(invalid)
+}
+
+/// A submitted round always belongs to its original edition, including when a
+/// later edition is already listed. Restore only the local, account-bound copy.
+fn frozen_exam(
+    conn: &rusqlite::Connection,
+    owner: &str,
+    test_id: &str,
+    asset_id: &str,
+) -> ielts_db::DbResult<Exam> {
+    let invalid = || DbError::Validation("练习记录与爱听写真题不一致".into());
+    let mut payload = reading::load_practice_asset_payload(conn, asset_id)?.payload;
+    if payload["idictation"]["testId"] != test_id || payload["idictation"]["subject"] != "reading"
+        || payload["examId"] != asset_id
+    {
+        return Err(invalid());
+    }
+    payload.as_object_mut().ok_or_else(invalid)?.remove("examId");
+    let official_answers = payload["answerKey"].as_object().cloned().ok_or_else(invalid)?;
+    payload["answerKey"] = json!({});
+    let exam = Exam {
+        subject: Subject::Reading,
+        test_id: test_id.to_owned(),
+        fingerprint: digest(&json!([payload, official_answers, []])),
+        questions: serde_json::from_value(payload["idictation"]["questions"].clone()).map_err(|_| invalid())?,
+        payload,
+        official_answers,
+        transcript: vec![],
+        annotations: Value::Null,
+    };
+    if reading_asset_id(owner, &exam) != asset_id {
+        return Err(invalid());
+    }
+    Ok(exam)
 }
 
 fn owner(session: &Session) -> Result<&str, String> {
@@ -79,8 +151,12 @@ pub async fn idictation_reading_catalog(
 ) -> Result<Value, String> {
     let mut session = account.0.lock().await;
     verify(&app, &mut session).await?;
-    let rows = transport::read(&app, "readingCatalog", json!({})).await?;
-    verify(&app, &mut session).await?;
+    load_catalog(&app, &mut session).await
+}
+
+async fn load_catalog(app: &AppHandle, session: &mut Session) -> Result<Value, String> {
+    let rows = transport::read(app, "readingCatalog", json!({})).await?;
+    verify(app, session).await?;
     let rows = rows
         .as_array()
         .filter(|r| r.len() <= 200)
@@ -107,20 +183,54 @@ pub async fn idictation_reading_open(
     app: AppHandle,
     account: State<'_, Account>,
     db: State<'_, AppDb>,
-    test_id: String,
+    test_id: Option<String>,
+    asset_id: Option<String>,
 ) -> Result<String, String> {
+    let expected = asset_id;
+    let test_id = match (test_id, expected.as_deref()) {
+        (Some(test), None) => test,
+        (None, Some(id)) => db.with_conn(|conn| saved_test_id(conn, id)).map_err(|e| e.to_string())?,
+        _ => return Err("请先从当前账号的爱听写目录选择套卷".into()),
+    };
     let mut session = account.0.lock().await;
     verify(&app, &mut session).await?;
+    let account_owner = owner(&session)?.to_owned();
+    let key = pending_key(&account_owner, &test_id);
+    let pending = db.with_conn(|conn| submission::get(conn, &key)).map_err(|e| e.to_string())?;
+    let round = pending.as_ref().and_then(|row| row.request["key"].as_u64())
+        .unwrap_or_else(|| chrono::Utc::now().timestamp_millis() as u64);
+    if let Some(row) = pending.as_ref().filter(|row| row.phase == submission::Phase::Unknown) {
+        if expected.as_ref().is_some_and(|id| id != &row.asset_id) {
+            return Err("请从原草稿恢复待核对的交卷".into());
+        }
+        let exam = db.with_conn(|conn| frozen_exam(conn, &account_owner, &test_id, &row.asset_id))
+            .map_err(|e| e.to_string())?;
+        session.reading.active = Some(Active {
+            asset_id: row.asset_id.clone(), exam, revision: Value::Null, round,
+        });
+        return Ok(row.asset_id.clone());
+    }
+    if expected.is_some() && !session.reading.catalog.contains(&test_id) {
+        load_catalog(&app, &mut session).await?;
+    }
     if !session.reading.catalog.contains(&test_id) {
         return Err("请先从当前账号的爱听写目录选择套卷".into());
     }
     let raw = fetch(&app, &mut session, &test_id).await?;
     let exam = exam::convert(Subject::Reading, &test_id, &raw)?;
     let owner = owner(&session)?;
-    let asset_id = format!(
-        "{PREFIX}{}",
-        digest(&json!([owner, test_id, exam.fingerprint]))
-    );
+    let asset_id = reading_asset_id(owner, &exam);
+    if expected.as_ref().is_some_and(|expected| expected != &asset_id) {
+        return Err("练习记录与爱听写真题不一致".into());
+    }
+    if pending.as_ref().is_some_and(|row| row.asset_id != asset_id) {
+        return Err("请从原草稿恢复待核对的交卷".into());
+    }
+    if expected.is_some() && session.reading.active.as_ref()
+        .is_some_and(|active| active.asset_id == asset_id && active.revision == revision(&raw))
+    {
+        return Ok(asset_id);
+    }
     let mut payload = exam.payload.clone();
     payload["examId"] = json!(asset_id);
     payload["answerKey"] = json!(exam.official_answers);
@@ -161,7 +271,7 @@ pub async fn idictation_reading_open(
             && saved_revision
                 .as_ref()
                 .is_some_and(|entry| entry.value["unconfirmed"] == true)
-            && settings::get_setting(&tx, PENDING, &pending_key(owner, &test_id))?.is_none()
+            && pending.is_none()
         {
             return Err(DbError::Validation(
                 "本机草稿尚未同步，原站记录也已变化。本机草稿已保留".into(),
@@ -169,7 +279,9 @@ pub async fn idictation_reading_open(
         }
         if draft["action"] == "自动保存"
             && !(current.is_some() && local_matches_source)
-            && settings::get_setting(&tx, PENDING, &pending_key(owner, &test_id))?.is_none()
+            && !(saved_revision.is_none() && current.as_ref()
+                .is_some_and(|draft| draft.id.starts_with("idictation-recovered-")))
+            && pending.is_none()
         {
             let (answers, marks) =
                 resume_answers(&exam, owner, draft).map_err(DbError::Validation)?;
@@ -210,7 +322,7 @@ pub async fn idictation_reading_open(
         asset_id: asset_id.clone(),
         exam,
         revision: revision(&raw),
-        round: chrono::Utc::now().timestamp_millis() as u64,
+        round,
     });
     Ok(asset_id)
 }
@@ -309,13 +421,11 @@ pub async fn idictation_reading_save(
     let expected = resume_answers(&active.exam, &account_owner, &submitted)?;
     let record = db
         .with_conn(|conn| {
-            if settings::get_setting(
-                conn,
-                PENDING,
-                &pending_key(&account_owner, &active.exam.test_id),
-            )?
-            .is_some()
-            {
+            let key = pending_key(&account_owner, &active.exam.test_id);
+            if submission::get(conn, &key)?.is_some_and(|entry| {
+                entry.phase != submission::Phase::Rejected
+                    || entry.attempt_id != cmd.attempt_id || entry.asset_id != cmd.asset_id
+            }) {
                 return Err(DbError::Validation(
                     "存在待核对的交卷，请先核对官方结果".into(),
                 ));
@@ -406,93 +516,58 @@ pub async fn idictation_reading_submit(
     cmd: ReadingSubmitCommand,
 ) -> Result<Value, String> {
     let mut session = account.0.lock().await;
-    let raw = checked(&app, &mut session, &cmd.asset_id).await?;
+    verify(&app, &mut session).await?;
     let account_owner = owner(&session)?.to_owned();
+    let test_id = session.reading.active.as_ref().filter(|active| active.asset_id == cmd.asset_id)
+        .ok_or("请从爱听写题库重新打开这套题")?.exam.test_id.clone();
+    let key = pending_key(&account_owner, &test_id);
+    let existing = db.with_conn(|conn| submission::get(conn, &key)).map_err(|e| e.to_string())?;
+    let replay = existing.as_ref().is_some_and(|row| row.phase == submission::Phase::Unknown);
+    let raw = if replay && existing.as_ref().is_some_and(|row| row.receipt.is_some()) {
+        Value::Null
+    } else {
+        fetch(&app, &mut session, &test_id).await?
+    };
     let active = session.reading.active.as_ref().ok_or("爱听写会话已失效")?;
-    if exam::convert(Subject::Reading, &active.exam.test_id, &raw)?.fingerprint
+    if !replay && exam::convert(Subject::Reading, &active.exam.test_id, &raw)?.fingerprint
         != active.exam.fingerprint
     {
         return Err("原站题目已变化，请重新打开".into());
     }
-    let pending = pending_key(&account_owner, &active.exam.test_id);
-    let (request, send) = db
-        .with_conn(|conn| {
-            let tx = conn.unchecked_transaction()?;
-            if let Some(entry) = settings::get_setting(&tx, PENDING, &pending)? {
-                if entry.value["attemptId"] != cmd.attempt_id
-                    || entry.value["assetId"] != cmd.asset_id
-                {
-                    return Err(DbError::Validation("请从原草稿恢复待核对的交卷".into()));
-                }
-                return Ok((entry.value["request"].clone(), false));
-            }
-            let asset = ielts_db::get_practice_asset(&tx, &cmd.asset_id)?;
-            if cmd.asset_fingerprint.as_deref() != Some(&asset.fingerprint)
-                || revision(&raw) != active.revision
-            {
-                return Err(DbError::Validation(
-                    "题目或原站草稿已变化，请返回题库重新打开".into(),
-                ));
-            }
-            let request = build(
-                active,
-                &cmd.answers,
-                &cmd.marked_questions,
-                cmd.duration_ms.unwrap_or(0) / 1000,
-                true,
-            )
-            .map_err(DbError::Validation)?;
-            reading::save_reading_draft_in_transaction(
-                &tx,
-                &ReadingDraftCommand {
-                    attempt_id: cmd.attempt_id.clone(),
-                    asset_id: cmd.asset_id.clone(),
-                    answers: cmd.answers.clone(),
-                    marked_questions: cmd.marked_questions.clone(),
-                    question_timeline: cmd.question_timeline.clone(),
-                    asset_revision: cmd.asset_revision,
-                    asset_fingerprint: cmd.asset_fingerprint.clone(),
-                    title_snapshot: cmd.title_snapshot.clone(),
-                    timer_snapshot: None,
-                    idempotency_key: uuid::Uuid::new_v4().to_string(),
-                },
-            )?;
-            settings::upsert_setting(
-                &tx,
-                PENDING,
-                &pending,
-                &json!({"assetId":cmd.asset_id,"attemptId":cmd.attempt_id,"request":request}),
-            )?;
-            tx.commit()?;
-            Ok((request, true))
-        })
+    let mut pending = db.with_conn(|conn| submission::prepare(conn, &key, active, &raw, &cmd))
         .map_err(|e| e.to_string())?;
-    let result = if send {
-        // The remote write is never replayed. Even if its reply is lost,
-        // the authoritative result can still be read and reconciled.
-        let _ = transport::read(
-            &app,
-            "readingSubmit",
-            json!({"expectedOwner":account_owner,"request":request}),
-        )
-        .await;
+    let result = if pending.phase == submission::Phase::Prepared {
+        let mut sent = None;
+        let response = transport::dispatch_reading(&app, &account_owner, &pending.request, || {
+            sent = Some(db.with_conn(|conn| submission::claim_dispatch(conn, &key, &pending))
+                .map_err(|e| e.to_string())?);
+            Ok(())
+        }).await;
+        pending = sent.ok_or_else(|| response.as_ref().err().cloned()
+            .unwrap_or_else(|| "请从原草稿恢复待核对的交卷".into()))?;
+        if matches!(response, Ok(transport::ReadingReply::RejectedBeforeWrite)) {
+            db.with_conn(|conn| submission::reject(conn, &key, &pending)).map_err(|e| e.to_string())?;
+            return Err("idictation.reading.rejected".into());
+        }
+        // Even an apparent success needs an independent official readback.
         checked(&app, &mut session, &cmd.asset_id).await?
     } else {
         raw
     };
     let active = session.reading.active.as_ref().ok_or("爱听写会话已失效")?;
-    let current = exam::convert(Subject::Reading, &active.exam.test_id, &result)?;
-    if current.fingerprint != active.exam.fingerprint {
-        return Err("原站题目已变化，待核对交卷已保留".into());
-    }
+    let receipt = pending.receipt.as_ref().unwrap_or(&result["practice_result_shoudong"]);
     let mut verified = exam::result::verify_reading(
         &active.exam,
         &account_owner,
         &cmd.asset_id,
-        &request,
-        &result["practice_result_shoudong"],
+        &pending.request,
+        receipt,
     )
     .map_err(|e| format!("爱听写交卷待核对，未重复发送。{e}"))?;
+    if pending.receipt.is_none() {
+        pending = db.with_conn(|conn| submission::remember_receipt(conn, &key, &pending, receipt))
+            .map_err(|e| e.to_string())?;
+    }
     let comparisons:Vec<_> = verified.attempt.answers.iter().map(|answer| json!({
         "questionId":answer.question_id,"userAnswer":answer.answer,"correctAnswer":verified.official_answers[&answer.question_id],
         "isCorrect":answer.is_correct,"weight":answer.weight,"questionKind":answer.question_kind
@@ -500,37 +575,12 @@ pub async fn idictation_reading_submit(
     let correct = verified.attempt.correct_count.unwrap_or(0.0);
     let total = verified.attempt.question_count.unwrap_or(0);
     let ratio = verified.attempt.score_value.unwrap_or(0.0);
-    db.with_conn(|conn| {
-        let tx = conn.unchecked_transaction()?;
-        let asset = ielts_db::get_practice_asset(&tx, &cmd.asset_id)?;
-        let draft = reading::get_open_reading_draft(&tx, &cmd.asset_id)?;
-        if let Some(draft) = draft.filter(|d| d.id == cmd.attempt_id) {
-            verified.attempt.id = draft.id;
-            verified.attempt.started_at = draft.started_at;
-            for answer in &mut verified.attempt.answers {
-                if let Some(row) = draft
-                    .answers
-                    .iter()
-                    .find(|a| a.question_id == answer.question_id && a.answer == answer.answer)
-                {
-                    answer.visit_count = row.visit_count;
-                    answer.change_count = row.change_count;
-                    answer.elapsed_ms = row.elapsed_ms;
-                    answer.answered_at = row.answered_at.clone();
-                }
-            }
-        }
-        ielts_db::persist_completed_attempt(&tx, &verified.attempt, &asset.fingerprint)?;
-        settings::delete_setting(&tx, PENDING, &pending)?;
-        settings::delete_setting(&tx, PENDING, &draft_key(&cmd.asset_id))?;
-        tx.commit()?;
-        Ok(())
-    })
-    .map_err(|e| e.to_string())?;
+    let recovered = db.with_conn(|conn| submission::finish(conn, &key, &pending, &mut verified))
+        .map_err(|e| e.to_string())?;
     session.reading.active = None;
     Ok(
         json!({"attempt":verified.attempt,"score":{"correct":correct,"total":total,"accuracy":ratio,"percentage":ratio*100.0},
-        "comparisons":comparisons,"review":{"answerKey":verified.official_answers}}),
+        "comparisons":comparisons,"recoveredDraftId":recovered,"review":{"answerKey":verified.official_answers}}),
     )
 }
 

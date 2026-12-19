@@ -6,6 +6,10 @@
     data-listening-question-groups
     @input="$emit('question-input', $event)"
     @change="$emit('question-input', $event)"
+    @focusout="$emit('question-input', $event)"
+    @keydown.enter="$emit('question-input', $event)"
+    @compositionstart="$emit('question-input', $event)"
+    @compositionend="$emit('question-input', $event)"
   >
     <article
       v-for="group in groups"

@@ -99,16 +99,20 @@ function mergePatch(current, patch) {
 const state = ref(normalizeDictationSettings(null))
 const settings = readonly(state)
 let readyPromise = null
-let loaded = false
 let saveChain = Promise.resolve()
 
 function load() {
-  if (loaded) return Promise.resolve()
   if (!readyPromise) {
-    readyPromise = readPreferenceStrict(DICTATION_SETTINGS_KEY, null)
-      .then(saved => { state.value = normalizeDictationSettings(saved); loaded = true })
-      .catch((error) => { readyPromise = null; throw error })
-    readyPromise.catch(() => {}) // callers that ignore `ready` must not trigger unhandled rejections
+    const request = readPreferenceStrict(DICTATION_SETTINGS_KEY, null)
+      .then(saved => {
+        if (readyPromise === request) state.value = normalizeDictationSettings(saved)
+      })
+      .catch(error => {
+        if (readyPromise === request) readyPromise = null
+        throw error
+      })
+    readyPromise = request
+    request.catch(() => {}) // callers that ignore `ready` must not trigger unhandled rejections
   }
   return readyPromise
 }
@@ -116,37 +120,41 @@ function load() {
 // Re-read from storage after the preferences cache was replaced (e.g. a backup restore).
 if (isRef(preferencesRevision)) {
   watch(preferencesRevision, () => {
-    readPreferenceStrict(DICTATION_SETTINGS_KEY, null)
-      .then(saved => { state.value = normalizeDictationSettings(saved); loaded = true })
-      .catch(() => {})
-  })
+    if (!readyPromise) return
+    readyPromise = null
+    state.value = normalizeDictationSettings(null)
+    void load()
+  }, { flush: 'sync' })
 }
 
-function commit(next) {
+function commit(next, request) {
   state.value = next
-  const run = saveChain.catch(() => {}).then(() => setPreferenceDurable(DICTATION_SETTINGS_KEY, next))
+  const run = saveChain.catch(() => {}).then(() => {
+    if (readyPromise !== request) throw new Error('Dictation settings changed before the save')
+    return setPreferenceDurable(DICTATION_SETTINGS_KEY, next)
+  })
   saveChain = run
   return run
 }
 
 // Without a successful read we must never write: that would overwrite stored data with defaults.
-async function apply(next) {
+async function apply(change) {
+  const request = load()
   try {
-    await load()
+    await request
+    if (request !== readyPromise) throw new Error('Dictation settings changed during the read')
   } catch (cause) {
-    state.value = next
     throw new Error('Dictation settings could not be loaded; the change was not saved', { cause })
   }
-  return commit(next)
+  return commit(normalizeDictationSettings(change(state.value)), request)
 }
 
-async function update(patch) {
-  try { await load() } catch { /* apply() reports it */ }
-  return apply(normalizeDictationSettings(mergePatch(state.value, patch)))
+function update(patch) {
+  return apply(current => mergePatch(current, patch))
 }
 
-async function reset() {
-  return apply(normalizeDictationSettings(null))
+function reset() {
+  return apply(() => null)
 }
 
 export function useDictationSettings() {

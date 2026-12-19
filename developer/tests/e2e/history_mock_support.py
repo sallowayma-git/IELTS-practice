@@ -26,14 +26,29 @@ def install_history_mock(page, items, statistics=None):
       window.__historyCalls = [];
       window.__historyStatistics = __STATISTICS__;
       const settings = new Map();
+      const clearable = activity => window.__historyItems
+        .filter(item => item.mode !== 'memorize' && (!activity || item.activity === activity))
+        .map(item => item.id).sort();
+      let confirmed = null;
       window.__TAURI__ = window.__TAURI__ || {};
       window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
-      const filtered = (query) => window.__historyItems.filter((item) => {
+      const filtered = (query = {}) => window.__historyItems.filter((item) => {
+        if (item.mode === 'memorize') return false;
+        const activeSuite = item.status === 'active' && item.mode === 'suite' && item.id === item.suiteId;
+        if (!activeSuite && !['completed', 'failed', 'interrupted', 'cancelled'].includes(item.status)) return false;
         if (query.activity && item.activity !== query.activity) return false;
         if (query.taskType && item.taskType !== query.taskType) return false;
-        if (query.search && !String(item.title || '').toLowerCase().includes(String(query.search).toLowerCase())) return false;
+        const search = String(query.search || '').trim().toLowerCase();
+        if (search && ![item.id, item.title, item.promptSnapshot, item.contentText].some(value => String(value || '').toLowerCase().includes(search))) return false;
+        const date = String(item.submittedAt || item.startedAt).slice(0, 10);
+        if (query.startDate && date < query.startDate) return false;
+        if (query.endDate && date > query.endDate) return false;
+        if ((query.minScore != null || query.maxScore != null) &&
+          (item.scoreValue == null || (query.scoreScale && item.scoreScale !== query.scoreScale))) return false;
+        if (query.minScore != null && item.scoreValue < query.minScore) return false;
+        if (query.maxScore != null && item.scoreValue > query.maxScore) return false;
         return true;
-      });
+      }).sort((a, b) => String(b.submittedAt || b.startedAt).localeCompare(String(a.submittedAt || a.startedAt)) || String(b.id).localeCompare(String(a.id)));
       const invoke = async (command, args = {}) => {
         window.__historyCalls.push({ command, args });
         if (command === 'history_question_statistics' && args.widget) {
@@ -67,13 +82,14 @@ def install_history_mock(page, items, statistics=None):
         }
         if (command === 'list_history') {
           const query = args.query || {};
-          // Like the real query: one newest-first order across every activity.
-          const visible = filtered(query).sort(
-            (left, right) => String(right.submittedAt).localeCompare(String(left.submittedAt)) || String(right.id).localeCompare(String(left.id))
-          );
+          const visible = filtered(query);
           const offset = Number(query.offset || 0);
-          const limit = Number(query.limit || 20);
-          return { ok: true, data: { items: visible.slice(offset, offset + limit), total: visible.length, limit, offset, nextCursor: null } };
+          const limit = Math.max(1, Math.min(200, Number(query.limit ?? 20)));
+          const nextCursor = offset + limit < visible.length ? String(offset + limit) : null;
+          return { ok: true, data: {
+            items: visible.slice(offset, offset + limit), total: visible.length, limit, offset, nextCursor,
+            snapshotVersion: JSON.stringify(visible)
+          } };
         }
         if (command === 'list_settings') return { ok: true, data: [...settings.values()] };
         if (command === 'upsert_setting') {
@@ -101,22 +117,47 @@ def install_history_mock(page, items, statistics=None):
           window.__historyItems = window.__historyItems.filter((item) => !ids.has(item.id));
           return { ok: true, data: before - window.__historyItems.length };
         }
+        if (command === 'storage_usage_get') {
+          const scopes = ['all', 'reading', 'writing', 'listening', 'vocabulary']
+            .map(key => [key, clearable(key === 'all' ? null : key)]);
+          return { ok: true, data: {
+            history: Object.fromEntries(scopes.map(([key, ids]) => [key, ids.length])),
+            historyVersions: Object.fromEntries(scopes.map(([key, ids]) => [key, JSON.stringify(ids)]))
+          } };
+        }
         if (command === 'history_issue_clear_token') {
           const activity = args.cmd?.activity || null;
-          const clearable = window.__historyItems.filter((item) => item.mode !== 'memorize' && (!activity || item.activity === activity)).length;
-          return { ok: true, data: { token: 'mock-clear-token', expiresAt: '2026-10-11T12:30:00Z', clearableCount: clearable } };
+          const ids = clearable(activity);
+          if (args.expectedVersion !== JSON.stringify(ids)) return { ok: false, error: { code: 'history.scope_changed' } };
+          confirmed = { activity, version: args.expectedVersion };
+          return { ok: true, data: { token: 'mock-clear-token', expiresAt: '2026-10-11T12:30:00Z', clearableCount: ids.length } };
         }
         if (command === 'clear_history') {
-          if (args.cmd?.token !== 'mock-clear-token') {
+          const scope = confirmed;
+          confirmed = null;
+          const activity = args.cmd?.activity || null;
+          if (args.cmd?.token !== 'mock-clear-token' || scope?.activity !== activity) {
             return { ok: false, error: { code: 'history.clear_token', message: 'clear confirmation is missing', retryable: false } };
           }
-          const activity = args.cmd?.activity || null;
+          const ids = clearable(activity);
+          if (scope.version !== JSON.stringify(ids)) return { ok: false, error: { code: 'history.scope_changed' } };
           const before = window.__historyItems.length;
-          window.__historyItems = window.__historyItems.filter((item) => activity && item.activity !== activity);
+          window.__historyItems = window.__historyItems.filter((item) => !ids.includes(item.id));
           return { ok: true, data: before - window.__historyItems.length };
         }
         if (command === 'export_history') {
-          return { ok: true, data: { format: 'csv', body: 'time,title\n2026-08-07,mock\n', recordCount: window.__historyItems.length } };
+          const { format, query } = args.cmd;
+          const visible = filtered(query);
+          const score = item => (item.scoreDisplay || '—') + (item.scoreEstimate ? ' (offline estimate)' : '');
+          let body;
+          if (format === 'json') body = JSON.stringify(visible);
+          else if (format === 'markdown') body = ['# IELTS EVO History', ...visible.map(item => `- ${item.title} · ${score(item)}`)].join('\n');
+          else {
+            const cell = value => /[,"\r\n]/.test(value) ? `"${String(value).replace(/"/g, '""')}"` : value;
+            const rows = visible.map(item => [item.id, item.activity, item.title, score(item)].map(cell).join(','));
+            body = ['id,activity,title,score_display', ...rows].join('\n') + '\n';
+          }
+          return { ok: true, data: { format, body, recordCount: visible.length, total: visible.length, truncated: false } };
         }
         return { ok: true, data: null };
       };

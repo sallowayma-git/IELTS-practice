@@ -24,7 +24,7 @@ export function acceptedSpellings(term) {
 /** Youdao answers 500 for "a/b"; audio and speech use the first variant. */
 export const spokenTerm = term => String(term ?? '').split('/')[0].trim()
 
-/** What a chosen option's term is graded as: its first accepted variant. */
+/** Keep the first accepted variant as the chosen option's history text. */
 export function choiceAnswerText(term) {
   return acceptedSpellings(term).find(part => part.trim())?.trim() ?? String(term ?? '')
 }

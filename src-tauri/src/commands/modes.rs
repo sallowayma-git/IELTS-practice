@@ -17,13 +17,7 @@ use ielts_db::{
 };
 
 fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
-    ErrorEnvelope {
-        code: "modes.error".into(),
-        message: err.to_string(),
-        retryable: false,
-        context: None,
-        cause_id: None,
-    }
+    err.into_envelope("modes.error")
 }
 
 #[tauri::command]

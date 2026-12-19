@@ -36,6 +36,18 @@ pub const SNAPSHOT_KEEP: usize = 3;
 /// Manual restore points must fit the same limit as backup import grants.
 pub const MAX_BACKUP_BYTES: u64 = 512 * 1024 * 1024;
 
+#[derive(Debug, thiserror::Error)]
+#[error("Backup exceeds the {0} MiB Settings restore limit")]
+struct RestoreLimit(u64);
+
+pub fn restore_limit_error() -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::FileTooLarge, RestoreLimit(MAX_BACKUP_BYTES / 1024 / 1024))
+}
+
+pub fn is_restore_limit(error: &DbError) -> bool {
+    matches!(error, DbError::Io(io) if io.get_ref().is_some_and(|cause| cause.is::<RestoreLimit>()))
+}
+
 /// The automatic series, as it appears in file names.
 pub const AUTO_SNAPSHOT: &str = "daily";
 const AUTO_DAYS: usize = 7;
@@ -97,10 +109,7 @@ fn snapshot_at(conn: &Connection, dir: &Path, op: &str, stamp_ms: i64) -> DbResu
 
 fn check_snapshot_size(op: &str, bytes: u64) -> DbResult<()> {
     if op == "manual" && bytes > MAX_BACKUP_BYTES {
-        return Err(DbError::Validation(format!(
-            "Manual snapshot exceeds the {} MiB restore limit",
-            MAX_BACKUP_BYTES / 1024 / 1024
-        )));
+        return Err(restore_limit_error().into());
     }
     Ok(())
 }
@@ -111,12 +120,36 @@ fn write_snapshot(conn: &Connection, temp: &Path, target: &Path, op: &str) -> Db
         .ok_or_else(|| DbError::Message("snapshot path is not valid UTF-8".into()))?;
     conn.execute("VACUUM INTO ?1", [temp_str])?;
     check_snapshot_size(op, fs::metadata(temp)?.len())?;
+    if op == "manual" {
+        redact_manual_copy(temp)?;
+        check_snapshot_size(op, fs::metadata(temp)?.len())?;
+    }
     verify(conn, temp)?;
     crate::charts::copy(conn, target.parent().ok_or_else(|| DbError::Validation("invalid backup folder".into()))?)?;
     // The data must be on disk before the name says it is a snapshot.
     fs::OpenOptions::new().write(true).open(temp)?.sync_all()?;
     remove_sidecars(temp);
     fs::rename(temp, target)?;
+    Ok(())
+}
+
+/// Only user-created restore points are exports. Pre-operation and periodic
+/// snapshots remain exact recovery images. Never open the live DB for writes.
+fn redact_manual_copy(temp: &Path) -> DbResult<()> {
+    let copy = Connection::open_with_flags(temp, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    if !copy.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_items')",
+        [], |row| row.get::<_, bool>(0),
+    )? {
+        return Ok(());
+    }
+    let tx = copy.unchecked_transaction()?;
+    crate::memory::redaction::redact_existing(&tx)?;
+    tx.commit()?;
+    if copy.query_row("SELECT total_changes()>0", [], |row| row.get::<_, bool>(0))? {
+        // Remove superseded index entries and free pages before publication.
+        copy.execute_batch("INSERT INTO recall_fts(recall_fts) VALUES('rebuild'); VACUUM;")?;
+    }
     Ok(())
 }
 
@@ -425,8 +458,10 @@ mod tests {
 
     #[test]
     fn only_manual_snapshots_must_fit_the_restore_limit() {
+        assert!(check_snapshot_size("manual", MAX_BACKUP_BYTES - 1).is_ok());
         assert!(check_snapshot_size("manual", MAX_BACKUP_BYTES).is_ok());
-        assert!(check_snapshot_size("manual", MAX_BACKUP_BYTES + 1).is_err());
+        assert!(is_restore_limit(&check_snapshot_size("manual", MAX_BACKUP_BYTES + 1).unwrap_err()));
+        assert!(check_snapshot_size("daily", MAX_BACKUP_BYTES + 1).is_ok());
         assert!(check_snapshot_size("migrate", MAX_BACKUP_BYTES + 1).is_ok());
     }
 

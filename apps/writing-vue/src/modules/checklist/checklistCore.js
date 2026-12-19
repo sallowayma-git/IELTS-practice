@@ -126,11 +126,11 @@ function compareTasks(a, b) {
 }
 
 /** The group an open task belongs to in `view`, judged on its own; '' when the view leaves it out. */
-function groupKey(task, view, today) {
+function groupKey(task, view, today, weekEnd) {
   const { dueDate } = task
   const late = dueDate && dueDate < today
   if (view === 'today') return late ? 'overdue' : dueDate === today ? 'today' : ''
-  if (view === 'week') return late ? 'overdue' : dueDate && dueDate <= addDays(today, 6) ? dueDate : ''
+  if (view === 'week') return late ? 'overdue' : dueDate && dueDate <= (weekEnd || addDays(today, 6)) ? dueDate : ''
   if (task.listId !== view) return ''
   return late ? 'overdue' : 'open'
 }
@@ -141,34 +141,78 @@ function closedInView(task, view, today) {
   return view !== 'week' && task.listId === view
 }
 
-/**
- * Rows of `view` as ordered groups: `[{ key, rows: [{ task, depth, parent }] }]`.
- * A subtask sits under its parent, unless its own date puts it elsewhere.
- */
-export function buildGroups(tasks, view, today) {
-  const byId = new Map(tasks.map((task) => [task.id, task]))
-  const groups = new Map()
-  const children = new Map()
-  const put = (key, row) => groups.set(key, [...(groups.get(key) || []), row])
-
-  for (const task of tasks.filter(open).sort(compareTasks)) {
-    const parent = byId.get(task.parentId)
-    const parentGroup = parent && open(parent) ? groupKey(parent, view, today) : ''
-    const own = !parent || task.dueDate ? groupKey(task, view, today) : ''
-    if (parentGroup && (!own || own === parentGroup)) children.set(parent.id, [...(children.get(parent.id) || []), task])
-    else if (own) put(own, { task, depth: 0, parent: parent || null })
+/** One index per visible snapshot. Progress counts all children, even those
+ * that have a date in another group or have already closed. */
+export function indexTasks(tasks) {
+  const byId = new Map()
+  const byParent = new Map()
+  const active = []
+  const closed = []
+  for (const task of tasks) {
+    byId.set(task.id, task)
+    if (open(task)) active.push(task)
+    else if (!task.parentId) closed.push(task)
+    if (!task.parentId) continue
+    if (!byParent.has(task.parentId)) byParent.set(task.parentId, { tasks: [], closed: 0 })
+    const family = byParent.get(task.parentId)
+    family.tasks.push(task)
+    if (!open(task)) family.closed++
   }
+  for (const family of byParent.values()) {
+    family.tasks.sort((a, b) => Number(open(b)) - Number(open(a)) || compareTasks(a, b))
+  }
+  active.sort(compareTasks)
+  closed.sort((a, b) => b.closedAt.localeCompare(a.closedAt))
+  return { byId, byParent, active, closed }
+}
 
+/** Only a dated child in a different visible group leads a row of its own. */
+function leadingGroup(task, parent, view, today, weekEnd) {
+  if (parent && !task.dueDate) return ''
+  const key = groupKey(task, view, today, weekEnd)
+  if (key && parent && open(parent) && groupKey(parent, view, today, weekEnd) === key) return ''
+  return key
+}
+
+/** Count the two smart views and each task's own list without building rows. */
+export function openCounts(index, today) {
+  const counts = new Map()
+  const end = addDays(today, 6)
+  for (const task of index.active) {
+    const parent = index.byId.get(task.parentId)
+    for (const view of ['today', 'week', task.listId]) {
+      if (leadingGroup(task, parent, view, today, end)) counts.set(view, (counts.get(view) || 0) + 1)
+    }
+  }
+  return counts
+}
+
+/** A subtask sits under its parent unless its own date puts it elsewhere. */
+export function groupsFor(index, view, today) {
+  const groups = new Map()
+  const end = view === 'week' ? addDays(today, 6) : null
+  for (const task of index.active) {
+    const parent = index.byId.get(task.parentId) || null
+    const key = leadingGroup(task, parent, view, today, end)
+    if (!key) continue
+    if (!groups.has(key)) groups.set(key, { key, rows: [], count: 0 })
+    const group = groups.get(key)
+    group.rows.push({ task, depth: 0, parent })
+    group.count++
+    for (const child of index.byParent.get(task.id)?.tasks || []) {
+      if (!open(child)) break
+      if (!leadingGroup(child, task, view, today, end)) group.rows.push({ task: child, depth: 1, parent: task })
+    }
+  }
   const rank = { overdue: '0', today: '1', open: '1' }
-  const ordered = [...groups].sort(([a], [b]) => (rank[a] || a).localeCompare(rank[b] || b)).map(([key, rows]) => ({
-    key,
-    rows: rows.flatMap((row) => [row, ...(children.get(row.task.id) || []).map((task) => ({ task, depth: 1, parent: row.task }))])
-  }))
-  const closed = tasks.filter((task) => closedInView(task, view, today))
-    .sort((a, b) => b.closedAt.localeCompare(a.closedAt))
-  if (closed.length) ordered.push({ key: 'closed', rows: closed.map((task) => ({ task, depth: 0, parent: null })) })
+  const ordered = [...groups.values()].sort((a, b) => (rank[a.key] || a.key).localeCompare(rank[b.key] || b.key))
+  const rows = index.closed.filter((task) => closedInView(task, view, today))
+    .map((task) => ({ task, depth: 0, parent: null }))
+  if (rows.length) ordered.push({ key: 'closed', rows, count: rows.length })
   return ordered
 }
+
+export const buildGroups = (tasks, view, today) => groupsFor(indexTasks(tasks), view, today)
 
 // ── Drag and drop ──────────────────────────────────────
 
@@ -235,26 +279,29 @@ export function dropAction({ task, drop, key, view, today, rows }) {
 
 /** Open tasks a view leads with; nested subtasks are not counted twice. */
 export function countOpen(tasks, view, today) {
-  return buildGroups(tasks, view, today)
-    .filter((group) => group.key !== 'closed')
-    .reduce((sum, group) => sum + group.rows.filter((row) => !row.depth).length, 0)
+  return openCounts(indexTasks(tasks), today).get(view) || 0
 }
 
 /** Today's numbers for the overview card. */
 export function dayProgress(tasks, today) {
-  const rows = buildGroups(tasks, 'today', today).flatMap((group) => group.rows).filter((row) => !row.depth)
-  const done = rows.filter((row) => row.task.status === 'done').length
-  const left = rows.filter((row) => open(row.task))
-  return {
-    done,
-    total: done + left.length,
-    minutes: left.reduce((sum, row) => sum + (row.task.minutes || 0), 0)
+  return groupProgress(buildGroups(tasks, 'today', today))
+}
+
+export function groupProgress(groups) {
+  const progress = { done: 0, total: 0, minutes: 0 }
+  for (const { rows } of groups) {
+    for (const { task, depth } of rows) {
+      if (depth || task.status === 'abandoned') continue
+      progress.total++
+      if (open(task)) progress.minutes += task.minutes || 0
+      else progress.done++
+    }
   }
+  return progress
 }
 
 export function subtasksOf(tasks, id) {
-  return tasks.filter((task) => task.parentId === id)
-    .sort((a, b) => Number(open(b)) - Number(open(a)) || compareTasks(a, b))
+  return indexTasks(tasks).byParent.get(id)?.tasks || []
 }
 
 /** Tasks `task` may be attached to: open, not a subtask, not itself. A parent cannot move down a level. */

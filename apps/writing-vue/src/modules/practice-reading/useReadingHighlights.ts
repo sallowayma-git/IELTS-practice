@@ -1,7 +1,8 @@
 import { t } from '../../i18n/index.js'
-import { reactive, ref, watch, type Ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { upsertAnnotation, listAnnotations, revalidateAnnotations, deleteAnnotation, lookupDictionary, upsertVocab } from '@/api/enrichment-repository.js'
 import type { AnnotationRecord } from '@/api/enrichment-repository.js'
+import { newKey } from '@/api/reading-repository.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { vocabularyTerm } from '@/modules/vocabulary/vocabularyTerm.js'
 import { isTextEditingTarget } from '@/utils/context-menu.js'
@@ -14,12 +15,12 @@ import {
 } from '@/modules/vocabulary/readingVocabOccurrences.js'
 import { normalizeQuestionId } from './readingQuestionIds'
 import {
-  collectHighlightAnnotationIds,
+  activeHighlightRoot,
   escapeRegExp,
+  matchesLegacyReadingAnchor,
   normalizeComparableText,
   normalizeDictionaryLookupResult,
-  normalizeHighlightSnapshot as normalizeHighlightSnapshotCore,
-  resolveSupersededAnnotationCleanup
+  normalizeHighlightSnapshot as normalizeHighlightSnapshotCore
 } from './readingHighlightCore.js'
 
 export interface HighlightRecord {
@@ -103,7 +104,7 @@ export type ReadingAnnotationKind = 'highlight' | 'note'
 
 export interface NormalizedHighlight {
   id: string | null
-  scope: 'passage' | 'questions' | 'unknown' | `listening-${number}`
+  scope: 'passage' | 'questions' | 'unknown' | `listening-${number}` | `${'passage' | 'questions'}-${number}`
   text: string
   kind: 'note' | 'highlight'
   secondary?: boolean
@@ -135,11 +136,11 @@ export interface ReadingHighlightControllerOptions {
   onSentenceAnalysis?: (selection: SentenceSelection) => void
   getAttemptId?: () => string
   getHighlightScope?: () => string
+  getReadingPart?: () => number | null
   ensureAttemptId?: () => string
   onAttemptEnsured?: () => void | Promise<boolean>
   onInteraction?: () => void
-  notesText?: Ref<string>
-  toggleNotesPanel?: () => void
+  appendReadingNoteQuote?: (quote: string) => void
   /** Right-click shows the selection bar only while this is true (post-submit coach). */
   contextMenuEnabledSource?: () => boolean
   vocabularyActivity?: 'reading' | 'listening'
@@ -208,8 +209,11 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   let activeVocabularyOccurrence: VocabularyOccurrence | null = null
   let occurrenceUndo: { row: VocabularyOccurrence; token: string } | null = null
   let highlightWrites = Promise.resolve(true)
+  let highlightAttemptReady: void | Promise<boolean> = undefined
   let retryHighlightWrite: (() => Promise<boolean>) | null = null
-  const unsettledHighlightDeletes = new Set<string>()
+  // IDs are allocated when marking. A null entry is always an explicit remove,
+  // including a remove made while the initial insert is still in flight.
+  const highlightChanges = new Map<string, HighlightRecord | null>()
 
   function assetId() {
     return String(options.assetIdSource?.() || '').trim()
@@ -243,13 +247,6 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
 
   function trackInteraction() {
     options.onInteraction?.()
-  }
-
-  function appendNoteText(text: string) {
-    if (!options.notesText) return
-    const value = normalizeComparableText(text)
-    if (!value) return
-    options.notesText.value += `${options.notesText.value ? '\n\n' : ''}> ${value}\n`
   }
 
   async function persistHighlightToStore(
@@ -317,12 +314,12 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     if (!isTauriRuntime() || !targetAssetId || !targetAttemptId) return [] as NormalizedHighlight[]
     const scope = options.getHighlightScope?.()
     try {
-      const { items } = documentText
+      const { items } = documentText && !options.getReadingPart?.()
         ? await revalidateAnnotations(targetAssetId, targetAttemptId, 'passage', documentText)
         : await listAnnotations(targetAssetId, targetAttemptId)
       const requestedKinds = new Set<string>(kinds)
       return normalizeHighlightSnapshot(
-        (items || []).filter((item) => requestedKinds.has(String(item.kind || ''))
+        (items || []).filter((item) => item.attemptId === targetAttemptId && requestedKinds.has(String(item.kind || ''))
           && (!scope || item.scope === scope)).map((item: AnnotationRecord) => ({
           scope: item.scope,
           text: item.anchor?.text,
@@ -599,7 +596,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     ) || null
   }
 
-  function applyHighlightRecord(root: HTMLElement, record: NormalizedHighlight | HighlightRecord) {
+  function applyHighlightRecord(root: HTMLElement, record: NormalizedHighlight | HighlightRecord, legacyPart = false) {
     const fullText = getText(root)
     if (!fullText || !record?.text) {
       return false
@@ -620,6 +617,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       candidates.push({ start, end })
     }
     for (const candidate of candidates) {
+      if (legacyPart && !matchesLegacyReadingAnchor(record, fullText, candidate.start, candidate.end)) continue
       const range = resolveRangeFromOffsets(root, candidate.start, candidate.end)
       if (!range || range.collapsed || normalizeComparableText(range.toString()) !== quote) continue
       if (intersectsRestrictedOption(range)) continue
@@ -638,82 +636,41 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     return false
   }
 
-  async function persistHighlightSnapshotToStore(
-    records: HighlightRecord[],
-    previousIds: Set<string>,
+  async function persistHighlightChanges(
     generation: number,
     currentAssetId: string,
     currentAttemptId: string
   ) {
-    const keepIds = collectHighlightAnnotationIds(records)
-    // Always apply set-diff deletes for this snapshot generation so a superseded
-    // persist still removes ids that dropped out before a later snapshot ran.
-    let saved = true
-    for (const id of new Set([...previousIds, ...unsettledHighlightDeletes])) {
-      if (keepIds.has(id)) continue
-      if (await deleteHighlightFromStore(id, currentAssetId, currentAttemptId)) {
-        unsettledHighlightDeletes.delete(id)
-      } else {
-        unsettledHighlightDeletes.add(id)
-        saved = false
-      }
+    for (const [id, entry] of [...highlightChanges]) {
+      if (generation !== highlightPersistGeneration) return true
+      if (highlightChanges.get(id) !== entry) continue
+      const saved = entry
+        ? (await persistHighlightToStore(currentAssetId, entry, currentAttemptId))?.id === id
+        : await deleteHighlightFromStore(id, currentAssetId, currentAttemptId)
+      if (generation !== highlightPersistGeneration) return true
+      if (saved && highlightChanges.get(id) === entry) highlightChanges.delete(id)
     }
-    if (generation !== highlightPersistGeneration) return saved
-    for (const entry of records) {
-      // Skip nodes already unwrapped (e.g. rapid remove while upsert is in flight).
-      if (entry?.node && entry.node.isConnected === false) {
-        continue
-      }
-      const previousId = entry.node?.dataset.annotationId || (entry.id ? String(entry.id) : null)
-      entry.id = previousId || undefined
-      const annotation = await persistHighlightToStore(currentAssetId, entry, currentAttemptId || null)
-      const id = annotation?.id ? String(annotation.id) : null
-      saved &&= Boolean(id)
-      const generationCurrent = generation === highlightPersistGeneration
-      const nodeConnected = !entry.node || entry.node.isConnected
-      const cleanupId = resolveSupersededAnnotationCleanup({
-        previousId,
-        persistedId: id,
-        generationCurrent,
-        nodeConnected
-      })
-      if (cleanupId && !await deleteHighlightFromStore(cleanupId, currentAssetId, currentAttemptId)) {
-        unsettledHighlightDeletes.add(cleanupId)
-        saved = false
-      }
-      if (!generationCurrent) return saved
-      if (!nodeConnected) continue
-      if (id) {
-        entry.id = id
-        if (entry.node?.isConnected) {
-          entry.node.dataset.annotationId = id
-        }
-      }
-    }
-    if (generation !== highlightPersistGeneration) return saved
-    highlightSnapshot.value = records
-      .filter((entry) => !entry?.node || entry.node.isConnected)
-      .map(({ node: _node, ...rest }) => rest as NormalizedHighlight)
-    return saved
+    return !highlightChanges.size
   }
 
-  function queueHighlightWrite(records: HighlightRecord[], previousIds: Set<string>, generation: number) {
+  function queueHighlightWrite() {
+    const generation = highlightPersistGeneration
     const targetAssetId = assetId()
-    if (!isTauriRuntime() || !targetAssetId || reviewMode()) return
-    let targetAttemptId = attemptId()
-    let draftReady: void | Promise<boolean> = undefined
-    if (!targetAttemptId) {
-      targetAttemptId = ensureAttempt()
-      if (!targetAttemptId) return
-      draftReady = options.onAttemptEnsured?.()
+    if (!highlightChanges.size || !isTauriRuntime() || !targetAssetId || reviewMode()) return
+    if (!attemptId()) {
+      if (!ensureAttempt()) return
+      highlightAttemptReady = options.onAttemptEnsured?.()
     }
     const write = async () => {
-      if ((await draftReady) === false) return false
-      if (assetId() !== targetAssetId || attemptId() !== targetAttemptId) return true
-      return persistHighlightSnapshotToStore(records, previousIds, generation, targetAssetId, targetAttemptId)
+      if ((await highlightAttemptReady) === false) return false
+      if (generation !== highlightPersistGeneration || assetId() !== targetAssetId) return true
+      // Suite drafts may receive their authoritative attempt id during save.
+      const targetAttemptId = attemptId()
+      if (!targetAttemptId) return false
+      return persistHighlightChanges(generation, targetAssetId, targetAttemptId)
     }
     retryHighlightWrite = async () => {
-      if ((await draftReady) === false) draftReady = options.onAttemptEnsured?.()
+      if ((await highlightAttemptReady) === false) highlightAttemptReady = options.onAttemptEnsured?.()
       return write()
     }
     highlightWrites = highlightWrites.then(write).catch(handleHighlightWriteError)
@@ -737,9 +694,13 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     } while (true)
   }
 
-  function snapshotHighlights() {
+  function snapshotHighlights(changed?: Set<HTMLElement>) {
+    // The DOM contains just the mounted part. Submission reads the whole
+    // attempt, and only explicit edits need fresh DOM anchors.
+    if (!changed?.size) return highlightSnapshot.value
     const roots = getHighlightRoots()
-    const records: HighlightRecord[] = []
+    const part = options.getReadingPart?.()
+    const records = new Map<string, HighlightRecord>()
     Object.entries(roots).forEach(([scope, root]) => {
       if (!root) return
       const fragments = getTextNodes(root)
@@ -752,6 +713,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         offset += fragment.length
       }
       for (const [element, start] of starts) {
+        if (!changed.has(element)) continue
         const raw = element.textContent || ''
         const text = normalizeComparableText(raw)
         if (!text) continue
@@ -762,10 +724,10 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
           if (match.index >= hit) break
           occurrence++
         }
-        const annotationId = element.dataset.annotationId ? String(element.dataset.annotationId) : null
-        records.push({
-          id: annotationId || undefined,
-          scope,
+        const annotationId = element.dataset.annotationId ||= newKey('ann')
+        records.set(annotationId, {
+          id: annotationId,
+          scope: part ? `${scope}-${part}` : scope,
           text,
           kind: element.dataset.hlType === 'note' ? 'note' : 'highlight',
           secondary: element.dataset.hlLevel === 'secondary',
@@ -775,27 +737,30 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
           before: fullText.slice(Math.max(0, hit - 20), hit),
           after: fullText.slice(endOffset, endOffset + 20),
           occurrence,
-          createdAt: element.dataset.createdAt || new Date().toISOString(),
-          node: element
+          createdAt: element.dataset.createdAt || new Date().toISOString()
         })
       }
     })
-    const previousIds = collectHighlightAnnotationIds(highlightSnapshot.value)
-    highlightSnapshot.value = records.map(({ node: _node, ...rest }) => rest as NormalizedHighlight)
-    const persistGeneration = ++highlightPersistGeneration
-    queueHighlightWrite(records, previousIds, persistGeneration)
+    highlightSnapshot.value = [
+      ...highlightSnapshot.value.filter(record => !record.id || !records.has(record.id)),
+      ...normalizeHighlightSnapshot([...records.values()])
+    ]
+    if (!reviewMode()) {
+      records.forEach((entry, id) => highlightChanges.set(id, entry))
+      queueHighlightWrite()
+    }
     if (vocabularyRows.length) paintVocabularyOccurrences()
     return highlightSnapshot.value
   }
 
   function restoreHighlightsFromRecords(records: unknown[] = []) {
     const roots = getHighlightRoots()
+    const part = options.getReadingPart?.()
     Object.values(roots).forEach((root) => unwrapHighlights(root))
     normalizeHighlightSnapshot(records).forEach((record) => {
-      const root = roots[record.scope]
-      if (root) {
-        applyHighlightRecord(root, record)
-      }
+      const key = activeHighlightRoot(record.scope, part)
+      const root = key && roots[key]
+      if (root) applyHighlightRecord(root, record, Boolean(part && key === record.scope))
     })
     void hydrateVocabularyOccurrences()
   }
@@ -968,6 +933,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       return node.data.slice(start, end).trim() ? [{ node, start, end, mark }] : []
     })
     const createdAt = new Date().toISOString()
+    const changed = new Set<HTMLElement>()
     for (const { node, start, end, mark } of slices) {
       if (mark) {
         // Keep one annotation per run. A second pass over only part of the
@@ -977,6 +943,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
           delete part.dataset.annotationId
           part.textContent = text
           setHighlightInteraction(part)
+          changed.add(part)
           return part
         }
         if (start > 0) mark.before(copy(node.data.slice(0, start)))
@@ -984,6 +951,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
         node.data = node.data.slice(start, end)
         applyHighlightKind(mark, kind, true)
         setHighlightInteraction(mark)
+        changed.add(mark)
         continue
       }
       const fragment = document.createRange()
@@ -994,10 +962,11 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       span.dataset.createdAt = createdAt
       fragment.surroundContents(span)
       setHighlightInteraction(span)
+      changed.add(span)
     }
     window.getSelection?.()?.removeAllRanges()
     if (slices.length) {
-      snapshotHighlights()
+      snapshotHighlights(changed)
       trackInteraction()
     }
     closeSelectionToolbar()
@@ -1007,13 +976,13 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   function applySelectionNote() {
     const selectedText = normalizeComparableText(lastSelectionRange?.toString?.())
     if (applySelectionHighlight('note') && selectedText) {
-      appendNoteText(selectedText)
-      options.toggleNotesPanel?.()
+      options.appendReadingNoteQuote?.(selectedText)
     }
   }
 
   function removeSelectionHighlight() {
     const targets = currentHighlightNode ? [currentHighlightNode] : lastSelectionRange ? marksInSelection(lastSelectionRange) : []
+    const removed = new Set<string>()
     for (const target of targets) {
       const parent = target.parentNode
       if (!parent) continue
@@ -1025,13 +994,15 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       }
       parent.removeChild(target)
       parent.normalize()
-      if (annotationId) {
-        if (reviewMode()) void deleteHighlightFromStore(annotationId)
-        else unsettledHighlightDeletes.add(annotationId)
-      }
+      if (annotationId) removed.add(annotationId)
     }
     if (targets.length) {
-      snapshotHighlights()
+      highlightSnapshot.value = highlightSnapshot.value.filter(entry => !entry.id || !removed.has(entry.id))
+      if (!reviewMode()) {
+        removed.forEach(id => highlightChanges.set(id, null))
+        queueHighlightWrite()
+      }
+      if (vocabularyRows.length) paintVocabularyOccurrences()
       trackInteraction()
     }
     window.getSelection?.()?.removeAllRanges()
@@ -1263,8 +1234,9 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     highlightSnapshot.value = []
     highlightRestoreWarning.value = ''
     highlightWrites = Promise.resolve(true)
+    highlightAttemptReady = undefined
     retryHighlightWrite = null
-    unsettledHighlightDeletes.clear()
+    highlightChanges.clear()
     clearVocabularyHighlights()
     bumpHighlightPersistGeneration()
     closeSelectionToolbar()
@@ -1281,7 +1253,9 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       highlightRestoreWarning.value = ''
       return [] as NormalizedHighlight[]
     }
+    const generation = highlightPersistGeneration
     const loaded = await loadPersistedHighlights(targetAssetId, targetAttemptId, documentText || null, kinds)
+    if (generation !== highlightPersistGeneration || assetId() !== targetAssetId) return highlightSnapshot.value
     const valid = loaded.filter((entry) => !entry.mismatch)
     const mismatchCount = loaded.length - valid.length
     highlightRestoreWarning.value = mismatchCount

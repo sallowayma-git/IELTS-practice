@@ -73,6 +73,7 @@ function install() {
       if (data && typeof data === 'object' && data.__bareInvoke) return data.payload
       return { ok: true, data: data === undefined ? null : data }
     } catch (error) {
+      if (error?.__bareInvoke) throw error.message
       if (error?.envelope) return { ok: false, error: error.envelope }
       console.error('[dev-mock] handler crashed', cmd, error)
       return { ok: false, error: { code: 'dev_mock.handler_error', message: String(error?.message || error), retryable: false } }

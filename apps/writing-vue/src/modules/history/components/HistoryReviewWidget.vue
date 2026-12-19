@@ -38,6 +38,8 @@
 import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
 import { ACTIVITIES, activityLabel, sortNewestFirst } from '../records.js'
+import { addDays } from '../../checklist/checklistCore.js'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
 
 const props = defineProps({
   kind: { type: String, required: true },
@@ -46,18 +48,15 @@ const props = defineProps({
 })
 
 const completed = computed(() => props.records.filter(record => record.status === 'completed'))
+const { today } = usePracticeClock()
 const rhythm = computed(() => {
-  const today = new Date()
+  const byDay = new Map(props.daily.map(row => [row.day, row]))
   const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + index)
-    return { label: `${date.getMonth() + 1}/${date.getDate()}`, count: 0, seconds: 0 }
+    const day = addDays(today.value, index - 6)
+    const [, month, date] = day.split('-').map(Number)
+    const row = byDay.get(day)
+    return { label: `${month}/${date}`, count: row?.count || 0, seconds: row?.seconds || 0 }
   })
-  const byDay = new Map(days.map(day => [day.label, day]))
-  for (const row of props.daily) {
-    const [, month, date] = row.day.split('-')
-    const target = byDay.get(Number(month) + '/' + Number(date))
-    if (target) Object.assign(target, { count: row.count, seconds: row.seconds })
-  }
   return {
     days,
     active: days.filter(day => day.count > 0).length,

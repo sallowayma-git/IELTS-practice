@@ -385,10 +385,13 @@ pub fn recover_interrupted_agent_runs(conn: &Connection) -> DbResult<AgentRecove
          WHERE status = 'running'",
         params![error_json, now],
     )?;
+    // A ledger-only completion has no response hash, even on success. An
+    // interrupted multi-call weekly run must retain its successful first call.
     tx.execute(
         "UPDATE llm_invocations SET error_json=?1 WHERE response_hash IS NULL AND error_json IS NULL
+         AND request_hash <> ?2
          AND run_id IN (SELECT id FROM agent_runs WHERE status='interrupted')",
-        params![error_json],
+        params![error_json, crate::UNLINKED_REQUEST_HASH],
     )?;
     tx.commit()?;
     Ok(AgentRecoveryReport {

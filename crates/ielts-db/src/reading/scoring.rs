@@ -1,8 +1,15 @@
 //! Reading answer normalization and scoring (Phase 6).
 //! Port of server/src/lib/practice/reading-sessions.ts matching rules.
 
+use std::sync::LazyLock;
+
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+// Receipts without a version keep their original score. Only new local
+// reading and listening submissions use the numeric-aware comparison.
+pub(crate) const LOCAL_SCORING_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -66,30 +73,16 @@ pub fn normalize_token(value: &str) -> String {
     let parts: Vec<_> = cleaned.split_whitespace().collect();
     cleaned = parts.join(" ");
     cleaned = cleaned.trim().to_string();
-    // trim surrounding punctuation
+    // A leading period in ".5" is part of the answer.
+    let numeric = cleaned.bytes().any(|byte| byte.is_ascii_digit());
+    let edge = |c: char| {
+        c.is_whitespace()
+            || matches!(c, '"' | '\'' | '`' | '(' | ')' | '[' | ']' | '{' | '}'
+                | '<' | '>' | '.' | ',' | ';' | ':' | '!' | '?')
+    };
     cleaned = cleaned
-        .trim_matches(|c: char| {
-            c.is_whitespace()
-                || matches!(
-                    c,
-                    '"' | '\''
-                        | '`'
-                        | '('
-                        | ')'
-                        | '['
-                        | ']'
-                        | '{'
-                        | '}'
-                        | '<'
-                        | '>'
-                        | '.'
-                        | ','
-                        | ';'
-                        | ':'
-                        | '!'
-                        | '?'
-                )
-        })
+        .trim_start_matches(|c| edge(c) && !(numeric && matches!(c, '.' | '<' | '>')))
+        .trim_end_matches(edge)
         .to_string();
     if cleaned.is_empty() {
         return String::new();
@@ -201,6 +194,9 @@ pub fn are_tokens_equivalent(left: &str, right: &str) -> bool {
     if is_single_letter(&a) || is_single_letter(&b) {
         return false;
     }
+    if a.bytes().chain(b.bytes()).any(|byte| byte.is_ascii_digit()) {
+        return numeric_parts(&a).eq(numeric_parts(&b));
+    }
     let loose_a: String = a
         .to_ascii_lowercase()
         .chars()
@@ -212,6 +208,24 @@ pub fn are_tokens_equivalent(left: &str, right: &str) -> bool {
         .filter(|c| c.is_ascii_alphanumeric())
         .collect();
     !loose_a.is_empty() && loose_a == loose_b
+}
+
+// Compare numbers as text to avoid rounding. Token boundaries distinguish
+// "10 12" from "1012", while "10–12 kg" and "10 - 12kg" still match.
+// Keep malformed grouping intact rather than accepting it as a different unit.
+fn numeric_parts(value: &str) -> impl Iterator<Item = String> + '_ {
+    static PART: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[0-9][0-9,.]*|[A-Za-z]+|\S").unwrap());
+    static GROUPED: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[0-9]{1,3}(,[0-9]{3})+(\.[0-9]+)?$").unwrap());
+    PART.find_iter(value).map(|part| {
+        let text = part.as_str();
+        if text.contains(',') && GROUPED.is_match(text) {
+            text.replace(',', "")
+        } else {
+            text.to_ascii_lowercase()
+        }
+    })
 }
 
 fn is_single_letter(s: &str) -> bool {
@@ -228,8 +242,13 @@ pub fn compare_token_sets(left: &[String], right: &[String]) -> bool {
     if l.len() != r.len() {
         return false;
     }
-    l.iter()
-        .all(|li| r.iter().any(|ri| are_tokens_equivalent(li, ri)))
+    for token in l {
+        let Some(index) = r.iter().position(|item| are_tokens_equivalent(&token, item)) else {
+            return false;
+        };
+        r.swap_remove(index);
+    }
+    true
 }
 
 pub fn resolve_match_mode(correct: &Value, control: Option<&str>) -> MatchMode {

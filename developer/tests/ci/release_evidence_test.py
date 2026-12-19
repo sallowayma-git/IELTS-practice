@@ -49,6 +49,78 @@ def archive(body: bytes, *, extra=False) -> bytes:
     return stream.getvalue()
 
 
+class JavaScriptCoverageTest(unittest.TestCase):
+    @staticmethod
+    def passed(name, command, **kwargs):
+        return {"name": name, "status": "pass", "exitCode": 0, "detail": "passed"}
+
+    def test_named_groups_and_new_tests_each_run_once(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        grouped = "developer/tests/js/special.test.mjs"
+        new = ["developer/tests/dev-mock/new.test.js", "developer/tests/js/nested/new.test.mjs"]
+        excluded = ["developer/tests/js/fixtures/example.test.js", "developer/tests/e2e/browser.test.mjs"]
+        for relative in [grouped, *new, *excluded, "developer/tests/js/support.mjs"]:
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+
+        special = ["node", "--experimental-vm-modules", "--test", grouped]
+        with patch.object(suite, "ROOT", root), \
+                patch.object(suite, "registered_checks", lambda run: [run("special", special)]), \
+                patch.object(suite, "execute_command", side_effect=self.passed) as run:
+            checks = suite.collect_checks(run)
+        expected = [special] + [["node", "--test", path] for path in new]
+        self.assertEqual([call.args[1] for call in run.call_args_list], expected)
+        self.assertEqual(checks[0]["name"], "special")
+        coverage = checks[-1]
+        self.assertEqual(coverage["name"], suite.JS_COVERAGE)
+        self.assertEqual(coverage["status"], "pass")
+        self.assertEqual(set(coverage["detail"]["excluded"]), set(excluded))
+        self.assertTrue(all(coverage["detail"]["excluded"].values()))
+
+    def test_duplicate_and_stale_registrations_fail_without_running_them_twice(self):
+        path = "developer/tests/js/example.test.mjs"
+        stale = "developer/tests/js/removed.test.mjs"
+
+        def registrations(run):
+            return [run("first", ["node", path]), run("duplicate", ["node", "--test", path]),
+                    run("removed", ["node", stale])]
+
+        with patch.object(suite, "javascript_tests", return_value=({path}, {})), \
+                patch.object(suite, "registered_checks", registrations), \
+                patch.object(suite, "execute_command", side_effect=self.passed) as run:
+            checks = suite.collect_checks(run)
+        run.assert_called_once()
+        self.assertEqual([check["status"] for check in checks], ["pass", "fail", "fail", "fail"])
+        self.assertEqual(checks[-1]["detail"]["duplicate"], [path])
+        self.assertEqual(checks[-1]["detail"]["stale"], [stale])
+
+    def test_shipping_node_groups_preserve_flags_and_cover_the_regressions(self):
+        with patch.object(suite, "execute_command", side_effect=self.passed) as run:
+            checks = suite.collect_checks(run)
+        commands = {call.args[0]: call.args[1] for call in run.call_args_list if call.args[1][0] == "node"}
+        self.assertEqual(commands["Idictation product bridge boundaries"],
+                         ["node", "--experimental-vm-modules", "--test", "developer/tests/js/idictationBridge.test.mjs"])
+        self.assertEqual(commands["Reading Library truth contract"],
+                         ["node", "developer/tests/js/practiceReadingCore10.test.js"])
+        paths = [arg for command in commands.values() for arg in command if arg.endswith(suite.JS_TEST_SUFFIXES)]
+        self.assertCountEqual(paths, suite.javascript_tests(suite.ROOT)[0])
+        for name in ("coachTurnRouting", "companionMarkdown", "libraryProgressMerge",
+                     "practiceLibraryQueue", "vocabAnswerHistory"):
+            self.assertIn(f"developer/tests/js/{name}.test.mjs", paths)
+        self.assertEqual(checks[-1]["status"], "pass")
+
+    def test_plain_node_cannot_treat_a_second_script_argument_as_coverage(self):
+        paths = ["developer/tests/js/a.test.mjs", "developer/tests/js/b.test.mjs"]
+        with patch.object(suite, "javascript_tests", return_value=(set(paths), {})), \
+                patch.object(suite, "registered_checks", lambda run: [run("two scripts", ["node", *paths])]), \
+                patch.object(suite, "execute_command") as run:
+            checks = suite.collect_checks(run)
+        run.assert_not_called()
+        self.assertEqual(checks[-1]["status"], "fail")
+        self.assertEqual(checks[-1]["detail"]["missing"], paths)
+
+
 class EvidenceTest(unittest.TestCase):
     def setUp(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -122,6 +194,18 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(self.output.read_text().strip(), "reused=true")
         self.assertEqual(self.report.read_bytes(), body)
         self.assertEqual(self.api.call_count, 5)
+
+    def test_missing_new_test_or_modified_group_cannot_supply_release_evidence(self):
+        report = json.loads(self.branch_report())
+        self.upload(archive(json.dumps(report).encode()))
+        files, excluded = suite.javascript_tests(suite.ROOT)
+        with patch.object(suite, "javascript_tests",
+                          return_value=(files | {"developer/tests/js/added.test.mjs"}, excluded)):
+            self.fallback()
+        coverage = next(check for check in report["checks"] if check["name"] == suite.JS_COVERAGE)
+        coverage["detail"]["groups"][0]["command"].pop()
+        self.upload(archive(json.dumps(report).encode()))
+        self.fallback()
 
     def test_manual_non_release_or_wrong_checkout_never_queries_for_reuse(self):
         for changes in ({"GITHUB_EVENT_NAME": "workflow_dispatch"}, {"GITHUB_REF": "refs/heads/IELTS-EVO"},

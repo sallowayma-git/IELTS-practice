@@ -1,10 +1,11 @@
 <template>
   <Teleport to="body">
     <TaskMenu v-if="store.menu" :key="`${store.menu.task.id}:${store.menu.x}:${store.menu.y}`" :menu="store.menu" />
-    <div v-if="store.removal" class="atlas-paper cl-toast-layer">
+    <div v-if="store.removal" :key="store.removal.token" class="atlas-paper cl-toast-layer">
       <div class="cl-toast" role="status" data-checklist-toast>
         <span>{{ t('checklist.deleted', { title: store.removal.title }) }}</span>
-        <button type="button" @click="store.undoRemove">{{ t('checklist.undo') }}</button>
+        <button type="button" :data-removal-token="store.removal.token"
+          @click="store.undoRemove(Number($event.currentTarget.dataset.removalToken))">{{ t('checklist.undo') }}</button>
       </div>
     </div>
   </Teleport>
@@ -19,6 +20,7 @@ import TaskMenu from './TaskMenu.vue'
 import '../checklist.css'
 
 const store = useChecklist()
-onMounted(() => window.addEventListener('pagehide', store.commitRemoval))
-onBeforeUnmount(() => window.removeEventListener('pagehide', store.commitRemoval))
+const settle = () => { void store.commitRemoval() }
+onMounted(() => window.addEventListener('pagehide', settle))
+onBeforeUnmount(() => window.removeEventListener('pagehide', settle))
 </script>

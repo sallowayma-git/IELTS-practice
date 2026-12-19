@@ -545,6 +545,52 @@ fn leave_passage(
 }
 
 #[test]
+fn whole_paper_submission_finishes_unmounted_text_rounds_once() {
+    let (dir, conn) = open_db();
+    seed_assets(&conn, &dir, &["p1", "p2", "p3"]);
+    let session = start_workflow_suite(&conn, "simulation", "open-rounds");
+    let mut timer = session.timer.clone();
+    timer.pause(timer.anchor_ms + 5_000);
+    let draft = SaveSuitePassageDraftCommand {
+        position: None,
+        suite_id: session.session_id.clone(),
+        asset_id: "p1".into(),
+        asset_revision: None,
+        asset_fingerprint: None,
+        answers: json!({"q1":"TRUE","q2":"A"}),
+        marked_questions: vec![],
+        question_timeline: [("q1", "FALSE"), ("q2", "")].into_iter().map(|(question, previous)| {
+            ReadingQuestionProgress {
+                question_id: question.into(),
+                change_count_version: Some(2),
+                editing_from: Some(previous.into()),
+                ..Default::default()
+            }
+        }).collect(),
+        title_snapshot: None,
+        timer_snapshot: Some(timer),
+        idempotency_key: "draft-rounds".into(),
+    };
+    save_suite_passage_draft(&conn, &draft).unwrap();
+    let finish = ielts_db::SubmitSuiteCommand {
+        suite_id: session.session_id, idempotency_key: "finish-rounds".into(),
+    };
+    for _ in 0..2 {
+        ielts_db::submit_suite_all(&conn, &finish).unwrap();
+        for (id, changes) in [("q1", 1), ("q2", 0)] {
+            let count: i64 = conn.query_row(
+                "SELECT count(*) FROM learning_events WHERE asset_id='p1' AND question_id=?1
+                   AND json_extract(payload_json,'$.changeCountVersion')=2
+                   AND json_extract(payload_json,'$.changeCount')=?2
+                   AND json_extract(payload_json,'$.firstTryCorrect')=?3",
+                rusqlite::params![id, changes, changes == 0], |r| r.get(0),
+            ).unwrap();
+            assert_eq!(count, 1);
+        }
+    }
+}
+
+#[test]
 fn classic_suite_navigates_and_submits_out_of_order_with_exact_time() {
     let (dir, conn) = open_db();
     seed_assets(&conn, &dir, &["p1", "p2", "p3"]);
@@ -711,6 +757,7 @@ fn suite_draft_recovers_answers_progress_and_timer_after_reopen() {
             visit_count: 3,
             elapsed_ms: 4_000,
             answered_at: Some("2026-07-13T12:00:00Z".into()),
+            ..Default::default()
         }],
         title_snapshot: Some("P1".into()),
         timer_snapshot: Some(timer.clone()),

@@ -1,5 +1,5 @@
 use super::*;
-use crate::{backup, migrate::migrate, vocab::review_word};
+use crate::{backup, migrate::migrate, vocab::{get_vocab, review_word}};
 use ielts_domain::srs::Grade;
 
 fn database() -> Connection {
@@ -61,6 +61,61 @@ fn books_share_words_without_overwriting_user_data_or_reviews() {
     assert_eq!(list_units(&conn, &first.book_id).unwrap().len(), 2);
     assert_eq!(list_words(&conn, &first.book_id, None, 500, 0).unwrap().len(), 2);
     assert_eq!(list_words(&conn, &second.book_id, None, 500, 0).unwrap()[0].id, item.id);
+}
+
+#[test]
+fn book_pages_and_inventory_ids_follow_the_first_occurrence_across_unit_boundaries() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static QUERIES: AtomicUsize = AtomicUsize::new(0);
+    let mut conn = database();
+    conn.execute_batch("
+        INSERT INTO vocabulary_books VALUES ('large','test','owner','source','book','now');
+        INSERT INTO vocabulary_book_units VALUES
+            ('first','large','first','first',0), ('rest','large','rest','rest',1);
+        WITH RECURSIVE seq(n) AS (VALUES(0) UNION ALL SELECT n+1 FROM seq WHERE n<9999)
+        INSERT INTO vocabulary_items (id,term,normalized_term,created_at,updated_at)
+        SELECT n, 'word-' || n, 'word-' || n, 'now', 'now' FROM seq;
+        INSERT INTO vocabulary_book_entries
+        SELECT CASE WHEN CAST(id AS INTEGER)<500 THEN 'first' ELSE 'rest' END, id, id, CAST(id AS INTEGER)
+        FROM vocabulary_items;
+        INSERT INTO vocabulary_book_entries VALUES ('rest','duplicate','499',0);
+    ").unwrap();
+    conn.trace(Some(|_| { QUERIES.fetch_add(1, Ordering::Relaxed); }));
+    let ids = list_member_ids(&conn, "large", None).unwrap();
+    assert_eq!(QUERIES.swap(0, Ordering::Relaxed), 1);
+    assert_eq!(ids.len(), 10_000);
+    let subset = list_member_ids(&conn, "large", Some("rest")).unwrap();
+    assert_eq!(subset, ids[499..]);
+    conn.trace(None);
+    review_word(&conn, &ids[499], Grade::Good, chrono::Utc::now()).unwrap();
+    let reviewed = get_vocab(&conn, &ids[499]).unwrap();
+    assert!(reviewed.review.is_some());
+    QUERIES.store(0, Ordering::Relaxed);
+    conn.trace(Some(|_| { QUERIES.fetch_add(1, Ordering::Relaxed); }));
+    for limit in [499, 500, 501] {
+        let page = list_words(&conn, "large", None, limit, 0).unwrap();
+        assert_eq!(QUERIES.swap(0, Ordering::Relaxed), 1);
+        assert_eq!(page.len(), limit.min(500) as usize);
+        assert_eq!(page[498].id, ids[498]);
+        if limit >= 500 {
+            assert_eq!(page[499], reviewed);
+        }
+    }
+    let mut seen = 0;
+    for offset in (0..=10_000).step_by(500) {
+        let rows = list_words(&conn, "large", None, 500, offset).unwrap();
+        assert_eq!(QUERIES.swap(0, Ordering::Relaxed), 1, "offset {offset}");
+        assert_eq!(rows.len(), if offset == 10_000 { 0 } else { 500 });
+        for row in rows {
+            assert_eq!(row.id, ids[seen]);
+            assert_eq!(row.term, format!("word-{seen}"));
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, 10_000);
+    let first = list_words(&conn, "large", Some("rest"), 1, 0).unwrap();
+    assert_eq!(QUERIES.load(Ordering::Relaxed), 1);
+    assert_eq!(first[0], reviewed);
 }
 
 #[test]

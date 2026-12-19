@@ -24,6 +24,7 @@ import {
 import {
   listSettings,
   upsertSetting,
+  saveModelTemperatures,
   listAiConfigs,
   upsertAiConfig,
   deleteAiConfig,
@@ -452,7 +453,7 @@ export const essays = {
     return { deleted: await deleteHistoryAttempts(ids) }
   },
 
-  async deleteAll(activity = null, expectedCount = null, expectedVersion = null) {
+  async deleteAll(activity, expectedCount, expectedVersion) {
     return { deleted: await clearHistory(activity, expectedCount, expectedVersion) }
   },
 
@@ -469,6 +470,8 @@ export const essays = {
     return result?.body ?? ''
   }
 }
+
+const temperatureKeys = new Set(['temperature_mode', 'temperature_task1', 'temperature_task2'])
 
 export const settings = {
   async getAll() {
@@ -496,7 +499,11 @@ export const settings = {
 
   async update(updates) {
     const entries = Object.entries(updates || {})
+    const temperatures = entries.filter(([key]) => temperatureKeys.has(key))
+    const grouped = temperatures.length > 1
+    if (grouped) await saveModelTemperatures(Object.fromEntries(temperatures))
     for (const [key, value] of entries) {
+      if (grouped && temperatureKeys.has(key)) continue
       await upsertSetting('app', key, value)
     }
     return true
@@ -504,10 +511,7 @@ export const settings = {
 
   async reset() {
     const all = await this.getAll()
-    for (const key of Object.keys(all)) {
-      await upsertSetting('app', key, null)
-    }
-    return true
+    return this.update(Object.fromEntries(Object.keys(all).map(key => [key, null])))
   }
 }
 

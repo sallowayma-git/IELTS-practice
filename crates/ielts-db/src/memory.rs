@@ -22,6 +22,9 @@ use crate::coach::RememberedPreference;
 use crate::cognitive_read::observations_by_ids;
 use crate::sqlite::{DbError, DbResult};
 
+pub(crate) mod redaction;
+pub use redaction::{coach_request_memory_ids, ensure_coach_memories_current};
+
 pub fn load_memory_validation_snapshot(
     conn: &Connection,
     user_id: &str,
@@ -748,7 +751,7 @@ pub fn forget_memory(conn: &Connection, command: &MemoryForgetCommand) -> DbResu
         "DELETE FROM memory_evidence WHERE memory_id=?1",
         [&command.memory_id],
     )?;
-    crate::coach::companion::forget_frozen_memory(&tx, &command.memory_id)?;
+    redaction::redact_derived(&tx, &BTreeSet::from([command.memory_id.clone()]))?;
     let tombstone = hash_only_tombstone_json(&tx, &command.memory_id)?;
     tx.execute(
         "UPDATE memory_mutations
@@ -1411,6 +1414,10 @@ impl From<serde_json::Error> for DbError {
         Self::Validation(error.to_string())
     }
 }
+
+#[cfg(test)]
+#[path = "../../../developer/tests/rust/memory_retention.rs"]
+mod retention_tests;
 
 #[cfg(test)]
 mod tests {

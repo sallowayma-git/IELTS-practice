@@ -13,7 +13,7 @@ use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale};
 use ielts_domain::dto::{AttemptAnswer, AttemptRecord, PracticeAssetV2Payload};
 
 use crate::attempts::upsert_attempt;
-use crate::attempts::persist_completed_attempt;
+use crate::attempts::{persist_with_timeline, timeline};
 use crate::listening::assets::{load_listening_asset, load_listening_payload};
 use crate::listening::question_kinds::load_kinds;
 use crate::reading::assets::load_answer_key;
@@ -43,6 +43,8 @@ pub struct ListeningDraftPosition {
 pub struct OpenListeningDraft {
     #[serde(flatten)]
     pub attempt: AttemptRecord,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeline_state: Option<timeline::TimelineState>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resume_position: Option<ListeningDraftPosition>,
 }
@@ -137,6 +139,7 @@ fn save_listening_draft_in_transaction(
         annotations: vec![],
     };
     upsert_attempt(conn, &attempt)?;
+    timeline::save_draft(conn, &attempt, &cmd.question_timeline)?;
     if let Some(position) = position {
         let payload = load_listening_payload(conn, &cmd.asset_id)?.payload;
         if !(1..=4).contains(&position.part) || position.audio_position_ms > 86_400_000
@@ -172,7 +175,8 @@ pub fn get_open_listening_draft_with_position(
     }
     let resume_position = crate::settings::get_setting(conn, DRAFT_POSITION_NS, &attempt.id)?
         .and_then(|row| serde_json::from_value(row.value).ok());
-    Ok(Some(OpenListeningDraft { attempt, resume_position }))
+    let timeline_state = timeline::load(conn, &attempt)?;
+    Ok(Some(OpenListeningDraft { attempt, timeline_state, resume_position }))
 }
 
 pub fn finish_listening_draft(
@@ -334,7 +338,7 @@ fn submit_listening_attempt_in_transaction(
         answers,
         annotations: vec![],
     };
-    persist_completed_attempt(conn, &attempt, &loaded.asset.fingerprint)?;
+    persist_with_timeline(conn, &attempt, &loaded.asset.fingerprint, Some(&cmd.question_timeline))?;
     finish_listening_draft(conn, &attempt.id, None)?;
 
     let result = ListeningSubmitResult {
@@ -345,6 +349,7 @@ fn submit_listening_attempt_in_transaction(
         idempotent_replay: false,
     };
     let response_json = crate::attempts::receipt::encode(&attempt, serde_json::json!({
+        "scoringVersion": crate::reading::scoring::LOCAL_SCORING_VERSION,
         "scoreValue": score_value, "correctCount": correct, "questionCount": total as u32,
     }));
     conn.execute(
@@ -459,12 +464,12 @@ fn ensure_open_listening_attempt(
         || existing.mode != "single"
         || existing.suite_id.is_some()
     {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "listening attempt belongs to another asset or mode".into(),
         ));
     }
     if !matches!(existing.status.as_str(), "draft" | "active") {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "only an open listening attempt may be changed".into(),
         ));
     }
@@ -488,7 +493,7 @@ fn lookup_submit_response(
     let mut result: ListeningSubmitResult =
         crate::attempts::receipt::decode(conn, &row.get::<_, String>(1)?, &json)?;
     if result.attempt.id != attempt_id || result.attempt.asset_id.as_deref() != Some(asset_id) {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "idempotency key belongs to another listening submission".into(),
         ));
     }

@@ -123,8 +123,7 @@ impl Session {
             ),
             None => (
                 raw["record"]["title"].as_str()?.to_owned(),
-                raw["record"]["scoreValue"]
-                    .is_number()
+                (raw["record"]["scoreEstimate"] != true && raw["record"]["scoreValue"].is_number())
                     .then(|| raw["record"]["scoreDisplay"].as_str().map(str::to_owned))
                     .flatten(),
             ),

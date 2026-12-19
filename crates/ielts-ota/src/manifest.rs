@@ -227,7 +227,7 @@ fn validate(manifest: &OtaManifest) -> Result<(), OtaError> {
     Ok(())
 }
 
-fn validate_pack(pack: &ContentPack) -> Result<(), OtaError> {
+pub fn validate_pack(pack: &ContentPack) -> Result<(), OtaError> {
     if !is_safe_name(&pack.id) {
         return Err(OtaError::Manifest(format!(
             "invalid content id {:?}",

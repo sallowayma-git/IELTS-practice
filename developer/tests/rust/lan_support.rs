@@ -21,6 +21,7 @@ type Handler = Box<dyn Fn(Value) + Send>;
 pub struct FakeHost {
     pub calls: Mutex<Vec<(String, Value)>>,
     pub states: AtomicUsize,
+    changed: tokio::sync::Notify,
     pub audio_file: Mutex<Option<PathBuf>>,
     listeners: Arc<Mutex<HashMap<&'static str, Handler>>>,
 }
@@ -94,6 +95,7 @@ impl Host for FakeHost {
 
     fn emit_state(&self) {
         self.states.fetch_add(1, Ordering::SeqCst);
+        self.changed.notify_one();
     }
 }
 
@@ -147,9 +149,31 @@ impl Rig {
         }
     }
 
+    pub async fn pending_pair(&self) -> String {
+        let shared = &self.running.as_ref().unwrap().shared;
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if let Some(id) = crate::lan::auth::lock(&shared.auth).pending_id() {
+                    return id.to_owned();
+                }
+                self.host.changed.notified().await;
+            }
+        }).await.expect("desktop received pairing request")
+    }
+
+    pub async fn approve(&self, secret: String) -> reqwest::Response {
+        let desktop = async {
+            let id = self.pending_pair().await;
+            let shared = &self.running.as_ref().unwrap().shared;
+            crate::lan::auth::lock(&shared.auth).resolve_pair(&id, true);
+        };
+        let (response, ()) = tokio::join!(self.post("/__lan/pair", json!({ "secret": secret }), None), desktop);
+        response
+    }
+
     /// Pair with the displayed code; returns the session cookie value.
     pub async fn pair(&self) -> String {
-        let response = self.post("/__lan/pair", json!({ "secret": self.code() }), None).await;
+        let response = self.approve(self.code()).await;
         assert_eq!(response.status(), 200);
         let cookie = response.headers()["set-cookie"].to_str().unwrap().to_owned();
         cookie.strip_prefix("lan_session=").unwrap().split(';').next().unwrap().to_owned()

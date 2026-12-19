@@ -15,7 +15,7 @@ use crate::sqlite::{DbError, DbResult};
 
 use super::topics::{normalize_chart_facts, validate_inline_chart_image};
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WritingDraft {
     pub attempt_id: String,
@@ -46,6 +46,15 @@ pub fn save_writing_draft_with_chart_selection(
     cmd: &SaveDraftCommand,
     use_current_catalog_chart: bool,
 ) -> DbResult<WritingDraft> {
+    save_writing_draft_if_unchanged(conn, cmd, use_current_catalog_chart, None)
+}
+
+pub fn save_writing_draft_if_unchanged(
+    conn: &Connection,
+    cmd: &SaveDraftCommand,
+    use_current_catalog_chart: bool,
+    expected_draft: Option<&WritingDraft>,
+) -> DbResult<WritingDraft> {
     if cmd.activity != Activity::Writing {
         return Err(DbError::Validation(
             "save_writing_draft requires activity=writing".into(),
@@ -71,6 +80,14 @@ pub fn save_writing_draft_with_chart_selection(
     // write race; it must never overwrite that state with `draft`.
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     super::simulation::reject_ordinary_write(&tx, &cmd.attempt_id)?;
+    // Submission clears the shared compose slot only if it still holds the
+    // saved version. A chart-only edit can leave writing_drafts.updated_at
+    // unchanged because the chart and duration live on the attempt.
+    if let Some(expected) = expected_draft {
+        if get_writing_draft(&tx, &cmd.attempt_id)?.as_ref() != Some(expected) {
+            return Err(DbError::Validation("writing draft changed before cleanup".into()));
+        }
+    }
     let cloned_source = if has_cloned_chart_source(&tx, &cmd.attempt_id)? {
         get_writing_draft(&tx, &cmd.attempt_id)?
     } else {
@@ -542,6 +559,7 @@ pub fn submit_writing_attempt_with_catalog_chart(
     attempt.content_text = Some(draft.content_text.clone());
     attempt.prompt_snapshot = draft.prompt_snapshot.clone();
     upsert_attempt(&tx, &attempt)?;
+    crate::device_sync::settle_local_submission(&tx, &attempt.id)?;
 
     let response = serde_json::json!({ "attemptId": attempt.id, "status": "submitted" });
     tx.execute(

@@ -26,6 +26,45 @@ mod atlas_reading {
     }
 
     #[test]
+    fn numeric_completions_keep_decimals_ranges_and_units() {
+        let id = "p2-high-21";
+        let payload = exam(id);
+        assert_eq!(payload["questionDisplayMap"]["q10"], "23");
+        assert_eq!(payload["answerKey"]["q10"], "16.6 weeks");
+        assert_eq!(marks(id, json!({"q10": "16.6 weeks"})), 1.);
+        assert_eq!(marks(id, json!({"q10": "166 weeks"})), 0.);
+        assert_eq!(marks(id, json!({"q11": "7"})), 0.);
+        for (actual, expected) in [
+            ("16.6WEEKS", "16.6 weeks"),
+            ("10–12 kg", "10 - 12kg"),
+            ("20,000", "20000"),
+            ("1,234,567.8", "1234567.8"),
+            ("7 %", "7%"),
+            ("science-fiction", "Science fiction"),
+            ("C) supporting text", "c"),
+            ("NO", "false"),
+            ("ng", "not given"),
+        ] {
+            assert_eq!(compare_answer(&json!(actual), &json!(expected), None).0, Some(true), "{actual}");
+        }
+        for (actual, expected) in [
+            ("1012", "10–12"),
+            ("10 12", "1012"),
+            ("2,00,00", "20000"),
+            ("20,00", "2000"),
+            ("16,6", "166"),
+            ("-5 kg", "5 kg"),
+            (".5 kg", "5 kg"),
+            ("10 cm", "10 m"),
+            ("5/10", "510"),
+        ] {
+            assert_eq!(compare_answer(&json!(actual), &json!(expected), None).0, Some(false), "{actual}");
+        }
+        let (ok, ..) = compare_answer(&json!(["20,000", "20000"]), &json!(["20000", "30"]), Some("checkbox"));
+        assert_eq!(ok, Some(false));
+    }
+
+    #[test]
     fn shared_choices_score_each_letter_once_in_either_order() {
         let id = "p2-medium-213";
         assert_eq!(marks(id, json!({"q8":"B", "q9":"D"})), 2.);

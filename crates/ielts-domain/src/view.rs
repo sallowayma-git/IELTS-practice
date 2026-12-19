@@ -34,6 +34,11 @@ pub struct HistoryListItemVm {
     pub duration_ms: u64,
     /// Display score number (accuracy 0-1 or band 0-9).
     pub score_value: Option<f64>,
+    /// Present for offline writing estimates. Keep the displayed number
+    /// independently of its eligibility for score statistics.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub score_estimate: Option<bool>,
     pub score_scale: Option<ScoreScale>,
     /// Human label: "Accuracy" or "Overall Band".
     pub score_label: String,
@@ -106,6 +111,7 @@ pub fn history_item_from_attempt(attempt: &AttemptRecord) -> HistoryListItemVm {
         submitted_at: attempt.submitted_at.clone(),
         duration_ms: attempt.duration_ms,
         score_value: attempt.score_value,
+        score_estimate: None,
         score_scale: attempt.score_scale,
         score_label,
         score_display,

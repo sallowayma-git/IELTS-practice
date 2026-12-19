@@ -13,7 +13,34 @@ register('data:text/javascript,' + encodeURIComponent(`
     return nextResolve(resolved, context)
   }
 `))
-const { dataListId, loadStudyVocabulary, withListContent } = await import(new URL('modules/vocabulary/vocabStudyLists.js', src))
+const { bookVocabulary, dataListId, loadStudyVocabulary, withListContent } = await import(new URL('modules/vocabulary/vocabStudyLists.js', src))
+
+test('books and units reuse personal rows in member order without another row query', async () => {
+  const original = globalThis.window
+  const calls = []
+  const invoke = async (command, args = {}) => {
+    calls.push([command, args.unitId])
+    if (command === 'vocab_books') return [{ id: 'book', title: 'Book' }]
+    if (command === 'vocab_book_units') return [{ id: 'unit', title: 'Unit' }]
+    if (command === 'vocab_book_member_ids') return args.unitId ? ['a'] : ['b', 'a']
+    throw new Error('Unexpected row query ' + command)
+  }
+  globalThis.window = { __TAURI_INTERNALS__: { invoke }, __TAURI__: { core: { invoke } } }
+  try {
+    const rows = [{ id: 'a', review: { lapses: 2 } }, { id: 'b' }, { id: 'other' }]
+    const book = await loadStudyVocabulary('book:book', rows)
+    const unit = await loadStudyVocabulary('book:book/unit:unit', rows)
+    assert.deepEqual(book.items, [rows[1], rows[0]])
+    assert.equal(book.items[1], unit.items[0])
+    assert.equal(unit.items[0], rows[0])
+    assert.deepEqual(calls.filter(([name]) => name === 'vocab_book_member_ids'),
+      [['vocab_book_member_ids', null], ['vocab_book_member_ids', 'unit']])
+    assert.throws(() => bookVocabulary(['a', 'missing'], rows), /membership changed/)
+  } finally {
+    if (original === undefined) delete globalThis.window
+    else globalThis.window = original
+  }
+})
 
 test('the latest list wins even when a previous durable switch is still pending', async () => {
   const activations = []

@@ -43,7 +43,7 @@ pub fn build(context: &SkillContext<'_>) -> Option<ReportBlock> {
 
 /// The chart order. A stable sort keeps same-day essays in observation order.
 fn oldest_first(writing: &[WritingFact]) -> Vec<&WritingFact> {
-    let mut essays: Vec<&WritingFact> = writing.iter().collect();
+    let mut essays: Vec<&WritingFact> = writing.iter().filter(|essay| !essay.is_estimate).collect();
     essays.sort_by_key(|essay| essay.day);
     essays
 }
@@ -94,10 +94,11 @@ fn weakest(essays: &[&WritingFact]) -> Option<(String, u32)> {
 }
 
 fn previous(writing: &[WritingFact]) -> Value {
-    if writing.is_empty() {
+    let scored = oldest_first(writing);
+    if scored.is_empty() {
         return Value::Null;
     }
-    json!({"essays": writing.len() as u32, "average": average(writing)})
+    json!({"essays": scored.len() as u32, "average": average(&scored)})
 }
 
 /// Writing examples, lowest band first (the most telling), then oldest.
@@ -151,6 +152,7 @@ mod tests {
             obs_id: format!("obs-{id}"),
             attempt_id: format!("att-{id}"),
             task_type: "task2".to_owned(),
+            is_estimate: false,
             band,
             criteria: criteria.iter().map(|(c, s)| ((*c).to_owned(), *s)).collect(),
             day: day(d),
@@ -188,6 +190,17 @@ mod tests {
     #[test]
     fn hidden_without_essays() {
         assert!(run(Vec::new(), week(), &[]).is_none());
+    }
+
+    #[test]
+    fn offline_estimates_do_not_supply_this_week_or_last_weeks_bands() {
+        let mut offline = essay("estimate", 7, 8.0, &[("grammar", 7.5)]);
+        offline.is_estimate = true;
+        assert!(run(vec![offline.clone()], week(), &[]).is_none());
+        let block = run(week(), vec![offline.clone()], &[]).unwrap();
+        assert_eq!(block.data["previous"], Value::Null);
+        let block = run(week(), vec![offline, essay("model", 2, 6.0, &[])], &[]).unwrap();
+        assert_eq!(block.data["previous"], json!({"essays": 1, "average": 6.0}));
     }
 
     #[test]

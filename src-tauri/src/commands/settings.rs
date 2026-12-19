@@ -10,20 +10,35 @@ use tauri::State;
 use crate::app::state::{AppDb, AppVault};
 
 fn map_db_err(err: ielts_db::DbError) -> ErrorEnvelope {
-    ErrorEnvelope {
-        code: "db.error".into(),
-        message: err.to_string(),
-        retryable: false,
-        context: None,
-        cause_id: None,
-    }
+    err.into_envelope("db.error")
+}
+
+fn valid_frontend_keys(namespace: Option<&str>, keys: &[String]) -> bool {
+    namespace == Some("frontend-preferences")
+        && keys.len() <= 64
+        && keys.iter().all(|key| check_webview_setting("frontend-preferences", key).is_ok())
 }
 
 #[tauri::command]
 pub fn list_settings(
     db: State<'_, AppDb>,
     namespace: Option<String>,
+    keys: Option<Vec<String>>,
 ) -> CommandResponse<Vec<SettingEntry>> {
+    if let Some(mut keys) = keys {
+        if !valid_frontend_keys(namespace.as_deref(), &keys) {
+            return CommandResponse::failure(ErrorEnvelope::invalid_input(
+                "settings.invalid_keys",
+                "select up to 64 frontend preference keys",
+            ));
+        }
+        keys.sort_unstable();
+        keys.dedup();
+        return match db.with_conn(|conn| ielts_db::get_frontend_preferences(conn, &keys)) {
+            Ok(entries) => CommandResponse::success(entries),
+            Err(error) => CommandResponse::failure(map_db_err(error)),
+        };
+    }
     match db.with_conn(|conn| ielts_db::list_settings(conn, namespace.as_deref())) {
         Ok(mut v) => {
             v.retain(|entry| entry.namespace != "idictation.reading.pending");
@@ -150,29 +165,35 @@ pub fn upsert_setting(
     }
     if cmd.namespace == "frontend-preferences" && matches!(cmd.key.as_str(), "history-widgets" | "history-dashboard") {
         if let Err(message) = validate_history_widgets(&cmd.value) {
-            return CommandResponse::failure(ErrorEnvelope {
-                code: "settings.invalid_history_widgets".into(),
-                message: message.into(),
-                retryable: false,
-                context: None,
-                cause_id: None,
-            });
+            return CommandResponse::failure(ErrorEnvelope::invalid_input(
+                "settings.invalid_history_widgets", message,
+            ));
         }
     }
     if cmd.namespace == "vocabulary-list-content" {
         if let Err(message) = validate_list_content(&cmd.value) {
-            return CommandResponse::failure(ErrorEnvelope {
-                code: "settings.invalid_list_content".into(),
-                message: message.into(),
-                retryable: false,
-                context: None,
-                cause_id: None,
-            });
+            return CommandResponse::failure(ErrorEnvelope::invalid_input(
+                "settings.invalid_list_content", message,
+            ));
         }
     }
     match db.with_conn(|conn| ielts_db::upsert_setting(conn, &cmd.namespace, &cmd.key, &cmd.value)) {
         Ok(v) => CommandResponse::success(v),
         Err(e) => CommandResponse::failure(map_db_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn save_model_temperatures(
+    db: State<'_, AppDb>,
+    cmd: serde_json::Map<String, serde_json::Value>,
+) -> CommandResponse<bool> {
+    match db.with_conn(|conn| ielts_db::save_model_temperatures(conn, &cmd)) {
+        Ok(()) => CommandResponse::success(true),
+        Err(ielts_db::DbError::Validation(message)) => CommandResponse::failure(
+            ErrorEnvelope::invalid_input("settings.invalid_temperature", message),
+        ),
+        Err(error) => CommandResponse::failure(map_db_err(error)),
     }
 }
 
@@ -222,6 +243,19 @@ pub fn list_secret_refs(db: State<'_, AppDb>) -> CommandResponse<Vec<SecretRef>>
 #[cfg(test)]
 mod tests {
     use super::check_webview_setting;
+
+    #[test]
+    fn selected_keys_are_restricted_to_frontend_preferences() {
+        let key = ["ui-appearance".to_string()];
+        let prefs = Some("frontend-preferences");
+        assert!(super::valid_frontend_keys(prefs, &key));
+        assert!(super::valid_frontend_keys(prefs, &[]));
+        assert!(!super::valid_frontend_keys(prefs, &["  ".into()]));
+        assert!(!super::valid_frontend_keys(prefs, &vec!["a".into(); 65]));
+        for namespace in [None, Some("idictation.reading.pending"), Some("secret_refs"), Some("ai")] {
+            assert!(!super::valid_frontend_keys(namespace, &key));
+        }
+    }
 
     #[test]
     fn subscription_credentials_are_reserved_from_generic_secret_commands() {

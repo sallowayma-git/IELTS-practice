@@ -167,19 +167,22 @@
               <h3>{{ t('settings.temperature-mode') }}</h3>
               <p>{{ t('settings.temperature-affects-ai-scoring-strictness-and-the') }}</p>
             </div>
-            <span v-if="!usesSubscription" class="tag tag-accent">{{ currentTemperatureSummary }}</span>
+            <span v-if="!usesSubscription && modelSettings" class="tag tag-accent">{{ currentTemperatureSummary }}</span>
           </div>
           <div v-if="sectionMessages.model.message" :class="['inline-message', `inline-message-${sectionMessages.model.type}`]">
             {{ sectionMessages.model.message }}
           </div>
 
-          <p v-if="usesSubscription" class="inline-message inline-message-info">{{ t('settings.this-subscription-does-not-support-temperature-the') }}</p>
+          <p v-if="modelLoading" class="settings-loading">{{ t('settings.loading-setting') }}</p>
+          <button v-else-if="!modelSettings" class="btn btn-secondary" type="button" @click="loadSettings()">{{ t('settings.reload') }}</button>
+          <p v-else-if="usesSubscription" class="inline-message inline-message-info">{{ t('settings.this-subscription-does-not-support-temperature-the') }}</p>
           <div v-else class="list temperature-modes">
             <button
               v-for="mode in temperatureModes"
               :key="mode.value"
               :class="['list-row mode-card', { active: modelSettings.temperature_mode === mode.value, 'is-selected': modelSettings.temperature_mode === mode.value }]"
               type="button"
+              :disabled="modelSaving"
               @click="modelSettings.temperature_mode = mode.value"
             >
               <span class="mode-copy">
@@ -190,7 +193,7 @@
             </button>
           </div>
 
-          <div v-if="!usesSubscription && modelSettings.temperature_mode === 'custom'" class="custom-temperature-panel">
+          <div v-if="!usesSubscription && modelSettings?.temperature_mode === 'custom'" class="custom-temperature-panel">
             <div class="panel-header settings-panel__head">
               <div>
                 <h4>{{ t('settings.custom-task-temperatures') }}</h4>
@@ -203,6 +206,7 @@
                 <input
                   class="input"
                   v-model.number="modelSettings.temperature_task1"
+                  :disabled="modelSaving"
                   type="number"
                   min="0"
                   max="2"
@@ -214,6 +218,7 @@
                 <input
                   class="input"
                   v-model.number="modelSettings.temperature_task2"
+                  :disabled="modelSaving"
                   type="number"
                   min="0"
                   max="2"
@@ -223,7 +228,7 @@
             </div>
           </div>
 
-          <div class="settings-savebar">
+          <div v-if="modelSettings && !usesSubscription" class="settings-savebar">
             <div>
               <strong>{{ currentMode?.name || t('settings.current-mode') }}</strong>
               <span>{{ currentMode?.desc || t('settings.applies-to-future-evaluations-after-saving') }}</span>
@@ -285,6 +290,7 @@ const activeTab = ref(TABS.some((tab) => tab.key === props.initialTab) ? props.i
 const activeTabMeta = computed(() => TABS.find((tab) => tab.key === activeTab.value))
 const apiKeyForm = ref(null)
 const modelSaving = ref(false)
+const modelLoading = ref(true)
 const sectionMessages = ref({
   api: { type: 'info', message: '' },
   model: { type: 'info', message: '' }
@@ -330,18 +336,15 @@ const temperatureModes = [
   }
 ]
 
-const modelSettings = ref({
-  temperature_mode: 'balanced',
-  temperature_task1: 0.3,
-  temperature_task2: 0.5
-})
+const modelSettings = ref(null)
+let savedModelSettings = null
 
-const currentMode = computed(() => findTemperatureMode(modelSettings.value.temperature_mode))
+const currentMode = computed(() => findTemperatureMode(modelSettings.value?.temperature_mode))
 const currentTemperatureSummary = computed(() => `${resolveModeTemperature('task1')} / ${resolveModeTemperature('task2')}`)
 
 function normalizeTemperatureValue(value, fallback = 0.5) {
-  const parsed = Number.parseFloat(value)
-  return Number.isFinite(parsed) ? parsed : fallback
+  const parsed = typeof value === 'string' && value.trim() ? Number(value) : value
+  return Number.isFinite(parsed) ? Math.max(0, Math.min(parsed, 2)) : fallback
 }
 
 function findTemperatureMode(modeValue) {
@@ -489,54 +492,51 @@ async function testConfig(id) {
   }
 }
 
-async function loadSettings() {
+async function loadSettings(saveError = '') {
   const requestId = settingsGate.begin()
+  modelLoading.value = true
+  modelSettings.value = null
+  clearSectionMessage('model')
   try {
     const allSettings = await settings.getAll()
     if (!settingsGate.isCurrent(requestId)) return
-    if (allSettings.temperature_mode) {
-      modelSettings.value.temperature_mode = allSettings.temperature_mode
+    savedModelSettings = {
+      temperature_mode: findTemperatureMode(String(allSettings.temperature_mode).toLowerCase())?.value ?? 'balanced',
+      temperature_task1: normalizeTemperatureValue(allSettings.temperature_task1, 0.3),
+      temperature_task2: normalizeTemperatureValue(allSettings.temperature_task2, 0.5)
     }
-    if (allSettings.temperature_task1 !== undefined && allSettings.temperature_task1 !== null) {
-      modelSettings.value.temperature_task1 = normalizeTemperatureValue(allSettings.temperature_task1, 0.3)
-    }
-    if (allSettings.temperature_task2 !== undefined && allSettings.temperature_task2 !== null) {
-      modelSettings.value.temperature_task2 = normalizeTemperatureValue(allSettings.temperature_task2, 0.5)
-    }
+    modelSettings.value = { ...savedModelSettings }
+    if (saveError) setSectionMessage('model', 'error', saveError)
   } catch (error) {
     if (!settingsGate.isCurrent(requestId)) return
     console.error(t('settings.could-not-load-settings'), error)
-    setSectionMessage('model', 'error', t('settings.could-not-load-settings') + ' ' + formatUiError(error))
+    setSectionMessage('model', 'error', [saveError, t('settings.could-not-load-settings'), formatUiError(error)].filter(Boolean).join(' '))
+  } finally {
+    if (settingsGate.isCurrent(requestId)) modelLoading.value = false
   }
 }
 
 // 保存模型设置
 async function saveModelSettings() {
+  if (modelSaving.value || !modelSettings.value || usesSubscription.value) return
+  const mode = modelSettings.value.temperature_mode
+  // A preset keeps the last saved custom values, including when the learner
+  // switched away from an unfinished custom edit.
+  const updates = mode === 'custom' ? { ...modelSettings.value } : { ...savedModelSettings, temperature_mode: mode }
+  if (![updates.temperature_task1, updates.temperature_task2].every(n => Number.isFinite(n) && n >= 0 && n <= 2)) {
+    setSectionMessage('model', 'error', t('settings.set-custom-temperatures-between-0-0-and'))
+    return
+  }
   modelSaving.value = true
   clearSectionMessage('model')
   try {
-    const updates = {
-      temperature_mode: modelSettings.value.temperature_mode
-    }
-
-    if (modelSettings.value.temperature_mode === 'custom') {
-      const task1 = normalizeTemperatureValue(modelSettings.value.temperature_task1, NaN)
-      const task2 = normalizeTemperatureValue(modelSettings.value.temperature_task2, NaN)
-      if (!Number.isFinite(task1) || task1 < 0 || task1 > 2 || !Number.isFinite(task2) || task2 < 0 || task2 > 2) {
-        setSectionMessage('model', 'error', t('settings.set-custom-temperatures-between-0-0-and'))
-        return
-      }
-      updates.temperature_task1 = task1
-      updates.temperature_task2 = task2
-      modelSettings.value.temperature_task1 = task1
-      modelSettings.value.temperature_task2 = task2
-    }
-
     await settings.update(updates)
-    setSectionMessage('model', 'success', modelSettings.value.temperature_mode === 'custom' ? t('settings.custom-temperatures-saved') : t('settings.model-settings-saved'))
+    savedModelSettings = updates
+    modelSettings.value = { ...updates }
+    setSectionMessage('model', 'success', mode === 'custom' ? t('settings.custom-temperatures-saved') : t('settings.model-settings-saved'))
   } catch (error) {
     console.error(t('settings.save-failed'), error)
-    setSectionMessage('model', 'error', t('settings.save-failed') + ' ' + formatUiError(error))
+    await loadSettings(t('settings.save-failed') + ' ' + formatUiError(error))
   } finally {
     modelSaving.value = false
   }

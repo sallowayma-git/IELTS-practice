@@ -3,6 +3,8 @@
 mod metrics;
 pub use metrics::{widget_metrics, WidgetQuery};
 
+use std::io::Write;
+use chrono::{DateTime, Local, NaiveDate, TimeZone};
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension, ToSql};
 
 use ielts_domain::domain::{Activity, AttemptMode, AttemptStatus, ScoreScale, WritingTaskType};
@@ -17,6 +19,9 @@ use ielts_domain::{history_item_from_attempt, AttemptRecord, HistoryListItemVm};
 use crate::attempts::{parse_writing_task_type, writing_task_type_str};
 use crate::safety::with_delete_gate;
 use crate::sqlite::{DbError, DbResult};
+use crate::writing::evaluation::{
+    is_writing_estimate, DETERMINISTIC_PROVIDER_ID, EVALUATION_PROVIDER_SQL, LATEST_EVALUATION_ORDER,
+};
 
 /// The most attempts one bulk delete may name. A selection is a screenful, not
 /// a table.
@@ -59,6 +64,25 @@ impl From<&ListHistoryQuery> for HistoryFilter {
     }
 }
 
+/// Keep imported offsets until conversion. SQLite then sees a wall clock
+/// with no offset, so date() and strftime() agree even at a DST boundary.
+/// Older date-only rows already name a calendar day, with no instant to move.
+fn register_history_clock<Tz: TimeZone + Send + 'static>(conn: &Connection, zone: Tz) -> DbResult<()> {
+    use rusqlite::functions::FunctionFlags;
+    conn.create_scalar_function(
+        "ielts_history_time", 1, FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        move |ctx| Ok(ctx.get::<Option<String>>(0)?.and_then(|stamp| {
+            let stamp = stamp.trim();
+            if stamp.len() == 10 {
+                return NaiveDate::parse_from_str(stamp, "%Y-%m-%d").ok().map(|date| date.to_string());
+            }
+            let at = DateTime::parse_from_rfc3339(stamp).ok()?;
+            Some(at.with_timezone(&zone).naive_local().format("%Y-%m-%d %H:%M").to_string())
+        })),
+    )?;
+    Ok(())
+}
+
 fn build_where(filter: &HistoryFilter) -> DbResult<(String, Vec<Box<dyn ToSql>>)> {
     let mut clauses: Vec<String> = Vec::new();
     let mut binds: Vec<Box<dyn ToSql>> = Vec::new();
@@ -74,11 +98,11 @@ fn build_where(filter: &HistoryFilter) -> DbResult<(String, Vec<Box<dyn ToSql>>)
         binds.push(Box::new(activity_str(activity).to_string()));
     }
     if let Some(start) = &filter.start_date {
-        clauses.push("date(COALESCE(submitted_at, started_at)) >= date(?)".into());
+        clauses.push("date(ielts_history_time(COALESCE(submitted_at, started_at))) >= date(?)".into());
         binds.push(Box::new(start.clone()));
     }
     if let Some(end) = &filter.end_date {
-        clauses.push("date(COALESCE(submitted_at, started_at)) <= date(?)".into());
+        clauses.push("date(ielts_history_time(COALESCE(submitted_at, started_at))) < date(?, '+1 day')".into());
         binds.push(Box::new(end.clone()));
     }
     if let Some(scale) = resolve_score_filter_scale(filter)? {
@@ -183,60 +207,61 @@ fn validate_score_range(min: Option<f64>, max: Option<f64>, scale: ScoreScale) -
     Ok(())
 }
 
-/// Hard cap for normal UI/list pages. Export/bulk use a higher internal max.
+/// Normal pages stay bounded. Exports use an independent SQLite cursor.
 const LIST_HISTORY_UI_MAX: u32 = 200;
-/// Cap for export and other full-scan internal callers (not UI pages).
-const LIST_HISTORY_EXPORT_MAX: u32 = 50_000;
+const HISTORY_ORDER: &str = "ORDER BY julianday(COALESCE(h.submitted_at, h.started_at)) DESC, h.id DESC";
 
 /// UI-facing list: hard-caps `limit` at 200 so normal pages stay bounded.
 pub fn list_history(conn: &Connection, query: &ListHistoryQuery) -> DbResult<ListHistoryPage> {
-    list_history_capped(conn, query, LIST_HISTORY_UI_MAX)
+    list_history_projection(conn, query, false)
 }
 
 /// The learner sees one completed paper. Statistics still read canonical
 /// attempts through list_history, so grouping creates no new learning fact.
 pub fn list_history_records(conn: &Connection, query: &ListHistoryQuery) -> DbResult<ListHistoryPage> {
-    list_history_projection(conn, query, LIST_HISTORY_UI_MAX, true)
+    list_history_projection(conn, query, true)
 }
 
-/// Internal list with a configurable max limit (export / bulk full scan).
-fn list_history_capped(
+/// Count and select with the same filters, grouping and SQLite read snapshot.
+fn history_selection(
     conn: &Connection,
-    query: &ListHistoryQuery,
-    max_limit: u32,
-) -> DbResult<ListHistoryPage> {
-    list_history_projection(conn, query, max_limit, false)
-}
-
-fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limit: u32, grouped: bool) -> DbResult<ListHistoryPage> {
-    let filter = HistoryFilter::from(query);
-    let (mut where_sql, binds) = build_where(&filter)?;
+    filter: &HistoryFilter,
+    grouped: bool,
+) -> DbResult<(String, Vec<Box<dyn ToSql>>, u32)> {
+    if filter.start_date.is_some() || filter.end_date.is_some() {
+        register_history_clock(conn, Local)?;
+    }
+    let (mut where_sql, binds) = build_where(filter)?;
     if grouped { where_sql = where_sql.replace(RETAINABLE_TERMINAL_STATUS_SQL, RECORD_STATUS_SQL); }
-    let limit = query.limit.max(1).min(max_limit.max(1));
-    let offset = query.offset;
-
     let source = if grouped { HISTORY_RECORDS_SOURCE } else { "attempts" };
     let count_sql = format!("SELECT COUNT(*) FROM {source} {where_sql}");
-    let total: u32 = {
-        let mut stmt = conn.prepare(&count_sql)?;
-        let params_iter = params_from_iter(binds.iter().map(|b| b.as_ref()));
-        stmt.query_row(params_iter, |r| r.get::<_, i64>(0))? as u32
-    };
+    let count = conn.query_row(&count_sql, params_from_iter(binds.iter().map(|b| b.as_ref())), |r| r.get(0))?;
+    Ok((where_sql, binds, count))
+}
+
+fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, grouped: bool) -> DbResult<ListHistoryPage> {
+    let _read = conn.is_autocommit().then(|| conn.unchecked_transaction()).transpose()?;
+    let (where_sql, binds, total) = history_selection(conn, &HistoryFilter::from(query), grouped)?;
+    let limit = query.limit.clamp(1, LIST_HISTORY_UI_MAX);
+    let offset = query.offset;
 
     let mut all_binds = binds;
     all_binds.push(Box::new(limit as i64));
     all_binds.push(Box::new(offset as i64));
-    let tail = format!("{where_sql} ORDER BY COALESCE(h.submitted_at, h.started_at) DESC, h.id DESC LIMIT ? OFFSET ?");
+    let tail = format!("{where_sql} {HISTORY_ORDER} LIMIT ? OFFSET ?");
     let items = select_items(conn, grouped, &tail, params_from_iter(all_binds.iter().map(|b| b.as_ref())))?
         .into_iter()
         .map(|(item, _)| item)
         .collect();
 
-    let next_cursor = if offset + limit < total {
-        Some(format!("{}", offset + limit))
-    } else {
-        None
-    };
+    let next = offset.saturating_add(limit);
+    let next_cursor = (next < total).then(|| next.to_string());
+    // The LAN reader has no export command. Track commits by this shared
+    // connection and by other connections so it can reject mixed pages.
+    static INSTANCE: std::sync::OnceLock<uuid::Uuid> = std::sync::OnceLock::new();
+    let host = INSTANCE.get_or_init(uuid::Uuid::new_v4);
+    let version: i64 = conn.query_row("PRAGMA data_version", [], |r| r.get(0))?;
+    let snapshot_version = Some(format!("{host}:{version}:{}", conn.total_changes()));
 
     Ok(ListHistoryPage {
         items,
@@ -244,6 +269,7 @@ fn list_history_projection(conn: &Connection, query: &ListHistoryQuery, max_limi
         limit,
         offset,
         next_cursor,
+        snapshot_version,
     })
 }
 
@@ -257,29 +283,59 @@ fn select_items(
     tail: &str,
     values: impl rusqlite::Params,
 ) -> DbResult<Vec<(HistoryListItemVm, String)>> {
+    let mut items = Vec::new();
+    visit_items(conn, grouped, tail, values, |item, started_at| {
+        items.push((item, started_at));
+        Ok(())
+    })?;
+    Ok(items)
+}
+
+fn visit_items(
+    conn: &Connection,
+    grouped: bool,
+    tail: &str,
+    values: impl rusqlite::Params,
+    mut visit: impl FnMut(HistoryListItemVm, String) -> DbResult<()>,
+) -> DbResult<()> {
     let (source, progress_sql, elapsed_sql) = if grouped {
         (HISTORY_RECORDS_SOURCE, SUITE_PROGRESS_SQL, SUITE_ELAPSED_SQL)
     } else {
         ("attempts", "NULL", "NULL")
     };
+    let estimate = writing_estimate_sql();
     let mut stmt = conn.prepare(&format!(
         "SELECT h.id, h.activity, h.asset_id, h.mode, h.suite_id, h.status, h.started_at, h.submitted_at,
                 h.completed_at, h.duration_ms, h.score_value, h.score_scale, h.correct_count,
                 h.question_count, h.title_snapshot, NULL, NULL, h.schema_version, h.task_type,
-                {progress_sql}, {elapsed_sql}
+                {progress_sql}, {elapsed_sql}, {estimate}
          FROM {source} h {tail}"
     ))?;
     let rows = stmt.query_map(values, |row| {
-        Ok((map_attempt_row(row)?, row.get::<_, Option<u32>>(19)?, row.get::<_, Option<u64>>(20)?))
+        Ok((map_attempt_row(row)?, row.get::<_, Option<u32>>(19)?,
+            row.get::<_, Option<u64>>(20)?, row.get::<_, bool>(21)?))
     })?;
-    rows.map(|row| {
-        let (attempt, progress, elapsed_ms) = row?;
+    for row in rows {
+        let (attempt, progress, elapsed_ms, estimate) = row?;
         let mut item = history_item_from_attempt(&attempt);
+        item.score_estimate = estimate.then_some(true);
         item.suite_progress = progress;
         item.duration_ms = elapsed_ms.unwrap_or(item.duration_ms);
-        Ok((item, attempt.started_at))
-    })
-    .collect()
+        visit(item, attempt.started_at)?;
+    }
+    Ok(())
+}
+
+/// For an attempt aliased as h, match the evaluation shown on its result page.
+/// Missing legacy providers stay eligible for historical statistics.
+pub(crate) fn writing_estimate_sql() -> String {
+    format!(
+        "CASE WHEN h.activity='writing' AND h.score_value IS NOT NULL THEN COALESCE((
+             SELECT lower(trim({EVALUATION_PROVIDER_SQL}))='{DETERMINISTIC_PROVIDER_ID}'
+             FROM writing_evaluations e WHERE e.attempt_id=h.id
+             ORDER BY {LATEST_EVALUATION_ORDER} LIMIT 1
+         ), 0) ELSE 0 END"
+    )
 }
 
 /// What the records list shows as handed in within `[from, to)`, one row per
@@ -327,10 +383,18 @@ pub fn history_activity_days(
     start_day: Option<&str>,
     end_day: Option<&str>,
 ) -> DbResult<Vec<HistoryActivityDay>> {
-    crate::local_day::register_local_day_fn(conn, chrono::Local)?;
+    register_history_clock(conn, Local)?;
+    activity_days(conn, start_day, end_day)
+}
+
+fn activity_days(
+    conn: &Connection,
+    start_day: Option<&str>,
+    end_day: Option<&str>,
+) -> DbResult<Vec<HistoryActivityDay>> {
     let sql = format!(
         "SELECT day, activity, COUNT(*) FROM (
-           SELECT ielts_local_day(submitted_at) AS day, activity FROM {HISTORY_RECORDS_SOURCE}
+           SELECT date(ielts_history_time(submitted_at)) AS day, activity FROM {HISTORY_RECORDS_SOURCE}
            WHERE mode != 'memorize' AND lower(status) = 'completed' AND submitted_at IS NOT NULL
          )
          WHERE day IS NOT NULL AND (?1 IS NULL OR day >= ?1) AND (?2 IS NULL OR day <= ?2)
@@ -353,7 +417,7 @@ pub struct HistoryActivityDay {
 
 pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<HistoryDetailResponse> {
     let attempt = load_attempt(conn, attempt_id)?;
-    let summary = history_item_from_attempt(&attempt);
+    let mut summary = history_item_from_attempt(&attempt);
     let submitted_asset_fingerprint = conn.query_row(
         "SELECT submitted_asset_fingerprint FROM attempts WHERE id = ?1",
         [attempt_id],
@@ -364,6 +428,8 @@ pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<Histo
     } else {
         (None, None)
     };
+    summary.score_estimate = (summary.score_value.is_some()
+        && is_writing_estimate(evaluation_provider.as_deref())).then_some(true);
     let task_type = attempt
         .task_type
         .or_else(|| evaluation.as_ref().and_then(|result| result.task_type));
@@ -457,10 +523,23 @@ pub fn writing_history_statistics(
     conn: &Connection,
     query: &WritingHistoryStatisticsQuery,
 ) -> DbResult<WritingHistoryStatistics> {
+    writing_history_statistics_at(conn, query, Local::now())
+}
+
+fn writing_history_statistics_at<Tz: TimeZone + Send + 'static>(
+    conn: &Connection,
+    query: &WritingHistoryStatisticsQuery,
+    now: DateTime<Tz>,
+) -> DbResult<WritingHistoryStatistics> {
+    // Practice belongs to the submission, even if grading finishes next month.
+    let mut today = None;
     let range_clause = match query.range {
         WritingHistoryStatisticsRange::All => "",
         WritingHistoryStatisticsRange::Monthly => {
-            " AND date(COALESCE(a.completed_at, a.submitted_at, a.started_at)) >= date('now', 'start of month')"
+            register_history_clock(conn, now.timezone())?;
+            today = Some(now.date_naive().to_string());
+            " AND date(ielts_history_time(COALESCE(a.submitted_at, a.started_at))) >= date(?1, 'start of month')
+              AND date(ielts_history_time(COALESCE(a.submitted_at, a.started_at))) < date(?1, 'start of month', '+1 month')"
         }
         WritingHistoryStatisticsRange::Task1 => " AND a.task_type = 'task1'",
         WritingHistoryStatisticsRange::Task2 => " AND a.task_type = 'task2'",
@@ -470,14 +549,12 @@ pub fn writing_history_statistics(
             SELECT attempt_id, id,
                    ROW_NUMBER() OVER (
                        PARTITION BY attempt_id
-                       ORDER BY COALESCE(completed_at, updated_at, started_at) DESC, id DESC
+                       ORDER BY {LATEST_EVALUATION_ORDER}
                    ) AS row_number
             FROM writing_evaluations
-            WHERE lower(status) IN ('completed', 'degraded')
-              AND result_json IS NOT NULL
          )
          SELECT a.task_type,
-                COALESCE(a.completed_at, a.submitted_at, a.started_at),
+                COALESCE(a.submitted_at, a.started_at),
                 CASE WHEN json_valid(e.result_json) THEN json_extract(e.result_json, '$.score') END
          FROM attempts a
          INNER JOIN latest_evaluation
@@ -486,13 +563,15 @@ pub fn writing_history_statistics(
          INNER JOIN writing_evaluations e ON e.id = latest_evaluation.id
          WHERE a.activity = 'writing'
            AND a.mode != 'memorize'
+           AND lower(e.status) IN ('completed', 'degraded') AND e.result_json IS NOT NULL
+           AND lower(trim(COALESCE({EVALUATION_PROVIDER_SQL}, ''))) <> '{DETERMINISTIC_PROVIDER_ID}'
            AND lower(a.status) IN ('completed', 'cancelled', 'failed', 'interrupted')
            AND a.task_type IS NOT NULL
            {range_clause}
-         ORDER BY COALESCE(a.completed_at, a.submitted_at, a.started_at) DESC, a.id DESC"
+         ORDER BY julianday(COALESCE(a.submitted_at, a.started_at)) DESC, a.id DESC"
     );
     let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map([], |row| {
+    let rows = stmt.query_map(params_from_iter(today), |row| {
         Ok((
             row.get::<_, String>(0)?,
             row.get::<_, String>(1)?,
@@ -582,35 +661,57 @@ pub fn export_history(
     format: HistoryExportFormat,
     query: Option<&ListHistoryQuery>,
 ) -> DbResult<ExportHistoryResult> {
-    let mut q = query.cloned().unwrap_or(ListHistoryQuery {
-        activity: None,
-        limit: 10_000,
-        offset: 0,
-        cursor: None,
-        search: None,
-        start_date: None,
-        end_date: None,
-        min_score: None,
-        max_score: None,
-        score_scale: None,
-        task_type: None,
-    });
-    // Export must not inherit the UI list hard-cap of 200.
-    let requested = q.limit.max(1).min(LIST_HISTORY_EXPORT_MAX);
-    q.offset = 0;
-    let items = list_history_projection(conn, &q, requested, true)?.items;
-    let body = match format {
-        HistoryExportFormat::Csv => render_csv(&items),
-        HistoryExportFormat::Markdown => render_markdown(&items),
-        HistoryExportFormat::Json => {
-            serde_json::to_string_pretty(&items).map_err(|e| DbError::Message(e.to_string()))?
+    let mut bytes = Vec::new();
+    let mut report = write_history_export(conn, format, query, &mut bytes)?;
+    report.body = String::from_utf8(bytes).map_err(|error| DbError::Message(error.to_string()))?;
+    Ok(report)
+}
+
+/// Export every matching history record. Limit, cursor and offset belong to
+/// the list UI. Keep one statement open and walk its rows exactly once, even
+/// when a sync on another connection commits during a long file write.
+/// The caller owns the destination, so the returned body is empty.
+pub fn write_history_export(
+    conn: &Connection,
+    format: HistoryExportFormat,
+    query: Option<&ListHistoryQuery>,
+    mut out: impl Write,
+) -> DbResult<ExportHistoryResult> {
+    let _read = conn.is_autocommit().then(|| conn.unchecked_transaction()).transpose()?;
+    let filter = query.map(HistoryFilter::from).unwrap_or_default();
+    let (where_sql, binds, total) = history_selection(conn, &filter, true)?;
+    let tail = format!("{where_sql} {HISTORY_ORDER}");
+    match format {
+        HistoryExportFormat::Csv => writeln!(out, "id,activity,task_type,title,status,mode,submitted_at,duration_ms,score_value,score_scale,score_display")?,
+        HistoryExportFormat::Markdown => {
+            writeln!(out, "# IELTS EVO History\n")?;
+            writeln!(out, "| Activity | Task | Title | Score | Submitted | Duration |")?;
+            writeln!(out, "|---|---|---|---|---|---|")?;
         }
-    };
-    Ok(ExportHistoryResult {
-        format,
-        body,
-        record_count: items.len() as u32,
-    })
+        HistoryExportFormat::Json => write!(out, "[")?,
+    }
+    let mut record_count = 0u32;
+    let values = params_from_iter(binds.iter().map(|b| b.as_ref()));
+    visit_items(conn, true, &tail, values, |item, _| {
+        match format {
+            HistoryExportFormat::Csv => write_csv_row(&mut out, &item)?,
+            HistoryExportFormat::Markdown => write_markdown_row(&mut out, &item)?,
+            HistoryExportFormat::Json => {
+                if record_count != 0 { write!(out, ",")?; }
+                serde_json::to_writer(&mut out, &item)?;
+            }
+        }
+        record_count += 1;
+        Ok(())
+    })?;
+    if format == HistoryExportFormat::Json {
+        write!(out, "]")?;
+    }
+    out.flush()?;
+    if record_count != total {
+        return Err(DbError::Message("history export did not cover the entire selection".into()));
+    }
+    Ok(ExportHistoryResult { format, body: String::new(), record_count, total, truncated: false })
 }
 
 pub fn delete_attempt(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
@@ -625,57 +726,69 @@ pub fn delete_attempt(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
     Ok(deleted)
 }
 
-/// Validate a bulk-delete request without changing anything and return how
-/// many of its ids are erasable now. Hosts take a snapshot only when this is
-/// non-zero, so a rejected or empty request never evicts a restore point.
-pub fn count_deletable_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
+/// A terminal selection borrows the connection that resolved it. Keep the
+/// writer locked until commit, including any pre-delete snapshot.
+pub struct HistoryDeletion<'a> {
+    conn: &'a Connection,
+    attempts: Vec<String>,
+    empty_suites: Vec<String>,
+}
+
+pub fn prepare_history_deletion<'a>(
+    conn: &'a Connection,
+    attempt_ids: &[String],
+) -> DbResult<HistoryDeletion<'a>> {
     let (ids, suites) = expand_history_targets(conn, attempt_ids)?;
-    let mut count = 0;
-    for suite_id in &suites {
-        count += u32::from(suite_is_orphaned(conn, suite_id)?);
-    }
-    for id in &ids {
-        ensure_history_attempt(conn, id)?;
-        let exists: bool = conn.query_row(
-            "SELECT EXISTS(SELECT 1 FROM attempts WHERE id = ?1)",
-            params![id],
-            |row| row.get(0),
-        )?;
-        if exists {
-            count += 1;
+    let mut attempts = Vec::with_capacity(ids.len());
+    for id in ids {
+        if is_deletable_history_attempt(conn, &id)? {
+            attempts.push(id);
         }
     }
-    Ok(count)
+    let mut empty_suites = Vec::new();
+    for id in suites {
+        if suite_is_orphaned(conn, &id)? {
+            empty_suites.push(id);
+        }
+    }
+    Ok(HistoryDeletion { conn, attempts, empty_suites })
+}
+
+impl HistoryDeletion<'_> {
+    pub fn count(&self) -> u32 {
+        (self.attempts.len() + self.empty_suites.len()) as u32
+    }
+
+    pub fn commit(self) -> DbResult<u32> {
+        if self.count() == 0 {
+            return Ok(0);
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        let mut deleted = 0;
+        for id in self.attempts {
+            deleted += u32::from(delete_attempt_graph_in_transaction(&tx, &id)?);
+        }
+        if deleted > 0 {
+            crate::learning_observations::learning_observations_rebuild_in_transaction(&tx)?;
+        }
+        // Non-empty suites disappear with their last attempt.
+        for id in self.empty_suites {
+            deleted += u32::from(delete_suite_if_orphaned(&tx, &id)?);
+        }
+        tx.commit()?;
+        Ok(deleted)
+    }
+}
+
+pub fn count_deletable_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
+    Ok(prepare_history_deletion(conn, attempt_ids)?.count())
 }
 
 /// Delete a visible history selection atomically. A stale UI must never turn a
 /// bulk operation into a half-deleted list, and it must not be able to erase a
 /// draft/reviewing workflow that history intentionally hides.
 pub fn delete_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
-    let (ids, suites) = expand_history_targets(conn, attempt_ids)?;
-    if ids.is_empty() && suites.is_empty() {
-        return Ok(0);
-    }
-    let tx = conn.unchecked_transaction()?;
-    for id in &ids {
-        ensure_history_attempt(&tx, id)?;
-    }
-    let mut deleted = 0u32;
-    for id in &ids {
-        if delete_attempt_graph_in_transaction(&tx, id)? {
-            deleted += 1;
-        }
-    }
-    if deleted > 0 {
-        crate::learning_observations::learning_observations_rebuild_in_transaction(&tx)?;
-    }
-    // A requested suite that never had attempts (cancelled/failed/interrupted)
-    // is not reached by the attempt loop above.
-    for suite_id in &suites {
-        deleted += u32::from(delete_suite_if_orphaned(&tx, suite_id)?);
-    }
-    tx.commit()?;
-    Ok(deleted)
+    prepare_history_deletion(conn, attempt_ids)?.commit()
 }
 
 /// Expand a delete request into attempt ids plus the suite ids named directly.
@@ -864,7 +977,7 @@ fn normalized_history_ids(input: &[String]) -> DbResult<Vec<String>> {
     Ok(ids)
 }
 
-fn ensure_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<()> {
+fn is_deletable_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
     let active_suite: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM attempts a JOIN reading_suites s ON s.id=a.suite_id WHERE a.id=?1 AND s.status='active')", [attempt_id], |r|r.get(0))?;
     if active_suite { return Err(DbError::Validation("进行中的套题记录不能删除".into())); }
     let row: Option<(String, String)> = conn
@@ -877,7 +990,7 @@ fn ensure_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<()> {
     let Some((mode, status)) = row else {
         // Missing IDs are harmless replays: the final observable result is
         // still “not in history”, while all existing IDs remain atomic.
-        return Ok(());
+        return Ok(false);
     };
     let is_terminal = matches!(
         status.as_str(),
@@ -888,7 +1001,7 @@ fn ensure_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult<()> {
             "only terminal history attempts may be deleted".into(),
         ));
     }
-    Ok(())
+    Ok(true)
 }
 
 /// Delete an attempt together with every non-FK logical edge that would
@@ -1026,54 +1139,44 @@ fn redact_coach_thread_requests(conn: &Connection, thread_id: &str) -> DbResult<
     Ok(())
 }
 
-fn render_csv(items: &[HistoryListItemVm]) -> String {
-    let mut out = String::from("id,activity,task_type,title,status,mode,submitted_at,duration_ms,score_value,score_scale,score_display\n");
-    for item in items {
-        out.push_str(&format!(
-            "{},{},{},{},{},{},{},{},{},{},{}\n",
-            csv_escape(&item.id),
-            activity_str(item.activity),
-            item.task_type.map(writing_task_type_str).unwrap_or(""),
-            csv_escape(&item.title),
-            format!("{:?}", item.status).to_ascii_lowercase(),
-            mode_str(item.mode),
-            csv_escape(item.submitted_at.as_deref().unwrap_or("")),
-            item.duration_ms,
-            item.score_value.map(|v| v.to_string()).unwrap_or_default(),
-            item.score_scale
-                .map(|s| match s {
-                    ScoreScale::Ratio => "ratio",
-                    ScoreScale::Band9 => "band9",
-                })
-                .unwrap_or(""),
-            csv_escape(&item.score_display),
-        ));
+fn exported_score(item: &HistoryListItemVm) -> String {
+    match item.score_estimate {
+        Some(true) => format!("{} (offline estimate)", item.score_display),
+        _ => item.score_display.clone(),
     }
-    out
 }
 
-fn render_markdown(items: &[HistoryListItemVm]) -> String {
-    let mut out = String::from("# IELTS EVO History\n\n");
-    out.push_str("| Activity | Task | Title | Score | Submitted | Duration |\n");
-    out.push_str("|---|---|---|---|---|---|\n");
-    for item in items {
-        out.push_str(&format!(
-            "| {} | {} | {} | {} | {} | {} ms |\n",
-            activity_str(item.activity),
-            item.task_type
-                .map(writing_task_type_str)
-                .unwrap_or("未标注"),
-            md_escape(&item.title),
-            item.score_display,
-            item.submitted_at.as_deref().unwrap_or("—"),
-            item.duration_ms
-        ));
-    }
-    out
+fn write_csv_row(out: &mut impl Write, item: &HistoryListItemVm) -> std::io::Result<()> {
+    writeln!(
+        out, "{},{},{},{},{},{},{},{},{},{},{}",
+        csv_escape(&item.id),
+        activity_str(item.activity),
+        item.task_type.map(writing_task_type_str).unwrap_or(""),
+        csv_escape(&item.title),
+        format!("{:?}", item.status).to_ascii_lowercase(),
+        mode_str(item.mode),
+        csv_escape(item.submitted_at.as_deref().unwrap_or("")),
+        item.duration_ms,
+        item.score_value.map(|v| v.to_string()).unwrap_or_default(),
+        item.score_scale.map(score_scale_str).unwrap_or(""),
+        csv_escape(&exported_score(item)),
+    )
+}
+
+fn write_markdown_row(out: &mut impl Write, item: &HistoryListItemVm) -> std::io::Result<()> {
+    writeln!(
+        out, "| {} | {} | {} | {} | {} | {} ms |",
+        activity_str(item.activity),
+        item.task_type.map(writing_task_type_str).unwrap_or("未标注"),
+        md_escape(&item.title),
+        exported_score(item),
+        item.submitted_at.as_deref().unwrap_or("—"),
+        item.duration_ms
+    )
 }
 
 fn csv_escape(s: &str) -> String {
-    if s.contains(',') || s.contains('"') || s.contains('\n') {
+    if s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r') {
         format!("\"{}\"", s.replace('"', "\"\""))
     } else {
         s.to_string()
@@ -1081,7 +1184,7 @@ fn csv_escape(s: &str) -> String {
 }
 
 fn md_escape(s: &str) -> String {
-    s.replace('|', "\\|")
+    s.replace('|', "\\|").replace(['\r', '\n'], " ")
 }
 
 fn map_attempt_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AttemptRecord> {
@@ -1238,6 +1341,14 @@ fn parse_status(raw: &str) -> AttemptStatus {
         _ => Completed,
     }
 }
+
+#[cfg(test)]
+#[path = "../../../../developer/tests/rust/history_export.rs"]
+mod export_tests;
+
+#[cfg(test)]
+#[path = "../../../../developer/tests/rust/history_days.rs"]
+mod day_tests;
 
 #[cfg(test)]
 mod tests {

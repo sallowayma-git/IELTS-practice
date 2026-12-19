@@ -39,21 +39,99 @@ function load({ assetSource = () => ({ id: 'P1' }), ...annotationOps } = {}) {
   return module.exports.useReadingUiPreferences({ assetSource })
 }
 
-test('immediate note flush waits for the existing row without overwriting the typed text', async () => {
+test('immediate close waits for the original note and appends two early quotes exactly once', async () => {
+  let finishRead
+  const saved = []
+  const deleted = []
+  const prefs = load({
+    listAnnotations: () => new Promise(resolve => { finishRead = resolve }),
+    upsertAnnotation: async cmd => { saved.push(cmd); return { annotation: { id: cmd.id } } },
+    deleteAnnotation: async (...args) => { deleted.push(args) }
+  })
+  prefs.loadReadingNotes()
+  assert.equal(prefs.notesReady.value, false)
+  prefs.notesText.value = 'new text'
+  prefs.notesText.value = ''
+  prefs.appendReadingNoteQuote('first')
+  prefs.appendReadingNoteQuote('second')
+  assert.equal(prefs.notesPanelOpen.value, true)
+  const flushing = prefs.flushReadingNotes()
+  assert.deepEqual(saved, [])
+  finishRead({ items: [{ id: 'saved-note', kind: 'note', noteText: '  old text  ' }] })
+  assert.equal(await flushing, true)
+  assert.equal(prefs.notesReady.value, true)
+  const expected = '  old text  \n\n> first\n\n\n> second\n'
+  assert.equal(prefs.notesText.value, expected)
+  assert.deepEqual(saved.map(({ id, assetId, attemptId, noteText }) => [id, assetId, attemptId, noteText]),
+    [['saved-note', 'P1', null, expected]])
+  assert.deepEqual(deleted, [])
+  const reopened = load({ listAnnotations: async () => ({ items: saved }) })
+  await reopened.loadReadingNotes()
+  assert.equal(reopened.notesText.value, expected)
+})
+
+test('a failed read keeps the original row untouched and quotes queued for retry', async () => {
+  let fail = true
+  const saved = []
+  const deleted = []
+  const prefs = load({
+    listAnnotations: async () => {
+      if (fail) throw new Error('read unavailable')
+      return { items: [{ id: 'old', kind: 'note', noteText: 'keep me' }] }
+    },
+    upsertAnnotation: async cmd => { saved.push(cmd); return {} },
+    deleteAnnotation: async (...args) => { deleted.push(args) }
+  })
+  prefs.loadReadingNotes()
+  prefs.appendReadingNoteQuote('pending')
+  assert.equal(await prefs.flushReadingNotes(), false)
+  assert.equal(prefs.notesReady.value, false)
+  assert.ok(prefs.notesError.value)
+  prefs.notesText.value = 'unsafe'
+  prefs.notesText.value = ''
+  assert.deepEqual(saved, [])
+  assert.deepEqual(deleted, [])
+  fail = false
+  await prefs.loadReadingNotes()
+  assert.equal(await prefs.flushReadingNotes(), true)
+  assert.equal(prefs.notesError.value, '')
+  assert.deepEqual(saved.map(cmd => [cmd.id, cmd.noteText]), [['old', 'keep me\n\n> pending\n']])
+})
+
+test('a late read appends quotes only to the passage where they were selected', async () => {
+  let asset = 'P1'
   let finishRead
   const saved = []
   const prefs = load({
-    listAnnotations: () => new Promise(resolve => { finishRead = resolve }),
-    upsertAnnotation: async cmd => { saved.push(cmd); return { annotation: { id: cmd.id } } }
+    assetSource: () => ({ id: asset }),
+    listAnnotations: id => id === 'P1'
+      ? new Promise(resolve => { finishRead = resolve })
+      : Promise.resolve({ items: [{ id: 'second', kind: 'note', noteText: 'second text' }] }),
+    upsertAnnotation: async cmd => { saved.push(cmd); return {} }
   })
   prefs.loadReadingNotes()
-  prefs.notesText.value = 'new text'
-  const flushing = prefs.flushReadingNotes()
-  finishRead({ items: [{ id: 'saved-note', kind: 'note', noteText: 'old text' }] })
-  assert.equal(await flushing, true)
-  assert.equal(prefs.notesText.value, 'new text')
-  assert.deepEqual(saved.map(({ id, assetId, attemptId, noteText }) => [id, assetId, attemptId, noteText]),
-    [['saved-note', 'P1', null, 'new text']])
+  prefs.appendReadingNoteQuote('quoted in P1')
+  const oldFlush = prefs.flushReadingNotes()
+  prefs.clearReadingNotesDraft()
+  asset = 'P2'
+  await prefs.loadReadingNotes()
+  finishRead({ items: [{ id: 'first', kind: 'note', noteText: 'first text' }] })
+  assert.equal(await oldFlush, true)
+  assert.equal(prefs.notesText.value, 'second text')
+  assert.deepEqual(saved.map(cmd => [cmd.assetId, cmd.id, cmd.noteText]),
+    [['P1', 'first', 'first text\n\n> quoted in P1\n']])
+})
+
+test('reading and listening both keep the editor read-only until hydration succeeds', () => {
+  const editor = readApp('modules/reading-unified/components/UnifiedNotes.vue')
+  assert.match(editor, /:readonly="!ready"/)
+  assert.match(editor, /@input="ready && /)
+  for (const file of ['PracticeReadingPage.vue', 'ListeningExamPage.vue']) {
+    const page = readApp('views/' + file)
+    assert.match(page, /:ready="notesReady"/)
+    assert.match(page, /@retry-load="loadReadingNotes"/)
+    assert.match(page, /useReadingHighlights\(\{[^]*?appendReadingNoteQuote/)
+  }
 })
 
 test('a late save for another passage cannot replace the current annotation id', async () => {
@@ -71,13 +149,13 @@ test('a late save for another passage cannot replace the current annotation id',
       return { annotation: { id: cmd.id } }
     }
   })
-  prefs.loadReadingNotes()
+  await prefs.loadReadingNotes()
   prefs.notesText.value = 'last edit on P1'
   const oldFlush = prefs.flushReadingNotes()
   await started
   prefs.clearReadingNotesDraft()
   asset = 'P2'
-  prefs.loadReadingNotes()
+  await prefs.loadReadingNotes()
   prefs.notesText.value = 'typed on P2'
   finishOldWrite({ annotation: { id: 'late-P1-id' } })
   assert.equal(await oldFlush, true)
@@ -97,7 +175,7 @@ test('a failed write blocks the flush and the same note can be retried and clear
     },
     deleteAnnotation: async (...args) => { deleted.push(args) }
   })
-  prefs.loadReadingNotes()
+  await prefs.loadReadingNotes()
   prefs.notesText.value = 'keep this edit'
   assert.equal(await prefs.flushReadingNotes(), false)
   assert.equal(prefs.notesText.value, 'keep this edit')

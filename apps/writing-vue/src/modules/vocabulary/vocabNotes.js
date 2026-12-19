@@ -1,14 +1,14 @@
-import { listSettings, upsertSetting } from '@/api/settings-repository.js'
+import { readPreferenceSnapshot, setPreferenceDurable } from '@/composables/useTauriPreferences.js'
 
-const KEY = 'vocabulary-notes'
+export const VOCAB_NOTES_KEY = 'vocabulary-notes'
 let writeTail = Promise.resolve()
 
-export async function readVocabNotes() {
-  const { items } = await listSettings('frontend-preferences')
-  const entry = items.find(item => item.key === KEY)
-  if (!entry) return {}
+export async function readVocabNotes(snapshot) {
+  const values = snapshot ?? await readPreferenceSnapshot([VOCAB_NOTES_KEY])
+  if (!values.has(VOCAB_NOTES_KEY)) return {}
+  const notes = values.get(VOCAB_NOTES_KEY)
   // A stored value we cannot read is a failed read: writing a merged blob back would wipe it.
-  if (entry.value && typeof entry.value === 'object' && !Array.isArray(entry.value)) return entry.value
+  if (notes && typeof notes === 'object' && !Array.isArray(notes)) return notes
   throw new Error('Vocabulary notes are unreadable; refusing to overwrite them.')
 }
 
@@ -26,14 +26,18 @@ export function updateVocabNotes(listId, changes) {
   const scope = listId || 'all'
   const operation = writeTail.then(async () => {
     const notes = await readVocabNotes()
-    const words = { ...(Object.hasOwn(notes, scope) ? notes[scope] : {}) }
+    const stored = Object.hasOwn(notes, scope) ? notes[scope] : {}
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
+      throw new Error('Vocabulary notes are unreadable; refusing to overwrite them.')
+    }
+    const words = { ...stored }
     for (const [itemId, value] of Object.entries(changes)) {
       const note = String(value || '').trim()
       if (note) Object.defineProperty(words, itemId, { value: note, enumerable: true, writable: true, configurable: true })
       else delete words[itemId]
     }
     const next = { ...notes, [scope]: words }
-    await upsertSetting('frontend-preferences', KEY, next)
+    await setPreferenceDurable(VOCAB_NOTES_KEY, next)
     return next
   })
   writeTail = operation.catch(() => undefined)

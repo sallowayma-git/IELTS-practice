@@ -1,12 +1,15 @@
 // Pure data layer for the dictation mistake book: rows, facets, filters, grouping.
+import { practiceDay } from '../../../utils/practice-day.js'
+
 export const LATEST_SESSION = '__latest__'
 export const MODE_IDS = ['dictation', 'listen_choice', 'word_choice', 'recall']
 export const EMPTY_FILTERS = Object.freeze({ dates: [], lists: [], counts: [], modes: [], query: '' })
 
 const pad = n => String(n).padStart(2, '0')
 
-/** Local calendar date (YYYY-MM-DD) of an RFC3339 instant at a fixed UTC offset. */
-export function localDate(instant, utcOffsetMinutes = 0) {
+/** Omitted offset uses the calendar's rules at the incident. */
+export function localDate(instant, utcOffsetMinutes) {
+  if (utcOffsetMinutes == null) return practiceDay(instant)
   const ms = Date.parse(instant)
   if (Number.isNaN(ms)) return ''
   const shifted = new Date(ms + utcOffsetMinutes * 60000)
@@ -27,7 +30,7 @@ export function dateLabel(date, today, words = {}) {
 }
 
 /** Join mistakes with their vocabulary item; mistakes whose word no longer exists are dropped. */
-export function buildRows(mistakes, items, utcOffsetMinutes = 0) {
+export function buildRows(mistakes, items, utcOffsetMinutes) {
   const byId = new Map((items || []).map(item => [item.id, item]))
   const rows = []
   for (const mistake of mistakes || []) {

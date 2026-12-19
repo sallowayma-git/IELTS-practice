@@ -16,7 +16,7 @@ use tokio::sync::{oneshot, Mutex, Notify, OwnedMutexGuard};
 
 use ielts_application::{ChatMessage, CompletionRequest};
 
-use crate::ai::{load_runtime, PartialCompletion};
+use crate::ai::{PartialCompletion, ProviderBinding};
 use crate::app::state::{AppDb, AppVault};
 
 pub(crate) const PROTOCOL_VERSION: u32 = 1;
@@ -660,6 +660,7 @@ struct ActiveRun {
     kind: RunKind,
     trace_id: String,
     host_input: Value,
+    provider: Option<ProviderBinding>,
     generation: u64,
     deadline: Instant,
 }
@@ -739,6 +740,7 @@ impl ActiveRun {
             kind,
             trace_id: trace_id.to_owned(),
             host_input,
+            provider: None,
             generation,
             deadline: Instant::now() + kind.budget(),
         })
@@ -970,26 +972,18 @@ impl RuntimeManager {
         trace_id: &str,
         window: &ielts_db::WeeklyWindow,
         binding: Value,
+        provider: ProviderBinding,
     ) -> Result<Value, RuntimeHostError> {
-        self.run_bound_dream(reservation, "dream.weekly", trace_id, json!({ "window": window.token() }), binding).await
-    }
-
-    async fn run_bound_dream(
-        &self,
-        reservation: &mut RuntimeReservation,
-        host_method: &str,
-        trace_id: &str,
-        params: Value,
-        binding: Value,
-    ) -> Result<Value, RuntimeHostError> {
+        let host_method = "dream.weekly";
+        let params = json!({ "window": window.token() });
         let active = {
             let mut process = self.inner.lock().await;
             if process.active_run.is_some() {
                 return Err(RuntimeHostError::Busy);
             }
-            let active = Arc::new(ActiveRun::new(
-                host_method, trace_id, binding, process.generation,
-            )?);
+            let mut active = ActiveRun::new(host_method, trace_id, binding, process.generation)?;
+            active.provider = Some(provider);
+            let active = Arc::new(active);
             process.active_run = Some(active.clone());
             active
         };
@@ -1445,7 +1439,7 @@ impl RuntimeManager {
             .expect("params validated by pre-routing authorization");
         match value.get("method").and_then(Value::as_str) {
             Some("model.invoke") => {
-                self.invoke_model(app, params, request_budget, active.kind).await
+                self.invoke_model(app, params, request_budget, &active).await
             }
             Some(method @ ("learning.learner_skill_state"
                 | "memory.search_active"
@@ -1562,10 +1556,19 @@ impl RuntimeManager {
 
         let db = app.state::<AppDb>();
         let store = crate::app::application_store::ApplicationStore::new(db.inner());
-        if active.host_input.get("workerId").and_then(Value::as_str)
-            .is_some_and(|worker| worker.starts_with("daily-worker-"))
-            && !db.with_conn(ielts_db::background_jobs::automatic_learning_enabled)
-                .map_err(|error| RuntimeHostError::InvalidResponse(error.to_string()))? {
+        let sync = app.try_state::<crate::device_sync::SyncService>();
+        let allowed = |conn: &rusqlite::Connection| {
+            let Some(provider) = &active.provider else {
+                // Only an isolated, write-free validator can run unbound.
+                return Ok(method == "dream.run_weekly"
+                    && params.get("validateOnly").and_then(Value::as_bool) == Some(true)
+                    && active.host_input.get("workerId").is_none());
+            };
+            Ok(sync.as_ref().is_some_and(|service| service.weekly_allowed())
+                && ielts_db::background_jobs::automatic_learning_enabled(conn)?
+                && provider.current(conn)?)
+        };
+        if !db.with_conn(&allowed).unwrap_or(false) {
             return Err(RuntimeHostError::Cancelled);
         }
         let window = active.host_input.get("window").and_then(Value::as_str)
@@ -1602,7 +1605,7 @@ impl RuntimeManager {
                     };
                     let submission = crate::commands::journal::WeeklySubmission::from_params(params);
                     let outcome =
-                        crate::commands::journal::run_weekly_consolidation(db.inner(), &query, submission, &window)
+                        crate::commands::journal::run_weekly_consolidation(db.inner(), &query, submission, &window, &allowed)
                             .map_err(|error| error.to_string())?;
                     Ok(json!({
                         "runId": outcome.run_id,
@@ -1665,8 +1668,9 @@ impl RuntimeManager {
         app: &AppHandle,
         params: &serde_json::Map<String, Value>,
         timeout: Duration,
-        kind: RunKind,
+        active: &ActiveRun,
     ) -> Result<Value, RuntimeHostError> {
+        let kind = active.kind;
         let request = params
             .get("request")
             .cloned()
@@ -1675,8 +1679,12 @@ impl RuntimeManager {
         apply_host_cache_key(kind, &mut request);
         let db = app.state::<AppDb>();
         let vault = app.state::<AppVault>();
-        let runtime = load_runtime(&db, &vault)
-            .map_err(|error| RuntimeHostError::Process(error.to_string()))?
+        let provider = active.provider.as_ref().ok_or(RuntimeHostError::Cancelled)?;
+        let sync = app.state::<crate::device_sync::SyncService>().inner().clone();
+        let runtime = provider.runtime(&db, &vault, Some(&active.trace_id), move |conn| {
+            Ok(sync.weekly_allowed() && ielts_db::background_jobs::automatic_learning_enabled(conn)?)
+        })
+            .map_err(|_| RuntimeHostError::Cancelled)?
             .with_transport_retries(kind.model_transport_retries());
         // The gateway already returns final content only (no reasoning), so the
         // sidecar can never receive chain-of-thought.

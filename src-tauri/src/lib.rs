@@ -107,6 +107,7 @@ fn run_with_database(
         .manage(agent::AgentCancelRegistry::default())
         .manage(commands::backup::BackupImportGrants::default())
         .manage(commands::history::ClearHistoryTokens::default())
+        .manage(commands::enrichment::ExpressionReports::default())
         .manage(commands::diagnostics::UpdaterRuntimeState::default())
         .manage(commands::ota::OtaState::default())
         .manage(cognitive_runtime::RuntimeManager::default())
@@ -119,6 +120,7 @@ fn run_with_database(
             lan::commands::lan_start,
             lan::commands::lan_stop,
             lan::commands::lan_disconnect,
+            lan::commands::lan_resolve_pair,
             app::recovery::db_recovery_status,
             app::recovery::db_recovery_open_directory,
             app::recovery::db_recovery_retry,
@@ -167,6 +169,7 @@ fn run_with_database(
             commands::diagnostics::pause_update_download,
             commands::diagnostics::restart_after_update,
             commands::ota::ota_check,
+            commands::ota::ota_content_control,
             commands::ota::ota_install_content,
             commands::ota::ota_open_download_page,
             commands::history::list_history,
@@ -234,6 +237,7 @@ fn run_with_database(
             commands::soul::soul_delete_revision,
             commands::settings::list_settings,
             commands::settings::upsert_setting,
+            commands::settings::save_model_temperatures,
             commands::settings::set_secret,
             commands::settings::list_secret_refs,
             commands::backup::create_backup,
@@ -324,6 +328,7 @@ fn run_with_database(
             idictation::article::idictation_article_collections,
             idictation::reading::idictation_reading_catalog,
             idictation::reading::idictation_reading_open,
+            idictation::reading::idictation_reading_state,
             idictation::reading::idictation_reading_save,
             idictation::reading::idictation_reading_submit,
             idictation::reading::idictation_reading_review,
@@ -396,6 +401,9 @@ fn run_with_database(
             commands::enrichment::vocab_upsert,
             commands::enrichment::vocab_list,
             commands::enrichment::vocab_expressions,
+            commands::enrichment::vocab_expression_progress,
+            commands::enrichment::vocab_expression_history,
+            commands::enrichment::vocab_expression_results,
             commands::enrichment::vocab_record_answer,
             commands::enrichment::vocab_record_dictation_answer,
             commands::enrichment::vocab_dictation_mistakes,
@@ -416,6 +424,7 @@ fn run_with_database(
             commands::vocabulary_books::vocab_merge_wordlist,
             commands::vocabulary_books::vocab_record_listening_spelling,
             commands::vocabulary_books::vocab_book_units,
+            commands::vocabulary_books::vocab_book_member_ids,
             commands::vocabulary_books::vocab_book_words,
             commands::enrichment::coach_ensure_thread,
             commands::enrichment::coach_list_messages,

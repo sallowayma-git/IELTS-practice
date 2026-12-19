@@ -7,6 +7,8 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use tokio::sync::oneshot;
+
 use super::hub::Hub;
 
 /// Wrong guesses allowed in total before pairing locks.
@@ -55,11 +57,22 @@ pub(crate) struct Session {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum PairResult {
-    Granted(String),
+pub(crate) enum PairError {
     Invalid,
     Locked,
     Busy,
+}
+
+#[derive(Debug)]
+pub(crate) struct PairRequest {
+    pub id: String,
+    pub approval: oneshot::Receiver<()>,
+}
+
+enum Access {
+    Idle,
+    Waiting { id: String, reply: Option<oneshot::Sender<()>> },
+    Connected(Arc<Session>),
 }
 
 pub(crate) struct Auth {
@@ -69,7 +82,7 @@ pub(crate) struct Auth {
     locked_until: Option<Instant>,
     timer_armed: bool,
     cooldown: Duration,
-    session: Option<Arc<Session>>,
+    access: Access,
 }
 
 impl Auth {
@@ -81,7 +94,7 @@ impl Auth {
             locked_until: None,
             timer_armed: false,
             cooldown,
-            session: None,
+            access: Access::Idle,
         }
     }
 
@@ -94,7 +107,17 @@ impl Auth {
     }
 
     pub fn session(&self) -> Option<&Arc<Session>> {
-        self.session.as_ref()
+        match &self.access {
+            Access::Connected(session) => Some(session),
+            _ => None,
+        }
+    }
+
+    pub fn pending_id(&self) -> Option<&str> {
+        match &self.access {
+            Access::Waiting { id, .. } => Some(id),
+            _ => None,
+        }
     }
 
     fn rotate(&mut self) {
@@ -124,19 +147,48 @@ impl Auth {
         Some(until.saturating_duration_since(now))
     }
 
-    pub fn pair(&mut self, secret: &str, device: &str, now: Instant) -> PairResult {
-        if self.session.is_some() {
-            return PairResult::Busy;
+    /// A valid secret reserves the slot, but grants no access to the tablet.
+    pub fn pair(&mut self, secret: &str, now: Instant) -> Result<PairRequest, PairError> {
+        if !matches!(self.access, Access::Idle) {
+            return Err(PairError::Busy);
         }
         self.unlock_if_due(now);
         if self.locked_until.is_some() {
-            return PairResult::Locked;
+            return Err(PairError::Locked);
         }
         // Both comparisons always run: which one matched must not leak.
         let by_code = constant_time_eq(secret, &self.code);
         let by_token = constant_time_eq(secret, &self.token);
         if !(by_code | by_token) {
-            return self.wrong_guess(now);
+            return Err(self.wrong_guess(now));
+        }
+        let (reply, approval) = oneshot::channel();
+        let id = new_token();
+        self.access = Access::Waiting { id: id.clone(), reply: Some(reply) };
+        self.rotate();
+        Ok(PairRequest { id, approval })
+    }
+
+    /// A late decision must never approve or cancel a different request.
+    pub fn resolve_pair(&mut self, request_id: &str, approved: bool) {
+        let Access::Waiting { id, reply } = &mut self.access else { return };
+        if id.as_str() != request_id {
+            return;
+        }
+        if approved {
+            let Some(reply) = reply.take() else { return };
+            if reply.send(()).is_ok() {
+                return;
+            }
+        }
+        self.access = Access::Idle;
+    }
+
+    /// Only the original HTTP request can collect an approval. Revoking
+    /// between the desktop reply and this step also cancels the handover.
+    pub fn finish_pair(&mut self, request_id: &str, device: &str) -> Option<String> {
+        if !matches!(&self.access, Access::Waiting { id, reply: None } if id == request_id) {
+            return None;
         }
         let session = Arc::new(Session {
             token: new_token(),
@@ -145,30 +197,32 @@ impl Auth {
             hub: Arc::new(Hub::new()),
         });
         let cookie = session.token.clone();
-        self.session = Some(session);
-        self.rotate();
-        PairResult::Granted(cookie)
+        self.access = Access::Connected(session);
+        Some(cookie)
     }
 
-    fn wrong_guess(&mut self, now: Instant) -> PairResult {
+    fn wrong_guess(&mut self, now: Instant) -> PairError {
         self.wrong += 1;
         if self.wrong >= MAX_WRONG {
             self.locked_until = Some(now + self.cooldown);
-            return PairResult::Locked;
+            return PairError::Locked;
         }
-        PairResult::Invalid
+        PairError::Invalid
     }
 
     /// The session behind a cookie value, if it is the live one.
     pub fn authorize(&self, cookie: &str) -> Option<Arc<Session>> {
-        let session = self.session.as_ref()?;
+        let session = self.session()?;
         constant_time_eq(cookie, &session.token).then(|| Arc::clone(session))
     }
 
     /// Take control back: revoke the tablet and hand out fresh secrets.
     pub fn revoke(&mut self) -> Option<Arc<Session>> {
-        let session = self.session.take();
+        let previous = std::mem::replace(&mut self.access, Access::Idle);
         self.rotate();
-        session
+        match previous {
+            Access::Connected(session) => Some(session),
+            _ => None,
+        }
     }
 }

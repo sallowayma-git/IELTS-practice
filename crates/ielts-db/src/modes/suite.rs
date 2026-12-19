@@ -769,7 +769,7 @@ pub fn save_suite_passage_draft(
     let tx = conn.unchecked_transaction()?;
     let mut session = load_suite(&tx, &cmd.suite_id)?;
     if session.status != SuiteStatus::Active {
-        return Err(DbError::Validation("suite is not active".into()));
+        return Err(DbError::Conflict("suite is not active".into()));
     }
     let passage_index = session
         .sequence
@@ -777,7 +777,7 @@ pub fn save_suite_passage_draft(
         .position(|entry| entry.asset_id == cmd.asset_id)
         .ok_or_else(|| DbError::Validation(format!("asset not in suite: {}", cmd.asset_id)))?;
     if session.sequence[passage_index].status == PassageStatus::Submitted {
-        return Err(DbError::Validation("passage already submitted".into()));
+        return Err(DbError::Conflict("passage already submitted".into()));
     }
     if session.flow_mode == SuiteFlowMode::Stationary
         && passage_index as u32 != session.current_index
@@ -889,7 +889,7 @@ pub(crate) fn submit_suite_passage_in_transaction(
         if prev.suite_session.session_id != cmd.suite_id
             || prev.submission.attempt.asset_id.as_deref() != Some(cmd.asset_id.as_str())
         {
-            return Err(DbError::Validation(
+            return Err(DbError::Conflict(
                 "idempotency key belongs to another suite submission".into(),
             ));
         }
@@ -899,7 +899,7 @@ pub(crate) fn submit_suite_passage_in_transaction(
 
     let mut session = load_suite(conn, &cmd.suite_id)?;
     if session.status != SuiteStatus::Active {
-        return Err(DbError::Validation("suite is not active".into()));
+        return Err(DbError::Conflict("suite is not active".into()));
     }
 
     let passage_index = session
@@ -921,7 +921,7 @@ pub(crate) fn submit_suite_passage_in_transaction(
         ));
     }
     if session.sequence[passage_index].status == PassageStatus::Submitted {
-        return Err(DbError::Validation("passage already submitted".into()));
+        return Err(DbError::Conflict("passage already submitted".into()));
     }
 
     let attempt_id = format!("reading-{}-p{}", session.session_id, passage_index + 1);

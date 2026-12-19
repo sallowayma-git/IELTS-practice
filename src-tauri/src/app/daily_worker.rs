@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Datelike};
 use ielts_application::{ChatMessage, CompletionRequest, JournalService, LanguageModel};
-use ielts_db::{background_jobs, BackgroundJob, DbError, DbResult, WeeklyWindow};
+use ielts_db::{background_jobs, BackgroundJob, DbError, DbResult, ReflectionFailure, WeeklyWindow};
 use ielts_domain::{DailyJournalQuery, WeeklyReportState};
 use tauri::{Emitter, Manager};
 
@@ -106,62 +106,112 @@ fn reflection_request(journal: &ielts_domain::DailyJournal) -> Option<Completion
     })
 }
 
-async fn add_reflection(
-    db: &AppDb, journal: &ielts_domain::DailyJournal, model: &dyn LanguageModel,
-    request: CompletionRequest,
-) -> DbResult<()> {
+async fn reflection_text(
+    model: &dyn LanguageModel, request: CompletionRequest,
+) -> Result<String, ReflectionFailure> {
     let response = tokio::time::timeout(Duration::from_secs(90), model.complete(request))
-        .await.map_err(|_| DbError::Message("daily reflection timed out".into()))?
-        .map_err(|_| DbError::Message("daily reflection unavailable".into()))?;
+        .await.map_err(|_| ReflectionFailure::Temporary)?
+        .map_err(|error| match error.class {
+            "truncated" | "invalid_response" => ReflectionFailure::InvalidReply,
+            "interrupted" | "transport" | "timeout" => ReflectionFailure::Temporary,
+            _ if error.retryable => ReflectionFailure::Temporary,
+            _ => ReflectionFailure::Configuration,
+        })?;
     let note = response.content.trim();
     if note.is_empty() || note.chars().count() > 400 {
-        return Err(DbError::Validation("invalid daily reflection".into()));
+        return Err(ReflectionFailure::InvalidReply);
     }
+    Ok(note.to_owned())
+}
+
+async fn add_reflection(
+    db: &AppDb, job: &BackgroundJob, worker: &str, vault: &AppVault,
+    journal: &ielts_domain::DailyJournal, request: CompletionRequest,
+) -> DbResult<()> {
+    let target = crate::ai::bind_default_provider(db, vault);
+    let revision = match &target {
+        Ok(binding) => binding.revision.clone(),
+        Err(_) => {
+            // A day first published offline has spent no attempt. A configured
+            // but unreadable target can still be backed off by its local revision.
+            let Some(revision) = db.with_conn(background_jobs::reflection_revision)? else { return Ok(()) };
+            revision
+        }
+    };
+    if !db.with_conn(|conn| background_jobs::reserve_daily_reflection(
+        conn, job, worker, journal, &revision, &chrono::Utc::now().to_rfc3339(),
+    ))? {
+        return Ok(());
+    }
+    let manual = worker == "manual-dream";
+    let journal_id = journal.id.clone();
+    let job_id = job.id.clone();
+    let owner = worker.to_owned();
+    let model = target.as_ref().map_err(|error| match error {
+        DbError::Validation(_) => ReflectionFailure::Configuration,
+        _ => ReflectionFailure::Temporary,
+    }).and_then(|binding| {
+        binding.runtime(db, vault, None, move |conn| {
+            if !manual && !background_jobs::automatic_learning_enabled(conn)? { return Ok(false) }
+            Ok(conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM background_jobs b JOIN daily_journals j
+                 ON j.id=json_extract(b.checkpoint_json,'$.journalId')
+                 WHERE b.id=?1 AND b.status='running' AND b.locked_by=?2 AND j.id=?3
+                   AND j.status='published' AND j.rendered_markdown IS NULL
+                   AND j.source_hash=json_extract(b.checkpoint_json,'$.sourceHash'))",
+                rusqlite::params![job_id, owner, journal_id], |row| row.get(0),
+            )?)
+        }).map_err(|_| ReflectionFailure::Temporary)
+    });
+    let result = match model {
+        Ok(model) => reflection_text(&model.with_transport_retries(0), request).await,
+        Err(reason) => Err(reason),
+    };
     db.with_conn(|conn| {
-        conn.execute(
-            "UPDATE daily_journals SET rendered_markdown=?1, updated_at=?2
-             WHERE id=?3 AND status='published' AND rendered_markdown IS NULL",
-            rusqlite::params![note, chrono::Utc::now().to_rfc3339(), journal.id],
-        )?;
-        Ok(())
+        let result = if result.is_ok() && (!target.as_ref().is_ok_and(|binding| binding.current(conn).unwrap_or(false))
+            || (!manual && !background_jobs::automatic_learning_enabled(conn)?))
+        {
+            Err(ReflectionFailure::Temporary)
+        } else {
+            result
+        };
+        background_jobs::finish_daily_reflection(conn, job, worker, journal, result.as_deref().map_err(|e| *e))
     })
 }
 
-/// Publish facts before network I/O. Bind only after enrichment so interrupted
-/// requests remain retryable and a saved response is reused.
+/// Publish and bind the facts before networking. Optional commentary has its
+/// own durable attempt budget under this lease.
 pub(crate) async fn run_daily_journal(
     db: &AppDb, job: &BackgroundJob, worker: &str, vault: &AppVault,
 ) -> DbResult<String> {
-    let day = job_day(job)?;
-    let journal = db.with_conn(|conn| ielts_db::ensure_journal(conn, "local", &day))?;
-    if let Some(request) = reflection_request(&journal) {
-        match crate::ai::load_runtime(db, vault) {
-            Ok(model) => {
-                // The notebook lists completed days. Publish the facts even
-                // when offline; the next scan sees the missing reflection.
-                if let Err(error) = add_reflection(db, &journal, &model, request).await {
-                    tracing::warn!(%error, "daily facts ready without commentary");
-                }
-            }
-            Err(error) if crate::ai::is_provider_missing(&error) => (),
-            Err(error) => return Err(error),
-        }
-    }
-    close_daily_journal(db, job, worker, journal.id)
+    run_journal_with_prepared_facts(db, job, worker, vault, None).await
 }
 
-fn close_daily_journal(
-    db: &AppDb, job: &BackgroundJob, worker: &str, journal_id: String,
+async fn run_journal_with_prepared_facts(
+    db: &AppDb, job: &BackgroundJob, worker: &str, vault: &AppVault, prepared: Option<&str>,
 ) -> DbResult<String> {
     let day = job_day(job)?;
-    journal_binding(db, &day, &journal_id, &job.id, worker)?;
+    let journal = db.with_conn(|conn| {
+        if let Some(id) = prepared {
+            if let Some(journal) = ielts_db::load_latest_journal(conn, "local", &day)?
+                .filter(|journal| journal.id == id && journal.status == ielts_domain::DailyJournalStatus::Published)
+            {
+                return Ok(journal);
+            }
+        }
+        ielts_db::ensure_journal(conn, "local", &day)
+    })?;
+    journal_binding(db, &day, &journal.id, &job.id, worker)?;
+    if let Some(request) = reflection_request(&journal) {
+        add_reflection(db, job, worker, vault, &journal, request).await?;
+    }
     let closed = db.with_conn(|conn| {
         background_jobs::finish_bound_daily_job(conn, &job.id, worker, &chrono::Utc::now().to_rfc3339())
     })?;
     if !closed {
         return Err(DbError::Validation("daily job lease lost before completion".into()));
     }
-    Ok(journal_id)
+    Ok(journal.id)
 }
 
 /// Use the same inclusive, whole-second precision as WeeklyWindow::token.
@@ -225,9 +275,15 @@ fn forget_before_weekly(db: &AppDb, now: DateTime<chrono::Utc>) -> Option<ielts_
 
 /// Weekend housekeeping still runs on thin weeks. On a weekday, a missed
 /// weekend with insufficient evidence must not repeatedly age live memory.
-fn weekly_due_after_forgetting<Tz: chrono::TimeZone>(db: &AppDb, now: &DateTime<Tz>) -> DbResult<Option<WeeklyWindow>> {
+fn weekly_due_after_forgetting<Tz: chrono::TimeZone>(
+    db: &AppDb, now: &DateTime<Tz>, allowed: impl Fn() -> bool,
+) -> DbResult<Option<WeeklyWindow>> {
+    if !allowed() { return Ok(None) }
     let Some(window) = weekly_window_due(db, now)? else { return Ok(None) };
     let ready = weekly_has_evidence(db, &window)?;
+    if !allowed() || !db.with_conn(background_jobs::automatic_learning_enabled)? {
+        return Ok(None);
+    }
     if ready || is_weekend(now) {
         forget_before_weekly(db, now.with_timezone(&chrono::Utc));
     }
@@ -277,12 +333,18 @@ pub(crate) fn record_weekly_failure(
 /// week's final report, and the next window starts after it. The report is built
 /// first and stored in the same transaction as the run that closes the window,
 /// so a report that cannot be built or stored leaves the window due.
-pub(crate) fn record_weekly_without_ai(db: &AppDb, window: &WeeklyWindow) -> DbResult<()> {
+fn record_weekly_without_ai(
+    db: &AppDb, window: &WeeklyWindow, allowed: impl Fn() -> bool,
+) -> DbResult<bool> {
+    if !allowed() { return Ok(false) }
     let journal_id = ensure_journal(db, &window.anchor_day())?;
     let now = chrono::Utc::now().to_rfc3339();
     let local = crate::app::clock::now();
     let mut report = weekly_report_without_narrative(db, window, WeeklyReportState::FinalNoAi, local)?;
     db.with_conn(|conn| {
+        if !allowed() || !background_jobs::automatic_learning_enabled(conn)? {
+            return Ok(false);
+        }
         let tx = conn.unchecked_transaction()?;
         let run = ielts_db::record_completed_weekly_run(&tx, "local", &journal_id, window, &now)?;
         // Promotions only write memory_items/memory_relations, which the report
@@ -290,8 +352,9 @@ pub(crate) fn record_weekly_without_ai(db: &AppDb, window: &WeeklyWindow) -> DbR
         let cross_module = ielts_db::promote_cross_module_memories(&tx, "local", &now)?;
         report.memory_changes.extend(cross_module.changes);
         ielts_db::put_weekly_report(&tx, "local", &run.id, &report, *local.offset(), &now)?;
+        if !allowed() { return Ok(false) }
         tx.commit()?;
-        Ok(())
+        Ok(true)
     })
 }
 
@@ -316,38 +379,45 @@ fn weekly_report_without_narrative(
 /// outgrown memories are forgotten first (`weekly_due_after_forgetting`), model or
 /// not. Returns whether a sidecar run was started.
 pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> DbResult<bool> {
-    if crate::device_sync::secondary(app) { return Ok(false) }
     use ielts_db::{BeginAgentRunCommand, StoredAgentRunStatus};
 
+    let sync = app.state::<crate::device_sync::SyncService>();
+    let allowed = || sync.weekly_allowed();
     let db = app.state::<AppDb>();
     let vault = app.state::<AppVault>();
     // Keep the real zone's rules when computing a past Sunday across a DST change.
     let due = match super::clock::override_now() {
-        Some(now) => weekly_due_after_forgetting(&db, &now),
-        None => weekly_due_after_forgetting(&db, &chrono::Local::now()),
+        Some(now) => weekly_due_after_forgetting(&db, &now, allowed),
+        None => weekly_due_after_forgetting(&db, &chrono::Local::now(), allowed),
     }?;
     let Some(window) = due else { return Ok(false) };
     // Without a provider there is no narrative to write: the blocks alone close the week.
     // A vault or database read failure is not "no provider": the window stays due.
-    let provider = match crate::ai::load_provider_config(&db, &vault) {
+    let provider = match crate::ai::bind_default_provider(&db, &vault) {
         Ok(provider) => provider,
         Err(error) if crate::ai::is_provider_missing(&error) => {
-            record_weekly_without_ai(&db, &window)?;
-            let _ = app.emit("weekly-journal-updated", ());
+            if record_weekly_without_ai(&db, &window, allowed)? {
+                let _ = app.emit("weekly-journal-updated", ());
+            }
             return Ok(false);
         }
         Err(error) => return Err(error),
     };
     let audit_run_id = format!("weekly-dream-{}", uuid::Uuid::new_v4());
     let attempt_started = chrono::Utc::now().to_rfc3339();
-    db.with_conn(|conn| {
+    let began = db.with_conn(|conn| {
+        if !allowed() || !background_jobs::automatic_learning_enabled(conn)? || !provider.current(conn)? {
+            return Ok(false);
+        }
         ielts_db::begin_agent_run(conn, &BeginAgentRunCommand {
             id: audit_run_id.clone(),
             provider_id: provider.provider.clone(),
-            model: provider.model.clone(),
+            model: provider.config.model.clone(),
             run_kind: ielts_domain::AgentRunKind::Dream,
-        })
+        })?;
+        Ok(true)
     })?;
+    if !began { return Ok(false) }
     let mut audit = crate::app::run_audit::RunAuditGuard::new(
         &db,
         audit_run_id.clone(),
@@ -356,9 +426,13 @@ pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> D
     );
     let runtime = app.state::<RuntimeManager>();
     let outcome = match runtime.reserve_generation(app).await {
+        Ok(_) if !allowed() || !db.with_conn(background_jobs::automatic_learning_enabled)? => {
+            audit.finish(StoredAgentRunStatus::Interrupted, None, None)?;
+            return Ok(false);
+        }
         Ok(mut reservation) => {
             let binding = serde_json::json!({"window": window.token(), "userId": "local", "workerId": worker});
-            runtime.run_weekly_dream(&mut reservation, &audit_run_id, &window, binding).await
+            runtime.run_weekly_dream(&mut reservation, &audit_run_id, &window, binding, provider).await
         }
         Err(error) => Err(error),
     };
@@ -369,6 +443,10 @@ pub(crate) async fn run_weekly_if_due(app: &tauri::AppHandle, worker: &str) -> D
     };
     match failure {
         None => audit.finish(StoredAgentRunStatus::Completed, result.ok(), None)?,
+        Some(_) if !allowed() || !db.with_conn(background_jobs::automatic_learning_enabled)? => {
+            audit.finish(StoredAgentRunStatus::Interrupted, None, None)?;
+            return Ok(false);
+        }
         Some((code, message)) => {
             let error = serde_json::json!({"code": code, "message": message});
             // Same-day retries are bounded by this failed run row.
@@ -391,13 +469,15 @@ fn weekly_run_result(payload: &serde_json::Value) -> Result<serde_json::Value, S
     }
 }
 
-async fn execute(app: &tauri::AppHandle, job: &BackgroundJob, worker: &str) -> DbResult<()> {
+async fn execute(
+    app: &tauri::AppHandle, job: &BackgroundJob, worker: &str, prepared: Option<&str>,
+) -> DbResult<()> {
     let db = app.state::<AppDb>();
     if !db.with_conn(background_jobs::automatic_learning_enabled)? {
         db.with_conn(|conn| background_jobs::pause_owned_daily_job(conn, &job.id, worker, &chrono::Utc::now().to_rfc3339()))?;
         return Ok(());
     }
-    let result = run_daily_journal(&db, job, worker, &app.state::<AppVault>()).await;
+    let result = run_journal_with_prepared_facts(&db, job, worker, &app.state::<AppVault>(), prepared).await;
     let _ = app.emit("daily-journal-updated", ());
     result.map(|_| ())
 }
@@ -449,37 +529,61 @@ fn snapshot_once_per_day(app: &tauri::AppHandle, schedule: &mut SnapshotSchedule
 
 #[derive(Default)]
 struct DailySchedule {
-    scanned_day: Option<chrono::NaiveDate>,
+    scanned_day: Option<(chrono::NaiveDate, i32)>,
     last_lease_recovery: Option<Instant>,
+    prepared: std::collections::HashMap<String, String>,
+}
+
+fn scan_day(now: &DateTime<chrono::FixedOffset>) -> (chrono::NaiveDate, i32) {
+    (now.date_naive(), now.offset().local_minus_utc())
+}
+
+/// One concurrent submission gets an immediate retry. A busy database
+/// defers the rest until the next worker tick instead of spinning.
+async fn retry_daily_scan<T, F>(mut scan: impl FnMut() -> F) -> DbResult<Option<T>>
+where
+    F: std::future::Future<Output = DbResult<Option<T>>>,
+{
+    for _ in 0..2 {
+        if let Some(result) = scan().await? { return Ok(Some(result)) }
+    }
+    Ok(None)
 }
 
 impl DailySchedule {
-    fn claim(
+    async fn claim(
         &mut self,
         db: &AppDb,
         now: DateTime<chrono::Utc>,
         worker: &str,
     ) -> DbResult<Option<BackgroundJob>> {
         // Use one instant for the scan marker and the database's local cutoff.
-        let today = now.with_timezone(&chrono::Local).date_naive();
+        let today = scan_day(&now.with_timezone(&chrono::Local).fixed_offset());
         let now = now.to_rfc3339();
-        db.with_conn(|conn| {
-            if super::take_daily_rescan() {
-                self.scanned_day = None;
-            }
-            if self.scanned_day != Some(today) && background_jobs::automatic_learning_enabled(conn)? {
-                let report = background_jobs::startup_recovery_with_catch_up(conn, &now, 300)?;
-                self.scanned_day = Some(today);
-                self.last_lease_recovery = Some(Instant::now());
-                if report.journal_jobs_enqueued > 0 {
-                    tracing::info!(journal_jobs = report.journal_jobs_enqueued, "daily catch-up queued");
-                }
-            } else if self.last_lease_recovery.is_none_or(|last| last.elapsed() >= Duration::from_secs(60)) {
+        if super::take_daily_rescan() {
+            self.scanned_day = None;
+        }
+        let full = self.scanned_day != Some(today);
+        if full || self.last_lease_recovery.is_none_or(|last| last.elapsed() >= Duration::from_secs(60)) {
+            let enabled = db.with_conn(|conn| {
                 background_jobs::recover_daily_leases(conn, &now, 300)?;
-                self.last_lease_recovery = Some(Instant::now());
+                background_jobs::automatic_learning_enabled(conn)
+            })?;
+            self.last_lease_recovery = Some(Instant::now());
+            if full || !enabled { self.prepared.clear(); }
+            if !enabled {
+                self.scanned_day = None;
+                return Ok(None);
             }
-            background_jobs::claim_closed_daily_job(conn, &now, worker)
-        })
+            self.scanned_day = None;
+            let Some(jobs) = retry_daily_scan(|| db.scan_closed_days(&now, full)).await? else {
+                return Ok(None);
+            };
+            if super::take_daily_rescan() { return Ok(None) }
+            self.prepared.extend(jobs);
+            self.scanned_day = Some(today);
+        }
+        db.with_conn(|conn| background_jobs::claim_closed_daily_job(conn, &now, worker))
     }
 }
 
@@ -498,9 +602,10 @@ async fn daily_loop(app: &tauri::AppHandle, worker: &str) {
     let db = app.state::<AppDb>();
     let mut schedule = DailySchedule::default();
     loop {
-        match schedule.claim(&db, chrono::Utc::now(), worker) {
+        match schedule.claim(&db, chrono::Utc::now(), worker).await {
             Ok(Some(job)) => {
-                if let Err(error) = execute(app, &job, worker).await {
+                let prepared = schedule.prepared.remove(&job.id);
+                if let Err(error) = execute(app, &job, worker, prepared.as_deref()).await {
                     record_daily_failure(&db, &job, worker, &error);
                 }
                 tokio::task::yield_now().await;
@@ -533,6 +638,7 @@ fn checkpoint_idle(db: &AppDb) -> bool {
 
 async fn maintenance_loop(app: &tauri::AppHandle, worker: &str) {
     let db = app.state::<AppDb>();
+    let sync = app.state::<crate::device_sync::SyncService>();
     let mut weekly_check: Option<(chrono::NaiveDate, Instant)> = None;
     let mut last_prune: Option<Instant> = None;
     let mut checkpoint_due = false;
@@ -551,6 +657,16 @@ async fn maintenance_loop(app: &tauri::AppHandle, worker: &str) {
             checkpoint_due = false;
         }
         let today = crate::app::clock::now().date_naive();
+        if !sync.weekly_allowed() {
+            // Waiting for startup options or a paused device must not consume
+            // the first check. Keep unrelated maintenance on its normal clock.
+            weekly_check = None;
+            tokio::select! {
+                _ = sync.weekly_resumed() => (),
+                _ = tokio::time::sleep(Duration::from_secs(60)) => (),
+            }
+            continue;
+        }
         if weekly_check.is_none_or(|(day, last)| day != today || last.elapsed() >= WEEKLY_CHECK_INTERVAL) {
             weekly_check = Some((today, Instant::now()));
             if let Err(error) = run_weekly_if_due(app, worker).await {
@@ -596,6 +712,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_busy_calendar_scan_retries_once_and_rechecks_a_zone_change() {
+        let utc = DateTime::parse_from_rfc3339("2026-10-12T10:00:00Z").unwrap();
+        let beijing = utc.with_timezone(&FixedOffset::east_opt(8 * 3600).unwrap());
+        assert_eq!(utc.date_naive(), beijing.date_naive());
+        assert_ne!(scan_day(&utc), scan_day(&beijing));
+        for stable_at in [1, 2, 3] {
+            let mut attempts = 0;
+            let finished = retry_daily_scan(|| {
+                attempts += 1;
+                std::future::ready(Ok((attempts == stable_at).then_some(attempts)))
+            }).await.unwrap();
+            assert_eq!(attempts, stable_at.min(2));
+            assert_eq!(finished, (stable_at <= 2).then_some(stable_at));
+        }
+    }
+
+    #[tokio::test]
     async fn empty_days_complete_without_a_model_or_dream() {
         let (_dir, db) = test_db("daily.db");
         let id = ensure_journal(&db, "2026-10-01").unwrap();
@@ -616,6 +749,30 @@ mod tests {
     }
 
     struct ReflectionModel;
+
+    struct BrokenReflection(bool);
+
+    #[async_trait::async_trait]
+    impl LanguageModel for BrokenReflection {
+        async fn complete(&self, _: CompletionRequest)
+            -> Result<ielts_application::CompletionResponse, ielts_application::ModelError>
+        {
+            if self.0 {
+                return Err(ielts_application::ModelError::http_status("private provider detail", false, 401));
+            }
+            Ok(ielts_application::CompletionResponse {
+                content: "长".repeat(401), model: "test".into(), latency_ms: 1,
+                usage: None, provider_request_id: None,
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn credentials_wait_for_configuration_and_oversized_notes_have_bounded_retries() {
+        let request = || CompletionRequest { messages: Vec::new(), temperature: 0.3, cache_key: None };
+        assert_eq!(reflection_text(&BrokenReflection(true), request()).await, Err(ReflectionFailure::Configuration));
+        assert_eq!(reflection_text(&BrokenReflection(false), request()).await, Err(ReflectionFailure::InvalidReply));
+    }
 
     #[async_trait::async_trait]
     impl LanguageModel for ReflectionModel {
@@ -689,25 +846,37 @@ mod tests {
                 protocol: Default::default(), credential: Default::default(),
                 base_url: "https://example.invalid".into(), default_model: "test".into(),
                 is_default: true, is_enabled: true, has_secret: false,
-            })
+            })?;
+            ielts_db::put_secret_ref(conn, &ielts_db::ai_secret_name("test"), "fixture-only")?;
+            Ok(())
         }).unwrap();
         let now = Utc::now();
         let tomorrow = now + chrono::Duration::hours(26);
         let mut schedule = DailySchedule::default();
-        assert!(schedule.claim(&db, now, "test-worker").unwrap().is_none());
-        let job = schedule.claim(&db, tomorrow, "test-worker").unwrap().unwrap();
+        assert!(schedule.claim(&db, now, "test-worker").await.unwrap().is_none());
+        let job = schedule.claim(&db, tomorrow, "test-worker").await.unwrap().unwrap();
         assert_eq!(job_day(&job).unwrap(), days[1]);
-        add_reflection(&db, journal, &ReflectionModel, request).await.unwrap();
-        // Simulate a crash before the completion receipt and reclaim the lease.
+        journal_binding(&db, &days[1], &journal.id, &job.id, "test-worker").unwrap();
+        let note = reflection_text(&ReflectionModel, request).await.unwrap();
+        db.with_conn(|conn| {
+            let revision = background_jobs::reflection_revision(conn)?.unwrap();
+            assert!(background_jobs::reserve_daily_reflection(
+                conn, &job, "test-worker", journal, &revision, &tomorrow.to_rfc3339(),
+            )?);
+            background_jobs::finish_daily_reflection(conn, &job, "test-worker", journal, Ok(&note))
+        }).unwrap();
+        // A crash between the successful note and closing the facts receipt
+        // now recovers both without needing a second claim or a model call.
         let mut restart = DailySchedule::default();
-        let retry = restart.claim(&db, tomorrow + chrono::Duration::minutes(6), "retry").unwrap().unwrap();
-        assert_eq!(retry.id, job.id);
+        assert!(restart.claim(&db, tomorrow + chrono::Duration::minutes(6), "retry").await.unwrap().is_none());
+        let recovered = db.with_conn(|conn| background_jobs::load_job(conn, &job.id)).unwrap().unwrap();
+        assert_eq!(recovered.status, "completed");
+        assert_eq!(recovered.attempts, 1);
         let saved = db.with_conn(|conn| ielts_db::ensure_journal(conn, "local", &days[1])).unwrap();
         assert_eq!(saved.rendered_markdown.as_deref(), Some("先定位原文。"));
         assert_eq!(saved.facts, journal.facts);
         assert!(reflection_request(&saved).is_none());
-        close_daily_journal(&db, &retry, "retry", saved.id).unwrap();
-        assert!(DailySchedule::default().claim(&db, tomorrow + chrono::Duration::minutes(7), "last").unwrap().is_none());
+        assert!(DailySchedule::default().claim(&db, tomorrow + chrono::Duration::minutes(7), "last").await.unwrap().is_none());
     }
 
     #[test]
@@ -827,16 +996,42 @@ mod tests {
     }
 
     #[test]
+    fn a_due_week_waits_for_device_readiness_and_rechecks_before_closing() {
+        let (_dir, db) = test_db("pause.db");
+        let local = at(8, SATURDAY);
+        for index in 0..ielts_db::WEEKLY_MIN_OBSERVATIONS {
+            seed_scored_outcome(&db, index);
+        }
+        expired_memory(&db, "mem-expired-scan");
+        let loading = crate::device_sync::SyncService::default();
+        assert!(weekly_due_after_forgetting(&db, &local, || loading.weekly_allowed()).unwrap().is_none());
+        let allowed = std::cell::Cell::new(true);
+        assert!(weekly_due_after_forgetting(&db, &local, || allowed.replace(false)).unwrap().is_none());
+        assert_eq!(memory_status(&db, "mem-expired-scan"), "active");
+        let window = weekly_due_after_forgetting(&db, &local, || true).unwrap().unwrap();
+        allowed.set(true);
+        assert!(!record_weekly_without_ai(&db, &window, || allowed.replace(false)).unwrap());
+        db.with_conn(|conn| {
+            for table in ["agent_runs", "dream_runs", "weekly_digests", "llm_invocations"] {
+                let count: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))?;
+                assert_eq!(count, 0, "{table}");
+            }
+            Ok(())
+        }).unwrap();
+        assert!(record_weekly_without_ai(&db, &window, || true).unwrap());
+    }
+
+    #[test]
     fn weekdays_catch_up_only_through_the_previous_local_sunday() {
         let (_dir, db) = test_db("first.db");
         for index in 0..ielts_db::WEEKLY_MIN_OBSERVATIONS {
             seed_scored_outcome(&db, index); // Wednesday October 7
         }
         let friday = at(8, "2026-10-09T03:00:00Z");
-        assert!(weekly_due_after_forgetting(&db, &friday).unwrap().is_none());
+        assert!(weekly_due_after_forgetting(&db, &friday, || true).unwrap().is_none());
         for day in 12..=16 {
             let local = at(8, &format!("2026-10-{day:02}T03:00:00Z"));
-            let due = weekly_due_after_forgetting(&db, &local).unwrap().unwrap();
+            let due = weekly_due_after_forgetting(&db, &local, || true).unwrap().unwrap();
             assert_eq!(due.key, KEY);
             assert_eq!(due.end, Utc.with_ymd_and_hms(2026, 10, 11, 15, 59, 59).unwrap());
         }
@@ -846,7 +1041,7 @@ mod tests {
         assert_eq!(late.end, Utc.with_ymd_and_hms(2027, 1, 4, 4, 59, 59).unwrap());
         let monday = at(8, "2026-10-12T00:01:00Z");
         db.with_conn(|conn| ielts_db::upsert_setting(conn, "features", "memory_auto_candidates_v1", &serde_json::json!("disabled"))).unwrap();
-        assert!(weekly_due_after_forgetting(&db, &monday).unwrap().is_none());
+        assert!(weekly_due_after_forgetting(&db, &monday, || true).unwrap().is_none());
         db.with_conn(|conn| ielts_db::upsert_setting(conn, "features", "memory_auto_candidates_v1", &serde_json::json!("proposal_only"))).unwrap();
         let caught = due(&db, &monday).unwrap();
         complete_at(&db, &caught, "2026-10-12T00:02:00Z");
@@ -978,7 +1173,7 @@ mod tests {
         let saturday = at(8, SATURDAY);
 
         // The week holds nothing: `run_weekly_if_due` would stop before any model call...
-        assert!(weekly_due_after_forgetting(&db, &saturday).unwrap().is_none());
+        assert!(weekly_due_after_forgetting(&db, &saturday, || true).unwrap().is_none());
         // ...but the cleanup, which costs nothing, has already run, with the injected clock.
         assert_eq!(memory_status(&db, "mem-expired"), "archived");
         let reason: String = db
@@ -992,11 +1187,11 @@ mod tests {
         let (_dir, db) = test_db("forget-weekday.db");
         expired_memory(&db, "mem-expired");
         // An empty weekday catch-up and paused learning both leave memory alone.
-        assert!(weekly_due_after_forgetting(&db, &at(8, "2026-10-07T03:00:00Z")).unwrap().is_none());
+        assert!(weekly_due_after_forgetting(&db, &at(8, "2026-10-07T03:00:00Z"), || true).unwrap().is_none());
         db.with_conn(|conn| {
             ielts_db::upsert_setting(conn, "features", "memory_auto_candidates_v1", &serde_json::json!("disabled"))
         }).unwrap();
-        assert!(weekly_due_after_forgetting(&db, &at(8, SATURDAY)).unwrap().is_none());
+        assert!(weekly_due_after_forgetting(&db, &at(8, SATURDAY), || true).unwrap().is_none());
         assert_eq!(memory_status(&db, "mem-expired"), "active");
     }
 
@@ -1014,7 +1209,7 @@ mod tests {
         for index in 0..ielts_db::WEEKLY_MIN_OBSERVATIONS {
             seed_scored_outcome(&db, index);
         }
-        let window = weekly_due_after_forgetting(&db, &at(8, SATURDAY)).unwrap();
+        let window = weekly_due_after_forgetting(&db, &at(8, SATURDAY), || true).unwrap();
         assert_eq!(window.expect("the pass is still due").key, KEY);
         assert_eq!(memory_status(&db, "mem-expired"), "active", "and nothing was half-done");
 
@@ -1082,7 +1277,7 @@ mod tests {
             "CREATE TEMP TRIGGER fail_report BEFORE INSERT ON weekly_digests
              BEGIN SELECT RAISE(ABORT, 'injected report write failure'); END;",
         )?)).unwrap();
-        assert!(record_weekly_without_ai(&db, &window).is_err());
+        assert!(record_weekly_without_ai(&db, &window, || true).is_err());
         assert!(!db.with_conn(|conn| ielts_db::weekly_run_completed(conn, "local", KEY)).unwrap());
         assert_eq!(db.with_conn(|conn| ielts_db::last_weekly_window_end(conn, "local")).unwrap(), None);
         assert!(due(&db, &at(8, SATURDAY)).is_some(), "the weekend is still owed its report");
@@ -1116,7 +1311,7 @@ mod tests {
     fn a_week_without_a_model_closes_with_its_blocks_and_a_failure_keeps_them() {
         let (_dir, db) = test_db("no-ai.db");
         let window = due(&db, &at(8, SATURDAY)).unwrap();
-        record_weekly_without_ai(&db, &window).unwrap();
+        record_weekly_without_ai(&db, &window, || true).unwrap();
         assert!(db.with_conn(|conn| ielts_db::weekly_run_completed(conn, "local", KEY)).unwrap());
         assert_eq!(db.with_conn(|conn| ielts_db::last_weekly_window_end(conn, "local")).unwrap(), Some(window.end));
         assert!(due(&db, &at(8, SATURDAY)).is_none(), "the weekend is closed");
@@ -1149,7 +1344,7 @@ mod tests {
         .unwrap();
         let window = due(&db, &at(8, SATURDAY)).unwrap();
 
-        record_weekly_without_ai(&db, &window).unwrap();
+        record_weekly_without_ai(&db, &window, || true).unwrap();
 
         let promoted: String = db.with_conn(|conn| {
             Ok(conn.query_row(

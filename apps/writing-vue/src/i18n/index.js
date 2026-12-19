@@ -2,8 +2,10 @@ import { readonly, ref } from 'vue'
 import { commonMessages } from './messages/common.js'
 import { readingMessages } from './messages/reading.js'
 import { listeningHistoryMessages } from './messages/listening-history.js'
+import { dashboardMessages } from './messages/dashboard.js'
 import { writingMessages } from './messages/writing.js'
 import { vocabularyMessages } from './messages/vocabulary.js'
+import { expressionMessages } from './messages/expressions.js'
 import { notebookMessages } from './messages/notebook.js'
 import { providerMessages } from './messages/providers.js'
 import { idictationMessages } from './messages/idictation.js'
@@ -34,8 +36,10 @@ export const messageModules = {
   commonMessages,
   readingMessages,
   listeningHistoryMessages,
+  dashboardMessages,
   writingMessages,
   vocabularyMessages,
+  expressionMessages,
   notebookMessages,
   providerMessages,
   idictationMessages,

@@ -7,6 +7,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use sha2::{Digest, Sha256};
 use tokio::task::JoinSet;
+use tokio::time::{timeout_at, Instant};
 
 use crate::manifest::{parse_manifest, OtaManifest, MAX_MANIFEST_BYTES};
 use crate::signature::verify_signature;
@@ -162,18 +163,28 @@ async fn probe(
 }
 
 /// Download from each candidate in turn until one returns exactly `size`
-/// bytes hashing to `sha256`.
+/// bytes hashing to `sha256`. A mirror failure never resets the deadline.
 pub async fn download_verified(
     transport: &dyn Transport,
     candidates: &[Candidate],
     sha256: &str,
     size: u64,
+    deadline: Instant,
     progress: Progress<'_>,
 ) -> Result<(Vec<u8>, String), OtaError> {
     let mut errors = Vec::new();
     for candidate in candidates {
+        if Instant::now() >= deadline {
+            errors.push("content download budget exhausted".into());
+            break;
+        }
         progress(0, Some(size));
-        match transport.get(&candidate.url, size, progress).await {
+        let get = transport.get(&candidate.url, size, progress);
+        let Ok(response) = timeout_at(deadline, get).await else {
+            errors.push(format!("{}: content download budget exhausted", candidate.source_id));
+            break;
+        };
+        match response {
             Ok(bytes) if bytes.len() as u64 != size => errors.push(format!(
                 "{}: size {} != {size}",
                 candidate.source_id,
@@ -356,11 +367,31 @@ pub(crate) mod tests {
             .route("https://px/https://gh/p.tar.gz", 0, &good);
         let candidates = config().channel_candidates("p.tar.gz", &["cn".into()]);
         let (bytes, source) =
-            download_verified(&transport, &candidates, &sha, good.len() as u64, &|_, _| {})
+            download_verified(&transport, &candidates, &sha, good.len() as u64,
+                Instant::now() + Duration::from_secs(60), &|_, _| {})
                 .await
                 .unwrap();
         assert_eq!(bytes, good);
         assert_eq!(source, "px");
         assert_eq!(transport.hits.lock().unwrap().len(), 3);
+    }
+
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn every_source_and_subsequent_pack_shares_one_download_budget() {
+        let transport = FakeTransport::default()
+            .route("https://gh/p", 6_000, b"bad")
+            .route("https://cn/p", 6_000, b"yes")
+            .route("https://px/https://gh/p", 0, b"yes");
+        let candidates = config().channel_candidates("p", &[]);
+        let sha = hex::encode(Sha256::digest(b"yes"));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        for _ in 0..2 {
+            let err = download_verified(&transport, &candidates, &sha, 3, deadline, &|_, _| {})
+                .await.unwrap_err();
+            assert!(err.to_string().contains("budget exhausted"));
+            assert!(Instant::now() >= deadline);
+            assert!(Instant::now() <= deadline + Duration::from_millis(10));
+        }
+        assert_eq!(transport.hits.lock().unwrap().len(), 2);
     }
 }

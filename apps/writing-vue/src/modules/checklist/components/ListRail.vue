@@ -22,7 +22,6 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { t } from '@/i18n/index.js'
-import { countOpen } from '../checklistCore.js'
 import { useChecklist } from '../useChecklist.js'
 import ChecklistIcon from './ChecklistIcon.vue'
 import ListDialog from './ListDialog.vue'
@@ -37,5 +36,5 @@ const smart = computed(() => [
 ])
 const lists = computed(() => store.lists.filter((list) => list.id !== 'inbox'))
 const target = (view) => ({ name: 'Checklist', query: { view } })
-const count = (view) => countOpen(store.tasks, view, store.today) || ''
+const count = (view) => store.countOpen(view) || ''
 </script>

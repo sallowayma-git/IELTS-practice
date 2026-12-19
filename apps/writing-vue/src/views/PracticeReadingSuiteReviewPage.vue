@@ -1,5 +1,5 @@
 <template>
-  <section class="suite-review" data-suite-review-workspace>
+  <section ref="workspace" class="suite-review" data-suite-review-workspace>
     <header v-if="!readingPageProps" class="suite-review-fallback-header">
       <h1 class="suite-review-title">{{ t('history.review-full-set-2') }}</h1>
       <HistoryExitLink><template #history>{{ t('history.practice-records') }}</template>{{ t('history.practice-records') }}</HistoryExitLink>
@@ -11,7 +11,7 @@
       <component :is="readingPageProps ? PracticeReadingPage : 'div'" v-bind="readingPageProps || {}"
         :key="current?.entry.attemptId"
         :class="readingPageProps ? undefined : 'suite-review-fallback'"
-        @suite-review-part="selectPart" @suite-reset="restart">
+        @suite-review-part="selectPart" @suite-review-ready="pageReady" @suite-reset="restart">
         <template #review-title><h1 class="suite-review-title">{{ t('history.review-full-set-2') }}</h1></template>
         <template #review-controls>
           <HistoryExitLink class="suite-review-history"><template #history>{{ t('history.practice-records') }}</template>{{ t('history.practice-records') }}</HistoryExitLink>
@@ -50,11 +50,12 @@
 </template>
 <script setup>
 import { t } from '../i18n/index.js'
-import {computed,nextTick,onMounted,onBeforeUnmount,ref,watch} from 'vue'
+import {computed,nextTick,onMounted,onBeforeUnmount,ref,shallowRef,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {suiteWorkflow} from '@/api/suite-workflow.js'
 import {mapHistoryDetailToSubmission} from '@/api/history-repository.js'
 import {readingCoachSettingsApi} from '@/modules/practice-reading/api'
+import { normalizeQuestionId, resolveAnswerAliases } from '@/modules/practice-reading/readingQuestionIds'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import PracticeReadingPage from './PracticeReadingPage.vue'
 const props=defineProps({sessionId:{type:String,required:true}})
@@ -66,7 +67,10 @@ let generation=0,alive=true,redoKey=''
 const suite=computed(()=>data.value?.suite),passages=computed(()=>data.value?.passages || [])
 const displayMaps=computed(()=>passages.value.map(p=>p.displayMap))
 const answerComparisons=computed(()=>passages.value.map(p=>mapHistoryDetailToSubmission(p.detail)?.answerComparison))
-const part=computed(()=>Math.max(0,Math.min(passages.value.length-1,Number(route.query.part)||0)))
+const part = computed(() => {
+  const index = Number(route.query.part)
+  return Number.isInteger(index) ? Math.max(0, Math.min(passages.value.length - 1, index)) : 0
+})
 const current=computed(()=>passages.value[part.value])
 const otherReviewParts=computed(()=>passages.value.flatMap((p,index)=>p.detail && index!==part.value ? [{index,category:p.entry.category}] : []))
 const resetDisabled=computed(()=>restarting.value || suite.value?.status!=='completed')
@@ -87,11 +91,98 @@ const readingPageProps=computed(()=>{
 const allQuestions=computed(()=>passages.value.flatMap((p,i)=>(p.detail?.attempt.answers || []).map(a=>({key:`${i}:${a.questionId}`,part:i,category:p.entry.category,label:p.displayMap[a.questionId] || a.questionId,answer:a}))).sort((a,b)=>parseInt(a.label)-parseInt(b.label)))
 const wrongQuestions=computed(()=>allQuestions.value.filter(q=>q.answer.isCorrect===false))
 const duration=value=>{const n=Math.max(0,Math.floor(Number(value)||0));return t('reading.m-s', { p0: (Math.floor(n/60)), p1: (n%60) })}
-function selectPart(index, question){rememberPosition();return router.replace({query:{...route.query,part:String(index),suiteSessionId:props.sessionId,question}})}
-const positions=new Map()
-function rememberPosition(){positions.set(part.value,{left:document.querySelector('#left')?.scrollTop||0,right:document.querySelector('#right')?.scrollTop||0})}
-async function locate(){await nextTick(); const q=route.query.question; if(q){let tries=0;const find=()=>{if(!alive)return;const target=[...document.querySelectorAll('#left [data-question-id], #right :is([data-review-question-id],[data-question-id],[name]), .suite-review-unavailable [data-review-question-id]')].find(e=>e.dataset.reviewQuestionId===q||e.dataset.questionId===q||e.getAttribute('name')===q);if(target)target.scrollIntoView({block:'center'});else if(tries++<30)window.setTimeout(find,100)};find()}else{const p=positions.get(part.value);if(p)window.setTimeout(()=>{document.querySelector('#left')?.scrollTo(0,p.left);document.querySelector('#right')?.scrollTo(0,p.right)},200)}}
-async function jump(q){await selectPart(q.part,q.answer.questionId);await locate()}
+const workspace = ref(null)
+const readyPage = shallowRef(null)
+const positions = new Map()
+const repeatQuestion = ref(0)
+let navigation = 0
+const questionId = computed(() => {
+  const value = route.query.question
+  return normalizeQuestionId(Array.isArray(value) ? value[0] : value)
+})
+
+function selectPart(index = part.value, question) {
+  if (!Number.isInteger(index) || !passages.value[index]) return
+  const id = normalizeQuestionId(question)
+  // Vue Router suppresses identical destinations. A second click should still
+  // centre the question if the learner has since scrolled away.
+  if (id && part.value === index && questionId.value === id) repeatQuestion.value++
+  return router.replace({
+    query: { ...route.query, part: String(index), suiteSessionId: props.sessionId, question: id || undefined }
+  })
+}
+
+function jump(question) {
+  return selectPart(question.part, question.answer.questionId)
+}
+
+function pageReady(page) {
+  if (!alive || loading.value || page.attemptId !== current.value?.entry.attemptId) return
+  readyPage.value = page
+}
+
+// The fallback table renders with the parent. The full reader reports readiness
+// after its asset, answer controls and highlights have all been restored.
+const navigationTarget = computed(() => {
+  if (loading.value || !current.value) return null
+  const { entry, detail, resourceAvailable } = current.value
+  const embedded = detail && resourceAvailable
+  const page = embedded ? readyPage.value : null
+  if (embedded && (!page || page.attemptId !== entry.attemptId)) return null
+  return { part: part.value, question: questionId.value, page }
+})
+
+function rememberPosition(root, index) {
+  positions.set(index, {
+    passage: root.querySelector('#left')?.scrollTop || 0,
+    questions: root.querySelector('#right')?.scrollTop || 0,
+    fallback: root.querySelector('.suite-review-unavailable')?.scrollTop || 0
+  })
+}
+
+function restorePosition(root, position) {
+  if (!position) return
+  root.querySelector('#left')?.scrollTo(0, position.passage || 0)
+  root.querySelector('#right')?.scrollTo(0, position.questions || 0)
+  root.querySelector('.suite-review-unavailable')?.scrollTo(0, position.fallback || 0)
+}
+
+function findQuestion(root, id) {
+  const aliases = resolveAnswerAliases(id)
+  const candidates = root.querySelectorAll(
+    '#left :is([data-question-id],[id$="-anchor"]), ' +
+    '#right :is([data-review-question-id],[data-question-id],[data-question],[name],[id$="-anchor"]), ' +
+    '.suite-review-unavailable [data-review-question-id]'
+  )
+  for (const node of candidates) {
+    const keys = [node.dataset.reviewQuestionId, node.dataset.questionId, node.dataset.question, node.getAttribute('name')]
+    if (keys.some(key => aliases.includes(key)) || aliases.some(alias => node.id === alias + '-anchor')) return node
+  }
+  return [...root.querySelectorAll('#right [data-question-ids]')].find(group =>
+    group.dataset.questionIds.split(',').map(normalizeQuestionId).includes(id)
+  )
+}
+
+async function positionReview([target], [previous]) {
+  const token = ++navigation
+  if (previous && previous.part !== part.value && !loading.value && workspace.value) {
+    rememberPosition(workspace.value, previous.part)
+    if (previous.page === readyPage.value) readyPage.value = null
+  }
+  if (!target) return
+  await nextTick()
+  const root = workspace.value
+  if (!alive || token !== navigation || navigationTarget.value !== target || !root) return
+  const question = target.question && findQuestion(root, target.question)
+  if (question) {
+    target.page?.focus(target.question)
+    question.scrollIntoView({ block: 'center', behavior: 'instant' })
+    return
+  }
+  restorePosition(root, positions.get(target.part) || target.page?.position)
+}
+
+watch([navigationTarget, repeatQuestion], positionReview)
 function showAi(result){aiMessages.value=(result.messages||[]).filter(m=>m.role==='assistant'&&m.status==='completed')}
 async function runAi() {
   if (aiBusy.value || !aiEnabled.value || suite.value?.status!=='completed') return
@@ -123,6 +214,8 @@ async function load() {
   aiError.value=''
   comparisons.value=[]
   positions.clear()
+  readyPage.value = null
+  navigation++
   redoKey=''
   try {
     const review=await suiteWorkflow.review(id)
@@ -134,10 +227,7 @@ async function load() {
   } catch (e) {
     if (g===generation) error.value=e.message
   } finally {
-    if (g===generation) {
-      loading.value=false
-      void locate()
-    }
+    if (g===generation) loading.value=false
   }
   if (alive && g===generation && suite.value?.status==='completed') void loadAi(id,g)
 }
@@ -172,8 +262,15 @@ async function restart() {
     restarting.value = false
   }
 }
-onMounted(load);watch(()=>props.sessionId,load);watch(()=>[route.query.part,route.query.question],locate)
-onBeforeUnmount(()=>{alive=false;generation++;void 0})
+onMounted(load)
+watch(() => props.sessionId, load)
+onBeforeUnmount(() => {
+  alive = false
+  generation++
+  navigation++
+  readyPage.value = null
+  positions.clear()
+})
 </script>
 <style scoped>
 .suite-review{min-width:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--anth-canvas)}

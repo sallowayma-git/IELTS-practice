@@ -1,5 +1,5 @@
 //! Misses that came back: a question type missed in two or more passages, or
-//! the same question (asset + question id) missed in two or more attempts.
+//! the same question in a verified revision missed in two or more attempts.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -74,16 +74,17 @@ fn across_passages<'a>(misses: &[&'a MissFact]) -> Vec<AcrossPassages<'a>> {
 }
 
 fn same_question<'a>(misses: &[&'a MissFact]) -> Vec<SameQuestion<'a>> {
-    let mut by_question: BTreeMap<(&str, &str), (BTreeSet<&str>, &MissFact)> = BTreeMap::new();
+    let mut by_question: BTreeMap<(&str, &str, &str), (BTreeSet<&str>, &MissFact)> = BTreeMap::new();
     for miss in misses {
-        let entry = by_question.entry((&miss.asset_id, &miss.question_id)).or_insert((BTreeSet::new(), miss));
+        let Some(revision) = miss.revision.as_deref() else { continue };
+        let entry = by_question.entry((&miss.asset_id, &miss.question_id, revision)).or_insert((BTreeSet::new(), miss));
         entry.0.insert(&miss.attempt_id);
         entry.1 = miss;
     }
     let mut same: Vec<SameQuestion<'a>> = by_question
         .into_iter()
         .filter(|(_, (attempts, _))| attempts.len() >= 2)
-        .map(|((asset_id, _), (attempts, last))| SameQuestion { asset_id, attempts: attempts.len() as u32, last })
+        .map(|((asset_id, _, _), (attempts, last))| SameQuestion { asset_id, attempts: attempts.len() as u32, last })
         .collect();
     same.sort_by(|a, b| {
         b.attempts
@@ -164,6 +165,7 @@ mod tests {
             obs_id: format!("obs-{attempt}-{qid}"),
             attempt_id: attempt.to_owned(),
             asset_id: asset.to_owned(),
+            revision: Some("version".into()),
             title: format!("T-{asset}"),
             question_id: qid.to_owned(),
             label: qid.to_owned(),
@@ -225,6 +227,16 @@ mod tests {
         assert_eq!(block.examples[0].label, "「T-p1」q1");
         assert_eq!(block.examples[0].detail.as_deref(), Some("判断题"));
         assert_eq!(block.examples[0].link, PracticeLink::reading_review("p1", "a1"));
+    }
+
+    #[test]
+    fn repeated_ids_without_a_shared_revision_do_not_make_a_repeat() {
+        let first = miss("a1", "p1", "q5", "tfng", 5);
+        let mut second = miss("a2", "p1", "q5", "tfng", 7);
+        second.revision = Some("other".into());
+        assert!(run(vec![first.clone(), second.clone()], &[]).is_none());
+        second.revision = None;
+        assert!(run(vec![first, second], &[]).is_none());
     }
 
     #[test]

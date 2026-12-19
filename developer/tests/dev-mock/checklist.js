@@ -48,23 +48,37 @@ export function createChecklist(fail, history = () => []) {
     if (!task) throw fail('command_rejected', '任务不存在')
     return task
   }
+  const view = (task) => {
+    const owner = task.parentId ? find(task.parentId) : task
+    return { ...task, occurrence: owner.repeat ? owner.id + '@' + owner.dueDate : null }
+  }
+  const advance = (task, next, skipped) => {
+    const children = tasks.filter((child) => child.parentId === task.id && child.status !== 'abandoned')
+    const closedAt = new Date().toISOString()
+    const status = skipped ? 'abandoned' : 'done'
+    const parentId = id()
+    if (!skipped || task.focusSeconds || children.some((child) => child.focusSeconds)) {
+      tasks.push({ ...task, id: parentId, repeat: null, repeatUntil: null, status, closedAt })
+    }
+    for (const child of children) {
+      if (child.focusSeconds) tasks.push({ ...child, id: id(), parentId, status: child.status === 'done' ? 'done' : status, closedAt })
+      Object.assign(child, { status: 'open', closedAt: null, focusSeconds: 0 })
+    }
+    Object.assign(task, { dueDate: next, focusSeconds: 0 })
+  }
   const close = (key, status) => {
     const task = find(key)
     if (task.status !== 'open') return
     const closedAt = new Date().toISOString()
     const next = nextDate(task, today())
-    if (next && status === 'done') {
-      tasks.push({ ...task, id: id(), repeat: null, repeatUntil: null, status, closedAt })
-      task.dueDate = next
-      return
-    }
+    if (next && status === 'done') return advance(task, next, false)
     for (const row of [task, ...tasks.filter((child) => child.parentId === key && child.status === 'open')]) Object.assign(row, { status, closedAt })
   }
   const actions = {
     read: () => ({}),
     add: ({ task }) => {
       const listId = task.parentId ? find(task.parentId).listId : task.listId || 'inbox'
-      const day = task.dueDate || (task.startMinute != null ? today() : null)
+      const day = task.dueDate || (task.startMinute != null || task.repeat ? today() : null)
       const row = settleTime({ ...BLANK, ...task, dueDate: day, listId, id: id(), createdAt: new Date().toISOString(), position: last() }, fail)
       tasks.push(row)
       return { createdId: row.id }
@@ -90,7 +104,12 @@ export function createChecklist(fail, history = () => []) {
     complete: ({ id: key }) => close(key, 'done'),
     abandon: ({ id: key }) => close(key, 'abandoned'),
     reopen: ({ id: key }) => { Object.assign(find(key), { status: 'open', closedAt: null, automatic: false, receipt: null }) },
-    skipCycle: ({ id: key }) => { const task = find(key); task.dueDate = nextDate(task, today()) },
+    skipCycle: ({ id: key }) => {
+      const task = find(key)
+      const next = nextDate(task, today())
+      if (!next) throw fail('command_rejected', '没有下一期')
+      advance(task, next, true)
+    },
     postponeOverdue: () => { for (const task of tasks) if (task.status === 'open' && task.dueDate && task.dueDate < today()) task.dueDate = today() },
     remove: ({ id: key }) => { tasks = tasks.filter((task) => task.id !== key && task.parentId !== key) },
     launch: ({ id: key }) => { find(key).autoCheck = true; return { assetId: null } },
@@ -116,11 +135,17 @@ export function createChecklist(fail, history = () => []) {
       return clone({ from, to, sessions, tasks: tasks.filter((task) => {
         const day = task.dueDate || (task.closedAt && localDayOf(task.closedAt))
         return day && (inside(day) || (task.repeat && task.status === 'open' && day <= to))
-      }) })
+      }).map(view) })
+    }
+    if (['complete', 'skipCycle', 'focus'].includes(action.kind)) {
+      const task = find(action.id)
+      if (task.status !== 'open' || view(task).occurrence !== (action.occurrence ?? null)) {
+        throw fail('checklist.stale_occurrence', '任务已变化，请刷新后重试')
+      }
     }
     const extra = actions[action.kind](action)
     const since = addDays(today(), 1 - CLOSED_DAYS)
-    return clone({ today: today(), lists, tasks: tasks.filter((task) => !task.closedAt || localDayOf(task.closedAt) >= since), ...extra })
+    return clone({ today: today(), lists, tasks: tasks.filter((task) => !task.closedAt || localDayOf(task.closedAt) >= since).map(view), ...extra })
   }
   const matches = (task, fields) => Object.entries(fields).every(([key, value]) => task[key] === value)
   /** Nina's edit_schedule: one new task tomorrow and one open task of today moved two hours later. */

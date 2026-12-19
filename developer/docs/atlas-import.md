@@ -9,7 +9,7 @@
 | Atlas V2 | ielts-atlas-data-v2 的完整导出、包含三层练习数据的部分导出、外层 data 包装的备份 | 校验快照、各层记录及编号后追加 |
 | PASSAGE | zyz-reading-student-records.v1、zyz-reading-personal-backup.v1、passage-recovery-transfer.v1、passage-self-contained-backup.v1 | 追加已提交的阅读及有效手动记录，跳过删除保护名单中的提交 |
 
-EVO 文件上限为 512 MiB。Atlas 与 PASSAGE JSON 上限为 64 MiB。文件内容变化后需要重新预览。外部记录导入会先保存 pre-import 快照，随后在单个事务中核对计划并写入。预览和重复导入不会生成恢复点。
+设置页导入 EVO 文件、导出 JSON 和手动保存时间点的上限均为 512 MiB。自动快照及旧版导出可能更大，保留方式和启动恢复入口见[快照策略](data-durability.md#3-快照策略)。Atlas 与 PASSAGE JSON 上限为 64 MiB。文件内容变化后需要重新预览。外部记录导入会先保存 pre-import 快照，随后在单个事务中核对计划并写入。预览和重复导入不会生成恢复点。
 
 ## 保留范围
 

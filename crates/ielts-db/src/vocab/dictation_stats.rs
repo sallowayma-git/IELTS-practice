@@ -1,11 +1,11 @@
 //! Dictation practice statistics: daily activity, time estimate, due reviews.
 //!
-//! Days are local days; the caller passes its UTC offset. Everything is derived
-//! from one scan of the dictation rows of `vocabulary_answer_log`.
+//! Use the desktop calendar's zone at each answer or due instant. Only older
+//! clients explicitly requesting a fixed offset retain the old convention.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use chrono::{DateTime, Duration, FixedOffset, NaiveDate, Utc};
+use chrono::{DateTime, Duration, FixedOffset, Local, NaiveDate, Utc};
 use ielts_domain::dto::{
     VocabDictationDateFacet, VocabDictationDay, VocabDictationDue, VocabDictationListFacet,
     VocabDictationMistakeFacets, VocabDictationModeFacet, VocabDictationModeStat,
@@ -44,14 +44,14 @@ fn invalid(what: &str) -> DbError {
 
 fn accumulate(
     conn: &Connection,
-    zone: FixedOffset,
+    day_of: &impl Fn(DateTime<Utc>) -> NaiveDate,
     window_start: NaiveDate,
     today: NaiveDate,
 ) -> DbResult<History> {
     let mut query = conn.prepare(
         "SELECT item_id, COALESCE(session_id, ''), answered_at, grade = 3, COALESCE(practice_mode, 'dictation')
            FROM vocabulary_answer_log WHERE answer_mode = 'dictation'
-          ORDER BY session_id, answered_at, rowid",
+          ORDER BY session_id, julianday(answered_at), rowid",
     )?;
     let mut rows = query.query([])?;
     let mut history = History::default();
@@ -60,7 +60,7 @@ fn accumulate(
         let raw_at: String = row.get(2)?;
         let Ok(at) = DateTime::parse_from_rfc3339(&raw_at) else { continue };
         let at = at.with_timezone(&Utc);
-        let date = day_of(at, zone);
+        let date = day_of(at);
         let item_id: String = row.get(0)?;
         let session_id: String = row.get(1)?;
         // Keep the predecessor across day and window boundaries.
@@ -69,28 +69,22 @@ fn accumulate(
             .map_or(FIRST_ANSWER_SECS, |(_, prior)| (at - *prior).num_seconds().clamp(0, MAX_GAP_SECS));
         previous = Some((session_id, at));
         history.secs += secs;
-        if date >= window_start {
+        if (window_start..=today).contains(&date) {
             let correct = u32::from(row.get::<_, bool>(3)?);
             let mode: String = row.get(4)?;
             let (answers, hits) = history.modes.entry(mode).or_default();
             *answers += 1;
             *hits += correct;
-            if date <= today {
-                let day = history.days.entry(date).or_default();
-                day.items.insert(item_id.clone());
-                day.answers += 1;
-                day.correct += correct;
-                day.secs += secs;
-            }
+            let day = history.days.entry(date).or_default();
+            day.items.insert(item_id.clone());
+            day.answers += 1;
+            day.correct += correct;
+            day.secs += secs;
         }
         let first = history.first_days.entry(item_id).or_insert(date);
         *first = (*first).min(date);
     }
     Ok(history)
-}
-
-fn day_of(at: DateTime<Utc>, zone: FixedOffset) -> NaiveDate {
-    at.with_timezone(&zone).date_naive()
 }
 
 fn minutes(secs: i64) -> u32 {
@@ -114,14 +108,18 @@ fn day_stats(
 }
 
 /// Due counts for today (including overdue) and the next days.
-fn due_buckets(conn: &Connection, zone: FixedOffset, today: NaiveDate) -> DbResult<Vec<VocabDictationDue>> {
+fn due_buckets(
+    conn: &Connection,
+    day_of: &impl Fn(DateTime<Utc>) -> NaiveDate,
+    today: NaiveDate,
+) -> DbResult<Vec<VocabDictationDue>> {
     let mut query = conn.prepare(
         "SELECT due_at FROM vocabulary_memory",
     )?;
     let mut counts = [0_u32; DUE_DAYS_AHEAD as usize + 1];
     for due in query.query_map([], |row| row.get::<_, String>(0))? {
         let Ok(due) = DateTime::parse_from_rfc3339(&due?) else { continue };
-        let ahead = (day_of(due.with_timezone(&Utc), zone) - today).num_days().max(0);
+        let ahead = (day_of(due.with_timezone(&Utc)) - today).num_days().max(0);
         if let Some(count) = counts.get_mut(ahead as usize) {
             *count += 1;
         }
@@ -140,11 +138,18 @@ fn count(conn: &Connection, sql: &str) -> DbResult<u32> {
     Ok(conn.query_row(sql, [], |row| row.get(0))?)
 }
 
-fn zone_of(utc_offset_minutes: i32) -> DbResult<FixedOffset> {
-    (utc_offset_minutes.abs() <= MAX_OFFSET_MINUTES)
-        .then(|| FixedOffset::east_opt(utc_offset_minutes * 60))
-        .flatten()
-        .ok_or_else(|| invalid("UTC offset"))
+fn calendar(offset_minutes: Option<i32>) -> DbResult<impl Fn(DateTime<Utc>) -> NaiveDate> {
+    let fixed = match offset_minutes {
+        Some(minutes) if !(-MAX_OFFSET_MINUTES..=MAX_OFFSET_MINUTES).contains(&minutes) => {
+            return Err(invalid("UTC offset"));
+        }
+        Some(minutes) => FixedOffset::east_opt(minutes * 60),
+        None => None,
+    };
+    Ok(move |at: DateTime<Utc>| match fixed {
+        Some(zone) => at.with_timezone(&zone).date_naive(),
+        None => at.with_timezone(&Local).date_naive(),
+    })
 }
 
 fn tally<K: Ord>(keys: impl Iterator<Item = K>) -> BTreeMap<K, u32> {
@@ -158,13 +163,13 @@ fn tally<K: Ord>(keys: impl Iterator<Item = K>) -> BTreeMap<K, u32> {
 /// Filter counts over the open mistakes: last-miss day, miss count, mode, list.
 pub fn load_vocab_dictation_mistake_facets(
     conn: &Connection,
-    utc_offset_minutes: i32,
+    utc_offset_minutes: impl Into<Option<i32>>,
 ) -> DbResult<VocabDictationMistakeFacets> {
-    let zone = zone_of(utc_offset_minutes)?;
+    let day_of = calendar(utc_offset_minutes.into())?;
     let mistakes = list_vocab_dictation_mistakes(conn)?;
     let dates = tally(mistakes.iter().filter_map(|miss| {
         let at = DateTime::parse_from_rfc3339(&miss.last_wrong_at).ok()?;
-        Some(std::cmp::Reverse(day_of(at.with_timezone(&Utc), zone)))
+        Some(std::cmp::Reverse(day_of(at.with_timezone(&Utc))))
     }));
     let mut lists: Vec<_> = tally(mistakes.iter().map(|miss| miss.list_id.clone())).into_iter().collect();
     lists.sort_by(|a, b| b.1.cmp(&a.1));
@@ -191,7 +196,7 @@ pub fn load_vocab_dictation_mistake_facets(
 pub fn load_vocab_dictation_stats(
     conn: &Connection,
     days: u32,
-    utc_offset_minutes: i32,
+    utc_offset_minutes: impl Into<Option<i32>>,
 ) -> DbResult<VocabDictationStats> {
     stats_at(conn, days, utc_offset_minutes, Utc::now())
 }
@@ -199,16 +204,16 @@ pub fn load_vocab_dictation_stats(
 fn stats_at(
     conn: &Connection,
     days: u32,
-    utc_offset_minutes: i32,
+    utc_offset_minutes: impl Into<Option<i32>>,
     now: DateTime<Utc>,
 ) -> DbResult<VocabDictationStats> {
     if !(1..=MAX_DAYS).contains(&days) {
         return Err(invalid("days"));
     }
-    let zone = zone_of(utc_offset_minutes)?;
-    let today = day_of(now, zone);
+    let day_of = calendar(utc_offset_minutes.into())?;
+    let today = day_of(now);
     let window_start = today - Duration::days(i64::from(days) - 1);
-    let history = accumulate(conn, zone, window_start, today)?;
+    let history = accumulate(conn, &day_of, window_start, today)?;
     let daily: Vec<VocabDictationDay> = (0..i64::from(days))
         .map(|offset| window_start + Duration::days(offset))
         .map(|date| day_stats(date, history.days.get(&date), &history.first_days))
@@ -223,7 +228,7 @@ fn stats_at(
         today: daily.last().cloned().unwrap_or_default(),
         totals,
         daily,
-        due: due_buckets(conn, zone, today)?,
+        due: due_buckets(conn, &day_of, today)?,
         by_mode: history.modes.into_iter()
             .map(|(practice_mode, (answers, correct))| VocabDictationModeStat { practice_mode, answers, correct })
             .collect(),

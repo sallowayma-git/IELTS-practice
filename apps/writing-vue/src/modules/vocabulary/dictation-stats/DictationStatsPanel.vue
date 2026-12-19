@@ -1,22 +1,24 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { t, formatUiNumber } from '@/i18n/index.js'
 import { loadVocabDictationStats } from '@/api/vocab-dictation-repository.js'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
 import DictationStatsBarChart from './DictationStatsBarChart.vue'
 import {
-  RANGE_OPTIONS, RANGE_PREF_KEY, normalizeRange, localDateKey, relativeDayLabel,
+  RANGE_OPTIONS, RANGE_PREF_KEY, normalizeRange, relativeDayLabel,
   buildKpis, buildLearningSeries, buildMinutesSeries, buildModeRows, todayDue, isEmptyStats
 } from './statsView.js'
 
 const emit = defineEmits(['open-mistakes', 'start-review'])
 
-const prefs = useTauriPreferences()
+const prefs = useTauriPreferences([RANGE_PREF_KEY])
 const range = ref(normalizeRange(prefs.get(RANGE_PREF_KEY, 7)))
 const stats = ref(null)
 const loading = ref(false)
 const failed = ref(false)
-const today = ref(localDateKey())
+const { today: calendarDay } = usePracticeClock()
+const today = computed(() => stats.value?.today?.date || calendarDay.value)
 let seq = 0
 
 const kpis = computed(() => buildKpis(stats.value))
@@ -53,7 +55,6 @@ async function load() {
   try {
     const next = await loadVocabDictationStats({ days: range.value })
     if (my !== seq) return
-    today.value = localDateKey()
     stats.value = next
   } catch {
     if (my === seq) failed.value = true
@@ -68,6 +69,7 @@ function changeRange(event) {
   load()
 }
 
+watch(calendarDay, load)
 onMounted(async () => {
   await prefs.hydrate()
   range.value = normalizeRange(prefs.get(RANGE_PREF_KEY, range.value))

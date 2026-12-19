@@ -68,6 +68,13 @@ impl Lan {
             running.shared.revoke();
         }
     }
+
+    pub(crate) async fn resolve_pair(&self, request_id: &str, approved: bool) -> LanStatus {
+        let running = self.running.lock().await;
+        let Some(server) = running.as_ref() else { return LanStatus::default() };
+        auth::lock(&server.shared.auth).resolve_pair(request_id, approved);
+        status::snapshot(&server.shared)
+    }
 }
 
 /// Called on `RunEvent::Exit`.

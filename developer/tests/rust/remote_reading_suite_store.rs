@@ -84,6 +84,26 @@ fn suite_keeps_owned_immutable_snapshots_in_order_and_retries_creation() {
 }
 
 #[test]
+fn progress_tracks_errors_and_retries_without_touching_the_previous_snapshot() {
+    let conn = database();
+    let session = create(&conn, "owner", &selections(), "progress").unwrap();
+    let id = &session.summary.id;
+    save_snapshot(&conn, "owner", id, 1, &snapshot(1)).unwrap();
+    record_load_error(&conn, "owner", id, 2, "timeout").unwrap();
+    assert_eq!(load_progress(&conn, "owner", id).unwrap(), (1, true));
+    assert!(load_progress(&conn, "another", id).is_err());
+    assert!(reset_load_errors(&conn, "another", id).is_err());
+    reset_load_errors(&conn, "owner", id).unwrap();
+    assert_eq!(load_progress(&conn, "owner", id).unwrap(), (1, false));
+    save_snapshot(&conn, "owner", id, 2, &snapshot(2)).unwrap();
+    record_load_error(&conn, "owner", id, 3, "timeout").unwrap();
+    reset_load_errors(&conn, "owner", id).unwrap();
+    assert_eq!(load_progress(&conn, "owner", id).unwrap(), (2, false));
+    save_snapshot(&conn, "owner", id, 3, &snapshot(3)).unwrap();
+    assert_eq!(load_progress(&conn, "owner", id).unwrap(), (3, false));
+}
+
+#[test]
 fn suite_recovers_frozen_submissions_preserves_attempts_and_round_trips_backup() {
     let conn = database();
     let session = create(&conn, "owner-a", &selections(), "new-suite").unwrap();

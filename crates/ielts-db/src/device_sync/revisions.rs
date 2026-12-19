@@ -7,6 +7,7 @@
 //! copy), `request` / `archive` / `forget` (see the caller).
 use super::merge::{self, Side};
 use super::*;
+use crate::memory::redaction;
 use chrono::{DateTime, Duration, Utc};
 use rusqlite::params;
 use serde_json::json;
@@ -69,12 +70,34 @@ pub(super) fn save(c: &Connection, k: &str, r: &Record, state: &str) -> DbResult
 /// do not send it again.
 pub(super) fn retire(c: &Connection, k: &str, except: Option<&str>) -> DbResult<()> {
     let except = except.unwrap_or("");
-    c.execute("INSERT OR IGNORE INTO sync_revisions SELECT object_key,revision,'null','seen',datetime('now') FROM sync_revisions WHERE object_key=?1 AND state='pending' AND revision<>?2", [k, except])?;
+    c.execute("INSERT OR IGNORE INTO sync_revisions SELECT object_key,revision,'null','seen',datetime('now') FROM sync_revisions
+        WHERE object_key=?1 AND state='pending' AND revision<>?2
+        AND revision NOT IN (SELECT revision FROM sync_revisions WHERE object_key=?1 AND state='kept')", [k, except])?;
     c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND state='pending' AND revision<>?2", [k, except])?;
     trim_seen(c, k)
 }
 pub(super) fn drop_pending(c: &Connection, k: &str) -> DbResult<()> {
     retire(c, k, None)
+}
+
+/// Preserve the exact failed frame, including one an older client queued with
+/// an unfamiliar shape. Never retire a newer revision in the same slot.
+pub(super) fn shelve_pending(c: &Connection, key: &str, revision: &str) -> DbResult<()> {
+    let inserted = c.execute(
+        "INSERT INTO sync_revisions(object_key, revision, payload, state, saved_at)
+         SELECT object_key, revision, payload, 'kept', datetime('now') FROM sync_revisions
+          WHERE object_key=?1 AND revision=?2 AND state='pending'
+         ON CONFLICT(object_key,revision,state) DO NOTHING",
+        [key, revision],
+    )?;
+    c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='pending'",
+        [key, revision])?;
+    if inserted > 0 {
+        c.execute("DELETE FROM sync_revisions WHERE object_key=?1 AND revision=?2 AND state='seen'",
+            [key, revision])?;
+        bound_copies(c, key)?;
+    }
+    Ok(())
 }
 const SEEN_PER_OBJECT: i64 = 8;
 fn trim_seen(c: &Connection, k: &str) -> DbResult<()> {
@@ -154,8 +177,20 @@ pub(super) fn export(c: &Connection, k: &str) -> DbResult<Option<Record>> {
     }
     let head = stored(c, k, "head")?;
     let Some(mut v) = entities::read(c, k)? else {
+        if let Some(record) = head.as_ref().filter(|_| spec.0 == "aiWeekly") {
+            if redaction::redact_weekly_revision(record, &redaction::archive_deletions(c)?)?.is_some() {
+                return Ok(None);
+            }
+        }
         return Ok(head.filter(|_| sensitive(k)));
     };
+    if spec.0 == "aiWeekly" {
+        if let Some(raw) = v["digest_json"].as_str() {
+            if let Some(report) = redaction::redact_weekly(raw, &redaction::deleted_ids(c)?)? {
+                v["digest_json"] = Value::String(report);
+            }
+        }
+    }
     if let Some(h) = &head {
         entities::overlay(c, k, &mut v, body(h))?;
     }
@@ -244,7 +279,11 @@ fn absent(c: &Connection, k: &str, kind: &str, id: &str, r: &Record) -> DbResult
         Some(t) => words::gone(c, &t)?,
         None => false,
     };
-    if (sensitive(k) && forgotten) || attempt_here || word_gone {
+    if attempt_here {
+        settlement::drafts(c, id, Some(r))?;
+        return Ok(Outcome::Settled);
+    }
+    if (sensitive(k) && forgotten) || word_gone {
         return Ok(Outcome::Settled);
     }
     project(c, k, r, false)?;
@@ -264,11 +303,20 @@ pub(super) fn apply(c: &Connection, k: &str, r: &Record) -> DbResult<Outcome> {
             "INSERT INTO sync_revisions VALUES(?1,'forget','null','forget',datetime('now'))",
             [k],
         )?;
+        redaction::redact_peer_archives(c, id)?;
         touch(c, k)?;
         return Ok(Outcome::Applied);
     }
+    if spec.0 == "aiWeekly" && redaction::redact_weekly_revision(r, &redaction::archive_deletions(c)?)?.is_some() {
+        // An older peer may replay the original after the forget arrived.
+        // Never persist that content, even as a merge parent.
+        return Ok(Outcome::Settled);
+    }
     let hash = digest(r)?;
     if held(c, k, &hash, &["head", "prior", "kept", "pending", "seen"])? {
+        if spec.0 == "draft" {
+            settlement::drafts(c, id, None)?;
+        }
         return Ok(Outcome::Settled);
     }
     let Some(local) = export(c, k)? else {
@@ -345,7 +393,8 @@ fn title_of(c: &Connection, k: &str, r: &Record) -> String {
         c.query_row("SELECT coalesce(title_snapshot,substr(content_text,1,60)) FROM attempts WHERE id=?1", [id], |r| r.get(0)).ok().flatten()
     };
     let named = match r {
-        Record::Attempt { attempt, .. } => attempt[13].as_str().map(str::to_owned).or_else(|| attempt[15].as_str().map(first_line)),
+        Record::Attempt { attempt, .. } => attempt.get(attempt_col::TITLE).and_then(Value::as_str)
+            .map(str::to_owned).or_else(|| attempt.get(attempt_col::CONTENT).and_then(Value::as_str).map(first_line)),
         Removal { target } => target.strip_prefix("a:").and_then(attempt_title),
         Record::Favorite => None,
         Document { body, .. } => {
@@ -404,21 +453,32 @@ pub fn review_section(c: &Connection, page: u32, section: Option<&str>) -> DbRes
     let mut items = vec![];
     while let Some(row) = rows.next()? {
         let (k, rank): (String, i64) = (row.get(0)?, row.get(3)?);
-        let record: Record = match rank {
-            2 => Removal { target: k.clone() },
-            _ => serde_json::from_str(&row.get::<_, String>(2)?).map_err(|_| invalid())?,
+        let record = match rank {
+            2 => Some(Removal { target: k.clone() }),
+            1 if k.starts_with("a:") => serde_json::from_str(&row.get::<_, String>(2)?).ok()
+                .filter(|r| matches!(r, Record::Attempt { .. })),
+            1 if k.starts_with("v:draft:") => serde_json::from_str(&row.get::<_, String>(2)?).ok()
+                .filter(|r| matches!(r, Document { .. })),
+            _ => Some(serde_json::from_str(&row.get::<_, String>(2)?).map_err(|_| invalid())?),
         };
         let target = match &record {
-            Removal { target } => target.clone(),
+            Some(Removal { target }) => target.clone(),
             _ => k.clone(),
         };
         let kind = ["request", "copy", "removed"][rank as usize];
-        let restore = if rank == 1 { capability(&tx, &k, &record)? } else { "none" };
-        let comparison = if restore == "live" { compare_text(&tx, &k, &record) } else { None };
+        // An unreadable archived submission is still listed. It cannot be
+        // restored and must not prevent viewing other copies on this page.
+        let restore = match (rank, &record) {
+            (1, Some(copy)) => capability(&tx, &k, copy)?,
+            _ => "none",
+        };
+        let comparison = record.as_ref().filter(|_| restore == "live")
+            .and_then(|copy| compare_text(&tx, &k, copy));
+        let title = record.as_ref().map_or_else(|| k.clone(), |r| title_of(&tx, &target, r));
         let current = if rank == 0 || restore == "live" { Some(review_version(&tx, &target)?) } else { None };
         items.push(json!({"key":k,"revision":row.get::<_,String>(1)?,"kind":kind,"restore":restore,"comparison":comparison,
             "currentVersion":current,
-            "type":kind_name(&k),"title":title_of(&tx, &target, &record),"savedAt":row.get::<_,String>(4)?}));
+            "type":kind_name(&k),"title":title,"savedAt":row.get::<_,String>(4)?}));
     }
     let more = items.len() > PAGE as usize;
     items.truncate(PAGE as usize);
@@ -551,32 +611,24 @@ fn remove_target(tx: &Connection, target: &str) -> DbResult<()> {
 }
 
 /// What restoring a copy can do: `live` makes it the current version, `text`
-/// only hands back writing the attempt has since submitted, `none` cannot be
+/// only hands back the learner's writing or answers, `none` cannot be
 /// restored at all.
 fn capability(c: &Connection, key: &str, copy: &Record) -> DbResult<&'static str> {
     if sensitive(key) {
         return Ok("none");
     }
-    let text_or_none = |writing: bool| if writing { "text" } else { "none" };
+    let text_or_none = || if settlement::copy_text(copy).is_some() { "text" } else { "none" };
     match copy {
-        Record::Attempt { attempt, .. } => Ok(text_or_none(attempt[1] == "writing")),
-        Document { body, .. } if key.starts_with("v:draft:") => {
+        Record::Attempt { .. } => Ok(text_or_none()),
+        Document { .. } if key.starts_with("v:draft:") => {
             let id = &key["v:draft:".len()..];
             let open: bool = c.query_row(
                 "SELECT coalesce((SELECT status IN ('draft','active') FROM attempts WHERE id=?1),1)", [id], |r| r.get(0))?;
-            Ok(if open { "live" } else { text_or_none(body["activity"] == "writing") })
+            Ok(if open { "live" } else { text_or_none() })
         }
         Document { .. } => Ok("live"),
         _ => Ok("none"),
     }
-}
-fn text_of(copy: &Record) -> String {
-    let field = match copy {
-        Record::Attempt { attempt, .. } => attempt[15].as_str(),
-        Document { body, .. } => body["content_text"].as_str(),
-        _ => None,
-    };
-    field.unwrap_or("").to_owned()
 }
 /// A conflict copy and what can be done with it (see `capability`).
 fn copy_of(c: &Connection, key: &str, revision: &str) -> DbResult<(Record, &'static str)> {
@@ -595,12 +647,12 @@ fn copy_of(c: &Connection, key: &str, revision: &str) -> DbResult<(Record, &'sta
     let can = capability(c, key, &copy)?;
     Ok((copy, can))
 }
-/// The writing of a submitted attempt's copy. It may be copied, never
+/// The text or answers of a submitted attempt's copy. It may be copied, never
 /// reopened. Reads only.
 pub fn copy_text(c: &Connection, generation: &str, key: &str, revision: &str) -> DbResult<String> {
     check_binding(c, generation)?;
     match copy_of(c, key, revision)? {
-        (copy, "text") => Ok(text_of(&copy)),
+        (copy, "text") => settlement::copy_text(&copy).ok_or_else(invalid),
         _ => Err(invalid()),
     }
 }
@@ -701,6 +753,7 @@ pub fn prune(c: &Connection, now: DateTime<Utc>) -> DbResult<()> {
     let stamp = now.format(STAMP).to_string();
     c.execute_batch("SAVEPOINT sync_prune")?;
     let done = (|| -> DbResult<()> {
+        settlement::reconcile_closed(c)?;
         let copies = COPIES;
         expire(c, &format!("SELECT rowid FROM sync_revisions WHERE state='kept' {copies} AND saved_at<'{cutoff}'"), &stamp)?;
         expire(c, &beyond("kept", COPIES_PER_OBJECT, copies), &stamp)?;

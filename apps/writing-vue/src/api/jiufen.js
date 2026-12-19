@@ -28,6 +28,9 @@ export const jiufen = {
   library: refresh => invoke('jiufen_library', { refresh }),
   payload: assetId => invokeAuthenticated('jiufen_asset_payload', { assetId }),
   draftAssets: channel => invoke('jiufen_draft_assets', { channel }),
+  recover: (channel, assetId, attemptId) => invokeAuthenticated('jiufen_submit', {
+    cmd: { channel, assetId, attemptId, answers: {}, markedQuestions: [], recoverOnly: true },
+  }),
   openUnit: (unitId, channel) => invokeAuthenticated('jiufen_open_unit', { unitId, channel }),
   listeningAudio: assetId => invokeAuthenticated('jiufen_listening_audio', { assetId }),
   submit: (channel, {assetId,attemptId,answers,markedQuestions,durationMs,questionTimeline}) =>

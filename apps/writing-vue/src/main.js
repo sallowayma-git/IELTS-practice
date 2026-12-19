@@ -3,11 +3,12 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
 import { initializeAppearance } from './composables/appearance.js'
 import { useAppUpdates } from './composables/useAppUpdates.js'
-import { historyPosition, installHistoryReturn } from './modules/history/return.js'
+import { installHistoryReturn } from './modules/history/return.js'
 import { installPageTransitions } from './composables/usePageTransition.js'
 import { installRoutePrefetch } from './composables/useRoutePrefetch.js'
 import { featureFlags } from './config/feature-flags.js'
 import { installContextMenuPolicy } from './utils/context-menu.js'
+import { routeScrollBehavior } from './utils/route-scroll.js'
 import { lanBlocksRoute } from './utils/lan-mode.js'
 import './styles/design-system/fonts.css'
 import './styles/main.css'
@@ -25,13 +26,7 @@ function isValidSessionId(sessionId) {
 // Hash history is the Tauri WebView navigation boundary.
 const router = createRouter({
     history: createWebHashHistory(),
-    // A new page starts at the top. Back/forward, in-page section switches,
-    // hash jumps and a history page with its own saved position keep theirs.
-    scrollBehavior(to, from, savedPosition) {
-        if (savedPosition || to.hash || to.path === from.path) return false
-        if (to.name === 'History' && historyPosition(to.fullPath)) return false
-        return { top: 0, left: 0, behavior: 'instant' }
-    },
+    scrollBehavior: routeScrollBehavior,
     routes: [
         {
             path: '/',
@@ -240,12 +235,11 @@ router.beforeEach((to) => {
     return true
 })
 
-// Replacing an active question bank must finish before a new exam can open,
-// including browser back, shortcuts, and navigation already loading a route.
+// Leaving cancels any pending download. Only an acknowledged bank switch
+// or app restart blocks navigation, including back and in-flight routes.
 router.beforeResolve((to, from) => {
     if (from.name === 'Settings' && to.name !== 'Settings') {
-        const { state } = useAppUpdates()
-        return !state.content.installing && !state.app.restarting
+        return useAppUpdates().leaveUpdates()
     }
     return true
 })

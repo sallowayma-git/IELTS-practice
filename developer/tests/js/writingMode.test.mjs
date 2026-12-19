@@ -50,10 +50,61 @@ assert.doesNotMatch(composeSource, /@click="scheduleSave"/)
 assert.match(draftSource, /function isDraftOverride\(value\)/)
 // Inert behind the recover banner and after a failed draft read; typing while the read is pending is
 // allowed (writingDraftHydration.test.mjs: held until the read finishes, never over a stored draft).
-assert.match(composeSource, /:inert="showDraftNotification \|\| \(!draftReady && !!draftLoadError\)"/)
+assert.match(composeSource, /:inert="showDraftNotification \|\| \(!draftReady && !!draftLoadError\) \|\| isSubmitting"/)
 assert.match(draftSource, /if \(isDraftOverride\(override\)\) return normalizeDraft\(override\)/)
 const submitSource = composeSource.slice(composeSource.indexOf('async function submitEssay()'))
-assert.match(submitSource, /await discardDraft\(\)\.catch\(/)
+assert.match(submitSource, /await clearSubmittedDraft\(submittedDraft\)\.catch\(/)
+
+// Exercise the actual submit and navigation handlers while both writes are held.
+{
+  const guard = composeSource.slice(composeSource.indexOf('function blockedDuringSubmission('), composeSource.indexOf('const categoryOptions'))
+  const submit = submitSource.slice(0, submitSource.indexOf('</script>'))
+  let finishSave, finishEvaluation, leave, update
+  const saved = new Promise(resolve => { finishSave = resolve })
+  const started = new Promise(resolve => { finishEvaluation = resolve })
+  const submitted = []
+  const routes = []
+  const cleaned = []
+  const revision = { contentText: 'A' }
+  const handlers = new Function('deps', `
+    const { useDraftLeaveGuard, prepareSubmission, evaluate, router, clearSubmittedDraft } = deps
+    const isSubmitting = { value: false }, canSubmit = { get value() { return !isSubmitting.value } }
+    const document = {}, nextTick = async () => {}, flushScheduled = async () => true
+    const error = {}, restoreNotice = {}, getSubmitBlockReason = () => '', resumeAttemptId = null
+    const content = { value: 'A' }, customTopicText = { value: 'topic' }, topicMode = { value: 'free' }
+    const taskType = { value: 'task2' }, wordCount = { value: 1 }, activeTime = { read: () => 0 }
+    const writingTopicModeToAttemptMode = () => 'freeform'
+    let evaluationTarget = null
+    ${guard}
+    ${submit}
+    return { submitEssay, isSubmitting }
+  `)({
+    useDraftLeaveGuard: (onLeave, onUpdate) => { leave = onLeave; update = onUpdate },
+    prepareSubmission: () => saved,
+    evaluate: { start: async payload => { submitted.push(payload); return started } },
+    clearSubmittedDraft: async draft => { cleaned.push(draft) },
+    router: { push: async route => { routes.push(route); return leave(route) } }
+  })
+  const pending = handlers.submitEssay()
+  assert.equal(handlers.isSubmitting.value, true)
+  assert.equal(await leave(), false, 'window close must wait')
+  assert.equal(update({ query: {} }, { query: {} }), true, 'same-page route update must run the guard')
+  assert.equal(await leave({ name: 'PracticeLibrary' }), false)
+  assert.equal(submitted.length, 0)
+  finishSave(revision)
+  await new Promise(resolve => setImmediate(resolve))
+  await handlers.submitEssay()
+  assert.deepEqual(submitted.map(payload => payload.content), ['A'])
+  assert.equal(await leave({ name: 'Evaluating', params: { sessionId: 'another' } }), false)
+  finishEvaluation({ sessionId: 'attempt-1' })
+  await pending
+  assert.equal(handlers.isSubmitting.value, false)
+  assert.deepEqual(cleaned, [revision])
+  assert.deepEqual(routes, [{ name: 'Evaluating', params: { sessionId: 'attempt-1' } }])
+  await handlers.submitEssay()
+  assert.equal(submitted.length, 1, 'retrying navigation must not submit twice')
+  assert.equal(routes.length, 2)
+}
 
 const dataModule = source => `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
 const queueModuleSource = fs.readFileSync(

@@ -38,11 +38,14 @@ function install() {
     if (!response.ok) {
       return { ok: false, error: { code: 'dev_backend.http_error', message: `开发后端返回 HTTP ${response.status}`, retryable: true } }
     }
+    let result
     try {
-      return await response.json()
+      result = await response.json()
     } catch (error) {
       return { ok: false, error: { code: 'dev_backend.bad_response', message: `开发后端响应不是 JSON：${error?.message || error}`, retryable: false } }
     }
+    if (typeof result?.__bareRejection === 'string') throw result.__bareRejection
+    return result
   }
 
   const internals = {

@@ -28,7 +28,7 @@ use ielts_db::{
     SaveWritingFeedbackEntry, WritingFeedbackEntry,
     clone_writing_draft, delete_writing_topic, open_writing_draft, get_writing_topic,
     import_writing_topics, list_writing_topics, load_evaluation_for_attempt,
-    prepare_lexical_replacement, replace_lexical_for_attempt, save_writing_draft_with_chart_selection,
+    prepare_lexical_replacement, replace_lexical_for_attempt, save_writing_draft_if_unchanged,
     submit_writing_attempt_with_catalog_chart, upsert_writing_topic,
     writing_topic_statistics as load_writing_topic_statistics, BundledDictionary, EvaluationEvent,
     EvaluationHandle, ExpectedCatalogChart, LexicalPreparation, StartEvaluationCommand,
@@ -54,19 +54,13 @@ impl WritingLexicalWork {
 
 fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
     if matches!(err, ielts_db::DbError::WritingFeedbackConflict) {
-        return ErrorEnvelope::new("writing.feedback_conflict", err.to_string(), false);
+        return err.into_envelope("writing.feedback_conflict");
     }
-    ErrorEnvelope {
-        code: "writing.error".into(),
-        message: err.to_string(),
-        retryable: false,
-        context: None,
-        cause_id: None,
-    }
+    err.into_envelope("writing.error")
 }
 
 fn map_application_error(error: ApplicationError) -> ErrorEnvelope {
-    ErrorEnvelope::new(error.code, error.message, error.retryable)
+    error.into_envelope()
 }
 
 fn writing_provider(
@@ -149,12 +143,14 @@ pub fn writing_save_draft(
     db: State<'_, AppDb>,
     cmd: SaveDraftCommand,
     use_current_catalog_chart: Option<bool>,
+    expected_draft: Option<WritingDraft>,
 ) -> CommandResponse<WritingDraft> {
     match db.with_conn(|conn| {
-        save_writing_draft_with_chart_selection(
+        save_writing_draft_if_unchanged(
             conn,
             &cmd,
             use_current_catalog_chart.unwrap_or(false),
+            expected_draft.as_ref(),
         )
     }) {
         Ok(d) => CommandResponse::success(d),
@@ -199,7 +195,7 @@ pub fn writing_submit_attempt(
     }) {
         Ok(a) => CommandResponse::success(a),
         Err(error @ ielts_db::DbError::WritingTopicChanged) => CommandResponse::failure(
-            ErrorEnvelope::new("writing.topic_changed", error.to_string(), false),
+            error.into_envelope("writing.topic_changed"),
         ),
         Err(e) => CommandResponse::failure(map_err(e)),
     }
@@ -251,7 +247,12 @@ pub async fn writing_start_evaluation(
             Some(config) => {
                 let vault = app.state::<AppVault>();
                 match load_writing_runtime(&db, &vault, config) {
-                    Ok(runtime) => EvaluationBackend::Language(runtime),
+                    Ok(runtime) => {
+                        let cancelled = prepared.cancelled.clone();
+                        EvaluationBackend::Language(runtime.with_send_guard(move |_| {
+                            !cancelled.load(std::sync::atomic::Ordering::Acquire)
+                        }))
+                    }
                     Err(error) => {
                         EvaluationBackend::Unavailable(ModelError::new(error.to_string(), false))
                     }

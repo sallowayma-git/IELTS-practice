@@ -18,6 +18,102 @@ function moduleFrom(path, replacements) {
   return module.exports
 }
 
+function examLibrary(remote) {
+  return moduleFrom('plug/idictation/readingLibrary.js', {
+    vue,
+    '@/api/idictation.js': {
+      idictation: remote,
+      isIdictationReading: id => String(id).startsWith('idictation-reading-')
+    }
+  })
+}
+
+test('the shelf and catalog open through the provider, and a stale or offline session cannot enable practice', async () => {
+  const id = 'idictation-reading-asset'
+  const calls = []
+  const remote = {
+    openReading: async (...args) => { calls.push(args); return id },
+    readingState: async () => ({ phase: 'ready', sessionReady: true })
+  }
+  const lib = examLibrary(remote)
+  const fromCatalog = await lib.openReading({ testId: '2101' })
+  const fromShelf = await lib.openReading({ id })
+  assert.deepEqual(fromShelf, fromCatalog)
+  assert.deepEqual(calls, [['2101', null], [null, id]])
+  assert.equal((await lib.prepareReadingPractice(id)).phase, 'ready')
+  assert.equal(calls.length, 2, 'navigation reuses its newly established session')
+  assert.equal((await lib.prepareReadingPractice(id)).phase, 'ready')
+  assert.equal(calls.length, 3, 'a reload must bind again')
+  remote.readingState = async () => ({ phase: 'ready', sessionReady: false })
+  await assert.rejects(lib.prepareReadingPractice(id))
+  remote.openReading = async () => 'idictation-reading-another-account'
+  await assert.rejects(lib.openReading({ id }))
+  remote.openReading = async () => { throw new Error('offline') }
+  await assert.rejects(lib.prepareReadingPractice(id), /offline/)
+  remote.openReading = async () => { lib.resetReadingLibrary(); return id }
+  await assert.rejects(lib.openReading({ id }))
+})
+
+test('a frozen reading can open without a connection, and rechecking requires the original session', async () => {
+  const assetId = 'idictation-reading-asset'
+  const attemptId = 'existing-attempt'
+  const input = { assetId, attemptId }
+  const calls = []
+  let state = { phase: 'prepared', attemptId }
+  const remote = {
+    readingState: async () => state,
+    openReading: async (testId, asset) => { calls.push([testId, asset]); return asset }
+  }
+  const lib = examLibrary(remote)
+  const prepared = await lib.prepareReadingPractice(assetId)
+  assert.equal(lib.readingFrozen(prepared), true)
+  assert.equal(calls.length, 0)
+  const fail = async () => { throw new Error('lost response') }
+  let observed
+  state = { phase: 'unknown', attemptId }
+  await assert.rejects(lib.submitReadingPractice(input, prepared, fail, value => { observed = value }), /lost response/)
+  assert.equal(lib.readingFrozen(observed), true)
+  assert.deepEqual(calls, [[null, assetId]])
+  state = { phase: 'completed', attemptId, recoveredDraftId: 'later-edit' }
+  const recovered = await lib.submitReadingPractice(input, observed, fail, () => assert.fail('already committed'))
+  assert.deepEqual(recovered.submission, { ...input, recoveredDraftId: 'later-edit' })
+  state = { phase: 'rejected', attemptId }
+  await assert.rejects(lib.submitReadingPractice(input, prepared, fail, value => { observed = value }))
+  assert.equal(lib.readingFrozen(observed), false)
+})
+
+test('a pending reading exits without an autosave but protects edits while submission is in flight', async () => {
+  const source = read('apps/writing-vue/src/views/PracticeReadingPage.vue')
+  const start = source.indexOf('useDraftLeaveGuard(async (to) =>')
+  const end = source.indexOf('let snapshotMessageTimer', start)
+  const state = {
+    isSavedSuiteSwitch: () => false, suiteSwitchAssetId: vue.ref(''),
+    flushReadingEdits: async () => true, idictationSending: vue.ref(false),
+    idictation: { readingState: async () => ({ phase: 'ready' }) },
+    readingFrozen: examLibrary({}).readingFrozen,
+    props: {}, suiteSession: vue.ref(null), isTauriRuntime: () => true,
+    examReady: vue.ref(true), asset: vue.ref({ id: 'idictation-reading-asset' }),
+    readOnlyMode: vue.ref(true), submitting: vue.ref(false), tauriAttemptId: 'saved',
+    draftQueue: { save: () => assert.fail('a pending submission must not autosave') }
+  }
+  const canWrite = source.slice(source.indexOf('function canWriteDraft()'), source.indexOf('async function writeTauriDraft()'))
+  const leave = new Function('state', `with (state) {
+    let guard
+    function useDraftLeaveGuard(fn) { guard = fn }
+    ${canWrite}
+    ${source.slice(start, end)}
+    return guard
+  }`)(state)
+  assert.notEqual(await leave(), false)
+  state.idictationSending.value = true
+  assert.equal(await leave(), false)
+  state.idictation.readingState = async () => ({ phase: 'unknown', attemptId: 'other' })
+  assert.equal(await leave(), false)
+  state.idictation.readingState = async () => ({ phase: 'unknown', attemptId: 'saved' })
+  assert.equal(await leave(), true)
+  assert.equal(await leave({ params: {} }), false)
+})
+
 test('Reader catalog ignores responses arriving after disconnect and keeps pagination', async () => {
   let resolve
   const remote = {readerCatalog: () => new Promise(done => {resolve = done})}
@@ -73,6 +169,7 @@ test('material reading takes the early branch before exam initialization', async
   const unexpected=()=>{throw new Error('material reached exam side effect')}
   const noop=()=>{}
   const context={t,assetLoadGeneration:0,pageAlive:ref(true),examReady:ref(true),draftQueue:{reset:noop},tauriAttemptId:'old',
+    idictationExam:ref(false), idictationState:ref(null), idictationPending:ref(false),
     unavailableVersion:ref(false),previousVersionRecord:ref(null),isTauriRuntime:()=>true,
     props:{assetId:'idictation-material-test'},route:{params:{},query:{}},error:ref(''),submitError:ref(''),submission:ref(null),
     materialError:ref(''),reviewLoadError:ref(''),reviewLoading:ref(false),localRecord:ref(null),localRecordLoading:ref(false),isJiufenAsset:()=>false,locatedSentences:ref([]),suiteSession:ref(null),endlessNextAssetId:ref(''),materialMode:ref(true),vocabularySourceMode:ref(false),

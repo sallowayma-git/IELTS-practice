@@ -93,6 +93,18 @@ fn all_real_modes_bind_scoring_revision_and_replay_never_rebinds_after_reimport(
             .fingerprint;
         let (result, cmd) = submit(&conn, mode);
         assert_eq!(result.attempt.answers[0].is_correct, Some(false));
+        let version: u32 = conn.query_row(
+            "SELECT json_extract(response_json, '$.scoringVersion') FROM attempt_idempotency
+             WHERE scope='reading.submit' AND attempt_id=?1",
+            [&result.attempt.id], |row| row.get(0),
+        ).unwrap();
+        assert_eq!(version, 2);
+        // A pre-version receipt must also replay its retained result unchanged.
+        conn.execute(
+            "UPDATE attempt_idempotency SET response_json=json_remove(response_json, '$.scoringVersion')
+             WHERE scope='reading.submit' AND attempt_id=?1",
+            [&result.attempt.id],
+        ).unwrap();
         assert_eq!(
             revision(&conn, &result.attempt.id).as_deref(),
             Some(expected.as_str())

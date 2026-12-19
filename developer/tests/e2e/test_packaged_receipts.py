@@ -24,6 +24,82 @@ def replay_migrations(schema: sqlite3.Connection) -> None:
         schema.executescript((MIGRATIONS / name).read_text(encoding="utf-8"))
 
 
+class PackagedRouteTests(unittest.TestCase):
+    def test_real_page_targets_and_visuals_share_one_visit(self):
+        expected = {
+            "library": ("#/", "[data-practice-reading-home]"),
+            "compose": ("#/writing", ".compose-page"),
+            "topics": ("#/topics", ".topic-manage-page"),
+            "settings": ("#/settings", "[data-writing-settings]"),
+            "history": ("#/history", ".history-page"),
+            "listeningLibrary": ("#/listening", "[data-listening-library]"),
+            "notebook": ("#/notebook", "[data-notebook]"),
+        }
+        routes = flow.packaged_routes()
+        self.assertEqual(len(routes), len(expected))
+        self.assertEqual({r.name: (r.route, r.selector) for r in routes}, expected)
+        self.assertEqual(len({r.screenshot for r in routes}), len(expected))
+        checks, metadata = {}, {}
+        with patch.object(flow, "wait_for_route") as wait, \
+                patch.object(flow, "capture_route_visual", return_value={"width": 640}) as capture:
+            flow.check_vue_routes(None, checks, metadata)
+        self.assertEqual([call.args[1] for call in wait.call_args_list], list(routes))
+        self.assertEqual([call.args[1] for call in capture.call_args_list], list(routes))
+        self.assertEqual(checks, {"vueRoutes": "passed", "uiRouteVisuals": "passed"})
+        self.assertEqual(metadata["uiRouteVisuals"].keys(), expected.keys())
+        self.assertTrue(all(receipt["status"] == "passed" for receipt in metadata["vueRoutes"].values()))
+
+    def test_echoed_hash_and_working_detail_cannot_replace_a_missing_listening_list(self):
+        listing = next(r for r in flow.packaged_routes() if r.route == "#/listening")
+        calls = []
+
+        def script(source, args):
+            calls.append(args)
+            if len(args) == 1:
+                return args[0]  # The WebView accepted the new hash immediately.
+            self.assertIn("document.querySelector", source)
+            self.assertIn("visible(ready)", source)
+            self.assertEqual(args[1], "[data-listening-library]")
+            self.assertIn("[data-listening-asset-id]", args[2])
+            self.assertIn("#/listening/l1-e2e", args[2])
+            return False  # the lazy list component, or its local exam link, never mounted
+
+        checks, metadata = {"listeningView": "passed"}, {}
+        with patch.object(flow, "packaged_routes", return_value=(listing,)), \
+                patch.object(flow, "capture_route_visual") as capture, \
+                patch.object(flow.time, "sleep"), patch.object(flow.time, "time", side_effect=[0, 1, 2, 60]):
+            with self.assertRaisesRegex(RuntimeError, "listeningLibrary.*#/listening.*timed out") as failure:
+                flow.check_vue_routes(SimpleNamespace(script=script), checks, metadata)
+        capture.assert_not_called()
+        self.assertEqual(calls[0], ["#/listening"])
+        self.assertEqual(len(calls), 3)
+        report = flow.flow_report(metadata, checks, str(failure.exception))
+        self.assertEqual(report["checks"]["listeningView"], "passed")
+        self.assertEqual(report["checks"]["vueRoutes"], "failed")
+        self.assertEqual(report["metadata"]["vueRoutes"]["listeningLibrary"]["status"], "failed")
+        self.assertEqual(report["exitCode"], 1)
+
+    def test_report_requires_exact_receipts_even_when_every_recorded_check_passed(self):
+        executed = dict.fromkeys(flow.FLOW_CHECKS, "passed")
+        self.assertEqual(flow.flow_report({}, executed)["exitCode"], 0)
+        for omitted in ("manualRestorePoint", "deviceNames"):
+            with self.subTest(omitted=omitted):
+                incomplete = executed.copy()
+                del incomplete[omitted]
+                report = flow.flow_report({}, incomplete)
+                self.assertEqual(report["status"], "failed")
+                self.assertEqual(report["notRunChecks"], [omitted])
+                self.assertIn(omitted, report["error"])
+                self.assertEqual(report["checks"][omitted], "not_run")
+        extra = flow.flow_report({}, {**executed, "unregistered": "passed"})
+        self.assertEqual(extra["exitCode"], 1)
+        self.assertEqual(extra["unexpectedChecks"], ["unregistered"])
+        self.assertEqual(list(extra["checks"]), list(flow.FLOW_CHECKS))
+        failed = flow.flow_report({}, {**executed, "sqliteRestart": "failed"})
+        self.assertEqual(failed["failedChecks"], ["sqliteRestart"])
+        self.assertEqual(failed["exitCode"], 1)
+
+
 class PackagedReceiptTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="packaged-receipts-unit-")
@@ -39,9 +115,7 @@ class PackagedReceiptTests(unittest.TestCase):
                 schema.backup(conn)
 
     def test_flow_check_schema_covers_listening(self):
-        # Baseline 25 -> 28: listeningIpc, listeningView and listeningSubmitBoundary
-        # join the packaged gate. The blocked baseline and the live run both read
-        # this one list, so a check cannot be dropped or invented at report time.
+        # Keep the blocked and live report keys in the same order.
         expected = [
             "launch", "databaseUpgrade", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
             "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
@@ -52,7 +126,7 @@ class PackagedReceiptTests(unittest.TestCase):
             "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
             "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
             "vocabularyDictation", "passageReview", "writingStreamingEvaluation", "databaseStartupRecovery",
-            "writingDraftNativeClose",
+            "writingDraftNativeClose", "manualRestorePoint", "deviceNames",
         ]
         self.assertEqual(list(flow.FLOW_CHECKS), expected)
         self.assertEqual(len(set(flow.FLOW_CHECKS)), len(expected))

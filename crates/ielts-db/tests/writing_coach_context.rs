@@ -199,6 +199,67 @@ fn completed_writing_attempt_resolves_host_evidence() {
 }
 
 #[test]
+fn offline_review_keeps_the_prompt_and_essay_without_score_or_template_feedback() {
+    let (_dir, conn, thread) = fixture();
+    conn.execute("UPDATE writing_evaluations SET provider_id='deterministic'", []).unwrap();
+    let resolved = resolve_coach_context(
+        &conn, &thread.id, Some(&json!({"activity": "writing", "mode": "review"})),
+    ).unwrap();
+    let evidence = resolved.evidence;
+    assert_eq!(evidence["source"]["essay"], ESSAY);
+    assert_eq!(evidence["source"]["prompt"], "Discuss both views and give your opinion.");
+    assert_eq!(evidence["result"]["isEstimate"], true);
+    assert!(evidence["result"].get("score").is_none());
+    assert!(evidence["result"].get("feedback").is_none());
+    assert_eq!(evidence["evidenceLimitations"][0]["code"], "offline_word_count_estimate");
+    assert_eq!(get_history_detail(&conn, "writing-attempt").unwrap().attempt.score_value, Some(6.5));
+}
+
+#[test]
+fn offline_practice_remains_on_the_agenda_without_a_band_or_weekly_skill_claim() {
+    let (_dir, conn) = open_db();
+    insert_asset(&conn, "topic");
+    insert_attempt(&conn, "essay", Some("topic"));
+    insert_evaluation(&conn, "eval", "essay", "completed", true);
+    let submitted = chrono::DateTime::parse_from_rfc3339("2026-01-01T00:10:00Z").unwrap().to_utc();
+    let day = ielts_db::local_day::local_day_of(&submitted);
+    let window = WeeklyWindow::new(
+        "week", submitted - chrono::Duration::hours(1), submitted + chrono::Duration::hours(1),
+    );
+    let probe = json!({"skillKey": "writing.grammar", "probeKind": "writing_rewrite"});
+    conn.execute(
+        "INSERT INTO checklist_tasks(id,list_id,title,due_date,origin,skill_probe,status,closed_at,
+            receipt_id,created_at,updated_at)
+         VALUES ('task','writing','',?1,'rule',?2,'done',?3,'essay',?4,?3)",
+        params![day, probe.to_string(), submitted.to_rfc3339(), window.start.to_rfc3339()],
+    ).unwrap();
+    for (provider, estimated) in [("deterministic", true), ("openai-compatible", false)] {
+        conn.execute("UPDATE writing_evaluations SET provider_id=?1 WHERE id='eval'", [provider]).unwrap();
+        let recent = ielts_db::coach::companion::list_recent_practice(&conn, Some(Activity::Writing), 1).unwrap();
+        assert_eq!(recent.len(), 1);
+        let practice = serde_json::to_value(&recent[0]).unwrap();
+        let agenda = ielts_db::checklist::agenda(&conn, Some(&day), Some(&day), &submitted).unwrap();
+        let sessions = agenda["sessions"].as_array().unwrap();
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0]["title"], "Writing response");
+        let checks = ielts_db::checklist::weekly_checks(&conn, &window).unwrap();
+        assert_eq!(checks.len(), 1);
+        assert_eq!(checks[0]["execution"], "submitted");
+        if estimated {
+            assert!(practice["score"].is_null());
+            assert!(practice["scoreScale"].is_null());
+            assert!(sessions[0].get("score").is_none());
+            assert!(checks[0].get("result").is_none());
+            assert!(checks[0].get("baseline").is_none());
+        } else {
+            assert_eq!(practice["score"], 6.5);
+            assert_eq!(sessions[0]["score"], "6.5");
+            assert_eq!(checks[0]["result"]["overallBand"], 6.5);
+        }
+    }
+}
+
+#[test]
 fn selection_quotes_are_bounded_user_requests() {
     let (_dir, conn, thread) = fixture();
     let resolved = resolve_coach_context(

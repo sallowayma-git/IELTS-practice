@@ -170,7 +170,7 @@ function mountNav(overrides = {}) {
   const emitted = []
   const root = new Node('root')
   const app = renderer.createApp({
-    render: () => Vue.h(Nav, { ...state.props, onToggleMarkedQuestion: (id) => emitted.push(id) })
+    render: () => Vue.h(Nav, { onToggleMarkedQuestion: (id) => emitted.push(id), ...state.props })
   })
   app.mount(root)
   return { root, emitted, set: state.set }
@@ -321,12 +321,62 @@ test('the page owns marks through useMarkedQuestions and wires them to the nav a
   assert.match(page, /:flags-read-only="readOnlyMode"/)
   assert.match(page, /@toggle-marked-question="toggleMarkedQuestion"/)
   assert.doesNotMatch(page, /markedQuestions\.value\s*=[^=]/, 'all writes go through restore / clear / toggle')
-  assert.match(page, /hydrateFromDraftAnswers\(answers\)/, 'draft timeline restores flags from the same rows used for answers')
+  assert.match(page, /hydrateFromDraftAnswers\(answers, timelineState\)/, 'draft timeline restores flags from the same rows used for answers')
   assert.match(page, /hydrateFromSubmission\(loadedSubmission\)/, 'submission hydration')
   assert.match(page, /resetQuestionTimeline\(\)/, 'reset')
   const saves = (page.match(/markedQuestions: markedQuestions\.value\.slice\(\)/g) || []).length
   assert.ok(saves >= 3, 'suite, endless and single drafts all carry the marks')
   assert.match(page, /markedQuestions,\n/, 'the submit path still receives the list')
+})
+
+test('listening keyboard and pointer flags follow the saved timeline across parts and become inert', async () => {
+  const page = readApp('views/ListeningExamPage.vue')
+  const setup = page.match(/^const flagsReadOnly = [\s\S]*?^\}\)/m)[0]
+  const canWrite = page.match(/^function canWriteDraft\(\) \{[\s\S]*?^\}/m)[0]
+  const saves = []
+  const timeline = { markedQuestions: Vue.ref([]) }
+  const state = {
+    computed: Vue.computed, normalizeQuestionId, useMarkedQuestions, timeline,
+    payload: Vue.ref({}), asset: Vue.ref({ id: 'listening' }),
+    loading: Vue.ref(false), isPreview: Vue.ref(false), reviewMode: Vue.ref(false),
+    submitting: Vue.ref(false), submitted: Vue.ref(false),
+    scheduleDraftSave: () => saves.push(timeline.markedQuestions.value.slice())
+  }
+  const marks = new Function(...Object.keys(state), `
+    ${canWrite}
+    ${setup}
+    return { flagsReadOnly, isMarkedQuestion, toggleMarkedQuestion }
+  `)(...Object.values(state))
+  const { root, set } = mountNav({
+    sections: [{ section: 1, questionIds: ['q1'] }, { section: 2, questionIds: ['q2'] }],
+    questionOrder: ['q1'], isMarked: marks.isMarkedQuestion, flagsReadOnly: marks.flagsReadOnly,
+    onToggleMarkedQuestion: marks.toggleMarkedQuestion
+  })
+  fire(column(root, 'q1'), 'onFocusin')
+  await Vue.nextTick()
+  fire(flags(root)[0], 'onClick')
+  set({ category: 'P2', questionOrder: ['q2'] })
+  await Vue.nextTick()
+  fire(column(root, 'q2'), 'onMouseenter')
+  await Vue.nextTick()
+  fire(flags(root)[0], 'onClick')
+  assert.deepEqual(saves, [['q1'], ['q1', 'q2']])
+  set({ category: 'P1', questionOrder: ['q1'] })
+  await Vue.nextTick()
+  assert.equal(flags(root)[0].props['aria-pressed'], 'true')
+  for (const mode of ['isPreview', 'submitting', 'submitted', 'reviewMode']) {
+    state[mode].value = true
+    await Vue.nextTick()
+    assert.equal(flags(root)[0].tag, 'span', mode)
+    marks.toggleMarkedQuestion('q1')
+    state[mode].value = false
+  }
+  assert.deepEqual(timeline.markedQuestions.value, ['q1', 'q2'])
+  assert.equal(saves.length, 2)
+  assert.match(page, /:is-marked="isMarkedQuestion" :flags-read-only="flagsReadOnly"/)
+  assert.match(page, /@toggle-marked-question="toggleMarkedQuestion"/)
+  assert.match(page, /timeline\.hydrateFromDraftAnswers\(answers, draft.timelineState\)/)
+  assert.equal(page.match(/markedQuestions: timeline\.markedQuestions\.value\.slice\(\)/g).length, 2)
 })
 
 // ---- 4. styles ---------------------------------------------------------------

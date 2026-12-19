@@ -29,7 +29,7 @@ const STORES: [&str; 3] = [
     "practiceDetails",
     "practiceAnnotations",
 ];
-const MAX_PAYLOAD_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_PAYLOAD_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 const ORIGIN_SCOPE: &str = "source";
 const ORIGIN_KIND: &str = "zyz-import";

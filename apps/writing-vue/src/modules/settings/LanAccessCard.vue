@@ -32,6 +32,7 @@
       </div>
     </div>
 
+    <p v-else-if="status?.pendingPairId" role="status">{{ t('lan.waiting') }}</p>
     <div v-else-if="running && address" class="lan-pairing">
       <img v-if="qrSrc" class="lan-pairing__qr" :src="qrSrc" :alt="t('lan.qr-alt')" width="176" height="176" />
       <div class="lan-pairing__copy">

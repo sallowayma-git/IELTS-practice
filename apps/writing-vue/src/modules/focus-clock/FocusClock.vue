@@ -6,7 +6,9 @@
       @keydown.left.prevent="cycle(-1)" @keydown.right.prevent="cycle(1)" @keydown.space="onSpace"
       @pointermove="wake" @pointerdown="wake" @focusin="wake">
       <header v-if="timer" class="clock-title" role="status">
-        <b v-if="session.task">{{ session.task.title }}</b><span>{{ phaseLabel }}</span>
+        <b v-if="linkedTask">{{ linkedTask.title }}</b><span>{{ phaseLabel }}</span>
+        <span v-if="session.task && !linkedTask && !completed">{{ t('focus.unlinked') }}</span>
+        <span v-else-if="clockError" role="alert">{{ clockError }}</span>
       </header>
       <time :datetime="timer ? `PT${shown}S` : now.toISOString()" :aria-label="digits.join(':')" :data-face="face" aria-live="off">
         <svg v-if="face === 'analog'" viewBox="-160 -160 320 320" aria-hidden="true">
@@ -58,17 +60,17 @@
         </svg>
       </button>
       <div v-if="timer" class="clock-controls" :class="{ 'is-over': over }">
-        <div v-if="canSetLength" class="clock-row" role="group" :aria-label="t('focus.length')">
+        <div v-if="canSetLength" class="clock-row" role="group" :aria-label="t('focus.length')" :inert="pending">
           <button v-for="count in FOCUS_MINUTES" :key="count" type="button" class="clock-btn is-length" :aria-pressed="minutes === count"
             :data-focus-minutes="count" @click="begin(count)">{{ t('focus.minutes', { count }) }}</button>
         </div>
         <div class="clock-row">
           <template v-if="over">
-            <button type="button" class="clock-btn" data-focus-again @click="begin()">{{ t('focus.again') }}</button>
-            <button v-if="timer.phase === 'focus'" type="button" class="clock-btn" data-focus-break @click="rest">{{ t('focus.break') }}</button>
+            <button type="button" class="clock-btn" :disabled="pending" data-focus-again @click="begin()">{{ t('focus.again') }}</button>
+            <button v-if="timer.phase === 'focus'" type="button" class="clock-btn" :disabled="pending" data-focus-break @click="rest">{{ t('focus.break') }}</button>
           </template>
-          <button v-else type="button" class="clock-btn" data-focus-pause @click="togglePause">{{ t(running ? 'focus.pause' : 'focus.resume') }}</button>
-          <button v-if="session.task && (over || !running)" type="button" class="clock-btn" :disabled="completed" data-focus-complete @click="complete">{{ t(completed ? 'focus.completed-task' : 'focus.complete-task') }}</button>
+          <button v-else type="button" class="clock-btn" :disabled="pending" data-focus-pause @click="togglePause">{{ t(running ? 'focus.pause' : 'focus.resume') }}</button>
+          <button v-if="(linkedTask || completed) && (over || !running)" type="button" class="clock-btn" :disabled="pending || completed" data-focus-complete @click="complete">{{ t(completed ? 'focus.completed-task' : 'focus.complete-task') }}</button>
           <button type="button" class="clock-btn" data-focus-end @click="close">{{ t('focus.end') }}</button>
         </div>
       </div>
@@ -81,7 +83,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { t } from '@/i18n/index.js'
 import { useChecklist } from '@/modules/checklist/useChecklist.js'
 import { playChime } from './chime.js'
@@ -113,6 +115,17 @@ const timer = shallowRef(null)
 /** Full minutes of this round already added to the task. */
 let savedMinutes = 0
 const completed = ref(false)
+const clockError = ref('')
+const linkedTask = shallowRef(props.session.task)
+const pending = computed(() => Boolean(linkedTask.value && store.pending(linkedTask.value)))
+
+// A submission or a sync can advance a repeat while the timer is still open.
+// Once unlinked, resuming or starting another round keeps the timer independent.
+watch(() => linkedTask.value && store.findTask(linkedTask.value.id), (current) => {
+  if (!current || current.status !== 'open' || current.occurrence !== linkedTask.value?.occurrence) {
+    linkedTask.value = null
+  }
+})
 
 const running = computed(() => isRunning(timer.value))
 const over = computed(() => isOver(timer.value, now.value.getTime()))
@@ -160,12 +173,14 @@ function tick() {
 }
 
 function saveMinutes() {
-  if (!props.session.task || timer.value.phase !== 'focus') return
+  const task = linkedTask.value
+  if (!task || pending.value || timer.value.phase !== 'focus') return
   const full = Math.floor(elapsedMs(timer.value, now.value.getTime()) / 60000)
   if (full <= savedMinutes) return
   const added = full - savedMinutes
   savedMinutes = full
-  void store.run({ kind: 'focus', id: props.session.task.id, seconds: added * 60 })
+  void store.run({ kind: 'focus', id: task.id, occurrence: task.occurrence ?? null, seconds: added * 60 })
+    .then((result) => { if (!result) clockError.value = store.error })
 }
 
 function start(length, phase) {
@@ -187,6 +202,7 @@ function begin(length = minutes.value) {
 const rest = () => start(BREAK_MINUTES, 'break')
 
 function togglePause() {
+  if (pending.value) return
   const at = Date.now()
   timer.value = (running.value ? pauseTimer : resumeTimer)(timer.value, at)
   tick()
@@ -199,7 +215,15 @@ function onSpace(event) {
 }
 
 async function complete() {
-  completed.value = Boolean(await store.act('complete', props.session.task.id))
+  const task = linkedTask.value
+  if (!task || pending.value) return
+  if (!await store.act('complete', task.id, task)) {
+    clockError.value = store.error
+    return
+  }
+  clockError.value = ''
+  linkedTask.value = null
+  completed.value = true
 }
 
 function wake() {

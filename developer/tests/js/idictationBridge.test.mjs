@@ -71,7 +71,7 @@ async function run({operation='account',value={},input={},origin='https://www.id
     createElement:()=>({set innerHTML(value){this.content={textContent:value,querySelectorAll:()=>[]}}})
   }})
   const started=vm.runInContext(`${helpers};${source};startIdictationRead('resultSlot',${JSON.stringify(operation)},${JSON.stringify(input)});`,context)
-  for(let i=0;started===true && !window.resultSlot?.ready && i<200;i++)await new Promise(resolve=>setImmediate(resolve))
+  for(let i=0;started===true && !window.resultSlot?.ready && !window.resultSlot?.dispatch && i<200;i++)await new Promise(resolve=>setImmediate(resolve))
   return {started,calls:JSON.parse(JSON.stringify(calls)),media,window,result:window.resultSlot?.result && JSON.parse(JSON.stringify(window.resultSlot.result))}
 }
 
@@ -245,6 +245,26 @@ test('Academic reading uses only its original catalog, detail and submission rou
   assert.equal(wrongOwner.result.error,'account')
   assert.equal(wrongOwner.calls.length,2)
 })
+test('manual reading cannot reach the submit endpoint before durable dispatch permission', async () => {
+  const input = { expectedOwner: '7', awaitDispatch: true, request: { key: 9, action: '手动提交' } }
+  const paused = await run({ operation: 'readingSubmit', input })
+  assert.equal(typeof paused.window.resultSlot.dispatch, 'function')
+  assert.equal(paused.calls.some(row => row.url?.endsWith('/submit')), false)
+  paused.window.resultSlot.cancel()
+  const wrong = await run({ operation: 'readingSubmit', input, owner: '8' })
+  assert.equal(wrong.result.error, 'account')
+  assert.equal(wrong.window.resultSlot.dispatch, undefined)
+  for (const value of [{}, { submissionState: 'rejected_before_write' }]) {
+    const ready = await run({ operation: 'readingSubmit', input, value })
+    const slot = ready.window.resultSlot
+    slot.dispatch()
+    assert.equal(slot.dispatch, undefined)
+    for (let i = 0; !slot.ready && i < 200; i++) await new Promise(resolve => setImmediate(resolve))
+    assert.equal(slot.ready, true)
+    assert.equal(slot.result.error, value.submissionState ? 'readingRejected' : undefined)
+  }
+})
+
 test('Academic listening sends the native read routes and projects track without remote result data', async () => {
   const catalog = await run({operation:'listeningCatalog',value:{books:[{name:'剑雅21',children:[
     {name:'Test 1',reading:{test_id:41},listening:{test_id:2101,practice_result:'private'}}

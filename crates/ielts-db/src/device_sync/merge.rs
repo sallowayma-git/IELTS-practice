@@ -5,7 +5,7 @@
 //! learner: a field changed on both sides goes to one winner chosen per
 //! document pair, and what the winner overwrote is reported so the caller can
 //! keep it as a copy.
-use super::schedule;
+use super::{answer_col, schedule};
 use chrono::{DateTime, NaiveDateTime};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -28,7 +28,7 @@ const TEXT: &[&str] = &[
     "note", "note_text", "definition", "content_text", "body", "example", "why_text",
 ];
 /// Always taken whole from one side.
-const ATOMS: &[&str] = &["timer", "parts", "position"];
+const ATOMS: &[&str] = &["timer", "parts", "position", "timelineState"];
 /// Both sides changed a number: the larger one stands.
 const LARGER: &[&str] = &["duration_ms", "revision"];
 /// Moved as one unit, per document kind.
@@ -269,8 +269,8 @@ impl Ctx {
     // The review flag is independent of the answer and its grading metadata.
     fn answer_row(&mut self, base: Option<&Value>, a: Option<&Value>, b: Option<&Value>) -> Option<Value> {
         let mut row = self.whole(base, a, b)?;
-        let marked = |v: &Value| v.get(9).and_then(Value::as_i64);
-        if let (Some(x), Some(y), Some(flag)) = (a.and_then(marked), b.and_then(marked), row.get_mut(9)) {
+        let marked = |v: &Value| v.get(answer_col::MARKED).and_then(Value::as_i64);
+        if let (Some(x), Some(y), Some(flag)) = (a.and_then(marked), b.and_then(marked), row.get_mut(answer_col::MARKED)) {
             let old = base.and_then(marked).unwrap_or(0);
             *flag = Value::from(if x == old { y } else { x });
         }
@@ -287,7 +287,7 @@ impl Ctx {
         // Revisiting a question changes timestamps and counters even if the
         // learner never edited the answer. Keep the row of the actual edit.
         let answer = |row: Option<&Value>| {
-            row.and_then(|r| r.get(2)).and_then(Value::as_str)
+            row.and_then(|r| r.get(answer_col::ANSWER)).and_then(Value::as_str)
                 .and_then(|s| serde_json::from_str::<Value>(s).ok())
                 .unwrap_or_default()
         };
@@ -310,7 +310,7 @@ impl Ctx {
 
 /// An answer row `[attempt, question, answer_json, ...]` the learner filled in.
 fn answered(row: Option<&Value>) -> bool {
-    let raw = row.and_then(|r| r.get(2)).and_then(Value::as_str);
+    let raw = row.and_then(|r| r.get(answer_col::ANSWER)).and_then(Value::as_str);
     match raw.and_then(|s| serde_json::from_str::<Value>(s).ok()) {
         None | Some(Value::Null) => false,
         Some(Value::String(s)) => !s.trim().is_empty(),
@@ -470,6 +470,51 @@ fn with_segments(mut v: Value) -> Option<Value> {
     Some(v)
 }
 
+// The review flag is merged separately. Every other column, including the
+// revision count, belongs to one source row and its unfinished text edit.
+fn owns_row(source: &Value, question: &str, row: &Value) -> bool {
+    let (Some(x), Some(y)) = (source["answers"][question].as_array(), row.as_array()) else {
+        return false;
+    };
+    x.len() == y.len() && x.iter().zip(y).enumerate().all(|(i, (a, b))| i == answer_col::MARKED || a == b)
+}
+
+fn merge_draft_timeline(body: &mut Value, base: &Value, winner: &Value, other: &Value) {
+    let key = "timelineState";
+    if winner.get(key).is_none() && other.get(key).is_none() {
+        return;
+    }
+    let Some(rows) = body["answers"].as_object() else { return };
+    let mut editing = Map::new();
+    let mut by_round = !rows.is_empty();
+    for (q, row) in rows {
+        let left = owns_row(winner, q, row);
+        let right = owns_row(other, q, row);
+        let owner = if right && (!left || winner[key]["editing"][q] == base[key]["editing"][q]) {
+            other
+        } else {
+            winner
+        };
+        if let Some(edit) = owner[key]["editing"].get(q) {
+            editing.insert(q.clone(), edit.clone());
+        }
+        // Never relabel counters contributed by a legacy draft.
+        by_round &= owner[key]["changeCountVersion"] == crate::attempts::timeline::ROUND_VERSION;
+    }
+    let mut state = Map::new();
+    if by_round {
+        state.insert("changeCountVersion".into(), crate::attempts::timeline::ROUND_VERSION.into());
+    }
+    if !editing.is_empty() {
+        state.insert("editing".into(), Value::Object(editing));
+    }
+    if !state.is_empty() {
+        body[key] = Value::Object(state);
+    } else if let Some(root) = body.as_object_mut() {
+        root.remove(key);
+    }
+}
+
 /// `base` is the common ancestor, `Null` when there is none.
 pub fn merge(key: &str, base: &Value, a: &Value, b: &Value) -> Merged {
     let keep = |body: &Value| Merged { body: body.clone(), loser: None };
@@ -502,6 +547,10 @@ pub fn merge(key: &str, base: &Value, a: &Value, b: &Value) -> Merged {
     let mut body = ctx.val("", "", base_obj, Some(&x), Some(&y)).unwrap_or_else(|| if a_wins { a.clone() } else { b.clone() });
     if arithmetic {
         body = with_segments(body.clone()).unwrap_or(body);
+    }
+    if key.starts_with("v:draft:") {
+        let (winner, other) = if a_wins { (a, b) } else { (b, a) };
+        merge_draft_timeline(&mut body, base, winner, other);
     }
     let loser = match ctx.lost {
         [true, _] => Some(Side::A),

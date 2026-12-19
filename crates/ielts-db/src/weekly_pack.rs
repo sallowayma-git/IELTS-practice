@@ -56,7 +56,7 @@ use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::DbResult;
 use crate::weekly_report::coach_facts::{read_entry, CoachFact, LatestEvent, NoteVerdict};
 use crate::weekly_report::facts::{facts_of_window, WeekFacts};
-use crate::writing::evaluation::LATEST_EVALUATION_ORDER;
+use crate::writing::evaluation::{EVALUATION_PROVIDER_SQL, LATEST_EVALUATION_ORDER};
 
 pub const WEEKLY_PACK_SCHEMA_VERSION: u32 = 4;
 /// Upper bound of the whole serialized pack, in `estimate_tokens` units.
@@ -100,7 +100,7 @@ const PACK_OBSERVATION_TYPES: &str = "'reading.attempt.score','reading.question.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Facet {
     Attempt,
-    Miss { qtype: String, asset: String, attempt: String, qid: String },
+    Miss { qtype: String, asset: String, attempt: String, qid: String, revision: Option<String> },
     Redo { fixed: u32, still: u32, newly: u32 },
     Writing { lowest: Vec<String>, issue_counts: WritingIssueCounts },
     Coach { kinds: BTreeMap<String, u32>, reasks: u32 },
@@ -368,12 +368,22 @@ fn is_writing_score(observation: &Obs) -> bool {
     matches!(observation.kind.as_str(), "writing.evaluation.overall_band" | "writing.evaluation.criterion_score")
 }
 
-/// The evaluation a writing ledger event reports on.
-pub(crate) fn evaluation_of(conn: &Connection, event: &str) -> String {
+/// Old score observations retained the event ID but no provider or evaluation
+/// identity. Read that event once per essay when replaying such a window.
+fn writing_event_source(conn: &Connection, event: &str) -> (String, bool) {
     conn.query_row(
-        "SELECT COALESCE(json_extract(payload_json, '$.evaluationId'), '') FROM learning_events WHERE id = ?1",
+        &format!(
+            "SELECT COALESCE(json_extract(ev.payload_json, '$.evaluationId'), ''),
+                    COALESCE(NULLIF(trim(json_extract(ev.payload_json, '$.providerId')), ''), {EVALUATION_PROVIDER_SQL})
+               FROM learning_events ev
+               LEFT JOIN writing_evaluations e ON e.id=ev.source_id AND e.attempt_id=ev.attempt_id
+              WHERE ev.id=?1 AND ev.event_type='writing_evaluation_completed'"
+        ),
         [event],
-        |row| row.get(0),
+        |row| {
+            let provider: Option<String> = row.get(1)?;
+            Ok((row.get(0)?, crate::writing::evaluation::is_writing_estimate(provider.as_deref())))
+        },
     )
     .unwrap_or_default()
 }
@@ -399,17 +409,27 @@ fn canonical_evaluation(conn: &Connection, attempt: &str) -> String {
 /// essay at most once, with the scores history shows.
 pub(crate) fn canonical_writing(conn: &Connection, window: Vec<Obs>) -> Vec<Obs> {
     let mut canonical: BTreeMap<String, String> = BTreeMap::new();
+    let mut legacy = BTreeMap::new();
     window
         .into_iter()
-        .filter(|o| {
-            if !is_writing_score(o) {
-                return true;
+        .filter_map(|mut o| {
+            if !is_writing_score(&o) {
+                return Some(o);
+            }
+            if !o.payload.is_object() {
+                return None;
+            }
+            if !o.payload["evaluationId"].is_string() || !o.payload["isEstimate"].is_boolean() {
+                let event = field(&o.payload, "eventId");
+                let source = legacy.entry(event.to_owned()).or_insert_with(|| writing_event_source(conn, event));
+                o.payload["evaluationId"] = json!(source.0);
+                o.payload["isEstimate"] = json!(source.1);
             }
             let attempt = field(&o.payload, "attemptId");
             let evaluation = canonical.entry(attempt.to_owned()).or_insert_with(|| canonical_evaluation(conn, attempt));
             // A ledger event with no evaluation row (imported history) has no
             // lineage to judge against and stands as recorded.
-            evaluation.is_empty() || *evaluation == evaluation_of(conn, field(&o.payload, "eventId"))
+            (evaluation.is_empty() || evaluation.as_str() == field(&o.payload, "evaluationId")).then_some(o)
         })
         .collect()
 }
@@ -417,7 +437,7 @@ pub(crate) fn canonical_writing(conn: &Connection, window: Vec<Obs>) -> Vec<Obs>
 fn is_scored(observation: &Obs) -> bool {
     match observation.kind.as_str() {
         "reading.question.outcome" => observation.polarity.is_some(),
-        "writing.evaluation.overall_band" => true,
+        "writing.evaluation.overall_band" => observation.value_num.is_some() && observation.payload["isEstimate"] != true,
         _ => false,
     }
 }
@@ -436,8 +456,10 @@ pub fn weekly_observation_count(
 }
 
 /// A reading passage as the learner met it: title and the answer key, never its text.
+#[derive(Clone, Default)]
 struct AssetInfo {
     title: String,
+    fingerprint: Option<String>,
     key: BTreeMap<String, Value>,
     display: BTreeMap<String, String>,
 }
@@ -445,39 +467,64 @@ struct AssetInfo {
 pub(crate) struct AssetBook<'c> {
     conn: &'c Connection,
     cache: BTreeMap<String, AssetInfo>,
+    submissions: BTreeMap<(String, String), AssetInfo>,
 }
 
 impl<'c> AssetBook<'c> {
     pub(crate) fn new(conn: &'c Connection) -> Self {
-        Self { conn, cache: BTreeMap::new() }
+        Self { conn, cache: BTreeMap::new(), submissions: BTreeMap::new() }
     }
 
-    fn info(&mut self, asset: &str) -> &AssetInfo {
+    fn info(&mut self, asset: &str, attempt: &str) -> &AssetInfo {
         let conn = self.conn;
-        self.cache.entry(asset.to_owned()).or_insert_with(|| load_asset_info(conn, asset))
+        let current = self.cache.entry(asset.to_owned()).or_insert_with(|| load_asset_info(conn, asset));
+        self.submissions.entry((asset.to_owned(), attempt.to_owned())).or_insert_with(|| {
+            let Ok(snapshot) = conn.query_row(
+                "SELECT title_snapshot, submitted_asset_fingerprint FROM attempts
+                 WHERE id=?1 AND asset_id=?2 AND activity='reading' AND status='completed'",
+                params![attempt, asset],
+                |row| Ok((row.get::<_, Option<String>>(0)?, row.get::<_, Option<String>>(1)?)),
+            ) else {
+                return AssetInfo { title: asset.to_owned(), ..Default::default() };
+            };
+            let same = snapshot.1.as_deref().is_some_and(|revision|
+                !revision.is_empty() && current.fingerprint.as_deref() == Some(revision));
+            let mut info = if same { current.clone() } else { AssetInfo::default() };
+            info.title = snapshot.0.filter(|title| !title.trim().is_empty())
+                .unwrap_or_else(|| if same { current.title.clone() } else { asset.to_owned() });
+            // A retained comparison belongs to this attempt. Never substitute
+            // the current answer key or display numbers for another edition.
+            if info.key.is_empty() {
+                if let Ok(Some(key)) = crate::reading::attempt::retained_correct_answers(conn, attempt) {
+                    info.key = key.into_iter().collect();
+                }
+            }
+            info
+        })
     }
 
-    pub(crate) fn title(&mut self, asset: &str) -> String {
-        self.info(asset).title.clone()
+    pub(crate) fn title(&mut self, asset: &str, attempt: &str) -> String {
+        self.info(asset, attempt).title.clone()
     }
 
-    pub(crate) fn label(&mut self, asset: &str, qid: &str) -> String {
+    pub(crate) fn label(&mut self, asset: &str, attempt: &str, qid: &str) -> String {
         let normalized = normalize_question_id(qid);
-        match self.info(asset).display.get(&normalized) {
+        match self.info(asset, attempt).display.get(&normalized) {
             Some(number) => format!("q{number}"),
             None => normalized,
         }
     }
 
-    fn key(&mut self, asset: &str, qid: &str) -> Option<Value> {
-        self.info(asset).key.get(&normalize_question_id(qid)).cloned()
+    fn key(&mut self, asset: &str, attempt: &str, qid: &str) -> Option<Value> {
+        self.info(asset, attempt).key.get(&normalize_question_id(qid)).cloned()
     }
 }
 
 fn load_asset_info(conn: &Connection, asset: &str) -> AssetInfo {
-    let mut info = AssetInfo { title: asset.to_owned(), key: BTreeMap::new(), display: BTreeMap::new() };
+    let mut info = AssetInfo { title: asset.to_owned(), ..Default::default() };
     if let Ok(index) = crate::get_practice_asset(conn, asset) {
         info.title = index.title;
+        info.fingerprint = Some(index.fingerprint);
         if let Some(metadata) = index.metadata {
             for q in metadata["remoteQuestions"].as_array().into_iter().flatten() {
                 if let (Some(id),Some(number)) = (q["key"].as_str(),q["number"].as_str()) {
@@ -488,6 +535,7 @@ fn load_asset_info(conn: &Connection, asset: &str) -> AssetInfo {
     }
     if let Ok(loaded) = crate::reading::load_practice_asset_payload(conn, asset) {
         info.title = loaded.asset.title.clone();
+        info.fingerprint = Some(loaded.asset.fingerprint);
         let normalized = |(id, value): (&String, &Value)| (normalize_question_id(id), value.clone());
         if let Some(key) = loaded.payload.get("answerKey").and_then(Value::as_object) {
             info.key = key.iter().map(normalized).collect();
@@ -552,9 +600,14 @@ fn reading_lines(conn: &Connection, facts: &WeekFacts, assets: &mut AssetBook<'_
         // One naming for question-type and error-cause stats: the skill key.
         let qtype = canonical_reading_skill_key(&m.qtype);
         let given = show_answer(&learner_answer(conn, &m.attempt_id, &m.question_id));
-        let key = assets.key(&m.asset_id, &m.question_id).map_or_else(|| "(key unavailable)".to_owned(), |key| show_answer(&key));
+        let key = assets.key(&m.asset_id, &m.attempt_id, &m.question_id)
+            .filter(|key| !key.is_null())
+            .map_or_else(|| "(key unavailable)".to_owned(), |key| show_answer(&key));
         let text = format!("{} {} [{qtype}] answered {given} -> key {key}", m.asset_id, m.label);
-        let facet = Facet::Miss { qtype, asset: m.asset_id.clone(), attempt: m.attempt_id.clone(), qid: m.question_id.clone() };
+        let facet = Facet::Miss {
+            qtype, asset: m.asset_id.clone(), attempt: m.attempt_id.clone(), qid: m.question_id.clone(),
+            revision: m.revision.clone(),
+        };
         lines.push(line(vec![m.obs_id.clone()], m.day.to_string(), "miss", text, facet));
     }
     lines
@@ -621,7 +674,7 @@ pub(crate) fn add_writing_issue_counts(target: &mut WritingIssueCounts, counts: 
 
 fn writing_lines(facts: &WeekFacts) -> Vec<WeeklyLine> {
     let mut lines = Vec::new();
-    for w in &facts.writing {
+    for w in facts.writing.iter().filter(|w| !w.is_estimate) {
         let lowest: Vec<String> = w.criteria.iter().take(2).map(|(name, value)| format!("{name} {value}")).collect();
         let mut text = format!("{} band {}", w.task_type, w.band);
         if !lowest.is_empty() {
@@ -706,7 +759,7 @@ fn coach_lines(
         let title = if latest.asset_id.is_empty() {
             "an attempt".to_owned()
         } else {
-            format!("{} \"{}\"", latest.asset_id, assets.title(&latest.asset_id))
+            format!("{} \"{}\"", latest.asset_id, assets.title(&latest.asset_id, &fact.attempt_id))
         };
         let score = attempt_score_id(conn, user_id, &fact.attempt_id);
         let Some(line) = coach_line(fact, &title, score.as_ref()) else { continue };
@@ -872,7 +925,7 @@ fn review_lines(conn: &Connection, user_id: &str, from: &str, to: &str, assets: 
     for row in rows {
         let (attempt, asset, opened, finished) = row?;
         let asset = asset.unwrap_or_default();
-        let text = format!("reviewed {asset} \"{}\", attempt of {}", assets.title(&asset), day(&finished));
+        let text = format!("reviewed {asset} \"{}\", attempt of {}", assets.title(&asset, &attempt), day(&finished));
         let ids = attempt_score_id(conn, user_id, &attempt).into_iter().collect();
         lines.push(line(ids, day(&opened), "review", text, Facet::Review));
     }
@@ -883,7 +936,7 @@ fn review_lines(conn: &Connection, user_id: &str, from: &str, to: &str, assets: 
 fn header(lines: &[WeeklyLine]) -> Value {
     let mut by_type: BTreeMap<&str, (u32, BTreeSet<&str>)> = BTreeMap::new();
     let mut by_error: BTreeMap<String, u32> = BTreeMap::new();
-    let mut by_question: BTreeMap<(&str, &str), BTreeSet<&str>> = BTreeMap::new();
+    let mut by_question: BTreeMap<(&str, &str, &str), BTreeSet<&str>> = BTreeMap::new();
     let (mut attempts, mut misses, mut writing) = (0u32, 0u32, 0u32);
     let (mut fixed, mut still, mut newly, mut reasks, mut reviews) = (0u32, 0u32, 0u32, 0u32, 0u32);
     let mut lowest: BTreeMap<&str, u32> = BTreeMap::new();
@@ -892,13 +945,15 @@ fn header(lines: &[WeeklyLine]) -> Value {
     for line in lines {
         match &line.facet {
             Facet::Attempt => attempts += 1,
-            Facet::Miss { qtype, asset, attempt, qid } => {
+            Facet::Miss { qtype, asset, attempt, qid, revision } => {
                 misses += 1;
                 let entry = by_type.entry(qtype).or_default();
                 entry.0 += 1;
                 entry.1.insert(asset);
                 *by_error.entry(crate::learner::error_type(Some(qtype))).or_default() += 1;
-                by_question.entry((asset.as_str(), qid.as_str())).or_default().insert(attempt);
+                if let Some(revision) = revision {
+                    by_question.entry((asset, qid, revision)).or_default().insert(attempt);
+                }
             }
             Facet::Redo { fixed: f, still: s, newly: n } => (fixed, still, newly) = (fixed + f, still + s, newly + n),
             Facet::Writing { lowest: names, issue_counts } => {
@@ -923,7 +978,7 @@ fn header(lines: &[WeeklyLine]) -> Value {
         .iter()
         .filter(|(_, attempts)| attempts.len() >= 2)
         .take(HEADER_LIST)
-        .map(|((asset, qid), attempts)| format!("{asset} {qid} ({} attempts)", attempts.len()))
+        .map(|((asset, qid, _), attempts)| format!("{asset} {qid} ({} attempts)", attempts.len()))
         .collect();
     json!({
         "reading": {
@@ -1095,9 +1150,18 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
     lines.extend(review_lines(conn, user_id, &from, &to, &mut assets)?);
     lines.sort_by(|left, right| line_order(left).cmp(&line_order(right)));
 
+    // Word-count estimates contribute practice volume, never a band, a
+    // criterion, a citable score, or a reason to call the weekly model.
+    let mut summary = header(&lines);
+    let estimates = facts.writing.iter().filter(|essay| essay.is_estimate).count();
+    if estimates > 0 {
+        summary["writing"]["attempts"] = json!(facts.writing.len());
+        summary["writing"]["offlineEstimates"] = json!(estimates);
+        summary["writing"]["scoredEssays"] = json!(facts.writing.len() - estimates);
+    }
     let mut pack = WeeklyPack {
         observation_count: window.iter().filter(|o| is_scored(o)).count(),
-        header: header(&lines),
+        header: summary,
         start: from,
         end: to,
         lines: Vec::new(),
@@ -1263,7 +1327,7 @@ mod tests {
             day.to_owned(),
             "miss",
             format!("{asset} {qid} [{qtype}] {}", "x".repeat(filler)),
-            Facet::Miss { qtype: canonical_reading_skill_key(qtype), asset: asset.into(), attempt: format!("a-{asset}-{day}"), qid: qid.into() },
+            Facet::Miss { qtype: canonical_reading_skill_key(qtype), asset: asset.into(), attempt: format!("a-{asset}-{day}"), qid: qid.into(), revision: Some("version".into()) },
         )
     }
 
@@ -1307,7 +1371,7 @@ mod tests {
     #[test]
     fn the_header_separates_passages_from_repeats_of_one_passage() {
         let mut again = miss("2026-10-04", "tfng", "P1", "q1", 1);
-        again.facet = Facet::Miss { qtype: "reading.tfng".into(), asset: "P1".into(), attempt: "later".into(), qid: "q1".into() };
+        again.facet = Facet::Miss { qtype: "reading.tfng".into(), asset: "P1".into(), attempt: "later".into(), qid: "q1".into(), revision: Some("version".into()) };
         let lines = vec![
             miss("2026-10-01", "tfng", "P1", "q1", 1),
             miss("2026-10-02", "tfng", "P2", "q5", 1),

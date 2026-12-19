@@ -66,7 +66,7 @@ test('installs the LAN runtime without exposing window.__TAURI__', () => {
   const { window } = boot({ fetchImpl: () => reply({ ok: true, value: null }) })
   assert.equal(window.__LAN_MODE__, true)
   assert.equal(window.isTauri, true)
-  // tauri-bridge.js re-invokes through window.__TAURI__ on failure: that would submit twice.
+  // LAN exposes the same single transport as the packaged runtime.
   assert.equal(window.__TAURI__, undefined)
   const internals = window.__TAURI_INTERNALS__
   assert.equal(internals.metadata.currentWindow.label, 'main')
@@ -182,6 +182,20 @@ test('a network failure shows a small reconnecting hint that clears on the next 
   fail = false
   assert.equal(await window.__TAURI_INTERNALS__.invoke('get_app_info'), 1)
   assert.equal(body.children.length, 0)
+})
+
+test('missing write acknowledgements require reconciliation and never dispatch twice', async () => {
+  for (const [code, response] of [
+    ['lan.unreachable', () => Promise.reject(new TypeError('lost reply'))],
+    ['lan.bad-response', () => reply('truncated')],
+    ['lan.http', () => reply('', 502)]
+  ]) {
+    let calls = 0
+    const { window } = boot({ fetchImpl: () => { calls += 1; return response() } })
+    await assert.rejects(window.__TAURI_INTERNALS__.invoke('vocab_merge_wordlist'), error =>
+      error.code === code && error.retryable === false && error.context.errorKind === 'outcome_unknown')
+    assert.equal(calls, 1)
+  }
 })
 
 test('English browsers get English copy', async () => {

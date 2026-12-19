@@ -67,7 +67,6 @@ export function useCalendar() {
   const online = shallowRef([])
   const data = shallowRef({ from: '', to: '', tasks: [], sessions: [] })
   const error = ref('')
-  const gone = shallowRef(new Set())
 
   const view = computed(() => nav.view || 'week')
   const date = computed(() => (isDay(route.query.date) ? route.query.date : store.today))
@@ -82,9 +81,6 @@ export function useCalendar() {
       const result = await checklistAction({ kind: 'range', from, to })
       if (mine !== latest) return
       data.value = result
-      // Deleted tasks have left the stored page for good.
-      const stored = new Set(result.tasks.map((task) => task.id))
-      gone.value = new Set([...gone.value].filter((id) => stored.has(id)))
       error.value = ''
     } catch (failure) {
       if (mine === latest) error.value = formatUiError(failure, 'calendar.failed')
@@ -93,19 +89,21 @@ export function useCalendar() {
   // Every change to the checklist may move something on the calendar.
   watch([() => `${range.value.from} ${range.value.to}`, () => store.tasks], load, { immediate: true })
   watch(range, ({ from, to }) => { void useDayMoods().load(from, to) }, { immediate: true })
-  // A deleted task stays hidden until the stored page has caught up; an undo brings it back.
-  watch(() => store.removal, (now, before) => {
-    if (now) gone.value = new Set([...gone.value, now.id])
-    else if (before && store.findTask(before.id)) gone.value = new Set([...gone.value].filter((id) => id !== before.id))
-  })
+  // A successful delete must also leave the cached page before its pending
+  // mask clears. An undo or failure needs no lookup in the seven-day snapshot.
+  watch(() => store.lastRemoved, ({ id }) => {
+    latest++
+    const tasks = data.value.tasks.filter((task) => task.id !== id && task.parentId !== id)
+    data.value = { ...data.value, tasks }
+  }, { flush: 'sync' })
   onlineReadingSuite.list().then((suites) => { online.value = suites || [] }).catch(() => {})
 
   /** The stored page, overlaid with what the shared checklist already knows. */
   const tasks = computed(() => {
     const live = new Map(store.tasks.map((task) => [task.id, task]))
-    const rows = data.value.tasks.filter((task) => !gone.value.has(task.id) && !gone.value.has(task.parentId))
+    const rows = data.value.tasks.filter(store.visible)
     const known = new Set(rows.map((task) => task.id))
-    return [...rows.map((task) => live.get(task.id) || task), ...store.tasks.filter((task) => !known.has(task.id) && task.dueDate && !gone.value.has(task.id))]
+    return [...rows.map((task) => live.get(task.id) || task), ...store.tasks.filter((task) => !known.has(task.id) && task.dueDate)]
   })
   const sessions = computed(() => [
     ...data.value.sessions.map(sessionView),

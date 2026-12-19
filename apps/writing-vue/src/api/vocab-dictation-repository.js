@@ -30,14 +30,14 @@ export async function dismissVocabDictationMistakes(itemIds, { alsoRemoveFromRev
   return unwrapCommandResponse(await invokeCommand(command, { itemIds, alsoRemoveFromReview }), command)
 }
 
+// Omit the legacy fixed offset. The desktop uses the calendar zone's rules
+// at each answer and due date, including when this caller is a LAN tablet.
 export async function loadVocabDictationMistakeFacets() {
   const command = 'vocab_dictation_mistake_facets'
-  const utcOffsetMinutes = -new Date().getTimezoneOffset()
-  return unwrapCommandResponse(await invokeCommand(command, { utcOffsetMinutes }), command)
+  return unwrapCommandResponse(await invokeCommand(command), command)
 }
 
 export async function loadVocabDictationStats({ days = 7 } = {}) {
   const command = 'vocab_dictation_stats'
-  const utcOffsetMinutes = -new Date().getTimezoneOffset()
-  return unwrapCommandResponse(await invokeCommand(command, { days, utcOffsetMinutes }), command)
+  return unwrapCommandResponse(await invokeCommand(command, { days }), command)
 }

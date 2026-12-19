@@ -63,6 +63,7 @@
 <script setup>
 import { t } from '../../../i18n/index.js'
 import { computed } from 'vue'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
 
 const startDate = defineModel('startDate', { type: String, default: '' })
 const endDate = defineModel('endDate', { type: String, default: '' })
@@ -77,7 +78,7 @@ const props = defineProps({
   kinds: { type: Array, default: () => [] }
 })
 
-const today = new Date().toISOString().split('T')[0]
+const { today } = usePracticeClock()
 const bounds = computed(() => props.score ?? { min: 0, max: 9, step: 0.5 })
 const kindOptions = computed(() => [{ value: '', label: t('history.all-question-types') }, ...props.kinds])
 </script>

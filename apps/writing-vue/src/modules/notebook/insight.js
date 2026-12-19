@@ -86,7 +86,10 @@ function bandOf(value) {
 export function writingView(facts) {
   const summary = facts?.writingEvalSummary
   const count = num(summary?.completed) ?? 0
-  return count > 0 ? { count, band: bandOf(summary.averageBand) } : null
+  if (count <= 0) return null
+  const scored = num(summary.scored) ?? count
+  const band = scored > 0 ? bandOf(summary.averageBand) : null
+  return scored < count ? { count, scored, band } : { count, band }
 }
 
 /** The headline's facts: the best reading gain and the worst reading loss. */

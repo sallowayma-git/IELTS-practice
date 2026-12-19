@@ -10,12 +10,13 @@ interface ReadingPayload {
 interface AnswerMutationOptions {
   track?: boolean
   syncNative?: boolean
+  text?: 'edit' | 'confirm'
 }
 
 interface ReadingAnswersOptions {
   payloadSource?: MaybeRefOrGetter<ReadingPayload | null | undefined>
   readOnlySource?: MaybeRefOrGetter<boolean | undefined>
-  onTrack?: (questionId: string, previousFingerprint: string, nextFingerprint: string) => void
+  onTrack?: (questionId: string, previousFingerprint: string, nextFingerprint: string, text?: AnswerMutationOptions['text']) => void
   onSyncNative?: (questionId: string) => void
   onMutate?: (questionId: string, value: ReadingAnswerValue, metadata: {
     changed: boolean
@@ -54,7 +55,9 @@ export function cloneAnswerValue(value: unknown): ReadingAnswerValue {
   if (value == null) {
     return ''
   }
-  return String(value).trim()
+  // Drafts must round-trip an unfinished word separator. Only comparison
+  // and completion checks normalize the text.
+  return String(value)
 }
 
 export function getAnswerFingerprint(value: unknown): string {
@@ -121,18 +124,20 @@ export function useReadingAnswers(options: ReadingAnswersOptions = {}) {
     if (!normalizedQuestionId || !hasQuestion(normalizedQuestionId)) {
       return false
     }
-    const previousFingerprint = getAnswerFingerprint(answers[normalizedQuestionId])
-    answers[normalizedQuestionId] = cloneAnswerValue(value)
-    const nextFingerprint = getAnswerFingerprint(answers[normalizedQuestionId])
+    const previous = answers[normalizedQuestionId]
+    const next = cloneAnswerValue(value)
+    const previousFingerprint = getAnswerFingerprint(previous)
+    const nextFingerprint = getAnswerFingerprint(next)
+    answers[normalizedQuestionId] = next
     if (assignOptions.track && typeof options.onTrack === 'function') {
-      options.onTrack(normalizedQuestionId, previousFingerprint, nextFingerprint)
+      options.onTrack(normalizedQuestionId, previousFingerprint, nextFingerprint, assignOptions.text)
     }
     if (assignOptions.syncNative && typeof options.onSyncNative === 'function') {
       options.onSyncNative(normalizedQuestionId)
     }
     if (typeof options.onMutate === 'function') {
       options.onMutate(normalizedQuestionId, answers[normalizedQuestionId], {
-        changed: previousFingerprint !== nextFingerprint,
+        changed: typeof next === 'string' ? previous !== next : previousFingerprint !== nextFingerprint,
         previousFingerprint,
         nextFingerprint,
         options: assignOptions
@@ -164,11 +169,11 @@ export function useReadingAnswers(options: ReadingAnswersOptions = {}) {
   }
 
   function snapshotAnswers() {
-    return Object.fromEntries(Object.entries(answers))
+    return { ...answers }
   }
 
   function getAnswerEntries() {
-    return Object.entries(snapshotAnswers())
+    return Object.entries(answers)
   }
 
   return {

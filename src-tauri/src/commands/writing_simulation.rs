@@ -6,7 +6,6 @@ use ielts_db::writing::simulation::{
 };
 use ielts_db::{DbError, DbResult};
 use ielts_domain::dto::CommandResponse;
-use ielts_domain::ErrorEnvelope;
 use tauri::State;
 
 use crate::app::state::AppDb;
@@ -20,7 +19,7 @@ fn response<T>(result: DbResult<T>) -> CommandResponse<T> {
             } else {
                 "writing.simulation_error"
             };
-            CommandResponse::failure(ErrorEnvelope::new(code, error.to_string(), false))
+            CommandResponse::failure(error.into_envelope(code))
         }
     }
 }

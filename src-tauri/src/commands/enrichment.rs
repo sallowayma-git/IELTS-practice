@@ -13,6 +13,7 @@ use tauri::{Runtime, State};
 use crate::ai::load_runtime;
 use crate::app::application_store::ApplicationStore;
 use crate::app::state::{AppDb, AppVault};
+use ielts_db::vocab::expression_study;
 use ielts_db::{
     delete_annotation, delete_vocab, ensure_coach_thread, forget_coach_preference,
     list_annotations,
@@ -60,13 +61,7 @@ impl BundledDictionaryState {
 }
 
 fn map_err(err: ielts_db::DbError) -> ErrorEnvelope {
-    ErrorEnvelope {
-        code: "enrichment.error".into(),
-        message: err.to_string(),
-        retryable: false,
-        context: None,
-        cause_id: None,
-    }
+    err.into_envelope("enrichment.error")
 }
 
 fn map_application_error(error: ApplicationError) -> ErrorEnvelope {
@@ -174,6 +169,47 @@ pub fn vocab_expressions(
 }
 
 #[tauri::command]
+pub fn vocab_expression_progress(
+    db: State<'_, AppDb>,
+) -> CommandResponse<std::collections::HashMap<String, serde_json::Value>> {
+    match db.with_conn(expression_study::progress) {
+        Ok(rows) => CommandResponse::success(rows),
+        Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[derive(Default)]
+pub struct ExpressionReports(std::sync::Mutex<expression_study::RoundIndex>);
+
+#[tauri::command]
+pub fn vocab_expression_history(
+    db: State<'_, AppDb>,
+    reports: State<'_, ExpressionReports>,
+    limit: u32,
+    offset: u32,
+) -> CommandResponse<expression_study::HistoryPage> {
+    match db.with_conn(|conn| {
+        let mut index = reports.inner().0.lock()
+            .map_err(|_| ielts_db::DbError::Message("expression report lock poisoned".into()))?;
+        index.page(conn, limit, offset)
+    }) {
+        Ok(page) => CommandResponse::success(page),
+        Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn vocab_expression_results(
+    db: State<'_, AppDb>,
+    round_key: String,
+) -> CommandResponse<serde_json::Value> {
+    match db.with_conn(|conn| expression_study::results(conn, &round_key)) {
+        Ok(rows) => CommandResponse::success(rows),
+        Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
 pub fn vocab_list(
     db: State<'_, AppDb>,
     limit: Option<u32>,
@@ -206,9 +242,9 @@ pub fn vocab_record_answer(
 pub fn vocab_wordbook_answer_summary(
     db: State<'_, AppDb>,
     list_id: Option<String>,
-) -> Result<Vec<ielts_db::vocab::WordbookAnswerSummary>, String> {
+) -> Result<Vec<ielts_db::vocab::WordbookAnswerSummary>, ErrorEnvelope> {
     db.with_conn(|conn| ielts_db::vocab::wordbook_answer_summary(conn, list_id.as_deref()))
-        .map_err(|error| error.to_string())
+        .map_err(map_err)
 }
 
 #[tauri::command]
@@ -216,22 +252,19 @@ pub fn vocab_record_dictation_answer(
     db: State<'_, AppDb>,
     cmd: RecordVocabDictationAnswerCommand,
 ) -> CommandResponse<RecordVocabDictationAnswerResult> {
+    use ielts_db::DbError::{DictationRequestConflict, InvalidDictationAnswer};
+
     match db.with_conn(|conn| record_vocab_dictation_answer(conn, &cmd)) {
         Ok(DictationWrite::Recorded(value)) => CommandResponse::success(value),
-        Ok(DictationWrite::MissingItem) => CommandResponse::failure(ErrorEnvelope {
-            code: "vocab.dictation_item_missing".into(),
-            message: "这个词已从词库移除".into(),
-            retryable: false,
-            context: None,
-            cause_id: None,
-        }),
-        Ok(DictationWrite::InvalidSpelling) => CommandResponse::failure(ErrorEnvelope {
-            code: "vocab.dictation_invalid_spelling".into(),
-            message: "拼写答案的 UTF-8 长度不能超过 512 字节".into(),
-            retryable: false,
-            context: None,
-            cause_id: None,
-        }),
+        Ok(DictationWrite::MissingItem) => CommandResponse::failure(ErrorEnvelope::invalid_input(
+            "vocab.dictation_item_missing", "这个词已从词库移除",
+        )),
+        Ok(DictationWrite::InvalidSpelling) => CommandResponse::failure(ErrorEnvelope::invalid_input(
+            "vocab.dictation_invalid_spelling", "拼写答案的 UTF-8 长度不能超过 512 字节",
+        )),
+        Err(error @ (InvalidDictationAnswer(_) | DictationRequestConflict)) => CommandResponse::failure(
+            error.into_envelope("vocab.dictation_invalid_answer"),
+        ),
         Err(error) => CommandResponse::failure(map_err(error)),
     }
 }
@@ -283,7 +316,7 @@ pub fn vocab_dictation_dismiss_mistakes(
 pub fn vocab_dictation_stats(
     db: State<'_, AppDb>,
     days: Option<u32>,
-    utc_offset_minutes: i32,
+    utc_offset_minutes: Option<i32>,
 ) -> CommandResponse<VocabDictationStats> {
     match db.with_conn(|conn| load_vocab_dictation_stats(conn, days.unwrap_or(7), utc_offset_minutes)) {
         Ok(value) => CommandResponse::success(value),
@@ -294,7 +327,7 @@ pub fn vocab_dictation_stats(
 #[tauri::command]
 pub fn vocab_dictation_mistake_facets(
     db: State<'_, AppDb>,
-    utc_offset_minutes: i32,
+    utc_offset_minutes: Option<i32>,
 ) -> CommandResponse<VocabDictationMistakeFacets> {
     match db.with_conn(|conn| load_vocab_dictation_mistake_facets(conn, utc_offset_minutes)) {
         Ok(value) => CommandResponse::success(value),
@@ -306,13 +339,9 @@ pub fn vocab_dictation_mistake_facets(
 pub async fn vocab_dictation_word_audio(term: String) -> CommandResponse<Option<String>> {
     let term = match crate::local_dictation_audio::validate_term(&term) {
         Ok(term) => term.to_owned(),
-        Err(message) => return CommandResponse::failure(ErrorEnvelope {
-            code: "vocab.dictation_invalid_term".into(),
-            message: message.into(),
-            retryable: false,
-            context: None,
-            cause_id: None,
-        }),
+        Err(message) => return CommandResponse::failure(ErrorEnvelope::invalid_input(
+            "vocab.dictation_invalid_term", message,
+        )),
     };
     let wav = tauri::async_runtime::spawn_blocking(move || {
         crate::local_dictation_audio::synthesize(&term)
@@ -411,6 +440,7 @@ pub async fn coach_run(
     let store = ApplicationStore::with_coach_context(&db, context);
     let load_model = || {
         load_runtime(&db, &vault)
+            .map(|runtime| runtime.with_coach_memory_guard(db.shared_connection()))
             .map_err(|error| ApplicationError::new("enrichment.error", error.to_string(), false))
     };
     let result = match on_delta.0 {

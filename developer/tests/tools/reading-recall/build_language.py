@@ -16,7 +16,7 @@ ANALYSIS_DIR = ROOT / "assets/generated/sentence-analysis"
 DICT_BUNDLE = ROOT / "assets/wordlists/ecdict_reading.bundle.js"
 CORE_WORDS = ROOT / "assets/wordlists/ielts_core.json"
 DIMENSIONS = ROOT / "assets/wordlists/word_dimensions.json"
-OUTPUT = ROOT / "apps/writing-vue/src/modules/reading-recall/language.json"
+OUTPUT = ROOT / "assets/wordlists/reading-language.json"
 
 # Only phrase relations reviewed for equivalence in reading-test contexts.
 # A candidate is emitted only when the question phrase and source phrase both

@@ -60,7 +60,7 @@
       <details v-if="!lib.loading && !lib.loadError" class="wordbook-controls">
         <summary>{{ t('vocabulary.tools-and-filters') }}</summary>
         <div class="vwords__tools">
-          <RouterLink v-if="!lanHides('expressions')" class="btn btn-secondary btn-sm" to="/expressions?words=1">分篇词义判断</RouterLink>
+          <RouterLink v-if="!lanHides('expressions')" class="btn btn-secondary btn-sm" to="/expressions?words=1">{{ t('expressions.practice-words') }}</RouterLink>
           <select v-model="lib.importance" class="input" :aria-label="t('vocabulary.importance')">
             <option value="all">{{ t('vocabulary.all-importance') }}</option>
             <option v-for="level in [3, 2, 1, 0]" :key="level" :value="level">{{ level }}</option>
@@ -190,7 +190,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { t } from '../../../i18n/index.js'
 import { useVocabularyLibrary } from '../useVocabularyLibrary.js'
-import { VOCAB_VIEW_SCOPES } from '../vocabStudyLists.js'
+import { VOCAB_VIEW_SCOPES, VOCAB_WORDS_SCOPE_KEY } from '../vocabStudyLists.js'
 import { dictationListTitle } from '../vocabDictationCore.js'
 import { posOf, shuffled } from '../dictation/choiceOptions.js'
 import MemoryOverview from '../../memory/MemoryOverview.vue'
@@ -212,16 +212,19 @@ import VocabularyWalkman from '../../../../../../plug/idictation/VocabularyWalkm
 
 const props = defineProps({
   masteryCount: { type: Number, default: 4 },
+  initialInventory: Function,
+  initialPreferences: Function,
   initialTool: { type: String, default: '' }
 })
 const emit = defineEmits(['changed', 'study', 'dictate'])
-const SCOPE_KEY = 'vocabulary-words-scope'
 const CARD_LABELS = {
   browse: 'vocabulary.browse-cards', recognition: 'vocabulary.recognition-cards',
   copy: 'vocabulary.copy-spelling', pronunciation: 'vocabulary.pronunciation-practice'
 }
 const library = useVocabularyLibrary({
-  initialListId: 'all', masteryCount: props.masteryCount, rememberKey: SCOPE_KEY, onChanged: () => emit('changed')
+  initialInventory: props.initialInventory,
+  initialPreferences: props.initialPreferences,
+  initialListId: 'all', masteryCount: props.masteryCount, rememberKey: VOCAB_WORDS_SCOPE_KEY, onChanged: () => emit('changed')
 })
 const lib = reactive(library)
 const { editDialog, removeDialog } = library

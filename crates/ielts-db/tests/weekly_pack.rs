@@ -117,6 +117,69 @@ fn wrong_questions_carry_the_learners_answer_the_key_and_a_citable_id() {
 }
 
 #[test]
+fn reading_keys_and_repeat_claims_stay_with_the_submitted_edition() {
+    let (dir, conn) = fixture();
+    let week = || pack(&conn, "2026-10-03T00:00:00Z", "2026-10-10T00:00:00Z");
+    submit(&conn, "old", "P1", json!({"q1":"FALSE","q2":"TRUE"}), "2026-10-04T09:00:00Z");
+    let original_ids = week().evidence_ids();
+    let path = dir.path().join("P1.json");
+    let mut revised: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    revised["meta"]["title"] = json!("New passage");
+    revised["answerKey"]["q1"] = json!("FALSE");
+    revised["questionDisplayMap"]["q1"] = json!("24");
+    std::fs::write(&path, revised.to_string()).unwrap();
+    import_asset_payload_file(&conn, &path).unwrap();
+    submit(&conn, "new", "P1", json!({"q1":"FALSE","q2":"TRUE"}), "2026-10-05T09:00:00Z");
+    let first = week();
+    assert!(texts(&first, "miss").contains(&"P1 q1 [reading.tfng] answered FALSE -> key TRUE".into()));
+    assert!(texts(&first, "reading")[0].contains("Passage P1"));
+    assert!(texts(&first, "redo").is_empty());
+    assert_eq!(first.header["reading"]["missedAgainInSamePassage"], json!([]));
+    assert_eq!(first.header["redo"]["fixed"], 0);
+    assert!(original_ids.is_subset(&first.evidence_ids()));
+
+    // Even a pre-upgrade receipt is comparable if substituting its title
+    // reproduces its full hash. No historical score or receipt is rewritten.
+    conn.execute(
+        "UPDATE attempt_idempotency SET response_json=json_remove(response_json, '$.comparisonFingerprint')
+         WHERE attempt_id='new'", [],
+    ).unwrap();
+    revised["meta"]["title"] = json!("Corrected title");
+    std::fs::write(&path, revised.to_string()).unwrap();
+    import_asset_payload_file(&conn, &path).unwrap();
+    submit(&conn, "renamed", "P1", json!({"q1":"FALSE","q2":"FALSE"}), "2026-10-06T09:00:00Z");
+    let second = week();
+    assert_eq!(second.header["redo"]["fixed"], 1);
+    assert_eq!(texts(&second, "redo").len(), 1);
+    assert!(texts(&second, "redo")[0].contains("Corrected title"));
+    assert!(learning_observations_verify(&conn).unwrap().consistent);
+
+    // Legacy rows without comparisons must not borrow the replacement key.
+    conn.execute("DELETE FROM attempt_idempotency WHERE attempt_id='old'", []).unwrap();
+    let old_only = pack(&conn, "2026-10-03T00:00:00Z", "2026-10-04T23:59:59Z");
+    assert!(texts(&old_only, "miss").iter().all(|line| line.ends_with("key (key unavailable)")));
+    assert_eq!(old_only.header["reading"]["wrongQuestions"], 2);
+}
+
+#[test]
+fn a_missing_revision_keeps_the_score_but_cannot_prove_a_redo() {
+    let (_dir, conn) = fixture();
+    submit(&conn, "older", "P1", json!({"q1":"FALSE"}), "2026-10-04T09:00:00Z");
+    submit(&conn, "later", "P1", json!({"q1":"TRUE"}), "2026-10-05T09:00:00Z");
+    let week = || pack(&conn, "2026-10-03T00:00:00Z", "2026-10-10T00:00:00Z");
+    assert_eq!(week().header["redo"]["fixed"], 1);
+    conn.execute_batch(
+        "UPDATE attempts SET submitted_asset_fingerprint=NULL WHERE id='older';
+         UPDATE learning_projection_runs SET projector_version=3 WHERE projector_key='learning_observation_v1';"
+    ).unwrap();
+    let refreshed = week();
+    assert_eq!(refreshed.header["reading"]["attempts"], 2);
+    assert_eq!(refreshed.header["redo"]["fixed"], 0);
+    assert!(texts(&refreshed, "redo").is_empty());
+    assert!(learning_observations_verify(&conn).unwrap().consistent);
+}
+
+#[test]
 fn a_redo_line_says_how_many_earlier_misses_it_fixed() {
     let (_dir, conn) = fixture();
     submit(&conn, "a1", "P1", json!({"q1": "FALSE", "q2": "FALSE", "q3": "A"}), "2026-10-04T09:00:00Z");

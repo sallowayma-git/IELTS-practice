@@ -169,6 +169,35 @@ test('update dialog links the exact draft, suite and endless sessions by title',
   ])
 })
 
+test('the bank dialog allows cancellation up to the switch and protects the switch itself', async () => {
+  const source = read('modules/settings/UpdateManagerDialog.vue')
+  const start = source.indexOf('<section v-if="updates.availableContent')
+  const end = source.indexOf('</section>', start) + '</section>'.length
+  let cancelled = 0
+  const content = vue.reactive({ downloading: true, installing: false, cancelling: false })
+  const updates = {
+    state: { content },
+    contentBusy: vue.computed(() => content.downloading || content.installing),
+    availableContent: vue.ref([{ id: 'reading', title: 'Reading', size: 1024 }]),
+    contentProgressPercent: vue.ref(50),
+    cancelContent() { cancelled++ }
+  }
+  const root = mountFragment(source.slice(start, end), () => ({
+    updates, formatBytes: value => String(value), updateBusy: updates.contentBusy
+  }))
+  const cancel = () => buttons(root, t('updates.cancel-content-download'))
+  assert.equal(cancel().length, 1)
+  cancel()[0].props.onClick()
+  assert.equal(cancelled, 1)
+  content.cancelling = true
+  await settle()
+  assert.equal(cancel()[0].props.disabled, true)
+  Object.assign(content, { downloading: false, cancelling: false, installing: true })
+  await settle()
+  assert.equal(cancel().length, 0)
+  assert.equal(buttons(root, t('settings.updating'))[0].props.disabled, true)
+})
+
 
 test('a still-readable suite can be ended after confirming its own session', async () => {
   const source = read('views/PracticeReadingSuitePage.vue')

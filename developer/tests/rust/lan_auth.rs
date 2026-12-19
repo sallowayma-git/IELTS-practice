@@ -1,7 +1,7 @@
 use std::net::Ipv4Addr;
 use std::time::{Duration, Instant};
 
-use crate::lan::auth::{constant_time_eq, Auth, PairResult, MAX_WRONG};
+use crate::lan::auth::{constant_time_eq, Auth, PairError, MAX_WRONG};
 use crate::lan::hub::Hub;
 use crate::lan::net::{rank, Candidate};
 
@@ -33,10 +33,17 @@ fn code_or_token_pairs_once_and_both_are_consumed() {
         let mut auth = auth();
         let (code, token) = (auth.code().to_owned(), auth.token().to_owned());
         let secret = if use_token { &token } else { &code };
-        let PairResult::Granted(cookie) = auth.pair(secret, "iPad", Instant::now()) else { panic!("not granted") };
+        let mut request = auth.pair(secret, Instant::now()).unwrap();
+        assert!(auth.session().is_none());
+        assert!(auth.authorize(&request.id).is_none());
+        assert!(auth.finish_pair(&request.id, "iPad").is_none());
+        assert_eq!(auth.pair(&code, Instant::now()).unwrap_err(), PairError::Busy);
+        auth.resolve_pair(&request.id, true);
+        request.approval.try_recv().unwrap();
+        let cookie = auth.finish_pair(&request.id, "iPad").unwrap();
         assert!(auth.authorize(&cookie).is_some());
         assert!(auth.authorize("nope").is_none());
-        assert_eq!(auth.pair(&code, "x", Instant::now()), PairResult::Busy);
+        assert_eq!(auth.pair(&code, Instant::now()).unwrap_err(), PairError::Busy);
         assert_ne!(auth.code(), code);
         assert_ne!(auth.token(), token);
     }
@@ -48,10 +55,10 @@ fn five_wrong_guesses_lock_and_a_correct_one_no_longer_helps() {
     let now = Instant::now();
     let code = auth.code().to_owned();
     for _ in 1..MAX_WRONG {
-        assert_eq!(auth.pair("000000x", "d", now), PairResult::Invalid);
+        assert_eq!(auth.pair("000000x", now).unwrap_err(), PairError::Invalid);
     }
-    assert_eq!(auth.pair("000000x", "d", now), PairResult::Locked);
-    assert_eq!(auth.pair(&code, "d", now), PairResult::Locked);
+    assert_eq!(auth.pair("000000x", now).unwrap_err(), PairError::Locked);
+    assert_eq!(auth.pair(&code, now).unwrap_err(), PairError::Locked);
     assert!(auth.take_unlock_delay(now).is_some());
     assert!(auth.take_unlock_delay(now).is_none(), "one timer per lock");
 }
@@ -62,21 +69,45 @@ fn cooldown_rotates_code_and_token() {
     let now = Instant::now();
     let (code, token) = (auth.code().to_owned(), auth.token().to_owned());
     for _ in 0..MAX_WRONG {
-        auth.pair("x", "d", now);
+        auth.pair("x", now).unwrap_err();
     }
     assert!(!auth.unlock_if_due(now + Duration::from_secs(29)));
     assert!(auth.unlock_if_due(now + Duration::from_secs(31)));
     assert_ne!(auth.code(), code);
     assert_ne!(auth.token(), token);
-    assert_eq!(auth.pair(&code, "d", now + Duration::from_secs(32)), PairResult::Invalid);
+    assert_eq!(auth.pair(&code, now + Duration::from_secs(32)).unwrap_err(), PairError::Invalid);
     let fresh = auth.code().to_owned();
-    assert!(matches!(auth.pair(&fresh, "d", now + Duration::from_secs(32)), PairResult::Granted(_)));
+    assert!(auth.pair(&fresh, now + Duration::from_secs(32)).is_ok());
+}
+
+#[test]
+fn a_late_decision_or_abandoned_request_cannot_grant_control() {
+    let mut auth = auth();
+    let first = auth.pair(&auth.code().to_owned(), Instant::now()).unwrap();
+    auth.resolve_pair(&first.id, false);
+    let second = auth.pair(&auth.code().to_owned(), Instant::now()).unwrap();
+    auth.resolve_pair(&first.id, true);
+    auth.resolve_pair(&first.id, false);
+    assert_eq!(auth.pending_id(), Some(second.id.as_str()));
+    assert!(auth.finish_pair(&second.id, "iPad").is_none());
+    drop(second.approval);
+    auth.resolve_pair(&second.id, true);
+    assert!(auth.pending_id().is_none());
+    assert!(auth.session().is_none());
+
+    let third = auth.pair(&auth.code().to_owned(), Instant::now()).unwrap();
+    auth.resolve_pair(&third.id, true);
+    auth.revoke();
+    assert!(auth.finish_pair(&third.id, "iPad").is_none());
+    assert!(auth.session().is_none());
 }
 
 #[test]
 fn revoke_ends_the_session_and_rotates() {
     let mut auth = auth();
-    let PairResult::Granted(cookie) = auth.pair(&auth.code().to_owned(), "iPad", Instant::now()) else { panic!() };
+    let request = auth.pair(&auth.code().to_owned(), Instant::now()).unwrap();
+    auth.resolve_pair(&request.id, true);
+    let cookie = auth.finish_pair(&request.id, "iPad").unwrap();
     let session = auth.revoke().expect("was paired");
     assert!(auth.authorize(&cookie).is_none());
     session.hub.close();

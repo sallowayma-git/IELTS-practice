@@ -8,6 +8,7 @@ import { formatUiError } from '../i18n/index.js'
 
 function publishRecovery(error, label) {
   const rawMessage = error.message
+  error.rawMessage = rawMessage
   const apiKeyRecovery = typeof window !== 'undefined' && !label.startsWith('ai_sub_') && suggestsApiKey(error)
   const localized = (fallback) => formatUiError({ code: error.code, message: rawMessage }, fallback)
   Object.defineProperty(error, 'message', { configurable: true, get: () => localized() })
@@ -32,38 +33,72 @@ export function assertTauriRuntime(label = 'command') {
 }
 
 function normalizeError(err, label) {
-  if (err instanceof Error) return err
-  // Tauri reject payloads can be strings or plain objects without a `.message`.
-  if (typeof err === 'string') {
-    const error = new Error(err || `${label} failed`)
-    error.code = 'tauri.string'
-    return error
-  }
-  const message =
-    err?.message || err?.error?.message || err?.error || `${label} failed`
-  const error = new Error(String(message))
-  error.code = err?.code || err?.error?.code || 'tauri.unknown'
-  error.retryable = !!err?.retryable
-  error.context = err?.context
-  error.causeId = err?.causeId
+  // Result::Err rejects directly. A CommandResponse can be either resolved
+  // or rejected by older transports. Keep the backend's context intact.
+  const payload = err?.error ?? err
+  const text = typeof payload === 'string' ? payload : payload?.message
+  const code = payload?.code ?? err?.code
+  const message = text || err?.message || code || `${label} failed`
+  const error = err instanceof Error && Object.isExtensible(err) &&
+    Object.getOwnPropertyDescriptor(err, 'message')?.configurable
+    ? err : new Error(String(message), { cause: err })
+  error.code = code || (typeof payload === 'string' ? 'tauri.string' : 'tauri.unknown')
+  error.context = payload?.context ?? err?.context
+  error.causeId = payload?.causeId ?? payload?.cause_id ?? err?.causeId ?? err?.cause_id
+  error.retryable = (payload?.retryable ?? err?.retryable) === true
+  error.kind = error.context?.errorKind ?? payload?.kind ?? legacyKind(error, err)
+  if (error.kind === 'outcome_unknown') error.retryable = false
   return error
+}
+
+function legacyKind(error, original) {
+  switch (error.code) {
+    case 'vocab.dictation_item_missing':
+    case 'vocab.dictation_invalid_answer':
+    case 'vocab.dictation_invalid_spelling':
+    case 'vocab.dictation_invalid_term':
+    case 'vocab.story_words':
+    case 'settings.invalid_keys':
+    case 'settings.invalid_temperature':
+    case 'domain.invalid_payload':
+    case 'lan.bad-args':
+      return 'invalid_input'
+    case 'writing.feedback_conflict':
+    case 'writing.topic_changed':
+    case 'writing.simulation_revision_conflict':
+      return 'conflict'
+    case 'lan.http':
+    case 'lan.bad-response':
+    case 'lan.unreachable':
+    case 'lan.bad-result':
+    case 'lan.command-failed':
+      return 'outcome_unknown'
+    default:
+      if (original instanceof TypeError) return 'outcome_unknown'
+      return error.retryable ? 'temporary' : 'other'
+  }
 }
 
 export async function invokeCommand(cmd, args = {}) {
   assertTauriRuntime(cmd)
   try {
+    // Select the transport before dispatch. A rejection can mean a lost
+    // acknowledgement after a successful write, so never invoke twice.
+    if (!window.__TAURI_INTERNALS__?.invoke && window.__TAURI__?.core?.invoke) {
+      return await window.__TAURI__.core.invoke(cmd, args)
+    }
     const { invoke } = await import('@tauri-apps/api/core')
     return await invoke(cmd, args)
   } catch (err) {
-    if (typeof window !== 'undefined' && window.__TAURI__?.core?.invoke) {
-      try {
-        return await window.__TAURI__.core.invoke(cmd, args)
-      } catch (retryErr) {
-        throw publishRecovery(normalizeError(retryErr, cmd), cmd)
-      }
-    }
     throw publishRecovery(normalizeError(err, cmd), cmd)
   }
+}
+
+export async function invokeData(command, args, { allowNull = false } = {}) {
+  const result = await invokeCommand(command, args)
+  // Rust Result<(), E> returns a bare null, unlike a missing data response.
+  if (allowNull && result === null) return null
+  return unwrapCommandResponse(result, command)
 }
 
 /**
@@ -75,19 +110,9 @@ export function unwrapCommandResponse(response, label = 'command') {
     err.code = 'tauri.empty'
     throw publishRecovery(err, label)
   }
-  if (typeof response === 'object' && 'ok' in response) {
+  if (response.ok === false || (response.ok === true && ('data' in response || 'error' in response))) {
     if (response.ok) return response.data
-    const envelope = response.error || {}
-    const message =
-      envelope.message ||
-      envelope.code ||
-      `${label} failed (no detail provided by backend)`
-    const error = new Error(String(message))
-    error.code = envelope.code
-    error.retryable = !!envelope.retryable
-    error.context = envelope.context
-    error.causeId = envelope.causeId
-    throw publishRecovery(error, label)
+    throw publishRecovery(normalizeError(response, label), label)
   }
   return response
 }

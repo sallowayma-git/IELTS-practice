@@ -35,7 +35,7 @@ function parseAnnotations(value) {
 }
 
 export function useUnifiedDisplay() {
-  const preferences = useTauriPreferences()
+  const preferences = useTauriPreferences([FONT_KEY, DARK_KEY, ANNOTATIONS_KEY, NAV_KEY])
   const fontSize = ref('normal')
   const darkMode = ref(false)
   const annotations = ref({ locators: true, notes: true, highlights: true })

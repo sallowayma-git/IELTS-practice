@@ -23,4 +23,9 @@ thiserror = "2"
 tokio = { version = "1", features = ["rt", "time", "sync", "macros"] }
 
 [dev-dependencies]
+ielts-db = { path = "../ielts-db" }
 tokio = { version = "1", features = ["rt", "time", "sync", "macros", "test-util"] }
+
+[[example]]
+name = "ota_pack_preflight"
+path = "../../developer/tests/rust/ota_pack_preflight.rs"

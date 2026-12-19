@@ -305,7 +305,9 @@ pub fn revalidate_annotations(
 
 fn normalize_scope(raw: &str) -> String {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "passage" | "questions" | "note" | "listening-1" | "listening-2" | "listening-3"
+        "passage" | "passage-1" | "passage-2" | "passage-3"
+        | "questions" | "questions-1" | "questions-2" | "questions-3"
+        | "note" | "listening-1" | "listening-2" | "listening-3"
         | "listening-4" => raw.trim().to_ascii_lowercase(),
         _ => "unknown".into(),
     }
@@ -341,6 +343,20 @@ fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AnnotationRecord> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reading_part_scopes_coexist_with_legacy_passages_and_listening_sections() {
+        for scope in ["passage", "questions", "listening-4", "note"] {
+            assert_eq!(normalize_scope(scope), scope);
+        }
+        for root in ["passage", "questions"] {
+            for part in 1..=3 {
+                let scope = format!("{root}-{part}");
+                assert_eq!(normalize_scope(&scope), scope);
+            }
+            assert_eq!(normalize_scope(&format!("{root}-4")), "unknown");
+        }
+    }
 
     #[test]
     fn resolve_with_occurrence_and_context() {

@@ -10,7 +10,7 @@ use ielts_domain::dto::{
 };
 
 use crate::attempts::upsert_attempt;
-use crate::attempts::persist_completed_attempt;
+use crate::attempts::{persist_with_timeline, timeline};
 use crate::modes::timer::{
     load_reading_timer_state, save_reading_timer_state, TimerOwnerScope, TimerState,
 };
@@ -18,6 +18,53 @@ use crate::reading::analysis::analyze_reading_attempt;
 use crate::reading::assets::{load_answer_key, load_controls, load_kinds};
 use crate::reading::scoring::{score_attempt, AnswerComparison, ScoreSummary};
 use crate::sqlite::{DbError, DbResult};
+
+/// The exact submission fingerprint still controls grading. Only a cosmetic
+/// title change may be ignored when comparing two completed attempts.
+fn record_comparison_revision(
+    conn: &Connection,
+    asset_id: &str,
+    fingerprint: &str,
+    payload: &Value,
+    evidence: &mut Value,
+) -> DbResult<()> {
+    let mut comparable = payload.clone();
+    // Older receipts lack a comparison hash. A title snapshot is sufficient
+    // only if substituting it reproduces the *entire* original fingerprint.
+    let title_path = if comparable.pointer("/meta/title").is_some() { "/meta/title" } else { "/title" };
+    let title = payload.pointer(title_path).and_then(Value::as_str);
+    let mut previous = conn.prepare(
+        "SELECT DISTINCT title_snapshot, submitted_asset_fingerprint FROM attempts
+         WHERE activity='reading' AND status='completed' AND asset_id=?1
+           AND submitted_asset_fingerprint <> ?2 AND title_snapshot <> ?3
+           AND length(submitted_asset_fingerprint) = 64
+         ORDER BY submitted_asset_fingerprint, title_snapshot",
+    )?;
+    let rows = previous.query_map(params![asset_id, fingerprint, title], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
+    let mut equivalent = Vec::new();
+    for row in rows {
+        let (title, old) = row?;
+        if let Some(slot) = comparable.pointer_mut(title_path) {
+            *slot = Value::String(title);
+        }
+        if super::assets::fingerprint_payload(&comparable) == old {
+            equivalent.push(old);
+        }
+    }
+    if !equivalent.is_empty() {
+        evidence["equivalentFingerprints"] = serde_json::json!(equivalent);
+    }
+    if let Some(root) = comparable.as_object_mut() {
+        root.remove("title");
+    }
+    if let Some(meta) = comparable.get_mut("meta").and_then(Value::as_object_mut) {
+        meta.remove("title");
+    }
+    evidence["comparisonFingerprint"] = Value::String(super::assets::fingerprint_payload(&comparable));
+    Ok(())
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -67,11 +114,15 @@ pub struct ReadingSubmitCommand {
     pub idempotency_key: String,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[serde(deny_unknown_fields)]
 pub struct ReadingQuestionProgress {
     pub question_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_count_version: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editing_from: Option<String>,
     #[serde(default)]
     pub change_count: u32,
     #[serde(default)]
@@ -110,6 +161,8 @@ impl ReadingSubmitResult {
 #[serde(rename_all = "camelCase")]
 pub struct ReadingOpenDraft {
     pub attempt: AttemptRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline_state: Option<timeline::TimelineState>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub asset_version_unavailable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -195,6 +248,7 @@ pub(crate) fn save_reading_draft_in_scope(
         annotations: vec![],
     };
     upsert_attempt(conn, &attempt)?;
+    timeline::save_draft(conn, &attempt, &cmd.question_timeline)?;
     conn.execute(
         "UPDATE attempts SET submitted_asset_fingerprint = ?1 WHERE id = ?2 AND submitted_asset_fingerprint IS NOT ?1",
         params![asset.fingerprint, attempt.id],
@@ -328,7 +382,7 @@ pub(crate) fn submit_reading_attempt_in_scope(
         annotations: vec![],
     };
 
-    persist_completed_attempt(conn, &attempt, &loaded.asset.fingerprint)?;
+    persist_with_timeline(conn, &attempt, &loaded.asset.fingerprint, Some(&cmd.question_timeline))?;
 
     let result = ReadingSubmitResult {
         attempt: attempt.clone(),
@@ -340,7 +394,12 @@ pub(crate) fn submit_reading_attempt_in_scope(
     }
     .with_analysis();
     // Only retain graded transitions, never the text of a discarded answer.
-    let mut evidence = serde_json::json!({ "score": summary, "comparisons": comparisons });
+    let mut evidence = serde_json::json!({
+        "scoringVersion": super::scoring::LOCAL_SCORING_VERSION,
+        "score": summary,
+        "comparisons": comparisons,
+    });
+    record_comparison_revision(conn, &cmd.asset_id, &loaded.asset.fingerprint, &loaded.payload, &mut evidence)?;
     if let Some(revisions) = revisions.filter(|rows| !rows.is_empty()) {
         let mut changes = Vec::new();
         for item in &comparisons {
@@ -368,6 +427,36 @@ pub(crate) fn submit_reading_attempt_in_scope(
         params![cmd.idempotency_key, cmd.attempt_id, response_json, now],
     )?;
     Ok(result)
+}
+
+/// Read the key retained by the scorer, independent of the installed edition.
+pub(crate) fn retained_correct_answers(
+    conn: &Connection,
+    attempt_id: &str,
+) -> DbResult<Option<serde_json::Map<String, Value>>> {
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT response_json FROM attempt_idempotency
+             WHERE scope='reading.submit' AND attempt_id=?1 AND response_json IS NOT NULL
+             ORDER BY created_at, idempotency_key LIMIT 1",
+            params![attempt_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(receipt) = raw.and_then(|raw| serde_json::from_str::<Value>(&raw).ok()) else {
+        return Ok(None);
+    };
+    let map: serde_json::Map<String, Value> = receipt["comparisons"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let id = entry.get("questionId")?.as_str()?;
+            let correct = entry.get("correctAnswer")?.clone();
+            Some((super::scoring::normalize_question_id(id), correct))
+        })
+        .collect();
+    Ok((!map.is_empty()).then_some(map))
 }
 
 #[derive(Debug)]
@@ -441,17 +530,17 @@ fn validate_open_reading_attempt_scope(
         || existing.mode != expected_mode
         || existing.suite_id.as_deref() != expected_suite_id
     {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "reading attempt belongs to another mode, session, or asset".into(),
         ));
     }
     if !matches!(existing.status.as_str(), "draft" | "active") {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "only an open reading attempt may be changed".into(),
         ));
     }
     if existing.asset_version_unavailable {
-        return Err(DbError::Validation(
+        return Err(DbError::Conflict(
             "此草稿使用的阅读题目版本已不可用，原作答已保留。".into(),
         ));
     }
@@ -561,7 +650,8 @@ pub fn get_selected_open_reading_draft(
     } else {
         None
     };
-    Ok(Some(ReadingOpenDraft { attempt, timer, asset_version_unavailable, previous_version_attempt }))
+    let timeline_state = timeline::load(conn, &attempt)?;
+    Ok(Some(ReadingOpenDraft { attempt, timer, timeline_state, asset_version_unavailable, previous_version_attempt }))
 }
 
 fn get_open_reading_draft_for_identity(
@@ -723,7 +813,7 @@ fn lookup_submit_response(
         let mut result: ReadingSubmitResult =
             crate::attempts::receipt::decode(conn, &row.get::<_, String>(1)?, &json)?;
         if result.attempt.id != attempt_id || result.attempt.asset_id.as_deref() != Some(asset_id) {
-            return Err(DbError::Validation(
+            return Err(DbError::Conflict(
                 "idempotency key belongs to another reading submission".into(),
             ));
         }
@@ -831,12 +921,12 @@ pub(crate) fn check_indexed_asset(
         )));
     }
     if expected_revision.is_some_and(|revision| revision != asset.schema_version) {
-        return Err(DbError::Validation(format!(
+        return Err(DbError::Conflict(format!(
             "{label} asset revision mismatch: {asset_id}"
         )));
     }
     if expected_fingerprint.is_some_and(|fingerprint| fingerprint.trim() != asset.fingerprint) {
-        return Err(DbError::Validation(format!(
+        return Err(DbError::Conflict(format!(
             "{label} asset fingerprint mismatch: {asset_id}"
         )));
     }

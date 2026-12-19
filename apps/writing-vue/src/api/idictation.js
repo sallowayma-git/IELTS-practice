@@ -1,5 +1,6 @@
 import { invoke as tauriInvoke } from '@tauri-apps/api/core'
 import { isLanMode, lanRefusalMessage } from '@/utils/lan-mode.js'
+import { t } from '../i18n/index.js'
 
 // idictation runs in a hidden desktop window and plays through the computer's
 // speakers: on the tablet every call fails at once, with the usual error shape,
@@ -16,9 +17,17 @@ export const isIdictationListeningPreview = id => String(id || '').startsWith('i
 
 export const idictation = {
   readingCatalog: () => invoke('idictation_reading_catalog'),
-  openReading: testId => invoke('idictation_reading_open', { testId }),
+  openReading: (testId, assetId = null) => invoke('idictation_reading_open', { testId, assetId }),
+  readingState: (assetId, attemptId = null) => invoke('idictation_reading_state', { assetId, attemptId }),
   saveReading: cmd => invoke('idictation_reading_save', { cmd }),
-  submitReading: cmd => invoke('idictation_reading_submit', { cmd }),
+  submitReading: async cmd => {
+    try {
+      return await invoke('idictation_reading_submit', { cmd })
+    } catch (failure) {
+      if (failure === 'idictation.reading.rejected') throw new Error(t('providers.idictation.reading-rejected'))
+      throw failure
+    }
+  },
   readingReview: (assetId, attemptId) => invoke('idictation_reading_review', { assetId, attemptId }),
   listeningCatalog: (bank = 'academic') => invoke('idictation_listening_catalog', { bank }),
   openListening: (testId, bank = 'academic', paperId = null) => invoke('idictation_listening_open', { testId, bank, paperId }),

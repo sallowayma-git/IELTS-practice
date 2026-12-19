@@ -11,6 +11,8 @@ is deterministic so the same input always yields the same bytes.
 
 Pack versions are UTC timestamps (YYYYMMDDHHMM), shared with the
 `ota-pack.json` markers of the packs bundled in the app.
+The pack command runs the client preflight offline. Prepare it once with
+`cargo build --locked -p ielts-ota --example ota_pack_preflight`.
 
 Examples:
   python developer/tests/ci/ota_channel.py pack --id reading \\
@@ -26,12 +28,15 @@ import hashlib
 import io
 import json
 import re
+import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import BinaryIO
 from urllib.parse import quote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -135,27 +140,38 @@ def validate_slot(pack_id: str, source: Path, baselines: Sequence[Path]) -> None
         raise ValueError(f"unknown content slot {pack_id!r}; the app loads {sorted(KNOWN_SLOTS)}")
 
 
-def deterministic_tar_gz(source: Path, marker: dict) -> bytes:
-    raw = io.BytesIO()
-    with tarfile.open(fileobj=raw, mode="w", format=tarfile.PAX_FORMAT) as tar:
-        def add(name: str, data: bytes) -> None:
+def write_deterministic_tar_gz(source: Path, marker: dict, output: BinaryIO) -> None:
+    # Stream input files straight into gzip. Keep the random staging path
+    # and wall clock out of the archive headers.
+    with gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0, compresslevel=9) as gz, \
+            tarfile.open(fileobj=gz, mode="w|", format=tarfile.PAX_FORMAT) as tar:
+        def add(name: str, size: int, data: BinaryIO) -> None:
             info = tarfile.TarInfo(name)
-            info.size = len(data)
+            info.size = size
             info.mode = 0o644
             info.mtime = 0
-            tar.addfile(info, io.BytesIO(data))
+            tar.addfile(info, data)
 
         for path in sorted(source.rglob("*")):
             if path.is_symlink():
                 raise ValueError(f"symlinks are not allowed in packs: {path}")
             relative = path.relative_to(source).as_posix()
             if path.is_file() and relative != MARKER_FILE:
-                add(relative, path.read_bytes())
-        add(MARKER_FILE, (json.dumps(marker, sort_keys=True) + "\n").encode("utf-8"))
-    out = io.BytesIO()
-    with gzip.GzipFile(fileobj=out, mode="wb", mtime=0, compresslevel=9) as gz:
-        gz.write(raw.getvalue())
-    return out.getvalue()
+                with path.open("rb") as stream:
+                    add(relative, path.stat().st_size, stream)
+        data = (json.dumps(marker, sort_keys=True) + "\n").encode("utf-8")
+        add(MARKER_FILE, len(data), io.BytesIO(data))
+
+
+def client_preflight(metadata: Path) -> None:
+    """Run the locked desktop code before exposing a pack or its metadata."""
+    result = subprocess.run(
+        ["cargo", "run", "--locked", "--offline", "--quiet", "-p", "ielts-ota",
+         "--example", "ota_pack_preflight", "--", str(metadata.resolve())],
+        cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace",
+    )
+    if result.returncode:
+        raise ValueError(f"OTA pack preflight failed: {result.stderr.strip()}")
 
 
 def build_pack(
@@ -177,25 +193,32 @@ def build_pack(
     marker = {"id": pack_id, "version": version}
     if min_app_version:
         marker["minAppVersion"] = require_semver(min_app_version, "minAppVersion")
-    data = deterministic_tar_gz(source, marker)
-    if len(data) > MAX_PACK_BYTES:
-        raise ValueError("pack exceeds client size limit")
     out.mkdir(parents=True, exist_ok=True)
-    sha256 = hashlib.sha256(data).hexdigest()
-    file_name = f"content-{pack_id}-{version}-{sha256}.tar.gz"
-    (out / file_name).write_bytes(data)
-    entry = {
-        "id": pack_id,
-        "version": version,
-        "file": file_name,
-        "sha256": sha256,
-        "size": len(data),
-    }
-    for key, value in (("minAppVersion", marker.get("minAppVersion")), ("title", title), ("notes", notes)):
-        if value:
-            entry[key] = value
-    (out / f"content-{pack_id}-{version}.json").write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")
-    return entry
+    with tempfile.TemporaryDirectory(dir=out, prefix=".preflight-") as work:
+        archive = Path(work) / "pack.tar.gz"
+        with archive.open("wb") as output:
+            write_deterministic_tar_gz(source, marker, output)
+        size = archive.stat().st_size
+        if size > MAX_PACK_BYTES:
+            raise ValueError("pack exceeds client size limit")
+        digest = hashlib.sha256()
+        with archive.open("rb") as stream:
+            while block := stream.read(1024 * 1024):
+                digest.update(block)
+        sha256 = digest.hexdigest()
+        file_name = f"content-{pack_id}-{version}-{sha256}.tar.gz"
+        staged = archive.rename(Path(work) / file_name)
+        entry = {**marker, "file": file_name, "sha256": sha256, "size": size}
+        if title:
+            entry["title"] = title
+        if notes:
+            entry["notes"] = notes
+        metadata = Path(work) / f"content-{pack_id}-{version}.json"
+        metadata.write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")
+        client_preflight(metadata)
+        staged.replace(out / file_name)
+        metadata.replace(out / metadata.name)
+        return entry
 
 
 # ------------------------------------------------------------------ manifest

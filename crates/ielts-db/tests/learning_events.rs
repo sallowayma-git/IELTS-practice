@@ -76,6 +76,8 @@ fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
             visit_count: 2,
             elapsed_ms: 900,
             answered_at: Some("2026-08-12T00:10:00Z".into()),
+            change_count_version: Some(2),
+            editing_from: None,
         }],
         duration_ms: Some(10_000),
         title_snapshot: Some("Ledger Passage".into()),
@@ -90,6 +92,10 @@ fn reading_submit_projection_is_atomic_idempotent_rebuildable_and_cascades() {
     };
     let events = list_learning_events_filtered(&conn, &query).unwrap();
     assert_eq!(events.len(), 3);
+    assert!(events.iter().all(|event| event.payload["changeCountVersion"] == 2));
+    let first_answer = events.iter().find(|event| event.question_id.as_deref() == Some("q1")).unwrap();
+    assert_eq!(first_answer.payload["changeCount"], 0);
+    assert_eq!(first_answer.payload["firstTryCorrect"], true);
     assert_eq!(
         events
             .iter()
@@ -213,6 +219,7 @@ fn submit_after_deleting_early_attempts_preserves_ledger_chronology() {
     };
     let old_events = list_learning_events_filtered(&conn, &old_query).unwrap();
     assert!(old_events.iter().all(|event| event.payload["attemptOrdinal"] == 3));
+    assert!(old_events.iter().all(|event| event.payload.get("changeCountVersion").is_none()));
     assert!(ielts_db::delete_attempt(&conn, "a1").unwrap());
     assert!(ielts_db::delete_attempt(&conn, "a2").unwrap());
     submit("a4", true);

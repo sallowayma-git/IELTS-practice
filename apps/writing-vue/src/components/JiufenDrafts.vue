@@ -1,6 +1,7 @@
 <template>
-  <details v-if="items.length || error" class="jiufen-drafts" open>
+  <details v-if="items.length || error || notice" class="jiufen-drafts" open>
     <summary>{{ t('providers.jiufen.jiufen-unsubmitted-drafts') }}</summary>
+    <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }} <button class="btn btn-secondary btn-sm" type="button" @click="refresh">{{ t('history.retry') }}</button></p>
     <ul v-else>
       <li v-for="item in items" :key="item.assetId">
@@ -8,6 +9,8 @@
           {{ t('providers.jiufen.continue') }} {{ item.title }}
         </router-link>
         <span v-if="item.updatedAt"> · {{ formatDate(item.updatedAt) }}</span>
+        <button v-if="item.pendingAttemptId" class="btn btn-secondary btn-sm" type="button"
+          :disabled="recovering" @click="recover(item)">{{ t('reading.recheck-submission-receipt') }}</button>
       </li>
     </ul>
   </details>
@@ -23,7 +26,24 @@ import { resolveApiErrorMessage } from '@/api/client.js'
 const props = defineProps({ channel: { type: String, required: true } })
 const items = ref([])
 const error = ref('')
+const notice = ref('')
+const recovering = ref(false)
 const practiceRoute = computed(() => props.channel === 'reading' ? 'PracticeReading' : 'PracticeListening')
+
+async function recover(item) {
+  if (recovering.value) return
+  recovering.value = true
+  notice.value = ''
+  try {
+    const result = await jiufen.recover(props.channel, item.assetId, item.pendingAttemptId)
+    notice.value = t('providers.jiufen.receipt-recovered', { title: item.title, correct: result.score.correct, total: result.score.total })
+  } catch (failure) {
+    notice.value = resolveApiErrorMessage(typeof failure === 'string' ? { message: failure } : failure)
+  } finally {
+    await refresh()
+    recovering.value = false
+  }
+}
 
 async function refresh() {
   if (!isTauri()) return

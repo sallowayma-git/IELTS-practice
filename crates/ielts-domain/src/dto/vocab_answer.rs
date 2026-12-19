@@ -78,8 +78,9 @@ pub struct VocabAnswerRecord {
 }
 
 /// One practice answer outside the SM-2 review flow. `practice_mode` is one of
-/// `dictation`, `recall`, `listen_choice`, `word_choice`; the choice modes send
-/// the chosen option's term as `spelling_answer` (or skip for "don't know").
+/// `dictation`, `recall`, `listen_choice`, `word_choice`. Choices carry the
+/// selected word ID for grading and its text for history. Old outboxes only
+/// have the text and still use spelling matching.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordVocabDictationAnswerCommand {
@@ -91,6 +92,8 @@ pub struct RecordVocabDictationAnswerCommand {
     pub list_id: Option<String>,
     #[serde(default = "default_practice_mode")]
     pub practice_mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_item_id: Option<String>,
     #[serde(default)]
     pub spelling_answer: Option<String>,
     pub skipped: bool,

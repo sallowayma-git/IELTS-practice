@@ -4,6 +4,9 @@
 //! Checkpoints after each stage. Cancel aborts executor only; inputs remain.
 //! Retries create lineage via `retry_of` without losing prior evaluation rows.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -122,6 +125,9 @@ pub struct EvaluationHandle {
 #[derive(Debug, Clone)]
 pub struct PreparedEvaluation {
     pub evaluation_id: String,
+    /// Owned by the executing task. A committed cancellation survives removal
+    /// of the SQLite row, even if a restore later puts an old row back.
+    pub cancelled: Arc<AtomicBool>,
     pub essay: String,
     pub prompt: Option<String>,
     pub chart_facts: Option<String>,
@@ -176,13 +182,42 @@ impl std::fmt::Display for ProviderError {
     }
 }
 
+pub(crate) const DETERMINISTIC_PROVIDER_ID: &str = "deterministic";
+
+/// Only an identified offline provider is evidence of a word-count estimate.
+/// A missing provider on a historical model score is not such evidence.
+pub(crate) fn is_writing_estimate(provider: Option<&str>) -> bool {
+    provider.is_some_and(|id| id.trim().eq_ignore_ascii_case(DETERMINISTIC_PROVIDER_ID))
+}
+
+/// SQL for a writing_evaluations row aliased as e. Synced results carry
+/// only the estimate flag. Legacy rows may still have the completion event
+/// as evidence, but a missing provider alone never implies an estimate.
+pub(crate) const EVALUATION_PROVIDER_SQL: &str = "COALESCE(NULLIF(trim(e.provider_id), ''),
+    CASE WHEN json_valid(e.result_json) THEN
+        CASE WHEN json_type(e.result_json, '$.offlineWordCountEstimate')='true'
+              AND json_extract(e.result_json, '$.id')=e.id
+             THEN 'deterministic' END
+    END, (
+    SELECT CASE WHEN json_valid(le.payload_json) THEN
+        CASE WHEN json_type(le.payload_json, '$.providerId')='text'
+              AND json_extract(le.payload_json, '$.evaluationId')=e.id
+             THEN trim(json_extract(le.payload_json, '$.providerId')) END
+    END
+    FROM learning_events le
+    WHERE le.attempt_id=e.attempt_id AND le.source_id=e.id
+      AND le.event_type='writing_evaluation_completed' AND le.sensitivity='normal'
+      AND le.consolidation_state<>'quarantined'
+    ORDER BY le.occurred_at DESC, le.id DESC LIMIT 1
+))";
+
 /// Deterministic offline provider for tests and degraded local runs.
 #[derive(Debug, Default)]
 pub struct DeterministicProvider;
 
 impl WritingProvider for DeterministicProvider {
     fn id(&self) -> &str {
-        "deterministic"
+        DETERMINISTIC_PROVIDER_ID
     }
     fn model(&self) -> &str {
         "local-v1"
@@ -341,6 +376,7 @@ pub fn prepare_evaluation(
             let events = list_events(&tx, &eval_id, 0)?;
             return Ok(PreparedEvaluation {
                 evaluation_id: eval_id,
+                cancelled: Arc::default(),
                 essay: String::new(),
                 prompt: None,
                 chart_facts: None,
@@ -464,6 +500,7 @@ pub fn prepare_evaluation(
 
     Ok(PreparedEvaluation {
         evaluation_id: evaluation_id.clone(),
+        cancelled: Arc::default(),
         essay: draft.content_text,
         prompt: draft.prompt_snapshot,
         chart_facts,
@@ -529,6 +566,12 @@ pub fn finish_evaluation(
     // durable transitions with cancellation on other connections.
     let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
     let session = require_evaluation_state(&tx, &prepared.evaluation_id)?;
+    if prepared.handle.evaluation_id != session.evaluation_id
+        || prepared.handle.attempt_id != session.attempt_id
+        || prepared.handle.retry_of != session.retry_of
+    {
+        return Err(DbError::Validation("writing evaluation session changed".into()));
+    }
     if evaluation_is_terminal(&session) {
         let mut evaluation = load_recoverable_evaluation(&tx, &prepared.evaluation_id, session.stage)?;
         evaluation.status = session.status;
@@ -539,6 +582,9 @@ pub fn finish_evaluation(
             evaluation,
             events,
         });
+    }
+    if prepared.cancelled.load(Ordering::Acquire) {
+        return Err(DbError::Validation("writing evaluation was cancelled".into()));
     }
     if lexical.as_ref().is_some_and(|result| {
         !matches!(
@@ -734,16 +780,22 @@ fn finalize_completed(
         .as_ref()
         .map(|d| serde_json::to_string(d).unwrap_or_else(|_| "null".into()));
 
+    // Sync omits provider configuration but preserves result_json byte for
+    // byte. Mark new estimates here so exporting an old revision never changes it.
     conn.execute(
-        "UPDATE writing_evaluations SET status = ?1, stage = ?2, result_json = ?3, degradation_json = ?4,
-            completed_at = ?5, updated_at = ?5 WHERE id = ?6",
+        "UPDATE writing_evaluations SET status = ?1, stage = ?2,
+            result_json = CASE WHEN lower(trim(provider_id)) = ?7
+                THEN json_set(?3, '$.offlineWordCountEstimate', json('true'))
+                ELSE ?3 END,
+            degradation_json = ?4, completed_at = ?5, updated_at = ?5 WHERE id = ?6",
         params![
             status_str(evaluation.status),
             stage_str(EvaluationStage::Finalizing),
             result_json,
             degradation_json,
             now,
-            evaluation_id
+            evaluation_id,
+            DETERMINISTIC_PROVIDER_ID,
         ],
     )?;
 
@@ -880,8 +932,8 @@ fn finalize_failed(
     })
 }
 
-/// Whether the learner cancelled this evaluation. Callers check it before
-/// starting further paid model work for a run that is already being discarded.
+/// A missing evaluation cannot be distinguished from a cancelled one that
+/// has since been deleted. A completed evaluation is not a cancellation.
 pub fn evaluation_cancel_requested(conn: &Connection, evaluation_id: &str) -> DbResult<bool> {
     let status: Option<String> = conn
         .query_row(
@@ -890,7 +942,28 @@ pub fn evaluation_cancel_requested(conn: &Connection, evaluation_id: &str) -> Db
             |row| row.get(0),
         )
         .optional()?;
-    Ok(status.as_deref() == Some("interrupted"))
+    Ok(matches!(status.as_deref(), None | Some("interrupted")))
+}
+
+/// Model work requires a positive match with the original, still live session.
+pub fn evaluation_can_continue(conn: &Connection, prepared: &PreparedEvaluation) -> DbResult<bool> {
+    let handle = &prepared.handle;
+    if prepared.cancelled.load(Ordering::Acquire)
+        || prepared.existing.is_some()
+        || prepared.evaluation_id != handle.evaluation_id
+    {
+        return Ok(false);
+    }
+    Ok(conn.query_row(
+        "SELECT EXISTS(
+            SELECT 1 FROM writing_evaluations e JOIN attempts a ON a.id = e.attempt_id
+             WHERE e.id = ?1 AND e.attempt_id = ?2 AND e.retry_of IS ?3
+               AND e.status IN ('queued', 'running') AND e.completed_at IS NULL
+               AND a.activity = 'writing'
+         )",
+        params![prepared.evaluation_id, handle.attempt_id, handle.retry_of],
+        |row| row.get(0),
+    )?)
 }
 
 pub fn request_cancel(conn: &Connection, evaluation_id: &str) -> DbResult<bool> {
@@ -1188,8 +1261,8 @@ fn load_latest_evaluation_row(
 ) -> DbResult<Option<LatestEvaluationRow>> {
     let result: Result<(String, String, Option<String>, Option<String>, Option<String>), rusqlite::Error> = conn
         .query_row(
-            &format!("SELECT id, status, result_json, completed_at, provider_id
-             FROM writing_evaluations
+            &format!("SELECT id, status, result_json, completed_at, {EVALUATION_PROVIDER_SQL}
+             FROM writing_evaluations e
              WHERE attempt_id = ?1
              ORDER BY {LATEST_EVALUATION_ORDER}
              LIMIT 1"),

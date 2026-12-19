@@ -4,6 +4,7 @@
 // Rounds are immutable: every function returns a new round.
 
 import { shuffled } from './choiceOptions.js'
+import { UNSENDABLE_CODES } from './answerOutbox.js'
 
 export const DICTATION_SNAPSHOT_KEY = 'vocabulary-dictation-session'
 export const ROUND_VERSION = 2
@@ -20,11 +21,17 @@ export function selectBatch(items, { knownIds = [], batchSize = 0, shuffle = tru
   return { itemIds: shuffle ? shuffled(batch, random) : batch, restIds: ids.slice(size), poolSize: ids.length }
 }
 
-export function createRound({ sessionId, listId = null, poolLabel, pool, itemIds, loop = true, restIds = [], modeOverride = null }) {
+/** Retrying this batch never consumes the unpractised part of the original pool. */
+export function missedBatch(round, knownIds) {
+  const itemIds = summarize(round).wrong.map(entry => entry.itemId).filter(id => !knownIds.has(id))
+  return { itemIds, restIds: round.restIds, retry: true }
+}
+
+export function createRound({ sessionId, listId = null, poolLabel, pool, itemIds, loop = true, restIds = [], modeOverride = null, retry = false }) {
   if (!itemIds.length) return null
   return {
     version: ROUND_VERSION, sessionId, listId, poolLabel, pool, loop,
-    restIds, modeOverride, failed: [],
+    restIds, modeOverride, retry, failed: [],
     queue: itemIds.map(itemId => ({ itemId, copy: 0 })),
     index: 0, walkIndex: 0, cleared: new Set(), history: [], streak: 0, outbox: []
   }
@@ -127,11 +134,22 @@ export function ackAnswer(round, requestId) {
   return { ...round, outbox: round.outbox.filter(command => command.requestId !== requestId) }
 }
 
-/** Move a command the backend keeps rejecting out of the queue so it cannot block the rest. */
-export function failAnswer(round, requestId) {
+/** Only definitive rejections leave the automatic retry queue. Keep the original request. */
+export function failAnswer(round, requestId, failureCode) {
   const command = round.outbox.find(entry => entry.requestId === requestId)
-  if (!command) return round
-  return { ...ackAnswer(round, requestId), failed: [...round.failed, command] }
+  if (!command || !UNSENDABLE_CODES.has(failureCode)) return round
+  return { ...ackAnswer(round, requestId), failed: [...round.failed, { ...command, failureCode }] }
+}
+
+export function retryFailed(round) {
+  const retried = round.failed.map(({ failureCode, ...command }) => command)
+  return { ...round, failed: [], outbox: [...retried, ...round.outbox] }
+}
+
+export function roundSnapshot(round) {
+  if (!round) return null
+  if (isFinished(round) && !hasNextBatch(round) && !round.outbox.length && !round.failed.length) return null
+  return serializeRound(round)
 }
 
 export function serializeRound(round) {
@@ -142,7 +160,21 @@ const isId = value => typeof value === 'string' && value.length > 0
 
 function validCommand(command) {
   return command && isId(command.requestId) && isId(command.itemId) && isId(command.sessionId)
-    && typeof command.answeredAt === 'string' && typeof command.skipped === 'boolean'
+    && (command.answeredAt == null || typeof command.answeredAt === 'string') && typeof command.skipped === 'boolean'
+}
+
+function restoreAnswers(saved) {
+  const pending = Array.isArray(saved.outbox) ? saved.outbox.filter(validCommand) : []
+  const rejected = Array.isArray(saved.failed) ? saved.failed.filter(validCommand) : []
+  // Older clients parked transient errors in failed without recording a reason.
+  const byId = new Map([...rejected, ...pending].map(command => [command.requestId, command]))
+  const outbox = []
+  const failed = []
+  for (const command of byId.values()) {
+    if (UNSENDABLE_CODES.has(command.failureCode)) failed.push(command)
+    else outbox.push(command)
+  }
+  return { outbox, failed }
 }
 
 function restoreQueue(saved, available) {
@@ -161,18 +193,18 @@ export function restoreRound(saved, availableIds) {
   if (saved?.version !== ROUND_VERSION || !isId(saved.sessionId)) return null
   const available = new Set(availableIds)
   const { queue, index } = restoreQueue(saved, available)
-  const outbox = (Array.isArray(saved.outbox) ? saved.outbox : []).filter(command => validCommand(command))
+  const { outbox, failed } = restoreAnswers(saved)
   const restIds = Array.isArray(saved.restIds) ? saved.restIds.filter(id => available.has(id)) : []
-  if (!queue.length && !restIds.length && !outbox.length) return null
+  if (!queue.length && !restIds.length && !outbox.length && !failed.length) return null
   return {
     version: ROUND_VERSION, sessionId: saved.sessionId, listId: saved.listId ?? null,
     poolLabel: typeof saved.poolLabel === 'string' ? saved.poolLabel : '',
     pool: saved.pool && typeof saved.pool === 'object' ? saved.pool : { kind: 'retry', listIds: [] },
     loop: saved.loop !== false,
+    retry: saved.retry === true,
     restIds,
     modeOverride: typeof saved.modeOverride === 'string' ? saved.modeOverride : null,
-    failed: (Array.isArray(saved.failed) ? saved.failed : []).filter(command => validCommand(command)),
-    queue, index, outbox,
+    queue, index, outbox, failed,
     cleared: new Set((saved.cleared || []).filter(id => available.has(id))),
     history: (saved.history || []).filter(entry => isId(entry?.itemId)),
     streak: Number.isSafeInteger(saved.streak) ? saved.streak : 0,

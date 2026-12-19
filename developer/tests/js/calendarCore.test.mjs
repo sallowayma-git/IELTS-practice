@@ -101,6 +101,39 @@ test('practice ending exactly at midnight does not leave an empty block on the n
   assert.deepEqual(items.map((item) => [item.day, item.start, item.end]), [['2026-12-12', 1380, 1440]])
 })
 
+test('LAN calendar uses the desktop zone for each practice, including DST and a local midnight', () => {
+  globalThis.window = { __LAN_MODE__: true, __LAN_TIME_ZONE__: 'America/New_York' }
+  try {
+    const range = rangeOf('month', '2026-03-08')
+    const rows = sessionItems([
+      { id: 'early', end: '2026-03-08T04:30:00Z' },
+      { id: 'late', end: '2026-03-09T04:30:00Z' },
+      { id: 'stop', start: '2026-03-10T03:55:00Z', end: '2026-03-10T04:00:00Z' },
+      { id: 'after', end: '2026-03-10T04:00:00.001Z' }
+    ], range)
+    assert.deepEqual(rows.map(row => [row.day, row.start, row.end]), [
+      ['2026-03-07', 1410, 1410], ['2026-03-09', 30, 30],
+      ['2026-03-09', 1435, 1440], ['2026-03-10', 0, 0]
+    ])
+    window.__LAN_TIME_ZONE__ = 'unavailable'
+    assert.equal(only(sessionItems([{ id: 'fallback', end: local(TODAY, 9) }], week)).start, 540)
+  } finally {
+    delete globalThis.window
+  }
+})
+
+test('word answers in the first minute of a day keep their score block in every view', () => {
+  const midnight = Date.parse(local(TODAY, 0))
+  const answers = {
+    id: 'words', score: '1/2',
+    start: new Date(midnight + 10000).toISOString(), end: new Date(midnight + 50000).toISOString()
+  }
+  for (const view of ['day', 'week', 'month']) {
+    const item = only(sessionItems([answers], rangeOf(view, TODAY)))
+    assert.deepEqual([item.day, item.start, item.session.score], [TODAY, 0, '1/2'])
+  }
+})
+
 test('practice without a start is a point at its end', () => {
   const item = only(sessionItems([{ id: 'p', start: null, end: local(TODAY, 15, 5) }], week))
   assert.equal(item.point, true)

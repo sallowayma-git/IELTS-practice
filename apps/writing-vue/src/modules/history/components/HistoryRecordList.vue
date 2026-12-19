@@ -20,6 +20,7 @@
 <script setup>
 import { computed } from 'vue'
 import { groupByDay } from '../records.js'
+import { usePracticeClock } from '@/composables/usePracticeClock.js'
 import HistoryRecordCard from './HistoryRecordCard.vue'
 
 const props = defineProps({
@@ -29,7 +30,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['open', 'toggle'])
 
-const groups = computed(() => groupByDay(props.records))
+const { today } = usePracticeClock()
+const groups = computed(() => groupByDay(props.records, today.value))
 const selected = computed(() => new Set(props.selectedIds))
 </script>
 

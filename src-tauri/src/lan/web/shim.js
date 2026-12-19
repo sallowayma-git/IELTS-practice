@@ -208,6 +208,19 @@
     return ids
   }
 
+  // Only known reads can be repeated without first reconciling the result.
+  var safeReads = new Set([
+    'get_app_info', 'list_settings', 'vocab_list', 'vocab_books', 'vocab_book_units',
+    'vocab_book_member_ids', 'vocab_book_words', 'vocab_list_metadata', 'vocab_wordbook_answer_summary',
+    'vocab_expressions', 'vocab_expression_progress', 'vocab_expression_history', 'vocab_expression_results'
+  ])
+
+  function transportError(cmd, code, message) {
+    var retryable = safeReads.has(cmd)
+    return { code: code, message: message, retryable: retryable,
+      context: { errorKind: retryable ? 'temporary' : 'outcome_unknown' } }
+  }
+
   function invoke(cmd, args) {
     if (typeof cmd === 'string' && cmd.indexOf('plugin:') === 0) return plugin(cmd, args)
     if (lost) return Promise.reject(lostError())
@@ -234,7 +247,7 @@
         throw lostError()
       }
       if (!response.ok) {
-        throw { code: 'lan.http', message: 'HTTP ' + response.status, retryable: true }
+        throw transportError(cmd, 'lan.http', 'HTTP ' + response.status)
       }
       return response.text()
     }).then(function (raw) {
@@ -243,10 +256,11 @@
       try {
         envelope = JSON.parse(raw.trim())
       } catch (error) {
-        throw { code: 'lan.bad-response', message: text.unreachable, retryable: true }
+        throw transportError(cmd, 'lan.bad-response', text.unreachable)
       }
       if (envelope && envelope.ok) return envelope.value
-      throw envelope && 'error' in envelope ? envelope.error : { code: 'lan.bad-response', message: text.unreachable, retryable: true }
+      throw envelope && typeof envelope === 'object' && 'error' in envelope
+        ? envelope.error : transportError(cmd, 'lan.bad-response', text.unreachable)
     }).then(function (value) {
       done()
       return value
@@ -254,7 +268,7 @@
       done()
       if (error instanceof TypeError) {
         setOffline(true)
-        throw { code: 'lan.unreachable', message: text.unreachable, retryable: true }
+        throw transportError(cmd, 'lan.unreachable', text.unreachable)
       }
       throw error
     })

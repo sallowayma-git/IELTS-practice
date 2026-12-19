@@ -480,7 +480,7 @@ async fn generate(
         } else {
             db_error(error)
         }
-    })?;
+    })?.with_coach_memory_guard(db.shared_connection());
     let prompt = referenced_prompt(&turn.user);
     let context = turn_context(db, turn, tools, &prompt)?;
     let command = RunAgentCommand {

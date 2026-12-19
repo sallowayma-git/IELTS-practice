@@ -86,8 +86,11 @@
 
 <script setup>
 import { t } from '../../../i18n/index.js'
+import { computed } from 'vue'
 import MascotState from '@/components/mascot/MascotState.vue'
-const passageNames = { P1: t('reading.first-passage'), P2: t('reading.second-passage'), P3: t('reading.third-passage') }
+const passageNames = computed(() => ({
+  P1: t('reading.first-passage'), P2: t('reading.second-passage'), P3: t('reading.third-passage')
+}))
 
 defineProps({
   readingCategoryEntries: { type: Array, required: true },

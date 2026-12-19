@@ -102,6 +102,20 @@ pub(super) async fn online_history_owner(app: &AppHandle, db: &AppDb, activity: 
     practice::suite_owner_scope(&app.state::<Account>(), db).await.ok()
 }
 
+fn confirmed_scope(
+    db: &AppDb,
+    activity: Option<Activity>,
+    owner: Option<&str>,
+    expected_version: Option<&str>,
+) -> Result<ClearScope, ErrorEnvelope> {
+    let expected = expected_version.ok_or_else(changed_scope)?;
+    let scope = db.with_conn(|conn| clearable_scope(conn, activity, owner)).map_err(map_db_err)?;
+    if scope.version() != expected {
+        return Err(changed_scope());
+    }
+    Ok(scope)
+}
+
 /// Step two of clearing history: the UI has taken the typed confirmation and asks
 /// for a token that `clear_history` will accept once.
 #[tauri::command]
@@ -112,13 +126,10 @@ pub async fn history_issue_clear_token(
 ) -> CommandResponse<IssuedClearHistoryToken> {
     let db = app.state::<AppDb>();
     let owner = online_history_owner(&app, &db, cmd.activity).await;
-    let scope = match db.with_conn(|conn| clearable_scope(conn, cmd.activity, owner.as_deref())) {
+    let scope = match confirmed_scope(&db, cmd.activity, owner.as_deref(), expected_version.as_deref()) {
         Ok(scope) => scope,
-        Err(error) => return CommandResponse::failure(map_db_err(error)),
+        Err(error) => return CommandResponse::failure(error),
     };
-    if expected_version.is_some_and(|v| v != scope.version()) {
-        return CommandResponse::failure(changed_scope());
-    }
     match app.state::<ClearHistoryTokens>().issue(cmd.activity, owner, scope) {
         Ok((token, expires_at)) => {
             let ttl = expires_at.saturating_duration_since(Instant::now());
@@ -261,17 +272,16 @@ fn mistake_response<T>(result: ielts_db::DbResult<T>) -> CommandResponse<T> {
     }
 }
 
-/// Validate a bulk delete before anything is touched. A snapshot is taken only
-/// when rows will actually go, so a rejected or empty request never evicts a
-/// restore point.
-fn prepare_bulk_delete(db: &AppDb, paths: &AppPaths, ids: &[String]) -> Result<(), ErrorEnvelope> {
-    let deletable = db
-        .with_conn(|conn| ielts_db::count_deletable_history_attempts(conn, ids))
-        .map_err(map_db_err)?;
-    if deletable == 0 {
-        return Ok(());
+/// Sync writes share this lock. Resolve the entire selection once and
+/// snapshot the exact state that its transaction will replace.
+fn delete_selected(db: &AppDb, paths: &AppPaths, ids: &[String]) -> Result<u32, ErrorEnvelope> {
+    let conn = db.lock_conn().map_err(map_db_err)?;
+    let deletion = ielts_db::prepare_history_deletion(&conn, ids).map_err(map_db_err)?;
+    if deletion.count() == 0 {
+        return Ok(0);
     }
-    db.snapshot_before(paths, "bulk-delete")
+    db.snapshot_before_locked(&conn, paths, "bulk-delete")?;
+    deletion.commit().map_err(map_db_err)
 }
 
 #[tauri::command]
@@ -280,15 +290,13 @@ pub fn delete_history_attempts(
     paths: State<'_, AppPaths>,
     cmd: DeleteHistoryAttemptsCommand,
 ) -> CommandResponse<u32> {
-    if let Err(error) = prepare_bulk_delete(&db, &paths, &cmd.attempt_ids) {
-        return CommandResponse::failure(error);
-    }
-    match db.with_conn(|conn| ielts_db::delete_history_attempts(conn, &cmd.attempt_ids)) {
+    match delete_selected(&db, &paths, &cmd.attempt_ids) {
+        Ok(0) => CommandResponse::success(0),
         Ok(deleted) => {
             crate::app::request_daily_rescan();
             CommandResponse::success(deleted)
         }
-        Err(error) => CommandResponse::failure(map_db_err(error)),
+        Err(error) => CommandResponse::failure(error),
     }
 }
 
@@ -337,38 +345,137 @@ fn clear_confirmed(
     ielts_db::clear_history_with_online(&conn, activity, owner).map_err(map_db_err)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn export_history(
     db: State<'_, AppDb>,
     paths: State<'_, AppPaths>,
     cmd: ExportHistoryCommand,
+    persist: Option<bool>,
 ) -> CommandResponse<ExportHistoryResult> {
-    match db.with_conn(|conn| ielts_db::export_history(conn, cmd.format, cmd.query.as_ref())) {
-        Ok(mut result) => {
-            // Optionally persist export under app exports dir for file dialogs later.
-            let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
-            let ext = match result.format {
-                ielts_domain::dto::HistoryExportFormat::Csv => "csv",
-                ielts_domain::dto::HistoryExportFormat::Markdown => "md",
-                ielts_domain::dto::HistoryExportFormat::Json => "json",
-            };
-            let path = paths.exports.join(format!("history-{stamp}.{ext}"));
-            if let Err(err) = std::fs::write(&path, result.body.as_bytes()) {
-                tracing::warn!(error = %err, "failed to write history export file");
-            } else {
-                tracing::info!(path = %path.display(), "history export written");
-            }
-            // body still returned for UI download/copy
-            let _ = &mut result;
-            CommandResponse::success(result)
-        }
-        Err(e) => CommandResponse::failure(map_db_err(e)),
+    match export_history_file(&db, &paths, &cmd, persist.unwrap_or(true)) {
+        Ok(report) => CommandResponse::success(report),
+        Err(error) => CommandResponse::failure(map_db_err(error)),
     }
+}
+
+fn export_history_file(
+    db: &AppDb,
+    paths: &AppPaths,
+    cmd: &ExportHistoryCommand,
+    persist: bool,
+) -> ielts_db::DbResult<ExportHistoryResult> {
+    use ielts_domain::dto::HistoryExportFormat;
+    // A long export must not hold the application's shared writer.
+    let conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::read_only(&db.path))?;
+    if !persist {
+        // Localized Markdown is rendered in the UI from this one snapshot.
+        // Do not leave an extra JSON copy of the user's history on disk.
+        return ielts_db::export_history(&conn, cmd.format, cmd.query.as_ref());
+    }
+
+    std::fs::create_dir_all(&paths.exports)?;
+    let mut temp = tempfile::NamedTempFile::new_in(&paths.exports)?;
+    let mut report = ielts_db::write_history_export(
+        &conn, cmd.format, cmd.query.as_ref(), std::io::BufWriter::new(temp.as_file_mut()),
+    )?;
+    temp.as_file().sync_all()?;
+    // Keep the existing download/copy contract. Only publish a complete file.
+    report.body = std::fs::read_to_string(temp.path())?;
+    if report.record_count == 0 {
+        return Ok(report);
+    }
+    let ext = match cmd.format {
+        HistoryExportFormat::Csv => "csv",
+        HistoryExportFormat::Markdown => "md",
+        HistoryExportFormat::Json => "json",
+    };
+    let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
+    let path = paths.exports.join(format!("history-{stamp}-{}.{ext}", uuid::Uuid::new_v4()));
+    temp.persist_noclobber(path).map_err(|error| error.error)?;
+    Ok(report)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::state::test_support::{test_db, test_paths};
+
+    fn seed_history(db: &AppDb) {
+        db.lock_conn().unwrap().execute_batch(
+            "INSERT INTO attempts(schema_version,id,activity,mode,status,started_at,content_text,created_at,updated_at)
+             VALUES (1,'old','writing','freeform','completed','now','original','now','now'),
+                    (1,'draft','writing','freeform','draft','now','unfinished','now','now')",
+        ).unwrap();
+    }
+
+    #[test]
+    fn history_file_is_published_only_after_a_complete_export() {
+        use ielts_domain::dto::HistoryExportFormat;
+        let dir = tempfile::tempdir().unwrap();
+        let paths = test_paths(dir.path());
+        let db = test_db(dir.path());
+        seed_history(&db);
+        let mut cmd = ExportHistoryCommand { format: HistoryExportFormat::Json, query: None };
+        let result = export_history_file(&db, &paths, &cmd, false).unwrap();
+        assert_eq!((result.total, result.record_count, result.truncated), (1, 1, false));
+        assert!(!paths.exports.exists());
+        cmd.format = HistoryExportFormat::Csv;
+        let csv = export_history_file(&db, &paths, &cmd, true).unwrap();
+        assert!(csv.body.contains("old,writing,"));
+        // A second export in the same second must not replace the first.
+        export_history_file(&db, &paths, &cmd, true).unwrap();
+        cmd.query = Some(serde_json::from_value(serde_json::json!({"activity": "reading"})).unwrap());
+        assert_eq!(export_history_file(&db, &paths, &cmd, true).unwrap().total, 0);
+        cmd.query = Some(serde_json::from_value(serde_json::json!({"minScore": 6})).unwrap());
+        assert!(export_history_file(&db, &paths, &cmd, true).is_err());
+        let entries: Vec<_> = std::fs::read_dir(&paths.exports).unwrap().collect();
+        assert_eq!(entries.len(), 2);
+        for file in entries {
+            assert_eq!(std::fs::read_to_string(file.unwrap().path()).unwrap(), csv.body);
+        }
+    }
+
+    #[test]
+    fn history_file_write_failure_does_not_report_success() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = test_paths(dir.path());
+        let db = test_db(dir.path());
+        seed_history(&db);
+        let cmd = ExportHistoryCommand { format: ielts_domain::dto::HistoryExportFormat::Csv, query: None };
+        std::fs::write(&paths.exports, "old").unwrap();
+        assert!(export_history_file(&db, &paths, &cmd, true).is_err());
+        assert_eq!(std::fs::read_to_string(paths.exports).unwrap(), "old");
+    }
+
+    #[test]
+    fn clearing_rejects_additions_and_same_count_replacements_before_or_after_issue() {
+        for replace in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let paths = test_paths(dir.path());
+            let db = test_db(dir.path());
+            seed_history(&db);
+            let activity = Some(Activity::Writing);
+            let before = db.with_conn(|conn| clearable_scope(conn, activity, None)).unwrap();
+            let version = before.version();
+            let verify = |expected: Option<&str>| confirmed_scope(&db, activity, None, expected);
+            assert_eq!(verify(None).unwrap_err().code, "history.scope_changed");
+            let issued = verify(Some(&version)).unwrap();
+            assert_eq!(issued.count, 1);
+            {
+                let conn = db.lock_conn().unwrap();
+                conn.execute("UPDATE attempts SET status='completed' WHERE id='draft'", []).unwrap();
+                if replace {
+                    conn.execute("UPDATE attempts SET status='draft' WHERE id='old'", []).unwrap();
+                }
+            }
+            assert_eq!(verify(Some(&version)).unwrap_err().code, "history.scope_changed");
+            let error = clear_confirmed(&db, &paths, activity, None, issued).unwrap_err();
+            assert_eq!(error.code, "history.scope_changed");
+            assert!(!paths.backups.exists());
+            let conn = db.lock_conn().unwrap();
+            assert_eq!(conn.query_row("SELECT count(*) FROM attempts", [], |r| r.get::<_, u32>(0)).unwrap(), 2);
+        }
+    }
 
     #[test]
     fn a_clear_token_is_single_use_and_scoped() {
@@ -388,17 +495,64 @@ mod tests {
 
     #[test]
     fn a_rejected_bulk_delete_takes_no_snapshot() {
-        use crate::app::state::test_support::{test_db, test_paths};
         let dir = tempfile::tempdir().unwrap();
         let paths = test_paths(dir.path());
         let db = test_db(dir.path());
+        seed_history(&db);
         // Unknown ids are harmless replays: nothing to delete, so no restore point.
-        assert!(prepare_bulk_delete(&db, &paths, &["missing".into()]).is_ok());
+        assert_eq!(delete_selected(&db, &paths, &["missing".into()]).unwrap(), 0);
         assert!(!paths.backups.exists(), "nothing deletable, so no restore point");
+        assert!(delete_selected(&db, &paths, &["old".into(), "draft".into()]).is_err());
         // Over the cap: refused before any snapshot.
         let too_many: Vec<String> = (0..201).map(|index| format!("x{index}")).collect();
-        assert!(prepare_bulk_delete(&db, &paths, &too_many).is_err());
+        assert!(delete_selected(&db, &paths, &too_many).is_err());
         assert!(!paths.backups.exists(), "a rejected call must not evict restore points");
+    }
+
+    #[test]
+    fn bulk_delete_keeps_every_attempt_if_the_snapshot_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = test_paths(dir.path());
+        let db = test_db(dir.path());
+        seed_history(&db);
+        std::fs::write(&paths.backups, b"not a directory").unwrap();
+        let failure = delete_selected(&db, &paths, &["old".into()]).unwrap_err();
+        assert_eq!(failure.code, "db.snapshot_failed");
+        let conn = db.lock_conn().unwrap();
+        assert_eq!(conn.query_row("SELECT count(*) FROM attempts", [], |r| r.get::<_, u32>(0)).unwrap(), 2);
+    }
+
+    #[test]
+    fn bulk_delete_snapshot_includes_every_write_that_won_the_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = test_paths(dir.path());
+        let db = test_db(dir.path());
+        seed_history(&db);
+        let writer = db.shared_connection();
+        let start = std::sync::Barrier::new(2);
+        let updated = std::thread::scope(|scope| {
+            let sync = scope.spawn(|| {
+                start.wait();
+                writer.lock().unwrap().execute(
+                    "UPDATE attempts SET content_text='synced' WHERE id='old'", [],
+                ).unwrap()
+            });
+            start.wait();
+            let ids = ["old".into(), "old".into(), "missing".into()];
+            assert_eq!(delete_selected(&db, &paths, &ids).unwrap(), 1);
+            sync.join().unwrap()
+        });
+        let files = std::fs::read_dir(&paths.backups).unwrap()
+            .map(|entry| entry.unwrap().path()).collect::<Vec<_>>();
+        assert_eq!(files.len(), 1);
+        let copy = ielts_db::open_connection(&ielts_db::DbOpenOptions::read_only(&files[0])).unwrap();
+        let saved: String = copy.query_row(
+            "SELECT content_text FROM attempts WHERE id='old'", [], |r| r.get(0),
+        ).unwrap();
+        assert_eq!(saved, if updated == 1 { "synced" } else { "original" });
+        let conn = db.lock_conn().unwrap();
+        let live: String = conn.query_row("SELECT group_concat(id) FROM attempts", [], |r| r.get(0)).unwrap();
+        assert_eq!(live, "draft");
     }
 
     #[test]
