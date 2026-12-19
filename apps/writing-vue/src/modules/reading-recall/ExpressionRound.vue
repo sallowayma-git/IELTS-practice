@@ -1,5 +1,7 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted, shallowRef } from 'vue'
+import { t } from '../../i18n/index.js'
+import { expressionLabel, expressionTitle } from './labels.js'
 import { bundledContext, choices, contextFor, normalize } from './expressions.js'
 import { getReadingAssetPayload } from '@/api/reading-repository.js'
 import { buildRecall } from './buildRecall.js'
@@ -7,8 +9,8 @@ import { buildRecall } from './buildRecall.js'
 const props = defineProps({ round: Object, busy: Boolean })
 const emit = defineEmits(['answer','finish'])
 const { mode, rows, level, reverse } = props.round
-const locating = mode === '原文定位'
-const timed = mode === '限时挑战'
+const locating = mode === 'locate'
+const timed = mode === 'timed'
 const index = ref(0)
 const row = computed(() => rows[index.value])
 const target = computed(() => reverse ? row.value.from : row.value.to)
@@ -35,7 +37,7 @@ async function prepare() {
   if (item.source !== 'reading' || !item.id) return
   try {
     const { payload } = await getReadingAssetPayload(item.sourceId)
-    if (item === row.value) context.value = contextFor(item, buildRecall(payload), level === '实战')
+    if (item === row.value) context.value = contextFor(item, buildRecall(payload), level === 'exam')
   } catch {
     if (item === row.value) context.value = {}
   }
@@ -51,8 +53,8 @@ function submit(value) {
   if (ended || answered.value || props.busy) return
   if (timed && Date.now() - start >= rows.length * 30000) return finish()
   const correct = !!value && normalize(value) === normalize(target.value)
-  const { key, from, to, title, id } = row.value
-  results.value.push({ key, from, to, title, id, correct, value })
+  const { key, from, to, source, title, id } = row.value
+  results.value.push({ key, from, to, source, title, id, correct, value })
   emit('answer', row.value, correct)
 }
 function next() {
@@ -64,7 +66,7 @@ function finish() {
   if (ended || props.busy) return
   ended = true
   clearInterval(timer)
-  emit('finish', { id: crypto.randomUUID(), mode, time: Date.now(), total: rows.length, elapsed: elapsed.value,
+  emit('finish', { id: crypto.randomUUID(), mode, level, reverse, time: Date.now(), total: rows.length, elapsed: elapsed.value,
     hits: results.value.filter(r => r.correct).length, results: results.value })
 }
 function keydown(event) {
@@ -89,23 +91,23 @@ onUnmounted(() => {
 <template>
   <section class="sheet">
     <div class="row">
-      <strong>{{ mode }} · {{ index + 1 }} / {{ rows.length }}</strong>
-      <span>{{ timed ? '剩余' : '用时' }} {{ Math.floor(seconds / 60) }}:{{ String(seconds % 60).padStart(2,'0') }}</span>
-      <button :disabled="busy" @click="finish">结束本轮</button>
+      <strong>{{ expressionLabel('mode', mode) }} · {{ index + 1 }} / {{ rows.length }}</strong>
+      <span>{{ t(timed ? 'expressions.remaining' : 'expressions.elapsed') }} {{ Math.floor(seconds / 60) }}:{{ String(seconds % 60).padStart(2,'0') }}</span>
+      <button :disabled="busy" @click="finish">{{ t('expressions.finish') }}</button>
     </div>
     <progress :value="results.length" :max="rows.length"></progress>
-    <p>{{ row.title }} {{ row.id }}</p>
-    <h2>{{ locating && level === '进阶' ? row.detail?.meaning || row.why : reverse ? row.to : row.from }}</h2>
+    <p>{{ expressionTitle(row) }} {{ row.id }}</p>
+    <h2>{{ locating && level === 'advanced' ? row.detail?.meaning || row.why : reverse ? row.to : row.from }}</h2>
     <p v-if="!reverse && context?.stem">{{ context.stem }}</p>
     <template v-if="locating">
-      <p v-if="!context">正在读取原文…</p>
-      <p v-else-if="!context.passage" role="alert">无法定位原文，请结束本轮后重新加载题库。</p>
+      <p v-if="!context">{{ t('expressions.loading-passage') }}</p>
+      <p v-else-if="!context.passage" role="alert">{{ t('expressions.missing-passage') }}</p>
       <template v-else>
         <p class="passage" @mouseup="selectText" @keyup="selectText">{{ context.passage }}</p>
         <div class="row" v-if="!answered">
-          <input v-model.trim="selected" placeholder="划选原文或输入对应表达" @keyup.enter="selected && submit(selected)">
-          <button @click="selected = ''">清除</button>
-          <button :disabled="!selected || busy" class="primary" @click="submit(selected)">提交定位</button>
+          <input v-model.trim="selected" :placeholder="t('expressions.select')" :aria-label="t('expressions.select')" @keyup.enter="selected && submit(selected)">
+          <button @click="selected = ''">{{ t('expressions.clear') }}</button>
+          <button :disabled="!selected || busy" class="primary" @click="submit(selected)">{{ t('expressions.submit') }}</button>
         </div>
       </template>
     </template>
@@ -114,26 +116,26 @@ onUnmounted(() => {
         :class="{ right: answered && option === target, wrong: answered && !answered.correct && option === answered.value }"
         @click="submit(option)">{{ 'ABCD'[i] }}　{{ option }}</button>
     </div>
-    <button v-if="!answered" :disabled="busy" @click="submit('')">不确定</button>
+    <button v-if="!answered" :disabled="busy" @click="submit('')">{{ t('expressions.unsure') }}</button>
     <div v-else aria-live="polite">
-      <h3>{{ answered.correct ? '正确' : '再记一次' }} · {{ row.from }} → {{ row.to }}</h3>
+      <h3>{{ t(answered.correct ? 'expressions.correct' : 'expressions.review') }} · {{ row.from }} → {{ row.to }}</h3>
       <p>{{ row.why }}</p>
       <p v-if="context?.explanation">{{ context.explanation }}</p>
       <p v-if="context?.passage && !locating">{{ context.passage }}</p>
-      <details v-if="context?.question"><summary>查看原题答案和解析</summary>
+      <details v-if="context?.question"><summary>{{ t('expressions.explanation') }}</summary>
         {{ context.question.answer }} · {{ context.question.explanation }}
       </details>
-      <button class="primary" :disabled="busy" @click="next">{{ index + 1 === rows.length ? '查看报告' : '下一题 →' }}</button>
+      <button class="primary" :disabled="busy" @click="next">{{ t(index + 1 === rows.length ? 'expressions.report' : 'expressions.next-question') }}</button>
     </div>
   </section>
 </template>
 
 <style scoped>
-progress { width:100%; accent-color:var(--blue); margin:16px 0; }
+progress { width:100%; accent-color:var(--anth-accent); margin:16px 0; }
 .passage { white-space:pre-line; user-select:text; cursor:text; font-size:18px; line-height:1.85; }
 .options { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); margin:24px 0; }
 .options button { text-align:left; padding:16px; }
-.options .right { border-color:#23885c; background:#279e6426; opacity:1; }
-.options .wrong { border-color:#d45448; background:#d4544826; opacity:1; }
+.options button.right:disabled { border-color:var(--anth-success-border); color:var(--anth-success); background:var(--anth-success-soft); opacity:1; }
+.options button.wrong:disabled { border-color:var(--anth-danger-border); color:var(--anth-danger); background:var(--anth-danger-soft); opacity:1; }
 input { flex:1; }
 </style>

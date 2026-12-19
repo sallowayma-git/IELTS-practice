@@ -4,6 +4,7 @@ import { readingMessages } from './messages/reading.js'
 import { listeningHistoryMessages } from './messages/listening-history.js'
 import { writingMessages } from './messages/writing.js'
 import { vocabularyMessages } from './messages/vocabulary.js'
+import { expressionMessages } from './messages/expressions.js'
 import { notebookMessages } from './messages/notebook.js'
 import { providerMessages } from './messages/providers.js'
 import { idictationMessages } from './messages/idictation.js'
@@ -36,6 +37,7 @@ export const messageModules = {
   listeningHistoryMessages,
   writingMessages,
   vocabularyMessages,
+  expressionMessages,
   notebookMessages,
   providerMessages,
   idictationMessages,

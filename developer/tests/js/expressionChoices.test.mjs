@@ -1,8 +1,27 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { choicePool, choices, normalize } from '../../../apps/writing-vue/src/modules/reading-recall/expressions.js'
+import { catalog, choicePool, choices, normalize, status } from '../../../apps/writing-vue/src/modules/reading-recall/expressions.js'
 
 const pair = (from, to, kind = 'word') => ({ from, to, kind })
+
+test('stable filter IDs keep the original keys of vocabulary progress and notes', () => {
+  const source = { source: 'reading', sourceId: 'passage', term: 'Centre!', gloss: '中心' }
+  const [word, paraphrase, unknown] = catalog([
+    source,
+    { ...source, alternative: 'HUB', difficulty: '进阶', detail: { kind: '单词替换' } },
+    { ...source, alternative: 'focus', difficulty: 'future', detail: { kind: 'future' } }
+  ])
+  assert.equal(word.key, '["word","centre","中心"]')
+  assert.equal(word.kind, 'meaning')
+  assert.equal(paraphrase.key, '["pair","centre","hub"]')
+  assert.equal(paraphrase.kind, 'word')
+  assert.equal(paraphrase.difficulty, 'advanced')
+  assert.equal(unknown.kind, 'future')
+  assert.equal(unknown.difficulty, 'future')
+  assert.equal(status({}, 40), 'new')
+  assert.equal(status({ attempts: 3, streak: 3, due: 41 }, 40), 'mastered')
+  assert.equal(status({ attempts: 3, streak: 3, due: 40 }, 40), 'due')
+})
 
 test('both directions exclude every equivalent answer, the prompt, and normalized duplicates', () => {
   const source = pair('centre', 'hub')

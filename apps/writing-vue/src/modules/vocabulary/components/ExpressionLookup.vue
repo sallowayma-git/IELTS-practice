@@ -1,6 +1,8 @@
 <script setup>
 import { ref, watch } from 'vue'
-import { expressions, sources } from '@/api/expressions.js'
+import { expressions } from '@/api/expressions.js'
+import { t } from '@/i18n/index.js'
+import { expressionLabel, expressionTitle } from '@/modules/reading-recall/labels.js'
 import { lanHides } from '@/utils/lan-mode.js'
 
 const props = defineProps({ term: { type: String, required: true } })
@@ -19,14 +21,14 @@ async function lookup() {
     return
   }
   const ticket = ++generation
-  message.value = '查询中…'
+  message.value = 'expressions.searching'
   try {
     const data = await expressions(props.term)
     if (ticket !== generation) return
     rows.value = data
-    message.value = data.length ? '' : '暂无对应表达'
+    message.value = data.length ? '' : 'expressions.no-result'
   } catch {
-    if (ticket === generation) message.value = '查询失败，请重试'
+    if (ticket === generation) message.value = 'expressions.lookup-failed'
   }
 }
 </script>
@@ -34,13 +36,13 @@ async function lookup() {
 <template>
   <div v-if="!lanHides('expressions')" class="lookup" @mousedown.prevent>
     <button class="btn btn-sm btn-secondary" type="button" @click="lookup">
-      {{ rows ? '收起' : '查同义替换与释义' }}
+      {{ t(rows ? 'expressions.collapse' : 'expressions.lookup') }}
     </button>
-    <span role="status">{{ message }}</span>
+    <span role="status">{{ message && t(message) }}</span>
     <div v-if="rows?.length" class="results">
       <p v-for="(entry, i) in rows" :key="i">
         <b>{{ entry.term }}{{ entry.alternative ? ' → ' + entry.alternative : '' }}</b> {{ entry.gloss }}
-        <br><small>{{ sources[entry.source] }} · {{ entry.title }} {{ entry.question }}</small>
+        <br><small>{{ expressionLabel('source', entry.source) }} · {{ expressionTitle(entry) }} {{ entry.question }}</small>
         <br v-if="entry.detail"><small v-if="entry.detail">{{ entry.detail.logic || entry.detail.pos }} {{ entry.detail.extra }}</small>
       </p>
     </div>

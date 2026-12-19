@@ -97,7 +97,7 @@ async function load() {
       if (request !== generation) return
     }
     const key = id.value
-    import('@/modules/reading-recall/language.json').then(({ default: notes }) => {
+    import('../../../../assets/wordlists/reading-language.json').then(({ default: notes }) => {
       if (request !== generation) return
       const note = notes[key]
       if (note?.sha256 && note.sha256 === asset?.metadata?.sha256) language.value = note
@@ -311,10 +311,10 @@ img { display:block; max-width:100%; margin:16px auto; }
 .reveal { width:100%; justify-content:space-between; border-top:1px solid var(--rule); padding-top:13px; margin-top:16px; }
 .reveal span, .link { font-size:14px; font-weight:600; }
 .answer { padding-top:14px; display:grid; gap:10px; justify-items:start; }
-.answer strong { font-size:20px; background:#ffe395; color:#251e18; border-radius:6px; padding:0 8px; }
+.answer strong { font-size:20px; background:var(--anth-warning-soft); color:var(--anth-ink); border-radius:6px; padding:0 8px; }
 .passage { max-width:820px; margin:auto; padding:clamp(20px,4vw,54px); }
 .passage p + p, .language p { margin-top:10px; }
-.highlight { background:#ffe395; color:#211d17; border-radius:6px; }
+.highlight { background:var(--anth-warning-soft); color:var(--anth-ink); border-radius:6px; }
 .language article + article, dl div + div { border-top:1px solid var(--rule); margin-top:12px; padding-top:12px; }
 dl div { display:grid; grid-template-columns: 35% 1fr; gap:12px; }
 dt { font-weight:700; }

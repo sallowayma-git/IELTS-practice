@@ -10,6 +10,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 from design_system_preview import free_tcp_port, start_dev_server, stop_process, wait_for_server
+from expression_study_flow import check_expressions
 from notebook_preview import MOCK as NOTEBOOK_MOCK, WEEKLY_MOCK
 from writing_simulation_flow import MOCK as WRITING_MOCK
 
@@ -115,7 +116,7 @@ def check_vocab_and_idictation(page, url):
 
 def run_cases(url):
     with sync_playwright() as playwright, playwright.chromium.launch() as browser:
-        for check in (check_writing, check_notebook, check_vocab_and_idictation):
+        for check in (check_writing, check_notebook, check_vocab_and_idictation, check_expressions):
             page = browser.new_page(reduced_motion="reduce")
             page.set_default_timeout(8000)
             errors = []
@@ -154,7 +155,7 @@ def main():
             raise
         finally:
             stop_process(server)
-    print("Writing, Notebook, Vocabulary and iDictation switch language without losing current data.")
+    print("Writing, Notebook, Vocabulary, iDictation and Expressions switch language without losing current data.")
 
 
 if __name__ == "__main__":

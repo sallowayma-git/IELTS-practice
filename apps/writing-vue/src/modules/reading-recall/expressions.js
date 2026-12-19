@@ -1,5 +1,12 @@
 export const normalize = text => text.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, ' ').trim()
 
+// Keep bundled resource labels out of filtering and option selection.
+const noteKinds = new Map([
+  ['词义', 'meaning'], ['短语替换', 'phrase'], ['单词替换', 'word'], ['词性转换', 'word-class'],
+  ['句式转换', 'sentence'], ['逻辑转换', 'logic'], ['隐含语义', 'implicit']
+])
+const noteDifficulty = new Map([['基础', 'basic'], ['进阶', 'advanced'], ['挑战', 'challenge']])
+
 export function catalog(entries) {
   const sources = new Map()
   return entries.map(entry => {
@@ -11,8 +18,10 @@ export function catalog(entries) {
     if (!sources.has(term)) sources.set(term, new Set())
     if (source === 'reading') sources.get(term).add(sourceId)
     if (entry.detail?.other) sources.get(term).add(entry.detail.other.title)
-    const kind = entry.detail?.kind || (!alternative ? '词义' : /\s/.test(from + to) ? '短语替换' : '单词替换')
-    return { ...entry, key, occurrence, id, from, to, why: alternative ? gloss : '', kind, sources: sources.get(term) }
+    const type = entry.detail?.kind
+    const kind = noteKinds.get(type) || type || (!alternative ? 'meaning' : /\s/.test(from + to) ? 'phrase' : 'word')
+    const difficulty = noteDifficulty.get(entry.difficulty) ?? entry.difficulty
+    return { ...entry, key, occurrence, id, from, to, why: alternative ? gloss : '', kind, difficulty, sources: sources.get(term) }
   })
 }
 export function shuffled(items) {
@@ -100,7 +109,7 @@ export function record(previous = {}, correct, now) {
 }
 
 export function status(item, now) {
-  if (!item?.attempts) return '未学习'
-  if (item.due <= now) return '待复习'
-  return item.streak >= 3 ? '已掌握' : '学习中'
+  if (!item?.attempts) return 'new'
+  if (item.due <= now) return 'due'
+  return item.streak >= 3 ? 'mastered' : 'learning'
 }

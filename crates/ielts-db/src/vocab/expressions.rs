@@ -33,7 +33,7 @@ fn index_notes(conn: &Connection) -> DbResult<()> {
     tx.execute(
         include_str!("expression_index.sql"),
         params![
-            include_str!("../../../../apps/writing-vue/src/modules/reading-recall/language.json"),
+            include_str!("../../../../assets/wordlists/reading-language.json"),
             super::books::READING_CONTEXT,
         ],
     )?;
@@ -106,10 +106,9 @@ fn shared_expression_lookup_keeps_senses_and_sources_live() {
         .unwrap()
         .iter()
         .all(|r| r.alternative.is_empty()));
-    assert!(expressions(&conn, None, false)
-        .unwrap()
-        .iter()
-        .all(|r| !r.alternative.is_empty()));
+    let pairs = expressions(&conn, None, false).unwrap();
+    assert!(pairs.iter().all(|r| !r.alternative.is_empty()));
+    assert!(pairs.iter().any(|r| r.source == "reading" && !r.question.is_empty()));
     conn.execute("UPDATE practice_assets SET metadata_json='{}'", [])
         .unwrap();
     assert!(!expressions(&conn, None, false)

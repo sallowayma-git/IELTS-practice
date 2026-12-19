@@ -1,7 +1,8 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { readHistory, readResults } from '@/api/expressions.js'
-import { formatUiDate } from '@/i18n/index.js'
+import { formatUiDate, t } from '@/i18n/index.js'
+import { expressionLabel, expressionTitle } from './labels.js'
 
 const props = defineProps({ latest: Object })
 defineEmits(['close'])
@@ -58,25 +59,33 @@ onMounted(() => load(0))
 </script>
 
 <template>
-  <button @click="$emit('close')">← 返回训练</button>
-  <h1>专项训练记录</h1>
-  <p v-if="loading" role="status">正在读取训练记录…</p>
-  <p v-else-if="failed" role="alert">无法读取训练记录。<button @click="load(requestedPage)">重试</button></p>
-  <p v-else-if="!rows.length">完成训练后，这里会显示每轮作答和错题。</p>
+  <button @click="$emit('close')">← {{ t('expressions.training') }}</button>
+  <h1>{{ t('expressions.reports') }}</h1>
+  <p v-if="loading" role="status">{{ t('expressions.loading-history') }}</p>
+  <p v-else-if="failed" role="alert">{{ t('expressions.cannot-load-history') }} <button @click="load(requestedPage)">{{ t('common.retry') }}</button></p>
+  <p v-else-if="!rows.length">{{ t('expressions.no-history') }}</p>
   <details v-for="row in rows" :key="row.key" class="sheet" :open="row.open" @toggle="toggle(row, $event)">
-    <summary>{{ formatUiDate(row.time, { dateStyle: 'medium', timeStyle: 'short' }) }} · {{ row.mode }} · 答对 {{ row.hits }} / {{ row.total }} · 已答 {{ row.answered }} · {{ row.elapsed }} 秒</summary>
+    <summary>{{ formatUiDate(row.time, { dateStyle: 'medium', timeStyle: 'short' }) }} · {{ expressionLabel('mode', row.mode) }} · {{ t('expressions.summary', row) }}</summary>
     <template v-if="row.open">
-      <p v-if="row.loading" role="status">正在读取作答…</p>
-      <p v-if="row.failed" role="alert">无法读取本轮作答。<button @click="expand(row)">重试</button></p>
+      <p v-if="row.loading" role="status">{{ t('expressions.loading-results') }}</p>
+      <p v-if="row.failed" role="alert">{{ t('expressions.cannot-load-results') }} <button @click="expand(row)">{{ t('common.retry') }}</button></p>
       <p v-for="result in row.results" :key="result.key">
-        {{ result.correct ? '✓' : '×' }} {{ result.from }} → {{ result.to }} · {{ result.title }} {{ result.id }}
-        <small v-if="!result.correct">　你的选择　{{ result.value || '不确定' }}</small>
+        <span :class="result.correct ? 'correct' : 'incorrect'">{{ result.correct ? '✓' : '×' }}</span>
+        {{ result.from }} → {{ result.to }} · {{ expressionTitle(result) }} {{ result.id }}
+        <small v-if="!result.correct">{{ t('expressions.your-answer', { answer: result.value || t('expressions.unsure') }) }}</small>
       </p>
     </template>
   </details>
   <nav v-if="total > pageSize || page" class="row">
-    <button :disabled="loading || !page" @click="load(page - 1)">上一页</button>
+    <button :disabled="loading || !page" @click="load(page - 1)">{{ t('expressions.previous') }}</button>
     {{ page + 1 }} / {{ Math.ceil(total / pageSize) }}
-    <button :disabled="loading || (page + 1) * pageSize >= total" @click="load(page + 1)">下一页</button>
+    <button :disabled="loading || (page + 1) * pageSize >= total" @click="load(page + 1)">{{ t('expressions.next') }}</button>
   </nav>
 </template>
+
+<style scoped>
+summary { cursor: pointer; }
+.correct { color: var(--anth-success); }
+.incorrect { color: var(--anth-danger); }
+small { display: block; color: var(--anth-ink-muted); }
+</style>

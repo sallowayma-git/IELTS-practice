@@ -1,7 +1,12 @@
 import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
 import { upsertSetting } from './settings-repository.js'
 
-export const sources = { reading: '阅读', writing: '写作', listening: '听力', vocabulary: '词汇书' }
+// Released clients stored the Chinese display label. Convert only at the
+// boundary so a locale change cannot alter a round or rewrite old rows.
+const legacyModes = new Map([
+  ['原文定位', 'locate'], ['四选一', 'choice'], ['限时挑战', 'timed'], ['词义判断', 'meaning']
+])
+const modeId = mode => legacyModes.get(mode) ?? mode
 
 export async function expressions(term = null, words = false) {
   const response = await invokeCommand('vocab_expressions', { term, words })
@@ -15,7 +20,10 @@ async function readStudy(command, args) {
 }
 
 export const readProgress = () => readStudy('vocab_expression_progress')
-export const readHistory = (limit, offset) => readStudy('vocab_expression_history', { limit, offset })
+export async function readHistory(limit, offset) {
+  const page = await readStudy('vocab_expression_history', { limit, offset })
+  return { ...page, items: page.items.map(row => ({ ...row, mode: modeId(row.mode) })) }
+}
 export const readResults = roundKey => readStudy('vocab_expression_results', { roundKey })
 
 // SQLite setting keys have a 200-character limit. Preserve the full identity
@@ -27,5 +35,5 @@ export async function saveStudy(change) {
     const key = Array.from(digest, n => n.toString(16).padStart(2, '0')).join('')
     return upsertSetting(namespace, 'item:' + key, change)
   }
-  return upsertSetting(namespace, 'round:' + change.id, change)
+  return upsertSetting(namespace, 'round:' + change.id, { ...change, mode: modeId(change.mode) })
 }

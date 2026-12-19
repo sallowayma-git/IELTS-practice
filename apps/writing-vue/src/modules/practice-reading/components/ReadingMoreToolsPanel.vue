@@ -4,8 +4,8 @@
     <div class="more-tools-grid">
       <router-link v-if="!lanHides('expressions')" class="card is-interactive tool-card" to="/expressions">
         <div class="list-row-main tool-card-content">
-          <h2>同义替换</h2>
-          <p>原文定位、双向四选一、限时挑战与分篇词汇</p>
+          <h2>{{ t('expressions.pairs') }}</h2>
+          <p>{{ t('expressions.description') }}</p>
         </div>
         <span class="list-row-trail tool-card-arrow" aria-hidden="true"><DoodleIcon name="right" tone="olive" /></span>
       </router-link>

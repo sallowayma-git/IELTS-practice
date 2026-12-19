@@ -19,7 +19,7 @@ WITH members AS (
    AND a.metadata_json->>'sha256'=n.hash
   WHERE n.hash IS NULL OR a.id IS NOT NULL
   UNION ALL
-  SELECT 'writing', e.attempt_id, coalesce(a.title_snapshot,'写作复盘'), '',
+  SELECT 'writing', e.attempt_id, coalesce(a.title_snapshot,''), '',
          s.value->>'term', alt.value, coalesce(s.value->>'gloss',''), 0, '', '', '', NULL
   FROM writing_evaluations e JOIN attempts a ON a.id=e.attempt_id,
        json_each(CASE WHEN json_valid(e.result_json) THEN e.result_json END,'$.lexical.synonyms') s,
@@ -33,7 +33,7 @@ WITH members AS (
   SELECT CASE WHEN a.activity='listening' OR EXISTS (
            SELECT 1 FROM settings WHERE namespace='vocabulary-spelling' AND key=v.id
          ) THEN 'listening' ELSE 'vocabulary' END,
-         v.id, coalesce(a.title_snapshot,'词汇书'), '', v.term, '', v.definition, 0, '', '', '', NULL
+         v.id, coalesce(a.title_snapshot,''), '', v.term, '', v.definition, 0, '', '', '', NULL
   FROM vocabulary_items v LEFT JOIN attempts a ON a.id=v.source_attempt_id
   WHERE (?1 IS NOT NULL OR ?2) AND trim(v.definition)<>''
 )

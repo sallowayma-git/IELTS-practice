@@ -13,7 +13,7 @@
             <h1>{{ sectionTitle }}</h1>
           </div>
           <div class="history-head__actions">
-            <RouterLink v-if="recordsOpen && !lanHides('expressions')" class="btn btn-secondary btn-sm" to="/expressions?reports=1">专项训练记录</RouterLink>
+            <RouterLink v-if="recordsOpen && !lanHides('expressions')" class="btn btn-secondary btn-sm" to="/expressions?reports=1">{{ t('expressions.reports') }}</RouterLink>
             <button
               v-if="recordsOpen"
               type="button"
