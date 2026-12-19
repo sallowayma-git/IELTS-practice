@@ -407,7 +407,7 @@
 <script setup>
 import { t } from '../i18n/index.js'
 import { lanHides } from '@/utils/lan-mode.js'
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import DraftSaveNotice from '@/components/DraftSaveNotice.vue'
 import { useDraftSaveQueue } from '@/modules/reading-unified/composables/useDraftSaveQueue.js'
@@ -597,6 +597,13 @@ const visibleQuestionPayload = computed(() => idictationExam.value && payload.va
     questionOrder: idictationSections.value[idictationPart.value - 1].questionIds,
     questionGroups: payload.value.questionGroups.filter(group => group.section === idictationPart.value) }
   : payload.value && { ...payload.value, questionGroups: payload.value.questionGroups.map(group => ({ ...group, leadHtml: suiteHtml(group.leadHtml), bodyHtml: suiteHtml(group.bodyHtml, true) })) })
+
+// The store owns the whole paper. Dropzone detection and native controls
+// operate on the mounted Part, including its own DOM lookup cache.
+function controlPayload() {
+  return idictationExam.value ? visibleQuestionPayload.value : payload.value
+}
+
 async function openReadingPart(part) {
   if (!idictationExam.value) return openSuitePart(part)
   if (![1, 2, 3].includes(part) || !examReady.value || submitting.value || leaving.value) return false
@@ -942,7 +949,7 @@ const {
   syncPoolConsumedState,
   setReadOnlyDomControls
 } = useReadingInteractions({
-  payloadSource: () => payload.value,
+  payloadSource: controlPayload,
   displayMapSource: () => suiteDisplayMap.value,
   readOnlyModeSource: readOnlyMode,
   getAnswerValue,
@@ -951,11 +958,13 @@ const {
   recordQuestionVisit: (questionId) => recordQuestionVisit(questionId)
 })
 nativeControls = useNativeAnswerControls({
-  payloadSource: () => payload.value,
+  payloadSource: controlPayload,
   readOnlySource: () => readOnlyMode.value,
   getInteraction,
   getRawAnswer,
-  getAnswerEntries,
+  getAnswerEntries: () => idictationExam.value && visibleQuestionPayload.value
+    ? visibleQuestionPayload.value.questionOrder.map(id => [id, getRawAnswer(id)])
+    : getAnswerEntries(),
   setAnswer,
   isDragDropControl,
   syncDropzoneControl,
@@ -1468,16 +1477,6 @@ onBeforeUnmount(() => {
   clearReadingAsset()
 })
 
-onUpdated(() => {
-  if (!asset.value?.id || !payload.value?.questionOrder?.length) {
-    return
-  }
-  syncDomAnswers()
-  if (readOnlyMode.value) {
-    setReadOnlyDomControls(true)
-  }
-})
-
 watch(() => props.assetId, () => {
   loadAsset()
 })
@@ -1502,25 +1501,13 @@ function startCurrentRevision() {
   return router.push({ query: { ...route.query, draftAttemptId: undefined, newRevision: '1' } })
 }
 
-watch(
-  () => ({
-    assetId: asset.value?.id || '',
-    questionCount: Array.isArray(payload.value?.questionOrder) ? payload.value.questionOrder.length : 0,
-    answers: JSON.stringify(snapshotAnswerMap()),
-    readOnly: readOnlyMode.value
-  }),
-  async ({ assetId, questionCount }) => {
-    if (!assetId || !questionCount) {
-      return
-    }
-    await nextTick()
-    syncDomAnswers()
-    if (readOnlyMode.value) {
-      setReadOnlyDomControls(true)
-    }
-  },
-  { flush: 'post' }
-)
+// Hydration, reset and Part navigation sync their own controls. Native input
+// and timer ticks must leave the currently edited DOM alone.
+watch([readOnlyMode, () => payload.value?.questionGroups], ([readOnly, groups], [, previousGroups]) => {
+  if (!examReady.value || materialMode.value || !groups?.length) return
+  if (groups !== previousGroups) syncDomAnswers()
+  setReadOnlyDomControls(readOnly)
+}, { flush: 'post' })
 
 let clearReadingSearchFocus
 
@@ -2051,7 +2038,8 @@ function syncDomAnswers() {
   syncPoolConsumedState()
 }
 function syncNativeControl(questionId, explicitValue) {
-  return nativeControls?.syncNativeControl(questionId, explicitValue)
+  nativeControls.syncNativeControl(questionId, explicitValue)
+  syncPoolConsumedState()
 }
 
 function scheduleDraftAutosave() {

@@ -310,6 +310,7 @@ def check_full_test_highlights(browser, base):
         for part in (1, 2, 3):
             switch(part)
             expect(page.locator('.mark-me .hl')).to_have_count(0)
+            page.locator(f'#question-groups input[name=q{part}]').fill(f'Answer {part}')
             for pane in ('#left', '#question-groups'):
                 if part == 1 and pane == '#question-groups':
                     page.evaluate('() => { window.__pendingHighlight = new Promise(resolve => { window.__save = resolve }) }')
@@ -324,6 +325,7 @@ def check_full_test_highlights(browser, base):
         for part in (1, 3, 2):
             switch(part)
             expect(page.locator('.mark-me .hl')).to_have_count(2)
+            expect(page.locator(f'#question-groups input[name=q{part}]')).to_have_value(f'Answer {part}')
         assert not calls(page, 'annotation_delete')
         assert len(calls(page, 'annotation_upsert')) == 6
         target = page.locator('#question-groups .mark-me .hl')
@@ -343,6 +345,9 @@ def check_full_test_highlights(browser, base):
             switch(part)
             expect(page.locator('#left .mark-me .hl')).to_have_count(1)
             expect(page.locator('#question-groups .mark-me .hl')).to_have_count(0 if part == 2 else 1)
+            field = page.locator(f'#question-groups input[name=q{part}]')
+            expect(field).to_have_value(f'Answer {part}')
+            expect(field).to_be_disabled()
         assert not calls(page, 'annotation_delete') and not calls(page, 'annotation_upsert')
     legacy = {'id': 'old-mark', 'assetId': asset_id, 'attemptId': 'old-paper', 'scope': 'passage',
               'kind': 'highlight', 'anchor': {'text': 'same phrase', 'before': 'Passage 2'}}
@@ -367,7 +372,43 @@ def check_full_test_highlights(browser, base):
     print('PASS: three-part highlights survive delayed writes, explicit removal, submit and review reload')
 
 
+def check_timed_fill_in(browser, base):
+    with practice(browser, base, 'p1-medium-57', route='reading') as page:
+        fill_in = page.locator('#question-groups input[name=q5]')
+        fill_in.fill('New ')
+        fill_in.evaluate("""input => {
+            input.setSelectionRange(4, 4);
+            const value = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+            window.__answerSync = {writes: 0, lookups: 0};
+            Object.defineProperty(input, 'value', {
+                configurable: true, get() { return value.get.call(this) },
+                set(next) { window.__answerSync.writes++; value.set.call(this, next) }
+            });
+            const select = document.querySelectorAll.bind(document);
+            document.querySelectorAll = selector => {
+                if (selector.includes('[name=') && (selector.includes('radio') || selector.includes('select'))) {
+                    window.__answerSync.lookups++;
+                }
+                return select(selector);
+            };
+        }""")
+        ticks = len(calls(page, 'timer_read'))
+        page.wait_for_function("""minimum =>
+            window.__reviewCalls.filter(call => call.command === 'timer_read').length >= minimum
+        """, arg=ticks + 2)
+        wait_save(page, "call.args.cmd.answers.q5 === 'New '")
+        assert page.evaluate('window.__answerSync') == {'writes': 0, 'lookups': 0}
+        assert fill_in.evaluate("""input => [input.value, input === document.activeElement,
+            input.selectionStart, input.selectionEnd]""") == ['New ', True, 4, 4]
+        page.keyboard.type('York')
+        expect(fill_in).to_have_value('New York')
+        wait_save(page, "call.args.cmd.answers.q5 === 'New York'")
+        page.reload()
+        expect(fill_in).to_have_value('New York')
+
+
 def run(browser, base):
+    check_timed_fill_in(browser, base)
     check_full_test_highlights(browser, base)
     check_matching_highlight_limits(browser, base)
     check_dictionary_by_phase(browser, base)

@@ -19,12 +19,12 @@ function slice(source, startMarker, endMarker) {
   return source.slice(start, end)
 }
 
-function realAnswerStore(payload) {
+function realAnswerStore(payload, options = {}) {
   const module = { exports: {} }
   const compiled = ts.transpileModule(src('modules/practice-reading/useReadingAnswers.ts'),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   new Function('require', 'module', 'exports', compiled)(appRequire, module, module.exports)
-  const store = module.exports.useReadingAnswers({ payloadSource: () => payload })
+  const store = module.exports.useReadingAnswers({ payloadSource: () => payload, ...options })
   store.initializeAnswers(payload)
   return store
 }
@@ -35,6 +35,80 @@ const savedRows = [
   { questionId: 'q6', answer: 'wheat' },
   { question_id: 'q7', answer: 'cooking' }
 ]
+
+test('draft edits keep spaces while completion, comparisons and timeline use normalized answers', () => {
+  const changes = []
+  const store = realAnswerStore(payload, { onMutate: (_id, _value, change) => changes.push(change) })
+  store.setAnswer('q6', '   ')
+  assert.equal(store.hasAnswer('q6'), false)
+  assert.equal(store.answeredCount.value, 0)
+  store.setAnswer('q6', 'New')
+  store.setAnswer('q6', 'New ')
+  assert.equal(changes.at(-1).changed, true, 'a trailing space must schedule a new save')
+  assert.equal(changes.at(-1).previousFingerprint, 'New')
+  assert.equal(changes.at(-1).nextFingerprint, 'New')
+  assert.equal(store.snapshotAnswers().q6, 'New ')
+  assert.equal(Object.fromEntries(store.getAnswerEntries()).q6, 'New ')
+  assert.equal(store.answeredCount.value, 1)
+  const resumed = realAnswerStore(payload)
+  resumed.assignAnswer('q6', store.snapshotAnswers().q6)
+  assert.equal(resumed.getRawAnswer('q6'), 'New ')
+  resumed.setAnswer('q6', resumed.getAnswerValue('q6') + 'York')
+  assert.equal(resumed.snapshotAnswers().q6, 'New York')
+  resumed.setAnswer('q7', [' A ', '', 'B'])
+  assert.deepEqual(resumed.getRawAnswer('q7'), ['A', 'B'])
+})
+
+test('native sync leaves an active or composing input alone, then restores a changed value once', () => {
+  const source = src('modules/reading-unified/composables/useNativeAnswerControls.js')
+    .replace(/import\s*\{[\s\S]*?\}\s*from\s*['"][^'"]+['"]/g, '').replace(/export /g, '')
+  const store = realAnswerStore(payload)
+  let value = 'New ', writes = 0
+  const input = {
+    type: 'text', name: 'q6', setAttribute() {},
+    get value() { return value }, set value(next) { writes += 1; value = next }
+  }
+  const document = {
+    activeElement: input,
+    querySelectorAll: selector => selector.startsWith(':is(') && selector.endsWith('[name="q6"]') ? [input] : []
+  }
+  const create = new Function('document', 'normalizeQuestionId', 'escapeCss', 'resolveAnswerAliases',
+    source + '\nreturn useNativeAnswerControls')(document, id => id, id => id, id => [id])
+  const controls = create({
+    ...store, payloadSource: () => payload, readOnlySource: () => false,
+    getInteraction: () => null, isDragDropControl: () => false
+  })
+  controls.handleQuestionInput({ type: 'input', target: input })
+  assert.equal(store.getRawAnswer('q6'), 'New ')
+  controls.syncNativeControl('q6', 'stale')
+  assert.equal(writes, 0)
+  controls.handleQuestionInput({ type: 'compositionstart', target: input })
+  document.activeElement = null
+  value = 'New Y'
+  controls.handleQuestionInput({ type: 'input', target: input, isComposing: true })
+  controls.syncDomAnswers()
+  assert.equal(writes, 0)
+  assert.equal(store.getRawAnswer('q6'), 'New ')
+  value = 'New York'
+  controls.handleQuestionInput({ type: 'compositionend', target: input })
+  assert.equal(store.getRawAnswer('q6'), 'New York')
+  controls.syncDomAnswers()
+  assert.equal(writes, 0)
+  store.assignAnswer('q6', 'Restored ')
+  controls.syncDomAnswers()
+  assert.equal(value, 'Restored ')
+  assert.equal(writes, 1)
+})
+
+test('reading never drives native controls from page updates or serializes answers in a watcher', () => {
+  const page = src('views/PracticeReadingPage.vue')
+  assert.doesNotMatch(page, /\bonUpdated\b|JSON\.stringify\(snapshotAnswerMap\(\)\)/)
+  for (const path of ['practice-reading/components/ReadingQuestionPane.vue', 'practice-listening/components/ListeningQuestionPane.vue']) {
+    const pane = src('modules/' + path)
+    assert.match(pane, /@compositionstart="\$emit\('question-input', \$event\)"/)
+    assert.match(pane, /@compositionend="\$emit\('question-input', \$event\)"/)
+  }
+})
 
 async function restoreReading(scope = {}) {
   const store = realAnswerStore(payload)
