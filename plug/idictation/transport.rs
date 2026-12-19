@@ -117,6 +117,39 @@ const OPERATIONS: &[&str] = &[
 /// Internal closed operation set: callers cannot supply a URL, signing fields,
 /// payment request, script, or arbitrary body from the main frontend.
 pub async fn read(app: &AppHandle, operation: &'static str, body: Value) -> Result<Value, String> {
+    read_with_permit(app, operation, body, None).await
+}
+
+pub(super) enum ReadingReply {
+    Submitted,
+    RejectedBeforeWrite,
+}
+
+/// The WebView pauses just before the manual submission fetch. Persist the
+/// uncertain outcome before releasing it. Loss of either callback is safe.
+pub(super) async fn dispatch_reading(
+    app: &AppHandle,
+    owner: &str,
+    request: &Value,
+    permit: impl FnOnce() -> Result<(), String> + Send,
+) -> Result<ReadingReply, String> {
+    let body = json!({"expectedOwner":owner,"request":request,"awaitDispatch":true});
+    let value = read_with_permit(app, "readingSubmit", body, Some(Box::new(permit))).await?;
+    Ok(if value["rejectedBeforeWrite"] == true {
+        ReadingReply::RejectedBeforeWrite
+    } else {
+        ReadingReply::Submitted
+    })
+}
+
+type DispatchPermit<'a> = Box<dyn FnOnce() -> Result<(), String> + Send + 'a>;
+
+async fn read_with_permit(
+    app: &AppHandle,
+    operation: &'static str,
+    body: Value,
+    mut permit: Option<DispatchPermit<'_>>,
+) -> Result<Value, String> {
     if !OPERATIONS.contains(&operation) {
         return Err("不支持的爱听写读取操作".into());
     }
@@ -136,15 +169,27 @@ pub async fn read(app: &AppHandle, operation: &'static str, body: Value) -> Resu
             tokio::time::sleep(Duration::from_millis(150)).await;
         }
     }).await.map_err(|_| "爱听写页面尚未加载完成，请稍后重试".to_owned())??;
-    let poll = format!("(()=>{{const s=window[{slot_json}];return s?.ready?s.result:null;}})()");
+    let poll = format!("(()=>{{const s=window[{slot_json}];return s?.ready?s.result:s?.dispatch?{{dispatch:true}}:null;}})()");
     let result = tokio::time::timeout(Duration::from_secs(55), async {
         loop {
             tokio::time::sleep(Duration::from_millis(150)).await;
             let value = evaluate(&window, poll.clone()).await?;
+            if value["dispatch"] == true {
+                let authorize = permit.take().ok_or("存在待核对的交卷，请先核对官方结果")?;
+                authorize()?;
+                let release = format!("(()=>{{const s=window[{slot_json}];if(!s?.dispatch)return false;s.dispatch();return true;}})()");
+                if evaluate(&window, release).await? != true {
+                    return Err("爱听写窗口已关闭".into());
+                }
+                continue;
+            }
             if !value.is_null() { return Ok::<Value, String>(value); }
         }
     }).await.map_err(|_| "爱听写读取超时，未重试请求".to_owned()).and_then(|r| r);
     let response = result?;
+    if operation == "readingSubmit" && body["awaitDispatch"] == true && response["error"] == "readingRejected" {
+        return Ok(json!({"rejectedBeforeWrite":true}));
+    }
     if response["ok"] == true {
         cleanup.keep_audio = matches!(operation,"trainingAudio"|"articleAudio");
         return Ok(response["value"].clone());

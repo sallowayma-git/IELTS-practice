@@ -324,6 +324,7 @@ fn run_with_database(
             idictation::article::idictation_article_collections,
             idictation::reading::idictation_reading_catalog,
             idictation::reading::idictation_reading_open,
+            idictation::reading::idictation_reading_state,
             idictation::reading::idictation_reading_save,
             idictation::reading::idictation_reading_submit,
             idictation::reading::idictation_reading_review,

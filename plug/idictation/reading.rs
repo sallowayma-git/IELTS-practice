@@ -17,6 +17,19 @@ use tauri::{AppHandle, Manager, State};
 const PREFIX: &str = "idictation-reading-";
 const PENDING: &str = "idictation.reading.pending";
 
+#[path = "reading_submission.rs"]
+mod submission;
+
+#[tauri::command]
+pub fn idictation_reading_state(
+    db: State<'_, AppDb>,
+    asset_id: String,
+    attempt_id: Option<String>,
+) -> Result<Value, String> {
+    db.with_conn(|conn| submission::state(conn, &asset_id, attempt_id.as_deref()))
+        .map_err(|error| error.to_string())
+}
+
 #[derive(Default)]
 pub(super) struct ReadingSession {
     catalog: HashSet<String>,
@@ -309,13 +322,11 @@ pub async fn idictation_reading_save(
     let expected = resume_answers(&active.exam, &account_owner, &submitted)?;
     let record = db
         .with_conn(|conn| {
-            if settings::get_setting(
-                conn,
-                PENDING,
-                &pending_key(&account_owner, &active.exam.test_id),
-            )?
-            .is_some()
-            {
+            let key = pending_key(&account_owner, &active.exam.test_id);
+            if submission::get(conn, &key)?.is_some_and(|entry| {
+                entry.phase != submission::Phase::Rejected
+                    || entry.attempt_id != cmd.attempt_id || entry.asset_id != cmd.asset_id
+            }) {
                 return Err(DbError::Validation(
                     "存在待核对的交卷，请先核对官方结果".into(),
                 ));
@@ -414,68 +425,23 @@ pub async fn idictation_reading_submit(
     {
         return Err("原站题目已变化，请重新打开".into());
     }
-    let pending = pending_key(&account_owner, &active.exam.test_id);
-    let (request, send) = db
-        .with_conn(|conn| {
-            let tx = conn.unchecked_transaction()?;
-            if let Some(entry) = settings::get_setting(&tx, PENDING, &pending)? {
-                if entry.value["attemptId"] != cmd.attempt_id
-                    || entry.value["assetId"] != cmd.asset_id
-                {
-                    return Err(DbError::Validation("请从原草稿恢复待核对的交卷".into()));
-                }
-                return Ok((entry.value["request"].clone(), false));
-            }
-            let asset = ielts_db::get_practice_asset(&tx, &cmd.asset_id)?;
-            if cmd.asset_fingerprint.as_deref() != Some(&asset.fingerprint)
-                || revision(&raw) != active.revision
-            {
-                return Err(DbError::Validation(
-                    "题目或原站草稿已变化，请返回题库重新打开".into(),
-                ));
-            }
-            let request = build(
-                active,
-                &cmd.answers,
-                &cmd.marked_questions,
-                cmd.duration_ms.unwrap_or(0) / 1000,
-                true,
-            )
-            .map_err(DbError::Validation)?;
-            reading::save_reading_draft_in_transaction(
-                &tx,
-                &ReadingDraftCommand {
-                    attempt_id: cmd.attempt_id.clone(),
-                    asset_id: cmd.asset_id.clone(),
-                    answers: cmd.answers.clone(),
-                    marked_questions: cmd.marked_questions.clone(),
-                    question_timeline: cmd.question_timeline.clone(),
-                    asset_revision: cmd.asset_revision,
-                    asset_fingerprint: cmd.asset_fingerprint.clone(),
-                    title_snapshot: cmd.title_snapshot.clone(),
-                    timer_snapshot: None,
-                    idempotency_key: uuid::Uuid::new_v4().to_string(),
-                },
-            )?;
-            settings::upsert_setting(
-                &tx,
-                PENDING,
-                &pending,
-                &json!({"assetId":cmd.asset_id,"attemptId":cmd.attempt_id,"request":request}),
-            )?;
-            tx.commit()?;
-            Ok((request, true))
-        })
+    let key = pending_key(&account_owner, &active.exam.test_id);
+    let mut pending = db.with_conn(|conn| submission::prepare(conn, &key, active, &raw, &cmd))
         .map_err(|e| e.to_string())?;
-    let result = if send {
-        // The remote write is never replayed. Even if its reply is lost,
-        // the authoritative result can still be read and reconciled.
-        let _ = transport::read(
-            &app,
-            "readingSubmit",
-            json!({"expectedOwner":account_owner,"request":request}),
-        )
-        .await;
+    let result = if pending.phase == submission::Phase::Prepared {
+        let mut sent = None;
+        let response = transport::dispatch_reading(&app, &account_owner, &pending.request, || {
+            sent = Some(db.with_conn(|conn| submission::claim_dispatch(conn, &key, &pending))
+                .map_err(|e| e.to_string())?);
+            Ok(())
+        }).await;
+        pending = sent.ok_or_else(|| response.as_ref().err().cloned()
+            .unwrap_or_else(|| "请从原草稿恢复待核对的交卷".into()))?;
+        if matches!(response, Ok(transport::ReadingReply::RejectedBeforeWrite)) {
+            db.with_conn(|conn| submission::reject(conn, &key, &pending)).map_err(|e| e.to_string())?;
+            return Err("idictation.reading.rejected".into());
+        }
+        // Even an apparent success needs an independent official readback.
         checked(&app, &mut session, &cmd.asset_id).await?
     } else {
         raw
@@ -485,14 +451,19 @@ pub async fn idictation_reading_submit(
     if current.fingerprint != active.exam.fingerprint {
         return Err("原站题目已变化，待核对交卷已保留".into());
     }
+    let receipt = pending.receipt.as_ref().unwrap_or(&result["practice_result_shoudong"]);
     let mut verified = exam::result::verify_reading(
         &active.exam,
         &account_owner,
         &cmd.asset_id,
-        &request,
-        &result["practice_result_shoudong"],
+        &pending.request,
+        receipt,
     )
     .map_err(|e| format!("爱听写交卷待核对，未重复发送。{e}"))?;
+    if pending.receipt.is_none() {
+        pending = db.with_conn(|conn| submission::remember_receipt(conn, &key, &pending, receipt))
+            .map_err(|e| e.to_string())?;
+    }
     let comparisons:Vec<_> = verified.attempt.answers.iter().map(|answer| json!({
         "questionId":answer.question_id,"userAnswer":answer.answer,"correctAnswer":verified.official_answers[&answer.question_id],
         "isCorrect":answer.is_correct,"weight":answer.weight,"questionKind":answer.question_kind
@@ -500,33 +471,8 @@ pub async fn idictation_reading_submit(
     let correct = verified.attempt.correct_count.unwrap_or(0.0);
     let total = verified.attempt.question_count.unwrap_or(0);
     let ratio = verified.attempt.score_value.unwrap_or(0.0);
-    db.with_conn(|conn| {
-        let tx = conn.unchecked_transaction()?;
-        let asset = ielts_db::get_practice_asset(&tx, &cmd.asset_id)?;
-        let draft = reading::get_open_reading_draft(&tx, &cmd.asset_id)?;
-        if let Some(draft) = draft.filter(|d| d.id == cmd.attempt_id) {
-            verified.attempt.id = draft.id;
-            verified.attempt.started_at = draft.started_at;
-            for answer in &mut verified.attempt.answers {
-                if let Some(row) = draft
-                    .answers
-                    .iter()
-                    .find(|a| a.question_id == answer.question_id && a.answer == answer.answer)
-                {
-                    answer.visit_count = row.visit_count;
-                    answer.change_count = row.change_count;
-                    answer.elapsed_ms = row.elapsed_ms;
-                    answer.answered_at = row.answered_at.clone();
-                }
-            }
-        }
-        ielts_db::persist_completed_attempt(&tx, &verified.attempt, &asset.fingerprint)?;
-        settings::delete_setting(&tx, PENDING, &pending)?;
-        settings::delete_setting(&tx, PENDING, &draft_key(&cmd.asset_id))?;
-        tx.commit()?;
-        Ok(())
-    })
-    .map_err(|e| e.to_string())?;
+    db.with_conn(|conn| submission::finish(conn, &key, &pending, &mut verified))
+        .map_err(|e| e.to_string())?;
     session.reading.active = None;
     Ok(
         json!({"attempt":verified.attempt,"score":{"correct":correct,"total":total,"accuracy":ratio,"percentage":ratio*100.0},

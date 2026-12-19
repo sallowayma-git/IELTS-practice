@@ -439,6 +439,19 @@ function startIdictationRead(slot, operation, input) {
     const headers = { 'Content-Type': 'application/json', Accept: 'application/json' }
     const xsrf = /(?:^|;\s*)XSRF-TOKEN=([^;]*)/.exec(document.cookie || '')
     if (xsrf) headers['X-XSRF-TOKEN'] = decodeURIComponent(xsrf[1])
+    if (operation === 'readingSubmit' && url === allowed.readingSubmit && input.awaitDispatch === true) {
+      // Rust records that the outcome is now uncertain before granting this
+      // one-shot permit. Closing the window during account checks sends nothing.
+      await new Promise((resolve, reject) => {
+        controller.signal.addEventListener('abort', () => reject({ atlasCode: 'cancelled' }), { once: true })
+        state.dispatch = () => {
+          delete state.dispatch
+          resolve()
+        }
+      })
+      ensureActive()
+      state.dispatched = true
+    }
     const response = await fetch(new URL(url, origin + '/').href, {
       method: 'POST', credentials: 'same-origin', redirect: 'error', cache: 'no-store',
       headers, body: JSON.stringify(body), signal: controller.signal
@@ -557,7 +570,11 @@ function startIdictationRead(slot, operation, input) {
       }
       return writingPrompt(material.content,material.image,input.task === 'task1')
     }
-    if (operation === 'readingSubmit') return post({url:allowed.readingSubmit,data:input.request})
+    if (operation === 'readingSubmit') {
+      const response = await post({url:allowed.readingSubmit,data:input.request})
+      if (response?.submissionState === 'rejected_before_write') throw { values: response }
+      return response
+    }
     if (operation === 'trainingFinish') return post({url:allowed.trainingFinish,data:input.request})
     if (operation === 'trainingAudio') {
       window.__atlasVocabularyAudio?.pause()
@@ -605,7 +622,8 @@ function startIdictationRead(slot, operation, input) {
     state.result = { ok: true, value: projected }
   }).catch(error => {
     const status = Number(error?.status)
-    state.result = { ok: false, error: status === 401 || /^\/login(?:\/|$)/.test(location.pathname || '') ? 'expired'
+    state.result = { ok: false, error: state.dispatched && error?.values?.submissionState === 'rejected_before_write' ? 'readingRejected'
+      : status === 401 || /^\/login(?:\/|$)/.test(location.pathname || '') ? 'expired'
       : [403, 429, 468].includes(status) ? 'restricted'
       : error?.atlasCode === 'account' ? 'account'
       : ['readerProgress','readerAnnotationSave','readerAnnotationDelete'].includes(operation) &&

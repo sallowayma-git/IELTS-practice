@@ -216,6 +216,7 @@
     "allow-idictation-article-collections",
     "allow-idictation-reading-catalog",
     "allow-idictation-reading-open",
+    "allow-idictation-reading-state",
     "allow-idictation-reading-save",
     "allow-idictation-reading-submit",
     "allow-idictation-reading-review",

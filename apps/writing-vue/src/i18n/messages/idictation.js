@@ -959,6 +959,10 @@ export const idictationMessages = {
     "整套",
     "Full test"
   ],
+  "providers.idictation.reading-rejected": [
+    "爱听写已确认未写入本次交卷。请修正保留的作答后重新提交。",
+    "iDictation confirmed that this submission was rejected before saving. Correct your saved answers and submit again."
+  ],
   "providers.idictation.recent-listening-exam-questions": [
     "机经听力",
     "Recent listening exam questions"

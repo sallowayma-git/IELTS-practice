@@ -2,6 +2,97 @@ use super::*;
 use ielts_db::coach::{ensure_coach_thread, EnsureCoachThreadCommand};
 
 #[test]
+fn manual_reading_survives_interruptions_before_dispatch_after_send_and_before_history_commit() {
+    let source: Value = serde_json::from_str(include_str!("../fixtures/idictation/observed-exams.json")).unwrap();
+    let sample: Value = serde_json::from_str(include_str!("../fixtures/idictation/observed-reading-result.json")).unwrap();
+    let raw = &source["reading"];
+    let exam = exam::convert(Subject::Reading, "2101", raw).unwrap();
+    let asset_id = format!("{PREFIX}{}", digest(&json!(["7", "2101", exam.fingerprint])));
+    let dir = tempfile::tempdir().unwrap();
+    let options = ielts_db::DbOpenOptions::create(dir.path().join("manual.sqlite"));
+    let mut conn = ielts_db::open_connection(&options).unwrap();
+    ielts_db::migrate(&mut conn).unwrap();
+    let path = dir.path().join("exam.json");
+    let mut payload = exam.payload.clone();
+    payload["examId"] = json!(asset_id);
+    payload["answerKey"] = json!(exam.official_answers);
+    std::fs::write(&path, payload.to_string()).unwrap();
+    let asset = reading::import_asset_payload(&conn, &payload, Some(path.to_string_lossy().into_owned())).unwrap();
+    let (answers, marks) = resume_answers(&exam, "7", &sample["result"]).unwrap();
+    let active = Active {
+        asset_id: asset_id.clone(), exam, revision: revision(raw),
+        round: sample["request"]["key"].as_u64().unwrap(),
+    };
+    let mut cmd = ReadingSubmitCommand {
+        attempt_id: "manual-test-attempt".into(), asset_id: asset_id.clone(),
+        answers: json!(answers), marked_questions: marks, question_timeline: vec![],
+        asset_revision: Some(asset.schema_version), asset_fingerprint: Some(asset.fingerprint),
+        duration_ms: Some(329000), title_snapshot: None, idempotency_key: "manual".into(),
+    };
+    let key = pending_key("7", "2101");
+    let prepared = submission::prepare(&conn, &key, &active, raw, &cmd).unwrap();
+    assert_eq!(prepared.phase, submission::Phase::Prepared);
+    assert!(submission::get(&conn, &pending_key("other", "2101")).unwrap().is_none());
+    assert_eq!(submission::state(&conn, &asset_id, None).unwrap()["phase"], "prepared");
+    drop(conn);
+    let conn = ielts_db::open_connection(&options).unwrap();
+    cmd.answers["q1"] = json!("later edit");
+    let restored = submission::prepare(&conn, &key, &active, raw, &cmd).unwrap();
+    assert_eq!(restored.request, prepared.request);
+    let sent = submission::claim_dispatch(&conn, &key, &restored).unwrap();
+    assert!(submission::claim_dispatch(&conn, &key, &restored).is_err());
+    drop(conn);
+    let conn = ielts_db::open_connection(&options).unwrap();
+    let unknown = submission::prepare(&conn, &key, &active, raw, &cmd).unwrap();
+    assert_eq!(unknown, sent);
+    assert_eq!(submission::state(&conn, &asset_id, None).unwrap()["phase"], "unknown");
+    assert!(submission::claim_dispatch(&conn, &key, &unknown).is_err());
+    let draft = reading::get_open_reading_draft(&conn, &asset_id).unwrap().unwrap();
+    assert_eq!(draft.answers.iter().find(|a| a.question_id == "q1").unwrap().answer, "mining");
+    cmd.attempt_id = "another-attempt".into();
+    assert!(submission::prepare(&conn, &key, &active, raw, &cmd).is_err());
+    let mut wrong_round = sample["result"].clone();
+    wrong_round["key"] = json!("8");
+    assert!(exam::result::verify_reading(&active.exam, "7", &asset_id, &sent.request, &wrong_round).is_err());
+    let mut verified = exam::result::verify_reading(
+        &active.exam, "7", &asset_id, &sent.request, &sample["result"],
+    ).unwrap();
+    let saved = submission::remember_receipt(&conn, &key, &sent, &sample["result"]).unwrap();
+    assert!(submission::reject(&conn, &key, &sent).is_err());
+    conn.execute_batch("CREATE TEMP TRIGGER fail_manual BEFORE UPDATE OF status ON attempts
+        WHEN NEW.status='completed' BEGIN SELECT RAISE(ABORT,'injected failure'); END").unwrap();
+    assert!(submission::finish(&conn, &key, &saved, &mut verified).is_err());
+    drop(conn);
+    let conn = ielts_db::open_connection(&options).unwrap();
+    let restored = submission::get(&conn, &key).unwrap().unwrap();
+    let mut verified = exam::result::verify_reading(
+        &active.exam, "7", &asset_id, &restored.request, restored.receipt.as_ref().unwrap(),
+    ).unwrap();
+    submission::finish(&conn, &key, &restored, &mut verified).unwrap();
+    assert!(submission::get(&conn, &key).unwrap().is_none());
+    assert_eq!(submission::state(&conn, &asset_id, Some(&draft.id)).unwrap()["phase"], "completed");
+    assert!(submission::finish(&conn, &key, &restored, &mut verified).is_err());
+    assert_eq!(settings::get_setting(&conn, PENDING, &format!("receipt:{}", draft.id))
+        .unwrap().unwrap().value["resultId"], sample["result"]["id"]);
+}
+
+#[test]
+fn legacy_pending_cannot_send_and_only_an_explicit_rejection_unlocks_the_draft() {
+    let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+    ielts_db::migrate(&mut conn).unwrap();
+    let key = pending_key("7", "2101");
+    let old = json!({"assetId":"idictation-reading-legacy","attemptId":"old","request":{"key":9}});
+    settings::upsert_setting(&conn, PENDING, &key, &old).unwrap();
+    let uncertain = submission::get(&conn, &key).unwrap().unwrap();
+    assert_eq!(uncertain.phase, submission::Phase::Unknown);
+    assert!(submission::claim_dispatch(&conn, &key, &uncertain).is_err());
+    submission::reject(&conn, &key, &uncertain).unwrap();
+    let state = submission::state(&conn, "idictation-reading-legacy", Some("old")).unwrap();
+    assert_eq!(state["phase"], "rejected");
+    assert!(state.get("request").is_none());
+}
+
+#[test]
 fn official_reading_result_survives_reopen_and_resolves_through_local_coach() {
     let source: Value =
         serde_json::from_str(include_str!("../fixtures/idictation/observed-exams.json")).unwrap();
