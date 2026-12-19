@@ -15,6 +15,38 @@ from notebook_preview import MOCK as NOTEBOOK_MOCK, WEEKLY_MOCK
 from writing_simulation_flow import MOCK as WRITING_MOCK
 
 
+OVERVIEW_MOCK = r"""
+(() => {
+  const ok = data => ({ ok: true, data });
+  window.overviewReads = 0;
+  const invoke = async (command, args = {}) => {
+    const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+    if (command === 'history_activity_days') {
+      window.overviewReads++;
+      return ok([
+        { day: '2026-10-12', activity: 'reading', count: 3 },
+        { day: '2026-10-18', activity: 'listening', count: 1 }
+      ]);
+    }
+    if (command === 'list_history') {
+      const items = args.query.activity === 'listening' ? [{
+        id: 'sunday', activity: 'listening', status: 'completed', title: 'Field trip',
+        submittedAt: '2026-10-18T15:57:00Z', scoreValue: 0.75, scoreScale: 'ratio'
+      }] : [];
+      return ok({ items, total: items.length, offset: 0, limit: 40 });
+    }
+    if (command === 'day_moods') return ok({ today, moods: {} });
+    if (command === 'checklist') return ok({ today, tasks: [], lists: [] });
+    if (command === 'jiufen_restore' || command === 'jiufen_is_connected') return false;
+    if (command === 'jiufen_draft_assets' || command === 'jiufen_library') return [];
+    if (command.startsWith('plugin:event|')) return 1;
+    return ok([]);
+  };
+  window.__TAURI_INTERNALS__ = { invoke, transformCallback: () => 1, unregisterCallback() {} };
+})();
+"""
+
+
 VOCABULARY_MOCK = r"""
 (() => {
   const ok = data => ({ ok: true, data });
@@ -46,6 +78,52 @@ VOCABULARY_MOCK = r"""
 def switch_language(page, locale):
     page.evaluate("locale => import('/src/i18n/index.js').then(module => module.applyUiLocale(locale))", locale)
     expect(page.locator("html")).to_have_attribute("lang", locale)
+
+
+def check_overview(page, url):
+    page.clock.install(time="2026-10-18T15:59:30Z")
+    page.add_init_script(OVERVIEW_MOCK)
+    page.goto(f"{url}/#/?view=overview")
+    week = page.locator('[data-kpi="week"]')
+    date = page.locator('[data-practice-reading-home] .page-header-kicker')
+    latest = page.locator('[data-record-id="sunday"] .dash-record__time')
+    expect(week.locator(".stat-label")).to_have_text("最近七天练习")
+    expect(week.locator(".stat-value span").first).to_have_text("4")
+    expect(date).to_contain_text("10月18日")
+    switch_language(page, "en-US")
+    expect(week.locator(".stat-label")).to_have_text("Last 7 days")
+    expect(date).to_have_text("Oct 18 · Sun")
+    expect(latest).to_have_text("2 minutes ago")
+    expect(page.locator("[data-dashboard-kpis]")).not_to_contain_text(re.compile(r"[\u4e00-\u9fff]"))
+    expect(page.locator('[data-reading-category-card="P1"] .category-title')).to_have_text("First passage")
+    page.get_by_role("button", name="Customize overview").click()
+    dialog = page.locator("[data-overview-layout-dialog]")
+    expect(dialog).not_to_contain_text(re.compile(r"[\u4e00-\u9fff]"))
+    dialog.get_by_role("button", name="Done").click()
+
+    reads = page.evaluate("window.overviewReads")
+    page.clock.fast_forward(61_000)
+    expect(date).to_have_text("Oct 19 · Mon")
+    expect(week.locator(".stat-value span").first).to_have_text("1")
+    expect(week.locator(".kpi-unit")).to_have_text("session")
+    expect(week.locator(".kpi-sub")).to_have_text("Listening 1")
+    expect(latest).to_have_text("Yesterday")
+    assert page.evaluate("window.overviewReads") > reads
+    bounds = page.evaluate("""async () => {
+        const { requestFor } = await import('/src/modules/history/widgetData.js')
+        return requestFor({ id: 'score-trends', days: 7 }, {})[1]
+    }""")
+    assert bounds == {"startDate": "2026-10-13", "endDate": "2026-10-19"}, bounds
+
+    reads = page.evaluate("window.overviewReads")
+    page.clock.set_system_time("2026-10-19T16:05:00Z")
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(date).to_have_text("Oct 20 · Tue")
+    expect(latest).to_have_text("2 days ago")
+    assert page.evaluate("window.overviewReads") > reads
+    switch_language(page, "zh-CN")
+    expect(week.locator(".kpi-sub")).to_have_text("听力 1")
+    expect(date).to_contain_text("10月20日")
 
 
 def check_writing(page, url):
@@ -116,8 +194,9 @@ def check_vocab_and_idictation(page, url):
 
 def run_cases(url):
     with sync_playwright() as playwright, playwright.chromium.launch() as browser:
-        for check in (check_writing, check_notebook, check_vocab_and_idictation, check_expressions):
-            page = browser.new_page(reduced_motion="reduce")
+        for check in (check_writing, check_notebook, check_vocab_and_idictation, check_expressions, check_overview):
+            options = {"timezone_id": "Asia/Shanghai"} if check is check_overview else {}
+            page = browser.new_page(reduced_motion="reduce", **options)
             page.set_default_timeout(8000)
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
@@ -155,7 +234,7 @@ def main():
             raise
         finally:
             stop_process(server)
-    print("Writing, Notebook, Vocabulary, iDictation and Expressions switch language without losing current data.")
+    print("Writing, Notebook, Vocabulary, iDictation, Expressions and Overview switch language without losing current data.")
 
 
 if __name__ == "__main__":

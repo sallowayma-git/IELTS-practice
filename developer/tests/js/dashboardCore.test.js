@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 /** Pure overview-dashboard functions: run with `node developer/tests/js/dashboardCore.test.js`. */
 import assert from 'node:assert/strict'
+import { applyUiLocale } from '../../../apps/writing-vue/src/i18n/index.js'
 import {
   buildDashboard,
   dayIndex,
   defaultTrendKey,
   formatDelta,
+  formatTodayLabel,
   recentAverage,
   recentRecords,
+  relativeTime,
   streakDays,
   weekCount
 } from '../../../apps/writing-vue/src/modules/dashboard/dashboardCore.js'
@@ -40,6 +43,44 @@ function testRecentAverageUsesLastNAndComparesWithPrevious() {
   assert.equal(result.count, 10)
   assert.ok(Math.abs(result.value - 0.45) < 1e-9, `mean of newest 10 was ${result.value}`)
   assert.ok(Math.abs(result.delta - (0.45 - 0.5)) < 1e-9, `delta was ${result.delta}`)
+}
+
+function testMondayIncludesSundayListeningAndAllCountedActivities() {
+  const sunday = day(2026, 10, 18, 'listening')
+  const days = [day(2026, 10, 12), sunday, day(2026, 10, 20)]
+  const result = buildDashboard([], days, NOW)
+  assert.equal(result.week.total, 1)
+  assert.equal(result.week.listening, 1)
+  assert.deepEqual(result.week.breakdown, [{ activity: 'listening', label: '听力', count: 1 }])
+  const more = buildDashboard([], [...days, day(2026, 10, 13, 'vocabulary', 2), sunday], NOW)
+  assert.equal(more.week.total, 4)
+  assert.equal(more.week.breakdown.reduce((sum, row) => sum + row.count, 0), more.week.total)
+  assert.deepEqual(more.week.breakdown.map(row => row.label), ['听力', '词汇'])
+}
+
+function testOverviewChangesLanguageAndDateWithoutChangingTheActivity() {
+  globalThis.window = { __LAN_MODE__: true, __LAN_TIME_ZONE__: 'Asia/Shanghai' }
+  const sunday = new Date('2026-10-18T15:59:00Z')
+  const monday = new Date('2026-10-18T16:00:00Z')
+  try {
+    assert.match(formatTodayLabel(sunday), /10月18日/)
+    assert.equal(relativeTime(sunday, monday), '昨天')
+    applyUiLocale('en-US')
+    assert.equal(formatTodayLabel(monday), 'Oct 19 · Mon')
+    assert.equal(relativeTime(sunday, monday), 'Yesterday')
+    assert.equal(relativeTime(monday, monday), 'Just now')
+    assert.equal(relativeTime(monday, new Date(monday.getTime() + 60_000)), '1 minute ago')
+    assert.equal(relativeTime(monday, new Date(monday.getTime() + 7_200_000)), '2 hours ago')
+    assert.equal(formatDelta('reading', 0).text, 'No change')
+    const model = buildDashboard([], [day(2026, 10, 18, 'listening')], monday)
+    assert.deepEqual(model.week.breakdown, [{ activity: 'listening', label: 'Listening', count: 1 }])
+    window.__LAN_TIME_ZONE__ = 'America/New_York'
+    assert.equal(relativeTime('2026-03-08T04:30:00Z', new Date('2026-03-09T04:30:00Z')), '2 days ago')
+    assert.equal(relativeTime('2026-11-01T04:30:00Z', new Date('2026-11-02T04:30:00Z')), '24 hours ago')
+  } finally {
+    applyUiLocale('zh-CN')
+    delete globalThis.window
+  }
 }
 
 function testRecentAverageHandlesEmptyAndUnpairedActivities() {
@@ -80,7 +121,7 @@ function testDashboardStreakComesFromTheDayAggregate() {
   const records = Array.from({ length: 12 }, (_, index) => reading(at(2026, 10, 19 - index), 0.5))
   const dashboard = buildDashboard(records, days, NOW)
   assert.equal(dashboard.streak, 130, 'streak reads every day, not just the recent slice')
-  assert.equal(dashboard.week.total, 7, 'this week counts the last seven local days')
+  assert.equal(dashboard.week.total, 7, 'counts the last seven local days')
   assert.equal(dashboard.week.reading, 7)
   assert.equal(dashboard.reading.count, 10, 'the average still uses only the newest ten')
   assert.equal(dashboard.recent.length, 6, 'the recent list stays short')
@@ -105,6 +146,8 @@ function testDefaultTrendKeyFollowsNewestAttempt() {
 
 const tests = [
   testWeekCountWindowIsSevenLocalDays,
+  testMondayIncludesSundayListeningAndAllCountedActivities,
+  testOverviewChangesLanguageAndDateWithoutChangingTheActivity,
   testRecentAverageUsesLastNAndComparesWithPrevious,
   testRecentAverageHandlesEmptyAndUnpairedActivities,
   testStreakEndsTodayOrYesterday,
