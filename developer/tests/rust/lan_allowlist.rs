@@ -32,7 +32,7 @@ fn desktop_commands_are_denied() {
     for name in [
         "ai_upsert_config", "ai_list_configs", "set_secret", "clear_history", "delete_history_attempts",
         "export_history", "import_backup_path", "install_update", "ota_check", "idictation_open_login",
-        "lan_stop", "lan_start", "lan_status", "lan_disconnect", "plugin:window|close",
+        "lan_stop", "lan_start", "lan_status", "lan_disconnect", "lan_resolve_pair", "plugin:window|close",
         "device_sync", "plugin:event|listen", "not_a_command", "",
     ] {
         assert!(!permits(name, &json!({})), "{name} must be denied");

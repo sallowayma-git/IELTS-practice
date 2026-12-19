@@ -92,10 +92,10 @@ impl Drop for Reservation<'_> {
     }
 }
 
-async fn wait_for_desktop(shared: &Shared, request: PairRequest, device: &str) -> Response {
+pub(super) async fn wait_for_desktop(shared: &Shared, request: PairRequest, device: &str, timeout: Duration) -> Response {
     let reservation = Reservation { shared, id: request.id };
     shared.host.emit_state();
-    if let Ok(Ok(())) = tokio::time::timeout(PAIR_TIMEOUT, request.approval).await {
+    if let Ok(Ok(())) = tokio::time::timeout(timeout, request.approval).await {
         let token = lock(&shared.auth).finish_pair(&reservation.id, device);
         if let Some(token) = token {
             return granted(&token);
@@ -111,7 +111,7 @@ pub(crate) async fn pair(State(shared): Shared_, headers: HeaderMap, body: Bytes
     let result = lock(&shared.auth).pair(&body.secret, Instant::now());
     shared.arm_unlock();
     match result {
-        Ok(request) => wait_for_desktop(&shared, request, device_name(&headers)).await,
+        Ok(request) => wait_for_desktop(&shared, request, device_name(&headers), PAIR_TIMEOUT).await,
         Err(PairError::Invalid) => fail(StatusCode::UNAUTHORIZED, "lan.pair-invalid"),
         Err(PairError::Busy) => fail(StatusCode::CONFLICT, "lan.busy"),
         Err(PairError::Locked) => {

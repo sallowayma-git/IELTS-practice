@@ -1,7 +1,7 @@
 import { readonly, shallowRef } from 'vue'
 import { listen } from '@tauri-apps/api/event'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
-import { disconnectLan, getLanStatus, startLan, stopLan } from '@/api/lan-client.js'
+import { disconnectLan, getLanStatus, resolveLanPair, startLan, stopLan } from '@/api/lan-client.js'
 import { isLanMode } from '@/utils/lan-mode.js'
 
 // One shared view of the tablet server. The host emits `lan-state` on every
@@ -12,29 +12,26 @@ const status = shallowRef(null)
 const error = shallowRef('')
 let users = 0
 let unlisten = null
+let revision = 0
 
 const enabled = () => isTauriRuntime() && !isLanMode()
 
-function failure(cause) {
-  error.value = cause?.message || String(cause)
-}
-
 async function refresh() {
   if (!enabled()) return
-  try {
-    status.value = await getLanStatus()
-    error.value = ''
-  } catch (cause) {
-    failure(cause)
-  }
+  await apply(getLanStatus).catch(() => {})
 }
 
 async function apply(call) {
+  // A notification can overtake the command response. Never let an older
+  // snapshot turn a connected tablet back into a pending request.
+  const current = ++revision
   try {
-    status.value = await call()
+    const next = await call()
+    if (current !== revision) return
+    status.value = next
     error.value = ''
   } catch (cause) {
-    failure(cause)
+    if (current === revision) error.value = cause?.message || String(cause)
     throw cause
   }
 }
@@ -45,9 +42,11 @@ function retain() {
   if (users > 1 || !enabled()) return
   listen('lan-state', () => refresh()).then((off) => {
     if (users === 0 || unlisten) off()
-    else unlisten = off
-  }).catch(() => {})
-  void refresh()
+    else {
+      unlisten = off
+      void refresh()
+    }
+  }).catch(() => refresh())
 }
 
 function release() {
@@ -67,6 +66,7 @@ export function useLanState() {
     refresh,
     start: () => apply(startLan),
     stop: () => apply(stopLan),
+    resolvePair: (id, approved) => apply(() => resolveLanPair(id, approved)),
     disconnect: () => apply(disconnectLan)
   }
 }

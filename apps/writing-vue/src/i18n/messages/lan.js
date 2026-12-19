@@ -2,6 +2,7 @@ export const lanMessages = {
   "lan.title": ["平板访问", "Tablet access"],
   "lan.switch-help": ["在同一 Wi-Fi 下，用平板扫码或输入配对码即可练习。关闭后立即断开，重启应用需重新开启。", "On the same Wi-Fi, scan the QR code or enter the pairing code on your tablet. Turning off access disconnects the tablet. After restarting the app, turn access on again."],
   "lan.starting": ["正在开启…", "Turning on…"],
+  "lan.waiting": ["正在与平板建立连接…", "Connecting to the tablet…"],
   "lan.scan": ["用平板相机扫描二维码", "Scan with the tablet camera"],
   "lan.qr-alt": ["平板配对二维码", "Pairing QR code for the tablet"],
   "lan.code": ["配对码", "Pairing code"],
