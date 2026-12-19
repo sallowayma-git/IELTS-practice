@@ -2,9 +2,15 @@
   <section class="card dictation-panel" aria-labelledby="dictation-heading" data-vocab-dictation>
     <div class="dictation-panel__header">
       <h2 id="dictation-heading">{{ t('vocabulary.local-dictation') }}</h2>
+      <button v-if="paused && !setupOpen" class="btn btn-primary" type="button" @click="paused = false">{{ t('dictation.resume') }}</button>
     </div>
 
-    <p v-if="error" class="inline-message inline-message-error" role="alert">{{ error }}</p>
+    <p v-if="error || snapshotError || sendError" class="inline-message inline-message-error" role="alert">{{ error || snapshotError || sendError }}</p>
+    <div v-if="showSaveStatus" class="inline-message" role="status">
+      <span v-if="round.outbox.length">{{ t('dictation.pending-saves', { count: round.outbox.length }) }}</span>
+      <span v-if="round.failed.length" class="inline-message-error">{{ t('dictation.failed-saves', { count: round.failed.length }) }}</span>
+      <button class="btn btn-secondary btn-sm" type="button" :disabled="flushing" @click="retrySaves">{{ t('dictation.retry-save') }}</button>
+    </div>
     <p v-if="loading" class="section-meta" role="status">{{ t('vocabulary.loading-dictation-progress') }}</p>
     <button v-else-if="!ready" class="btn btn-secondary" type="button" @click="initialize">{{ t('vocabulary.retry-loading') }}</button>
     <DictationSetup
@@ -15,7 +21,7 @@
       @start="startFromSetup" @resume="setupOpen = false" @discard="discardRound" @open-settings="settingsOpen = true" />
     <DictationStage
       v-else :key="round.sessionId" :round="round" :item-of="itemOf" :library="libraryItems" :player="player"
-      :active="active" :suspended="wordListOpen || settingsOpen" :tip="tip"
+      :active="active && !paused" :suspended="suspended || wordListOpen || settingsOpen" :tip="tip"
       @back="leaveStage" @commit="commit" @flush="flush" @loop-tip="onLoopTip" @dismiss-tip="tip = false"
       @open-settings="settingsOpen = true" @toggle-word-list="wordListOpen = !wordListOpen"
       @mark-known="markCurrentKnown" @toggle-favorite="toggleFavorite" @retry-wrong="retryWrong" @next-batch="nextBatch" />
@@ -39,8 +45,11 @@ import {
 import { readPreferenceStrict, useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { loadCustomVocabLists, updateCustomVocabLists } from '@/modules/vocabulary/vocabStudyLists.js'
 import { DICTATION_FAVORITES_ID, changeDictationFavorite } from '@/modules/vocabulary/vocabDictationCore.js'
-import { ackAnswer, createRound, currentEntry, DICTATION_SNAPSHOT_KEY, failAnswer, hasNextBatch, isFinished, markKnown, restoreRound, selectBatch, serializeRound, summarize } from '../dictation/dictationQueue.js'
-import { flushOutbox } from '../dictation/answerOutbox.js'
+import {
+  ackAnswer, createRound, currentEntry, DICTATION_SNAPSHOT_KEY, failAnswer, hasNextBatch, isFinished,
+  markKnown, missedBatch, restoreRound, retryFailed, roundSnapshot, selectBatch
+} from '../dictation/dictationQueue.js'
+import { flushOutbox, retryDelay } from '../dictation/answerOutbox.js'
 import { createWordPlayer } from '../dictation/dictationAudio.js'
 import { loadPool, restorePoolItems } from '../dictation/dictationPools.js'
 import { useDictationSettings } from '../dictation/dictationSettings.js'
@@ -51,10 +60,10 @@ import DictationWordList from '../dictation/DictationWordList.vue'
 
 const TIP_SEEN_KEY = 'vocabulary-dictation-loop-tip-seen'
 const KNOWN_CONFIRMED_KEY = 'vocabulary-dictation-known-confirmed'
-const RETRY_SAVE_MS = 5000
 
 const props = defineProps({
   active: { type: Boolean, default: true },
+  suspended: { type: Boolean, default: false },
   items: { type: Array, required: true },
   studyLists: { type: Array, required: true },
   activeListId: { type: String, required: true },
@@ -77,7 +86,10 @@ const busy = ref(false)
 const flushing = ref(false)
 const persisting = ref(false)
 const error = ref('')
+const snapshotError = ref('')
+const sendError = ref('')
 const setupOpen = ref(true)
+const paused = ref(false)
 const wordListOpen = ref(false)
 const settingsOpen = ref(false)
 const tip = ref(false)
@@ -87,15 +99,20 @@ const focusedItems = shallowRef(new Map())
 let alive = true
 let writeChain = Promise.resolve()
 let writeQueued = false
-let snapshotFailed = false
 let retryTimer = null
 let queuedRequest = null
-const rejections = new Map()
+const retries = new Map()
 
 const byId = computed(() => new Map(props.items.map(item => [item.id, item])))
 const itemOf = id => focusedItems.value.get(id) || byId.value.get(id)
 const libraryItems = () => props.items.map(item => itemOf(item.id))
 const resumable = computed(() => Boolean(round.value) && (!isFinished(round.value) || hasNextBatch(round.value)))
+const showSaveStatus = computed(() => {
+  const current = round.value
+  if (!ready.value || !current) return false
+  if (current.failed.length || snapshotError.value) return true
+  return current.outbox.length > 0 && (setupOpen.value || isFinished(current) || Boolean(sendError.value))
+})
 const currentId = computed(() => (round.value ? currentEntry(round.value)?.itemId || '' : ''))
 
 // Settings may unmount this panel. Block the change only while a write is in flight.
@@ -104,12 +121,6 @@ defineExpose({
   flushSnapshot
 })
 
-function snapshot() {
-  const current = round.value
-  if (!resumable.value && !current?.outbox.length) return null
-  return serializeRound(current)
-}
-
 function schedulePersist() {
   if (writeQueued) return
   writeQueued = true
@@ -117,11 +128,10 @@ function schedulePersist() {
   writeChain = writeChain.then(async () => {
     writeQueued = false
     try {
-      await preferences.setDurable(DICTATION_SNAPSHOT_KEY, snapshot())
-      snapshotFailed = false
+      await preferences.setDurable(DICTATION_SNAPSHOT_KEY, roundSnapshot(round.value))
+      snapshotError.value = ''
     } catch (failure) {
-      snapshotFailed = true
-      if (alive) error.value = formatUiError(failure, 'vocabulary.could-not-save-dictation-progress')
+      snapshotError.value = formatUiError(failure, 'vocabulary.could-not-save-dictation-progress')
     } finally {
       persisting.value = writeQueued
     }
@@ -129,13 +139,13 @@ function schedulePersist() {
 }
 
 async function flushSnapshot() {
-  if (snapshotFailed && !persisting.value) schedulePersist()
+  if (snapshotError.value && !persisting.value) schedulePersist()
   let pending
   do {
     pending = writeChain
     await pending
   } while (pending !== writeChain)
-  return !snapshotFailed
+  return !snapshotError.value
 }
 
 function commit(next) {
@@ -143,23 +153,33 @@ function commit(next) {
   schedulePersist()
 }
 
+function retrySaves() {
+  if (flushing.value || !round.value) return
+  retries.clear()
+  if (round.value.failed.length) commit(retryFailed(round.value))
+  if (!round.value.outbox.length) return flushSnapshot()
+  void flush()
+}
+
 async function flush() {
-  if (flushing.value || !round.value?.outbox.length) return
+  if (!alive || flushing.value || !round.value?.outbox.length) return
+  clearTimeout(retryTimer)
+  if (snapshotError.value && !persisting.value) schedulePersist()
   flushing.value = true
-  const { failure } = await flushOutbox({
-    read: () => round.value?.outbox[0],
-    ack: requestId => commit(ackAnswer(round.value, requestId)),
-    send: recordVocabDictationAnswer,
-    deadLetter: requestId => commit(failAnswer(round.value, requestId)),
-    failures: rejections,
-    alive: () => alive
-  })
-  flushing.value = false
-  if (failure && alive) {
-    error.value = formatUiError(failure, 'vocabulary.could-not-save-dictation-progress')
-    retryTimer = setTimeout(flush, RETRY_SAVE_MS)
-  } else if (alive) {
-    error.value = ''
+  try {
+    const { failure } = await flushOutbox({
+      read: eligible => round.value?.outbox.find(eligible),
+      ack: requestId => commit(ackAnswer(round.value, requestId)),
+      send: recordVocabDictationAnswer,
+      deadLetter: (requestId, code) => commit(failAnswer(round.value, requestId, code)),
+      retries, alive: () => alive
+    })
+    if (!alive) return
+    if (failure) sendError.value = formatUiError(failure, 'vocabulary.could-not-save-dictation-progress')
+    if (retries.size) retryTimer = setTimeout(flush, retryDelay(retries))
+    else sendError.value = ''
+  } finally {
+    flushing.value = false
   }
 }
 
@@ -207,15 +227,16 @@ async function initialize() {
   if (ready.value && props.requestedRound) await startRequestedRound(props.requestedRound)
 }
 
-function launch({ itemIds, listId, label, pool, projection, restIds = [], modeOverride = null }) {
+function launch({ itemIds, listId, label, pool, projection, restIds, modeOverride, retry }) {
   if (!alive) return
   const next = createRound({
-    sessionId: crypto.randomUUID(), listId, poolLabel: label, pool, itemIds, restIds, modeOverride, loop: settings.value.wrongWordLoop
+    sessionId: crypto.randomUUID(), listId, poolLabel: label, pool, itemIds, restIds, modeOverride, retry, loop: settings.value.wrongWordLoop
   })
   if (!next) throw new Error(t('vocabulary.this-pool-has-no-words-available-for'))
   const carried = round.value
   if (projection) focusedItems.value = projection
   commit({ ...next, outbox: carried?.outbox || [], failed: carried?.failed || [] })
+  paused.value = false
   setupOpen.value = false
 }
 
@@ -279,9 +300,8 @@ function nextBatch() {
 
 function retryWrong() {
   const previous = round.value
-  const wrong = summarize(previous).wrong.map(entry => entry.itemId)
   return guardedRound(() => launch({
-    itemIds: wrong.filter(id => !knownIds.value.has(id)), listId: previous.listId, label: t('vocabulary.retry-missed-words'),
+    ...missedBatch(previous, knownIds.value), listId: previous.listId, label: previous.poolLabel,
     pool: previous.pool, modeOverride: previous.modeOverride
   }))
 }
@@ -310,6 +330,7 @@ function discardRound() {
 
 function leaveStage() {
   setupOpen.value = true
+  paused.value = false
   wordListOpen.value = false
 }
 
@@ -363,6 +384,14 @@ function toggleFavorite(itemId) {
 watch(() => props.requestedRound, (request) => {
   if (request && ready.value) void startRequestedRound(request)
 })
+
+// The vocabulary route reuses this panel while the learner browses the word list.
+// Preserve the mounted prompt (including unsent input) until they explicitly resume.
+watch(() => props.active, active => {
+  if (active) return
+  player.stop()
+  if (!setupOpen.value && round.value && !isFinished(round.value)) paused.value = true
+}, { flush: 'sync' })
 
 onMounted(initialize)
 onBeforeUnmount(() => {

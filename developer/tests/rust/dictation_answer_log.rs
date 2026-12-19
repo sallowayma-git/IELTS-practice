@@ -11,11 +11,15 @@ fn db() -> Connection {
 }
 
 fn word(conn: &Connection) {
+    add_word(conn, "well-being-id", "well-being");
+}
+
+fn add_word(conn: &Connection, id: &str, term: &str) {
     upsert_vocab(
         conn,
         &UpsertVocabCommand {
-            id: Some("well-being-id".into()),
-            term: "well-being".into(),
+            id: Some(id.into()),
+            term: term.into(),
             definition: None,
             phonetic: None,
             part_of_speech: None,
@@ -35,6 +39,7 @@ fn dictation(answer: Option<&str>, skipped: bool) -> RecordVocabDictationAnswerC
         session_id: "standalone-session".into(),
         list_id: None,
         practice_mode: "dictation".into(),
+        selected_item_id: None,
         spelling_answer: answer.map(str::to_owned),
         skipped,
         answered_at: None,
@@ -87,6 +92,94 @@ fn receipt(
         panic!("a valid dictation must have a receipt");
     };
     result
+}
+
+#[test]
+fn transient_schedule_errors_roll_back_the_answer_and_replay_only_once() {
+    let conn = db();
+    word(&conn);
+    let request = dictation(Some("wrong"), false);
+    conn.execute_batch(
+        "CREATE TEMP TRIGGER fail_schedule BEFORE INSERT ON vocabulary_memory
+         BEGIN SELECT RAISE(ABORT, 'temporary write failure'); END;",
+    )
+    .unwrap();
+    for _ in 0..5 {
+        assert!(matches!(record_vocab_dictation_answer(&conn, &request), Err(DbError::Sqlite(_))));
+        assert!(find_answer(&conn, &request.request_id).unwrap().is_none());
+    }
+    conn.execute_batch("DROP TRIGGER fail_schedule").unwrap();
+    let original = receipt(&conn, &request);
+    assert_eq!(receipt(&conn, &request), original);
+    assert_eq!(list_vocab_dictation_mistakes(&conn).unwrap()[0].wrong_count, 1);
+    assert_eq!(review_events(&conn), 1);
+}
+
+#[test]
+fn choice_modes_grade_by_identity_and_schedule_the_first_miss_once() {
+    for mode in ["word_choice", "listen_choice"] {
+        let conn = db();
+        add_word(&conn, "phrase", "every day");
+        add_word(&conn, "adjective", "everyday");
+        let request = RecordVocabDictationAnswerCommand {
+            item_id: "phrase".into(),
+            practice_mode: mode.into(),
+            selected_item_id: Some("adjective".into()),
+            ..dictation(Some("everyday"), false)
+        };
+        let original = receipt(&conn, &request);
+        assert_eq!(original.correct, Some(false));
+        assert_eq!(receipt(&conn, &request), original);
+        let (row, _, practice) = find_answer(&conn, &request.request_id).unwrap().unwrap();
+        assert_eq!(practice.as_deref(), Some(mode));
+        assert_eq!((row.grade, row.spelling_misses), (0, 1));
+        assert_eq!(row.spelling_answer.as_deref(), Some("everyday"));
+        let mistakes = list_vocab_dictation_mistakes(&conn).unwrap();
+        assert_eq!((mistakes[0].item_id.as_str(), mistakes[0].wrong_count), ("phrase", 1));
+        assert_eq!(get_vocab(&conn, "phrase").unwrap().review.unwrap().last_grade, Grade::Forgot);
+        assert!(get_vocab(&conn, "adjective").unwrap().review.is_none());
+
+        let mut right = request;
+        right.selected_item_id = Some("phrase".into());
+        assert!(matches!(record_vocab_dictation_answer(&conn, &right), Err(DbError::InvalidDictationAnswer(_))));
+        right.request_id = Uuid::new_v4().to_string();
+        right.spelling_answer = Some("every day".into());
+        assert_eq!(receipt(&conn, &right).correct, Some(true));
+        assert_eq!(review_events(&conn), 1);
+    }
+}
+
+#[test]
+fn typed_answers_and_legacy_choices_still_accept_joined_phrases() {
+    let conn = db();
+    add_word(&conn, "phrase", "every day");
+    for mode in ["dictation", "recall", "listen_choice", "word_choice"] {
+        let request: RecordVocabDictationAnswerCommand = serde_json::from_value(serde_json::json!({
+            "requestId": Uuid::new_v4().to_string(), "itemId": "phrase", "sessionId": "old",
+            "practiceMode": mode, "spellingAnswer": "everyday", "skipped": false
+        }))
+        .unwrap();
+        assert_eq!(request.selected_item_id, None);
+        assert_eq!(receipt(&conn, &request).correct, Some(true));
+    }
+    assert_eq!(review_events(&conn), 0);
+    assert!(list_vocab_dictation_mistakes(&conn).unwrap().is_empty());
+}
+
+#[test]
+fn typed_or_skipped_answers_cannot_override_grading_with_an_option_id() {
+    let conn = db();
+    word(&conn);
+    for (mode, skipped, id) in [("dictation", false, "well-being-id"), ("word_choice", true, "other"), ("listen_choice", false, "")] {
+        let request = RecordVocabDictationAnswerCommand {
+            practice_mode: mode.into(),
+            selected_item_id: Some(id.into()),
+            ..dictation(Some("wrong"), skipped)
+        };
+        assert!(matches!(record_vocab_dictation_answer(&conn, &request), Err(DbError::InvalidDictationAnswer(_))));
+        assert!(find_answer(&conn, &request.request_id).unwrap().is_none());
+    }
+    assert_eq!(review_events(&conn), 0);
 }
 
 #[test]

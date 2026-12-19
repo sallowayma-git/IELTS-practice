@@ -21,6 +21,8 @@ pub enum DbError {
     WritingFeedbackConflict,
     #[error("草稿已由另一份更新保存，请重读再编辑。")]
     WritingSimulationRevisionConflict,
+    #[error("invalid dictation answer: {0}")]
+    InvalidDictationAnswer(&'static str),
     #[error("validation error: {0}")]
     Validation(String),
     #[error("{0}")]

@@ -232,7 +232,10 @@ pub fn vocab_record_dictation_answer(
             context: None,
             cause_id: None,
         }),
-        Err(error) => CommandResponse::failure(map_err(error)),
+        Err(error @ ielts_db::DbError::InvalidDictationAnswer(_)) => CommandResponse::failure(
+            ErrorEnvelope::new("vocab.dictation_invalid_answer", error.to_string(), false),
+        ),
+        Err(error) => CommandResponse::failure(ErrorEnvelope::new("enrichment.error", error.to_string(), true)),
     }
 }
 

@@ -2,7 +2,7 @@
   <section class="stage" :class="{ 'stage--large': settings.largeFont }" data-dictation-stage @pointerdown="unlockDictationAudio">
     <header class="stage__head">
       <button class="btn btn-ghost btn-sm" type="button" :aria-label="t('dictation.back')" @click="$emit('back')">{{ t('dictation.back') }}</button>
-      <h3 class="stage__title">{{ round.poolLabel }}</h3>
+      <h3 class="stage__title">{{ round.retry ? t('vocabulary.retry-missed-words') : round.poolLabel }}</h3>
       <DictationModeMenu :mode="baseMode" @select="setMode" />
       <button v-if="baseMode === 'dictation' || baseMode === 'smart'" class="btn btn-ghost btn-sm" type="button"
         :aria-pressed="rhythm" @click="rhythm = !rhythm">{{ t('vocabulary.rhythm-dictation') }}</button>
@@ -11,8 +11,8 @@
     </header>
 
     <DictationSummary
-      v-if="engine.finished" :round="round" :item-of="itemOf" :pending="round.outbox.length" :failed="round.failed.length"
-      @retry-wrong="$emit('retry-wrong')" @next-batch="$emit('next-batch')" @back="$emit('back')" @retry-save="$emit('flush')" />
+      v-if="engine.finished" :round="round" :item-of="itemOf"
+      @retry-wrong="$emit('retry-wrong')" @next-batch="$emit('next-batch')" @back="$emit('back')" />
 
     <div v-else class="stage__body" :class="{ 'stage__body--rhythm': rhythmActive }" :inert="inputBlocked">
       <DictationPrevCard v-if="engine.previousCard && baseMode !== 'walkman'" :card="engine.previousCard" />

@@ -47,7 +47,7 @@
               :key="sessionKey"
               :items="sessionItems"
               :show-close="false"
-              :active="!managing && !wordsView && !adding && learningMode === 'review'"
+              :active="studyInteractive && learningMode === 'review'"
               :list-id="reviewListId"
               :prefer-new="preferNew"
               :shortcuts="studyPlan.shortcuts"
@@ -91,7 +91,8 @@
           <div v-show="dictationTab === 'practice'" id="vocabulary-dictation-panel-practice" role="tabpanel"
             aria-labelledby="vocabulary-dictation-tab-practice">
             <VocabularyDictationPanel
-              ref="dictationPanel" :active="dictationTab === 'practice'" :items="libraryItems" :study-lists="studyLists"
+              ref="dictationPanel" :active="studyInteractive" :suspended="dictationTab !== 'practice'"
+              :items="libraryItems" :study-lists="studyLists"
               :active-list-id="studyListId" :requested-list="dictationListRequest"
               :requested-round="dictationRoundRequest"
               @list-request-consumed="consumeDictationListRequest"
@@ -115,7 +116,7 @@
     </section>
     <Teleport to="#app > .app-shell" defer>
       <dialog id="vocabulary-settings-dialog" ref="settingsDialog" class="atlas-paper vocabulary-study-dialog"
-        aria-labelledby="vocabulary-settings-title">
+        aria-labelledby="vocabulary-settings-title" @close="settingsVisible = false">
         <header class="vocabulary-study-dialog__head">
           <h2 id="vocabulary-settings-title">{{ t('vocabulary.vocabulary-settings') }}</h2>
           <button class="btn btn-ghost btn-sm" type="button" @click="settingsDialog?.close()">{{ t('vocabulary.close') }}</button>
@@ -236,6 +237,7 @@ const sessionSnapshot = shallowRef(null)
 const hasReviewSession = computed(() => Boolean(sessionItems.value.length || sessionSnapshot.value?.pending?.length))
 const settingsButton = ref(null)
 const settingsDialog = ref(null)
+const settingsVisible = ref(false)
 const settingsSection = ref('')
 const managementMode = ref('import')
 const settingsEntries = [
@@ -248,6 +250,7 @@ const settingsEntries = [
 function openSettings() {
   settingsSection.value = ''
   settingsDialog.value?.showModal()
+  settingsVisible.value = Boolean(settingsDialog.value?.open)
 }
 
 function openSettingsSection(section) {
@@ -296,6 +299,7 @@ const managing = ref(false)
 const finished = ref(false)
 const loading = ref(true)
 const adding = ref(false)
+const studyInteractive = computed(() => !managing.value && !wordsView.value && !adding.value && !settingsVisible.value)
 const error = ref('')
 const actionError = ref('')
 let alive = true
