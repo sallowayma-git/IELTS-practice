@@ -2,7 +2,7 @@ import json
 import os
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 BASE_URL = os.environ.get("TOPIC_VISUAL_BASE_URL", "http://127.0.0.1:4175")
@@ -32,10 +32,20 @@ def install_tauri_mock(page):
     script = """
     (() => {
       const topics = __TOPICS__;
+      topics[1].titleJson = 'Question A <em>on transport</em>';
+      topics[2].titleJson = 'Question B on housing';
+      window.deletedTopics = [];
       window.__TAURI__ = window.__TAURI__ || {};
       window.__TAURI_INTERNALS__ = window.__TAURI_INTERNALS__ || {};
       window.__TAURI__.core = {
-        invoke: async (command) => {
+        invoke: async (command, args) => {
+          if (command === 'writing_topic_delete') {
+            window.deletedTopics.push(args.id);
+            await new Promise(resolve => { window.releaseDeletion = resolve });
+            const index = topics.findIndex(item => item.id === args.id);
+            if (index >= 0) topics.splice(index, 1);
+            return { ok: true, data: index >= 0 };
+          }
           if (command === 'writing_topic_list') {
             return { ok: true, data: { items: topics, total: topics.length, limit: 12, offset: 0 } };
           }
@@ -48,6 +58,49 @@ def install_tauri_mock(page):
     })();
     """.replace("__TOPICS__", topics_json)
     page.add_init_script(script)
+
+
+def check_delete_target(page):
+    buttons = page.locator(".topic-card .delete")
+    expect(buttons.first).to_be_disabled()
+    opener = buttons.nth(1)
+    other = buttons.nth(2)
+    dialog = page.locator('dialog[open][aria-labelledby="topic-delete-title"]')
+    cancel = dialog.locator(".btn-secondary")
+    confirm = dialog.locator(".btn-danger")
+    opener.focus()
+    page.keyboard.press("Enter")
+    expect(cancel).to_be_focused()
+    assert dialog.evaluate("el => el.matches(':modal')")
+    for key in ("Tab", "Shift+Tab"):
+        page.keyboard.press(key)
+        expect(confirm).to_be_focused()
+        page.keyboard.press(key)
+        expect(cancel).to_be_focused()
+    other.evaluate("el => { el.focus(); el.click() }")
+    expect(cancel).to_be_focused()
+    expect(dialog).to_contain_text("Question A <em>on transport</em>")
+    expect(dialog).not_to_contain_text("Question B")
+    page.keyboard.press("Escape")
+    expect(opener).to_be_focused()
+    assert not page.evaluate("window.deletedTopics")
+
+    page.keyboard.press("Enter")
+    expect(cancel).to_be_focused()
+    page.keyboard.press("Tab")
+    page.keyboard.press("Enter")
+    expect(confirm).to_be_disabled()
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_visible()
+    confirm.dispatch_event("click")
+    page.wait_for_function("typeof window.releaseDeletion === 'function'")
+    page.evaluate("window.releaseDeletion()")
+    expect(dialog).to_have_count(0)
+    expect(page.locator("#topic-search")).to_be_focused()
+    expect(page.locator(".inline-message-success")).to_contain_text("Question A")
+    expect(page.locator(".topic-card").filter(has_text="Question B")).to_have_count(1)
+    expect(buttons.first).to_be_disabled()
+    assert page.evaluate("window.deletedTopics") == ["topic-2"]
 
 
 def main():
@@ -123,6 +176,7 @@ def main():
                 page.wait_for_selector(".topic-manage-page .dialog-overlay", state="detached")
 
                 page.screenshot(path=str(REPORT_DIR / f"topic-{name}-current.png"), full_page=True)
+                check_delete_target(page)
                 report.append({"name": name, "geometry": geometry})
                 page.close()
         finally:

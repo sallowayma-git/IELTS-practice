@@ -1476,8 +1476,8 @@ export const writingMessages = {
     "Delete question"
   ],
   "writing.delete-this-question-related-historical-attempts-will": [
-    "确定删除该题目？关联的历史记录不会被删除。",
-    "Delete this question? Related historical attempts will be kept."
+    "确定删除「{title}」？关联的历史作答会保留。",
+    "Delete “{title}”? Your previous attempts will be kept."
   ],
   "writing.all": [
     "全部",
@@ -1520,16 +1520,20 @@ export const writingMessages = {
     "Official questions are protected from deletion."
   ],
   "writing.question-deleted": [
-    "题目已删除",
-    "Question deleted"
+    "已删除「{title}」",
+    "Deleted “{title}”"
+  ],
+  "writing.question-already-removed": [
+    "题库里已没有「{title}」。",
+    "“{title}” is no longer in the question bank."
   ],
   "writing.could-not-delete-the-question": [
     "删除题目失败:",
     "Could not delete the question"
   ],
   "writing.deletion-failed": [
-    "删除失败：{p0}",
-    "Deletion failed: {p0}"
+    "未能删除「{title}」，{p0}",
+    "Could not delete “{title}”. {p0}"
   ],
   "writing.the-image-must-be-no-larger-than": [
     "图片大小不能超过 5MB",

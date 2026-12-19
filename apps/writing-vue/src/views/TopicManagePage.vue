@@ -8,6 +8,7 @@
       <template #search>
         <input
           id="topic-search"
+          ref="topicSearch"
           v-model.trim="searchKeyword"
           type="text"
           class="input"
@@ -64,7 +65,7 @@
           </button>
         </div>
       </div>
-      <div v-if="pageMessage.message" :class="['inline-message', `inline-message-${pageMessage.type}`]">
+      <div v-if="pageMessage.message" :class="['inline-message', `inline-message-${pageMessage.type}`]" role="status">
         {{ pageMessage.message }}
       </div>
     </LibrarySearchCard>
@@ -113,7 +114,7 @@
                   ></span>
                 </span>
               </div>
-              <div class="topic-title" v-html="renderTitle(topic.title_json)"></div>
+              <div class="topic-title">{{ renderTitle(topic.title_json) }}</div>
             </div>
             </div>
 
@@ -130,7 +131,8 @@
                   type="button"
                   :title="topic.is_official ? t('writing.official-questions-are-protected-from-deletion') : t('writing.delete')"
                   :disabled="topic.is_official"
-                  @click="deleteTopic(topic)"
+                  aria-haspopup="dialog"
+                  @click="deleteTopic(topic, $event.currentTarget)"
                 >{{ t('writing.delete') }}</button>
               </div>
             </footer>
@@ -300,22 +302,34 @@
     </div>
 
     <!-- 删除确认 -->
-    <div v-if="deleteDialog.visible" class="dialog-overlay" @click.self="closeDeleteDialog">
-      <div class="dialog dialog-sm" role="alertdialog" aria-modal="true" aria-labelledby="topic-delete-title">
+    <dialog
+      v-if="deleteTarget"
+      ref="deleteDialog"
+      class="dialog-overlay topic-delete-overlay"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="topic-delete-title"
+      aria-describedby="topic-delete-message"
+      :aria-busy="deleting"
+      @keydown.tab.prevent="cycleDeleteAction"
+      @cancel.prevent="closeDeleteDialog"
+      @click.self="closeDeleteDialog"
+    >
+      <div class="dialog dialog-sm">
         <header class="dialog-header">
           <h3 id="topic-delete-title">{{ t('writing.delete-question') }}</h3>
         </header>
         <div class="dialog-body">
           <div class="topic-form">
-            <p class="topic-hint">{{ t('writing.delete-this-question-related-historical-attempts-will') }}</p>
+            <p id="topic-delete-message" class="topic-hint">{{ t('writing.delete-this-question-related-historical-attempts-will', { title: deleteTarget.title }) }}</p>
           </div>
         </div>
         <footer class="dialog-footer dialog-actions">
-          <button class="btn btn-secondary btn-warm-sand" type="button" @click="closeDeleteDialog">{{ t('writing.cancel') }}</button>
-          <button class="btn btn-danger" type="button" @click="confirmDeleteTopic">{{ t('writing.confirm-deletion') }}</button>
+          <button ref="deleteCancel" class="btn btn-secondary btn-warm-sand" type="button" autofocus :disabled="deleting" @click="closeDeleteDialog">{{ t('writing.cancel') }}</button>
+          <button ref="deleteConfirm" class="btn btn-danger" type="button" :disabled="deleting" @click="confirmDeleteTopic">{{ t('writing.confirm-deletion') }}</button>
         </footer>
       </div>
-    </div>
+    </dialog>
   </div>
 </template>
 
@@ -378,10 +392,12 @@ const importError = ref('')
 const importFileInput = ref(null)
 const topicsRequestGate = createRequestGate()
 const searchKeyword = ref('')
-const deleteDialog = ref({
-  visible: false,
-  topicId: null
-})
+const topicSearch = ref(null)
+const deleteDialog = ref(null)
+const deleteTarget = ref(null)
+const deleteCancel = ref(null)
+const deleteConfirm = ref(null)
+const deleting = ref(false)
 const router = useRouter()
 const getCategoryLabel = getWritingCategoryLabel
 const renderTitle = renderTopicTitle
@@ -615,40 +631,56 @@ async function saveTopic() {
 }
 
 // 删除题目
-async function deleteTopic(topic) {
+async function deleteTopic(topic, opener) {
+  if (deleteTarget.value) return
   if (topic.is_official) {
     pageMessage.value = { type: 'error', message: t('writing.official-questions-are-protected-from-deletion-2') }
     return
   }
-  deleteDialog.value = {
-    visible: true,
-    topicId: topic.id
-  }
+  deleteTarget.value = Object.freeze({
+    id: topic.id,
+    title: String(renderTitle(topic.title_json)).trim() || topic.id,
+    opener
+  })
+  await nextTick()
+  deleteDialog.value?.showModal()
+  deleteCancel.value?.focus()
 }
 
-function closeDeleteDialog() {
-  deleteDialog.value = {
-    visible: false,
-    topicId: null
-  }
+function cycleDeleteAction(event) {
+  if (deleting.value) return
+  const next = event.target === deleteCancel.value ? deleteConfirm.value : deleteCancel.value
+  next?.focus()
+}
+
+async function closeDeleteDialog() {
+  if (!deleteTarget.value || deleting.value) return
+  const { opener } = deleteTarget.value
+  deleteDialog.value?.close()
+  deleteTarget.value = null
+  await nextTick()
+  // A successful deletion removes the opener from the list.
+  const target = opener?.isConnected && !opener.disabled ? opener : topicSearch.value
+  target?.focus({ preventScroll: true })
 }
 
 async function confirmDeleteTopic() {
-  const topicId = deleteDialog.value.topicId
-  if (!topicId) {
-    closeDeleteDialog()
-    return
-  }
-
+  if (!deleteTarget.value || deleting.value) return
+  const { id, title } = deleteTarget.value
+  deleting.value = true
   try {
-    await topicsApi.delete(topicId)
+    const deleted = await topicsApi.delete(id)
     await loadTopics()
-    pageMessage.value = { type: 'success', message: t('writing.question-deleted') }
+    if (pageMessage.value.type === 'error') return
+    pageMessage.value = deleted
+      ? { type: 'success', message: t('writing.question-deleted', { title }) }
+      : { type: 'info', message: t('writing.question-already-removed', { title }) }
   } catch (error) {
     console.error(t('writing.could-not-delete-the-question'), error)
-    pageMessage.value = { type: 'error', message: t('writing.deletion-failed', { p0: (error.message) }) }
+    pageMessage.value = { type: 'error', message: t('writing.deletion-failed', { title, p0: error.message }) }
   } finally {
-    closeDeleteDialog()
+    deleting.value = false
+    await closeDeleteDialog()
   }
 }
 
@@ -962,7 +994,19 @@ onBeforeUnmount(() => {
   color: var(--anth-danger);
 }
 
-.topic-title :deep(p) { margin: 0; }
+.topic-delete-overlay {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  box-sizing: border-box;
+}
+
+.topic-delete-overlay::backdrop { background: transparent; }
+.topic-delete-overlay .topic-hint,
+.topic-manage-page .inline-message { overflow-wrap: anywhere; }
 
 /* Editor and import bodies. */
 .topic-form { display: grid; gap: var(--anth-space-5); padding: var(--anth-space-2) 0 var(--anth-space-5); }
