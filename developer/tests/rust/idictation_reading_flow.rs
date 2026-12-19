@@ -18,6 +18,13 @@ fn manual_reading_survives_interruptions_before_dispatch_after_send_and_before_h
     payload["answerKey"] = json!(exam.official_answers);
     std::fs::write(&path, payload.to_string()).unwrap();
     let asset = reading::import_asset_payload(&conn, &payload, Some(path.to_string_lossy().into_owned())).unwrap();
+    assert_eq!(saved_test_id(&conn, &asset_id).unwrap(), "2101");
+    assert!(saved_test_id(&conn, "ordinary-local-asset").is_err());
+    let frozen = frozen_exam(&conn, "7", "2101", &asset_id).unwrap();
+    assert_eq!(frozen.fingerprint, exam.fingerprint);
+    assert_eq!(frozen.official_answers, exam.official_answers);
+    assert!(frozen_exam(&conn, "8", "2101", &asset_id).is_err());
+    assert!(frozen_exam(&conn, "7", "other", &asset_id).is_err());
     let (answers, marks) = resume_answers(&exam, "7", &sample["result"]).unwrap();
     let active = Active {
         asset_id: asset_id.clone(), exam, revision: revision(raw),
@@ -30,7 +37,15 @@ fn manual_reading_survives_interruptions_before_dispatch_after_send_and_before_h
         duration_ms: Some(329000), title_snapshot: None, idempotency_key: "manual".into(),
     };
     let key = pending_key("7", "2101");
+    cmd.answers["q1"] = json!("wrong");
+    let first = submission::prepare(&conn, &key, &active, raw, &cmd).unwrap();
+    let denied = submission::claim_dispatch(&conn, &key, &first).unwrap();
+    submission::reject(&conn, &key, &denied).unwrap();
+    cmd.answers["q1"] = json!("mining");
     let prepared = submission::prepare(&conn, &key, &active, raw, &cmd).unwrap();
+    assert_eq!(prepared.request["key"], first.request["key"]);
+    assert_ne!(prepared.request["answer"], first.request["answer"]);
+    assert!(submission::claim_dispatch(&conn, &key, &first).is_err());
     assert_eq!(prepared.phase, submission::Phase::Prepared);
     assert!(submission::get(&conn, &pending_key("other", "2101")).unwrap().is_none());
     assert_eq!(submission::state(&conn, &asset_id, None).unwrap()["phase"], "prepared");
@@ -47,8 +62,10 @@ fn manual_reading_survives_interruptions_before_dispatch_after_send_and_before_h
     assert_eq!(unknown, sent);
     assert_eq!(submission::state(&conn, &asset_id, None).unwrap()["phase"], "unknown");
     assert!(submission::claim_dispatch(&conn, &key, &unknown).is_err());
-    let draft = reading::get_open_reading_draft(&conn, &asset_id).unwrap().unwrap();
+    let mut draft = reading::get_open_reading_draft(&conn, &asset_id).unwrap().unwrap();
     assert_eq!(draft.answers.iter().find(|a| a.question_id == "q1").unwrap().answer, "mining");
+    draft.answers.iter_mut().find(|a| a.question_id == "q1").unwrap().answer = json!("synced edit");
+    ielts_db::upsert_attempt(&conn, &draft).unwrap();
     cmd.attempt_id = "another-attempt".into();
     assert!(submission::prepare(&conn, &key, &active, raw, &cmd).is_err());
     let mut wrong_round = sample["result"].clone();
@@ -66,11 +83,16 @@ fn manual_reading_survives_interruptions_before_dispatch_after_send_and_before_h
     let conn = ielts_db::open_connection(&options).unwrap();
     let restored = submission::get(&conn, &key).unwrap().unwrap();
     let mut verified = exam::result::verify_reading(
-        &active.exam, "7", &asset_id, &restored.request, restored.receipt.as_ref().unwrap(),
+        &frozen, "7", &asset_id, &restored.request, restored.receipt.as_ref().unwrap(),
     ).unwrap();
-    submission::finish(&conn, &key, &restored, &mut verified).unwrap();
+    let recovered = submission::finish(&conn, &key, &restored, &mut verified).unwrap().unwrap();
+    let edited = ielts_db::get_history_detail(&conn, &recovered).unwrap().attempt;
+    assert_eq!(edited.answers.iter().find(|a| a.question_id == "q1").unwrap().answer, "synced edit");
+    assert_eq!(verified.attempt.answers.iter().find(|a| a.question_id == "q1").unwrap().answer, "mining");
     assert!(submission::get(&conn, &key).unwrap().is_none());
-    assert_eq!(submission::state(&conn, &asset_id, Some(&draft.id)).unwrap()["phase"], "completed");
+    let completed = submission::state(&conn, &asset_id, Some(&draft.id)).unwrap();
+    assert_eq!(completed["phase"], "completed");
+    assert_eq!(completed["recoveredDraftId"], recovered);
     assert!(submission::finish(&conn, &key, &restored, &mut verified).is_err());
     assert_eq!(settings::get_setting(&conn, PENDING, &format!("receipt:{}", draft.id))
         .unwrap().unwrap().value["resultId"], sample["result"]["id"]);

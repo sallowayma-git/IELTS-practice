@@ -351,6 +351,7 @@ function readingReviewHarness() {
   const answers = {}
   const noop = () => {}
   const context = { t, suiteWorkflow:{owner:async()=>null}, ref, computed, assetLoadGeneration:0, pageAlive:ref(true), examReady:ref(false),
+    idictationExam:ref(false), idictationState:ref(null), idictationPending:ref(false), idictationSending:ref(false),
     draftQueue:{reset:noop},tauriAttemptId:'',props:{assetId:local.assetId,sessionId:local.attemptId},route:{params:{},query:{}},
     asset:ref({id:local.assetId}),payload:ref({}),submission:ref(null),error:ref(''),submitError:ref(''),
     materialError:ref(''),reviewLoadError:ref(''),reviewLoading:ref(false),localRecord:ref(null),localRecordLoading:ref(false),locatedSentences:ref([]),
@@ -407,6 +408,39 @@ test('reading history stays read-only, restores answers and retries remote revie
   assert.equal(h.context.submission.value.answerComparison.q1.correctAnswer,'B')
   assert.equal(h.canSubmit.value,false)
   assert.equal(h.context.timerStarts,0)
+})
+
+test('iDictation writable routes wait for a live owner and a frozen draft resumes by its exact id', async () => {
+  const h = readingReviewHarness()
+  const c = h.context
+  const assetId = 'idictation-reading-saved'
+  c.props = { assetId, sessionId: '' }
+  c.asset.value = { id: assetId }
+  c.isJiufenAsset = () => false
+  c.idictationExam.value = true
+  c.prepareReadingPractice = async () => { throw new Error('offline') }
+  await h.loadAsset()
+  assert.equal(c.examReady.value, false)
+  assert.equal(h.readOnlyMode.value, true)
+  assert.equal(h.canSubmit.value, false)
+  assert.match(c.error.value, /offline/)
+  c.prepareReadingPractice = async () => ({ phase: 'unknown', attemptId: 'frozen', durationMs: 329000 })
+  c.idictationPending.value = true
+  c.getOpenReadingDraft = async (asset, _suite, _endless, attemptId) => {
+    assert.equal(asset, assetId)
+    assert.equal(attemptId, 'frozen')
+    return { attempt: { id: attemptId, assetId } }
+  }
+  c.hydrateOpenDraft = async () => {}
+  await h.loadAsset()
+  assert.equal(c.examReady.value, true)
+  assert.equal(h.readOnlyMode.value, true)
+  assert.equal(h.canSubmit.value, true, 'the receipt action remains enabled')
+  assert.equal(c.timerStarts, 0)
+  c.route.query.draftAttemptId = 'another'
+  await h.loadAsset()
+  assert.equal(c.examReady.value, false)
+  assert.equal(h.canSubmit.value, false)
 })
 
 test('a draft requested on the reading review route cannot unlock review tools', async () => {

@@ -17,7 +17,7 @@ export const isIdictationListeningPreview = id => String(id || '').startsWith('i
 
 export const idictation = {
   readingCatalog: () => invoke('idictation_reading_catalog'),
-  openReading: testId => invoke('idictation_reading_open', { testId }),
+  openReading: (testId, assetId = null) => invoke('idictation_reading_open', { testId, assetId }),
   readingState: (assetId, attemptId = null) => invoke('idictation_reading_state', { assetId, attemptId }),
   saveReading: cmd => invoke('idictation_reading_save', { cmd }),
   submitReading: async cmd => {

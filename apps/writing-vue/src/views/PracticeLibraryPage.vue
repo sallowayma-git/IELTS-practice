@@ -486,7 +486,7 @@ onMounted(async () => {
   scheduleBrowsePositionRestore()
 })
 
-watch([() => route.query.view, () => route.query.part], syncViewFromRoute)
+watch([() => route.query.view, () => route.query.part, () => route.query.source], syncViewFromRoute)
 
 watch(activeView, (value) => {
   if (value === 'browse') {
@@ -564,6 +564,9 @@ function syncViewFromRoute() {
     return
   }
   if (LIBRARY_VIEWS.has(view)) {
+    if (view === 'browse' && route.query.source === 'idictation-exam' && !lanBlocksSource('idictation-exam')) {
+      sourceFilter.value = 'idictation-exam'
+    }
     if (view === 'browse' && ['all', ...customSuiteCategories].includes(route.query.part)) {
       selectedCategory.value = route.query.part
     }

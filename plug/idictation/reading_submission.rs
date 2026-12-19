@@ -51,7 +51,10 @@ pub(super) fn state(conn: &Connection, asset_id: &str, attempt_id: Option<&str>)
             |row| row.get(0),
         )?;
         if completed {
-            return Ok(json!({"phase":"completed","attemptId":attempt_id}));
+            let recovered = settings::get_setting(conn, PENDING, &format!("receipt:{attempt_id}"))?
+                .filter(|entry| entry.value["assetId"] == asset_id)
+                .and_then(|entry| entry.value.get("recoveredDraftId").cloned());
+            return Ok(json!({"phase":"completed","attemptId":attempt_id,"recoveredDraftId":recovered}));
         }
     }
     // The asset id binds account, test and version. The UI may need this
@@ -182,12 +185,43 @@ pub(super) fn remember_receipt(
     transition(conn, key, sent, Phase::Unknown, Some(verified.clone()))
 }
 
+fn preserve_later_edits(
+    conn: &Connection,
+    draft: &ielts_domain::dto::AttemptRecord,
+    official: &ielts_domain::dto::AttemptRecord,
+) -> DbResult<Option<String>> {
+    use ielts_db::modes::timer::{load_reading_timer_state, save_reading_timer_state, TimerOwnerScope};
+    // Opening a draft may merge edits from another device while the original
+    // request awaits a receipt. A missing local row means an unmarked blank.
+    let blank = |value: &Value| value.is_null() || value.as_str().is_some_and(|s| s.trim().is_empty());
+    let unchanged = official.answers.iter().all(|answer| {
+        match draft.answers.iter().find(|saved| saved.question_id == answer.question_id) {
+            Some(saved) => saved.marked == answer.marked
+                && (saved.answer == answer.answer || (blank(&saved.answer) && blank(&answer.answer))),
+            None => !answer.marked && blank(&answer.answer),
+        }
+    });
+    if unchanged && draft.answers.iter().all(|saved| {
+        official.answers.iter().any(|answer| answer.question_id == saved.question_id)
+    }) {
+        return Ok(None);
+    }
+    let mut later = draft.clone();
+    later.id = format!("idictation-recovered-{}", uuid::Uuid::new_v4());
+    ielts_db::upsert_attempt(conn, &later)?;
+    if let Some(mut timer) = load_reading_timer_state(conn, TimerOwnerScope::Attempt, &draft.id)? {
+        timer.pause(chrono::Utc::now().timestamp_millis());
+        save_reading_timer_state(conn, TimerOwnerScope::Attempt, &later.id, &timer)?;
+    }
+    Ok(Some(later.id))
+}
+
 pub(super) fn finish(
     conn: &Connection,
     key: &str,
     pending: &Pending,
     verified: &mut exam::result::VerifiedResult,
-) -> DbResult<()> {
+) -> DbResult<Option<String>> {
     if pending.phase != Phase::Unknown || pending.receipt.is_none() {
         return Err(invalid("存在待核对的交卷，请先核对官方结果"));
     }
@@ -202,6 +236,7 @@ pub(super) fn finish(
     {
         return Err(DbError::Validation("请从原草稿恢复待核对的交卷".into()));
     }
+    let recovered = preserve_later_edits(&tx, &draft, &verified.attempt)?;
     verified.attempt.id = draft.id;
     verified.attempt.started_at = draft.started_at;
     for answer in &mut verified.attempt.answers {
@@ -217,9 +252,10 @@ pub(super) fn finish(
     ielts_db::persist_completed_attempt(&tx, &verified.attempt, &asset.fingerprint)?;
     settings::upsert_setting(&tx, PENDING, &format!("receipt:{}", pending.attempt_id),
         &json!({"assetId":pending.asset_id, "resultId":verified.source_result_id,
-            "round":pending.request["key"], "requestDigest":digest(&pending.request)}))?;
+            "round":pending.request["key"], "requestDigest":digest(&pending.request),
+            "recoveredDraftId":recovered}))?;
     settings::delete_setting(&tx, PENDING, key)?;
     settings::delete_setting(&tx, PENDING, &draft_key(&pending.asset_id))?;
     tx.commit()?;
-    Ok(())
+    Ok(recovered)
 }

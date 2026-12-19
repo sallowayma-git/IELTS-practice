@@ -963,6 +963,38 @@ export const idictationMessages = {
     "爱听写已确认未写入本次交卷。请修正保留的作答后重新提交。",
     "iDictation confirmed that this submission was rejected before saving. Correct your saved answers and submit again."
   ],
+  "providers.idictation.practice-unavailable": [
+    "暂时无法进入作答。仍可只读打开原文。{reason}",
+    "Practice is unavailable. You can still read the saved passage. {reason}"
+  ],
+  "providers.idictation.back-to-reading-bank": [
+    "返回爱听写真题库",
+    "Return to iDictation reading tests"
+  ],
+  "providers.idictation.reading-prepared": [
+    "交卷请求尚未发出，原稿已保存在本机。可继续发送或退出后再处理。",
+    "This submission has not been sent. Your answers are saved on this device. Send them now or return later."
+  ],
+  "providers.idictation.reading-unknown": [
+    "尚未确认本次交卷结果。原稿已锁定并保存在本机，核对回执不会再次交卷。",
+    "The submission result is unknown. Your answers are locked and saved on this device. Checking the receipt will not submit them again."
+  ],
+  "providers.idictation.send-saved-submission": [
+    "发送已保存的作答",
+    "Send saved answers"
+  ],
+  "providers.idictation.check-receipt": [
+    "核对交卷回执",
+    "Check submission receipt"
+  ],
+  "providers.idictation.leave-with-draft": [
+    "保留原稿并退出",
+    "Keep answers and exit"
+  ],
+  "providers.idictation.resume-original-attempt": [
+    "请从原草稿恢复待核对的交卷。",
+    "Reopen the original draft to check its submission."
+  ],
   "providers.idictation.recent-listening-exam-questions": [
     "机经听力",
     "Recent listening exam questions"
