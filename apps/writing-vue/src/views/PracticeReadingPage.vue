@@ -996,15 +996,21 @@ nativeControls = useNativeAnswerControls({
     questionIds.forEach((questionId) => recordQuestionVisit(questionId))
   }
 })
-// Entering review marks options/dropzones; leaving it (reset) clears them.
+// A saved attempt arrives before its asset has been verified. The question
+// area only mounts once that check succeeds. Mark the current controls after
+// Vue renders them, including when a different Part replaces their markup.
 watch(
-  () => [submission.value?.answerComparison || null, payload.value, idictationPart.value],
-  async ([comparison]) => {
-    await nextTick()
+  [examReady, shellRef, () => reviewSubmission.value?.answerComparison, () => payload.value?.questionGroups, idictationPart],
+  ([ready, shell, comparison]) => {
+    if (!ready || !shell || !pageAlive.value) return
+    const visible = idictationExam.value && comparison
+      ? Object.fromEntries(visibleQuestionPayload.value.questionOrder.map(id => [id, comparison[id]]))
+      : comparison
     applyResultsToQuestionArea(
-      reviewMode.value ? comparison : null,
+      visible || null,
       payload.value?.questionDisplayMap || null,
-      nativeControls.resolveNativeQuestionIds
+      nativeControls.resolveNativeQuestionIds,
+      shell
     )
   },
   { flush: 'post' }

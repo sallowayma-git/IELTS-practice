@@ -49,14 +49,22 @@ export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
     ? t('reading.could-not-save-your-reading-notes')
     : notesLoadError.value)
   const suiteAutoAdvance = ref(true)
+  let suitePreferenceLoaded = false
   let floatingPanelReturnFocus: HTMLElement | null = null
 
   async function initializeReadingPreferences() {
-    await preferences.hydrateStrict()
+    try {
+      await preferences.hydrateStrict()
+    } catch (error) {
+      // The passage is still usable. Keep this session's defaults local.
+      console.warn('Could not read the suite auto-advance preference', error)
+      return
+    }
     const storedSuiteFlow = preferences.get(SUITE_AUTO_ADVANCE_STORAGE_KEY, '')
     if (storedSuiteFlow === 'true' || storedSuiteFlow === 'false') {
       suiteAutoAdvance.value = storedSuiteFlow === 'true'
     }
+    suitePreferenceLoaded = true
   }
 
   function closeFloatingPanels(options: { restoreFocus?: boolean } = {}) {
@@ -144,7 +152,7 @@ export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
 
   function setSuiteAutoAdvance(value: unknown) {
     suiteAutoAdvance.value = Boolean(value)
-    preferences.set(SUITE_AUTO_ADVANCE_STORAGE_KEY, String(suiteAutoAdvance.value))
+    if (suitePreferenceLoaded) preferences.set(SUITE_AUTO_ADVANCE_STORAGE_KEY, String(suiteAutoAdvance.value))
   }
 
   function withQuote(text: string, quote: string) {
