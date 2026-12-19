@@ -2252,8 +2252,8 @@ export const notebookMessages = {
     "Couldn’t save the correction. Please try again."
   ],
   "notebook.forget-this-memory-its-supporting-evidence-will": [
-    "忘记后，这一句和它的依据都会被删除，无法恢复。你的练习记录不受影响。确定忘记吗？",
-    "Forget this memory? Its supporting evidence will be removed from the notebook. Your practice history is kept."
+    "确定永久忘记这条记忆吗？记忆和关联依据将被移除，练习和对话原文保留。已保存的备份不会改变，恢复旧备份可能找回这条记忆。",
+    "Permanently forget this memory and its supporting evidence? Your practice and conversations stay intact. Existing backups are unchanged. Restoring an older backup may bring this memory back."
   ],
   "notebook.memory-forgotten": [
     "已忘记。",

@@ -111,12 +111,36 @@ fn write_snapshot(conn: &Connection, temp: &Path, target: &Path, op: &str) -> Db
         .ok_or_else(|| DbError::Message("snapshot path is not valid UTF-8".into()))?;
     conn.execute("VACUUM INTO ?1", [temp_str])?;
     check_snapshot_size(op, fs::metadata(temp)?.len())?;
+    if op == "manual" {
+        redact_manual_copy(temp)?;
+        check_snapshot_size(op, fs::metadata(temp)?.len())?;
+    }
     verify(conn, temp)?;
     crate::charts::copy(conn, target.parent().ok_or_else(|| DbError::Validation("invalid backup folder".into()))?)?;
     // The data must be on disk before the name says it is a snapshot.
     fs::OpenOptions::new().write(true).open(temp)?.sync_all()?;
     remove_sidecars(temp);
     fs::rename(temp, target)?;
+    Ok(())
+}
+
+/// Only user-created restore points are exports. Pre-operation and periodic
+/// snapshots remain exact recovery images. Never open the live DB for writes.
+fn redact_manual_copy(temp: &Path) -> DbResult<()> {
+    let copy = Connection::open_with_flags(temp, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    if !copy.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='memory_items')",
+        [], |row| row.get::<_, bool>(0),
+    )? {
+        return Ok(());
+    }
+    let tx = copy.unchecked_transaction()?;
+    crate::memory::redaction::redact_existing(&tx)?;
+    tx.commit()?;
+    if copy.query_row("SELECT total_changes()>0", [], |row| row.get::<_, bool>(0))? {
+        // Remove superseded index entries and free pages before publication.
+        copy.execute_batch("INSERT INTO recall_fts(recall_fts) VALUES('rebuild'); VACUUM;")?;
+    }
     Ok(())
 }
 

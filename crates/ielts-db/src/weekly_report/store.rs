@@ -17,6 +17,7 @@ use ielts_domain::{
 use rusqlite::{params, Connection};
 
 use crate::dream::normalize_user_id;
+use crate::memory::redaction;
 use crate::sqlite::{DbError, DbResult};
 use crate::weekly_report::project_weekly_facts;
 
@@ -27,7 +28,7 @@ const MAX_PAGE_SIZE: u32 = 52;
 /// transaction as the report, so a run that did not complete left none behind.
 pub fn weekly_memory_changes(conn: &Connection, run_id: &str) -> DbResult<Vec<WeeklyMemoryChange>> {
     let mut statement = conn.prepare(
-        "SELECT m.operation, m.memory_id, COALESCE(i.content, '')
+        "SELECT m.operation, m.memory_id, CASE WHEN i.status='deleted' THEN '' ELSE COALESCE(i.content, '') END
            FROM memory_mutations m
            LEFT JOIN memory_items i ON i.id = m.memory_id
           WHERE m.run_id = ?1 AND m.memory_id IS NOT NULL
@@ -110,12 +111,21 @@ pub fn put_weekly_report(
             "weekly report facts do not match project(blocks, soul)".into(),
         ));
     }
-    let value = serde_json::to_string(report).map_err(|error| DbError::Message(error.to_string()))?;
+    // A delayed write may still hold a report built before a permanent
+    // forget. Check and persist in the weekly run's transaction or our own.
+    let tx = conn.is_autocommit().then(|| conn.unchecked_transaction()).transpose()?;
+    let ids = report.memory_changes.iter().map(|change| change.memory_id.clone()).collect();
+    let deleted = redaction::deleted_references(conn, &ids)?;
+    let raw = serde_json::to_string(report)?;
+    let value = redaction::redact_weekly(&raw, &deleted)?.unwrap_or(raw);
     conn.execute(
         "INSERT INTO weekly_digests (run_id, digest_json, updated_at) VALUES (?1, ?2, ?3)
          ON CONFLICT(run_id) DO UPDATE SET digest_json = excluded.digest_json, updated_at = excluded.updated_at",
         params![run_id, value, now],
     )?;
+    if let Some(tx) = tx {
+        tx.commit()?;
+    }
     Ok(())
 }
 
@@ -213,10 +223,16 @@ fn candidates(conn: &Connection, user_id: &str) -> DbResult<Vec<Candidate>> {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?))
         })?
         .collect::<Result<Vec<Row>, _>>()?;
+    let deleted = redaction::deleted_ids(conn)?;
     Ok(rows
         .into_iter()
         .filter_map(|(id, status, finished_at, updated_at, raw)| {
-            let report = parse_report(&id, &raw)?;
+            let mut report = parse_report(&id, &raw)?;
+            for change in &mut report.memory_changes {
+                if deleted.contains(&change.memory_id) {
+                    change.statement.clear();
+                }
+            }
             Some(Candidate { rank: (status == "completed", finished_at, updated_at, id), report })
         })
         .collect())

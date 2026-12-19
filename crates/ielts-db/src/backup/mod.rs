@@ -1,7 +1,7 @@
 //! Versioned, lossless backup / restore for the canonical SQLite store.
 //! Ordinary backups contain opaque keychain references, never secret bytes.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use rusqlite::types::{Value as SqlValue, ValueRef};
@@ -13,6 +13,7 @@ use ielts_domain::dto::{
     ImportBackupReport, RestoreDelta,
 };
 
+use crate::memory::redaction;
 use crate::migrate::{
     canonical_tables, carry_rows_from, current_version, is_supported_version, latest_version,
     oldest_supported_version, STORAGE_TABLES,
@@ -141,6 +142,9 @@ pub const CANONICAL_TABLES: &[&str] = &[
 ];
 
 pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<BackupPackage> {
+    // Read the tombstones and all dependent tables from one SQLite snapshot.
+    // Also works on read-only restore points from older releases.
+    let _read = conn.is_autocommit().then(|| conn.unchecked_transaction()).transpose()?;
     let database_schema_version = current_version(conn)?;
     require_supported_schema(database_schema_version)?;
     let attempt_count: u32 = conn.query_row("SELECT COUNT(*) FROM attempts", [], |row| row.get(0))?;
@@ -403,6 +407,7 @@ fn package_tables(format: u32, version: i64) -> impl Iterator<Item = &'static st
 }
 
 fn snapshot_database(conn: &Connection, format: u32, version: i64) -> DbResult<Vec<BackupTable>> {
+    let deleted = redaction::deleted_ids(conn)?;
     let mut out = Vec::with_capacity(CANONICAL_TABLES.len());
     for table in package_tables(format, version) {
         let columns = table_columns(conn, table)?;
@@ -432,16 +437,57 @@ fn snapshot_database(conn: &Connection, format: u32, version: i64) -> DbResult<V
         for row in rows {
             values.push(row?);
         }
-        // Stable ordering makes the checksum independent of row insertion
-        // order and enables exact source/restored snapshot comparison.
-        values.sort_by_cached_key(|row| serde_json::to_string(row).unwrap_or_default());
-        out.push(BackupTable {
+        let mut snapshot = BackupTable {
             name: table.to_string(),
             columns,
             rows: values,
-        });
+        };
+        if table == "sync_revisions" {
+            redact_backup_table(conn, &mut snapshot, &redaction::archive_deletions(conn)?)?;
+        } else {
+            redact_backup_table(conn, &mut snapshot, &deleted)?;
+        }
+        // Sort after filtering: the checksum and restore comparison must
+        // reflect exactly the values that leave this machine.
+        snapshot.rows.sort_by_cached_key(|row| serde_json::to_string(row).unwrap_or_default());
+        out.push(snapshot);
     }
     Ok(out)
+}
+
+fn redact_backup_table(conn: &Connection, table: &mut BackupTable, deleted: &BTreeSet<String>) -> DbResult<()> {
+    if deleted.is_empty() {
+        return Ok(());
+    }
+    let Some(rule) = redaction::PROJECTIONS.iter().find(|rule| rule.table == table.name) else {
+        return Ok(());
+    };
+    let field = column_index(table, rule.field)?;
+    let hash = rule.hash.map(|name| column_index(table, name)).transpose()?;
+    let state = (rule.table == "sync_revisions").then(|| column_index(table, "state")).transpose()?;
+    let scope = match rule.table {
+        "agent_context_snapshots" => Some((column_index(table, "scope")?, "coach:")),
+        "sync_revisions" => Some((column_index(table, "object_key")?, "v:aiWeekly:")),
+        _ => None,
+    };
+    for row in &mut table.rows {
+        if scope.is_some_and(|(i, prefix)| !matches!(&row[i], BackupSqlValue::Text(s) if s.starts_with(prefix))) {
+            continue;
+        }
+        let BackupSqlValue::Text(raw) = &row[field] else { continue };
+        let Some((text, checksum)) = rule.redact(raw, deleted)? else { continue };
+        row[field] = BackupSqlValue::Text(text);
+        if let (Some(state), Some((key, _))) = (state, scope) {
+            let BackupSqlValue::Text(object) = &row[key] else { continue };
+            if matches!(&row[state], BackupSqlValue::Text(s) if s == "head") && redaction::remote_weekly(conn, object)? {
+                row[state] = BackupSqlValue::Text("archive".into());
+            }
+        }
+        if let (Some(i), Some(checksum)) = (hash, checksum) {
+            row[i] = BackupSqlValue::Text(checksum);
+        }
+    }
+    Ok(())
 }
 
 fn table_columns(conn: &Connection, table: &str) -> DbResult<Vec<String>> {
@@ -557,6 +603,9 @@ fn restore_snapshot(tx: &Transaction<'_>, package: &BackupPackage) -> DbResult<(
         }
     }
     carry_rows_from(tx, version)?;
+    // Verify the original package before restoring. Older packages may
+    // contain now-forgotten copies, even when their source was tombstoned.
+    redaction::redact_existing(tx)?;
     // What a backup agreed with other devices is no base for anything now:
     // the pairing is gone. Copies, markers and AI archives stay. A waiting
     // draft may be the only copy of a change and stays too; the pairing can

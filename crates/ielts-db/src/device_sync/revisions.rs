@@ -7,6 +7,7 @@
 //! copy), `request` / `archive` / `forget` (see the caller).
 use super::merge::{self, Side};
 use super::*;
+use crate::memory::redaction;
 use chrono::{DateTime, Duration, Utc};
 use rusqlite::params;
 use serde_json::json;
@@ -154,8 +155,20 @@ pub(super) fn export(c: &Connection, k: &str) -> DbResult<Option<Record>> {
     }
     let head = stored(c, k, "head")?;
     let Some(mut v) = entities::read(c, k)? else {
+        if let Some(record) = head.as_ref().filter(|_| spec.0 == "aiWeekly") {
+            if redaction::redact_weekly_revision(record, &redaction::archive_deletions(c)?)?.is_some() {
+                return Ok(None);
+            }
+        }
         return Ok(head.filter(|_| sensitive(k)));
     };
+    if spec.0 == "aiWeekly" {
+        if let Some(raw) = v["digest_json"].as_str() {
+            if let Some(report) = redaction::redact_weekly(raw, &redaction::deleted_ids(c)?)? {
+                v["digest_json"] = Value::String(report);
+            }
+        }
+    }
     if let Some(h) = &head {
         entities::overlay(c, k, &mut v, body(h))?;
     }
@@ -264,8 +277,14 @@ pub(super) fn apply(c: &Connection, k: &str, r: &Record) -> DbResult<Outcome> {
             "INSERT INTO sync_revisions VALUES(?1,'forget','null','forget',datetime('now'))",
             [k],
         )?;
+        redaction::redact_peer_archives(c, id)?;
         touch(c, k)?;
         return Ok(Outcome::Applied);
+    }
+    if spec.0 == "aiWeekly" && redaction::redact_weekly_revision(r, &redaction::archive_deletions(c)?)?.is_some() {
+        // An older peer may replay the original after the forget arrived.
+        // Never persist that content, even as a merge parent.
+        return Ok(Outcome::Settled);
     }
     let hash = digest(r)?;
     if held(c, k, &hash, &["head", "prior", "kept", "pending", "seen"])? {
