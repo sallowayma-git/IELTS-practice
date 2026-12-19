@@ -106,6 +106,7 @@ fn run_with_database(
         .manage(agent::AgentCancelRegistry::default())
         .manage(commands::backup::BackupImportGrants::default())
         .manage(commands::history::ClearHistoryTokens::default())
+        .manage(commands::enrichment::ExpressionReports::default())
         .manage(commands::diagnostics::UpdaterRuntimeState::default())
         .manage(commands::ota::OtaState::default())
         .manage(cognitive_runtime::RuntimeManager::default())
@@ -397,6 +398,9 @@ fn run_with_database(
             commands::enrichment::vocab_upsert,
             commands::enrichment::vocab_list,
             commands::enrichment::vocab_expressions,
+            commands::enrichment::vocab_expression_progress,
+            commands::enrichment::vocab_expression_history,
+            commands::enrichment::vocab_expression_results,
             commands::enrichment::vocab_record_answer,
             commands::enrichment::vocab_record_dictation_answer,
             commands::enrichment::vocab_dictation_mistakes,

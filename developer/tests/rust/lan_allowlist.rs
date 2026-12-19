@@ -41,6 +41,7 @@ fn desktop_commands_are_denied() {
         "export_history", "import_backup_path", "install_update", "ota_check", "idictation_open_login",
         "lan_stop", "lan_start", "lan_status", "lan_disconnect", "lan_resolve_pair", "plugin:window|close",
         "device_sync", "plugin:event|listen", "not_a_command", "",
+        "vocab_expressions", "vocab_expression_progress", "vocab_expression_history", "vocab_expression_results",
     ] {
         assert!(!permits(name, &json!({})), "{name} must be denied");
     }

@@ -13,6 +13,7 @@ use tauri::{Runtime, State};
 use crate::ai::load_runtime;
 use crate::app::application_store::ApplicationStore;
 use crate::app::state::{AppDb, AppVault};
+use ielts_db::vocab::expression_study;
 use ielts_db::{
     delete_annotation, delete_vocab, ensure_coach_thread, forget_coach_preference,
     list_annotations,
@@ -168,6 +169,47 @@ pub fn vocab_expressions(
     words: bool,
 ) -> CommandResponse<Vec<ielts_db::vocab::expressions::Expression>> {
     match db.with_conn(|conn| ielts_db::vocab::expressions::expressions(conn, term.as_deref(), words)) {
+        Ok(rows) => CommandResponse::success(rows),
+        Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn vocab_expression_progress(
+    db: State<'_, AppDb>,
+) -> CommandResponse<std::collections::HashMap<String, serde_json::Value>> {
+    match db.with_conn(expression_study::progress) {
+        Ok(rows) => CommandResponse::success(rows),
+        Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[derive(Default)]
+pub struct ExpressionReports(std::sync::Mutex<expression_study::RoundIndex>);
+
+#[tauri::command]
+pub fn vocab_expression_history(
+    db: State<'_, AppDb>,
+    reports: State<'_, ExpressionReports>,
+    limit: u32,
+    offset: u32,
+) -> CommandResponse<expression_study::HistoryPage> {
+    match db.with_conn(|conn| {
+        let mut index = reports.inner().0.lock()
+            .map_err(|_| ielts_db::DbError::Message("expression report lock poisoned".into()))?;
+        index.page(conn, limit, offset)
+    }) {
+        Ok(page) => CommandResponse::success(page),
+        Err(e) => CommandResponse::failure(map_err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn vocab_expression_results(
+    db: State<'_, AppDb>,
+    round_key: String,
+) -> CommandResponse<serde_json::Value> {
+    match db.with_conn(|conn| expression_study::results(conn, &round_key)) {
         Ok(rows) => CommandResponse::success(rows),
         Err(e) => CommandResponse::failure(map_err(e)),
     }

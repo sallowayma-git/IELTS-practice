@@ -2036,6 +2036,45 @@ export function createHandlers(state, host) {
     vocab_book_units: () => bare([]),
     vocab_book_member_ids: () => bare([]),
     vocab_book_words: () => bare([]),
+    vocab_expressions: ({ term, words }) => {
+      const rows = [...vocabulary.values()].filter(item => item.definition).map(item => ({
+        source: 'vocabulary', sourceId: item.id, title: 'Vocabulary', question: '',
+        term: item.term, alternative: '', gloss: item.definition, core: false,
+        category: '', frequency: '', difficulty: '', detail: null
+      }))
+      const sample = [
+        ['supply', 'provide', '提供'], ['build', 'construct', '建造'],
+        ['help', 'assist', '协助'], ['limit', 'restrict', '限制']
+      ]
+      for (const [from, alternative, gloss] of sample) {
+        const entry = { source: 'reading', sourceId: 'sample', title: 'Sample', question: '',
+          term: from, alternative: '', gloss, core: true, category: 'P1', frequency: 'high',
+          difficulty: '', detail: { passage: 'We can ' + alternative + ' it.', meaning: gloss } }
+        rows.push({ ...entry, alternative }, entry)
+      }
+      if (term) return rows.filter(item => [item.term, item.alternative]
+        .some(value => value.toLowerCase() === term.trim().toLowerCase()))
+      return rows.filter(item => !item.alternative === words)
+    },
+    vocab_expression_progress: () => clone(Object.fromEntries(state.settings
+      .filter(row => row.namespace === 'expression-study' && row.key.startsWith('item:')
+        && typeof row.value?.identity === 'string')
+      .map(({ value }) => [value.identity, value.state]))),
+    vocab_expression_history: ({ limit, offset }) => {
+      const rows = state.settings.filter(row => row.namespace === 'expression-study'
+        && row.key.startsWith('round:') && Array.isArray(row.value?.results))
+        .sort((a, b) => b.value.time - a.value.time || a.key.localeCompare(b.key))
+      const items = rows.slice(offset, offset + Math.min(50, Math.max(1, limit)))
+        .map(({ key, value: { mode, time, total, hits, elapsed, results } }) =>
+          ({ key, mode, time, total, hits, elapsed, answered: results.length }))
+      return { items, total: rows.length }
+    },
+    vocab_expression_results: ({ roundKey }) => {
+      const entry = state.settings.find(row => row.namespace === 'expression-study'
+        && row.key.startsWith('round:') && row.key === roundKey)
+      if (!Array.isArray(entry?.value?.results)) throw fail('enrichment.error', 'Missing expression round')
+      return clone(entry.value.results)
+    },
     vocab_merge_wordlist: ({ listId, entries }) => {
       const tags = { default: 'ielts-core', custom: 'custom', listening: 'listening',
         'spelling-errors-p1': 'listening-spelling-p1', 'spelling-errors-p4': 'listening-spelling-p4',
