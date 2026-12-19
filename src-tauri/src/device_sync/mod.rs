@@ -344,6 +344,7 @@ async fn review_or_decide(
         state.view.counts = counts;
         state.now = true;
         drop(state);
+        crate::app::request_daily_rescan();
         let _ = app.emit("device-sync-applied", ());
     }
     CommandResponse::success(view)
@@ -515,6 +516,7 @@ impl Worker {
             Err(_) => 0,
         };
         if applied + released > 0 {
+            crate::app::request_daily_rescan();
             (self.notify)();
         }
         self.recount();
