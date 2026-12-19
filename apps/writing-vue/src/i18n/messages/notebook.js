@@ -159,6 +159,18 @@ export const notebookMessages = {
     "写作",
     "Writing"
   ],
+  "notebook.offline-estimates": [
+    "含 {p0} 篇离线估分",
+    "{p0} with offline estimates"
+  ],
+  "notebook.writing-scored-subset": [
+    "完成 {count} 次写作评测，其中 {scored} 次计入均分，约为 Band {band}。",
+    "Of {count} writing evaluations, {scored} counted toward the average of about Band {band}."
+  ],
+  "notebook.writing-practice-only": [
+    "完成 {count} 次写作评测，暂无可计入均分的成绩。",
+    "You completed {count} writing evaluations. No scores qualified for the average."
+  ],
   "notebook.listening": [
     "听力",
     "Listening"

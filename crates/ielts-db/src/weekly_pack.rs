@@ -368,12 +368,20 @@ fn is_writing_score(observation: &Obs) -> bool {
     matches!(observation.kind.as_str(), "writing.evaluation.overall_band" | "writing.evaluation.criterion_score")
 }
 
-/// The evaluation a writing ledger event reports on.
-pub(crate) fn evaluation_of(conn: &Connection, event: &str) -> String {
+/// Old score observations retained the event ID but no provider or evaluation
+/// identity. Read that event once per essay when replaying such a window.
+fn writing_event_source(conn: &Connection, event: &str) -> (String, bool) {
     conn.query_row(
-        "SELECT COALESCE(json_extract(payload_json, '$.evaluationId'), '') FROM learning_events WHERE id = ?1",
+        "SELECT COALESCE(json_extract(le.payload_json, '$.evaluationId'), ''),
+                COALESCE(NULLIF(trim(json_extract(le.payload_json, '$.providerId')), ''), w.provider_id)
+           FROM learning_events le
+           LEFT JOIN writing_evaluations w ON w.id=le.source_id AND w.attempt_id=le.attempt_id
+          WHERE le.id=?1 AND le.event_type='writing_evaluation_completed'",
         [event],
-        |row| row.get(0),
+        |row| {
+            let provider: Option<String> = row.get(1)?;
+            Ok((row.get(0)?, crate::writing::evaluation::is_writing_estimate(provider.as_deref())))
+        },
     )
     .unwrap_or_default()
 }
@@ -399,17 +407,27 @@ fn canonical_evaluation(conn: &Connection, attempt: &str) -> String {
 /// essay at most once, with the scores history shows.
 pub(crate) fn canonical_writing(conn: &Connection, window: Vec<Obs>) -> Vec<Obs> {
     let mut canonical: BTreeMap<String, String> = BTreeMap::new();
+    let mut legacy = BTreeMap::new();
     window
         .into_iter()
-        .filter(|o| {
-            if !is_writing_score(o) {
-                return true;
+        .filter_map(|mut o| {
+            if !is_writing_score(&o) {
+                return Some(o);
+            }
+            if !o.payload.is_object() {
+                return None;
+            }
+            if !o.payload["evaluationId"].is_string() || !o.payload["isEstimate"].is_boolean() {
+                let event = field(&o.payload, "eventId");
+                let source = legacy.entry(event.to_owned()).or_insert_with(|| writing_event_source(conn, event));
+                o.payload["evaluationId"] = json!(source.0);
+                o.payload["isEstimate"] = json!(source.1);
             }
             let attempt = field(&o.payload, "attemptId");
             let evaluation = canonical.entry(attempt.to_owned()).or_insert_with(|| canonical_evaluation(conn, attempt));
             // A ledger event with no evaluation row (imported history) has no
             // lineage to judge against and stands as recorded.
-            evaluation.is_empty() || *evaluation == evaluation_of(conn, field(&o.payload, "eventId"))
+            (evaluation.is_empty() || evaluation.as_str() == field(&o.payload, "evaluationId")).then_some(o)
         })
         .collect()
 }
@@ -417,7 +435,7 @@ pub(crate) fn canonical_writing(conn: &Connection, window: Vec<Obs>) -> Vec<Obs>
 fn is_scored(observation: &Obs) -> bool {
     match observation.kind.as_str() {
         "reading.question.outcome" => observation.polarity.is_some(),
-        "writing.evaluation.overall_band" => true,
+        "writing.evaluation.overall_band" => observation.value_num.is_some() && observation.payload["isEstimate"] != true,
         _ => false,
     }
 }
@@ -654,7 +672,7 @@ pub(crate) fn add_writing_issue_counts(target: &mut WritingIssueCounts, counts: 
 
 fn writing_lines(facts: &WeekFacts) -> Vec<WeeklyLine> {
     let mut lines = Vec::new();
-    for w in &facts.writing {
+    for w in facts.writing.iter().filter(|w| !w.is_estimate) {
         let lowest: Vec<String> = w.criteria.iter().take(2).map(|(name, value)| format!("{name} {value}")).collect();
         let mut text = format!("{} band {}", w.task_type, w.band);
         if !lowest.is_empty() {
@@ -1130,9 +1148,18 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
     lines.extend(review_lines(conn, user_id, &from, &to, &mut assets)?);
     lines.sort_by(|left, right| line_order(left).cmp(&line_order(right)));
 
+    // Word-count estimates contribute practice volume, never a band, a
+    // criterion, a citable score, or a reason to call the weekly model.
+    let mut summary = header(&lines);
+    let estimates = facts.writing.iter().filter(|essay| essay.is_estimate).count();
+    if estimates > 0 {
+        summary["writing"]["attempts"] = json!(facts.writing.len());
+        summary["writing"]["offlineEstimates"] = json!(estimates);
+        summary["writing"]["scoredEssays"] = json!(facts.writing.len() - estimates);
+    }
     let mut pack = WeeklyPack {
         observation_count: window.iter().filter(|o| is_scored(o)).count(),
-        header: header(&lines),
+        header: summary,
         start: from,
         end: to,
         lines: Vec::new(),

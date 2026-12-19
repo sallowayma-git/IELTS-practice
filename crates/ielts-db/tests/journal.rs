@@ -807,6 +807,37 @@ fn daily_review_routes_mixed_subjects_and_counts_canonical_essays_once() {
 }
 
 #[test]
+fn estimated_writing_keeps_daily_practice_and_a_result_link_without_a_band_claim() {
+    let (_dir, conn) = open_db();
+    seed_daily_practice(&conn, "model", "writing", "", "task2", "2026-08-16T10:00:00Z", &[]);
+    seed_daily_practice(&conn, "offline", "writing", "", "task2", "2026-08-16T11:00:00Z", &[]);
+    seed_writing_eval(&conn, "model-score", "model", 6.0, "2026-08-16T10:02:00Z");
+    seed_writing_eval(&conn, "estimate", "offline", 8.0, "2026-08-16T11:02:00Z");
+    conn.execute_batch(
+        "UPDATE writing_evaluations SET provider_id=NULL, model=NULL WHERE id='estimate';
+         INSERT INTO learning_events
+            (id,event_type,source_kind,source_id,idempotency_key,attempt_id,occurred_at,payload_json,created_at,updated_at)
+         VALUES ('score-event','writing_evaluation_completed','writing_evaluation','estimate','score-event','offline',
+                 '2026-08-16T11:02:00Z',json_object('providerId','deterministic','evaluationId','estimate'),
+                 '2026-08-16T11:02:00Z','2026-08-16T11:02:00Z');"
+    ).unwrap();
+    let facts = build_daily_facts(&conn, "local", DAY).unwrap();
+    assert_eq!(facts.writing_eval_summary.completed, 2);
+    assert_eq!(facts.writing_eval_summary.scored, Some(1));
+    assert_eq!(facts.writing_eval_summary.average_band, Some(6.0));
+    let review = facts.daily_review.unwrap();
+    let writing = &review.findings[0];
+    assert_eq!(writing.count, 2);
+    assert!(writing.points.is_empty());
+    assert!(writing.next_step.is_none());
+    assert_eq!(writing.review.as_ref().unwrap().name, "Result");
+    conn.execute("UPDATE writing_evaluations SET provider_id='deterministic' WHERE id='model-score'", []).unwrap();
+    let summary = build_daily_facts(&conn, "local", DAY).unwrap().writing_eval_summary;
+    assert_eq!(summary.scored, Some(0));
+    assert_eq!(summary.average_band, None);
+}
+
+#[test]
 fn daily_review_falls_back_on_sparse_and_incomparable_work() {
     use ielts_domain::{Activity, DailyRoute};
     let (_dir, conn) = open_db();

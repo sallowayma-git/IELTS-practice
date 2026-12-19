@@ -339,6 +339,25 @@ fn writing_criteria_names_the_lowest_average_and_skips_degraded() {
 }
 
 #[test]
+fn offline_estimates_do_not_reach_the_writing_dimension_threshold() {
+    let (_dir, conn) = open();
+    for id in ["real-a", "real-b", "offline"] {
+        written(&conn, id, [6.5, 6.5, 5.5, 6.5], 3);
+    }
+    // Historical rows with no provider stay eligible. The newer offline
+    // evaluation must not resurrect its own superseded score.
+    assert_eq!(find(&conn, "writing.weakest_criterion").unwrap().n, 3);
+    evaluation(&conn, "offline-retry", "offline", "completed", [8.0, 7.5, 8.0, 7.5], 2);
+    conn.execute(
+        "UPDATE learning_events SET payload_json=json_set(payload_json,'$.providerId','deterministic')
+         WHERE id='offline-retry'", [],
+    ).unwrap();
+    assert!(find(&conn, "writing.weakest_criterion").is_none());
+    evaluation(&conn, "model-retry", "offline", "completed", [6.5, 6.5, 5.5, 6.5], 1);
+    assert_eq!(find(&conn, "writing.weakest_criterion").unwrap().n, 3);
+}
+
+#[test]
 fn two_completed_evaluations_of_one_attempt_count_once_and_the_latest_wins() {
     let (_dir, conn) = open();
     written(&conn, "w0", [6.0, 6.0, 4.0, 6.0], 1);

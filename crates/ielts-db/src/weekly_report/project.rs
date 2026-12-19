@@ -72,6 +72,7 @@ fn volume_facts(facts: &mut BTreeMap<String, WeeklyFact>, data: &Value) {
     let Some(writing) = integer(data, "writingEssays") else { return };
     add(facts, "volume.reading", "本周阅读篇数", reading.clone(), FactFormat::Number, "volume", default());
     add(facts, "volume.writing", "本周作文篇数", writing.clone(), FactFormat::Number, "volume", default());
+    add_number(facts, "volume.offlineEstimates", "仅计入练习量的离线估分篇数", data, "offlineEstimates", FactFormat::Number, "volume", default());
     add(
         facts,
         "volume.total",
@@ -180,7 +181,7 @@ fn redo_facts(facts: &mut BTreeMap<String, WeeklyFact>, data: &Value) {
 fn writing_facts(facts: &mut BTreeMap<String, WeeklyFact>, data: &Value) {
     // `count` is not in the block: it is the length of `essays`.
     if let Some(essays) = data.get("essays").and_then(Value::as_array) {
-        add(facts, "writing.count", "本周作文篇数", json!(essays.len()), FactFormat::Number, "writing_bands", default());
+        add(facts, "writing.count", "本周计入均分的作文篇数", json!(essays.len()), FactFormat::Number, "writing_bands", default());
         latest_essay_facts(facts, essays);
     }
     add_number(facts, "writing.average", "本周作文平均分", data, "average", FactFormat::Band, "writing_bands", default());
@@ -198,7 +199,7 @@ fn writing_facts(facts: &mut BTreeMap<String, WeeklyFact>, data: &Value) {
         );
     }
     if let Some(previous) = data.get("previous").filter(|value| value.is_object()) {
-        add_number(facts, "writing.previous.count", "上周作文篇数", previous, "essays", FactFormat::Number, "writing_bands", default());
+        add_number(facts, "writing.previous.count", "上周计入均分的作文篇数", previous, "essays", FactFormat::Number, "writing_bands", default());
         add_number(facts, "writing.previous.average", "上周作文平均分", previous, "average", FactFormat::Band, "writing_bands", default());
     }
 }

@@ -19,7 +19,7 @@ pub const LEARNING_OBSERVATION_PROJECTOR_KEY: &str = "learning_observation_v1";
 pub const LEARNING_OBSERVATION_PROJECTOR_VERSION: i64 = 3;
 // Invalidate the freshness marker, not the IDs of unchanged observations
 // already cited by saved reports and memories.
-const OBSERVATION_BUILD_VERSION: i64 = 4;
+const OBSERVATION_BUILD_VERSION: i64 = 5;
 const SHORT_REPEAT_GAP_HOURS: f64 = 24.0;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -556,12 +556,16 @@ fn load_ledger_events(conn: &Connection) -> DbResult<Vec<LedgerEvent>> {
     let revisions = reading_revisions(conn)?;
     let mut statement = conn.prepare(
         "SELECT id, user_id, event_type, source_id, activity, asset_id, attempt_id, question_id,
-                occurred_at, payload_json, schema_version, sensitivity, consolidation_state
-         FROM learning_events
+                occurred_at, payload_json, schema_version, sensitivity, consolidation_state,
+                CASE WHEN event_type='writing_evaluation_completed' THEN (
+                    SELECT provider_id FROM writing_evaluations w
+                    WHERE w.id=e.source_id AND w.attempt_id=e.attempt_id
+                ) END
+         FROM learning_events e
          ORDER BY occurred_at ASC, id ASC",
     )?;
     let rows = statement.query_map([], |row| {
-        Ok(RawLedgerEvent {
+        let raw = RawLedgerEvent {
             id: row.get(0)?,
             user_id: row.get(1)?,
             event_type_raw: row.get(2)?,
@@ -575,10 +579,22 @@ fn load_ledger_events(conn: &Connection) -> DbResult<Vec<LedgerEvent>> {
             schema_version: row.get(10)?,
             sensitivity: row.get(11)?,
             consolidation_state: row.get(12)?,
-        })
+        };
+        Ok((raw, row.get::<_, Option<String>>(13)?))
     })?;
     rows.map(|row| {
-        let mut event = LedgerEvent::from(row?);
+        let (raw, provider) = row?;
+        let mut event = LedgerEvent::from(raw);
+        // Enrich only the in-memory projection input. Imported event payloads
+        // can lack the source that was retained on the evaluation itself.
+        if let Some(provider) = provider {
+            let source = &event.payload["providerId"];
+            if event.payload.is_object()
+                && (source.is_null() || source.as_str().is_some_and(|id| id.trim().is_empty()))
+            {
+                event.payload["providerId"] = Value::String(provider);
+            }
+        }
         if event.activity.as_deref() == Some("reading") {
             event.reading_revision = match event.attempt_id.as_ref() {
                 Some(id) => revisions.get(id)
@@ -834,6 +850,7 @@ fn project_writing(event: &LedgerEvent) -> Result<Vec<ObservationCandidate>, Str
     let stage = payload.stage.to_ascii_lowercase();
     let provider_id = payload.provider_id.clone();
     let model = payload.model.clone();
+    let estimate = crate::writing::evaluation::is_writing_estimate(provider_id.as_deref());
     let status_payload = json!({
         "eventId": event.id,
         "evaluationId": payload.evaluation_id,
@@ -877,7 +894,7 @@ fn project_writing(event: &LedgerEvent) -> Result<Vec<ObservationCandidate>, Str
                 } else {
                     format!("{attempt_id}:{field}")
                 };
-                output.push(candidate(
+                let mut observation = candidate(
                     event,
                     vec![event.id.clone()],
                     observation_type,
@@ -887,8 +904,19 @@ fn project_writing(event: &LedgerEvent) -> Result<Vec<ObservationCandidate>, Str
                     None,
                     Some(value),
                     Some(field.into()),
-                    json!({"eventId": event.id, "attemptId": attempt_id, "criterion": field, "taskType": task_type}),
-                ));
+                    json!({
+                        "eventId": event.id, "evaluationId": payload.evaluation_id,
+                        "attemptId": attempt_id, "criterion": field, "taskType": task_type,
+                        "providerId": provider_id, "model": model, "isEstimate": estimate,
+                    }),
+                );
+                // Keep the exact score and its stable observation ID for
+                // history, but give a word-count estimate no inferential weight.
+                if estimate {
+                    observation.confidence = 0.0;
+                    observation.evidence_strength = 0.0;
+                }
+                output.push(observation);
             }
         }
     }

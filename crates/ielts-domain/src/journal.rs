@@ -84,6 +84,10 @@ pub struct WritingEvalSummary {
     pub completed: u64,
     pub degraded: u64,
     pub average_band: Option<f64>,
+    /// Number behind the average, when it differs from the completion count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub scored: Option<u64>,
 }
 
 /// Learner skill change for a single skill over the day. Private memory
@@ -177,6 +181,7 @@ impl Default for WritingEvalSummary {
             completed: 0,
             degraded: 0,
             average_band: None,
+            scored: None,
         }
     }
 }

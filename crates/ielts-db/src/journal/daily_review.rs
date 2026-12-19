@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use crate::local_day::{day_bounds, local_day_of};
 use crate::sqlite::{DbError, DbResult};
+use crate::writing::evaluation::{is_writing_estimate, EVALUATION_PROVIDER_SQL};
 
 const HISTORY_DAYS: u64 = 14;
 const MIN_COMPARISON_QUESTIONS: usize = 5;
@@ -158,12 +159,12 @@ fn writing_score(raw: &str) -> Option<WritingScoreV4> {
 
 fn load_attempts(conn: &Connection, user: &str, start: &str, end: &str) -> DbResult<Vec<Attempt>> {
     let mut st = conn.prepare(
-        "SELECT a.id, a.activity, a.asset_id, a.submitted_asset_fingerprint,
+        &format!("SELECT a.id, a.activity, a.asset_id, a.submitted_asset_fingerprint,
                 COALESCE(a.submitted_at, a.completed_at), a.title_snapshot,
                 CASE WHEN i.item_index IS NOT NULL THEN 'P' || (i.item_index + 1) ELSE p.category END, a.task_type,
                 i.suite_id, i.item_index, CASE WHEN s.status = 'completed' THEN s.completed_at END,
                 CASE WHEN e.status IN ('completed', 'degraded') THEN e.result_json END,
-                e.rubric_version, e.prompt_version, e.provider_id, e.model
+                e.rubric_version, e.prompt_version, {EVALUATION_PROVIDER_SQL}, e.model
          FROM attempts a
          LEFT JOIN practice_assets p ON p.id = a.asset_id AND p.activity = a.activity
          LEFT JOIN reading_suite_items i ON i.suite_id = a.suite_id AND i.attempt_id = a.id
@@ -180,7 +181,7 @@ fn load_attempts(conn: &Connection, user: &str, start: &str, end: &str) -> DbRes
                 AND julianday(COALESCE(a.submitted_at, a.completed_at)) < julianday(?2))
              OR (s.status = 'completed' AND julianday(s.completed_at) >= julianday(?1)
                 AND julianday(s.completed_at) < julianday(?2)))
-         ORDER BY julianday(COALESCE(a.submitted_at, a.completed_at)), a.id",
+         ORDER BY julianday(COALESCE(a.submitted_at, a.completed_at)), a.id"),
     )?;
     let mut answer_query = conn.prepare(
         "SELECT a.question_id, a.question_kind, a.is_correct, a.weight, a.answer_json,
@@ -226,7 +227,7 @@ fn load_attempts(conn: &Connection, user: &str, start: &str, end: &str) -> DbRes
             .and_then(writing_score);
         let rubric: Option<String> = row.get(12)?;
         let prompt: Option<String> = row.get(13)?;
-        let provider = row.get(14)?;
+        let provider: Option<String> = row.get(14)?;
         let model = row.get(15)?;
         let mut questions = if activity == Activity::Writing {
             Questions::default()
@@ -322,7 +323,9 @@ fn load_attempts(conn: &Connection, user: &str, start: &str, end: &str) -> DbRes
                 day,
                 group,
                 questions,
-                writing,
+                // Keep the practice and its result link, never infer a daily
+                // comparison or a weak criterion from the offline word count.
+                writing: writing.filter(|_| !is_writing_estimate(provider.as_deref())),
                 breakdown,
                 review,
                 title: bounded_title(row.get(5)?, fallback),

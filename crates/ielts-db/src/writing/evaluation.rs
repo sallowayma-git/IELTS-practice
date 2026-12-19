@@ -182,13 +182,36 @@ impl std::fmt::Display for ProviderError {
     }
 }
 
+pub(crate) const DETERMINISTIC_PROVIDER_ID: &str = "deterministic";
+
+/// Only an identified offline provider is evidence of a word-count estimate.
+/// A missing provider on a historical model score is not such evidence.
+pub(crate) fn is_writing_estimate(provider: Option<&str>) -> bool {
+    provider.is_some_and(|id| id.trim().eq_ignore_ascii_case(DETERMINISTIC_PROVIDER_ID))
+}
+
+/// SQL for a writing_evaluations row aliased as e. Older device sync rows
+/// retain the provider only on the corresponding completion event.
+pub(crate) const EVALUATION_PROVIDER_SQL: &str = "COALESCE(NULLIF(trim(e.provider_id), ''), (
+    SELECT CASE WHEN json_valid(le.payload_json) THEN
+        CASE WHEN json_type(le.payload_json, '$.providerId')='text'
+              AND json_extract(le.payload_json, '$.evaluationId')=e.id
+             THEN trim(json_extract(le.payload_json, '$.providerId')) END
+    END
+    FROM learning_events le
+    WHERE le.attempt_id=e.attempt_id AND le.source_id=e.id
+      AND le.event_type='writing_evaluation_completed' AND le.sensitivity='normal'
+      AND le.consolidation_state<>'quarantined'
+    ORDER BY le.occurred_at DESC, le.id DESC LIMIT 1
+))";
+
 /// Deterministic offline provider for tests and degraded local runs.
 #[derive(Debug, Default)]
 pub struct DeterministicProvider;
 
 impl WritingProvider for DeterministicProvider {
     fn id(&self) -> &str {
-        "deterministic"
+        DETERMINISTIC_PROVIDER_ID
     }
     fn model(&self) -> &str {
         "local-v1"
@@ -1226,8 +1249,8 @@ fn load_latest_evaluation_row(
 ) -> DbResult<Option<LatestEvaluationRow>> {
     let result: Result<(String, String, Option<String>, Option<String>, Option<String>), rusqlite::Error> = conn
         .query_row(
-            &format!("SELECT id, status, result_json, completed_at, provider_id
-             FROM writing_evaluations
+            &format!("SELECT id, status, result_json, completed_at, {EVALUATION_PROVIDER_SQL}
+             FROM writing_evaluations e
              WHERE attempt_id = ?1
              ORDER BY {LATEST_EVALUATION_ORDER}
              LIMIT 1"),

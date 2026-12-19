@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 use crate::local_day::day_bounds;
 use crate::sqlite::{DbError, DbResult};
+use crate::writing::evaluation::{DETERMINISTIC_PROVIDER_ID, EVALUATION_PROVIDER_SQL};
 
 #[path = "journal/daily_review.rs"]
 mod daily_review;
@@ -321,19 +322,22 @@ fn writing_eval_summary(
     // The persisted result is a `WritingEvaluationV4`: the band lives at
     // `score.overall`. AVG ignores rows without a score, and yields NULL (None)
     // when no completed evaluation carries one; never report 0 as an average.
-    let avg_band: Option<f64> = conn.query_row(
-        "SELECT AVG(json_extract(result_json, '$.score.overall'))
-         FROM writing_evaluations
+    let (avg_band, scored): (Option<f64>, u64) = conn.query_row(
+        &format!("SELECT AVG(json_extract(result_json, '$.score.overall')),
+                         COUNT(json_extract(result_json, '$.score.overall'))
+         FROM writing_evaluations e
          WHERE status = 'completed' AND result_json IS NOT NULL
+           AND lower(trim(COALESCE({EVALUATION_PROVIDER_SQL}, ''))) <> ?3
            AND julianday(COALESCE(completed_at, updated_at)) >= julianday(?1)
-           AND julianday(COALESCE(completed_at, updated_at)) < julianday(?2)",
-        params![day_start, day_end],
-        |row| row.get(0),
+           AND julianday(COALESCE(completed_at, updated_at)) < julianday(?2)"),
+        params![day_start, day_end, DETERMINISTIC_PROVIDER_ID],
+        |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
     Ok(WritingEvalSummary {
         completed: completed as u64,
         degraded: degraded as u64,
         average_band: avg_band,
+        scored: (scored != completed as u64).then_some(scored),
     })
 }
 
@@ -426,6 +430,8 @@ fn today_observation_ids(
     let mut stmt = conn.prepare(
         "SELECT id FROM learner_observations
          WHERE user_id = ?1
+           AND NOT (observation_type IN ('writing.evaluation.overall_band', 'writing.evaluation.criterion_score')
+                    AND evidence_strength = 0)
            AND julianday(observed_at) >= julianday(?2)
            AND julianday(observed_at) < julianday(?3)
          ORDER BY julianday(observed_at) DESC, id ASC
@@ -682,6 +688,9 @@ fn daily_source_hash(
         )
         .as_bytes(),
     );
+    if let Some(scored) = writing_eval_summary.scored {
+        hasher.update(format!(":scored={scored}").as_bytes());
+    }
     let mut skill_map: BTreeMap<&str, (u64, f64, SkillTrend)> = BTreeMap::new();
     for delta in skill_deltas {
         skill_map.insert(

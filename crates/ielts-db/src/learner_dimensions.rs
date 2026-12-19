@@ -22,7 +22,7 @@ use crate::local_day::local_day_of;
 use crate::practice_facts::practice_times;
 use crate::vocab::projection::{vocabulary_projection, TermState, VocabularyProjection};
 use crate::sqlite::DbResult;
-use crate::writing::evaluation::LATEST_EVALUATION_ORDER;
+use crate::writing::evaluation::{DETERMINISTIC_PROVIDER_ID, LATEST_EVALUATION_ORDER};
 
 const WINDOW_DAYS: i64 = 30;
 const CADENCE_DAYS: u64 = 14;
@@ -253,7 +253,12 @@ fn latest_evaluation_scores(conn: &Connection, now: DateTime<Utc>) -> DbResult<V
         conn,
         &format!(
             "WITH scores AS (
-                 SELECT payload_json, ROW_NUMBER() OVER (
+                 SELECT payload_json,
+                        COALESCE(NULLIF(trim(json_extract(payload_json,'$.providerId')), ''), (
+                            SELECT provider_id FROM writing_evaluations w
+                            WHERE w.id=json_extract(e.payload_json,'$.evaluationId') AND w.attempt_id=e.attempt_id
+                        )) AS provider,
+                        ROW_NUMBER() OVER (
                             PARTITION BY attempt_id ORDER BY julianday(occurred_at) DESC, id DESC
                         ) AS rank
                    FROM learning_events e
@@ -269,9 +274,11 @@ fn latest_evaluation_scores(conn: &Connection, now: DateTime<Utc>) -> DbResult<V
              )
              SELECT json_extract(payload_json,'$.score.taskResponse'), json_extract(payload_json,'$.score.coherence'),
                     json_extract(payload_json,'$.score.lexical'), json_extract(payload_json,'$.score.grammar')
-               FROM scores WHERE rank = 1"
+               FROM scores WHERE rank = 1 AND lower(trim(COALESCE(provider, ''))) <> ?3"
         ),
-        params![from, to],
+        // Filter only after selecting the current evaluation. An offline
+        // retry must not bring a superseded model score back into the sample.
+        params![from, to, DETERMINISTIC_PROVIDER_ID],
         |row| {
             let scores = [number(row, 0)?, number(row, 1)?, number(row, 2)?, number(row, 3)?];
             Ok(scores.iter().all(Option::is_some).then(|| scores.map(Option::unwrap_or_default)))

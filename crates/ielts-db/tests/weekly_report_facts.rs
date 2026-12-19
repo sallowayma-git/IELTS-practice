@@ -43,8 +43,7 @@ fn a_retry_beats_the_original_call_that_finishes_after_it() {
     save_writing_draft(&conn, &draft).unwrap();
 
     let original = prepare_evaluation(&conn, &command("original", None), "openai-compatible", "test-model").unwrap();
-    let retry = start_evaluation(&conn, &command("retry", Some(original.evaluation_id.clone())), &DeterministicProvider)
-        .unwrap();
+    let retry = model_score(&conn, &command("retry", Some(original.evaluation_id.clone())), 6.5);
     let late = WritingScoreV4 { overall: 3.0, task_response: 3.0, coherence: 3.0, lexical: 3.0, grammar: 3.0 };
     finish_evaluation(&conn, &original, Ok(late), None, None, None, None).unwrap();
 
@@ -175,6 +174,8 @@ fn a_late_original_in_the_next_week_is_not_that_week_s_essay() {
     let essays = week_facts(&conn, "local", this_week.0, this_week.1, offset).unwrap().writing;
     assert_eq!(essays.len(), 1);
     assert_ne!(essays[0].band, 3.0);
+    assert!(essays[0].is_estimate);
+    assert_eq!(weekly_observation_count(&conn, "local", this_week.0, this_week.1).unwrap(), 0);
     assert!(week_facts(&conn, "local", next.0, next.1, offset).unwrap().writing.is_empty());
     let pack = weekly_pack(&conn, "local", next.0, next.1).unwrap();
     assert!(pack.lines.iter().all(|line| line.kind != "writing"), "{:?}", pack.lines);
@@ -183,3 +184,4 @@ fn a_late_original_in_the_next_week_is_not_that_week_s_essay() {
 }
 
 include!("../../../developer/tests/rust/weekly_writing_issue_facts.rs");
+include!("../../../developer/tests/rust/weekly_offline_estimates.rs");
