@@ -37,6 +37,10 @@ impl Drop for RunningJob {
 }
 
 impl OnlineSuiteWork {
+    fn running(&self, id: &str, job: Job) -> bool {
+        self.0.lock().is_ok_and(|queue| queue.contains(&(id.to_owned(), job)))
+    }
+
     fn claim(&self, id: &str, job: Job) -> Option<RunningJob> {
         let key = (id.to_owned(), job);
         if !self.0.lock().ok()?.insert(key.clone()) {
@@ -230,7 +234,24 @@ pub(crate) async fn online_suite_create(
 pub(crate) async fn online_suite_get(app: AppHandle, suite_id: String) -> Result<Value, String> {
     let db = app.state::<AppDb>();
     let owner = practice::suite_owner_scope(&app.state::<Account>(), &db).await?;
-    let suite = db_result(db.with_conn(|conn| store::get(conn, &owner, &suite_id)))?;
+    let work = app.state::<OnlineSuiteWork>();
+    let suite = db_result(db.with_conn(|conn| {
+        let mut suite = store::get(conn, &owner, &suite_id)?;
+        if !work.running(&suite_id, Job::Submit) {
+            // A previous process may have stopped between saving Jiufen's
+            // rejection and releasing the host-side draft.
+            for slot in suite.parts.iter_mut().filter(|part| part.submitting && part.result.is_none()) {
+                let Some(snapshot) = &slot.snapshot else { continue };
+                if slot.selection.provider == RemoteSuiteProvider::Jiufen
+                    && practice::suite_rejected(conn, &slot.submission_id, &snapshot.asset_id)?
+                {
+                    store::release_unposted(conn, &owner, &suite_id, slot.selection.part)?;
+                    slot.submitting = false;
+                }
+            }
+        }
+        Ok(suite)
+    }))?;
     Ok(suite_wire(suite))
 }
 
@@ -302,7 +323,7 @@ async fn submit_passage(
     db: &AppDb,
     account: &Account,
     slot: RemoteSuitePart,
-) -> Result<RemoteSuiteResult, String> {
+) -> Result<RemoteSuiteResult, practice::SubmitFailure> {
     let snapshot = slot.snapshot.ok_or("题面还未加载完成")?;
     let answers = slot
         .answers
@@ -388,11 +409,11 @@ pub(crate) async fn online_suite_submit(
             store::begin_submit(conn, &owner, &suite_id, part_number, sent, time)
         }))?;
         let result = match submit_passage(&db, &account, frozen).await {
-            Err(error) if error == practice::SUITE_CHANGED_SOURCE => {
+            Err(error @ (practice::SubmitFailure::RejectedBeforeWrite | practice::SubmitFailure::ChangedSource)) => {
                 db_result(db.with_conn(|conn| store::release_unposted(conn, &owner, &suite_id, part_number)))?;
-                return Err(error);
+                return Err(error.message());
             }
-            result => result?,
+            result => result.map_err(practice::SubmitFailure::message)?,
         };
         db_result(db.with_conn(|conn| {
             store::finish_submit(conn, &owner, &suite_id, part_number, &result)

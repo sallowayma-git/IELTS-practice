@@ -27,12 +27,42 @@ const PREFIX: &str = "jiufen-native-";
 pub(crate) const SUITE_CHANGED_SOURCE: &str =
     "九分学长已更新题面。本机旧版仍可练习和复盘，本次旧版作答无法提交。";
 
+#[derive(Debug)]
+pub(crate) enum SubmitFailure {
+    RejectedBeforeWrite,
+    ChangedSource,
+    Protected(String),
+}
+
+impl SubmitFailure {
+    pub(crate) fn message(self) -> String {
+        match self {
+            Self::RejectedBeforeWrite => Failure::RejectedBeforeWrite.message(),
+            Self::ChangedSource => SUITE_CHANGED_SOURCE.into(),
+            Self::Protected(message) => message,
+        }
+    }
+}
+
+impl From<String> for SubmitFailure {
+    fn from(message: String) -> Self {
+        Self::Protected(message)
+    }
+}
+
+impl From<&str> for SubmitFailure {
+    fn from(message: &str) -> Self {
+        Self::Protected(message.into())
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DraftAsset {
     asset_id: String,
     title: String,
     updated_at: String,
+    pending_attempt_id: Option<String>,
 }
 
 #[tauri::command]
@@ -44,8 +74,12 @@ pub(super) fn draft_assets(db: &AppDb, channel: &str) -> Result<Vec<DraftAsset>,
     activity(channel)?;
     db.with_conn(|conn| {
         let mut query = conn.prepare(
-            "SELECT p.id, p.title, MAX(a.updated_at) AS last_saved
+            "SELECT p.id, p.title, MAX(a.updated_at) AS last_saved,
+                    MAX(CASE WHEN s.value_json->>'$.asset_id' = p.id
+                              AND COALESCE(s.value_json->>'$.rejected_before_write', 0) = 0
+                             THEN a.id END)
              FROM attempts a JOIN practice_assets p ON p.id = a.asset_id
+             LEFT JOIN settings s ON s.namespace = 'jiufen.online' AND s.key = 'submit-v1-' || a.id
              WHERE a.activity = ?1 AND a.mode = 'single' AND a.suite_id IS NULL
                AND lower(a.status) IN ('draft', 'active')
                AND p.id LIKE 'jiufen-native-%'
@@ -56,6 +90,7 @@ pub(super) fn draft_assets(db: &AppDb, channel: &str) -> Result<Vec<DraftAsset>,
             asset_id: row.get(0)?,
             title: row.get(1)?,
             updated_at: row.get(2)?,
+            pending_attempt_id: row.get(3)?,
         }))?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
     }).map_err(|e| e.to_string())
@@ -395,6 +430,8 @@ pub struct Submit {
     duration_ms: Option<u64>,
     #[serde(default)]
     question_timeline: Vec<ielts_db::reading::ReadingQuestionProgress>,
+    #[serde(default, skip_serializing)]
+    recover_only: bool,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -406,6 +443,32 @@ struct Pending {
     command: Option<Submit>,
     #[serde(default)]
     rejected_before_write: bool,
+}
+
+impl Pending {
+    fn replay(&self) -> bool {
+        self.receipt.is_some() || !self.rejected_before_write
+    }
+}
+
+fn load_pending(db: &AppDb, key: &str) -> Result<Option<Pending>, String> {
+    load_setting(db, key)?
+        .map(serde_json::from_value)
+        .transpose()
+        .map_err(|_| "本机交卷状态损坏".into())
+}
+
+pub(crate) fn suite_rejected(
+    conn: &rusqlite::Connection,
+    attempt_id: &str,
+    asset_id: &str,
+) -> ielts_db::DbResult<bool> {
+    let key = format!("suite-submit-v1-{attempt_id}");
+    let Some(value) = settings::get_setting(conn, NS, &key)? else {
+        return Ok(false);
+    };
+    let frozen = serde_json::from_value::<Pending>(value.value);
+    Ok(frozen.is_ok_and(|pending| pending.asset_id == asset_id && !pending.replay()))
 }
 
 fn submission(unit: &str, questions: &[SourceQuestion], cmd: &Submit) -> Result<Value, String> {
@@ -680,8 +743,9 @@ fn prepare_pending(
     questions: &[SourceQuestion],
     unit: &str,
     pending_key: &str,
+    pending: Option<Pending>,
 ) -> Result<Pending, String> {
-    let (frozen, state) = freeze_submission(db, cmd, questions, unit, pending_key)?;
+    let (frozen, state) = freeze_submission(cmd, questions, unit, pending)?;
     if state != SubmissionState::Replay {
         let draft = ielts_db::reading::ReadingDraftCommand {
             attempt_id: cmd.attempt_id.clone(),
@@ -717,13 +781,12 @@ enum SubmissionState {
 }
 
 fn freeze_submission(
-    db: &AppDb,
     cmd: &Submit,
     questions: &[SourceQuestion],
     unit: &str,
-    pending_key: &str,
+    pending: Option<Pending>,
 ) -> Result<(Pending, SubmissionState), String> {
-    let Some(value) = load_setting(db, pending_key)? else {
+    let Some(mut frozen) = pending else {
         return Ok((
             Pending {
                 asset_id: cmd.asset_id.clone(),
@@ -734,17 +797,19 @@ fn freeze_submission(
             SubmissionState::New,
         ));
     };
-    let mut frozen: Pending = serde_json::from_value(value).map_err(|_| "本机交卷状态损坏")?;
     if frozen.asset_id != cmd.asset_id
         || frozen.body["unitId"] != unit
         || frozen.body["channel"] != cmd.channel
+        || frozen.command.as_ref().is_some_and(|saved| {
+            saved.attempt_id != cmd.attempt_id || saved.asset_id != cmd.asset_id || saved.channel != cmd.channel
+        })
     {
         return Err("该作答编号已被使用".into());
     }
     if identifier(&frozen.body["clientSubmissionId"]).is_none() {
         return Err("本机提交身份损坏，请保留作答并核对首次结果".into());
     }
-    if !frozen.rejected_before_write {
+    if frozen.replay() {
         return Ok((frozen, SubmissionState::Replay));
     }
     let mut body = submission(unit, questions, cmd)?;
@@ -761,7 +826,7 @@ async fn recover_receipt(
     session: &mut Option<super::service::Session>,
     frozen: &mut Pending,
     pending_key: &str,
-) -> Result<(), String> {
+) -> Result<(), SubmitFailure> {
     // The official client retries exactly this frozen body and submission ID.
     // Unknown outcomes (including lost responses) must never mint a new ID.
     if frozen.receipt.is_none() {
@@ -773,10 +838,10 @@ async fn recover_receipt(
                 if matches!(failure, Failure::RejectedBeforeWrite) {
                     frozen.rejected_before_write = true;
                     save_setting(db, &pending_key, &json!(frozen))?;
-                    return Err(failure.message());
+                    return Err(SubmitFailure::RejectedBeforeWrite);
                 }
                 return Err(format!("{}。首次作答已保留，请恢复网络或登录原账号后再次点击提交，以核对同一次提交（{}）",
-                        failure.message(), frozen.body["clientSubmissionId"]));
+                        failure.message(), frozen.body["clientSubmissionId"]).into());
             }
         };
         frozen.receipt = ["resultId", "attemptId", "id"]
@@ -805,7 +870,7 @@ pub(crate) async fn submit_suite_reading_passage(
     answers: Map<String, Value>,
     marked_questions: Vec<String>,
     duration_ms: Option<u64>,
-) -> Result<Value, String> {
+) -> Result<Value, SubmitFailure> {
     let meta = loaded.asset.metadata.as_ref().ok_or("缺少本机题源映射")?;
     if loaded.asset.activity != Activity::Reading || meta["remoteProvider"] != "jiufen" {
         return Err("题目不属于九分学长阅读".into());
@@ -825,20 +890,19 @@ pub(crate) async fn submit_suite_reading_passage(
         marked_questions,
         duration_ms,
         question_timeline: vec![],
+        recover_only: false,
     };
     let key = scoped_key("suite-submit-v1", attempt_id)?;
     let questions = source_questions(loaded)?;
     let mut session = account.0.lock().await;
     let owner = ensure_suite_session(db, &mut session, owner)?.owner.clone();
-    let (mut pending, state) = freeze_submission(db, &cmd, &questions, unit, &key)?;
-    if state == SubmissionState::New {
+    let (mut pending, state) = freeze_submission(&cmd, &questions, unit, load_pending(db, &key)?)?;
+    if state != SubmissionState::Replay {
         // An already persisted request may have reached Jiufen. Complete its
         // existing receipt flow even if the online question has since changed.
         if !remote::suite_source_matches(&mut session, loaded).await? {
-            return Err(SUITE_CHANGED_SOURCE.into());
+            return Err(SubmitFailure::ChangedSource);
         }
-    }
-    if state != SubmissionState::Replay {
         // A suite owns its draft and history. The provider persists only its
         // frozen request and receipt so recovery cannot duplicate a submission.
         save_setting(db, &key, &json!(pending))?;
@@ -878,29 +942,41 @@ pub async fn jiufen_submit(
 
 pub(super) async fn submit(account: &Account, db: &AppDb, cmd: Submit) -> Result<Value, String> {
     let mut session = account.0.lock().await;
-    let loaded = remote::payload(db, &mut session, &cmd.asset_id).await?;
-    if loaded.asset.activity != activity(&cmd.channel)? {
-        return Err("题目科目不匹配".into());
+    let pending_key = scoped_key("submit-v1", &cmd.attempt_id)?;
+    let pending = load_pending(db, &pending_key)?;
+    let replay = pending.as_ref().is_some_and(Pending::replay);
+    let completed = remote::completed(db, &cmd.attempt_id)?;
+    if cmd.recover_only && !replay && !completed {
+        return Err("缺少交卷回执".into());
     }
     let owner = session.as_ref().ok_or("请先登录九分学长")?.owner.clone();
-    check_owner(&loaded.asset, &owner)?;
-    let pending_key = scoped_key("submit-v1", &cmd.attempt_id)?;
-
+    let asset = remote::owned_asset(db, &owner, &cmd.asset_id)?;
+    if asset.activity != activity(&cmd.channel)? {
+        return Err("题目科目不匹配".into());
+    }
     db.with_conn(|conn| {
         let clash:bool=conn.query_row("SELECT EXISTS(SELECT 1 FROM attempts WHERE id=?1 AND (asset_id IS NOT ?2 OR activity IS NOT ?3 OR mode != 'single'))",
             (&cmd.attempt_id,&cmd.asset_id,&cmd.channel),|r|r.get(0))?;
         if clash {return Err(DbError::Validation("作答编号已用于另一条记录".into()));}
         Ok(())
     }).map_err(|e|e.to_string())?;
-    if remote::completed(&db, &cmd.attempt_id)? {
+    let loaded = remote::submission_payload(db, &mut session, asset, replay || completed).await?;
+    if completed {
         let mut result = remote::review(db, &mut session, &loaded, &cmd.attempt_id, false).await?;
         result["idempotentReplay"] = json!(true);
         return Ok(result);
     }
     let unit = loaded.asset.source_key.as_deref().ok_or("缺少题源标识")?;
     let questions = source_questions(&loaded)?;
-    let mut frozen = prepare_pending(db, &loaded, &cmd, &questions, unit, &pending_key)?;
-    recover_receipt(db, &mut session, &mut frozen, &pending_key).await?;
+    let cmd = if cmd.recover_only {
+        let draft = db.with_conn(|conn| Ok(ielts_db::get_history_detail(conn, &cmd.attempt_id)?.attempt))
+            .map_err(|e| e.to_string())?;
+        remote::command(&draft)
+    } else {
+        cmd
+    };
+    let mut frozen = prepare_pending(db, &loaded, &cmd, &questions, unit, &pending_key, pending)?;
+    recover_receipt(db, &mut session, &mut frozen, &pending_key).await.map_err(SubmitFailure::message)?;
     let receipt = receipt_id(&frozen)?;
     let latest_cmd = &cmd;
     let cmd = frozen.command.as_ref().unwrap_or(latest_cmd);
