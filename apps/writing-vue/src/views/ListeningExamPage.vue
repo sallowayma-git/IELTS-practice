@@ -165,6 +165,7 @@
     </main>
     <div v-if="!isPreview" ref="notesPanel" @keydown="handleNotesDialogKeydown">
       <UnifiedNotes v-model:text="notesText" :editor-open="notesPanelOpen" :error="notesError"
+        :ready="notesReady" @retry-load="loadReadingNotes"
         @close-editor="closeFloatingPanels" />
     </div>
     <UnifiedSelectionBar v-if="!reviewMode && !isPreview && !submitted"
@@ -354,7 +355,8 @@ const coreWordDialog = ref(null)
 const savedTranscriptTerms = ref(new Set())
 const transcriptWordScope = computed(() => JSON.stringify([props.assetId, props.attemptId, activeSection.value]))
 const {
-  notesPanel, notesText, notesError, notesPanelOpen, toggleNotesPanel, closeFloatingPanels,
+  notesPanel, notesText, notesReady, notesError, notesPanelOpen, toggleNotesPanel, closeFloatingPanels,
+  appendReadingNoteQuote,
   handleNotesDialogKeydown, loadReadingNotes, flushReadingNotes
 } = useReadingUiPreferences({ assetSource: () => asset.value, persistenceEnabled: () => !isPreview.value })
 const {
@@ -371,7 +373,7 @@ const {
   reviewModeSource: () => reviewMode.value,
   dictionaryLookupEnabled: () => reviewMode.value,
   getHighlightScope: () => `listening-${activeSection.value}`,
-  notesText, toggleNotesPanel,
+  appendReadingNoteQuote,
   vocabularyActivity: 'listening'
 })
 

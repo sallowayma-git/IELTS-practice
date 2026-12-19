@@ -1,5 +1,5 @@
 import { t } from '../../i18n/index.js'
-import { reactive, ref, watch, type Ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { upsertAnnotation, listAnnotations, revalidateAnnotations, deleteAnnotation, lookupDictionary, upsertVocab } from '@/api/enrichment-repository.js'
 import type { AnnotationRecord } from '@/api/enrichment-repository.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
@@ -138,8 +138,7 @@ export interface ReadingHighlightControllerOptions {
   ensureAttemptId?: () => string
   onAttemptEnsured?: () => void | Promise<boolean>
   onInteraction?: () => void
-  notesText?: Ref<string>
-  toggleNotesPanel?: () => void
+  appendReadingNoteQuote?: (quote: string) => void
   /** Right-click shows the selection bar only while this is true (post-submit coach). */
   contextMenuEnabledSource?: () => boolean
   vocabularyActivity?: 'reading' | 'listening'
@@ -243,13 +242,6 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
 
   function trackInteraction() {
     options.onInteraction?.()
-  }
-
-  function appendNoteText(text: string) {
-    if (!options.notesText) return
-    const value = normalizeComparableText(text)
-    if (!value) return
-    options.notesText.value += `${options.notesText.value ? '\n\n' : ''}> ${value}\n`
   }
 
   async function persistHighlightToStore(
@@ -1007,8 +999,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   function applySelectionNote() {
     const selectedText = normalizeComparableText(lastSelectionRange?.toString?.())
     if (applySelectionHighlight('note') && selectedText) {
-      appendNoteText(selectedText)
-      options.toggleNotesPanel?.()
+      options.appendReadingNoteQuote?.(selectedText)
     }
   }
 

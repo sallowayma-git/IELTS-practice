@@ -33,12 +33,17 @@
       <textarea
         ref="textarea"
         class="reading-note-body"
-        placeholder="Write your note"
+        :placeholder="ready ? 'Write your note' : error ? '' : t('reading.loading-3')"
         aria-label="Note body"
+        :readonly="!ready"
+        :aria-busy="!ready && !error"
         :value="text"
-        @input="$emit('update:text', $event.target.value)"
+        @input="ready && $emit('update:text', $event.target.value)"
       ></textarea>
-      <p v-if="error" class="settings-hint" role="alert">{{ error }}</p>
+      <p v-if="error" class="settings-hint" role="alert">
+        {{ error }}
+        <button v-if="!ready" type="button" @click="$emit('retry-load')">{{ t('reading.retry-loading-2') }}</button>
+      </p>
     </div>
   </section>
 </template>
@@ -52,10 +57,11 @@ const props = defineProps({
   editorOpen: { type: Boolean, default: false },
   entries: { type: Array, default: () => [] },
   text: { type: String, default: '' },
+  ready: { type: Boolean, default: true },
   error: { type: String, default: '' }
 })
 
-defineEmits(['open-editor', 'close-editor', 'close-drawer', 'locate', 'update:text'])
+defineEmits(['open-editor', 'close-editor', 'close-drawer', 'locate', 'update:text', 'retry-load'])
 
 // The opensource editor is a fixed, draggable dialog; centred here.
 const editorStyle = { display: 'flex', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }

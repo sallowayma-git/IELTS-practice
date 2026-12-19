@@ -125,6 +125,8 @@
         :editor-open="notesPanelOpen"
         :entries="noteEntries"
         :error="notesError"
+        :ready="notesReady"
+        @retry-load="loadReadingNotes"
         @open-editor="openNoteEditor"
         @close-editor="closeFloatingPanels"
         @close-drawer="noteDrawerOpen = false"
@@ -807,7 +809,9 @@ const {
   notesPanel,
   notesTextarea,
   notesText,
+  notesReady,
   notesError,
+  appendReadingNoteQuote,
   suiteAutoAdvance,
   initializeReadingPreferences,
   toggleSettingsPanel,
@@ -1106,8 +1110,7 @@ const {
     if (canWriteDraft()) return draftQueue.save()
   },
   onInteraction: () => recordInteraction(),
-  notesText,
-  toggleNotesPanel,
+  appendReadingNoteQuote,
   contextMenuEnabledSource: () => examReady.value && !materialMode.value && !vocabularySourceMode.value
     && !isMemorizeMode.value && !pendingSingleReview.value
 })
