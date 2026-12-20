@@ -21,11 +21,11 @@ The GitHub Actions Android workflow runs content checks, JVM tests, Lint and bot
 
 The main device suite requires 26 tests per API: four existing Room cases, one practice persistence failure/retry case, six deterministic ViewModel clock cases, seven practice UI flows, three annotation repository/migration cases, two annotation ViewModel cases and three annotation UI flows. Two separate invocations verify process/reinstall persistence per API. The font and tablet profiles each execute two tests on API 37, covering both practice and annotations: **60 instrumentation executions in total**.
 
-P2-04 adds six independent API 37 adaptation profiles: `phone`, `compact`,
+P2-04 adds a `phone` adaptation profile on API 26 and six API 37 profiles: `phone`, `compact`,
 `compact-large-font`, `tablet`, `tablet-large-font`, and `boundary`. Each executes
 two reading journeys and one annotation-editor journey; `boundary` also exercises
-actual single/dual-pane transitions. The complete matrix executes **79 tests**
-(60 baseline plus 19 adaptation executions). Font scale, physical rotation,
+actual single/dual-pane transitions. The complete matrix executes **82 tests**
+(60 baseline plus 22 adaptation executions). Font scale, physical rotation,
 keyboard visibility, retained input and question targets are asserted; native
 annotation editors run in both orientations and light/dark appearance.
 
@@ -40,6 +40,9 @@ density and networking configuration in cleanup, even after a test timeout.
 The report records cleanup failures. CI supplies `--build-info` and checks both
 APK hashes against the build's source commit, workflow URL and certificate
 metadata. The build artifact includes `reports/build-info.json`.
+Trusted manual branch runs also upload `android-tablet-kit`, containing only the
+application APK, provenance, standalone collector, instructions and pending
+manual-results template, plus a `SHA256SUMS` manifest.
 
 Physical tablets use the independent, non-instrumented
 [P2-04 manual acceptance kit](reports/p2-04/MANUAL_TABLET.md) and

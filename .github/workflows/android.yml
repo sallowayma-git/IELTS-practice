@@ -101,6 +101,7 @@ jobs:
       matrix:
         include:
           - {api: '26', profile: baseline}
+          - {api: '26', profile: phone}
           - {api: '37.0', profile: baseline}
           - {api: '37.0', profile: phone}
           - {api: '37.0', profile: compact}

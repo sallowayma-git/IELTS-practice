@@ -229,7 +229,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn(["shell", "wm", "size", "900x1400"], commands)
         self.assertIn(["shell", "wm", "density", "reset"], commands)
         self.assertIn(["shell", "ip", "link", "set", "eth0", "up"], commands)
-        self.assertTrue(any(row["name"] == "reading-adaptation" and not row["passed"] for row in report["checks"]))
+        self.assertTrue(any(row["name"] == "reading-and-annotation-adaptation" and not row["passed"] for row in report["checks"]))
 
 
 if __name__ == "__main__":

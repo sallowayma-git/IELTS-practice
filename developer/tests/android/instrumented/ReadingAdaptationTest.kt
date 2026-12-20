@@ -121,6 +121,8 @@ class ReadingAdaptationTest {
             reveal("answer-q1")
             compose.onNodeWithTag("answer-q1").performClick().performImeAction()
             compose.waitUntil(10_000) { !imeVisible() && draft(asset).answers["q1"] == listOf(answer) }
+            compose.onNodeWithTag("answer-q1").performClick()
+            compose.waitUntil(10_000) { imeVisible() }
             jump("q13", asset)
             compose.onNodeWithTag("question-q13").assertIsDisplayed()
             reveal("mark-q13")
@@ -133,6 +135,10 @@ class ReadingAdaptationTest {
             assertTrue("q13" in draft(asset).marked)
             reveal("mark-q13")
             compose.onNodeWithTag("mark-q13").performClick()
+            compose.onNodeWithTag("submit-practice").performScrollTo().performClick()
+            compose.onNodeWithTag("confirm-submit").assertIsDisplayed()
+            screenshot("${if (landscape) "landscape" else "portrait"}-submit-confirmation")
+            compose.onNodeWithText("继续作答").performClick()
             jump("q1", asset)
         }
         reveal("answer-q1")
@@ -233,6 +239,8 @@ class ReadingAdaptationTest {
         compose.onNodeWithTag("answer-q1").performClick().performTextReplacement("wide keyboard")
         compose.waitUntil(10_000) { imeVisible() }
         compose.waitUntil(10_000) { compose.onNodeWithTag("answer-q1").isDisplayed() }
+        compose.onNodeWithTag("dual-pane").assertDoesNotExist()
+        assertEquals("questions", draft("p2-high-235").pane)
         compose.onNodeWithTag("answer-q1").assertIsDisplayed().assertTextContains("wide keyboard")
         screenshot("wide-keyboard")
         compose.onNodeWithTag("answer-q1").performImeAction()
