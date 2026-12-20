@@ -82,14 +82,25 @@ class ReadingAdaptationTest {
 
     private fun questions() {
         val switching = exists("pane-questions") && ui.session?.draft?.pane != "questions"
-        if (switching) {
-            val tab = compose.onNodeWithTag("pane-questions")
-            if (compose.onAllNodes(hasTestTag("pane-questions") and hasAnyAncestor(hasTestTag("practice-controls")))
-                    .fetchSemanticsNodes().isNotEmpty()) tab.performScrollTo()
-            tab.assertIsDisplayed().performClick()
-        }
+        if (switching) clickPane("pane-questions")
         compose.waitUntil(10_000) { exists("question-list") && !ui.busy && (!switching || ui.session?.draft?.pane == "questions") }
         compose.waitForIdle()
+    }
+
+    private fun clickPane(tag: String) {
+        val tab = compose.onNodeWithTag(tag)
+        val inControls = compose.onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag("practice-controls")))
+            .fetchSemanticsNodes().isNotEmpty()
+        if (inControls) {
+            // Exercise the actual clipped viewport: semantic scroll-to can leave a
+            // tab outside the visible controls region on API 26 with the IME open.
+            var swipes = 0
+            while (!tab.isDisplayed() && swipes++ < 12) {
+                compose.onNodeWithTag("practice-controls").performTouchInput { swipeUp() }
+                compose.waitForIdle()
+            }
+        }
+        tab.assertIsDisplayed().assertIsEnabled().performClick()
     }
 
     private fun reveal(tag: String) {
@@ -126,7 +137,7 @@ class ReadingAdaptationTest {
             compose.onNodeWithTag("answer-q1").assertIsDisplayed().assertTextContains(answer)
             screenshot("${if (landscape) "landscape" else "portrait"}-keyboard")
             if (!exists("dual-pane")) {
-                compose.onNodeWithTag("pane-passage").performScrollTo().performClick()
+                clickPane("pane-passage")
                 compose.waitUntil(10_000) { !imeVisible() && !ui.busy && exists("passage-list") && draft(asset).pane == "passage" }
                 assertEquals(listOf(answer), draft(asset).answers["q1"])
                 questions()
