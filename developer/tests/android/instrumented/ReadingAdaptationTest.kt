@@ -114,6 +114,15 @@ class ReadingAdaptationTest {
             compose.waitUntil(10_000) { compose.onNodeWithTag("answer-q1").isDisplayed() }
             compose.onNodeWithTag("answer-q1").assertIsDisplayed().assertTextContains(answer)
             screenshot("${if (landscape) "landscape" else "portrait"}-keyboard")
+            if (!exists("dual-pane")) {
+                compose.onNodeWithTag("pane-passage").performScrollTo().performClick()
+                compose.waitUntil(10_000) { !imeVisible() && !ui.busy && exists("passage-list") }
+                assertEquals(listOf(answer), draft(asset).answers["q1"])
+                questions()
+                reveal("answer-q1")
+                compose.onNodeWithTag("answer-q1").assertTextContains(answer).performClick()
+                compose.waitUntil(10_000) { imeVisible() }
+            }
             // Back must dismiss the IME before leaving the practice screen.
             device.pressBack()
             compose.waitUntil(10_000) { !imeVisible() }

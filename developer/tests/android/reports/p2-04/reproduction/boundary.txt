@@ -1,0 +1,82 @@
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+org.ielts.evo.android.ReadingAdaptationTest:
+INSTRUMENTATION_STATUS: test=tableAndSharedQuestionNavigationSurviveRotation
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=tableAndSharedQuestionNavigationSurviveRotation
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=keyboardAndRotationKeepInputReachable
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:887)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:482)
+	at org.ielts.evo.android.ReadingAdaptationTest.keyboardAndRotationKeepInputReachable(ReadingAdaptationTest.kt:109)
+
+INSTRUMENTATION_STATUS: stream=
+Error in keyboardAndRotationKeepInputReachable(org.ielts.evo.android.ReadingAdaptationTest):
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:887)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:482)
+	at org.ielts.evo.android.ReadingAdaptationTest.keyboardAndRotationKeepInputReachable(ReadingAdaptationTest.kt:109)
+
+INSTRUMENTATION_STATUS: test=keyboardAndRotationKeepInputReachable
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=widthAndKeyboardTransitionsKeepBothPanePositions
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Assert failed: The component with TestTag = 'question-q13' is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+	at org.ielts.evo.android.ReadingAdaptationTest.widthAndKeyboardTransitionsKeepBothPanePositions(ReadingAdaptationTest.kt:196)
+
+INSTRUMENTATION_STATUS: stream=
+Error in widthAndKeyboardTransitionsKeepBothPanePositions(org.ielts.evo.android.ReadingAdaptationTest):
+java.lang.AssertionError: Assert failed: The component with TestTag = 'question-q13' is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+	at org.ielts.evo.android.ReadingAdaptationTest.widthAndKeyboardTransitionsKeepBothPanePositions(ReadingAdaptationTest.kt:196)
+
+INSTRUMENTATION_STATUS: test=widthAndKeyboardTransitionsKeepBothPanePositions
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 40.824
+There were 2 failures:
+1) keyboardAndRotationKeepInputReachable(org.ielts.evo.android.ReadingAdaptationTest)
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:887)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:482)
+	at org.ielts.evo.android.ReadingAdaptationTest.keyboardAndRotationKeepInputReachable(ReadingAdaptationTest.kt:109)
+2) widthAndKeyboardTransitionsKeepBothPanePositions(org.ielts.evo.android.ReadingAdaptationTest)
+java.lang.AssertionError: Assert failed: The component with TestTag = 'question-q13' is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+	at org.ielts.evo.android.ReadingAdaptationTest.widthAndKeyboardTransitionsKeepBothPanePositions(ReadingAdaptationTest.kt:196)
+
+FAILURES!!!
+Tests run: 3,  Failures: 2
+
+
+INSTRUMENTATION_CODE: -1

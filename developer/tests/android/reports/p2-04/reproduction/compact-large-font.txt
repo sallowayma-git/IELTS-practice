@@ -1,0 +1,65 @@
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+org.ielts.evo.android.ReadingAdaptationTest:
+INSTRUMENTATION_STATUS: test=tableAndSharedQuestionNavigationSurviveRotation
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Assert failed: The component with TestTag = 'shared-group-3' is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+	at org.ielts.evo.android.ReadingAdaptationTest.tableAndSharedQuestionNavigationSurviveRotation(ReadingAdaptationTest.kt:170)
+
+INSTRUMENTATION_STATUS: stream=
+Error in tableAndSharedQuestionNavigationSurviveRotation(org.ielts.evo.android.ReadingAdaptationTest):
+java.lang.AssertionError: Assert failed: The component with TestTag = 'shared-group-3' is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+	at org.ielts.evo.android.ReadingAdaptationTest.tableAndSharedQuestionNavigationSurviveRotation(ReadingAdaptationTest.kt:170)
+
+INSTRUMENTATION_STATUS: test=tableAndSharedQuestionNavigationSurviveRotation
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=keyboardAndRotationKeepInputReachable
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Assert failed: The component with TestTag = 'answer-q1' is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+	at org.ielts.evo.android.ReadingAdaptationTest.keyboardAndRotationKeepInputReachable(ReadingAdaptationTest.kt:110)
+
+INSTRUMENTATION_STATUS: stream=
+Error in keyboardAndRotationKeepInputReachable(org.ielts.evo.android.ReadingAdaptationTest):
+java.lang.AssertionError: Assert failed: The component with TestTag = 'answer-q1' is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+	at org.ielts.evo.android.ReadingAdaptationTest.keyboardAndRotationKeepInputReachable(ReadingAdaptationTest.kt:110)
+
+INSTRUMENTATION_STATUS: test=keyboardAndRotationKeepInputReachable
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 20.683
+There were 2 failures:
+1) tableAndSharedQuestionNavigationSurviveRotation(org.ielts.evo.android.ReadingAdaptationTest)
+java.lang.AssertionError: Assert failed: The component with TestTag = 'shared-group-3' is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+	at org.ielts.evo.android.ReadingAdaptationTest.tableAndSharedQuestionNavigationSurviveRotation(ReadingAdaptationTest.kt:170)
+2) keyboardAndRotationKeepInputReachable(org.ielts.evo.android.ReadingAdaptationTest)
+java.lang.AssertionError: Assert failed: The component with TestTag = 'answer-q1' is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+	at org.ielts.evo.android.ReadingAdaptationTest.keyboardAndRotationKeepInputReachable(ReadingAdaptationTest.kt:110)
+
+FAILURES!!!
+Tests run: 2,  Failures: 2
+
+
+INSTRUMENTATION_CODE: -1

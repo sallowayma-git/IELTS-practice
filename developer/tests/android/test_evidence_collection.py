@@ -177,6 +177,26 @@ class EvidenceTests(unittest.TestCase):
             return values[label]
         return run
 
+    def test_finish_records_metrics_only_for_one_continuous_process(self):
+        for final_pid in ("42", "43"):
+            collector = self.collector(action="finish", light_confirmed=True)
+            collector.report.update(device={"font_scale": 1.0}, build=self.metadata)
+            state = collector.args.output / "portrait" / "reading" / "performance-start.json"
+            state.write_text(json.dumps({"started_epoch": 0, "pid": "42", "pss_kb": 24000,
+                                         "evidence": "portrait/reading/begin", "apk_sha256": self.metadata["apk_sha256"]}))
+            values = {"app-pid": "42", "app-pid-after": final_pid, "application-log": "",
+                      "frames-after": "Total frames rendered: 100\nJanky frames: 3 (3.0%)",
+                      "memory-after": "TOTAL PSS: 25000"}
+            with patch.object(collector, "identify"), patch.object(physical.time, "time", return_value=120), \
+                 patch.object(collector, "run", side_effect=lambda label, *args: values[label]):
+                self.assertEqual(0 if final_pid == "42" else 1, collector.execute())
+            recorded = json.loads(state.read_text())
+            self.assertEqual(final_pid == "42", "finished" in recorded)
+            self.assertEqual("pending", collector.report["manual_acceptance"])
+            if final_pid == "42":
+                self.assertEqual(24000, collector.report["performance"]["pss_before_kb"])
+                self.assertEqual(25000, collector.report["performance"]["pss_after_kb"])
+
     def test_wrong_installed_apk_never_creates_a_session(self):
         collector = self.collector()
         with patch.object(physical, "validate_build"), patch.object(collector, "screenshot", return_value={}), \

@@ -4,7 +4,10 @@
   "operator": null,
   "date": null,
   "source_commit": null,
+  "ci_run": null,
   "apk_sha256": null,
+  "certificate_sha256": null,
+  "evidence_root": null,
   "device": {
     "manufacturer": null,
     "model": null,

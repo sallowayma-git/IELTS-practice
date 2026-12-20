@@ -96,7 +96,7 @@ class Collector:
     def __init__(self, args):
         self.args = args
         self.started = time.time()
-        self.report = {"device_kind": "physical", "action": args.action, "scenario": args.scenario,
+        self.report = {"device_kind": "physical", "serial": args.serial, "action": args.action, "scenario": args.scenario,
                        "orientation": args.orientation, "collection_status": "failed", "manual_acceptance": "pending",
                        "started_at": datetime.now(timezone.utc).isoformat(), "commands": []}
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -167,7 +167,7 @@ class Collector:
             raise ValueError("Installed app differs from the supplied APK; evidence would identify the wrong build")
         # Only this collector's temporary pulled copy is removed; the tablet is unchanged.
         installed.unlink()
-        binding = {"build": metadata, "fingerprint": info["fingerprint"], "model": info["model"]}
+        binding = {"build": metadata, "serial": self.args.serial, "fingerprint": info["fingerprint"], "model": info["model"]}
         session = self.args.output / "session.json"
         if session.exists():
             if json.loads(session.read_text(encoding="utf-8")) != binding:
@@ -218,6 +218,8 @@ class Collector:
                 raise ValueError("Application build or process changed during the baseline")
             frames = frame_metrics(self.run("frames-after", "shell", "dumpsys", "gfxinfo", PACKAGE, "framestats"))
             after = memory_kb(self.run("memory-after", "shell", "dumpsys", "meminfo", PACKAGE))
+            if state["pid"] != self.run("app-pid-after", "shell", "pidof", PACKAGE):
+                raise ValueError("Application restarted while collecting baseline metrics")
             self.report["performance"] = {"elapsed_seconds": round(elapsed, 2), "frames": frames,
                                           "pss_before_kb": state["pss_kb"], "pss_after_kb": after, "begin_evidence": state["evidence"]}
             self.run("application-log", "logcat", "-d", "--pid=" + state["pid"], "-t", "1500")

@@ -118,7 +118,12 @@ class AnnotationUiTest {
     }
 
     private fun writeNote(text: String) {
-        compose.onNodeWithTag("annotation-note").performScrollTo().performClick().performTextReplacement(text)
+        focusNote()
+        compose.onNodeWithTag("annotation-note").performTextReplacement(text)
+        compose.onNodeWithTag("annotation-note").assertTextContains(text)
+    }
+    private fun focusNote() {
+        compose.onNodeWithTag("annotation-note").performScrollTo().performClick()
         compose.waitUntil(10_000) {
             var shown = false
             onView(isRoot()).inRoot(isDialog()).check { view, _ ->
@@ -254,15 +259,22 @@ class AnnotationUiTest {
             for (dark in listOf(false, true)) {
                 runBlocking { app.preferences.setTheme(if (dark) "dark" else "light") }
                 for (landscape in listOf(false, true)) {
-                    if (landscape) device.setOrientationLeft() else device.setOrientationNatural()
                     val expected = if (landscape) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
+                    val previous = compose.activity
+                    val recreate = previous.resources.configuration.orientation != expected
+                    if (landscape) device.setOrientationLeft() else device.setOrientationNatural()
                     compose.waitUntil(15_000) {
                         compose.activity.resources.configuration.orientation == expected &&
                             if (landscape) device.displayWidth > device.displayHeight else device.displayHeight > device.displayWidth
                     }
                     compose.waitUntil(10_000) { compose.onAllNodesWithTag("annotation-note").fetchSemanticsNodes().isNotEmpty() }
+                    if (recreate) {
+                        compose.waitUntil(10_000) { compose.activity !== previous }
+                    }
+                    compose.waitForIdle()
+                    android.os.SystemClock.sleep(500)
                     compose.onNodeWithTag("annotation-note").assertTextContains("Adaptation note retained across orientation changes")
-                    writeNote("Adaptation note retained across orientation changes")
+                    focusNote()
                     compose.onNodeWithTag("annotation-save").assertIsDisplayed()
                     screenshot("$profile-${if (dark) "dark" else "light"}-${if (landscape) "landscape" else "portrait"}-keyboard")
                 }

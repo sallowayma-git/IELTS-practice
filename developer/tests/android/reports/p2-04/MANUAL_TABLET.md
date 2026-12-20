@@ -24,7 +24,7 @@ exit status means **collection succeeded**, not that usability passed.
    instrumentation APK or run `run_device_checks.py` on the tablet. A signature
    mismatch must be reported; do not uninstall or clear existing data to bypass it.
 4. Copy `manual-results.template.json` to the evidence folder. Fill the operator,
-   date, source commit and APK hash from build-info, then record the actual tablet
+   date, source commit, CI URL, APK hash and certificate hash from build-info, then record the actual tablet
    model, Android version, input method, font setting and orientation. Existing
    practice data is retained; create identifiable acceptance practice attempts.
 5. Record the original font size, rotation lock, app appearance and connectivity.
@@ -56,6 +56,11 @@ separate output folder. Repeated captures have distinct timestamped directories.
 Complete every row in portrait and landscape. Capture the state named in the
 last column and record `passed` or `failed`, observations and evidence paths in
 the copied results file. Leave unperformed rows as `pending`.
+
+In short windows, scroll the practice controls independently of the reading pane
+to reach navigation, submission and pane switching. With the keyboard open, the
+pane tabs share this scrollable controls area. Annotation Save, Delete (when
+editing) and Cancel are in the editor's top toolbar.
 
 | ID | Actions and expected result | Capture |
 | --- | --- | --- |

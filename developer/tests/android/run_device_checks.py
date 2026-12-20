@@ -132,7 +132,12 @@ def main():
         ok = result.returncode == 0
         if instrument:
             ok = ok and instrumentation_passed(text, expected_tests)
-        records.append({"name": label, "passed": ok, "seconds": round(time.monotonic() - started, 2)})
+        record = {"name": label, "passed": ok, "seconds": round(time.monotonic() - started, 2)}
+        if instrument:
+            record.update(expected_tests=expected_tests,
+                          completed_tests=len(re.findall(r"^INSTRUMENTATION_STATUS_CODE:\s*0\s*$", text, re.MULTILINE)),
+                          reported_tests=[int(value) for value in re.findall(r"OK \((\d+) tests?\)", text)])
+        records.append(record)
         print(label, "PASS" if ok else "FAIL", flush=True)
         if not ok:
             raise RuntimeError(text[-8000:])
