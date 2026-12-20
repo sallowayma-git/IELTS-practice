@@ -79,12 +79,6 @@ class ReadingAdaptationTest {
         runBlocking { app.preferences.setTheme("light") }
         rotate(false)
         compose.waitUntil(20_000) { exists("library-list") }
-        // Establish touch mode after the first window has attached. Compose
-        // injects taps into its View rather than through the system input path.
-        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
-        compose.waitUntil(10_000) {
-            compose.runOnUiThread { requireNotNull(resumedActivity()).window.decorView.isInTouchMode }
-        }
         val expectedFont = InstrumentationRegistry.getArguments().getString("expectedFontScale")?.toFloat()
         expectedFont?.let { assertEquals(it, app.resources.configuration.fontScale, .02f) }
     }
@@ -110,7 +104,12 @@ class ReadingAdaptationTest {
 
     private fun open(query: String, id: String) {
         compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("library-search"))
-        compose.onNodeWithTag("library-search").performScrollTo().performClick()
+        val search = compose.onNodeWithTag("library-search").performScrollTo().assertIsDisplayed()
+        // Enter through the system input path, as a user's touchscreen tap does.
+        // Compose's direct View injection does not establish WindowManager touch
+        // mode, and Instrumentation.setInTouchMode is not effective on every API.
+        val bounds = search.fetchSemanticsNode().boundsInWindow
+        assertTrue(device.click(bounds.center.x.toInt(), bounds.center.y.toInt()))
         waitForIme(true)
         compose.onNodeWithTag("library-search").performTextReplacement(query)
         compose.onNodeWithTag("library-search").performImeAction()

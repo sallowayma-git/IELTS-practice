@@ -62,4 +62,6 @@ and competed with explicit question scrolling. The fix limits that effect to
 the current question while the IME is shown and no transition is busy; changes
 to any of these conditions cancel an obsolete reveal request. The same test
 still requires the last question to be displayed and its mark to survive
-recreation. Touch mode is now established and awaited after the library appears.
+recreation. A later test refinement enters the visible library search field
+through the system touchscreen input path instead of asserting the
+instrumentation touch-mode setter's behavior.
