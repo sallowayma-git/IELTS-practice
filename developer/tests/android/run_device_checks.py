@@ -124,7 +124,12 @@ def main():
         try:
             result = subprocess.run([adb, "-s", args.serial, *map(str, command)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200 if instrument else 60)
         except (subprocess.TimeoutExpired, OSError) as error:
-            (args.output / f"{label}.txt").write_text(str(error), encoding="utf-8")
+            partial = []
+            for value in (getattr(error, "stdout", None), getattr(error, "stderr", None)):
+                if value:
+                    partial.append(value.decode("utf-8", errors="replace") if isinstance(value, bytes) else value)
+            partial.append(str(error))
+            (args.output / f"{label}.txt").write_text("\n".join(partial), encoding="utf-8")
             records.append({"name": label, "passed": False, "error": str(error)})
             raise
         text = result.stdout + result.stderr

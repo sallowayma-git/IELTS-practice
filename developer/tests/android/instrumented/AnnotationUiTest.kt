@@ -33,8 +33,33 @@ import org.junit.Test
 class AnnotationUiTest {
     @get:Rule(order = 0) val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule(order = 1) val failureEvidence = object : org.junit.rules.TestWatcher() {
+        private var diagnosticTimer: java.util.Timer? = null
+        override fun starting(description: org.junit.runner.Description) {
+            // Capture from a separate thread: an idle wait can itself be the
+            // blocked operation, so failure callbacks may never be reached.
+            diagnosticTimer = java.util.Timer("annotation-diagnostics", true).apply {
+                schedule(object : java.util.TimerTask() {
+                    override fun run() {
+                        runCatching {
+                            val folder = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+                            val stacks = Thread.getAllStackTraces().entries.sortedBy { it.key.name }
+                                .joinToString("\n\n") { (thread, stack) ->
+                                    "${thread.name} (${thread.state})\n" + stack.joinToString("\n") { "    at $it" }
+                                }
+                            File(folder, "annotation-slow-${description.methodName}-threads.txt")
+                                .writeText("Captured at ${java.time.Instant.now()} after 90 seconds\n\n$stacks")
+                            screenshot("annotation-slow-${description.methodName}", false)
+                        }
+                    }
+                }, 90_000)
+            }
+        }
         override fun failed(error: Throwable, description: org.junit.runner.Description) {
             runCatching { screenshot("annotation-failure-${description.methodName}", false) }
+        }
+        override fun finished(description: org.junit.runner.Description) {
+            diagnosticTimer?.cancel()
+            diagnosticTimer = null
         }
     }
     private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()

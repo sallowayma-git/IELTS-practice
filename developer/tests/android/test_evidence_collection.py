@@ -227,7 +227,8 @@ class EvidenceTests(unittest.TestCase):
             args = command[3:]
             text = ""
             if args[:3] == ["shell", "am", "instrument"]:
-                raise subprocess.TimeoutExpired(command, 1200)
+                raise subprocess.TimeoutExpired(command, 1200,
+                    output=b"INSTRUMENTATION_STATUS: test=interrupted_test\n", stderr=b"test diagnostic\n")
             if args[:3] == ["shell", "settings", "get"]:
                 text = "1.25" if args[-1] == "font_scale" else "0"
             if args == ["shell", "wm", "size"]:
@@ -245,6 +246,10 @@ class EvidenceTests(unittest.TestCase):
             emulator.main()
         report = json.loads((report_dir / "device-report.json").read_text())
         self.assertFalse(report["passed"])
+        timeout_log = (report_dir / "reading-and-annotation-adaptation.txt").read_text()
+        self.assertIn("test=interrupted_test", timeout_log)
+        self.assertIn("test diagnostic", timeout_log)
+        self.assertIn("timed out after 1200 seconds", timeout_log)
         self.assertIn(["shell", "settings", "put", "system", "font_scale", "1.25"], commands)
         self.assertIn(["shell", "wm", "size", "900x1400"], commands)
         self.assertIn(["shell", "wm", "density", "reset"], commands)
