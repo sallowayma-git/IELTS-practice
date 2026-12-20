@@ -63,6 +63,7 @@ jobs:
         run: |
           python developer/tests/android/verify_build_reports.py
           git diff --exit-code -- apps/android/app/schemas
+          test -z "$(git status --porcelain -- apps/android/app/schemas)"
       - name: Upload APKs and build reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -74,6 +75,7 @@ jobs:
             apps/android/app/build/test-results/
 
       - name: Upload versioned Room schema
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: android-room-schema
@@ -140,4 +142,3 @@ jobs:
           path: |
             device-reports/
             emulator.log
-

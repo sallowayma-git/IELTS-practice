@@ -15,15 +15,15 @@ import androidx.compose.ui.unit.dp
 import org.ielts.evo.android.domain.Attempt
 
 @Composable
-fun ReviewScreen(attempt: Attempt, model: EvoViewModel) {
-    var showPassage by remember(attempt.id) { mutableStateOf(false) }
+fun ReviewScreen(attempt: Attempt, model: EvoViewModel, annotations: AnnotationViewModel) {
+    var showPassage by androidx.compose.runtime.saveable.rememberSaveable(attempt.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { model.navigate(Screen.HISTORY) }, modifier = Modifier.testTag("review-history")) { Text("‹ 历史记录") }
-            TextButton(onClick = { showPassage = !showPassage }) { Text(if (showPassage) "答案对照" else "查看原文") }
+            TextButton(onClick = { showPassage = !showPassage }, modifier = Modifier.testTag("review-toggle-passage")) { Text(if (showPassage) "答案对照" else "查看原文") }
         }
         if (showPassage) {
-            PassagePane(attempt.asset, rememberLazyListState(), Modifier.weight(1f))
+            AnnotatedPassagePane(attempt.asset, rememberLazyListState(), annotations, Modifier.weight(1f))
         } else LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("review-list"), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 Eyebrow("PRACTICE COMPLETE")

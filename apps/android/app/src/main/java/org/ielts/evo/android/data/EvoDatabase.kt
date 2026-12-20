@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "drafts", indices = [Index(value = ["draftId"], unique = true)])
@@ -66,13 +68,23 @@ interface ReadingDao {
     fun history(): Flow<List<AttemptSummary>>
 }
 
-@Database(entities = [DraftEntity::class, AttemptEntity::class], version = 1, exportSchema = true)
+@Database(entities = [DraftEntity::class, AttemptEntity::class, AnnotationVersionEntity::class, AnnotationEntity::class], version = 2, exportSchema = true)
 abstract class EvoDatabase : RoomDatabase() {
     abstract fun readingDao(): ReadingDao
+    abstract fun annotationDao(): AnnotationDao
 
     companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `annotation_versions` (`id` TEXT NOT NULL, `assetId` TEXT NOT NULL, `title` TEXT NOT NULL, `createdAt` TEXT NOT NULL, `assetJson` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_annotation_versions_assetId` ON `annotation_versions` (`assetId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `annotations` (`id` TEXT NOT NULL, `versionId` TEXT NOT NULL, `blockIndex` INTEGER NOT NULL, `start` INTEGER NOT NULL, `end` INTEGER NOT NULL, `quote` TEXT NOT NULL, `note` TEXT NOT NULL, `createdAt` TEXT NOT NULL, `updatedAt` TEXT NOT NULL, `revision` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`versionId`) REFERENCES `annotation_versions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_annotations_versionId_blockIndex_start_end` ON `annotations` (`versionId`, `blockIndex`, `start`, `end`)")
+            }
+        }
+
         fun open(context: Context): EvoDatabase = Room.databaseBuilder(context, EvoDatabase::class.java, "evo-reading.db")
-            // Add explicit migrations when schema 2 is introduced. Never reset user data.
+            .addMigrations(MIGRATION_1_2)
             .build()
     }
 }

@@ -133,9 +133,11 @@ def main():
         if args.large_font_only:
             run("large-font", "shell", "settings", "put", "system", "font_scale", "2.0")
             instrument("large-font-flow", "org.ielts.evo.android.PracticeUiTest#largeFontKeepsPracticeActionsReachable")
+            instrument("annotation-large-font", "org.ielts.evo.android.AnnotationUiTest#largeFontKeepsAnnotationActionsAboveKeyboard")
             run("reset-font", "shell", "settings", "put", "system", "font_scale", "1.0")
         elif args.tablet_only:
             instrument("tablet-flow", "org.ielts.evo.android.PracticeUiTest#wideWindowShowsPassageAndQuestionsTogether", wide=True)
+            instrument("annotation-tablet", "org.ielts.evo.android.AnnotationUiTest#wideWindowSupportsNativeAnnotations", wide=True)
         else:
             classes = ["org.ielts.evo.android.RoomReadingRepositoryTest", "org.ielts.evo.android.EvoViewModelPersistenceTest", "org.ielts.evo.android.EvoViewModelClockTest"]
             classes += ["org.ielts.evo.android.PracticeUiTest#" + method for method in (
@@ -144,7 +146,13 @@ def main():
                 "libraryTotalsRemainStableWhenFilteringAndSearching", "expandedControlsRespectReuseHeadingsAndThreeChoiceLimit",
                 "tableRowsKeepColumnLabelsEmptyCellsAndAnswerGaps",
             )]
-            instrument("repository-and-ui", ",".join(classes), expected_tests=18)
+            classes += ["org.ielts.evo.android.AnnotationRepositoryTest", "org.ielts.evo.android.AnnotationViewModelTest"]
+            classes += ["org.ielts.evo.android.AnnotationUiTest#" + method for method in (
+                "nativeSelectionEditingRecreationAndHistoryShareOneAnnotation",
+                "archivedVersionCanBeRevisitedWithoutReplacingTheDraft",
+                "darkAppearanceKeepsHighlightsAndEditorReadable",
+            )]
+            instrument("repository-and-ui", ",".join(classes), expected_tests=26)
             instrument("persist-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
             run("force-stop", "shell", "am", "force-stop", PACKAGE)
             run("upgrade-install", "install", "-r", "-t", args.apk.resolve())

@@ -1,0 +1,128 @@
+{
+  "serial": "emulator-5554",
+  "device": {
+    "sdk": "26",
+    "release": "8.0.0",
+    "screen": "Physical size: 1080x2400",
+    "density": "Physical density: 420"
+  },
+  "checks": [
+    {
+      "name": "root-test-emulator",
+      "passed": true,
+      "attempts": [
+        {
+          "number": 1,
+          "passed": true,
+          "log": "root-test-emulator-attempt-1.txt"
+        }
+      ],
+      "seconds": 1.36
+    },
+    {
+      "name": "device-sdk",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "device-release",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "device-screen",
+      "passed": true,
+      "seconds": 0.18
+    },
+    {
+      "name": "device-density",
+      "passed": true,
+      "seconds": 0.16
+    },
+    {
+      "name": "install-app",
+      "passed": true,
+      "seconds": 5.09
+    },
+    {
+      "name": "install-tests",
+      "passed": true,
+      "seconds": 1.41
+    },
+    {
+      "name": "airplane-mode",
+      "passed": true,
+      "seconds": 0.04
+    },
+    {
+      "name": "airplane-broadcast",
+      "passed": true,
+      "seconds": 0.03
+    },
+    {
+      "name": "disable-network-links",
+      "passed": true,
+      "seconds": 0.15
+    },
+    {
+      "name": "verify-no-default-route",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "enable-soft-keyboard",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "disable-window_animation_scale",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "disable-transition_animation_scale",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "disable-animator_duration_scale",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "default-font",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "repository-and-ui",
+      "passed": true,
+      "seconds": 210.1
+    },
+    {
+      "name": "persist-seed",
+      "passed": true,
+      "seconds": 1.04
+    },
+    {
+      "name": "force-stop",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "upgrade-install",
+      "passed": true,
+      "seconds": 4.63
+    },
+    {
+      "name": "persist-verify",
+      "passed": true,
+      "seconds": 1.26
+    },
+    {
+      "name": "screenshots",
+      "passed": true,
+      "seconds": 0.11
+    }
+  ]
+}

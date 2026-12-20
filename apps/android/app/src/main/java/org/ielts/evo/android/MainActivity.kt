@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.ViewModelProvider
 import org.ielts.evo.android.ui.EvoApp
 import org.ielts.evo.android.ui.EvoViewModel
+import org.ielts.evo.android.ui.AnnotationViewModel
 
 class MainActivity : ComponentActivity() {
     private lateinit var model: EvoViewModel
@@ -15,7 +16,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as EvoApplication
         model = ViewModelProvider(this, EvoViewModel.Factory(app.repository, app.preferences))[EvoViewModel::class.java]
-        setContent { EvoApp(model) }
+        val annotations = ViewModelProvider(this, AnnotationViewModel.Factory(app.annotations))[AnnotationViewModel::class.java]
+        setContent { EvoApp(model, annotations) }
     }
     override fun onStart() { super.onStart(); model.foreground(true) }
     override fun onStop() { model.foreground(false); super.onStop() }
