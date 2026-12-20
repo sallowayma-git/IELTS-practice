@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -113,7 +114,8 @@ fun AnnotatedPassagePane(asset: ReadingAsset, list: LazyListState, model: Annota
     }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = if (archived) model::showList else model::openPanel, modifier = Modifier.testTag("annotations-open")) {
+            TextButton(onClick = if (archived) model::showList else model::openPanel,
+                modifier = Modifier.testTag(if (archived) "archived-annotations-open" else "annotations-open")) {
                 Text("批注（${notes.size}）")
             }
             state.notice?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
@@ -182,9 +184,10 @@ fun AnnotationDialogs(model: AnnotationViewModel) {
         Dialog(onDismissRequest = model::requestClose, properties = DialogProperties(
             usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false, dismissOnBackPress = !state.busy,
         )) {
-            BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .32f)).safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
-                val wide = maxWidth >= 600.dp
-                Surface(Modifier.widthIn(max = 640.dp).fillMaxWidth().fillMaxHeight(if (wide) .92f else 1f),
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .32f)).safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
+                val wide = LocalConfiguration.current.smallestScreenWidthDp >= 600
+                val size = if (wide) Modifier.widthIn(max = 640.dp).fillMaxWidth().fillMaxHeight(.92f) else Modifier.fillMaxSize()
+                Surface(size,
                     shape = RoundedCornerShape(if (wide) 20.dp else 0.dp), color = MaterialTheme.colorScheme.surface) {
                     Column(Modifier.fillMaxSize().padding(16.dp).testTag("annotation-dialog")) {
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

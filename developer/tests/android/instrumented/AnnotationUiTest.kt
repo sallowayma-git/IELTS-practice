@@ -16,6 +16,8 @@ import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.RootMatchers.withDecorView
+import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -97,7 +99,8 @@ class AnnotationUiTest {
         view.check { selected, _ -> (selected as TextView).let { selectedRange = it.selectionStart to it.selectionEnd } }
         Thread.sleep(1200)
         view.check { selected, _ -> (selected as TextView).let { assertEquals(selectedRange, it.selectionStart to it.selectionEnd) } }
-        onView(withText("添加批注")).perform(ViewActions.click())
+        screenshot(if (drag) "annotation-native-dragged-selection" else "annotation-native-selection", false)
+        onView(withText("添加批注")).inRoot(withDecorView(hasDescendant(withText("添加批注")))).perform(ViewActions.click())
         compose.onNodeWithTag("annotation-note").assertExists()
     }
 
@@ -116,7 +119,7 @@ class AnnotationUiTest {
         compose.onNodeWithTag("annotation-save").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("annotation-note").fetchSemanticsNodes().isEmpty() }
     }
-    private fun panel() = compose.onNodeWithTag("annotations-open").performClick()
+    private fun panel(archived: Boolean = false) = compose.onNodeWithTag(if (archived) "archived-annotations-open" else "annotations-open").performClick()
     private fun rowAction(tag: String) {
         compose.onNodeWithTag("annotations-list").performScrollToNode(hasTestTag(tag))
         compose.onNodeWithTag(tag).performClick()
@@ -129,6 +132,14 @@ class AnnotationUiTest {
         compose.activityRule.scenario.recreate()
         compose.onNodeWithTag("annotation-note").assertTextContains("Native selection note")
         screenshot("annotation-editor-phone")
+        compose.activityRule.scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        compose.waitUntil(10_000) { compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE }
+        compose.onNodeWithTag("annotation-note").assertTextContains("Native selection note")
+        compose.onNodeWithTag("annotation-save").assertIsDisplayed()
+        screenshot("annotation-editor-phone-landscape")
+        compose.activityRule.scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        compose.waitUntil(10_000) { compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT }
+        compose.onNodeWithTag("annotation-note").assertTextContains("Native selection note")
         save()
         compose.waitUntil(10_000) { notes().size == 1 }
         val note = notes().single()
@@ -171,7 +182,7 @@ class AnnotationUiTest {
         compose.onNodeWithTag("annotation-version-${note.versionId}").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("archived-passage-list").fetchSemanticsNodes().isNotEmpty() }
         screenshot("annotation-archived-version")
-        panel(); rowAction("annotation-edit-${note.id}")
+        panel(archived = true); rowAction("annotation-edit-${note.id}")
         writeNote("Updated archived note"); save()
         compose.onNodeWithTag("annotations-close").performClick()
         compose.onNodeWithTag("passage-list").assertIsDisplayed()
