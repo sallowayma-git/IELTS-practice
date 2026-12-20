@@ -11,14 +11,14 @@ import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.*
 import androidx.test.espresso.matcher.ViewMatchers.withTagValue
-import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.espresso.matcher.RootMatchers.isDialog
-import androidx.test.espresso.matcher.RootMatchers.withDecorView
-import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -100,7 +100,13 @@ class AnnotationUiTest {
         Thread.sleep(1200)
         view.check { selected, _ -> (selected as TextView).let { assertEquals(selectedRange, it.selectionStart to it.selectionEnd) } }
         screenshot(if (drag) "annotation-native-dragged-selection" else "annotation-native-selection", false)
-        onView(withText("添加批注")).inRoot(withDecorView(hasDescendant(withText("添加批注")))).perform(ViewActions.click())
+        // Newer platforms host the floating toolbar in a remote surface outside
+        // Espresso's app view tree. Click the real system menu through UI Automator.
+        val menuItem = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            .wait(Until.findObject(By.text("添加批注")), 10_000)
+        assertNotNull("The native toolbar must expose Add annotation", menuItem)
+        menuItem!!.click()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("annotation-note").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("annotation-note").assertExists()
     }
 
