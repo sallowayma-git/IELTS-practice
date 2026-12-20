@@ -146,6 +146,7 @@ class ReadingAdaptationTest {
             compose.onNodeWithTag("mark-q13").performClick()
             compose.onNodeWithTag("submit-practice").performScrollTo().performClick()
             compose.onNodeWithTag("confirm-submit").assertIsDisplayed()
+            compose.onNodeWithTag("submit-message").performTouchInput { swipeUp() }
             screenshot("${if (landscape) "landscape" else "portrait"}-submit-confirmation")
             compose.onNodeWithText("继续作答").performClick()
             jump("q1", asset)

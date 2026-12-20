@@ -153,7 +153,8 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
     if (confirmSubmit) {
         val unanswered = asset.questions.count { draft.answers[it.id].orEmpty().none(String::isNotBlank) }
         AlertDialog(onDismissRequest = { confirmSubmit = false }, title = { Text("提交这篇练习？") },
-            text = { Text(if (unanswered > 0) "还有 $unanswered 道题未作答。提交后可查看答案与解析，本次练习将保存到历史记录。" else "所有题目都已作答。提交后可查看答案与解析。") },
+            text = { Text(if (unanswered > 0) "还有 $unanswered 道题未作答。提交后可查看答案与解析，本次练习将保存到历史记录。" else "所有题目都已作答。提交后可查看答案与解析。",
+                modifier = Modifier.verticalScroll(rememberScrollState()).testTag("submit-message")) },
             confirmButton = { Button(onClick = { confirmSubmit = false; model.submit() }, modifier = Modifier.testTag("confirm-submit")) { Text("确认提交") } },
             dismissButton = { TextButton(onClick = { confirmSubmit = false }) { Text("继续作答") } })
     }

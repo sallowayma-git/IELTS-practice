@@ -36,3 +36,9 @@ docked keyboard open. The [log](annotation-compact-large-font.txt) and
 [screenshot](annotation-hidden-save.png) capture the 200% case before rotation
 cleanup. The subsequent fix puts editor actions in the top toolbar and reduces
 title/padding and the minimum input height when vertical space is constrained.
+
+Visual inspection of the same run also found the submission explanation clipped
+in landscape at 200% fonts, although its buttons passed visibility assertions.
+The [original screenshot](submit-clipped-message.png) preserves that observation.
+The explanation now scrolls independently while Confirm and Continue remain
+reachable; the adaptation journey scrolls it before collecting the dialog image.
