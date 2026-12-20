@@ -7,28 +7,31 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import org.ielts.evo.android.ui.EvoViewModel
 
 /** Runs only through the disposable-emulator runner; real tablets use the manual kit. */
 class ReadingAdaptationTest {
     @get:Rule(order = 0) val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule(order = 1) val evidence = object : org.junit.rules.TestWatcher() {
         override fun failed(error: Throwable, description: org.junit.runner.Description) {
-            runCatching { screenshot("failure-${description.methodName}", false) }
+            runCatching { screenshot("failure-${description.methodName}") }
         }
+        override fun finished(description: org.junit.runner.Description) { device.setOrientationNatural(); device.unfreezeRotation() }
     }
     private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()
     private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private val profile get() = InstrumentationRegistry.getArguments().getString("adaptationProfile", "phone")
+    private val ui get() = ViewModelProvider(compose.activity)[EvoViewModel::class.java].state.value
     private fun draft(id: String) = runBlocking { app.repository.openDraft(id).draft }
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun imeVisible() = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
@@ -42,8 +45,6 @@ class ReadingAdaptationTest {
         val expectedFont = InstrumentationRegistry.getArguments().getString("expectedFontScale")?.toFloat()
         expectedFont?.let { assertEquals(it, app.resources.configuration.fontScale, .02f) }
     }
-
-    @After fun restoreRotation() { device.setOrientationNatural(); device.unfreezeRotation() }
 
     private fun rotate(landscape: Boolean) {
         if (landscape) device.setOrientationLeft() else device.setOrientationNatural()
@@ -75,8 +76,9 @@ class ReadingAdaptationTest {
     }
 
     private fun questions() {
-        if (exists("pane-questions")) compose.onNodeWithTag("pane-questions").performClick()
-        compose.waitUntil(10_000) { exists("question-list") }
+        if (exists("pane-questions") && ui.session?.draft?.pane != "questions")
+            compose.onNodeWithTag("pane-questions").performClick()
+        compose.waitUntil(10_000) { exists("question-list") && !ui.busy }
     }
 
     private fun reveal(tag: String) {
@@ -85,14 +87,16 @@ class ReadingAdaptationTest {
     }
 
     private fun jump(id: String, asset: String) {
+        compose.onNodeWithTag("question-jumps").performScrollTo()
         compose.onNodeWithTag("question-jumps").performScrollToNode(hasTestTag("jump-$id"))
         compose.onNodeWithTag("jump-$id").performClick()
-        compose.waitUntil(10_000) { draft(asset).currentQuestionId == id && !imeVisible() }
+        compose.waitUntil(10_000) { draft(asset).currentQuestionId == id && !imeVisible() && !ui.busy && ui.jumpSerial == 0L }
         compose.waitForIdle()
+        compose.waitUntil(10_000) { ui.savedRevision == ui.session!!.draft.revision }
     }
 
     private fun leave() {
-        compose.onNodeWithTag("leave-practice").performClick()
+        compose.onNodeWithTag("leave-practice").performScrollTo().performClick()
         compose.waitUntil(10_000) { exists("library-list") }
     }
 
@@ -107,12 +111,13 @@ class ReadingAdaptationTest {
             val answer = if (landscape) "landscape answer" else "portrait answer"
             compose.onNodeWithTag("answer-q1").performClick().performTextReplacement(answer)
             compose.waitUntil(10_000) { imeVisible() }
+            compose.waitUntil(10_000) { compose.onNodeWithTag("answer-q1").isDisplayed() }
             compose.onNodeWithTag("answer-q1").assertIsDisplayed().assertTextContains(answer)
             screenshot("${if (landscape) "landscape" else "portrait"}-keyboard")
             // Back must dismiss the IME before leaving the practice screen.
             device.pressBack()
             compose.waitUntil(10_000) { !imeVisible() }
-            compose.onNodeWithTag("submit-practice").assertIsDisplayed()
+            compose.onNodeWithTag("submit-practice").performScrollTo().assertIsDisplayed()
             reveal("answer-q1")
             compose.onNodeWithTag("answer-q1").performClick().performImeAction()
             compose.waitUntil(10_000) { !imeVisible() && draft(asset).answers["q1"] == listOf(answer) }
@@ -139,7 +144,7 @@ class ReadingAdaptationTest {
         compose.onNodeWithTag("answer-q1").assertTextContains("rotation in progress")
         compose.onNodeWithTag("answer-q1").performImeAction()
         compose.waitUntil(10_000) { !imeVisible() }
-        compose.onNodeWithTag("submit-practice").performClick()
+        compose.onNodeWithTag("submit-practice").performScrollTo().performClick()
         compose.onNodeWithTag("confirm-submit").assertIsDisplayed()
         screenshot("submit-confirmation")
         compose.onNodeWithTag("confirm-submit").performClick()
@@ -162,6 +167,21 @@ class ReadingAdaptationTest {
         compose.onNodeWithTag("answer-q7").assertTextContains("foam")
         screenshot("landscape-table-answer")
         leave()
+        open("Should space", "p2-high-14")
+        questions()
+        jump("q1", "p2-high-14")
+        reveal("answer-q1")
+        compose.onNodeWithTag("answer-q1").performClick()
+        compose.onNodeWithTag("choice-list").performScrollToNode(hasTestTag("option-q1-vi"))
+        compose.onNodeWithTag("option-q1-vi").assertIsDisplayed()
+        screenshot("landscape-heading-options")
+        compose.onNodeWithTag("option-q1-vi").performClick()
+        rotate(false)
+        questions()
+        reveal("answer-q1")
+        compose.onNodeWithTag("answer-q1").assertTextContains("vi", substring = true)
+        leave()
+        rotate(true)
         open("Whale Culture", "p3-high-15")
         questions()
         val group = runBlocking { app.repository.assets().single { it.id == "p3-high-15" }.groups.single { it.sharedSelection } }
@@ -187,19 +207,19 @@ class ReadingAdaptationTest {
         compose.waitUntil(10_000) { draft("p1-high-24").passageIndex == 3 }
         val passage = draft("p1-high-24").let { it.passageIndex to it.passageOffset }
         questions()
-        jump("q13", "p1-high-24")
-        compose.onNodeWithTag("question-q13").assertIsDisplayed()
+        jump("q7", "p1-high-24")
+        compose.onNodeWithTag("question-q7").assertIsDisplayed()
         val question = draft("p1-high-24").let { it.questionIndex to it.questionOffset }
         rotate(true)
         compose.onNodeWithTag("dual-pane").assertExists()
         compose.onNodeWithTag("passage-list").assertIsDisplayed()
-        compose.onNodeWithTag("question-q13").assertIsDisplayed()
+        compose.onNodeWithTag("question-q7").assertIsDisplayed()
         assertEquals(passage.first, draft("p1-high-24").passageIndex)
         assertEquals(question.first, draft("p1-high-24").questionIndex)
         screenshot("wide-both-panes")
         rotate(false)
         compose.onNodeWithTag("dual-pane").assertDoesNotExist()
-        compose.onNodeWithTag("question-q13").assertIsDisplayed()
+        compose.onNodeWithTag("question-q7").assertIsDisplayed()
         compose.onNodeWithTag("pane-passage").performClick()
         compose.waitUntil(10_000) { exists("passage-list") }
         assertEquals(passage, draft("p1-high-24").let { it.passageIndex to it.passageOffset })
@@ -212,6 +232,7 @@ class ReadingAdaptationTest {
         reveal("answer-q1")
         compose.onNodeWithTag("answer-q1").performClick().performTextReplacement("wide keyboard")
         compose.waitUntil(10_000) { imeVisible() }
+        compose.waitUntil(10_000) { compose.onNodeWithTag("answer-q1").isDisplayed() }
         compose.onNodeWithTag("answer-q1").assertIsDisplayed().assertTextContains("wide keyboard")
         screenshot("wide-keyboard")
         compose.onNodeWithTag("answer-q1").performImeAction()

@@ -66,6 +66,15 @@ jobs:
           test -z "$(git status --porcelain -- apps/android/app/schemas)"
       - name: Record exact build provenance
         run: python developer/tests/android/build_info.py --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --test-apk apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output apps/android/app/build/reports/build-info.json
+      - name: Package physical tablet acceptance kit
+        if: github.event_name != 'pull_request'
+        run: python developer/tests/android/create_tablet_kit.py --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --build-info apps/android/app/build/reports/build-info.json --output apps/android/app/build/tablet-kit
+      - name: Upload physical tablet acceptance kit
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-tablet-kit
+          path: apps/android/app/build/tablet-kit/
       - name: Upload APKs and build reports
         if: always()
         uses: actions/upload-artifact@v4

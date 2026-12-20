@@ -269,6 +269,9 @@ class AnnotationUiTest {
             }
             save()
             assertEquals("Adaptation note retained across orientation changes", notes().single().note)
+        } catch (error: Throwable) {
+            runCatching { screenshot("$profile-annotation-orientation-failure") }
+            throw error
         } finally {
             device.setOrientationNatural()
             device.unfreezeRotation()

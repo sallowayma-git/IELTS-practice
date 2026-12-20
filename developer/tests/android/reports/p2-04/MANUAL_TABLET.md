@@ -11,8 +11,9 @@ exit status means **collection succeeded**, not that usability passed.
 
 ## Prepare the exact candidate
 
-1. Download `android-build` from the trusted workflow run linked in the report.
-   Extract `outputs/apk/debug/app-debug.apk` and `reports/build-info.json` together.
+1. Download `android-tablet-kit` from the trusted workflow run linked in the report.
+   Extract the entire kit, keeping `app-debug.apk`, `build-info.json`, both Python
+   files and this guide together.
    A pull-request build has an ephemeral certificate; use the manually dispatched
    branch build with the authorized persistent preview certificate.
 2. Install Python 3.12+, JDK 17, Android platform-tools and Build Tools 37.0.0.
@@ -30,14 +31,14 @@ exit status means **collection succeeded**, not that usability passed.
    Keep the device's normal resolution and density. Disable floating keyboards
    for the primary docked-keyboard cases; record the actual keyboard used.
 
-PowerShell examples, from the repository root (replace the four paths/values):
+PowerShell examples, from the extracted kit folder (replace the paths/values):
 
 ```powershell
 $tabletSerial = 'DEVICE_SERIAL'
-$candidateApk = 'C:\acceptance\outputs\apk\debug\app-debug.apk'
-$candidateInfo = 'C:\acceptance\reports\build-info.json'
+$candidateApk = 'C:\acceptance\app-debug.apk'
+$candidateInfo = 'C:\acceptance\build-info.json'
 $evidenceRoot = 'C:\acceptance\tablet-evidence'
-$collector = 'developer/tests/android/collect_physical_evidence.py'
+$collector = '.\collect_physical_evidence.py'
 $common = @('--serial', $tabletSerial, '--apk', $candidateApk,
             '--build-info', $candidateInfo, '--output', $evidenceRoot)
 python $collector inspect @common --orientation portrait --scenario initial

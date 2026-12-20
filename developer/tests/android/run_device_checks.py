@@ -191,9 +191,9 @@ def main():
             if args.adaptation_profile == "boundary":
                 methods.append("widthAndKeyboardTransitionsKeepBothPanePositions")
             classes = ",".join("org.ielts.evo.android.ReadingAdaptationTest#" + method for method in methods)
-            instrument("reading-adaptation", classes, expected_tests=len(methods),
-                       extra_args=("-e", "adaptationProfile", args.adaptation_profile, "-e", "expectedFontScale", font))
-            instrument("annotation-adaptation", "org.ielts.evo.android.AnnotationUiTest#annotationEditorWorksInBothOrientations",
+            classes += ",org.ielts.evo.android.AnnotationUiTest#annotationEditorWorksInBothOrientations"
+            # One JUnit invocation executes both families even if an earlier test fails.
+            instrument("reading-and-annotation-adaptation", classes, expected_tests=len(methods) + 1,
                        extra_args=("-e", "adaptationProfile", args.adaptation_profile, "-e", "expectedFontScale", font))
         elif args.large_font_only:
             run("large-font", "shell", "settings", "put", "system", "font_scale", "2.0")

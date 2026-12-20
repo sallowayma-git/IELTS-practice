@@ -118,6 +118,11 @@ class EvoViewModel(
     }
 
     fun answer(questionId: String, value: String) = edit { it.copy(answers = it.answers + (questionId to listOf(value)), currentQuestionId = questionId) }
+    fun focusQuestion(questionId: String) {
+        val draft = mutableState.value.session?.draft ?: return
+        if (draft.pane != "questions" || draft.currentQuestionId != questionId)
+            edit { it.copy(pane = "questions", currentQuestionId = questionId) }
+    }
     fun selectMany(group: QuestionGroup, value: String) {
         val draft = mutableState.value.session?.draft ?: return
         val selected = group.questions.flatMap { draft.answers[it.id].orEmpty() }.filter(String::isNotBlank).distinct().toMutableList()
