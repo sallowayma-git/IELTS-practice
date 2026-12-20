@@ -137,6 +137,21 @@ class AnnotationUiTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("annotations-list").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("annotations-list").assertIsDisplayed()
     }
+    private fun rotateEditor(orientation: Int) {
+        compose.activityRule.scenario.onActivity { it.requestedOrientation = orientation }
+        val landscape = orientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        compose.waitUntil(10_000) {
+            // Configuration changes precede Activity replacement and the new
+            // dialog surface. Require the actual editor layout to rotate too.
+            val bounds = compose.onAllNodesWithTag("annotation-dialog").fetchSemanticsNodes().singleOrNull()?.boundsInRoot
+            val expected = if (landscape) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
+            compose.activity.resources.configuration.orientation == expected && bounds != null &&
+                if (landscape) bounds.width > bounds.height else bounds.height > bounds.width
+        }
+        compose.onNodeWithTag("annotation-note").assertTextContains("Native selection note")
+        compose.onNodeWithTag("annotation-save").assertIsDisplayed()
+    }
+
     private fun rowAction(tag: String) {
         compose.onNodeWithTag("annotations-list").performScrollToNode(hasTestTag(tag))
         compose.onNodeWithTag(tag).performClick()
@@ -149,14 +164,9 @@ class AnnotationUiTest {
         compose.activityRule.scenario.recreate()
         compose.onNodeWithTag("annotation-note").assertTextContains("Native selection note")
         screenshot("annotation-editor-phone")
-        compose.activityRule.scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
-        compose.waitUntil(10_000) { compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE }
-        compose.onNodeWithTag("annotation-note").assertTextContains("Native selection note")
-        compose.onNodeWithTag("annotation-save").assertIsDisplayed()
+        rotateEditor(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
         screenshot("annotation-editor-phone-landscape")
-        compose.activityRule.scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
-        compose.waitUntil(10_000) { compose.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT }
-        compose.onNodeWithTag("annotation-note").assertTextContains("Native selection note")
+        rotateEditor(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
         save()
         compose.waitUntil(10_000) { notes().size == 1 }
         val note = notes().single()
