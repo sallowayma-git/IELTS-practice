@@ -167,15 +167,25 @@ class AnnotationUiTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("annotations-list").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("annotations-list").assertIsDisplayed()
     }
+    private fun resumedActivity() = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+        .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+        .filterIsInstance<MainActivity>().singleOrNull()
+
     private fun rotateEditor(orientation: Int) {
-        compose.activityRule.scenario.onActivity { it.requestedOrientation = orientation }
+        compose.runOnUiThread { requireNotNull(resumedActivity()).requestedOrientation = orientation }
         val landscape = orientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        val expected = if (landscape) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
         compose.waitUntil(10_000) {
             // Configuration changes precede Activity replacement and the new
             // dialog surface. Require the actual editor layout to rotate too.
             val bounds = compose.onAllNodesWithTag("annotation-dialog").fetchSemanticsNodes().singleOrNull()?.boundsInRoot
-            val expected = if (landscape) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
-            compose.activity.resources.configuration.orientation == expected && bounds != null &&
+            // The rule's activity getter calls ActivityScenario.onActivity and
+            // waitForIdleSync. Do not nest that unbounded idle wait in a poll
+            // while Activity replacement and Compose frames are being driven.
+            val actual = compose.runOnUiThread {
+                resumedActivity()?.resources?.configuration?.orientation
+            }
+            actual == expected && bounds != null &&
                 if (landscape) bounds.width > bounds.height else bounds.height > bounds.width
         }
         compose.onNodeWithTag("annotation-note").assertTextContains("Native selection note")

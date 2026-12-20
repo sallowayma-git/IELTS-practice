@@ -36,11 +36,43 @@ class ReadingAdaptationTest {
     private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()
     private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private val profile get() = InstrumentationRegistry.getArguments().getString("adaptationProfile", "phone")
-    private val ui get() = ViewModelProvider(compose.activity)[EvoViewModel::class.java].state.value
+    private fun resumedActivity() = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+        .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+        .filterIsInstance<MainActivity>().singleOrNull()
+    private val ui get() = compose.runOnUiThread {
+        ViewModelProvider(requireNotNull(resumedActivity()))[EvoViewModel::class.java].state.value
+    }
     private fun draft(id: String) = runBlocking { app.repository.openDraft(id).draft }
     private fun exists(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
-    private fun imeVisible() = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
-        ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+    private data class WindowState(val orientation: Int, val width: Int, val height: Int, val ime: Boolean, val imeBottom: Int)
+    private fun windowState() = compose.runOnUiThread {
+        resumedActivity()?.let { activity ->
+            val view = activity.window.decorView
+            ViewCompat.getRootWindowInsets(view)?.let { insets ->
+                WindowState(activity.resources.configuration.orientation, view.width, view.height,
+                    insets.isVisible(WindowInsetsCompat.Type.ime()), insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+            }
+        }
+    }
+    private fun imeVisible() = windowState()?.ime == true
+    private fun waitForIme(visible: Boolean) {
+        var previous: WindowState? = null
+        var stableSince = 0L
+        compose.waitUntil(10_000) {
+            val current = windowState()
+            if (current == null || current.ime != visible) {
+                previous = null
+                false
+            } else {
+                val now = SystemClock.uptimeMillis()
+                if (current != previous) { previous = current; stableSince = now }
+                // IME visibility changes before its resize animation is finished.
+                // Require stable measured insets/window bounds before the next tap.
+                now - stableSince >= 350
+            }
+        }
+        compose.waitForIdle()
+    }
 
     @Before fun prepare() {
         app.database.clearAllTables()
@@ -55,7 +87,7 @@ class ReadingAdaptationTest {
         if (landscape) device.setOrientationLeft() else device.setOrientationNatural()
         val expected = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
         compose.waitUntil(15_000) {
-            compose.activity.resources.configuration.orientation == expected &&
+            windowState()?.orientation == expected &&
                 (if (landscape) device.displayWidth > device.displayHeight else device.displayHeight > device.displayWidth)
         }
         compose.waitForIdle()
@@ -72,11 +104,14 @@ class ReadingAdaptationTest {
 
     private fun open(query: String, id: String) {
         compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("library-search"))
-        compose.onNodeWithTag("library-search").performScrollTo().performTextReplacement(query)
+        compose.onNodeWithTag("library-search").performScrollTo().performClick()
+        waitForIme(true)
+        compose.onNodeWithTag("library-search").performTextReplacement(query)
         compose.onNodeWithTag("library-search").performImeAction()
-        compose.waitUntil(10_000) { !imeVisible() }
+        waitForIme(false)
+        compose.onNodeWithTag("library-search").assertIsNotFocused()
         compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("open-$id"))
-        compose.onNodeWithTag("open-$id").performScrollTo().performClick()
+        compose.onNodeWithTag("open-$id").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
         compose.waitUntil(10_000) { exists("submit-practice") }
     }
 
@@ -113,6 +148,7 @@ class ReadingAdaptationTest {
         compose.onNodeWithTag("question-jumps").performScrollToNode(hasTestTag("jump-$id"))
         compose.onNodeWithTag("jump-$id").performClick()
         compose.waitUntil(10_000) { draft(asset).currentQuestionId == id && !imeVisible() && !ui.busy && ui.jumpSerial == 0L }
+        waitForIme(false)
         compose.waitForIdle()
         compose.waitUntil(10_000) { ui.savedRevision == ui.session!!.draft.revision }
     }
@@ -132,29 +168,34 @@ class ReadingAdaptationTest {
             reveal("answer-q1")
             val answer = if (landscape) "landscape answer" else "portrait answer"
             compose.onNodeWithTag("answer-q1").performClick().performTextReplacement(answer)
-            compose.waitUntil(10_000) { imeVisible() }
+            waitForIme(true)
             compose.waitUntil(10_000) { compose.onNodeWithTag("answer-q1").isDisplayed() }
             compose.onNodeWithTag("answer-q1").assertIsDisplayed().assertTextContains(answer)
             screenshot("${if (landscape) "landscape" else "portrait"}-keyboard")
             if (!exists("dual-pane")) {
                 clickPane("pane-passage")
                 compose.waitUntil(10_000) { !imeVisible() && !ui.busy && exists("passage-list") && draft(asset).pane == "passage" }
+                waitForIme(false)
                 assertEquals(listOf(answer), draft(asset).answers["q1"])
                 questions()
                 reveal("answer-q1")
                 compose.onNodeWithTag("answer-q1").assertTextContains(answer).assertIsEnabled().performClick()
                 compose.onNodeWithTag("answer-q1").assertIsFocused()
-                compose.waitUntil(10_000) { imeVisible() }
+                waitForIme(true)
             }
             // Back must dismiss the IME before leaving the practice screen.
             device.pressBack()
-            compose.waitUntil(10_000) { !imeVisible() }
+            waitForIme(false)
             compose.onNodeWithTag("submit-practice").performScrollTo().assertIsDisplayed()
             reveal("answer-q1")
-            compose.onNodeWithTag("answer-q1").performClick().performImeAction()
-            compose.waitUntil(10_000) { !imeVisible() && draft(asset).answers["q1"] == listOf(answer) }
             compose.onNodeWithTag("answer-q1").performClick()
-            compose.waitUntil(10_000) { imeVisible() }
+            waitForIme(true)
+            compose.onNodeWithTag("answer-q1").performImeAction()
+            waitForIme(false)
+            compose.onNodeWithTag("answer-q1").assertIsNotFocused()
+            compose.waitUntil(10_000) { draft(asset).answers["q1"] == listOf(answer) }
+            compose.onNodeWithTag("answer-q1").performClick()
+            waitForIme(true)
             jump("q13", asset)
             compose.onNodeWithTag("question-q13").assertIsDisplayed()
             reveal("mark-q13")
@@ -176,13 +217,15 @@ class ReadingAdaptationTest {
         }
         reveal("answer-q1")
         compose.onNodeWithTag("answer-q1").performClick().performTextReplacement("rotation in progress")
-        compose.waitUntil(10_000) { imeVisible() }
+        waitForIme(true)
         rotate(false)
         questions()
         reveal("answer-q1")
         compose.onNodeWithTag("answer-q1").assertTextContains("rotation in progress")
+        compose.onNodeWithTag("answer-q1").performClick()
+        waitForIme(true)
         compose.onNodeWithTag("answer-q1").performImeAction()
-        compose.waitUntil(10_000) { !imeVisible() }
+        waitForIme(false)
         compose.onNodeWithTag("submit-practice").performScrollTo().performClick()
         compose.onNodeWithTag("confirm-submit").assertIsDisplayed()
         screenshot("submit-confirmation")
@@ -198,8 +241,11 @@ class ReadingAdaptationTest {
         jump("q7", "p1-medium-20")
         compose.onNodeWithTag("question-q7").assertIsDisplayed()
         reveal("answer-q7")
+        compose.onNodeWithTag("answer-q7").performClick()
+        waitForIme(true)
         compose.onNodeWithTag("answer-q7").performTextReplacement("foam")
         compose.onNodeWithTag("answer-q7").performImeAction()
+        waitForIme(false)
         rotate(true)
         questions()
         reveal("answer-q7")
@@ -270,14 +316,14 @@ class ReadingAdaptationTest {
         assertEquals("passage", draft("p2-high-235").pane)
         reveal("answer-q1")
         compose.onNodeWithTag("answer-q1").performClick().performTextReplacement("wide keyboard")
-        compose.waitUntil(10_000) { imeVisible() }
+        waitForIme(true)
         compose.waitUntil(10_000) { compose.onNodeWithTag("answer-q1").isDisplayed() }
         compose.onNodeWithTag("dual-pane").assertDoesNotExist()
         assertEquals("questions", draft("p2-high-235").pane)
         compose.onNodeWithTag("answer-q1").assertIsDisplayed().assertTextContains("wide keyboard")
         screenshot("wide-keyboard")
         compose.onNodeWithTag("answer-q1").performImeAction()
-        compose.waitUntil(10_000) { !imeVisible() }
+        waitForIme(false)
         compose.onNodeWithTag("dual-pane").assertExists()
     }
 }
