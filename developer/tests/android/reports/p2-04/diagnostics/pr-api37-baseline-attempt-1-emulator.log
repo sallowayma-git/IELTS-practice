@@ -1,0 +1,396 @@
+INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+INFO         | Found systemPath /usr/local/lib/android/sdk/system-images/android-37.0/default/x86_64/
+INFO         | Saving last run QEMU version for the AVD to 2
+INFO         | Guest usage of host flag 'VulkanVirtualQueue' will be ignored.
+INFO         | Increasing RAM size to 4096MB
+INFO         | Guest GLES Driver: Auto (ext controls)
+INFO         | emuglConfig_init: vulkan_mode_selected:swiftshader gles_mode_selected:swiftshader
+INFO         | Checking system compatibility:
+INFO         |   Checking: hasSufficientDiskSpace
+INFO         |      Ok: Disk space requirements to run avd: `acceptance` are met
+INFO         |   Checking: hasSufficientHwGpu
+INFO         |      Ok: Hardware GPU compatibility checks are not required
+INFO         |   Checking: hasSufficientSystem
+INFO         |      Warning: Suggested minimum system RAM to run avd 'acceptance' is 16384 MiB (available: 15983 MiB)
+USER_WARNING | Suggested minimum system RAM to run avd 'acceptance' is 16384 MiB (available: 15983 MiB).
+WARNING      | Feature QuickbootFileBacked is disabled due to stability issues, if you really want that, the environment variable ANDROID_EMU_FORCE_QUICKBOOT_FILE_BACKED need to set to 1
+ERROR        | Unable to connect to adb daemon on port: 5037
+INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 2539
+INFO         | Initializing gfxstream backend
+INFO         | startOpenglesRendererImpl: gpu info
+INFO         | 
+INFO         | Vulkan 1.4 is not supported for the guest and won't be enabled
+INFO         | initIcdPaths: ICD set to 'swiftshader', using Swiftshader ICD
+INFO         | Setting ICD filenames for the loader = /usr/local/lib/android/sdk/emulator/lib64/vulkan/vk_swiftshader_icd.json
+INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/lib64/vulkan/libvulkan.so]
+INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/lib64/vulkan/libvulkan.so.1]
+INFO         | SharedLibrary::open for [/usr/local/lib/android/sdk/emulator/lib64/vulkan/libvulkan.so]
+INFO         | Added library: /usr/local/lib/android/sdk/emulator/lib64/vulkan/libvulkan.so
+INFO         | Selecting Vulkan device: SwiftShader Device (Subzero), Version: 1.3.0
+INFO         | Using Vulkan externalMemoryMode: OpaqueFd for VkEmulation
+INFO         | Format VK_FORMAT_G10X6_B10X6R10X6_2PLANE_422_UNORM_3PACK16 does not support YCbCr sampler conversion
+INFO         | SharedLibrary::open for [libX11]
+WARNING      | Could not open libX11.so, try libX11.so.6
+INFO         | SharedLibrary::open for [libX11.so.6]
+INFO         | SharedLibrary::open for [libX11-xcb]
+WARNING      | Could not open libX11-xcb.so, try libX11-xcb.so.1
+INFO         | SharedLibrary::open for [libX11-xcb.so.1]
+INFO         | queryConfigs: Host EGL config 0x10 was not added
+INFO         | queryConfigs: Host EGL config 0x11 was not added
+INFO         | queryConfigs: Host EGL config 0x12 was not added
+INFO         | queryConfigs: Host EGL config 0x13 was not added
+INFO         | queryConfigs: Host EGL config 0x14 was not added
+INFO         | queryConfigs: Host EGL config 0x15 was not added
+INFO         | queryConfigs: Host EGL config 0x17 was not added
+INFO         | queryConfigs: Host EGL config 0x18 was not added
+INFO         | queryConfigs: Host EGL config 0x19 was not added
+INFO         | queryConfigs: Host EGL config 0x1a was not added
+INFO         | queryConfigs: Host EGL config 0x1b was not added
+INFO         | queryConfigs: Host EGL config 0x1c was not added
+INFO         | queryConfigs: Host EGL config 0x1d was not added
+INFO         | queryConfigs: Host EGL config 0x1e was not added
+INFO         | queryConfigs: Host EGL config 0x1f was not added
+INFO         | queryConfigs: Host EGL config 0x21 was not added
+INFO         | queryConfigs: Host EGL config 0x22 was not added
+INFO         | queryConfigs: Host EGL config 0x23 was not added
+INFO         | queryConfigs: Host EGL config 0x24 was not added
+INFO         | queryConfigs: Host EGL config 0x25 was not added
+INFO         | queryConfigs: Host EGL config 0x26 was not added
+INFO         | queryConfigs: Host EGL config 0x27 was not added
+INFO         | queryConfigs: Host EGL config 0x28 was not added
+INFO         | queryConfigs: Host EGL config 0x29 was not added
+INFO         | queryConfigs: Host EGL config 0x2a was not added
+INFO         | queryConfigs: Host EGL config 0x2b was not added
+INFO         | queryConfigs: Host EGL config 0x2c was not added
+INFO         | queryConfigs: Host EGL config 0x2d was not added
+INFO         | queryConfigs: Host EGL config 0x2e was not added
+INFO         | queryConfigs: Host EGL config 0x2f was not added
+INFO         | queryConfigs: Host EGL config 0x30 was not added
+INFO         | queryConfigs: Host EGL config 0x31 was not added
+INFO         | queryConfigs: Host EGL config 0x32 was not added
+INFO         | queryConfigs: Host EGL config 0x33 was not added
+INFO         | queryConfigs: Host EGL config 0x35 was not added
+INFO         | queryConfigs: Host EGL config 0x36 was not added
+INFO         | queryConfigs: Host EGL config 0x37 was not added
+INFO         | queryConfigs: Host EGL config 0x38 was not added
+INFO         | queryConfigs: Host EGL config 0x39 was not added
+INFO         | queryConfigs: Host EGL config 0x3a was not added
+INFO         | queryConfigs: Host EGL config 0x3b was not added
+INFO         | queryConfigs: Host EGL config 0x3c was not added
+INFO         | queryConfigs: Host EGL config 0x3d was not added
+INFO         | queryConfigs: Host EGL config 0x3f was not added
+INFO         | queryConfigs: Host EGL config 0x40 was not added
+INFO         | queryConfigs: Host EGL config 0x41 was not added
+INFO         | queryConfigs: Host EGL config 0x42 was not added
+INFO         | queryConfigs: Host EGL config 0x43 was not added
+INFO         | queryConfigs: Host EGL config 0x44 was not added
+INFO         | queryConfigs: Host EGL config 0x45 was not added
+INFO         | queryConfigs: Host EGL config 0x46 was not added
+INFO         | queryConfigs: Host EGL config 0x47 was not added
+INFO         | queryConfigs: Host EGL config 0x48 was not added
+INFO         | queryConfigs: Host EGL config 0x49 was not added
+INFO         | queryConfigs: Host EGL config 0x4a was not added
+INFO         | queryConfigs: Host EGL config 0x4b was not added
+INFO         | queryConfigs: Host EGL config 0x1 was not added
+INFO         | queryConfigs: Host EGL config 0x2 was not added
+INFO         | queryConfigs: Host EGL config 0x3 was not added
+INFO         | queryConfigs: Host EGL config 0x5 was not added
+INFO         | queryConfigs: Host EGL config 0x6 was not added
+INFO         | queryConfigs: Host EGL config 0x7 was not added
+INFO         | queryConfigs: Host EGL config 0x8 was not added
+INFO         | queryConfigs: Host EGL config 0xa was not added
+INFO         | queryConfigs: Host EGL config 0xb was not added
+INFO         | queryConfigs: Host EGL config 0xc was not added
+INFO         | queryConfigs: Host EGL config 0xd was not added
+INFO         | queryConfigs: Host EGL config 0xe was not added
+INFO         | queryConfigs: Host EGL config 0xf was not added
+INFO         | Initializing VkEmulation features:
+INFO         |     glInteropSupported: false
+INFO         |     useDeferredCommands: true
+INFO         |     createResourceWithRequirements: true
+INFO         |     useVulkanComposition: false
+INFO         |     useVulkanNativeSwapchain: false
+INFO         |     enable guestRenderDoc: false
+INFO         |     enable Ycbcr emulation: false
+INFO         |     guestVulkanOnly: false
+INFO         |     useDedicatedAllocations: false
+INFO         |     guestVulkanMaxApiVersion: 1.3.0
+INFO         |     enableProtectedMemoryEmulation: false
+INFO         |     VulkanDisableShaderFloatControls2: disabled ((vk_util::extensionSupported(mDeviceInfo.extensions, VK_KHR_SHADER_FLOAT_CONTROLS_2_EXTENSION_NAME) || mDeviceInfo.physdevProps.apiVersion >= VK_API_VERSION_1_4) && mDeviceInfo.physdevProps.vendorID == 0x1010)
+INFO         | Graphics Adapter Vendor Google (Google Inc.)
+INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (Google SwiftShader)
+INFO         | Graphics API Version OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)
+INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_standard_derivatives GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
+INFO         | Graphics Device Extensions N/A
+INFO         | Disabling sparse binding feature support
+INFO         | Sending adb public key [QAAAAPkaC9W3eIMLuaHXIIcY2Dh7akSk9j5uGwTM74B/bDBvGDa6SwUxcC9j0tYqj4IO+Zhs+lA/77FNHY4TBmGvdIpqAYj1vnU5YJQ51kaYaSYRdRlCE0bb5h3dkybIMEkw+5S3ibaimUzpSX6YkLCLd1Y9ug7DSV0dxxf2RR1LaHf8OkM3Zdq3HbuE7d5/fEA929luokhvp9TNj526+NXpRjmILq3MPdCub983dr0ST1CPcrLgSYKhLoTeG2jVqT+cNp3LX6daz/Iw6xJ5/HsatYsDhrfZx2Mpja7gVCVt9+b4qU1fu33qpWJq+J3NKs36UI+Wdze6xXbh+kRCGpaMnSi+/8Po0804rvXk0LANOszs9PuOEf7xOYD7WdG6gr98opVSXb4LShvSJlr/VL1ZHfmfhxQn0jBuwZ74JBuH099U2SDwYDJcmE+LhJi8UKQ2CykVb6RyKLIZHOJ/7w3zdLF7CNABulA+YLCGh8067H3kYocpezwkyazq4dL1E7/c7pERMn0ZuzYizADqbaG6+phehCWOSrq0oWihqgjrUeHJsMeQosVeKAOdCJgii2BQrWZT8X7KPyOO3IH95JWYK9QCqCuzQRr+hxaclU0JjkPtskWL3yirbq5y4GSap9sn4hg3PmS4KH9z5V79cgtrmP4h+mINdRmr70EMLMti0AjKYybOKgEAAQA= runner@unknown]
+INFO         | Userspace boot properties:
+INFO         |   androidboot.boot_devices=pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0
+INFO         |   androidboot.dalvik.vm.heapsize=576m
+INFO         |   androidboot.debug.hwui.renderer=skiagl
+INFO         |   androidboot.debug.sf.nobootanimation=1
+INFO         |   androidboot.hardware=ranchu
+INFO         |   androidboot.hardware.gltransport=pipe
+INFO         |   androidboot.hardware.vulkan=ranchu
+INFO         |   androidboot.logcat=*:V
+INFO         |   androidboot.opengles.version=196608
+INFO         |   androidboot.qemu=1
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAPkaC9W3eIMLuaHXIIcY2Dh7akSk9j5uGwTM74B/bDBvGDa6SwUxcC9j0tYqj4IO+Zhs+lA/77FNHY4TBmGvdIpqAYj1vnU5YJQ51kaYaSYRdRlCE0bb5h3dkybIMEkw+5S3ibaimUzpSX6YkLCLd1Y9ug7DSV0dxxf2RR1LaHf8OkM3Zdq3HbuE7d5/fEA929luokhvp9TNj526+NXpRjmILq3MPdCub983dr0ST1CPcrLgSYKhLoTeG2jVqT+cNp3LX6daz/Iw6xJ5/HsatYsDhrfZx2Mpja7gVCVt9+b4qU1fu33qpWJq+J3NKs36UI+Wdze6xXbh+kRCGpaMnSi+/8Po0804rvXk0LANOszs9PuOEf7xOYD7WdG6gr98opVSXb4LShvSJlr/VL1ZHfmfhxQn0jBuwZ74JBuH099U2SDwYDJcmE+LhJi8UKQ2CykVb6RyKLIZHOJ/7w3zdLF7CNABulA+YLCGh8067H3kYocpezwkyazq4dL1E7/c7pERMn0ZuzYizADqbaG6+phehCWOSrq0oWihqgjrUeHJsMeQosVeKAOdCJgii2BQrWZT8X7KPyOO3IH95JWYK9QCqCuzQRr+hxaclU0JjkPtskWL3yirbq5y4GSap9sn4hg3PmS4KH9z5V79cgtrmP4h+mINdRmr70EMLMti0AjKYybOKgEAAQA= runner@unknown
+INFO         |   androidboot.qemu.avd_name=acceptance
+INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+INFO         |   androidboot.qemu.camera_protocol_ver=1
+INFO         |   androidboot.qemu.cpuvulkan.version=4210688
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=1080x2400
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+INFO         |   androidboot.vbmeta.digest=cc895a98634a1a77133d8b89eef135ebd94c570f8e082094139ebef0e288319a
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6784
+INFO         |   androidboot.veritymode=enforcing
+WARNING: cannnot unmap ptr 0x7fde98a01000 as it is in the protected range from 0x7fdd98a00000 to 0x7fde98c00000
+pc_memory_init: above 4g size: 40000000
+INFO         | Monitoring duration of emulator setup.
+WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
+INFO         | Using security allow list from: /usr/local/lib/android/sdk/emulator/lib/emulator_access.json
+INFO         | The active JSON Web Key Sets can be found here: /run/user/1001/avd/running/2539/jwks/a8a50f79-07db-4547-9070-cf48674f62b5/active.jwk
+INFO         | Scanning /run/user/1001/avd/running/2539/jwks/a8a50f79-07db-4547-9070-cf48674f62b5 for jwk keys.
+INFO         | Started GRPC server at 127.0.0.1:8554, security: Local, auth: +token
+INFO         | Advertising in: /run/user/1001/avd/running/pid_2539.ini
+INFO         | Activated packet streamer for uwb emulation
+INFO         | Successfully initialized netsim WiFi
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Setting display: 0 configuration to: 1080x2400, dpi: 420x420 
+INFO         | setDisplayActiveConfig: id:0, 1080x2400
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+INFO         | Boot completed in 32335 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell logcat -G 2M ' failed: ''
+WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell logcat -G 2M ' failed: 'adb: device 'emulator-5554' not found'
+ERROR        | Failed to find ColorBuffer: 147
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 150
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 154
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 158
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 163
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 167
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 170
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 175
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 178
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 182
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 187
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 191
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 194
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 199
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 203
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 206
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 210
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 218
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 222
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 227
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 230
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 234
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 239
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 243
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 246
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 250
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 255
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 259
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 262
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 266
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 271
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 274
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 278
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 282
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 286
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 291
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 294
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 299
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 303
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 307
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 311
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 314
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 318
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 327
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 330
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 334
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 339
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 342
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 350
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 354
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 358
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 363
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 366
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 371
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 374
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 378
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 383
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 387
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 391
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 395
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 403
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 406
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 410
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 414
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 418
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 423
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 427
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 431
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 438
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 442
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 446
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 450
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 454
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 458
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 462
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 466
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 471
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 474
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 479
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 482
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 486
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 491
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 494
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 498
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 528
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 532
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | bad color buffer handle 537
+ERROR        | Failed to find ColorBuffer: 600
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 604
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 608
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 612
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 616
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 620
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 624
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 628
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 726
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 735
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 763
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 800
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 820
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 935
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 940
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 983
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 991
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 1123
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 1128
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 1166
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 1175
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 1205
+ERROR        | Failed to bind to texture: invalid color buffer.

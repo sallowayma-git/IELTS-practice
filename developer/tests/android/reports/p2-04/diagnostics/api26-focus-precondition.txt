@@ -1,0 +1,194 @@
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+org.ielts.evo.android.ReadingAdaptationTest:
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=tableAndSharedQuestionNavigationSurviveRotation
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+Error in tableAndSharedQuestionNavigationSurviveRotation(org.ielts.evo.android.ReadingAdaptationTest):
+java.lang.AssertionError: Failed to assert the following: (Focused = 'false')
+Semantics of the node:
+Node #72 at (l=63.0, t=757.0, r=1017.0, b=925.0)px, Tag: 'library-search'
+ContentDataType = 'AndroidContentDataType(androidAutofillType=1)'
+EditableText = 'Development of Plastics'
+FillableData = 'androidx.compose.ui.autofill.AndroidFillableData@df1c9fb'
+Focused = 'true'
+ImeAction = 'Search'
+InputText = 'Development of Plastics'
+IsEditable = 'true'
+Text = '[搜索文章标题]'
+TextSelectionRange = 'TextRange(23, 23)'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, InsertTextAtCursor, OnClick, OnFillData, OnLongClick, PasteText, PerformImeAction, RequestFocus, SetSelection, SetText, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 11 siblings
+Selector used: (TestTag = 'library-search')
+
+	at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:264)
+	at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:254)
+	at androidx.compose.ui.test.AssertionsKt.assertIsNotFocused(Assertions.kt:124)
+	at org.ielts.evo.android.ReadingAdaptationTest.open(ReadingAdaptationTest.kt:112)
+	at org.ielts.evo.android.ReadingAdaptationTest.tableAndSharedQuestionNavigationSurviveRotation(ReadingAdaptationTest.kt:239)
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=tableAndSharedQuestionNavigationSurviveRotation
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Failed to assert the following: (Focused = 'false')
+Semantics of the node:
+Node #72 at (l=63.0, t=757.0, r=1017.0, b=925.0)px, Tag: 'library-search'
+ContentDataType = 'AndroidContentDataType(androidAutofillType=1)'
+EditableText = 'Development of Plastics'
+FillableData = 'androidx.compose.ui.autofill.AndroidFillableData@df1c9fb'
+Focused = 'true'
+ImeAction = 'Search'
+InputText = 'Development of Plastics'
+IsEditable = 'true'
+Text = '[搜索文章标题]'
+TextSelectionRange = 'TextRange(23, 23)'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, InsertTextAtCursor, OnClick, OnFillData, OnLongClick, PasteText, PerformImeAction, RequestFocus, SetSelection, SetText, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 11 siblings
+Selector used: (TestTag = 'library-search')
+
+	at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:264)
+	at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:254)
+	at androidx.compose.ui.test.AssertionsKt.assertIsNotFocused(Assertions.kt:124)
+	at org.ielts.evo.android.ReadingAdaptationTest.open(ReadingAdaptationTest.kt:112)
+	at org.ielts.evo.android.ReadingAdaptationTest.tableAndSharedQuestionNavigationSurviveRotation(ReadingAdaptationTest.kt:239)
+
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=keyboardAndRotationKeepInputReachable
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+Error in keyboardAndRotationKeepInputReachable(org.ielts.evo.android.ReadingAdaptationTest):
+java.lang.AssertionError: Failed to assert the following: (Focused = 'false')
+Semantics of the node:
+Node #218 at (l=63.0, t=757.0, r=1017.0, b=925.0)px, Tag: 'library-search'
+ContentDataType = 'AndroidContentDataType(androidAutofillType=1)'
+EditableText = 'ferret'
+FillableData = 'androidx.compose.ui.autofill.AndroidFillableData@1703d34'
+Focused = 'true'
+ImeAction = 'Search'
+InputText = 'ferret'
+IsEditable = 'true'
+Text = '[搜索文章标题]'
+TextSelectionRange = 'TextRange(6, 6)'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, InsertTextAtCursor, OnClick, OnFillData, OnLongClick, PasteText, PerformImeAction, RequestFocus, SetSelection, SetText, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 11 siblings
+Selector used: (TestTag = 'library-search')
+
+	at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:264)
+	at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:254)
+	at androidx.compose.ui.test.AssertionsKt.assertIsNotFocused(Assertions.kt:124)
+	at org.ielts.evo.android.ReadingAdaptationTest.open(ReadingAdaptationTest.kt:112)
+	at org.ielts.evo.android.ReadingAdaptationTest.keyboardAndRotationKeepInputReachable(ReadingAdaptationTest.kt:163)
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=keyboardAndRotationKeepInputReachable
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Failed to assert the following: (Focused = 'false')
+Semantics of the node:
+Node #218 at (l=63.0, t=757.0, r=1017.0, b=925.0)px, Tag: 'library-search'
+ContentDataType = 'AndroidContentDataType(androidAutofillType=1)'
+EditableText = 'ferret'
+FillableData = 'androidx.compose.ui.autofill.AndroidFillableData@1703d34'
+Focused = 'true'
+ImeAction = 'Search'
+InputText = 'ferret'
+IsEditable = 'true'
+Text = '[搜索文章标题]'
+TextSelectionRange = 'TextRange(6, 6)'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, InsertTextAtCursor, OnClick, OnFillData, OnLongClick, PasteText, PerformImeAction, RequestFocus, SetSelection, SetText, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 11 siblings
+Selector used: (TestTag = 'library-search')
+
+	at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:264)
+	at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:254)
+	at androidx.compose.ui.test.AssertionsKt.assertIsNotFocused(Assertions.kt:124)
+	at org.ielts.evo.android.ReadingAdaptationTest.open(ReadingAdaptationTest.kt:112)
+	at org.ielts.evo.android.ReadingAdaptationTest.keyboardAndRotationKeepInputReachable(ReadingAdaptationTest.kt:163)
+
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+org.ielts.evo.android.AnnotationUiTest:
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=annotationEditorWorksInBothOrientations
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.AnnotationUiTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=annotationEditorWorksInBothOrientations
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.AnnotationUiTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 31.852
+There were 2 failures:
+1) tableAndSharedQuestionNavigationSurviveRotation(org.ielts.evo.android.ReadingAdaptationTest)
+java.lang.AssertionError: Failed to assert the following: (Focused = 'false')
+Semantics of the node:
+Node #72 at (l=63.0, t=757.0, r=1017.0, b=925.0)px, Tag: 'library-search'
+ContentDataType = 'AndroidContentDataType(androidAutofillType=1)'
+EditableText = 'Development of Plastics'
+FillableData = 'androidx.compose.ui.autofill.AndroidFillableData@df1c9fb'
+Focused = 'true'
+ImeAction = 'Search'
+InputText = 'Development of Plastics'
+IsEditable = 'true'
+Text = '[搜索文章标题]'
+TextSelectionRange = 'TextRange(23, 23)'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, InsertTextAtCursor, OnClick, OnFillData, OnLongClick, PasteText, PerformImeAction, RequestFocus, SetSelection, SetText, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 11 siblings
+Selector used: (TestTag = 'library-search')
+
+	at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:264)
+	at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:254)
+	at androidx.compose.ui.test.AssertionsKt.assertIsNotFocused(Assertions.kt:124)
+	at org.ielts.evo.android.ReadingAdaptationTest.open(ReadingAdaptationTest.kt:112)
+	at org.ielts.evo.android.ReadingAdaptationTest.tableAndSharedQuestionNavigationSurviveRotation(ReadingAdaptationTest.kt:239)
+2) keyboardAndRotationKeepInputReachable(org.ielts.evo.android.ReadingAdaptationTest)
+java.lang.AssertionError: Failed to assert the following: (Focused = 'false')
+Semantics of the node:
+Node #218 at (l=63.0, t=757.0, r=1017.0, b=925.0)px, Tag: 'library-search'
+ContentDataType = 'AndroidContentDataType(androidAutofillType=1)'
+EditableText = 'ferret'
+FillableData = 'androidx.compose.ui.autofill.AndroidFillableData@1703d34'
+Focused = 'true'
+ImeAction = 'Search'
+InputText = 'ferret'
+IsEditable = 'true'
+Text = '[搜索文章标题]'
+TextSelectionRange = 'TextRange(6, 6)'
+Actions = [ClearTextSubstitution, GetTextLayoutResult, InsertTextAtCursor, OnClick, OnFillData, OnLongClick, PasteText, PerformImeAction, RequestFocus, SetSelection, SetText, SetTextSubstitution, ShowTextSubstitution]
+MergeDescendants = 'true'
+Has 11 siblings
+Selector used: (TestTag = 'library-search')
+
+	at androidx.compose.ui.test.AssertionsKt.assert(Assertions.kt:264)
+	at androidx.compose.ui.test.AssertionsKt.assert$default(Assertions.kt:254)
+	at androidx.compose.ui.test.AssertionsKt.assertIsNotFocused(Assertions.kt:124)
+	at org.ielts.evo.android.ReadingAdaptationTest.open(ReadingAdaptationTest.kt:112)
+	at org.ielts.evo.android.ReadingAdaptationTest.keyboardAndRotationKeepInputReachable(ReadingAdaptationTest.kt:163)
+
+FAILURES!!!
+Tests run: 3,  Failures: 2
+
+
+INSTRUMENTATION_CODE: -1

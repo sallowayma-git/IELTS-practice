@@ -1,0 +1,147 @@
+{
+  "recorded_at": "2026-12-20T15:50:03.268580+00:00",
+  "status": "passed",
+  "original_settings": "original-settings.json",
+  "app_appearance": "Light, operator-confirmed",
+  "commands": [
+    {
+      "name": "accelerometer_rotation",
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "accelerometer_rotation"
+      ],
+      "expected": "1",
+      "stdout": "1",
+      "stderr": "",
+      "return_code": 0
+    },
+    {
+      "name": "user_rotation",
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "user_rotation"
+      ],
+      "expected": "1",
+      "stdout": "1",
+      "stderr": "",
+      "return_code": 0
+    },
+    {
+      "name": "font_scale",
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "font_scale"
+      ],
+      "expected": "1.0",
+      "stdout": "1.0",
+      "stderr": "",
+      "return_code": 0
+    },
+    {
+      "name": "airplane_mode_on",
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "airplane_mode_on"
+      ],
+      "expected": "0",
+      "stdout": "0",
+      "stderr": "",
+      "return_code": 0
+    },
+    {
+      "name": "wifi_on",
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "wifi_on"
+      ],
+      "expected": "1",
+      "stdout": "1",
+      "stderr": "",
+      "return_code": 0
+    },
+    {
+      "name": "mobile_data",
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "mobile_data"
+      ],
+      "expected": "1",
+      "stdout": "1",
+      "stderr": "",
+      "return_code": 0
+    },
+    {
+      "name": "peak_refresh_rate",
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "peak_refresh_rate"
+      ],
+      "expected": "null",
+      "stdout": "null",
+      "stderr": "",
+      "return_code": 0
+    },
+    {
+      "name": "min_refresh_rate",
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "min_refresh_rate"
+      ],
+      "expected": "null",
+      "stdout": "null",
+      "stderr": "",
+      "return_code": 0
+    },
+    {
+      "name": "system_night_mode",
+      "arguments": [
+        "cmd",
+        "uimode",
+        "night"
+      ],
+      "expected": "Night mode: no",
+      "stdout": "Night mode: no",
+      "stderr": "",
+      "return_code": 0
+    },
+    {
+      "name": "display_size",
+      "arguments": [
+        "wm",
+        "size"
+      ],
+      "expected": "Physical size: 1200x2000",
+      "stdout": "Physical size: 1200x2000",
+      "stderr": "",
+      "return_code": 0
+    },
+    {
+      "name": "display_density",
+      "arguments": [
+        "wm",
+        "density"
+      ],
+      "expected": "Physical density: 280",
+      "stdout": "Physical density: 280",
+      "stderr": "",
+      "return_code": 0
+    }
+  ],
+  "mismatches": []
+}

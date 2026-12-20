@@ -1,0 +1,250 @@
+{
+  "device_kind": "physical",
+  "manual_acceptance": "pending",
+  "operator": "Tablet operator (user); evidence collection by Codex",
+  "date": "2026-12-20",
+  "source_commit": "1e74e2ed8db9b9e26d9294e38f1300c92f74d15d",
+  "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50624453781",
+  "apk_sha256": "6a4ee3e27305ab68d2ae0e86b954179dceb058a987e7e4731d2ba316777947ea",
+  "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+  "evidence_root": ".",
+  "device": {
+    "manufacturer": "HONOR",
+    "model": "ELN-W09",
+    "android_release": "13",
+    "sdk": 33,
+    "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+    "display": {
+      "size": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "initial_orientation": "portrait"
+    },
+    "original_settings": {
+      "accelerometer_rotation": "1",
+      "user_rotation": "1",
+      "font_scale": "1.0",
+      "airplane_mode_on": "0",
+      "wifi_on": "1",
+      "mobile_data": "1",
+      "peak_refresh_rate": "null",
+      "min_refresh_rate": "null",
+      "system_night_mode": "Night mode: no",
+      "app_appearance": "light"
+    },
+    "performance_conditions": {
+      "initial_observation_evidence": "original-settings.json",
+      "baseline_conditions": "Portrait startup: font scale 1.0 verified via ADB; Light and saved-input readiness confirmed by the operator; USB powered, battery 100% at initial inspection."
+    }
+  },
+  "orientations": {
+    "portrait": {
+      "ferret-keyboard": {
+        "status": "failed",
+        "observations": "The focused Q14 answer and p204portrait text are visible above the docked HONOR/Baidu keyboard. The keyboard shows Return rather than Done. After dismissing/reopening the keyboard, the operator pressed Return and reported that the keyboard remained open and a newline was inserted. The second screenshot shows the expanded two-line answer field. Native EditorInfo contains inputType=0x20001 (TYPE_TEXT_FLAG_MULTI_LINE) and imeOptions=0x2000006 (Done). This is a reproduced input-completion adaptation defect; first/middle/last navigation and marking in this row are not yet accepted.",
+        "evidence": [
+          "collection-summaries.json",
+          "keyboard-before-return.png",
+          "keyboard-after-return.png",
+          "input-method-editor-info.txt"
+        ],
+        "finding": "P2-04-PHYSICAL-IME-01",
+        "resolution_status": "pending fix and candidate retest",
+        "original_collection_paths": [
+          "portrait/ferret-keyboard/20261220T132957772559Z-capture/collection.json",
+          "portrait/ferret-keyboard-done-failure/20261220T133139766301Z-capture/collection.json"
+        ]
+      },
+      "plastics-table": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "space-heading": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "whale-three": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "annotations": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "rotation-recovery": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "large-font-light": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "large-font-dark": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "submit-history": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "offline-resume": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "startup": {
+        "status": "passed",
+        "observations": "Five cold-start measurements collected at 100% fonts with Light appearance. All five post-launch screenshots were visually inspected and show the populated library. The operator reported that all five launches displayed usable content normally, with no obvious blank screen or stall. No numeric performance threshold was applied.",
+        "evidence": [
+          "collection-summaries.json",
+          "cold-start-1.txt",
+          "cold-start-2.txt",
+          "cold-start-3.txt",
+          "cold-start-4.txt",
+          "cold-start-5.txt",
+          "startup-first.png",
+          "startup-last.png"
+        ],
+        "metrics": {
+          "total_time_ms": [
+            2138,
+            1355,
+            1398,
+            1360,
+            1356
+          ],
+          "median_ms": 1360,
+          "minimum_ms": 1355,
+          "maximum_ms": 2138,
+          "content_ready_observation": "Operator reported all five launches normal and usable, without obvious blank screens or stalls; content readiness was observed, not numerically timed."
+        },
+        "operator_reported_at": "2026-12-20T13:25:04.955924+00:00",
+        "original_collection_paths": [
+          "portrait/startup/20261220T132302177643Z-startup/collection.json"
+        ]
+      },
+      "reading-baseline": {
+        "status": "passed",
+        "observations": "The first finish attempt was rejected at approximately 58.84 seconds and retained. A fresh repeat used four 15-second prompts for passage scrolling, question scrolling, first/middle/last jumps, and pane switching. The full recorded interval of 81.35 seconds includes prompt transitions and command delay. The operator reported that all operations completed normally without obvious stutter or blocking. The same app process remained alive; no numeric performance gate was applied.",
+        "evidence": [
+          "collection-summaries.json",
+          "frames-after.txt",
+          "memory-before.txt",
+          "memory-after.txt",
+          "reading-start.png",
+          "reading-finish.png"
+        ],
+        "collection_diagnostics": [
+          {
+            "status": "failed",
+            "evidence": "collection-summaries.json",
+            "error": "Complete at least 60 seconds of the documented reading journey before finish",
+            "approximate_elapsed_seconds_at_failure": 58.84,
+            "original_collection_path": "portrait/reading-baseline/20261220T132538611225Z-finish/collection.json"
+          }
+        ],
+        "metrics": {
+          "elapsed_seconds": 81.35,
+          "frames": {
+            "total_frames": 3745,
+            "janky_frames": 127,
+            "janky_percent": 3.39
+          },
+          "pss_before_kb": 142224,
+          "pss_after_kb": 147058,
+          "begin_evidence": "portrait\\reading-baseline-repeat-1\\20261220T132632509631Z-begin"
+        },
+        "original_collection_paths": [
+          "portrait/reading-baseline/20261220T132439041024Z-begin/collection.json",
+          "portrait/reading-baseline/20261220T132538611225Z-finish/collection.json",
+          "portrait/reading-baseline-repeat-1/20261220T132632509631Z-begin/collection.json",
+          "portrait/reading-baseline-repeat-1/20261220T132754844735Z-finish/collection.json"
+        ]
+      }
+    },
+    "landscape": {
+      "ferret-keyboard": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "plastics-table": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "space-heading": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "whale-three": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "annotations": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "rotation-recovery": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "large-font-light": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "large-font-dark": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "submit-history": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "offline-resume": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "startup": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "reading-baseline": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      }
+    }
+  },
+  "restored_original_settings": false,
+  "initial_inspection": {
+    "collection_status": "passed",
+    "evidence": "collection-summaries.json",
+    "observations": "One authorized physical tablet, API 33. Installed APK bytes match the trusted manual CI candidate and the approved preview certificate. Initial app library is visible. Functional scenarios have not been accepted."
+  },
+  "operator_confirmations": [
+    {
+      "recorded_at": "2026-12-20T13:23:21.987950+00:00",
+      "source": "User reply in the P2-04 task",
+      "original_app_appearance": "light",
+      "startup_preparation": "Operator confirmed portrait, Light appearance, returned to the library, and no unsaved input before cold-start collection."
+    }
+  ],
+  "publication_note": "The device serial and local absolute paths are omitted from this public report. Original collector records are retained locally; collection-summaries.json binds each original record by SHA-256. Copied evidence files are unmodified. This is a partial observation of the named candidate, not final issue acceptance."
+}

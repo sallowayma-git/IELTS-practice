@@ -1,0 +1,926 @@
+build	Set up job	﻿2026-12-20T13:53:17.4334521Z Current runner version: '2.338.2'
+build	Set up job	2026-12-20T13:53:17.4359592Z ##[group]Runner Image Provisioner
+build	Set up job	2026-12-20T13:53:17.4360610Z Hosted Compute Agent
+build	Set up job	2026-12-20T13:53:17.4361297Z Version: 20261207.648
+build	Set up job	2026-12-20T13:53:17.4361963Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+build	Set up job	2026-12-20T13:53:17.4363150Z Build Date: 2026-12-07T12:11:09Z
+build	Set up job	2026-12-20T13:53:17.4363919Z Worker ID: {0e781e77-c75e-48ab-b83c-4ab9068fe8f6}
+build	Set up job	2026-12-20T13:53:17.4364743Z Region: westus
+build	Set up job	2026-12-20T13:53:17.4365402Z Cloud: Azure
+build	Set up job	2026-12-20T13:53:17.4365961Z ##[endgroup]
+build	Set up job	2026-12-20T13:53:17.4367492Z ##[group]Operating System
+build	Set up job	2026-12-20T13:53:17.4368178Z Ubuntu
+build	Set up job	2026-12-20T13:53:17.4369097Z 26.04.1
+build	Set up job	2026-12-20T13:53:17.4369682Z LTS
+build	Set up job	2026-12-20T13:53:17.4370268Z ##[endgroup]
+build	Set up job	2026-12-20T13:53:17.4370902Z ##[group]Runner Image
+build	Set up job	2026-12-20T13:53:17.4371520Z Image: ubuntu-26.04
+build	Set up job	2026-12-20T13:53:17.4372132Z Version: 20261214.36.1
+build	Set up job	2026-12-20T13:53:17.4373430Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+build	Set up job	2026-12-20T13:53:17.4375337Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+build	Set up job	2026-12-20T13:53:17.4376326Z ##[endgroup]
+build	Set up job	2026-12-20T13:53:17.4377554Z ##[group]GITHUB_TOKEN Permissions
+build	Set up job	2026-12-20T13:53:17.4379696Z Contents: read
+build	Set up job	2026-12-20T13:53:17.4380473Z Metadata: read
+build	Set up job	2026-12-20T13:53:17.4381063Z ##[endgroup]
+build	Set up job	2026-12-20T13:53:17.4383344Z Secret source: Actions
+build	Set up job	2026-12-20T13:53:17.4384546Z Cache mode: write
+build	Set up job	2026-12-20T13:53:17.4385264Z Prepare workflow directory
+build	Set up job	2026-12-20T13:53:17.4756385Z Prepare all required actions
+build	Set up job	2026-12-20T13:53:17.4860812Z Getting action download info
+build	Set up job	2026-12-20T13:53:17.9754353Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+build	Set up job	2026-12-20T13:53:18.1169015Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+build	Set up job	2026-12-20T13:53:18.1787027Z Download action repository 'actions/setup-java@v4' (SHA:cf277c60eb25467037889841efdb72551f06f6c3)
+build	Set up job	2026-12-20T13:53:18.5471875Z Download action repository 'android-actions/setup-android@v3' (SHA:9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407)
+build	Set up job	2026-12-20T13:53:18.8243840Z Download action repository 'gradle/actions@v4' (SHA:ed408507eac070d1f99cc633dbcf757c94c7933a)
+build	Set up job	2026-12-20T13:53:19.5079744Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+build	Set up job	2026-12-20T13:53:19.7366158Z Complete job name: build
+build	Run actions/checkout@v4	﻿2026-12-20T13:53:19.8376620Z ##[group]Run actions/checkout@v4
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8377405Z with:
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8377806Z   repository: k-undurkhaan-2/EVO-in-Android
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8381507Z   token: ***
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8381865Z   ssh-strict: true
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8382210Z   ssh-user: git
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8382733Z   persist-credentials: true
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8383139Z   clean: true
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8383503Z   sparse-checkout-cone-mode: true
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8383922Z   fetch-depth: 1
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8384265Z   fetch-tags: false
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8384647Z   show-progress: true
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8385008Z   lfs: false
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8385341Z   submodules: false
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8385702Z   set-safe-directory: true
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8386112Z   allow-unsafe-pr-checkout: false
+build	Run actions/checkout@v4	2026-12-20T13:53:19.8386768Z ##[endgroup]
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9439235Z Syncing repository: k-undurkhaan-2/EVO-in-Android
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9441438Z ##[group]Getting Git version info
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9442116Z Working directory is '/home/runner/work/EVO-in-Android/EVO-in-Android'
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9443578Z [command]/usr/bin/git version
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9444012Z git version 2.56.1
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9464766Z ##[endgroup]
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9481230Z Temporarily overriding HOME='/home/runner/work/_temp/55d779f4-6328-40e0-886c-1ea7ce159950' before making global git config changes
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9483188Z Adding repository directory to the temporary git global config as a safe directory
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9487964Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/EVO-in-Android/EVO-in-Android
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9576255Z Deleting the contents of '/home/runner/work/EVO-in-Android/EVO-in-Android'
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9590061Z ##[group]Initializing the repository
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9595724Z [command]/usr/bin/git init /home/runner/work/EVO-in-Android/EVO-in-Android
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9741678Z hint: Using 'master' as the name for the initial branch. This default branch name
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9743333Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9744539Z hint: to use in all of your new repositories, which will suppress this warning,
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9745827Z hint: call:
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9746346Z hint:
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9747056Z hint: 	git config --global init.defaultBranch <name>
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9747839Z hint:
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9748585Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9749735Z hint: 'development'. The just-created branch can be renamed via this command:
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9750669Z hint:
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9751200Z hint: 	git branch -m <name>
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9751768Z hint:
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9752704Z hint: Disable this message with "git config set advice.defaultBranchName false"
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9755862Z Initialized empty Git repository in /home/runner/work/EVO-in-Android/EVO-in-Android/.git/
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9769714Z [command]/usr/bin/git remote add origin https://github.com/k-undurkhaan-2/EVO-in-Android
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9831788Z ##[endgroup]
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9833430Z ##[group]Disabling automatic garbage collection
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9835224Z [command]/usr/bin/git config --local gc.auto 0
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9890377Z ##[endgroup]
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9891291Z ##[group]Setting up auth
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9892170Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+build	Run actions/checkout@v4	2026-12-20T13:53:19.9940910Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+build	Run actions/checkout@v4	2026-12-20T13:53:20.0500545Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+build	Run actions/checkout@v4	2026-12-20T13:53:20.0537859Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+build	Run actions/checkout@v4	2026-12-20T13:53:20.0822105Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+build	Run actions/checkout@v4	2026-12-20T13:53:20.0860721Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+build	Run actions/checkout@v4	2026-12-20T13:53:20.1136724Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+build	Run actions/checkout@v4	2026-12-20T13:53:20.1178805Z ##[endgroup]
+build	Run actions/checkout@v4	2026-12-20T13:53:20.1180287Z ##[group]Fetching the repository
+build	Run actions/checkout@v4	2026-12-20T13:53:20.1190569Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +2596d8f000164184b81ac940ac9042f31f1ea4b6:refs/remotes/origin/phase2/reading-device-adaptation
+build	Run actions/checkout@v4	2026-12-20T13:53:21.1730905Z From https://github.com/k-undurkhaan-2/EVO-in-Android
+build	Run actions/checkout@v4	2026-12-20T13:53:21.1733325Z  * [new ref]         2596d8f000164184b81ac940ac9042f31f1ea4b6 -> origin/phase2/reading-device-adaptation
+build	Run actions/checkout@v4	2026-12-20T13:53:21.1737742Z ##[endgroup]
+build	Run actions/checkout@v4	2026-12-20T13:53:21.1738984Z ##[group]Determining the checkout info
+build	Run actions/checkout@v4	2026-12-20T13:53:21.1742901Z ##[endgroup]
+build	Run actions/checkout@v4	2026-12-20T13:53:21.1749065Z [command]/usr/bin/git sparse-checkout disable
+build	Run actions/checkout@v4	2026-12-20T13:53:21.1848867Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+build	Run actions/checkout@v4	2026-12-20T13:53:21.1880377Z ##[group]Checking out the ref
+build	Run actions/checkout@v4	2026-12-20T13:53:21.1886522Z [command]/usr/bin/git checkout --progress --force -B phase2/reading-device-adaptation refs/remotes/origin/phase2/reading-device-adaptation
+build	Run actions/checkout@v4	2026-12-20T13:53:21.2625483Z Switched to a new branch 'phase2/reading-device-adaptation'
+build	Run actions/checkout@v4	2026-12-20T13:53:21.2631977Z branch 'phase2/reading-device-adaptation' set up to track 'origin/phase2/reading-device-adaptation'.
+build	Run actions/checkout@v4	2026-12-20T13:53:21.2644354Z ##[endgroup]
+build	Run actions/checkout@v4	2026-12-20T13:53:21.2706467Z [command]/usr/bin/git log -1 --format=%H
+build	Run actions/checkout@v4	2026-12-20T13:53:21.2736030Z 2596d8f000164184b81ac940ac9042f31f1ea4b6
+build	Run actions/setup-python@v5	﻿2026-12-20T13:53:21.3011775Z ##[group]Run actions/setup-python@v5
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.3012124Z with:
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.3012337Z   python-version: 3.12
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.3012956Z   check-latest: false
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.3015697Z   token: ***
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.3015929Z   update-environment: true
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.3016190Z   allow-prereleases: false
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.3016437Z   freethreaded: false
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.3016668Z ##[endgroup]
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.4362258Z ##[group]Installed versions
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.4476805Z (node:2363) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.4478086Z (Use `node --trace-deprecation ...` to show where the warning was created)
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.4478824Z Successfully set up CPython (3.12.16)
+build	Run actions/setup-python@v5	2026-12-20T13:53:21.4479408Z ##[endgroup]
+build	Run actions/setup-java@v4	﻿2026-12-20T13:53:21.4773878Z ##[group]Run actions/setup-java@v4
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4774385Z with:
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4774744Z   distribution: temurin
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4775138Z   java-version: 17
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4775555Z   java-package: jdk
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4775925Z   check-latest: false
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4776299Z   server-id: github
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4776674Z   server-username: GITHUB_ACTOR
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4777127Z   server-password: GITHUB_TOKEN
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4777617Z   overwrite-settings: true
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4778031Z   job-status: success
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4783266Z   token: ***
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4783642Z env:
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4784115Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4785020Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4785802Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4786320Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4786825Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4787567Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.4788147Z ##[endgroup]
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6567957Z ##[warning]setup-java v4 is deprecated and will no longer receive updates. Please migrate to actions/setup-java@v5.
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6580718Z ##[group]Installed distributions
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6778754Z Resolved Java 17.0.21+2 from tool-cache
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6779731Z Setting Java 17.0.21+2 as the default
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6790912Z (node:2371) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6792160Z (Use `node --trace-deprecation ...` to show where the warning was created)
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6794896Z Creating toolchains.xml for JDK version 17 from temurin
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6871882Z Writing to /home/runner/.m2/toolchains.xml
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6872420Z 
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6872843Z Java configuration:
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6873371Z   Distribution: temurin
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6873886Z   Version: 17.0.21+2
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6874565Z   Path: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6875035Z 
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6875478Z ##[endgroup]
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6888435Z Creating settings.xml with server-id: github
+build	Run actions/setup-java@v4	2026-12-20T13:53:21.6923562Z Writing to /home/runner/.m2/settings.xml
+build	Run android-actions/setup-android@v3	﻿2026-12-20T13:53:21.7114993Z ##[group]Run android-actions/setup-android@v3
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7115582Z with:
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7115929Z   cmdline-tools-version: 17093898
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7116391Z   accept-android-sdk-licenses: true
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7116881Z   log-accepted-android-sdk-licenses: true
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7117379Z   packages: tools platform-tools
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7118018Z env:
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7118436Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7119158Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7119881Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7120528Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7121179Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7121830Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7122793Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7123673Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.7124314Z ##[endgroup]
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.8016992Z Found preinstalled sdkmanager in /usr/local/lib/android/sdk/cmdline-tools/latest with following source.properties:
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.8018571Z Pkg.Revision=20.0
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.8019294Z Pkg.Path=cmdline-tools;20.0
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.8019790Z Pkg.Desc=Android SDK Command-line Tools
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.8020131Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.8020342Z Wrong version in preinstalled sdkmanager
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:21.8021394Z Downloading commandline tools from https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:22.6418521Z [command]/usr/bin/unzip -o -q /home/runner/work/_temp/40699021-36d1-4849-8dd2-f2aa0b88f1ec
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4535244Z Accepting Android SDK licenses
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4540928Z [command]/usr/local/lib/android/sdk/cmdline-tools/17093898/bin/sdkmanager --licenses
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4625078Z WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Android CLI will be used instead.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4626645Z The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4628311Z To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4629314Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4630429Z Tip: For the best experience using Android CLI with agents, we strongly recommend running android init to install the necessary skills and resources.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4631534Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4631884Z Warning: The --licenses option is no longer needed.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4633705Z [command]/usr/local/lib/android/sdk/cmdline-tools/17093898/bin/sdkmanager tools
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4705764Z WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Android CLI will be used instead.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4707094Z The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4708449Z To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4709303Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4710236Z Tip: For the best experience using Android CLI with agents, we strongly recommend running android init to install the necessary skills and resources.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4711264Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.4811785Z Downloading Android CLI...
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:23.8217148Z Unpacking embedded installation...
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:24.9996082Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:25.0000441Z Terms of Service and License Agreement for the Android Software Development Kit
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:25.0007668Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:25.0021943Z https://developer.android.com/studio/terms
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:25.0022411Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:25.0024214Z Google collects usage data for the Android CLI, such as commands, sub-commands, and flags used. This data does not include custom parameters or identifiable information. This information helps improve the tool and is collected in accordance with Google's Privacy Policy.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:25.0026240Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:25.0026477Z https://policies.google.com/privacy
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:25.0026770Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:25.0027342Z Disable Android CLI metrics collection by using the --no-metrics flag.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:25.0028200Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:25.0045264Z Tip: For the best experience using Android CLI with agents, we strongly recommend running android init to install the necessary skills and resources.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:27.9417329Z Package tools not found.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:28.3490299Z [command]/usr/local/lib/android/sdk/cmdline-tools/17093898/bin/sdkmanager platform-tools
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:28.3568875Z WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Android CLI will be used instead.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:28.3570209Z The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:28.3571474Z To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:28.3572153Z 
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:28.3573419Z Tip: For the best experience using Android CLI with agents, we strongly recommend running android init to install the necessary skills and resources.
+build	Run android-actions/setup-android@v3	2026-12-20T13:53:28.3574757Z 
+build	Run gradle/actions/setup-gradle@v4	﻿2026-12-20T13:53:30.8015885Z ##[group]Run gradle/actions/setup-gradle@v4
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8016239Z with:
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8016451Z   cache-read-only: false
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8016722Z   cache-disabled: false
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8016969Z   cache-write-only: false
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8017233Z   cache-overwrite-existing: false
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8017517Z   cache-cleanup: on-success
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8017823Z   gradle-home-cache-includes: caches
+build	Run gradle/actions/setup-gradle@v4	notifications
+build	Run gradle/actions/setup-gradle@v4	
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8018168Z   add-job-summary: always
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8018431Z   add-job-summary-as-pr-comment: never
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8018726Z   dependency-graph: disabled
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8019049Z   dependency-graph-report-dir: dependency-graph-reports
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8019430Z   dependency-graph-continue-on-failure: true
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8019741Z   build-scan-publish: false
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8019996Z   validate-wrappers: true
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8020267Z   allow-snapshot-wrappers: false
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8020554Z   gradle-home-cache-strict-match: false
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8020880Z   workflow-job-context: null
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8023940Z   github-token: ***
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8024172Z env:
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8024443Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8024902Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8025353Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8025757Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8026158Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8026554Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8026997Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8027496Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8027924Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8028226Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:30.8028523Z ##[endgroup]
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:32.4931732Z Merged default JDK locations into /home/runner/.m2/toolchains.xml
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:32.4933078Z Preparing cache for cleanup.
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:32.4933925Z ##[group]Restore Gradle state from cache
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:32.7545750Z Cache hit for restore-key: gradle-home-v1|Linux-X64|build[751e3a27013e646c8eb8af27bfacc3ef]-1e74e2ed8db9b9e26d9294e38f1300c92f74d15d
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.0419675Z Received 1603434 of 18380650 (8.7%), 1.5 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.1300921Z Received 18380650 of 18380650 (100.0%), 16.1 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.1303135Z Cache Size: ~18 MB (18380650 B)
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.1334279Z [command]/usr/bin/tar -xf /home/runner/work/_temp/2a1e1907-38b6-47d3-ac49-18e20d9ebc09/cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --use-compress-program unzstd
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.2760137Z Cache restored successfully
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.2774019Z Restored cache entry with key gradle-home-v1|Linux-X64|build[751e3a27013e646c8eb8af27bfacc3ef]-2596d8f000164184b81ac940ac9042f31f1ea4b6 to /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 1785ms
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.5375387Z Cache hit for: gradle-kotlin-dsl-v1-641067e1782e356e53f88a1e4d6f9255
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.5431828Z Cache hit for: gradle-generated-gradle-jars-v1-17a19f2c81c308e6469d4947d2674735
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.5438483Z Cache hit for: gradle-instrumented-jars-v1-b323f183fbf52ac47a6d737b86c0ba52
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.5445125Z Cache hit for: gradle-wrapper-zips-v1-d66ca9ed62c02faccd154fac15917352
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.5493435Z Cache hit for: gradle-groovy-dsl-v1-c0e93b83f40f455396b1b04b5f2a3757
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.5509429Z Cache hit for: gradle-dependencies-v1-3d384a0c42b1eaa650e0ec7619ba5fa5
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:34.5513735Z Cache hit for: gradle-transforms-v1-f4c879367f954a0dc29231ba02df730a
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.0788170Z Received 163503 of 163503 (100.0%), 0.6 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.0789056Z Cache Size: ~0 MB (163503 B)
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.0894128Z [command]/usr/bin/tar -xf /home/runner/work/_temp/b695d480-de26-4f24-a94b-92abafc3f4d4/cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --use-compress-program unzstd
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.1331396Z Cache restored successfully
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.1333499Z Restored cache entry with key gradle-groovy-dsl-v1-c0e93b83f40f455396b1b04b5f2a3757 to /home/runner/.gradle/caches/*/groovy-dsl/*/ in 854ms
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.1987213Z Received 80730 of 80730 (100.0%), 0.2 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.1988174Z Cache Size: ~0 MB (80730 B)
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.2011358Z [command]/usr/bin/tar -xf /home/runner/work/_temp/d966437e-4e2b-48e0-83be-0816619cc243/cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --use-compress-program unzstd
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.2193564Z Received 69056 of 69056 (100.0%), 0.2 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.2194488Z Cache Size: ~0 MB (69056 B)
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.2427795Z Cache restored successfully
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.2437520Z Restored cache entry with key gradle-kotlin-dsl-v1-641067e1782e356e53f88a1e4d6f9255 to /home/runner/.gradle/caches/*/kotlin-dsl/accessors/*/,/home/runner/.gradle/caches/*/kotlin-dsl/scripts/*/ in 964ms
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.2576082Z [command]/usr/bin/tar -xf /home/runner/work/_temp/e1376c4e-697d-4e09-9995-d9edb4eec5bd/cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --use-compress-program unzstd
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.2760555Z Cache restored successfully
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.2762678Z Restored cache entry with key gradle-instrumented-jars-v1-b323f183fbf52ac47a6d737b86c0ba52 to /home/runner/.gradle/caches/jars-*/*/ in 998ms
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.6218595Z Received 46137344 of 164169734 (28.1%), 44.0 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.8044037Z Received 8388608 of 42165967 (19.9%), 8.0 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.8439708Z Received 4194304 of 430342593 (1.0%), 4.0 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.8586753Z Received 0 of 139927900 (0.0%), 0.0 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.9883244Z Received 42165967 of 42165967 (100.0%), 33.8 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.9903005Z Cache Size: ~40 MB (42165967 B)
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:35.9962224Z [command]/usr/bin/tar -xf /home/runner/work/_temp/f333182a-df60-45d6-a91e-52e33c28cd62/cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --use-compress-program unzstd
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:36.4097992Z Cache restored successfully
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:36.4120515Z Restored cache entry with key gradle-generated-gradle-jars-v1-17a19f2c81c308e6469d4947d2674735 to /home/runner/.gradle/caches/9.6.0/generated-gradle-jars/gradle-api-9.6.0.jar in 2134ms
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:36.6223158Z Received 147392518 of 164169734 (89.8%), 70.2 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:36.7016243Z Received 164169734 of 164169734 (100.0%), 75.3 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:36.7019321Z Cache Size: ~157 MB (164169734 B)
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:36.7063850Z [command]/usr/bin/tar -xf /home/runner/work/_temp/b5a4b64a-4d33-4d70-b395-4405816e3d16/cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --use-compress-program unzstd
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:36.8437623Z Received 104857600 of 430342593 (24.4%), 49.9 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:36.8637208Z Received 121634816 of 139927900 (86.9%), 57.6 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:37.3043361Z Received 139927900 of 139927900 (100.0%), 54.4 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:37.3044221Z Cache Size: ~133 MB (139927900 B)
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:37.3746677Z [command]/usr/bin/tar -xf /home/runner/work/_temp/4b8a9346-9d8c-4d37-a5d6-238b74b0ff1c/cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --use-compress-program unzstd
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:37.8484120Z Received 222298112 of 430342593 (51.7%), 70.5 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:38.0901614Z Cache restored successfully
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:38.0989423Z Restored cache entry with key gradle-wrapper-zips-v1-d66ca9ed62c02faccd154fac15917352 to /home/runner/.gradle/wrapper/dists/gradle-9.6.0-bin/42k10rwplmzkhuboz9kdazi7s in 3820ms
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:38.8373523Z Cache restored successfully
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:38.8451331Z Restored cache entry with key gradle-transforms-v1-f4c879367f954a0dc29231ba02df730a to /home/runner/.gradle/caches/transforms-4/*/,/home/runner/.gradle/caches/*/transforms/*/ in 4564ms
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:38.8465219Z Received 322961408 of 430342593 (75.0%), 76.9 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:39.8059077Z Received 430342593 of 430342593 (100.0%), 82.7 MBs/sec
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:39.8093789Z Cache Size: ~410 MB (430342593 B)
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:39.8200341Z [command]/usr/bin/tar -xf /home/runner/work/_temp/28db52e2-b6f8-47d6-bfae-037a9285536b/cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --use-compress-program unzstd
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:40.5205324Z Cache restored successfully
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:40.5390869Z Restored cache entry with key gradle-dependencies-v1-3d384a0c42b1eaa650e0ec7619ba5fa5 to /home/runner/.gradle/caches/modules-*/files-*/*/*/*/* in 6260ms
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:40.5487862Z ##[endgroup]
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:40.5596589Z ##[group]All Gradle Wrapper jars are valid
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:40.5598051Z ✓ Found known Gradle Wrapper JAR files:
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:40.5599061Z   497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7 apps/android/gradle/wrapper/gradle-wrapper.jar
+build	Run gradle/actions/setup-gradle@v4	2026-12-20T13:53:40.5599991Z ##[endgroup]
+build	Verify reading content	﻿2026-12-20T13:53:40.6103315Z ##[group]Run python developer/tests/android/convert_reading.py --check
+build	Verify reading content	2026-12-20T13:53:40.6104329Z ^[[36;1mpython developer/tests/android/convert_reading.py --check^[[0m
+build	Verify reading content	2026-12-20T13:53:40.6105285Z ^[[36;1mpython -m unittest discover -s developer/tests/android -p 'test_*.py' -v^[[0m
+build	Verify reading content	2026-12-20T13:53:40.6157278Z shell: /usr/bin/bash -e {0}
+build	Verify reading content	2026-12-20T13:53:40.6157630Z env:
+build	Verify reading content	2026-12-20T13:53:40.6157982Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify reading content	2026-12-20T13:53:40.6158544Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Verify reading content	2026-12-20T13:53:40.6159117Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify reading content	2026-12-20T13:53:40.6159625Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify reading content	2026-12-20T13:53:40.6160139Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify reading content	2026-12-20T13:53:40.6160668Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Verify reading content	2026-12-20T13:53:40.6161229Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Verify reading content	2026-12-20T13:53:40.6161891Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Verify reading content	2026-12-20T13:53:40.6162412Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Verify reading content	2026-12-20T13:53:40.6163089Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Verify reading content	2026-12-20T13:53:40.6163513Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Verify reading content	2026-12-20T13:53:40.6163916Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Verify reading content	2026-12-20T13:53:40.6164306Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Verify reading content	2026-12-20T13:53:40.6164696Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Verify reading content	2026-12-20T13:53:40.6165256Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Verify reading content	2026-12-20T13:53:40.6165885Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Verify reading content	2026-12-20T13:53:40.6166309Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Verify reading content	2026-12-20T13:53:40.6166893Z ##[endgroup]
+build	Verify reading content	2026-12-20T13:53:40.9092931Z Reading pack verified: 12 passages, 160 questions, SHA256 81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef
+build	Verify reading content	2026-12-20T13:53:41.3192719Z test_all_completion_gaps_remain_in_the_stem (test_conversion.ConversionTests.test_all_completion_gaps_remain_in_the_stem) ... ok
+build	Verify reading content	2026-12-20T13:53:41.3256017Z test_ambiguous_heading_and_matrix_mappings_fail (test_conversion.ConversionTests.test_ambiguous_heading_and_matrix_mappings_fail) ... ok
+build	Verify reading content	2026-12-20T13:53:41.3290970Z test_exact_pack_and_option_coverage (test_conversion.ConversionTests.test_exact_pack_and_option_coverage) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4339735Z test_generation_is_deterministic_and_artifact_is_current (test_conversion.ConversionTests.test_generation_is_deterministic_and_artifact_is_current) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4354865Z test_independent_scoring_vectors_match_pinned_source_answers (test_conversion.ConversionTests.test_independent_scoring_vectors_match_pinned_source_answers) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4517113Z test_missing_duplicate_and_conflicting_mappings_fail (test_conversion.ConversionTests.test_missing_duplicate_and_conflicting_mappings_fail) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4549014Z test_missing_gap_fails_even_with_a_pinned_source_hash (test_conversion.ConversionTests.test_missing_gap_fails_even_with_a_pinned_source_hash) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4569130Z test_original_six_assets_are_unchanged (test_conversion.ConversionTests.test_original_six_assets_are_unchanged) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4570949Z test_paragraph_keyed_headings_and_three_choice_bank (test_conversion.ConversionTests.test_paragraph_keyed_headings_and_three_choice_bank) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4573525Z test_paragraph_text_and_emphasis_are_preserved (test_conversion.ConversionTests.test_paragraph_text_and_emphasis_are_preserved) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4575719Z test_radio_matrices_preserve_prompts_options_and_reuse (test_conversion.ConversionTests.test_radio_matrices_preserve_prompts_options_and_reuse) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4590180Z test_source_hash_is_checked_before_conversion (test_conversion.ConversionTests.test_source_hash_is_checked_before_conversion) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4592602Z test_text_table_keeps_caption_columns_empty_cells_and_gaps (test_conversion.ConversionTests.test_text_table_keeps_caption_columns_empty_cells_and_gaps) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4595269Z test_unknown_markup_fails_instead_of_silently_losing_content (test_conversion.ConversionTests.test_unknown_markup_fails_instead_of_silently_losing_content) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4597401Z test_unsupported_tables_fail (test_conversion.ConversionTests.test_unsupported_tables_fail) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4612649Z test_offline_transport_after_restart_is_reconnected (test_device_preparation.EmulatorPreparationTests.test_offline_transport_after_restart_is_reconnected) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4625179Z test_persistent_disconnect_stops_after_three_attempts (test_device_preparation.EmulatorPreparationTests.test_persistent_disconnect_stops_after_three_attempts) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4635415Z test_preparation_timeout_is_bounded_and_fails_after_retries (test_device_preparation.EmulatorPreparationTests.test_preparation_timeout_is_bounded_and_fails_after_retries) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4646464Z test_root_disconnect_recovers_with_verified_uid_and_retained_logs (test_device_preparation.EmulatorPreparationTests.test_root_disconnect_recovers_with_verified_uid_and_retained_logs) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4658810Z test_root_permission_failure_is_not_retried (test_device_preparation.EmulatorPreparationTests.test_root_permission_failure_is_not_retried) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4666081Z test_successful_root_command_still_requires_root_shell (test_device_preparation.EmulatorPreparationTests.test_successful_root_command_still_requires_root_shell) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4680836Z test_adb_timeout_retains_a_failed_report (test_evidence_collection.EvidenceTests.test_adb_timeout_retains_a_failed_report) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4693775Z test_adb_unauthorized_failure_keeps_diagnostics (test_evidence_collection.EvidenceTests.test_adb_unauthorized_failure_keeps_diagnostics) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4706502Z test_apksigner_accepts_numbered_and_build_tools_37_scheme_output (test_evidence_collection.EvidenceTests.test_apksigner_accepts_numbered_and_build_tools_37_scheme_output) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4718714Z test_build_requires_exact_hash_certificate_and_repository_run (test_evidence_collection.EvidenceTests.test_build_requires_exact_hash_certificate_and_repository_run) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4725128Z test_display_restoration_distinguishes_physical_and_override (test_evidence_collection.EvidenceTests.test_display_restoration_distinguishes_physical_and_override) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4736590Z test_emulator_rejected_without_adb_side_effects (test_evidence_collection.EvidenceTests.test_emulator_rejected_without_adb_side_effects) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4802856Z test_emulator_restores_settings_and_records_failure_after_test_timeout (test_evidence_collection.EvidenceTests.test_emulator_restores_settings_and_records_failure_after_test_timeout) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4839597Z test_finish_records_metrics_only_for_one_continuous_process (test_evidence_collection.EvidenceTests.test_finish_records_metrics_only_for_one_continuous_process) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4895399Z test_finish_rejects_short_or_restarted_measurements (test_evidence_collection.EvidenceTests.test_finish_rejects_short_or_restarted_measurements) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4930680Z test_identification_binds_build_and_device_without_accepting_manual_results (test_evidence_collection.EvidenceTests.test_identification_binds_build_and_device_without_accepting_manual_results) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4939393Z test_instrumentation_requires_completed_non_skipped_tests (test_evidence_collection.EvidenceTests.test_instrumentation_requires_completed_non_skipped_tests) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4945429Z test_missing_performance_metrics_are_not_zero (test_evidence_collection.EvidenceTests.test_missing_performance_metrics_are_not_zero) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4950381Z test_screenshots_require_complete_valid_png (test_evidence_collection.EvidenceTests.test_screenshots_require_complete_valid_png) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4972970Z test_startup_collects_five_samples_without_accepting_usability (test_evidence_collection.EvidenceTests.test_startup_collects_five_samples_without_accepting_usability) ... ok
+build	Verify reading content	2026-12-20T13:53:41.4977851Z test_startup_requires_actual_cold_timing (test_evidence_collection.EvidenceTests.test_startup_requires_actual_cold_timing) ... ok
+build	Verify reading content	2026-12-20T13:53:41.5005131Z test_startup_requires_saved_input_and_standard_font (test_evidence_collection.EvidenceTests.test_startup_requires_saved_input_and_standard_font) ... ok
+build	Verify reading content	2026-12-20T13:53:41.5022923Z test_wrong_installed_apk_never_creates_a_session (test_evidence_collection.EvidenceTests.test_wrong_installed_apk_never_creates_a_session) ... ok
+build	Verify reading content	2026-12-20T13:53:41.5037136Z test_wrong_orientation_and_corrupt_capture_fail (test_evidence_collection.EvidenceTests.test_wrong_orientation_and_corrupt_capture_fail) ... ok
+build	Verify reading content	2026-12-20T13:53:41.5038628Z 
+build	Verify reading content	2026-12-20T13:53:41.5039247Z ----------------------------------------------------------------------
+build	Verify reading content	2026-12-20T13:53:41.5040249Z Ran 39 tests in 0.273s
+build	Verify reading content	2026-12-20T13:53:41.5040544Z 
+build	Verify reading content	2026-12-20T13:53:41.5040691Z OK
+build	Install pinned SDK packages	﻿2026-12-20T13:53:41.5259670Z ##[group]Run sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+build	Install pinned SDK packages	2026-12-20T13:53:41.5260316Z ^[[36;1msdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'^[[0m
+build	Install pinned SDK packages	2026-12-20T13:53:41.5297599Z shell: /usr/bin/bash -e {0}
+build	Install pinned SDK packages	2026-12-20T13:53:41.5297915Z env:
+build	Install pinned SDK packages	2026-12-20T13:53:41.5298240Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Install pinned SDK packages	2026-12-20T13:53:41.5298759Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Install pinned SDK packages	2026-12-20T13:53:41.5299285Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Install pinned SDK packages	2026-12-20T13:53:41.5299738Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Install pinned SDK packages	2026-12-20T13:53:41.5300375Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Install pinned SDK packages	2026-12-20T13:53:41.5300840Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Install pinned SDK packages	2026-12-20T13:53:41.5301341Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Install pinned SDK packages	2026-12-20T13:53:41.5301897Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Install pinned SDK packages	2026-12-20T13:53:41.5302398Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Install pinned SDK packages	2026-12-20T13:53:41.5303034Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Install pinned SDK packages	2026-12-20T13:53:41.5303429Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Install pinned SDK packages	2026-12-20T13:53:41.5303794Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Install pinned SDK packages	2026-12-20T13:53:41.5304139Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Install pinned SDK packages	2026-12-20T13:53:41.5304510Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Install pinned SDK packages	2026-12-20T13:53:41.5305029Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Install pinned SDK packages	2026-12-20T13:53:41.5305587Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Install pinned SDK packages	2026-12-20T13:53:41.5305983Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Install pinned SDK packages	2026-12-20T13:53:41.5306311Z ##[endgroup]
+build	Install pinned SDK packages	2026-12-20T13:53:41.5404996Z WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Android CLI will be used instead.
+build	Install pinned SDK packages	2026-12-20T13:53:41.5406347Z The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+build	Install pinned SDK packages	2026-12-20T13:53:41.5407759Z To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+build	Install pinned SDK packages	2026-12-20T13:53:41.5408438Z 
+build	Install pinned SDK packages	2026-12-20T13:53:41.5409608Z Tip: For the best experience using Android CLI with agents, we strongly recommend running android init to install the necessary skills and resources.
+build	Install pinned SDK packages	2026-12-20T13:53:41.5411009Z 
+build	Restore authorized internal signing key	﻿2026-12-20T13:53:43.8326172Z ##[group]Run test -n "$ANDROID_PREVIEW_KEYSTORE"
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8326671Z ^[[36;1mtest -n "$ANDROID_PREVIEW_KEYSTORE"^[[0m
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8327037Z ^[[36;1mmkdir -p "$HOME/.android"^[[0m
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8327578Z ^[[36;1mprintf '%s' "$ANDROID_PREVIEW_KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"^[[0m
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8328156Z ^[[36;1mchmod 600 "$HOME/.android/debug.keystore"^[[0m
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8365533Z shell: /usr/bin/bash -e {0}
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8365848Z env:
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8366176Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8366720Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8367268Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8367742Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8368215Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8368685Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8369244Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8369816Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8370327Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8370694Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8371085Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8371465Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8371822Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8372188Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8373103Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8373684Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8374081Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8389613Z   ANDROID_PREVIEW_KEYSTORE: ***
+build	Restore authorized internal signing key	2026-12-20T13:53:43.8389955Z ##[endgroup]
+build	Test, lint and assemble	﻿2026-12-20T13:53:43.8571740Z ##[group]Run chmod +x gradlew
+build	Test, lint and assemble	2026-12-20T13:53:43.8572170Z ^[[36;1mchmod +x gradlew^[[0m
+build	Test, lint and assemble	2026-12-20T13:53:43.8572759Z ^[[36;1mmkdir -p app/build/reports^[[0m
+build	Test, lint and assemble	2026-12-20T13:53:43.8573318Z ^[[36;1m{^[[0m
+build	Test, lint and assemble	2026-12-20T13:53:43.8573568Z ^[[36;1m  java -version^[[0m
+build	Test, lint and assemble	2026-12-20T13:53:43.8573863Z ^[[36;1m  python --version^[[0m
+build	Test, lint and assemble	2026-12-20T13:53:43.8574158Z ^[[36;1m  ./gradlew --version^[[0m
+build	Test, lint and assemble	2026-12-20T13:53:43.8574471Z ^[[36;1m  sdkmanager --list_installed^[[0m
+build	Test, lint and assemble	2026-12-20T13:53:43.8574840Z ^[[36;1m} > app/build/reports/toolchain.txt 2>&1^[[0m
+build	Test, lint and assemble	2026-12-20T13:53:43.8575532Z ^[[36;1m./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --continue^[[0m
+build	Test, lint and assemble	2026-12-20T13:53:43.8609351Z shell: /usr/bin/bash -e {0}
+build	Test, lint and assemble	2026-12-20T13:53:43.8609666Z env:
+build	Test, lint and assemble	2026-12-20T13:53:43.8609987Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Test, lint and assemble	2026-12-20T13:53:43.8610488Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Test, lint and assemble	2026-12-20T13:53:43.8610995Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Test, lint and assemble	2026-12-20T13:53:43.8611467Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Test, lint and assemble	2026-12-20T13:53:43.8611919Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Test, lint and assemble	2026-12-20T13:53:43.8612376Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Test, lint and assemble	2026-12-20T13:53:43.8613121Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Test, lint and assemble	2026-12-20T13:53:43.8613753Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Test, lint and assemble	2026-12-20T13:53:43.8614220Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Test, lint and assemble	2026-12-20T13:53:43.8614576Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Test, lint and assemble	2026-12-20T13:53:43.8614949Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Test, lint and assemble	2026-12-20T13:53:43.8615310Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Test, lint and assemble	2026-12-20T13:53:43.8615654Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Test, lint and assemble	2026-12-20T13:53:43.8615999Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Test, lint and assemble	2026-12-20T13:53:43.8616499Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Test, lint and assemble	2026-12-20T13:53:43.8617039Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Test, lint and assemble	2026-12-20T13:53:43.8617408Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Test, lint and assemble	2026-12-20T13:53:43.8617737Z ##[endgroup]
+build	Test, lint and assemble	2026-12-20T13:53:48.3433330Z Starting a Gradle Daemon (subsequent builds will be faster)
+build	Test, lint and assemble	2026-12-20T13:53:59.8461450Z > Task :app:preBuild UP-TO-DATE
+build	Test, lint and assemble	2026-12-20T13:53:59.8483577Z > Task :app:preDebugBuild UP-TO-DATE
+build	Test, lint and assemble	2026-12-20T13:53:59.9446720Z > Task :app:generateDebugBuildConfig FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:53:59.9473525Z > Task :app:generateDebugResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:53:59.9474803Z > Task :app:packageDebugResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:00.4428685Z > Task :app:processDebugNavigationResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:01.7460576Z > Task :app:parseDebugLocalResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:01.8438045Z > Task :app:generateDebugRFile FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:02.2451683Z > Task :app:javaPreCompileDebug FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:02.4448326Z > Task :app:mapDebugSourceSetPaths
+build	Test, lint and assemble	2026-12-20T13:54:02.4473487Z > Task :app:compileDebugNavigationResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:02.4493159Z > Task :app:checkDebugAarMetadata
+build	Test, lint and assemble	2026-12-20T13:54:02.6433690Z > Task :app:mergeDebugResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:02.6463581Z > Task :app:createDebugCompatibleScreenManifests
+build	Test, lint and assemble	2026-12-20T13:54:02.6494246Z > Task :app:extractDeepLinksDebug FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:02.8439695Z > Task :app:processDebugMainManifest FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:02.8454637Z > Task :app:processDebugManifest FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:02.8485146Z > Task :app:processDebugManifestForPackage FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:02.9433772Z > Task :app:processDebugResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:02.9453877Z > Task :app:preDebugUnitTestBuild UP-TO-DATE
+build	Test, lint and assemble	2026-12-20T13:54:02.9505164Z > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:02.9513604Z > Task :app:preDebugAndroidTestBuild SKIPPED
+build	Test, lint and assemble	2026-12-20T13:54:03.0443868Z > Task :app:extractProguardFiles
+build	Test, lint and assemble	2026-12-20T13:54:03.0463612Z > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+build	Test, lint and assemble	2026-12-20T13:54:03.0493454Z > Task :app:generateDebugAssets UP-TO-DATE
+build	Test, lint and assemble	2026-12-20T13:54:03.1489054Z > Task :app:mergeDebugAssets
+build	Test, lint and assemble	2026-12-20T13:54:03.1539535Z > Task :app:compressDebugAssets FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:03.2435264Z > Task :app:generateDebugGlobalSynthetics FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:03.3445961Z > Task :app:desugarDebugFileDependencies FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:03.3515063Z > Task :app:mergeDebugJniLibFolders
+build	Test, lint and assemble	2026-12-20T13:54:03.3539396Z > Task :app:checkDebugDuplicateClasses
+build	Test, lint and assemble	2026-12-20T13:54:03.4440104Z > Task :app:mergeDebugNativeLibs
+build	Test, lint and assemble	2026-12-20T13:54:03.8454065Z > Task :app:mergeExtDexDebug FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:03.8473244Z > Task :app:mergeLibDexDebug FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:03.9463159Z 
+build	Test, lint and assemble	2026-12-20T13:54:03.9465957Z > Task :app:stripDebugDebugSymbols
+build	Test, lint and assemble	2026-12-20T13:54:03.9468037Z Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so. Run with --info option to learn more.
+build	Test, lint and assemble	2026-12-20T13:54:04.0466791Z 
+build	Test, lint and assemble	2026-12-20T13:54:04.0498419Z > Task :app:validateSigningDebug
+build	Test, lint and assemble	2026-12-20T13:54:04.0499595Z > Task :app:writeDebugAppMetadata
+build	Test, lint and assemble	2026-12-20T13:54:04.0501154Z > Task :app:writeDebugSigningConfigVersions
+build	Test, lint and assemble	2026-12-20T13:54:04.5432942Z > Task :app:mergeDebugAndroidTestManifest
+build	Test, lint and assemble	2026-12-20T13:54:04.5436371Z > Task :app:processDebugAndroidTestManifest
+build	Test, lint and assemble	2026-12-20T13:54:04.5437759Z > Task :app:generateDebugAndroidTestBuildConfig FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.5438864Z > Task :app:generateDebugAndroidTestResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.5439957Z > Task :app:packageDebugAndroidTestResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.5441119Z > Task :app:processDebugAndroidTestNavigationResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.5442254Z > Task :app:parseDebugAndroidTestLocalResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.6433645Z > Task :app:generateDebugAndroidTestRFile FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.6485868Z > Task :app:javaPreCompileDebugAndroidTest FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.6487298Z > Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+build	Test, lint and assemble	2026-12-20T13:54:04.6488321Z > Task :app:mergeDebugAndroidTestAssets
+build	Test, lint and assemble	2026-12-20T13:54:04.6489329Z > Task :app:compressDebugAndroidTestAssets FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.6490489Z > Task :app:generateDebugAndroidTestGlobalSynthetics FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.7443782Z > Task :app:checkDebugAndroidTestDuplicateClasses
+build	Test, lint and assemble	2026-12-20T13:54:04.7461857Z > Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.8444005Z > Task :app:mergeExtDexDebugAndroidTest FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.8463368Z > Task :app:mergeLibDexDebugAndroidTest FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.8464304Z > Task :app:checkDebugAndroidTestAarMetadata
+build	Test, lint and assemble	2026-12-20T13:54:04.8465161Z > Task :app:mapDebugAndroidTestSourceSetPaths
+build	Test, lint and assemble	2026-12-20T13:54:04.8466206Z > Task :app:compileDebugAndroidTestNavigationResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:04.9433935Z > Task :app:mergeDebugAndroidTestResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:05.0428031Z > Task :app:processDebugAndroidTestResources FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:05.0451160Z > Task :app:mergeDebugAndroidTestJniLibFolders
+build	Test, lint and assemble	2026-12-20T13:54:05.0452690Z > Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+build	Test, lint and assemble	2026-12-20T13:54:05.0454005Z > Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+build	Test, lint and assemble	2026-12-20T13:54:05.0454999Z > Task :app:validateSigningDebugAndroidTest
+build	Test, lint and assemble	2026-12-20T13:54:05.0456064Z > Task :app:writeDebugAndroidTestSigningConfigVersions
+build	Test, lint and assemble	2026-12-20T13:54:10.4435552Z > Task :app:kspDebugKotlin
+build	Test, lint and assemble	2026-12-20T13:54:31.5437565Z 
+build	Test, lint and assemble	2026-12-20T13:54:31.5454171Z > Task :app:compileDebugKotlin
+build	Test, lint and assemble	2026-12-20T13:54:31.5477942Z w: file:///home/runner/work/EVO-in-Android/EVO-in-Android/apps/android/app/src/main/java/org/ielts/evo/android/ui/PracticeScreen.kt:165:5 'fun TabRow(selectedTabIndex: Int, modifier: Modifier = ..., containerColor: Color = ..., contentColor: Color = ..., indicator: @Composable() ComposableFunction1<@ParameterName(...) List<TabPosition>, Unit> = ..., divider: @Composable() ComposableFunction0<Unit> = ..., tabs: @Composable() ComposableFunction0<Unit>): Unit' is deprecated. Replaced with PrimaryTabRow and SecondaryTabRow.
+build	Test, lint and assemble	2026-12-20T13:54:34.0431328Z 
+build	Test, lint and assemble	2026-12-20T13:54:34.0473678Z > Task :app:compileDebugJavaWithJavac
+build	Test, lint and assemble	2026-12-20T13:54:34.0552640Z > Task :app:compressDebugJavaRes FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:34.1463092Z > Task :app:bundleDebugClassesToRuntimeJar
+build	Test, lint and assemble	2026-12-20T13:54:34.1464344Z > Task :app:bundleDebugClassesToCompileJar
+build	Test, lint and assemble	2026-12-20T13:54:34.7437425Z > Task :app:generateDebugLintReportModel
+build	Test, lint and assemble	2026-12-20T13:54:34.9436162Z > Task :app:kspDebugUnitTestKotlin
+build	Test, lint and assemble	2026-12-20T13:54:35.4434150Z > Task :app:compileDebugUnitTestKotlin FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:35.4443512Z > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+build	Test, lint and assemble	2026-12-20T13:54:35.4465715Z > Task :app:compressDebugUnitTestJavaRes FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:54:35.4466672Z > Task :app:extractDebugUnitTestJavaRes
+build	Test, lint and assemble	2026-12-20T13:54:36.9443755Z > Task :app:testDebugUnitTest
+build	Test, lint and assemble	2026-12-20T13:54:37.1434017Z > Task :app:generateDebugAndroidTestLintModel
+build	Test, lint and assemble	2026-12-20T13:54:37.1435164Z > Task :app:generateDebugUnitTestLintModel
+build	Test, lint and assemble	2026-12-20T13:54:37.4473454Z > Task :app:mergeDebugJavaResource
+build	Test, lint and assemble	2026-12-20T13:54:48.7458842Z > Task :app:dexBuilderDebug
+build	Test, lint and assemble	2026-12-20T13:54:49.9443664Z > Task :app:mergeProjectDexDebug
+build	Test, lint and assemble	2026-12-20T13:54:51.4433644Z > Task :app:packageDebug
+build	Test, lint and assemble	2026-12-20T13:54:51.4446746Z > Task :app:createDebugApkListingFileRedirect
+build	Test, lint and assemble	2026-12-20T13:54:51.4515056Z > Task :app:assembleDebug
+build	Test, lint and assemble	2026-12-20T13:54:51.6463786Z > Task :app:kspDebugAndroidTestKotlin
+build	Test, lint and assemble	2026-12-20T13:55:03.4433705Z > Task :app:lintAnalyzeDebugUnitTest
+build	Test, lint and assemble	2026-12-20T13:55:03.5493044Z 
+build	Test, lint and assemble	2026-12-20T13:55:03.5573767Z > Task :app:compileDebugAndroidTestKotlin
+build	Test, lint and assemble	2026-12-20T13:55:03.5578596Z w: file:///home/runner/work/EVO-in-Android/EVO-in-Android/developer/tests/android/instrumented/AnnotationRepositoryTest.kt:99:69 Type argument for reified type parameter 'T' was inferred to the intersection of ['Comparable<*>' & 'Serializable']. Reification of an intersection type results in the common supertype being used. This may lead to subtle issues and an explicit type argument is encouraged. This will become an error in a future release.
+build	Test, lint and assemble	2026-12-20T13:55:03.5617162Z w: file:///home/runner/work/EVO-in-Android/EVO-in-Android/developer/tests/android/instrumented/AnnotationRepositoryTest.kt:100:77 Type argument for reified type parameter 'T' was inferred to the intersection of ['Comparable<*>' & 'Serializable']. Reification of an intersection type results in the common supertype being used. This may lead to subtle issues and an explicit type argument is encouraged. This will become an error in a future release.
+build	Test, lint and assemble	2026-12-20T13:55:03.5645462Z w: file:///home/runner/work/EVO-in-Android/EVO-in-Android/developer/tests/android/instrumented/AnnotationUiTest.kt:122:35 'constructor(tapper: Tapper!, coordinatesProvider: CoordinatesProvider!, precisionDescriber: PrecisionDescriber!): GeneralClickAction' is deprecated. Deprecated in Java.
+build	Test, lint and assemble	2026-12-20T13:55:04.6463164Z 
+build	Test, lint and assemble	2026-12-20T13:55:04.6499538Z > Task :app:compileDebugAndroidTestJavaWithJavac
+build	Test, lint and assemble	2026-12-20T13:55:04.7434123Z > Task :app:compressDebugAndroidTestJavaRes FROM-CACHE
+build	Test, lint and assemble	2026-12-20T13:55:04.7463587Z > Task :app:mergeDebugAndroidTestJavaResource
+build	Test, lint and assemble	2026-12-20T13:55:06.5463597Z > Task :app:dexBuilderDebugAndroidTest
+build	Test, lint and assemble	2026-12-20T13:55:06.8450220Z > Task :app:mergeProjectDexDebugAndroidTest
+build	Test, lint and assemble	2026-12-20T13:55:06.9463859Z > Task :app:packageDebugAndroidTest
+build	Test, lint and assemble	2026-12-20T13:55:06.9523701Z > Task :app:createDebugAndroidTestApkListingFileRedirect
+build	Test, lint and assemble	2026-12-20T13:55:06.9576247Z > Task :app:assembleDebugAndroidTest
+build	Test, lint and assemble	2026-12-20T13:55:07.1445118Z > Task :app:lintAnalyzeDebug
+build	Test, lint and assemble	2026-12-20T13:55:07.2426098Z > Task :app:lintAnalyzeDebugAndroidTest
+build	Test, lint and assemble	2026-12-20T13:55:32.9433852Z 
+build	Test, lint and assemble	2026-12-20T13:55:32.9468578Z > Task :app:lintReportDebug
+build	Test, lint and assemble	2026-12-20T13:55:32.9471682Z Wrote HTML report to file:///home/runner/work/EVO-in-Android/EVO-in-Android/apps/android/app/build/reports/lint-results-debug.html
+build	Test, lint and assemble	2026-12-20T13:55:32.9504099Z Wrote SARIF report to file:///home/runner/work/EVO-in-Android/EVO-in-Android/apps/android/app/build/reports/lint-results-debug.sarif
+build	Test, lint and assemble	2026-12-20T13:55:32.9563007Z 
+build	Test, lint and assemble	2026-12-20T13:55:32.9563604Z > Task :app:lintDebug
+build	Test, lint and assemble	2026-12-20T13:55:33.0427400Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1797774832097.json
+build	Test, lint and assemble	2026-12-20T13:55:33.0452247Z 
+build	Test, lint and assemble	2026-12-20T13:55:33.0453098Z BUILD SUCCESSFUL in 1m 45s
+build	Test, lint and assemble	2026-12-20T13:55:33.0454029Z 89 actionable tasks: 50 executed, 39 from cache
+build	Test, lint and assemble	2026-12-20T13:55:33.1202923Z Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.6.0/userguide/configuration_cache_enabling.html
+build	Verify executed test reports	﻿2026-12-20T13:55:33.4505711Z ##[group]Run python developer/tests/android/verify_build_reports.py
+build	Verify executed test reports	2026-12-20T13:55:33.4506363Z ^[[36;1mpython developer/tests/android/verify_build_reports.py^[[0m
+build	Verify executed test reports	2026-12-20T13:55:33.4506875Z ^[[36;1mgit diff --exit-code -- apps/android/app/schemas^[[0m
+build	Verify executed test reports	2026-12-20T13:55:33.4507406Z ^[[36;1mtest -z "$(git status --porcelain -- apps/android/app/schemas)"^[[0m
+build	Verify executed test reports	2026-12-20T13:55:33.4545376Z shell: /usr/bin/bash -e {0}
+build	Verify executed test reports	2026-12-20T13:55:33.4545707Z env:
+build	Verify executed test reports	2026-12-20T13:55:33.4546052Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify executed test reports	2026-12-20T13:55:33.4546591Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Verify executed test reports	2026-12-20T13:55:33.4547147Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify executed test reports	2026-12-20T13:55:33.4547635Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify executed test reports	2026-12-20T13:55:33.4548131Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Verify executed test reports	2026-12-20T13:55:33.4548612Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Verify executed test reports	2026-12-20T13:55:33.4549149Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Verify executed test reports	2026-12-20T13:55:33.4549765Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Verify executed test reports	2026-12-20T13:55:33.4550249Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Verify executed test reports	2026-12-20T13:55:33.4550621Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Verify executed test reports	2026-12-20T13:55:33.4551024Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Verify executed test reports	2026-12-20T13:55:33.4551395Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Verify executed test reports	2026-12-20T13:55:33.4551751Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Verify executed test reports	2026-12-20T13:55:33.4552127Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Verify executed test reports	2026-12-20T13:55:33.4552791Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Verify executed test reports	2026-12-20T13:55:33.4553363Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Verify executed test reports	2026-12-20T13:55:33.4553766Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Verify executed test reports	2026-12-20T13:55:33.4554104Z ##[endgroup]
+build	Verify executed test reports	2026-12-20T13:55:33.5119617Z Verified 14 executed JVM tests with no failures or skips
+build	Record exact build provenance	﻿2026-12-20T13:55:33.6083870Z ##[group]Run python developer/tests/android/build_info.py --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --test-apk apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output apps/android/app/build/reports/build-info.json
+build	Record exact build provenance	2026-12-20T13:55:33.6086099Z ^[[36;1mpython developer/tests/android/build_info.py --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --test-apk apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output apps/android/app/build/reports/build-info.json^[[0m
+build	Record exact build provenance	2026-12-20T13:55:33.6124347Z shell: /usr/bin/bash -e {0}
+build	Record exact build provenance	2026-12-20T13:55:33.6124668Z env:
+build	Record exact build provenance	2026-12-20T13:55:33.6125003Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Record exact build provenance	2026-12-20T13:55:33.6125538Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Record exact build provenance	2026-12-20T13:55:33.6126058Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Record exact build provenance	2026-12-20T13:55:33.6126534Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Record exact build provenance	2026-12-20T13:55:33.6127060Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Record exact build provenance	2026-12-20T13:55:33.6127518Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Record exact build provenance	2026-12-20T13:55:33.6128023Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Record exact build provenance	2026-12-20T13:55:33.6128570Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Record exact build provenance	2026-12-20T13:55:33.6129044Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Record exact build provenance	2026-12-20T13:55:33.6129411Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Record exact build provenance	2026-12-20T13:55:33.6129792Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Record exact build provenance	2026-12-20T13:55:33.6130335Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Record exact build provenance	2026-12-20T13:55:33.6130687Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Record exact build provenance	2026-12-20T13:55:33.6131037Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Record exact build provenance	2026-12-20T13:55:33.6131540Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Record exact build provenance	2026-12-20T13:55:33.6132096Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Record exact build provenance	2026-12-20T13:55:33.6132692Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Record exact build provenance	2026-12-20T13:55:33.6133042Z ##[endgroup]
+build	Record exact build provenance	2026-12-20T13:55:34.0724564Z {
+build	Record exact build provenance	2026-12-20T13:55:34.0725614Z   "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+build	Record exact build provenance	2026-12-20T13:55:34.0728102Z   "package": "org.ielts.evo.android.debug",
+build	Record exact build provenance	2026-12-20T13:55:34.0729562Z   "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+build	Record exact build provenance	2026-12-20T13:55:34.0730712Z   "run_attempt": "1",
+build	Record exact build provenance	2026-12-20T13:55:34.0731807Z   "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+build	Record exact build provenance	2026-12-20T13:55:34.0733657Z   "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+build	Record exact build provenance	2026-12-20T13:55:34.0735220Z   "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+build	Record exact build provenance	2026-12-20T13:55:34.0736272Z }
+build	Package physical tablet acceptance kit	﻿2026-12-20T13:55:34.0836598Z ##[group]Run python developer/tests/android/create_tablet_kit.py --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --build-info apps/android/app/build/reports/build-info.json --output apps/android/app/build/tablet-kit
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0838418Z ^[[36;1mpython developer/tests/android/create_tablet_kit.py --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --build-info apps/android/app/build/reports/build-info.json --output apps/android/app/build/tablet-kit^[[0m
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0876331Z shell: /usr/bin/bash -e {0}
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0876785Z env:
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0877113Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0877650Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0878191Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0878685Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0879148Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0879651Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0880172Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0880752Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0881234Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0881605Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0882001Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0882384Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0882964Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0883341Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0883875Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0884446Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0884844Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.0885184Z ##[endgroup]
+build	Package physical tablet acceptance kit	2026-12-20T13:55:34.3996498Z Created tablet kit for 2596d8f000164184b81ac940ac9042f31f1ea4b6: apps/android/app/build/tablet-kit
+build	Upload physical tablet acceptance kit	﻿2026-12-20T13:55:34.4160982Z ##[group]Run actions/upload-artifact@v4
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4161358Z with:
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4161614Z   name: android-tablet-kit
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4161933Z   path: apps/android/app/build/tablet-kit/
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4162291Z   if-no-files-found: warn
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4162854Z   compression-level: 6
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4163134Z   overwrite: false
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4163400Z   include-hidden-files: false
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4163694Z env:
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4164004Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4164728Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4165242Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4165711Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4166162Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4166631Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4167165Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4167715Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4168192Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4168547Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4168926Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4169292Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4169629Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4169978Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4170485Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4171024Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4171399Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.4171728Z ##[endgroup]
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.5960550Z (node:3253) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.5961516Z (Use `node --trace-deprecation ...` to show where the warning was created)
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.6044025Z With the provided path, there will be 8 files uploaded
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.6047789Z Artifact name is valid!
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.6048960Z Root directory input is valid!
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:34.9794215Z Beginning upload of artifact content to blob storage
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:35.2597581Z (node:3253) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:36.0818926Z Uploaded bytes 8388608
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:36.2127349Z Uploaded bytes 12358322
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:36.2863676Z Finished uploading artifact content to blob storage!
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:36.2865177Z SHA256 digest of uploaded artifact zip is fe3432037a8632e4658afbabda8be81fc6d052593eb6ba68454073a9d5551cc4
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:36.2866797Z Finalizing artifact upload
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:36.6594392Z Artifact android-tablet-kit.zip successfully finalized. Artifact ID 17368974028
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:36.6596214Z Artifact android-tablet-kit has been successfully uploaded! Final size is 12358322 bytes. Artifact ID is 17368974028
+build	Upload physical tablet acceptance kit	2026-12-20T13:55:36.6601094Z Artifact download URL: https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661/artifacts/17368974028
+build	Upload APKs and build reports	﻿2026-12-20T13:55:36.6776908Z ##[group]Run actions/upload-artifact@v4
+build	Upload APKs and build reports	2026-12-20T13:55:36.6777311Z with:
+build	Upload APKs and build reports	2026-12-20T13:55:36.6777563Z   name: android-build
+build	Upload APKs and build reports	2026-12-20T13:55:36.6778129Z   path: apps/android/app/build/outputs/apk/
+build	Upload APKs and build reports	apps/android/app/build/reports/
+build	Upload APKs and build reports	apps/android/app/build/test-results/
+build	Upload APKs and build reports	
+build	Upload APKs and build reports	2026-12-20T13:55:36.6778753Z   if-no-files-found: warn
+build	Upload APKs and build reports	2026-12-20T13:55:36.6779055Z   compression-level: 6
+build	Upload APKs and build reports	2026-12-20T13:55:36.6779327Z   overwrite: false
+build	Upload APKs and build reports	2026-12-20T13:55:36.6779602Z   include-hidden-files: false
+build	Upload APKs and build reports	2026-12-20T13:55:36.6779903Z env:
+build	Upload APKs and build reports	2026-12-20T13:55:36.6780213Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload APKs and build reports	2026-12-20T13:55:36.6780724Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Upload APKs and build reports	2026-12-20T13:55:36.6781224Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload APKs and build reports	2026-12-20T13:55:36.6781687Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload APKs and build reports	2026-12-20T13:55:36.6782149Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload APKs and build reports	2026-12-20T13:55:36.6782988Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Upload APKs and build reports	2026-12-20T13:55:36.6783739Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Upload APKs and build reports	2026-12-20T13:55:36.6784313Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Upload APKs and build reports	2026-12-20T13:55:36.6784847Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Upload APKs and build reports	2026-12-20T13:55:36.6785219Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Upload APKs and build reports	2026-12-20T13:55:36.6785632Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Upload APKs and build reports	2026-12-20T13:55:36.6786031Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Upload APKs and build reports	2026-12-20T13:55:36.6786400Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Upload APKs and build reports	2026-12-20T13:55:36.6786766Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Upload APKs and build reports	2026-12-20T13:55:36.6787286Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Upload APKs and build reports	2026-12-20T13:55:36.6787840Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Upload APKs and build reports	2026-12-20T13:55:36.6788232Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Upload APKs and build reports	2026-12-20T13:55:36.6788559Z ##[endgroup]
+build	Upload APKs and build reports	2026-12-20T13:55:36.8496051Z (node:3267) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+build	Upload APKs and build reports	2026-12-20T13:55:36.8497773Z (Use `node --trace-deprecation ...` to show where the warning was created)
+build	Upload APKs and build reports	2026-12-20T13:55:36.8675597Z Multiple search paths detected. Calculating the least common ancestor of all paths
+build	Upload APKs and build reports	2026-12-20T13:55:36.8679059Z The least common ancestor is /home/runner/work/EVO-in-Android/EVO-in-Android/apps/android/app/build. This will be the root directory of the artifact
+build	Upload APKs and build reports	2026-12-20T13:55:36.8680643Z With the provided path, there will be 22 files uploaded
+build	Upload APKs and build reports	2026-12-20T13:55:36.8685039Z Artifact name is valid!
+build	Upload APKs and build reports	2026-12-20T13:55:36.8685938Z Root directory input is valid!
+build	Upload APKs and build reports	2026-12-20T13:55:37.2337360Z Beginning upload of artifact content to blob storage
+build	Upload APKs and build reports	2026-12-20T13:55:37.5324641Z (node:3267) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+build	Upload APKs and build reports	2026-12-20T13:55:38.3593550Z Uploaded bytes 8388608
+build	Upload APKs and build reports	2026-12-20T13:55:38.5472034Z Uploaded bytes 13684512
+build	Upload APKs and build reports	2026-12-20T13:55:38.6209275Z Finished uploading artifact content to blob storage!
+build	Upload APKs and build reports	2026-12-20T13:55:38.6211067Z SHA256 digest of uploaded artifact zip is 5f2be9e2f4d7e0cb32aa18addf377610e2ac3f634b6a017d55b51e03395e9886
+build	Upload APKs and build reports	2026-12-20T13:55:38.6212368Z Finalizing artifact upload
+build	Upload APKs and build reports	2026-12-20T13:55:39.0134150Z Artifact android-build.zip successfully finalized. Artifact ID 17369586142
+build	Upload APKs and build reports	2026-12-20T13:55:39.0136585Z Artifact android-build has been successfully uploaded! Final size is 13684512 bytes. Artifact ID is 17369586142
+build	Upload APKs and build reports	2026-12-20T13:55:39.0143487Z Artifact download URL: https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661/artifacts/17369586142
+build	Upload versioned Room schema	﻿2026-12-20T13:55:39.0318931Z ##[group]Run actions/upload-artifact@v4
+build	Upload versioned Room schema	2026-12-20T13:55:39.0319313Z with:
+build	Upload versioned Room schema	2026-12-20T13:55:39.0319578Z   name: android-room-schema
+build	Upload versioned Room schema	2026-12-20T13:55:39.0319895Z   path: apps/android/app/schemas/
+build	Upload versioned Room schema	2026-12-20T13:55:39.0320230Z   if-no-files-found: warn
+build	Upload versioned Room schema	2026-12-20T13:55:39.0320554Z   compression-level: 6
+build	Upload versioned Room schema	2026-12-20T13:55:39.0320841Z   overwrite: false
+build	Upload versioned Room schema	2026-12-20T13:55:39.0321122Z   include-hidden-files: false
+build	Upload versioned Room schema	2026-12-20T13:55:39.0321417Z env:
+build	Upload versioned Room schema	2026-12-20T13:55:39.0321734Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload versioned Room schema	2026-12-20T13:55:39.0322248Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+build	Upload versioned Room schema	2026-12-20T13:55:39.0323295Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload versioned Room schema	2026-12-20T13:55:39.0323799Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload versioned Room schema	2026-12-20T13:55:39.0324270Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+build	Upload versioned Room schema	2026-12-20T13:55:39.0324739Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+build	Upload versioned Room schema	2026-12-20T13:55:39.0325269Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Upload versioned Room schema	2026-12-20T13:55:39.0325872Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Upload versioned Room schema	2026-12-20T13:55:39.0326354Z   ANDROID_HOME: /usr/local/lib/android/sdk
+build	Upload versioned Room schema	2026-12-20T13:55:39.0326932Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+build	Upload versioned Room schema	2026-12-20T13:55:39.0327320Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Upload versioned Room schema	2026-12-20T13:55:39.0327698Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Upload versioned Room schema	2026-12-20T13:55:39.0328062Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Upload versioned Room schema	2026-12-20T13:55:39.0328535Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Upload versioned Room schema	2026-12-20T13:55:39.0329343Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Upload versioned Room schema	2026-12-20T13:55:39.0330058Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Upload versioned Room schema	2026-12-20T13:55:39.0344036Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Upload versioned Room schema	2026-12-20T13:55:39.0344447Z ##[endgroup]
+build	Upload versioned Room schema	2026-12-20T13:55:39.2050563Z (node:3279) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+build	Upload versioned Room schema	2026-12-20T13:55:39.2051586Z (Use `node --trace-deprecation ...` to show where the warning was created)
+build	Upload versioned Room schema	2026-12-20T13:55:39.2136298Z With the provided path, there will be 2 files uploaded
+build	Upload versioned Room schema	2026-12-20T13:55:39.2143606Z Artifact name is valid!
+build	Upload versioned Room schema	2026-12-20T13:55:39.2144420Z Root directory input is valid!
+build	Upload versioned Room schema	2026-12-20T13:55:39.5904860Z Beginning upload of artifact content to blob storage
+build	Upload versioned Room schema	2026-12-20T13:55:39.6114923Z (node:3279) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+build	Upload versioned Room schema	2026-12-20T13:55:39.8697669Z Uploaded bytes 2248
+build	Upload versioned Room schema	2026-12-20T13:55:39.9434678Z Finished uploading artifact content to blob storage!
+build	Upload versioned Room schema	2026-12-20T13:55:39.9436948Z SHA256 digest of uploaded artifact zip is 03c8a9b5ef57e41f6faebaee028cdfb52d4d8f0f3950e990e8258d4fdfa5e407
+build	Upload versioned Room schema	2026-12-20T13:55:39.9438480Z Finalizing artifact upload
+build	Upload versioned Room schema	2026-12-20T13:55:40.3057377Z Artifact android-room-schema.zip successfully finalized. Artifact ID 17369148232
+build	Upload versioned Room schema	2026-12-20T13:55:40.3059062Z Artifact android-room-schema has been successfully uploaded! Final size is 2248 bytes. Artifact ID is 17369148232
+build	Upload versioned Room schema	2026-12-20T13:55:40.3066106Z Artifact download URL: https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661/artifacts/17369148232
+build	Post Run gradle/actions/setup-gradle@v4	﻿2026-12-20T13:55:40.3300380Z Post job cleanup.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:40.5728844Z In post-action step
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:40.5742740Z ##[group]Stopping Gradle daemons
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:40.5744402Z Stopping Gradle daemons for /home/runner/.gradle/wrapper/dists/gradle-9.6.0-bin/42k10rwplmzkhuboz9kdazi7s/gradle-9.6.0
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:40.5761177Z [command]/home/runner/.gradle/wrapper/dists/gradle-9.6.0-bin/42k10rwplmzkhuboz9kdazi7s/gradle-9.6.0/bin/gradle --stop
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:41.2961263Z Stopping Daemon(s)
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:41.2962175Z 1 Daemon stopped
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:41.3188897Z ##[endgroup]
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:41.3260279Z ##[group]Provision Gradle >= 9.6.0
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:44.5105159Z Gradle version 9.9.4 is available at /usr/bin/gradle and >= 9.6.0. Not installing.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:44.5106528Z ##[endgroup]
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:44.5110042Z ##[group]Executing Gradle to clean up caches
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:44.5111009Z Cleaning up caches last used before 1797774812491
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:44.5114395Z [command]/usr/bin/gradle -g /home/runner/.gradle -I init.gradle --info --no-daemon --no-scan --build-cache -DGITHUB_DEPENDENCY_GRAPH_ENABLED=false -DGRADLE_ACTIONS_SKIP_BUILD_RESULT_CAPTURE=true noop
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:44.9524954Z Initialized native services in: /home/runner/.gradle/native
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:44.9555314Z Initialized jansi services in: /home/runner/.gradle/native
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:45.0930408Z The current JVM process isn't compatible with build requirement. The maximum heap size is insufficient.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:45.0931275Z 
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:45.3955524Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:45.3967089Z Starting process 'Gradle build daemon'. Working directory: /home/runner/.gradle/daemon/9.9.4 Command: /usr/lib/jvm/temurin-17-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED -XX:MaxMetaspaceSize=384m -XX:+HeapDumpOnOutOfMemoryError -Xms256m -Xmx512m -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /usr/share/gradle-9.9.4/lib/gradle-daemon-main-9.9.4.jar -javaagent:/usr/share/gradle-9.9.4/lib/agents/gradle-instrumentation-agent-9.9.4.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.9.4
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:45.4929768Z Successfully started process 'Gradle build daemon'
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:48.3927599Z An attempt to start the daemon took 3.018 secs.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:48.4934732Z The client will now receive all logging from the daemon (pid: 3421). The daemon log file: /home/runner/.gradle/daemon/9.9.4/daemon-3421.out.log
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:48.4936218Z Daemon will be stopped at the end of the build 
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:49.2920376Z Using 4 worker leases.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:49.4924596Z Operational build model parameters: {cachingModelBuilding=false, configurationCache=false, configurationCacheDisabledReason=null, configurationCacheParallelLoad=false, configurationCacheParallelStore=false, configureOnDemand=false, invalidateCoupledProjects=false, isolatedProjects=false, isolatedProjectsDiagnostics=false, isolatedProjectsDangerouslyIgnoreProblems=false, modelAsProjectDependency=false, modelBuilding=false, parallelModelBuilding=false, parallelProjectConfiguration=false, parallelProjectExecution=false, vintage=true}
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:50.0922290Z Received JVM installation metadata from '/usr/lib/jvm/temurin-17-jdk-amd64': {JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64, JAVA_VERSION=17.0.21.1, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=17.0.21.1+2, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=17.0.21.1+2, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:50.4921242Z Watching the file system is configured to be enabled if available
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:50.5928710Z Now considering [/home/runner/work/_temp/dummy-cleanup-project] as hierarchies to watch
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:50.5929823Z File system watching is active
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:51.1920546Z Caching disabled for Groovy DSL script compilation (cp_init) because:
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:51.1921835Z   Build cache is disabled
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:51.1923121Z   Not worth caching.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:51.2921156Z Compiling initialization script '/home/runner/work/_temp/dummy-cleanup-project/init.gradle' using SubsetScriptTransformer.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:52.1920086Z Caching disabled for Groovy DSL script compilation (init) because:
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:52.1921226Z   Build cache is disabled
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:52.1921921Z   Not worth caching.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:52.1923079Z Compiling initialization script '/home/runner/work/_temp/dummy-cleanup-project/init.gradle' using BuildScriptTransformer.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:52.9926626Z gradle/actions: Not capturing build results
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.1920035Z Starting Build
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.2922004Z Settings evaluated using settings file '/home/runner/work/_temp/dummy-cleanup-project/settings.gradle'.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.2925230Z Using local directory build cache for the root build (location = /home/runner/.gradle/caches/build-cache-1, remove unused entries = older than 2026-12-20 13:53:32 UTC).
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.3928124Z Projects loaded. Root project using build file '/home/runner/work/_temp/dummy-cleanup-project/build.gradle'.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.3932055Z Included projects: [root project 'dummy-cleanup-project']
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.6920911Z 
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.6939531Z > Configure project :
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.6941314Z Evaluating root project 'dummy-cleanup-project' using build file '/home/runner/work/_temp/dummy-cleanup-project/build.gradle'.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.6943258Z All projects evaluated.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.7919652Z Task name matched 'noop'
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.7923809Z Selected primary task 'noop' from project :
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.7924697Z Tasks to be executed: [task ':noop']
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.7925435Z Tasks that were excluded: []
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.7926399Z Resolve mutations for :noop (Thread[Execution worker,5,main]) started.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.7927438Z :noop (Thread[Execution worker,5,main]) started.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.7927905Z 
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.7928192Z > Task :noop UP-TO-DATE
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.7928872Z Skipping task ':noop' as it has no actions.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.8928244Z 
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.8941391Z BUILD SUCCESSFUL in 9s
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.8943336Z Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.8945613Z Build cache (/home/runner/.gradle/caches/build-cache-1) removing files not accessed on or after Sun Dec 20 13:53:32 UTC 2026.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.8947435Z Build cache (/home/runner/.gradle/caches/build-cache-1) cleanup deleted 15 files/directories.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.8948969Z Build cache (/home/runner/.gradle/caches/build-cache-1) cleaned up in 0.03 secs.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.8950433Z groovy-dsl removing files not accessed on or after Sun Dec 20 13:53:32 UTC 2026.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.8951651Z groovy-dsl cleanup deleted 0 files/directories.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.8952822Z groovy-dsl cleaned up in 0.012 secs.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.9934398Z jars (/home/runner/.gradle/caches/jars-9) cleanup deleted 0 files/directories.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.9944482Z jars (/home/runner/.gradle/caches/jars-9) removing files not accessed on or after Sun Dec 20 13:53:32 UTC 2026.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.9946306Z jars (/home/runner/.gradle/caches/jars-9) cleanup deleted 1 files/directories.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.9947796Z jars (/home/runner/.gradle/caches/jars-9) cleaned up in 0.01 secs.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.9949918Z artifact cache (/home/runner/.gradle/caches/modules-2) cleanup deleted 0 files/directories.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.9984597Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/resources-2.1] cleanup deleted 0 files/directories.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:53.9995683Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/resources-2.1] removing files not accessed on or after Sun Dec 20 13:53:32 UTC 2026.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:54.0008624Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/resources-2.1] cleanup deleted 0 files/directories.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:54.0011235Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/files-2.1] cleanup deleted 0 files/directories.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:54.0014291Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/files-2.1] removing files not accessed on or after Sun Dec 20 13:53:32 UTC 2026.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:54.0034589Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/files-2.1] cleanup deleted 0 files/directories.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:54.0037533Z artifact cache (/home/runner/.gradle/caches/modules-2) [subdir: /home/runner/.gradle/caches/modules-2/metadata-2.107] cleanup deleted 0 files/directories.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:54.0045396Z artifact cache (/home/runner/.gradle/caches/modules-2) cleanup deleted 0 files/directories.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:54.0047135Z artifact cache (/home/runner/.gradle/caches/modules-2) cleaned up in 0.078 secs.
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:54.1103127Z ##[endgroup]
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:54.1104144Z ##[group]Caching Gradle state
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:54.5971453Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --files-from manifest.txt --use-compress-program zstdmt
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:54.6604682Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --files-from manifest.txt --use-compress-program zstdmt
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:55.2678168Z Sent 69243 of 69243 (100.0%), 0.2 MBs/sec
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:55.3932273Z Sent 165470 of 165470 (100.0%), 0.4 MBs/sec
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:55.5398212Z Saved cache entry with key gradle-instrumented-jars-v1-3358b20c7e94e26a2e1b383c897bdf45 from /home/runner/.gradle/caches/jars-*/*/ in 1010ms
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:55.6499421Z Saved cache entry with key gradle-groovy-dsl-v1-511b616b4ae22b50200e2777f8e39126 from /home/runner/.gradle/caches/*/groovy-dsl/*/ in 1040ms
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:55.8273088Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --files-from manifest.txt --use-compress-program zstdmt
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:58.4991631Z Sent 0 of 164214677 (0.0%), 0.0 MBs/sec
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:59.5001594Z Sent 97105813 of 164214677 (59.1%), 46.3 MBs/sec
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:59.6714211Z Sent 164214677 of 164214677 (100.0%), 72.1 MBs/sec
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:55:59.9486893Z Saved cache entry with key gradle-transforms-v1-a9177ba0e3fd52956e381b63db2b6659 from /home/runner/.gradle/caches/transforms-4/*/,/home/runner/.gradle/caches/*/transforms/*/ in 4821ms
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:56:01.1706582Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/EVO-in-Android/EVO-in-Android --files-from manifest.txt --use-compress-program zstdmt
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:56:02.5497827Z Sent 18472202 of 18472202 (100.0%), 17.6 MBs/sec
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:56:02.9594556Z Saved cache entry with key gradle-home-v1|Linux-X64|build[751e3a27013e646c8eb8af27bfacc3ef]-2596d8f000164184b81ac940ac9042f31f1ea4b6 from /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 1804ms
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:56:02.9597814Z ##[endgroup]
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:56:02.9603825Z Generating Job Summary
+build	Post Run gradle/actions/setup-gradle@v4	2026-12-20T13:56:02.9618337Z Completed post-action step
+build	Post Run actions/setup-java@v4	﻿2026-12-20T13:56:02.9871633Z Post job cleanup.
+build	Post Run actions/setup-java@v4	2026-12-20T13:56:03.1260035Z (node:3512) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+build	Post Run actions/setup-java@v4	2026-12-20T13:56:03.1261284Z (Use `node --trace-deprecation ...` to show where the warning was created)
+build	Post Run actions/setup-python@v5	﻿2026-12-20T13:56:03.1441685Z Post job cleanup.
+build	Post Run actions/setup-python@v5	2026-12-20T13:56:03.2701332Z (node:3520) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+build	Post Run actions/setup-python@v5	2026-12-20T13:56:03.2703261Z (Use `node --trace-deprecation ...` to show where the warning was created)
+build	Post Run actions/checkout@v4	﻿2026-12-20T13:56:03.2894736Z Post job cleanup.
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.3891063Z [command]/usr/bin/git version
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.3940499Z git version 2.56.1
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.3994310Z Temporarily overriding HOME='/home/runner/work/_temp/e4704247-41f4-431a-ac2e-5daad9147588' before making global git config changes
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.4014687Z Adding repository directory to the temporary git global config as a safe directory
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.4016571Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/EVO-in-Android/EVO-in-Android
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.4036400Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.4076547Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.4391397Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.4418856Z http.https://github.com/.extraheader
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.4431475Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.4469382Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.4835663Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+build	Post Run actions/checkout@v4	2026-12-20T13:56:03.4878283Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+build	Complete job	﻿2026-12-20T13:56:03.5303312Z Cleaning up orphan processes
+build	Complete job	2026-12-20T13:56:03.5667412Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-java@v4, actions/setup-python@v5, actions/upload-artifact@v4, android-actions/setup-android@v3, gradle/actions/setup-gradle@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

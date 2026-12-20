@@ -1,0 +1,148 @@
+{
+  "device_kind": "physical",
+  "manual_acceptance": "pending",
+  "operator": null,
+  "date": null,
+  "source_commit": null,
+  "ci_run": null,
+  "apk_sha256": null,
+  "certificate_sha256": null,
+  "evidence_root": null,
+  "device": {
+    "manufacturer": null,
+    "model": null,
+    "android_release": null,
+    "sdk": null,
+    "input_method": null,
+    "display": null,
+    "original_settings": {},
+    "performance_conditions": {}
+  },
+  "orientations": {
+    "portrait": {
+      "ferret-keyboard": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "plastics-table": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "space-heading": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "whale-three": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "annotations": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "rotation-recovery": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "large-font-light": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "large-font-dark": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "submit-history": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "offline-resume": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "startup": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "reading-baseline": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      }
+    },
+    "landscape": {
+      "ferret-keyboard": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "plastics-table": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "space-heading": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "whale-three": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "annotations": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "rotation-recovery": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "large-font-light": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "large-font-dark": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "submit-history": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "offline-resume": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "startup": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      },
+      "reading-baseline": {
+        "status": "pending",
+        "observations": "",
+        "evidence": []
+      }
+    }
+  },
+  "restored_original_settings": false
+}

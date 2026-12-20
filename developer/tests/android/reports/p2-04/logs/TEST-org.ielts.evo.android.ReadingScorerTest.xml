@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ielts.evo.android.ReadingScorerTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-20T12:10:26.151Z" hostname="runnervmee2he" time="0.228">
+  <properties/>
+  <testcase name="pinnedNormalizationExamples" classname="org.ielts.evo.android.ReadingScorerTest" time="0.023"/>
+  <testcase name="alternativesAndSetAnswersKeepDifferentSemantics" classname="org.ielts.evo.android.ReadingScorerTest" time="0.003"/>
+  <testcase name="snapshotsRoundTripWithoutChangingAnswersOrVersions" classname="org.ielts.evo.android.ReadingScorerTest" time="0.045"/>
+  <testcase name="allApprovedQuestionsScoreAndBlankAnswersDoNot" classname="org.ielts.evo.android.ReadingScorerTest" time="0.035"/>
+  <testcase name="additionsMatchIndependentScoringFixtures" classname="org.ielts.evo.android.ReadingScorerTest" time="0.047"/>
+  <testcase name="sourceIdentifiersAndExplanationMappingsAreComplete" classname="org.ielts.evo.android.ReadingScorerTest" time="0.012"/>
+  <testcase name="phaseOneSnapshotsStillDecodeExactly" classname="org.ielts.evo.android.ReadingScorerTest" time="0.037"/>
+  <testcase name="arrayCheckboxWeightContributesToEarnedAndPossibleTotals" classname="org.ielts.evo.android.ReadingScorerTest" time="0.013"/>
+  <testcase name="sharedChoicesAreOrderIndependentAndRetainPartialCredit" classname="org.ielts.evo.android.ReadingScorerTest" time="0.011"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

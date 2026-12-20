@@ -1,6 +1,10 @@
 package org.ielts.evo.android.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -15,8 +19,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -29,6 +36,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import org.ielts.evo.android.domain.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: AnnotationViewModel) {
     val focus = LocalFocusManager.current
@@ -46,9 +54,9 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
         buildMap {
             var index = 0
             asset.groups.forEach { group ->
-                val headerIndex = index++
+                index++ // Group instructions precede the answer controls.
                 if (group.sharedSelection) {
-                    group.questions.forEach { put(it.id, headerIndex) }
+                    group.questions.forEach { put(it.id, index) }
                     index++
                 } else group.questions.forEach { question ->
                     put(question.id, index)
@@ -65,72 +73,79 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Surface(color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { model.navigate(Screen.LIBRARY) }, enabled = !state.busy, modifier = Modifier.testTag("leave-practice")) { Text("‹ 题库") }
-                    Text(durationLabel(state.elapsedMs), style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { contentDescription = "练习用时 ${durationLabel(state.elapsedMs)}" })
-                    TextButton(onClick = model::togglePause, enabled = !state.busy, modifier = Modifier.testTag("pause")) {
-                        Text(if (draft.manuallyPaused) "继续计时" else "暂停计时")
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val controlsHeight = maxHeight * .4f
+        val density = LocalDensity.current
+        var naturalControlsHeight by remember { mutableStateOf(0.dp) }
+        val dualPane = maxWidth >= 840.dp && maxHeight - minOf(naturalControlsHeight, controlsHeight) >= 480.dp
+        val typing = WindowInsets.isImeVisible
+        Column(Modifier.fillMaxSize()) {
+            // Keep a usable reading/input viewport even with landscape IME and 200% text.
+            // Every control remains reachable by scrolling this separate controls region.
+            Column(Modifier.fillMaxWidth().heightIn(max = controlsHeight).verticalScroll(rememberScrollState()).testTag("practice-controls")) {
+                Column(Modifier.onSizeChanged { naturalControlsHeight = with(density) { it.height.toDp() } }) {
+                    Surface(color = MaterialTheme.colorScheme.surface) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(onClick = { model.navigate(Screen.LIBRARY) }, enabled = !state.busy, modifier = Modifier.testTag("leave-practice")) { Text("‹ 题库") }
+                                Text(durationLabel(state.elapsedMs), style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.semantics { contentDescription = "练习用时 ${durationLabel(state.elapsedMs)}" })
+                                TextButton(onClick = model::togglePause, enabled = !state.busy, modifier = Modifier.testTag("pause")) {
+                                    Text(if (draft.manuallyPaused) "继续计时" else "暂停计时")
+                                }
+                            }
+                            Text(asset.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween) {
+                                val answered = draft.answers.values.count { values -> values.any(String::isNotBlank) }
+                                Column {
+                                    Text("已答 $answered / ${asset.questions.size}", style = MaterialTheme.typography.labelMedium)
+                                    Text(if (state.saveError != null) "尚未保存" else if (state.savedRevision < draft.revision) "保存中…" else "已保存",
+                                        color = if (state.saveError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("save-status"))
+                                }
+                                Button(onClick = { finishInput(); confirmSubmit = true }, enabled = !state.busy, modifier = Modifier.testTag("submit-practice")) { Text("提交练习") }
+                            }
+                            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            state.saveError?.let {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(it, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    TextButton(onClick = model::retrySave, enabled = !state.busy) { Text("重试保存") }
+                                }
+                            }
+                        }
+                    }
+                    LazyRow(modifier = Modifier.testTag("question-jumps"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(asset.questions, key = { it.id }) { question ->
+                            val answered = draft.answers[question.id].orEmpty().any(String::isNotBlank)
+                            val marked = question.id in draft.marked
+                            Surface(onClick = { finishInput(); model.jump(question.id) }, enabled = !state.busy, shape = CircleShape,
+                                color = if (answered) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(if (question.id == draft.currentQuestionId) 2.dp else 1.dp,
+                                    if (question.id == draft.currentQuestionId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.size(46.dp).testTag("jump-${question.id}").semantics {
+                                    contentDescription = "第 ${question.displayNumber} 题，${if (answered) "已答" else "未答"}${if (marked) "，已标记" else ""}"
+                                }) {
+                                Box(contentAlignment = Alignment.Center) { Text(question.displayNumber + if (marked) "·" else "", fontWeight = FontWeight.Medium) }
+                            }
+                        }
                     }
                 }
-                Text(asset.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween) {
-                    val answered = draft.answers.values.count { values -> values.any(String::isNotBlank) }
-                    Column {
-                        Text("已答 $answered / ${asset.questions.size}", style = MaterialTheme.typography.labelMedium)
-                        Text(if (state.saveError != null) "尚未保存" else if (state.savedRevision < draft.revision) "保存中…" else "已保存",
-                            color = if (state.saveError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall, modifier = Modifier.testTag("save-status"))
-                    }
-                    Button(onClick = { confirmSubmit = true }, enabled = !state.busy, modifier = Modifier.testTag("submit-practice")) { Text("提交练习") }
-                }
-                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                state.saveError?.let {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(it, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = model::retrySave, enabled = !state.busy) { Text("重试保存") }
-                    }
-                }
+                if (!dualPane && typing) PracticeTabs(draft, state.busy) { finishInput(); model.pane(it) }
             }
-        }
-        LazyRow(modifier = Modifier.testTag("question-jumps"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(asset.questions, key = { it.id }) { question ->
-                val answered = draft.answers[question.id].orEmpty().any(String::isNotBlank)
-                val marked = question.id in draft.marked
-                Surface(onClick = { finishInput(); model.jump(question.id) }, enabled = !state.busy, shape = CircleShape,
-                    color = if (answered) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(if (question.id == draft.currentQuestionId) 2.dp else 1.dp,
-                        if (question.id == draft.currentQuestionId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.size(46.dp).testTag("jump-${question.id}").semantics {
-                        contentDescription = "第 ${question.displayNumber} 题，${if (answered) "已答" else "未答"}${if (marked) "，已标记" else ""}"
-                    }) {
-                    Box(contentAlignment = Alignment.Center) { Text(question.displayNumber + if (marked) "·" else "", fontWeight = FontWeight.Medium) }
-                }
-            }
-        }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val dualPane = maxWidth >= 840.dp && maxHeight >= 480.dp
-            if (dualPane) {
-                Row(Modifier.fillMaxSize().testTag("dual-pane")) {
-                    AnnotatedPassagePane(asset, passageState, annotations, Modifier.weight(1f).fillMaxHeight())
-                    VerticalDivider()
-                    QuestionPane(asset, draft, state.busy, questionsState, model, Modifier.weight(1f).fillMaxHeight())
-                }
-            } else {
-                Column {
-                    TabRow(selectedTabIndex = if (draft.pane == "passage") 0 else 1, containerColor = MaterialTheme.colorScheme.background) {
-                        Tab(selected = draft.pane == "passage", onClick = { finishInput(); model.pane("passage") }, enabled = !state.busy,
-                            text = { Text("原文") }, modifier = Modifier.testTag("pane-passage"))
-                        Tab(selected = draft.pane == "questions", onClick = { finishInput(); model.pane("questions") }, enabled = !state.busy,
-                            text = { Text("题目") }, modifier = Modifier.testTag("pane-questions"))
+            Column(Modifier.weight(1f).fillMaxWidth()) {
+                if (!dualPane && !typing) PracticeTabs(draft, state.busy) { finishInput(); model.pane(it) }
+                // Keep the focused questions subtree at the same composition location
+                // when the IME takes the available height across the dual-pane boundary.
+                Row(Modifier.weight(1f).fillMaxWidth().then(if (dualPane) Modifier.testTag("dual-pane") else Modifier)) {
+                    if (dualPane || draft.pane == "passage") key("passage") {
+                        AnnotatedPassagePane(asset, passageState, annotations, Modifier.weight(1f).fillMaxHeight())
                     }
-                    if (draft.pane == "passage") AnnotatedPassagePane(asset, passageState, annotations, Modifier.weight(1f))
-                    else QuestionPane(asset, draft, state.busy, questionsState, model, Modifier.weight(1f))
+                    if (dualPane) VerticalDivider()
+                    if (dualPane || draft.pane == "questions") key("questions") {
+                        QuestionPane(asset, draft, state.busy, questionsState, model, Modifier.weight(1f).fillMaxHeight())
+                    }
                 }
             }
         }
@@ -138,9 +153,20 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
     if (confirmSubmit) {
         val unanswered = asset.questions.count { draft.answers[it.id].orEmpty().none(String::isNotBlank) }
         AlertDialog(onDismissRequest = { confirmSubmit = false }, title = { Text("提交这篇练习？") },
-            text = { Text(if (unanswered > 0) "还有 $unanswered 道题未作答。提交后可查看答案与解析，本次练习将保存到历史记录。" else "所有题目都已作答。提交后可查看答案与解析。") },
+            text = { Text(if (unanswered > 0) "还有 $unanswered 道题未作答。提交后可查看答案与解析，本次练习将保存到历史记录。" else "所有题目都已作答。提交后可查看答案与解析。",
+                modifier = Modifier.verticalScroll(rememberScrollState()).testTag("submit-message")) },
             confirmButton = { Button(onClick = { confirmSubmit = false; model.submit() }, modifier = Modifier.testTag("confirm-submit")) { Text("确认提交") } },
             dismissButton = { TextButton(onClick = { confirmSubmit = false }) { Text("继续作答") } })
+    }
+}
+
+@Composable
+private fun PracticeTabs(draft: Draft, busy: Boolean, onPane: (String) -> Unit) {
+    TabRow(selectedTabIndex = if (draft.pane == "passage") 0 else 1, containerColor = MaterialTheme.colorScheme.background) {
+        Tab(selected = draft.pane == "passage", onClick = { onPane("passage") }, enabled = !busy,
+            text = { Text("原文") }, modifier = Modifier.testTag("pane-passage"))
+        Tab(selected = draft.pane == "questions", onClick = { onPane("questions") }, enabled = !busy,
+            text = { Text("题目") }, modifier = Modifier.testTag("pane-questions"))
     }
 }
 
@@ -154,7 +180,8 @@ private fun PersistScroll(pane: String, list: LazyListState, model: EvoViewModel
 
 @Composable
 private fun QuestionPane(asset: ReadingAsset, draft: Draft, busy: Boolean, list: LazyListState, model: EvoViewModel, modifier: Modifier) {
-    LazyColumn(modifier.fillMaxWidth().testTag("question-list"), state = list,
+    var viewportHeight by remember { mutableIntStateOf(0) }
+    LazyColumn(modifier.fillMaxWidth().onSizeChanged { viewportHeight = it.height }.testTag("question-list"), state = list,
         contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         asset.groups.forEach { group ->
             item(key = "header-${group.id}") {
@@ -166,7 +193,7 @@ private fun QuestionPane(asset: ReadingAsset, draft: Draft, busy: Boolean, list:
                 item(key = group.id) { SharedChoiceCard(group, draft, busy, model) }
             } else {
                 items(group.questions, key = { it.id }) { question ->
-                    QuestionCard(group, question, draft, busy, model)
+                    QuestionCard(group, question, draft, busy, model, viewportHeight)
                 }
             }
         }
@@ -184,11 +211,23 @@ private fun MarkButton(question: Question, draft: Draft, busy: Boolean, model: E
 }
 
 @Composable
-private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft, busy: Boolean, model: EvoViewModel) {
+@OptIn(ExperimentalLayoutApi::class)
+private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft, busy: Boolean, model: EvoViewModel, viewportHeight: Int) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     fun finishInput() { focus.clearFocus(); keyboard?.hide() }
     var choose by remember(question.id) { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val imeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(focused, viewportHeight, imeVisible, busy, draft.currentQuestionId) {
+        // Android 8 can restore a field's focus after clearFocus. A resize while
+        // dismissing the IME must not pull the list back after a question jump.
+        if (focused && imeVisible && !busy && draft.currentQuestionId == question.id) {
+            withFrameNanos { }
+            bringIntoView.bringIntoView()
+        }
+    }
     val answer = draft.answers[question.id]?.firstOrNull().orEmpty()
     // The source flag governs shared banks; independent radios can repeat TRUE,
     // FALSE, NOT GIVEN or a letter across different questions.
@@ -205,9 +244,15 @@ private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft,
             Text(question.prompt, style = MaterialTheme.typography.bodyLarge)
             when {
                 question.control == "text" -> OutlinedTextField(value = answer, onValueChange = { model.answer(question.id, it) }, enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().testTag("answer-${question.id}"), label = { Text("填写第 ${question.displayNumber} 空") },
+                    modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView).onFocusChanged {
+                        focused = it.isFocused
+                        if (it.isFocused) model.focusQuestion(question.id)
+                    }.testTag("answer-${question.id}"), label = { Text("填写第 ${question.displayNumber} 空") },
+                    // Multiline fields can make OEM keyboards offer Return even
+                    // when Done is requested. Reading answers are short entries.
+                    singleLine = true,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { finishInput() }), maxLines = 2)
+                    keyboardActions = KeyboardActions(onDone = { finishInput() }))
                 question.options.size > 4 -> OutlinedButton(onClick = { finishInput(); choose = true }, enabled = !busy,
                     modifier = Modifier.fillMaxWidth().testTag("answer-${question.id}")) {
                     val option = question.options.find { it.value == answer }

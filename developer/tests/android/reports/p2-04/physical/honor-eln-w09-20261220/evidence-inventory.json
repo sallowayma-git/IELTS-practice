@@ -1,0 +1,82 @@
+[
+  {
+    "file": "keyboard-before-return.png",
+    "original_path": "portrait/ferret-keyboard/20261220T132957772559Z-capture/scenario-screen.png",
+    "sha256": "c3d178d6464be6e306c087ba482d4d017b79361deb31b114fd55b187b09efe3c"
+  },
+  {
+    "file": "keyboard-after-return.png",
+    "original_path": "portrait/ferret-keyboard-done-failure/20261220T133139766301Z-capture/scenario-screen.png",
+    "sha256": "1a480c75ac2d8c58efd189fd64e5ffccb82a4cbe99a58f8f11a9705453168f55"
+  },
+  {
+    "file": "input-method-editor-info.txt",
+    "original_path": "portrait/ferret-keyboard/20261220T132957772559Z-capture/input-method-editor-info.txt",
+    "sha256": "ad6ce53a3f7104bf971d7ec319797612b8a6622815544de5f0213e92b4f03b1d"
+  },
+  {
+    "file": "startup-first.png",
+    "original_path": "portrait/startup/20261220T132302177643Z-startup/cold-start-1-screen.png",
+    "sha256": "584c633ea4ca9bd2aceb3708741fde62f8bfd7882b37b2dd3e4a9cfa4bb15a64"
+  },
+  {
+    "file": "startup-last.png",
+    "original_path": "portrait/startup/20261220T132302177643Z-startup/cold-start-5-screen.png",
+    "sha256": "0083ac26033889c00866fd38427cf24647db6f069c6819532ca65ae6af7fe291"
+  },
+  {
+    "file": "reading-start.png",
+    "original_path": "portrait/reading-baseline-repeat-1/20261220T132632509631Z-begin/initial-screen.png",
+    "sha256": "cc41aa3f4e72ab12135f50f3f3270f1982a5f0fced7b83aa98c593604cf6bb7d"
+  },
+  {
+    "file": "reading-finish.png",
+    "original_path": "portrait/reading-baseline-repeat-1/20261220T132754844735Z-finish/initial-screen.png",
+    "sha256": "4a9f62d37dad3c449674eed52c3823c515252899679cbd30c09485c782f97419"
+  },
+  {
+    "file": "memory-before.txt",
+    "original_path": "portrait/reading-baseline-repeat-1/20261220T132632509631Z-begin/memory-before.txt",
+    "sha256": "0dd6d4fc89e11dbcdb0530b9f433b39b0308e92dee5bebb79a4d4aee27a16949"
+  },
+  {
+    "file": "memory-after.txt",
+    "original_path": "portrait/reading-baseline-repeat-1/20261220T132754844735Z-finish/memory-after.txt",
+    "sha256": "dc9a2e96ae23f7886662e6b9585c7e22bd045ce5bb34461a84fbf2bf9f5bdd76"
+  },
+  {
+    "file": "frames-after.txt",
+    "original_path": "portrait/reading-baseline-repeat-1/20261220T132754844735Z-finish/frames-after.txt",
+    "sha256": "d51ec3e9d21c80f9584eea6864122d8ecf254ad63e939948d6443a4e6fb7b9b9"
+  },
+  {
+    "file": "original-settings.json",
+    "original_path": "original-settings.json",
+    "sha256": "590331814ec391032390f7472f3b089189ad33f2c974518a0605bee1aeb7b916"
+  },
+  {
+    "file": "cold-start-1.txt",
+    "original_path": "portrait/startup/20261220T132302177643Z-startup/cold-start-1.txt",
+    "sha256": "232f2227f47d54cb54e389423a8d15599fead02342ecfa1acddab8ea6e121be3"
+  },
+  {
+    "file": "cold-start-2.txt",
+    "original_path": "portrait/startup/20261220T132302177643Z-startup/cold-start-2.txt",
+    "sha256": "08f39f6922d70d545c79967eaacda5a7ddd59be1e9007b399c63de928c43eebe"
+  },
+  {
+    "file": "cold-start-3.txt",
+    "original_path": "portrait/startup/20261220T132302177643Z-startup/cold-start-3.txt",
+    "sha256": "0b241ad18acd70f8ce7f7f64fb011fc91b9aced4606249b90249df1d28b2488a"
+  },
+  {
+    "file": "cold-start-4.txt",
+    "original_path": "portrait/startup/20261220T132302177643Z-startup/cold-start-4.txt",
+    "sha256": "23122c2a08bf582553b70fe45c2d06c0f8f5d167fb7f78853213c850dd69b41e"
+  },
+  {
+    "file": "cold-start-5.txt",
+    "original_path": "portrait/startup/20261220T132302177643Z-startup/cold-start-5.txt",
+    "sha256": "ee39b775a800d45a69bd0d0486fa8c7c13333466b20961f92325fb77c2b16089"
+  }
+]

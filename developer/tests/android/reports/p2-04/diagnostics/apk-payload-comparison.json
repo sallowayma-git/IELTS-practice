@@ -1,0 +1,12 @@
+{
+  "debug/app-debug.apk": {
+    "trusted_entries": 70,
+    "pr_entries": 70,
+    "different_entries": []
+  },
+  "androidTest/debug/app-debug-androidTest.apk": {
+    "trusted_entries": 57,
+    "pr_entries": 57,
+    "different_entries": []
+  }
+}

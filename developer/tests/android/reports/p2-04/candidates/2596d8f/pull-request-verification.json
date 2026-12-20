@@ -1,0 +1,1773 @@
+{
+  "candidate": {
+    "sha": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+    "tree": "db0c4633f221f68222b6079b781a76a099cd5aa4",
+    "verification": {
+      "verified": true,
+      "reason": "valid",
+      "signature": "-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQSG1RvNvJRs8TiZadUwR52EDZ1WKwUCayfdNAAKCRAwR52EDZ1W\nKzo0AP0ZuUHpezk+SqHmRXDUleifBmwBgLG/dIh2Awb1EnDkxgD/Sb+dR0vy2uch\nsnaA6OYIosJ5ZmnpK46UUG9qcDbVBAQ=\n=+3vu\n-----END PGP SIGNATURE-----",
+      "payload": "tree db0c4633f221f68222b6079b781a76a099cd5aa4\nparent 7c35feea1576486ae878207bfa729561aec025f4\nauthor Kevin <kwenduerh101@gmail.com> 1797774643 +0800\ncommitter Kevin <kwenduerh101@gmail.com> 1797774643 +0800\n\ndocs(android): preserve original physical evidence bytes\n",
+      "verified_at": "2026-12-20T13:51:54Z"
+    },
+    "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/commit/2596d8f000164184b81ac940ac9042f31f1ea4b6"
+  },
+  "tested_commit": {
+    "sha": "b8f9d65749174b20b69d213c339c2fd1324c43e9",
+    "tree": "db0c4633f221f68222b6079b781a76a099cd5aa4",
+    "verification": {
+      "verified": true,
+      "reason": "valid",
+      "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrJ918CRC1aQ7uu5UhlAAAjHIQAHRljKZbDsBRxR/I5S+mWx1l\n8XtoGQBaizyPnmDMhFJn8PTKAkVaQtbVS9k7JsezTx5GFLsCNkB4jB5qOWgfvYwk\ns+tXU+D1DS/I+iQcHn/8ndEj8DkC0vKYMnQrPYYXxPZeTUdIrnq465Cd2P2TQL1d\nRdOsgBT3bDPcB6iVe2ZCMz78AuO52ZtkDVBlY17RoUE8bAZz1DGYc8S8Wnz8lqRm\nQATf37rwTmuRJV9iNR13yYUEHpilSHz8pZDmRJpnBpaGBlUNAz+8eAWXJUZ41ZKI\nv8nFjrPKghHgiHbgR3RF4MBIOAKSNm4E++6xz0Dyc6DdQlvIk3gXVyvoSlRO29s1\n5VYwyn2sVZ1er8rTozbnji3/oA6n0Z4dSRwFbs2Qcd4d/CTSRdokBuQ8YzHeAPgK\nlh96kuDS9Z7DhxDe1V8/U3XizH+kjO5rcQ1zUYeB+MjsxOEcF7TEVD0KIZXPpMR6\nEOuKTbLQB6ZkBqfaPzQS3vi34IKvH018TO1q3STOVnXEYAyIXxYMywB08tad4xn6\n4bfNIqNg0su5fjTFrOGfU9UGw8XliQyx0AFoh1+K3NtlZaL1rjuiSLnFL5Razc0g\nDSGQGXcFk+YRDgW03q8+wXclQkfYczWgvdhQ6AjWH7nGnJQSiEBBzcqXjKbFCrui\nmVnDdcaEgraI561q/5hR\n=BLul\n-----END PGP SIGNATURE-----\n",
+      "payload": "tree db0c4633f221f68222b6079b781a76a099cd5aa4\nparent e794556d8a420c6e544e078fc9e013707e6cfa80\nparent 2596d8f000164184b81ac940ac9042f31f1ea4b6\nauthor k-undurkhaan-2 <k_undurkhaan.a@outlook.com> 1797774716 +0000\ncommitter GitHub <noreply@github.com> 1797774716 +0000\n\nMerge 2596d8f000164184b81ac940ac9042f31f1ea4b6 into e794556d8a420c6e544e078fc9e013707e6cfa80\n",
+      "verified_at": "2026-12-20T13:51:56Z"
+    },
+    "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/commit/b8f9d65749174b20b69d213c339c2fd1324c43e9"
+  },
+  "build": {
+    "source_commit": "b8f9d65749174b20b69d213c339c2fd1324c43e9",
+    "package": "org.ielts.evo.android.debug",
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633707780",
+    "run_attempt": "1",
+    "apk_sha256": "3ff293355714ec2d0d8f49144c097fade2ead5f85935dddf290e6a9728c6d781",
+    "test_apk_sha256": "07727b5e4078f59ed7f650daa4dc0a7170031afd87dd8fa1124486ef824717e1",
+    "certificate_sha256": "4282c1cd40fcbc9f919ad3ad4b70ce28c7f04a085e148d5bdd4e2c1e6a272454"
+  },
+  "ci": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633707780",
+  "attempt": 1,
+  "automated_status": "passed",
+  "content": {
+    "passages": 12,
+    "scoring_positions": 160
+  },
+  "python_tests": 39,
+  "jvm_suites": [
+    {
+      "name": "org.ielts.evo.android.AnnotationContentTest",
+      "tests": "3",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-20T13:53:15.004Z",
+      "hostname": "runnervmee2he",
+      "time": "0.054"
+    },
+    {
+      "name": "org.ielts.evo.android.PracticeClockTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-20T13:53:15.060Z",
+      "hostname": "runnervmee2he",
+      "time": "0.0"
+    },
+    {
+      "name": "org.ielts.evo.android.ReadingScorerTest",
+      "tests": "9",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-12-20T13:53:15.063Z",
+      "hostname": "runnervmee2he",
+      "time": "0.252"
+    }
+  ],
+  "lint": {
+    "Warning": 9
+  },
+  "instrumentation": {
+    "required": 82,
+    "executed": 82,
+    "passed": 82,
+    "failed": 0,
+    "skipped": 0
+  },
+  "profiles": {
+    "api-26-baseline-phone": {
+      "device": {
+        "sdk": "26",
+        "release": "8.0.0",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420"
+      },
+      "executed": 28,
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "instrumentation": {
+        "repository-and-ui": 26,
+        "persist-seed": 1,
+        "persist-verify": 1
+      },
+      "restoration_checks": 15,
+      "artifact_id": 17368939690,
+      "report": "android-device-26-baseline/device-reports/phone/device-report.json",
+      "screenshots": 17
+    },
+    "api-37.0-baseline-phone": {
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420"
+      },
+      "executed": 28,
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0,
+      "instrumentation": {
+        "repository-and-ui": 26,
+        "persist-seed": 1,
+        "persist-verify": 1
+      },
+      "restoration_checks": 27,
+      "artifact_id": 17369507096,
+      "report": "android-device-37.0-baseline/device-reports/phone/device-report.json",
+      "screenshots": 17
+    },
+    "api-37.0-baseline-large-font": {
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420"
+      },
+      "executed": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "instrumentation": {
+        "large-font-flow": 1,
+        "annotation-large-font": 1
+      },
+      "restoration_checks": 27,
+      "artifact_id": 17369507096,
+      "report": "android-device-37.0-baseline/device-reports/large-font/device-report.json",
+      "screenshots": 7
+    },
+    "api-37.0-baseline-tablet": {
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400\nOverride size: 1600x1200",
+        "density": "Physical density: 420\nOverride density: 160"
+      },
+      "executed": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "instrumentation": {
+        "tablet-flow": 1,
+        "annotation-tablet": 1
+      },
+      "restoration_checks": 27,
+      "artifact_id": 17369507096,
+      "report": "android-device-37.0-baseline/device-reports/tablet/device-report.json",
+      "screenshots": 7
+    },
+    "api-26-phone-adaptation": {
+      "device": {
+        "sdk": "26",
+        "release": "8.0.0",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "phone",
+          "screen": "1080x2400",
+          "density": "420",
+          "font_scale": "1.0"
+        }
+      },
+      "executed": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "instrumentation": {
+        "reading-and-annotation-adaptation": 3
+      },
+      "restoration_checks": 15,
+      "artifact_id": 17368969358,
+      "report": "android-device-26-phone/device-reports/adaptation/device-report.json",
+      "screenshots": 13
+    },
+    "api-37.0-phone-adaptation": {
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "phone",
+          "screen": "1080x2400",
+          "density": "420",
+          "font_scale": "1.0"
+        }
+      },
+      "executed": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "instrumentation": {
+        "reading-and-annotation-adaptation": 3
+      },
+      "restoration_checks": 27,
+      "artifact_id": 17368917879,
+      "report": "android-device-37.0-phone/device-reports/adaptation/device-report.json",
+      "screenshots": 13
+    },
+    "api-37.0-compact-adaptation": {
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "compact",
+          "screen": "1080x2400",
+          "density": "480",
+          "font_scale": "1.0"
+        }
+      },
+      "executed": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "instrumentation": {
+        "reading-and-annotation-adaptation": 3
+      },
+      "restoration_checks": 27,
+      "artifact_id": 17369740530,
+      "report": "android-device-37.0-compact/device-reports/adaptation/device-report.json",
+      "screenshots": 13
+    },
+    "api-37.0-compact-large-font-adaptation": {
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "compact-large-font",
+          "screen": "1080x2400",
+          "density": "480",
+          "font_scale": "2.0"
+        }
+      },
+      "executed": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "instrumentation": {
+        "reading-and-annotation-adaptation": 3
+      },
+      "restoration_checks": 27,
+      "artifact_id": 17369477137,
+      "report": "android-device-37.0-compact-large-font/device-reports/adaptation/device-report.json",
+      "screenshots": 13
+    },
+    "api-37.0-tablet-adaptation": {
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "tablet",
+          "screen": "1200x1600",
+          "density": "160",
+          "font_scale": "1.0"
+        }
+      },
+      "executed": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "instrumentation": {
+        "reading-and-annotation-adaptation": 3
+      },
+      "restoration_checks": 27,
+      "artifact_id": 17369103411,
+      "report": "android-device-37.0-tablet/device-reports/adaptation/device-report.json",
+      "screenshots": 13
+    },
+    "api-37.0-tablet-large-font-adaptation": {
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "tablet-large-font",
+          "screen": "1200x1600",
+          "density": "160",
+          "font_scale": "2.0"
+        }
+      },
+      "executed": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "instrumentation": {
+        "reading-and-annotation-adaptation": 3
+      },
+      "restoration_checks": 27,
+      "artifact_id": 17369282427,
+      "report": "android-device-37.0-tablet-large-font/device-reports/adaptation/device-report.json",
+      "screenshots": 13
+    },
+    "api-37.0-boundary-adaptation": {
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "boundary",
+          "screen": "800x1280",
+          "density": "160",
+          "font_scale": "1.0"
+        }
+      },
+      "executed": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "instrumentation": {
+        "reading-and-annotation-adaptation": 4
+      },
+      "restoration_checks": 27,
+      "artifact_id": 17369034604,
+      "report": "android-device-37.0-boundary/device-reports/adaptation/device-report.json",
+      "screenshots": 15
+    }
+  },
+  "artifacts": {
+    "android-device-37.0-compact": 17369740530,
+    "android-room-schema": 17369520875,
+    "android-device-37.0-baseline": 17369507096,
+    "android-device-37.0-compact-large-font": 17369477137,
+    "android-build": 17369461542,
+    "android-device-37.0-tablet-large-font": 17369282427,
+    "android-device-37.0-tablet": 17369103411,
+    "android-device-37.0-boundary": 17369034604,
+    "android-device-26-phone": 17368969358,
+    "android-device-26-baseline": 17368939690,
+    "android-device-37.0-phone": 17368917879
+  },
+  "screenshots": [
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/annotation-archived-version.png",
+      "sha256": "c04af7f415e51dd94dfd7ea7e0bf01e094712d15d1ebde8833ee3d9a271c0ede",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/annotation-dark-phone-editor.png",
+      "sha256": "576f169188bbb221ac7d7887152cb042390c05a8476d548b8f44690232a1fcc5",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/annotation-dark-phone-highlight.png",
+      "sha256": "0005231b59a34a285ddd556974190b3e4d4a30849edcb6e00344660891620b5b",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/annotation-dark-phone-list.png",
+      "sha256": "c76dd9724939e0e811ad266da767519a046e9bba167451f0add1e3e643f1c75c",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/annotation-editor-phone-landscape.png",
+      "sha256": "9ab10ae901e49ce5157595f4968c2fc09608317a2c0f73f66e5fb4efb69c506c",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/annotation-editor-phone.png",
+      "sha256": "faf15b610787f055484e42585bb803614b1803f93b00120fe4550239e74c8192",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/annotation-highlight-phone.png",
+      "sha256": "31ad00db1675322a93463e6d57d83f43a703a4a25cef8ef6a7116f0da16e2736",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/annotation-list-phone.png",
+      "sha256": "b22265f6d4cd3d758bd16498f53e7a4f1a203f3933689df808bd155a845a4d56",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/annotation-native-dragged-selection.png",
+      "sha256": "7f4cac496139340d9a7d386699ba0563e4ab91ef5949ff74368a7a65ff82cb5d",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/annotation-native-selection.png",
+      "sha256": "d12eea82548009be2cbd6e4b547027297d6d180edd1fca1985778d49d5f93607",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/phone-dark.png",
+      "sha256": "78c97aaab9fdda5b94d3c6125825d9587ca5f9436f3800edff6e678f54092f33",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/phone-history.png",
+      "sha256": "aebbb6315ab9735b20b236901509ce91c1f0455d76000f0396141a548a06cada",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/phone-keyboard.png",
+      "sha256": "4d23850903c869ef2861c02a08055dd16196b4125efe0ad0128f4d4b5c3859a8",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/phone-library.png",
+      "sha256": "3bba7b9f024593d2f0d83edb15a1e54065a7c0b3d774171608552b7fefd1dd2f",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/phone-practice.png",
+      "sha256": "6e6f6bc30d62c0e61e75d241bcdb78fd2cbf54602b272b9cbdd04ca3df9183bd",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/phone-review.png",
+      "sha256": "ddc54f0a5799aab13e28392d932aa65d9f513952cbe511be64dada4cd372f8d0",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-baseline-phone",
+      "artifact_id": 17368939690,
+      "path": "android-device-26-baseline/device-reports/phone/screenshots/phone-table.png",
+      "sha256": "5a91ad66198da4874f2ec054a31505788c080cddb329a059e9c9f3fc81415e1c",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/annotation-archived-version.png",
+      "sha256": "53b3b513a1948239f8122458274cb987c4c5f074359696fc08d8c9ab2ce16160",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/annotation-dark-phone-editor.png",
+      "sha256": "bf4eb0e81b2b247599510aadb3761f9ed77e36a6efbbbf74a0cab042e83172df",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/annotation-dark-phone-highlight.png",
+      "sha256": "631a41b6b4190ec31835897c795f1fd00222b09d1e866a265de37d2bcfb07e6e",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/annotation-dark-phone-list.png",
+      "sha256": "b733095479749e70fe54bbd94044541db75fde516b82c506cccc16870a1dc848",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/annotation-editor-phone-landscape.png",
+      "sha256": "f45e13841230098fa7ac996222badfc0cb5c82240189b622dfe6ef607352a1a7",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/annotation-editor-phone.png",
+      "sha256": "1ffecd7d563795eb3af8b519f777e05921a36194f0d27d2b97b4b3009b500641",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/annotation-highlight-phone.png",
+      "sha256": "1e5a166a3c998967a3801b8dcd4ceb7433bee9d5a0f79ce67e69a53d0bdea1bb",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/annotation-list-phone.png",
+      "sha256": "91de1ee00ff8f5eeaa3820e732673f135779e91956d72204879f09a596b34817",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/annotation-native-dragged-selection.png",
+      "sha256": "605d161be9c58ea30b1557722816ec143cdd97cadee8ffb0b64ff52d89d2608c",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/annotation-native-selection.png",
+      "sha256": "ef3820bca1620e18bc23629d7d9b8b6c1f94f5b651633d8899d596db60f1a2c6",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/phone-dark.png",
+      "sha256": "b3af51bd90d37a27aefa2f896179fb21a27acbb3128d15baf0af9bd4b182abc3",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/phone-history.png",
+      "sha256": "0d238f3ee3d78b9936430f0486e384213bf1ef42a361af3cae102f0d078ca367",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/phone-keyboard.png",
+      "sha256": "c90dce6ca51de1acf78fdb7bf5ff11666b2829bfd49da49ad729918226d4aa4d",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/phone-library.png",
+      "sha256": "6d91cbbf92d93ecfe018007f87700de7a327f7a522991e9d297e979b253453ea",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/phone-practice.png",
+      "sha256": "c3444f78c126c3088104531d66f94363d5f6d3c8b9c377ee58468c96818e3083",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/phone-review.png",
+      "sha256": "858ca43d8fc29570dd69d633f090c0bd0de582796cb60a339d0fbacbfcf6b100",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-phone",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/phone/screenshots/phone-table.png",
+      "sha256": "58a6dbb6338194fc17cfb70a52034d8b5c6ae80a637c88ec7cf3f13a621e96b7",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-large-font",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/large-font/screenshots/annotation-large-font-editor.png",
+      "sha256": "bbadb78fed77471626d042aeb7f83ed07f63d43c5ef843e0f8d810bc4c8ca24d",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-large-font",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/large-font/screenshots/annotation-large-font-highlight.png",
+      "sha256": "16ae7d9d5f0c46434701267d183f8113822ca90d9703c1ee8e5bdd126bcba02b",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-large-font",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/large-font/screenshots/annotation-large-font-list.png",
+      "sha256": "85b1c7a0102f36aea5d310aabe7dab73ee2994a317104f0d0007843efab08cc5",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-large-font",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/large-font/screenshots/annotation-native-selection.png",
+      "sha256": "d3763fe08d0cc5bd4cf1681bd3f6fddb8f0b7f3c1da257c1fe9f24118a7d67e9",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-large-font",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/large-font/screenshots/phone-large-font-library.png",
+      "sha256": "b57411fe9221ec55c6f89a4af4e3cc0c819280b1cdd166632466633ecd8146a5",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-large-font",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/large-font/screenshots/phone-large-font-practice.png",
+      "sha256": "e30bf915d8672ec40d5e4279e8f8e35fc1d93afe4d44ff7e0488440f70e5f992",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-large-font",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/large-font/screenshots/phone-large-font-table.png",
+      "sha256": "fd38fab126e1fb0599d564270a2c92cc8bd7244620ace8633821286f731b455a",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-tablet",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/tablet/screenshots/annotation-native-selection.png",
+      "sha256": "1f0a65bd468bb9cd8e62450e90287a068dfdc92ad7488263c58b4ad4526d9c6b",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-tablet",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/tablet/screenshots/annotation-tablet-dark.png",
+      "sha256": "4a2f9a60bc17527cef1be71d8e4cb7ebcaef28e6284869e57491ce28d6c22052",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-tablet",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/tablet/screenshots/annotation-tablet-editor.png",
+      "sha256": "e6b91f1b7c5a67ed7c703f2739f6acbbe0a336d995ba073e0ece229b73d601b9",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-tablet",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/tablet/screenshots/annotation-tablet-highlight.png",
+      "sha256": "c5f10289df936365d0d5a5c209211fb3ed9b3fbdc6bdf0f3a90ae6df72172a63",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-tablet",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/tablet/screenshots/annotation-tablet-list.png",
+      "sha256": "cdef87af15c9a27f96fe2e2bf7ab9405dc130f10366e1bb55b4c8ce1973acf9c",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-tablet",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/tablet/screenshots/tablet-practice.png",
+      "sha256": "39d2e25bc78abe0c8304b1af3cb08b9c6b143a8c992559672b3a74f5b02baf50",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-baseline-tablet",
+      "artifact_id": 17369507096,
+      "path": "android-device-37.0-baseline/device-reports/tablet/screenshots/tablet-table.png",
+      "sha256": "26041924eba224f5104d1573a3b1edd3266ba721fc5fe2788e14107fd8d8df09",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/adaptation-phone-landscape-heading-options.png",
+      "sha256": "6f6f587c97541fc114ce9321a07a22d14b77d2c8f6c8128a5bd81bf02e1815f5",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/adaptation-phone-landscape-keyboard.png",
+      "sha256": "73d53f2f6568b7ce6d22cf168744fd598d960253780e5816fa819db5a8a40511",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/adaptation-phone-landscape-submit-confirmation.png",
+      "sha256": "d208ca489e2b64e0050eb4d1194aad6d2d4d196d732c9d9220e47c30edeccafd",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/adaptation-phone-landscape-table-answer.png",
+      "sha256": "3c3cb502981503ae3c08e3227b8774fb5ef7475e17d4392840c6d786da71c5c5",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/adaptation-phone-portrait-keyboard.png",
+      "sha256": "30833e3c085f92e1d8b7455f248b2baf76388b1e6130539d341fcb0dab65ad86",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/adaptation-phone-portrait-submit-confirmation.png",
+      "sha256": "4039adc29d9bdea3c1023b7583df975a33b7c8f8ef8a617b63a342eb8576b8a8",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/adaptation-phone-shared-selection-restored.png",
+      "sha256": "9266bb89e51beeda98d87c992ef09921f9425af41d765b23228c00405b06f84c",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/adaptation-phone-submit-confirmation.png",
+      "sha256": "02349ddfb4d578221d2ee0f6f0de419064e9ed252b39948285ae414370d5b173",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/annotation-native-selection.png",
+      "sha256": "d94fdcf33dc26e76d2f12189741fd9625cdfb4b8df74f5e622165fd46d74dba7",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/phone-dark-landscape-keyboard.png",
+      "sha256": "677f7feb9b5da784ad24ec43c5c8fc0e719744f9523da300a9f5ee540d0c1471",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/phone-dark-portrait-keyboard.png",
+      "sha256": "1de48690947ce26daa038ec86ce2ae00b2fbe21def86b459699c83143588b33f",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/phone-light-landscape-keyboard.png",
+      "sha256": "9a9ca10510ea078f8db1aa9d7453b857bd1560bef8ccf84cf85379f2a441b4e8",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-26-phone-adaptation",
+      "artifact_id": 17368969358,
+      "path": "android-device-26-phone/device-reports/adaptation/screenshots/phone-light-portrait-keyboard.png",
+      "sha256": "f5545b1802066d110b0543dc1e2ed9bbf5763fb7301458ff623a5ae16d0bb009",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/adaptation-phone-landscape-heading-options.png",
+      "sha256": "31c61d1242f5f70b0d1b0ce12ad204502cc3a98ee185cc458efae4b21cf53902",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/adaptation-phone-landscape-keyboard.png",
+      "sha256": "2e924dd129bf7cd62e6f4a819c5014e14cb804e0c8998273291a839bab9b47fd",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/adaptation-phone-landscape-submit-confirmation.png",
+      "sha256": "fd36a44fa1dbb5785f6e50cb13ea9eef4009f086e56828516d278d90958d255d",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/adaptation-phone-landscape-table-answer.png",
+      "sha256": "1ce8d904a2fbed80811ba4f866a60c2be95fb1f8edfba938cf82e9128f901aba",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/adaptation-phone-portrait-keyboard.png",
+      "sha256": "485f5c4d8c3e5333a88e46edbd26a6110e519e8e97848192cbaa2a06e0dbb05e",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/adaptation-phone-portrait-submit-confirmation.png",
+      "sha256": "33cd636229d39946b774bc77a721588db700a6a184c04ed01c271a1633b3c293",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/adaptation-phone-shared-selection-restored.png",
+      "sha256": "739b262f1307052790969f710d0a6321d657ac92c06be7f139cbd2070534bf29",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/adaptation-phone-submit-confirmation.png",
+      "sha256": "047ff6e19dfebc65da52b688ef201f6577369380f3f4790a20a3d6d5f0482ed6",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/annotation-native-selection.png",
+      "sha256": "37f45786427c3bcdcc1838859213afc8e9ad9d71530e3936068695007b1a6073",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/phone-dark-landscape-keyboard.png",
+      "sha256": "ad3c491bd4d79ed1df0ecd0488a99a189bca846503c27dc2a3ce71c352cf6df0",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/phone-dark-portrait-keyboard.png",
+      "sha256": "00c34dbb2b8cb1dee8416b818d9540acc91a700e1dbb33edfcae0a6147e6ea40",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/phone-light-landscape-keyboard.png",
+      "sha256": "595c84223d80a25fb58721a6f4ad3f0b4063ac061f2142dd5190dd963b5ce802",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-phone-adaptation",
+      "artifact_id": 17368917879,
+      "path": "android-device-37.0-phone/device-reports/adaptation/screenshots/phone-light-portrait-keyboard.png",
+      "sha256": "744f4522674cd48fe8bfae6e2761960934402bcf632fcfbd24186ef859decdbf",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/adaptation-compact-landscape-heading-options.png",
+      "sha256": "f79d063df06ea049c59d716a0fbbc87b31e6405247b1530204abc17c9e184c22",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/adaptation-compact-landscape-keyboard.png",
+      "sha256": "1e831057b1536d96bb42f9c93177d8b1c344a6b1b2e6c6c66813bc69eb643e84",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/adaptation-compact-landscape-submit-confirmation.png",
+      "sha256": "85436b3d85edfa4079e4c79919a8331c2f814c3e62410d0fa7442bda682d50be",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/adaptation-compact-landscape-table-answer.png",
+      "sha256": "b08e9e6522c3c53e8179336bcb5ff3ea275ea183ddd61f9785634eade41094f5",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/adaptation-compact-portrait-keyboard.png",
+      "sha256": "168b73d10a45ffb52546fef9d8004733a7fc3d43dd41b4f7edf87a450cb90a2e",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/adaptation-compact-portrait-submit-confirmation.png",
+      "sha256": "b73258cbdd01b19911d63debc69a96bf975dc777a9734ba8e9a7730f8db91127",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/adaptation-compact-shared-selection-restored.png",
+      "sha256": "f81689ab3012f546b42f2b825bafa724b4383225c2b71a929b9e19018f48e151",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/adaptation-compact-submit-confirmation.png",
+      "sha256": "e8d69397a655a039b2220e5825bdd715bddf96fdd82c093ac3bc4ccada7ce58e",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/annotation-native-selection.png",
+      "sha256": "c71f72a2be053885a500b32d676dd7996dff64ca704bd32c195c77f40588c150",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/compact-dark-landscape-keyboard.png",
+      "sha256": "26bf4cc45fe0f4c5b95c4ddc05971c6877871b3fc9fa5e60e1d9d786efb78c84",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/compact-dark-portrait-keyboard.png",
+      "sha256": "06170ea179cf989950ecd647f4f1668bd2ca9a20f7fd492325b6bd269ecb2f7f",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/compact-light-landscape-keyboard.png",
+      "sha256": "3dd20ded50dfb89ac302bf7e1f3715d681b0d85f46c68ea482ae1a8397efefd7",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-adaptation",
+      "artifact_id": 17369740530,
+      "path": "android-device-37.0-compact/device-reports/adaptation/screenshots/compact-light-portrait-keyboard.png",
+      "sha256": "2e3b92941845c6ff0625a3a2e1f6578949201601afefff1f0d10bb670e1dbda3",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/adaptation-compact-large-font-landscape-heading-options.png",
+      "sha256": "5be689e901f4a1ca2cd6512e5ad936ae6b452a0d44a6dcbee3c379c313e8de2d",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/adaptation-compact-large-font-landscape-keyboard.png",
+      "sha256": "fd13176d370dd736b40527dc1314a4f875ac40bb30f9b965849f57823dc2702f",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/adaptation-compact-large-font-landscape-submit-confirmation.png",
+      "sha256": "3151eb3d27998a79e10a3254484d303f12a20f822059f6100ae8c603bf366588",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/adaptation-compact-large-font-landscape-table-answer.png",
+      "sha256": "2b7881e37b9b2b66f3b2cefc30b1bdf0914a0081c98390f16556427e701e5b28",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/adaptation-compact-large-font-portrait-keyboard.png",
+      "sha256": "d43b29ada7e7f50a5e714d7d06ddae51fd89d48899c79a8f697c0c360fbccf61",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/adaptation-compact-large-font-portrait-submit-confirmation.png",
+      "sha256": "e91dbf8cd6829e925de6bc59374c2e4e0412ee1fc2ddcecc627c65afb1e2f2c2",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/adaptation-compact-large-font-shared-selection-restored.png",
+      "sha256": "d1253facdc539d91c545bcf2720db56a94cb42598e07a3c429ddc2753c47e334",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/adaptation-compact-large-font-submit-confirmation.png",
+      "sha256": "e0c8bf05037ea8ea4209987c3e70d5ad455e96fb644014de9f51c284ea1d65cd",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/annotation-native-selection.png",
+      "sha256": "9d61d6fd0d4a1a3f33a52aa5fe707c147f7fcd540c714ef7a6ae7a00806c2f12",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/compact-large-font-dark-landscape-keyboard.png",
+      "sha256": "e2d2d54856dfbbe278ffefa83b4cdef413faea721e6daf9a6e4a304cb960e861",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/compact-large-font-dark-portrait-keyboard.png",
+      "sha256": "cf56b56ab9420114cd10f1a39ca89d023173ffa27600c65256fa988348fb1659",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/compact-large-font-light-landscape-keyboard.png",
+      "sha256": "4de45faf8f76ee19ea090f47a579b257c15599433e0a01ae0667b6c00b661d86",
+      "dimensions_px": [
+        2400,
+        1080
+      ]
+    },
+    {
+      "profile": "api-37.0-compact-large-font-adaptation",
+      "artifact_id": 17369477137,
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/screenshots/compact-large-font-light-portrait-keyboard.png",
+      "sha256": "a896986e28f1aa32e417be98ac4f205abc504e468a8cb977b81cc13fcae473e1",
+      "dimensions_px": [
+        1080,
+        2400
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/adaptation-tablet-landscape-heading-options.png",
+      "sha256": "253efbdb4e99562f377e3f8ad31a956f157f93d409b7f1efe7fe5e5209447afc",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/adaptation-tablet-landscape-keyboard.png",
+      "sha256": "bf4ebcbdb1efe9c46c8475b2ada69f3f6d4236e27be34b3b171452818421b479",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/adaptation-tablet-landscape-submit-confirmation.png",
+      "sha256": "d66210ec4a8f44e82d348c65e07eee30c1d2ebce237c4b76e8fa375735fdcfc0",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/adaptation-tablet-landscape-table-answer.png",
+      "sha256": "e3b13cc193bc16a3496ecbb2e32ca5741ba2cfea96c9d7440ffb65ecfd35f12d",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/adaptation-tablet-portrait-keyboard.png",
+      "sha256": "fe59845c69fac28c051de3825bb620ee5f58c51ce1871175e1a847c2c2cf6317",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/adaptation-tablet-portrait-submit-confirmation.png",
+      "sha256": "4a72e14bb18b0386c351147d957dbe5267b07724ba5fd8917dfe9c8e8d657d61",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/adaptation-tablet-shared-selection-restored.png",
+      "sha256": "2c234b5d859eb28cf9e585db369da6d5f88f076cc150269582c5a8acbd771da6",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/adaptation-tablet-submit-confirmation.png",
+      "sha256": "474d29f3cbc5ac76468171026285dfe71f4fca773dd23da5839e889c9327a7da",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/annotation-native-selection.png",
+      "sha256": "6ff10fd294060e57a68dcb4466edd407b0caa21238e7764962d46380f89d4e4d",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/tablet-dark-landscape-keyboard.png",
+      "sha256": "6ce3899bc613377f04177aabd41268e3d5e0cd49d9c866b0bbc2d0339e168d87",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/tablet-dark-portrait-keyboard.png",
+      "sha256": "c74963b6a020495b4bc3b6f1758e7feca9765abd2ff143044cc3a1843b24d8d5",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/tablet-light-landscape-keyboard.png",
+      "sha256": "3fa2bd954c2b342c7ca5c176f7a9899c206570e7a1eb94eacaf03b24425ac49c",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-adaptation",
+      "artifact_id": 17369103411,
+      "path": "android-device-37.0-tablet/device-reports/adaptation/screenshots/tablet-light-portrait-keyboard.png",
+      "sha256": "f28517d46cb6ed2b8ba05ea5949d05a3bb914477040b49505114889cf7835309",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/adaptation-tablet-large-font-landscape-heading-options.png",
+      "sha256": "86b75677150c11bf3bb0d8cea0e108798b4280f8585bf25600d11419a99004b7",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/adaptation-tablet-large-font-landscape-keyboard.png",
+      "sha256": "47f6ae44656caaedc394bfd4adebed2a42f2680b8c32152615c08299aada92e7",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/adaptation-tablet-large-font-landscape-submit-confirmation.png",
+      "sha256": "7ad178e2f991d5c525e6842d5551fc20feefcd1995e935f87e93ecd1b61d9175",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/adaptation-tablet-large-font-landscape-table-answer.png",
+      "sha256": "dbf84ae1a814ffe8aa58a44c81e3277bc170997354a683a4f4c66375e6c943d8",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/adaptation-tablet-large-font-portrait-keyboard.png",
+      "sha256": "921272b7928be7161e3088ae583aebd290b5845291235bcd5848aee50a0b0003",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/adaptation-tablet-large-font-portrait-submit-confirmation.png",
+      "sha256": "8bb1cb0ac4bd37c26fabbf3845e3a0e5efd62c413e464697bfefe06454fe2327",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/adaptation-tablet-large-font-shared-selection-restored.png",
+      "sha256": "79d4cfa494950e64b8940f370bb4be2de336b804926553c30a2f489ee47edbb3",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/adaptation-tablet-large-font-submit-confirmation.png",
+      "sha256": "4160b9bb5c509bfb2a3d0ce13442703efcf976348c1c0d2f96b5e9151df2d90d",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/annotation-native-selection.png",
+      "sha256": "689aabf5a4bb19b50ff9d939472e5b10cfde0f9041fd7642d4493beeb5c29b1c",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/tablet-large-font-dark-landscape-keyboard.png",
+      "sha256": "8ac5ae1e3d966c8b1d1404273d39106daa5d4535297751e3fd10e9a033ecfb35",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/tablet-large-font-dark-portrait-keyboard.png",
+      "sha256": "f4d25435996f782a25edb00bbbfa184df353e7c3e1fdd91c586723ba2d7fa693",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/tablet-large-font-light-landscape-keyboard.png",
+      "sha256": "2a1d81b81d78a57dd064a2551c4f6f0c00feed1c1d6dd78ed2091cfeebff8981",
+      "dimensions_px": [
+        1600,
+        1200
+      ]
+    },
+    {
+      "profile": "api-37.0-tablet-large-font-adaptation",
+      "artifact_id": 17369282427,
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/screenshots/tablet-large-font-light-portrait-keyboard.png",
+      "sha256": "d875e5e7e92d2abb82cf4cf63c34e629d80e53428ecbd34e61d47a01888bca49",
+      "dimensions_px": [
+        1200,
+        1600
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/adaptation-boundary-landscape-heading-options.png",
+      "sha256": "44e20ea872f1c150e768f0cc4a204dbfff50d2b4717088e1e9c638d51ef53072",
+      "dimensions_px": [
+        1280,
+        800
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/adaptation-boundary-landscape-keyboard.png",
+      "sha256": "07c591f90750ae9ba9b5be6a383da3f224f797e61110191f0091a4ce6503500e",
+      "dimensions_px": [
+        1280,
+        800
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/adaptation-boundary-landscape-submit-confirmation.png",
+      "sha256": "a411049c4cdbf106643ac155b0ccfda8cf990c3307ab5c577f290548ac24fa48",
+      "dimensions_px": [
+        1280,
+        800
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/adaptation-boundary-landscape-table-answer.png",
+      "sha256": "eb17eb1d7ad57a86080a3bf5ae54ce7c39e8aaf1ac6cc825eed7f010bd268e14",
+      "dimensions_px": [
+        1280,
+        800
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/adaptation-boundary-portrait-keyboard.png",
+      "sha256": "85dad13ffb0ffb3fee6e4dc30e10136c244defb271dfe5b4ed927db75d6012bf",
+      "dimensions_px": [
+        800,
+        1280
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/adaptation-boundary-portrait-submit-confirmation.png",
+      "sha256": "8b62e9aec2849a27f9710b862ac08ae3e939276c06a0f43d89abe7fb1635a378",
+      "dimensions_px": [
+        800,
+        1280
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/adaptation-boundary-shared-selection-restored.png",
+      "sha256": "29365910ae01786db981b0d1b550ac9d10b86d8f93acfbccf33e866244f41bc8",
+      "dimensions_px": [
+        800,
+        1280
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/adaptation-boundary-submit-confirmation.png",
+      "sha256": "739e2b2a506ac8a948f0134e068e82577f199c17d088cebfa26a661d0bd1bfb2",
+      "dimensions_px": [
+        800,
+        1280
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/adaptation-boundary-wide-both-panes.png",
+      "sha256": "988a1413af8b437623798e2b2798e868854cbd8d5bc35b9bbb550d5f0efcf988",
+      "dimensions_px": [
+        1280,
+        800
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/adaptation-boundary-wide-keyboard.png",
+      "sha256": "308af90e469e64a9925ed32a9607c3cb798b03afdaf4364784d06668d394211a",
+      "dimensions_px": [
+        1280,
+        800
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/annotation-native-selection.png",
+      "sha256": "e65bf72205925aafbc47c5b7e8525d318bc08207859303ef19a726b243d1f214",
+      "dimensions_px": [
+        800,
+        1280
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/boundary-dark-landscape-keyboard.png",
+      "sha256": "2f97a1d55588129d9a411c1b2aaa00520789f62c5bebdc6766b6e1ae1ebe253f",
+      "dimensions_px": [
+        1280,
+        800
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/boundary-dark-portrait-keyboard.png",
+      "sha256": "a0605d151446196cccef9fb9556cc36f39645f9942e35b7b27cb1d399427903f",
+      "dimensions_px": [
+        800,
+        1280
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/boundary-light-landscape-keyboard.png",
+      "sha256": "28021edef43ce4cb9a02b3e6e01f0f972761c7604093d498210e884171aba5a5",
+      "dimensions_px": [
+        1280,
+        800
+      ]
+    },
+    {
+      "profile": "api-37.0-boundary-adaptation",
+      "artifact_id": 17369034604,
+      "path": "android-device-37.0-boundary/device-reports/adaptation/screenshots/boundary-light-portrait-keyboard.png",
+      "sha256": "583104f8eca1c26dd71eb97ee657382f13f86a37f204fa846c623cd43584e21e",
+      "dimensions_px": [
+        800,
+        1280
+      ]
+    }
+  ],
+  "visually_inspected_screenshots": [],
+  "physical_acceptance": "pending",
+  "physical_evidence_scope": "This ephemeral-certificate PR APK was not installed on the tablet. Its physical field remains unperformed; completed physical validation belongs only to the trusted APK linked below.",
+  "trusted_candidate_physical_results": "../../physical/honor-eln-w09-2596d8f-20261220/results.json"
+}

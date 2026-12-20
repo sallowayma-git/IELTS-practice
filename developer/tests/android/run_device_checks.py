@@ -12,8 +12,32 @@ import re
 import subprocess
 import time
 
+from build_info import sha256
+
 PACKAGE = "org.ielts.evo.android.debug"
 RUNNER = PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner"
+
+ADAPTATION_PROFILES = {
+    "phone": ("1080x2400", "420", "1.0"),
+    "compact": ("1080x2400", "480", "1.0"),
+    "compact-large-font": ("1080x2400", "480", "2.0"),
+    "tablet": ("1200x1600", "160", "1.0"),
+    "tablet-large-font": ("1200x1600", "160", "2.0"),
+    "boundary": ("800x1280", "160", "1.0"),
+}
+
+
+def instrumentation_passed(text, expected):
+    counts = re.findall(r"OK \((\d+) tests?\)", text)
+    completed = re.findall(r"^INSTRUMENTATION_STATUS_CODE:\s*0\s*$", text, re.MULTILINE)
+    return (counts == [str(expected)] and len(completed) == expected and
+            not re.search(r"FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_RESULT: shortMsg|"
+                          r"INSTRUMENTATION_STATUS_CODE:\s*-[234]", text))
+
+
+def override_value(text, label):
+    match = re.search(r"^Override " + label + r":\s*(\S+)", text, re.MULTILINE)
+    return match[1] if match else "reset"
 
 
 def prepare_rooted_emulator(adb, serial, output):
@@ -77,37 +101,64 @@ def main():
     parser.add_argument("--apk", type=Path, required=True)
     parser.add_argument("--test-apk", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--tablet-only", action="store_true")
-    parser.add_argument("--large-font-only", action="store_true")
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument("--tablet-only", action="store_true")
+    profiles.add_argument("--large-font-only", action="store_true")
+    profiles.add_argument("--adaptation-profile", choices=ADAPTATION_PROFILES)
+    parser.add_argument("--build-info", type=Path)
     args = parser.parse_args()
     if not args.serial.startswith("emulator-"):
         raise SystemExit("Acceptance tests require an explicitly selected emulator")
+    if (args.output / "device-report.json").exists():
+        raise SystemExit("Use a fresh output directory; previous evidence must not be overwritten")
     args.output.mkdir(parents=True, exist_ok=True)
     adb = str(Path(os.environ["ANDROID_HOME"]) / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb")) if os.environ.get("ANDROID_HOME") else "adb"
     records = []
     device = {}
     captured = False
+    restore = []
+    failed = False
 
     def run(label, *command, instrument=False, expected_tests=None):
         started = time.monotonic()
-        result = subprocess.run([adb, "-s", args.serial, *map(str, command)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200)
+        try:
+            result = subprocess.run([adb, "-s", args.serial, *map(str, command)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200 if instrument else 60)
+        except (subprocess.TimeoutExpired, OSError) as error:
+            partial = []
+            for value in (getattr(error, "stdout", None), getattr(error, "stderr", None)):
+                if value:
+                    partial.append(value.decode("utf-8", errors="replace") if isinstance(value, bytes) else value)
+            partial.append(str(error))
+            (args.output / f"{label}.txt").write_text("\n".join(partial), encoding="utf-8")
+            records.append({"name": label, "passed": False, "error": str(error)})
+            raise
         text = result.stdout + result.stderr
         (args.output / f"{label}.txt").write_text(text, encoding="utf-8")
         ok = result.returncode == 0
         if instrument:
-            ok = ok and bool(re.search(r"OK \(\d+ tests?\)", text)) and "FAILURES!!!" not in text and "INSTRUMENTATION_FAILED" not in text
-        if instrument and expected_tests is not None:
-            match = re.search(r"OK \((\d+) tests?\)", text)
-            ok = ok and bool(match) and int(match[1]) == expected_tests
-        records.append({"name": label, "passed": ok, "seconds": round(time.monotonic() - started, 2)})
+            ok = ok and instrumentation_passed(text, expected_tests)
+        record = {"name": label, "passed": ok, "seconds": round(time.monotonic() - started, 2)}
+        if instrument:
+            record.update(expected_tests=expected_tests,
+                          completed_tests=len(re.findall(r"^INSTRUMENTATION_STATUS_CODE:\s*0\s*$", text, re.MULTILINE)),
+                          reported_tests=[int(value) for value in re.findall(r"OK \((\d+) tests?\)", text)])
+        records.append(record)
         print(label, "PASS" if ok else "FAIL", flush=True)
         if not ok:
             raise RuntimeError(text[-8000:])
         return text
 
-    def instrument(label, classes, expected_tests=1, wide=False):
+    def instrument(label, classes, expected_tests=1, wide=False, extra_args=()):
         extra = ["-e", "requireWide", "true"] if wide else []
-        return run(label, "shell", "am", "instrument", "-w", "-r", "-e", "class", classes, *extra, RUNNER, instrument=True, expected_tests=expected_tests)
+        return run(label, "shell", "am", "instrument", "-w", "-r", "-e", "class", classes, *extra, *extra_args, RUNNER, instrument=True, expected_tests=expected_tests)
+
+    def setting(namespace, name, value):
+        previous = run("original-" + name, "shell", "settings", "get", namespace, name).strip()
+        command = ("shell", "settings", "delete", namespace, name) if previous == "null" else ("shell", "settings", "put", namespace, name, previous)
+        if name == "airplane_mode_on":
+            restore.append(("restore-airplane-broadcast", ("shell", "am", "broadcast", "-a", "android.intent.action.AIRPLANE_MODE", "--ez", "state", "true" if previous == "1" else "false")))
+        restore.append(("restore-" + name, command))
+        run("set-" + name, "shell", "settings", "put", namespace, name, value)
 
     try:
         preparation = prepare_rooted_emulator(adb, args.serial, args.output)
@@ -119,22 +170,45 @@ def main():
         device["release"] = run("device-release", "shell", "getprop", "ro.build.version.release").strip()
         device["screen"] = run("device-screen", "shell", "wm", "size").strip()
         device["density"] = run("device-density", "shell", "wm", "density").strip()
+        restore.append(("restore-screen", ("shell", "wm", "size", override_value(device["screen"], "size"))))
+        restore.append(("restore-density", ("shell", "wm", "density", override_value(device["density"], "density"))))
         run("install-app", "install", "-r", "-t", args.apk.resolve())
         run("install-tests", "install", "-r", "-t", args.test_apk.resolve())
-        run("airplane-mode", "shell", "settings", "put", "global", "airplane_mode_on", "1")
+        setting("global", "airplane_mode_on", "1")
         run("airplane-broadcast", "shell", "am", "broadcast", "-a", "android.intent.action.AIRPLANE_MODE", "--ez", "state", "true")
+        links = run("original-network-links", "shell", "ip", "-o", "link", "show")
+        for line in links.splitlines():
+            match = re.search(r"^\d+:\s+([\w.:-]+)(?:@\S+)?:\s+<([^>]*)>", line)
+            if match and match[1] != "lo":
+                restore.append(("restore-link-" + match[1], ("shell", "ip", "link", "set", match[1], "up" if "UP" in match[2].split(",") else "down")))
         run("disable-network-links", "shell", 'for link in /sys/class/net/*; do iface=${link##*/}; if [ "$iface" != lo ]; then ip link set "$iface" down; fi; done')
         routes = run("verify-no-default-route", "shell", "ip", "route", "show", "default")
         assert not routes.strip(), "Offline checks require no default network route"
-        run("enable-soft-keyboard", "shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
+        setting("secure", "show_ime_with_hard_keyboard", "1")
         for scale in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
-            run("disable-" + scale, "shell", "settings", "put", "global", scale, "0")
-        run("default-font", "shell", "settings", "put", "system", "font_scale", "1.0")
-        if args.large_font_only:
+            setting("global", scale, "0")
+        setting("system", "accelerometer_rotation", "0")
+        setting("system", "user_rotation", "0")
+        setting("system", "font_scale", "1.0")
+        run("clear-old-screenshots", "shell", "rm", "-rf", f"/sdcard/Android/data/{PACKAGE}/files/screenshots")
+        if args.adaptation_profile:
+            size, density, font = ADAPTATION_PROFILES[args.adaptation_profile]
+            run("profile-size", "shell", "wm", "size", size)
+            run("profile-density", "shell", "wm", "density", density)
+            run("profile-font", "shell", "settings", "put", "system", "font_scale", font)
+            device["profile"] = {"name": args.adaptation_profile, "screen": size, "density": density, "font_scale": font}
+            methods = ["keyboardAndRotationKeepInputReachable", "tableAndSharedQuestionNavigationSurviveRotation"]
+            if args.adaptation_profile == "boundary":
+                methods.append("widthAndKeyboardTransitionsKeepBothPanePositions")
+            classes = ",".join("org.ielts.evo.android.ReadingAdaptationTest#" + method for method in methods)
+            classes += ",org.ielts.evo.android.AnnotationUiTest#annotationEditorWorksInBothOrientations"
+            # One JUnit invocation executes both families even if an earlier test fails.
+            instrument("reading-and-annotation-adaptation", classes, expected_tests=len(methods) + 1,
+                       extra_args=("-e", "adaptationProfile", args.adaptation_profile, "-e", "expectedFontScale", font))
+        elif args.large_font_only:
             run("large-font", "shell", "settings", "put", "system", "font_scale", "2.0")
             instrument("large-font-flow", "org.ielts.evo.android.PracticeUiTest#largeFontKeepsPracticeActionsReachable")
             instrument("annotation-large-font", "org.ielts.evo.android.AnnotationUiTest#largeFontKeepsAnnotationActionsAboveKeyboard")
-            run("reset-font", "shell", "settings", "put", "system", "font_scale", "1.0")
         elif args.tablet_only:
             instrument("tablet-flow", "org.ielts.evo.android.PracticeUiTest#wideWindowShowsPassageAndQuestionsTogether", wide=True)
             instrument("annotation-tablet", "org.ielts.evo.android.AnnotationUiTest#wideWindowSupportsNativeAnnotations", wide=True)
@@ -159,12 +233,36 @@ def main():
             instrument("persist-verify", "org.ielts.evo.android.ProcessPersistenceTest#verify")
         run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output)
         captured = True
+    except Exception:
+        failed = True
+        raise
     finally:
-        if not captured:
-            subprocess.run([adb, "-s", args.serial, "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", str(args.output)], capture_output=True, timeout=30)
-        diagnostics = subprocess.run([adb, "-s", args.serial, "logcat", "-d", "-t", "2500"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
-        (args.output / "logcat.txt").write_text(diagnostics.stdout + diagnostics.stderr, encoding="utf-8")
-        (args.output / "device-report.json").write_text(json.dumps({"serial": args.serial, "device": device, "checks": records}, indent=2) + "\n", encoding="utf-8")
+        for label, command in [("failure-screenshots", ("pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", str(args.output)))] if not captured else []:
+            try:
+                run(label, *command)
+            except Exception:
+                failed = True
+        try:
+            run("logcat", "logcat", "-d", "-t", "2500")
+        except Exception:
+            failed = True
+        for label, command in reversed(restore):
+            try:
+                run(label, *command)
+            except Exception:
+                failed = True
+        report = {"device_kind": "emulator", "serial": args.serial, "device": device, "checks": records,
+                  "passed": not failed and captured and all(record["passed"] for record in records),
+                  "apk_sha256": sha256(args.apk), "test_apk_sha256": sha256(args.test_apk)}
+        if args.build_info:
+            report["build"] = json.loads(args.build_info.read_text(encoding="utf-8"))
+            if report["build"]["apk_sha256"] != report["apk_sha256"] or report["build"]["test_apk_sha256"] != report["test_apk_sha256"]:
+                report["passed"] = False
+                failed = True
+                report["error"] = "APKs do not match build metadata"
+        (args.output / "device-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if failed:
+        raise SystemExit("Device checks or cleanup failed; see device-report.json")
 
 
 if __name__ == "__main__":

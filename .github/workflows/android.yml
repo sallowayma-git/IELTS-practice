@@ -64,6 +64,17 @@ jobs:
           python developer/tests/android/verify_build_reports.py
           git diff --exit-code -- apps/android/app/schemas
           test -z "$(git status --porcelain -- apps/android/app/schemas)"
+      - name: Record exact build provenance
+        run: python developer/tests/android/build_info.py --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --test-apk apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output apps/android/app/build/reports/build-info.json
+      - name: Package physical tablet acceptance kit
+        if: github.event_name != 'pull_request'
+        run: python developer/tests/android/create_tablet_kit.py --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --build-info apps/android/app/build/reports/build-info.json --output apps/android/app/build/tablet-kit
+      - name: Upload physical tablet acceptance kit
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-tablet-kit
+          path: apps/android/app/build/tablet-kit/
       - name: Upload APKs and build reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -88,7 +99,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ['26', '37.0']
+        include:
+          - {api: '26', profile: baseline}
+          - {api: '26', profile: phone}
+          - {api: '37.0', profile: baseline}
+          - {api: '37.0', profile: phone}
+          - {api: '37.0', profile: compact}
+          - {api: '37.0', profile: compact-large-font}
+          - {api: '37.0', profile: tablet}
+          - {api: '37.0', profile: tablet-large-font}
+          - {api: '37.0', profile: boundary}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -123,22 +143,29 @@ jobs:
           adb shell wm size 1080x2400
           adb shell wm density 420
       - name: Run offline device acceptance
+        if: matrix.profile == 'baseline'
         run: |
-          python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output device-reports/phone
+          python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --output device-reports/phone
+      - name: Verify reading adaptation
+        if: matrix.profile != 'baseline'
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --output device-reports/adaptation --adaptation-profile "$PROFILE"
       - name: Verify enlarged text
-        if: ${{ always() && matrix.api == '37.0' && steps.emulator.outcome == 'success' }}
+        if: ${{ always() && matrix.api == '37.0' && matrix.profile == 'baseline' && steps.emulator.outcome == 'success' }}
         run: |
-          python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output device-reports/large-font --large-font-only
+          python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --output device-reports/large-font --large-font-only
       - name: Verify wide layout
-        if: ${{ always() && matrix.api == '37.0' && steps.emulator.outcome == 'success' }}
+        if: ${{ always() && matrix.api == '37.0' && matrix.profile == 'baseline' && steps.emulator.outcome == 'success' }}
         run: |
           adb shell wm size 1600x1200
           adb shell wm density 160
-          python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output device-reports/tablet --tablet-only
+          python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --output device-reports/tablet --tablet-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-device-${{ matrix.api }}
+          name: android-device-${{ matrix.api }}-${{ matrix.profile }}
           path: |
             device-reports/
             emulator.log

@@ -21,6 +21,37 @@ The GitHub Actions Android workflow runs content checks, JVM tests, Lint and bot
 
 The main device suite requires 26 tests per API: four existing Room cases, one practice persistence failure/retry case, six deterministic ViewModel clock cases, seven practice UI flows, three annotation repository/migration cases, two annotation ViewModel cases and three annotation UI flows. Two separate invocations verify process/reinstall persistence per API. The font and tablet profiles each execute two tests on API 37, covering both practice and annotations: **60 instrumentation executions in total**.
 
+P2-04 adds a `phone` adaptation profile on API 26 and six API 37 profiles: `phone`, `compact`,
+`compact-large-font`, `tablet`, `tablet-large-font`, and `boundary`. Each executes
+two reading journeys and one annotation-editor journey; `boundary` also exercises
+actual single/dual-pane transitions. The complete matrix executes **82 tests**
+(60 baseline plus 22 adaptation executions). Font scale, physical rotation,
+keyboard visibility, retained input and question targets are asserted; native
+annotation editors run in both orientations and light/dark appearance.
+
+```sh
+python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk apps/android/app/build/outputs/apk/debug/app-debug.apk --test-apk apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --output artifacts/adaptation-compact --adaptation-profile compact-large-font
+```
+
+Use a fresh output directory for each invocation. The runner rejects missing,
+failed, ignored or assumption-skipped tests and requires the exact completion
+count. It restores the original font, rotation, keyboard, animation, screen,
+density and networking configuration in cleanup, even after a test timeout.
+The report records cleanup failures. CI supplies `--build-info` and checks both
+APK hashes against the build's source commit, workflow URL and certificate
+metadata. The build artifact includes `reports/build-info.json`.
+Trusted manual branch runs also upload `android-tablet-kit`, containing only the
+application APK, provenance, standalone collector, instructions and pending
+manual-results template, plus a `SHA256SUMS` manifest.
+
+Physical tablets use the independent, non-instrumented
+[P2-04 manual acceptance kit](reports/p2-04/MANUAL_TABLET.md) and
+`collect_physical_evidence.py`. That tool verifies the installed APK before
+collecting evidence and retains separate collection/manual-acceptance statuses.
+It never clears application data, changes device settings or invokes root. Only
+the explicitly selected startup measurement stops/restarts the preview; the
+operator must save input first. Simulator results do not populate manual results.
+
 The clock cases suspend a save across foreground changes and verify pane switches, question jumps, save failures, manual pauses, completion in the background, and terminal navigation/submission. They assert exact saved/submitted durations using an injected monotonic time source. Practice UI flows include all 160 scored slots, history detail reopening, exact question jumps, rotation and scroll restoration, dark appearance, real soft-keyboard entry, stable catalog totals, table row context, reusable choices, paragraph headings and three-choice limits.
 
 Annotation checks cover real native long presses, selection-handle drags and system menu actions, list location, history/practice sharing, editing, confirmed deletion, retained unsaved input across recreation and completed rotation, archived snapshots, failed writes and deduplicated retries. The migration test creates a database from exported schema 1, compares every original draft and attempt column after the real 1-to-2 migration, then exercises annotations. The test APK includes both exported schemas; neither schema fixture is shipped in the application APK. The [P2-03 verification report](reports/p2-03/README.md) records source, CI logs, inspected screenshots and artifact hashes.

@@ -1,0 +1,60 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 6880425005 Realtime: 9027234991
+
+** MEMINFO in pid 31263 [org.ielts.evo.android.debug] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    21732    21636       56      163    22972    32768    19292     7303
+  Dalvik Heap    14002     7684     5960       18    15756    13111     6556     6555
+ Dalvik Other    12155     5260      696        0    19428                           
+        Stack      816      816        0        0      828                           
+       Ashmem      458      456        0        0      468                           
+      Gfx dev     3592     3592        0        0     3592                           
+    Other dev       14        8        4        0      424                           
+     .so mmap     5351      332     2624        4    27136                           
+    .jar mmap     7464        0     4416        0    30888                           
+    .apk mmap      108        0        4        0     1068                           
+    .ttf mmap     1070        0      864        0     1816                           
+    .dex mmap    25721    25600      108     5408    26368                           
+    .oat mmap       30        0       16        0      600                           
+    .art mmap     9338     6904     1872       31    18348                           
+   Other mmap      211       48      136        0      696                           
+   EGL mtrack    38256    38256        0        0    38256                           
+    GL mtrack      384      384        0        0      384                           
+      Unknown      720      612       84       12     1200                           
+        TOTAL   147058   111588    16840     5636   210228    45879    25848    13858
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    16460                          34104
+         Native Heap:    21636                          22972
+                Code:    34088                         100024
+               Stack:      816                            828
+            Graphics:    42232                          42232
+       Private Other:    13196
+              System:    18630
+             Unknown:                                   10068
+ 
+           TOTAL PSS:   147058            TOTAL RSS:   210228       TOTAL SWAP PSS:     5636
+ 
+ Objects
+               Views:       30         ViewRootImpl:        1
+         AppContexts:        5           Activities:        1
+              Assets:       11        AssetManagers:        0
+       Local Binders:       15        Proxy Binders:       55
+       Parcel memory:        7         Parcel count:       28
+    Death Recipients:        1      OpenSSL Sockets:        0
+            WebViews:        0
+ 
+ SQL
+         MEMORY_USED:      315
+  PAGECACHE_OVERFLOW:       96          MALLOC_SIZE:       71
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b)          cache  Dbname
+         4       84            104    2033/751/12  /data/user/0/org.ielts.evo.android.debug/databases/evo-reading.db
+         4        8                         0/0/0    (attached) temp
+         4       84             39        0/347/2  /data/user/0/org.ielts.evo.android.debug/databases/evo-reading.db (2)
+         4       84             99       655/34/7  /data/user/0/org.ielts.evo.android.debug/databases/evo-reading.db (1)

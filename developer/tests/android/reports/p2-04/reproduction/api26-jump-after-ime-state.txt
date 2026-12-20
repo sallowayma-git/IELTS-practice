@@ -1,0 +1,273 @@
+busy=false, jump=0, ime=false
+Draft(id=40f6bba8-d87a-4547-bad7-8ba8465ec35b, assetId=p2-high-235, startedAt=2026-12-20T12:02:30.888Z, answers={q1=[portrait answer]}, marked=[], currentQuestionId=q13, pane=questions, passageIndex=0, passageOffset=0, questionIndex=1, questionOffset=336, durationMs=10797, manuallyPaused=false, revision=10)
+Printing with useUnmergedTree = 'false'
+Node #138 at (l=0.0, t=0.0, r=1080.0, b=2400.0)px
+ |-Node #139 at (l=0.0, t=0.0, r=1080.0, b=2400.0)px
+   IsContainer = 'true'
+   Shape = 'RectangleShape'
+    |-Node #288 at (l=0.0, t=63.0, r=1080.0, b=615.0)px, Tag: 'practice-controls'
+    | IsTraversalGroup = 'true'
+    | Shape = 'androidx.compose.foundation.VerticalScrollableClipShape@38722dd'
+    | VerticalScrollAxisRange = 'ScrollAxisRange(value=0.0, maxValue=0.0, reverseScrolling=false)'
+    | Actions = [ScrollBy, ScrollByOffset]
+    |  |-Node #290 at (l=0.0, t=63.0, r=1080.0, b=442.0)px
+    |  | IsContainer = 'true'
+    |  | Shape = 'RectangleShape'
+    |  |  |-Node #293 at (l=42.0, t=95.0, r=199.0, b=200.0)px, Tag: 'leave-practice'
+    |  |  | Focused = 'false'
+    |  |  | Role = 'Button'
+    |  |  | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+    |  |  | Text = '[‹ 题库]'
+    |  |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |  |  | MergeDescendants = 'true'
+    |  |  |-Node #296 at (l=458.0, t=116.0, r=571.0, b=179.0)px
+    |  |  | ContentDescription = '[练习用时 00:11]'
+    |  |  | Text = '[00:11]'
+    |  |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+    |  |  |-Node #297 at (l=829.0, t=95.0, r=1038.0, b=200.0)px, Tag: 'pause'
+    |  |  | Focused = 'false'
+    |  |  | Role = 'Button'
+    |  |  | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+    |  |  | Text = '[暂停计时]'
+    |  |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |  |  | MergeDescendants = 'true'
+    |  |  |-Node #300 at (l=63.0, t=221.0, r=920.0, b=284.0)px
+    |  |  | Text = '[The return of the black-footed ferret 黑足鼬]'
+    |  |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+    |  |  |-Node #303 at (l=63.0, t=316.0, r=225.0, b=358.0)px
+    |  |  | Text = '[已答 1 / 13]'
+    |  |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+    |  |  |-Node #304 at (l=63.0, t=358.0, r=151.0, b=400.0)px, Tag: 'save-status'
+    |  |  | Text = '[已保存]'
+    |  |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+    |  |  |-Node #305 at (l=746.0, t=306.0, r=1017.0, b=411.0)px, Tag: 'submit-practice'
+    |  |    Focused = 'false'
+    |  |    Role = 'Button'
+    |  |    Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+    |  |    Text = '[提交练习]'
+    |  |    Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |  |    MergeDescendants = 'true'
+    |  |-Node #308 at (l=0.0, t=442.0, r=1080.0, b=615.0)px, Tag: 'question-jumps'
+    |    CollectionInfo = 'CollectionInfo(rowCount=1, columnCount=13)'
+    |    HorizontalScrollAxisRange = 'ScrollAxisRange(value=2641.0, maxValue=2641.0, reverseScrolling=false)'
+    |    IsTraversalGroup = 'true'
+    |    Shape = 'androidx.compose.foundation.HorizontalScrollableClipShape@ce85d12'
+    |    Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+    |     |-Node #340 at (l=-87.0, t=469.0, r=34.0, b=590.0)px, Tag: 'jump-q6'
+    |     | ContentDescription = '[第 19 题，未答]'
+    |     | Focused = 'false'
+    |     | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+    |     | Text = '[19]'
+    |     | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |     | MergeDescendants = 'true'
+    |     |-Node #344 at (l=55.0, t=469.0, r=176.0, b=590.0)px, Tag: 'jump-q7'
+    |     | ContentDescription = '[第 20 题，未答]'
+    |     | Focused = 'false'
+    |     | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+    |     | Text = '[20]'
+    |     | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |     | MergeDescendants = 'true'
+    |     |-Node #348 at (l=197.0, t=469.0, r=318.0, b=590.0)px, Tag: 'jump-q8'
+    |     | ContentDescription = '[第 21 题，未答]'
+    |     | Focused = 'false'
+    |     | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+    |     | Text = '[21]'
+    |     | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |     | MergeDescendants = 'true'
+    |     |-Node #675 at (l=339.0, t=469.0, r=460.0, b=590.0)px, Tag: 'jump-q9'
+    |     | ContentDescription = '[第 22 题，未答]'
+    |     | Focused = 'false'
+    |     | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+    |     | Text = '[22]'
+    |     | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |     | MergeDescendants = 'true'
+    |     |-Node #679 at (l=481.0, t=469.0, r=602.0, b=590.0)px, Tag: 'jump-q10'
+    |     | ContentDescription = '[第 23 题，未答]'
+    |     | Focused = 'false'
+    |     | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+    |     | Text = '[23]'
+    |     | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |     | MergeDescendants = 'true'
+    |     |-Node #683 at (l=623.0, t=469.0, r=744.0, b=590.0)px, Tag: 'jump-q11'
+    |     | ContentDescription = '[第 24 题，未答]'
+    |     | Focused = 'false'
+    |     | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+    |     | Text = '[24]'
+    |     | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |     | MergeDescendants = 'true'
+    |     |-Node #687 at (l=765.0, t=469.0, r=886.0, b=590.0)px, Tag: 'jump-q12'
+    |     | ContentDescription = '[第 25 题，未答]'
+    |     | Focused = 'false'
+    |     | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+    |     | Text = '[25]'
+    |     | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |     | MergeDescendants = 'true'
+    |     |-Node #690 at (l=907.0, t=469.0, r=1028.0, b=590.0)px, Tag: 'jump-q13'
+    |       ContentDescription = '[第 26 题，未答]'
+    |       Focused = 'false'
+    |       Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+    |       Text = '[26]'
+    |       Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |       MergeDescendants = 'true'
+    |-Node #754 at (l=0.0, t=615.0, r=1080.0, b=741.0)px
+    | IsContainer = 'true'
+    | Shape = 'RectangleShape'
+    | [SelectableGroup]
+    |  |-Node #757 at (l=0.0, t=615.0, r=540.0, b=741.0)px, Tag: 'pane-passage'
+    |  | Focused = 'false'
+    |  | Role = 'Tab'
+    |  | Selected = 'false'
+    |  | Text = '[原文]'
+    |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |  | MergeDescendants = 'true'
+    |  |-Node #761 at (l=540.0, t=615.0, r=1080.0, b=741.0)px, Tag: 'pane-questions'
+    |  | Focused = 'false'
+    |  | Role = 'Tab'
+    |  | Selected = 'true'
+    |  | Text = '[题目]'
+    |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+    |  | MergeDescendants = 'true'
+    |  |-Node #781 at (l=540.0, t=733.0, r=1080.0, b=741.0)px
+    |    Shape = 'RectangleShape'
+    |-Node #496 at (l=0.0, t=741.0, r=1080.0, b=2274.0)px, Tag: 'question-list'
+      CollectionInfo = 'CollectionInfo(rowCount=17, columnCount=1)'
+      IsTraversalGroup = 'true'
+      Shape = 'androidx.compose.foundation.VerticalScrollableClipShape@38722dd'
+      VerticalScrollAxisRange = 'ScrollAxisRange(value=836.0, maxValue=936.0, reverseScrolling=false)'
+      Actions = [GetScrollViewportLength, IndexForKey, ScrollBy, ScrollByOffset, ScrollToIndex]
+       |-Node #507 at (l=53.0, t=458.0, r=1027.0, b=1103.0)px, Tag: 'question-q1'
+       | IsContainer = 'true'
+       | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 16.0.dp), topEnd = CornerSize(size = 16.0.dp), bottomEnd = CornerSize(size = 16.0.dp), bottomStart = CornerSize(size = 16.0.dp))'
+       |  |-Node #511 at (l=95.0, t=529.0, r=204.0, b=597.0)px
+       |  | IsContainer = 'true'
+       |  | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 8.0.dp), topEnd = CornerSize(size = 8.0.dp), bottomEnd = CornerSize(size = 8.0.dp), bottomStart = CornerSize(size = 8.0.dp))'
+       |  |  |-Node #512 at (l=119.0, t=542.0, r=180.0, b=584.0)px
+       |  |    Text = '[Q14]'
+       |  |    Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |  |-Node #513 at (l=812.0, t=511.0, r=985.0, b=616.0)px, Tag: 'mark-q1'
+       |  | ContentDescription = '[标记第 14 题]'
+       |  | Focused = 'false'
+       |  | Role = 'Button'
+       |  | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+       |  | Text = '[待检查]'
+       |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+       |  | MergeDescendants = 'true'
+       |  |-Node #516 at (l=95.0, t=652.0, r=254.0, b=715.0)px
+       |  | Text = '[第 14 空]'
+       |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |  |-Node #517 at (l=95.0, t=741.0, r=985.0, b=909.0)px, Tag: 'answer-q1'
+       |  | ContentDataType = 'AndroidContentDataType(androidAutofillType=1)'
+       |  | EditableText = 'portrait answer'
+       |  | FillableData = 'androidx.compose.ui.autofill.AndroidFillableData@bdc0cdf'
+       |  | Focused = 'true'
+       |  | ImeAction = 'Done'
+       |  | InputText = 'portrait answer'
+       |  | IsEditable = 'true'
+       |  | Text = '[填写第 14 空]'
+       |  | TextSelectionRange = 'TextRange(15, 15)'
+       |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, InsertTextAtCursor, OnClick, OnFillData, OnLongClick, PasteText, PerformImeAction, RequestFocus, SetSelection, SetText, SetTextSubstitution, ShowTextSubstitution]
+       |  | MergeDescendants = 'true'
+       |  |-Node #527 at (l=95.0, t=946.0, r=304.0, b=1051.0)px
+       |    Focused = 'false'
+       |    Role = 'Button'
+       |    Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+       |    Text = '[清除答案]'
+       |    Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+       |    MergeDescendants = 'true'
+       |-Node #919 at (l=53.0, t=1145.0, r=1027.0, b=1638.0)px, Tag: 'question-q2'
+       | IsContainer = 'true'
+       | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 16.0.dp), topEnd = CornerSize(size = 16.0.dp), bottomEnd = CornerSize(size = 16.0.dp), bottomStart = CornerSize(size = 16.0.dp))'
+       |  |-Node #923 at (l=95.0, t=1216.0, r=204.0, b=1284.0)px
+       |  | IsContainer = 'true'
+       |  | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 8.0.dp), topEnd = CornerSize(size = 8.0.dp), bottomEnd = CornerSize(size = 8.0.dp), bottomStart = CornerSize(size = 8.0.dp))'
+       |  |  |-Node #924 at (l=119.0, t=1229.0, r=180.0, b=1271.0)px
+       |  |    Text = '[Q15]'
+       |  |    Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |  |-Node #925 at (l=812.0, t=1198.0, r=985.0, b=1303.0)px, Tag: 'mark-q2'
+       |  | ContentDescription = '[标记第 15 题]'
+       |  | Focused = 'false'
+       |  | Role = 'Button'
+       |  | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+       |  | Text = '[待检查]'
+       |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+       |  | MergeDescendants = 'true'
+       |  |-Node #928 at (l=95.0, t=1339.0, r=254.0, b=1402.0)px
+       |  | Text = '[第 15 空]'
+       |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |  |-Node #929 at (l=95.0, t=1428.0, r=985.0, b=1596.0)px, Tag: 'answer-q2'
+       |    ContentDataType = 'AndroidContentDataType(androidAutofillType=1)'
+       |    EditableText = ''
+       |    FillableData = 'androidx.compose.ui.autofill.AndroidFillableData@c179d2c'
+       |    Focused = 'false'
+       |    ImeAction = 'Done'
+       |    InputText = ''
+       |    IsEditable = 'true'
+       |    Text = '[填写第 15 空]'
+       |    TextSelectionRange = 'TextRange(0, 0)'
+       |    Actions = [ClearTextSubstitution, GetTextLayoutResult, InsertTextAtCursor, OnClick, OnFillData, OnLongClick, PasteText, PerformImeAction, RequestFocus, SetSelection, SetText, SetTextSubstitution, ShowTextSubstitution]
+       |    MergeDescendants = 'true'
+       |-Node #899 at (l=53.0, t=1680.0, r=1027.0, b=2173.0)px, Tag: 'question-q3'
+       | IsContainer = 'true'
+       | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 16.0.dp), topEnd = CornerSize(size = 16.0.dp), bottomEnd = CornerSize(size = 16.0.dp), bottomStart = CornerSize(size = 16.0.dp))'
+       |  |-Node #903 at (l=95.0, t=1751.0, r=204.0, b=1819.0)px
+       |  | IsContainer = 'true'
+       |  | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 8.0.dp), topEnd = CornerSize(size = 8.0.dp), bottomEnd = CornerSize(size = 8.0.dp), bottomStart = CornerSize(size = 8.0.dp))'
+       |  |  |-Node #904 at (l=119.0, t=1764.0, r=180.0, b=1806.0)px
+       |  |    Text = '[Q16]'
+       |  |    Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |  |-Node #905 at (l=812.0, t=1733.0, r=985.0, b=1838.0)px, Tag: 'mark-q3'
+       |  | ContentDescription = '[标记第 16 题]'
+       |  | Focused = 'false'
+       |  | Role = 'Button'
+       |  | Shape = 'RoundedCornerShape(topStart = CornerSize(size = 50.0%), topEnd = CornerSize(size = 50.0%), bottomEnd = CornerSize(size = 50.0%), bottomStart = CornerSize(size = 50.0%))'
+       |  | Text = '[待检查]'
+       |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, OnClick, RequestFocus, SetTextSubstitution, ShowTextSubstitution]
+       |  | MergeDescendants = 'true'
+       |  |-Node #908 at (l=95.0, t=1874.0, r=254.0, b=1937.0)px
+       |  | Text = '[第 16 空]'
+       |  | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |  |-Node #909 at (l=95.0, t=1963.0, r=985.0, b=2131.0)px, Tag: 'answer-q3'
+       |    ContentDataType = 'AndroidContentDataType(androidAutofillType=1)'
+       |    EditableText = ''
+       |    FillableData = 'androidx.compose.ui.autofill.AndroidFillableData@3f983f5'
+       |    Focused = 'false'
+       |    ImeAction = 'Done'
+       |    InputText = ''
+       |    IsEditable = 'true'
+       |    Text = '[填写第 16 空]'
+       |    TextSelectionRange = 'TextRange(0, 0)'
+       |    Actions = [ClearTextSubstitution, GetTextLayoutResult, InsertTextAtCursor, OnClick, OnFillData, OnLongClick, PasteText, PerformImeAction, RequestFocus, SetSelection, SetText, SetTextSubstitution, ShowTextSubstitution]
+       |    MergeDescendants = 'true'
+       |-Node #895 at (l=53.0, t=2215.0, r=384.0, b=2278.0)px
+       | Text = '[Questions 17-22]'
+       | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |-Node #896 at (l=53.0, t=2310.0, r=1027.0, b=2464.0)px
+       | Text = '[Look at the following events (Questions 17-22) and the list of dates below.]'
+       | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |-Node #897 at (l=53.0, t=2496.0, r=919.0, b=2573.0)px
+       | Text = '[Match each event with the correct date, A-H.]'
+       | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |-Node #898 at (l=53.0, t=2605.0, r=1027.0, b=2759.0)px
+       | Text = '[Write the correct letter, A-H, in boxes 17-22 on your answer sheet.]'
+       | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |-Node #940 at (l=0.0, t=741.0, r=331.0, b=804.0)px
+       | Text = '[Questions 14-16]'
+       | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |-Node #941 at (l=0.0, t=741.0, r=611.0, b=818.0)px
+       | Text = '[Complete the sentences below.]'
+       | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |-Node #942 at (l=0.0, t=741.0, r=974.0, b=895.0)px
+       | Text = '[Choose NO MORE THAN TWO WORDS from the passage for each answer.]'
+       | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |-Node #943 at (l=0.0, t=741.0, r=974.0, b=895.0)px
+       | Text = '[Write your answers in boxes 14-16 on your answer sheet.]'
+       | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |-Node #944 at (l=0.0, t=741.0, r=974.0, b=895.0)px
+       | Text = '[14 The black-footed ferret shares most characteristics with its relative, the 〔14〕 .]'
+       | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |-Node #945 at (l=0.0, t=741.0, r=974.0, b=895.0)px
+       | Text = '[15 North American ferrets are thought to have originally come from 〔15〕 .]'
+       | Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]
+       |-Node #946 at (l=0.0, t=741.0, r=974.0, b=895.0)px
+         Text = '[16 The 〔16〕 is the black-footed ferret’s primary source of food.]'
+         Actions = [ClearTextSubstitution, GetTextLayoutResult, SetTextSubstitution, ShowTextSubstitution]

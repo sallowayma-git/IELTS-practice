@@ -1,0 +1,2 @@
+# Retain the original CI log and report bytes.
+logs/* -text

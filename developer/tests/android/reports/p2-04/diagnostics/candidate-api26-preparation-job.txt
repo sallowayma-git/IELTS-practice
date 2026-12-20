@@ -1,0 +1,432 @@
+﻿2026-12-20T12:22:38.4601964Z Current runner version: '2.338.2'
+2026-12-20T12:22:38.4626330Z ##[group]Runner Image Provisioner
+2026-12-20T12:22:38.4627176Z Hosted Compute Agent
+2026-12-20T12:22:38.4627689Z Version: 20261207.648
+2026-12-20T12:22:38.4628235Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-20T12:22:38.4628916Z Build Date: 2026-12-07T12:11:09Z
+2026-12-20T12:22:38.4629482Z Worker ID: {f89a2711-036e-402d-a620-0708458da9df}
+2026-12-20T12:22:38.4630162Z Region: eastus2
+2026-12-20T12:22:38.4630635Z Cloud: Azure
+2026-12-20T12:22:38.4631082Z ##[endgroup]
+2026-12-20T12:22:38.4632620Z ##[group]Operating System
+2026-12-20T12:22:38.4633166Z Ubuntu
+2026-12-20T12:22:38.4633651Z 26.04.1
+2026-12-20T12:22:38.4634171Z LTS
+2026-12-20T12:22:38.4634676Z ##[endgroup]
+2026-12-20T12:22:38.4635202Z ##[group]Runner Image
+2026-12-20T12:22:38.4635728Z Image: ubuntu-26.04
+2026-12-20T12:22:38.4636238Z Version: 20261214.36.1
+2026-12-20T12:22:38.4637399Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-20T12:22:38.4638774Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+2026-12-20T12:22:38.4639626Z ##[endgroup]
+2026-12-20T12:22:38.4640698Z ##[group]GITHUB_TOKEN Permissions
+2026-12-20T12:22:38.4642711Z Contents: read
+2026-12-20T12:22:38.4643182Z Metadata: read
+2026-12-20T12:22:38.4643756Z ##[endgroup]
+2026-12-20T12:22:38.4645321Z Secret source: Actions
+2026-12-20T12:22:38.4645920Z Cache mode: write
+2026-12-20T12:22:38.4646506Z Prepare workflow directory
+2026-12-20T12:22:38.4932205Z Prepare all required actions
+2026-12-20T12:22:38.4999476Z Getting action download info
+2026-12-20T12:22:38.8110262Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-20T12:22:38.9660577Z Download action repository 'actions/setup-python@v5' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+2026-12-20T12:22:39.0880500Z Download action repository 'actions/setup-java@v4' (SHA:cf277c60eb25467037889841efdb72551f06f6c3)
+2026-12-20T12:22:39.3335101Z Download action repository 'android-actions/setup-android@v3' (SHA:9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407)
+2026-12-20T12:22:39.4608239Z Download action repository 'actions/download-artifact@v4' (SHA:d3f86a106a0bac45b974a628896c90dbdf5c8093)
+2026-12-20T12:22:39.6099953Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-20T12:22:39.7348303Z Complete job name: device (26, baseline)
+2026-12-20T12:22:39.7994651Z ##[group]Run actions/checkout@v4
+2026-12-20T12:22:39.7995110Z with:
+2026-12-20T12:22:39.7995366Z   repository: k-undurkhaan-2/EVO-in-Android
+2026-12-20T12:22:39.7997538Z   token: ***
+2026-12-20T12:22:39.7997772Z   ssh-strict: true
+2026-12-20T12:22:39.7998009Z   ssh-user: git
+2026-12-20T12:22:39.7998254Z   persist-credentials: true
+2026-12-20T12:22:39.7998522Z   clean: true
+2026-12-20T12:22:39.7998784Z   sparse-checkout-cone-mode: true
+2026-12-20T12:22:39.7999063Z   fetch-depth: 1
+2026-12-20T12:22:39.7999333Z   fetch-tags: false
+2026-12-20T12:22:39.7999583Z   show-progress: true
+2026-12-20T12:22:39.7999830Z   lfs: false
+2026-12-20T12:22:39.8000063Z   submodules: false
+2026-12-20T12:22:39.8000312Z   set-safe-directory: true
+2026-12-20T12:22:39.8000591Z   allow-unsafe-pr-checkout: false
+2026-12-20T12:22:39.8001148Z ##[endgroup]
+2026-12-20T12:22:39.8686378Z Syncing repository: k-undurkhaan-2/EVO-in-Android
+2026-12-20T12:22:39.8687778Z ##[group]Getting Git version info
+2026-12-20T12:22:39.8688403Z Working directory is '/home/runner/work/EVO-in-Android/EVO-in-Android'
+2026-12-20T12:22:39.8689060Z [command]/usr/bin/git version
+2026-12-20T12:22:39.8704418Z git version 2.56.1
+2026-12-20T12:22:39.8716957Z ##[endgroup]
+2026-12-20T12:22:39.8727227Z Temporarily overriding HOME='/home/runner/work/_temp/aba72637-527a-45bd-b4f2-ec9772e4a476' before making global git config changes
+2026-12-20T12:22:39.8728405Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T12:22:39.8730541Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/EVO-in-Android/EVO-in-Android
+2026-12-20T12:22:39.8786563Z Deleting the contents of '/home/runner/work/EVO-in-Android/EVO-in-Android'
+2026-12-20T12:22:39.8789123Z ##[group]Initializing the repository
+2026-12-20T12:22:39.8793049Z [command]/usr/bin/git init /home/runner/work/EVO-in-Android/EVO-in-Android
+2026-12-20T12:22:39.8890561Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-20T12:22:39.8891517Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-20T12:22:39.8892250Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-20T12:22:39.8893661Z hint: call:
+2026-12-20T12:22:39.8894153Z hint:
+2026-12-20T12:22:39.8894669Z hint: 	git config --global init.defaultBranch <name>
+2026-12-20T12:22:39.8895332Z hint:
+2026-12-20T12:22:39.8896041Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-20T12:22:39.8897198Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-20T12:22:39.8898081Z hint:
+2026-12-20T12:22:39.8898608Z hint: 	git branch -m <name>
+2026-12-20T12:22:39.8899089Z hint:
+2026-12-20T12:22:39.8899699Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-20T12:22:39.8903714Z Initialized empty Git repository in /home/runner/work/EVO-in-Android/EVO-in-Android/.git/
+2026-12-20T12:22:39.8919893Z [command]/usr/bin/git remote add origin https://github.com/k-undurkhaan-2/EVO-in-Android
+2026-12-20T12:22:39.8963939Z ##[endgroup]
+2026-12-20T12:22:39.8964828Z ##[group]Disabling automatic garbage collection
+2026-12-20T12:22:39.8967010Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-20T12:22:39.8999745Z ##[endgroup]
+2026-12-20T12:22:39.9000413Z ##[group]Setting up auth
+2026-12-20T12:22:39.9006591Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T12:22:39.9053756Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T12:22:39.9395383Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T12:22:39.9424231Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T12:22:39.9643692Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T12:22:39.9670954Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T12:22:39.9888503Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-20T12:22:39.9922437Z ##[endgroup]
+2026-12-20T12:22:39.9923030Z ##[group]Fetching the repository
+2026-12-20T12:22:39.9928567Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +69c4f97a1c27d51a1944627a78dc0a375dc21a92:refs/remotes/pull/24/merge
+2026-12-20T12:22:40.5516032Z From https://github.com/k-undurkhaan-2/EVO-in-Android
+2026-12-20T12:22:40.5517431Z  * [new ref]         69c4f97a1c27d51a1944627a78dc0a375dc21a92 -> pull/24/merge
+2026-12-20T12:22:40.5520673Z ##[endgroup]
+2026-12-20T12:22:40.5522030Z ##[group]Determining the checkout info
+2026-12-20T12:22:40.5523484Z ##[endgroup]
+2026-12-20T12:22:40.5561739Z [command]/usr/bin/git sparse-checkout disable
+2026-12-20T12:22:40.5604097Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-20T12:22:40.5627493Z ##[group]Checking out the ref
+2026-12-20T12:22:40.5629243Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/24/merge
+2026-12-20T12:22:40.5930515Z Note: switching to 'refs/remotes/pull/24/merge'.
+2026-12-20T12:22:40.5931414Z 
+2026-12-20T12:22:40.5932681Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-20T12:22:40.5934317Z changes and commit them, and you can discard any commits you make in this
+2026-12-20T12:22:40.5935942Z state without impacting any branches by switching back to a branch.
+2026-12-20T12:22:40.5936980Z 
+2026-12-20T12:22:40.5937670Z If you want to create a new branch to retain commits you create, you may
+2026-12-20T12:22:40.5939072Z do so (now or later) by using -c with the switch command. Example:
+2026-12-20T12:22:40.5939974Z 
+2026-12-20T12:22:40.5940315Z   git switch -c <new-branch-name>
+2026-12-20T12:22:40.5940842Z 
+2026-12-20T12:22:40.5941180Z Or undo this operation with:
+2026-12-20T12:22:40.5941686Z 
+2026-12-20T12:22:40.5941994Z   git switch -
+2026-12-20T12:22:40.5942553Z 
+2026-12-20T12:22:40.5943196Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-20T12:22:40.5944180Z 
+2026-12-20T12:22:40.5945247Z HEAD is now at 69c4f97 Merge 1e74e2ed8db9b9e26d9294e38f1300c92f74d15d into e794556d8a420c6e544e078fc9e013707e6cfa80
+2026-12-20T12:22:40.5948350Z ##[endgroup]
+2026-12-20T12:22:40.5979020Z [command]/usr/bin/git log -1 --format=%H
+2026-12-20T12:22:40.5999385Z 69c4f97a1c27d51a1944627a78dc0a375dc21a92
+2026-12-20T12:22:40.6250264Z ##[group]Run actions/setup-python@v5
+2026-12-20T12:22:40.6250933Z with:
+2026-12-20T12:22:40.6251447Z   python-version: 3.12
+2026-12-20T12:22:40.6252026Z   check-latest: false
+2026-12-20T12:22:40.6259118Z   token: ***
+2026-12-20T12:22:40.6259741Z   update-environment: true
+2026-12-20T12:22:40.6260353Z   allow-prereleases: false
+2026-12-20T12:22:40.6260943Z   freethreaded: false
+2026-12-20T12:22:40.6261485Z ##[endgroup]
+2026-12-20T12:22:40.7131291Z ##[group]Installed versions
+2026-12-20T12:22:40.7198852Z (node:2146) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-20T12:22:40.7201237Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-20T12:22:40.7209286Z Successfully set up CPython (3.12.16)
+2026-12-20T12:22:40.7210424Z ##[endgroup]
+2026-12-20T12:22:40.7511627Z ##[group]Run actions/setup-java@v4
+2026-12-20T12:22:40.7512284Z with:
+2026-12-20T12:22:40.7512909Z   distribution: temurin
+2026-12-20T12:22:40.7513441Z   java-version: 17
+2026-12-20T12:22:40.7513937Z   java-package: jdk
+2026-12-20T12:22:40.7514442Z   check-latest: false
+2026-12-20T12:22:40.7515398Z   server-id: github
+2026-12-20T12:22:40.7515926Z   server-username: GITHUB_ACTOR
+2026-12-20T12:22:40.7516522Z   server-password: GITHUB_TOKEN
+2026-12-20T12:22:40.7517117Z   overwrite-settings: true
+2026-12-20T12:22:40.7517669Z   job-status: success
+2026-12-20T12:22:40.7522726Z   token: ***
+2026-12-20T12:22:40.7523204Z env:
+2026-12-20T12:22:40.7523793Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:40.7524796Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-20T12:22:40.7525763Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:40.7526664Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:40.7527598Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:40.7528495Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-20T12:22:40.7529258Z ##[endgroup]
+2026-12-20T12:22:40.8653211Z ##[warning]setup-java v4 is deprecated and will no longer receive updates. Please migrate to actions/setup-java@v5.
+2026-12-20T12:22:40.8660802Z ##[group]Installed distributions
+2026-12-20T12:22:40.8803102Z Resolved Java 17.0.21+2 from tool-cache
+2026-12-20T12:22:40.8804211Z Setting Java 17.0.21+2 as the default
+2026-12-20T12:22:40.8810914Z (node:2154) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-20T12:22:40.8812583Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-20T12:22:40.8813777Z Creating toolchains.xml for JDK version 17 from temurin
+2026-12-20T12:22:40.8873012Z Writing to /home/runner/.m2/toolchains.xml
+2026-12-20T12:22:40.8874112Z 
+2026-12-20T12:22:40.8874456Z Java configuration:
+2026-12-20T12:22:40.8875221Z   Distribution: temurin
+2026-12-20T12:22:40.8875761Z   Version: 17.0.21+2
+2026-12-20T12:22:40.8876666Z   Path: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-20T12:22:40.8877273Z 
+2026-12-20T12:22:40.8878090Z ##[endgroup]
+2026-12-20T12:22:40.8892470Z Creating settings.xml with server-id: github
+2026-12-20T12:22:40.8893695Z Writing to /home/runner/.m2/settings.xml
+2026-12-20T12:22:40.9110875Z ##[group]Run android-actions/setup-android@v3
+2026-12-20T12:22:40.9111575Z with:
+2026-12-20T12:22:40.9112059Z   cmdline-tools-version: 17093898
+2026-12-20T12:22:40.9112980Z   accept-android-sdk-licenses: true
+2026-12-20T12:22:40.9113979Z   log-accepted-android-sdk-licenses: true
+2026-12-20T12:22:40.9114956Z   packages: tools platform-tools
+2026-12-20T12:22:40.9115827Z env:
+2026-12-20T12:22:40.9116680Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:40.9118099Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-20T12:22:40.9119337Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:40.9120971Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:40.9122711Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:40.9124255Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-20T12:22:40.9125552Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-20T12:22:40.9127128Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-20T12:22:40.9128445Z ##[endgroup]
+2026-12-20T12:22:41.0086053Z Found preinstalled sdkmanager in /usr/local/lib/android/sdk/cmdline-tools/latest with following source.properties:
+2026-12-20T12:22:41.0088077Z Pkg.Revision=20.0
+2026-12-20T12:22:41.0088897Z Pkg.Path=cmdline-tools;20.0
+2026-12-20T12:22:41.0089887Z Pkg.Desc=Android SDK Command-line Tools
+2026-12-20T12:22:41.0090621Z 
+2026-12-20T12:22:41.0091010Z Wrong version in preinstalled sdkmanager
+2026-12-20T12:22:41.0093026Z Downloading commandline tools from https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+2026-12-20T12:22:41.4312911Z [command]/usr/bin/unzip -o -q /home/runner/work/_temp/a5f534b8-b85a-49d3-855f-fa59651731b0
+2026-12-20T12:22:41.9508946Z Accepting Android SDK licenses
+2026-12-20T12:22:41.9512124Z [command]/usr/local/lib/android/sdk/cmdline-tools/17093898/bin/sdkmanager --licenses
+2026-12-20T12:22:41.9589991Z WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Android CLI will be used instead.
+2026-12-20T12:22:41.9592614Z The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+2026-12-20T12:22:41.9595237Z To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+2026-12-20T12:22:41.9596714Z 
+2026-12-20T12:22:41.9598188Z Tip: For the best experience using Android CLI with agents, we strongly recommend running android init to install the necessary skills and resources.
+2026-12-20T12:22:41.9600114Z 
+2026-12-20T12:22:41.9600710Z Warning: The --licenses option is no longer needed.
+2026-12-20T12:22:41.9602114Z [command]/usr/local/lib/android/sdk/cmdline-tools/17093898/bin/sdkmanager tools
+2026-12-20T12:22:41.9666137Z WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Android CLI will be used instead.
+2026-12-20T12:22:41.9667764Z The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+2026-12-20T12:22:41.9670421Z To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+2026-12-20T12:22:41.9672212Z 
+2026-12-20T12:22:41.9674139Z Tip: For the best experience using Android CLI with agents, we strongly recommend running android init to install the necessary skills and resources.
+2026-12-20T12:22:41.9676484Z 
+2026-12-20T12:22:41.9731377Z Downloading Android CLI...
+2026-12-20T12:22:42.2789644Z Unpacking embedded installation...
+2026-12-20T12:22:43.0722694Z 
+2026-12-20T12:22:43.0725762Z Terms of Service and License Agreement for the Android Software Development Kit
+2026-12-20T12:22:43.0733339Z 
+2026-12-20T12:22:43.0734440Z https://developer.android.com/studio/terms
+2026-12-20T12:22:43.0734881Z 
+2026-12-20T12:22:43.0736434Z Google collects usage data for the Android CLI, such as commands, sub-commands, and flags used. This data does not include custom parameters or identifiable information. This information helps improve the tool and is collected in accordance with Google's Privacy Policy.
+2026-12-20T12:22:43.0737585Z 
+2026-12-20T12:22:43.0737903Z https://policies.google.com/privacy
+2026-12-20T12:22:43.0738234Z 
+2026-12-20T12:22:43.0738550Z Disable Android CLI metrics collection by using the --no-metrics flag.
+2026-12-20T12:22:43.0738949Z 
+2026-12-20T12:22:43.0739498Z Tip: For the best experience using Android CLI with agents, we strongly recommend running android init to install the necessary skills and resources.
+2026-12-20T12:22:45.3213850Z Package tools not found.
+2026-12-20T12:22:45.9643098Z [command]/usr/local/lib/android/sdk/cmdline-tools/17093898/bin/sdkmanager platform-tools
+2026-12-20T12:22:45.9711862Z WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Android CLI will be used instead.
+2026-12-20T12:22:45.9712476Z The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+2026-12-20T12:22:45.9712972Z To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+2026-12-20T12:22:45.9713235Z 
+2026-12-20T12:22:45.9713464Z Tip: For the best experience using Android CLI with agents, we strongly recommend running android init to install the necessary skills and resources.
+2026-12-20T12:22:45.9713742Z 
+2026-12-20T12:22:47.4844025Z ##[group]Run actions/download-artifact@v4
+2026-12-20T12:22:47.4844225Z with:
+2026-12-20T12:22:47.4844338Z   name: android-build
+2026-12-20T12:22:47.4844461Z   path: build-artifacts
+2026-12-20T12:22:47.4844596Z   merge-multiple: false
+2026-12-20T12:22:47.4844736Z   repository: k-undurkhaan-2/EVO-in-Android
+2026-12-20T12:22:47.4844893Z   run-id: 50624274992
+2026-12-20T12:22:47.4845012Z env:
+2026-12-20T12:22:47.4845181Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:47.4845425Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-20T12:22:47.4845655Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:47.4845860Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:47.4846152Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:47.4846466Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-20T12:22:47.4846841Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-20T12:22:47.4847232Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-20T12:22:47.4847539Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-20T12:22:47.4847796Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-20T12:22:47.4848019Z ##[endgroup]
+2026-12-20T12:22:47.5782986Z Downloading single artifact
+2026-12-20T12:22:47.5876563Z (node:2361) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-20T12:22:47.5877025Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-20T12:22:47.7179636Z Preparing to download the following artifacts:
+2026-12-20T12:22:47.7180264Z - android-build (ID: 17365730621, Size: 13683786, Expected Digest: sha256:ab64e45190123e88e29bd0de9907b10f044bc5456700bb4be7045801a78071dc)
+2026-12-20T12:22:47.8575396Z Redirecting to blob download url: https://productionresultssa15.blob.core.windows.net/actions-results/51a4a5c4-27cd-8207-bbb6-0fe2bc84dfb8/workflow-job-run-b66fb88d-ae3e-5002-aa26-d62b70fb2862/artifacts/f9328df75017ddd2881d8a6128a5b4bf8bee2ca9d4458e6d7c8ad01014f8ce3d.zip
+2026-12-20T12:22:47.8576413Z Starting download of artifact to: /home/runner/work/EVO-in-Android/EVO-in-Android/build-artifacts
+2026-12-20T12:22:47.9329429Z (node:2361) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+2026-12-20T12:22:48.1134529Z SHA256 digest of downloaded artifact is ab64e45190123e88e29bd0de9907b10f044bc5456700bb4be7045801a78071dc
+2026-12-20T12:22:48.1134955Z Artifact download completed successfully.
+2026-12-20T12:22:48.1135156Z Total of 1 artifact(s) downloaded
+2026-12-20T12:22:48.1137907Z Download artifact has finished successfully
+2026-12-20T12:22:48.1296762Z ##[group]Run sudo chmod a+rw /dev/kvm
+2026-12-20T12:22:48.1297029Z [36;1msudo chmod a+rw /dev/kvm[0m
+2026-12-20T12:22:48.1297283Z [36;1msdkmanager "system-images;android-$API;default;x86_64" emulator platform-tools[0m
+2026-12-20T12:22:48.1297694Z [36;1mecho no | avdmanager create avd -n acceptance -k "system-images;android-$API;default;x86_64" --device pixel_6 --force[0m
+2026-12-20T12:22:48.1298180Z [36;1m"$ANDROID_HOME/emulator/emulator" -avd acceptance -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > emulator.log 2>&1 &[0m
+2026-12-20T12:22:48.1298541Z [36;1memulator_pid=$![0m
+2026-12-20T12:22:48.1298677Z [36;1msleep 2[0m
+2026-12-20T12:22:48.1298863Z [36;1mif ! kill -0 "$emulator_pid" 2>/dev/null; then cat emulator.log; exit 1; fi[0m
+2026-12-20T12:22:48.1299086Z [36;1mtimeout 240 adb wait-for-device[0m
+2026-12-20T12:22:48.1299398Z [36;1mtimeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'[0m
+2026-12-20T12:22:48.1299672Z [36;1madb shell input keyevent 82[0m
+2026-12-20T12:22:48.1299824Z [36;1madb shell wm size 1080x2400[0m
+2026-12-20T12:22:48.1299973Z [36;1madb shell wm density 420[0m
+2026-12-20T12:22:48.1339758Z shell: /usr/bin/bash -e {0}
+2026-12-20T12:22:48.1339914Z env:
+2026-12-20T12:22:48.1340092Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:48.1340336Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-20T12:22:48.1340566Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:48.1340782Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:48.1340993Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:22:48.1341205Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-20T12:22:48.1341434Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-20T12:22:48.1341699Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-20T12:22:48.1341922Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-20T12:22:48.1342089Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-20T12:22:48.1342256Z   API: 26
+2026-12-20T12:22:48.1342536Z ##[endgroup]
+2026-12-20T12:22:48.1511407Z WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Android CLI will be used instead.
+2026-12-20T12:22:48.1512021Z The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+2026-12-20T12:22:48.1512713Z To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+2026-12-20T12:22:48.1512964Z 
+2026-12-20T12:22:48.1513294Z Tip: For the best experience using Android CLI with agents, we strongly recommend running android init to install the necessary skills and resources.
+2026-12-20T12:22:48.1513578Z 
+2026-12-20T12:22:51.1285324Z ...l.google.com/android/repository/sys-img/android/x86_64-26_r01.zip [##########] 100% ( 452.2 MB/ 452.2 MB) ETA: ----- 
+2026-12-20T12:22:52.1843787Z .../dl.google.com/android/repository/emulator-linux_x64-16970787.zip [##########] 100% ( 333.9 MB/ 333.9 MB) ETA: ----- 
+2026-12-20T12:23:05.0550619Z Unzipping system-images/android-26/default/x86_64... [##########################] 100% (   3.1 GB/   3.1 GB) ETA: ----- 
+2026-12-20T12:23:09.1722058Z Unzipping emulator... [#########################################################] 100% ( 851.6 MB/ 851.6 MB) ETA: ----- 
+2026-12-20T12:23:13.7050911Z Loading local repository...                                                     
+2026-12-20T12:23:13.7224853Z [=========                              ] 25% Loading local repository...       
+2026-12-20T12:23:13.7225272Z Auto-selecting single ABI x86_64
+2026-12-20T12:23:16.6958237Z * daemon not running; starting now at tcp:5037
+2026-12-20T12:23:16.8880765Z * daemon started successfully
+2026-12-20T12:23:54.2783036Z ##[group]Run python developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --output device-reports/phone
+2026-12-20T12:23:54.2785003Z [36;1mpython developer/tests/android/run_device_checks.py --serial emulator-5554 --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --output device-reports/phone[0m
+2026-12-20T12:23:54.2824756Z shell: /usr/bin/bash -e {0}
+2026-12-20T12:23:54.2824982Z env:
+2026-12-20T12:23:54.2825223Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:23:54.2825608Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-20T12:23:54.2826034Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:23:54.2826374Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:23:54.2826714Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:23:54.2827056Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-20T12:23:54.2827456Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-20T12:23:54.2827885Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-20T12:23:54.2828243Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-20T12:23:54.2828513Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-20T12:23:54.2828773Z ##[endgroup]
+2026-12-20T12:23:56.4154761Z root-test-emulator PASS
+2026-12-20T12:23:56.4209524Z device-sdk PASS
+2026-12-20T12:23:56.4261577Z device-release PASS
+2026-12-20T12:23:56.5279855Z device-screen PASS
+2026-12-20T12:23:56.6242573Z device-density PASS
+2026-12-20T12:24:00.1753712Z install-app PASS
+2026-12-20T12:24:00.7006617Z install-tests PASS
+2026-12-20T12:24:00.7293412Z original-airplane_mode_on PASS
+2026-12-20T12:24:00.7707055Z set-airplane_mode_on PASS
+2026-12-20T12:24:00.9477144Z airplane-broadcast PASS
+2026-12-20T12:24:00.9989288Z original-network-links PASS
+2026-12-20T12:24:01.0321286Z disable-network-links PASS
+2026-12-20T12:24:01.0445356Z verify-no-default-route PASS
+2026-12-20T12:24:01.0601867Z original-show_ime_with_hard_keyboard PASS
+2026-12-20T12:24:01.0740952Z set-show_ime_with_hard_keyboard PASS
+2026-12-20T12:24:01.0995973Z original-window_animation_scale PASS
+2026-12-20T12:24:01.1339903Z set-window_animation_scale PASS
+2026-12-20T12:24:01.1652543Z original-transition_animation_scale PASS
+2026-12-20T12:24:01.1993538Z set-transition_animation_scale PASS
+2026-12-20T12:24:01.2170764Z original-animator_duration_scale FAIL
+2026-12-20T12:24:01.2447860Z failure-screenshots FAIL
+2026-12-20T12:24:01.4345889Z logcat PASS
+2026-12-20T12:24:01.4463160Z restore-transition_animation_scale PASS
+2026-12-20T12:24:01.4553515Z restore-window_animation_scale PASS
+2026-12-20T12:24:01.4636113Z restore-show_ime_with_hard_keyboard PASS
+2026-12-20T12:24:01.4684292Z restore-link-radio0 PASS
+2026-12-20T12:24:01.4733861Z restore-link-sit0 PASS
+2026-12-20T12:24:01.4781362Z restore-link-hwsim0 PASS
+2026-12-20T12:24:01.4832011Z restore-link-wlan0 PASS
+2026-12-20T12:24:01.4915117Z restore-airplane_mode_on PASS
+2026-12-20T12:24:01.5100992Z restore-airplane-broadcast PASS
+2026-12-20T12:24:01.8196564Z restore-density PASS
+2026-12-20T12:24:01.9860957Z restore-screen PASS
+2026-12-20T12:24:01.9941498Z Traceback (most recent call last):
+2026-12-20T12:24:01.9947310Z   File "/home/runner/work/EVO-in-Android/EVO-in-Android/developer/tests/android/run_device_checks.py", line 269, in <module>
+2026-12-20T12:24:01.9947680Z     main()
+2026-12-20T12:24:01.9948031Z   File "/home/runner/work/EVO-in-Android/EVO-in-Android/developer/tests/android/run_device_checks.py", line 189, in main
+2026-12-20T12:24:01.9948345Z     setting("global", scale, "0")
+2026-12-20T12:24:01.9949009Z   File "/home/runner/work/EVO-in-Android/EVO-in-Android/developer/tests/android/run_device_checks.py", line 156, in setting
+2026-12-20T12:24:01.9949433Z     previous = run("original-" + name, "shell", "settings", "get", namespace, name).strip()
+2026-12-20T12:24:01.9949730Z                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-20T12:24:01.9950118Z   File "/home/runner/work/EVO-in-Android/EVO-in-Android/developer/tests/android/run_device_checks.py", line 148, in run
+2026-12-20T12:24:01.9950462Z     raise RuntimeError(text[-8000:])
+2026-12-20T12:24:01.9950617Z RuntimeError
+2026-12-20T12:24:02.0008951Z ##[error]Process completed with exit code 1.
+2026-12-20T12:24:02.0069651Z ##[group]Run actions/upload-artifact@v4
+2026-12-20T12:24:02.0069821Z with:
+2026-12-20T12:24:02.0069948Z   name: android-device-26-baseline
+2026-12-20T12:24:02.0070105Z   path: device-reports/
+emulator.log
+
+2026-12-20T12:24:02.0070258Z   if-no-files-found: warn
+2026-12-20T12:24:02.0070392Z   compression-level: 6
+2026-12-20T12:24:02.0070520Z   overwrite: false
+2026-12-20T12:24:02.0070644Z   include-hidden-files: false
+2026-12-20T12:24:02.0070780Z env:
+2026-12-20T12:24:02.0070924Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:24:02.0071167Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-20T12:24:02.0071411Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:24:02.0071618Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:24:02.0071830Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-20T12:24:02.0072067Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-20T12:24:02.0072474Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-20T12:24:02.0072774Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-20T12:24:02.0072995Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-20T12:24:02.0073162Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-20T12:24:02.0073322Z ##[endgroup]
+2026-12-20T12:24:02.1165704Z (node:2955) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-20T12:24:02.1166444Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-20T12:24:02.1249806Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-12-20T12:24:02.1250991Z The least common ancestor is /home/runner/work/EVO-in-Android/EVO-in-Android. This will be the root directory of the artifact
+2026-12-20T12:24:02.1251472Z With the provided path, there will be 36 files uploaded
+2026-12-20T12:24:02.1252024Z Artifact name is valid!
+2026-12-20T12:24:02.1252288Z Root directory input is valid!
+2026-12-20T12:24:02.3214737Z Beginning upload of artifact content to blob storage
+2026-12-20T12:24:02.3565092Z (node:2955) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-20T12:24:02.3896078Z Uploaded bytes 60370
+2026-12-20T12:24:02.3998140Z Finished uploading artifact content to blob storage!
+2026-12-20T12:24:02.3998958Z SHA256 digest of uploaded artifact zip is 8000d3146afa372e5569c5800c8ff62f0bcaddb64a6769624e3c6d53532e9b85
+2026-12-20T12:24:02.3999955Z Finalizing artifact upload
+2026-12-20T12:24:02.7556094Z Artifact android-device-26-baseline.zip successfully finalized. Artifact ID 17366015007
+2026-12-20T12:24:02.7556949Z Artifact android-device-26-baseline has been successfully uploaded! Final size is 60370 bytes. Artifact ID is 17366015007
+2026-12-20T12:24:02.7560524Z Artifact download URL: https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50624274992/artifacts/17366015007
+2026-12-20T12:24:02.7712603Z Post job cleanup.
+2026-12-20T12:24:02.8534806Z (node:2968) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-20T12:24:02.8535561Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-20T12:24:02.8718544Z Post job cleanup.
+2026-12-20T12:24:02.9279410Z [command]/usr/bin/git version
+2026-12-20T12:24:02.9311559Z git version 2.56.1
+2026-12-20T12:24:02.9335523Z Temporarily overriding HOME='/home/runner/work/_temp/1b304c39-ea02-46f6-9f17-d5937a45f4fd' before making global git config changes
+2026-12-20T12:24:02.9336338Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T12:24:02.9343569Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/EVO-in-Android/EVO-in-Android
+2026-12-20T12:24:02.9374307Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T12:24:02.9403559Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T12:24:02.9651039Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T12:24:02.9674413Z http.https://github.com/.extraheader
+2026-12-20T12:24:02.9683636Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-20T12:24:02.9722153Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T12:24:02.9976821Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T12:24:03.0005306Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T12:24:03.0340964Z Cleaning up orphan processes
+2026-12-20T12:24:03.0559960Z Terminate orphan process: pid (2549) (qemu-system-x86_64-headless)
+2026-12-20T12:24:03.0580873Z Terminate orphan process: pid (2554) (crashpad_handler)
+2026-12-20T12:24:03.0593340Z Terminate orphan process: pid (2571) (adb)
+2026-12-20T12:24:03.0655418Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/download-artifact@v4, actions/setup-java@v4, actions/setup-python@v5, actions/upload-artifact@v4, android-actions/setup-android@v3. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

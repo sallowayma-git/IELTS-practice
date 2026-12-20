@@ -1,0 +1,112 @@
+{
+  "captured_at": "2026-12-20T13:22:22.612249+00:00",
+  "commands": {
+    "accelerometer_rotation": {
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "accelerometer_rotation"
+      ],
+      "returncode": 0,
+      "stdout": "1",
+      "stderr": ""
+    },
+    "user_rotation": {
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "user_rotation"
+      ],
+      "returncode": 0,
+      "stdout": "1",
+      "stderr": ""
+    },
+    "font_scale": {
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "font_scale"
+      ],
+      "returncode": 0,
+      "stdout": "1.0",
+      "stderr": ""
+    },
+    "airplane_mode_on": {
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "airplane_mode_on"
+      ],
+      "returncode": 0,
+      "stdout": "0",
+      "stderr": ""
+    },
+    "wifi_on": {
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "wifi_on"
+      ],
+      "returncode": 0,
+      "stdout": "1",
+      "stderr": ""
+    },
+    "mobile_data": {
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "mobile_data"
+      ],
+      "returncode": 0,
+      "stdout": "1",
+      "stderr": ""
+    },
+    "peak_refresh_rate": {
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "peak_refresh_rate"
+      ],
+      "returncode": 0,
+      "stdout": "null",
+      "stderr": ""
+    },
+    "min_refresh_rate": {
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "min_refresh_rate"
+      ],
+      "returncode": 0,
+      "stdout": "null",
+      "stderr": ""
+    },
+    "system_night_mode": {
+      "arguments": [
+        "cmd",
+        "uimode",
+        "night"
+      ],
+      "returncode": 0,
+      "stdout": "Night mode: no",
+      "stderr": ""
+    },
+    "battery": {
+      "arguments": [
+        "dumpsys",
+        "battery"
+      ],
+      "returncode": 0,
+      "stdout": "Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  Wireless powered: false\n  Max charging current: 0\n  Max charging voltage: 0\n  Charge counter: 3500000\n  status: 5\n  health: 2\n  present: true\n  level: 100\n  scale: 100\n  voltage: 4325\n  temperature: 266\n  technology: Unknown",
+      "stderr": ""
+    }
+  }
+}

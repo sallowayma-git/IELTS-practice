@@ -184,15 +184,22 @@ fun AnnotationDialogs(model: AnnotationViewModel) {
         Dialog(onDismissRequest = model::requestClose, properties = DialogProperties(
             usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false, dismissOnBackPress = !state.busy,
         )) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .32f)).safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .32f)).safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
+                val shortEditor = editor != null && maxHeight < 240.dp
                 val wide = LocalConfiguration.current.smallestScreenWidthDp >= 600
                 val size = if (wide) Modifier.widthIn(max = 640.dp).fillMaxWidth().fillMaxHeight(.92f) else Modifier.fillMaxSize()
                 Surface(size,
                     shape = RoundedCornerShape(if (wide) 20.dp else 0.dp), color = MaterialTheme.colorScheme.surface) {
-                    Column(Modifier.fillMaxSize().padding(16.dp).testTag("annotation-dialog")) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (shortEditor) 4.dp else 16.dp).testTag("annotation-dialog")) {
                         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(if (editor != null) "${if (editor.original == null) "添加" else "编辑"}批注" else if (state.showArchivedPassage) "其他版本原文" else "本篇批注",
+                            if (!shortEditor) Text(if (editor != null) "${if (editor.original == null) "添加" else "编辑"}批注" else if (state.showArchivedPassage) "其他版本原文" else "本篇批注",
                                 style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 12.dp))
+                            if (editor != null) {
+                                Button(onClick = { model.save() }, enabled = !state.busy, modifier = Modifier.testTag("annotation-save")) { Text("保存批注") }
+                                editor.original?.let { original ->
+                                    TextButton(onClick = { model.requestDelete(original) }, enabled = !state.busy, modifier = Modifier.testTag("annotation-delete")) { Text("删除批注") }
+                                }
+                            }
                             TextButton(onClick = model::requestClose, enabled = !state.busy, modifier = Modifier.testTag("annotations-close")) { Text(if (editor != null) "取消" else "关闭") }
                         }
                         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -202,14 +209,8 @@ fun AnnotationDialogs(model: AnnotationViewModel) {
                                     modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)).padding(12.dp).testTag("annotation-quote"))
                                 Text("笔记可留空，仅保留高亮。", style = MaterialTheme.typography.bodySmall)
                                 OutlinedTextField(editor.note, model::note, enabled = !state.busy, label = { Text("笔记") },
-                                    modifier = Modifier.fillMaxWidth().testTag("annotation-note"), minLines = 3, maxLines = 8)
+                                    modifier = Modifier.fillMaxWidth().testTag("annotation-note"), minLines = if (shortEditor) 1 else 3, maxLines = 8)
                                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("annotation-error")) }
-                            }
-                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Button(onClick = { model.save() }, enabled = !state.busy, modifier = Modifier.testTag("annotation-save")) { Text("保存批注") }
-                                editor.original?.let { original ->
-                                    TextButton(onClick = { model.requestDelete(original) }, enabled = !state.busy, modifier = Modifier.testTag("annotation-delete")) { Text("删除批注") }
-                                }
                             }
                         } else if (state.showArchivedPassage) {
                             Text(asset.title, style = MaterialTheme.typography.titleMedium)

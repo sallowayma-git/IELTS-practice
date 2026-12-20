@@ -1,0 +1,53 @@
+  mShowRequested=true mShowExplicitlyRequested=true mShowForced=false mInputShown=true
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x90001 imeOptions=0x2000006 fieldId=0x10204d2 fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0x7f0a065e fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0x7f0a065e fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0x7f0a065e fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0x7f0a065e fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x8001 imeOptions=0x2000003 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x8001 imeOptions=0x2000003 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x0 imeOptions=0x0 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x20001 imeOptions=0x2000006 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x20001 imeOptions=0x2000006 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    inputType=0x20001 imeOptions=0x2000006 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    editorInfo:  inputType=131073 privateImeOptions=null fieldId (viewId)=-1
+    inputType=0x20001 imeOptions=0x2000006 privateImeOptions=null
+    actionLabel=null actionId=0
+    inputType=0x20001 imeOptions=0x2000006 privateImeOptions=null
+    actionLabel=null actionId=0

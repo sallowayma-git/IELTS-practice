@@ -1,0 +1,9 @@
+{
+  "source_commit": "69c4f97a1c27d51a1944627a78dc0a375dc21a92",
+  "package": "org.ielts.evo.android.debug",
+  "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50624274992",
+  "run_attempt": "1",
+  "apk_sha256": "87654d56d95bfa2dab657b7ff6c44e11a2eda1b11e4fb996fb8de0cc2cb9ffa4",
+  "test_apk_sha256": "51e944d796c1604629134e1fa19a9887ee66098c0ecdf9a4f6e96342125e0d76",
+  "certificate_sha256": "1c56d6434f7a5910d6909f8ee88800fef3922ed9dc047e286b5c98c4a5ebf641"
+}
