@@ -211,6 +211,7 @@ private fun MarkButton(question: Question, draft: Draft, busy: Boolean, model: E
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft, busy: Boolean, model: EvoViewModel, viewportHeight: Int) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -218,8 +219,11 @@ private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft,
     var choose by remember(question.id) { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     val bringIntoView = remember { BringIntoViewRequester() }
-    LaunchedEffect(focused, viewportHeight) {
-        if (focused) {
+    val imeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(focused, viewportHeight, imeVisible, busy, draft.currentQuestionId) {
+        // Android 8 can restore a field's focus after clearFocus. A resize while
+        // dismissing the IME must not pull the list back after a question jump.
+        if (focused && imeVisible && !busy && draft.currentQuestionId == question.id) {
             withFrameNanos { }
             bringIntoView.bringIntoView()
         }

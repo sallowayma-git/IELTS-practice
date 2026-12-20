@@ -75,14 +75,16 @@ class ReadingAdaptationTest {
     }
 
     @Before fun prepare() {
-        // Compose injects taps into its View, bypassing the system touch-mode
-        // transition. These journeys model touchscreen + soft keyboard input.
-        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         app.database.clearAllTables()
         runBlocking { app.preferences.setTheme("light") }
         rotate(false)
-        assertTrue(compose.runOnUiThread { requireNotNull(resumedActivity()).window.decorView.isInTouchMode })
         compose.waitUntil(20_000) { exists("library-list") }
+        // Establish touch mode after the first window has attached. Compose
+        // injects taps into its View rather than through the system input path.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        compose.waitUntil(10_000) {
+            compose.runOnUiThread { requireNotNull(resumedActivity()).window.decorView.isInTouchMode }
+        }
         val expectedFont = InstrumentationRegistry.getArguments().getString("expectedFontScale")?.toFloat()
         expectedFont?.let { assertEquals(it, app.resources.configuration.fontScale, .02f) }
     }

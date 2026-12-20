@@ -42,3 +42,24 @@ in landscape at 200% fonts, although its buttons passed visibility assertions.
 The [original screenshot](submit-clipped-message.png) preserves that observation.
 The explanation now scrolls independently while Confirm and Continue remain
 reachable; the adaptation journey scrolls it before collecting the dialog image.
+
+## API 26 question jump while closing the keyboard
+
+[PR run 50622186675](https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50622186675)
+at `922369304da531e1bf457cdb9439cc53a26ebdaf` reproduced a navigation regression
+after entering Ferret Q14, completing/reopening input and jumping to Q26 with the
+keyboard shown. The [screenshot](api26-jump-after-ime.png) shows Q26 selected in
+navigation while the question list has returned to Q14. The
+[saved state](api26-jump-after-ime-state.txt) confirms `currentQuestionId=q13`
+(displayed Q26), hidden IME, completed jump and the first answer's scroll position.
+The [instrumentation log](api26-jump-after-ime.txt) records the failed target
+visibility assertion. Its other reading journey stopped at a separate, premature
+touch-mode precondition before the initial library window was ready.
+
+On Android 8 a field can retain/reacquire focus after `clearFocus`. The added
+input visibility effect reacted to viewport growth during keyboard dismissal
+and competed with explicit question scrolling. The fix limits that effect to
+the current question while the IME is shown and no transition is busy; changes
+to any of these conditions cancel an obsolete reveal request. The same test
+still requires the last question to be displayed and its mark to survive
+recreation. Touch mode is now established and awaited after the library appears.
