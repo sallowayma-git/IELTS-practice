@@ -48,7 +48,14 @@ class AnnotationUiTest {
     }
 
     private fun screenshot(name: String, wait: Boolean = true) {
-        if (wait) compose.waitForIdle()
+        if (wait) {
+            compose.waitForIdle()
+            // Compose idleness does not wait for the system compositor's dialog,
+            // IME and rotation surfaces. Allow those frames to reach the display
+            // before collecting visual evidence; behavior uses explicit assertions.
+            android.os.SystemClock.sleep(500)
+            compose.waitForIdle()
+        }
         val folder = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
         InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().let { bitmap ->
             File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -125,7 +132,11 @@ class AnnotationUiTest {
         compose.onNodeWithTag("annotation-save").assertIsDisplayed().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("annotation-note").fetchSemanticsNodes().isEmpty() }
     }
-    private fun panel(archived: Boolean = false) = compose.onNodeWithTag(if (archived) "archived-annotations-open" else "annotations-open").performClick()
+    private fun panel(archived: Boolean = false) {
+        compose.onNodeWithTag(if (archived) "archived-annotations-open" else "annotations-open").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("annotations-list").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("annotations-list").assertIsDisplayed()
+    }
     private fun rowAction(tag: String) {
         compose.onNodeWithTag("annotations-list").performScrollToNode(hasTestTag(tag))
         compose.onNodeWithTag(tag).performClick()
