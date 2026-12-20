@@ -241,6 +241,40 @@ class AnnotationUiTest {
         assertTrue(app.resources.configuration.fontScale >= 1.99f)
         appearanceFlow("large-font", true)
     }
+
+    @Test fun annotationEditorWorksInBothOrientations() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val profile = InstrumentationRegistry.getArguments().getString("adaptationProfile", "phone")
+        try {
+            device.setOrientationNatural()
+            compose.waitUntil(15_000) { device.displayHeight > device.displayWidth }
+            open()
+            selectWithNativeMenu()
+            writeNote("Adaptation note retained across orientation changes")
+            for (dark in listOf(false, true)) {
+                runBlocking { app.preferences.setTheme(if (dark) "dark" else "light") }
+                for (landscape in listOf(false, true)) {
+                    if (landscape) device.setOrientationLeft() else device.setOrientationNatural()
+                    val expected = if (landscape) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
+                    compose.waitUntil(15_000) {
+                        compose.activity.resources.configuration.orientation == expected &&
+                            if (landscape) device.displayWidth > device.displayHeight else device.displayHeight > device.displayWidth
+                    }
+                    compose.waitUntil(10_000) { compose.onAllNodesWithTag("annotation-note").fetchSemanticsNodes().isNotEmpty() }
+                    compose.onNodeWithTag("annotation-note").assertTextContains("Adaptation note retained across orientation changes")
+                    writeNote("Adaptation note retained across orientation changes")
+                    compose.onNodeWithTag("annotation-save").assertIsDisplayed()
+                    screenshot("$profile-${if (dark) "dark" else "light"}-${if (landscape) "landscape" else "portrait"}-keyboard")
+                }
+            }
+            save()
+            assertEquals("Adaptation note retained across orientation changes", notes().single().note)
+        } finally {
+            device.setOrientationNatural()
+            device.unfreezeRotation()
+            runBlocking { app.preferences.setTheme("light") }
+        }
+    }
     @Test fun wideWindowSupportsNativeAnnotations() {
         assertTrue(app.resources.configuration.screenWidthDp >= 840)
         appearanceFlow("tablet", false)
