@@ -66,7 +66,8 @@ class ReadingAdaptationTest {
 
     private fun open(query: String, id: String) {
         compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("library-search"))
-        compose.onNodeWithTag("library-search").performScrollTo().performTextReplacement(query).performImeAction()
+        compose.onNodeWithTag("library-search").performScrollTo().performTextReplacement(query)
+        compose.onNodeWithTag("library-search").performImeAction()
         compose.waitUntil(10_000) { !imeVisible() }
         compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("open-$id"))
         compose.onNodeWithTag("open-$id").performScrollTo().performClick()
@@ -153,7 +154,8 @@ class ReadingAdaptationTest {
         jump("q7", "p1-medium-20")
         compose.onNodeWithTag("question-q7").assertIsDisplayed()
         reveal("answer-q7")
-        compose.onNodeWithTag("answer-q7").performTextReplacement("foam").performImeAction()
+        compose.onNodeWithTag("answer-q7").performTextReplacement("foam")
+        compose.onNodeWithTag("answer-q7").performImeAction()
         rotate(true)
         questions()
         reveal("answer-q7")

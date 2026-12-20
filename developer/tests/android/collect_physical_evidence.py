@@ -153,7 +153,8 @@ class Collector:
             raise ValueError("The preview requires Android API 26 or later")
         info["screen"] = self.run("screen", "shell", "wm", "size")
         info["density"] = self.run("density", "shell", "wm", "density")
-        info["font_scale"] = float(self.run("font-scale", "shell", "settings", "get", "system", "font_scale"))
+        info["font_scale_setting"] = self.run("font-scale", "shell", "settings", "get", "system", "font_scale")
+        info["font_scale"] = 1.0 if info["font_scale_setting"] == "null" else float(info["font_scale_setting"])
         info["input_method"] = self.run("input-method", "shell", "settings", "get", "secure", "default_input_method")
         info["screenshot"] = self.screenshot("initial-screen")
         self.report["device"] = info
@@ -195,12 +196,15 @@ class Collector:
         if args.action == "begin":
             if state_path.exists():
                 raise ValueError("A baseline already exists for this scenario; choose a new scenario ID for a repeat")
+            pid = self.run("app-pid-before", "shell", "pidof", PACKAGE)
+            if not re.fullmatch(r"\d+", pid):
+                raise ValueError("Expected one running preview process")
             pss = memory_kb(self.run("memory-before", "shell", "dumpsys", "meminfo", PACKAGE))
             self.run("reset-frame-counters", "shell", "dumpsys", "gfxinfo", PACKAGE, "reset")
             state = {"started_epoch": time.time(), "pss_kb": pss, "evidence": str(self.directory.relative_to(args.output)),
                      "apk_sha256": self.report["build"]["apk_sha256"], "pid": self.run("app-pid", "shell", "pidof", PACKAGE)}
-            if not re.fullmatch(r"\d+", state["pid"]):
-                raise ValueError("Expected one running preview process")
+            if state["pid"] != pid:
+                raise ValueError("Application restarted while beginning the baseline")
             state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
             print("Baseline started. Perform the documented 60-second reading journey, then run finish.")
         if args.action == "finish":

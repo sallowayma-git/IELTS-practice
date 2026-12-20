@@ -3,14 +3,18 @@ import json
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 import zlib
+import io
+from contextlib import redirect_stdout, redirect_stderr
 
 import collect_physical_evidence as physical
 from build_info import PACKAGE, PREVIEW_CERTIFICATE, sha256
 from run_device_checks import instrumentation_passed, override_value
+import run_device_checks as emulator
 
 
 def png(width=800, height=1280):
@@ -21,6 +25,9 @@ def png(width=800, height=1280):
 
 class EvidenceTests(unittest.TestCase):
     def setUp(self):
+        self.output = io.StringIO()
+        self.enterContext(redirect_stdout(self.output))
+        self.enterContext(redirect_stderr(self.output))
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
@@ -145,6 +152,74 @@ class EvidenceTests(unittest.TestCase):
             with patch.object(collector, "identify"), patch.object(physical.time, "time", return_value=120), \
                  patch.object(collector, "run", return_value=pid):
                 self.assertEqual(1, collector.execute())
+
+    def identify_responses(self, collector, installed=b"tested-apk"):
+        values = {"device-state": "device", "device-qemu": "0", "device-sdk": "33",
+                  "device-manufacturer": "Test", "device-model": "Tablet", "device-release": "13",
+                  "device-fingerprint": "test/device/build", "device-abi": "arm64-v8a",
+                  "screen": "Physical size: 800x1280", "density": "Physical density: 160",
+                  "font-scale": "1.0", "input-method": "test.keyboard/.Ime",
+                  "installed-package": "package:/data/app/test/base.apk"}
+        def run(label, *commands, **kwargs):
+            if label == "verify-installed-apk":
+                Path(commands[-1]).write_bytes(installed)
+                return "1 file pulled"
+            return values[label]
+        return run
+
+    def test_wrong_installed_apk_never_creates_a_session(self):
+        collector = self.collector()
+        with patch.object(physical, "validate_build"), patch.object(collector, "screenshot", return_value={}), \
+             patch.object(collector, "run", side_effect=self.identify_responses(collector, b"different build")):
+            self.assertEqual(1, collector.execute())
+        self.assertFalse((collector.args.output / "session.json").exists())
+
+    def test_identification_binds_build_and_device_without_accepting_manual_results(self):
+        collector = self.collector()
+        with patch.object(physical, "validate_build"), patch.object(collector, "screenshot", return_value={}), \
+             patch.object(collector, "run", side_effect=self.identify_responses(collector)):
+            self.assertEqual(0, collector.execute())
+        self.assertFalse((collector.directory / "installed.apk").exists())
+        session = json.loads((collector.args.output / "session.json").read_text())
+        self.assertEqual(self.metadata, session["build"])
+        session["model"] = "Other tablet"
+        (collector.args.output / "session.json").write_text(json.dumps(session))
+        another = self.collector()
+        with patch.object(physical, "validate_build"), patch.object(another, "screenshot", return_value={}), \
+             patch.object(another, "run", side_effect=self.identify_responses(another)):
+            self.assertEqual(1, another.execute())
+
+    def test_emulator_restores_settings_and_records_failure_after_test_timeout(self):
+        report_dir = self.root / "emulator"
+        commands = []
+        def run(command, **kwargs):
+            commands.append(command[3:])
+            args = command[3:]
+            text = ""
+            if args[:3] == ["shell", "am", "instrument"]:
+                raise subprocess.TimeoutExpired(command, 1200)
+            if args[:3] == ["shell", "settings", "get"]:
+                text = "1.25" if args[-1] == "font_scale" else "0"
+            if args == ["shell", "wm", "size"]:
+                text = "Physical size: 1080x2400\nOverride size: 900x1400"
+            if args == ["shell", "wm", "density"]:
+                text = "Physical density: 420"
+            if args == ["shell", "ip", "-o", "link", "show"]:
+                text = "2: eth0: <BROADCAST,UP,LOWER_UP> mtu 1500"
+            return subprocess.CompletedProcess(command, 0, text, "")
+        argv = ["checks", "--serial", "emulator-5554", "--apk", str(self.apk), "--test-apk", str(self.apk),
+                "--output", str(report_dir), "--adaptation-profile", "compact"]
+        with patch.object(sys, "argv", argv), \
+             patch.object(emulator, "prepare_rooted_emulator", return_value={"name": "root-test-emulator", "passed": True}), \
+             patch.object(emulator.subprocess, "run", side_effect=run), self.assertRaises(subprocess.TimeoutExpired):
+            emulator.main()
+        report = json.loads((report_dir / "device-report.json").read_text())
+        self.assertFalse(report["passed"])
+        self.assertIn(["shell", "settings", "put", "system", "font_scale", "1.25"], commands)
+        self.assertIn(["shell", "wm", "size", "900x1400"], commands)
+        self.assertIn(["shell", "wm", "density", "reset"], commands)
+        self.assertIn(["shell", "ip", "link", "set", "eth0", "up"], commands)
+        self.assertTrue(any(row["name"] == "reading-adaptation" and not row["passed"] for row in report["checks"]))
 
 
 if __name__ == "__main__":
