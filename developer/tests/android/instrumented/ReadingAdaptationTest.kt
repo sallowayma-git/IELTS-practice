@@ -82,7 +82,12 @@ class ReadingAdaptationTest {
 
     private fun questions() {
         val switching = exists("pane-questions") && ui.session?.draft?.pane != "questions"
-        if (switching) compose.onNodeWithTag("pane-questions").performScrollTo().performClick()
+        if (switching) {
+            val tab = compose.onNodeWithTag("pane-questions")
+            if (compose.onAllNodes(hasTestTag("pane-questions") and hasAnyAncestor(hasTestTag("practice-controls")))
+                    .fetchSemanticsNodes().isNotEmpty()) tab.performScrollTo()
+            tab.assertIsDisplayed().performClick()
+        }
         compose.waitUntil(10_000) { exists("question-list") && !ui.busy && (!switching || ui.session?.draft?.pane == "questions") }
         compose.waitForIdle()
     }
