@@ -1,0 +1,36 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=Android Debug, O=IELTS EVO, C=US
+V2 Signer: certificate SHA-256 digest: 6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f
+V2 Signer: certificate SHA-1 digest: 84954041e4bda2c45deecb88c090b17af0f75ac1
+V2 Signer: certificate MD5 digest: 130dac5e3fae385c15744a905d6cc83c
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 2048
+V2 Signer: public key SHA-256 digest: 09efc83546128a2fe5eddc732f3eb9df3d1bbf56cac0668b5b996f590ca7e4d7
+V2 Signer: public key SHA-1 digest: 3e24097ff984a9a9a36a32bc14701a7e9befc8e4
+V2 Signer: public key MD5 digest: d925eae21b9b9af3d42465675c9e337d
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=Android Debug, O=IELTS EVO, C=US
+V2 Signer: certificate SHA-256 digest: 6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f
+V2 Signer: certificate SHA-1 digest: 84954041e4bda2c45deecb88c090b17af0f75ac1
+V2 Signer: certificate MD5 digest: 130dac5e3fae385c15744a905d6cc83c
+V2 Signer: key algorithm: RSA
+V2 Signer: key size (bits): 2048
+V2 Signer: public key SHA-256 digest: 09efc83546128a2fe5eddc732f3eb9df3d1bbf56cac0668b5b996f590ca7e4d7
+V2 Signer: public key SHA-1 digest: 3e24097ff984a9a9a36a32bc14701a7e9befc8e4
+V2 Signer: public key MD5 digest: d925eae21b9b9af3d42465675c9e337d

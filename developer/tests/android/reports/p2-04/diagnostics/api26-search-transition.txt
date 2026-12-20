@@ -1,0 +1,73 @@
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+org.ielts.evo.android.ReadingAdaptationTest:
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=tableAndSharedQuestionNavigationSurviveRotation
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+Error in tableAndSharedQuestionNavigationSurviveRotation(org.ielts.evo.android.ReadingAdaptationTest):
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:887)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:482)
+	at org.ielts.evo.android.ReadingAdaptationTest.open(ReadingAdaptationTest.kt:80)
+	at org.ielts.evo.android.ReadingAdaptationTest.tableAndSharedQuestionNavigationSurviveRotation(ReadingAdaptationTest.kt:196)
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=tableAndSharedQuestionNavigationSurviveRotation
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: stack=androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:887)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:482)
+	at org.ielts.evo.android.ReadingAdaptationTest.open(ReadingAdaptationTest.kt:80)
+	at org.ielts.evo.android.ReadingAdaptationTest.tableAndSharedQuestionNavigationSurviveRotation(ReadingAdaptationTest.kt:196)
+
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=keyboardAndRotationKeepInputReachable
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=keyboardAndRotationKeepInputReachable
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.ReadingAdaptationTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+org.ielts.evo.android.AnnotationUiTest:
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=annotationEditorWorksInBothOrientations
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.AnnotationUiTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: test=annotationEditorWorksInBothOrientations
+INSTRUMENTATION_STATUS: class=org.ielts.evo.android.AnnotationUiTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 64.729
+There was 1 failure:
+1) tableAndSharedQuestionNavigationSurviveRotation(org.ielts.evo.android.ReadingAdaptationTest)
+androidx.compose.ui.test.ComposeTimeoutException: Condition still not satisfied after 10000 ms
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$AndroidComposeUiTestImpl.waitUntil(ComposeUiTest.android.kt:887)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule.waitUntil(AndroidComposeTestRule.android.kt:482)
+	at org.ielts.evo.android.ReadingAdaptationTest.open(ReadingAdaptationTest.kt:80)
+	at org.ielts.evo.android.ReadingAdaptationTest.tableAndSharedQuestionNavigationSurviveRotation(ReadingAdaptationTest.kt:196)
+
+FAILURES!!!
+Tests run: 3,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1
