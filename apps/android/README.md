@@ -27,14 +27,22 @@ The minimum device API is 26. Compile and target API are 37. The packaged readin
 
 `app` is the only Android module. `domain` contains serializable content/snapshot models, the independent scorer and a monotonic practice clock. `data` implements `ReadingRepository`, Room transactions and DataStore display preferences. `ui` uses Compose and a ViewModel/StateFlow. UI code does not access Room directly.
 
-Room schema version 1 has one draft per passage and one immutable attempt per submitted draft ID. Each draft and attempt carries its content snapshot; updates to the packaged content cannot silently change an existing history detail. Draft revision checks reject stale replacements. Submission scores, inserts history and removes the draft in one transaction. Repeating a submission returns the original attempt.
+Room schema version 2 has one draft per passage, one immutable attempt per submitted draft ID, and separate versioned annotation snapshots and records. The explicit 1-to-2 migration only adds annotation tables and indices; it retains every draft and attempt column. Each draft and attempt carries its content snapshot; updates to the packaged content cannot silently change an existing history detail. Draft revision checks reject stale replacements. Submission scores, inserts history and removes the draft in one transaction. Repeating a submission returns the original attempt.
 
 Input is reflected immediately and queued for serialized persistence. The saved indicator advances only after Room commits. Leaving or submitting waits for pending saves; failures retain the current input and expose a retry. The timer uses elapsed realtime and excludes background, manual pause and time away from practice. Its accumulated value is persisted with edits and periodically while active.
 
 The UI switches between passage/questions on phones and shows two panes at available width >= 840 dp and content height >= 480 dp. Each pane retains its own list position. The application supports system, light and dark appearance through DataStore.
 
+## Passage annotations
+
+Long-press text within a passage block and use the native selection handles, then choose **添加批注**. Save an optional note or leave it empty for a highlight. The **批注** list can locate, edit and delete notes. Selecting an identical range reopens its annotation; partially overlapping ranges remain separate. Highlights use theme-aware foreground/background colors, and note controls remain scrollable above the keyboard with enlarged fonts.
+
+`AnnotationRepository` stores annotations independently of answers and scores. Identity includes the asset ID, content schema, source payload hash and serialized rendered blocks. Anchors retain block and UTF-16 offsets plus the exact quote; Unicode surrogate boundaries and snapshot correspondence are validated. Matching content versions share notes across practice and history without modifying an attempt. **其他版本** opens the independently retained snapshot without opening or replacing a draft; anchors are never automatically moved to revised text.
+
+Only committed writes display success. Failed writes retain the input or original record for retry. Editor state survives Activity recreation; saved annotations survive process restart. Unsaved editor text is not guaranteed across process death. The schema-1 migration fixture, version isolation, stale writes, native selection, history sharing and separate-process checks run in the Android test suite.
+
 ## Scope
 
-Included: category/title filtering, all question types in the curated selection, marks, resume, submission confirmation, per-question answers and existing explanations, history, responsive native layout.
+Included: category/title filtering, all question types in the curated selection, marks, resume, submission confirmation, per-question answers and existing explanations, history, responsive native layout, versioned within-block passage annotations.
 
-Deferred: AI, writing, listening, vocabulary, desktop synchronization, import/export, full exam simulation, annotations, dictionary lookup, store publishing and release signing. Single-passage accuracy is not converted to an IELTS Band.
+Deferred: AI, writing, listening, vocabulary, desktop synchronization, import/export, full exam simulation, cross-block selections, question annotations, dictionary lookup, store publishing and release signing. Single-passage accuracy is not converted to an IELTS Band.

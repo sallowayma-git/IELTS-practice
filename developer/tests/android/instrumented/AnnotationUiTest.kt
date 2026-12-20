@@ -14,6 +14,8 @@ import androidx.test.espresso.matcher.ViewMatchers.withTagValue
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
+import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -100,7 +102,15 @@ class AnnotationUiTest {
     }
 
     private fun writeNote(text: String) {
-        compose.onNodeWithTag("annotation-note").performScrollTo().performTextReplacement(text)
+        compose.onNodeWithTag("annotation-note").performScrollTo().performClick().performTextReplacement(text)
+        compose.waitUntil(10_000) {
+            var shown = false
+            onView(isRoot()).inRoot(isDialog()).check { view, _ ->
+                shown = androidx.core.view.ViewCompat.getRootWindowInsets(view)
+                    ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+            }
+            shown
+        }
     }
     private fun save() {
         compose.onNodeWithTag("annotation-save").assertIsDisplayed().performClick()
