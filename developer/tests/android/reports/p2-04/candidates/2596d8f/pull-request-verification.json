@@ -1767,5 +1767,7 @@
     }
   ],
   "visually_inspected_screenshots": [],
-  "physical_acceptance": "pending"
+  "physical_acceptance": "pending",
+  "physical_evidence_scope": "This ephemeral-certificate PR APK was not installed on the tablet. Its physical field remains unperformed; completed physical validation belongs only to the trusted APK linked below.",
+  "trusted_candidate_physical_results": "../../physical/honor-eln-w09-2596d8f-20261220/results.json"
 }

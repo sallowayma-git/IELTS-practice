@@ -2032,7 +2032,9 @@
       "observation": "With the keyboard reducing the content height, the active question remains visible in a single pane."
     }
   ],
-  "physical_acceptance": "pending",
+  "physical_acceptance": "passed",
   "scope": "Candidate verification following P2-04-PHYSICAL-IME-01. Physical usability and issue acceptance are recorded separately.",
-  "pull_request_verification": "pull-request-verification.json"
+  "pull_request_verification": "pull-request-verification.json",
+  "physical_results": "../../physical/honor-eln-w09-2596d8f-20261220/results.json",
+  "physical_evidence_scope": "The same trusted APK completed all 24 physical rows and original-settings restoration. Independent issue acceptance remains separate."
 }
