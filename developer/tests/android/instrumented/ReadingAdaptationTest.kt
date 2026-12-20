@@ -75,9 +75,13 @@ class ReadingAdaptationTest {
     }
 
     @Before fun prepare() {
+        // Compose injects taps into its View, bypassing the system touch-mode
+        // transition. These journeys model touchscreen + soft keyboard input.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
         app.database.clearAllTables()
         runBlocking { app.preferences.setTheme("light") }
         rotate(false)
+        assertTrue(compose.runOnUiThread { requireNotNull(resumedActivity()).window.decorView.isInTouchMode })
         compose.waitUntil(20_000) { exists("library-list") }
         val expectedFont = InstrumentationRegistry.getArguments().getString("expectedFontScale")?.toFloat()
         expectedFont?.let { assertEquals(it, app.resources.configuration.fontScale, .02f) }
@@ -109,7 +113,7 @@ class ReadingAdaptationTest {
         compose.onNodeWithTag("library-search").performTextReplacement(query)
         compose.onNodeWithTag("library-search").performImeAction()
         waitForIme(false)
-        compose.onNodeWithTag("library-search").assertIsNotFocused()
+        assertInputFinished("library-search", query)
         compose.onNodeWithTag("library-list").performScrollToNode(hasTestTag("open-$id"))
         compose.onNodeWithTag("open-$id").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
         compose.waitUntil(10_000) { exists("submit-practice") }
@@ -120,6 +124,15 @@ class ReadingAdaptationTest {
         if (switching) clickPane("pane-questions")
         compose.waitUntil(10_000) { exists("question-list") && !ui.busy && (!switching || ui.session?.draft?.pane == "questions") }
         compose.waitForIdle()
+    }
+
+    private fun assertInputFinished(tag: String, value: String) {
+        compose.onNodeWithTag(tag).assertIsEnabled().assertTextContains(value)
+        // Before Android 9 the platform can immediately assign initial focus
+        // again after clearFocus, including in touch mode. Require the finished
+        // input and hidden IME on every API; require no focus where supported.
+        // The following real tap/navigation still has to work on API 26.
+        if (android.os.Build.VERSION.SDK_INT >= 28) compose.onNodeWithTag(tag).assertIsNotFocused()
     }
 
     private fun clickPane(tag: String) {
@@ -192,7 +205,7 @@ class ReadingAdaptationTest {
             waitForIme(true)
             compose.onNodeWithTag("answer-q1").performImeAction()
             waitForIme(false)
-            compose.onNodeWithTag("answer-q1").assertIsNotFocused()
+            assertInputFinished("answer-q1", answer)
             compose.waitUntil(10_000) { draft(asset).answers["q1"] == listOf(answer) }
             compose.onNodeWithTag("answer-q1").performClick()
             waitForIme(true)

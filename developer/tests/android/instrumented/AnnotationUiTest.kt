@@ -172,9 +172,12 @@ class AnnotationUiTest {
         .filterIsInstance<MainActivity>().singleOrNull()
 
     private fun rotateEditor(orientation: Int) {
-        compose.runOnUiThread { requireNotNull(resumedActivity()).requestedOrientation = orientation }
         val landscape = orientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         val expected = if (landscape) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
+        val previous = compose.runOnUiThread { requireNotNull(resumedActivity()) }
+        val changes = previous.resources.configuration.orientation != expected
+        compose.runOnUiThread { previous.requestedOrientation = orientation }
+        awaitWindowRotation(expected, if (changes) previous else null)
         compose.waitUntil(10_000) {
             // Configuration changes precede Activity replacement and the new
             // dialog surface. Require the actual editor layout to rotate too.
@@ -190,6 +193,31 @@ class AnnotationUiTest {
         }
         compose.onNodeWithTag("annotation-note").assertTextContains("Native selection note")
         compose.onNodeWithTag("annotation-save").assertIsDisplayed()
+    }
+
+    private fun awaitWindowRotation(expected: Int, previous: MainActivity?) {
+        var stableSince = 0L
+        var lastWindow: Triple<MainActivity, Int, Int>? = null
+        compose.waitUntil(15_000) {
+            // Fetching semantics starts Espresso's global idle loop. Let the
+            // replacement Activity finish laying out first, so that loop cannot
+            // attach to a disappearing Compose root during configuration change.
+            val window = compose.runOnUiThread {
+                resumedActivity()?.takeIf { activity ->
+                    activity !== previous && activity.resources.configuration.orientation == expected &&
+                        activity.window.decorView.let { view ->
+                            view.isAttachedToWindow && !view.isLayoutRequested &&
+                                if (expected == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                                    view.width > view.height else view.height > view.width
+                        }
+                }?.let { Triple(it, it.window.decorView.width, it.window.decorView.height) }
+            }
+            if (window == null) { lastWindow = null; false } else {
+                val now = android.os.SystemClock.uptimeMillis()
+                if (window != lastWindow) { lastWindow = window; stableSince = now }
+                now - stableSince >= 500
+            }
+        }
     }
 
     private fun rowAction(tag: String) {
@@ -295,17 +323,14 @@ class AnnotationUiTest {
                 runBlocking { app.preferences.setTheme(if (dark) "dark" else "light") }
                 for (landscape in listOf(false, true)) {
                     val expected = if (landscape) android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
-                    val previous = compose.activity
+                    val previous = compose.runOnUiThread { requireNotNull(resumedActivity()) }
                     val recreate = previous.resources.configuration.orientation != expected
                     if (landscape) device.setOrientationLeft() else device.setOrientationNatural()
+                    awaitWindowRotation(expected, if (recreate) previous else null)
                     compose.waitUntil(15_000) {
-                        compose.activity.resources.configuration.orientation == expected &&
-                            if (landscape) device.displayWidth > device.displayHeight else device.displayHeight > device.displayWidth
+                        if (landscape) device.displayWidth > device.displayHeight else device.displayHeight > device.displayWidth
                     }
                     compose.waitUntil(10_000) { compose.onAllNodesWithTag("annotation-note").fetchSemanticsNodes().isNotEmpty() }
-                    if (recreate) {
-                        compose.waitUntil(10_000) { compose.activity !== previous }
-                    }
                     compose.waitForIdle()
                     android.os.SystemClock.sleep(500)
                     compose.onNodeWithTag("annotation-note").assertTextContains("Adaptation note retained across orientation changes")
