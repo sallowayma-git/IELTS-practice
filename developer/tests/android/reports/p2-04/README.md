@@ -1,9 +1,12 @@
 # P2-04 reading interaction and device adaptation
 
 The trusted candidate matrix passed **82/82 required device test executions**,
-with no failed or skipped required tests in that run. Physical-tablet acceptance is **pending**;
-no physical usability or performance run has been performed by the implementation
-agent. [Issue #9](https://github.com/k-undurkhaan-2/EVO-in-Android/issues/9) and
+with no failed or skipped required tests in that run. Physical-tablet acceptance is **pending**.
+The [HONOR tablet follow-up](physical/honor-eln-w09-20261220/README.md) records two
+completed portrait performance checks and a reproduced input-completion failure;
+21 physical rows remain pending. The keyboard fix and strengthened native-input
+regression require a new candidate and affected-scenario retest.
+[Issue #9](https://github.com/k-undurkhaan-2/EVO-in-Android/issues/9) and
 [draft PR #24](https://github.com/k-undurkhaan-2/EVO-in-Android/pull/24) remain
 **In Progress** until the physical evidence is returned and blocking findings
 are resolved.
@@ -20,8 +23,10 @@ tested source
 [`1e74e2ed8db9b9e26d9294e38f1300c92f74d15d`](https://github.com/k-undurkhaan-2/EVO-in-Android/commit/1e74e2ed8db9b9e26d9294e38f1300c92f74d15d).
 The [corresponding PR run](https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50624274992)
 exercises the same source using the PR build's separate, ephemeral certificate.
-The report-only follow-up commit records these results; it does not change the
-application, tests, collector or CI matrix.
+The original report-only follow-up recorded these results without changing the
+application, tests, collector or CI matrix. The subsequent physical finding and
+keyboard fix are tracked separately in the follow-up report; the 82 passing
+executions below apply to the named original candidate.
 
 The PR workflow tested GitHub's temporary merge commit `69c4f97a1c27d51a1944627a78dc0a375dc21a92`. Its Git file tree is identical to the trusted branch candidate; the two commit IDs differ. The [candidate commit record](logs/candidate-commit.json), [PR merge record](logs/pr-tested-merge-commit.json) and [PR build metadata](logs/pr-build-info.json) preserve this distinction. The targeted rerun reused the original PR APKs.
 
@@ -146,8 +151,10 @@ clear data, uninstall applications or change device settings.
 
 ## Remaining physical acceptance
 
-All **24 orientation/scenario rows remain pending**: ten functional rows plus
-startup and reading-performance collection in each direction. Use Ferret text
+The [physical results](physical/honor-eln-w09-20261220/results.json) retain all
+24 rows: two portrait performance rows passed on the original candidate, the
+portrait keyboard row failed, and **21 rows remain pending**. The corrected
+candidate also requires affected-scenario retesting. Use Ferret text
 input, Plastics table answers, Space headings/two-choice questions and Whale
 Culture three-choice questions. Both orientations require 100%/200% fonts,
 light/dark appearance, annotation creation/edit/delete, submit/history and an

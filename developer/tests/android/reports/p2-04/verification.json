@@ -1743,5 +1743,19 @@
     "passed_executions": 28,
     "evidence": "diagnostics/candidate-api26-retry-device-report.json",
     "counted_in_trusted_matrix": false
+  },
+  "physical_follow_up": {
+    "report": "physical/honor-eln-w09-20261220/README.md",
+    "results": "physical/honor-eln-w09-20261220/results.json",
+    "source_commit": "1e74e2ed8db9b9e26d9294e38f1300c92f74d15d",
+    "scenario_counts": {
+      "passed": 2,
+      "failed": 1,
+      "pending": 21
+    },
+    "open_findings": [
+      "P2-04-PHYSICAL-IME-01"
+    ],
+    "fix_verification": "pending new candidate CI and physical retest"
   }
 }

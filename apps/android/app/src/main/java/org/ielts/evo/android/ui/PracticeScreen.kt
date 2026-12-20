@@ -248,8 +248,11 @@ private fun QuestionCard(group: QuestionGroup, question: Question, draft: Draft,
                         focused = it.isFocused
                         if (it.isFocused) model.focusQuestion(question.id)
                     }.testTag("answer-${question.id}"), label = { Text("填写第 ${question.displayNumber} 空") },
+                    // Multiline fields can make OEM keyboards offer Return even
+                    // when Done is requested. Reading answers are short entries.
+                    singleLine = true,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { finishInput() }), maxLines = 2)
+                    keyboardActions = KeyboardActions(onDone = { finishInput() }))
                 question.options.size > 4 -> OutlinedButton(onClick = { finishInput(); choose = true }, enabled = !busy,
                     modifier = Modifier.fillMaxWidth().testTag("answer-${question.id}")) {
                     val option = question.options.find { it.value == answer }

@@ -3,6 +3,8 @@ package org.ielts.evo.android
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.view.ViewCompat
@@ -136,6 +138,26 @@ class ReadingAdaptationTest {
         if (android.os.Build.VERSION.SDK_INT >= 28) compose.onNodeWithTag(tag).assertIsNotFocused()
     }
 
+    private fun finishAnswerFromIme() {
+        // Check the native contract that an installed keyboard receives. A
+        // semantics-only IME action can pass while a multiline EditorInfo makes
+        // an OEM keyboard offer Return instead of Done (HONOR/Baidu tablet).
+        compose.runOnUiThread {
+            val view = requireNotNull(requireNotNull(resumedActivity()).currentFocus)
+            val editor = EditorInfo()
+            val connection = requireNotNull(view.onCreateInputConnection(editor))
+            try {
+                assertEquals(EditorInfo.IME_ACTION_DONE, editor.imeOptions and EditorInfo.IME_MASK_ACTION)
+                assertEquals("Short answers must not request a multiline keyboard", 0,
+                    editor.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+                assertEquals(0, editor.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION)
+                assertTrue(connection.performEditorAction(EditorInfo.IME_ACTION_DONE))
+            } finally {
+                connection.closeConnection()
+            }
+        }
+    }
+
     private fun clickPane(tag: String) {
         val tab = compose.onNodeWithTag(tag)
         val inControls = compose.onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag("practice-controls")))
@@ -204,7 +226,7 @@ class ReadingAdaptationTest {
             reveal("answer-q1")
             compose.onNodeWithTag("answer-q1").performClick()
             waitForIme(true)
-            compose.onNodeWithTag("answer-q1").performImeAction()
+            finishAnswerFromIme()
             waitForIme(false)
             assertInputFinished("answer-q1", answer)
             compose.waitUntil(10_000) { draft(asset).answers["q1"] == listOf(answer) }
@@ -238,7 +260,7 @@ class ReadingAdaptationTest {
         compose.onNodeWithTag("answer-q1").assertTextContains("rotation in progress")
         compose.onNodeWithTag("answer-q1").performClick()
         waitForIme(true)
-        compose.onNodeWithTag("answer-q1").performImeAction()
+        finishAnswerFromIme()
         waitForIme(false)
         compose.onNodeWithTag("submit-practice").performScrollTo().performClick()
         compose.onNodeWithTag("confirm-submit").assertIsDisplayed()
@@ -258,7 +280,7 @@ class ReadingAdaptationTest {
         compose.onNodeWithTag("answer-q7").performClick()
         waitForIme(true)
         compose.onNodeWithTag("answer-q7").performTextReplacement("foam")
-        compose.onNodeWithTag("answer-q7").performImeAction()
+        finishAnswerFromIme()
         waitForIme(false)
         rotate(true)
         questions()
@@ -336,7 +358,7 @@ class ReadingAdaptationTest {
         assertEquals("questions", draft("p2-high-235").pane)
         compose.onNodeWithTag("answer-q1").assertIsDisplayed().assertTextContains("wide keyboard")
         screenshot("wide-keyboard")
-        compose.onNodeWithTag("answer-q1").performImeAction()
+        finishAnswerFromIme()
         waitForIme(false)
         compose.onNodeWithTag("dual-pane").assertExists()
     }
