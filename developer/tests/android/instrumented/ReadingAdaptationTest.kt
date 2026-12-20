@@ -25,6 +25,11 @@ class ReadingAdaptationTest {
     @get:Rule(order = 1) val evidence = object : org.junit.rules.TestWatcher() {
         override fun failed(error: Throwable, description: org.junit.runner.Description) {
             runCatching { screenshot("failure-${description.methodName}") }
+            runCatching {
+                File(app.getExternalFilesDir(null), "screenshots/failure-${description.methodName}-state.txt").writeText(
+                    "busy=${ui.busy}, jump=${ui.jumpSerial}, ime=${imeVisible()}\n${ui.session?.draft}\n" +
+                        compose.onRoot().printToString())
+            }
         }
         override fun finished(description: org.junit.runner.Description) { device.setOrientationNatural(); device.unfreezeRotation() }
     }
@@ -76,9 +81,10 @@ class ReadingAdaptationTest {
     }
 
     private fun questions() {
-        if (exists("pane-questions") && ui.session?.draft?.pane != "questions")
-            compose.onNodeWithTag("pane-questions").performClick()
-        compose.waitUntil(10_000) { exists("question-list") && !ui.busy }
+        val switching = exists("pane-questions") && ui.session?.draft?.pane != "questions"
+        if (switching) compose.onNodeWithTag("pane-questions").performScrollTo().performClick()
+        compose.waitUntil(10_000) { exists("question-list") && !ui.busy && (!switching || ui.session?.draft?.pane == "questions") }
+        compose.waitForIdle()
     }
 
     private fun reveal(tag: String) {
@@ -116,11 +122,12 @@ class ReadingAdaptationTest {
             screenshot("${if (landscape) "landscape" else "portrait"}-keyboard")
             if (!exists("dual-pane")) {
                 compose.onNodeWithTag("pane-passage").performScrollTo().performClick()
-                compose.waitUntil(10_000) { !imeVisible() && !ui.busy && exists("passage-list") }
+                compose.waitUntil(10_000) { !imeVisible() && !ui.busy && exists("passage-list") && draft(asset).pane == "passage" }
                 assertEquals(listOf(answer), draft(asset).answers["q1"])
                 questions()
                 reveal("answer-q1")
-                compose.onNodeWithTag("answer-q1").assertTextContains(answer).performClick()
+                compose.onNodeWithTag("answer-q1").assertTextContains(answer).assertIsEnabled().performClick()
+                compose.onNodeWithTag("answer-q1").assertIsFocused()
                 compose.waitUntil(10_000) { imeVisible() }
             }
             // Back must dismiss the IME before leaving the practice screen.
