@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +30,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import org.ielts.evo.android.domain.*
 
 @Composable
-fun PracticeScreen(state: EvoUiState, model: EvoViewModel) {
+fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: AnnotationViewModel) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     fun finishInput() { focus.clearFocus(); keyboard?.hide() }
@@ -118,7 +117,7 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel) {
             val dualPane = maxWidth >= 840.dp && maxHeight >= 480.dp
             if (dualPane) {
                 Row(Modifier.fillMaxSize().testTag("dual-pane")) {
-                    PassagePane(asset, passageState, Modifier.weight(1f).fillMaxHeight())
+                    AnnotatedPassagePane(asset, passageState, annotations, Modifier.weight(1f).fillMaxHeight())
                     VerticalDivider()
                     QuestionPane(asset, draft, state.busy, questionsState, model, Modifier.weight(1f).fillMaxHeight())
                 }
@@ -130,7 +129,7 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel) {
                         Tab(selected = draft.pane == "questions", onClick = { finishInput(); model.pane("questions") }, enabled = !state.busy,
                             text = { Text("题目") }, modifier = Modifier.testTag("pane-questions"))
                     }
-                    if (draft.pane == "passage") PassagePane(asset, passageState, Modifier.weight(1f))
+                    if (draft.pane == "passage") AnnotatedPassagePane(asset, passageState, annotations, Modifier.weight(1f))
                     else QuestionPane(asset, draft, state.busy, questionsState, model, Modifier.weight(1f))
                 }
             }
@@ -150,17 +149,6 @@ private fun PersistScroll(pane: String, list: LazyListState, model: EvoViewModel
     LaunchedEffect(list) {
         snapshotFlow { if (list.isScrollInProgress) null else list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }
             .filterNotNull().distinctUntilChanged().collect { (index, offset) -> model.scroll(pane, index, offset) }
-    }
-}
-
-@Composable
-fun PassagePane(asset: ReadingAsset, list: LazyListState, modifier: Modifier = Modifier) {
-    SelectionContainer(modifier) {
-        LazyColumn(Modifier.fillMaxSize().testTag("passage-list"), state = list,
-            contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            items(asset.passage) { block -> RichBlock(block, passage = true) }
-            item { Spacer(Modifier.height(24.dp)) }
-        }
     }
 }
 

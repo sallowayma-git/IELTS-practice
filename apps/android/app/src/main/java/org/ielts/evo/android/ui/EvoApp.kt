@@ -13,10 +13,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun EvoApp(model: EvoViewModel) {
+fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val annotationAsset = when (state.screen) {
+        Screen.PRACTICE -> state.session?.asset
+        Screen.REVIEW -> state.review?.asset
+        else -> null
+    }
+    LaunchedEffect(annotationAsset) { annotations.bind(annotationAsset) }
     LaunchedEffect(state.screen) {
         focus.clearFocus()
         keyboard?.hide()
@@ -49,15 +55,16 @@ fun EvoApp(model: EvoViewModel) {
                     }
                     else -> when (state.screen) {
                         Screen.LIBRARY -> LibraryScreen(state, model)
-                        Screen.PRACTICE -> state.session?.let { PracticeScreen(state, model) }
+                        Screen.PRACTICE -> state.session?.let { PracticeScreen(state, model, annotations) }
                         Screen.HISTORY -> HistoryScreen(state, model)
-                        Screen.REVIEW -> state.review?.let { ReviewScreen(it, model) }
+                        Screen.REVIEW -> state.review?.let { ReviewScreen(it, model, annotations) }
                         Screen.SETTINGS -> SettingsScreen(state, model)
                     }
                 }
                 if (state.busy && state.screen != Screen.PRACTICE) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
+        AnnotationDialogs(annotations)
         state.error?.let { error ->
             AlertDialog(onDismissRequest = model::dismissError, title = { Text("暂时无法完成") }, text = { Text(error) },
                 confirmButton = { TextButton(onClick = model::dismissError) { Text("知道了") } })

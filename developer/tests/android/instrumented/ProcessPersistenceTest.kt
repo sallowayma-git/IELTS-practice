@@ -18,6 +18,7 @@ class ProcessPersistenceTest {
     private val expectedAttempt get() = File(app.filesDir, "acceptance-attempt.json")
     private val expectedDraft get() = File(app.filesDir, "acceptance-draft.json")
     private val expectedAsset get() = File(app.filesDir, "acceptance-draft-asset.json")
+    private val expectedAnnotations get() = File(app.filesDir, "acceptance-annotations.json")
 
     @Test fun seed() = runBlocking {
         val oldRepo = RoomReadingRepository(app.database) { phaseOnePack() }
@@ -32,6 +33,9 @@ class ProcessPersistenceTest {
         oldRepo.saveDraft(saved)
         expectedDraft.writeText(EvoJson.encodeToString(saved))
         expectedAsset.writeText(EvoJson.encodeToString(session.asset))
+        val oldAnnotation = app.annotations.create(previous.asset, AnnotationContent.anchor(previous.asset, 0, 0, 4), "persisted history note", "process-history")
+        val draftAnnotation = app.annotations.create(session.asset, AnnotationContent.anchor(session.asset, 0, 0, 4), "persisted draft note", "process-draft")
+        expectedAnnotations.writeText(EvoJson.encodeToString(listOf(oldAnnotation, draftAnnotation)))
     }
 
     @Test fun verify() = runBlocking {
@@ -45,6 +49,11 @@ class ProcessPersistenceTest {
         assertEquals(30, draft.passageOffset)
         assertEquals(12500L, draft.durationMs)
         val expected = EvoJson.decodeFromString<Attempt>(expectedAttempt.readText())
+        val annotations = EvoJson.decodeFromString<List<PassageAnnotation>>(expectedAnnotations.readText())
+        for (annotation in annotations) {
+            assertTrue(app.annotations.annotations(annotation.versionId).first().contains(annotation))
+            AnnotationContent.validate(app.annotations.versionAsset(annotation.versionId), annotation.anchor)
+        }
         assertEquals(expected, app.repository.attempt(expected.id))
         assertTrue(app.repository.history.first().any { it.id == expected.id })
         assertEquals(12, app.repository.assets().size)
@@ -56,6 +65,8 @@ class ProcessPersistenceTest {
         val updated = RoomReadingRepository(app.database) { oldPack.copy(assets = app.repository.assets().map { if (it.id == changed.id) changed else it }) }
         assertEquals(expected, updated.attempt(expected.id))
         val next = updated.openDraft(changed.id)
+        assertTrue(app.annotations.annotations(AnnotationContent.versionId(changed)).first().isEmpty())
+        assertTrue(app.annotations.annotations(annotations.first().versionId).first().contains(annotations.first()))
         assertEquals(changed, next.asset)
         assertEquals(0.0, updated.submit(next.draft.copy(answers = mapOf("q1" to listOf("FALSE")), revision = 1)).score.correct, 0.0)
         assertEquals(expected, updated.attempt(expected.id))
