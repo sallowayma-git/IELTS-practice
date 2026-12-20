@@ -25,10 +25,12 @@ def certificate(apk, signer=None):
                             capture_output=True, text=True, timeout=60)
     if result.returncode:
         raise RuntimeError("APK signature verification failed: " + result.stdout + result.stderr)
-    fingerprints = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})", result.stdout)
+    fingerprints = {value.lower() for value in re.findall(
+        r"^(?:Signer #\d+|V\d(?:\.\d+)? Signer):? certificate SHA-256 digest: ([0-9a-fA-F]{64})\s*$",
+        result.stdout, re.MULTILINE)}
     if len(fingerprints) != 1:
         raise RuntimeError("Expected exactly one verified APK signer")
-    return fingerprints[0].lower()
+    return fingerprints.pop()
 
 
 def main():

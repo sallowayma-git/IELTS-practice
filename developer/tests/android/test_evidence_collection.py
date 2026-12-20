@@ -13,6 +13,7 @@ from contextlib import redirect_stdout, redirect_stderr
 
 import collect_physical_evidence as physical
 from build_info import PACKAGE, PREVIEW_CERTIFICATE, sha256
+import build_info
 from run_device_checks import instrumentation_passed, override_value
 import run_device_checks as emulator
 
@@ -95,6 +96,15 @@ class EvidenceTests(unittest.TestCase):
                     physical.validate_build(self.apk, dict(self.metadata, **{key: value}))
         with patch.object(physical, "certificate", return_value="0" * 64), self.assertRaises(ValueError):
             physical.validate_build(self.apk, self.metadata)
+
+    def test_apksigner_accepts_numbered_and_build_tools_37_scheme_output(self):
+        for prefix in ("Signer #1", "V2 Signer:"):
+            output = prefix + " certificate SHA-256 digest: " + PREVIEW_CERTIFICATE + "\n"
+            with patch.object(build_info.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, output, "")):
+                self.assertEqual(PREVIEW_CERTIFICATE, build_info.certificate(self.apk, "apksigner"))
+        output += "V3 Signer: certificate SHA-256 digest: " + "0" * 64 + "\n"
+        with patch.object(build_info.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, output, "")), self.assertRaises(RuntimeError):
+            build_info.certificate(self.apk, "apksigner")
 
     def test_emulator_rejected_without_adb_side_effects(self):
         collector = self.collector(serial="emulator-5554")
