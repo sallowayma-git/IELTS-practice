@@ -1,0 +1,9 @@
+  mCurrentTextBoxAttribute:
+    inputType=0x1 imeOptions=0x2000006 privateImeOptions=null
+    actionLabel=null actionId=0
+    initialSelStart=12 initialSelEnd=12 initialCapsMode=0x0
+    hintText=null label=null
+    packageName=org.ielts.evo.android.debug autofillId=1073741824 fieldId=-1 fieldName=null
+    extras=Bundle[{androidx.core.view.inputmethod.EditorInfoCompat.STYLUS_HANDWRITING_ENABLED=false}]
+    hintLocales=null
+    contentMimeTypes=null

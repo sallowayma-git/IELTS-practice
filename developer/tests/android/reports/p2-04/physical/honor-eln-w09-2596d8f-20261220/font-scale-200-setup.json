@@ -1,0 +1,41 @@
+{
+  "recorded_at": "2026-12-20T14:29:23.341697+00:00",
+  "setting": "system font_scale",
+  "target": "2.0",
+  "commands": [
+    {
+      "arguments": [
+        "get",
+        "system",
+        "font_scale"
+      ],
+      "return_code": 0,
+      "stdout": "1.0\n",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "put",
+        "system",
+        "font_scale",
+        "2.0"
+      ],
+      "return_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "get",
+        "system",
+        "font_scale"
+      ],
+      "return_code": 0,
+      "stdout": "2.0\n",
+      "stderr": ""
+    }
+  ],
+  "before": "1.0",
+  "after": "2.0",
+  "status": "passed"
+}

@@ -2,7 +2,7 @@
   "automated_status": "passed",
   "physical_acceptance": "pending",
   "issue_acceptance": "pending",
-  "scope": "Implementation verification for a draft PR; physical tablet evidence and independent acceptance remain pending.",
+  "scope": "Historical automated evidence for source 1e74e2e; its physical checklist remains incomplete with a recorded failure. Use current_candidate for the corrected application and completed physical validation. Independent issue acceptance remains pending.",
   "build": {
     "source_commit": "1e74e2ed8db9b9e26d9294e38f1300c92f74d15d",
     "package": "org.ielts.evo.android.debug",
@@ -1756,6 +1756,31 @@
     "open_findings": [
       "P2-04-PHYSICAL-IME-01"
     ],
-    "fix_verification": "pending new candidate CI and physical retest"
+    "fix_verification": "The corrected candidate passed both 82-execution emulator matrices and all 24 physical rows. Original failed and pending rows remain unchanged against their original APK.",
+    "finding_state_scope": "Original-candidate snapshot; current-candidate resolution is recorded separately."
+  },
+  "current_candidate": {
+    "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+    "report": "candidates/2596d8f/README.md",
+    "verification": "candidates/2596d8f/verification.json",
+    "trusted_ci": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+    "pr_ci": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633707780",
+    "automated_status": "passed",
+    "required_executions_per_run": 82,
+    "passed_executions_per_run": 82,
+    "failed_or_skipped_required_executions": 0,
+    "physical_acceptance": "passed",
+    "physical_report": "physical/honor-eln-w09-2596d8f-20261220/README.md",
+    "physical_results": "physical/honor-eln-w09-2596d8f-20261220/results.json",
+    "physical_scenario_counts": {
+      "passed": 24,
+      "failed": 0,
+      "pending": 0
+    },
+    "resolved_findings": [
+      "P2-04-PHYSICAL-IME-01"
+    ],
+    "restored_original_settings": true,
+    "review_readiness": "Automated and physical validation complete; ready for formal review. Merge and independent issue acceptance remain pending."
   }
 }

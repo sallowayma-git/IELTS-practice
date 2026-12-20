@@ -1,0 +1,92 @@
+{
+  "recorded_at": "2026-12-20T14:45:41.119898+00:00",
+  "orientation": "portrait",
+  "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+  "operator_saved_input_confirmed": true,
+  "commands": [
+    {
+      "name": "airplane_mode_on",
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "airplane_mode_on"
+      ],
+      "return_code": 0,
+      "log": "offline-portrait-20261220T144541119898Z-airplane_mode_on.txt"
+    },
+    {
+      "name": "wifi_on",
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "wifi_on"
+      ],
+      "return_code": 0,
+      "log": "offline-portrait-20261220T144541119898Z-wifi_on.txt"
+    },
+    {
+      "name": "mobile_data",
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "mobile_data"
+      ],
+      "return_code": 0,
+      "log": "offline-portrait-20261220T144541119898Z-mobile_data.txt"
+    },
+    {
+      "name": "connectivity-raw",
+      "arguments": [
+        "dumpsys",
+        "connectivity"
+      ],
+      "return_code": 0,
+      "log": "offline-portrait-20261220T144541119898Z-connectivity-raw.txt"
+    },
+    {
+      "name": "pid-before",
+      "arguments": [
+        "pidof",
+        "org.ielts.evo.android.debug"
+      ],
+      "return_code": 0,
+      "log": "offline-portrait-20261220T144541119898Z-pid-before.txt"
+    },
+    {
+      "name": "restart",
+      "arguments": [
+        "am",
+        "start",
+        "-S",
+        "-W",
+        "-n",
+        "org.ielts.evo.android.debug/org.ielts.evo.android.MainActivity"
+      ],
+      "return_code": 0,
+      "log": "offline-portrait-20261220T144541119898Z-restart.txt"
+    },
+    {
+      "name": "pid-after",
+      "arguments": [
+        "pidof",
+        "org.ielts.evo.android.debug"
+      ],
+      "return_code": 0,
+      "log": "offline-portrait-20261220T144541119898Z-pid-after.txt"
+    }
+  ],
+  "settings": {
+    "airplane_mode_on": "1",
+    "wifi_on": "0",
+    "mobile_data": "1"
+  },
+  "status": "passed",
+  "active_default_network": [
+    "none"
+  ],
+  "pid_before": "18854",
+  "pid_after": "8688"
+}

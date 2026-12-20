@@ -1,0 +1,287 @@
+{
+  "device_kind": "emulator",
+  "serial": "emulator-5554",
+  "device": {
+    "sdk": "26",
+    "release": "8.0.0",
+    "screen": "Physical size: 1080x2400",
+    "density": "Physical density: 420",
+    "profile": {
+      "name": "phone",
+      "screen": "1080x2400",
+      "density": "420",
+      "font_scale": "1.0"
+    }
+  },
+  "checks": [
+    {
+      "name": "root-test-emulator",
+      "passed": true,
+      "attempts": [
+        {
+          "number": 1,
+          "passed": true,
+          "log": "root-test-emulator-attempt-1.txt"
+        }
+      ],
+      "seconds": 1.32
+    },
+    {
+      "name": "device-sdk",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "device-release",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "device-screen",
+      "passed": true,
+      "seconds": 0.17
+    },
+    {
+      "name": "device-density",
+      "passed": true,
+      "seconds": 0.16
+    },
+    {
+      "name": "install-app",
+      "passed": true,
+      "seconds": 4.96
+    },
+    {
+      "name": "install-tests",
+      "passed": true,
+      "seconds": 1.34
+    },
+    {
+      "name": "original-airplane_mode_on",
+      "passed": true,
+      "seconds": 0.03
+    },
+    {
+      "name": "set-airplane_mode_on",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "airplane-broadcast",
+      "passed": true,
+      "seconds": 0.2
+    },
+    {
+      "name": "original-network-links",
+      "passed": true,
+      "seconds": 0.03
+    },
+    {
+      "name": "disable-network-links",
+      "passed": true,
+      "seconds": 0.04
+    },
+    {
+      "name": "verify-no-default-route",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "original-show_ime_with_hard_keyboard",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "set-show_ime_with_hard_keyboard",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "original-window_animation_scale",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "set-window_animation_scale",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "original-transition_animation_scale",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "set-transition_animation_scale",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "original-animator_duration_scale",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "set-animator_duration_scale",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "original-accelerometer_rotation",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "set-accelerometer_rotation",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "original-user_rotation",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "set-user_rotation",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "original-font_scale",
+      "passed": true,
+      "seconds": 0.03
+    },
+    {
+      "name": "set-font_scale",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "clear-old-screenshots",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "profile-size",
+      "passed": true,
+      "seconds": 0.15
+    },
+    {
+      "name": "profile-density",
+      "passed": true,
+      "seconds": 0.15
+    },
+    {
+      "name": "profile-font",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "reading-and-annotation-adaptation",
+      "passed": true,
+      "seconds": 90.03,
+      "expected_tests": 3,
+      "completed_tests": 3,
+      "reported_tests": [
+        3
+      ]
+    },
+    {
+      "name": "screenshots",
+      "passed": true,
+      "seconds": 0.36
+    },
+    {
+      "name": "logcat",
+      "passed": true,
+      "seconds": 0.37
+    },
+    {
+      "name": "restore-font_scale",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-user_rotation",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-accelerometer_rotation",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-animator_duration_scale",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-transition_animation_scale",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-window_animation_scale",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-show_ime_with_hard_keyboard",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-link-radio0",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-link-sit0",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-link-hwsim0",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-link-wlan0",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-airplane_mode_on",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-airplane-broadcast",
+      "passed": true,
+      "seconds": 0.03
+    },
+    {
+      "name": "restore-density",
+      "passed": true,
+      "seconds": 0.27
+    },
+    {
+      "name": "restore-screen",
+      "passed": true,
+      "seconds": 0.46
+    }
+  ],
+  "passed": true,
+  "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+  "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+  "build": {
+    "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+    "package": "org.ielts.evo.android.debug",
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+    "run_attempt": "1",
+    "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+    "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+  }
+}

@@ -1,22 +1,36 @@
 # P2-04 reading interaction and device adaptation
 
-The trusted candidate matrix passed **82/82 required device test executions**,
-with no failed or skipped required tests in that run. Physical-tablet acceptance is **pending**.
-The [HONOR tablet follow-up](physical/honor-eln-w09-20261220/README.md) records two
-completed portrait performance checks and a reproduced input-completion failure;
-21 physical rows remain pending. The keyboard fix and strengthened native-input
-regression require a new candidate and affected-scenario retest.
-[Issue #9](https://github.com/k-undurkhaan-2/EVO-in-Android/issues/9) and
-[draft PR #24](https://github.com/k-undurkhaan-2/EVO-in-Android/pull/24) remain
-**In Progress** until the physical evidence is returned and blocking findings
-are resolved.
+The [tested application candidate, `2596d8f`](candidates/2596d8f/README.md), passed
+**82/82 required device test executions** in both its trusted manual CI and PR CI
+runs, with zero failed, skipped or missing required tests. The separate
+[HONOR tablet checklist](physical/honor-eln-w09-2596d8f-20261220/README.md) passed
+**24/24 portrait and landscape rows**, including keyboard completion, rotations,
+annotations, 200% fonts, Light/Dark appearance, offline continuation, submission,
+history and performance baselines. Original device settings were restored and
+read back. Use the [trusted tablet kit](candidates/2596d8f/README.md#physical-tablet-kit)
+for this tested application build.
+
+The [original HONOR observations](physical/honor-eln-w09-20261220/README.md)
+retain the reproduced input-completion failure and original measurements against
+the `1e74e2e` APK. The single-line native-editor fix and its regression are in
+the current candidate; all affected physical keyboard scenarios passed on that
+candidate. Historical rows are not carried forward as new-candidate passes.
+
+The evidence is ready for formal review of
+[issue #9](https://github.com/k-undurkhaan-2/EVO-in-Android/issues/9) and
+[PR #24](https://github.com/k-undurkhaan-2/EVO-in-Android/pull/24).
+This report-only follow-up preserves the exact tested application source and APK;
+it changes neither runtime code nor the automated test/collector implementation.
+Independent issue acceptance requires separately authorized merge and main
+integration checks. P2 remains in progress.
 
 Use the [manual tablet guide](MANUAL_TABLET.md),
-[pending results template](manual-results.template.json) and the trusted kit below
+[pending results template](manual-results.template.json) and the
+[current trusted kit](candidates/2596d8f/README.md#physical-tablet-kit)
 for one Android tablet in portrait and landscape. A successful collector command
 means collection succeeded; manual acceptance is recorded separately.
 
-## Tested source and evidence
+## Original candidate evidence
 
 [Trusted manual CI run 50624453781](https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50624453781)
 tested source
@@ -60,7 +74,7 @@ keyboard and navigation action. The trusted candidate passed the full matrix on 
 | API 37 phone, compact and compact-large-font adaptation | 9/9 passed |
 | API 37 tablet and tablet-large-font adaptation | 6/6 passed |
 | API 37 boundary adaptation | 4/4 passed |
-| Physical tablet, portrait and landscape | Pending |
+| Original physical tablet observations | 2 passed, 1 failed, 21 pending; superseded by the separately tested corrected candidate |
 
 These are test executions across configurations, not 82 unique test methods.
 The matrix retains the existing API 26/37 phone regressions, including saving,
@@ -117,12 +131,16 @@ inspected. Their observations and SHA-256 values are recorded in
 | Tablet input, 200% fonts | [Portrait](screenshots/tablet-portrait-input.png) has room for both columns above the keyboard; [landscape](screenshots/tablet-landscape-input.png) keeps the focused answer in the single questions pane after height compression. |
 | Layout boundary | [Wide layout](screenshots/boundary-wide.png) retains independent passage/question positions; [keyboard-compressed layout](screenshots/boundary-keyboard.png) retains the entered answer and caret. |
 
-The screenshots establish the captured emulator states. Physical touch behavior,
-device-specific keyboards and subjective responsiveness still require the tablet
-checklist; the evidence does not claim that every label fits simultaneously in a
-short landscape viewport.
+These historical screenshots establish the captured original-candidate emulator
+states. Physical touch behavior, device-specific keyboards and responsiveness
+are evaluated separately in the current tablet report. No claim is made that
+every label fits simultaneously in a short landscape viewport.
 
-## Download and verify the internal tablet kit
+## Historical tablet kit for the original candidate
+
+For new acceptance work, use the [current candidate kit](candidates/2596d8f/README.md#physical-tablet-kit).
+The download and checksums below identify the APK used by the retained original
+physical failure and performance measurements.
 
 [Download android-tablet-kit](https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50624453781/artifacts/17365251876)
 from the trusted manual run. GitHub sign-in may be required. Alternatively:
@@ -149,30 +167,32 @@ the installed APK bytes against this candidate. Do not run the emulator
 instrumentation suite on the tablet; the physical collector does not root,
 clear data, uninstall applications or change device settings.
 
-## Remaining physical acceptance
+## Physical validation and review boundary
 
-The [physical results](physical/honor-eln-w09-20261220/results.json) retain all
-24 rows: two portrait performance rows passed on the original candidate, the
-portrait keyboard row failed, and **21 rows remain pending**. The corrected
-candidate also requires affected-scenario retesting. Use Ferret text
-input, Plastics table answers, Space headings/two-choice questions and Whale
-Culture three-choice questions. Both orientations require 100%/200% fonts,
-light/dark appearance, annotation creation/edit/delete, submit/history and an
-orientation round trip while entering text.
+The [current physical report](physical/honor-eln-w09-2596d8f-20261220/README.md)
+records all 24 passed rows and links unmodified screenshots and raw measurements.
+The tablet is a HONOR ELN-W09 running Android 13, with a native 1200 × 2000 / 280 dpi
+display. It uses a single reading area with Passage/Questions tabs in both native
+orientations; the emulator tablet and boundary profiles separately validate
+dual-pane behavior and width/height transitions.
 
-At 100% fonts and Light appearance, collect five process-cold starts per
-orientation, preserving each raw time and reporting its median and range.
-Record content readiness as a separate manual observation. Perform the fixed
-60-second reading, scrolling and question-jump journey with frame statistics and
-memory before/after. Measurements establish a baseline without numeric limits;
-crashes, ANRs, data loss and inaccessible key operations remain blockers.
+At 100% fonts and Light appearance, each orientation completed five process-cold
+starts and four timed 15-second reading/scrolling/jump segments. Portrait cold
+launches had a 1379 ms median (1373–1646 ms), and landscape launches a 1373 ms
+median (1342–1742 ms). Initial-display times are distinct from the operator's
+confirmation that each launch was usable. Actual frame/memory windows include
+prompt and collection delays; the physical report records those durations,
+frame counts, memory and operating conditions without numeric pass thresholds.
 
-Keep failed collection diagnostics and restore the original font, appearance,
-rotation and connectivity settings. Return the completed manual-results file
-and original collector output for review. Collection success alone does not
-change any manual row to passed.
+The operator confirmed the completed scenarios without a remaining blocking
+crash, ANR, data loss or inaccessible key operation. The OEM Return key now
+completes input; device rotation may dismiss the keyboard, after which tapping
+the retained field resumes editing. At 200% fonts, the upper controls scroll
+separately to reveal the pane tabs. These observations and limitations are
+explicit in the report rather than inferred from screenshots alone.
 
-This internal acceptance build does not complete issue acceptance or authorize
-merge. Review and independent acceptance follow the physical results. PR merge
-requires separate explicit authorization; P2-05 retains distributed-preview
-upgrade acceptance.
+The original failed candidate and rejected short performance collection remain
+preserved. Successful collection commands are separate from manual acceptance.
+Settings restoration, evidence hashes and relative links were checked before
+submitting the report. This internal acceptance build does not close issue #9,
+authorize merge or replace P2-05's distributed-preview upgrade acceptance.

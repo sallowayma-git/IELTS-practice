@@ -1,0 +1,556 @@
+{
+  "device_kind": "physical",
+  "manual_acceptance": "passed",
+  "operator": "Tablet operator (user); evidence collection by Codex",
+  "date": "2026-12-20",
+  "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+  "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+  "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+  "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+  "evidence_root": ".",
+  "device": {
+    "manufacturer": "HONOR",
+    "model": "ELN-W09",
+    "android_release": "13",
+    "sdk": 33,
+    "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+    "display": {
+      "size": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "initial_orientation": "portrait"
+    },
+    "original_settings": {
+      "accelerometer_rotation": "1",
+      "user_rotation": "1",
+      "font_scale": "1.0",
+      "airplane_mode_on": "0",
+      "wifi_on": "1",
+      "mobile_data": "1",
+      "peak_refresh_rate": "null",
+      "min_refresh_rate": "null",
+      "system_night_mode": "Night mode: no",
+      "app_appearance": "light"
+    },
+    "performance_conditions": {
+      "initial_observation_evidence": "original-settings.json",
+      "baseline_conditions": "Both orientations completed at 100% fonts and Light appearance. Battery, USB power, automatic refresh settings and before/after active-mode snapshots are retained per orientation.",
+      "portrait": {
+        "before": "performance-portrait-before-20261220T145312600168Z-conditions.json",
+        "operator_background_load": "No additional background-load details supplied.",
+        "settings": "100% fonts, Light appearance, USB powered, battery 100%, normal automatic refresh settings. The pre-run active-mode snapshot was approximately 60 Hz; it is not a fixed-rate guarantee.",
+        "after": "performance-portrait-after-20261220T145621922438Z-conditions.json"
+      },
+      "landscape": {
+        "before": "performance-landscape-before-20261220T145732819567Z-conditions.json",
+        "operator_background_load": "No additional background-load details supplied.",
+        "settings": "100% fonts, Light appearance, USB powered, battery 100%, normal automatic refresh settings. The pre-run active-mode snapshot was approximately 60 Hz; it is not a fixed-rate guarantee.",
+        "after": "performance-landscape-after-20261220T150422641240Z-conditions.json"
+      }
+    },
+    "observed_layout": "Single reading area with Passage/Questions tabs in both native-display orientations. Landscape does not by itself guarantee the required 480 dp content height. Dual-pane and threshold transitions are covered separately by emulator profiles."
+  },
+  "orientations": {
+    "portrait": {
+      "ferret-keyboard": {
+        "status": "passed",
+        "observations": "The operator confirmed the prior answer survived update installation, then entered p204fixed in Q14. The focused answer is fully visible above the docked keyboard. Native EditorInfo is inputType=0x1 with Done (imeOptions=0x2000006). The HONOR/Baidu key still reads Return, but pressing it closes the keyboard without changing the answer. The operator reopened the keyboard, used system Back without leaving practice, jumped to Q20 and Q26, marked Q26, and returned to Q14 with p204fixed intact. The marked final question and retained input were captured. The field remains editable (changed to p204rotate for the next scenario).",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-ferret-keyboard-retest-20261220T140449023774Z-capture-scenario-screen.png",
+          "evidence/portrait-ferret-keyboard-done-20261220T140556551459Z-capture-scenario-screen.png",
+          "evidence/portrait-ferret-last-marked-20261220T140725838645Z-capture-scenario-screen.png"
+        ],
+        "finding_retest": {
+          "finding": "P2-04-PHYSICAL-IME-01",
+          "done_action": "passed",
+          "full_keyboard_row": "passed",
+          "scope": "Portrait at 100% fonts; the other orientation/font checks are recorded in their own rows."
+        },
+        "original_collection_paths": [
+          "portrait/ferret-keyboard-retest/20261220T140449023774Z-capture/collection.json",
+          "portrait/ferret-keyboard-done/20261220T140556551459Z-capture/collection.json",
+          "portrait/ferret-last-marked/20261220T140725838645Z-capture/collection.json"
+        ]
+      },
+      "plastics-table": {
+        "status": "passed",
+        "observations": "The source table is rendered as labeled row cards. The operator confirmed that names, dates and uses correspond correctly, while noting there is no literal table grid. The captured Polyurethane card preserves Name, an empty Date, Country of origin: Germany, Properties with the Q7 gap, and Common uses: insulation. The operator entered foam in Q7, dismissed the keyboard, jumped away and returned, and confirmed retention. The separate Q7 capture shows foam and saved state.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-plastics-table-20261220T142229291715Z-capture-scenario-screen.png",
+          "evidence/portrait-plastics-row-context-20261220T142427910134Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "portrait/plastics-table/20261220T142229291715Z-capture/collection.json",
+          "portrait/plastics-row-context/20261220T142427910134Z-capture/collection.json"
+        ]
+      },
+      "space-heading": {
+        "status": "passed",
+        "observations": "The operator selected heading ii for Q14 and confirmed it cannot be reused for Q15. The Q15 picker capture shows ii disabled and labeled as used by another question, with its other options and Cancel accessible. The operator then selected A and B in the shared Q20/Q21 bank and confirmed both question-number jumps reach the same card with both selections retained. The shared-bank capture shows two selected choices, both question labels and saved state.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-space-heading-picker-20261220T142606601857Z-capture-scenario-screen.png",
+          "evidence/portrait-space-shared-selection-20261220T142714057672Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "portrait/space-heading-picker/20261220T142606601857Z-capture/collection.json",
+          "portrait/space-shared-selection/20261220T142714057672Z-capture/collection.json"
+        ]
+      },
+      "whale-three": {
+        "status": "passed",
+        "observations": "The operator selected A, B and C in the shared Q35/Q36/Q37 bank and confirmed a fourth option D was unavailable. After removing C, D became selectable. All three question-number jumps retained the same A/B/D selections. The capture shows three selected choices, the unselected options disabled, all three question labels, and saved state.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-whale-three-20261220T142848883939Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "portrait/whale-three/20261220T142848883939Z-capture/collection.json"
+        ]
+      },
+      "annotations": {
+        "status": "passed",
+        "observations": "At 100% fonts and Light appearance, the operator long-pressed paragraph B and adjusted native selection handles, created p204 note portrait and saved it as a highlight. The note reopened from the annotation list, was edited to p204 note portrait edited, saved, and retained after leaving to the library and reopening Ferret. A separately created p204 disposable note was saved, reopened and deleted with confirmation; the operator confirmed the main note remained, and the final list capture contains only the edited main note. The unsaved main note also survived a landscape/portrait round trip with its Save action visible while the keyboard was open.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-annotation-native-selection-20261220T141349200920Z-capture-scenario-screen.png",
+          "evidence/portrait-annotation-unsaved-rotation-20261220T141514517437Z-capture-scenario-screen.png",
+          "evidence/portrait-annotation-edited-reopened-20261220T141656443835Z-capture-scenario-screen.png",
+          "evidence/portrait-annotation-delete-retained-main-20261220T141810524091Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "portrait/annotation-native-selection/20261220T141349200920Z-capture/collection.json",
+          "portrait/annotation-unsaved-rotation/20261220T141514517437Z-capture/collection.json",
+          "portrait/annotation-edited-reopened/20261220T141656443835Z-capture/collection.json",
+          "portrait/annotation-delete-retained-main/20261220T141810524091Z-capture/collection.json"
+        ]
+      },
+      "rotation-recovery": {
+        "status": "passed",
+        "observations": "While Q14 was focused, the operator rotated portrait to landscape, retained a visible editable answer, and appended x to p204rotate. After returning to portrait, p204rotatex remained, the IME action dismissed the keyboard, and Q26 retained its mark. A further landscape/portrait round trip retained the passage near paragraph B and the questions near Q26 independently. The unsaved note p204 note portrait survived a focused landscape/portrait round trip with Save visible above the keyboard. After saving, editing the note to p204 note portrait edited, leaving to the library and reopening Ferret, the operator confirmed the edited note, Q14 answer and Q26 mark remained. Screenshots cover the rotation and reopened note; the final answer/mark reopen check is an operator observation.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-rotation-input-before-20261220T140856960233Z-capture-scenario-screen.png",
+          "evidence/landscape-rotation-input-outward-20261220T141042778821Z-capture-scenario-screen.png",
+          "evidence/portrait-rotation-passage-before-20261220T141218011922Z-capture-scenario-screen.png",
+          "evidence/portrait-annotation-native-selection-20261220T141349200920Z-capture-scenario-screen.png",
+          "evidence/portrait-annotation-unsaved-rotation-20261220T141514517437Z-capture-scenario-screen.png",
+          "evidence/portrait-annotation-edited-reopened-20261220T141656443835Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "portrait/rotation-input-before/20261220T140856960233Z-capture/collection.json",
+          "landscape/rotation-input-outward/20261220T141042778821Z-capture/collection.json",
+          "portrait/rotation-passage-before/20261220T141218011922Z-capture/collection.json",
+          "portrait/annotation-native-selection/20261220T141349200920Z-capture/collection.json",
+          "portrait/annotation-unsaved-rotation/20261220T141514517437Z-capture/collection.json",
+          "portrait/annotation-edited-reopened/20261220T141656443835Z-capture/collection.json"
+        ]
+      },
+      "large-font-light": {
+        "status": "passed",
+        "observations": "Font scale was set to exactly 2.0 by ADB and read back; original 1.0 is retained for restoration. At Light appearance, the operator entered p204largep in Ferret Q14, completed input with the HONOR/Baidu key, jumped Q26/Q14, and confirmed retention. The keyboard capture shows the answer and caret fully above it. Initial swipes left the pane labels partly outside the controls viewport; the operator could still switch panes. Both that state and the follow-up were retained. After two upward swipes starting on the title in the upper controls area, the operator confirmed both labels fully visible, and the follow-up screenshot verifies this with the keyboard still open. The upper controls and lower questions scroll separately. The operator opened the main note, appended 200p, confirmed Save accessible above the keyboard, then saved it; its editor capture shows Save/Delete/Cancel and the text field. The operator opened submission confirmation from the keyboard-open state and confirmed the message and both actions were readable and reachable; the capture shows the IME dismissed and the full dialog. The operator cancelled submission through Continue, opened the Q15 heading picker in Should space, and confirmed the first option, final ix option and Cancel were reachable. The enlarged picker capture shows all options and Cancel within the dialog.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-large-font-light-keyboard-20261220T143043782052Z-capture-scenario-screen.png",
+          "evidence/portrait-large-font-light-note-20261220T143253027800Z-capture-scenario-screen.png",
+          "evidence/portrait-large-font-light-tabs-clipped-20261220T143359976965Z-capture-scenario-screen.png",
+          "evidence/portrait-large-font-light-tabs-revealed-20261220T143530083424Z-capture-scenario-screen.png",
+          "evidence/portrait-large-font-light-submit-20261220T143620339498Z-capture-scenario-screen.png",
+          "evidence/portrait-large-font-light-heading-20261220T143722301376Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "portrait/large-font-light-keyboard/20261220T143043782052Z-capture/collection.json",
+          "portrait/large-font-light-note/20261220T143253027800Z-capture/collection.json",
+          "portrait/large-font-light-tabs-clipped/20261220T143359976965Z-capture/collection.json",
+          "portrait/large-font-light-tabs-revealed/20261220T143530083424Z-capture/collection.json",
+          "portrait/large-font-light-submit/20261220T143620339498Z-capture/collection.json",
+          "portrait/large-font-light-heading/20261220T143722301376Z-capture/collection.json"
+        ]
+      },
+      "large-font-dark": {
+        "status": "passed",
+        "observations": "At verified 2.0 font scale, the operator selected Dark appearance and confirmed the Ferret passage, saved highlight and toolbar were clearly readable. The passage capture shows the paragraph B highlight, annotation entry point and question navigation. The operator then edited Q14 to p204darkp, completed input with the keyboard action key, retained the answer, and reopened the saved main note containing 200p. After appending dark, the operator confirmed text and actions were clear and usable. The editor capture shows the full note, visible caret, Save/Delete/Cancel and highlighted quotation above the keyboard. The operator then confirmed that the edit was saved and Light appearance restored; system font scale was restored to 1.0 and read back before the next scenario.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-large-font-dark-passage-20261220T143849323119Z-capture-scenario-screen.png",
+          "evidence/portrait-large-font-dark-note-20261220T144020107238Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "portrait/large-font-dark-passage/20261220T143849323119Z-capture/collection.json",
+          "portrait/large-font-dark-note/20261220T144020107238Z-capture/collection.json"
+        ]
+      },
+      "submit-history": {
+        "status": "passed",
+        "observations": "At 1.0 fonts and Light appearance, the operator confirmed Q14 retained p204darkp and submitted the Ferret acceptance attempt with the other answers blank. The result shows 0/13, the retained Q14 answer and an expanded readable explanation. The operator reopened the record from History and verified the saved main annotation p204 note portrait edited 200p dark through View passage. The final history capture contains the single acceptance attempt at 22:42 with the same 0/13 score and 48:58 duration. Before this acceptance session the history was empty; no prior historical attempt was replaced.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-submit-review-20261220T144237964851Z-capture-scenario-screen.png",
+          "evidence/portrait-submitted-history-20261220T144348817894Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "portrait/submit-review/20261220T144237964851Z-capture/collection.json",
+          "portrait/submitted-history/20261220T144348817894Z-capture/collection.json"
+        ]
+      },
+      "offline-resume": {
+        "status": "passed",
+        "observations": "at 1.0 fonts and Light appearance, the operator saved p204offlinep in a new Ferret practice, enabled airplane mode and disabled Wi-Fi. The pre-restart capture shows the saved answer and airplane indicator. ADB confirmed airplane_mode_on=1, wifi_on=0 and Active default network: none. After saved-input confirmation, am start -S -W performed a successful COLD launch with a changed application PID. The operator confirmed the retained Q14 answer, readable offline passage and working return to Q14. The operator then entered offline in Q15, saved it, appended offlinep to the main annotation, saved it, left to the library and reopened Ferret. The operator confirmed retention; the reopened annotation-list capture shows the complete note p204 note portrait edited 200p dark offlinep while airplane mode remains active. The operator confirmed Q15 retained offline, submitted without connectivity, and reopened both the new result and the earlier 22:42 result with readable content. The final offline history capture shows the new 22:50 attempt (0/13, 06:20) alongside the unchanged 22:42 attempt (0/13, 48:58), with the airplane indicator still active.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-offline-before-restart-20261220T144529745614Z-capture-scenario-screen.png",
+          "evidence/portrait-offline-restored-answer-20261220T144626103786Z-capture-scenario-screen.png",
+          "evidence/portrait-offline-reopened-note-20261220T144754563483Z-capture-scenario-screen.png",
+          "evidence/portrait-offline-history-20261220T145137805243Z-capture-scenario-screen.png"
+        ],
+        "restart_evidence": {
+          "state": "offline-portrait-20261220T144541119898Z-state.json",
+          "launch": "offline-portrait-20261220T144541119898Z-restart.txt"
+        },
+        "original_collection_paths": [
+          "portrait/offline-before-restart/20261220T144529745614Z-capture/collection.json",
+          "portrait/offline-restored-answer/20261220T144626103786Z-capture/collection.json",
+          "portrait/offline-reopened-note/20261220T144754563483Z-capture/collection.json",
+          "portrait/offline-history/20261220T145137805243Z-capture/collection.json"
+        ]
+      },
+      "startup": {
+        "status": "passed",
+        "observations": "Five cold starts completed on the trusted candidate at 100% fonts and Light appearance. The operator confirmed each library appearance was normal and usable. All five screenshots were visually inspected and show the library with the two retained history attempts. Activity-manager TotalTime values are initial-display observations, not a numeric measurement of full content readiness.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-startup-20261220T145323465000Z-startup-initial-screen.png",
+          "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-1.txt",
+          "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-2.txt",
+          "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-3.txt",
+          "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-4.txt",
+          "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-5.txt",
+          "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-1-screen.png",
+          "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-2-screen.png",
+          "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-3-screen.png",
+          "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-4-screen.png",
+          "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-5-screen.png"
+        ],
+        "measurements": {
+          "total_time_ms": [
+            1646,
+            1379,
+            1378,
+            1373,
+            1436
+          ],
+          "median_ms": 1379,
+          "minimum_ms": 1373,
+          "maximum_ms": 1646,
+          "content_ready_observation": "The operator confirmed all five launches were normal and usable; no separate numeric full-readiness timing was measured."
+        },
+        "conditions_evidence": [
+          "performance-portrait-before-20261220T145312600168Z-conditions.json"
+        ],
+        "original_collection_paths": [
+          "portrait/startup/20261220T145323465000Z-startup/collection.json"
+        ]
+      },
+      "reading-baseline": {
+        "status": "passed",
+        "observations": "At 100% fonts and Light appearance, the operator followed four separate 15-second prompts: passage scrolling, question scrolling, Q14/Q20/Q26 jumps, then alternating reading areas. The operator confirmed normal operation throughout. The actual collection window was 83.80 seconds including prompt and command delays. The app PID and APK remained unchanged. Before/after screenshots were visually inspected. Frame and PSS observations are a baseline without numeric pass thresholds. The PID-filtered application log returned zero lines, so absence of crashes/ANRs is based on the operator observation and uninterrupted process checks rather than a nonempty diagnostic log.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/portrait-reading-baseline-20261220T145437579884Z-begin-initial-screen.png",
+          "evidence/portrait-reading-baseline-20261220T145437579884Z-begin-memory-before.txt",
+          "evidence/portrait-reading-baseline-20261220T145601564609Z-finish-initial-screen.png",
+          "evidence/portrait-reading-baseline-20261220T145601564609Z-finish-memory-after.txt",
+          "evidence/portrait-reading-baseline-20261220T145601564609Z-finish-frames-after.txt"
+        ],
+        "measurements": {
+          "elapsed_seconds": 83.8,
+          "frames": {
+            "total_frames": 4266,
+            "janky_frames": 185,
+            "janky_percent": 4.34
+          },
+          "pss_before_kb": 128768,
+          "pss_after_kb": 236070,
+          "begin_evidence": "portrait\\reading-baseline\\20261220T145437579884Z-begin"
+        },
+        "conditions_evidence": [
+          "performance-portrait-before-20261220T145312600168Z-conditions.json",
+          "performance-portrait-after-20261220T145621922438Z-conditions.json"
+        ],
+        "original_collection_paths": [
+          "portrait/reading-baseline/20261220T145437579884Z-begin/collection.json",
+          "portrait/reading-baseline/20261220T145601564609Z-finish/collection.json"
+        ]
+      }
+    },
+    "landscape": {
+      "ferret-keyboard": {
+        "status": "passed",
+        "observations": "the operator entered p204landscape in Q14 and confirmed the whole answer field was visible above the docked keyboard. The inspected screenshot shows the saved answer and active questions area. The operator confirmed system Back dismissed the keyboard without leaving practice; reopening the field and pressing the OEM Return-labeled action key dismissed the keyboard without changing the answer. Q20/Q26 jumps and marking Q26 worked; the final-question capture shows the retained mark. The operator returned to Q14 and continued the retained answer during a rotation round trip; the resulting p204landscapex is visible in the return capture.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-ferret-keyboard-20261220T150621591093Z-capture-scenario-screen.png",
+          "evidence/landscape-ferret-last-marked-20261220T150711197862Z-capture-scenario-screen.png",
+          "evidence/landscape-rotation-input-return-20261220T150927081850Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "landscape/ferret-keyboard/20261220T150621591093Z-capture/collection.json",
+          "landscape/ferret-last-marked/20261220T150711197862Z-capture/collection.json",
+          "landscape/rotation-input-return/20261220T150927081850Z-capture/collection.json"
+        ]
+      },
+      "plastics-table": {
+        "status": "passed",
+        "observations": "At 100% fonts and Light appearance, the operator changed Q7 to foaml, dismissed the keyboard with its action key, jumped away and returned, and confirmed normal input, dismissal and retention. The inspected answer capture shows foaml, the selected Q7 jump and saved state. The operator then confirmed the Polyurethane material card labels and values correspond correctly. The card capture shows Name: Polyurethane, an intentionally empty Date, Country of origin: Germany, Properties with the Q7 gap and Common uses: insulation, all together and readable in landscape.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-plastics-table-answer-20261220T152251035112Z-capture-scenario-screen.png",
+          "evidence/landscape-plastics-row-context-20261220T152428120854Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "landscape/plastics-table-answer/20261220T152251035112Z-capture/collection.json",
+          "landscape/plastics-row-context/20261220T152428120854Z-capture/collection.json"
+        ]
+      },
+      "space-heading": {
+        "status": "passed",
+        "observations": "At 100% fonts and Light appearance, the operator changed Q14 from heading ii to i, opened the Q15 picker and confirmed the used heading cannot be selected. The inspected picker shows i disabled and labeled as used elsewhere, with ii through ix and Cancel readable. The operator then changed the shared Q20/Q21 selection from A/B to A/C, jumped to each question number and confirmed the same group and retained choices. The inspected capture shows A/C selected, the two-choice count, Q21 highlighted in navigation and the shared answer card with Q20 visible.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-space-heading-picker-20261220T152544136461Z-capture-scenario-screen.png",
+          "evidence/landscape-space-shared-selection-20261220T152640634666Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "landscape/space-heading-picker/20261220T152544136461Z-capture/collection.json",
+          "landscape/space-shared-selection/20261220T152640634666Z-capture/collection.json"
+        ]
+      },
+      "whale-three": {
+        "status": "passed",
+        "observations": "At 100% fonts and Light appearance, the operator changed the shared Q35/Q36/Q37 bank from A/B/D to A/B/C and confirmed the fourth option D could not be selected. Removing C enabled selecting D again. The operator jumped to Q35, Q36 and Q37 and confirmed the same group retained A/B/D. The inspected capture shows three selected choices A/B/D, the three-choice count, Q37 highlighted and saved state.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-whale-three-20261220T152751993601Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "landscape/whale-three/20261220T152751993601Z-capture/collection.json"
+        ]
+      },
+      "annotations": {
+        "status": "passed",
+        "observations": "At 100% fonts and Light appearance, the operator long-pressed paragraph B, adjusted native selection handles and opened Add annotation. The first capture occurred after opening the editor and shows the selected quotation rather than the handles. The unsaved note p204 note landscape survived a portrait/landscape round trip; the operator reopened the keyboard and confirmed Save remained visible. The note was saved with a new highlight, edited through the annotation list to p204 note landscape edited, saved, and retained after leaving to the library and reopening Ferret. A second selection in paragraph C was paused before choosing Add annotation; the capture shows both native handles and the menu. The operator created p204 disposable landscape from that selection, saved it, reopened it from the list and confirmed deletion. The final inspected list shows the deletion confirmation and exactly two retained main notes: p204 note portrait edited 200p dark offlinep and p204 note landscape edited.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-annotation-native-selection-20261220T151135315069Z-capture-scenario-screen.png",
+          "evidence/landscape-annotation-unsaved-rotation-20261220T151344538603Z-capture-scenario-screen.png",
+          "evidence/landscape-annotation-edited-reopened-20261220T151551323211Z-capture-scenario-screen.png",
+          "evidence/landscape-native-selection-handles-20261220T151708708425Z-capture-scenario-screen.png",
+          "evidence/landscape-annotation-delete-retained-main-20261220T152116018040Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "landscape/annotation-native-selection/20261220T151135315069Z-capture/collection.json",
+          "landscape/annotation-unsaved-rotation/20261220T151344538603Z-capture/collection.json",
+          "landscape/annotation-edited-reopened/20261220T151551323211Z-capture/collection.json",
+          "landscape/native-selection-handles/20261220T151708708425Z-capture/collection.json",
+          "landscape/annotation-delete-retained-main/20261220T152116018040Z-capture/collection.json"
+        ]
+      },
+      "rotation-recovery": {
+        "status": "passed",
+        "observations": "From landscape, the operator returned to the retained p204landscape answer, opened the keyboard, rotated to portrait, appended x, then returned to landscape. The field stayed visible; rotation automatically dismissed the keyboard, and tapping the field reopened normal editing. The return capture shows p204landscapex and the caret above the keyboard. A further portrait/landscape round trip retained the Q26 mark and the passage near paragraph B / questions near Q26 independently. The unsaved note p204 note landscape survived a focused round trip, with Save visible above the reopened keyboard. The operator saved the note, observed the new highlight, edited it to p204 note landscape edited, saved, left to the library and reopened Ferret. The operator confirmed Q14, Q26 mark and the edited note remained. The reopened note and its highlight are captured. Keyboard persistence itself is not claimed.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-ferret-keyboard-20261220T150621591093Z-capture-scenario-screen.png",
+          "evidence/landscape-rotation-input-return-20261220T150927081850Z-capture-scenario-screen.png",
+          "evidence/landscape-annotation-native-selection-20261220T151135315069Z-capture-scenario-screen.png",
+          "evidence/landscape-annotation-unsaved-rotation-20261220T151344538603Z-capture-scenario-screen.png",
+          "evidence/landscape-annotation-edited-reopened-20261220T151551323211Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "landscape/ferret-keyboard/20261220T150621591093Z-capture/collection.json",
+          "landscape/rotation-input-return/20261220T150927081850Z-capture/collection.json",
+          "landscape/annotation-native-selection/20261220T151135315069Z-capture/collection.json",
+          "landscape/annotation-unsaved-rotation/20261220T151344538603Z-capture/collection.json",
+          "landscape/annotation-edited-reopened/20261220T151551323211Z-capture/collection.json"
+        ]
+      },
+      "large-font-light": {
+        "status": "passed",
+        "observations": "System font_scale changed from 1.0 to 2.0 and was read back. At Light appearance, the operator entered p204largel in Ferret Q14, dismissed the keyboard with its action key, jumped Q26/Q14 and confirmed retention. The keyboard capture shows the complete focused answer field and caret above the docked keyboard. Scrolling upward from the title within the upper controls fully revealed both Passage/Questions labels while the keyboard remained open; the operator confirmed the labels could be used, and the follow-up capture shows them fully visible. The operator switched to Passage, opened the saved landscape main note, appended 200l and confirmed Save/Delete/Cancel were clear and usable with the keyboard open. The editor capture shows p204 note landscape edited 200l, the caret and all three actions. After saving the note, the operator reopened Q14 input and reached Submit through the upper controls. The operator confirmed the complete confirmation text and both actions were readable and usable; the capture shows the IME dismissed, all dialog text and both actions, with p204largel retained behind it. The operator cancelled through Continue, opened the Q15 heading picker in Should space and confirmed the first option, final ix option and Cancel were reachable by scrolling. The enlarged bottom-of-list capture shows ix and Cancel fully visible.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-large-font-light-keyboard-20261220T152941371513Z-capture-scenario-screen.png",
+          "evidence/landscape-large-font-light-tabs-revealed-20261220T153036660703Z-capture-scenario-screen.png",
+          "evidence/landscape-large-font-light-note-20261220T153135433923Z-capture-scenario-screen.png",
+          "evidence/landscape-large-font-light-submit-20261220T153240284222Z-capture-scenario-screen.png",
+          "evidence/landscape-large-font-light-heading-20261220T153339383456Z-capture-scenario-screen.png"
+        ],
+        "font_evidence": [
+          "font-scale-landscape-200-20261220T152824533044Z.json"
+        ],
+        "original_collection_paths": [
+          "landscape/large-font-light-keyboard/20261220T152941371513Z-capture/collection.json",
+          "landscape/large-font-light-tabs-revealed/20261220T153036660703Z-capture/collection.json",
+          "landscape/large-font-light-note/20261220T153135433923Z-capture/collection.json",
+          "landscape/large-font-light-submit/20261220T153240284222Z-capture/collection.json",
+          "landscape/large-font-light-heading/20261220T153339383456Z-capture/collection.json"
+        ]
+      },
+      "large-font-dark": {
+        "status": "passed",
+        "observations": "At verified 2.0 font scale, the operator selected Dark appearance and confirmed the Ferret passage, saved highlights and toolbar text were clearly readable. The passage capture shows both paragraph B highlights, the annotation count and navigation. The operator edited Q14 to p204darkl, completed input with the keyboard action key and confirmed input, text and controls were usable. The saved landscape main note retained 200l; the operator appended dark. The editor capture shows p204 note landscape edited 200l dark, its caret and the complete Save/Delete/Cancel toolbar above the docked keyboard. The operator saved the note and confirmed Light appearance restored. System font_scale was then restored from 2.0 to 1.0 and read back before submission/history testing.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-large-font-dark-passage-20261220T153448927204Z-capture-scenario-screen.png",
+          "evidence/landscape-large-font-dark-note-20261220T153615944826Z-capture-scenario-screen.png"
+        ],
+        "font_evidence": [
+          "font-scale-landscape-200-20261220T152824533044Z.json",
+          "font-scale-landscape-restore-20261220T153710783500Z.json"
+        ],
+        "original_collection_paths": [
+          "landscape/large-font-dark-passage/20261220T153448927204Z-capture/collection.json",
+          "landscape/large-font-dark-note/20261220T153615944826Z-capture/collection.json"
+        ]
+      },
+      "submit-history": {
+        "status": "passed",
+        "observations": "After restoring 1.0 fonts and Light appearance, the operator confirmed Q14 retained p204darkl, submitted the landscape acceptance attempt and opened its explanation. The inspected result capture shows the retained answer and complete expanded explanation. The operator reopened the latest result from History, used View passage and confirmed the landscape note p204 note landscape edited 200l dark and the earlier portrait note remained. The inspected final history list shows three attempts: the new 23:37 attempt (0/13, 30:16), and unchanged 22:50 (0/13, 06:20) and 22:42 (0/13, 48:58) attempts. The operator confirmed the earlier records remained normal.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-submit-review-20261220T153805058136Z-capture-scenario-screen.png",
+          "evidence/landscape-submitted-history-20261220T153921900359Z-capture-scenario-screen.png"
+        ],
+        "original_collection_paths": [
+          "landscape/submit-review/20261220T153805058136Z-capture/collection.json",
+          "landscape/submitted-history/20261220T153921900359Z-capture/collection.json"
+        ]
+      },
+      "offline-resume": {
+        "status": "passed",
+        "observations": "At 1.0 fonts and Light appearance, the operator saved p204offlinel in a new Ferret practice, enabled airplane mode and disabled Wi-Fi. The inspected pre-restart capture shows the saved answer and airplane indicator. ADB confirmed airplane_mode_on=1, wifi_on=0 and Active default network: none. After saved-input confirmation, am start -S -W completed a successful COLD launch with a changed application PID. The operator confirmed Q14 retained p204offlinel, the offline passage remained readable and returning to Q14 worked. The inspected recovery capture shows the retained answer and saved state while airplane mode remains active. The operator then saved offlinel in Q15, appended offlinel to the landscape main annotation, saved it, left to the library and reopened Ferret. The operator confirmed retention; the inspected reopened editor shows p204 note landscape edited 200l dark offlinel. The operator confirmed Q15 retention, offline submission, readable reopening of both the new result and the earlier 23:37 result, and preservation of the three earlier attempts. The final offline history capture shows a total count of four attempts and the new 23:47 record (0/13, 07:23), followed by unchanged 23:37 (0/13, 30:16) and 22:50 (0/13, 06:20) records. The earlier 22:42 record is below the captured viewport; its retention is operator-confirmed. The airplane indicator remains active.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-offline-before-restart-20261220T154042579756Z-capture-scenario-screen.png",
+          "evidence/landscape-offline-restored-answer-20261220T154459642414Z-capture-scenario-screen.png",
+          "evidence/landscape-offline-reopened-note-20261220T154702438630Z-capture-scenario-screen.png",
+          "evidence/landscape-offline-history-20261220T154834177259Z-capture-scenario-screen.png"
+        ],
+        "restart_evidence": {
+          "state": "offline-landscape-20261220T154407577597Z-state.json",
+          "launch": "offline-landscape-20261220T154407577597Z-restart.txt"
+        },
+        "original_collection_paths": [
+          "landscape/offline-before-restart/20261220T154042579756Z-capture/collection.json",
+          "landscape/offline-restored-answer/20261220T154459642414Z-capture/collection.json",
+          "landscape/offline-reopened-note/20261220T154702438630Z-capture/collection.json",
+          "landscape/offline-history/20261220T154834177259Z-capture/collection.json"
+        ]
+      },
+      "startup": {
+        "status": "passed",
+        "observations": "Five cold starts completed on the trusted candidate at 100% fonts and Light appearance. The operator confirmed all launches appeared normally and were usable. All five library screenshots were visually inspected in landscape. Activity-manager TotalTime is recorded separately from the qualitative content-readiness observation.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-startup-20261220T145748022118Z-startup-initial-screen.png",
+          "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-1.txt",
+          "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-2.txt",
+          "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-3.txt",
+          "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-4.txt",
+          "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-5.txt",
+          "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-1-screen.png",
+          "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-2-screen.png",
+          "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-3-screen.png",
+          "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-4-screen.png",
+          "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-5-screen.png"
+        ],
+        "measurements": {
+          "total_time_ms": [
+            1742,
+            1366,
+            1373,
+            1414,
+            1342
+          ],
+          "median_ms": 1373,
+          "minimum_ms": 1342,
+          "maximum_ms": 1742,
+          "content_ready_observation": "The operator confirmed all five launches were normal and usable; no separate numeric full-readiness timing was measured."
+        },
+        "conditions_evidence": [
+          "performance-landscape-before-20261220T145732819567Z-conditions.json"
+        ],
+        "original_collection_paths": [
+          "landscape/startup/20261220T145748022118Z-startup/collection.json"
+        ]
+      },
+      "reading-baseline": {
+        "status": "passed",
+        "observations": "At 100% fonts and Light appearance, the operator completed four separately timed 15-second operations: passage scrolling, question scrolling, Q14/Q20/Q26 jumps, then alternating reading areas. The prompts incorrectly called the areas left/right; screenshots show a single reading area with Passage/Questions tabs. In a specific follow-up, the operator confirmed all operations were actually completed through those tabs. The operator reported normal operation without blocking behavior. The collection interval was 102.59 seconds including prompt/command delays, with unchanged APK and PID. Before/after screenshots were visually inspected. Frame/PSS values are baseline observations without numeric gates. The PID-filtered log returned zero lines; no claim of diagnostic-log confirmation is made.",
+        "evidence": [
+          "collection-summaries.json",
+          "evidence/landscape-reading-baseline-20261220T150200080505Z-begin-initial-screen.png",
+          "evidence/landscape-reading-baseline-20261220T150200080505Z-begin-memory-before.txt",
+          "evidence/landscape-reading-baseline-20261220T150344726459Z-finish-initial-screen.png",
+          "evidence/landscape-reading-baseline-20261220T150344726459Z-finish-memory-after.txt",
+          "evidence/landscape-reading-baseline-20261220T150344726459Z-finish-frames-after.txt"
+        ],
+        "measurements": {
+          "elapsed_seconds": 102.59,
+          "frames": {
+            "total_frames": 4403,
+            "janky_frames": 175,
+            "janky_percent": 3.97
+          },
+          "pss_before_kb": 144747,
+          "pss_after_kb": 248847,
+          "begin_evidence": "landscape\\reading-baseline\\20261220T150200080505Z-begin"
+        },
+        "conditions_evidence": [
+          "performance-landscape-before-20261220T145732819567Z-conditions.json",
+          "performance-landscape-after-20261220T150422641240Z-conditions.json"
+        ],
+        "original_collection_paths": [
+          "landscape/reading-baseline/20261220T150200080505Z-begin/collection.json",
+          "landscape/reading-baseline/20261220T150344726459Z-finish/collection.json"
+        ]
+      }
+    }
+  },
+  "restored_original_settings": true,
+  "initial_inspection": {
+    "collection_status": "passed",
+    "evidence": [
+      "collection-summaries.json",
+      "evidence/portrait-initial-20261220T140255230979Z-inspect-initial-screen.png"
+    ],
+    "observations": "Installed APK bytes and certificate match trusted CI. The operator confirmed that the prior p204portrait answer survived update installation, then changed it to p204fixed. This is an update-installation observation, not P2-05 upgrade acceptance.",
+    "original_collection_path": "portrait/initial/20261220T140255230979Z-inspect/collection.json"
+  },
+  "previous_candidate": {
+    "source_commit": "1e74e2ed8db9b9e26d9294e38f1300c92f74d15d",
+    "report": "../honor-eln-w09-20261220/README.md",
+    "finding": "P2-04-PHYSICAL-IME-01",
+    "note": "Previous results are retained against their original APK. They are not counted as passes for this candidate."
+  },
+  "settings_restoration": {
+    "status": "passed",
+    "system_readback": "restored-settings.json",
+    "evidence": [
+      "restored-settings.json",
+      "collection-summaries.json",
+      "evidence/portrait-settings-restored-20261220T155009995333Z-capture-scenario-screen.png"
+    ],
+    "observations": "The operator confirmed airplane mode off, Wi-Fi on, Light appearance, portrait orientation and 100% fonts. Read-only ADB comparison matched all 11 original system/display values. The final visually inspected screenshot shows portrait Settings with Light selected and Wi-Fi present; the installed APK still matches the trusted candidate. Application data, four acceptance attempts and both main annotations remain installed.",
+    "original_collection_path": "portrait/settings-restored/20261220T155009995333Z-capture/collection.json"
+  },
+  "completed_at": "2026-12-20T15:50:41.868506+00:00",
+  "acceptance_scope": "All 24 physical checklist rows and settings restoration passed for the exact trusted APK. Formal review, separately authorized merge and independent post-integration issue acceptance remain separate.",
+  "publication_note": "Public derivative omits the device serial and local absolute paths. Original collector records are retained locally and identified by path and SHA-256. Copied screenshots and raw logs are unmodified. Pending and partial rows are not accepted.",
+  "scenario_counts": {
+    "passed": 24,
+    "failed": 0,
+    "pending": 0
+  }
+}

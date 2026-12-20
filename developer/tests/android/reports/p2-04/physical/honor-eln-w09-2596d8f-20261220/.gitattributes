@@ -1,0 +1,9 @@
+# Preserve original collected evidence bytes.
+evidence/* -text
+original-settings.json -text
+input-method-editor-info.txt -text
+font-scale-*.json -text
+offline-*.json -text
+offline-*.txt -text
+performance-*.json -text
+restored-settings.json -text

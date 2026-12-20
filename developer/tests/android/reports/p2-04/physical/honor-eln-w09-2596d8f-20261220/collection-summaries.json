@@ -1,0 +1,2570 @@
+[
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "annotation-delete-retained-main",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:21:16.018040+00:00",
+    "duration_seconds": 9.36,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/annotation-delete-retained-main/20261220T152116018040Z-capture/collection.json",
+    "original_collection_sha256": "2dfc8a3a105a0407d94a495f68ae6927321f4ec0d7bd4888816258be602a748e",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "annotation-edited-reopened",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:15:51.322663+00:00",
+    "duration_seconds": 5.2,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/annotation-edited-reopened/20261220T151551323211Z-capture/collection.json",
+    "original_collection_sha256": "c8dd7682f8156a3d7e5e7c9494d40f9a47acbef0ad68c307636326a28d3718ec",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "annotation-native-selection",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:11:35.315069+00:00",
+    "duration_seconds": 4.03,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/annotation-native-selection/20261220T151135315069Z-capture/collection.json",
+    "original_collection_sha256": "4a3a65771e3301539a80d7ed3c1dd26dcba5dd53587bc6cacb19d12a17eb05d3",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "annotation-unsaved-rotation",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:13:44.538603+00:00",
+    "duration_seconds": 13.23,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/annotation-unsaved-rotation/20261220T151344538603Z-capture/collection.json",
+    "original_collection_sha256": "9eef431c23782620b5986301fe65c6be07278732dc1c6d887ec0a532e70533e6",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "ferret-keyboard",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:06:21.591093+00:00",
+    "duration_seconds": 4.21,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/ferret-keyboard/20261220T150621591093Z-capture/collection.json",
+    "original_collection_sha256": "81402525c050a766a578252934a971eb0f34f5c8f688701fc81eb0d3d710c2ab",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "ferret-last-marked",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:07:11.197862+00:00",
+    "duration_seconds": 4.01,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/ferret-last-marked/20261220T150711197862Z-capture/collection.json",
+    "original_collection_sha256": "d441c970ee8c75bfd6ac7b340813330dc38990ed66ab28ccb3769acf8f71ee48",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-dark-note",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:36:15.944826+00:00",
+    "duration_seconds": 4.46,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/large-font-dark-note/20261220T153615944826Z-capture/collection.json",
+    "original_collection_sha256": "0a8be4fc4b30bf0dc5faaec039a3526a0f61bc98eca5ab337255237aadaa6a08",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-dark-passage",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:34:48.927204+00:00",
+    "duration_seconds": 6.21,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/large-font-dark-passage/20261220T153448927204Z-capture/collection.json",
+    "original_collection_sha256": "5cf92989c8c80fef64260e615122409e57a9c2a28d8af48f51abd5f842e6dc76",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-light-heading",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:33:39.383456+00:00",
+    "duration_seconds": 5.74,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/large-font-light-heading/20261220T153339383456Z-capture/collection.json",
+    "original_collection_sha256": "72456835da98bc0a2578d698f30a71ee6598016e3a40e263fb9262d1ef3095ce",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-light-keyboard",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:29:41.371513+00:00",
+    "duration_seconds": 6.13,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/large-font-light-keyboard/20261220T152941371513Z-capture/collection.json",
+    "original_collection_sha256": "1c19bb31495d0e801eacacdb4b626478636c67c4b713670295768d2217f3a26d",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-light-note",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:31:35.433923+00:00",
+    "duration_seconds": 5.15,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/large-font-light-note/20261220T153135433923Z-capture/collection.json",
+    "original_collection_sha256": "cd47dae4666a1a6fa5c0b34293851730cbc0aca6e2815c82e9f76a2453b88f04",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-light-submit",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:32:40.284222+00:00",
+    "duration_seconds": 4.4,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/large-font-light-submit/20261220T153240284222Z-capture/collection.json",
+    "original_collection_sha256": "bbef1c12f73983848fb4dfc9305621cdf93dcc4417aaeaaf022a43a8995502e6",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-light-tabs-revealed",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:30:36.660703+00:00",
+    "duration_seconds": 5.32,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/large-font-light-tabs-revealed/20261220T153036660703Z-capture/collection.json",
+    "original_collection_sha256": "d5bf3e2b9d92efb371e9d3bf593fbf985e3ae8d8e068f44b9b9f8c7ed5956c94",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "native-selection-handles",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:17:08.662955+00:00",
+    "duration_seconds": 9.64,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/native-selection-handles/20261220T151708708425Z-capture/collection.json",
+    "original_collection_sha256": "4a2abc6a03798281108f4825dd6f98a04ee05a1ca4a069dcf747d1b39efc113e",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "offline-before-restart",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:40:42.579756+00:00",
+    "duration_seconds": 4.49,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/offline-before-restart/20261220T154042579756Z-capture/collection.json",
+    "original_collection_sha256": "c0cc67d70a58c7555995ba0d6f087c9b6e0bb0f177e16fea9e751307677d417d",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "offline-history",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:48:34.177259+00:00",
+    "duration_seconds": 6.56,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/offline-history/20261220T154834177259Z-capture/collection.json",
+    "original_collection_sha256": "7998e52b171ef6ad7c5878f6edb8aea6a956bdd23fea9857d3fedb1ea7c9f320",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "offline-reopened-note",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:47:02.438630+00:00",
+    "duration_seconds": 5.53,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/offline-reopened-note/20261220T154702438630Z-capture/collection.json",
+    "original_collection_sha256": "e77670d3a2fe908a047d89b711f143505aa548a23fc1260817787f75cb51c37f",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "offline-restored-answer",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:44:59.642414+00:00",
+    "duration_seconds": 6.25,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/offline-restored-answer/20261220T154459642414Z-capture/collection.json",
+    "original_collection_sha256": "3096bbda5f0943dd3bd16032d7b57fb80fded64c5110af0da135403159ccf474",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "plastics-row-context",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:24:28.120854+00:00",
+    "duration_seconds": 11.24,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/plastics-row-context/20261220T152428120854Z-capture/collection.json",
+    "original_collection_sha256": "36e971be261c798219bacebb15d7981cb21c5a90120bb5242ae757d2fe92f3dd",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "plastics-table-answer",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:22:51.035112+00:00",
+    "duration_seconds": 32.58,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/plastics-table-answer/20261220T152251035112Z-capture/collection.json",
+    "original_collection_sha256": "385dd13c819f35c99c79c1b3d9f6223a5fd8cce7eab03cc483e88fd657c76cf5",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "begin",
+    "scenario": "reading-baseline",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:02:00.080505+00:00",
+    "duration_seconds": 16.07,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/reading-baseline/20261220T150200080505Z-begin/collection.json",
+    "original_collection_sha256": "60f0a318c4098216b40261b8e48fbf6affb9d959bb11b5c7916d41db4c3691eb",
+    "commands_passed": 19,
+    "commands_recorded": 19
+  },
+  {
+    "device_kind": "physical",
+    "action": "finish",
+    "scenario": "reading-baseline",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:03:44.726459+00:00",
+    "duration_seconds": 14.63,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "performance": {
+      "elapsed_seconds": 102.59,
+      "frames": {
+        "total_frames": 4403,
+        "janky_frames": 175,
+        "janky_percent": 3.97
+      },
+      "pss_before_kb": 144747,
+      "pss_after_kb": 248847,
+      "begin_evidence": "landscape\\reading-baseline\\20261220T150200080505Z-begin"
+    },
+    "original_collection_path": "landscape/reading-baseline/20261220T150344726459Z-finish/collection.json",
+    "original_collection_sha256": "ba64618de90235bfec3224097a3cca95159a714395973830bcd53725961aa438",
+    "commands_passed": 20,
+    "commands_recorded": 20
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "rotation-input-outward",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:10:42.778821+00:00",
+    "duration_seconds": 4.7,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/rotation-input-outward/20261220T141042778821Z-capture/collection.json",
+    "original_collection_sha256": "5e310bfbbe49d467656525532de49f9868e40897d0ff642d8b497efbd84deaa3",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "rotation-input-return",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:09:27.081850+00:00",
+    "duration_seconds": 4.12,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/rotation-input-return/20261220T150927081850Z-capture/collection.json",
+    "original_collection_sha256": "e31769c1fc6b45bc4ed9d12b23e14d98b2f5e6545ed1a0ce3d3267361bcd6554",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "space-heading-picker",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:25:44.136461+00:00",
+    "duration_seconds": 4.6,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/space-heading-picker/20261220T152544136461Z-capture/collection.json",
+    "original_collection_sha256": "a4a3559b97544cd6aea67d77fc32acd0d6dd44361edd4699cad352ed858d9553",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "space-shared-selection",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:26:40.634666+00:00",
+    "duration_seconds": 7.48,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/space-shared-selection/20261220T152640634666Z-capture/collection.json",
+    "original_collection_sha256": "b15b3f6d0a4ffc68a980f8a42ff7396c22aabe0116a713bef1266439b6f53b22",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "startup",
+    "scenario": "startup",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:57:48.021122+00:00",
+    "duration_seconds": 63.78,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "startup": {
+      "total_time_ms": [
+        1742,
+        1366,
+        1373,
+        1414,
+        1342
+      ],
+      "median_ms": 1373,
+      "minimum_ms": 1342,
+      "maximum_ms": 1742,
+      "content_ready_observation": "pending manual observation; TotalTime is initial display, not full readiness"
+    },
+    "original_collection_path": "landscape/startup/20261220T145748022118Z-startup/collection.json",
+    "original_collection_sha256": "2b3e50cb0c576940edaa22d3de1504c405f47c9bb8bece105992078f88036c4f",
+    "commands_passed": 25,
+    "commands_recorded": 25
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "submit-review",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:38:05.036832+00:00",
+    "duration_seconds": 8.09,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/submit-review/20261220T153805058136Z-capture/collection.json",
+    "original_collection_sha256": "2c392e95ded01a6152246c9d4057cbb0fc42eeb41ae04d1b9e715593832489f2",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "submitted-history",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:39:21.900359+00:00",
+    "duration_seconds": 4.2,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/submitted-history/20261220T153921900359Z-capture/collection.json",
+    "original_collection_sha256": "178e7dae0ccafb4b0533e8efd18cc1e2cd059118560e020d6911a9ba6ce0b96a",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "whale-three",
+    "orientation": "landscape",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:27:51.993601+00:00",
+    "duration_seconds": 7.19,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 2000,
+        "height_px": 1200
+      }
+    },
+    "original_collection_path": "landscape/whale-three/20261220T152751993601Z-capture/collection.json",
+    "original_collection_sha256": "e2533afb605320c4131fff80af0d21a670fc2c5b60c9f97f9b40597835d9df5a",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "annotation-delete-retained-main",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:18:10.524091+00:00",
+    "duration_seconds": 4.27,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/annotation-delete-retained-main/20261220T141810524091Z-capture/collection.json",
+    "original_collection_sha256": "b85c6ef888aafe2fbe4ac62e6aac0d0c0f5c58d6ac1d83a0c34de3c56eb9c188",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "annotation-edited-reopened",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:16:56.443835+00:00",
+    "duration_seconds": 4.27,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/annotation-edited-reopened/20261220T141656443835Z-capture/collection.json",
+    "original_collection_sha256": "e98c2406e33035c3335e344da8f3630639f4795b0fc43cc41a25dbef3fef5734",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "annotation-native-selection",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:13:49.200920+00:00",
+    "duration_seconds": 3.98,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/annotation-native-selection/20261220T141349200920Z-capture/collection.json",
+    "original_collection_sha256": "9f3fbbe6adbbf75a46bee43bf977f46e28969d62091fe25678e4ecf722acdcc8",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "annotation-unsaved-rotation",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:15:14.517437+00:00",
+    "duration_seconds": 4.1,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/annotation-unsaved-rotation/20261220T141514517437Z-capture/collection.json",
+    "original_collection_sha256": "bb9ebf70daeb3214c282111ee890692cc22db6da36f71edd794ba8f878a142e8",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "ferret-keyboard-done",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:05:56.551459+00:00",
+    "duration_seconds": 4.64,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/ferret-keyboard-done/20261220T140556551459Z-capture/collection.json",
+    "original_collection_sha256": "a0f7942dc9db086d4bfb167b7d05cab5d0bf49e0efca9037fcc587d90f107501",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "ferret-keyboard-retest",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:04:49.022776+00:00",
+    "duration_seconds": 3.89,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/ferret-keyboard-retest/20261220T140449023774Z-capture/collection.json",
+    "original_collection_sha256": "85c8a57cc8f63244138f83590442bda4a9f1b5b2decda9631a3b4e939ab6320d",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "ferret-last-marked",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:07:25.838645+00:00",
+    "duration_seconds": 4.95,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/ferret-last-marked/20261220T140725838645Z-capture/collection.json",
+    "original_collection_sha256": "5c09a640eaaf106301c47eff5bfa4875410e4f0de315e852e7b1fc2036ff7c84",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "inspect",
+    "scenario": "initial",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:02:55.230979+00:00",
+    "duration_seconds": 9.14,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/initial/20261220T140255230979Z-inspect/collection.json",
+    "original_collection_sha256": "7c7b150a434304a79e0cdc9a8672b36177b43db43e4efd439ee0907a5d15e2b2",
+    "commands_passed": 15,
+    "commands_recorded": 15
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-dark-note",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:40:20.107238+00:00",
+    "duration_seconds": 4.12,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/large-font-dark-note/20261220T144020107238Z-capture/collection.json",
+    "original_collection_sha256": "cbd9037adbc3e928c47ad26901f1dde16d6c5786e1eabb8ae26f54480f6c210e",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-dark-passage",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:38:49.323119+00:00",
+    "duration_seconds": 4.17,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/large-font-dark-passage/20261220T143849323119Z-capture/collection.json",
+    "original_collection_sha256": "bd40a1a61819e178d3ae12f98730ecc0b199275626ee7319df187489bc0208c1",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-light-heading",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:37:22.301376+00:00",
+    "duration_seconds": 3.91,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/large-font-light-heading/20261220T143722301376Z-capture/collection.json",
+    "original_collection_sha256": "da62a49c2ff4052b192b3880e4690692011bfd46560fbd49f9a28a600e18f8d3",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-light-keyboard",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:30:43.782052+00:00",
+    "duration_seconds": 3.96,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/large-font-light-keyboard/20261220T143043782052Z-capture/collection.json",
+    "original_collection_sha256": "b3e985a0c76b8a10599c08c01bec5f402b2acffeb8c5ce4a0f988fe827072629",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-light-note",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:32:53.027800+00:00",
+    "duration_seconds": 4.67,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/large-font-light-note/20261220T143253027800Z-capture/collection.json",
+    "original_collection_sha256": "44db1aeb9a5ebf6101e7836c0e800816d09d6cdb5accfa60b94bdaf889cdf4c5",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-light-submit",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:36:20.339498+00:00",
+    "duration_seconds": 3.66,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/large-font-light-submit/20261220T143620339498Z-capture/collection.json",
+    "original_collection_sha256": "5e821b05e3ac4e45650e089b9def87b7ba744955012954aee4e70cdfdbabc94f",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-light-tabs-clipped",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:33:59.976965+00:00",
+    "duration_seconds": 4.6,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/large-font-light-tabs-clipped/20261220T143359976965Z-capture/collection.json",
+    "original_collection_sha256": "658d74213b965d47747fb35428013a3a4c49e28e5ef372808eafe3b0f646830a",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "large-font-light-tabs-revealed",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:35:30.083424+00:00",
+    "duration_seconds": 4.11,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "2.0",
+      "font_scale": 2.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/large-font-light-tabs-revealed/20261220T143530083424Z-capture/collection.json",
+    "original_collection_sha256": "e4148e78d77a8f1dd68cd7a64cdcb6c2a1c193320543bf00c4679c32781452f8",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "offline-before-restart",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:45:29.745614+00:00",
+    "duration_seconds": 4.2,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/offline-before-restart/20261220T144529745614Z-capture/collection.json",
+    "original_collection_sha256": "028545792891ae331c59ad2ee1986a5b99b4bb50d7e59ec276f6a554a2199f84",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "offline-history",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:51:37.804243+00:00",
+    "duration_seconds": 6.66,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/offline-history/20261220T145137805243Z-capture/collection.json",
+    "original_collection_sha256": "49cc7caca836ce3f5ec2ebf3d2bd4f071d2b6809fe4880b8e8aa55f62f6c6a9d",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "offline-reopened-note",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:47:54.563483+00:00",
+    "duration_seconds": 3.8,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/offline-reopened-note/20261220T144754563483Z-capture/collection.json",
+    "original_collection_sha256": "ba60a2139ce63a9670b0fa80740519faf36874e040e4fcc3f6c37a7c03d678ed",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "offline-restored-answer",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:46:26.103786+00:00",
+    "duration_seconds": 4.28,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/offline-restored-answer/20261220T144626103786Z-capture/collection.json",
+    "original_collection_sha256": "9e26f6b726140517b4a3250d344c6af353ed231cb7b2718fa62b091ffc663071",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "plastics-row-context",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:24:27.910134+00:00",
+    "duration_seconds": 4.51,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/plastics-row-context/20261220T142427910134Z-capture/collection.json",
+    "original_collection_sha256": "e68a6f7440fec06a07c2ef2115edeb4c2761182da348f6364f1f2a3bdf37f3bb",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "plastics-table",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:22:29.291715+00:00",
+    "duration_seconds": 4.39,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/plastics-table/20261220T142229291715Z-capture/collection.json",
+    "original_collection_sha256": "a9bdb2b52c83d39a372f123988099a4465bbfcb82b7c276f299f7c3c331d49af",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "begin",
+    "scenario": "reading-baseline",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:54:37.579353+00:00",
+    "duration_seconds": 3.89,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/reading-baseline/20261220T145437579884Z-begin/collection.json",
+    "original_collection_sha256": "3cbc7774dc0dd3c56c32126805781b1edb47b0976df01fa3ab2d8b9dc71b38ff",
+    "commands_passed": 19,
+    "commands_recorded": 19
+  },
+  {
+    "device_kind": "physical",
+    "action": "finish",
+    "scenario": "reading-baseline",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:56:01.564609+00:00",
+    "duration_seconds": 4.18,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "performance": {
+      "elapsed_seconds": 83.8,
+      "frames": {
+        "total_frames": 4266,
+        "janky_frames": 185,
+        "janky_percent": 4.34
+      },
+      "pss_before_kb": 128768,
+      "pss_after_kb": 236070,
+      "begin_evidence": "portrait\\reading-baseline\\20261220T145437579884Z-begin"
+    },
+    "original_collection_path": "portrait/reading-baseline/20261220T145601564609Z-finish/collection.json",
+    "original_collection_sha256": "381f127f0c4617ed9d609e5b31948475ba7ea3e298e177c03902d2b23eeaa202",
+    "commands_passed": 20,
+    "commands_recorded": 20
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "rotation-input-before",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:08:56.960233+00:00",
+    "duration_seconds": 4.71,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/rotation-input-before/20261220T140856960233Z-capture/collection.json",
+    "original_collection_sha256": "8d6397a5b95d25d5d65dfdabd61021f01a75d37de61cca36af4b123696877bc8",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "rotation-passage-before",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:12:18.011922+00:00",
+    "duration_seconds": 3.85,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/rotation-passage-before/20261220T141218011922Z-capture/collection.json",
+    "original_collection_sha256": "8e265f87ef9143b9cc47ec6214fea373f8c55cbe5a3d14b1c7eb86906d7604fe",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "settings-restored",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T15:50:09.995333+00:00",
+    "duration_seconds": 6.2,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/settings-restored/20261220T155009995333Z-capture/collection.json",
+    "original_collection_sha256": "1a017037bba3a8279715b78d14d126f99629468c7add1ff8ec8327b9c485a9ae",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "space-heading-picker",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:26:06.601857+00:00",
+    "duration_seconds": 4.95,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/space-heading-picker/20261220T142606601857Z-capture/collection.json",
+    "original_collection_sha256": "b25663876751ca1aad486b4f172711a93b357d2541d1a092007b177ca77ba799",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "space-shared-selection",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:27:14.057672+00:00",
+    "duration_seconds": 4.1,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/space-shared-selection/20261220T142714057672Z-capture/collection.json",
+    "original_collection_sha256": "ad4a77923b52606cdca4b5e1412cd3ceeb275a3b904fc89faae045bf1a9d712f",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "startup",
+    "scenario": "startup",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:53:23.465000+00:00",
+    "duration_seconds": 25.6,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "startup": {
+      "total_time_ms": [
+        1646,
+        1379,
+        1378,
+        1373,
+        1436
+      ],
+      "median_ms": 1379,
+      "minimum_ms": 1373,
+      "maximum_ms": 1646,
+      "content_ready_observation": "pending manual observation; TotalTime is initial display, not full readiness"
+    },
+    "original_collection_path": "portrait/startup/20261220T145323465000Z-startup/collection.json",
+    "original_collection_sha256": "851b29bcb304fc64cad7cdff9275a294cc02b6bc1b2841bd9d4f308dade87c9e",
+    "commands_passed": 25,
+    "commands_recorded": 25
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "submit-review",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:42:37.964851+00:00",
+    "duration_seconds": 6.01,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/submit-review/20261220T144237964851Z-capture/collection.json",
+    "original_collection_sha256": "d91714215cb0cb1c402374b9de7adf7e1485c16429e36522dd231faa6979719e",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "submitted-history",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:43:48.817894+00:00",
+    "duration_seconds": 4.24,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/submitted-history/20261220T144348817894Z-capture/collection.json",
+    "original_collection_sha256": "fba7aa4f3a072291d9d296c3b027c2fe231114929d2446db7ad15b809bcfdffc",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  },
+  {
+    "device_kind": "physical",
+    "action": "capture",
+    "scenario": "whale-three",
+    "orientation": "portrait",
+    "collection_status": "passed",
+    "manual_acceptance": "pending",
+    "started_at": "2026-12-20T14:28:48.882937+00:00",
+    "duration_seconds": 3.96,
+    "build": {
+      "source_commit": "2596d8f000164184b81ac940ac9042f31f1ea4b6",
+      "package": "org.ielts.evo.android.debug",
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+      "run_attempt": "1",
+      "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+      "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f"
+    },
+    "device": {
+      "manufacturer": "HONOR",
+      "model": "ELN-W09",
+      "sdk": "33",
+      "release": "13",
+      "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys",
+      "abi": "arm64-v8a",
+      "screen": "Physical size: 1200x2000",
+      "density": "Physical density: 280",
+      "font_scale_setting": "1.0",
+      "font_scale": 1.0,
+      "input_method": "com.baidu.input_hihonor/com.baidu.input_honor.ImeService",
+      "screenshot": {
+        "width_px": 1200,
+        "height_px": 2000
+      }
+    },
+    "original_collection_path": "portrait/whale-three/20261220T142848883939Z-capture/collection.json",
+    "original_collection_sha256": "a6c5ec3d24f90dcd6358fd99b06d2d8e06c7c211f913c0908d01262b4cb5ec90",
+    "commands_passed": 16,
+    "commands_recorded": 16
+  }
+]

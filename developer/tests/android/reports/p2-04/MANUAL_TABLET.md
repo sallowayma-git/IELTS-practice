@@ -4,6 +4,9 @@ Use one physical Android tablet (API 26 or later), first in portrait, then in
 landscape. These are two configurations of one device. Phone and Android-version
 coverage belongs to the separately reported emulator matrix. Portrait does not
 necessarily mean single-pane: layout depends on available width and height.
+Landscape can also remain single-pane when the content height is below 480 dp.
+Follow the actual visible layout: use the Passage/Questions tabs for a single
+reading area, and use left/right areas only when both are displayed together.
 
 The operator performs the interactions. `collect_physical_evidence.py` captures
 build/device identity, screenshots and performance observations; its successful
@@ -61,11 +64,16 @@ In short windows, scroll the practice controls independently of the reading pane
 to reach navigation, submission and pane switching. With the keyboard open, the
 pane tabs share this scrollable controls area. Annotation Save, Delete (when
 editing) and Cancel are in the editor's top toolbar.
+To reveal clipped pane tabs, start an upward swipe on the passage title in the
+upper controls area, toward the timer, and repeat as needed. Swiping the lower
+question text scrolls the questions instead. At 200% fonts, the controls do not
+all need to fit simultaneously; each required control must be fully revealable
+and usable within its own scroll region.
 
 | ID | Actions and expected result | Capture |
 | --- | --- | --- |
 | ferret-keyboard | Open **The return of the black-footed ferret** by searching `ferret`. Enter a distinctive answer in the first field (displayed Q14). With the keyboard visible, continue editing; press system Back once and remain in practice. Reopen input and use Done. Jump to the first, middle and last questions, mark the last, return to Q14 and verify the text. | Focused answer above the keyboard; last question and mark |
-| plastics-table | Search `Development of Plastics`. Read the table row labels, including the empty Date in the Polyurethane row. Jump to Q7, enter `foam`, dismiss the keyboard and revisit it. Labels must stay attached to their values and the answer must remain. | Table row context and Q7 |
+| plastics-table | Search `Development of Plastics`. The source table appears as labeled cards, one per material. Read the Name, Date, Country of origin, Properties and Common uses on the Polyurethane card, including its intentionally empty Date. Jump to Q7, enter `foam`, dismiss the keyboard and revisit it. Labels must stay attached to their values and the answer must remain. | Polyurethane row card and Q7 |
 | space-heading | Search `Should space`. Select a heading for Paragraph A, open the next heading picker and verify the used heading cannot be selected again. Complete one shared two-choice selection, then jump to each question in that group. The relevant card and selections must remain reachable. | Heading picker and shared selection |
 | whale-three | Search `Whale Culture`. Select three options in the three-choice bank. A fourth is disabled until one is removed; after removal another can be selected. Jump between the questions in that bank and check the same selections. | Three-choice bank |
 | annotations | On Ferret's original passage, long-press a paragraph, drag a native handle and choose **添加批注**. Create a note, locate it from **批注**, edit it, then confirm deletion of a separately created disposable note. The main note remains. | Native selection, saved highlight, list and editor |

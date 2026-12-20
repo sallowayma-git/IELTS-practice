@@ -1,0 +1,125 @@
+{
+  "recorded_at": "2026-12-20T14:57:32.819567+00:00",
+  "orientation": "landscape",
+  "point": "before",
+  "app_appearance": "Light, operator-confirmed",
+  "settings": {
+    "font_scale": "1.0",
+    "accelerometer_rotation": "1",
+    "user_rotation": "1",
+    "peak_refresh_rate": "null",
+    "min_refresh_rate": "null",
+    "airplane_mode_on": "0",
+    "wifi_on": "1",
+    "mobile_data": "1"
+  },
+  "commands": [
+    {
+      "name": "font_scale",
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "font_scale"
+      ],
+      "return_code": 0
+    },
+    {
+      "name": "accelerometer_rotation",
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "accelerometer_rotation"
+      ],
+      "return_code": 0
+    },
+    {
+      "name": "user_rotation",
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "user_rotation"
+      ],
+      "return_code": 0
+    },
+    {
+      "name": "peak_refresh_rate",
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "peak_refresh_rate"
+      ],
+      "return_code": 0
+    },
+    {
+      "name": "min_refresh_rate",
+      "arguments": [
+        "settings",
+        "get",
+        "system",
+        "min_refresh_rate"
+      ],
+      "return_code": 0
+    },
+    {
+      "name": "airplane_mode_on",
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "airplane_mode_on"
+      ],
+      "return_code": 0
+    },
+    {
+      "name": "wifi_on",
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "wifi_on"
+      ],
+      "return_code": 0
+    },
+    {
+      "name": "mobile_data",
+      "arguments": [
+        "settings",
+        "get",
+        "global",
+        "mobile_data"
+      ],
+      "return_code": 0
+    },
+    {
+      "name": "battery",
+      "arguments": [
+        "dumpsys",
+        "battery"
+      ],
+      "return_code": 0
+    },
+    {
+      "name": "display",
+      "arguments": [
+        "dumpsys",
+        "display"
+      ],
+      "return_code": 0
+    }
+  ],
+  "status": "passed",
+  "battery": "Current Battery Service state:\n  AC powered: false\n  USB powered: true\n  Wireless powered: false\n  Max charging current: 0\n  Max charging voltage: 0\n  Charge counter: 3500000\n  status: 5\n  health: 2\n  present: true\n  level: 100\n  scale: 100\n  voltage: 4330\n  temperature: 269\n  technology: Unknown",
+  "display_raw": {
+    "local_file": "performance-landscape-before-20261220T145732819567Z-display-raw.txt",
+    "sha256": "b76302e8f2e5d47a31e8fb2fcde4316f927804c978925e5ad837fa0371a42b61"
+  },
+  "display_mode_lines": [
+    "mDisplayModeSpecs={baseModeId=3 allowGroupSwitching=false primaryRefreshRateRange=[0 60] appRequestRefreshRateRange=[0 Infinity]}",
+    "mActiveSfDisplayMode=DisplayMode{id=2, width=1200, height=2000, xDpi=203.2, yDpi=204.016, refreshRate=60.000004, appVsyncOffsetNanos=1000000, presentationDeadlineNanos=16666666, group=0}"
+  ],
+  "active_refresh_rate_snapshot_hz": 60.000004
+}

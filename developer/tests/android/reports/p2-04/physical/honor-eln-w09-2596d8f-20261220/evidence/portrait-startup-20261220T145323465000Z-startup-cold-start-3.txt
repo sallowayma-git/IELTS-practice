@@ -1,0 +1,8 @@
+Stopping: org.ielts.evo.android.debug
+Starting: Intent { cmp=org.ielts.evo.android.debug/org.ielts.evo.android.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: org.ielts.evo.android.debug/org.ielts.evo.android.MainActivity
+TotalTime: 1378
+WaitTime: 1380
+Complete

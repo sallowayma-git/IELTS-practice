@@ -1,0 +1,527 @@
+[
+  {
+    "file": "evidence/landscape-annotation-delete-retained-main-20261220T152116018040Z-capture-scenario-screen.png",
+    "original_path": "landscape/annotation-delete-retained-main/20261220T152116018040Z-capture/scenario-screen.png",
+    "sha256": "6c40a0830002e1e39796b2516733f71064f9a21a97d6053cc6e42c3054315285"
+  },
+  {
+    "file": "evidence/landscape-annotation-edited-reopened-20261220T151551323211Z-capture-scenario-screen.png",
+    "original_path": "landscape/annotation-edited-reopened/20261220T151551323211Z-capture/scenario-screen.png",
+    "sha256": "ad15c40655357b18bfbb4b58cf0d3d881a6c030aad2967c87f763e2bc267ab35"
+  },
+  {
+    "file": "evidence/landscape-annotation-native-selection-20261220T151135315069Z-capture-scenario-screen.png",
+    "original_path": "landscape/annotation-native-selection/20261220T151135315069Z-capture/scenario-screen.png",
+    "sha256": "5f8598d8cad30e992117fd3eb09120558fb4c83bce9790a54927809ceceb841a"
+  },
+  {
+    "file": "evidence/landscape-annotation-unsaved-rotation-20261220T151344538603Z-capture-scenario-screen.png",
+    "original_path": "landscape/annotation-unsaved-rotation/20261220T151344538603Z-capture/scenario-screen.png",
+    "sha256": "87f6843a955c84ddadb7c761601cc8a4b1b2d05cfea3f4830a66f3ec3f5b7c59"
+  },
+  {
+    "file": "evidence/landscape-ferret-keyboard-20261220T150621591093Z-capture-scenario-screen.png",
+    "original_path": "landscape/ferret-keyboard/20261220T150621591093Z-capture/scenario-screen.png",
+    "sha256": "62ceca63df0bea7eefe623065f74d0422f38b4098efd882c8beffecb5a399b16"
+  },
+  {
+    "file": "evidence/landscape-ferret-last-marked-20261220T150711197862Z-capture-scenario-screen.png",
+    "original_path": "landscape/ferret-last-marked/20261220T150711197862Z-capture/scenario-screen.png",
+    "sha256": "5af311d16bcb9bd0dde9025e3352d59918c4a3983acf13b7c638e0f1783204c1"
+  },
+  {
+    "file": "evidence/landscape-large-font-dark-note-20261220T153615944826Z-capture-scenario-screen.png",
+    "original_path": "landscape/large-font-dark-note/20261220T153615944826Z-capture/scenario-screen.png",
+    "sha256": "ace6176110b044c79a7991b912432875b526c009f19d8f9e0080da64945d5834"
+  },
+  {
+    "file": "evidence/landscape-large-font-dark-passage-20261220T153448927204Z-capture-scenario-screen.png",
+    "original_path": "landscape/large-font-dark-passage/20261220T153448927204Z-capture/scenario-screen.png",
+    "sha256": "7ac72b4bb501257a2cc8e2b4023f9407ce4416fd65c6f5371c25c546a0cddbfb"
+  },
+  {
+    "file": "evidence/landscape-large-font-light-heading-20261220T153339383456Z-capture-scenario-screen.png",
+    "original_path": "landscape/large-font-light-heading/20261220T153339383456Z-capture/scenario-screen.png",
+    "sha256": "35f93e9ac00604c84c34162c5cc2c73a4f3caac32fc0dc765cb8a35b1f668728"
+  },
+  {
+    "file": "evidence/landscape-large-font-light-keyboard-20261220T152941371513Z-capture-scenario-screen.png",
+    "original_path": "landscape/large-font-light-keyboard/20261220T152941371513Z-capture/scenario-screen.png",
+    "sha256": "f1d7e22f8b7e58123720864600f9cd0779c16bf98ac465763246dd2919ad05be"
+  },
+  {
+    "file": "evidence/landscape-large-font-light-note-20261220T153135433923Z-capture-scenario-screen.png",
+    "original_path": "landscape/large-font-light-note/20261220T153135433923Z-capture/scenario-screen.png",
+    "sha256": "57a7b45113664317ef9940e2f57431b8af5970504827f7969c6cfd9219b2a30d"
+  },
+  {
+    "file": "evidence/landscape-large-font-light-submit-20261220T153240284222Z-capture-scenario-screen.png",
+    "original_path": "landscape/large-font-light-submit/20261220T153240284222Z-capture/scenario-screen.png",
+    "sha256": "978d0e8e157e2a8ec37827bbe9690d2659de00ba8ce85a64315fb39133334dfe"
+  },
+  {
+    "file": "evidence/landscape-large-font-light-tabs-revealed-20261220T153036660703Z-capture-scenario-screen.png",
+    "original_path": "landscape/large-font-light-tabs-revealed/20261220T153036660703Z-capture/scenario-screen.png",
+    "sha256": "3b4b2ab7ecd025df3d88e3744df230916777278c2a1389d198c9cf1c939645fb"
+  },
+  {
+    "file": "evidence/landscape-native-selection-handles-20261220T151708708425Z-capture-scenario-screen.png",
+    "original_path": "landscape/native-selection-handles/20261220T151708708425Z-capture/scenario-screen.png",
+    "sha256": "5d1b28a9c4750bfc26d117e7ab68ade42c81826c8199d89d249c3382f8c0d2d9"
+  },
+  {
+    "file": "evidence/landscape-offline-before-restart-20261220T154042579756Z-capture-scenario-screen.png",
+    "original_path": "landscape/offline-before-restart/20261220T154042579756Z-capture/scenario-screen.png",
+    "sha256": "e7d5a05d8f2db7f1c091216b88c57867f7450fed5553b3b120042fb2d84b5e31"
+  },
+  {
+    "file": "evidence/landscape-offline-history-20261220T154834177259Z-capture-scenario-screen.png",
+    "original_path": "landscape/offline-history/20261220T154834177259Z-capture/scenario-screen.png",
+    "sha256": "e7b5c13f2732f89ca0dd81e554fd4beab816af6e5f8b8c108de9401787702078"
+  },
+  {
+    "file": "evidence/landscape-offline-reopened-note-20261220T154702438630Z-capture-scenario-screen.png",
+    "original_path": "landscape/offline-reopened-note/20261220T154702438630Z-capture/scenario-screen.png",
+    "sha256": "4d8b8fa770051644cc079847fe314e25eade2041074c3cb44eef2d385c5d2939"
+  },
+  {
+    "file": "evidence/landscape-offline-restored-answer-20261220T154459642414Z-capture-scenario-screen.png",
+    "original_path": "landscape/offline-restored-answer/20261220T154459642414Z-capture/scenario-screen.png",
+    "sha256": "708e51a3c91d6c8dde988839a8f83edee4f659dd932f9e5078a08f5e78b4cdc7"
+  },
+  {
+    "file": "evidence/landscape-plastics-row-context-20261220T152428120854Z-capture-scenario-screen.png",
+    "original_path": "landscape/plastics-row-context/20261220T152428120854Z-capture/scenario-screen.png",
+    "sha256": "eb5bc0e428728a79e40571ca19f14cac3448757eec53fe591f81464a31d2d06e"
+  },
+  {
+    "file": "evidence/landscape-plastics-table-answer-20261220T152251035112Z-capture-scenario-screen.png",
+    "original_path": "landscape/plastics-table-answer/20261220T152251035112Z-capture/scenario-screen.png",
+    "sha256": "8d0e732e65e4b4fe87a85f60890a45c6517336d8f0b8d0f3af425de9bfff4a8b"
+  },
+  {
+    "file": "evidence/landscape-reading-baseline-20261220T150200080505Z-begin-initial-screen.png",
+    "original_path": "landscape/reading-baseline/20261220T150200080505Z-begin/initial-screen.png",
+    "sha256": "6e538ac8cfa7d80f847dfacf101bf0eac6cae0fb3ef22631f1fa121450138a41"
+  },
+  {
+    "file": "evidence/landscape-reading-baseline-20261220T150200080505Z-begin-memory-before.txt",
+    "original_path": "landscape/reading-baseline/20261220T150200080505Z-begin/memory-before.txt",
+    "sha256": "31abac25965953f4094df343004e03d05df0236184acf2cd496cc4facb620155"
+  },
+  {
+    "file": "evidence/landscape-reading-baseline-20261220T150344726459Z-finish-initial-screen.png",
+    "original_path": "landscape/reading-baseline/20261220T150344726459Z-finish/initial-screen.png",
+    "sha256": "243e3317cbd7ff368a5c5a73cd499be1790c9183f696e845752bb1783e7b7253"
+  },
+  {
+    "file": "evidence/landscape-reading-baseline-20261220T150344726459Z-finish-memory-after.txt",
+    "original_path": "landscape/reading-baseline/20261220T150344726459Z-finish/memory-after.txt",
+    "sha256": "7fa669d41ebfe92b4603af9949cf6b3f07d1af46299acc6601119b0b41145e16"
+  },
+  {
+    "file": "evidence/landscape-reading-baseline-20261220T150344726459Z-finish-frames-after.txt",
+    "original_path": "landscape/reading-baseline/20261220T150344726459Z-finish/frames-after.txt",
+    "sha256": "8a8a87a6e6c304399bd2a761bbe3284a1c1b224855814640315a25cc99b73569"
+  },
+  {
+    "file": "evidence/landscape-rotation-input-outward-20261220T141042778821Z-capture-scenario-screen.png",
+    "original_path": "landscape/rotation-input-outward/20261220T141042778821Z-capture/scenario-screen.png",
+    "sha256": "1912a1a46efe1405dee13facbd229dfe2f4340fae24e3478e5b215e3d3f1da5e"
+  },
+  {
+    "file": "evidence/landscape-rotation-input-return-20261220T150927081850Z-capture-scenario-screen.png",
+    "original_path": "landscape/rotation-input-return/20261220T150927081850Z-capture/scenario-screen.png",
+    "sha256": "bd7936bf71d5cb7584bc8d286dff9a1d4478b804051eae0efbf46f5d4f2e73ff"
+  },
+  {
+    "file": "evidence/landscape-space-heading-picker-20261220T152544136461Z-capture-scenario-screen.png",
+    "original_path": "landscape/space-heading-picker/20261220T152544136461Z-capture/scenario-screen.png",
+    "sha256": "64371a37e73f955130c008b6b11db94cf4ab98a1439811de0e01e1afdd7894af"
+  },
+  {
+    "file": "evidence/landscape-space-shared-selection-20261220T152640634666Z-capture-scenario-screen.png",
+    "original_path": "landscape/space-shared-selection/20261220T152640634666Z-capture/scenario-screen.png",
+    "sha256": "eb9587155453121dc1b60c6b517c916a0ff6459cb4f85fbe33a75cf6d10ba280"
+  },
+  {
+    "file": "evidence/landscape-startup-20261220T145748022118Z-startup-initial-screen.png",
+    "original_path": "landscape/startup/20261220T145748022118Z-startup/initial-screen.png",
+    "sha256": "aff2fcaba4c825434c9eb372e8941e9cb2450d99353a6f435cc5de7e7353f102"
+  },
+  {
+    "file": "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-1.txt",
+    "original_path": "landscape/startup/20261220T145748022118Z-startup/cold-start-1.txt",
+    "sha256": "8a3dd54d16afc030b7db96878e4cd8976b3e677d8ef70e3349a28d163e7a0d6c"
+  },
+  {
+    "file": "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-2.txt",
+    "original_path": "landscape/startup/20261220T145748022118Z-startup/cold-start-2.txt",
+    "sha256": "ea1a3213d7f1e242a1148f909bd0db5f7eacdd79ba1648eea70437b1823cfa14"
+  },
+  {
+    "file": "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-3.txt",
+    "original_path": "landscape/startup/20261220T145748022118Z-startup/cold-start-3.txt",
+    "sha256": "89af93893803e0819772e8586ce723f7269781897024e0f462ac7a2e63dd11a9"
+  },
+  {
+    "file": "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-4.txt",
+    "original_path": "landscape/startup/20261220T145748022118Z-startup/cold-start-4.txt",
+    "sha256": "c82cc70f6ea2957e380a4144c8159ec531dfa152e00e3f1d76d58dd5324aac40"
+  },
+  {
+    "file": "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-5.txt",
+    "original_path": "landscape/startup/20261220T145748022118Z-startup/cold-start-5.txt",
+    "sha256": "12ee839f1d54a09513412bd461abc2ed50e19c2dc5362706c1acb8807cbaf52a"
+  },
+  {
+    "file": "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-1-screen.png",
+    "original_path": "landscape/startup/20261220T145748022118Z-startup/cold-start-1-screen.png",
+    "sha256": "24bfed5f06fc95a44dc2791e71a84136b3e4beb736bede19bfb43955b581aae1"
+  },
+  {
+    "file": "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-2-screen.png",
+    "original_path": "landscape/startup/20261220T145748022118Z-startup/cold-start-2-screen.png",
+    "sha256": "bc18814593dc263fc6c362aef714336b35866eb0e585188156dce7f83e5ab898"
+  },
+  {
+    "file": "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-3-screen.png",
+    "original_path": "landscape/startup/20261220T145748022118Z-startup/cold-start-3-screen.png",
+    "sha256": "6a9d53bb580c8eebe546b98144feb727607f3a95609696f388d01444f2041c64"
+  },
+  {
+    "file": "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-4-screen.png",
+    "original_path": "landscape/startup/20261220T145748022118Z-startup/cold-start-4-screen.png",
+    "sha256": "4dc0e2fe648c28d48bfa669f676228925788b0c888c5092670c9799a35244877"
+  },
+  {
+    "file": "evidence/landscape-startup-20261220T145748022118Z-startup-cold-start-5-screen.png",
+    "original_path": "landscape/startup/20261220T145748022118Z-startup/cold-start-5-screen.png",
+    "sha256": "e2d59c29999807b6badd569ea12a08d75751d6fdfbe9261403642bd64c98b905"
+  },
+  {
+    "file": "evidence/landscape-submit-review-20261220T153805058136Z-capture-scenario-screen.png",
+    "original_path": "landscape/submit-review/20261220T153805058136Z-capture/scenario-screen.png",
+    "sha256": "4e876962b5f2144d2c4b538e2d7760fab6594fbf355d000d50406a1ce86ebe54"
+  },
+  {
+    "file": "evidence/landscape-submitted-history-20261220T153921900359Z-capture-scenario-screen.png",
+    "original_path": "landscape/submitted-history/20261220T153921900359Z-capture/scenario-screen.png",
+    "sha256": "346f933671b7f6626340f4e0a1805df33a20108f653580be7cf3a07df5961cc7"
+  },
+  {
+    "file": "evidence/landscape-whale-three-20261220T152751993601Z-capture-scenario-screen.png",
+    "original_path": "landscape/whale-three/20261220T152751993601Z-capture/scenario-screen.png",
+    "sha256": "e678c743773f4186bdff80b3a769a69255ef27f14a00f99ba5e6a16f71707832"
+  },
+  {
+    "file": "evidence/portrait-annotation-delete-retained-main-20261220T141810524091Z-capture-scenario-screen.png",
+    "original_path": "portrait/annotation-delete-retained-main/20261220T141810524091Z-capture/scenario-screen.png",
+    "sha256": "1c4ac085ccbf3de4e43a029aefd99b5cee3e45ce586b5d409217f9ece96e60bc"
+  },
+  {
+    "file": "evidence/portrait-annotation-edited-reopened-20261220T141656443835Z-capture-scenario-screen.png",
+    "original_path": "portrait/annotation-edited-reopened/20261220T141656443835Z-capture/scenario-screen.png",
+    "sha256": "988d69e9c6f4d6b0c4f913850ee3f7292683a099216f411990c57e49647c863e"
+  },
+  {
+    "file": "evidence/portrait-annotation-native-selection-20261220T141349200920Z-capture-scenario-screen.png",
+    "original_path": "portrait/annotation-native-selection/20261220T141349200920Z-capture/scenario-screen.png",
+    "sha256": "e41b750f5280909db313c84abd597a240dcd16a40c5d0334af5fec271ee32a33"
+  },
+  {
+    "file": "evidence/portrait-annotation-unsaved-rotation-20261220T141514517437Z-capture-scenario-screen.png",
+    "original_path": "portrait/annotation-unsaved-rotation/20261220T141514517437Z-capture/scenario-screen.png",
+    "sha256": "1e0dc152e80faedd65444120f14ea7bc9c1e11a9d4ecea14df70daff96d338e1"
+  },
+  {
+    "file": "evidence/portrait-ferret-keyboard-done-20261220T140556551459Z-capture-scenario-screen.png",
+    "original_path": "portrait/ferret-keyboard-done/20261220T140556551459Z-capture/scenario-screen.png",
+    "sha256": "72e57c9883f13f8491291f1beaa96898305a2a78a86c176f033f0bed7195e965"
+  },
+  {
+    "file": "evidence/portrait-ferret-keyboard-retest-20261220T140449023774Z-capture-scenario-screen.png",
+    "original_path": "portrait/ferret-keyboard-retest/20261220T140449023774Z-capture/scenario-screen.png",
+    "sha256": "e80ff8e93022b9bbfcf99817f3623719cf2a5a21344de6996287dd1a2f63cc1d"
+  },
+  {
+    "file": "evidence/portrait-ferret-last-marked-20261220T140725838645Z-capture-scenario-screen.png",
+    "original_path": "portrait/ferret-last-marked/20261220T140725838645Z-capture/scenario-screen.png",
+    "sha256": "063486b94d650c519ce942f176ecd9d7b86da2fdb151c7ed638e025d75de1a76"
+  },
+  {
+    "file": "evidence/portrait-initial-20261220T140255230979Z-inspect-initial-screen.png",
+    "original_path": "portrait/initial/20261220T140255230979Z-inspect/initial-screen.png",
+    "sha256": "5cc01068c70ce1417b583d6398eebfedd72937d18ed4978435cb6034fbb11c41"
+  },
+  {
+    "file": "evidence/portrait-large-font-dark-note-20261220T144020107238Z-capture-scenario-screen.png",
+    "original_path": "portrait/large-font-dark-note/20261220T144020107238Z-capture/scenario-screen.png",
+    "sha256": "9379b4500767f11498f0944d53a22d88c2ccd373b9d5b7b730d43cd003dc9635"
+  },
+  {
+    "file": "evidence/portrait-large-font-dark-passage-20261220T143849323119Z-capture-scenario-screen.png",
+    "original_path": "portrait/large-font-dark-passage/20261220T143849323119Z-capture/scenario-screen.png",
+    "sha256": "633c35cb5da3f733079a7ab13cfa1a435a538c9b3887f97baaaad4556249f923"
+  },
+  {
+    "file": "evidence/portrait-large-font-light-heading-20261220T143722301376Z-capture-scenario-screen.png",
+    "original_path": "portrait/large-font-light-heading/20261220T143722301376Z-capture/scenario-screen.png",
+    "sha256": "1b505f56176c0d97869e80da34b7215ccbf798c41555543c4de5677c69425c7c"
+  },
+  {
+    "file": "evidence/portrait-large-font-light-keyboard-20261220T143043782052Z-capture-scenario-screen.png",
+    "original_path": "portrait/large-font-light-keyboard/20261220T143043782052Z-capture/scenario-screen.png",
+    "sha256": "a0692a058d22f99636d9701ec745b77c312b37bf01d0c210e2a292269d73f76f"
+  },
+  {
+    "file": "evidence/portrait-large-font-light-note-20261220T143253027800Z-capture-scenario-screen.png",
+    "original_path": "portrait/large-font-light-note/20261220T143253027800Z-capture/scenario-screen.png",
+    "sha256": "d0a58d842c626ee646745ccfad6503b310c0d2fce2db376409e35923f0bbd25e"
+  },
+  {
+    "file": "evidence/portrait-large-font-light-submit-20261220T143620339498Z-capture-scenario-screen.png",
+    "original_path": "portrait/large-font-light-submit/20261220T143620339498Z-capture/scenario-screen.png",
+    "sha256": "e503b962b0783b3dbd42e919afaf26807b6b8c46d0fc1a06b5ccba073c2866cd"
+  },
+  {
+    "file": "evidence/portrait-large-font-light-tabs-clipped-20261220T143359976965Z-capture-scenario-screen.png",
+    "original_path": "portrait/large-font-light-tabs-clipped/20261220T143359976965Z-capture/scenario-screen.png",
+    "sha256": "c0dbcfb3fb9b22d1a3bb5e324544df5430845ee1d671dffa1bdd196342f5a1cd"
+  },
+  {
+    "file": "evidence/portrait-large-font-light-tabs-revealed-20261220T143530083424Z-capture-scenario-screen.png",
+    "original_path": "portrait/large-font-light-tabs-revealed/20261220T143530083424Z-capture/scenario-screen.png",
+    "sha256": "d444d8a812640196cfd9adfe71ecf3078c74146e1c6e12865d884e6b2ffe5c4d"
+  },
+  {
+    "file": "evidence/portrait-offline-before-restart-20261220T144529745614Z-capture-scenario-screen.png",
+    "original_path": "portrait/offline-before-restart/20261220T144529745614Z-capture/scenario-screen.png",
+    "sha256": "a022be75e3ab96490ce27ac3f5ef506c38cc5fbded2c85a4df9a5d45d77f3962"
+  },
+  {
+    "file": "evidence/portrait-offline-history-20261220T145137805243Z-capture-scenario-screen.png",
+    "original_path": "portrait/offline-history/20261220T145137805243Z-capture/scenario-screen.png",
+    "sha256": "86a2dfbeab6060854e6ff80babb088abea6e26f82f50f65071bbe73e01b9485d"
+  },
+  {
+    "file": "evidence/portrait-offline-reopened-note-20261220T144754563483Z-capture-scenario-screen.png",
+    "original_path": "portrait/offline-reopened-note/20261220T144754563483Z-capture/scenario-screen.png",
+    "sha256": "b914b0c046aecdc1c06cf3c2c7f6452a5634f8dadd97d913bbf93cc8f410670a"
+  },
+  {
+    "file": "evidence/portrait-offline-restored-answer-20261220T144626103786Z-capture-scenario-screen.png",
+    "original_path": "portrait/offline-restored-answer/20261220T144626103786Z-capture/scenario-screen.png",
+    "sha256": "12c68b7efdd7b2052e271dd636bb09cb5bb5c8dafaa80e04b400502aaa6f4546"
+  },
+  {
+    "file": "evidence/portrait-plastics-row-context-20261220T142427910134Z-capture-scenario-screen.png",
+    "original_path": "portrait/plastics-row-context/20261220T142427910134Z-capture/scenario-screen.png",
+    "sha256": "7857a3a0ed677df407a5b9448fd2176e1abba8224d4d5f31a2d4ca4e02dc532b"
+  },
+  {
+    "file": "evidence/portrait-plastics-table-20261220T142229291715Z-capture-scenario-screen.png",
+    "original_path": "portrait/plastics-table/20261220T142229291715Z-capture/scenario-screen.png",
+    "sha256": "06c97828ab406c7b28e074ab014d71bfab939613c013d2aca1dba24331c17c3a"
+  },
+  {
+    "file": "evidence/portrait-reading-baseline-20261220T145437579884Z-begin-initial-screen.png",
+    "original_path": "portrait/reading-baseline/20261220T145437579884Z-begin/initial-screen.png",
+    "sha256": "607f72484f038d719e4939746fa6d592f67a0b11a9c27fc1dc7be08f100ddde2"
+  },
+  {
+    "file": "evidence/portrait-reading-baseline-20261220T145437579884Z-begin-memory-before.txt",
+    "original_path": "portrait/reading-baseline/20261220T145437579884Z-begin/memory-before.txt",
+    "sha256": "e929776b2b8e619d8f702ef353e26b26ab6cf90e8857f6206850a1b05cf5740b"
+  },
+  {
+    "file": "evidence/portrait-reading-baseline-20261220T145601564609Z-finish-initial-screen.png",
+    "original_path": "portrait/reading-baseline/20261220T145601564609Z-finish/initial-screen.png",
+    "sha256": "33212e5b27352a270f08cd48cc4b50dad5c7e15c1c143fc8deb10520222b4d3d"
+  },
+  {
+    "file": "evidence/portrait-reading-baseline-20261220T145601564609Z-finish-memory-after.txt",
+    "original_path": "portrait/reading-baseline/20261220T145601564609Z-finish/memory-after.txt",
+    "sha256": "229faf6b77e1dd4c27a9497d8848843a9aee2c6d0d229419c80a97feecc0604d"
+  },
+  {
+    "file": "evidence/portrait-reading-baseline-20261220T145601564609Z-finish-frames-after.txt",
+    "original_path": "portrait/reading-baseline/20261220T145601564609Z-finish/frames-after.txt",
+    "sha256": "6cd91de87598382510229e3cdee2b0ce87c3ef0f60f707f08a931a10602b302d"
+  },
+  {
+    "file": "evidence/portrait-rotation-input-before-20261220T140856960233Z-capture-scenario-screen.png",
+    "original_path": "portrait/rotation-input-before/20261220T140856960233Z-capture/scenario-screen.png",
+    "sha256": "402824a981fe224d1ed44d3ed67f35f708bc5593634944a54017a94ea3a3e78d"
+  },
+  {
+    "file": "evidence/portrait-rotation-passage-before-20261220T141218011922Z-capture-scenario-screen.png",
+    "original_path": "portrait/rotation-passage-before/20261220T141218011922Z-capture/scenario-screen.png",
+    "sha256": "018ab74bd9e562289b7e10655089d35b809529a3fdc22715f1bb8a427be4b6a6"
+  },
+  {
+    "file": "evidence/portrait-settings-restored-20261220T155009995333Z-capture-scenario-screen.png",
+    "original_path": "portrait/settings-restored/20261220T155009995333Z-capture/scenario-screen.png",
+    "sha256": "4cabe8251ae56ac08c47c757eefb061257e6a0980531a694cbb95145d6fb6061"
+  },
+  {
+    "file": "evidence/portrait-space-heading-picker-20261220T142606601857Z-capture-scenario-screen.png",
+    "original_path": "portrait/space-heading-picker/20261220T142606601857Z-capture/scenario-screen.png",
+    "sha256": "851c137ee32ef666a460eaca1f3e907c3d97a2c2622a744bd1792bb4a7d301cf"
+  },
+  {
+    "file": "evidence/portrait-space-shared-selection-20261220T142714057672Z-capture-scenario-screen.png",
+    "original_path": "portrait/space-shared-selection/20261220T142714057672Z-capture/scenario-screen.png",
+    "sha256": "0177c8a916d5e38bc730cbd5c92cbaf33ab3b7c15458fd9cea1fd24a8b1ae4a5"
+  },
+  {
+    "file": "evidence/portrait-startup-20261220T145323465000Z-startup-initial-screen.png",
+    "original_path": "portrait/startup/20261220T145323465000Z-startup/initial-screen.png",
+    "sha256": "84fd7b73d0e0b31ee86108bddef21a6d8e38e4461f98fd5b3c7d6d5cc4f731e7"
+  },
+  {
+    "file": "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-1.txt",
+    "original_path": "portrait/startup/20261220T145323465000Z-startup/cold-start-1.txt",
+    "sha256": "95b947d854827f37dd4e0e60da8b1dd177a6c3a18b0d0b0220692a35995fbca1"
+  },
+  {
+    "file": "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-2.txt",
+    "original_path": "portrait/startup/20261220T145323465000Z-startup/cold-start-2.txt",
+    "sha256": "bb90158ade0ed8446fbfb5f898941b21efa1ae1ac1d2b8bad16ba9246d735c97"
+  },
+  {
+    "file": "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-3.txt",
+    "original_path": "portrait/startup/20261220T145323465000Z-startup/cold-start-3.txt",
+    "sha256": "a2c73cba0312592190c9a31e17466b290b86a3acaf0b55575501489f160b4737"
+  },
+  {
+    "file": "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-4.txt",
+    "original_path": "portrait/startup/20261220T145323465000Z-startup/cold-start-4.txt",
+    "sha256": "89af93893803e0819772e8586ce723f7269781897024e0f462ac7a2e63dd11a9"
+  },
+  {
+    "file": "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-5.txt",
+    "original_path": "portrait/startup/20261220T145323465000Z-startup/cold-start-5.txt",
+    "sha256": "164d4ec86780d8a7a742383e1dc00c58765365202d30eed9378b52d2acbbb504"
+  },
+  {
+    "file": "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-1-screen.png",
+    "original_path": "portrait/startup/20261220T145323465000Z-startup/cold-start-1-screen.png",
+    "sha256": "3e80f3049a76061e6860611e0aaf0384e8c51e660eeb47afe717e36677468c81"
+  },
+  {
+    "file": "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-2-screen.png",
+    "original_path": "portrait/startup/20261220T145323465000Z-startup/cold-start-2-screen.png",
+    "sha256": "9bcbd9e58c8cdf49361316705c0bca71fb6d449e3a6c8864b33a1a7fa855578c"
+  },
+  {
+    "file": "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-3-screen.png",
+    "original_path": "portrait/startup/20261220T145323465000Z-startup/cold-start-3-screen.png",
+    "sha256": "246450a9a47530696bddf3ce25786594cca85ae225cd93176ce1e56a2f8e1c79"
+  },
+  {
+    "file": "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-4-screen.png",
+    "original_path": "portrait/startup/20261220T145323465000Z-startup/cold-start-4-screen.png",
+    "sha256": "5b25083436c1f860b002d51562b4ed0e23bd7512aff6b057c68115f2a8b08349"
+  },
+  {
+    "file": "evidence/portrait-startup-20261220T145323465000Z-startup-cold-start-5-screen.png",
+    "original_path": "portrait/startup/20261220T145323465000Z-startup/cold-start-5-screen.png",
+    "sha256": "c6b4aad5458618a159a36fc444e1a03c56df6689d4a4d6d6df35a7baefdbdaff"
+  },
+  {
+    "file": "evidence/portrait-submit-review-20261220T144237964851Z-capture-scenario-screen.png",
+    "original_path": "portrait/submit-review/20261220T144237964851Z-capture/scenario-screen.png",
+    "sha256": "d0023d89e9418f7198a8ba71363c63e64eab009f5051e66bbe5ef068719fc44b"
+  },
+  {
+    "file": "evidence/portrait-submitted-history-20261220T144348817894Z-capture-scenario-screen.png",
+    "original_path": "portrait/submitted-history/20261220T144348817894Z-capture/scenario-screen.png",
+    "sha256": "6c107e2759da369752fd3f8ab3d7edacc6e3b9292dbd8a0ac5a59a4acb7322a2"
+  },
+  {
+    "file": "evidence/portrait-whale-three-20261220T142848883939Z-capture-scenario-screen.png",
+    "original_path": "portrait/whale-three/20261220T142848883939Z-capture/scenario-screen.png",
+    "sha256": "00c4ac0a3c8e1fbfa814110f839933ffc0328a861b171193ba6d4c2232ca32fd"
+  },
+  {
+    "file": "original-settings.json",
+    "original_path": "original-settings.json",
+    "sha256": "590331814ec391032390f7472f3b089189ad33f2c974518a0605bee1aeb7b916"
+  },
+  {
+    "file": "input-method-editor-info.txt",
+    "original_path": "input-method-editor-info.txt",
+    "sha256": "222f2eab66d2b4ccb27558b5b2493e4e53d8ba71911643b905ce019a9989d330"
+  },
+  {
+    "file": "font-scale-200-setup.json",
+    "original_path": "font-scale-200-setup.json",
+    "sha256": "978231b99a733fc0a0a9b2624a6fa20307651864d00d4c42839f5ca1c989664d"
+  },
+  {
+    "file": "font-scale-landscape-200-20261220T152824533044Z.json",
+    "original_path": "font-scale-landscape-200-20261220T152824533044Z.json",
+    "sha256": "b36f2b42fa7dadc510e9b50ba8c1481782a63a75600bb7dd7adcae08ac04fa58"
+  },
+  {
+    "file": "font-scale-landscape-restore-20261220T153710783500Z.json",
+    "original_path": "font-scale-landscape-restore-20261220T153710783500Z.json",
+    "sha256": "e8b831f632bd93284c8f0713e6727a1016a1dbf655cb4dd42b8ea3cd3dfd9714"
+  },
+  {
+    "file": "font-scale-portrait-restore-20261220T144132910278Z.json",
+    "original_path": "font-scale-portrait-restore-20261220T144132910278Z.json",
+    "sha256": "28e685504f345e0357db5c4ce072680bc21fc191f7b5be1b3ea591aa33d3a942"
+  },
+  {
+    "file": "offline-landscape-20261220T154407577597Z-state.json",
+    "original_path": "offline-landscape-20261220T154407577597Z-state.json",
+    "sha256": "b554a11d4f27b2c90da75015b361cd45ce2cb259fcec569ecdb1464256fb60f3"
+  },
+  {
+    "file": "offline-portrait-20261220T144541119898Z-state.json",
+    "original_path": "offline-portrait-20261220T144541119898Z-state.json",
+    "sha256": "7095e764a830dc6d533377c0d19255a97a0ed4df4c89e21a95fece3ab5338caa"
+  },
+  {
+    "file": "offline-landscape-20261220T154407577597Z-restart.txt",
+    "original_path": "offline-landscape-20261220T154407577597Z-restart.txt",
+    "sha256": "749f9646304461fc4c1f18c3f35dc68b5e5669a03098484affa0ec573ecce4d0"
+  },
+  {
+    "file": "offline-portrait-20261220T144541119898Z-restart.txt",
+    "original_path": "offline-portrait-20261220T144541119898Z-restart.txt",
+    "sha256": "61d918d2efcfe19a9280de92ddcc1609586c02d9091512ecc6a9f6bffda393ed"
+  },
+  {
+    "file": "performance-landscape-after-20261220T150422641240Z-conditions.json",
+    "original_path": "performance-landscape-after-20261220T150422641240Z-conditions.json",
+    "sha256": "f5f8d7f7422a891ea6a385bbb06c85711df5063d3db9b1b1ddccb4f1c08388c9"
+  },
+  {
+    "file": "performance-landscape-before-20261220T145732819567Z-conditions.json",
+    "original_path": "performance-landscape-before-20261220T145732819567Z-conditions.json",
+    "sha256": "e36516de4e8f9a6e45f236c31c5fa588668f4a4c60e8df6ab7ad80a872f465d7"
+  },
+  {
+    "file": "performance-portrait-after-20261220T145621922438Z-conditions.json",
+    "original_path": "performance-portrait-after-20261220T145621922438Z-conditions.json",
+    "sha256": "4449b9fe2b8088b81a8d62d7a7218b90df12790723516f5a6271dd030b873e74"
+  },
+  {
+    "file": "performance-portrait-before-20261220T145312600168Z-conditions.json",
+    "original_path": "performance-portrait-before-20261220T145312600168Z-conditions.json",
+    "sha256": "f13030f94b509ac8872a73481e185f6566a70c4548598b0d5c395b1ffb9a6929"
+  },
+  {
+    "file": "restored-settings.json",
+    "original_path": "restored-settings.json",
+    "sha256": "2936f7f3e91644b7917ba7c9a0ab08d231e35a1de90f5ea24ae814bc9de2995f"
+  },
+  {
+    "file": "evidence/20261220T215939-update-install.txt",
+    "original_path": "20261220T215939-update-install.txt",
+    "sha256": "c4aa470acafcf8576c15b0f0b5ae7e852d1ec5413372d0e6a9272e788e1306d3"
+  }
+]
