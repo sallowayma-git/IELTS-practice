@@ -1552,18 +1552,15 @@ impl AgentResponseMessage {
             ("reasoning", self.reasoning.take()),
             ("reasoning_details", self.reasoning_details.take()),
         ];
-        let mut echo = ReasoningEcho(
-            fields
-                .into_iter()
-                .filter_map(|(name, value)| Some((name.to_string(), value.filter(|v| !v.is_null())?)))
-                .collect(),
-        );
+        let mut echo: serde_json::Map<String, Value> = fields.into_iter()
+            .filter_map(|(name, value)| Some((name.to_string(), value.filter(|v| !v.is_null())?)))
+            .collect();
         let extras: Vec<_> = self.tool_calls.iter_mut().flatten()
             .map(|call| call.extra_content.take()).collect();
         if extras.iter().any(|v| !v.is_null()) {
-            echo.0.insert("call_extras".into(), Value::Array(extras));
+            echo.insert("call_extras".into(), Value::Array(extras));
         }
-        (!echo.is_empty()).then_some(echo)
+        (!echo.is_empty()).then_some(ReasoningEcho::Chat(echo))
     }
 }
 
@@ -2885,14 +2882,14 @@ mod tests {
         for model in [
             "o1", "o3-mini", "o4-mini", "gpt-5", "gpt-5-mini", "openai/o3",
             "gpt-6-luna", "openai/gpt-6.2-sol", "gpt-6-terra", "gpt-6.1-terra",
-            "anthropic/claude-sonnet-5.5",
+            "anthropic/claude-sonnet-5.5", "google/gemini-3.5-flash", "gemini-4-pro",
         ] {
             let body = completion_body(model, "https://api.openai.com/v1", &request);
             assert!(body.get("temperature").is_none(), "{model}");
             assert!(body.get("max_completion_tokens").is_none(), "{model}");
             assert!(body.get("max_tokens").is_none(), "{model}");
         }
-        for model in ["gpt-4o", "gpt-4.1-mini", "deepseek-chat", "qwen-o3"] {
+        for model in ["gpt-4o", "gpt-4.1-mini", "deepseek-chat", "qwen-o3", "gemini-3.1-pro-preview"] {
             let body = completion_body(model, "https://api.openai.com/v1", &request);
             assert!(body.get("temperature").is_some(), "{model}");
         }
@@ -3228,7 +3225,7 @@ mod tests {
             message.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
             let response = agent_response(message);
             let echo = response.reasoning.clone().unwrap_or_else(|| panic!("{name}: echo missing"));
-            assert!(echo.0.contains_key(echoed), "{name}");
+            assert!(matches!(echo, ReasoningEcho::Chat(fields) if fields.contains_key(echoed)), "{name}");
             // Never serializable or debug-printable, so it cannot be persisted or logged.
             assert!(!serde_json::to_string(&response).unwrap().contains(COT), "{name}");
             assert!(!format!("{response:?}").contains(COT), "{name}");

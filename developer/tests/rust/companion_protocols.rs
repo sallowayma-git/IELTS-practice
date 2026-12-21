@@ -7,8 +7,9 @@ mod conversation_tests {
 
     fn dialogue() -> CanonicalRequest {
         let user = |value: &str| Message::Text { role: "user".into(), content: value.into() };
-        let mut echo = ReasoningEcho::default();
-        echo.0.insert("reasoning_content".into(), json!("live echo"));
+        let echo = ReasoningEcho::Chat(
+            [("reasoning_content".into(), json!("live echo"))].into_iter().collect()
+        );
         CanonicalRequest {
             model: "model".into(),
             messages: vec![

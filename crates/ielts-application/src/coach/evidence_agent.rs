@@ -3,7 +3,7 @@ use super::evidence::EvidenceTools;
 use crate::{
     AgentCancelToken, AgentLimits, AgentMessage, AgentModel, AgentModelFailure, AgentModelRequest,
     AgentModelResponse, AgentService, AgentStore, ApplicationError, CoachStore, CompletionRequest,
-    CompletionResponse, LanguageModel, ModelError, RunAgentCommand, TokenUsage,
+    CompletionResponse, LanguageModel, ModelError, ReasoningEcho, RunAgentCommand, TokenUsage,
 };
 use async_trait::async_trait;
 use ielts_db::{
@@ -168,6 +168,19 @@ struct Model<'a, S> {
     counts: Mutex<Counts>,
 }
 
+// The receipt already contains the visible text and canonical calls.
+// Count only the extra bytes a full protocol replay adds to that snapshot.
+fn replay_overhead(message: &AgentMessage) -> u32 {
+    let AgentMessage::Assistant { reasoning: Some(echo), .. } = message else { return 0 };
+    match echo {
+        ReasoningEcho::Chat(fields) => estimate_tokens(&json!(fields).to_string()),
+        ReasoningEcho::Anthropic(items) | ReasoningEcho::Responses(items) => {
+            let wire = estimate_tokens(&json!(items).to_string());
+            wire.saturating_sub(estimate_tokens(&json!(message).to_string()))
+        }
+    }
+}
+
 fn model_error(message: &str) -> AgentModelFailure {
     AgentModelFailure::new(ModelError::new(message, false))
 }
@@ -218,16 +231,7 @@ impl<S: CoachStore> AgentModel for Model<'_, S> {
         request.cache_key = self.base.cache_key.clone();
         // Provider reasoning echo is intentionally not serialized in snapshots,
         // but it is still sent and must count toward both budgets.
-        let echo: u32 = request
-            .messages
-            .iter()
-            .filter_map(|m| match m {
-                AgentMessage::Assistant {
-                    reasoning: Some(r), ..
-                } => Some(estimate_tokens(&json!(r.0).to_string())),
-                _ => None,
-            })
-            .sum();
+        let echo = request.messages.iter().map(replay_overhead).fold(0u32, u32::saturating_add);
         let current = estimate_tokens(&serde_json::to_string(&request)
             .map_err(|_| model_error("cannot serialize evidence request"))?).saturating_add(echo);
         let budget = self.tools.budget();

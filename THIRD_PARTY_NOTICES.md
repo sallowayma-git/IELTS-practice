@@ -50,6 +50,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## vercel/ai
+
+Protocol reference for ordered message replay and Gemini parts, commit
+98d8322c7394946f01e5ad718896f9ce4bd139b3. Copyright 2023 Vercel, Inc.
+Apache License, Version 2.0 (full text below).
+
 ## openai/codex
 
 The bundled Codex instructions originate from openai/codex, tag rust-v0.172.0, codex-rs/models-manager/prompt.md. The file is distributed under the Apache License, Version 2.0.

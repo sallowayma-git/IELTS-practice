@@ -1,10 +1,12 @@
 #[test]
 fn anthropic_echoes_signed_blocks_only_in_the_live_tool_round() {
     let signed = json!({"type":"thinking","thinking":"internal","signature":"sig"});
+    let text = json!({"type":"text","text":"visible"});
+    let empty = json!({"type":"thinking","thinking":"","signature":"opaque"});
     let redacted = json!({"type":"redacted_thinking","data":"opaque"});
     let tool = json!({"type":"tool_use","id":"a","name":"lookup","input":{}});
     let json_events = AnthropicAdapter.decode_json(&json!({
-        "stop_reason":"tool_use","content":[signed,redacted,tool]
+        "stop_reason":"tool_use","content":[signed,text,empty,redacted,tool]
     })).unwrap();
     let mut decoder = AnthropicDecoder::default();
     let mut stream_events = Vec::new();
@@ -14,17 +16,25 @@ fn anthropic_echoes_signed_blocks_only_in_the_live_tool_round() {
         json!({"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"internal"}}),
         json!({"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig"}}),
         json!({"type":"content_block_stop","index":0}),
-        json!({"type":"content_block_start","index":1,"content_block":redacted}),
+        json!({"type":"content_block_start","index":1,"content_block":{"type":"text","text":"vis"}}),
+        json!({"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"ible"}}),
         json!({"type":"content_block_stop","index":1}),
-        json!({"type":"content_block_start","index":2,"content_block":tool}),
+        json!({"type":"content_block_start","index":2,"content_block":empty}),
         json!({"type":"content_block_stop","index":2}),
+        json!({"type":"content_block_start","index":3,"content_block":redacted}),
+        json!({"type":"content_block_stop","index":3}),
+        json!({"type":"content_block_start","index":4,"content_block":tool}),
+        json!({"type":"content_block_stop","index":4}),
         json!({"type":"message_delta","delta":{"stop_reason":"tool_use"}}),
         json!({"type":"message_stop"}),
     ] {
         stream_events.extend(decoder.decode_sse(None, &frame.to_string()).unwrap());
     }
     for events in [json_events, stream_events] {
-        assert!(!events.iter().any(|e| matches!(e, CanonicalEvent::TextDelta(_))));
+        let visible: String = events.iter().filter_map(|e| match e {
+            CanonicalEvent::TextDelta(s) => Some(s.as_str()), _ => None,
+        }).collect();
+        assert_eq!(visible, "visible");
         let mut calls = Vec::new();
         let mut echo = None;
         for event in events {
@@ -39,7 +49,7 @@ fn anthropic_echoes_signed_blocks_only_in_the_live_tool_round() {
             Message::Assistant { content: None, tool_calls: calls, reasoning: echo },
             Message::ToolResult { id: "a".into(), content: "evidence".into(), is_error: false },
         ]);
-        assert_eq!(body[0].content, vec![signed.clone(), redacted.clone(), tool.clone()]);
+        assert_eq!(body[0].content, vec![signed.clone(), text.clone(), empty.clone(), redacted.clone(), tool.clone()]);
         assert_eq!(body[1].content[0]["tool_use_id"], "a");
     }
     let final_events = AnthropicAdapter.decode_json(&json!({

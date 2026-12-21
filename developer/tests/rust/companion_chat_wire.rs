@@ -36,7 +36,7 @@ fn chat_history_omits_empty_calls_but_keeps_live_tool_pairs() {
                 tool_calls: vec![AgentToolCall {
                     id: "c1".into(), name: "lookup".into(), arguments_json: "{}".into(),
                 }],
-                reasoning: Some(ReasoningEcho(
+                reasoning: Some(ReasoningEcho::Chat(
                     [("reasoning_content".into(), json!("echo"))].into_iter().collect()
                 )),
             },
@@ -100,8 +100,8 @@ fn companion_chat_collects_split_tool_arguments_and_reasoning() {
         if call.id=="call_1" && call.name=="search_recall" && call.arguments_json==r#"{"query":"阅读"}"#)));
     assert!(events
         .iter()
-        .any(|event| matches!(event,CanonicalEvent::ReasoningEcho(echo)
-        if echo.0["reasoning_content"]=="internal echo")));
+        .any(|event| matches!(event,CanonicalEvent::ReasoningEcho(ReasoningEcho::Chat(fields))
+        if fields["reasoning_content"]=="internal echo")));
 }
 
 #[test]

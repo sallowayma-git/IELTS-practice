@@ -1,5 +1,5 @@
 //! Input estimates for advisory warnings when a provider reports its window.
-use ielts_application::{AgentMessage, AgentToolDefinition, ChatMessage};
+use ielts_application::{AgentMessage, AgentToolDefinition, ChatMessage, ReasoningEcho};
 use ielts_domain::estimate_tokens;
 
 /// Framing cost per message (role and separators). Small on purpose: the
@@ -38,14 +38,19 @@ fn agent_message_tokens(message: &AgentMessage) -> u32 {
         AgentMessage::System { content } | AgentMessage::User { content } => estimate_tokens(content),
         AgentMessage::ToolResult { content, .. } => estimate_tokens(content),
         AgentMessage::Assistant { content, tool_calls, reasoning } => {
+            if let Some(ReasoningEcho::Anthropic(items) | ReasoningEcho::Responses(items)) = reasoning {
+                return items.iter().fold(0u32, |total, item| {
+                    total.saturating_add(estimate_tokens(&item.to_string()))
+                });
+            }
             let mut total = content.as_deref().map_or(0, estimate_tokens);
             for call in tool_calls {
                 total = total
                     .saturating_add(estimate_tokens(&call.name))
                     .saturating_add(estimate_tokens(&call.arguments_json));
             }
-            if let Some(echo) = reasoning {
-                for value in echo.0.values() {
+            if let Some(ReasoningEcho::Chat(fields)) = reasoning {
+                for value in fields.values() {
                     total = total.saturating_add(estimate_tokens(&value.to_string()));
                 }
             }
@@ -57,7 +62,7 @@ fn agent_message_tokens(message: &AgentMessage) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ielts_application::{AgentToolCall, ReasoningEcho};
+    use ielts_application::AgentToolCall;
     use serde_json::json;
 
     #[test]
@@ -77,7 +82,7 @@ mod tests {
                     name: "read".into(),
                     arguments_json: "{}".into(),
                 }],
-                reasoning: Some(ReasoningEcho(
+                reasoning: Some(ReasoningEcho::Chat(
                     [("reasoning_content".to_string(), json!("abcdefgh"))].into_iter().collect(),
                 )),
             },
