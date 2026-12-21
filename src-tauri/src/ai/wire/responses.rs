@@ -364,7 +364,7 @@ fn text_message(role: &str, text: &str) -> Value {
 fn tool_call(item: &Value, fallback: Option<&str>) -> Result<AgentToolCall, String> {
     let arguments = match item["arguments"].as_str() {
         None if item["arguments"].is_null() => fallback,
-        Some("") => fallback,
+        Some("") => fallback.or(Some("")),
         other => other,
     };
     let call = (|| {

@@ -227,26 +227,54 @@ async fn anthropic_partial_arguments_do_not_mask_truncation() {
     }
 }
 
-#[tokio::test]
-async fn anthropic_bad_json_rejects_every_call_and_allows_a_corrective_turn() {
+async fn expect_corrective_turn(runtime: &AiRuntime, provider: &str) {
     use ielts_application::{AgentCancelToken, AgentService, RunAgentCommand};
     let temp = tempfile::tempdir().unwrap();
     let db = crate::app::state::test_support::test_db(temp.path());
     let store = crate::app::application_store::ApplicationStore::new(&db);
     let tools = crate::agent::LearningReadTools::new(&db);
-    let (runtime, server) = scripted_wire_fixture(WireProtocol::AnthropicMessages, "model", vec![
-        (200, "text/event-stream", anthropic_broken_input_stream("tool_use")),
-        (200, "application/json", r#"{"content":[{"type":"text","text":"corrected"}],"stop_reason":"end_turn"}"#),
-    ]);
     let command = RunAgentCommand {
-        run_id:"broken-input".into(), provider_id:"anthropic".into(), model:"model".into(),
+        run_id:"broken-input".into(), provider_id:provider.into(), model:"model".into(),
         run_kind:ielts_domain::AgentRunKind::Coach, system_prompt:"coach".into(),
         user_prompt:"look up evidence".into(), temperature:0.0, limits:Default::default(),
     };
     let answer = AgentService::run_coach_streaming(
-        &store, &runtime, &tools, command, &AgentCancelToken::new(), "thread", vec![], &mut |_, _: &str| {},
+        &store, runtime, &tools, command, &AgentCancelToken::new(), "thread", vec![], &mut |_, _: &str| {},
     ).await.unwrap();
     assert_eq!(answer.content, "corrected");
+    assert_eq!(answer.rounds, 2);
+}
+
+#[tokio::test]
+async fn responses_empty_done_arguments_reject_the_batch_and_allow_a_corrective_turn() {
+    let stream = sse(&[
+        r#"{"type":"response.output_item.done","item":{"type":"function_call","call_id":"valid","name":"search_learning_events","arguments":"{\"limit\":1}"}}"#,
+        r#"{"type":"response.output_item.done","item":{"type":"function_call","call_id":"empty","name":"search_learning_events","arguments":""}}"#,
+        r#"{"type":"response.completed","response":{"status":"completed"}}"#,
+    ]);
+    let (runtime, server) = scripted_wire_fixture(WireProtocol::OpenAiResponses, "model", vec![
+        (200, "text/event-stream", Box::leak(stream.into_boxed_str())),
+        (200, "application/json", r#"{"output":[{"type":"message","content":[{"type":"output_text","text":"corrected"}]}]}"#),
+    ]);
+    expect_corrective_turn(&runtime, "openai").await;
+    let requests = server.join().unwrap();
+    let input = requests[1]["input"].as_array().unwrap();
+    assert_eq!(input[2]["call_id"], "empty");
+    assert_eq!(input[2]["arguments"], "");
+    for (result, id) in [(&input[3], "valid"), (&input[4], "empty")] {
+        assert_eq!(result["type"], "function_call_output");
+        assert_eq!(result["call_id"], id);
+        assert!(result["output"].as_str().unwrap().contains("agent.invalid_arguments"));
+    }
+}
+
+#[tokio::test]
+async fn anthropic_bad_json_rejects_every_call_and_allows_a_corrective_turn() {
+    let (runtime, server) = scripted_wire_fixture(WireProtocol::AnthropicMessages, "model", vec![
+        (200, "text/event-stream", anthropic_broken_input_stream("tool_use")),
+        (200, "application/json", r#"{"content":[{"type":"text","text":"corrected"}],"stop_reason":"end_turn"}"#),
+    ]);
+    expect_corrective_turn(&runtime, "anthropic").await;
     let requests = server.join().unwrap();
     let turns = &requests[1]["messages"];
     assert_eq!(turns[1]["content"][0]["input"], json!({"limit":1}));
