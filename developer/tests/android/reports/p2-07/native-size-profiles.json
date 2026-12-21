@@ -1,0 +1,104 @@
+[
+  {
+    "profile": "physical-tablet",
+    "passed": true,
+    "build": {
+      "source_commit": "5cef9c63056235d3f5816ff949bacac735723acb",
+      "package": "org.ielts.evo.android.debug",
+      "version_code": 2,
+      "version_name": "0.2.0-beta.1",
+      "min_sdk": 26,
+      "target_sdk": 37,
+      "permissions": [
+        "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+      "application_assets": [
+        "assets/licenses/GPL-3.0.txt",
+        "assets/licenses/THIRD_PARTY_NOTICES.md",
+        "assets/reading/pack.json"
+      ],
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50798240786",
+      "run_attempt": "1",
+      "apk_sha256": "01fbdef8b98ad05172f358d265493eb2d7b078d06c408b75851ae6e2dbeb1abc",
+      "test_apk_sha256": "8fa9153194d7253b1a5d1b59716dfff14d573b9744fd800076f0a1844adcddb9",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+      "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+      "test_package": "org.ielts.evo.android.debug.test"
+    },
+    "executed_checks": [
+      {
+        "name": "reading-and-annotation-adaptation",
+        "passed": true,
+        "expected_tests": 4,
+        "completed_tests": 4,
+        "reported_tests": [
+          4
+        ]
+      }
+    ],
+    "tested_profile": {
+      "name": "physical-tablet",
+      "screen": "1200x2000",
+      "density": "280",
+      "font_scale": "1.0"
+    },
+    "initial_emulator_configuration": {
+      "sdk": "37",
+      "release": "17",
+      "screen": "Physical size: 2560x1800\nOverride size: 1080x2400",
+      "density": "Physical density: 320\nOverride density: 420"
+    }
+  },
+  {
+    "profile": "physical-tablet-large-font",
+    "passed": true,
+    "build": {
+      "source_commit": "5cef9c63056235d3f5816ff949bacac735723acb",
+      "package": "org.ielts.evo.android.debug",
+      "version_code": 2,
+      "version_name": "0.2.0-beta.1",
+      "min_sdk": 26,
+      "target_sdk": 37,
+      "permissions": [
+        "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+      "application_assets": [
+        "assets/licenses/GPL-3.0.txt",
+        "assets/licenses/THIRD_PARTY_NOTICES.md",
+        "assets/reading/pack.json"
+      ],
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50798240786",
+      "run_attempt": "1",
+      "apk_sha256": "01fbdef8b98ad05172f358d265493eb2d7b078d06c408b75851ae6e2dbeb1abc",
+      "test_apk_sha256": "8fa9153194d7253b1a5d1b59716dfff14d573b9744fd800076f0a1844adcddb9",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+      "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+      "test_package": "org.ielts.evo.android.debug.test"
+    },
+    "executed_checks": [
+      {
+        "name": "reading-and-annotation-adaptation",
+        "passed": true,
+        "expected_tests": 4,
+        "completed_tests": 4,
+        "reported_tests": [
+          4
+        ]
+      }
+    ],
+    "tested_profile": {
+      "name": "physical-tablet-large-font",
+      "screen": "1200x2000",
+      "density": "280",
+      "font_scale": "2.0"
+    },
+    "initial_emulator_configuration": {
+      "sdk": "37",
+      "release": "17",
+      "screen": "Physical size: 2560x1800\nOverride size: 1080x2400",
+      "density": "Physical density: 320\nOverride density: 420"
+    }
+  }
+]
