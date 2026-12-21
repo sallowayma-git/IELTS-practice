@@ -103,3 +103,52 @@ fn companion_chat_collects_split_tool_arguments_and_reasoning() {
         .any(|event| matches!(event,CanonicalEvent::ReasoningEcho(echo)
         if echo.0["reasoning_content"]=="internal echo")));
 }
+
+#[test]
+fn missing_index_routes_by_id_then_name_then_last_fragment() {
+    let sig = json!({"google":{"thought_signature":"AQ+/=="},"opaque":[1,2]});
+    let mut decoder = ChatDecoder::default();
+    let mut send = |entries: Value| decoder.tools(&json!({"tool_calls":entries}));
+    send(json!([{"id":"a","extra_content":sig,"function":{"name":"first","arguments":"{"}}])).unwrap();
+    send(json!([
+        {"id":"b","function":{"name":"second","arguments":"{}"}},
+        {"id":"a","function":{"name":"first","arguments":"\"n\":"}},
+        {"function":{"arguments":"1}"}},
+        {"id":"","function":{"name":"third","arguments":"{}"}},
+        {"id":"","extra_content":{"google":{"thought_signature":"last"}},"function":{"name":"third","arguments":"{}"}}
+    ])).unwrap();
+    let mut calls = Vec::new();
+    let mut reasoning = None;
+    for event in decoder.finish_calls() {
+        match event {
+            CanonicalEvent::ToolCall(call) => calls.push(call),
+            CanonicalEvent::ReasoningEcho(echo) => reasoning = Some(echo),
+            _ => unreachable!(),
+        }
+    }
+    assert_eq!(calls.len(), 4);
+    assert_eq!(calls[0].id, "a");
+    assert_eq!(calls[0].name, "first");
+    assert_eq!(calls[0].arguments_json, r#"{"n":1}"#);
+    assert_eq!(calls[1].id, "b");
+    calls[2].id = "r1-2".into();
+    calls[3].id = "r1-3".into();
+    let message = message_json(&Message::Assistant { content: None, tool_calls: calls, reasoning });
+    let calls = &message["tool_calls"];
+    assert_eq!(calls[0]["extra_content"], sig);
+    assert!(calls[1].get("extra_content").is_none());
+    assert!(calls[2].get("extra_content").is_none());
+    assert_eq!(calls[3]["extra_content"]["google"]["thought_signature"], "last");
+}
+
+#[test]
+fn indexless_fragments_still_require_an_anchor_and_obey_limits() {
+    let mut decoder = ChatDecoder::default();
+    assert!(decoder.fragment(&json!({"function":{"arguments":"{}"}})).is_err());
+    assert!(decoder.fragment(&json!({"index":128})).is_err());
+    for i in 0..128 {
+        decoder.fragment(&json!({"id":i.to_string(),"function":{"name":"find"}})).unwrap();
+    }
+    assert!(decoder.fragment(&json!({"function":{"name":"extra"}})).is_err());
+    assert!(decoder.fragment(&json!({"function":{"arguments":"x".repeat(65537)}})).is_err());
+}

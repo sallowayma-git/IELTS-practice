@@ -1,4 +1,6 @@
 // Portions adapted from yetone/magpie (MIT), commit fc8eb2d2
+// Indexless tool calls and extra_content informed by farion1231/cc-switch (MIT),
+// commit 4e9fb3075fa6bd495bbe9da040d85c5f4272f38b. Empty IDs start separate named calls.
 
 use ielts_application::{AgentToolCall, ReasoningEcho, TokenUsage};
 use std::collections::BTreeMap;
@@ -94,20 +96,54 @@ impl WireAdapter for ChatAdapter {
 #[derive(Default)]
 struct ChatDecoder {
     calls: BTreeMap<u64, AgentToolCall>,
+    last: Option<u64>,
+    extras: BTreeMap<u64, Value>,
     reasoning: ReasoningEcho,
 }
 
 impl ChatDecoder {
+    // The second value says whether id/name identify an existing call
+    // instead of contributing new bytes to those fields.
+    fn resolve(&self, entry: &Value) -> Result<(u64, bool), String> {
+        if !entry["index"].is_null() {
+            return entry["index"].as_u64().filter(|i| *i < 128)
+                .map(|i| (i, false)).ok_or_else(|| "AI tool call fragment has no valid index".into());
+        }
+        let id = entry["id"].as_str().unwrap_or_default();
+        let name = entry["function"]["name"].as_str().unwrap_or_default();
+        if !id.is_empty() {
+            if let Some((&i, _)) = self.calls.iter().find(|(_, call)| call.id == id) {
+                return Ok((i, true));
+            }
+        }
+        if id.is_empty() && name.is_empty() {
+            return self.last.map(|i| (i, true)).ok_or_else(|| "AI tool fragment has no preceding call".into());
+        }
+        (0..128).find(|i| !self.calls.contains_key(i))
+            .map(|i| (i, false)).ok_or_else(|| "AI returned too many tool calls".into())
+    }
+
+    fn fragment(&mut self, entry: &Value) -> Result<(), String> {
+        let (index, repeated) = self.resolve(entry)?;
+        self.last = Some(index);
+        let call = self.calls.entry(index).or_insert_with(|| AgentToolCall {
+            id: String::new(), name: String::new(), arguments_json: String::new(),
+        });
+        if !repeated {
+            append_field(&mut call.id, &entry["id"], 512)?;
+        }
+        if !repeated || call.name.is_empty() {
+            append_field(&mut call.name, &entry["function"]["name"], 256)?;
+        }
+        if let Some(extra) = entry.get("extra_content").filter(|v| !v.is_null()) {
+            self.extras.insert(index, extra.clone());
+        }
+        append_field(&mut call.arguments_json, &entry["function"]["arguments"], 65536)
+    }
+
     fn tools(&mut self, delta: &Value) -> Result<(), String> {
         for entry in delta["tool_calls"].as_array().into_iter().flatten() {
-            let index = entry["index"].as_u64().filter(|index| *index < 128)
-                .ok_or("AI tool call fragment has no valid index")?;
-            let call = self.calls.entry(index).or_insert_with(|| AgentToolCall {
-                id: String::new(), name: String::new(), arguments_json: String::new(),
-            });
-            append_field(&mut call.id, &entry["id"], 512)?;
-            append_field(&mut call.name, &entry["function"]["name"], 256)?;
-            append_field(&mut call.arguments_json, &entry["function"]["arguments"], 65536)?;
+            self.fragment(entry)?;
         }
         for key in ["reasoning_content", "reasoning", "reasoning_details"] {
             if let Some(text) = delta[key].as_str() {
@@ -127,6 +163,11 @@ impl ChatDecoder {
     }
 
     fn finish_calls(&mut self) -> Vec<CanonicalEvent> {
+        self.last = None;
+        if !self.extras.is_empty() {
+            let extras = self.calls.keys().map(|i| self.extras.remove(i).unwrap_or(Value::Null));
+            self.reasoning.0.insert("call_extras".into(), Value::Array(extras.collect()));
+        }
         let mut events = std::mem::take(&mut self.calls).into_values().map(CanonicalEvent::ToolCall).collect::<Vec<_>>();
         if !events.is_empty() && !self.reasoning.is_empty() {
             events.push(CanonicalEvent::ReasoningEcho(std::mem::take(&mut self.reasoning)));
@@ -159,7 +200,7 @@ impl StreamDecoder for ChatDecoder {
         }
         let value: Value =
             serde_json::from_str(data).map_err(|_| "AI stream chunk invalid".to_string())?;
-        if value.get("error").is_some_and(|error| !error.is_null()) {
+        if value.get(0).unwrap_or(&value).get("error").is_some_and(|error| !error.is_null()) {
             return Err(stream_failure(data));
         }
         let mut events = vec![CanonicalEvent::Metadata {
@@ -244,6 +285,15 @@ fn quote_saved_dialogue(dialogue: &mut Vec<Value>) {
     }));
 }
 
+fn restore_extras(message: &mut Value, extras: &Value) {
+    let Some(calls) = message.get_mut("tool_calls").and_then(Value::as_array_mut) else { return };
+    for (call, extra) in calls.iter_mut().zip(extras.as_array().into_iter().flatten()) {
+        if !extra.is_null() {
+            call["extra_content"] = extra.clone();
+        }
+    }
+}
+
 fn message_json(message: &Message) -> Value {
     match message {
         Message::Text { role, content } => json!({"role":role,"content":content}),
@@ -268,6 +318,9 @@ fn message_json(message: &Message) -> Value {
             }
             // Provider-required echo, within this tool loop only.
             for (name, value) in reasoning.iter().flat_map(|echo| echo.0.iter()) {
+                if name == "call_extras" {
+                    restore_extras(&mut message, value);
+                }
                 if matches!(name.as_str(), "reasoning_content" | "reasoning" | "reasoning_details") {
                     message[name] = value.clone();
                 }

@@ -1288,6 +1288,7 @@ pub(super) fn extract_provider_error_detail(body: &str) -> Option<String> {
     let extracted = serde_json::from_str::<Value>(body)
         .ok()
         .and_then(|value| {
+            let value = value.get(0).unwrap_or(&value);
             let error = value.get("error").or_else(|| value.get("message"))?;
             error
                 .get("message")
@@ -1551,12 +1552,17 @@ impl AgentResponseMessage {
             ("reasoning", self.reasoning.take()),
             ("reasoning_details", self.reasoning_details.take()),
         ];
-        let echo = ReasoningEcho(
+        let mut echo = ReasoningEcho(
             fields
                 .into_iter()
                 .filter_map(|(name, value)| Some((name.to_string(), value.filter(|v| !v.is_null())?)))
                 .collect(),
         );
+        let extras: Vec<_> = self.tool_calls.iter_mut().flatten()
+            .map(|call| call.extra_content.take()).collect();
+        if extras.iter().any(|v| !v.is_null()) {
+            echo.0.insert("call_extras".into(), Value::Array(extras));
+        }
         (!echo.is_empty()).then_some(echo)
     }
 }
@@ -1567,6 +1573,8 @@ struct WireToolCall {
     #[serde(default)]
     id: String,
     function: WireFunctionCall,
+    #[serde(default)]
+    extra_content: Value,
 }
 
 #[derive(Deserialize)]
@@ -3170,6 +3178,26 @@ mod tests {
     fn tool_call_wire() -> Value {
         json!([{"id": "call-1", "type": "function",
                 "function": {"name": "read_file", "arguments": "{}"}}])
+    }
+
+    #[test]
+    fn chat_json_preserves_call_scoped_signature_and_array_error_detail() {
+        let extra = json!({"google":{"thought_signature":"opaque/+/=="}, "nested":[true]});
+        let response = agent_response(json!({"tool_calls":[
+            {"id":"a","function":{"name":"one","arguments":"{}"}},
+            {"id":"b","function":{"name":"two","arguments":"{}"},"extra_content":extra}
+        ]}));
+        assert!(!format!("{response:?}").contains("opaque"));
+        assert!(!serde_json::to_string(&response).unwrap().contains("opaque"));
+        let mut request = fixture_agent_request();
+        request.messages = vec![AgentMessage::Assistant {
+            content: None, tool_calls: response.tool_calls, reasoning: response.reasoning,
+        }];
+        let body = agent_request_body("gemini-4", "", &request);
+        let calls = &body["messages"][0]["tool_calls"];
+        assert!(calls[0].get("extra_content").is_none());
+        assert_eq!(calls[1]["extra_content"], extra);
+        assert_eq!(extract_provider_error_detail(r#"[{"error":{"message":"bad key"}}]"#).as_deref(), Some("bad key"));
     }
 
     #[test]
