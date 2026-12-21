@@ -18,6 +18,7 @@
       :message-id="message.id"
       @update="emit('update', $event)"
     />
+    <GoalEditCard v-if="message.goalEdit" :edit="message.goalEdit" :message-id="message.id" @update="emit('update', $event)" />
     <MemoryProposalCard
       v-if="message.memoryCard"
       :card="message.memoryCard"
@@ -42,6 +43,7 @@ import { t, formatUiError } from '@/i18n/index.js'
 import { confirmCoachMemoryCard, dismissCoachMemoryCard, recordCoachFeedback } from '@/api/memory-repository.js'
 import AddedTasksCard from './AddedTasksCard.vue'
 import CitationChips from './CitationChips.vue'
+import GoalEditCard from './GoalEditCard.vue'
 import MarkdownView from './MarkdownView.vue'
 import MemoryProposalCard from './MemoryProposalCard.vue'
 import NinaSeal from './NinaSeal.vue'

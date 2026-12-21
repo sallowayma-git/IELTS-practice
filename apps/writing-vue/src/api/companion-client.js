@@ -20,6 +20,7 @@
  *   id: string, threadId: string, clientRequestId?: string, role: 'user'|'assistant', content: string,
  *   status: 'completed'|'failed'|'cancelled', sequence: number, createdAt: string,
  *   toolTrail?: ToolStep[], citations?: Ref[], memoryCard?: MemoryCard,
+ *   goalEdit?: import('@/types/generated/GoalEdit').GoalEdit,
  *   feedback?: 'thumbs_up'|'thumbs_down',
  *   error?: { code: string, message: string, retryable: boolean }
  * }} ConversationMessage
@@ -36,6 +37,7 @@
  *   memoryProposal  { card }
  *   title           { threadId, title }
  *   scheduleEdits   { edits }
+ *   goalEdit        { edit }
  *
  * @typedef {{ event: string, data: any }} CompanionEvent
  */
@@ -81,6 +83,13 @@ export const cancel = (clientRequestId) => call('companion_cancel', { clientRequ
  * @returns {Promise<import('@/types/generated/ScheduleEdit').ScheduleEdit[]>}
  */
 export const undoSchedule = (messageId) => call('companion_schedule_undo', { messageId })
+
+/**
+ * Puts back the exam goal an answer changed. Done once: asking again returns
+ * the same outcome; refused when the learner changed the goal since.
+ * @returns {Promise<import('@/types/generated/GoalEdit').GoalEdit>}
+ */
+export const undoGoal = (messageId) => call('companion_goal_undo', { messageId })
 
 /** @returns {Promise<ThreadSummary>} */
 export const renameThread = (threadId, title) => call('companion_thread_rename', { threadId, title })

@@ -135,6 +135,27 @@ pub struct ScheduleEdit {
     pub undo: Option<String>,
 }
 
+/// A change Nina made to the exam goal. `before` and `after` hold only the
+/// fields that changed (`targetBand`, `examDate`); a field that was unset is
+/// `null`. Undoing is comparing the profile with `after` and writing `before` back.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct GoalEdit {
+    #[cfg_attr(feature = "ts-export", ts(type = "{ targetBand?: number | null; examDate?: string | null }"))]
+    pub before: serde_json::Value,
+    #[cfg_attr(feature = "ts-export", ts(type = "{ targetBand?: number | null; examDate?: string | null }"))]
+    pub after: serde_json::Value,
+    /// Set once the learner's undo has put `before` back; absent until then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional, type = "'undone'"))]
+    pub undo: Option<String>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -178,6 +199,9 @@ pub struct ConversationMessage {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub schedule_edits: Option<Vec<ScheduleEdit>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub goal_edit: Option<GoalEdit>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(
         feature = "ts-export",
@@ -329,6 +353,10 @@ pub enum CompanionEvent<'a> {
     /// Everything this answer has changed in the schedule so far.
     ScheduleEdits {
         edits: &'a [ScheduleEdit],
+    },
+    /// The exam goal this answer has just changed.
+    GoalEdit {
+        edit: &'a GoalEdit,
     },
 }
 

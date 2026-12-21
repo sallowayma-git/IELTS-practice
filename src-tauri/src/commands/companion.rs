@@ -44,6 +44,7 @@ fn profile(db: &AppDb, vault: &AppVault, new_name: Option<&str>) -> Result<Profi
                     .map(str::to_owned),
                 exam_date: ielts_db::soul::soul_exam_date(conn, "local")?,
                 hints: store::profile_hints(conn)?,
+                fresh: store::is_fresh_learner(conn)?,
             };
             Ok((store::name(conn)?, data))
         })
@@ -63,10 +64,21 @@ struct ProfileFacts {
     nickname: Option<String>,
     exam_date: Option<chrono::NaiveDate>,
     hints: (bool, bool),
+    /// Nothing practised and no goal set yet.
+    fresh: bool,
 }
+
+const BEGINNER_SUGGESTIONS: [&str; 3] = [
+    "我刚决定考雅思，该从哪开始？",
+    "雅思考什么，分数怎么算？",
+    "这个软件怎么用？",
+];
 
 impl ProfileFacts {
     fn suggestions(&self, today: chrono::NaiveDate) -> Vec<String> {
+        if self.fresh {
+            return BEGINNER_SUGGESTIONS.map(str::to_owned).into();
+        }
         let mut suggestions = Vec::new();
         if self.hints.0 {
             suggestions.push("帮我复盘最近的阅读错题".into());
@@ -112,6 +124,9 @@ impl ProfileFacts {
             .map(str::trim)
             .filter(|name| !name.is_empty())
             .map_or_else(String::new, |name| format!("，{name}"));
+        if self.fresh {
+            return format!("{period}{nickname}，我是 {name}。我们先聊聊你为什么想考雅思吧。");
+        }
         let day = now.date().num_days_from_ce().unsigned_abs();
         let index = ((day ^ (day >> 3)).wrapping_mul(2654435761) as usize) % PHRASES.len();
         format!("{period}{nickname}，我是 {name}。{}", PHRASES[index])
@@ -195,6 +210,18 @@ pub async fn companion_thread_delete(
         db.with_conn(|conn| store::delete_thread(conn, &thread_id))
             .map_err(db_error),
     ))
+}
+
+/// Put back the exam goal an answer changed, once; later calls return the same outcome.
+#[tauri::command]
+pub fn companion_goal_undo(
+    db: State<'_, AppDb>,
+    message_id: String,
+) -> CommandResponse<ielts_domain::companion::GoalEdit> {
+    respond(
+        db.with_conn(|conn| store::undo_goal(conn, &message_id))
+            .map_err(db_error),
+    )
 }
 
 /// Take back what an answer changed on the schedule, once; later calls return the same outcome.
@@ -578,6 +605,12 @@ fn db_error(error: ielts_db::DbError) -> ErrorEnvelope {
     match error {
         ielts_db::DbError::Validation(message) if message == "companion.read_only_thread" => {
             ErrorEnvelope::new(message, "练习对话只读", false)
+        }
+        ielts_db::DbError::Validation(message) if message == store::GOAL_CONFLICT => {
+            ErrorEnvelope::new("companion.goal_conflict", message, false)
+        }
+        ielts_db::DbError::Validation(message) if message == store::GOAL_EXPIRED => {
+            ErrorEnvelope::new("companion.goal_expired", message, false)
         }
         ielts_db::DbError::Validation(message) => {
             ErrorEnvelope::new("companion.invalid_request", message, false)

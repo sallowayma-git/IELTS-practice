@@ -861,6 +861,12 @@
           "markdownDescription": "Enables the companion_cancel command without any pre-configured scope."
         },
         {
+          "description": "Enables the companion_goal_undo command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-goal-undo",
+          "markdownDescription": "Enables the companion_goal_undo command without any pre-configured scope."
+        },
+        {
           "description": "Enables the companion_profile_get command without any pre-configured scope.",
           "type": "string",
           "const": "allow-companion-profile-get",
@@ -2761,6 +2767,12 @@
           "type": "string",
           "const": "deny-companion-cancel",
           "markdownDescription": "Denies the companion_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_goal_undo command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-goal-undo",
+          "markdownDescription": "Denies the companion_goal_undo command without any pre-configured scope."
         },
         {
           "description": "Denies the companion_profile_get command without any pre-configured scope.",

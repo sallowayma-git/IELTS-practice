@@ -3,6 +3,64 @@ mod tests {
     use ielts_domain::{CoachFeedbackKind, RecordCoachFeedbackCommand};
 
     #[test]
+    fn goal_retry_cannot_replace_a_newer_choice_or_revive_an_undo() {
+        for undo in [false, true] {
+            let mut conn = Connection::open_in_memory().unwrap();
+            crate::migrate(&mut conn).unwrap();
+            let turn = start_turn(&conn, None, "目标 7 分", None).unwrap();
+            let id = turn.assistant_id.clone();
+            edit_goal(&conn, &id, Some(7.0), None).unwrap();
+            let failed = finish_turn(&conn, turn, "", "failed", json!({})).unwrap();
+            if undo {
+                undo_goal(&conn, &id).unwrap();
+            } else {
+                crate::soul::soul_update(&conn, "local", &json!({"soul.targetBand":8})).unwrap();
+            }
+            let retry = start_turn(&conn, Some(&failed.thread.id), "目标 7 分", Some(&failed.user_message.id)).unwrap();
+            assert!(edit_goal(&conn, &id, Some(7.0), None).is_err());
+            let saved = finish_turn(&conn, retry, "好了", "completed", json!({})).unwrap();
+            assert_eq!(saved.assistant_message.goal_edit.unwrap().undo.is_some(), undo);
+            let profile = crate::soul::soul_profile(&conn, "local").unwrap();
+            assert_eq!(profile.get("soul.targetBand").and_then(Value::as_f64), (!undo).then_some(8.0));
+        }
+    }
+
+    #[test]
+    fn goal_write_and_undo_check_only_the_fields_they_touch() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let turn = start_turn(&conn, None, "目标 7 分", None).unwrap();
+        let id = turn.assistant_id.clone();
+        let update = |values| crate::soul::soul_update(&conn, "local", &values).unwrap();
+        update(json!({"soul.examDate":"2099-01-01"}));
+        edit_goal(&conn, &id, Some(7.0), None).unwrap();
+        assert!(edit_goal(&conn, &id, None, Some("2099-02-02")).is_err());
+        finish_turn(&conn, turn, "好了", "completed", json!({})).unwrap();
+        update(json!({"soul.targetBand":8}));
+        update(json!({"soul.targetBand":7}));
+        assert!(undo_goal(&conn, &id).unwrap_err().to_string().contains(GOAL_CONFLICT));
+        let profile = crate::soul::soul_profile(&conn, "local").unwrap();
+        assert_eq!(profile["soul.targetBand"], 7);
+        assert_eq!(profile["soul.examDate"], "2099-01-01");
+    }
+
+    #[test]
+    fn replacing_an_expired_date_preserves_the_original_on_the_card() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        crate::soul::soul_update(&conn, "local", &json!({"soul.examDate":"2099-01-01"})).unwrap();
+        conn.execute("UPDATE explicit_user_preferences SET value_json=json_quote('2020-01-01')
+                      WHERE preference_key='soul.examDate'", []).unwrap();
+        let turn = start_turn(&conn, None, "2099-02-02 考试", None).unwrap();
+        let id = turn.assistant_id.clone();
+        let edit = edit_goal(&conn, &id, None, Some("2099-02-02")).unwrap().unwrap();
+        assert_eq!(edit.before["examDate"], "2020-01-01");
+        finish_turn(&conn, turn, "好了", "completed", json!({})).unwrap();
+        assert!(undo_goal(&conn, &id).unwrap_err().to_string().contains(GOAL_EXPIRED));
+        assert_eq!(crate::soul::soul_profile(&conn, "local").unwrap()["soul.examDate"], "2099-02-02");
+    }
+
+    #[test]
     fn history_includes_only_completed_pairs_in_the_requested_thread_before_the_current_turn() {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();

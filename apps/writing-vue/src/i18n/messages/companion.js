@@ -285,6 +285,30 @@ export const companionMessages = {
     "撤销没有成功，请稍后重试。",
     "Could not undo. Please try again."
   ],
+  "companion.goal-updated": [
+    "目标已更新：{summary}",
+    "Goal updated: {summary}"
+  ],
+  "companion.goal-band": [
+    "{band} 分",
+    "Band {band}"
+  ],
+  "companion.goal-exam": [
+    "{date} 考试",
+    "Exam on {date}"
+  ],
+  "companion.goal-undone": [
+    "已撤销",
+    "Undone"
+  ],
+  "companion.goal-conflict": [
+    "考试目标后来改过，已保留最新设置。需要调整时请到设置里修改。",
+    "Your goal has changed since then. Your latest settings are intact. You can edit them in Settings."
+  ],
+  "companion.goal-expired": [
+    "原考试日期已过，无法恢复。请到设置里修改。",
+    "The previous exam date has passed. Choose a new date in Settings."
+  ],
   "companion.memory-lead": [
     "{name} 想记住：",
     "{name} wants to remember: "

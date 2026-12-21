@@ -133,6 +133,7 @@ mod tests {
             nickname: Some("小林".into()),
             exam_date: today.succ_opt(),
             hints: (true, true),
+            fresh: false,
         };
         assert_eq!(
             profile.suggestions(today),
@@ -173,6 +174,100 @@ mod tests {
             .unwrap();
         assert_eq!(prompt.lines().next(), Some("# 小林"));
         assert!(prompt.contains("你是 小林，IELTS EVO"));
+    }
+
+    #[test]
+    fn a_new_learner_gets_the_beginner_questions_until_they_practise_or_set_a_goal() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(dir.path());
+        let vault = AppVault::open(&crate::app::state::test_support::test_paths(dir.path())).unwrap();
+        let suggestions = |db: &AppDb| {
+            profile(db, &vault, None)
+                .unwrap_or_else(|error| panic!("{}", error.message))
+                .suggestions
+        };
+        assert_eq!(suggestions(&db), BEGINNER_SUGGESTIONS);
+        db.with_conn(|conn| ielts_db::soul::soul_update(conn, "local", &json!({"soul.targetBand": 7.0})).map(|_| ()))
+            .unwrap();
+        assert_ne!(suggestions(&db), BEGINNER_SUGGESTIONS);
+
+        let other = tempfile::tempdir().unwrap();
+        let practised = crate::app::state::test_support::test_db(other.path());
+        practised
+            .with_conn(|conn| {
+                conn.execute_batch(
+                    "INSERT INTO attempts(id,activity,mode,status,started_at,completed_at,schema_version,created_at,updated_at)
+                     VALUES('a1','reading','single','completed','2026-12-10','2026-12-10',1,'now','now');",
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        assert_ne!(suggestions(&practised), BEGINNER_SUGGESTIONS);
+
+        // Word memorising is not practice, and the overview does not count it either.
+        let third = tempfile::tempdir().unwrap();
+        let memorised = crate::app::state::test_support::test_db(third.path());
+        memorised
+            .with_conn(|conn| {
+                conn.execute_batch(
+                    "INSERT INTO attempts(id,activity,mode,status,started_at,completed_at,schema_version,created_at,updated_at)
+                     VALUES('a1','reading','memorize','completed','2026-12-10','2026-12-10',1,'now','now');",
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(suggestions(&memorised), BEGINNER_SUGGESTIONS);
+    }
+
+    #[test]
+    fn the_overview_of_a_new_learner_is_zeros_and_nulls_and_counts_real_practice() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(dir.path());
+        let today = chrono::NaiveDate::from_ymd_opt(2099, 3, 10).unwrap();
+        let overview = |db: &AppDb| {
+            db.with_conn(|conn| ielts_db::coach::overview::learner_overview(conn, today)).unwrap()
+        };
+        let empty = overview(&db);
+        assert!(empty["daysLeft"].is_null());
+        for key in ["reading", "listening", "writing"] {
+            assert_eq!(empty["practice"][key]["completed"], 0);
+            assert_eq!(empty["practice"][key]["last14Days"], 0);
+            assert!(empty["practice"][key]["lastDate"].is_null());
+        }
+        assert_eq!(empty["practice"]["reading"]["recentAccuracy"]["total"], 0);
+        assert_eq!(empty["practice"]["writing"]["recentScores"], json!([]));
+        for tier in ["high", "medium", "low", "unknown"] {
+            assert_eq!(empty["library"]["reading"][tier]["done"], 0);
+            assert_eq!(empty["library"]["listening"][tier]["done"], 0);
+        }
+        db.with_conn(|conn| {
+            conn.execute_batch(
+                "INSERT INTO attempts(id,activity,mode,status,started_at,completed_at,correct_count,question_count,schema_version,created_at,updated_at)
+                 VALUES('a1','reading','single','completed','2099-03-08','2099-03-08',3,4,1,'now','now'),
+                       ('a2','reading','memorize','completed','2099-03-08','2099-03-08',1,4,1,'now','now');
+                 INSERT INTO attempts(id,activity,mode,status,started_at,submitted_at,completed_at,score_value,schema_version,created_at,updated_at)
+                 VALUES('w1','writing','freeform','completed','2099-01-10','2099-01-10T12:00:00Z','2099-03-08',7,1,'now','now');",
+            )?;
+            ielts_db::soul::soul_update(conn, "local", &json!({"soul.examDate": "2099-03-20"}))?;
+            Ok(())
+        })
+        .unwrap();
+        let busy = overview(&db);
+        assert_eq!(busy["today"], "2099-03-10");
+        assert_eq!(busy["daysLeft"], 10);
+        assert_eq!(busy["practice"]["reading"]["completed"], 1);
+        assert_eq!(busy["practice"]["reading"]["last14Days"], 1);
+        assert_eq!(busy["practice"]["reading"]["recentAccuracy"]["total"], 4);
+        assert_eq!(busy["practice"]["listening"]["completed"], 0);
+        let writing = &busy["practice"]["writing"];
+        assert_eq!(writing["completed"], 1);
+        assert_eq!(writing["last14Days"], 0, "regrading is not a new practice");
+        assert_eq!(writing["recentScores"][0]["date"], writing["lastDate"]);
+        assert!(writing["lastDate"].as_str().unwrap().starts_with("2099-01"));
+        let rows = db.with_conn(|conn| store::list_recent_practice(conn, None, 12)).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].reference.kind, "writing");
+        assert_eq!(rows[0].reference.id, "w1");
     }
 }
 mod model_tests {
@@ -359,7 +454,7 @@ mod model_tests {
         }).unwrap();
         let emit = |_: Event<'_>| {};
         let tools = tools::CompanionTools::new(&db, "thread", "写作", "reply", &emit);
-        let result = tools.execute(&call("feedback", "get_writing_feedback", json!({"attemptId":"essay"}))).await;
+        let result = tools.execute(&call("feedback", "get_attempt", json!({"attemptId":"essay"}))).await;
         let body: Value = serde_json::from_str(&result.model_content).unwrap();
         let evidence = &body["items"][0]["data"];
         assert_eq!(evidence["isEstimate"], true);
@@ -388,6 +483,486 @@ mod model_tests {
         let builtin = ielts_domain::estimate_tokens(&ielts_application::companion::builtin_prompt("Nina"));
         println!("FIXED PROMPT: {} tools, tools {tool_tokens} + soul/policy/rules {builtin} = {}", defs.len(), tool_tokens + builtin);
         assert!(tool_tokens + builtin <= 4_500);
+    }
+
+    const NINA_TOOLS: [&str; 14] = [
+        "get_learner_profile", "get_vocabulary_state", "memory_search", "memory_propose", "search",
+        "list_records", "get_attempt", "get_questions", "get_history", "get_conversation",
+        "get_study_plan", "edit_schedule", "set_exam_goal", "open_playbook",
+    ];
+
+    #[tokio::test]
+    async fn nina_sees_the_layered_tools_and_attempt_review_keeps_its_nine() {
+        use ielts_application::AgentToolExecutor;
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let emit = |_: Event<'_>| {};
+        let plain = tools::CompanionTools::new(&db, "thread", "x", "a", &emit);
+        let names = |tools: &dyn AgentToolExecutor| -> Vec<String> {
+            tools.definitions().into_iter().map(|tool| tool.name).collect()
+        };
+        assert_eq!(names(&plain), NINA_TOOLS);
+        let items = [json!({"kind":"file","label":"a","text":"x"})];
+        let referenced = tools::CompanionTools::new(&db, "thread", "x", "a", &emit).with_references(&items);
+        let with_reference = names(&referenced);
+        assert_eq!(with_reference.len(), 15);
+        assert!(with_reference.iter().any(|name| name == "read_reference"));
+        assert!(NINA_TOOLS.iter().all(|name| with_reference.iter().any(|seen| seen == name)));
+        let review = crate::agent::LearningReadTools::new(&db);
+        let mut original = names(&review);
+        original.sort();
+        let mut expected = [
+            "get_attempt_detail", "compare_attempts_for_asset", "get_question_history",
+            "search_learning_events", "get_learner_skill_state", "search_active_memories",
+            "get_memory_evidence", "search_practice_library", "get_vocabulary_state",
+        ].map(String::from).to_vec();
+        expected.sort();
+        assert_eq!(original, expected);
+    }
+
+    #[tokio::test]
+    async fn nina_descriptions_are_ascii_and_the_prompt_and_tool_list_are_deterministic() {
+        use ielts_application::AgentToolExecutor;
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let emit = |_: Event<'_>| {};
+        let items = [json!({"kind":"file","label":"a","text":"x"})];
+        let first = tools::CompanionTools::new(&db, "thread", "x", "a", &emit).with_references(&items);
+        let second = tools::CompanionTools::new(&db, "other", "y", "b", &emit).with_references(&items);
+        let defs = first.definitions();
+        for tool in &defs {
+            assert!(tool.description.is_ascii() && !tool.description.is_empty(), "{}", tool.name);
+            assert_eq!(tool.parameters["additionalProperties"], false, "{}", tool.name);
+        }
+        assert_eq!(json!(defs), json!(second.definitions()));
+        let prompt = ielts_application::companion::builtin_prompt("Nina");
+        assert_eq!(prompt, ielts_application::companion::builtin_prompt("Nina"));
+        assert!(prompt.contains("only when the learner asks about past conversations"), "chats are never searched by default");
+    }
+
+    async fn seeded_reading_attempt(db: &AppDb) {
+        db.with_conn(|conn| {
+            let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../assets/resource-pack/reading");
+            ielts_db::seed_builtin_reading_pack(conn, &dir)?;
+            let fingerprint = ielts_db::reading::load_verified_reading_payload(conn, "p1-high-24")?.asset.fingerprint;
+            conn.execute("INSERT INTO attempts(id,activity,asset_id,mode,status,started_at,completed_at,schema_version,created_at,updated_at,submitted_asset_fingerprint)
+                VALUES('r1','reading','p1-high-24','single','completed','2026-12-10','2026-12-10',1,'now','now',?1)", [fingerprint])?;
+            conn.execute_batch("INSERT INTO attempt_answers(attempt_id, question_id, answer_json, is_correct)
+                VALUES ('r1','q1','123',0),('r1','q2','456',0);")?;
+            Ok(())
+        }).unwrap();
+    }
+
+    #[tokio::test]
+    async fn get_questions_reads_several_questions_in_one_call_and_steers_bad_input() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        seeded_reading_attempt(&db).await;
+        let emit = |_: Event<'_>| {};
+        let tools = tools::CompanionTools::new(&db, "thread", "x", "a", &emit);
+        let ask = |ids: Value| call("q", "get_questions", json!({"attemptId":"r1","questionIds":ids}));
+        let out = tools.execute(&ask(json!(["q1", "q2", "q1"]))).await;
+        assert_eq!(out.status, AgentToolStatus::Succeeded, "{}", out.model_content);
+        let body: Value = serde_json::from_str(&out.model_content).unwrap();
+        let asked: Vec<_> = body["items"].as_array().unwrap().iter()
+            .filter_map(|item| item["data"]["questionId"].as_str()).collect();
+        assert_eq!(asked, ["q1", "q2"], "one row per distinct question, asked order");
+        let items = body["items"].as_array().unwrap();
+        let first_passage = items.iter().position(|item| item["data"]["passage"].is_string());
+        assert!(first_passage.is_none_or(|at| at >= 2), "passage blocks come after both question rows and are what gets trimmed");
+        assert!(out.model_content.len() <= 8192);
+        for bad in [json!([]), json!(["a", "b", "c", "d", "e", "f"])] {
+            let out = tools.execute(&ask(bad)).await;
+            assert_ne!(out.status, AgentToolStatus::Succeeded);
+            assert!(out.model_content.contains("list_records"), "{}", out.model_content);
+        }
+        let missing = tools.execute(&call("q", "get_questions", json!({"questionIds":["q1"]}))).await;
+        assert_ne!(missing.status, AgentToolStatus::Succeeded);
+        assert!(missing.model_content.contains("list_records"));
+        let unknown = tools.execute(&call("q", "get_questions", json!({"attemptId":"missing","questionIds":["q1"]}))).await;
+        assert_eq!(unknown.status, AgentToolStatus::Rejected);
+        assert!(unknown.model_content.contains("list_records"));
+        let long = "x".repeat(241);
+        let too_long = tools.execute(&call("q", "get_questions", json!({"attemptId":long,"questionIds":["q1"]}))).await;
+        assert_ne!(too_long.status, AgentToolStatus::Succeeded);
+        assert!(too_long.model_content.contains("too long") && !too_long.model_content.contains("list_records"), "{}", too_long.model_content);
+    }
+
+    #[tokio::test]
+    async fn get_questions_preserves_all_five_answers_before_long_explanations() {
+        use ielts_application::AgentToolStatus;
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        seeded_reading_attempt(&db).await;
+        db.with_conn(|conn| {
+            let fingerprint = ielts_db::reading::load_verified_reading_payload(conn, "p2-high-16")?.asset.fingerprint;
+            conn.execute("INSERT INTO attempts(id,activity,asset_id,mode,status,started_at,completed_at,schema_version,created_at,updated_at,submitted_asset_fingerprint)
+                VALUES('r2','reading','p2-high-16','single','completed','2026-12-10','2026-12-10',1,'now','now',?1)", [fingerprint])?;
+            for id in ["q9", "q10", "q11", "q12", "q13"] {
+                conn.execute("INSERT INTO attempt_answers(attempt_id,question_id,answer_json,is_correct)
+                    VALUES('r2',?1,json_quote('guess'),0)", [id])?;
+            }
+            Ok(())
+        }).unwrap();
+        let emit = |_: Event<'_>| {};
+        let tools = tools::CompanionTools::new(&db, "thread", "x", "a", &emit);
+        let ids = ["q9", "q10", "q11", "q12", "q13"];
+        let out = tools.execute(&call("q", "get_questions", json!({"attemptId":"r2","questionIds":ids}))).await;
+        assert_eq!(out.status, AgentToolStatus::Succeeded, "{}", out.model_content);
+        assert!(out.model_content.len() <= 8192);
+        let body: Value = serde_json::from_str(&out.model_content).unwrap();
+        for (i, id) in ids.iter().enumerate() {
+            let data = &body["items"][i]["data"];
+            assert_eq!(data["questionId"], *id);
+            assert_eq!(data["studentAnswer"], "guess");
+            assert_eq!(data["isCorrect"], false);
+            assert!(!data["answer"].is_null());
+        }
+    }
+
+    #[tokio::test]
+    async fn get_attempt_dispatches_by_activity_and_steers_for_the_rest() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        seeded_reading_attempt(&db).await;
+        db.with_conn(|conn| {
+            conn.execute_batch("INSERT INTO attempts(id,activity,asset_id,mode,status,started_at,completed_at,schema_version,created_at,updated_at)
+                VALUES('l1','listening',NULL,'single','completed','2026-12-10','2026-12-10',1,'now','now');")?;
+            Ok(())
+        }).unwrap();
+        let emit = |_: Event<'_>| {};
+        let tools = tools::CompanionTools::new(&db, "thread", "x", "a", &emit);
+        let reading = tools.execute(&call("a", "get_attempt", json!({"attemptId":"r1"}))).await;
+        assert_eq!(reading.status, AgentToolStatus::Succeeded, "{}", reading.model_content);
+        assert!(reading.model_content.contains("get_questions"), "reading evidence carries its next hint");
+        let listening = tools.execute(&call("a", "get_attempt", json!({"attemptId":"l1"}))).await;
+        assert_ne!(listening.status, AgentToolStatus::Succeeded);
+        assert!(listening.model_content.contains("list_records"), "{}", listening.model_content);
+        let unknown = tools.execute(&call("a", "get_attempt", json!({"attemptId":"nope"}))).await;
+        assert_ne!(unknown.status, AgentToolStatus::Succeeded);
+        assert!(unknown.model_content.contains("list_records"));
+        let retired = tools.execute(&call("a", "get_attempt_detail", json!({"attemptId":"r1"}))).await;
+        assert_ne!(retired.status, AgentToolStatus::Succeeded, "wrapped tools are not exposed to Nina");
+    }
+
+    #[tokio::test]
+    async fn search_scopes_keep_memory_apart_and_memory_search_needs_a_query_or_activity() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        db.with_conn(|conn| {
+            conn.execute("INSERT INTO memory_items(id,namespace,scope,canonical_key,normalized_label,
+                 content,source_class,created_by,content_hash,created_at,updated_at)
+                 VALUES('mem-1','preference','global','pref','lantern','lantern',
+                        'user_explicit','local','h','2026-12-10','2026-12-10')", [])?;
+            let turn = store::start_turn(conn, None, "lantern question", None)?;
+            store::finish_turn(conn, turn, "lantern answer", "completed", json!({}))?;
+            ielts_db::recall::rebuild_recall_index(conn)
+        }).unwrap();
+        let emit = |_: Event<'_>| {};
+        let tools = tools::CompanionTools::new(&db, "elsewhere", "x", "a", &emit);
+        let items = |out: &ielts_application::AgentToolExecution| -> Vec<Value> {
+            let body: Value = serde_json::from_str(&out.model_content).unwrap();
+            body["items"].as_array().unwrap().iter().map(|item| item["data"].clone()).collect()
+        };
+        let notes = tools.execute(&call("s", "search", json!({"query":"lantern","scope":"notes"}))).await;
+        assert!(items(&notes).iter().all(|hit| hit["source"] != "memory"), "{}", notes.model_content);
+        let chats = tools.execute(&call("s", "search", json!({"query":"lantern","scope":"chats"}))).await;
+        let hits = items(&chats);
+        assert!(!hits.is_empty() && hits.iter().all(|hit| hit["threadId"].is_string() && hit["next"].is_string()));
+        let memory = tools.execute(&call("m", "memory_search", json!({"query":"lantern"}))).await;
+        let hits = items(&memory);
+        assert!(!hits.is_empty() && hits.iter().all(|hit| hit["source"] == "memory"), "{}", memory.model_content);
+        assert_eq!(hits[0]["memoryId"], "mem-1");
+        let neither = tools.execute(&call("m", "memory_search", json!({}))).await;
+        assert_eq!(neither.status, AgentToolStatus::Rejected);
+        assert!(neither.model_content.contains("query") && neither.model_content.contains("activity"));
+        let both = tools.execute(&call("m", "memory_search", json!({"query":"lantern","activity":"reading"}))).await;
+        assert_eq!(both.status, AgentToolStatus::Rejected, "{}", both.model_content);
+        assert!(both.model_content.contains("not both"), "{}", both.model_content);
+        let long = "x".repeat(241);
+        let too_long = tools.execute(&call("s", "search", json!({"query":long,"scope":"notes"}))).await;
+        assert_eq!(too_long.status, AgentToolStatus::Rejected);
+        assert!(too_long.model_content.contains("too long"), "{}", too_long.model_content);
+        let history = tools.execute(&call("h", "get_history", json!({"assetId":"p1-high-24","questionId":""}))).await;
+        assert_eq!(history.status, AgentToolStatus::Rejected, "{}", history.model_content);
+        assert!(history.model_content.contains("questionId"), "{}", history.model_content);
+    }
+
+    #[tokio::test]
+    async fn activity_memory_uses_only_live_ids_and_forgetting_excludes_the_turn() {
+        use ielts_application::AgentToolStatus;
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let turn = db.with_conn(|conn| {
+            ielts_db::soul::soul_update(conn, "local", &json!({"soul.nickname":"小林"}))?;
+            conn.execute_batch("INSERT INTO memory_items(id,namespace,scope,canonical_key,normalized_label,
+                    content,source_class,created_by,content_hash,created_at,updated_at,valid_to)
+                VALUES('mem-live','strategy','activity:reading','tfng','tfng','live tip',
+                       'user_explicit','local','h1','2026-12-10','2026-12-10',NULL),
+                      ('mem-old','strategy','activity:reading','old','old','expired tip',
+                       'consolidated','local','h2','2020-12-10','2020-12-10','2020-12-11');")?;
+            store::start_turn(conn, None, "阅读建议", None)
+        }).unwrap();
+        let emit = |_: Event<'_>| {};
+        let tools = tools::CompanionTools::new(&db, &turn.thread.id, "阅读建议", &turn.assistant_id, &emit);
+        let result = tools.execute(&call("m", "memory_search", json!({"activity":"reading"}))).await;
+        assert_eq!(result.status, AgentToolStatus::Succeeded, "{}", result.model_content);
+        assert!(result.model_content.contains("live tip"));
+        assert!(!result.model_content.contains("expired tip"));
+        let ids = ielts_db::coach_request_memory_ids(&json!({"content":result.model_content}));
+        assert_eq!(ids.into_iter().collect::<Vec<_>>(), ["mem-live"]);
+        let refs = tools.into_trace().citations;
+        assert_eq!(refs.len(), 1);
+        assert_eq!(refs[0].id, "mem-live");
+        db.with_conn(|conn| {
+            let saved = store::finish_turn(conn, turn, "live tip", "completed", json!({"citations":refs}))?;
+            ielts_db::forget_memory(conn, &ielts_domain::MemoryForgetCommand {
+                memory_id: "mem-live".into(), expected_version: 1, actor_type: "user".into(),
+                actor_id: Some("local".into()), reason: "forget".into(),
+            })?;
+            assert!(store::conversation_for_tool(conn, &saved.thread.id, None, 12)?.messages.is_empty());
+            Ok(())
+        }).unwrap();
+    }
+
+    #[tokio::test]
+    async fn list_records_covers_practice_mistakes_and_conversations() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        seeded_reading_attempt(&db).await;
+        let other = db.with_conn(|conn| {
+            let turn = store::start_turn(conn, None, "另一个会话", None)?;
+            let id = turn.thread.id.clone();
+            store::finish_turn(conn, turn, "好的", "completed", json!({}))?;
+            Ok(id)
+        }).unwrap();
+        let emit = |_: Event<'_>| {};
+        let tools = tools::CompanionTools::new(&db, "elsewhere", "x", "a", &emit);
+        for (kind, needle) in [("practice", "r1"), ("mistakes", "r1"), ("conversations", other.as_str())] {
+            let out = tools.execute(&call("l", "list_records", json!({"kind":kind}))).await;
+            assert_eq!(out.status, AgentToolStatus::Succeeded, "{kind}: {}", out.model_content);
+            assert!(out.model_content.contains(needle), "{kind}: {}", out.model_content);
+            assert!(out.model_content.contains("\"next\""), "{kind} names the tool that takes its ids");
+        }
+        let bad = tools.execute(&call("l", "list_records", json!({"kind":"everything"}))).await;
+        assert_ne!(bad.status, AgentToolStatus::Succeeded);
+        for activity in ["writing", "vocabulary"] {
+            let out = tools.execute(&call("l", "list_records", json!({"kind":"mistakes","activity":activity}))).await;
+            assert_eq!(out.status, AgentToolStatus::Rejected, "{activity}: {}", out.model_content);
+            assert!(out.model_content.contains("reading and listening"), "{}", out.model_content);
+        }
+        db.with_conn(|conn| {
+            let turn = store::start_turn(conn, None, "第三个会话", None)?;
+            store::finish_turn(conn, turn, "好", "completed", json!({}))
+        }).unwrap();
+        let all = tools.execute(&call("l", "list_records", json!({"kind":"conversations"}))).await;
+        let one = tools.execute(&call("l", "list_records", json!({"kind":"conversations","limit":1}))).await;
+        let count = |out: &ielts_application::AgentToolExecution| {
+            serde_json::from_str::<Value>(&out.model_content).unwrap()["items"].as_array().unwrap().len()
+        };
+        assert_eq!((count(&all), count(&one)), (2, 1), "conversations honor limit");
+    }
+
+    #[tokio::test]
+    async fn playbooks_cost_little_per_request_open_by_name_and_reject_unknown_ones() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let emit = |_: Event<'_>| {};
+        let tools = tools::CompanionTools::new(&db, "thread", "x", "a", &emit);
+        let defs = tools.definitions();
+        let open = defs.iter().find(|tool| tool.name == "open_playbook").expect("always exposed");
+        let prompt = ielts_application::companion::builtin_prompt("Nina");
+        let index = prompt.rsplit("\n\n").next().unwrap();
+        assert!(index.starts_with("带练手册"));
+        let cost = ielts_application::companion::tool_tokens(std::slice::from_ref(open)) + ielts_domain::estimate_tokens(index);
+        println!("PLAYBOOK FIXED COST: index {} + definition {}", ielts_domain::estimate_tokens(index), cost - ielts_domain::estimate_tokens(index));
+        assert!(cost <= 350, "{cost}");
+        let names = open.parameters["properties"]["name"]["enum"].as_array().unwrap();
+        assert_eq!(names.len(), ielts_application::companion::PLAYBOOKS.len());
+        let ok = tools.execute(&call("o", "open_playbook", json!({"name":"onboarding_kickoff"}))).await;
+        assert_eq!(ok.status, AgentToolStatus::Succeeded);
+        assert!(ok.model_content.contains("摸底"));
+        let missing = tools.execute(&call("o", "open_playbook", json!({"name":"no_such_book"}))).await;
+        assert_ne!(missing.status, AgentToolStatus::Succeeded);
+    }
+
+    #[tokio::test]
+    async fn set_exam_goal_needs_the_learners_words_validates_and_undoes_once() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let events = Mutex::new(Vec::new());
+        let emit = |event: Event<'_>| events.lock().unwrap().push(json!(event));
+        let said = "我想考 7 分，2099-03-20 考试";
+        let turn = db.with_conn(|conn| store::start_turn(conn, None, said, None)).unwrap();
+        let tools = tools::CompanionTools::new(&db, &turn.thread.id, said, &turn.assistant_id, &emit);
+        let set = |args| call("g", "set_exam_goal", args);
+        let profile = || db.with_conn(|conn| ielts_db::soul::soul_profile(conn, "local")).unwrap();
+        let rejected = [
+            json!({"targetBand":7.0,"quote":"我要考 8 分"}),
+            json!({"targetBand":9.5,"quote":"7 分"}),
+            json!({"targetBand":6.3,"quote":"7 分"}),
+            json!({"examDate":"2020-01-01","quote":"2099-03-20"}),
+            json!({"examDate":"","quote":"7 分"}),
+            json!({"quote":"7 分"}),
+            // The quote must state the value it justifies.
+            json!({"targetBand":7.0,"quote":"2099-03-20"}),
+            json!({"targetBand":7.0,"quote":"考试"}),
+            json!({"examDate":"2099-03-20","quote":"考试"}),
+            json!({"examDate":"2099-03-21","quote":said}),
+            json!({"targetBand":7,"examDate":"2099-03-20","quote":"7 分"}),
+            json!({"targetBand":7,"examDate":"","quote":"7 分"}),
+        ];
+        for args in rejected {
+            let out = tools.execute(&set(args.clone())).await;
+            assert_ne!(out.status, AgentToolStatus::Succeeded, "{args}");
+        }
+        assert!(profile().get("soul.targetBand").is_none());
+        let out = tools.execute(&set(json!({"targetBand":7.0,"examDate":"2099-03-20","quote":said}))).await;
+        assert_eq!(out.status, AgentToolStatus::Succeeded, "{}", out.model_content);
+        assert_eq!(profile()["soul.targetBand"], 7.0);
+        assert_eq!(profile()["soul.examDate"], "2099-03-20");
+        let again = tools.execute(&set(json!({"targetBand":6.5,"quote":"7 分"}))).await;
+        assert_ne!(again.status, AgentToolStatus::Succeeded);
+        let assistant_id = turn.assistant_id.clone();
+        let live = events.lock().unwrap().iter().rfind(|event| event["event"] == "goalEdit").cloned().unwrap();
+        assert_eq!(live["data"]["edit"]["after"], json!({"targetBand":7.0,"examDate":"2099-03-20"}));
+        assert_eq!(live["data"]["edit"]["before"], json!({"targetBand":null,"examDate":null}));
+        let saved = db.with_conn(|conn| store::finish_turn(conn, turn, "已更新。", "completed", json!({}))).unwrap();
+        assert_eq!(json!(saved.assistant_message.goal_edit), live["data"]["edit"]);
+
+        let undo = || db.with_conn(|conn| store::undo_goal(conn, &assistant_id));
+        assert_eq!(undo().unwrap().undo.as_deref(), Some("undone"));
+        assert!(profile().get("soul.targetBand").is_none() && profile().get("soul.examDate").is_none());
+        // Asking again changes nothing, even after the learner sets something new.
+        db.with_conn(|conn| ielts_db::soul::soul_update(conn, "local", &json!({"soul.targetBand": 8.0})).map(|_| ())).unwrap();
+        assert_eq!(undo().unwrap().undo.as_deref(), Some("undone"));
+        assert_eq!(profile()["soul.targetBand"], 8.0);
+    }
+
+    #[tokio::test]
+    async fn a_retried_or_split_goal_call_is_one_edit_by_nina_that_undoes_whole() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let events = Mutex::new(Vec::new());
+        let emit = |event: Event<'_>| events.lock().unwrap().push(json!(event));
+        let said = "目标 6.5 分，2099-03-20 考试";
+        let turn = db.with_conn(|conn| store::start_turn(conn, None, said, None)).unwrap();
+        let tools = tools::CompanionTools::new(&db, &turn.thread.id, said, &turn.assistant_id, &emit);
+        let set = |args| call("g", "set_exam_goal", args);
+        let band = json!({"targetBand":6.5,"quote":"6.5 分"});
+        assert_eq!(tools.execute(&set(band.clone())).await.status, AgentToolStatus::Succeeded);
+        let retry = tools.execute(&set(band)).await;
+        assert_eq!(retry.status, AgentToolStatus::Succeeded, "{}", retry.model_content);
+        assert!(retry.model_content.contains("\"changed\":false"), "{}", retry.model_content);
+        let date = tools.execute(&set(json!({"examDate":"2099-03-20","quote":"2099-03-20 考试"}))).await;
+        assert!(date.model_content.contains("\"changed\":true"), "{}", date.model_content);
+        let live = events.lock().unwrap().iter().rfind(|event| event["event"] == "goalEdit").cloned().unwrap();
+        assert_eq!(live["data"]["edit"]["before"], json!({"targetBand":null,"examDate":null}));
+        assert_eq!(live["data"]["edit"]["after"], json!({"targetBand":6.5,"examDate":"2099-03-20"}));
+        let id = turn.assistant_id.clone();
+        db.with_conn(|conn| store::finish_turn(conn, turn, "好。", "completed", json!({}))).unwrap();
+        db.with_conn(|conn| store::undo_goal(conn, &id)).unwrap();
+        let profile = db.with_conn(|conn| ielts_db::soul::soul_profile(conn, "local")).unwrap();
+        assert!(profile.get("soul.targetBand").is_none() && profile.get("soul.examDate").is_none());
+        let actors: Vec<String> = db
+            .with_conn(|conn| {
+                let mut stmt = conn.prepare("SELECT actor FROM soul_revisions ORDER BY rowid")?;
+                let rows = stmt.query_map([], |row| row.get(0))?;
+                Ok(rows.collect::<rusqlite::Result<_>>()?)
+            })
+            .unwrap();
+        assert_eq!(actors, ["model", "model", "undo", "undo"]);
+    }
+
+    #[tokio::test]
+    async fn goal_undo_survives_a_date_that_passed_and_explains_one_that_cannot_come_back() {
+        async fn setup(said: &str, args: Value) -> (tempfile::TempDir, AppDb, String) {
+            use ielts_application::{AgentToolExecutor, AgentToolStatus};
+            let temp = tempfile::tempdir().unwrap();
+            let db = crate::app::state::test_support::test_db(temp.path());
+            let emit = |_: Event<'_>| {};
+            let turn = db.with_conn(|conn| store::start_turn(conn, None, said, None)).unwrap();
+            let tools = tools::CompanionTools::new(&db, &turn.thread.id, said, &turn.assistant_id, &emit);
+            let out = tools.execute(&call("g", "set_exam_goal", args)).await;
+            assert_eq!(out.status, AgentToolStatus::Succeeded, "{}", out.model_content);
+            let id = turn.assistant_id.clone();
+            db.with_conn(|conn| store::finish_turn(conn, turn, "好。", "completed", json!({}))).unwrap();
+            (temp, db, id)
+        }
+        let past = |db: &AppDb, id: &str, path: &str| {
+            db.with_conn(|conn| {
+                conn.execute("UPDATE coach_messages SET structured_payload=json_set(structured_payload,?2,'2020-01-01') WHERE id=?1", [id, path])?;
+                Ok(())
+            })
+            .unwrap();
+        };
+        // Nina's date has since passed: the stored value still matches, so it is put back.
+        let (_keep, db, id) = setup("2099-03-20 考试", json!({"examDate":"2099-03-20","quote":"2099-03-20 考试"})).await;
+        past(&db, &id, "$.goalEdit.after.examDate");
+        db.with_conn(|conn| {
+            conn.execute("UPDATE explicit_user_preferences SET value_json='\"2020-01-01\"' WHERE preference_key='soul.examDate'", [])?;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(db.with_conn(|conn| store::undo_goal(conn, &id)).unwrap().undo.as_deref(), Some("undone"));
+        // The date to restore has passed: say so, change nothing.
+        let (_keep, db, id) = setup("2099-03-20 考试", json!({"examDate":"2099-03-20","quote":"2099-03-20 考试"})).await;
+        past(&db, &id, "$.goalEdit.before.examDate");
+        let error = db.with_conn(|conn| store::undo_goal(conn, &id)).unwrap_err();
+        assert!(error.to_string().contains("已过"), "{error}");
+        let profile = db.with_conn(|conn| ielts_db::soul::soul_profile(conn, "local")).unwrap();
+        assert_eq!(profile["soul.examDate"], "2099-03-20");
+    }
+
+    #[tokio::test]
+    async fn the_learner_profile_tool_always_returns_the_profile_within_budget() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let long = "测".repeat(1000);
+        db.with_conn(|conn| {
+            ielts_db::soul::soul_update(
+                conn,
+                "local",
+                &json!({"soul.nickname": "测".repeat(40), "soul.message": long, "soul.companionNotes": long, "soul.examDate": "2099-03-20", "soul.targetBand": 7.0}),
+            )
+            .map(|_| ())
+        })
+        .unwrap();
+        let emit = |_: Event<'_>| {};
+        let turn = db.with_conn(|conn| store::start_turn(conn, None, "我的档案", None)).unwrap();
+        let tools = tools::CompanionTools::new(&db, &turn.thread.id, "我的档案", &turn.assistant_id, &emit);
+        let out = tools.execute(&call("p", "get_learner_profile", json!({}))).await;
+        assert_eq!(out.status, AgentToolStatus::Succeeded, "{}", out.model_content);
+        assert!(out.model_content.len() <= 8192, "{}", out.model_content.len());
+        assert!(out.model_content.contains("soul.targetBand"), "{}", out.model_content);
+        assert!(out.model_content.contains("\"truncated\":false"));
+    }
+
+    #[tokio::test]
+    async fn goal_undo_refuses_to_overwrite_what_the_learner_changed_since() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let emit = |_: Event<'_>| {};
+        let turn = db.with_conn(|conn| store::start_turn(conn, None, "目标 6.5 分", None)).unwrap();
+        let tools = tools::CompanionTools::new(&db, &turn.thread.id, "目标 6.5 分", &turn.assistant_id, &emit);
+        let out = tools.execute(&call("g", "set_exam_goal", json!({"targetBand":6.5,"quote":"6.5 分"}))).await;
+        assert_eq!(out.status, AgentToolStatus::Succeeded, "{}", out.model_content);
+        let id = turn.assistant_id.clone();
+        db.with_conn(|conn| store::finish_turn(conn, turn, "好。", "completed", json!({}))).unwrap();
+        db.with_conn(|conn| ielts_db::soul::soul_update(conn, "local", &json!({"soul.targetBand": 8.0})).map(|_| ())).unwrap();
+        let error = db.with_conn(|conn| store::undo_goal(conn, &id)).unwrap_err();
+        assert!(error.to_string().contains("没有覆盖"), "{error}");
+        let profile = db.with_conn(|conn| ielts_db::soul::soul_profile(conn, "local")).unwrap();
+        assert_eq!(profile["soul.targetBand"], 8.0);
     }
 
     #[tokio::test]
@@ -420,7 +995,7 @@ mod model_tests {
         assert!(json!(ctx.history).to_string().contains("private answer"));
         assert!(ielts_db::coach_request_memory_ids(&json!(ctx.history)).is_empty());
         let tools_b = tools::CompanionTools::new(&db, &b, "recall", "b", &emit);
-        let search = call("search", "search_recall", json!({"query":"private","sources":["message"]}));
+        let search = call("search", "search", json!({"query":"private","scope":"chats"}));
         let read = call("read", "get_conversation", json!({"threadId":a}));
         assert!(tools_b.execute(&search).await.model_content.contains("private answer"));
         let retry = db.with_conn(|conn| {
@@ -480,9 +1055,9 @@ mod model_tests {
             let answer = run_model(&db, &model, &tools, cmd, &AgentCancelToken::new(),
                 ctx.history, &mut String::new(), &emit).await.unwrap();
             if run == "next-a" {
-                let general = tools.execute(&call("search", "search_recall", json!({"query":"另一个会话"}))).await;
+                let general = tools.execute(&call("search", "search", json!({"query":"另一个会话","scope":"notes"}))).await;
                 assert!(!general.model_content.contains("另一个会话"));
-                let index = tools.execute(&call("list", "list_recent_conversations", json!({}))).await;
+                let index = tools.execute(&call("list", "list_records", json!({"kind":"conversations"}))).await;
                 assert!(index.model_content.contains("另一个会话"));
                 assert!(!index.model_content.contains("第一条问题"));
                 let own = tools.execute(&call("own", "get_conversation", json!({}))).await;
@@ -524,10 +1099,10 @@ mod model_tests {
         let prompt = "我为什么总错，记住我喜欢先看例子";
         let model = Model {
             batches: vec![vec![
-                call("c1", "list_recent_practice", json!({"activity":"reading"})),
+                call("c1", "list_records", json!({"kind":"practice","activity":"reading"})),
                 call(
                     "c2",
-                    "remember_preference",
+                    "memory_propose",
                     json!({"text":"我喜欢先看例子"}),
                 ),
             ]],

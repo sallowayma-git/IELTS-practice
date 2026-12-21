@@ -292,6 +292,7 @@
 .atlas-paper .co-tasks { padding: 8px 10px; border: var(--border-width-thin) solid var(--border-ink); border-radius: var(--co-radius-control); background: var(--bg-surface-raised); }
 .atlas-paper .co-tasks__head { display: flex; align-items: center; gap: 4px; padding: 0 4px 4px 6px; font-size: 13px; }
 .atlas-paper .co-tasks__head b { margin-inline-end: auto; }
+.atlas-paper .co-tasks__head b.is-undone { color: var(--ink-secondary); font-weight: 400; }
 .atlas-paper .co-tasks__gone { margin: 4px 6px; font-size: 13px; color: var(--ink-secondary); }
 .atlas-paper .co-tasks__list { margin: 0; padding: 0 6px 2px; list-style: none; font-size: 13.5px; line-height: 1.7; }
 .atlas-paper .co-tasks__list li.is-undone span { color: var(--ink-secondary); text-decoration: line-through; }

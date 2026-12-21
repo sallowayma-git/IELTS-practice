@@ -622,8 +622,18 @@ pub(crate) fn normalize_category(raw: Option<&str>) -> String {
 }
 
 fn normalize_asset_frequency(asset: &AssetIndexEntry) -> &'static str {
+    frequency_tier(asset.frequency.as_deref(), asset.difficulty.as_deref(), &asset.title, &asset.id)
+}
+
+/// high / medium / low / unknown, from the stored frequency, else from the words in the asset's labels.
+pub(crate) fn frequency_tier(
+    frequency: Option<&str>,
+    difficulty: Option<&str>,
+    title: &str,
+    id: &str,
+) -> &'static str {
     // Current metadata wins over historical IDs (e.g. p1-high-* reclassified low).
-    if let Some(value) = asset.frequency.as_deref() {
+    if let Some(value) = frequency {
         return match value.trim().to_ascii_lowercase().as_str() {
             "high" | "高频" | "超高频" => "high",
             "medium" | "次高频" | "中频" => "medium",
@@ -631,12 +641,7 @@ fn normalize_asset_frequency(asset: &AssetIndexEntry) -> &'static str {
             _ => "unknown",
         };
     }
-    let blob = [
-        asset.frequency.as_deref(),
-        asset.difficulty.as_deref(),
-        Some(asset.title.as_str()),
-        Some(asset.id.as_str()),
-    ]
+    let blob = [frequency, difficulty, Some(title), Some(id)]
     .into_iter()
     .flatten()
     .collect::<Vec<_>>()

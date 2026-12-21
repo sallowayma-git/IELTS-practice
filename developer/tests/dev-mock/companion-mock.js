@@ -120,6 +120,12 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor, planE
       }
       return JSON.parse(JSON.stringify(message.scheduleEdits))
     },
+    companion_goal_undo: ({ messageId }) => {
+      const message = Object.values(messages).flat().find((row) => row.id === messageId)
+      if (!message?.goalEdit) throw fail('companion.invalid_request', '这条回复没有目标改动')
+      message.goalEdit.undo = 'undone'
+      return JSON.parse(JSON.stringify(message.goalEdit))
+    },
     companion_cancel: ({ clientRequestId }) => {
       const turn = active.get(clientRequestId)
       if (!turn) return false

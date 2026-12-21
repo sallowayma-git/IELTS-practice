@@ -79,4 +79,50 @@ mod tests {
             AgentMessage::User{content:q}, AgentMessage::Assistant{content:Some(a), ..}
         ] if q.starts_with("开头") && a.ends_with("末尾") && estimate_tokens(q) + estimate_tokens(a) <= 500));
     }
+
+    #[test]
+    fn the_system_prompt_is_fixed_text_that_ends_with_the_playbook_index() {
+        let first = builtin_prompt("Nina");
+        let later = context("Nina", None, &json!({"nickname":"小林"}), vec![turn("目标 7", "已设置")], 1, "怎么开始", 2000);
+        assert_eq!(first, later.system);
+        let index = playbook::index();
+        assert!(first.ends_with(&index));
+        assert!(first.find(TOOL_RULES).unwrap() < first.find(&index).unwrap());
+        assert!(index.contains("open_playbook") && index.contains("onboarding_kickoff——"));
+    }
+
+    #[test]
+    fn goal_quotes_bind_complete_values_in_the_original_message() {
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 21).unwrap();
+        let check = |message, quote, band, date| quote_states_goal(message, quote, band, date, today);
+        let both = "我的目标是总分 7 分，考试在明年 3 月 20 号";
+        assert!(check(both, both, Some(7.0), Some("2027-03-20")));
+        let written = "明年三月二十号考试";
+        assert!(check(written, written, None, Some("2027-03-20")));
+        assert!(!check(both, both, Some(7.0), Some("2028-03-20")));
+        assert!(!check(both, "7 分", Some(7.0), Some("2027-03-20")));
+        assert!(!check(both, "3 月 20 号", None, Some("2027-03-20")));
+        assert!(check("目标７．５分", "７．５分", Some(7.5), None));
+        assert!(check("目标 7.0", "7.0", Some(7.0), None));
+        assert!(!check("目标 7.5", "7", Some(7.0), None));
+        assert!(!check("17 次", "7", Some(7.0), None));
+        assert!(!check("我上次考了 7 分", "7 分", Some(7.0), None));
+        assert!(!check("还有 7 分钟", "7 分", Some(7.0), None));
+        assert!(!check("7月20号考试", "7", Some(7.0), None));
+        assert!(!check("2099-07-07考试", "2099-07-07", Some(7.0), None));
+        assert!(!check("目标 6.5 分", "6.5 分", None, Some("2027-06-05")));
+        assert!(!check("2099-03-20", "2099-03-20", None, Some("2099-03-21")));
+    }
+
+    #[test]
+    fn playbooks_are_few_small_and_found_by_name() {
+        assert!(PLAYBOOKS.len() <= 8);
+        for book in PLAYBOOKS {
+            let tokens = estimate_tokens(book.body);
+            println!("PLAYBOOK {}: {tokens} tokens", book.name);
+            assert!(tokens <= 600, "{}: {tokens}", book.name);
+            assert_eq!(find_playbook(book.name).map(|found| found.body), Some(book.body));
+        }
+        assert!(find_playbook("no_such_book").is_none());
+    }
 }

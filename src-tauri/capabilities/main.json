@@ -83,6 +83,7 @@
     "allow-companion-send",
     "allow-companion-cancel",
     "allow-companion-schedule-undo",
+    "allow-companion-goal-undo",
     "allow-suite-run-ai-review",
     "allow-create-backup",
     "allow-create-restore-point",

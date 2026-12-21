@@ -33,3 +33,15 @@ test('the live draft keeps the edits the stream reports', () => {
   assert.deepEqual(draft.scheduleEdits, [added])
   assert.deepEqual(emptyDraft().scheduleEdits, [])
 })
+
+test('a split goal update replaces the card and leaves the schedule intact', () => {
+  const draft = applyStreamEvent(emptyDraft(), { event: 'scheduleEdits', data: { edits: [added] } })
+  const edit = { before: { targetBand: null }, after: { targetBand: 7 } }
+  applyStreamEvent(draft, { event: 'goalEdit', data: { edit } })
+  assert.deepEqual(draft.goalEdit, edit)
+  const both = { before: { ...edit.before, examDate: null }, after: { ...edit.after, examDate: '2099-03-20' } }
+  applyStreamEvent(draft, { event: 'goalEdit', data: { edit: both } })
+  assert.deepEqual(draft.goalEdit, both)
+  assert.deepEqual(draft.scheduleEdits, [added])
+  assert.equal(emptyDraft().goalEdit, null)
+})

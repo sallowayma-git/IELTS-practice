@@ -10,6 +10,7 @@
     </template>
     <p v-if="waiting" class="co-answer__thinking">{{ t('companion.thinking') }}<span class="co-dots" aria-hidden="true"></span></p>
     <AddedTasksCard v-if="draft.scheduleEdits.length" :edits="draft.scheduleEdits" />
+    <GoalEditCard v-if="draft.goalEdit" :edit="draft.goalEdit" />
     <MemoryProposalCard v-if="draft.memoryCard" :card="draft.memoryCard" :name="name" busy />
   </article>
 </template>
@@ -18,6 +19,7 @@
 import { computed } from 'vue'
 import { t } from '@/i18n/index.js'
 import AddedTasksCard from './AddedTasksCard.vue'
+import GoalEditCard from './GoalEditCard.vue'
 import MarkdownView from './MarkdownView.vue'
 import MemoryProposalCard from './MemoryProposalCard.vue'
 import NinaSeal from './NinaSeal.vue'

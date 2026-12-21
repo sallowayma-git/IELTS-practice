@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "description": "Realistic learner questions for Nina with the tools allowed as the first call. Data only; no runner.",
+  "tools": [
+    "get_learner_profile",
+    "get_vocabulary_state",
+    "memory_search",
+    "memory_propose",
+    "search",
+    "list_records",
+    "get_attempt",
+    "get_questions",
+    "get_history",
+    "get_conversation",
+    "read_reference",
+    "get_study_plan",
+    "edit_schedule",
+    "set_exam_goal",
+    "open_playbook"
+  ],
+  "cases": [
+    {
+      "id": "nina-route-01",
+      "learner": "beginner",
+      "topic": "planning",
+      "question": "我刚开始备考雅思，完全不知道从哪里下手",
+      "expectedFirstTools": [
+        "get_learner_profile",
+        "open_playbook"
+      ]
+    },
+    {
+      "id": "nina-route-02",
+      "learner": "beginner",
+      "topic": "onboarding",
+      "question": "带我做一次摸底，看看我现在大概什么水平",
+      "expectedFirstTools": [
+        "open_playbook",
+        "get_learner_profile"
+      ]
+    },
+    {
+      "id": "nina-route-03",
+      "learner": "beginner",
+      "topic": "goal",
+      "question": "我离考试还有多少天？",
+      "expectedFirstTools": [
+        "get_learner_profile"
+      ]
+    },
+    {
+      "id": "nina-route-04",
+      "learner": "beginner",
+      "topic": "goal",
+      "question": "我的目标是总分 7 分，考试在明年 3 月 20 号",
+      "expectedFirstTools": [
+        "get_learner_profile",
+        "set_exam_goal"
+      ]
+    },
+    {
+      "id": "nina-route-05",
+      "learner": "beginner",
+      "topic": "planning",
+      "question": "今天我该做点什么？",
+      "expectedFirstTools": [
+        "get_study_plan",
+        "get_learner_profile"
+      ]
+    },
+    {
+      "id": "nina-route-06",
+      "learner": "beginner",
+      "topic": "schedule",
+      "question": "这周帮我安排三次阅读练习，每次一小时",
+      "expectedFirstTools": [
+        "get_study_plan"
+      ]
+    },
+    {
+      "id": "nina-route-07",
+      "learner": "beginner",
+      "topic": "vocabulary",
+      "question": "单词 ubiquitous 我掌握了吗？",
+      "expectedFirstTools": [
+        "get_vocabulary_state"
+      ]
+    },
+    {
+      "id": "nina-route-08",
+      "learner": "beginner",
+      "topic": "vocabulary",
+      "question": "我背过的单词里哪些还不熟？",
+      "expectedFirstTools": [
+        "get_vocabulary_state"
+      ]
+    },
+    {
+      "id": "nina-route-09",
+      "learner": "beginner",
+      "topic": "preference",
+      "question": "记住我喜欢先看例子再看规则",
+      "expectedFirstTools": [
+        "memory_propose"
+      ]
+    },
+    {
+      "id": "nina-route-10",
+      "learner": "practicing",
+      "topic": "reading_mistakes",
+      "question": "我最近判断题总是错，帮我看看问题在哪",
+      "expectedFirstTools": [
+        "list_records"
+      ]
+    },
+    {
+      "id": "nina-route-11",
+      "learner": "practicing",
+      "topic": "reading_mistakes",
+      "question": "刚才那道 FALSE 的题为什么不能选 NOT GIVEN？",
+      "expectedFirstTools": [
+        "list_records"
+      ]
+    },
+    {
+      "id": "nina-route-12",
+      "learner": "practicing",
+      "topic": "reading_history",
+      "question": "我这几次阅读成绩有没有进步？",
+      "expectedFirstTools": [
+        "list_records",
+        "get_learner_profile"
+      ]
+    },
+    {
+      "id": "nina-route-13",
+      "learner": "practicing",
+      "topic": "reading_history",
+      "question": "上次那篇文章我做过几次，每次错的是同一题吗？",
+      "expectedFirstTools": [
+        "list_records",
+        "get_history"
+      ]
+    },
+    {
+      "id": "nina-route-14",
+      "learner": "practicing",
+      "topic": "writing_feedback",
+      "question": "我上一篇作文的反馈是什么？",
+      "expectedFirstTools": [
+        "list_records",
+        "search"
+      ]
+    },
+    {
+      "id": "nina-route-15",
+      "learner": "practicing",
+      "topic": "skills",
+      "question": "我的各项技能现在掌握得怎么样？",
+      "expectedFirstTools": [
+        "get_learner_profile"
+      ]
+    },
+    {
+      "id": "nina-route-16",
+      "learner": "practicing",
+      "topic": "weekly",
+      "question": "我上周的学习总结是什么？",
+      "expectedFirstTools": [
+        "get_learner_profile",
+        "search"
+      ]
+    },
+    {
+      "id": "nina-route-17",
+      "learner": "practicing",
+      "topic": "old_chats",
+      "question": "我们之前聊过口语怎么准备，帮我翻出来",
+      "expectedFirstTools": [
+        "search",
+        "list_records"
+      ]
+    },
+    {
+      "id": "nina-route-18",
+      "learner": "practicing",
+      "topic": "old_chats",
+      "question": "上次我们聊了什么？",
+      "expectedFirstTools": [
+        "list_records",
+        "search"
+      ]
+    },
+    {
+      "id": "nina-route-19",
+      "learner": "practicing",
+      "topic": "preference",
+      "question": "我以前跟你说过喜欢什么样的讲解方式？",
+      "expectedFirstTools": [
+        "memory_search"
+      ]
+    },
+    {
+      "id": "nina-route-20",
+      "learner": "practicing",
+      "topic": "library",
+      "question": "练习库里有没有关于湿地保护的文章？",
+      "expectedFirstTools": [
+        "search"
+      ]
+    }
+  ]
+}

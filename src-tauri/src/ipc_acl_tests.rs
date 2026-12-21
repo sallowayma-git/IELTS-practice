@@ -71,6 +71,7 @@ fn invoke_with_db(cmd: &str, body: InvokeBody, label: &str, origin: &str, db: cr
             commands::companion::companion_send,
             commands::companion::companion_cancel,
             commands::companion::companion_schedule_undo,
+            commands::companion::companion_goal_undo,
         ])
         .build(tauri::generate_context!())
         .expect("mock app builds with the real context");
