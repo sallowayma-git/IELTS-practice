@@ -61,3 +61,13 @@ The frozen `fixtures/phase1-pack.json` is included only in the test APK and JVM 
 Emulator preparation waits for ADB before and after requesting root, then verifies shell UID 0. Only preparation transport disconnects and timeouts are retried, at most three attempts with a 30-second command timeout. Each attempt retains its own log and outcome in the device report. Root permission failures stop immediately; application tests are never retried. Python regression tests cover the observed root-connection closure, reconnection after restart, exhausted retries, timeouts and insufficient privileges.
 
 The accepted Phase 1 build and its complete evidence are recorded in [the acceptance report](reports/phase-1/README.md).
+
+P2-05 adds opt-in `verify_beta` manual CI for four upgrades of original distributed
+P1/P2-04 APKs on API 26/37. `run_upgrade_checks.py` uses fresh emulators and the old
+APK's own seed, compares all business fields before UI navigation, and reopens data
+with dedicated non-clearing instrumentation. `create_beta_kit.py` requires all
+four upgrade reports and the existing 82 device executions before packaging.
+Build provenance now includes actual manifest versions/SDKs, both APK certificates
+and exact packaged assets. Physical-tablet upgrades use separate preserving ADB
+tools with local-only raw snapshots. See [P2-05 instructions](reports/p2-05/UPGRADE.md)
+and the [verification report](reports/p2-05/README.md).

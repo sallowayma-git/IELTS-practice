@@ -1,0 +1,292 @@
+{
+  "device_kind": "physical",
+  "device": {
+    "model": "ELN-W09",
+    "sdk": "33",
+    "fingerprint": "HONOR/ELN-W09/HNELN-Q:13/HONORELN-W09/7.1.0.210C00E168R1P8:user/release-keys"
+  },
+  "baseline": "p2-04",
+  "baseline_build": {
+    "source_commit": "2616880948f0fdefb30b83a4bdf5c9c4e5b30e06",
+    "run_id": 50650915448,
+    "artifact_id": 17375931799,
+    "artifact_sha256": "d6c613e1396f27667222358bddbab5c403567f33e284f6ee709c2bfe97f7bef1",
+    "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+    "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+    "version_code": 1,
+    "version_name": "0.1.0-preview",
+    "room_version": 2
+  },
+  "target_build": {
+    "source_commit": "9bb73a4ff02b43f8b1fe2b4e45b2e69df5b4d3f2",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 2,
+    "version_name": "0.2.0-beta.1",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50758243174",
+    "run_attempt": "1",
+    "apk_sha256": "1f7e84646539458346690b875380488d28a7c441f61b0c585a9000eca843de23",
+    "test_apk_sha256": "f6c8c062aab46c06bb5cf0ea47e4d67c4d6c46eb7128509d2d67c42a1ef12972",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "stage": "verified",
+  "data_preservation": "passed",
+  "ui_reopen": "passed",
+  "installed_before": {
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 1,
+    "version_name": "0.1.0-preview",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ]
+  },
+  "installed_target": {
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 2,
+    "version_name": "0.2.0-beta.1",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ]
+  },
+  "before": {
+    "room_version": 2,
+    "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+    "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+    "tables": {
+      "drafts": {
+        "rows": 3,
+        "sha256": "bba9a27e60f17c005deb25af45fe94215b6b20f575f2a13bc985bda95bd4067a"
+      },
+      "attempts": {
+        "rows": 4,
+        "sha256": "8c30e46c39922aca90e42a72301c4886601e7e0bfd3981d813f6f170afb54ed2"
+      },
+      "annotation_versions": {
+        "rows": 1,
+        "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+      },
+      "annotations": {
+        "rows": 2,
+        "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+      }
+    }
+  },
+  "after_comparison": {
+    "passed": true,
+    "before": {
+      "room_version": 2,
+      "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+      "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+      "tables": {
+        "drafts": {
+          "rows": 3,
+          "sha256": "bba9a27e60f17c005deb25af45fe94215b6b20f575f2a13bc985bda95bd4067a"
+        },
+        "attempts": {
+          "rows": 4,
+          "sha256": "8c30e46c39922aca90e42a72301c4886601e7e0bfd3981d813f6f170afb54ed2"
+        },
+        "annotation_versions": {
+          "rows": 1,
+          "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+        }
+      }
+    },
+    "after": {
+      "room_version": 2,
+      "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+      "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+      "tables": {
+        "drafts": {
+          "rows": 3,
+          "sha256": "bba9a27e60f17c005deb25af45fe94215b6b20f575f2a13bc985bda95bd4067a"
+        },
+        "attempts": {
+          "rows": 4,
+          "sha256": "8c30e46c39922aca90e42a72301c4886601e7e0bfd3981d813f6f170afb54ed2"
+        },
+        "annotation_versions": {
+          "rows": 1,
+          "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+        }
+      }
+    }
+  },
+  "restart_comparison": {
+    "passed": true,
+    "before": {
+      "room_version": 2,
+      "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+      "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+      "tables": {
+        "drafts": {
+          "rows": 3,
+          "sha256": "bba9a27e60f17c005deb25af45fe94215b6b20f575f2a13bc985bda95bd4067a"
+        },
+        "attempts": {
+          "rows": 4,
+          "sha256": "8c30e46c39922aca90e42a72301c4886601e7e0bfd3981d813f6f170afb54ed2"
+        },
+        "annotation_versions": {
+          "rows": 1,
+          "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+        }
+      }
+    },
+    "after": {
+      "room_version": 2,
+      "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+      "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+      "tables": {
+        "drafts": {
+          "rows": 3,
+          "sha256": "bba9a27e60f17c005deb25af45fe94215b6b20f575f2a13bc985bda95bd4067a"
+        },
+        "attempts": {
+          "rows": 4,
+          "sha256": "8c30e46c39922aca90e42a72301c4886601e7e0bfd3981d813f6f170afb54ed2"
+        },
+        "annotation_versions": {
+          "rows": 1,
+          "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+        }
+      }
+    }
+  },
+  "date": "2026-12-21",
+  "ui_checks": [
+    {
+      "scenario": "portrait-draft-reopened",
+      "passed": true
+    },
+    {
+      "scenario": "portrait-history-reopened",
+      "passed": true
+    },
+    {
+      "scenario": "portrait-annotations-reopened",
+      "passed": true
+    },
+    {
+      "scenario": "landscape-draft-reopened",
+      "passed": true
+    },
+    {
+      "scenario": "landscape-history-reopened",
+      "passed": true
+    },
+    {
+      "scenario": "landscape-annotations-reopened",
+      "passed": true
+    }
+  ],
+  "after_ui": {
+    "room_version": 2,
+    "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+    "preferences_sha256": "be8e212b31b0e5fa64c324d184ecc6bc42b15dfdf6ffb0da8602c3a9973e38b6",
+    "tables": {
+      "drafts": {
+        "rows": 3,
+        "sha256": "fade90cdea84e59725c701c6aa2f682eda5ac5402c2309d1eb960be5e57f2811"
+      },
+      "attempts": {
+        "rows": 4,
+        "sha256": "8c30e46c39922aca90e42a72301c4886601e7e0bfd3981d813f6f170afb54ed2"
+      },
+      "annotation_versions": {
+        "rows": 1,
+        "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+      },
+      "annotations": {
+        "rows": 2,
+        "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+      }
+    }
+  },
+  "new_samples_created": 0,
+  "raw_data": "Retained locally in an ignored directory; not published.",
+  "ui_data_policy": "All draft IDs, content snapshots, answers and marks retained. Attempts, annotations and version rows unchanged. Normal timer/navigation saves are evaluated separately from the exact upgrade comparison.",
+  "device_settings_restored": {
+    "user_rotation": {
+      "original": "1",
+      "readback": "1",
+      "passed": true
+    },
+    "accelerometer_rotation": {
+      "original": "0",
+      "readback": "0",
+      "passed": true
+    }
+  },
+  "screenshots": [
+    {
+      "file": "portrait-draft.png",
+      "sha256": "dbe63f6cf82e3b097b5c09d15aaf34587cf400dd642fd955c06099313c2ff0c8",
+      "visually_reviewed": true
+    },
+    {
+      "file": "portrait-history.png",
+      "sha256": "8899ff71852b724130fee223d910145a208b4910b0b6b0cfc49906f371a6db6b",
+      "visually_reviewed": true
+    },
+    {
+      "file": "portrait-annotations.png",
+      "sha256": "db1fe0541a761a6540fdb4470b759234ff54d947095dd1c68e4a2231c20f7628",
+      "visually_reviewed": true
+    },
+    {
+      "file": "landscape-draft.png",
+      "sha256": "037f1164ac3b2d5ad742fe1c4237260b3c51f15dd9bff1116702891b19fa8f4b",
+      "visually_reviewed": true
+    },
+    {
+      "file": "landscape-history.png",
+      "sha256": "7452a13a8ac5b8206b70d83f5474fdf8191337df3b539c18878de094ed996998",
+      "visually_reviewed": true
+    },
+    {
+      "file": "landscape-annotations.png",
+      "sha256": "566ecfa57b542f1766964cc3ea93f6c454d95173d654f1b0eeddd563f26b4e1b",
+      "visually_reviewed": true
+    }
+  ],
+  "candidate_byte_identity": {
+    "source_commit": "a72c32589c63c4d1f9b5de53a9b1fc983a9b58c6",
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50760575263",
+    "run_attempt": "1",
+    "apk_sha256": "1f7e84646539458346690b875380488d28a7c441f61b0c585a9000eca843de23",
+    "matches_physically_tested_apk": true
+  }
+}

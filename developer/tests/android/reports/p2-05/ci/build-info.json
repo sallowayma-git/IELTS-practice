@@ -1,0 +1,24 @@
+{
+  "source_commit": "a72c32589c63c4d1f9b5de53a9b1fc983a9b58c6",
+  "package": "org.ielts.evo.android.debug",
+  "version_code": 2,
+  "version_name": "0.2.0-beta.1",
+  "min_sdk": 26,
+  "target_sdk": 37,
+  "permissions": [
+    "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+  ],
+  "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+  "application_assets": [
+    "assets/licenses/GPL-3.0.txt",
+    "assets/licenses/THIRD_PARTY_NOTICES.md",
+    "assets/reading/pack.json"
+  ],
+  "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50760575263",
+  "run_attempt": "1",
+  "apk_sha256": "1f7e84646539458346690b875380488d28a7c441f61b0c585a9000eca843de23",
+  "test_apk_sha256": "f6c8c062aab46c06bb5cf0ea47e4d67c4d6c46eb7128509d2d67c42a1ef12972",
+  "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+  "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+  "test_package": "org.ielts.evo.android.debug.test"
+}

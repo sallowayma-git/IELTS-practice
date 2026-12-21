@@ -1,0 +1,43 @@
+{
+  "source_commit": "a72c32589c63c4d1f9b5de53a9b1fc983a9b58c6",
+  "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50760575263",
+  "run_attempt": "1",
+  "device_executions": 82,
+  "devices": {
+    "android-device-37.0-compact-large-font/adaptation": 3,
+    "android-device-37.0-phone/adaptation": 3,
+    "android-device-37.0-tablet/adaptation": 3,
+    "android-device-26-phone/adaptation": 3,
+    "android-device-26-baseline/phone": 28,
+    "android-device-37.0-tablet-large-font/adaptation": 3,
+    "android-device-37.0-boundary/adaptation": 4,
+    "android-device-37.0-compact/adaptation": 3,
+    "android-device-37.0-baseline/tablet": 2,
+    "android-device-37.0-baseline/phone": 28,
+    "android-device-37.0-baseline/large-font": 2
+  },
+  "upgrade_paths": [
+    {
+      "api": "26",
+      "baseline": "p1",
+      "passed": true
+    },
+    {
+      "api": "26",
+      "baseline": "p2-04",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "baseline": "p1",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "baseline": "p2-04",
+      "passed": true
+    }
+  ],
+  "physical_upgrade": "pending separate device-bound evidence",
+  "integration_acceptance": "pending separately authorized merge and main verification"
+}
