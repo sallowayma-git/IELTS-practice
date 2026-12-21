@@ -173,6 +173,41 @@ class UpgradeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_beta_kit.verified_reports(self.root, self.root, {})
 
+    def test_beta_package_requires_physical_size_profiles_with_completed_tests(self):
+        metadata = {"source_commit": "a" * 40, "ci_run": "https://github.com/example/run/1", "run_attempt": "1"}
+        upgrades, devices = self.root / "upgrades", self.root / "devices"
+        for api in ("26", "37"):
+            for baseline in ("p1", "p2-04"):
+                directory = upgrades / f"{api}-{baseline}"
+                directory.mkdir(parents=True)
+                report = {"device": {"sdk": api}, "baseline": baseline, "passed": True,
+                          "device_kind": "emulator", "target_build": metadata,
+                          "baseline_build": upgrade.baselines()["baselines"][baseline],
+                          "comparison": {"passed": True}, "restart_comparison": {"passed": True},
+                          "commands": [{"name": name, "passed": True} for name in
+                                       ("seed-in-original-app", "verify-repositories", "verify-restart", "reopen-in-ui")]}
+                (directory / "upgrade-report.json").write_text(json.dumps(report))
+        for name, count in create_beta_kit.DEVICE_COUNTS.items():
+            directory = devices / name
+            directory.mkdir(parents=True)
+            (directory / "device-report.json").write_text(json.dumps({
+                "passed": True, "device_kind": "emulator", "build": metadata,
+                "checks": [{"passed": True, "expected_tests": count, "completed_tests": count, "reported_tests": [count]}],
+            }))
+        self.assertEqual(90, create_beta_kit.verified_reports(upgrades, devices, metadata)["device_executions"])
+        for profile in ("physical-tablet", "physical-tablet-large-font"):
+            path = devices / f"android-device-37.0-{profile}/adaptation/device-report.json"
+            original = path.read_text()
+            path.unlink()
+            with self.assertRaisesRegex(ValueError, "complete 90-execution"):
+                create_beta_kit.verified_reports(upgrades, devices, metadata)
+            incomplete = json.loads(original)
+            incomplete["checks"][0]["completed_tests"] -= 1
+            path.write_text(json.dumps(incomplete))
+            with self.assertRaisesRegex(ValueError, "skipped or mismatched"):
+                create_beta_kit.verified_reports(upgrades, devices, metadata)
+            path.write_text(original)
+
     def test_expired_baseline_does_not_create_a_replacement_download(self):
         metadata = {"id": upgrade.baselines()["baselines"]["p1"]["artifact_id"], "expired": True}
         output = self.root / "download"

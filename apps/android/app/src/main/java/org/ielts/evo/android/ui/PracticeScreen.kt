@@ -73,12 +73,17 @@ fun PracticeScreen(state: EvoUiState, model: EvoViewModel, annotations: Annotati
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("practice-window")) {
         val controlsHeight = maxHeight * .4f
         val density = LocalDensity.current
         var naturalControlsHeight by remember { mutableStateOf(0.dp) }
-        val dualPane = maxWidth >= 840.dp && maxHeight - minOf(naturalControlsHeight, controlsHeight) >= 480.dp
         val typing = WindowInsets.isImeVisible
+        // The 480 dp window breakpoint includes the practice controls. Applying it
+        // to the remaining reading area excludes ordinary landscape tablets.
+        // With an IME, keep the existing minimum reading viewport so typing can
+        // fall back to the focused question pane in a short resized window.
+        val layoutHeight = if (typing) maxHeight - minOf(naturalControlsHeight, controlsHeight) else maxHeight
+        val dualPane = maxWidth >= 840.dp && layoutHeight >= 480.dp
         Column(Modifier.fillMaxSize()) {
             // Keep a usable reading/input viewport even with landscape IME and 200% text.
             // Every control remains reachable by scrolling this separate controls region.

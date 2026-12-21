@@ -35,7 +35,7 @@ Room schema version 2 has one draft per passage, one immutable attempt per submi
 
 Input is reflected immediately and queued for serialized persistence. The saved indicator advances only after Room commits. Leaving or submitting waits for pending saves; failures retain the current input and expose a retry. The timer uses elapsed realtime and excludes background, manual pause and time away from practice. Its accumulated value is persisted with edits and periodically while active.
 
-The UI switches between passage/questions on phones and shows two panes at available width >= 840 dp and content height >= 480 dp. Each pane retains its own list position. The application supports system, light and dark appearance through DataStore.
+The UI switches between passage/questions on phones and shows two panes at available width >= 840 dp and window height >= 480 dp, including the practice controls. While the keyboard is visible, two panes additionally require at least 480 dp of remaining reading height; shorter windows retain the focused question in one pane. The controls occupy at most 40% of the available height and remain independently scrollable with enlarged text. Each pane retains its own list position. The application supports system, light and dark appearance through DataStore.
 
 ## Passage annotations
 

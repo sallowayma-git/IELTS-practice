@@ -16,6 +16,8 @@ DEVICE_COUNTS = {
     "android-device-37.0-baseline/tablet": 2,
     **{f"android-device-37.0-{name}/adaptation": 4 if name == "boundary" else 3
        for name in ("phone", "compact", "compact-large-font", "tablet", "tablet-large-font", "boundary")},
+    **{f"android-device-37.0-{name}/adaptation": 4
+       for name in ("physical-tablet", "physical-tablet-large-font")},
 }
 
 
@@ -56,7 +58,7 @@ def verified_reports(upgrade_root, device_root, metadata):
             raise ValueError("Missing, failed, skipped or mismatched device evidence: " + key)
         devices[key] = DEVICE_COUNTS[key]
     if set(devices) != set(DEVICE_COUNTS):
-        raise ValueError("The complete 82-execution device matrix is required")
+        raise ValueError(f"The complete {sum(DEVICE_COUNTS.values())}-execution device matrix is required")
     return {"source_commit": metadata["source_commit"], "ci_run": metadata["ci_run"],
             "run_attempt": metadata["run_attempt"], "device_executions": sum(devices.values()), "devices": devices,
             "upgrade_paths": [{"api": api, "baseline": name, "passed": True} for api, name in sorted(upgrades)],
@@ -94,7 +96,7 @@ def main():
         "Read RELEASE_NOTES.md and UPGRADE.md before updating. Verify SHA256SUMS. "
         "This package uses the existing authorized internal preview certificate. "
         "The application APK is the exact tested APK; it is not rebuilt during packaging.\n\n"
-        "validation.json identifies the 82 existing device executions and four real APK upgrade paths. "
+        f"validation.json identifies the {sum(DEVICE_COUNTS.values())} required device executions and four real APK upgrade paths. "
         "Physical-device and main integration acceptance are recorded separately. "
         "The included run_device_checks.py is a Python dependency; never run its clearing tests on a physical device.\n\n"
         "Actions artifacts are retained for 90 days. Keep a local copy for later verification. "

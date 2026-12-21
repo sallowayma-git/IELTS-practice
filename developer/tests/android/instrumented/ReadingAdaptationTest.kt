@@ -321,7 +321,7 @@ class ReadingAdaptationTest {
     }
 
     @Test fun widthAndKeyboardTransitionsKeepBothPanePositions() {
-        assertEquals("boundary", profile)
+        assertTrue(profile in setOf("boundary", "physical-tablet", "physical-tablet-large-font"))
         open("Rubber", "p1-high-24")
         compose.onNodeWithTag("dual-pane").assertDoesNotExist()
         compose.onNodeWithTag("passage-list").performScrollToIndex(3)
@@ -333,6 +333,17 @@ class ReadingAdaptationTest {
         val question = draft("p1-high-24").let { it.questionIndex to it.questionOffset }
         rotate(true)
         compose.onNodeWithTag("dual-pane").assertExists()
+        if (profile.startsWith("physical-tablet")) {
+            val density = compose.runOnUiThread { requireNotNull(resumedActivity()).resources.displayMetrics.density }
+            val window = compose.onNodeWithTag("practice-window").fetchSemanticsNode().boundsInRoot
+            val controls = compose.onNodeWithTag("practice-controls").fetchSemanticsNode().boundsInRoot
+            assertEquals("Native 280 dpi tablet window width", 2000f / 1.75f, window.width / density, 2f)
+            assertTrue("Match the physical tablet's short landscape window", window.height / density in 580f..660f)
+            assertTrue("Exercise the former remaining-height rejection", (window.height - controls.height) / density < 480f)
+            val passageBounds = compose.onNodeWithTag("passage-list").fetchSemanticsNode().boundsInRoot
+            val questionBounds = compose.onNodeWithTag("question-list").fetchSemanticsNode().boundsInRoot
+            assertTrue("Both reading areas must be side by side", passageBounds.right <= questionBounds.left)
+        }
         compose.onNodeWithTag("passage-list").assertIsDisplayed()
         compose.onNodeWithTag("question-q7").assertIsDisplayed()
         assertEquals(passage.first, draft("p1-high-24").passageIndex)
@@ -357,6 +368,7 @@ class ReadingAdaptationTest {
         compose.onNodeWithTag("dual-pane").assertDoesNotExist()
         assertEquals("questions", draft("p2-high-235").pane)
         compose.onNodeWithTag("answer-q1").assertIsDisplayed().assertTextContains("wide keyboard")
+        compose.onNodeWithTag("answer-q1").assertIsFocused()
         screenshot("wide-keyboard")
         finishAnswerFromIme()
         waitForIme(false)

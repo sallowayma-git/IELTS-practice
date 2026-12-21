@@ -1,0 +1,250 @@
+{
+  "date": "2026-12-21",
+  "device_kind": "physical",
+  "passed": true,
+  "device": {
+    "model": "HONOR ELN-W09",
+    "api": 33,
+    "native_resolution_px": [
+      1200,
+      2000
+    ],
+    "density_dpi": 280,
+    "tested_font_scales": [
+      1.0,
+      2.0
+    ]
+  },
+  "baseline_apk_sha256": "1f7e84646539458346690b875380488d28a7c441f61b0c585a9000eca843de23",
+  "installed_build": {
+    "source_commit": "c86982edc308934950739138a6f0574fdabfa82a",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 2,
+    "version_name": "0.2.0-beta.1",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50796440170",
+    "run_attempt": "1",
+    "apk_sha256": "01fbdef8b98ad05172f358d265493eb2d7b078d06c408b75851ae6e2dbeb1abc",
+    "test_apk_sha256": "8fa9153194d7253b1a5d1b59716dfff14d573b9744fd800076f0a1844adcddb9",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "install_kind": "same-version preserving replacement",
+  "measured_default_landscape": {
+    "available_bounds_px": [
+      0,
+      42,
+      2000,
+      1140
+    ],
+    "available_size_dp": [
+      1142.857142857143,
+      627.4285714285714
+    ],
+    "controls_height_dp": 210.85714285714286,
+    "remaining_question_height_dp": 416.57142857142856,
+    "passage_bounds_px": [
+      0,
+      495,
+      999,
+      1140
+    ],
+    "question_bounds_px": [
+      1001,
+      411,
+      2000,
+      1140
+    ]
+  },
+  "data_preservation": {
+    "preinstall_exact": true,
+    "after_install_exact": true,
+    "after_restart_exact": true,
+    "before": {
+      "room_version": 2,
+      "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+      "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+      "tables": {
+        "drafts": {
+          "rows": 4,
+          "sha256": "e01e7ad2f6cc6fc08e59185d3c726a1ffbd0f2d704c80e49a1122eed0ae5872c"
+        },
+        "attempts": {
+          "rows": 5,
+          "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+        },
+        "annotation_versions": {
+          "rows": 1,
+          "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+        }
+      }
+    },
+    "after_ui": {
+      "room_version": 2,
+      "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+      "preferences_sha256": "6cb1b5fa51ee99ba6c83ebb05243a70851746cbd05c412000490dbcce2bc553a",
+      "tables": {
+        "drafts": {
+          "rows": 4,
+          "sha256": "cf3050d0fbc133b85cbb00ac24b181848457638b0a7f647bdde960125486e0a9"
+        },
+        "attempts": {
+          "rows": 5,
+          "sha256": "087fcfe82743223dae3bfb98809214e45e2fb8252b419699d20be3d42d9b5552"
+        },
+        "annotation_versions": {
+          "rows": 1,
+          "sha256": "952d0c5148e0fbde10527666edbdd6da2cc70dfc38fa2badc088a60e4362f6c2"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "731a84e7af633f9a2a76ea05cbed8d87486cd153c7e3d4a26e2a7fc7a0d5ef60"
+        }
+      }
+    },
+    "answers_marks_and_content_preserved": true,
+    "immutable_history_and_annotations_exact": true,
+    "preferences_unchanged": true,
+    "ui_draft_changes": {
+      "p1-high-01": {
+        "columns": [
+          "revision",
+          "updatedAt",
+          "draftJson"
+        ],
+        "draft_fields": [
+          "revision",
+          "durationMs"
+        ]
+      },
+      "p1-medium-20": {
+        "columns": [
+          "revision",
+          "updatedAt",
+          "draftJson"
+        ],
+        "draft_fields": [
+          "revision",
+          "questionIndex",
+          "questionOffset",
+          "durationMs"
+        ]
+      },
+      "p2-high-14": {
+        "columns": [],
+        "draft_fields": []
+      },
+      "p3-high-15": {
+        "columns": [],
+        "draft_fields": []
+      }
+    }
+  },
+  "settings_restored": {
+    "font_scale": "1.0",
+    "user_rotation": "1",
+    "accelerometer_rotation": "0"
+  },
+  "ui_checks": [
+    {
+      "scenario": "landscape-default-dual-pane",
+      "passed": true,
+      "result": "Default-font landscape shows passage and questions simultaneously.",
+      "screenshot": "landscape-default-dual-pane.png",
+      "screenshot_sha256": "31921f605d9e8fa18d67aad922348c1f6221ac3ca1cb7c282d81dcd616260900"
+    },
+    {
+      "scenario": "portrait-default-tabs",
+      "passed": true,
+      "result": "Portrait uses the original passage/questions tabs.",
+      "screenshot": "portrait-default-tabs.png",
+      "screenshot_sha256": "dc3d027bd3463591ecdacf914acf10b6e0417b5ca2f8b45a5e6ebe969bedb0fc"
+    },
+    {
+      "scenario": "landscape-default-keyboard",
+      "passed": true,
+      "result": "Focused saved answer remains visible above the software keyboard.",
+      "screenshot": "landscape-default-keyboard.png",
+      "screenshot_sha256": "e016a5cab3b81e9df34d8baeab5c8d6e98fa804f7f321005d3c3ce999bba2d16"
+    },
+    {
+      "scenario": "landscape-keyboard-dismissed-dual-pane",
+      "passed": true,
+      "result": "Dismissing the keyboard restores simultaneous panes.",
+      "screenshot": "landscape-keyboard-dismissed-dual-pane.png",
+      "screenshot_sha256": "411b7e6cd02b9bf317a870d30c0afa315c0387e7b698bac5013a00acdd2bb297"
+    },
+    {
+      "scenario": "landscape-large-font-dual-pane",
+      "passed": true,
+      "result": "200% fonts retain simultaneous panes and reachable controls.",
+      "screenshot": "landscape-large-font-dual-pane.png",
+      "screenshot_sha256": "8804abbeadca8781b2f6cd88c66c9899b29e795d72c82367f7de697a859b9fb9"
+    },
+    {
+      "scenario": "landscape-large-font-keyboard",
+      "passed": true,
+      "result": "200% font focused answer remains visible above the software keyboard.",
+      "screenshot": "landscape-large-font-keyboard.png",
+      "screenshot_sha256": "d9fef98eab12fa2a81c4bc73d8d24ee9df0126c37d607fa3c5e33f9fd02c67c2"
+    },
+    {
+      "scenario": "portrait-large-font-input",
+      "passed": true,
+      "result": "Rotation at 200% fonts retains the current question and saved answer; the keyboard closes on this device.",
+      "screenshot": "portrait-large-font-input.png",
+      "screenshot_sha256": "ddbe49e8ed5f22ffdd6d5ef03d157986e13ff37fa99cfa0eb0cd385361239031"
+    },
+    {
+      "scenario": "landscape-large-font-restored",
+      "passed": true,
+      "result": "Returning to landscape at 200% fonts restores both panes.",
+      "screenshot": "landscape-large-font-restored.png",
+      "screenshot_sha256": "93e716a8b2f92320341cfab83955a1c3bf752bf6c3024c365663e54b1e6003d5"
+    }
+  ],
+  "candidate_byte_identity": {
+    "passed": true,
+    "candidate_build": {
+      "source_commit": "5cef9c63056235d3f5816ff949bacac735723acb",
+      "package": "org.ielts.evo.android.debug",
+      "version_code": 2,
+      "version_name": "0.2.0-beta.1",
+      "min_sdk": 26,
+      "target_sdk": 37,
+      "permissions": [
+        "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+      "application_assets": [
+        "assets/licenses/GPL-3.0.txt",
+        "assets/licenses/THIRD_PARTY_NOTICES.md",
+        "assets/reading/pack.json"
+      ],
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50798240786",
+      "run_attempt": "1",
+      "apk_sha256": "01fbdef8b98ad05172f358d265493eb2d7b078d06c408b75851ae6e2dbeb1abc",
+      "test_apk_sha256": "8fa9153194d7253b1a5d1b59716dfff14d573b9744fd800076f0a1844adcddb9",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+      "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+      "test_package": "org.ielts.evo.android.debug.test"
+    },
+    "installed_apk_sha256": "01fbdef8b98ad05172f358d265493eb2d7b078d06c408b75851ae6e2dbeb1abc",
+    "downloaded_apk_sha256": "01fbdef8b98ad05172f358d265493eb2d7b078d06c408b75851ae6e2dbeb1abc"
+  }
+}

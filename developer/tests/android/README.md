@@ -24,8 +24,14 @@ The main device suite requires 26 tests per API: four existing Room cases, one p
 P2-04 adds a `phone` adaptation profile on API 26 and six API 37 profiles: `phone`, `compact`,
 `compact-large-font`, `tablet`, `tablet-large-font`, and `boundary`. Each executes
 two reading journeys and one annotation-editor journey; `boundary` also exercises
-actual single/dual-pane transitions. The complete matrix executes **82 tests**
-(60 baseline plus 22 adaptation executions). Font scale, physical rotation,
+actual single/dual-pane transitions. P2-07 adds `physical-tablet` and
+`physical-tablet-large-font` at the HONOR tablet's native 1200 x 2000 pixels and
+280 dpi, using a Pixel C AVD to avoid a phone cutout reducing the landscape width.
+Both run the three adaptation journeys plus the pane-transition case,
+asserting the effective landscape window, simultaneous panes despite less than
+480 dp of remaining reading height, retained scroll positions and focused input.
+The complete matrix executes **90 tests** (60 baseline plus 30 adaptation
+executions). Font scale, physical rotation,
 keyboard visibility, retained input and question targets are asserted; native
 annotation editors run in both orientations and light/dark appearance.
 
@@ -66,7 +72,7 @@ P2-05 adds opt-in `verify_beta` manual CI for four upgrades of original distribu
 P1/P2-04 APKs on API 26/37. `run_upgrade_checks.py` uses fresh emulators and the old
 APK's own seed, compares all business fields before UI navigation, and reopens data
 with dedicated non-clearing instrumentation. `create_beta_kit.py` requires all
-four upgrade reports and the existing 82 device executions before packaging.
+four upgrade reports and all 90 required device executions before packaging.
 Build provenance now includes actual manifest versions/SDKs, both APK certificates
 and exact packaged assets. Physical-tablet upgrades use separate preserving ADB
 tools with local-only raw snapshots. See [P2-05 instructions](reports/p2-05/UPGRADE.md)
