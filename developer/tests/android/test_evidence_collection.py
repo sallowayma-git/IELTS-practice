@@ -222,11 +222,20 @@ class EvidenceTests(unittest.TestCase):
     def test_emulator_restores_settings_and_records_failure_after_test_timeout(self):
         report_dir = self.root / "emulator"
         commands = []
+        clock = [0]
+        warmup_running = [False]
+        def sleep(seconds):
+            clock[0] += seconds
         def run(command, **kwargs):
             commands.append(command[3:])
             args = command[3:]
             text = ""
+            if args[:3] == ["shell", "am", "start"]:
+                warmup_running[0] = True
+            if args == ["shell", "am", "force-stop", emulator.PACKAGE]:
+                warmup_running[0] = False
             if args[:3] == ["shell", "am", "instrument"]:
+                self.assertFalse(warmup_running[0], "Preflight Activity must not share the instrumentation process")
                 raise subprocess.TimeoutExpired(command, 1200,
                     output=b"INSTRUMENTATION_STATUS: test=interrupted_test\n", stderr=b"test diagnostic\n")
             if args[:3] == ["shell", "settings", "get"]:
@@ -237,11 +246,21 @@ class EvidenceTests(unittest.TestCase):
                 text = "Physical density: 420"
             if args == ["shell", "ip", "-o", "link", "show"]:
                 text = "2: eth0: <BROADCAST,UP,LOWER_UP> mtu 1500"
+            if args == ["shell", "getprop", "ro.kernel.qemu"]:
+                text = "1"
+            if args == ["shell", "getprop", "ro.build.version.sdk"]:
+                text = "37"
+            if args[:4] == ["shell", "cmd", "package", "resolve-activity"]:
+                text = "com.android.launcher3/.Launcher"
+            if args == ["shell", "dumpsys", "window", "displays"]:
+                text = "mCurrentFocus=Window{abc u0 " + emulator.COMPONENT + "}"
             return subprocess.CompletedProcess(command, 0, text, "")
         argv = ["checks", "--serial", "emulator-5554", "--apk", str(self.apk), "--test-apk", str(self.apk),
                 "--output", str(report_dir), "--adaptation-profile", "compact"]
         with patch.object(sys, "argv", argv), \
              patch.object(emulator, "prepare_rooted_emulator", return_value={"name": "root-test-emulator", "passed": True}), \
+             patch.object(emulator.time, "monotonic", side_effect=lambda: clock[0]), \
+             patch.object(emulator.time, "sleep", side_effect=sleep), \
              patch.object(emulator.subprocess, "run", side_effect=run), self.assertRaises(subprocess.TimeoutExpired):
             emulator.main()
         report = json.loads((report_dir / "device-report.json").read_text())
@@ -255,6 +274,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn(["shell", "wm", "density", "reset"], commands)
         self.assertIn(["shell", "ip", "link", "set", "eth0", "up"], commands)
         self.assertTrue(any(row["name"] == "reading-and-annotation-adaptation" and not row["passed"] for row in report["checks"]))
+        self.assertTrue(any(row["name"] == "window-preflight" and row["passed"] for row in report["checks"]))
 
 
 if __name__ == "__main__":

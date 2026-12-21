@@ -16,6 +16,7 @@ from build_info import sha256
 
 PACKAGE = "org.ielts.evo.android.debug"
 RUNNER = PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner"
+COMPONENT = PACKAGE + "/org.ielts.evo.android.MainActivity"
 
 ADAPTATION_PROFILES = {
     "phone": ("1080x2400", "420", "1.0"),
@@ -95,6 +96,56 @@ def prepare_rooted_emulator(adb, serial, output):
     (output / "root-test-emulator.txt").write_text("\n\n".join(logs) + "\n", encoding="utf-8")
     record["seconds"] = round(time.monotonic() - started, 2)
     return record
+
+
+def prepare_emulator_window(run, sdk, record):
+    """Establish app focus before tests; recover one observed AOSP launcher error."""
+    record.update(name="window-preflight", passed=False, recovered_launcher=False)
+    if run("window-is-emulator", "shell", "getprop", "ro.kernel.qemu").strip() != "1":
+        raise RuntimeError("Window preparation requires a disposable emulator")
+    resolved = run("window-home", "shell", "cmd", "package", "resolve-activity", "--brief",
+                   "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME")
+    components = re.findall(r"^([\w.]+/[\w.$]+)$", resolved, re.MULTILINE)
+    if len(components) != 1:
+        raise RuntimeError("Cannot identify the emulator's home activity")
+    launcher = components[0].split("/", 1)[0]
+    record["home_activity"] = components[0]
+    run("window-launch", "shell", "am", "start", "-W", "-n", COMPONENT)
+    started = time.monotonic()
+    stable_since = None
+    sample = 0
+    # Window focus moved from the windows dump to the displays dump in API 29.
+    section = "displays" if int(sdk) >= 29 else "windows"
+    while time.monotonic() - started < 30:
+        dump = run(f"window-focus-{sample}", "shell", "dumpsys", "window", section)
+        sample += 1
+        titles = re.findall(r"^\s*mCurrentFocus=Window\{[0-9a-fA-F]+ u-?\d+ ([^\r\n}]+)\}",
+                            dump, re.MULTILINE)
+        errors = [re.fullmatch(r"Application (?:Not Responding|Error): ([\w.]+)(?::[\w.-]+)?", title)
+                  for title in titles]
+        errors = [match[1] for match in errors if match]
+        if errors:
+            # Never dismiss an application, System UI, or unknown process failure.
+            if (set(errors) != {launcher} or launcher not in {"com.android.launcher3", "com.android.launcher"}
+                    or record["recovered_launcher"]):
+                raise RuntimeError("Unrecoverable system error window before tests: " + ", ".join(errors))
+            run("window-launcher-anr", "shell", "dumpsys", "activity", "lastanr")
+            run("window-recover-launcher", "shell", "am", "force-stop", launcher)
+            record["recovered_launcher"] = True
+            run("window-relaunch", "shell", "am", "start", "-W", "-n", COMPONENT)
+            stable_since = None
+        elif titles == [COMPONENT]:
+            now = time.monotonic()
+            if stable_since is None:
+                stable_since = now
+            # Observe startup/configuration settling before the first system tap.
+            if now - stable_since >= 8:
+                record.update(passed=True, seconds=round(now - started, 2), focus_samples=sample)
+                return
+        else:
+            stable_since = None
+        time.sleep(1)
+    raise RuntimeError("Application window did not retain focus before tests")
 
 
 def main():
@@ -199,6 +250,15 @@ def main():
             run("profile-density", "shell", "wm", "density", density)
             run("profile-font", "shell", "settings", "put", "system", "font_scale", font)
             device["profile"] = {"name": args.adaptation_profile, "screen": size, "density": density, "font_scale": font}
+        elif args.large_font_only:
+            run("large-font", "shell", "settings", "put", "system", "font_scale", "2.0")
+        window = {"name": "window-preflight", "passed": False}
+        records.append(window)
+        prepare_emulator_window(run, device["sdk"], window)
+        # Model tests replace Dispatchers.Main. The warm-up Activity and its
+        # production ViewModels must not survive into the instrumentation run.
+        run("window-stop-before-tests", "shell", "am", "force-stop", PACKAGE)
+        if args.adaptation_profile:
             methods = ["keyboardAndRotationKeepInputReachable", "tableAndSharedQuestionNavigationSurviveRotation"]
             if args.adaptation_profile in {"boundary", "physical-tablet", "physical-tablet-large-font"}:
                 methods.append("widthAndKeyboardTransitionsKeepBothPanePositions")
@@ -208,7 +268,6 @@ def main():
             instrument("reading-and-annotation-adaptation", classes, expected_tests=len(methods) + 1,
                        extra_args=("-e", "adaptationProfile", args.adaptation_profile, "-e", "expectedFontScale", font))
         elif args.large_font_only:
-            run("large-font", "shell", "settings", "put", "system", "font_scale", "2.0")
             instrument("large-font-flow", "org.ielts.evo.android.PracticeUiTest#largeFontKeepsPracticeActionsReachable")
             instrument("annotation-large-font", "org.ielts.evo.android.AnnotationUiTest#largeFontKeepsAnnotationActionsAboveKeyboard")
         elif args.tablet_only:
