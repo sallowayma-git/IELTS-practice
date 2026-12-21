@@ -115,6 +115,8 @@ jobs:
           - {api: '37.0', profile: tablet}
           - {api: '37.0', profile: tablet-large-font}
           - {api: '37.0', profile: boundary}
+          - {api: '37.0', profile: physical-tablet}
+          - {api: '37.0', profile: physical-tablet-large-font}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

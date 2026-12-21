@@ -24,6 +24,8 @@ ADAPTATION_PROFILES = {
     "tablet": ("1200x1600", "160", "1.0"),
     "tablet-large-font": ("1200x1600", "160", "2.0"),
     "boundary": ("800x1280", "160", "1.0"),
+    "physical-tablet": ("1200x2000", "280", "1.0"),
+    "physical-tablet-large-font": ("1200x2000", "280", "2.0"),
 }
 
 
@@ -198,7 +200,7 @@ def main():
             run("profile-font", "shell", "settings", "put", "system", "font_scale", font)
             device["profile"] = {"name": args.adaptation_profile, "screen": size, "density": density, "font_scale": font}
             methods = ["keyboardAndRotationKeepInputReachable", "tableAndSharedQuestionNavigationSurviveRotation"]
-            if args.adaptation_profile == "boundary":
+            if args.adaptation_profile in {"boundary", "physical-tablet", "physical-tablet-large-font"}:
                 methods.append("widthAndKeyboardTransitionsKeepBothPanePositions")
             classes = ",".join("org.ielts.evo.android.ReadingAdaptationTest#" + method for method in methods)
             classes += ",org.ielts.evo.android.AnnotationUiTest#annotationEditorWorksInBothOrientations"
