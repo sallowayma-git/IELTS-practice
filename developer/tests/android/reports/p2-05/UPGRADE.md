@@ -24,6 +24,10 @@ python verify_physical_upgrade_ui.py --serial SERIAL --session private-upgrade
 Preparation preserves the stopped application's database, WAL and display settings.
 Installation rechecks that data has not changed and uses `adb install -r`. Verification
 opens the app twice and compares all stored fields before any UI practice journey.
+Android documents `-r` as retaining existing application data in its
+[ADB installation reference](https://developer.android.com/tools/adb#pm).
+The version code increases from 1 to 2, following the
+[Android versioning rules](https://developer.android.com/studio/publish/versioning).
 The UI helper uses observed hierarchy bounds, reopens data in both orientations and
 restores rotation settings. It stops on missing/ambiguous controls; manual completion
 then remains pending rather than counted as passed. A repeat UI attempt needs a new
