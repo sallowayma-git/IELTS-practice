@@ -223,13 +223,19 @@ class EvidenceTests(unittest.TestCase):
         report_dir = self.root / "emulator"
         commands = []
         clock = [0]
+        warmup_running = [False]
         def sleep(seconds):
             clock[0] += seconds
         def run(command, **kwargs):
             commands.append(command[3:])
             args = command[3:]
             text = ""
+            if args[:3] == ["shell", "am", "start"]:
+                warmup_running[0] = True
+            if args == ["shell", "am", "force-stop", emulator.PACKAGE]:
+                warmup_running[0] = False
             if args[:3] == ["shell", "am", "instrument"]:
+                self.assertFalse(warmup_running[0], "Preflight Activity must not share the instrumentation process")
                 raise subprocess.TimeoutExpired(command, 1200,
                     output=b"INSTRUMENTATION_STATUS: test=interrupted_test\n", stderr=b"test diagnostic\n")
             if args[:3] == ["shell", "settings", "get"]:

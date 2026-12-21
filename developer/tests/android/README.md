@@ -72,7 +72,9 @@ observation window. It records each focus dump. If a system error dialog names
 the resolved AOSP launcher, it records the launcher ANR and may stop that launcher
 once before restarting the focus check. Application, instrumentation, System UI,
 unknown-process and repeated launcher errors fail preparation. The guard verifies
-that the target is an emulator and runs before any acceptance test; it never
+that the target is an emulator. After readiness succeeds, the runner stops the
+warm-up Activity before instrumentation, so its production ViewModels cannot
+race tests that replace `Dispatchers.Main`. The preflight never
 retries tests or changes their assertions and required counts. This addresses the
 Quickstep dialogs captured in the P2-07 integrated runs
 [50807682093](https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50807682093)

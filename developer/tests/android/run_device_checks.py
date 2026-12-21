@@ -255,6 +255,9 @@ def main():
         window = {"name": "window-preflight", "passed": False}
         records.append(window)
         prepare_emulator_window(run, device["sdk"], window)
+        # Model tests replace Dispatchers.Main. The warm-up Activity and its
+        # production ViewModels must not survive into the instrumentation run.
+        run("window-stop-before-tests", "shell", "am", "force-stop", PACKAGE)
         if args.adaptation_profile:
             methods = ["keyboardAndRotationKeepInputReachable", "tableAndSharedQuestionNavigationSurviveRotation"]
             if args.adaptation_profile in {"boundary", "physical-tablet", "physical-tablet-large-font"}:
