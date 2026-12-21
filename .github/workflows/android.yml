@@ -5,9 +5,15 @@ on:
     branches: [main, 'codex/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      verify_beta:
+        description: Verify original distributed APK upgrades and package the internal beta
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: android-${{ github.ref }}
@@ -169,3 +175,106 @@ jobs:
           path: |
             device-reports/
             emulator.log
+
+  upgrade:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_beta
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['26', '37.0']
+        baseline: [p1, p2-04]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build-artifacts
+      - name: Fetch verified original distributed APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE: ${{ matrix.baseline }}
+        run: |
+          sdkmanager 'build-tools;37.0.0' platform-tools
+          python developer/tests/android/download_upgrade_baseline.py --baseline "$BASELINE" --output baseline
+      - name: Prepare fresh upgrade emulator
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sdkmanager "system-images;android-$API;default;x86_64" emulator
+          echo no | avdmanager create avd -n upgrade -k "system-images;android-$API;default;x86_64" --device pixel_6 --force
+          "$ANDROID_HOME/emulator/emulator" -avd upgrade -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 > emulator.log 2>&1 &
+          emulator_pid=$!
+          sleep 2
+          if ! kill -0 "$emulator_pid" 2>/dev/null; then cat emulator.log; exit 1; fi
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell input keyevent 82
+          adb shell wm size 1080x2400
+          adb shell wm density 420
+      - name: Verify compatible upgrade and preserved data
+        env:
+          BASELINE: ${{ matrix.baseline }}
+        run: |
+          python developer/tests/android/run_upgrade_checks.py --serial emulator-5554 --baseline "$BASELINE" --baseline-apk baseline/app-debug.apk --baseline-test-apk baseline/app-debug-androidTest.apk --apk build-artifacts/outputs/apk/debug/app-debug.apk --test-apk build-artifacts/outputs/apk/androidTest/debug/app-debug-androidTest.apk --build-info build-artifacts/reports/build-info.json --output upgrade-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-upgrade-${{ matrix.api }}-${{ matrix.baseline }}
+          retention-days: 90
+          path: |
+            upgrade-evidence/
+            baseline/baseline.json
+            emulator.log
+
+  beta:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_beta
+    needs: [build, device, upgrade]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+      - run: sdkmanager 'build-tools;37.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-build
+          path: build-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-upgrade-*
+          path: upgrade-artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: android-device-*
+          path: device-artifacts
+      - name: Package validated internal beta
+        run: |
+          python developer/tests/android/create_beta_kit.py --apk build-artifacts/outputs/apk/debug/app-debug.apk --build-info build-artifacts/reports/build-info.json --upgrade-reports upgrade-artifacts --device-reports device-artifacts --output android-beta-kit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-beta-kit
+          retention-days: 90
+          path: android-beta-kit/

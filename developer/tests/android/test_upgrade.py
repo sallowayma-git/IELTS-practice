@@ -1,0 +1,157 @@
+import argparse
+from contextlib import closing
+import copy
+import json
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import build_info
+import create_beta_kit
+import run_upgrade_checks
+import upgrade_support as upgrade
+
+SCHEMAS = Path(__file__).resolve().parents[3] / "apps/android/app/schemas/org.ielts.evo.android.data.EvoDatabase"
+
+
+class UpgradeTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+
+    def database(self, version=2, name="snapshot"):
+        directory = self.root / name / "databases"
+        directory.mkdir(parents=True)
+        database = directory / "evo-reading.db"
+        schema = json.loads((SCHEMAS / f"{version}.json").read_text())["database"]
+        with closing(sqlite3.connect(database)) as connection, connection:
+            for entity in schema["entities"]:
+                connection.execute(entity["createSql"].replace("${TABLE_NAME}", entity["tableName"]))
+                for index in entity.get("indices", []):
+                    connection.execute(index["createSql"].replace("${TABLE_NAME}", entity["tableName"]))
+            for query in schema["setupQueries"]:
+                connection.execute(query)
+            connection.execute(f"PRAGMA user_version={version}")
+            connection.execute("INSERT INTO drafts VALUES ('asset', 'draft', 3, 'time', '{\"answers\":{\"q1\":[\"kept\"]}}', '{\"title\":\"Old\"}')")
+            connection.execute("INSERT INTO attempts VALUES ('attempt', 'asset', 'Old', 'time', 1, 13, 42000, '{\"score\":1}')")
+        return directory.parent
+
+    def test_actual_exported_schema_identities_are_pinned(self):
+        for version, identity in upgrade.ROOM_IDENTITIES.items():
+            self.assertEqual(identity, json.loads((SCHEMAS / f"{version}.json").read_text())["database"]["identityHash"])
+
+    def test_schema_one_upgrade_preserves_every_business_column(self):
+        before = upgrade.database_snapshot(self.database(1, "old"))
+        after = upgrade.database_snapshot(self.database(2, "new"))
+        self.assertTrue(upgrade.compare_snapshots(before, after)["passed"])
+        for table, values in before["tables"].items():
+            for index in range(len(values["columns"])):
+                changed = copy.deepcopy(after)
+                changed["tables"][table]["rows"][0][index] = "changed"
+                with self.subTest(table=table, column=values["columns"][index]), self.assertRaises(ValueError):
+                    upgrade.compare_snapshots(before, changed)
+
+    def test_schema_two_annotations_and_preferences_are_not_ignored(self):
+        directory = self.database()
+        with closing(sqlite3.connect(directory / "databases/evo-reading.db")) as connection, connection:
+            connection.execute("INSERT INTO annotation_versions VALUES ('version', 'asset', 'Old', 'time', '{}')")
+            connection.execute("INSERT INTO annotations VALUES ('note', 'version', 0, 0, 4, 'text', 'saved', 'time', 'time', 0)")
+        before = upgrade.database_snapshot(directory)
+        for table in ("annotations", "annotation_versions"):
+            for column in range(len(before["tables"][table]["columns"])):
+                after = copy.deepcopy(before)
+                after["tables"][table]["rows"][0][column] = "changed"
+                with self.subTest(table=table, column=column), self.assertRaises(ValueError):
+                    upgrade.compare_snapshots(before, after)
+        after = copy.deepcopy(before)
+        after["preferences_sha256"] = "changed"
+        with self.assertRaises(ValueError):
+            upgrade.compare_snapshots(before, after)
+
+    def test_snapshot_includes_uncheckpointed_wal(self):
+        directory = self.database()
+        connection = sqlite3.connect(directory / "databases/evo-reading.db")
+        self.addCleanup(connection.close)
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA wal_autocheckpoint=0")
+        connection.execute("UPDATE drafts SET revision=99")
+        connection.commit()
+        snapshot = upgrade.database_snapshot(directory)
+        self.assertEqual(99, snapshot["tables"]["drafts"]["rows"][0][2])
+
+    def test_missing_corrupt_and_wrong_schema_snapshots_fail(self):
+        with self.assertRaises(ValueError):
+            upgrade.database_snapshot(self.root)
+        directory = self.database()
+        with closing(sqlite3.connect(directory / "databases/evo-reading.db")) as connection, connection:
+            connection.execute("PRAGMA user_version=3")
+        with self.assertRaises(ValueError):
+            upgrade.database_snapshot(directory)
+        (directory / "databases/evo-reading.db").write_bytes(b"not sqlite")
+        with self.assertRaises(sqlite3.DatabaseError):
+            upgrade.database_snapshot(directory)
+
+    def test_manifest_parses_both_build_tools_minimum_sdk_formats(self):
+        for minimum in ("sdkVersion", "minSdkVersion"):
+            output = "package: name='org.ielts.evo.android.debug' versionCode='2' versionName='0.2.0-beta.1'\n"
+            output += f"{minimum}:'26'\ntargetSdkVersion:'37'\n"
+            with patch.object(build_info.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, output, "")):
+                self.assertEqual(26, build_info.apk_manifest("app.apk", "aapt")["min_sdk"])
+        with patch.object(build_info.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")):
+            with self.assertRaises(ValueError):
+                build_info.apk_manifest("app.apk", "aapt")
+
+    def test_target_rejects_same_version_downgrade_and_mismatched_manifest(self):
+        manifest = {"package": upgrade.PACKAGE, "version_code": 2, "version_name": "0.2.0-beta.1",
+                    "min_sdk": 26, "target_sdk": 37, "permissions": []}
+        with patch.object(upgrade, "validate_build"), patch.object(upgrade, "apk_manifest", return_value=manifest):
+            upgrade.validate_target("apk", manifest, 1)
+            for previous in (2, 3):
+                with self.assertRaises(ValueError):
+                    upgrade.validate_target("apk", manifest, previous)
+            for field in manifest:
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    upgrade.validate_target("apk", dict(manifest, **{field: "wrong"}), 1)
+
+    def test_historical_apk_requires_original_hash_and_certificate(self):
+        spec = upgrade.baselines()["baselines"]["p1"]
+        with patch.object(upgrade, "sha256", return_value="wrong"):
+            with self.assertRaises(ValueError):
+                upgrade.validate_baseline("p1", "apk")
+        with patch.object(upgrade, "sha256", return_value=spec["apk_sha256"]), \
+             patch.object(upgrade, "apk_manifest", return_value={"package": upgrade.PACKAGE, "version_code": 1, "version_name": "0.1.0-preview"}), \
+             patch.object(upgrade, "certificate", return_value="wrong"):
+            with self.assertRaises(ValueError):
+                upgrade.validate_baseline("p1", "apk")
+
+    def test_adb_failure_is_recorded_and_never_reported_as_pass(self):
+        adb = upgrade.Adb("physical", self.root, "adb")
+        for label, result in (("install", subprocess.CompletedProcess([], 1, b"Failure", b"")),
+                              ("disconnected", subprocess.CompletedProcess([], 1, b"", b"device offline"))):
+            with patch.object(upgrade.subprocess, "run", return_value=result), self.assertRaises(RuntimeError):
+                adb.run(label, "get-state")
+            self.assertFalse(adb.commands[-1]["passed"])
+
+    def test_physical_serial_and_existing_output_rejected_before_upgrade(self):
+        with patch.object(run_upgrade_checks, "Adb") as adb:
+            with self.assertRaises(ValueError):
+                run_upgrade_checks.execute(argparse.Namespace(serial="tablet"))
+            with self.assertRaises(FileExistsError):
+                run_upgrade_checks.execute(argparse.Namespace(serial="emulator-5554", output=self.root))
+            adb.assert_not_called()
+
+    def test_beta_package_rejects_missing_or_failed_upgrade_evidence(self):
+        with self.assertRaises(ValueError):
+            create_beta_kit.verified_reports(self.root, self.root, {})
+        (self.root / "upgrade-report.json").write_text(json.dumps({"device": {"sdk": "26"}, "baseline": "p1", "passed": False}))
+        with self.assertRaises(ValueError):
+            create_beta_kit.verified_reports(self.root, self.root, {})
+
+
+if __name__ == "__main__":
+    unittest.main()

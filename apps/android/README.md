@@ -1,5 +1,9 @@
 # Android reading preview
 
+The current internal beta is **0.2.0-beta.1 (version code 2)**. Its package ID and
+authorized preview certificate remain unchanged. See the [P2-05 release notes](../../developer/tests/android/reports/p2-05/RELEASE_NOTES.md)
+and [compatible-upgrade procedure](../../developer/tests/android/reports/p2-05/UPGRADE.md).
+
 ## Build
 
 Use JDK 17, Python 3.12, Android SDK Platform 37.0 and Build Tools 37.0.0. Set `JAVA_HOME` and `ANDROID_HOME` (or specify `sdk.dir` in an untracked `local.properties`). The wrapper pins Gradle 9.6.0 and verifies its SHA-256. Dependency versions are pinned in `gradle/libs.versions.toml`.
