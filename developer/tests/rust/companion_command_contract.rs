@@ -84,6 +84,18 @@ mod tests {
         assert_eq!(saved.messages[1].status, "cancelled");
     }
 
+    #[test]
+    fn a_completed_turn_saves_the_streamed_text_or_the_answer_when_nothing_streamed() {
+        let cancel = AgentCancelToken::new();
+        let streamed = "我先查一下。\n\n这是建议。".to_owned();
+        let (text, status, _) = turn_reply(Ok("这是建议。".into()), streamed.clone(), &cancel);
+        assert_eq!((text.as_str(), status), (streamed.as_str(), "completed"));
+        let (text, _, _) = turn_reply(Ok("完整答案".into()), String::new(), &cancel);
+        assert_eq!(text, "完整答案");
+        let (text, _, _) = turn_reply(Ok("完整答案".into()), "半截".into(), &cancel);
+        assert_eq!(text, "完整答案");
+    }
+
     #[tokio::test]
     async fn missing_provider_persists_an_assistant_error_before_rejecting() {
         let dir = tempfile::tempdir().unwrap();
@@ -107,6 +119,7 @@ mod tests {
         .await;
         let error = result.err().unwrap();
         assert_eq!(error.code, "companion.ai_not_configured");
+        assert!(error.retryable, "the learner fixes settings, then retries");
         let events = events.into_inner().unwrap();
         let id = events[0]["data"]["thread"]["id"].as_str().unwrap();
         let detail = db
@@ -135,22 +148,19 @@ mod tests {
             hints: (true, true),
             fresh: false,
         };
+        let facts: Vec<_> = profile.suggestions(today).into_iter().map(|s| (s.id, s.days)).collect();
         assert_eq!(
-            profile.suggestions(today),
-            [
-                "帮我复盘最近的阅读错题",
-                "离考试还有 1 天，接下来怎么练？",
-                "我的写作最该先改哪一项？"
-            ]
+            facts,
+            [("mistakes".to_owned(), None), ("countdown".to_owned(), Some(1)), ("writing".to_owned(), None)]
         );
         let time = today.and_hms_opt(9, 0, 0).unwrap();
-        assert!(profile
-            .greeting("新名字", time)
-            .starts_with("早上好，小林，我是 新名字。"));
-        assert_eq!(
-            profile.greeting("新名字", time),
-            profile.greeting("新名字", time)
-        );
+        let greeting = profile.greeting(time);
+        assert_eq!((greeting.period.as_str(), greeting.nickname.as_deref()), ("morning", Some("小林")));
+        assert!(GREETING_TOPICS.contains(&greeting.topic.as_str()));
+        assert_eq!(json!(greeting), json!(profile.greeting(time)));
+        let fresh = ProfileFacts { nickname: Some("  ".into()), fresh: true, ..profile };
+        let opening = fresh.greeting(today.and_hms_opt(22, 0, 0).unwrap());
+        assert_eq!((opening.period.as_str(), opening.topic.as_str(), opening.nickname), ("evening", "fresh", None));
     }
 
     #[test]
@@ -165,11 +175,11 @@ mod tests {
         assert_eq!(renamed.name, "小林");
         let saved = profile(&db, &vault, None).unwrap_or_else(|error| panic!("{}", error.message));
         assert_eq!(saved.name, renamed.name);
-        assert!(saved.greeting.contains("小林"));
+        assert!(!saved.greeting.period.is_empty() && !saved.greeting.topic.is_empty());
         let prompt = db
             .with_conn(|conn| {
                 let name = store::name(conn)?;
-                Ok(context(&name, None, &json!({}), vec![], 0, "你好", 0).system)
+                Ok(context(&name, None, &json!({}), vec![], 0, TurnNotes::default(), "你好", 0).system)
             })
             .unwrap();
         assert_eq!(prompt.lines().next(), Some("# 小林"));
@@ -185,6 +195,9 @@ mod tests {
             profile(db, &vault, None)
                 .unwrap_or_else(|error| panic!("{}", error.message))
                 .suggestions
+                .into_iter()
+                .map(|suggestion| suggestion.id)
+                .collect::<Vec<_>>()
         };
         assert_eq!(suggestions(&db), BEGINNER_SUGGESTIONS);
         db.with_conn(|conn| ielts_db::soul::soul_update(conn, "local", &json!({"soul.targetBand": 7.0})).map(|_| ()))
@@ -334,6 +347,7 @@ mod model_tests {
             limits: AgentLimits {
                 max_rounds: 6,
                 max_tool_calls: 12,
+                tool_output_bytes: Some(8192),
             },
         }
     }
@@ -554,6 +568,24 @@ mod model_tests {
     }
 
     #[tokio::test]
+    async fn a_failed_step_keeps_its_plain_label_and_a_short_reason() {
+        use ielts_application::AgentToolExecutor;
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let events = Mutex::new(Vec::new());
+        let emit = |event: Event<'_>| events.lock().unwrap().push(json!(event));
+        let tools = tools::CompanionTools::new(&db, "thread", "x", "a", &emit);
+        tools.execute(&call("s", "search", json!({"query":"x","scope":"nowhere"}))).await;
+        let step = tools.into_trace().trail.remove(0);
+        assert!(!step.ok);
+        assert!(!step.label.contains("失败"), "{}", step.label);
+        let reason = step.summary.unwrap();
+        assert!(reason.starts_with("scope must be") && reason.chars().count() <= 80, "{reason}");
+        let end = events.into_inner().unwrap().pop().unwrap();
+        assert_eq!(end["data"]["summary"], reason);
+    }
+
+    #[tokio::test]
     async fn get_questions_reads_several_questions_in_one_call_and_steers_bad_input() {
         use ielts_application::{AgentToolExecutor, AgentToolStatus};
         let temp = tempfile::tempdir().unwrap();
@@ -689,6 +721,61 @@ mod model_tests {
         let history = tools.execute(&call("h", "get_history", json!({"assetId":"p1-high-24","questionId":""}))).await;
         assert_eq!(history.status, AgentToolStatus::Rejected, "{}", history.model_content);
         assert!(history.model_content.contains("questionId"), "{}", history.model_content);
+    }
+
+    #[tokio::test]
+    async fn reading_the_old_goal_does_not_revoke_ninas_own_goal_edit() {
+        use ielts_application::AgentToolStatus;
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let said = "我想考 7 分，2099-03-20 考试";
+        let turn = db.with_conn(|conn| {
+            ielts_db::soul::soul_update(conn, "local", &json!({"soul.targetBand":6.5,"soul.examDate":"2099-04-01"}))?;
+            store::start_turn(conn, None, said, None)
+        }).unwrap();
+        let emit = |_: Event<'_>| {};
+        let tools = tools::CompanionTools::new(&db, &turn.thread.id, said, &turn.assistant_id, &emit);
+        let result = tools.execute(&call("m", "memory_search", json!({"activity":"reading"}))).await;
+        assert!(result.model_content.contains("soul.targetBand") && result.model_content.contains("soul.examDate"));
+        let args = json!({"targetBand":7.0,"examDate":"2099-03-20","quote":said});
+        let edit = tools.execute(&call("g", "set_exam_goal", args)).await;
+        assert_eq!(edit.status, AgentToolStatus::Succeeded, "{}", edit.model_content);
+        assert!(db.with_conn(|conn| tools.replay.current(conn)).unwrap());
+    }
+
+    #[tokio::test]
+    async fn activity_search_revokes_deleted_or_reworded_preferences_in_their_own_scope() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let turn = db.with_conn(|conn| {
+            for scope in ["global", "activity:reading"] {
+                ielts_db::upsert_explicit_preference(conn, &ielts_domain::ExplicitPreferenceUpsert {
+                    user_id: "local".into(), preference_key: "user_note.scope".into(),
+                    scope: scope.into(), value: json!("original"), source: "user".into(),
+                })?;
+            }
+            store::start_turn(conn, None, "阅读建议", None)
+        }).unwrap();
+        let emit = |_: Event<'_>| {};
+        for edit in [false, true] {
+            let tools = tools::CompanionTools::new(&db, &turn.thread.id, "阅读建议", &turn.assistant_id, &emit);
+            let result = tools.execute(&call("m", "memory_search", json!({"activity":"reading"}))).await;
+            assert!(result.model_content.contains("preference:activity:reading:user_note.scope"));
+            db.with_conn(|conn| {
+                assert!(tools.replay.current(conn)?);
+                if edit {
+                    conn.execute("UPDATE explicit_user_preferences SET value_json=json_quote('changed')
+                        WHERE scope='activity:reading' AND preference_key='user_note.scope'", [])?;
+                } else {
+                    conn.execute("UPDATE explicit_user_preferences SET status='deleted'
+                        WHERE scope='activity:reading' AND preference_key='user_note.scope'", [])?;
+                }
+                assert!(!tools.replay.current(conn)?);
+                conn.execute("UPDATE explicit_user_preferences SET status='active'
+                    WHERE scope='activity:reading' AND preference_key='user_note.scope'", [])?;
+                Ok(())
+            }).unwrap();
+        }
     }
 
     #[tokio::test]
@@ -966,6 +1053,46 @@ mod model_tests {
     }
 
     #[tokio::test]
+    async fn a_goal_changed_mid_thread_reaches_the_next_turn_and_undo_takes_it_back() {
+        use ielts_application::{AgentToolExecutor, AgentToolStatus};
+        const NOTE: &str = "考试目标在冻结档案之后改过";
+        let temp = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(temp.path());
+        let emit = |_: Event<'_>| {};
+        let said = "我想考 7 分，2099-03-20 考试";
+        let first = db.with_conn(|conn| store::start_turn(conn, None, said, None)).unwrap();
+        let thread = first.thread.id.clone();
+        let assistant_id = first.assistant_id.clone();
+        let tools = tools::CompanionTools::new(&db, &thread, said, &assistant_id, &emit);
+        let before = turn_context(&db, &first, &tools, said).unwrap();
+        assert!(!json!(before.history).to_string().contains(NOTE), "nothing changed, nothing added");
+        let args = json!({"targetBand":7.0,"examDate":"2099-03-20","quote":said});
+        let set = tools.execute(&call("g", "set_exam_goal", args)).await;
+        assert_eq!(set.status, AgentToolStatus::Succeeded, "{}", set.model_content);
+        drop(tools);
+        db.with_conn(|conn| store::finish_turn(conn, first, "已更新。", "completed", json!({}))).unwrap();
+
+        let next_turn = |question: &str| {
+            let turn = db.with_conn(|conn| store::start_turn(conn, Some(&thread), question, None)).unwrap();
+            let tools = tools::CompanionTools::new(&db, &thread, question, &turn.assistant_id, &emit);
+            let ctx = turn_context(&db, &turn, &tools, question).unwrap();
+            drop(tools);
+            db.with_conn(|conn| store::finish_turn(conn, turn, "好。", "completed", json!({}))).unwrap();
+            ctx
+        };
+        let second = next_turn("我的目标是多少？");
+        let notes = json!(second.history).to_string();
+        assert!(notes.contains(NOTE) && notes.contains("目标分 7；") && notes.contains("考试日期 2099-03-20"), "{notes}");
+        // The frozen bytes the provider caches do not move.
+        assert_eq!(json!(second.history[0]), json!(before.history[0]));
+
+        let undone = db.with_conn(|conn| store::undo_goal(conn, &assistant_id)).unwrap();
+        assert_eq!(undone.undo.as_deref(), Some("undone"));
+        let third = json!(next_turn("再确认一次").history).to_string();
+        assert!(!third.contains(NOTE), "back to the frozen goal: {third}");
+    }
+
+    #[tokio::test]
     async fn forget_invalidates_in_flight_history_and_tools_but_retry_keeps_unrelated_turns() {
         let temp = tempfile::tempdir().unwrap();
         let db = crate::app::state::test_support::test_db(temp.path());
@@ -1125,8 +1252,10 @@ mod model_tests {
         )
         .await;
         assert!(draft.starts_with("我先查一下。"));
+        let seen = draft.clone();
         let (text, status, error) = turn_reply(reply, draft, &cancel);
-        assert_eq!(text, "这是证据支持的建议。");
+        assert_eq!(text, seen);
+        assert!(text.ends_with("这是证据支持的建议。"));
         assert_eq!(status, "completed");
         assert!(error.is_none());
         let trace = tools.into_trace();
@@ -1206,14 +1335,14 @@ mod model_tests {
                 (0..6)
                     .map(|n| vec![call(&n.to_string(), "get_learner_profile", json!({}))])
                     .collect(),
-                Some("agent.max_rounds_exceeded"),
+                true,
             ),
             (
                 "tool-budget",
                 vec![(0..13)
                     .map(|n| call(&n.to_string(), "get_learner_profile", json!({})))
                     .collect()],
-                Some("agent.max_tool_calls_exceeded"),
+                true,
             ),
             (
                 "byte-budget",
@@ -1222,10 +1351,10 @@ mod model_tests {
                     "get_conversation",
                     json!({"threadId":thread,"limit":12}),
                 )]],
-                None,
+                false,
             ),
         ];
-        for (run, batches, code) in cases {
+        for (run, batches, closes) in cases {
             let model = Model {
                 batches,
                 requests: Mutex::default(),
@@ -1243,16 +1372,23 @@ mod model_tests {
                 &emit,
             )
             .await;
-            assert_eq!(outcome.as_ref().err().map(|e| e.code.as_str()), code);
-            for message in model
-                .requests
-                .into_inner()
-                .unwrap()
-                .last()
-                .unwrap()
-                .messages
-                .iter()
-            {
+            // A spent budget is answered by a closing call, never an error.
+            assert!(outcome.is_ok(), "{run}: {:?}", outcome.as_ref().err());
+            let requests = model.requests.into_inner().unwrap();
+            let last = requests.last().unwrap();
+            assert_eq!(last.tool_choice_none, closes, "{run}");
+            assert_eq!(
+                matches!(last.messages.last(), Some(AgentMessage::User { content }) if content == ielts_application::LIMIT_NOTICE),
+                closes,
+                "{run}"
+            );
+            if run == "tool-budget" {
+                let rejected = last.messages.iter().filter(|m| matches!(
+                    m, AgentMessage::ToolResult { content, is_error: true, .. }
+                        if content.contains("agent.tool_budget_exhausted"))).count();
+                assert_eq!(rejected, 1);
+            }
+            for message in last.messages.iter() {
                 if let AgentMessage::ToolResult { content, .. } = message {
                     assert!(content.len() <= 8192);
                     assert!(serde_json::from_str::<Value>(content).is_ok());

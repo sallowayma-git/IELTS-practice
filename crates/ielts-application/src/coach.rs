@@ -77,6 +77,16 @@ fn coach_prompt_for_activity(activity: Activity) -> String {
     }
 }
 
+/// The coach system message as sent: the scene prompt, plus the learner's
+/// coach name when one is set. The prompt budget is measured on this string.
+fn coach_system_message(activity: Activity, identity: Option<&str>) -> String {
+    let mut system = coach_prompt_for_activity(activity);
+    if let Some(name) = identity {
+        system.push_str(&format!("\n你的名字是 {name}。\n按学习者档案的称呼和语气说话。讲题时先接住困惑，再用证据和具体步骤解释。"));
+    }
+    system
+}
+
 /// Provider-side prompt-cache routing key of one coach thread: stable for the
 /// thread, different across threads, and not the raw thread id. The gateway
 /// sends it only to endpoints that document a routing field for it.
@@ -500,10 +510,7 @@ fn build_turn_request(
 ) -> Result<CompletionRequest, ApplicationError> {
     let Turn { question: current_question, instructions, isolated, custom, identity } = turn;
     let task = if instructions.is_empty() { String::new() } else { format!("Task instructions (this turn only):\n{instructions}\n\n") };
-    let mut system = coach_prompt_for_activity(context.map(|c| c.activity).unwrap_or(Activity::Reading));
-    if let Some(name) = identity {
-        system.push_str(&format!("\n你的名字是 {name}。\n按学习者档案的称呼和语气说话。讲题时先接住困惑，再用证据和具体步骤解释。"));
-    }
+    let system = coach_system_message(context.map(|c| c.activity).unwrap_or(Activity::Reading), identity);
     let mut messages = vec![ChatMessage::new("system",system)];
     if let Some(body) = custom.map(str::trim).filter(|body| !body.is_empty()) {
         messages.push(ChatMessage::new("system", ielts_domain::user_customization_block(body)));
@@ -891,6 +898,7 @@ mod tests {
         task_instructions: String,
         isolated: bool,
         focus_explanations: Option<Value>,
+        practice_library: bool,
     }
 
     #[derive(Clone, Default)]
@@ -898,7 +906,24 @@ mod tests {
         state: Arc<Mutex<CoachState>>,
     }
 
+    /// A practice library that is present but never searched: enough to give a
+    /// turn its library tool policy.
+    struct NoSearch;
+
+    #[async_trait]
+    impl crate::PracticeLibrarySearch for NoSearch {
+        async fn search_practice_library(&self, _query: ielts_domain::SearchPracticeLibraryQuery) -> Result<ielts_domain::PracticeLibrarySearchResult, ApplicationError> {
+            Err(ApplicationError::new("test.unused", "not searched", false))
+        }
+        async fn reading_similar_practice(&self, _asset_id: &str, _revision: &str) -> Result<ielts_domain::ReadingSimilarPracticeResult, ApplicationError> {
+            Err(ApplicationError::new("test.unused", "not searched", false))
+        }
+    }
+
     impl CoachStore for FakeCoachStore {
+        fn practice_library(&self) -> Option<&dyn crate::PracticeLibrarySearch> {
+            self.state.lock().unwrap().practice_library.then_some(&NoSearch as &dyn crate::PracticeLibrarySearch)
+        }
         fn begin_trace(&self, _thread: &str, _user: &str, _request: &Value, _provider: &str, _model: &str, _budget: u32) -> Result<String, ApplicationError> { Ok("fake-run".into()) }
         fn complete_trace(&self, _run: &str, thread: &str, answer: &str, payload: Value, response: &Value) -> Result<ielts_db::CoachMessage, ApplicationError> {
             self.state.lock().unwrap().trace_responses.push(response.clone());
@@ -1917,6 +1942,79 @@ Why?"));
             .map(|message| message.content.as_str())
             .collect();
         assert_eq!(contents, vec!["kept", "new question"]);
+    }
+
+    /// The coach name limit is 16 characters; CJK characters cost one token each.
+    const LONGEST_COACH_NAME: &str = "名名名名名名名名名名名名名名名名";
+
+    /// Every number below is `estimate_tokens` (a CJK scalar counts 1, any other
+    /// scalar a quarter), the host's own budget unit, never a provider tokenizer.
+    /// Each cap sits just above the estimate measured for its shape, so growth
+    /// is caught: a new rule must pay for itself by trimming another.
+    ///
+    /// The plain coach message, with the longest name:
+    /// reading 1330, listening 1366, writing 1161.
+    const PLAIN_TOKENS_MAX: [(Activity, u32); 3] =
+        [(Activity::Reading, 1_340), (Activity::Listening, 1_375), (Activity::Writing, 1_170)];
+
+    #[test]
+    fn the_system_message_as_sent_stays_within_the_prompt_budget() {
+        assert_eq!(LONGEST_COACH_NAME.chars().count(), 16);
+        for (activity, cap) in PLAIN_TOKENS_MAX {
+            let tokens = estimate_tokens(&sent_base(activity));
+            assert!(tokens <= cap, "{activity:?} system message is {tokens} estimated tokens, cap {cap}");
+        }
+    }
+
+    /// messages[0] of a real turn request, built by the production path.
+    fn sent_base(activity: Activity) -> String {
+        let context = ielts_db::ResolvedCoachContext { activity, ..context("") };
+        let turn = Turn { question: "Why?", instructions: "", isolated: false, custom: None, identity: Some(LONGEST_COACH_NAME) };
+        let request = build_turn_request(&[], Some(&context), &no_profile(), &[], None, turn).unwrap();
+        assert_eq!(request.messages[0].role, "system");
+        request.messages[0].content.clone()
+    }
+
+    /// The system message of a tool round and of the closing round, assembled by
+    /// `evidence_agent::round_system`, the function the agent loop sends with.
+    fn assert_round_within(label: &str, tools: &evidence::EvidenceTools<'_>, tool_cap: u32, closing_cap: u32) {
+        let base = sent_base(Activity::Reading);
+        let round = evidence_agent::round_system(&base, tools, false);
+        let closing = evidence_agent::round_system(&base, tools, true);
+        assert!(round.starts_with(&base) && closing.starts_with(&round), "{label}: the rounds only append to the base");
+        let (round_tokens, closing_tokens) = (estimate_tokens(&round), estimate_tokens(&closing));
+        assert!(round_tokens <= tool_cap, "{label} tool round is {round_tokens} estimated tokens, cap {tool_cap}");
+        assert!(closing_tokens <= closing_cap, "{label} closing round is {closing_tokens} estimated tokens, cap {closing_cap}");
+    }
+
+    /// Reading is the only activity with evidence tools. Measured (base 1330):
+    /// single attempt 1584 / closing 1663, suite 1581 / 1660,
+    /// bank (similar) 1744 / 1823, bank (topic) 1739 / 1818.
+    #[test]
+    fn the_evidence_round_system_message_stays_within_its_per_shape_budget() {
+        let single = context("");
+        assert_round_within("single practice", &evidence::EvidenceTools::new(&single), 1_594, 1_673);
+
+        let suite = ielts_db::ResolvedCoachContext {
+            evidence: json!({"identity": {"suiteId": "suite-1"}, "passages": [{"result": {"answers": []}}]}),
+            ..context("")
+        };
+        let tools = evidence::EvidenceTools::new(&suite);
+        assert!(tools.is_suite());
+        assert_round_within("suite", &tools, 1_590, 1_669);
+
+        let store = FakeCoachStore::default();
+        store.state.lock().unwrap().practice_library = true;
+        let bank = ielts_db::ResolvedCoachContext {
+            evidence: json!({"identity": {"assetId": "asset-1", "attemptId": "a1"}, "result": {"status": "completed"}}),
+            ..context("")
+        };
+        for question in ["Explain q14 and find a similar exercise.", "Could you find another exercise about ancient tea?"] {
+            let mut tools = evidence::EvidenceTools::new(&bank);
+            tools.library = library::Library::for_context(&store, &bank, question);
+            assert!(tools.library.is_some(), "{question}");
+            assert_round_within("bank", &tools, 1_754, 1_833);
+        }
     }
 
     /// The system prompt is the cacheable prefix of every thread: it is one fixed

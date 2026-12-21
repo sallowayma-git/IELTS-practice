@@ -85,17 +85,13 @@
 import { t, formatUiError } from '@/i18n/index.js'
 import { nextTick, onMounted, ref } from 'vue'
 import PromptEditorDialog from './PromptEditorDialog.vue'
-import { focusFirstUsable, useDialogFocus } from './useDialogFocus.js'
-import { useScrimDismiss } from './useScrimDismiss.js'
-import { useEscapeClose } from './useEscapeClose.js'
+import { focusFirstUsable, useModal } from '@/composables/useModal.js'
 import { useSettingsConfirm } from './useSettingsConfirm.js'
 import { profileLabel, usePromptProfiles } from './usePromptProfiles.js'
 
 const emit = defineEmits(['close'])
 const root = ref(null)
-const scrim = useScrimDismiss(() => emit('close'))
-useDialogFocus(root)
-useEscapeClose(() => emit('close'))
+const { scrim } = useModal({ root, close: () => emit('close'), escape: true })
 const confirm = useSettingsConfirm()
 const prompts = usePromptProfiles()
 const { state, loading, loadError, activeProfile, customizedIds, groups } = prompts

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import * as routing from '../../../apps/writing-vue/src/modules/practice-reading/coachTurnRouting.js'
+import * as coreTranscript from '../../../apps/writing-vue/src/modules/coach-core/coachTranscript.js'
 
 const appRequire = createRequire(new URL('../../../apps/writing-vue/package.json', import.meta.url))
 const ts = appRequire('typescript')
@@ -25,7 +26,7 @@ function coachWith(query) {
     unref: (value) => value?.value ?? value
   }
   new Function('require', 'module', 'exports', compiled)(
-    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : appRequire(name),
+    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : name === '../coach-core/coachTranscript.js' ? coreTranscript : appRequire(name),
     module, module.exports
   )
   return module.exports.useReadingCoach({ submissionSource: () => submission })

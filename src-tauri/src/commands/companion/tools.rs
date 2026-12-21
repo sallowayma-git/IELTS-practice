@@ -266,12 +266,11 @@ impl AgentToolExecutor for CompanionTools<'_> {
         });
         let (execution, refs, count, effect) = self.run(tool, call).await;
         let ok = execution.status == AgentToolStatus::Succeeded;
-        let completed = if ok {
-            done.to_owned()
-        } else {
-            format!("{label}失败")
-        };
-        let summary = if ok && count > 0 {
+        // A failed step keeps its plain label; the UI words the failure once and shows the reason.
+        let completed = (if ok { done } else { label }).to_owned();
+        let summary = if !ok {
+            failure_reason(&execution)
+        } else if count > 0 {
             let mistakes = call.name == "list_records" && args["kind"] == "mistakes";
             let unit = if mistakes { "道错题" } else { "条记录" };
             format!("{done} · 找到 {count} {unit}")
@@ -432,7 +431,7 @@ impl CompanionTools<'_> {
             Some("practice") => self.rows(NEXT_PRACTICE, |conn| practice(conn, args)),
             Some("mistakes") if !mistakes_cover(args) => rejected("kind=mistakes covers reading and listening only: omit activity or pass one of them."),
             Some("mistakes") => self.rows(NEXT_MISTAKES, |conn| mistakes(conn, args)),
-            Some("conversations") => self.rows(NEXT_CONVERSATIONS, |conn| conversations(conn, self.thread_id, limited(args))),
+            Some("conversations") => self.rows(NEXT_CONVERSATIONS, |conn| conversations(conn, self.thread_id, limited(args), &self.replay)),
             _ => rejected("kind must be practice, mistakes or conversations."),
         }
     }
@@ -593,6 +592,10 @@ impl CompanionTools<'_> {
                 None,
             );
         }
+        // Register only entries actually returned, never an oversized preview we discarded.
+        if call.name == "search_active_memories" && !track_preview_preferences(&self.replay, &data) {
+            return rejected("Invalid preference reference");
+        }
         (
             AgentToolExecution {
                 model_content: body,
@@ -632,6 +635,15 @@ fn open_playbook(args: &Value) -> ToolResult {
         0,
         None,
     )
+}
+
+/// The first words of why a tool did not run, short enough for one quiet line.
+fn failure_reason(execution: &AgentToolExecution) -> String {
+    execution
+        .error
+        .as_ref()
+        .map(|error| error.message.chars().take(80).collect())
+        .unwrap_or_default()
 }
 
 fn rejected(message: &str) -> ToolResult {
@@ -743,14 +755,34 @@ fn reference(kind: &str, id: &str, label: &str) -> Reference {
     }
 }
 
+fn track_preview_preferences(replay: &CoachReplay, data: &Value) -> bool {
+    for entry in data["entries"].as_array().into_iter().flatten() {
+        if entry["source"] != "explicit_preference" {
+            continue;
+        }
+        let Some((scope, key)) = entry["id"].as_str()
+            .and_then(|id| id.strip_prefix("preference:"))
+            .and_then(|id| id.rsplit_once(':')) else {
+            return false;
+        };
+        // set_exam_goal can change these two fields in this very turn.
+        if scope == "global" && matches!(key, "soul.targetBand" | "soul.examDate") {
+            continue;
+        }
+        replay.track_preference(scope, key, &entry["value"]);
+    }
+    true
+}
+
 /// The shared preview also includes explicit preferences, whose ids are not
 /// memory ids. Only cite live memories so forgetting can revoke this answer.
+/// Expiry is decided once, by the db layer that built the preview; it is not
+/// re-checked here.
 fn active_memory_refs(conn: &Connection, data: &mut Value) -> DbResult<Vec<Reference>> {
     let entries = data["entries"].as_array_mut()
         .ok_or_else(|| DbError::Validation("Invalid memory preview".into()))?;
     let mut stmt = conn.prepare(
         "SELECT id FROM memory_items WHERE user_id='local' AND status='active'
-         AND (valid_to IS NULL OR julianday(valid_to)>julianday('now'))
          AND id IN (SELECT value->>'$.id' FROM json_each(?1))",
     )?;
     let live = stmt.query_map([serde_json::to_string(entries)?], |row| row.get::<_, String>(0))?
@@ -964,12 +996,21 @@ fn recall(
     let sources: Vec<String> = sources.iter().map(|source| (*source).to_owned()).collect();
     let hits = ielts_db::recall::search_recall(conn, query, &sources, limit)?;
     replay.track(hits.iter().filter(|hit| hit.source == "message").map(|hit| hit.ref_id.as_str()));
-    hits.into_iter().map(|hit| hit_row(conn, hit)).collect()
+    hits.into_iter().map(|hit| hit_row(conn, hit, replay)).collect()
 }
 
 /// A hit with the handle that opens it and the tool that takes the handle.
-fn hit_row(conn: &Connection, hit: RecallHit) -> DbResult<RowData> {
+fn hit_row(conn: &Connection, hit: RecallHit, replay: &CoachReplay) -> DbResult<RowData> {
     let RecallHit { source, ref_id, thread_id, title, snippet } = hit;
+    // A thread's title is its first user line: name it as the conversation tools do,
+    // which also tracks that line so a later forget revokes the hit.
+    let (title, snippet) = match source.as_str() {
+        "thread" => {
+            let shown = store::model_thread_title(conn, &ref_id, replay)?;
+            (shown.clone(), shown)
+        }
+        _ => (title, snippet),
+    };
     let (handles, next, cited) = match source.as_str() {
         "message" => {
             let cited = thread_id.as_deref().map(|id| reference("thread", id, "相关对话"));
@@ -1044,8 +1085,8 @@ fn practice(conn: &Connection, args: &Value) -> DbResult<Vec<RowData>> {
         .collect())
 }
 
-fn conversations(conn: &Connection, current: &str, limit: usize) -> DbResult<Vec<RowData>> {
-    Ok(store::recent_thread_index(conn, current, limit)?
+fn conversations(conn: &Connection, current: &str, limit: usize, replay: &CoachReplay) -> DbResult<Vec<RowData>> {
+    Ok(store::recent_thread_index(conn, current, limit, replay)?
         .into_iter()
         .map(|row| (json!({"threadId":row["id"],"title":row["title"]}), None))
         .collect())
@@ -1061,7 +1102,7 @@ fn conversation(conn: &Connection, args: &Value, thread_id: &str, replay: &Coach
         .and_then(|n| u32::try_from(n).ok());
     let detail = store::conversation_for_tool(conn, &id, around, limited(args))?;
     replay.track(detail.messages.iter().map(|message| message.id.as_str()));
-    let reference = reference("thread", &id, &detail.thread.title);
+    let reference = reference("thread", &id, &store::model_thread_title(conn, &id, replay)?);
     Ok(detail
         .messages
         .into_iter()

@@ -1,6 +1,17 @@
 import { computed, ref, unref } from 'vue'
 import { readingCoachApi, readingSessionApi } from './api'
 import { lastStructuredTurnFromRows, routeCoachTurn } from './coachTurnRouting.js'
+import {
+  MEMORY_CARD_ERRORS,
+  MEMORY_CARD_TEXT_LIMIT,
+  asRecord,
+  errorField,
+  isFeedbackEligible,
+  memoryCardFailure,
+  memoryCardViews,
+  normalizeCoachTranscript
+} from '../coach-core/coachTranscript.js'
+import type { CoachMemoryCardView, CoachTranscriptEntry, MemoryCardLocal } from '../coach-core/coachTranscript.js'
 
 // The whole-attempt AI review is opt-in: nothing in this module starts it on
 // submit or replay. It runs only from the review chip / retry button, and the
@@ -28,18 +39,6 @@ export type ReadingCoachOptions = {
   resolveCoachMode?: () => string
   flushActiveQuestionVisit?: () => void
   onSubmissionHydrated?: (submission: AnyRecord) => void
-}
-
-type CoachTranscriptEntry = {
-  id: string
-  role: 'assistant' | 'user'
-  status: string
-  content: string
-  isError: boolean
-  /** True only for user/assistant rows read back from coach_list_messages (real coach message ids). */
-  persisted: boolean
-  followUps: unknown[]
-  snapshot: AnyRecord | null
 }
 
 // Subset of the Rust CoachFeedbackKind enum offered in the panel. Labels are
@@ -82,36 +81,6 @@ const COACH_STRATEGY_LABELS: Record<string, string> = {
   contrastive_v1: '对比辨析',
   socratic_prompt_v1: '提问引导',
   concise_direct_v1: '简洁直给'
-}
-
-export const MEMORY_CARD_TEXT_LIMIT = 300
-
-// What a preference card does in the learner's words, per host error code.
-const MEMORY_CARD_NOT_FOUND = '找不到这条对话，请刷新后再试'
-const MEMORY_CARD_RETRY = '保存失败，请重试'
-const MEMORY_CARD_ERRORS: Record<string, string> = {
-  'memory_card.invalid_text': '这条偏好为空、太长或包含不能保存的内容，请修改后再试',
-  'memory_card.rejected': '这条偏好已经记过，或与已有设置冲突',
-  'memory_card.no_source': MEMORY_CARD_NOT_FOUND,
-  'memory_card.not_found': MEMORY_CARD_NOT_FOUND,
-  'memory_card.persistence_failed': MEMORY_CARD_RETRY
-}
-
-/** What this view knows of a card besides the host's `memoryCardState`. */
-type MemoryCardLocal = { status: 'saving' | 'confirmed' | 'dismissed' | 'failed'; text?: string; error?: string }
-
-/** One card as the panel draws it. Dismissed and superseded cards have no view. */
-export type CoachMemoryCardView = {
-  messageId: string
-  noteIndex: number
-  /** The coach's suggested wording, the box's initial value. */
-  text: string
-  state: 'pending' | 'confirmed'
-  /** The wording just saved; empty when the card was confirmed in an earlier visit. */
-  savedText: string
-  /** A request is in flight (any card): no second one may start. */
-  busy: boolean
-  error: string
 }
 
 const READING_COACH_REASK_QUERY = '没太懂，换个讲法把刚才这个问题再讲一遍'
@@ -320,10 +289,6 @@ function readSource(source: unknown): any {
   return typeof source === 'function' ? (source as () => unknown)() : unref(source as any)
 }
 
-function asRecord(value: unknown): AnyRecord | null {
-  return value && typeof value === 'object' ? (value as AnyRecord) : null
-}
-
 /** A preference the coach chose to remember for this turn; absent or malformed reads as none. */
 function readRememberedPreference(response: unknown): { key: string; scope: string; text: string } | null {
   const remembered = asRecord(asRecord(response)?.remembered)
@@ -331,37 +296,6 @@ function readRememberedPreference(response: unknown): { key: string; scope: stri
   const text = String(remembered?.text || '').trim()
   if (!key || !text) return null
   return { key, scope: String(remembered?.scope || '').trim(), text }
-}
-
-function errorField(error: unknown, key: 'code' | 'message'): string {
-  const record = asRecord(error)
-  return record ? String(record[key] || '').trim() : ''
-}
-
-export function normalizeCoachTranscript(value: unknown, limit = 40): CoachTranscriptEntry[] {
-  return (Array.isArray(value) ? value : [])
-    .map((entry, index) => {
-      const row = asRecord(entry)
-      if (!row) return null
-      const snapshot = asRecord(row.snapshot) || asRecord(row.structuredPayload)
-      const content = String(row.content || snapshot?.answer || snapshot?.message || '').trim()
-      if (!content) return null
-      return {
-        id: String(row.id || row.createdAt || `coach_${index}`),
-        role: row.role === 'assistant' || row.role === 'system' ? 'assistant' as const : 'user' as const,
-        status: String(row.status || (row.role === 'assistant' ? 'completed' : '')).toLowerCase(),
-        content,
-        isError: Boolean(row.isError || String(row.status || '').toLowerCase() === 'failed'),
-        // System rows render as assistant bubbles but are not assistant messages.
-        persisted: Boolean(row.id) && row.role !== 'system',
-        followUps: Array.isArray(row.followUps)
-          ? row.followUps
-          : (Array.isArray(snapshot?.followUps) ? snapshot!.followUps : []),
-        snapshot
-      }
-    })
-    .filter((entry): entry is CoachTranscriptEntry => Boolean(entry))
-    .slice(-limit)
 }
 
 function isLocalEntry(entry: CoachTranscriptEntry): boolean {
@@ -395,16 +329,6 @@ export function latestReaskableId(transcript: CoachTranscriptEntry[]): string {
   return isFeedbackEligible(last) ? last!.id : ''
 }
 
-export function isFeedbackEligible(entry: CoachTranscriptEntry | null | undefined): boolean {
-  return Boolean(
-    entry
-    && entry.persisted
-    && entry.role === 'assistant'
-    && entry.status === 'completed'
-    && !entry.isError
-  )
-}
-
 function isAdjustmentKind(kind: unknown): kind is ReadingCoachAdjustmentKind {
   return READING_COACH_ADJUSTMENT_OPTIONS.some((option) => option.kind === kind)
 }
@@ -427,63 +351,6 @@ export function coachStrategyLabel(entry: CoachTranscriptEntry | null | undefine
   return typeof id === 'string' && Object.prototype.hasOwnProperty.call(COACH_STRATEGY_LABELS, id)
     ? COACH_STRATEGY_LABELS[id]
     : ''
-}
-
-function memoryCardOf(entry: CoachTranscriptEntry): { noteIndex: number; text: string } | null {
-  const card = asRecord(entry.snapshot?.memoryCard)
-  const text = typeof card?.text === 'string' ? card.text.trim() : ''
-  const noteIndex = card?.noteIndex
-  if (!isFeedbackEligible(entry) || !text) return null
-  return typeof noteIndex === 'number' && Number.isInteger(noteIndex) && noteIndex >= 0 ? { noteIndex, text } : null
-}
-
-// What the learner did with a card: the host's word first (it survives reloads),
-// then what this view just did.
-function memoryCardDecision(entry: CoachTranscriptEntry, local: MemoryCardLocal | undefined): 'confirmed' | 'dismissed' | '' {
-  const saved = entry.snapshot?.memoryCardState
-  if (saved === 'confirmed' || saved === 'dismissed') return saved
-  return local?.status === 'confirmed' || local?.status === 'dismissed' ? local.status : ''
-}
-
-/**
- * Which preference cards the panel shows, by message id. A decided card is
- * settled: confirmed stays as a one-line receipt, dismissed disappears. Only the
- * newest card in the thread can still ask; a newer card supersedes every older
- * undecided one for good (even once the newer one is dismissed), so the
- * conversation never fills with questions or revives a stale one.
- */
-export function memoryCardViews(
-  transcript: CoachTranscriptEntry[],
-  local: Record<string, MemoryCardLocal>
-): Record<string, CoachMemoryCardView> {
-  const busy = Object.values(local).some((item) => item.status === 'saving')
-  const views: CoachMemoryCardView[] = []
-  let newestId = ''
-  for (const entry of transcript) {
-    const card = memoryCardOf(entry)
-    if (!card) continue
-    newestId = entry.id
-    const decision = memoryCardDecision(entry, local[entry.id])
-    if (decision === 'dismissed') continue
-    views.push({
-      messageId: entry.id,
-      ...card,
-      state: decision === 'confirmed' ? 'confirmed' : 'pending',
-      savedText: decision === 'confirmed' ? (local[entry.id]?.text || '') : '',
-      busy,
-      error: local[entry.id]?.status === 'failed' ? (local[entry.id].error || '') : ''
-    })
-  }
-  return Object.fromEntries(
-    views.filter((view) => view.state === 'confirmed' || view.messageId === newestId).map((view) => [view.messageId, view])
-  )
-}
-
-function memoryCardFailure(failure: unknown): MemoryCardLocal {
-  const code = errorField(failure, 'code')
-  // Dismiss lost a race with a confirm: the card is settled, show it so.
-  if (code === 'memory_card.already_confirmed') return { status: 'confirmed' }
-  return { status: 'failed', error: MEMORY_CARD_ERRORS[code] || MEMORY_CARD_RETRY }
 }
 
 function hasLlmReview(submission: AnyRecord | null | undefined): boolean {

@@ -257,7 +257,9 @@ impl CoachStore for ApplicationStore<'_> {
                 if !ielts_db::coach_profile_is_frozen(conn, thread_id)? {
                     ielts_db::learner_projections_refresh(conn)?;
                 }
-                ielts_db::freeze_coach_learner_profile_for_activity(conn, thread_id, activity)
+                let profile = ielts_db::freeze_coach_learner_profile_for_activity(conn, thread_id, activity)?;
+                profile.track_preferences(conn, &self.coach_replay)?;
+                Ok(profile)
             })
             .map_err(enrichment_error)
     }
@@ -788,6 +790,41 @@ mod tests {
             })
         })
         .unwrap()
+    }
+
+    #[test]
+    fn a_frozen_coach_note_follows_edits_and_is_rechecked_before_send() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = crate::app::state::test_support::test_db(dir.path());
+        let thread = db.with_conn(|conn| ielts_db::ensure_coach_thread(conn, &ielts_db::EnsureCoachThreadCommand {
+            thread_id: None, attempt_id: None, asset_id: None, kind: "chat".into(),
+        })).unwrap();
+        let write = |text: &str| db.with_conn(|conn| ielts_db::upsert_explicit_preference(conn,
+            &ielts_domain::ExplicitPreferenceUpsert {
+                user_id: "local".into(), preference_key: "user_note.x".into(), scope: "activity:reading".into(),
+                source: "user".into(), value: Value::String(text.into()),
+            })).unwrap();
+        let first = ApplicationStore::new(&db);
+        write("Old wording");
+        let activity = ielts_domain::Activity::Reading;
+        let original = first.learner_profile(&thread.id, activity).unwrap();
+        assert_eq!(original.preferences[0].statement, "Old wording");
+        assert!(db.with_conn(|conn| first.coach_replay.current(conn)).unwrap());
+        write("New wording");
+        assert!(!db.with_conn(|conn| first.coach_replay.current(conn)).unwrap());
+
+        let next = ApplicationStore::new(&db);
+        let edited = next.learner_profile(&thread.id, activity).unwrap();
+        assert_eq!(edited.preferences[0].statement, "New wording");
+        db.with_conn(|conn| {
+            assert!(next.coach_replay.current(conn)?);
+            ielts_db::delete_explicit_preference(conn, &ielts_domain::ExplicitPreferenceDelete {
+                user_id: "local".into(), preference_key: "user_note.x".into(), scope: "activity:reading".into(),
+            })?;
+            assert!(!next.coach_replay.current(conn)?);
+            Ok(())
+        }).unwrap();
+        assert!(ApplicationStore::new(&db).learner_profile(&thread.id, activity).unwrap().preferences.is_empty());
     }
 
     #[test]

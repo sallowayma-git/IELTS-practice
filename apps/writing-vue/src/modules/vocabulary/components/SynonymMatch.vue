@@ -27,7 +27,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { t } from '@/i18n/index.js'
 import { downloadTextFile } from '@/modules/history/export.js'
-import { shuffled } from '../dictation/choiceOptions.js'
+import { shuffled } from '../shuffle.js'
 
 const props = defineProps({ pairs: { type: Array, required: true } })
 const emit = defineEmits(['close'])

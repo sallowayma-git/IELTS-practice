@@ -6,7 +6,7 @@ import {
   deleteWritingFeedbackEntry,
   listWritingFeedbackEntries,
   saveWritingFeedbackEntry
-} from '@/api/writing-feedback-entries.js'
+} from '@/api/commands.js'
 import {
   MAX_WRITING_FEEDBACK_BYTES,
   validEssayAnchor

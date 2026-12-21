@@ -593,6 +593,9 @@ pub struct MemoryCatalogQuery {
     pub include_archived: bool,
     #[serde(default = "default_catalog_limit")]
     pub limit: u32,
+    /// Entries to skip, for paging: the catalog order is stable between calls.
+    #[serde(default)]
+    pub offset: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

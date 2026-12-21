@@ -445,25 +445,50 @@ fn install_reflection_fixture(conn: &Connection) {
 fn note_attempt(
     conn: &Connection, now: &str, result: Option<Result<&str, ielts_db::ReflectionFailure>>,
 ) -> String {
-    let job = ielts_db::claim_closed_daily_job(conn, now, WORKER_A).unwrap().unwrap();
+    note_attempt_as(conn, now, result, WORKER_A)
+}
+
+fn note_attempt_as(
+    conn: &Connection, now: &str, result: Option<Result<&str, ielts_db::ReflectionFailure>>, worker: &str,
+) -> String {
+    let job = ielts_db::claim_closed_daily_job(conn, now, worker).unwrap().unwrap();
     let day = job.checkpoint_json.as_ref().unwrap()["day"].as_str().unwrap();
     let journal = ielts_db::load_latest_journal(conn, "local", day).unwrap().unwrap();
-    let binding = serde_json::json!({"jobId":job.id,"workerId":WORKER_A,"day":day,"userId":"local",
+    let binding = serde_json::json!({"jobId":job.id,"workerId":worker,"day":day,"userId":"local",
         "journalId":journal.id,"sourceHash":journal.source_hash});
-    ielts_db::bind_job_business(conn, &job.id, WORKER_A, &binding).unwrap();
+    ielts_db::bind_job_business(conn, &job.id, worker, &binding).unwrap();
     let revision = ielts_db::reflection_revision(conn).unwrap().unwrap();
-    assert!(ielts_db::reserve_daily_reflection(conn, &job, WORKER_A, &journal, &revision, now).unwrap());
-    assert!(!ielts_db::reserve_daily_reflection(conn, &job, WORKER_A, &journal, &revision, now).unwrap());
+    assert!(ielts_db::reserve_daily_reflection(conn, &job, worker, &journal, &revision, now).unwrap());
+    assert!(!ielts_db::reserve_daily_reflection(conn, &job, worker, &journal, &revision, now).unwrap());
     if let Some(result) = result {
-        ielts_db::finish_daily_reflection(conn, &job, WORKER_A, &journal, result).unwrap();
-        assert!(ielts_db::finish_bound_daily_job(conn, &job.id, WORKER_A, now).unwrap());
+        ielts_db::finish_daily_reflection(conn, &job, worker, &journal, now, result).unwrap();
+        assert!(ielts_db::finish_bound_daily_job(conn, &job.id, worker, now).unwrap());
     }
     job.id
 }
 
 #[test]
-fn offline_first_note_then_durable_failure_backoff_across_restarts_and_rotation() {
+fn only_a_successful_manual_retry_lifts_the_configuration_stop() {
     use ielts_db::ReflectionFailure::{Configuration, InvalidReply, Temporary};
+    let (_dir, conn) = open_db();
+    for day in ["2026-08-12", "2026-08-13", "2026-08-14", "2026-08-15"] {
+        publish_offline_day(&conn, day);
+    }
+    install_reflection_fixture(&conn);
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 4);
+    note_attempt(&conn, NOW, Some(Err(Configuration)));
+    publish_offline_day(&conn, "2026-08-11");
+    for failure in [Temporary, InvalidReply] {
+        note_attempt_as(&conn, NOW, Some(Err(failure)), "manual-dream");
+        assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 0);
+    }
+    note_attempt_as(&conn, NOW, Some(Ok("note")), "manual-dream");
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 1);
+}
+
+#[test]
+fn offline_first_note_then_durable_failure_backoff_across_restarts_and_rotation() {
+    use ielts_db::ReflectionFailure::{InvalidReply, Temporary};
     let (dir, conn) = open_db();
     for day in ["2026-08-13", "2026-08-14", "2026-08-15"] {
         publish_offline_day(&conn, day);
@@ -471,7 +496,7 @@ fn offline_first_note_then_durable_failure_backoff_across_restarts_and_rotation(
     assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 0);
     install_reflection_fixture(&conn);
     assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 3);
-    for reason in [Configuration, InvalidReply, Temporary] {
+    for reason in [InvalidReply, InvalidReply, Temporary] {
         note_attempt(&conn, NOW, Some(Err(reason)));
     }
     drop(conn);
@@ -486,8 +511,8 @@ fn offline_first_note_then_durable_failure_backoff_across_restarts_and_rotation(
     }
     let conn = open_connection(&DbOpenOptions::create(dir.path().join("v2.db"))).unwrap();
     for now in ["2026-08-16T00:15:00Z", "2026-08-16T02:15:00Z"] {
-        assert_eq!(ielts_db::enqueue_due_reflections(&conn, now).unwrap(), 2);
-        for reason in [InvalidReply, Temporary] {
+        assert_eq!(ielts_db::enqueue_due_reflections(&conn, now).unwrap(), 3);
+        for reason in [InvalidReply, InvalidReply, Temporary] {
             note_attempt(&conn, now, Some(Err(reason)));
         }
         assert_eq!(ielts_db::enqueue_due_reflections(&conn, now).unwrap(), 0);
@@ -505,6 +530,127 @@ fn offline_first_note_then_durable_failure_backoff_across_restarts_and_rotation(
     assert_eq!(ielts_db::enqueue_due_reflections(&conn, later).unwrap(), 0);
     ielts_db::prune_operational_records(&conn, clock + chrono::Duration::days(100), 90).unwrap();
     assert!(list_recent_jobs(&conn, 10).unwrap().is_empty());
+}
+
+#[test]
+fn a_rejected_configuration_stops_every_journal_for_a_day_or_until_the_revision_changes() {
+    use ielts_db::ReflectionFailure::Configuration;
+    let (_dir, conn) = open_db();
+    for day in ["2026-08-13", "2026-08-14", "2026-08-15"] {
+        publish_offline_day(&conn, day);
+    }
+    install_reflection_fixture(&conn);
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 3);
+    note_attempt(&conn, NOW, Some(Err(Configuration)));
+    // The other two days are not attempted within the day the stop lasts.
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 0);
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, "2026-08-16T23:59:59Z").unwrap(), 0);
+    let job = ielts_db::claim_closed_daily_job(&conn, NOW, WORKER_A).unwrap().unwrap();
+    let day = job.checkpoint_json.as_ref().unwrap()["day"].as_str().unwrap().to_owned();
+    let journal = ielts_db::load_latest_journal(&conn, "local", &day).unwrap().unwrap();
+    let revision = ielts_db::reflection_revision(&conn).unwrap().unwrap();
+    let binding = serde_json::json!({"jobId":job.id,"workerId":WORKER_A,"day":day,"userId":"local",
+        "journalId":journal.id,"sourceHash":journal.source_hash});
+    ielts_db::bind_job_business(&conn, &job.id, WORKER_A, &binding).unwrap();
+    assert!(!ielts_db::reserve_daily_reflection(&conn, &job, WORKER_A, &journal, &revision, NOW).unwrap());
+    assert!(!ielts_db::reserve_daily_reflection(
+        &conn, &job, WORKER_A, &journal, &revision, "2026-08-16T23:59:59Z",
+    ).unwrap());
+    // After a day the stop lapses on its own: the failed day is due again and
+    // another journal may spend an attempt under the unchanged revision.
+    let lapsed = "2026-08-17T00:00:01Z";
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, lapsed).unwrap(), 1);
+    assert!(ielts_db::reserve_daily_reflection(&conn, &job, WORKER_A, &journal, &revision, lapsed).unwrap());
+}
+
+/// A backfill enqueues three days but runs them in a different order. The stop
+/// follows the most recently finished receipt, not the highest rowid.
+#[test]
+fn a_stop_written_by_a_later_finish_pauses_jobs_that_were_enqueued_earlier() {
+    use ielts_db::ReflectionFailure::Configuration;
+    let (_dir, conn) = open_db();
+    for day in ["2026-08-13", "2026-08-14", "2026-08-15"] {
+        publish_offline_day(&conn, day);
+    }
+    install_reflection_fixture(&conn);
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 3);
+    let revision = ielts_db::reflection_revision(&conn).unwrap().unwrap();
+    let mut claimed = Vec::new();
+    for _ in 0..3 {
+        let job = ielts_db::claim_closed_daily_job(&conn, NOW, WORKER_A).unwrap().unwrap();
+        let day = job.checkpoint_json.as_ref().unwrap()["day"].as_str().unwrap().to_owned();
+        let journal = ielts_db::load_latest_journal(&conn, "local", &day).unwrap().unwrap();
+        let binding = serde_json::json!({"jobId":job.id,"workerId":WORKER_A,"day":day,"userId":"local",
+            "journalId":journal.id,"sourceHash":journal.source_hash});
+        ielts_db::bind_job_business(&conn, &job.id, WORKER_A, &binding).unwrap();
+        let rowid: i64 = conn.query_row("SELECT rowid FROM background_jobs WHERE id=?1", [&job.id], |r| r.get(0)).unwrap();
+        claimed.push((rowid, job, journal));
+    }
+    claimed.sort_by_key(|(rowid, ..)| *rowid);
+    let [(_, first, first_journal), (_, second, second_journal), (_, third, third_journal)] = &claimed[..] else { unreachable!() };
+    // Highest rowid finishes first with a success, the middle one is then refused
+    // for its quota, and the lowest rowid is last to check.
+    for (job, journal, result) in [(third, third_journal, Ok("note")), (second, second_journal, Err(Configuration))] {
+        assert!(ielts_db::reserve_daily_reflection(&conn, job, WORKER_A, journal, &revision, NOW).unwrap());
+        ielts_db::finish_daily_reflection(&conn, job, WORKER_A, journal, NOW, result).unwrap();
+    }
+    assert!(!ielts_db::reserve_daily_reflection(&conn, first, WORKER_A, first_journal, &revision, NOW).unwrap());
+    // The stop still lapses on its own a day later.
+    assert!(ielts_db::reserve_daily_reflection(
+        &conn, first, WORKER_A, first_journal, &revision, "2026-08-17T00:00:01Z",
+    ).unwrap());
+}
+
+#[test]
+fn a_legacy_configuration_receipt_without_expiry_blocks_only_its_own_source() {
+    use ielts_db::ReflectionFailure::Configuration;
+    let (_dir, conn) = open_db();
+    for day in ["2026-08-13", "2026-08-14", "2026-08-15"] {
+        publish_offline_day(&conn, day);
+    }
+    install_reflection_fixture(&conn);
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 3);
+    note_attempt(&conn, NOW, Some(Err(Configuration)));
+    // Shipped releases wrote reason "configuration" with a null retryAt.
+    assert_eq!(conn.execute(
+        "UPDATE background_jobs SET checkpoint_json=json_set(checkpoint_json,'$.reflection.retryAt',NULL)
+         WHERE json_extract(checkpoint_json,'$.reflection.reason')='configuration'", [],
+    ).unwrap(), 1);
+    let legacy_type: String = conn.query_row(
+        "SELECT json_type(checkpoint_json,'$.reflection.retryAt') FROM background_jobs
+         WHERE json_extract(checkpoint_json,'$.reflection.reason')='configuration'", [], |row| row.get(0),
+    ).unwrap();
+    assert_eq!(legacy_type, "null");
+    // The other days still reserve and finish: no revision-wide stop.
+    note_attempt(&conn, NOW, Some(Ok("note one")));
+    note_attempt(&conn, NOW, Some(Ok("note two")));
+    // The legacy source itself stays blocked as it always was, now and later.
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 0);
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, "2026-09-30T00:00:00Z").unwrap(), 0);
+}
+
+#[test]
+fn a_rotated_credential_lifts_a_configuration_stop_at_once() {
+    use ielts_db::ReflectionFailure::Configuration;
+    let (_dir, conn) = open_db();
+    for day in ["2026-08-13", "2026-08-14", "2026-08-15"] {
+        publish_offline_day(&conn, day);
+    }
+    install_reflection_fixture(&conn);
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 3);
+    note_attempt(&conn, NOW, Some(Err(Configuration)));
+    let job = ielts_db::claim_closed_daily_job(&conn, NOW, WORKER_A).unwrap().unwrap();
+    let day = job.checkpoint_json.as_ref().unwrap()["day"].as_str().unwrap().to_owned();
+    let journal = ielts_db::load_latest_journal(&conn, "local", &day).unwrap().unwrap();
+    let binding = serde_json::json!({"jobId":job.id,"workerId":WORKER_A,"day":day,"userId":"local",
+        "journalId":journal.id,"sourceHash":journal.source_hash});
+    ielts_db::bind_job_business(&conn, &job.id, WORKER_A, &binding).unwrap();
+    // A rotated credential is a new revision and may try again. The two jobs
+    // still pending keep their days out of the queue; the finished day returns.
+    ielts_db::put_secret_ref(&conn, &ielts_db::ai_secret_name("reflection"), "rotated").unwrap();
+    assert_eq!(ielts_db::enqueue_due_reflections(&conn, NOW).unwrap(), 1);
+    let revision = ielts_db::reflection_revision(&conn).unwrap().unwrap();
+    assert!(ielts_db::reserve_daily_reflection(&conn, &job, WORKER_A, &journal, &revision, NOW).unwrap());
 }
 
 #[test]

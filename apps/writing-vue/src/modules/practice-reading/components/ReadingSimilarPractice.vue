@@ -46,7 +46,7 @@
 <script setup>
 import { t } from '../../../i18n/index.js'
 import { ref } from 'vue'
-import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData } from '@/api/tauri-bridge.js'
 
 const props = defineProps({
   attemptId: { type: String, required: true }
@@ -63,8 +63,7 @@ function toggle() {
 async function load() {
   state.value = 'loading'
   try {
-    const response = await invokeCommand('reading_get_similar_practice', { attemptId: props.attemptId })
-    const result = unwrapCommandResponse(response, 'reading_get_similar_practice')
+    const result = await invokeData('reading_get_similar_practice', { attemptId: props.attemptId })
     recommendations.value = result.recommendations
     state.value = result.status
   } catch {

@@ -43,6 +43,12 @@ pub fn memory_card_key(message_id: &str, note_index: usize) -> String {
     memory_card_key_for_activity(message_id, note_index, ielts_domain::Activity::Reading)
 }
 
+/// SQL `GLOB` matching every key `memory_card_key_for_activity` builds: the
+/// way to tell a saved card (the learner's words) from a model-inferred preference.
+/// The forgetting SQL spells it inline; its test pins the two together.
+#[cfg(test)]
+pub(crate) const CARD_KEY_GLOB: &str = "preference.*.card_*";
+
 pub fn memory_card_key_for_activity(message_id: &str, note_index: usize, activity: ielts_domain::Activity) -> String {
     let digest = Sha256::digest(format!("{message_id}:{note_index}").as_bytes());
     let scope = ielts_domain::MemoryScope::Activity { key: activity }.storage_key();

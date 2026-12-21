@@ -32,6 +32,10 @@ pub fn weekly_persona() -> String {
 }
 
 const MODEL_EDITABLE: [&str; 2] = ["soul.companionNotes", "soul.toneSuggestion"];
+/// SQL condition on `preference_key`: drops what the weekly pass wrote
+/// (`MODEL_EDITABLE`), so it is never read back as something the learner said.
+pub(crate) const LEARNER_WRITTEN_SQL: &str =
+    "preference_key NOT IN ('soul.companionNotes','soul.toneSuggestion')";
 pub const MAX_SOUL_REVISIONS: usize = 8;
 
 fn is_empty_value(value: &Value) -> bool {

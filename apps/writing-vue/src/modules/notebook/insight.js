@@ -7,7 +7,7 @@
  * (each already classified by the host as improving / recurring / steady) and
  * `writingEvalSummary` (count and average band).
  */
-import { formatSkillKey } from '../agent-console/format.js'
+import { formatSkillKey } from '../../utils/format.js'
 
 /** The host's trend vocabulary for a skill delta, in the row vocabulary. */
 const SKILL_TRENDS = { improving: 'up', recurring: 'down', steady: 'flat' }

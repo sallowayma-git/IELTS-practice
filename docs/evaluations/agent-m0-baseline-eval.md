@@ -1,5 +1,7 @@
 # Agent M0 Baseline Eval Report
 
+> Note: the Agent console front end (`/dev/agent`, `agent_workspace_visual_check.py`, `agentWorkspaceV1`) was retired in favour of the Nina companion; this evaluation is a historical record.
+
 日期：2026-08-11
 目标：证明当前 bounded Agent loop 可重放、可测量、可安全回滚。所有模型行为均使用 fake/replay，不访问外部 provider。
 

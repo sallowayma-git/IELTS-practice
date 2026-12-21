@@ -410,7 +410,7 @@ for (const mode of ['simulation', 'stationary']) {
     const deps = {
       vue,
       '@/api/tauri-bridge.js':{isTauriRuntime:()=>true},
-      '@/api/suite-workflow.js':{suiteWorkflow:{submit}},
+      '@/api/commands.js':{suiteWorkflow:{submit}},
       '@/api/modes-repository.js':{getSuite:async()=>({session:session()}),submitSuitePassage:submit},
       './readingModeFlowCore.js':{}
     }
@@ -439,7 +439,7 @@ test('single reading replaces the practice route and only retries navigation aft
   const deps = {
     vue,
     '@/api/tauri-bridge.js': { isTauriRuntime: () => true },
-    '@/api/suite-workflow.js': {},
+    '@/api/commands.js': {},
     '@/api/modes-repository.js': {},
     './readingModeFlowCore.js': {}
   }
@@ -490,7 +490,7 @@ test('a completed suite can retry navigation without committing or restarting th
   const deps = {
     vue,
     '@/api/tauri-bridge.js': { isTauriRuntime: () => true },
-    '@/api/suite-workflow.js': { suiteWorkflow: { submit: async () => { submits++; return suite } } },
+    '@/api/commands.js': { suiteWorkflow: { submit: async () => { submits++; return suite } } },
     '@/api/modes-repository.js': { getSuite: async () => ({ session: { status: 'active' } }) },
     './readingModeFlowCore.js': {}
   }

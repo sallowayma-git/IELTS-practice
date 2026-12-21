@@ -1,11 +1,12 @@
 use chrono::{Datelike, Timelike};
 use ielts_application::{
-    companion::{context, SOUL_VERSION},
+    companion::{context, TurnNotes, SOUL_VERSION},
     lock_coach_thread, AgentCancelToken, AgentLimits, AgentService, AgentToolExecutor, RunAgentCommand,
 };
 use ielts_db::coach::companion::{
     self as store, CompanionEvent as Event, CompanionProfile as Profile,
-    CompanionSendRequest as SendRequest, SendResult, ThreadDetail, ThreadPage, ThreadQuery,
+    CompanionSendRequest as SendRequest, CompanionGreeting as Greeting,
+    CompanionSuggestion as Suggestion, SendResult, ThreadDetail, ThreadPage, ThreadQuery,
     ThreadSummary,
 };
 use ielts_domain::{AgentRunKind, CommandResponse, ErrorEnvelope, COACH_COMPANION};
@@ -50,12 +51,10 @@ fn profile(db: &AppDb, vault: &AppVault, new_name: Option<&str>) -> Result<Profi
         })
         .map_err(db_error)?;
     let now = chrono::Local::now();
-    let suggestions = facts.suggestions(now.date_naive());
-    let greeting = facts.greeting(&name, now.naive_local());
     Ok(Profile {
         name,
-        greeting,
-        suggestions,
+        greeting: facts.greeting(now.naive_local()),
+        suggestions: facts.suggestions(now.date_naive()),
         ai_configured,
     })
 }
@@ -68,68 +67,58 @@ struct ProfileFacts {
     fresh: bool,
 }
 
-const BEGINNER_SUGGESTIONS: [&str; 3] = [
-    "我刚决定考雅思，该从哪开始？",
-    "雅思考什么，分数怎么算？",
-    "这个软件怎么用？",
-];
+/// Ids, not words: the UI renders them in its own language.
+const BEGINNER_SUGGESTIONS: [&str; 3] = ["start", "scoring", "howto"];
+const EVERYDAY_SUGGESTIONS: [&str; 3] = ["locate", "task2", "week"];
+const GREETING_TOPICS: [&str; 4] = ["stuck", "start", "review", "ask"];
+
+fn suggestion(id: &str, days: Option<i32>) -> Suggestion {
+    Suggestion { id: id.into(), days }
+}
 
 impl ProfileFacts {
-    fn suggestions(&self, today: chrono::NaiveDate) -> Vec<String> {
+    fn suggestions(&self, today: chrono::NaiveDate) -> Vec<Suggestion> {
         if self.fresh {
-            return BEGINNER_SUGGESTIONS.map(str::to_owned).into();
+            return BEGINNER_SUGGESTIONS.map(|id| suggestion(id, None)).into();
         }
         let mut suggestions = Vec::new();
         if self.hints.0 {
-            suggestions.push("帮我复盘最近的阅读错题".into());
+            suggestions.push(suggestion("mistakes", None));
         }
         if let Some(date) = self.exam_date.filter(|date| *date >= today) {
-            suggestions.push(format!(
-                "离考试还有 {} 天，接下来怎么练？",
-                (date - today).num_days()
-            ));
+            let days = i32::try_from((date - today).num_days()).ok();
+            suggestions.push(suggestion("countdown", days));
         }
         if self.hints.1 {
-            suggestions.push("我的写作最该先改哪一项？".into());
+            suggestions.push(suggestion("writing", None));
         }
         if suggestions.is_empty() {
-            suggestions = [
-                "阅读判断题该怎么定位？",
-                "写作 Task 2 怎么展开论证？",
-                "这周该怎么安排复习？",
-            ]
-            .into_iter()
-            .map(str::to_owned)
-            .collect();
+            suggestions = EVERYDAY_SUGGESTIONS.map(|id| suggestion(id, None)).into();
         }
         suggestions
     }
 
-    fn greeting(&self, name: &str, now: chrono::NaiveDateTime) -> String {
-        const PHRASES: &[&str] = &[
-            "最近哪道题卡住了？我们一起看。",
-            "今天想从哪项练习开始？",
-            "想复盘一道题，还是安排接下来的练习？",
-            "练习里有什么困惑，直接问我。",
-        ];
+    fn greeting(&self, now: chrono::NaiveDateTime) -> Greeting {
         let period = match now.hour() {
-            5..=10 => "早上好",
-            11..=13 => "中午好",
-            14..=17 => "下午好",
-            _ => "晚上好",
+            5..=10 => "morning",
+            11..=13 => "noon",
+            14..=17 => "afternoon",
+            _ => "evening",
         };
         let nickname = self
             .nickname
             .as_deref()
             .map(str::trim)
             .filter(|name| !name.is_empty())
-            .map_or_else(String::new, |name| format!("，{name}"));
-        if self.fresh {
-            return format!("{period}{nickname}，我是 {name}。我们先聊聊你为什么想考雅思吧。");
-        }
-        let day = now.date().num_days_from_ce().unsigned_abs();
-        let index = ((day ^ (day >> 3)).wrapping_mul(2654435761) as usize) % PHRASES.len();
-        format!("{period}{nickname}，我是 {name}。{}", PHRASES[index])
+            .map(str::to_owned);
+        let topic = if self.fresh {
+            "fresh"
+        } else {
+            let day = now.date().num_days_from_ce().unsigned_abs();
+            let index = ((day ^ (day >> 3)).wrapping_mul(2654435761) as usize) % GREETING_TOPICS.len();
+            GREETING_TOPICS[index]
+        };
+        Greeting { period: period.into(), nickname, topic: topic.into() }
     }
 }
 
@@ -467,9 +456,19 @@ fn turn_reply(
     cancel: &AgentCancelToken,
 ) -> (String, &'static str, Option<ErrorEnvelope>) {
     match reply {
-        Ok(answer) => (answer, "completed", None),
+        Ok(answer) => (seen_text(draft, answer), "completed", None),
         Err(_) if cancel.is_cancelled() => (draft, "cancelled", Some(cancelled_error())),
         Err(error) => (draft, "failed", Some(error)),
+    }
+}
+
+/// Save what the learner watched stream in, pre-tool text included. A provider
+/// that did not stream leaves the draft empty or short of the answer: keep the answer.
+fn seen_text(draft: String, answer: String) -> String {
+    if !draft.trim().is_empty() && draft.trim_end().ends_with(answer.trim()) {
+        draft
+    } else {
+        answer
     }
 }
 
@@ -502,7 +501,7 @@ async fn generate(
             ErrorEnvelope::new(
                 "companion.ai_not_configured",
                 "请先到设置 → AI 配置模型",
-                false,
+                true,
             )
         } else {
             db_error(error)
@@ -521,6 +520,7 @@ async fn generate(
         limits: AgentLimits {
             max_rounds: 6,
             max_tool_calls: 12,
+            tool_output_bytes: Some(8 * 1024),
         },
     };
     run_model(
@@ -548,7 +548,11 @@ fn turn_context(
         let custom = ielts_db::active_prompt_override(conn, COACH_COMPANION)?.map(|(body, _, _)| body);
         let frozen = store::load_frozen_profile(conn, &turn.thread.id)?;
         let (history, count) = store::prompt_history(conn, &turn.thread.id, turn.user.sequence, &tools.replay)?;
-        Ok(context(&name, custom.as_deref(), &frozen, history, count, prompt, tool_tokens))
+        let interrupted = store::interrupted_question(conn, &turn.thread.id, turn.user.sequence, &tools.replay)?;
+        let goals = ielts_db::soul::soul_profile(conn, "local")?;
+        let corrections = store::corrections_since_freeze(conn, &turn.thread.id, &tools.replay)?;
+        let notes = TurnNotes { interrupted: interrupted.as_deref(), goals: Some(&goals), corrections: &corrections };
+        Ok(context(&name, custom.as_deref(), &frozen, history, count, notes, prompt, tool_tokens))
     })
     .map_err(db_error)
 }

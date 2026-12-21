@@ -143,6 +143,22 @@ struct Read {
     offset: usize,
 }
 
+fn parse<T: serde::de::DeserializeOwned>(call: &AgentToolCall, shape: &str) -> Result<T, String> {
+    serde_json::from_str(&call.arguments_json)
+        .map_err(|error| format!("Invalid arguments for {}: {error}. Expected {shape}.", call.name))
+}
+
+/// At most `LISTED_IDS` IDs, comma separated, with the rest counted.
+const LISTED_IDS: usize = 50;
+
+fn listed<'a>(ids: impl Iterator<Item = &'a str>) -> String {
+    let ids: Vec<_> = ids.collect();
+    match ids.get(LISTED_IDS..) {
+        Some(rest) if !rest.is_empty() => format!("{}, and {} more", ids[..LISTED_IDS].join(", "), rest.len()),
+        _ => ids.join(", "),
+    }
+}
+
 impl EvidenceTools<'_> {
     pub(super) fn new(context: &ResolvedCoachContext) -> Self {
         if context.evidence["identity"]["suiteId"].is_string() {
@@ -210,6 +226,19 @@ impl EvidenceTools<'_> {
         self.parts.iter().for_each(Self::begin_round);
     }
 
+    /// The IDs a tool call may name, spelled out for an error the model can act on.
+    fn question_ids(&self) -> String {
+        listed(self.answers.iter().filter_map(|a| a["questionId"].as_str()))
+    }
+
+    fn block_ids(&self) -> String {
+        let ids = self.blocks();
+        if ids.is_empty() {
+            return "none, because no passage text is available; use get_question_evidence instead".into();
+        }
+        listed(ids.iter().filter_map(|b| b["blockId"].as_str()))
+    }
+
     fn blocks(&self) -> Vec<Value> {
         self.source["passage"]["blocks"].as_array().into_iter().flatten().enumerate().map(|(i,b)| {
             let prefix = format!("{}:b{}", &rendered_hash(&self.identity.to_string())[..12], i+1);
@@ -219,13 +248,11 @@ impl EvidenceTools<'_> {
 
     fn questions(&self, ids: &[String], page: usize) -> Result<Value, String> {
         if ids.is_empty() || ids.len() > 3 {
-            return Err("request 1 to 3 question IDs".into());
+            return Err(format!("questionIds must hold 1 to 3 IDs; got {}. Valid questionIds: {}.", ids.len(), self.question_ids()));
         }
-        if ids
-            .iter()
-            .any(|id| !self.answers.iter().any(|a| a["questionId"] == *id))
-        {
-            return Err("unknown question in this attempt".into());
+        let unknown: Vec<_> = ids.iter().filter(|id| !self.answers.iter().any(|a| a["questionId"] == **id)).collect();
+        if !unknown.is_empty() {
+            return Err(format!("Unknown questionId {unknown:?} for this attempt. Valid questionIds: {}.", self.question_ids()));
         }
         let groups: Vec<Value> = self.source["questionGroups"].as_array().into_iter().flatten()
             .filter(|g| g["questionIds"].as_array().is_some_and(|a| a.iter().any(|id| ids.iter().any(|v| id==v))))
@@ -278,13 +305,13 @@ impl EvidenceTools<'_> {
             let pages: Vec<_> = chars.chunks(600).collect();
             let content = pages
                 .get(page)
-                .ok_or("unknown question page")?
+                .ok_or_else(|| format!("page {page} does not exist; these questions have pages 0 to {}.", pages.len().saturating_sub(1)))?
                 .iter()
                 .collect::<String>();
             result = json!({"identity":self.identity,"answers":answers,"groups":groups.iter().map(|g|json!({"groupId":g["groupId"],"section":g["section"],"questionIds":g["questionIds"],"kind":g["kind"]})).collect::<Vec<_>>(),
                 "questionPage":{"page":page,"text":content,"nextPage":if page+1<pages.len(){Some(page+1)}else{None},"totalPages":pages.len(),"coverage":"partial; read subsequent pages before interpreting omitted options"}});
         } else if page != 0 {
-            return Err("unknown question page".into());
+            return Err(format!("page {page} does not exist; these questions fit on page 0, so omit page."));
         }
         Ok(result)
     }
@@ -545,26 +572,25 @@ impl AgentToolExecutor for EvidenceTools<'_> {
         }
         let result = (|| -> Result<Value, String> {
             if call.arguments_json.len() > 2048 {
-                return Err("arguments too large".into());
+                return Err("Arguments are over 2048 bytes; send shorter arguments.".into());
             }
             match call.name.as_str() {
                 "get_question_evidence" => {
-                    let args: Questions =
-                        serde_json::from_str(&call.arguments_json).map_err(|e| e.to_string())?;
+                    let args: Questions = parse(call, "{questionIds: 1-3 strings, page?: integer}")?;
                     self.questions(&args.question_ids, args.page)
                 }
                 "search_passage_evidence" => {
-                    let args: Search =
-                        serde_json::from_str(&call.arguments_json).map_err(|e| e.to_string())?;
-                    if args.query.trim().is_empty() || args.query.chars().count() > 240 {
-                        return Err("query must be 1-240 characters".into());
+                    let args: Search = parse(call, "{query: string, blockId?: string}")?;
+                    let length = args.query.chars().count();
+                    if args.query.trim().is_empty() || length > 240 {
+                        return Err(format!("query must be 1 to 240 characters; got {length}."));
                     }
                     if args
                         .block_id
                         .as_ref()
                         .is_some_and(|b| !self.chunks.iter().any(|c| c.block == *b))
                     {
-                        return Err("unknown block for this attempt".into());
+                        return Err(format!("Unknown blockId for this attempt. Valid blockIds: {}. Omit blockId to search everything.", self.block_ids()));
                     }
                     Ok(self.passages(
                         self.rank(&args.query, args.block_id.as_deref())
@@ -575,20 +601,22 @@ impl AgentToolExecutor for EvidenceTools<'_> {
                     ))
                 }
                 "read_passage_blocks" => {
-                    let args: Read =
-                        serde_json::from_str(&call.arguments_json).map_err(|e| e.to_string())?;
+                    let args: Read = parse(call, "{blockId: string, offset?: integer}")?;
                     let all: Vec<_> = self
                         .chunks
                         .iter()
                         .filter(|c| c.block == args.block_id)
                         .collect();
-                    if all.is_empty() || args.offset >= all.len() {
-                        return Err("unknown block or offset".into());
+                    if all.is_empty() {
+                        return Err(format!("Unknown blockId for this attempt. Valid blockIds: {}.", self.block_ids()));
+                    }
+                    if args.offset >= all.len() {
+                        return Err(format!("offset {} is past the end of this block, which has {} chunks; use 0 to {}.", args.offset, all.len(), all.len() - 1));
                     }
                     let end = (args.offset + 3).min(all.len());
                     Ok(self.passages(all[args.offset..end].to_vec(),json!({"blockId":args.block_id,"nextOffset":if end<all.len(){Some(end)}else{None},"totalChunks":all.len()})))
                 }
-                _ => Err("unknown evidence tool".into()),
+                name => Err(format!("Unknown tool {name}. Use get_question_evidence, search_passage_evidence or read_passage_blocks.")),
             }
         })();
         match result {
@@ -603,11 +631,7 @@ impl AgentToolExecutor for EvidenceTools<'_> {
                 "evidence exceeds per-tool budget; narrow the query",
                 json!({"overBudget":true}),
             ),
-            Err(_) => AgentToolExecution::rejected(
-                "coach.evidence_selector",
-                "invalid tool or selector for this attempt; use listed question/block IDs",
-                json!({"invalid":true}),
-            ),
+            Err(message) => AgentToolExecution::rejected("coach.evidence_selector", message, json!({"invalid":true})),
         }
     }
 }

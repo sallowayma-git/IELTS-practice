@@ -220,10 +220,10 @@ def assert_page_geometry(name, geometry):
 def assert_tool_surface(name, geometry):
     assert_page_geometry(name, geometry)
     cards = geometry["toolCards"]
-    # The expressions card is a router link without a data-action.
+    # The paraphrase card is a router link into the vocabulary page, without a data-action.
     targets = [card["action"] or card["href"] for card in cards]
     expected = [
-        "#/expressions", "open-clock", "open-countdown",
+        "#/vocabulary?mode=paraphrase&from=more", "open-clock", "open-countdown",
         "open-reading-memorize", "open-idictation-speaking",
     ]
     if targets != expected:

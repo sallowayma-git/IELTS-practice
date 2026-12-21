@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { formatPreferenceValue, localDay } from '../../../apps/writing-vue/src/utils/format.js'
 import {
   ENTRY_LIMIT,
   JOURNAL_WINDOW,
@@ -49,6 +50,20 @@ const MIXED_DAY = {
 const PLAN = [{ id: 'a', skillKey: 'reading.matching_information', label: '段落信息配对 · 对照练习', why: '', minutes: 15 }]
 
 const titlesIn = (bank, facts) => bank.map((text) => fill(text, facts))
+
+test('notebook dates follow local midnight even when the UTC date differs', () => {
+  assert.equal(localDay(new Date(2026, 9, 13, 0, 30)), '2026-10-13')
+  assert.equal(localDay(new Date(2026, 9, 13, 23, 59)), '2026-10-13')
+  assert.equal(localDay('garbage'), '')
+  const page = readFileSync(new URL('../../../apps/writing-vue/src/views/NotebookPage.vue', import.meta.url), 'utf8')
+  assert.doesNotMatch(page, /toISOString\(\)\.slice\(0, 10\)/)
+})
+
+test('notebook preferences show readable labels for structured values', () => {
+  assert.equal(formatPreferenceValue({ enabled: true }), '开启')
+  assert.equal(formatPreferenceValue({ enabled: false }), '关闭')
+  assert.equal(formatPreferenceValue({ foo: 1, bar: 2 }), '已保存的偏好')
+})
 
 test('only finished journal days are read, newest first, deduplicated (fallback path)', () => {
   const days = journalDaysFromJobs([
@@ -414,9 +429,9 @@ test('the source of the daily path has no model call, no network and no host cal
   assert.deepEqual(calls, [])
 
   const allowed = {
-    'compose.js': new Set(['./daily.js', './phrasing.js', './insight.js', '../agent-console/format.js', '../../i18n/index.js']),
+    'compose.js': new Set(['./daily.js', './phrasing.js', './insight.js', '../../utils/format.js', '../../i18n/index.js']),
     'daily.js': new Set(['../learner/labels.js', '../practice-listening/listeningTags.js', '../../i18n/index.js']),
-    'insight.js': new Set(['../agent-console/format.js']),
+    'insight.js': new Set(['../../utils/format.js']),
     'phrasing.js': new Set(['../../i18n/index.js'])
   }
   for (const [file, imports] of Object.entries(allowed)) {

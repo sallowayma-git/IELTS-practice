@@ -4,7 +4,7 @@
 
 import { jiufen, isJiufenAsset } from '@/api/jiufen.js'
 import { idictation, isIdictationMaterial, isIdictationReading } from '@/api/idictation.js'
-import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData, isTauriRuntime } from '@/api/tauri-bridge.js'
 import { normalizeReadingAssetList } from '@/api/reading-asset-list.js'
 
 export function newKey(prefix = 'r') {
@@ -13,16 +13,14 @@ export function newKey(prefix = 'r') {
 
 /** `items` is always an array of entries with an id; see reading-asset-list.js. */
 export async function listReadingAssets() {
-  const response = await invokeCommand('reading_list_assets')
   return {
     source: 'tauri',
-    items: normalizeReadingAssetList(unwrapCommandResponse(response, 'reading_list_assets'))
+    items: normalizeReadingAssetList(await invokeData('reading_list_assets'))
   }
 }
 
 export async function searchReadingLibrary(query) {
-  const response = await invokeCommand('reading_search_library', { query })
-  return unwrapCommandResponse(response, 'reading_search_library')
+  return await invokeData('reading_search_library', { query })
 }
 
 export async function getReadingAssetPayload(assetId) {
@@ -36,19 +34,17 @@ export async function getReadingAssetPayload(assetId) {
   if (isJiufenAsset(normalizedAssetId)) return jiufen.payload(normalizedAssetId)
   if (isIdictationMaterial(normalizedAssetId)) return idictation.readerPayload(normalizedAssetId)
 
-  const response = await invokeCommand('reading_get_asset_payload', {
+  return normalizeReadingAssetEnvelope(
+    await invokeData('reading_get_asset_payload', {
     assetId: normalizedAssetId
   })
-  return normalizeReadingAssetEnvelope(
-    unwrapCommandResponse(response, 'reading_get_asset_payload')
   )
 }
 
 export async function pickReadingPracticeAsset(category = null) {
-  const response = await invokeCommand('reading_pick_practice_asset', {
+  return await invokeData('reading_pick_practice_asset', {
     cmd: { category: category || null }
   })
-  return unwrapCommandResponse(response, 'reading_pick_practice_asset')
 }
 
 /**
@@ -60,10 +56,9 @@ export async function getReadingPdfDataUrl(assetId) {
   if (!normalizedAssetId) {
     throw new Error('reading_get_pdf_data_url: assetId is required')
   }
-  const response = await invokeCommand('reading_get_pdf_data_url', {
+  return await invokeData('reading_get_pdf_data_url', {
     assetId: normalizedAssetId
   })
-  return unwrapCommandResponse(response, 'reading_get_pdf_data_url')
 }
 
 /**
@@ -94,18 +89,16 @@ export async function saveReadingDraft(payload) {
       idempotencyKey: payload.idempotencyKey || newKey('draft')
   }
   if (isIdictationReading(cmd.assetId)) return { source: 'tauri', attempt: await idictation.saveReading(cmd) }
-  const response = await invokeCommand('reading_save_draft', { cmd })
-  return { source: 'tauri', attempt: unwrapCommandResponse(response, 'reading_save_draft') }
+  return { source: 'tauri', attempt: await invokeData('reading_save_draft', { cmd }) }
 }
 
 export async function getOpenReadingDraft(assetId, suiteId = null, endlessSessionId = null, attemptId = null) {
-  const response = await invokeCommand('reading_get_open_draft', {
+  const draft = await invokeData('reading_get_open_draft', {
     assetId: String(assetId || '').trim(),
     suiteId: String(suiteId || '').trim() || null,
     endlessSessionId: String(endlessSessionId || '').trim() || null,
     ...(attemptId ? { attemptId } : {})
-  })
-  const draft = unwrapCommandResponse(response, 'reading_get_open_draft') || null
+  }) || null
   return {
     source: 'tauri',
     attempt: draft?.attempt || null,
@@ -117,13 +110,12 @@ export async function getOpenReadingDraft(assetId, suiteId = null, endlessSessio
 }
 
 export async function patchReadingAnswer(attemptId, questionId, answer, marked = false) {
-  const response = await invokeCommand('reading_patch_answer', {
+  return !!await invokeData('reading_patch_answer', {
     attemptId,
     questionId,
     answer,
     marked
   })
-  return !!unwrapCommandResponse(response, 'reading_patch_answer')
 }
 
 export async function submitReadingAttempt(payload) {
@@ -144,10 +136,9 @@ export async function submitReadingAttempt(payload) {
       idempotencyKey: payload.idempotencyKey || newKey('submit')
   }
   if (isIdictationReading(cmd.assetId)) return { source: 'tauri', result: await idictation.submitReading(cmd) }
-  const response = await invokeCommand('reading_submit_attempt', { cmd, revisions: payload.revisions || null })
   return {
     source: 'tauri',
-    result: unwrapCommandResponse(response, 'reading_submit_attempt')
+    result: await invokeData('reading_submit_attempt', { cmd, revisions: payload.revisions || null })
   }
 }
 

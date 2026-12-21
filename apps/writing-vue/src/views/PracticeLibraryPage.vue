@@ -217,7 +217,7 @@ import { t, formatUiDate } from '../i18n/index.js'
 import LibraryFilters from '../../../../plug/jiufen/LibraryFilters.vue'
 import JiufenDrafts from '@/components/JiufenDrafts.vue'
 import { connected as jiufenConnected, syncing as jiufenSyncing, remoteCards, openNativeUnit } from '../../../../plug/jiufen/library.js'
-import { onlineReadingSuite } from '@/api/online-reading-suite.js'
+import { getPracticeLibraryProgress, onlineReadingSuite, suiteWorkflow, updatePracticeLibraryFlags } from '@/api/commands.js'
 import { combineJiufenReading, matchesReadingSource } from '../../../../plug/jiufen/readingCatalog.js'
 import ReaderFilters from '../../../../plug/idictation/ReaderFilters.vue'
 import { readerBusy, readerCards, openReader } from '../../../../plug/idictation/readerLibrary.js'
@@ -232,7 +232,6 @@ import ReadingMoreToolsPanel from '@/modules/practice-reading/components/Reading
 import DashboardOverview from '@/modules/dashboard/components/DashboardOverview.vue'
 import { formatTodayLabel } from '@/modules/dashboard/dashboardCore.js'
 import ReadingSuiteSelector from '@/modules/practice-reading/components/ReadingSuiteSelector.vue'
-import { suiteWorkflow } from '@/api/suite-workflow.js'
 import {
   buildBrowseTitle,
   filterReadingAssets,
@@ -242,18 +241,16 @@ import { hasReadingPracticePayload } from '@/modules/practice-reading/readingAss
 import { beginReadingLibraryQueue, supportsReadingLibraryProgress } from '@/modules/practice-reading/readingLibraryQueue.js'
 import { QUESTION_KIND_LABELS } from '@/modules/practice-reading/readingTags.js'
 import { LIBRARY_LOAD_FAILURE, libraryFailureMessage } from '@/modules/practice-reading/libraryFailure'
-import { useReadingLibrary } from '@/modules/practice-reading/useReadingLibrary'
+import { readingLibraryApi } from '@/modules/practice-reading/api'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { cancelEndless, createEndless, listActiveEndless } from '@/api/modes-repository.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { getReadingPdfDataUrl, pickReadingPracticeAsset, searchReadingLibrary } from '@/api/reading-repository.js'
-import { getPracticeLibraryProgress, updatePracticeLibraryFlags } from '@/api/practice-library-progress.js'
 import { mergeLibraryProgress } from '@/modules/practice-library/libraryProgress.js'
 
 const router = useRouter()
 const route = useRoute()
 const dashboardOverviewRef = ref(null)
-const { loadReadingAssets } = useReadingLibrary()
 const SUITE_FLOW_MODE_STORAGE_KEY = 'suite_flow_mode'
 const SUITE_FREQUENCY_SCOPE_STORAGE_KEY = 'suite_frequency_scope'
 const SUITE_AUTO_ADVANCE_STORAGE_KEY = 'suite_auto_advance_after_submit'
@@ -510,7 +507,7 @@ async function loadAssets() {
   loading.value = true
   error.value = ''
   try {
-    const result = await loadReadingAssets()
+    const result = await readingLibraryApi.listAssets()
     // The API layer guarantees an array; anything else is a real failure, not an empty library.
     if (!Array.isArray(result?.data)) throw new Error('reading library returned no asset list')
     readingAssets.value = result.data
@@ -1120,8 +1117,6 @@ function updateSegmentedIndicators() {
 .atlas-paper [data-practice-reading-home] .search-input { padding-inline-end: 36px; }
 .atlas-paper [data-practice-reading-home] .search-clear-btn { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); }
 .atlas-paper [data-practice-reading-home] .browse-sort-wrapper { flex: 0 1 180px; min-width: 130px; }
-/* The native select draws its own chevron in the design system. */
-.atlas-paper [data-practice-reading-home] .browse-sort-icon { display: none; }
 
 .atlas-paper [data-practice-reading-home] .browse-body { display: flex; flex-direction: column; min-height: 0; }
 .atlas-paper [data-practice-reading-home] #exam-list-container {
@@ -1183,27 +1178,6 @@ function updateSegmentedIndicators() {
   font-size: var(--anth-text-small-size);
 }
 .atlas-paper [data-practice-reading-home] .tool-card-arrow { color: var(--anth-accent-ink); font-size: var(--anth-text-small-size); white-space: nowrap; }
-
-/* ── Library settings: panels in a two-column grid ───────────────────── */
-.atlas-paper [data-practice-reading-home] .hero-settings-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--anth-space-5); }
-.atlas-paper [data-practice-reading-home] .hero-settings-group > .hero-panel { min-width: 0; }
-.atlas-paper [data-practice-reading-home] .hero-settings-group h3 {
-  margin: 0 0 var(--anth-space-1);
-  font-size: var(--anth-text-h3-size);
-  line-height: var(--anth-text-h3-line);
-}
-.atlas-paper [data-practice-reading-home] .hero-panel__muted { max-width: 64ch; margin: 0 0 var(--anth-space-3); color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); }
-.atlas-paper [data-practice-reading-home] .hero-settings-actions { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); }
-.atlas-paper [data-practice-reading-home] .system-info-surface { display: grid; gap: 6px; color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); font-variant-numeric: tabular-nums; }
-.atlas-paper [data-practice-reading-home] .hero-settings-links { display: flex; flex-wrap: wrap; gap: var(--anth-space-4); margin-top: var(--anth-space-3); font-size: var(--anth-text-small-size); }
-.atlas-paper [data-practice-reading-home] .settings-file-input { display: none; }
-
-.atlas-paper [data-practice-reading-home] .backup-list-container { margin-top: var(--anth-space-6); }
-.atlas-paper [data-practice-reading-home] .backup-list-header { display: flex; align-items: center; justify-content: space-between; gap: var(--anth-space-3); }
-.atlas-paper [data-practice-reading-home] .backup-list-scroll { max-height: min(52vh, 520px); overflow: auto; }
-.atlas-paper [data-practice-reading-home] .backup-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--anth-space-3); padding: var(--anth-space-3) 0; }
-.atlas-paper [data-practice-reading-home] .backup-entry-info { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.atlas-paper [data-practice-reading-home] .backup-entry-meta { color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
 
 /* ── Suite flow dialog: .dialog-overlay > .dialog (shadow-2) ─────────── */
 /* Overlays are not .dialog-overlay while closed: the global scroll lock matches
@@ -1299,8 +1273,6 @@ function updateSegmentedIndicators() {
 
 /* ── Narrow widths: columns stack, toolbars wrap ─────────────────────── */
 @media (max-width: 900px) {
-  .atlas-paper [data-practice-reading-home] .library-home-grid,
-  .atlas-paper [data-practice-reading-home] .hero-settings-group,
   .atlas-paper [data-practice-reading-home] .suite-flow-options { grid-template-columns: minmax(0, 1fr); }
 }
 

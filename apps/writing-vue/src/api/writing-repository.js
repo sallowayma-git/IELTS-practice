@@ -3,7 +3,7 @@
  */
 
 import { Channel } from '@tauri-apps/api/core'
-import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData, isTauriRuntime } from '@/api/tauri-bridge.js'
 import { requireWritingAttemptMode } from '@/api/writing-mode.js'
 
 export function newIdempotencyKey(prefix = 'w') {
@@ -32,25 +32,22 @@ export async function saveDraft(payload) {
   if (taskType === 'task1' && cmd.mode === 'bank' && cmd.assetId && payload.useCurrentCatalogChart === true) {
     args.useCurrentCatalogChart = true
   }
-  const response = await invokeCommand('writing_save_draft', args)
-  return { source: 'tauri', draft: unwrapCommandResponse(response, 'writing_save_draft') }
+  return { source: 'tauri', draft: await invokeData('writing_save_draft', args) }
 }
 
 export async function getDraft(attemptId) {
-  const response = await invokeCommand('writing_get_draft', { attemptId })
-  return { source: 'tauri', draft: unwrapCommandResponse(response, 'writing_get_draft') }
+  return { source: 'tauri', draft: await invokeData('writing_get_draft', { attemptId }) }
 }
 
 export async function cloneWritingDraft(sourceAttemptId, idempotencyKey) {
-  const response = await invokeCommand('writing_clone_draft', {
+  return {
+    source: 'tauri',
+    draft: await invokeData('writing_clone_draft', {
     cmd: {
       sourceAttemptId,
       idempotencyKey: idempotencyKey || newIdempotencyKey('clone')
     }
   })
-  return {
-    source: 'tauri',
-    draft: unwrapCommandResponse(response, 'writing_clone_draft')
   }
 }
 
@@ -62,8 +59,7 @@ export async function submitAttempt(attemptId, idempotencyKey, expectedCatalogCh
     }
   }
   if (expectedCatalogChart) args.expectedCatalogChart = expectedCatalogChart
-  const response = await invokeCommand('writing_submit_attempt', args)
-  return { source: 'tauri', attempt: unwrapCommandResponse(response, 'writing_submit_attempt') }
+  return { source: 'tauri', attempt: await invokeData('writing_submit_attempt', args) }
 }
 
 export async function startEvaluation(payload) {
@@ -71,7 +67,9 @@ export async function startEvaluation(payload) {
   onEvent.onmessage = (event) => {
     if (typeof payload.onEvent === 'function') payload.onEvent(event)
   }
-  const response = await invokeCommand('writing_start_evaluation', {
+  return {
+    source: 'tauri',
+    handle: await invokeData('writing_start_evaluation', {
     cmd: {
       attemptId: payload.attemptId,
       idempotencyKey: payload.idempotencyKey || newIdempotencyKey('eval'),
@@ -80,36 +78,29 @@ export async function startEvaluation(payload) {
     },
     onEvent
   })
-  return {
-    source: 'tauri',
-    handle: unwrapCommandResponse(response, 'writing_start_evaluation')
   }
 }
 
 export async function listEvaluationEvents(evaluationId, afterSequence = 0) {
-  const response = await invokeCommand('writing_list_evaluation_events', {
+  return await invokeData('writing_list_evaluation_events', {
     evaluationId,
     afterSequence
-  })
-  return unwrapCommandResponse(response, 'writing_list_evaluation_events') || []
+  }) || []
 }
 
 export async function cancelEvaluation(evaluationId) {
-  const response = await invokeCommand('writing_cancel_evaluation', { evaluationId })
-  return !!unwrapCommandResponse(response, 'writing_cancel_evaluation')
+  return !!await invokeData('writing_cancel_evaluation', { evaluationId })
 }
 
 export async function getEvaluationForAttempt(attemptId) {
-  const response = await invokeCommand('writing_get_evaluation', { attemptId })
   return {
     source: 'tauri',
-    evaluation: unwrapCommandResponse(response, 'writing_get_evaluation')
+    evaluation: await invokeData('writing_get_evaluation', { attemptId })
   }
 }
 
 export async function generateLexical(attemptId, { force = false } = {}) {
-  const response = await invokeCommand('writing_generate_lexical', { attemptId, force })
-  return unwrapCommandResponse(response, 'writing_generate_lexical')
+  return await invokeData('writing_generate_lexical', { attemptId, force })
 }
 
 export const writingRepository = {

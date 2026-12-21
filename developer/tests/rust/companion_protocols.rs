@@ -31,6 +31,7 @@ mod conversation_tests {
             temperature: 0.2,
             cache_key: Some("coach-test".into()),
             stream: true,
+            tool_choice_none: false,
         }
     }
 

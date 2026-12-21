@@ -89,6 +89,8 @@ fn orphaned_patterns(conn: &Connection, support: &str, owner: &str) -> DbResult<
     Ok(ids)
 }
 
+// Archived by actor 'system': a frozen coach thread keeps this pattern even when its
+// support memory was archived by the learner. Accepted; see coach/profile.rs.
 fn archive_orphan(conn: &Connection, pattern_id: &str, now: &str) -> DbResult<bool> {
     crate::memory::archive_memory_record(
         conn,
@@ -142,6 +144,9 @@ pub fn correct_memory(
     let record = record_feedback_in_transaction(
         &tx, memory_id, MemoryFeedbackKind::Inaccurate, user_id, &json!({"preferenceKey":preference_key}), now,
     )?;
+    // The old inference may be frozen into coach threads: the next turn there
+    // re-selects its profile, with the learner's replacement in it.
+    crate::coach::unfreeze_threads_citing_memory(&tx, memory_id)?;
     tx.commit()?;
     Ok(record)
 }

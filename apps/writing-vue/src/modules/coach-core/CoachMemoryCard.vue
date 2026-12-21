@@ -1,5 +1,17 @@
 <template>
+  <aside v-if="variant === 'paper'" class="co-memory" :class="`is-${card.state}`">
+    <p class="co-memory__text">
+      <span class="co-memory__lead">{{ t('companion.memory-lead', { name }) }}</span>{{ card.text }}
+    </p>
+    <div v-if="card.state === 'pending'" class="co-memory__actions">
+      <button class="btn btn-primary btn-sm" type="button" :disabled="card.busy" @click="$emit('confirm', { text: card.text })">{{ t('companion.memory-confirm') }}</button>
+      <button class="btn btn-secondary btn-sm" type="button" :disabled="card.busy" @click="$emit('dismiss', {})">{{ t('companion.memory-dismiss') }}</button>
+    </div>
+    <p v-else class="co-memory__state">{{ card.state === 'confirmed' ? t('companion.memory-confirmed') : t('companion.memory-dismissed') }}</p>
+    <p v-if="card.error" class="co-memory__error" role="alert">{{ card.error }}</p>
+  </aside>
   <div
+    v-else
     class="reading-coach-card"
     role="group"
     aria-label="学习偏好确认"
@@ -62,16 +74,22 @@
 
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { MEMORY_CARD_TEXT_LIMIT } from '../useReadingCoach'
+import { t } from '@/i18n/index.js'
+import { MEMORY_CARD_TEXT_LIMIT } from './coachTranscript.js'
 
+// One contract for every surface: card = { state, text, busy, error, ... }.
+// 'exam' is the editable card of the reading/listening/writing coaches; 'paper'
+// is Nina's read-only proposal, which needs no message id.
 const props = defineProps({
-  card: { type: Object, required: true }
+  card: { type: Object, required: true },
+  variant: { type: String, default: 'exam' },
+  name: { type: String, default: '' }
 })
 
 defineEmits(['confirm', 'dismiss'])
 
 // Message ids are unique, so they make the label/description ids unique too.
-const uid = `reading-coach-card-${props.card.messageId.replace(/[^\w-]/g, '')}`
+const uid = `reading-coach-card-${String(props.card.messageId ?? '').replace(/[^\w-]/g, '')}`
 const inputId = `${uid}-input`
 const countId = `${uid}-count`
 const limit = MEMORY_CARD_TEXT_LIMIT

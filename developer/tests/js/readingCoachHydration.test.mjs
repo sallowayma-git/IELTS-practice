@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import * as routing from '../../../apps/writing-vue/src/modules/practice-reading/coachTurnRouting.js'
+import * as coreTranscript from '../../../apps/writing-vue/src/modules/coach-core/coachTranscript.js'
 
 const appRequire = createRequire(new URL('../../../apps/writing-vue/package.json', import.meta.url))
 const ts = appRequire('typescript')
@@ -24,7 +25,7 @@ function coachFor(messages, review = null, listMessages = async () => ({ threadI
     unref: (value) => value?.value ?? value
   }
   new Function('require', 'module', 'exports', compiled)(
-    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : appRequire(name),
+    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : name === '../coach-core/coachTranscript.js' ? coreTranscript : appRequire(name),
     module, module.exports
   )
   const coach = module.exports.useReadingCoach({ submissionSource: () => submission })
@@ -41,12 +42,11 @@ function practiceCoachFor(pages) {
     calls.push([cursor, limit])
     return { items: pages.shift() || [] }
   }
-  const practiceCoach = new Function('listCoachMessages', 'ensureCoachThread', 'invokeCommand', 'unwrapCommandResponse',
+  const practiceCoach = new Function('listCoachMessages', 'ensureCoachThread', 'invokeData',
     `${section}\nreturn practiceCoach`)(
     listCoachMessages,
     async () => ({ thread: { id: 'thread-1' } }),
-    async () => ({}),
-    () => ({ assistantMessage: { content: 'reply' } })
+    async () => ({ assistantMessage: { content: 'reply' } })
   )
   return { practiceCoach, calls }
 }

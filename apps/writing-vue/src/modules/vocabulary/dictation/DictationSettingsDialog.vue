@@ -71,9 +71,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { t } from '@/i18n/index.js'
-import { useDialogFocus } from '@/modules/settings/useDialogFocus.js'
-import { useEscapeClose } from '@/modules/settings/useEscapeClose.js'
-import { useScrimDismiss } from '@/modules/settings/useScrimDismiss.js'
+import { useModal } from '@/composables/useModal.js'
 import { BATCH_SIZES, DEFAULT_DICTATION_SETTINGS, PLAYBACK_RATES, useDictationSettings } from './dictationSettings.js'
 import { createShortcutRecorder, DICTATION_SHORTCUT_ACTIONS, findShortcutConflicts, findShortcutOwner } from './dictationShortcuts.js'
 
@@ -82,7 +80,6 @@ const emit = defineEmits(['close'])
 const { settings, update } = useDictationSettings()
 
 const root = ref(null)
-const scrim = useScrimDismiss(() => emit('close'))
 const recording = ref('')
 const confirming = ref('')
 const saveError = ref('')
@@ -214,8 +211,7 @@ watch(() => props.open, (open) => {
 })
 
 // Esc cancels an active recording first; otherwise it closes the dialog.
-useEscapeClose(() => { if (!recording.value) emit('close') })
-useDialogFocus(root)
+const { scrim } = useModal({ root, close: () => emit('close'), escape: () => { if (!recording.value) emit('close') } })
 </script>
 
 <style scoped>

@@ -18,11 +18,11 @@
         </template>
         <div class="suite-review-details">
           <details class="suite-review-analysis" :open="analysisOpen" @toggle="analysisOpen = $event.currentTarget.open">
-            <summary>整套 AI 复盘</summary>
-            <p v-if="suite.status!=='completed'">整套完成后生成 AI 诊断；当前可查看已交篇的成绩与解析。</p>
-            <p v-if="aiBusy" class="suite-review-notice" role="status">正在依据三篇作答生成整套诊断…</p>
-            <p v-if="aiError" class="suite-review-notice is-error" role="alert">{{ aiError }} <button class="btn-text" type="button" :disabled="aiBusy" @click="runAi">重试整套复盘</button></p>
-            <p v-if="!aiEnabled">AI 教练已关闭；客观成绩和解析仍可查看。</p>
+            <summary>{{ t('reading.suite-ai-review-title') }}</summary>
+            <p v-if="suite.status!=='completed'">{{ t('reading.suite-ai-review-pending') }}</p>
+            <p v-if="aiBusy" class="suite-review-notice" role="status">{{ t('reading.suite-ai-review-generating') }}</p>
+            <p v-if="aiError" class="suite-review-notice is-error" role="alert">{{ aiError }} <button class="btn-text" type="button" :disabled="aiBusy" @click="runAi">{{ t('reading.suite-ai-review-retry') }}</button></p>
+            <p v-if="!aiEnabled">{{ t('reading.suite-ai-coach-disabled') }}</p>
             <p v-for="message in aiMessages" :key="message.id" class="suite-ai-content">{{ message.content }}</p>
             <div v-if="aiMessages.length" class="suite-ai-references"><span>{{ t('reading.evidence') }}</span><button v-for="q in wrongQuestions" :key="q.key" class="btn-text" @click="jump(q)">{{ q.category }} · {{ q.label }}</button></div>
           </details>
@@ -52,7 +52,7 @@
 import { t } from '../i18n/index.js'
 import {computed,nextTick,onMounted,onBeforeUnmount,ref,shallowRef,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
-import {suiteWorkflow} from '@/api/suite-workflow.js'
+import {suiteWorkflow} from '@/api/commands.js'
 import {mapHistoryDetailToSubmission} from '@/api/history-repository.js'
 import {readingCoachSettingsApi} from '@/modules/practice-reading/api'
 import { normalizeQuestionId, resolveAnswerAliases } from '@/modules/practice-reading/readingQuestionIds'
@@ -193,9 +193,9 @@ async function runAi() {
     const result=await suiteWorkflow.runAiReview(id)
     if (!alive || id!==props.sessionId) return
     showAi(result)
-    if (!aiMessages.value.length) throw new Error('整套诊断尚未完成，请重试。')
+    if (!aiMessages.value.length) throw new Error(t('reading.suite-ai-diagnosis-incomplete'))
   } catch (e) {
-    if (alive && id===props.sessionId) aiError.value=e.message || 'AI 尚未配置或暂时不可用，成绩已保留。'
+    if (alive && id===props.sessionId) aiError.value=e.message || t('reading.suite-ai-unavailable')
   } finally {
     if (id===props.sessionId) aiBusy.value=false
   }
@@ -239,10 +239,10 @@ async function loadAi(id,g) {
     aiEnabled.value=enabled
     showAi(cached)
     if (!aiMessages.value.length && cached.thread?.lastError) {
-      aiError.value=cached.thread.lastError.message || '上次整套 AI 复盘未完成，可点击重试。'
+      aiError.value=cached.thread.lastError.message || t('reading.suite-ai-last-run-incomplete')
     } else if (!aiMessages.value.length && enabled) void runAi()
   } catch (e) {
-    if (alive && g===generation) aiError.value=e.message || 'AI 暂时不可用，成绩已保留。'
+    if (alive && g===generation) aiError.value=e.message || t('reading.suite-ai-temporarily-unavailable')
   }
 }
 async function restart() {

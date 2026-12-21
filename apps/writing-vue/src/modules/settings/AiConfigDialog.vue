@@ -249,9 +249,7 @@ import { configs, settings } from '@/api/client.js'
 import { createRequestGate } from '@/utils/request-gate.js'
 import { useAiConfigs } from './useAiConfigs.js'
 import DiscardBar from './DiscardBar.vue'
-import { useDialogFocus } from './useDialogFocus.js'
-import { useScrimDismiss } from './useScrimDismiss.js'
-import { useEscapeClose } from './useEscapeClose.js'
+import { useModal } from '@/composables/useModal.js'
 import { useSettingsConfirm } from './useSettingsConfirm.js'
 
 const props = defineProps({
@@ -270,9 +268,7 @@ function requestClose() {
 }
 // "Keep editing" returns to the form, not to the close button that raised the bar.
 const firstField = () => root.value?.querySelector('.settings-panel :is(input, select, textarea):not([disabled]):not([type="hidden"])')
-const scrim = useScrimDismiss(requestClose)
-useDialogFocus(root)
-useEscapeClose(requestClose)
+const { scrim } = useModal({ root, close: requestClose, escape: true })
 const confirm = useSettingsConfirm()
 
 const TABS = [

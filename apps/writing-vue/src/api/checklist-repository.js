@@ -1,4 +1,4 @@
-import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
+import { invokeData } from './tauri-bridge.js'
 
 /**
  * One checklist action. Answers with the whole checklist, plus `createdId` or
@@ -6,5 +6,5 @@ import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
  * answers with the tasks and practice sessions of up to 42 days.
  */
 export async function checklistAction(action) {
-  return unwrapCommandResponse(await invokeCommand('checklist', { action }), 'checklist')
+  return await invokeData('checklist', { action })
 }

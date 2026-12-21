@@ -126,8 +126,6 @@ export interface ForgetMemoryCommand {
   reason: string
 }
 
-export interface ArchiveMemoryCommand extends ForgetMemoryCommand {}
-
 export interface DailyDreamQuery {
   userId?: string
   day: string
@@ -145,7 +143,6 @@ export function putExplicitPreference(command: PutExplicitPreferenceCommand): Pr
 export function listExplicitPreferences(): Promise<ExplicitPreference[]>
 export function deleteExplicitPreference(command: DeleteExplicitPreferenceCommand): Promise<boolean>
 export function forgetMemory(command: ForgetMemoryCommand): Promise<unknown>
-export function archiveMemory(command: ArchiveMemoryCommand): Promise<unknown>
 export function recordCoachFeedback(coachMessageId: string, feedbackKind: CoachFeedbackKind, payload?: unknown): Promise<CoachFeedbackRecord>
 export function recordCoachReaskLink(parentAssistantMessageId: string, newUserMessageId: string): Promise<CoachReaskLinkRecord>
 export function listCoachFeedback(threadId: string): Promise<CoachFeedbackRecord[]>
@@ -186,7 +183,6 @@ export const memoryRepository: {
   listExplicitPreferences: typeof listExplicitPreferences
   deleteExplicitPreference: typeof deleteExplicitPreference
   forgetMemory: typeof forgetMemory
-  archiveMemory: typeof archiveMemory
   recordCoachFeedback: typeof recordCoachFeedback
   recordCoachReaskLink: typeof recordCoachReaskLink
   listCoachFeedback: typeof listCoachFeedback

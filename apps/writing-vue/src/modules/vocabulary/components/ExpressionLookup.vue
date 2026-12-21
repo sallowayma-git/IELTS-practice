@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import { expressions } from '@/api/expressions.js'
 import { t } from '@/i18n/index.js'
-import { expressionLabel, expressionTitle } from '@/modules/reading-recall/labels.js'
+import { expressionLabel, expressionTitle } from '@/modules/vocabulary/paraphrase/labels.js'
 import { lanHides } from '@/utils/lan-mode.js'
 
 const props = defineProps({ term: { type: String, required: true } })

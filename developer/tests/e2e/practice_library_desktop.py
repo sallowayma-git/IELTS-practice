@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 import uuid
 
 from packaged_tauri_flow import (
-    Driver, cleanup_test_ai_config, database_connection, invoke_data, pick_ports,
+    Driver, WORKBENCH_COMMANDS, assert_host_only, cleanup_test_ai_config, database_connection, invoke_data, pick_ports,
     require, select_native_driver, sha256_file, stage_test_runtime, start_tauri_driver, stop_process,
     wait_for_reading_view, wait_for_value, wait_for_vue,
 )
@@ -460,6 +460,10 @@ def assert_review_similar(driver, provider):
 
 
 def assert_workspace_scope(driver, installation, provider):
+    if not provider.baseline:
+        assert_host_only(driver, WORKBENCH_COMMANDS)
+        return True
+    # --baseline replays an older binary which still ships the workbench.
     provider.tool = None
     (installation / "agent-workspace").mkdir()
     grant = invoke_data(driver, "agent_get_workspace", {"path": str(installation)})

@@ -56,7 +56,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLogo from '@/components/AppLogo.vue'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
-import { focusFirstUsable } from '@/modules/settings/useDialogFocus.js'
+import { focusFirstUsable } from '@/composables/useModal.js'
 import { ACTIVE_CHAPTERS, TOUR_STEPS, chapterTitle, firstStepOf, pick } from './tourSteps.js'
 import { recordTourResult, tour } from './useGuidedTour.js'
 

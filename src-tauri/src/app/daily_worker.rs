@@ -7,7 +7,7 @@
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Datelike};
-use ielts_application::{ChatMessage, CompletionRequest, JournalService, LanguageModel};
+use ielts_application::{ChatMessage, CompletionRequest, JournalService, LanguageModel, ModelError};
 use ielts_db::{background_jobs, BackgroundJob, DbError, DbResult, ReflectionFailure, WeeklyWindow};
 use ielts_domain::{DailyJournalQuery, WeeklyReportState};
 use tauri::{Emitter, Manager};
@@ -106,17 +106,71 @@ fn reflection_request(journal: &ielts_domain::DailyJournal) -> Option<Completion
     })
 }
 
+/// Only a failure that hits every journal alike pauses them all: a rejected or
+/// expired login, a spent quota, or a missing model/endpoint. A request this one
+/// journal cannot satisfy (too long, refused, malformed reply) spoils only it,
+/// and a network or timeout failure is retried later.
+///
+/// The subscription channel wraps everything it fails with in one envelope
+/// (class `subscription`, code `ai.subscription.*`), so the channel says nothing:
+/// the code says what happened and the HTTP status refines `backend_rejected`.
+pub(crate) fn reflection_failure(error: &ModelError) -> ReflectionFailure {
+    if let Some(failure) = recovery_failure(error) {
+        return failure;
+    }
+    if matches!(error.status, Some(401 | 403)) {
+        return ReflectionFailure::Configuration;
+    }
+    match error.class {
+        "truncated" | "invalid_response" | "context_exceeded" => ReflectionFailure::InvalidReply,
+        "interrupted" | "transport" | "timeout" => ReflectionFailure::Temporary,
+        // A subscription error with no recognizable envelope: assume the worst.
+        "subscription" => ReflectionFailure::Configuration,
+        _ if error.retryable => ReflectionFailure::Temporary,
+        _ => status_failure(error.status),
+    }
+}
+
+fn recovery_failure(error: &ModelError) -> Option<ReflectionFailure> {
+    let recovery = error.recovery.as_ref()?;
+    if recovery.code.starts_with("ai.config") {
+        return Some(ReflectionFailure::Configuration);
+    }
+    let transient = recovery.context.as_ref()
+        .and_then(|context| context.get("transient"))
+        .and_then(serde_json::Value::as_bool) == Some(true);
+    match recovery.code.as_str() {
+        // A transport fault or a retryable refresh status can clear on its own.
+        _ if transient => Some(ReflectionFailure::Temporary),
+        // The backend refused this request, or its reply was unusable (no status).
+        "ai.subscription.backend_rejected" => Some(match error.status {
+            Some(401 | 403) => ReflectionFailure::Configuration,
+            None => ReflectionFailure::InvalidReply,
+            status => status_failure(status),
+        }),
+        // needs_relogin, quota_exhausted, login/vault/account problems.
+        code if code.starts_with("ai.subscription.") => Some(ReflectionFailure::Configuration),
+        _ => None,
+    }
+}
+
+fn status_failure(status: Option<u16>) -> ReflectionFailure {
+    match status {
+        // Model or endpoint not found, a dead billing account, an exhausted
+        // quota: every journal fails alike, so pause instead of burning attempts.
+        Some(402 | 404 | 410 | 429) => ReflectionFailure::Configuration,
+        Some(408) => ReflectionFailure::Temporary,
+        Some(status) if (400..500).contains(&status) => ReflectionFailure::InvalidReply,
+        _ => ReflectionFailure::Configuration,
+    }
+}
+
 async fn reflection_text(
     model: &dyn LanguageModel, request: CompletionRequest,
 ) -> Result<String, ReflectionFailure> {
     let response = tokio::time::timeout(Duration::from_secs(90), model.complete(request))
         .await.map_err(|_| ReflectionFailure::Temporary)?
-        .map_err(|error| match error.class {
-            "truncated" | "invalid_response" => ReflectionFailure::InvalidReply,
-            "interrupted" | "transport" | "timeout" => ReflectionFailure::Temporary,
-            _ if error.retryable => ReflectionFailure::Temporary,
-            _ => ReflectionFailure::Configuration,
-        })?;
+        .map_err(|error| reflection_failure(&error))?;
     let note = response.content.trim();
     if note.is_empty() || note.chars().count() > 400 {
         return Err(ReflectionFailure::InvalidReply);
@@ -175,7 +229,9 @@ async fn add_reflection(
         } else {
             result
         };
-        background_jobs::finish_daily_reflection(conn, job, worker, journal, result.as_deref().map_err(|e| *e))
+        background_jobs::finish_daily_reflection(
+            conn, job, worker, journal, &chrono::Utc::now().to_rfc3339(), result.as_deref().map_err(|e| *e),
+        )
     })
 }
 
@@ -682,6 +738,37 @@ mod tests {
     use super::*;
     use chrono::{FixedOffset, TimeZone, Utc};
 
+    #[test]
+    fn a_rejected_subscription_is_a_configuration_failure_even_when_marked_retryable() {
+        let classed = |class, retryable| ModelError::classed("m", retryable, class);
+        // No recognizable envelope: assume the worst.
+        assert_eq!(reflection_failure(&classed("subscription", true)), ReflectionFailure::Configuration);
+        assert_eq!(reflection_failure(&classed("subscription", false)), ReflectionFailure::Configuration);
+        assert_eq!(reflection_failure(&classed("timeout", true)), ReflectionFailure::Temporary);
+        assert_eq!(reflection_failure(&classed("http_5xx", true)), ReflectionFailure::Temporary);
+        assert_eq!(reflection_failure(&classed("truncated", false)), ReflectionFailure::InvalidReply);
+    }
+
+    #[test]
+    fn one_oversized_journal_does_not_stop_every_reflection() {
+        let too_long = ModelError::provider_context_exceeded("private detail", 400);
+        assert_eq!(reflection_failure(&too_long), ReflectionFailure::InvalidReply);
+        let refused = ModelError::http_status("private detail", false, 422);
+        assert_eq!(reflection_failure(&refused), ReflectionFailure::InvalidReply);
+        let bad_request = ModelError::http_status("private detail", false, 400);
+        assert_eq!(reflection_failure(&bad_request), ReflectionFailure::InvalidReply);
+        for status in [401, 403, 404, 410] {
+            let rejected = ModelError::http_status("private detail", false, status);
+            assert_eq!(reflection_failure(&rejected), ReflectionFailure::Configuration);
+        }
+        for status in [402, 429] {
+            let exhausted = ModelError::http_status("private detail", false, status);
+            assert_eq!(reflection_failure(&exhausted), ReflectionFailure::Configuration);
+        }
+        let timed_out = ModelError::http_status("private detail", false, 408);
+        assert_eq!(reflection_failure(&timed_out), ReflectionFailure::Temporary);
+    }
+
     fn test_db(name: &str) -> (tempfile::TempDir, AppDb) {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(name);
@@ -863,7 +950,7 @@ mod tests {
             assert!(background_jobs::reserve_daily_reflection(
                 conn, &job, "test-worker", journal, &revision, &tomorrow.to_rfc3339(),
             )?);
-            background_jobs::finish_daily_reflection(conn, &job, "test-worker", journal, Ok(&note))
+            background_jobs::finish_daily_reflection(conn, &job, "test-worker", journal, &tomorrow.to_rfc3339(), Ok(&note))
         }).unwrap();
         // A crash between the successful note and closing the facts receipt
         // now recovers both without needing a second claim or a model call.

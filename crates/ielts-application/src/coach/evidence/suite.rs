@@ -65,34 +65,49 @@ impl EvidenceTools<'_> {
         hits.next().is_none().then(|| first.to_owned())
     }
 
+    /// "q1 (Q3), q2 (Q4)": this part's IDs with the suite labels the learner sees.
+    fn question_labels(&self) -> String {
+        let display = &self.source["questionDisplayMap"];
+        let labels = self.answers.iter().filter_map(|a| a["questionId"].as_str()).map(|id| match display[id].as_str() {
+            Some(shown) => format!("{id} (Q{shown})"),
+            None => id.to_owned(),
+        });
+        labels.collect::<Vec<_>>().join(", ")
+    }
+
     /// Strips `part` from the arguments, resolves labels inside that part and
     /// returns the part's index with the call as a single-attempt tool sees it.
-    fn route(&self, call: &AgentToolCall) -> Option<(usize, AgentToolCall)> {
+    /// The error says what to send instead; the model sees it as the tool result.
+    fn route(&self, call: &AgentToolCall) -> Result<(usize, AgentToolCall), String> {
+        let count = self.parts.len();
         if call.arguments_json.len() > 2048 {
-            return None;
+            return Err("Arguments are over 2048 bytes; send shorter arguments.".into());
         }
-        let mut arguments: Value = serde_json::from_str(&call.arguments_json).ok()?;
-        let object = arguments.as_object_mut()?;
-        let index = usize::try_from(object.remove("part")?.as_u64()?).ok()?.checked_sub(1)?;
-        let part = self.parts.get(index)?;
+        let mut arguments: Value = serde_json::from_str(&call.arguments_json)
+            .map_err(|error| format!("Invalid arguments for {}: {error}. Pass a JSON object with part (1-{count}).", call.name))?;
+        let object = arguments.as_object_mut().ok_or_else(|| format!("Arguments must be a JSON object with part (1-{count})."))?;
+        let part = object.remove("part").ok_or_else(|| format!("Missing part: pass an integer from 1 to {count} naming the suite part."))?;
+        let number = part.as_u64().ok_or_else(|| format!("part must be an integer from 1 to {count}; got {part}."))?;
+        let index = usize::try_from(number).ok().and_then(|n| n.checked_sub(1)).filter(|i| *i < count);
+        let index = index.ok_or_else(|| format!("part {number} does not exist: this suite has parts 1 to {count}."))?;
+        let part = &self.parts[index];
         for id in object.get_mut("questionIds").and_then(Value::as_array_mut).into_iter().flatten() {
-            let resolved = part.resolve_question(id.as_str()?)?;
+            let raw = id.as_str().ok_or("questionIds must be strings.")?;
+            let resolved = part.resolve_question(raw).ok_or_else(|| {
+                format!("Question {raw:?} is not in part {}. Questions in this part: {}. Block IDs also belong to one part.", index + 1, part.question_labels())
+            })?;
             *id = json!(resolved);
         }
         let routed = AgentToolCall { id: call.id.clone(), name: call.name.clone(), arguments_json: arguments.to_string() };
-        Some((index, routed))
+        Ok((index, routed))
     }
 
     /// The round gate was already taken by the suite; the part's own gate is
     /// reset with it, so the part's tool runs exactly the call it was routed.
     pub(super) async fn execute_suite(&self, call: &AgentToolCall) -> AgentToolExecution {
         match self.route(call) {
-            Some((index, routed)) => self.parts[index].execute(&routed).await,
-            None => AgentToolExecution::rejected(
-                "coach.evidence_selector",
-                "invalid tool or selector for this suite; name the part (1-3) and use its question labels or block IDs",
-                json!({"invalid": true}),
-            ),
+            Ok((index, routed)) => self.parts[index].execute(&routed).await,
+            Err(message) => AgentToolExecution::rejected("coach.evidence_selector", message, json!({"invalid": true})),
         }
     }
 

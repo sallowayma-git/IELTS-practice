@@ -9,6 +9,20 @@ const readApp = (path) => readFileSync(new URL(`../../../apps/writing-vue/src/${
 
 // --- answer text rendering ---
 
+test('exam answers keep their original question numbers while streaming and on replay', async () => {
+  const { parseCoachText } = await import('../../../apps/writing-vue/src/modules/practice-reading/coachText.js')
+  const answer = '14. FALSE\n17. TRUE\n\n21) **NOT GIVEN**'
+  for (const source of ['14. F', '14. FALSE\n17. T', answer]) {
+    const [block] = parseCoachText(source)
+    assert.equal(block.type, 'text')
+    assert.equal(block.parts.map(part => part.text).join(''), source.replaceAll('**', ''))
+  }
+  const panel = readApp('modules/practice-reading/components/ReadingCoachPanel.vue')
+  assert.match(panel, /<ReadingCoachMessageText\b[^>]*:content="entry.content"/)
+  const css = readApp('modules/practice-reading/styles/host-extras.css')
+  assert.ok(css.includes('[aria-busy="true"] > .reading-coach-msg__text:last-child::after'))
+})
+
 test('coach text splits into text, fenced code, inline code and bold', async () => {
   const { parseCoachText } = await import(new URL('../../../apps/writing-vue/src/modules/practice-reading/coachText.js', import.meta.url))
   const blocks = parseCoachText('先看 `paraphrase` 和 **限定词**\n\n```\nQ7 -> C\n```\n结尾')

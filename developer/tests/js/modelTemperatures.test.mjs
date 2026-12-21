@@ -11,11 +11,11 @@ const between = (text, start, end) => text.slice(text.indexOf(start), text.index
 
 // Run the shipped dialog handlers, facade and repository against a controllable IPC boundary.
 function harness(invokeCommand) {
-  const settings = new Function('invokeCommand', 'unwrapCommandResponse', `
+  const settings = new Function('invokeData', `
     ${between(repository, 'export async function listSettings(', 'export async function setSecret(').replaceAll('export ', '')}
     ${between(client, 'const temperatureKeys', 'export default').replace('export ', '')}
     return settings
-  `)(invokeCommand, response => response)
+  `)(invokeCommand)
   return new Function('settings', 'createRequestGate', `
     const ref = value => ({ value }), computed = get => ({ get value() { return get() } })
     const usesSubscription = ref(false), t = key => key, formatUiError = error => error.message

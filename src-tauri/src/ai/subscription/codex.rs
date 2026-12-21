@@ -505,8 +505,7 @@ impl CodexPlugin {
         if !response.status().is_success() {
             return Err(login_failed("授权服务器拒绝了登录请求"));
         }
-        let response: TokenResponse = response
-            .json()
+        let response: TokenResponse = auth_json(response)
             .await
             .map_err(|_| login_failed("登录凭据格式无效"))?;
         response.into_exchange()
@@ -789,8 +788,7 @@ impl CodexPlugin {
         if !response.status().is_success() {
             return Err(login_failed("授权服务器拒绝生成设备码"));
         }
-        let payload: Value = response
-            .json()
+        let payload: Value = auth_json(response)
             .await
             .map_err(|_| login_failed("设备码响应无效"))?;
         let user_code = device_field(&payload, "user_code")
@@ -860,11 +858,13 @@ impl CodexPlugin {
             .map_err(|_| DevicePollError::Network)?;
         match response.status().as_u16() {
             403 | 404 => Ok(None),
-            200 => response
-                .json()
+            200 => auth_json(response)
                 .await
                 .map(Some)
-                .map_err(|_| DevicePollError::Rejected),
+                .map_err(|fault| match fault {
+                    AuthBodyFault::Io => DevicePollError::Network,
+                    AuthBodyFault::Oversize | AuthBodyFault::Invalid => DevicePollError::Rejected,
+                }),
             502..=504 => Err(DevicePollError::Network),
             _ => Err(DevicePollError::Rejected),
         }
@@ -924,7 +924,7 @@ impl CodexPlugin {
             result
         })
         .await
-        .map_err(|_| refresh_failed())?
+        .map_err(|_| refresh_unusable())?
     }
 
     async fn refresh_account(
@@ -941,7 +941,9 @@ impl CodexPlugin {
                 let reply = match self.request_refresh(&old_refresh).await {
                     Ok(reply) => reply,
                     Err(RefreshError::Rejected) => return self.mark_relogin(info, state),
-                    Err(RefreshError::Unavailable) => return Err(refresh_failed()),
+                    Err(RefreshError::Unavailable) => return Err(refresh_unreachable()),
+                    Err(RefreshError::Http(status)) => return Err(refresh_http_failure(status)),
+                    Err(RefreshError::Malformed) => return Err(refresh_unusable()),
                 };
                 TokenPair {
                     refresh: reply
@@ -961,7 +963,7 @@ impl CodexPlugin {
         upstream_auth(
             &self.backend,
             &info,
-            state.access.as_deref().ok_or_else(refresh_failed)?,
+            &tokens.access,
             state.generation,
         )
     }
@@ -983,16 +985,17 @@ impl CodexPlugin {
         match response.status().as_u16() {
             400 | 401 => Err(RefreshError::Rejected),
             200 => {
-                let reply: RefreshResponse = response
-                    .json()
-                    .await
-                    .map_err(|_| RefreshError::Unavailable)?;
+                let reply: RefreshResponse =
+                    auth_json(response).await.map_err(|fault| match fault {
+                        AuthBodyFault::Io => RefreshError::Unavailable,
+                        AuthBodyFault::Oversize | AuthBodyFault::Invalid => RefreshError::Malformed,
+                    })?;
                 if reply.access_token.is_empty() {
-                    return Err(RefreshError::Unavailable);
+                    return Err(RefreshError::Malformed);
                 }
                 Ok(reply)
             }
-            _ => Err(RefreshError::Unavailable),
+            status => Err(RefreshError::Http(status)),
         }
     }
 
@@ -1012,7 +1015,36 @@ struct RefreshResponse {
 
 enum RefreshError {
     Rejected,
+    /// The request or response body failed in transit.
     Unavailable,
+    Http(u16),
+    /// The server answered, but the reply is unusable (oversize, malformed, empty token).
+    Malformed,
+}
+
+/// The auth endpoints answer with a few hundred bytes of JSON; 256 KiB leaves
+/// room for large JWTs while stopping a misbehaving server from filling memory.
+const AUTH_BODY_LIMIT: usize = 256 << 10;
+
+enum AuthBodyFault {
+    /// The connection failed or timed out while reading.
+    Io,
+    Oversize,
+    Invalid,
+}
+
+/// Reads an auth-endpoint JSON body chunk by chunk, at most [`AUTH_BODY_LIMIT`].
+async fn auth_json<T: serde::de::DeserializeOwned>(
+    mut response: reqwest::Response,
+) -> std::result::Result<T, AuthBodyFault> {
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| AuthBodyFault::Io)? {
+        if body.len().saturating_add(chunk.len()) > AUTH_BODY_LIMIT {
+            return Err(AuthBodyFault::Oversize);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&body).map_err(|_| AuthBodyFault::Invalid)
 }
 
 fn access_is_fresh(access: &str) -> bool {
@@ -1047,7 +1079,7 @@ fn upstream_auth(
     headers.insert("version", HeaderValue::from_static(CLIENT_VERSION));
     headers.insert(
         USER_AGENT,
-        HeaderValue::from_str(codex_user_agent()).map_err(|_| refresh_failed())?,
+        HeaderValue::from_str(codex_user_agent()).map_err(|_| refresh_unusable())?,
     );
     Ok(UpstreamAuth {
         base_url: backend.into(),
@@ -1060,8 +1092,31 @@ fn relogin() -> ielts_domain::ErrorEnvelope {
     failure("ai.subscription.needs_relogin", "订阅需要重新登录")
 }
 
-fn refresh_failed() -> ielts_domain::ErrorEnvelope {
-    failure("ai.subscription.backend_rejected", "暂时无法刷新订阅登录")
+/// Keep the refresh endpoint status separate from any model HTTP status.
+/// Only a credential rejection (400/401) should discard the login.
+fn refresh_http_failure(status: u16) -> ielts_domain::ErrorEnvelope {
+    refresh_unusable().with_context(serde_json::json!({
+        "suggest_api_key": true,
+        "refresh_status": status,
+        "transient": matches!(status, 408 | 425 | 429 | 500..=599),
+    }))
+}
+
+/// The refresh endpoint could not be reached (network, timeout): nothing
+/// says the login is invalid. `transient` lets background callers retry later
+/// instead of treating it like a rejected credential.
+fn refresh_unreachable() -> ielts_domain::ErrorEnvelope {
+    refresh_unusable()
+        .with_context(serde_json::json!({"suggest_api_key": true, "transient": true}))
+}
+
+/// A refresh that failed deterministically (malformed or oversize reply, bad
+/// header, crashed task): retrying later changes nothing, so it is not transient.
+/// It has its own code: it is account-wide, unlike a bad model reply, which
+/// shares `backend_rejected` with no status.
+fn refresh_unusable() -> ielts_domain::ErrorEnvelope {
+    failure("ai.subscription.refresh_failed", "暂时无法刷新订阅登录")
+        .with_context(serde_json::json!({"suggest_api_key": true}))
 }
 
 fn codex_user_agent() -> &'static str {
@@ -2175,6 +2230,82 @@ mod tests {
                 error.context.as_ref().unwrap()["suggest_api_key"] == true
                 && error.message.contains("刷新模型列表") && !error.message.contains("fixture-refused"))
         );
+    }
+
+    #[tokio::test]
+    async fn refresh_http_failures_distinguish_configuration_from_outages() {
+        use crate::app::daily_worker::reflection_failure;
+        use ielts_db::ReflectionFailure::{Configuration, Temporary};
+        let http = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        for (status, expected) in [
+            (403, Configuration), (404, Configuration), (410, Configuration),
+            (408, Temporary), (425, Temporary), (429, Temporary), (503, Temporary),
+        ] {
+            // Isolate the previous refresh failure cached for simultaneous callers.
+            let directory = tempfile::tempdir().unwrap();
+            let plugin = fixture(&format!("http://{}", http.local_addr().unwrap()), directory.path());
+            let account = seed_account(&plugin, 5).await;
+            let serve = async {
+                let (mut stream, _) = http.accept().await.unwrap();
+                assert!(http_request(&mut stream).await.contains("/oauth/token"));
+                send_json(&mut stream, status, json!({})).await;
+            };
+            let (auth, ()) = tokio::time::timeout(Duration::from_secs(5), async {
+                tokio::join!(plugin.auth(&account, None), serve)
+            }).await.unwrap();
+            let failure = auth.err().expect("refresh rejected");
+            assert_eq!(failure.context.as_ref().unwrap()["refresh_status"], status);
+            let model = ielts_application::ModelError::recoverable_with_api_key(failure, None);
+            assert_eq!(reflection_failure(&model), expected);
+        }
+    }
+
+    /// Errors built by the same constructors the subscription path uses must
+    /// pause background reflections only when every journal would fail alike.
+    #[test]
+    fn background_reflection_pauses_only_for_login_quota_or_configuration() {
+        use crate::app::daily_worker::reflection_failure;
+        use ielts_application::ModelError;
+        use ielts_db::ReflectionFailure::{Configuration, InvalidReply, Temporary};
+        let directory = tempfile::tempdir().unwrap();
+        let plugin = fixture("http://127.0.0.1:1", directory.path());
+        let request = PreparedRequest {
+            account: AccountRef { id: Uuid::new_v4().to_string() },
+            body: json!({}),
+            use_json_instruction: false,
+            headers: vec![],
+        };
+        // The runtime wraps the plugin's rejection with the response status.
+        let rejected = |status: u16, body: &[u8]| match plugin.classify_error(status, body, &request) {
+            UpstreamError::Rejected(error)
+            | UpstreamError::Authenticate(error)
+            | UpstreamError::QuotaExhausted { error, .. } => {
+                reflection_failure(&ModelError::recoverable_with_api_key(error, Some(status)))
+            }
+            _ => panic!("status {status} is not a terminal rejection"),
+        };
+        assert_eq!(rejected(408, b""), Temporary);
+        assert_eq!(rejected(413, b""), InvalidReply);
+        assert_eq!(rejected(422, b""), InvalidReply);
+        assert_eq!(rejected(404, b""), Configuration);
+        assert_eq!(rejected(403, b""), Configuration);
+        assert_eq!(rejected(401, b""), Configuration);
+        assert_eq!(rejected(429, br#"{"error":{"type":"usage_limit_reached"}}"#), Configuration);
+        // Failures before any response carry no status.
+        let unstatused = |error| reflection_failure(&ModelError::recoverable_with_api_key(error, None));
+        // Without a status, distinguish transport trouble from unusable token data.
+        assert_eq!(unstatused(refresh_unreachable()), Temporary);
+        assert_eq!(unstatused(refresh_unusable()), Configuration);
+        assert!(refresh_unusable().context.as_ref().unwrap().get("transient").is_none());
+        // A missing token (no refresh token stored, or no access token) is a re-login.
+        assert_eq!(unstatused(relogin()), Configuration);
+        // An offline refresh endpoint is Unavailable, which surfaces as Temporary.
+        assert!(matches!(
+            tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
+                .block_on(plugin.request_refresh("fixture-refresh")),
+            Err(RefreshError::Unavailable)
+        ));
+        assert_eq!(unstatused(failure("ai.subscription.backend_rejected", "订阅后端返回了无效响应")), InvalidReply);
     }
 
     fn runtime(plugin: CodexPlugin, account: AccountRef) -> crate::ai::AiRuntime {

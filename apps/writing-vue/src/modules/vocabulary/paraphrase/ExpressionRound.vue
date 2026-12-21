@@ -1,12 +1,12 @@
 <script setup>
-import { computed, ref, onMounted, onUnmounted, shallowRef } from 'vue'
-import { t } from '../../i18n/index.js'
+import { computed, ref, onMounted, onBeforeUnmount, shallowRef, watch } from 'vue'
+import { t } from '@/i18n/index.js'
 import { expressionLabel, expressionTitle } from './labels.js'
 import { bundledContext, choices, contextFor, normalize } from './expressions.js'
 import { getReadingAssetPayload } from '@/api/reading-repository.js'
-import { buildRecall } from './buildRecall.js'
+import { buildRecall } from '@/modules/reading-recall/buildRecall.js'
 
-const props = defineProps({ round: Object, busy: Boolean })
+const props = defineProps({ round: Object, busy: Boolean, active: { type: Boolean, required: true } })
 const emit = defineEmits(['answer','finish'])
 const { mode, rows, level, reverse } = props.round
 const locating = mode === 'locate'
@@ -19,9 +19,10 @@ const context = shallowRef(null)
 const results = ref([])
 const answered = computed(() => results.value[index.value])
 const options = shallowRef([])
-const start = Date.now()
 const elapsed = ref(0)
 const seconds = computed(() => timed ? Math.max(0, rows.length * 30 - elapsed.value) : elapsed.value)
+let activeSince = null
+let playedMs = 0
 let timer
 let ended = false
 
@@ -50,8 +51,8 @@ function selectText(event) {
   }
 }
 function submit(value) {
-  if (ended || answered.value || props.busy) return
-  if (timed && Date.now() - start >= rows.length * 30000) return finish()
+  if (!props.active || ended || answered.value || props.busy) return
+  if (timed && elapsedMs() >= rows.length * 30000) return finish()
   const correct = !!value && normalize(value) === normalize(target.value)
   const { key, from, to, source, title, id } = row.value
   results.value.push({ key, from, to, source, title, id, correct, value })
@@ -63,29 +64,42 @@ function next() {
   prepare()
 }
 function finish() {
-  if (ended || props.busy) return
+  if (!props.active || ended || props.busy) return
   ended = true
-  clearInterval(timer)
+  pause()
   emit('finish', { id: crypto.randomUUID(), mode, level, reverse, time: Date.now(), total: rows.length, elapsed: elapsed.value,
     hits: results.value.filter(r => r.correct).length, results: results.value })
 }
 function keydown(event) {
-  if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || props.busy || locating) return
+  if (!props.active || props.busy || locating || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+      event.repeat || event.ctrlKey || event.altKey || event.metaKey || document.querySelector('dialog[open]')) return
+  if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return
   const choice = options.value['abcd'.indexOf(event.key.toLowerCase())]
   if (choice) submit(choice)
 }
-onMounted(() => {
-  prepare()
-  window.addEventListener('keydown', keydown)
-  timer = setInterval(() => {
-    elapsed.value = Math.floor((Date.now() - start) / 1000)
-    if (timed && !seconds.value) finish()
-  }, 250)
-})
-onUnmounted(() => {
+function elapsedMs() {
+  return playedMs + (activeSince === null ? 0 : performance.now() - activeSince)
+}
+function pause() {
   clearInterval(timer)
   window.removeEventListener('keydown', keydown)
-})
+  playedMs = elapsedMs()
+  activeSince = null
+  elapsed.value = Math.floor(playedMs / 1000)
+}
+function syncActivity() {
+  if (!props.active || ended) return pause()
+  if (activeSince !== null) return
+  activeSince = performance.now()
+  window.addEventListener('keydown', keydown)
+  timer = setInterval(() => {
+    elapsed.value = Math.floor(elapsedMs() / 1000)
+    if (timed && !seconds.value) finish()
+  }, 250)
+}
+onMounted(() => { prepare(); syncActivity() })
+watch(() => props.active, syncActivity)
+onBeforeUnmount(pause)
 </script>
 
 <template>

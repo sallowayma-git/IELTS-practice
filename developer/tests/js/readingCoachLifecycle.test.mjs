@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import * as routing from '../../../apps/writing-vue/src/modules/practice-reading/coachTurnRouting.js'
+import * as coreTranscript from '../../../apps/writing-vue/src/modules/coach-core/coachTranscript.js'
 
 // Coach panel lifecycle: what the learner sees while a request runs, how a
 // failure leaves a way forward, and that drafts/threads never bleed together.
@@ -70,7 +71,7 @@ function createModule(api) {
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(
-    (name) => name === 'vue' ? vue : name === './api' ? { readingCoachApi: api, readingSessionApi: {} } : name === './coachTurnRouting.js' ? routing : appRequire(name),
+    (name) => name === 'vue' ? vue : name === './api' ? { readingCoachApi: api, readingSessionApi: {} } : name === './coachTurnRouting.js' ? routing : name === '../coach-core/coachTranscript.js' ? coreTranscript : appRequire(name),
     module, module.exports
   )
   return module.exports

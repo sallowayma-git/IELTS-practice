@@ -41,9 +41,7 @@
 import { computed, ref } from 'vue'
 import { t } from '@/i18n/index.js'
 import { useReadingDataTools } from '@/modules/practice-reading/useReadingDataTools.js'
-import { useDialogFocus } from './useDialogFocus.js'
-import { useScrimDismiss } from './useScrimDismiss.js'
-import { useEscapeClose } from './useEscapeClose.js'
+import { useModal } from '@/composables/useModal.js'
 
 const props = defineProps({ mode: String, message: Object, busy: Boolean, readOnly: Boolean })
 const emit = defineEmits(['close', 'import', 'export', 'changed'])
@@ -57,9 +55,7 @@ const notice = computed(() => archive.value ? reading.message.value : props.mess
 function close() {
   if (!locked.value) emit('close')
 }
-const scrim = useScrimDismiss(close)
-useDialogFocus(root)
-useEscapeClose(close)
+const { scrim } = useModal({ root, close, escape: true })
 
 function fullTransfer() {
   archive.value = false

@@ -227,7 +227,7 @@ impl LanguageModel for ClosingModel {
 #[async_trait]
 impl AgentModel for ClosingModel {
     async fn respond(&self, request: AgentModelRequest) -> Result<AgentModelResponse, AgentModelFailure> {
-        let closing = request.tools.is_empty();
+        let closing = request.tool_choice_none;
         let mut captured = self.0.lock().unwrap();
         captured.push(request);
         Ok(AgentModelResponse {
@@ -249,7 +249,7 @@ async fn retrieval_budget_reserves_a_final_answer_instead_of_exhausting_after_to
     assert!(result.assistant_message.content.contains("Evidence is limited"));
     let requests = captured.lock().unwrap();
     assert!((2..=4).contains(&requests.len()));
-    assert!(requests.last().unwrap().tools.is_empty());
+    assert!(requests.last().unwrap().tool_choice_none);
     let costs:Vec<_> = requests.iter().map(|r|ielts_domain::estimate_tokens(&serde_json::to_string(r).unwrap())).collect();
     assert!(costs.iter().all(|c|*c<=6000));
     assert!(costs.iter().sum::<u32>()<=14000);

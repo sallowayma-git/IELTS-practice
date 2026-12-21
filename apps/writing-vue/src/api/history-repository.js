@@ -2,7 +2,7 @@
  * Unified history repository — Tauri SQLite v2 only.
  */
 
-import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from './tauri-bridge.js'
+import { invokeData, isTauriRuntime } from './tauri-bridge.js'
 import { normalizeHistoryViewModel } from './history-view-model.js'
 
 export { isTauriRuntime }
@@ -29,10 +29,9 @@ function exportError(code, recordCount, total) {
 
 export async function listHistory(query = {}) {
   const command = query.canonicalAttempts ? 'list_history_attempts' : 'list_history'
-  const response = await invokeCommand(command, {
+  const page = await invokeData(command, {
     query: { ...historyFilters(query), limit: query.limit ?? 20, offset: query.offset ?? 0 }
   })
-  const page = unwrapCommandResponse(response, command)
   return {
     source: 'tauri',
     items: (page?.items || []).map(normalizeHistoryViewModel),
@@ -49,8 +48,7 @@ export async function listHistory(query = {}) {
  * Bounds are inclusive local days; omit either for an open side.
  */
 export async function listHistoryActivityDays({ startDay = null, endDay = null } = {}) {
-  const response = await invokeCommand('history_activity_days', { startDay, endDay })
-  return unwrapCommandResponse(response, 'history_activity_days') || []
+  return await invokeData('history_activity_days', { startDay, endDay }) || []
 }
 
 /**
@@ -100,34 +98,30 @@ export async function listHistoryAll(query = {}, options = {}) {
 }
 
 export async function getHistoryDetail(attemptId) {
-  const response = await invokeCommand('get_history_detail', { attemptId })
   return {
     source: 'tauri',
-    detail: unwrapCommandResponse(response, 'get_history_detail')
+    detail: await invokeData('get_history_detail', { attemptId })
   }
 }
 
 export async function getQuestionHistoryStatistics() {
-  const response = await invokeCommand('history_question_statistics')
-  return unwrapCommandResponse(response, 'history_question_statistics') || []
+  return await invokeData('history_question_statistics') || []
 }
 
 export async function getWritingHistoryStatistics(range = 'all') {
-  const response = await invokeCommand('history_writing_statistics', {
-    query: { range: String(range || 'all') }
-  })
   return {
     source: 'tauri',
-    statistics: unwrapCommandResponse(response, 'history_writing_statistics')
+    statistics: await invokeData('history_writing_statistics', {
+    query: { range: String(range || 'all') }
+  })
   }
 }
 
 export async function exportHistory(format = 'csv', query = {}, options = {}) {
-  const response = await invokeCommand('export_history', {
+  const result = await invokeData('export_history', {
     cmd: { format, query: historyFilters(query) },
     persist: options.persist !== false
   })
-  const result = unwrapCommandResponse(response, 'export_history')
   const { total, recordCount, truncated } = result || {}
   if (result?.format !== format || !Number.isSafeInteger(total) || total < 0
     || !Number.isSafeInteger(recordCount) || recordCount < 0 || typeof truncated !== 'boolean') {
@@ -140,10 +134,9 @@ export async function exportHistory(format = 'csv', query = {}, options = {}) {
 }
 
 export async function deleteHistoryAttempts(attemptIds) {
-  const response = await invokeCommand('delete_history_attempts', {
+  return Number(await invokeData('delete_history_attempts', {
     cmd: { attemptIds: Array.isArray(attemptIds) ? attemptIds : [] }
-  })
-  return Number(unwrapCommandResponse(response, 'delete_history_attempts') || 0)
+  }) || 0)
 }
 
 function changedScope() {
@@ -157,20 +150,18 @@ function changedScope() {
  */
 export async function issueClearHistoryToken(activity, expectedVersion) {
   if (!expectedVersion) throw changedScope()
-  const response = await invokeCommand('history_issue_clear_token', {
+  return await invokeData('history_issue_clear_token', {
     cmd: { activity: activity || null }, expectedVersion
   })
-  return unwrapCommandResponse(response, 'history_issue_clear_token')
 }
 
 export async function clearHistory(activity, expectedCount, expectedVersion) {
   if (!Number.isSafeInteger(expectedCount) || expectedCount < 0) throw changedScope()
   const { token, clearableCount } = await issueClearHistoryToken(activity, expectedVersion)
   if (expectedCount !== clearableCount) throw changedScope()
-  const response = await invokeCommand('clear_history', {
+  return Number(await invokeData('clear_history', {
     cmd: { activity: activity || null, token }
-  })
-  return Number(unwrapCommandResponse(response, 'clear_history') || 0)
+  }) || 0)
 }
 
 /**

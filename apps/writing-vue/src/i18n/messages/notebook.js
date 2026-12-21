@@ -2187,6 +2187,10 @@ export const notebookMessages = {
     "不准确",
     "Correct"
   ],
+  "notebook.show-more-memories": [
+    "显示更多",
+    "Show more"
+  ],
   "notebook.forget": [
     "忘记",
     "Forget"

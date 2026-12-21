@@ -13,6 +13,8 @@ pub(in crate::ai) struct CanonicalRequest {
     pub temperature: f32,
     pub cache_key: Option<String>,
     pub stream: bool,
+    /// Tools stay defined but may not be called (a closing round).
+    pub tool_choice_none: bool,
 }
 
 pub(in crate::ai) enum Message {
@@ -75,6 +77,7 @@ impl CanonicalRequest {
             temperature: request.temperature,
             cache_key: request.cache_key.clone(),
             stream: false,
+            tool_choice_none: false,
         }
     }
 
@@ -87,6 +90,7 @@ impl CanonicalRequest {
             temperature: request.temperature,
             cache_key: request.cache_key.clone(),
             stream: false,
+            tool_choice_none: request.tool_choice_none,
         }
     }
 }

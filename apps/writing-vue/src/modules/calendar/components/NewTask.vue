@@ -14,7 +14,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { t } from '@/i18n/index.js'
 import { dayText } from '@/modules/checklist/taskText.js'
 import { useChecklist } from '@/modules/checklist/useChecklist.js'
-import { useOutsidePress } from '@/modules/checklist/useOutsidePress.js'
+import { useOutsidePress } from '@/composables/useOutsidePress.js'
 import { clock } from '../calendarCore.js'
 
 /** `at`: `{ day, start, end, x, y }`, start null for a task without a time. */

@@ -124,7 +124,7 @@
         <p v-if="memoryNotice" class="inline-message inline-message-success" role="status">{{ memoryNotice }}</p>
         <p v-if="memoryError" class="inline-message inline-message-error" role="alert">{{ memoryError }}</p>
         <p v-else-if="!memories.length" class="section-meta">{{ t('notebook.coach-has-no-memories-yet-they-ll') }}</p>
-        <div v-else class="notebook-memory__grid">
+        <div v-if="memories.length" class="notebook-memory__grid">
           <div v-for="memory in memories" :key="memory.id" class="notebook-memory__card" :data-memory-id="memory.id">
             <p class="notebook-memory__text">{{ memory.statement }}</p>
             <div class="notebook-memory__actions">
@@ -133,6 +133,9 @@
             </div>
           </div>
         </div>
+        <button v-if="memoriesHaveMore && !memoryError" class="btn btn-text btn-sm notebook-memory__more" type="button"
+          :disabled="loadingMoreMemories || reloadingMemories" @click="loadMoreMemories">{{ t('notebook.show-more-memories') }}</button>
+        <p v-if="moreError" class="inline-message inline-message-error" role="alert">{{ moreError }}</p>
         <dialog ref="correctionDialog" class="card notebook-memory-correction"
           aria-labelledby="memory-correction-title" @cancel.prevent="closeCorrection">
           <form v-if="correctionTarget" @submit.prevent="saveCorrection">
@@ -266,7 +269,7 @@ import {
   previousPracticedDay,
   rememberedSentences
 } from '@/modules/notebook/compose.js'
-import { localDay } from '@/modules/agent-console/format.js'
+import { localDay } from '@/utils/format.js'
 import LearnerPreferences from '@/modules/notebook/LearnerPreferences.vue'
 import { weeklyEntries, weeklyMonth, weeklyMonthSlots, weeklySequence } from '@/modules/notebook/weekly.js'
 import { pickIcon, pickObject } from '@/modules/notebook/doodles.js'
@@ -284,18 +287,30 @@ const WEEK_CARD_OVERLAP = 0.06
 const loading = ref(true)
 const loadError = ref('')
 const entrySources = ref([])
-const entries = computed(() => entrySources.value.map(({ journal, memories, context }) =>
-  buildNotebookEntry(journal, memories, context)).filter(Boolean))
+const memories = ref([])
+const memoriesById = computed(() => new Map(memories.value.map(memory => [memory.id, memory])))
+const entries = computed(() => entrySources.value.map(({ journal, context }) =>
+  buildNotebookEntry(journal, memoriesById.value, context)).filter(Boolean))
 // The host decides each day's monster; ask for the days on the page.
 const dayMoods = useDayMoods()
-watch(entries, (shown) => { if (shown.length) void dayMoods.load(shown.at(-1).day, shown[0].day) })
+watch([() => entries.value.at(-1)?.day, () => entries.value[0]?.day], ([start, end]) => {
+  if (start && end) void dayMoods.load(start, end)
+})
 const weekReports = ref([null, []])
 const weeks = computed(() => weeklySequence(weeklyEntries(...weekReports.value)))
 const selectedMonth = ref(localDay(new Date()).slice(0, 7))
 const monthLabel = computed(() => formatUiDate(`${selectedMonth.value}-01T00:00:00Z`, { year: 'numeric', month: 'long', timeZone: 'UTC' }))
 const monthlySlots = computed(() => weeklyMonthSlots(weeks.value, selectedMonth.value))
-const memories = ref([])
 const memoryError = ref('')
+// The catalog pages by backend rows, not by the sentences kept from them.
+const MEMORY_PAGE = 100
+const memoryOffset = ref(0)
+const memoriesHaveMore = ref(false)
+const loadingMoreMemories = ref(false)
+const reloadingMemories = ref(false)
+const moreError = ref('')
+// Bumped by every reload; a load-more that started before it must not land.
+let memoryGeneration = 0
 const practice = ref([])
 // Worded for the newest entry's day, where the plan is shown.
 const practiceLine = computed(() => practiceLead(practice.value, entries.value[0]?.day))
@@ -325,22 +340,72 @@ function settledValue(result) {
   return result.status === 'fulfilled' ? result.value : null
 }
 
+// Re-reads every page the learner had already opened (at least the first), so a
+// correct/forget does not collapse the list back to page one.
 async function readMemories() {
+  const keep = memoryOffset.value
+  const generation = ++memoryGeneration
+  reloadingMemories.value = true
+  moreError.value = ''
   try {
-    const catalog = await getMemoryCatalog({ includeArchived: false })
-    memories.value = rememberedSentences(catalog)
+    let catalog = await getMemoryCatalog({ includeArchived: false, limit: MEMORY_PAGE })
+    if (generation !== memoryGeneration) return
+    const loaded = [...(catalog?.entries ?? [])]
+    const sentences = rememberedSentences(catalog)
+    while (catalog?.truncated && loaded.length < keep) {
+      catalog = await getMemoryCatalog({ includeArchived: false, limit: MEMORY_PAGE, offset: loaded.length })
+      if (generation !== memoryGeneration) return
+      loaded.push(...(catalog?.entries ?? []))
+      sentences.push(...rememberedSentences(catalog))
+    }
+    // Offsets can shift between page reads; keep the first occurrence of each id.
+    const seen = new Set()
+    memories.value = sentences.filter(memory => !seen.has(memory.id) && seen.add(memory.id))
+    memoryOffset.value = loaded.length
+    memoriesHaveMore.value = Boolean(catalog?.truncated)
     memoryError.value = ''
   } catch {
-    memories.value = []
+    if (generation !== memoryGeneration) return
+    // Nothing was swapped in: the list the learner is looking at stays, with the error beside it.
     memoryError.value = t('notebook.this-section-couldn-t-load-please-try')
+  } finally {
+    if (generation === memoryGeneration) reloadingMemories.value = false
   }
-  return new Map(memories.value.map((memory) => [memory.id, memory]))
+}
+
+// What the learner just did to one memory, shown at once. A later successful
+// re-read replaces it with the stored rows; a failed one leaves it standing.
+// It also retires any re-read already in flight, which read the rows before the change.
+function dropMemoryLocally(id) {
+  memoryGeneration++
+  reloadingMemories.value = false
+  memories.value = memories.value.filter(memory => memory.id !== id)
+  memoryOffset.value = Math.max(0, memoryOffset.value - 1)
+}
+
+async function loadMoreMemories() {
+  if (loadingMoreMemories.value || reloadingMemories.value) return
+  const generation = memoryGeneration
+  loadingMoreMemories.value = true
+  moreError.value = ''
+  try {
+    const catalog = await getMemoryCatalog({ includeArchived: false, limit: MEMORY_PAGE, offset: memoryOffset.value })
+    if (generation !== memoryGeneration) return
+    const known = new Set(memories.value.map(memory => memory.id))
+    memories.value = [...memories.value, ...rememberedSentences(catalog).filter(memory => !known.has(memory.id))]
+    memoryOffset.value += catalog?.entries?.length || 0
+    memoriesHaveMore.value = Boolean(catalog?.truncated)
+  } catch {
+    if (generation === memoryGeneration) moreError.value = t('notebook.this-section-couldn-t-load-please-try')
+  } finally {
+    loadingMoreMemories.value = false
+  }
 }
 
 // Only days the host has already finished are read; see journalWindow.
 // An entry's gap runs back to the previous day with practice. The first
 // ENTRY_LIMIT days are shown. Read enough older days to complete their gaps.
-async function readEntries(memoriesById, plan) {
+async function readEntries(plan) {
   const { days, cutOff } = journalWindow(await getBackgroundJobStatus())
   const shown = days.slice(0, ENTRY_LIMIT)
   const journals = new Map()
@@ -365,7 +430,6 @@ async function readEntries(memoriesById, plan) {
     .map((day, index) => journals.get(day)
       ? {
         journal: journals.get(day),
-        memories: memoriesById,
         context: {
           previousDay: previousPracticedDay(days, index, practiced, cutOff),
           plan
@@ -392,12 +456,12 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const [memoriesById, checklist] = await Promise.all([
+    const [, checklist] = await Promise.all([
       readMemories(),
       checklistAction({ kind: 'read' }).catch(() => null)
     ])
     practice.value = nextPractice(checklist)
-    entrySources.value = await readEntries(memoriesById, practice.value)
+    entrySources.value = await readEntries(practice.value)
     weekReports.value = await readWeeks()
     if (weeks.value.length) selectedMonth.value = weeklyMonth(weeks.value[0])
   } catch {
@@ -464,6 +528,8 @@ async function saveCorrection() {
       text: correctionText.value.trim()
     })
     memoryNotice.value = t('notebook.correction-saved-coach-will-use-your-wording')
+    // The original is archived now (its id/version are stale); the corrected wording lives in the preferences list.
+    dropMemoryLocally(memory.id)
     await Promise.all([readMemories(), learnerPreferences.value?.refresh()])
   } catch (failure) {
     correctionError.value = formatUiError(failure, 'notebook.couldn-t-save-the-correction-please-try')
@@ -481,6 +547,7 @@ async function forget(memory) {
   try {
     await forgetMemory({ memoryId: memory.id, expectedVersion: memory.version, reason: 'user_notebook_forget' })
     notice.value = t('notebook.memory-forgotten')
+    dropMemoryLocally(memory.id)
     await readMemories()
   } catch {
     actionError.value = t('notebook.couldn-t-forget-this-memory-refresh-and')
@@ -691,8 +758,8 @@ watchEffect((onCleanup) => {
   let cancelled = false
   const timer = setTimeout(async () => {
     try {
-      const byId = weeklyPending ? await readMemories() : new Map(memories.value.map(memory => [memory.id, memory]))
-      const sources = await readEntries(byId, practice.value)
+      if (weeklyPending) await readMemories()
+      const sources = await readEntries(practice.value)
       const refreshed = weeklyPending ? await readWeeks() : null
       if (cancelled) return
       if (refreshed) {
@@ -1026,6 +1093,8 @@ button.notebook-week-card:active {
   margin: 0;
   font-family: var(--anth-font-serif);
 }
+
+.notebook-memory__more { margin-top: var(--anth-space-3); }
 
 .notebook-memory__actions {
   display: flex;

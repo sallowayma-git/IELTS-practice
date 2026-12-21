@@ -1,11 +1,14 @@
 """Expression report paging and bilingual practice, run by language_domains_flow.py."""
+import re
+
 from playwright.sync_api import expect
 
 
 MOCK = r"""
 (() => {
   const ok = data => ({ ok: true, data })
-  const fixture = window.expressionTest = { calls: [], writes: [] }
+  const fixture = window.expressionTest = { calls: [], writes: [], rejectNext: null }
+  const delaySession = location.hash === '#/vocabulary?view=words'
   const modes = ['原文定位', '四选一', '限时挑战', '词义判断', 'future-mode']
   const reports = Array.from({length: 1000}, (_, i) => ({
     key: 'round:' + i, mode: modes[i % modes.length], hits: 0, total: 2, elapsed: 20,
@@ -16,6 +19,9 @@ MOCK = r"""
     if (command.startsWith('vocab_expression')) fixture.calls.push([command, args])
     if (command === 'list_settings') {
       if (args.namespace === 'expression-study') fixture.calls.push(['full-history'])
+      if (delaySession && args.keys?.some(key => key.startsWith('vocabulary-session:'))) {
+        await new Promise(resolve => { fixture.resumeSession = resolve })
+      }
       return ok([])
     }
     if (command === 'vocab_expression_history') {
@@ -32,6 +38,10 @@ MOCK = r"""
     })))
     if (command === 'upsert_setting') {
       const {namespace, key, value} = args.cmd
+      if (namespace === 'expression-study' && fixture.rejectNext && key.startsWith(fixture.rejectNext)) {
+        fixture.rejectNext = null
+        return { ok: false, error: { code: 'fixture.save_failed', message: 'Write refused' } }
+      }
       if (namespace === 'expression-study') fixture.writes.push({key, value})
       if (namespace === 'expression-study' && key.startsWith('round:')) {
         const {results, ...summary} = value
@@ -49,8 +59,12 @@ MOCK = r"""
 
 
 def check_expressions(page, url):
+    page.clock.install()
     page.add_init_script(MOCK)
     page.goto(f"{url}/#/expressions?reports=1")
+    # The old route redirects into the vocabulary paraphrase mode, records tab.
+    expect(page).to_have_url(re.compile(r"#/vocabulary\?.*mode=paraphrase"))
+    expect(page).to_have_url(re.compile(r"tab=records"))
     surface = page.locator(".expressions")
     summaries = surface.locator("details > summary")
     answers = surface.locator("details > p")
@@ -77,7 +91,7 @@ def check_expressions(page, url):
     expect(surface.locator("nav")).to_contain_text("2 / 50")
     expect(answers).to_have_count(0)
     assert page.evaluate("expressionTest.calls.at(-1)[1].offset") == 20
-    surface.get_by_role("button", name="Back to practice").click()
+    surface.get_by_role("tab", name="Practice").click()
     surface.get_by_role("button", name="Vocabulary by passage").click()
     surface.get_by_role("button", name="Paraphrases").click()
     level = surface.get_by_role("combobox", name="Passage difficulty")
@@ -119,3 +133,87 @@ def check_expressions(page, url):
     assert calls.count("vocab_expression_progress") == 1
     assert calls.count("vocab_expressions") == 3
     assert "full-history" not in calls
+    check_paraphrase_activity(page, surface)
+
+    # Cold start from the word list. The passage link must work even when
+    # restoring the independent review session has not finished.
+    page.locator('[data-tour="nav-sub-words"]').click()
+    expect(page).to_have_url(re.compile(r"#/vocabulary\?view=words$"))
+    page.reload()
+    page.wait_for_function("() => !!window.expressionTest?.resumeSession")
+    locale("en-US")
+    page.locator(".wordbook-controls > summary").click()
+    page.get_by_role("link", name="Practise word meanings by passage").click()
+    heading = surface.get_by_role("heading", name="Vocabulary by passage")
+    expect(heading).to_be_visible()
+    page.evaluate("expressionTest.resumeSession()")
+    expect(page.locator('[data-tour="vocabulary-settings"]')).to_be_enabled()
+    expect(heading).to_be_visible()
+
+
+def check_paraphrase_activity(page, surface):
+    practice = surface.get_by_role("tab", name="Practice")
+    records = surface.get_by_role("tab", name="Records")
+    words = page.locator('[data-tour="nav-sub-words"]')
+    options = surface.locator(".options button")
+    summaries = surface.locator("details > summary")
+    writes = page.evaluate("expressionTest.writes.length")
+
+    practice.click()
+    surface.get_by_role("button", name="Timed challenge", exact=True).click()
+    surface.locator('input[type="number"]').fill("1")
+    surface.get_by_role("button", name="Start practice").click()
+    expect(options.first).to_be_enabled()
+    records.click()
+    expect(options.first).to_be_hidden()
+    page.keyboard.press("a")
+    page.clock.fast_forward(35_000)
+    practice.click()
+    expect(options.first).to_be_visible()
+    expect(options.first).to_be_enabled()
+
+    page.locator('[data-tour="vocabulary-settings"]').click()
+    settings = page.locator("#vocabulary-settings-dialog[open]")
+    expect(settings).to_be_visible()
+    page.keyboard.press("b")
+    page.clock.fast_forward(35_000)
+    settings.locator("header button").click()
+    expect(options.first).to_be_enabled()
+
+    words.click()
+    page.locator(".vwords__search").press_sequentially("abcd")
+    page.clock.fast_forward(35_000)
+    page.locator('[data-tour="nav-sub-study"]').click()
+    expect(options.first).to_be_visible()
+    expect(options.first).to_be_enabled()
+    assert page.evaluate("expressionTest.writes.length") == writes
+
+    # A failed answer blocks both same-route navigation and mode changes.
+    page.evaluate("expressionTest.rejectNext = 'item:'")
+    page.keyboard.press("a")
+    retry = surface.get_by_role("button", name="Try saving again")
+    expect(retry).to_be_visible()
+    words.click()
+    expect(page).to_have_url(re.compile(r"#/vocabulary$"))
+    expect(page.locator(".vocabulary-mode button")).to_have_count(3)
+    expect(page.locator(".vocabulary-mode button").nth(1)).to_be_disabled()
+    retry.click()
+    expect(retry).to_have_count(0)
+    assert page.evaluate("expressionTest.writes.length") == writes + 1
+
+    # An unsaved preview must never become a persisted entry on reopening.
+    page.evaluate("expressionTest.rejectNext = 'round:'")
+    surface.get_by_role("button", name="View report").click()
+    expect(summaries.first).to_contain_text("Timed challenge")
+    surface.get_by_role("button", name="Skip saving").click()
+    expect(summaries.first).to_contain_text("Multiple choice")
+    practice.click()
+    records.click()
+    expect(summaries.first).to_contain_text("Multiple choice")
+    expect(surface.locator("details[open]")).to_have_count(0)
+    assert page.evaluate("expressionTest.writes.length") == writes + 1
+
+    words.click()
+    page.locator(".wordbook-controls > summary").click()
+    page.get_by_role("link", name="Practise word meanings by passage").click()
+    expect(surface.get_by_role("heading", name="Vocabulary by passage")).to_be_visible()

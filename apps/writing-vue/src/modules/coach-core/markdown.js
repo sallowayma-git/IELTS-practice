@@ -3,7 +3,8 @@
  *
  * parseMarkdown() returns a plain block tree; nothing in it is HTML. The view
  * layer (MarkdownView.vue) turns the tree into VNodes, so every piece of text
- * reaches the DOM as a text node and raw HTML can never execute.
+ * reaches the DOM as a text node and raw HTML can never execute. Streaming-safe:
+ * an unterminated fence is a code block that has not ended yet.
  *
  *   block  = { type: 'p'|'quote', inline } | { type: 'h', level: 3|4, inline }
  *          | { type: 'ul'|'ol', items: inline[] } | { type: 'pre', text }
@@ -15,7 +16,7 @@ const HEADING = /^(#{1,4})\s+(.*)$/
 const BULLET = /^\s*[-*+]\s+(.*)$/
 const ORDERED = /^\s*\d+[.)]\s+(.*)$/
 const QUOTE = /^>\s?(.*)$/
-const FENCE = /^```/
+const FENCE = /^\s*```/
 
 export function parseInline(source) {
   const nodes = []
@@ -86,8 +87,11 @@ function readBlock(lines, start) {
   return { block: { type: 'p', inline: joinLines(lines.slice(start, end).map((l) => l.trim())) }, end }
 }
 
-export function parseMarkdown(source) {
-  const lines = String(source ?? '').replace(/\r\n?/g, '\n').split('\n')
+const CACHE_LIMIT = 200
+const cache = new Map()
+
+function parseBlocks(source) {
+  const lines = source.replace(/\r\n?/g, '\n').split('\n')
   const blocks = []
   let index = 0
   while (index < lines.length) {
@@ -96,5 +100,16 @@ export function parseMarkdown(source) {
     blocks.push(block)
     index = end
   }
+  return blocks
+}
+
+/** Cached: a streaming answer is re-parsed on every delta, and trees are never mutated. */
+export function parseMarkdown(source) {
+  const key = String(source ?? '')
+  const hit = cache.get(key)
+  if (hit) return hit
+  const blocks = parseBlocks(key)
+  if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value)
+  cache.set(key, blocks)
   return blocks
 }

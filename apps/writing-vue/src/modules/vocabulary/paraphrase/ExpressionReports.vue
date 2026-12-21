@@ -5,7 +5,6 @@ import { formatUiDate, t } from '@/i18n/index.js'
 import { expressionLabel, expressionTitle } from './labels.js'
 
 const props = defineProps({ latest: Object })
-defineEmits(['close'])
 const pageSize = 20
 const page = ref(0)
 const total = ref(0)
@@ -59,8 +58,7 @@ onMounted(() => load(0))
 </script>
 
 <template>
-  <button @click="$emit('close')">← {{ t('expressions.training') }}</button>
-  <h1>{{ t('expressions.reports') }}</h1>
+  <h2>{{ t('expressions.reports') }}</h2>
   <p v-if="loading" role="status">{{ t('expressions.loading-history') }}</p>
   <p v-else-if="failed" role="alert">{{ t('expressions.cannot-load-history') }} <button @click="load(requestedPage)">{{ t('common.retry') }}</button></p>
   <p v-else-if="!rows.length">{{ t('expressions.no-history') }}</p>

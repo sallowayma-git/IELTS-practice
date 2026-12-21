@@ -19,9 +19,7 @@
 <script setup>
 import { t } from '@/i18n/index.js'
 import { ref } from 'vue'
-import { useEscapeClose } from './useEscapeClose.js'
-import { useDialogFocus } from './useDialogFocus.js'
-import { useScrimDismiss } from './useScrimDismiss.js'
+import { useModal } from '@/composables/useModal.js'
 
 const props = defineProps({
   state: { type: Object, required: true },
@@ -32,11 +30,9 @@ const props = defineProps({
 
 // Mounted only while open, so it sits on top of the Esc stack above any dialog beneath.
 const root = ref(null)
-const scrim = useScrimDismiss(() => props.close())
 // The opener is read once: the state is reset the moment the dialog closes.
 const { opener, returnFocus } = props.state
-useDialogFocus(root, { returnTo: () => returnFocus?.() ?? opener })
-useEscapeClose(() => props.close())
+const { scrim } = useModal({ root, close: () => props.close(), escape: true, returnTo: () => returnFocus?.() ?? opener })
 </script>
 
 <style scoped>

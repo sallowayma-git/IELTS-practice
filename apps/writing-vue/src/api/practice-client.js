@@ -24,7 +24,7 @@ import {
   listCoachMessages
 } from '@/api/enrichment-repository.js'
 import { Channel } from '@tauri-apps/api/core'
-import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData } from '@/api/tauri-bridge.js'
 
 function newKey(prefix = 'p') {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
@@ -148,8 +148,7 @@ export const practiceHistory = {
       error.code = 'reading.archive_unsupported'
       throw error
     }
-    const response = await invokeCommand('reading_export_archive')
-    return unwrapCommandResponse(response, 'reading_export_archive')
+    return await invokeData('reading_export_archive')
   },
 
   async importArchive(activity, payload) {
@@ -158,10 +157,9 @@ export const practiceHistory = {
       error.code = 'reading.archive_unsupported'
       throw error
     }
-    const response = await invokeCommand('reading_import_archive', {
+    const raw = await invokeData('reading_import_archive', {
       value: payload
-    })
-    const raw = unwrapCommandResponse(response, 'reading_import_archive') || {}
+    }) || {}
     const result = {
       imported: Number(raw.imported ?? raw.importedCount ?? 0),
       failed: Number(raw.failed ?? raw.failedCount ?? 0),
@@ -286,8 +284,7 @@ export const practiceCoach = {
         }
         invokeArgs.onDelta = onDelta
       }
-      const response = await invokeCommand('coach_run', invokeArgs)
-      const result = unwrapCommandResponse(response, 'coach_run') || {}
+      const result = await invokeData('coach_run', invokeArgs) || {}
       const answer = String(result.assistantMessage?.content || '').trim()
       if (!answer) {
         const error = new Error('教练未返回有效回答')
@@ -309,8 +306,7 @@ export const practiceCoach = {
   },
 
   async forgetPreference(threadId, preferenceKey) {
-    const response = await invokeCommand('coach_forget_preference', { threadId, preferenceKey })
-    return unwrapCommandResponse(response, 'coach_forget_preference')
+    return await invokeData('coach_forget_preference', { threadId, preferenceKey })
   }
 }
 

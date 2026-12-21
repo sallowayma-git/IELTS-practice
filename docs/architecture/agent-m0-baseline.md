@@ -1,5 +1,7 @@
 # Agent M0 基线冻结
 
+> 注：Agent 工作台（`/dev/agent`、`AgentConsolePage`、`VITE_FEATURE_AGENT_WORKSPACE_V1`）前端已下线，由 Nina 伴学（`/coach`）取代；本文中的工作台描述仅为 M0 历史基线。
+
 日期：2026-08-11
 分支：`IELTS-WRITING-FEAT`
 产品目标：打包的 Tauri 2 + Vue 桌面客户端

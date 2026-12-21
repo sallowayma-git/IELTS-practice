@@ -17,16 +17,12 @@
 <script setup>
 import { ref } from 'vue'
 import { t } from '@/i18n/index.js'
-import { useDialogFocus } from './useDialogFocus.js'
-import { useScrimDismiss } from './useScrimDismiss.js'
-import { useEscapeClose } from './useEscapeClose.js'
+import { useModal } from '@/composables/useModal.js'
 
 const emit = defineEmits(['close'])
 const root = ref(null)
 const close = () => emit('close')
-const scrim = useScrimDismiss(close)
-useDialogFocus(root)
-useEscapeClose(close)
+const { scrim } = useModal({ root, close, escape: true })
 </script>
 
 <style scoped>

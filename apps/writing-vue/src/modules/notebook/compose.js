@@ -11,7 +11,7 @@ import { t } from '../../i18n/index.js'
  * No model is involved.
  */
 import { dailyReviewOf, dailyTitle } from './daily.js'
-import { formatJournalDate, formatMemoryStatement } from '../agent-console/format.js'
+import { formatJournalDate, formatMemoryStatement } from '../../utils/format.js'
 import { LONG_GAP_DAYS, daysBetween, dayNumber, keyFor, phrase } from './phrasing.js'
 import {
   changeRows,

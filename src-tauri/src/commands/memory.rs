@@ -7,7 +7,9 @@ use ielts_domain::{
 };
 use serde::Deserialize;
 use serde_json::Value;
-use tauri::{AppHandle, State};
+#[cfg(feature = "developer-tools")]
+use tauri::AppHandle;
+use tauri::State;
 
 use crate::app::application_store::ApplicationStore;
 use crate::app::state::AppDb;
@@ -53,30 +55,6 @@ pub async fn cognitive_runtime_status(
     runtime: State<'_, RuntimeManager>,
 ) -> Result<CommandResponse<RuntimeStatus>, ErrorEnvelope> {
     Ok(CommandResponse::success(runtime.status().await))
-}
-
-#[tauri::command]
-pub async fn cognitive_runtime_health(
-    app: AppHandle,
-    runtime: State<'_, RuntimeManager>,
-) -> Result<CommandResponse<RuntimeStatus>, ErrorEnvelope> {
-    if let Err(error) = runtime.start(&app).await {
-        return Ok(runtime_failure(error));
-    }
-    Ok(match runtime.health().await {
-        Ok(status) => CommandResponse::success(status),
-        Err(error) => runtime_failure(error),
-    })
-}
-
-#[tauri::command]
-pub async fn cognitive_runtime_cancel(
-    runtime: State<'_, RuntimeManager>,
-) -> Result<CommandResponse<RuntimeStatus>, ErrorEnvelope> {
-    Ok(match runtime.cancel().await {
-        Ok(()) => CommandResponse::success(runtime.status().await),
-        Err(error) => runtime_failure(error),
-    })
 }
 
 #[cfg(feature = "developer-tools")]
@@ -157,6 +135,8 @@ pub struct MemoryCatalogInput {
     pub include_archived: bool,
     #[serde(default = "default_catalog_limit")]
     pub limit: u32,
+    #[serde(default)]
+    pub offset: u32,
 }
 
 fn default_catalog_limit() -> u32 {
@@ -177,6 +157,7 @@ pub fn memory_catalog_list(
         user_id: "local".into(),
         include_archived: input.include_archived,
         limit: input.limit,
+        offset: input.offset,
     }))
 }
 
@@ -254,6 +235,7 @@ fn db_failure<T>(error: ielts_db::DbError) -> CommandResponse<T> {
     CommandResponse::failure(ErrorEnvelope::new("memory.persistence_failed", error.to_string(), false))
 }
 
+#[cfg(feature = "developer-tools")]
 fn runtime_failure<T>(error: crate::cognitive_runtime::RuntimeHostError) -> CommandResponse<T> {
     CommandResponse::failure(ErrorEnvelope::new("memory.runtime_failed", error.to_string(), true))
 }

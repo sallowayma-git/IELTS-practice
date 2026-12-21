@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { listen } from '@tauri-apps/api/event'
-import { getDayMoods, setDayMood } from '@/api/day-mood-repository.js'
+import { getDayMoods, setDayMood } from '@/api/commands.js'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { formatUiError } from '@/i18n/index.js'
 import { localDayOf } from '@/modules/checklist/checklistCore.js'

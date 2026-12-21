@@ -8,7 +8,7 @@ import { t } from '../i18n/index.js'
 export const LAN_BLOCKED_NAV_KEYS = new Set(['settings'])
 
 /** Route names the tablet cannot open; they redirect to the overview. */
-export const LAN_BLOCKED_ROUTE_NAMES = new Set(['Settings', 'IdictationSpeaking', 'AgentConsole', 'Expressions'])
+export const LAN_BLOCKED_ROUTE_NAMES = new Set(['Settings', 'IdictationSpeaking', 'Expressions'])
 
 /** Library source filters backed by the desktop-only idictation window. */
 export const LAN_BLOCKED_SOURCES = new Set(['idictation', 'idictation-exam', 'idictation-jijing'])

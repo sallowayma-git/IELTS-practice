@@ -27,6 +27,7 @@ pub(crate) fn setup_writes(
     commands::ota::seed_content_at_startup(app, paths, db)?;
     seed_listening_pack(&app.path().resource_dir()?.join("listening"), db);
     recover_interrupted_work(db);
+    heal_recall_index_in_background(app);
     Ok(())
 }
 
@@ -41,6 +42,22 @@ fn seed_listening_pack(pack: &std::path::Path, db: &AppDb) {
         Ok(assets) => tracing::info!(assets, "validated and indexed bundled listening resources"),
         Err(err) => tracing::error!(error = %err, "failed to seed bundled listening resources"),
     }
+}
+
+/// The recall index is a projection; a count mismatch with its sources means a
+/// write escaped the triggers, and the projection is simply rebuilt. The check
+/// scans the recall view, so it runs off the setup thread; it takes the same
+/// connection lock as every other writer, one short call at a time.
+fn heal_recall_index_in_background(app: &tauri::AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let started = std::time::Instant::now();
+        let db = app.state::<AppDb>();
+        match db.with_conn(ielts_db::recall::ensure_recall_index_consistent) {
+            Ok(rebuilt) => tracing::info!(rebuilt, elapsed_ms = started.elapsed().as_millis() as u64, "checked the recall index"),
+            Err(err) => tracing::error!(error = %err, "failed to check the recall index"),
+        }
+    });
 }
 
 fn recover_interrupted_work(db: &AppDb) {

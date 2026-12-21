@@ -1,6 +1,6 @@
 <script>
 import { h } from 'vue'
-import { parseMarkdown } from '../markdown.js'
+import { parseMarkdown } from './markdown.js'
 
 // Renders the parser's tree as VNodes. Text only ever becomes text nodes.
 const INLINE_TAGS = { strong: 'strong', em: 'em' }
@@ -20,7 +20,7 @@ function block(node) {
     case 'quote': return h('blockquote', [h('p', inline(node.inline))])
     case 'ul':
     case 'ol': return h(node.type, node.items.map((item) => h('li', inline(item))))
-    case 'pre': return h('pre', [h('code', node.text)])
+    case 'pre': return h('pre', { tabindex: 0 }, [h('code', node.text)])
     default: return h('p', inline(node.inline))
   }
 }

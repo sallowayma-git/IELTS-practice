@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import * as routing from '../../../apps/writing-vue/src/modules/practice-reading/coachTurnRouting.js'
+import * as coreTranscript from '../../../apps/writing-vue/src/modules/coach-core/coachTranscript.js'
 
 // Coach preference cards ("要记住这个学习偏好吗？") and the feedback entry points
 // under an answer: when a card shows, what confirm/dismiss do with each host
@@ -65,7 +66,7 @@ function harness({ messages, savedFeedback = [], confirm, dismiss, feedbackFails
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(
-    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : appRequire(name),
+    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : name === '../coach-core/coachTranscript.js' ? coreTranscript : appRequire(name),
     module, module.exports
   )
   const submission = { sessionId: 'attempt-1', examId: 'exam-1' }
@@ -410,10 +411,9 @@ test('the API client calls the host commands with direct arguments', async () =>
     .replace(/^export default .*$/m, '')
     .replace(/^export (async function|function|const) /gm, '$1 ')
   const calls = []
-  const exported = new Function('invokeCommand', 'unwrapCommandResponse',
+  const exported = new Function('invokeData',
     `${source}\nreturn { confirmCoachMemoryCard, dismissCoachMemoryCard }`)(
-    async (command, args) => { calls.push({ command, args }); return { ok: true, data: { memoryId: 'm' } } },
-    (response) => response.data
+    async (command, args) => { calls.push({ command, args }); return { memoryId: 'm' } }
   )
   assert.deepEqual(await exported.confirmCoachMemoryCard('a1', 2, '先给例子'), { memoryId: 'm' })
   await exported.dismissCoachMemoryCard('a1', 2)
@@ -437,7 +437,7 @@ test('the API client calls the host commands with direct arguments', async () =>
 })
 
 test('panel markup: a named group, live status, keyboard-reachable controls, page wiring', () => {
-  const cardSource = readApp('modules/practice-reading/components/ReadingCoachMemoryCard.vue')
+  const cardSource = readApp('modules/coach-core/CoachMemoryCard.vue')
   assert.match(cardSource, /role="group"\s+aria-label="学习偏好确认"/)
   assert.ok(cardSource.includes('要记住这个学习偏好吗？'))
   assert.match(cardSource, /role="status"\s+aria-live="polite"/)
@@ -451,7 +451,7 @@ test('panel markup: a named group, live status, keyboard-reachable controls, pag
   assert.ok(!/useReadingCoach'[^]*coachQuery/.test(cardSource) && !cardSource.includes('coachQuery'), 'the card has its own draft')
 
   const panel = readApp('modules/practice-reading/components/ReadingCoachPanel.vue')
-  assert.ok(panel.includes('<ReadingCoachMemoryCard'))
+  assert.ok(panel.includes('<CoachMemoryCard'))
   assert.ok(panel.includes('coachMemoryCards[entry.id]'))
   assert.ok(panel.includes('focusInput()'), 'focus returns to the composer')
   assert.ok(panel.includes('data-reading-coach-strategy') && panel.includes('coachStrategyLabel(entry)'))

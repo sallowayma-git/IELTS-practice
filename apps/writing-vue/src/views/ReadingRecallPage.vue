@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getReadingAssetPayload, listReadingAssets } from '@/api/reading-repository.js'
-import { getPracticeLibraryProgress, updatePracticeLibraryFlags } from '@/api/practice-library-progress.js'
+import { getPracticeLibraryProgress, updatePracticeLibraryFlags } from '@/api/commands.js'
 import { isIdictationReading, isIdictationMaterial } from '@/api/idictation.js'
 import { isJiufenAsset } from '@/api/jiufen.js'
 import { hasReadingPracticePayload } from '@/modules/practice-reading/readingAssetCore.js'

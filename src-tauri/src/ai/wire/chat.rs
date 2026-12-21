@@ -40,7 +40,8 @@ impl WireAdapter for ChatAdapter {
         } else {
             json!({ "model": model, "messages": messages })
         };
-        if !request.tools.is_empty() {
+        // Closing round: omit tools entirely; some endpoints reject tool_choice "none".
+        if !request.tools.is_empty() && !request.tool_choice_none {
             body["tools"] = json!(request
                 .tools
                 .iter()
@@ -345,6 +346,33 @@ mod tests {
         Message::Text { role: role.into(), content: content.into() }
     }
 
+
+    fn closing_request(tool_choice_none: bool) -> CanonicalRequest {
+        CanonicalRequest {
+            model: "m".into(),
+            messages: vec![text("user", "answer now")],
+            tools: vec![ielts_application::AgentToolDefinition {
+                name: "find".into(),
+                description: "Find".into(),
+                parameters: json!({"type": "object"}),
+            }],
+            json_output: false,
+            temperature: 0.1,
+            cache_key: None,
+            stream: false,
+            tool_choice_none,
+        }
+    }
+
+    #[test]
+    fn closing_round_omits_tools_and_tool_choice() {
+        let body = ChatAdapter.build(&closing_request(true), "https://example.test/v1");
+        assert!(body.get("tools").is_none());
+        assert!(body.get("tool_choice").is_none());
+        let open = ChatAdapter.build(&closing_request(false), "https://example.test/v1");
+        assert_eq!(open["tool_choice"], "auto");
+    }
+
     #[test]
     fn several_system_messages_become_one_joined_system_message_first() {
         let request = CanonicalRequest {
@@ -360,6 +388,7 @@ mod tests {
             temperature: 0.5,
             cache_key: None,
             stream: false,
+            tool_choice_none: false,
         };
         let body = ChatAdapter.build(&request, "https://example.test/v1");
         let messages = body["messages"].as_array().unwrap();

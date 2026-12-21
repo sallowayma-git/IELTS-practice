@@ -85,6 +85,187 @@ mod tests {
     }
 
     #[test]
+    fn titles_keep_spaces_and_are_cut_on_a_boundary() {
+        assert_eq!(thread_title("What does not given mean"), "What does not given mean");
+        assert_eq!(thread_title("  What   does\tnot given mean\nsecond line"), "What does not given mean");
+        let cut = thread_title("Please explain the difference between true and false");
+        assert_eq!(cut, "Please explain the difference between…");
+        assert_eq!(thread_title(&"x".repeat(60)), format!("{}…", "x".repeat(40)));
+        assert_eq!(thread_title("怎么判断 not given 和 false 的区别，还有别的技巧吗，请详细说明一下"), "怎么判断 not given 和 false 的…");
+        assert_eq!(thread_title("下一步该怎么复习？"), "下一步该怎么复习？");
+        assert_eq!(thread_title(" \n "), "新对话");
+    }
+
+    #[test]
+    fn the_previous_question_is_interrupted_only_without_a_completed_answer() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let first = start_turn(&conn, None, "one", None).unwrap();
+        let id = first.thread.id.clone();
+        finish_turn(&conn, first, "answer", "completed", json!({})).unwrap();
+        let cancelled = start_turn(&conn, Some(&id), "two", None).unwrap();
+        finish_turn(&conn, cancelled, "partial", "cancelled", json!({})).unwrap();
+        let next = start_turn(&conn, Some(&id), "two again", None).unwrap();
+        let replay = CoachReplay::default();
+        assert_eq!(interrupted_question(&conn, &id, next.user.sequence, &replay).unwrap().as_deref(), Some("two"));
+        finish_turn(&conn, next, "fine", "completed", json!({})).unwrap();
+        let last = start_turn(&conn, Some(&id), "three", None).unwrap();
+        assert_eq!(interrupted_question(&conn, &id, last.user.sequence, &replay).unwrap(), None);
+        let fresh = start_turn(&conn, None, "alone", None).unwrap();
+        assert_eq!(interrupted_question(&conn, &fresh.thread.id, fresh.user.sequence, &replay).unwrap(), None);
+    }
+
+    /// A cancelled turn keeps the citations it gathered. Returns the thread
+    /// and the sequence of the turn that follows it.
+    fn cancelled_citing(conn: &Connection, memory: &str) -> (String, u32) {
+        conn.execute(
+            "INSERT INTO memory_items(id,namespace,scope,canonical_key,normalized_label,
+             content,source_class,created_by,content_hash,created_at,updated_at)
+             VALUES(?1,'preference','global',?1,?1,'secret','user_explicit','local',?1,'2026-12-10','2026-12-10')",
+            [memory],
+        ).unwrap();
+        let turn = start_turn(conn, None, "secret question", None).unwrap();
+        let id = turn.thread.id.clone();
+        let payload = json!({"citations":[{"kind":"memory","id":memory}]});
+        finish_turn(conn, turn, "partial", "cancelled", payload).unwrap();
+        let next = start_turn(conn, Some(&id), "again", None).unwrap();
+        (id, next.user.sequence)
+    }
+
+    fn forget(conn: &Connection, memory: &str) {
+        crate::forget_memory(conn, &ielts_domain::MemoryForgetCommand {
+            memory_id: memory.into(), expected_version: 1, actor_type: "user".into(),
+            actor_id: Some("local".into()), reason: "forget".into(),
+        }).unwrap();
+    }
+
+    #[test]
+    fn a_correction_after_the_freeze_reaches_the_next_nina_turn_without_unfreezing() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        conn.execute(
+            "INSERT INTO memory_items(id,namespace,scope,canonical_key,normalized_label,
+             content,source_class,created_by,content_hash,created_at,updated_at)
+             VALUES('mem-n','strategy','global','mem-n','mem-n','Misses qualifiers.','consolidated','local','mem-n','2026-12-10','2026-12-10')",
+            [],
+        ).unwrap();
+        let turn = start_turn(&conn, None, "hello", None).unwrap();
+        let id = turn.thread.id.clone();
+        let frozen: String = conn.query_row("SELECT learner_profile_json FROM coach_threads WHERE id=?1", [&id], |r| r.get(0)).unwrap();
+        assert!(frozen.contains("mem-n"));
+        let replay = CoachReplay::default();
+        assert!(corrections_since_freeze(&conn, &id, &replay).unwrap().is_empty());
+        crate::correct_memory(&conn, "mem-n", 1, "local", "I do read qualifiers", "2026-12-21T00:00:00Z").unwrap();
+        assert_eq!(corrections_since_freeze(&conn, &id, &replay).unwrap(), ["I do read qualifiers"]);
+        assert!(replay.current(&conn).unwrap());
+        conn.execute("UPDATE explicit_user_preferences SET status='deleted' WHERE preference_key LIKE 'user_note.%'", []).unwrap();
+        assert!(!replay.current(&conn).unwrap(), "a correction deleted after assembly revokes the send");
+        // The frozen bytes stay; the withdrawn original is simply not sent.
+        let after: String = conn.query_row("SELECT learner_profile_json FROM coach_threads WHERE id=?1", [&id], |r| r.get(0)).unwrap();
+        assert_eq!(after, frozen);
+        assert!(load_frozen_profile(&conn, &id).unwrap()["global_memories"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_interrupted_question_citing_a_forgotten_memory_is_omitted() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let (id, before) = cancelled_citing(&conn, "mem-m");
+        forget(&conn, "mem-m");
+        let replay = CoachReplay::default();
+        assert_eq!(interrupted_question(&conn, &id, before, &replay).unwrap(), None);
+        assert!(replay.current(&conn).unwrap());
+    }
+
+    #[test]
+    fn forgetting_after_assembly_revokes_a_prepared_interrupted_question() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let (id, before) = cancelled_citing(&conn, "mem-m");
+        let replay = CoachReplay::default();
+        let question = interrupted_question(&conn, &id, before, &replay).unwrap();
+        assert_eq!(question.as_deref(), Some("secret question"));
+        assert!(replay.current(&conn).unwrap());
+        forget(&conn, "mem-m");
+        assert!(!replay.current(&conn).unwrap());
+    }
+
+    #[test]
+    fn a_title_from_a_forgotten_citation_is_generic_for_the_model_and_untouched_for_the_learner() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let (id, _) = cancelled_citing(&conn, "mem-m");
+        let replay = CoachReplay::default();
+        let listed = recent_thread_index(&conn, "elsewhere", 12, &replay).unwrap();
+        assert_eq!(listed[0]["title"], "secret question");
+        assert!(replay.current(&conn).unwrap());
+        forget(&conn, "mem-m");
+        assert!(!replay.current(&conn).unwrap(), "forgetting after assembly revokes the send");
+        let fresh = CoachReplay::default();
+        let listed = recent_thread_index(&conn, "elsewhere", 12, &fresh).unwrap();
+        assert_eq!(listed[0]["title"], "练习对话");
+        assert_eq!(model_thread_title(&conn, &id, &fresh).unwrap(), "练习对话");
+        assert!(fresh.current(&conn).unwrap());
+        assert_eq!(thread_summary(&conn, &id).unwrap().title, "secret question", "the learner's own list keeps the real title");
+    }
+
+    #[test]
+    fn a_practice_thread_shows_its_catalog_title_and_never_withdrawn_learner_text() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        conn.execute("INSERT INTO practice_assets(id,activity,source_kind,title,schema_version,fingerprint,created_at,updated_at) VALUES('p','reading','builtin','Asset title',1,'p','2026-12-10','2026-12-10')", []).unwrap();
+        conn.execute("INSERT INTO attempts(id,activity,asset_id,mode,status,started_at,submitted_at,title_snapshot,schema_version,created_at,updated_at)
+            VALUES('a','reading','p','practice','completed','2026-12-10','2026-12-10','Passage 1',1,'2026-12-10','2026-12-10')", []).unwrap();
+        let (withdrawn, _) = cancelled_citing(&conn, "mem-m");
+        let untitled = start_turn(&conn, None, "plain", None).unwrap().thread.id;
+        conn.execute("UPDATE coach_threads SET kind='chat', title=NULL,attempt_id='a' WHERE id=?1", [&untitled]).unwrap();
+        conn.execute("UPDATE coach_threads SET kind='chat', attempt_id='a' WHERE id=?1", [&withdrawn]).unwrap();
+        forget(&conn, "mem-m");
+        let replay = CoachReplay::default();
+        assert_eq!(model_thread_title(&conn, &untitled, &replay).unwrap(), "Passage 1");
+        assert_eq!(model_thread_title(&conn, &withdrawn, &replay).unwrap(), "Passage 1");
+        let listed = recent_thread_index(&conn, "elsewhere", 12, &replay).unwrap();
+        assert!(listed.iter().all(|row| row["title"] != "secret question"));
+        assert!(replay.current(&conn).unwrap(), "catalog titles do not replay withdrawn messages");
+    }
+
+    #[test]
+    fn a_thread_without_a_user_message_is_found_and_titled_by_its_attempt() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        conn.execute("INSERT INTO practice_assets(id,activity,source_kind,title,schema_version,fingerprint,created_at,updated_at) VALUES('p','reading','builtin','Asset title',1,'p','2026-12-10','2026-12-10')", []).unwrap();
+        conn.execute("INSERT INTO attempts(id,activity,asset_id,mode,status,started_at,submitted_at,title_snapshot,schema_version,created_at,updated_at)
+            VALUES('a','reading','p','practice','completed','2026-12-10','2026-12-10','Quartz Review Title',1,'2026-12-10','2026-12-10')", []).unwrap();
+        conn.execute("INSERT INTO coach_threads(id,kind,status,attempt_id,created_at,updated_at)
+            VALUES('auto','chat','active','a','2026-12-10','2026-12-10')", []).unwrap();
+        let sources = ["thread".to_owned()];
+        let hits = crate::recall::search_recall(&conn, "Quartz Review", &sources, 10).unwrap();
+        assert!(hits.iter().any(|hit| hit.ref_id == "auto"), "no learner text, so the catalog title stays searchable");
+        let replay = CoachReplay::default();
+        assert_eq!(model_thread_title(&conn, "auto", &replay).unwrap(), "Quartz Review Title");
+        assert!(replay.current(&conn).unwrap());
+    }
+
+    #[test]
+    fn a_thread_hit_whose_title_cites_a_forgotten_memory_is_not_recalled() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::migrate(&mut conn).unwrap();
+        let (id, _) = cancelled_citing(&conn, "mem-m");
+        let find = |conn: &Connection| {
+            let sources = ["thread".to_owned()];
+            crate::recall::search_recall(conn, "secret question", &sources, 10).unwrap()
+        };
+        assert!(find(&conn).iter().any(|hit| hit.ref_id == id), "a live title is recalled");
+        // A thread hit tracks the first line as hit_row does, so a later forget revokes the send.
+        let replay = CoachReplay::default();
+        assert_eq!(model_thread_title(&conn, &id, &replay).unwrap(), "secret question");
+        assert!(replay.current(&conn).unwrap());
+        forget(&conn, "mem-m");
+        assert!(!replay.current(&conn).unwrap());
+        assert!(find(&conn).is_empty(), "the withdrawn title is not searchable");
+    }
+
+    #[test]
     fn failed_turn_reopens_and_retry_replaces_only_the_assistant() {
         let mut conn = Connection::open_in_memory().unwrap();
         crate::migrate(&mut conn).unwrap();

@@ -105,6 +105,9 @@ impl WireAdapter for AnthropicAdapter {
                     "input_schema": tool.parameters,
                 }))
                 .collect::<Vec<_>>());
+            if request.tool_choice_none {
+                body["tool_choice"] = json!({"type": "none"});
+            }
         }
         super::apply_routing(&mut body, base_url, super::WireProtocol::AnthropicMessages, request.cache_key.as_deref());
         if request.stream {
@@ -547,6 +550,33 @@ mod tests {
     use super::*;
     use ielts_application::{AgentMessage, AgentModelRequest, ChatMessage, CompletionRequest};
 
+
+    fn closing_request(tool_choice_none: bool) -> CanonicalRequest {
+        CanonicalRequest {
+            model: "m".into(),
+            messages: vec![Message::Text { role: "user".into(), content: "answer now".into() }],
+            tools: vec![ielts_application::AgentToolDefinition {
+                name: "find".into(),
+                description: "Find".into(),
+                parameters: json!({"type": "object"}),
+            }],
+            json_output: false,
+            temperature: 0.1,
+            cache_key: None,
+            stream: false,
+            tool_choice_none,
+        }
+    }
+
+    #[test]
+    fn closing_round_keeps_tools_and_sets_choice_none() {
+        let body = AnthropicAdapter.build(&closing_request(true), "https://api.openai.com/v1");
+        assert_eq!(body["tools"].as_array().unwrap().len(), 1);
+        assert_eq!(body["tool_choice"], json!({"type": "none"}));
+        let open = AnthropicAdapter.build(&closing_request(false), "https://api.openai.com/v1");
+        assert!(open.get("tool_choice").is_none());
+    }
+
     #[test]
     fn anthropic_keeps_parallel_tool_results_together_before_user_text() {
         let call = |id: &str| AgentToolCall {
@@ -588,6 +618,7 @@ mod tests {
                 tools: vec![],
                 temperature: 0.1,
                 cache_key: None,
+                tool_choice_none: false,
             },
         );
         let body = AnthropicAdapter.build(&request, "");

@@ -8,7 +8,7 @@
 
 <script setup>
 import { nextTick } from 'vue'
-import { focusFirstUsable } from './useDialogFocus.js'
+import { focusFirstUsable } from '@/composables/useModal.js'
 
 const props = defineProps({
   label: { type: String, required: true },

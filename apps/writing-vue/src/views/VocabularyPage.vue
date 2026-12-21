@@ -13,11 +13,11 @@
             <div v-if="!wordsView" role="group" :aria-label="t('vocabulary.vocabulary-learning-mode')" class="vocabulary-mode" data-tour="vocabulary-modes">
               <button v-for="[mode, label] in learningModes" :key="mode"
                 :class="['btn', learningMode === mode ? 'btn-primary' : 'btn-secondary']"
-                type="button" :aria-pressed="learningMode === mode" :disabled="modeChangeDisabled"
+                type="button" :aria-pressed="learningMode === mode" :disabled="modeChangeDisabled()"
                 @click="changeLearningMode(mode)">{{ label }}</button>
             </div>
             <button data-tour="vocabulary-settings" ref="settingsButton" class="btn btn-secondary" type="button" aria-haspopup="dialog"
-              aria-controls="vocabulary-settings-dialog" :disabled="modeChangeDisabled"
+              aria-controls="vocabulary-settings-dialog" :disabled="modeChangeDisabled()"
               @click="openSettings">{{ t('vocabulary.settings') }}</button>
           </div>
         </div>
@@ -35,13 +35,13 @@
         @dictate="startDictationFromManagement" />
 
       <div v-show="!managing && !wordsView" class="vocabulary-study" :inert="adding">
-        <p v-if="loading" class="section-meta" role="status">{{ t('vocabulary.preparing-today-s-words') }}</p>
-        <section v-else-if="error" class="card vocabulary-state" role="alert">
+        <p v-if="loading && !paraphraseOpen" class="section-meta" role="status">{{ t('vocabulary.preparing-today-s-words') }}</p>
+        <section v-else-if="error && !paraphraseOpen" class="card vocabulary-state" role="alert">
           <h2>{{ t('vocabulary.could-not-load-vocabulary') }}</h2>
           <p class="inline-message inline-message-error">{{ error }}</p>
           <button class="btn btn-secondary" type="button" @click="initialize">{{ t('vocabulary.retry') }}</button>
         </section>
-        <div v-else v-show="learningMode === 'review'" class="vocabulary-study__review">
+        <div v-else-if="!loading && !error" v-show="learningMode === 'review'" class="vocabulary-study__review">
           <KeepAlive :max="1">
             <VocabularySessionPanel
               v-if="learningMode === 'review' && hasReviewSession"
@@ -104,7 +104,7 @@
           </div>
           <div v-if="dictationTab === 'mistakes'" id="vocabulary-dictation-panel-mistakes" role="tabpanel"
             aria-labelledby="vocabulary-dictation-tab-mistakes">
-            <DictationMistakeBook :items="libraryItems" :study-lists="studyLists" :items-loaded="!loading"
+            <DictationMistakeList :items="libraryItems" :study-lists="studyLists" :items-loaded="!loading"
               @start-round="startMistakeRound" @favorites-changed="customLists = $event"
               @go-practice="selectDictationTab('practice')" />
           </div>
@@ -113,6 +113,8 @@
             <DictationStatsPanel @open-mistakes="selectDictationTab('mistakes')" @start-review="startReviewFromStats" />
           </div>
         </section>
+        <ParaphraseMode v-if="!managing && paraphraseOpen" :key="paraphraseKey" ref="paraphrasePanel"
+          :active="studyInteractive" />
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
       </div>
     </section>
@@ -144,7 +146,7 @@
             <form class="vocabulary-settings__form" @submit.prevent="saveStudyPlan">
               <label>{{ t('vocabulary.mode-when-opening-vocabulary') }}
                 <select v-model="planDraft.defaultMode" class="input">
-                  <option v-for="[mode, label] in learningModes" :key="mode" :value="mode">{{ label }}</option>
+                  <option v-for="[mode, label] in learningModes.slice(0, 2)" :key="mode" :value="mode">{{ label }}</option>
                 </select>
               </label>
               <label>{{ t('vocabulary.new-words-per-new-only-session') }} <input v-model.number="planDraft.newLimit" class="input" type="number" min="0" max="200" required /></label>
@@ -199,8 +201,10 @@ import VocabularyTransferPanel from '@/modules/vocabulary/components/VocabularyT
 import VocabularyWordList from '@/modules/vocabulary/components/VocabularyWordList.vue'
 import VocabularySessionPanel from '@/modules/vocabulary/components/VocabularySessionPanel.vue'
 import VocabularyDictationPanel from '@/modules/vocabulary/components/VocabularyDictationPanel.vue'
-import DictationMistakeBook from '@/modules/vocabulary/dictation-mistakes/DictationMistakeBook.vue'
+import DictationMistakeList from '@/modules/vocabulary/mistakes/DictationMistakeList.vue'
 import DictationStatsPanel from '@/modules/vocabulary/dictation-stats/DictationStatsPanel.vue'
+import ParaphraseMode from '@/modules/vocabulary/paraphrase/ParaphraseMode.vue'
+import { lanHides } from '@/utils/lan-mode.js'
 import { listVocabDictationMistakes } from '@/api/vocab-dictation-repository.js'
 import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
@@ -216,8 +220,15 @@ const router = useRouter()
 const readingSourcesRequested = computed(() => route.query.readingSources === '1')
 const wordsView = computed(() => route.query.view === 'words' || readingSourcesRequested.value)
 const shortcutNames = computed(() => [['easy', t('vocabulary.easy')], ['good', t('vocabulary.good')], ['hard', t('vocabulary.hard')], ['wrong', t('vocabulary.again')]])
-const learningModes = computed(() => [['review', t('vocabulary.review')], ['dictation', t('vocabulary.dictation')]])
-const learningMode = ref('review')
+const learningModes = computed(() => [
+  ['review', t('vocabulary.review')], ['dictation', t('vocabulary.dictation')],
+  ...(lanHides('expressions') ? [] : [['paraphrase', t('expressions.pairs')]])
+])
+const paraphrasePanel = ref(null)
+const learningMode = ref(requestedMode() ?? 'review')
+// Paraphrase pairs read their own bank, never the vocabulary list.
+const paraphraseOpen = computed(() => learningMode.value === 'paraphrase')
+const paraphraseKey = ref(0)
 const dictationPanel = ref(null)
 const dictationListRequest = shallowRef(null)
 const dictationRoundRequest = shallowRef(null)
@@ -227,8 +238,12 @@ const dictationTabs = computed(() => [
 ])
 const dictationTab = ref('practice')
 const openMistakeCount = ref(0)
-const modeChangeDisabled = computed(() => loading.value || adding.value
-  || Boolean(sessionPanel.value?.hasPendingSaves || dictationPanel.value?.hasPendingSaves))
+// The word list can show its passage link before the review snapshot arrives.
+// Only that independent bank can open before the study controls are ready.
+function modeChangeDisabled(target) {
+  return (loading.value && target !== 'paraphrase') || adding.value
+    || Boolean(sessionPanel.value?.hasPendingSaves || dictationPanel.value?.hasPendingSaves || paraphrasePanel.value?.hasPendingSaves)
+}
 const savedStudyPlan = ref(defaultPlan)
 const globalPlan = computed(() => normalizeVocabStudyPlan(savedStudyPlan.value))
 const planDraft = ref({ ...defaultPlan, shortcuts: { ...defaultPlan.shortcuts } })
@@ -443,7 +458,7 @@ async function initialize() {
     const savedList = prefs.get(ACTIVE_LIST_KEY)
     const savedTab = prefs.get(DICTATION_TAB_KEY)
     savedStudyPlan.value = prefs.get(PLAN_KEY) ?? defaultPlan
-    learningMode.value = route.query.mode === 'dictation' ? 'dictation' : globalPlan.value.defaultMode
+    learningMode.value = requestedMode() ?? globalPlan.value.defaultMode
     dictationTab.value = route.query.mode !== 'dictation' && DICTATION_TABS.includes(savedTab) ? savedTab : 'practice'
     if (managing.value) resetPlanDraft()
     const requested = typeof savedList === 'string' && savedList ? savedList : 'default'
@@ -469,12 +484,16 @@ function applyUpdatedItem(item) {
   studyItems.value = studyItems.value.map(row => row.id === item.id ? item : row)
 }
 
+function requestedMode() {
+  const mode = route.query.mode
+  return learningModes.value.some(([id]) => id === mode) && mode !== 'review' ? mode : null
+}
+
 async function studySelection(_rows, _title, listId) {
-  if (!listId) return
+  if (!listId || modeChangeDisabled()) return
   if (await selectStudyList(listId)) {
     refreshOnClose = false
-    changeLearningMode('review')
-    await router.push({ name: 'Vocabulary' })
+    if (await changeLearningMode('review')) await router.push({ name: 'Vocabulary' })
   }
 }
 
@@ -519,20 +538,22 @@ function consumeDictationListRequest(request) {
 }
 
 async function startReviewFromStats() {
-  if (modeChangeDisabled.value) return
+  if (modeChangeDisabled()) return
   if (await selectStudyList('all', false)) changeLearningMode('review')
 }
 
 async function changeLearningMode(mode) {
-  if (modeChangeDisabled.value || learningMode.value === mode) return
-  if (dictationPanel.value && !await dictationPanel.value.flushSnapshot()) return
+  if (modeChangeDisabled(mode)) return false
+  if (learningMode.value === mode) return true
+  if (dictationPanel.value && !await dictationPanel.value.flushSnapshot()) return false
   dictationListRequest.value = null
   learningMode.value = mode
   if (mode === 'dictation') void refreshMistakeCount()
+  return true
 }
 
 async function startDictationFromManagement(list) {
-  if (!list?.id) return
+  if (!list?.id || !await changeLearningMode('dictation')) return
   if (list.words?.length) {
     dictationListRequest.value = null
     dictationRoundRequest.value = { items: list.words, itemIds: list.words.map(item => item.id),
@@ -542,7 +563,6 @@ async function startDictationFromManagement(list) {
     dictationListRequest.value = list
   }
   dictationTab.value = 'practice'
-  learningMode.value = 'dictation'
   await router.push({ name: 'Vocabulary' })
 }
 
@@ -682,6 +702,15 @@ async function returnToStudy() {
   await nextTick()
   settingsButton.value?.focus({ preventScroll: true })
 }
+
+// The router view is reused when only the query changes (e.g. the word list's
+// paraphrase link), so apply mode / tab / library changes while mounted.
+watch([() => route.query.mode, () => route.query.tab, () => route.query.library], async () => {
+  const mode = requestedMode()
+  if (!mode || modeChangeDisabled(mode)) return
+  if (learningMode.value !== mode) await changeLearningMode(mode)
+  else if (mode === 'paraphrase') paraphraseKey.value++
+})
 
 watch(wordsView, view => { if (!view) void refreshStudyQueue() })
 

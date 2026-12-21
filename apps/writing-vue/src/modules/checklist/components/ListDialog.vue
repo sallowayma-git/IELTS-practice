@@ -29,7 +29,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { t } from '@/i18n/index.js'
-import { useScrimDismiss } from '@/modules/settings/useScrimDismiss.js'
+import { useModal } from '@/composables/useModal.js'
 import { LIST_COLORS } from '../checklistCore.js'
 import { useChecklist } from '../useChecklist.js'
 
@@ -41,7 +41,7 @@ const name = ref(props.list.name || '')
 const color = ref(props.list.color || 'sky')
 const confirming = ref(false)
 const failed = ref(false)
-const scrim = useScrimDismiss(() => emit('close'))
+const { scrim } = useModal({ close: () => emit('close') })
 const heading = computed(() => t(props.list.id ? 'checklist.edit-list' : 'checklist.add-list'))
 
 async function send(action) {

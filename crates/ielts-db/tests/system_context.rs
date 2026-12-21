@@ -253,9 +253,9 @@ fn a_teaching_preference_renders_its_bare_value_and_other_keys_keep_their_key() 
     assert_eq!(ids(&snapshot.preferences), vec!["preference:global:coach.teaching.3fa9c1d2e8b7", "preference:global:coach.tone"]);
 }
 
-/// Said order is: this activity's memories, then preference rows, then global
-/// memories. So the user_explicit memory is seen first and survives; the
-/// direct-saved preference with the same text is the one dropped.
+/// Said order is: this activity's entries before global ones, newest first
+/// within each group. So the user_explicit memory is seen first and survives;
+/// the direct-saved preference with the same text is the one dropped.
 #[test]
 fn the_same_text_saved_as_a_preference_and_a_memory_is_offered_once_as_the_memory() {
     let (_dir, conn) = open();
@@ -344,4 +344,15 @@ fn on_a_text_collision_the_activity_memory_beats_the_global_copy() {
     memory(&conn, "mem-r", "strategy", "Rereads the question stem twice.", "consolidated", 0.5, "active");
     memory_in(&conn, "global", "mem-g", "strategy", "Rereads the question stem twice.", "consolidated", 0.9, "active");
     assert_eq!(ids(&profile(&conn).memories), vec!["mem-r"]);
+}
+
+#[test]
+fn expiry_compares_instants_not_text_across_offsets() {
+    let (_dir, conn) = open();
+    memory(&conn, "mem-offset", "strategy", "Expires later today in UTC.", "consolidated", 0.9, "active");
+    // Textually "2999..." sorts after any UTC "now"; a past instant written with a
+    // positive offset still sorts after "now" as text but is already over.
+    let past = (Utc::now() - Duration::hours(1)).with_timezone(&chrono::FixedOffset::east_opt(14 * 3600).unwrap());
+    conn.execute("UPDATE memory_items SET valid_to=?1 WHERE id='mem-offset'", [past.to_rfc3339()]).unwrap();
+    assert!(ids(&profile(&conn).memories).is_empty());
 }

@@ -17,12 +17,11 @@
 
 /* Outline controls: ink line, no resting shadow, lift on hover. */
 .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(
-  .btn, .btn-secondary, .btn-brand, .btn-dark, .submit-btn, .primary-action,
-  .vocab-add, .hero-btn, .agent-run-button, .btn-warm-sand, .btn-outline,
-  .btn-warning, .btn-success, .btn-info, .page-btn, .action-btn, .header-btn,
+  .btn, .btn-secondary, .btn-brand, .submit-btn, .primary-action,
+  .vocab-add, .agent-run-button, .btn-warm-sand, .btn-warning, .btn-success, .btn-info, .header-btn,
   .data-mgmt-btn, .shui-glass-btn
 ):not(:where(.btn-ghost, .btn-danger, .btn-danger-ghost, .btn-link, .btn-icon,
-  .btn-text, .btn-text--danger, .hero-btn--danger, .agent-text-button,
+  .btn-text, .btn-text--danger, .agent-text-button,
   .btn-icon-inline, .agent-icon-button, .remove-btn, .search-clear-btn, .clock-close-btn)) {
   --btn-bg: transparent;
   --btn-border: var(--border-ink);
@@ -36,8 +35,8 @@
 
 /* Primary CTA: vermilion fill, the only control with a resting press shadow. */
 .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(
-  .btn-primary, .btn-brand, .btn-dark, .submit-btn, .primary-action, .vocab-add,
-  .hero-btn:not(.hero-btn--ghost, .hero-btn--warn, .hero-btn--danger), .agent-run-button
+  .btn-primary, .btn-brand, .submit-btn, .primary-action, .vocab-add,
+  .agent-run-button
 ):not(:disabled, [aria-disabled="true"]) {
   --btn-bg: var(--accent-vermilion);
   --btn-fg: #FFF;
@@ -52,23 +51,21 @@
 }
 
 .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(
-  .btn, .btn-primary, .btn-secondary, .btn-brand, .btn-dark, .submit-btn,
-  .primary-action, .vocab-add, .hero-btn, .agent-run-button, .btn-warm-sand,
-  .btn-outline, .btn-warning, .btn-success, .btn-info, .page-btn, .action-btn,
-  .header-btn, .data-mgmt-btn, .shui-glass-btn
+  .btn, .btn-primary, .btn-secondary, .btn-brand, .submit-btn,
+  .primary-action, .vocab-add, .agent-run-button, .btn-warm-sand,
+  .btn-warning, .btn-success, .btn-info, .header-btn, .data-mgmt-btn, .shui-glass-btn
 ):not(.btn-ghost, .btn-link, .btn-danger-ghost, .btn-icon, .btn-text,
-  .btn-text--danger, .hero-btn--danger):hover:not(:disabled, [aria-disabled="true"]) {
+  .btn-text--danger):hover:not(:disabled, [aria-disabled="true"]) {
   box-shadow: var(--shadow-press);
   transform: translate(-2px, -2px);
 }
 
 .atlas-paper:not(:where(.atlas-exam *, .atlas-unified *)) :is(
-  .btn, .btn-primary, .btn-secondary, .btn-brand, .btn-dark, .submit-btn,
-  .primary-action, .vocab-add, .hero-btn, .agent-run-button, .btn-warm-sand,
-  .btn-outline, .btn-warning, .btn-success, .btn-info, .page-btn, .action-btn,
-  .header-btn, .data-mgmt-btn, .shui-glass-btn
+  .btn, .btn-primary, .btn-secondary, .btn-brand, .submit-btn,
+  .primary-action, .vocab-add, .agent-run-button, .btn-warm-sand,
+  .btn-warning, .btn-success, .btn-info, .header-btn, .data-mgmt-btn, .shui-glass-btn
 ):active:not(:disabled, [aria-disabled="true"], .btn-ghost, .btn-link,
-  .btn-danger-ghost, .btn-icon, .btn-text, .btn-text--danger, .hero-btn--danger) {
+  .btn-danger-ghost, .btn-icon, .btn-text, .btn-text--danger) {
   box-shadow: 0 0 0 var(--border-ink);
   transform: translate(1px, 1px);
 }

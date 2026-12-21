@@ -1,4 +1,4 @@
-import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData } from '@/api/tauri-bridge.js'
 import { getWritingHistoryStatistics, listHistory } from '@/api/history-repository.js'
 import { ACTIVITIES, toRecord } from './records.js'
 import { QUESTION_KIND_LABELS } from '@/modules/practice-reading/readingTags.js'
@@ -28,8 +28,7 @@ export function createWidgetCache() {
 
 export async function metrics(projection, filters, threshold) {
   const command = 'history_question_statistics'
-  const response = await invokeCommand(command, { widget: { projection, filters, threshold } })
-  return unwrapCommandResponse(response, command)
+  return await invokeData(command, { widget: { projection, filters, threshold } })
 }
 
 const readingAliases = {

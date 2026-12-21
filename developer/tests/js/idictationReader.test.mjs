@@ -137,7 +137,7 @@ test('disabled material timer does not call IPC or submit a late exam tick', asy
   let submissions=0
   const {useReadingTimer} = moduleFrom('apps/writing-vue/src/modules/practice-reading/useReadingTimer.ts', {
     'vue':vue,
-    '@/api/tauri-bridge.js':{invokeCommand: () => new Promise(resolve=>pending.push(resolve)),unwrapCommandResponse:value=>value}
+    '@/api/tauri-bridge.js':{invokeData: () => new Promise(resolve=>pending.push(resolve))}
   })
   globalThis.window={setInterval:()=>1,clearInterval:()=>{}}
   const enabled=vue.ref(false)
@@ -197,7 +197,7 @@ test('late memorize and endless responses cannot navigate over a new Reader', as
   const navigation=[]
   const {useReadingModeFlow}=moduleFrom('apps/writing-vue/src/modules/practice-reading/useReadingModeFlow.ts', {
     'vue':vue,'@/api/tauri-bridge.js':{isTauriRuntime:()=>true},
-    '@/api/suite-workflow.js': { suiteWorkflow: {} },
+    '@/api/commands.js': { suiteWorkflow: {} },
     '@/api/modes-repository.js':{createMemorize:()=>new Promise(done=>resolve=done),getEndless:()=>new Promise(done=>resolve=done)},
     './readingModeFlowCore.js':{buildEndlessNextRoute:id=>({params:{assetId:id}})}
   })

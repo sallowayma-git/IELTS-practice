@@ -24,7 +24,11 @@
  *   feedback?: 'thumbs_up'|'thumbs_down',
  *   error?: { code: string, message: string, retryable: boolean }
  * }} ConversationMessage
- * @typedef {{ name: string, greeting: string, suggestions: string[], aiConfigured: boolean }} CompanionProfile
+ * @typedef {{
+ *   name: string, aiConfigured: boolean,
+ *   greeting: import('@/types/generated/CompanionGreeting').CompanionGreeting,
+ *   suggestions: import('@/types/generated/CompanionSuggestion').CompanionSuggestion[]
+ * }} CompanionProfile
  * @typedef {{ items: ThreadSummary[], nextCursor?: string }} ThreadPage
  * @typedef {{ thread: ThreadSummary, messages: ConversationMessage[], hasMore: boolean }} ThreadDetail
  * @typedef {{ thread: ThreadSummary, userMessage: ConversationMessage, assistantMessage: ConversationMessage }} SendResult

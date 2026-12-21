@@ -1,4 +1,4 @@
-import { t } from '../../i18n/index.js'
+import { t } from '@/i18n/index.js'
 
 // Unknown labels from a newer pack or an old report remain readable.
 export function expressionLabel(field, value) {

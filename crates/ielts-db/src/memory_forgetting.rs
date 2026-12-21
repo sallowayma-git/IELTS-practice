@@ -50,8 +50,10 @@ const ACTOR_ID: &str = "weekly_dream";
 /// A memory the learner owns. Expiry never touches these either, even
 /// if a row somehow carries a `valid_to`.
 const NOT_OWNED: &str = "source_class != 'user_explicit'";
-/// What the model inferred. Only these can be outgrown or go stale.
-const INFERRED: &str = "source_class = 'consolidated'";
+/// What the model inferred. Only these can be outgrown or go stale. An auto-saved
+/// preference card is `consolidated` too, but it is the learner's own words:
+/// only the learner removes it.
+const INFERRED: &str = "source_class = 'consolidated' AND canonical_key NOT GLOB 'preference.*.card_*'";
 /// A memory's last sign of life. Recall is deliberately not part of it.
 const FRESHNESS: &str = "julianday(COALESCE(last_observed_at, updated_at, created_at))";
 
@@ -155,6 +157,33 @@ mod tests {
     use super::*;
     use crate::migrate::migrate;
     use crate::sqlite::{open_connection, DbOpenOptions};
+
+    #[test]
+    fn the_inferred_rule_exempts_exactly_the_card_key_shape() {
+        assert!(INFERRED.contains(crate::memory_card::CARD_KEY_GLOB));
+        let key = crate::memory_card::memory_card_key("m1", 0);
+        let glob: Vec<&str> = crate::memory_card::CARD_KEY_GLOB.split('*').collect();
+        assert!(key.starts_with(glob[0]) && key.contains(glob[1]));
+    }
+
+    #[test]
+    fn an_auto_saved_card_survives_the_stale_sweep_but_an_inferred_preference_does_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("card.db"))).unwrap();
+        migrate(&mut conn).unwrap();
+        let card_key = crate::memory_card::memory_card_key("m1", 0);
+        for (id, key) in [("mem-card", card_key.as_str()), ("mem-inferred", "preference.reading.pace")] {
+            conn.execute(
+                "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,created_by,content_hash,created_at,updated_at,version)
+                 VALUES (?1,'local','preference','activity:reading',?2,?2,'c','active','consolidated','t',?1,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z',1)",
+                params![id, key],
+            )
+            .unwrap();
+        }
+        let now = "2026-12-01T00:00:00Z".parse().unwrap();
+        let report = sweep_forgotten_memories(&conn, "local", now).unwrap();
+        assert_eq!(report.stale, vec!["mem-inferred".to_owned()]);
+    }
 
     #[test]
     fn an_archive_for_a_version_the_memory_has_left_writes_nothing() {

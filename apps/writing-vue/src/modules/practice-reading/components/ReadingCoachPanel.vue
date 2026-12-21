@@ -255,7 +255,7 @@
               </button>
             </div>
           </div>
-          <ReadingCoachMemoryCard
+          <CoachMemoryCard
             v-if="coachMemoryCards[entry.id]"
             :key="`card-${entry.id}`"
             :card="coachMemoryCards[entry.id]"
@@ -339,11 +339,11 @@ import { computed, nextTick, ref, watch } from 'vue'
 import {
   READING_COACH_ADJUSTMENT_OPTIONS,
   READING_COACH_FEEDBACK_OPTIONS,
-  coachStrategyLabel,
-  isFeedbackEligible
+  coachStrategyLabel
 } from '../useReadingCoach'
-import ReadingCoachMemoryCard from './ReadingCoachMemoryCard.vue'
+import CoachMemoryCard from '../../coach-core/CoachMemoryCard.vue'
 import ReadingCoachMessageText from './ReadingCoachMessageText.vue'
+import { isFeedbackEligible } from '../../coach-core/coachTranscript.js'
 import { useCoachWindow } from '../useCoachWindow'
 
 const props = defineProps({

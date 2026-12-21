@@ -573,18 +573,6 @@
           "markdownDescription": "Enables the coach_run command without any pre-configured scope."
         },
         {
-          "description": "Enables the cognitive_runtime_cancel command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-cognitive-runtime-cancel",
-          "markdownDescription": "Enables the cognitive_runtime_cancel command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the cognitive_runtime_health command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-cognitive-runtime-health",
-          "markdownDescription": "Enables the cognitive_runtime_health command without any pre-configured scope."
-        },
-        {
           "description": "Enables the cognitive_runtime_restart command without any pre-configured scope.",
           "type": "string",
           "const": "allow-cognitive-runtime-restart",
@@ -1417,18 +1405,6 @@
           "type": "string",
           "const": "deny-coach-run",
           "markdownDescription": "Denies the coach_run command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the cognitive_runtime_cancel command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-cognitive-runtime-cancel",
-          "markdownDescription": "Denies the cognitive_runtime_cancel command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the cognitive_runtime_health command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-cognitive-runtime-health",
-          "markdownDescription": "Denies the cognitive_runtime_health command without any pre-configured scope."
         },
         {
           "description": "Denies the cognitive_runtime_restart command without any pre-configured scope.",

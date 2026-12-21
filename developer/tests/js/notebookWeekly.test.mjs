@@ -536,8 +536,8 @@ function weeklyRepository(persisted) {
     const rows = command === 'weekly_report_list' ? persisted : []
     return { ok: true, data: rows.slice(offset, offset + Math.max(1, Math.min(limit, 52))) }
   }
-  const repository = new Function('invokeCommand', 'unwrapCommandResponse',
-    `${source}\nreturn { getAllWeeklyReports }`)(invoke, (response) => response.data)
+  const repository = new Function('invokeData',
+    `${source}\nreturn { getAllWeeklyReports }`)(async (command, args) => (await invoke(command, args)).data)
   return { ...repository, calls }
 }
 

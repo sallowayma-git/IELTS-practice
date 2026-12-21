@@ -1,18 +1,19 @@
 <script setup>
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute } from 'vue-router'
-import { expressions, readProgress, saveStudy } from '@/api/expressions.js'
+import { useRoute } from 'vue-router'
+import { expressions, readProgress } from '@/api/expressions.js'
 import { t } from '@/i18n/index.js'
-import { expressionLabel, expressionTitle } from '@/modules/reading-recall/labels.js'
+import { expressionLabel, expressionTitle } from './labels.js'
 import { getReadingAssetPayload } from '@/api/reading-repository.js'
 import { buildRecall } from '@/modules/reading-recall/buildRecall.js'
-import { bundledContext, catalog, choicePool, shuffled, record, status, contextFor } from '@/modules/reading-recall/expressions.js'
-import ExpressionRound from '@/modules/reading-recall/ExpressionRound.vue'
-import ExpressionReports from '@/modules/reading-recall/ExpressionReports.vue'
+import { bundledContext, catalog, choicePool, record, status, contextFor } from './expressions.js'
+import { shuffled } from '../shuffle.js'
+import ExpressionRound from './ExpressionRound.vue'
 
+const props = defineProps({ locked: Boolean, active: { type: Boolean, default: true } })
+const emit = defineEmits(['save', 'finish'])
 const route = useRoute()
-const words = ref(!!route.query.words)
-const reports = ref(!!route.query.reports)
+const words = ref(route.query.library === 'words')
 const bank = shallowRef([])
 const modes = computed(() => words.value ? ['meaning', 'timed'] : ['locate', 'choice', 'timed'])
 const mode = ref(modes.value[0])
@@ -25,14 +26,10 @@ const reveal = ref('')
 const page = ref(0)
 const detail = shallowRef(null)
 const round = shallowRef(null)
-const loading = ref(!reports.value)
-const busy = ref(false)
+const loading = ref(true)
 const error = ref('')
-const failedChange = shallowRef(null)
 const progress = ref(null)
-const latestReport = shallowRef(null)
 const now = ref(Date.now())
-onBeforeRouteLeave(() => !busy.value && !failedChange.value)
 const filters = ref({})
 const filterLabels = {
   difficulty: 'expressions.difficulty', kind: 'expressions.kind',
@@ -107,26 +104,15 @@ async function load(asWords) {
     loading.value = false
   }
 }
-async function save(change) {
-  busy.value = true
-  try {
-    await saveStudy(change)
-    failedChange.value = null
-  } catch {
-    failedChange.value = change
-  } finally {
-    busy.value = false
-  }
-}
 function star(row) {
   const p = progress.value[row.key]
   progress.value[row.key] = { ...p, star: !p?.star }
-  save({identity:row.key, state:progress.value[row.key]})
+  emit('save', {identity:row.key, state:progress.value[row.key]})
 }
 function answer(row, correct) {
   now.value = Date.now()
   progress.value[row.key] = record(progress.value[row.key], correct, now.value)
-  save({identity:row.key, state:progress.value[row.key]})
+  emit('save', {identity:row.key, state:progress.value[row.key]})
 }
 function start() {
   const pool = shuffled(eligible.value)
@@ -140,15 +126,7 @@ function start() {
 }
 function finish(report) {
   round.value = null
-  if (!report.results.length) return
-  latestReport.value = { ...report, words:words.value }
-  reports.value = true
-  save(latestReport.value)
-}
-function closeReports() {
-  reports.value = false
-  latestReport.value = null
-  if (progress.value === null) load(words.value)
+  if (report.results.length) emit('finish', { ...report, words: words.value })
 }
 async function inspect(row) {
   if (row.detail) {
@@ -163,27 +141,28 @@ async function inspect(row) {
     if (detail.value?.row === row) detail.value = {row, unavailable: true}
   }
 }
-onMounted(() => { if (!reports.value) load(words.value) })
+// The records tab opened first does not need the practice bank; load it when
+// the practice tab is first shown.
+let started = false
+function ensureLoaded() {
+  if (started || !props.active) return
+  started = true
+  void load(words.value)
+}
+onMounted(ensureLoaded)
+watch(() => props.active, ensureLoaded)
 </script>
 
 <template>
-  <main class="expressions">
-    <p v-if="failedChange" role="alert">{{ t('expressions.unsaved') }}
-      <button :disabled="busy" @click="save(failedChange)">{{ t('expressions.retry-save') }}</button>
-      <button :disabled="busy" @click="failedChange=null">{{ t('expressions.skip-save') }}</button>
-    </p>
+  <div>
     <p v-if="loading" role="status">{{ t('expressions.loading') }}</p>
     <p v-else-if="error" role="alert">{{ t(error) }} <button @click="load(words)">{{ t('common.retry') }}</button></p>
-    <ExpressionRound v-else-if="round" :round="round" :busy="busy || !!failedChange" @answer="answer" @finish="finish" />
-    <p v-else-if="reports && busy" role="status">{{ t('expressions.saving') }}</p>
-    <ExpressionReports v-else-if="reports" :latest="latestReport" @close="closeReports" />
+    <ExpressionRound v-else-if="round" :round="round" :busy="locked" :active="active" @answer="answer" @finish="finish" />
     <template v-else>
       <div class="row">
-        <RouterLink to="/?view=more">← {{ t('expressions.more') }}</RouterLink>
-        <button :disabled="busy || !!failedChange" @click="load(!words)">{{ t(words ? 'expressions.pairs' : 'expressions.words') }}</button>
-        <button :disabled="busy || !!failedChange" @click="reports=true">{{ t('expressions.history') }}</button>
+        <button :disabled="locked" @click="load(!words)">{{ t(words ? 'expressions.pairs' : 'expressions.words') }}</button>
       </div>
-      <h1>{{ t(words ? 'expressions.words' : 'expressions.pairs') }}</h1>
+      <h2>{{ t(words ? 'expressions.words' : 'expressions.pairs') }}</h2>
       <div class="row stats">
         <span>{{ t('expressions.state.mastered') }} <b>{{ stats.mastered }} / {{ concepts.length }}</b></span>
         <span>{{ t('expressions.state.due') }} <b>{{ stats.due }}</b></span>
@@ -202,7 +181,7 @@ onMounted(() => { if (!reports.value) load(words.value) })
           </select>
           <label>{{ t('expressions.size') }} <input type="number" min="1" :max="eligible.length" v-model.number="size" list="sizes"></label>
           <datalist id="sizes"><option value="10"/><option value="20"/><option value="50"/></datalist>
-          <button class="primary" :disabled="!count || busy || !!failedChange" @click="start">{{ t('expressions.start', { count }) }}</button>
+          <button class="primary" :disabled="!count || locked" @click="start">{{ t('expressions.start', { count }) }}</button>
         </div>
         <small>{{ expressionLabel('hint', hint) }} {{ t('expressions.mastery') }}</small>
       </section>
@@ -245,7 +224,7 @@ onMounted(() => { if (!reports.value) load(words.value) })
           <small v-if="r.detail?.phonetic && !mask">{{ r.detail.pos }} {{ r.detail.phonetic }} {{ r.detail.extra }}</small>
           <small>{{ expressionLabel('kind', r.kind) }} · {{ expressionLabel('state', status(progress[r.key],now)) }} {{ !mask || reveal===r.key ? r.why : '' }}</small>
         </div>
-        <button :disabled="busy || !!failedChange" :aria-pressed="!!progress[r.key]?.star" @click="star(r)">{{ t(progress[r.key]?.star ? 'expressions.favourited' : 'expressions.state.favourite') }}</button>
+        <button :disabled="locked" :aria-pressed="!!progress[r.key]?.star" @click="star(r)">{{ t(progress[r.key]?.star ? 'expressions.favourited' : 'expressions.state.favourite') }}</button>
       </article>
       <div class="row" v-if="visible.length">
         <button :disabled="!page" @click="page--">{{ t('expressions.previous') }}</button>{{ page+1 }} / {{ Math.ceil(visible.length/20) }}
@@ -267,31 +246,6 @@ onMounted(() => { if (!reports.value) load(words.value) })
         <RouterLink v-if="detail.row.id" :to="{name:'ReadingRecall',params:{assetId:detail.row.sourceId},query:{question:detail.row.id}}">{{ t('expressions.open-question') }} →</RouterLink>
       </section>
     </template>
-  </main>
+  </div>
 </template>
 
-<style scoped>
-.expressions {
-  max-width:1160px; margin:auto; padding:32px 24px 80px; line-height:1.6; overflow-wrap:anywhere;
-  color:var(--anth-ink);
-}
-h1,h2 { margin:22px 0 12px; }
-.expressions :deep(.row) { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:12px 0; }
-.expressions :deep(.sheet) { background:var(--anth-surface); border:1px solid var(--anth-rule); border-radius:var(--anth-radius-card); padding:22px; margin:20px 0; }
-.expressions :deep(:is(button,input,select)) { max-width:100%; color:inherit; border-radius:var(--anth-radius-control); padding:8px 12px; background:transparent; border:1px solid var(--anth-rule-strong); font:inherit; }
-.expressions :deep(button),summary,select { cursor:pointer; }
-select { width:auto; max-width:235px !important; }
-option { background:var(--anth-surface-raised); color:var(--anth-ink); }
-input[type=number] { width:90px; }
-.expressions :deep(button:disabled) { cursor:default; opacity:.55; }
-.expressions :deep(button:hover:not(:disabled)),button[aria-pressed=true] { border-color:var(--anth-accent); color:var(--anth-accent); }
-.expressions :deep(button.primary:not(:hover)),.expressions :deep(button.primary:hover:not(:disabled)) { background:var(--anth-accent-fill); color:var(--anth-accent-contrast); margin-left:auto; }
-.stats { justify-content:space-between; }
-.stats b { font-size:22px; margin-left:8px; }
-article { display:grid; grid-template-columns:1fr 1fr 1.2fr auto; gap:16px; align-items:center; padding:18px 0; border-bottom:1px solid var(--anth-rule); }
-article b { font-size:18px; }
-small { display:block; color:var(--anth-ink-muted); }
-button.link,a { color:var(--anth-accent); text-align:left; padding:0; border:none; }
-.detail.sheet { position:fixed; inset:10% 8%; z-index:100; overflow:auto; box-shadow:0 0 0 100vmax var(--anth-scrim); }
-@media(max-width:700px) { article { grid-template-columns:1fr 1fr; } }
-</style>

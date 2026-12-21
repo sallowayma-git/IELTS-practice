@@ -2,70 +2,58 @@
  * Annotations / dictionary / vocab / coach repository — Tauri only.
  */
 
-import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData, isTauriRuntime } from '@/api/tauri-bridge.js'
 
 export async function upsertAnnotation(cmd) {
-  const response = await invokeCommand('annotation_upsert', { cmd })
-  return { source: 'tauri', annotation: unwrapCommandResponse(response, 'annotation_upsert') }
+  return { source: 'tauri', annotation: await invokeData('annotation_upsert', { cmd }) }
 }
 
 export async function listAnnotations(assetId, attemptId = null) {
-  const response = await invokeCommand('annotation_list', { assetId, attemptId })
-  return { source: 'tauri', items: unwrapCommandResponse(response, 'annotation_list') || [] }
+  return { source: 'tauri', items: await invokeData('annotation_list', { assetId, attemptId }) || [] }
 }
 
 export async function deleteAnnotation(id, assetId, attemptId = null) {
-  const response = await invokeCommand('annotation_delete', { id, assetId, attemptId })
-  return !!unwrapCommandResponse(response, 'annotation_delete')
+  return !!await invokeData('annotation_delete', { id, assetId, attemptId })
 }
 
 export async function revalidateAnnotations(assetId, attemptId, scope, document) {
-  const response = await invokeCommand('annotation_revalidate', { assetId, attemptId, scope, document })
-  return { source: 'tauri', items: unwrapCommandResponse(response, 'annotation_revalidate') || [] }
+  return { source: 'tauri', items: await invokeData('annotation_revalidate', { assetId, attemptId, scope, document }) || [] }
 }
 
 export async function lookupDictionary(term) {
-  const response = await invokeCommand('dictionary_lookup', { term })
-  return { source: 'tauri', entry: unwrapCommandResponse(response, 'dictionary_lookup') }
+  return { source: 'tauri', entry: await invokeData('dictionary_lookup', { term }) }
 }
 
 export async function upsertVocab(cmd) {
-  const response = await invokeCommand('vocab_upsert', { cmd })
-  return { source: 'tauri', item: unwrapCommandResponse(response, 'vocab_upsert') }
+  return { source: 'tauri', item: await invokeData('vocab_upsert', { cmd }) }
 }
 
 export async function listVocab(limit = 100, offset = 0) {
-  const response = await invokeCommand('vocab_list', { limit, offset })
-  return { source: 'tauri', items: unwrapCommandResponse(response, 'vocab_list') || [] }
+  return { source: 'tauri', items: await invokeData('vocab_list', { limit, offset }) || [] }
 }
 
 export async function deleteVocab(id) {
-  const response = await invokeCommand('vocab_delete', { id })
-  return Boolean(unwrapCommandResponse(response, 'vocab_delete'))
+  return Boolean(await invokeData('vocab_delete', { id }))
 }
 
 export async function recordVocabAnswer(answer, { recognitionOnly } = {}) {
-  const response = await invokeCommand('vocab_record_answer', { cmd: answer, recognitionOnly })
-  return unwrapCommandResponse(response, 'vocab_record_answer')
+  return await invokeData('vocab_record_answer', { cmd: answer, recognitionOnly })
 }
 
 export async function listVocabAnswers(itemId, limit = 20) {
-  const response = await invokeCommand('vocab_answer_history', { itemId, limit })
-  return unwrapCommandResponse(response, 'vocab_answer_history') || []
+  return await invokeData('vocab_answer_history', { itemId, limit }) || []
 }
 
 export async function ensureCoachThread(cmd) {
-  const response = await invokeCommand('coach_ensure_thread', { cmd })
-  return { source: 'tauri', thread: unwrapCommandResponse(response, 'coach_ensure_thread') }
+  return { source: 'tauri', thread: await invokeData('coach_ensure_thread', { cmd }) }
 }
 
 export async function listCoachMessages(threadId, afterSequence = 0, limit = 100) {
-  const response = await invokeCommand('coach_list_messages', {
+  return { source: 'tauri', items: await invokeData('coach_list_messages', {
     threadId,
     afterSequence,
     limit
-  })
-  return { source: 'tauri', items: unwrapCommandResponse(response, 'coach_list_messages') || [] }
+  }) || [] }
 }
 
 export const enrichmentRepository = {

@@ -20,6 +20,7 @@ use std::sync::LazyLock;
 const NAMESPACE: &str = "companion";
 /// What the frozen global memories may cost in every request.
 pub const MEMORY_TOKEN_BUDGET: u32 = 800;
+const MAX_CORRECTIONS: i64 = 5;
 
 pub use ielts_domain::companion::*;
 
@@ -619,19 +620,7 @@ pub fn start_request(
                 },
             )?
             .id;
-            let title: String = content
-                .lines()
-                .next()
-                .unwrap_or_default()
-                .chars()
-                .filter(|ch| ch.is_alphanumeric())
-                .take(24)
-                .collect();
-            let title = if title.is_empty() {
-                "新对话"
-            } else {
-                &title
-            };
+            let title = thread_title(content);
             let profile = frozen_profile(&tx)?;
             tx.execute("UPDATE coach_threads SET title=?2,title_source='auto',learner_profile_json=?3 WHERE id=?1",
                 params![id,title,profile.to_string()])?;
@@ -685,6 +674,30 @@ pub fn start_request(
     })
 }
 
+const TITLE_CJK_CHARS: usize = 24;
+const TITLE_LATIN_CHARS: usize = 40;
+
+/// First line of the question, whitespace collapsed, cut at 24 CJK or about 40
+/// Latin characters (back to a word boundary) with "…" when cut.
+fn thread_title(content: &str) -> String {
+    let line = content.lines().next().unwrap_or_default();
+    let text = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    let limit = if text.chars().any(is_cjk) { TITLE_CJK_CHARS } else { TITLE_LATIN_CHARS };
+    let Some((end, _)) = text.char_indices().nth(limit) else {
+        return if text.is_empty() { "新对话".into() } else { text };
+    };
+    let mut head = &text[..end];
+    // Latin text cut inside a word drops the stub, unless it is the only word.
+    if limit == TITLE_LATIN_CHARS && !text[end..].starts_with(' ') {
+        head = head.rsplit_once(' ').map_or(head, |(words, _)| words);
+    }
+    format!("{}…", head.trim_end())
+}
+
+fn is_cjk(ch: char) -> bool {
+    matches!(ch, '\u{2E80}'..='\u{9FFF}' | '\u{AC00}'..='\u{D7AF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}')
+}
+
 fn frozen_profile(conn: &Connection) -> DbResult<Value> {
     Ok(json!({
         "soul_snapshot": crate::soul::soul_snapshot(conn, "local")?["profile"],
@@ -695,21 +708,49 @@ fn frozen_profile(conn: &Connection) -> DbResult<Value> {
 pub fn load_frozen_profile(conn: &Connection, id: &str) -> DbResult<Value> {
     // Keep the frozen text and order, but recheck which of its references
     // still qualify as active global memories before sending them to a model.
+    let unexpired = crate::memory::unexpired_sql("?2");
     let raw: String = conn.query_row(
-        "SELECT json_set(
+        &format!("SELECT json_set(
             learner_profile_json, '$.global_memories',
             (SELECT json_group_array(json(entry.value) ORDER BY entry.key)
              FROM json_each(learner_profile_json, '$.global_memories') AS entry
              JOIN memory_items AS memory ON memory.id=json_extract(entry.value, '$.id')
              WHERE memory.user_id='local' AND memory.scope='global'
-               AND memory.status='active' AND (memory.valid_to IS NULL OR memory.valid_to>?2))
-         ) FROM coach_threads WHERE id=?1",
+               AND memory.status='active' AND {unexpired})
+         ) FROM coach_threads WHERE id=?1"),
         params![id, chrono::Utc::now().to_rfc3339()],
         |row| row.get(0),
     )?;
     let mut profile: Value = serde_json::from_str(&raw).map_err(|error| DbError::Message(error.to_string()))?;
     cap_memories(&mut profile);
     Ok(profile)
+}
+
+/// What the learner wrote to replace a memory of this thread's frozen profile,
+/// newest first. A correction links to its original through the feedback row
+/// (`payload.preferenceKey`). The archived original is already dropped from the
+/// profile on read, so a memory still listed in the frozen bytes with a
+/// correction on record was corrected after the freeze.
+///
+/// The notes go to the model, so the host tracks them: deleting or rewording
+/// one before the send revokes a prepared request.
+pub fn corrections_since_freeze(conn: &Connection, thread_id: &str, replay: &CoachReplay) -> DbResult<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT p.preference_key, json_extract(p.value_json,'$') FROM memory_feedback f
+         JOIN explicit_user_preferences p ON p.user_id=f.user_id AND p.status='active' AND p.scope='global'
+          AND p.preference_key=CASE WHEN json_valid(f.payload_json) THEN f.payload_json->>'$.preferenceKey' END
+         WHERE f.user_id='local' AND f.feedback_kind='inaccurate' AND json_type(p.value_json)='text'
+           AND f.memory_id IN (
+             SELECT e.value->>'$.id' FROM coach_threads t, json_each(t.learner_profile_json,'$.global_memories') e
+              WHERE t.id=?1)
+         ORDER BY f.created_at DESC, f.rowid DESC LIMIT ?2",
+    )?;
+    let rows = stmt.query_map(params![thread_id, MAX_CORRECTIONS], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+    let notes = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+    for (key, text) in &notes {
+        replay.track_preference("global", key, &json!(text));
+    }
+    Ok(notes.into_iter().map(|(_, text)| text).collect())
 }
 
 /// Memories are stored best first, so the cut drops the lowest ranked.
@@ -980,15 +1021,63 @@ pub fn attempt_ref(conn: &Connection, id: &str) -> DbResult<Option<Reference>> {
         .optional()?)
 }
 
-pub fn recent_thread_index(conn: &Connection, current: &str, limit: usize) -> DbResult<Vec<Value>> {
+const GENERIC_THREAD_TITLE: &str = "练习对话";
+
+/// The title the model may see. It is the thread's first user line, so it
+/// follows that message's replay rule: a withdrawn citation in the first answer
+/// turns it generic, and the host tracks the row so a later forget revokes a
+/// prepared send. The learner's own thread list keeps the stored title. The
+/// attempt or asset title is catalog metadata, not learner text, so it backs
+/// the stored title exactly as the recall view does (`recall_sources`).
+pub fn model_thread_title(conn: &Connection, thread_id: &str, replay: &CoachReplay) -> DbResult<String> {
+    let first = conn
+        .query_row(
+            &format!(
+                "SELECT m.id, t.title, coalesce(a.title_snapshot,p.title),
+                        CASE WHEN m.id IS NULL THEN 0 ELSE {REPLAY_ALLOWED} END
+                 FROM coach_threads t
+                 LEFT JOIN attempts a ON a.id=t.attempt_id
+                 LEFT JOIN practice_assets p ON p.id=coalesce(a.asset_id,t.asset_id)
+                 LEFT JOIN coach_messages m ON m.id=(
+                     SELECT f.id FROM coach_messages f
+                      WHERE f.thread_id=t.id AND f.role='user' ORDER BY f.sequence LIMIT 1)
+                 WHERE t.id=?1"
+            ),
+            [thread_id],
+            |row| {
+                Ok((
+                    row.get::<_, Option<String>>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, bool>(3)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((id, title, catalog, allowed)) = first else { return Ok(GENERIC_THREAD_TITLE.into()) };
+    if let (Some(id), Some(title)) = (id, title.filter(|_| allowed)) {
+        replay.track([id.as_str()]);
+        return Ok(title);
+    }
+    Ok(catalog.unwrap_or_else(|| GENERIC_THREAD_TITLE.into()))
+}
+
+pub fn recent_thread_index(
+    conn: &Connection,
+    current: &str,
+    limit: usize,
+    replay: &CoachReplay,
+) -> DbResult<Vec<Value>> {
     let mut stmt = conn.prepare(
-        "SELECT id,title FROM coach_threads
+        "SELECT id FROM coach_threads
         WHERE id!=?1 AND last_message_at IS NOT NULL ORDER BY last_message_at DESC,id DESC LIMIT ?2",
     )?;
-    let rows = stmt.query_map(rusqlite::params![current, limit.clamp(1, 12) as i64], |row| Ok(json!({
-        "id": row.get::<_,String>(0)?, "title": row.get::<_,Option<String>>(1)?.unwrap_or_else(||"练习对话".into())
-    })))?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    let ids = stmt
+        .query_map(rusqlite::params![current, limit.clamp(1, 12) as i64], |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    ids.into_iter()
+        .map(|id| Ok(json!({"title": model_thread_title(conn, &id, replay)?, "id": id})))
+        .collect()
 }
 
 pub fn prompt_history(
@@ -1017,6 +1106,39 @@ pub fn prompt_history(
     }
     turns.reverse();
     Ok((turns, count))
+}
+
+/// The learner's previous question when it never got a completed answer
+/// (cancelled, failed or abandoned), so a rephrase is not read in a vacuum.
+/// It is model-bound history like any replayed turn: a withdrawn citation
+/// drops it, and the host tracks it so a later forget revokes a prepared send.
+pub fn interrupted_question(
+    conn: &Connection,
+    thread_id: &str,
+    before: u32,
+    replay: &CoachReplay,
+) -> DbResult<Option<String>> {
+    // Pick the last user row first; only then test it. Filtering before the
+    // LIMIT would fall back to an older question the learner has moved past.
+    let previous = conn
+        .query_row(
+            &format!(
+                "SELECT m.id, m.content, {REPLAY_ALLOWED}, EXISTS(
+                    SELECT 1 FROM coach_messages a WHERE a.thread_id=m.thread_id
+                      AND a.sequence=m.sequence+1 AND a.role='assistant' AND a.status='completed')
+                 FROM coach_messages m WHERE m.thread_id=?1 AND m.role='user' AND m.sequence<?2
+                 ORDER BY m.sequence DESC LIMIT 1"
+            ),
+            params![thread_id, before],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, bool>(2)?, row.get::<_, bool>(3)?)),
+        )
+        .optional()?;
+    let Some((id, question, allowed, answered)) = previous else { return Ok(None) };
+    if answered || !allowed {
+        return Ok(None);
+    }
+    replay.track([id.as_str()]);
+    Ok(Some(question))
 }
 
 pub fn conversation_for_tool(

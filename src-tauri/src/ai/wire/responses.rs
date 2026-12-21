@@ -34,7 +34,8 @@ impl WireAdapter for ResponsesAdapter {
         if let Some(system) = request.system() {
             body["instructions"] = json!(system);
         }
-        if !request.tools.is_empty() {
+        // Closing round: omit tools entirely; history replays without definitions.
+        if !request.tools.is_empty() && !request.tool_choice_none {
             body["tools"] = json!(request
                 .tools
                 .iter()
@@ -389,6 +390,33 @@ mod tests {
         AgentMessage, AgentModelRequest, AgentToolDefinition, ChatMessage, CompletionRequest,
     };
 
+
+    fn closing_request(tool_choice_none: bool) -> CanonicalRequest {
+        CanonicalRequest {
+            model: "m".into(),
+            messages: vec![Message::Text { role: "user".into(), content: "answer now".into() }],
+            tools: vec![ielts_application::AgentToolDefinition {
+                name: "find".into(),
+                description: "Find".into(),
+                parameters: json!({"type": "object"}),
+            }],
+            json_output: false,
+            temperature: 0.1,
+            cache_key: None,
+            stream: false,
+            tool_choice_none,
+        }
+    }
+
+    #[test]
+    fn closing_round_omits_tools_and_tool_choice() {
+        let body = ResponsesAdapter.build(&closing_request(true), "https://api.openai.com/v1");
+        assert!(body.get("tools").is_none());
+        assert!(body.get("tool_choice").is_none());
+        let open = ResponsesAdapter.build(&closing_request(false), "https://api.openai.com/v1");
+        assert!(open.get("tool_choice").is_none());
+    }
+
     #[test]
     fn responses_builds_text_tool_pairs_and_json_mode() {
         let messages = vec![
@@ -422,6 +450,7 @@ mod tests {
             }],
             temperature: 0.0,
             cache_key: Some("session".into()),
+            tool_choice_none: false,
         };
         let body = ResponsesAdapter.build(&CanonicalRequest::agent("gpt-4o", &request), "https://api.openai.com/v1");
         assert_eq!(body["instructions"], "instructions");

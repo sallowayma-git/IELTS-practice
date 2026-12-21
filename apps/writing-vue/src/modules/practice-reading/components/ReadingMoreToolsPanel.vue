@@ -2,7 +2,7 @@
   <div id="more-view" :class="['view', 'hero-section', { active: activeView === 'more' }]" data-reading-more>
     <p class="more-view-subtitle">{{ t('reading.find-additional-tools-for-practice') }}</p>
     <div class="more-tools-grid">
-      <router-link v-if="!lanHides('expressions')" class="card is-interactive tool-card" to="/expressions">
+      <router-link v-if="!lanHides('expressions')" class="card is-interactive tool-card" to="/vocabulary?mode=paraphrase&from=more">
         <div class="list-row-main tool-card-content">
           <h2>{{ t('expressions.pairs') }}</h2>
           <p>{{ t('expressions.description') }}</p>

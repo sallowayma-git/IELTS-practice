@@ -76,6 +76,10 @@ pub struct AgentToolCall {
     pub arguments_json: String,
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentModelRequest {
@@ -86,6 +90,10 @@ pub struct AgentModelRequest {
     /// The gateway forwards it only where the endpoint documents a routing field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_key: Option<String>,
+    /// The tool definitions stay in the request (the history may hold tool
+    /// calls) but the model must answer in text. Closing rounds set it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub tool_choice_none: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -278,6 +286,9 @@ pub trait AgentStore: Send + Sync {
 pub struct AgentLimits {
     pub max_rounds: u32,
     pub max_tool_calls: u32,
+    /// Extra byte bound on each tool result sent to the model. `None` leaves
+    /// the tool's own cap in charge.
+    pub tool_output_bytes: Option<usize>,
 }
 
 impl Default for AgentLimits {
@@ -285,6 +296,7 @@ impl Default for AgentLimits {
         Self {
             max_rounds: 8,
             max_tool_calls: 24,
+            tool_output_bytes: None,
         }
     }
 }
@@ -328,6 +340,8 @@ struct AgentRunTrace {
     retry_count: u32,
     provider_request_id: Option<String>,
     prompt_hash: String,
+    /// Which budget ended tool use and forced a closing answer, if any.
+    limit_reached: Option<&'static str>,
 }
 
 impl AgentRunTrace {
@@ -340,6 +354,7 @@ impl AgentRunTrace {
             retry_count: 0,
             provider_request_id: None,
             prompt_hash,
+            limit_reached: None,
         }
     }
 
@@ -377,6 +392,7 @@ impl AgentRunTrace {
             "retryCount": self.retry_count,
             "providerRequestId": self.provider_request_id,
             "promptHash": self.prompt_hash,
+            "limitReached": self.limit_reached,
         })
     }
 }
@@ -497,219 +513,300 @@ impl AgentService {
     async fn run_inner<S: AgentStore, M: AgentModel, T: AgentToolExecutor>(
         store: &S, model: &M, tools: &T, command: RunAgentCommand,
         cancel: &AgentCancelToken, cache_key: String, history: Vec<AgentMessage>,
-        mut delta: Option<&mut (dyn for<'a> FnMut(u32, &'a str) + Send)>,
+        delta: Option<&mut (dyn for<'a> FnMut(u32, &'a str) + Send)>,
     ) -> Result<AgentRunOutcome, ApplicationError> {
         validate_command(&command)?;
-        let prompt_hash = sha256_hex(&command.system_prompt);
         store.begin_run(&BeginAgentRunCommand {
             id: command.run_id.clone(),
             provider_id: command.provider_id.clone(),
             model: command.model.clone(),
             run_kind: command.run_kind,
         })?;
-
-        let mut trace = AgentRunTrace::new(command.run_kind, prompt_hash);
-        let mut messages = vec![AgentMessage::System { content: command.system_prompt }];
-        messages.extend(history);
-        messages.push(AgentMessage::User { content: command.user_prompt });
-        let is_streaming = delta.is_some();
-        let definitions = tools.definitions();
-        let mut tool_call_count = 0_u32;
-        let mut seen_tool_call_ids = HashSet::new();
-
-        for round in 1..=command.limits.max_rounds {
-            if cancel.is_cancelled() {
-                return Err(cancelled_run(
+        let mut progress = RunProgress {
+            round: 0,
+            tool_calls: 0,
+            trace: AgentRunTrace::new(command.run_kind, sha256_hex(&command.system_prompt)),
+        };
+        let run = Self::run_loop(
+            store, model, tools, &command, cancel, cache_key, history, delta, &mut progress,
+        );
+        // The single exit for every failure after `begin_run`: whatever stopped
+        // the loop (provider, audit write, cancellation), the run is finalized.
+        match run.await {
+            Ok(outcome) => Ok(outcome),
+            Err((status, error)) => {
+                finish_failed_run_best_effort(
                     store,
                     &command.run_id,
-                    round,
-                    tool_call_count,
-                    &trace,
-                ));
+                    status,
+                    progress.round,
+                    progress.tool_calls,
+                    &progress.trace,
+                    error.clone(),
+                );
+                Err(error)
             }
+        }
+    }
+
+    async fn run_loop<S: AgentStore, M: AgentModel, T: AgentToolExecutor>(
+        store: &S, model: &M, tools: &T, command: &RunAgentCommand,
+        cancel: &AgentCancelToken, cache_key: String, history: Vec<AgentMessage>,
+        mut delta: Option<&mut (dyn for<'a> FnMut(u32, &'a str) + Send)>,
+        progress: &mut RunProgress,
+    ) -> Result<AgentRunOutcome, RunFailure> {
+        let mut messages = vec![AgentMessage::System { content: command.system_prompt.clone() }];
+        messages.extend(history);
+        messages.push(AgentMessage::User { content: command.user_prompt.clone() });
+        let definitions = tools.definitions();
+        let limits = command.limits;
+        let mut seen_tool_call_ids = HashSet::new();
+
+        for round in 1..=limits.max_rounds {
+            progress.round = round;
+            ensure_not_cancelled(cancel)?;
+            // A spent budget is a reason to answer, not to fail: the closing
+            // call offers no tools and asks for text from what is known.
+            let closing = closing_reason(round, progress.tool_calls, limits);
+            if let Some(reason) = closing {
+                progress.trace.limit_reached = Some(reason);
+                messages.push(AgentMessage::User { content: LIMIT_NOTICE.into() });
+            }
+            let request = AgentModelRequest {
+                messages: messages.clone(),
+                tools: definitions.clone(),
+                temperature: command.temperature,
+                cache_key: Some(cache_key.clone()),
+                tool_choice_none: closing.is_some(),
+            };
             let result = tokio::select! {
                 biased;
-                _ = cancel.cancelled() => {
-                    return Err(cancelled_run(
-                        store, &command.run_id, round, tool_call_count, &trace,
-                    ));
-                }
-                result = respond_round(model, AgentModelRequest {
-                    messages: messages.clone(),
-                    tools: definitions.clone(),
-                    temperature: command.temperature,
-                    cache_key: Some(cache_key.clone()),
-                }, round, &mut delta) => result,
+                _ = cancel.cancelled() => return Err(cancelled_failure()),
+                reply = respond_round(model, request, round, &mut delta) => reply,
             };
             // Retain metadata from a reply that raced with cancellation, but
             // never commit that reply as a successful or failed run.
             match &result {
-                Ok(response) => trace.record_response(response),
-                Err(failure) => trace.record_failure(failure),
+                Ok(response) => progress.trace.record_response(response),
+                Err(failure) => progress.trace.record_failure(failure),
             }
-            if cancel.is_cancelled() {
-                return Err(cancelled_run(
-                    store, &command.run_id, round, tool_call_count, &trace,
-                ));
-            }
-            let response = match result {
-                Ok(response) => response,
-                Err(failure) => {
-                    let error = ApplicationError::from_model("agent.provider_failed", failure.error);
-                    finish_failed_run_best_effort(
-                        store,
-                        &command.run_id,
-                        AgentRunStatus::Failed,
-                        round,
-                        tool_call_count,
-                        &trace,
-                        error.clone(),
-                    );
-                    return Err(error);
-                }
-            };
+            ensure_not_cancelled(cancel)?;
+            let mut response = result.map_err(|failure| {
+                let error = ApplicationError::from_model("agent.provider_failed", failure.error);
+                (AgentRunStatus::Failed, error)
+            })?;
 
             if response.tool_calls.is_empty() {
-                let content = response
-                    .content
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|content| !content.is_empty())
-                    .ok_or_else(|| {
-                        ApplicationError::new(
-                            "agent.invalid_response",
-                            "agent response has neither content nor tool calls",
-                            false,
-                        )
-                    });
-                let content = match content {
-                    Ok(content) => content.to_string(),
-                    Err(error) => {
-                        finish_failed_run_best_effort(
-                            store,
-                            &command.run_id,
-                            AgentRunStatus::Failed,
-                            round,
-                            tool_call_count,
-                            &trace,
-                            error.clone(),
-                        );
-                        return Err(error);
-                    }
-                };
-                store.finish_run(&FinishAgentRunCommand {
-                    id: command.run_id.clone(),
-                    status: AgentRunStatus::Completed,
-                    rounds: round,
-                    tool_call_count,
-                    result: Some(trace.result_json(true)),
-                    error: None,
-                })?;
-                let actual_model = trace
-                    .actual_model
-                    .clone()
-                    .unwrap_or_else(|| command.model.clone());
-                return Ok(AgentRunOutcome {
-                    run_id: command.run_id,
-                    content,
-                    model: actual_model.clone(),
-                    run_kind: command.run_kind,
-                    actual_model,
-                    rounds: round,
-                    tool_calls: tool_call_count,
-                    latency_ms: trace.latency_ms,
-                    retry_count: trace.retry_count,
-                    prompt_hash: trace.prompt_hash,
-                    usage: trace.usage,
-                    provider_request_id: trace.provider_request_id,
-                });
+                return Self::complete_run(store, command, response, progress);
             }
-
+            if let Some(reason) = closing {
+                // A closing answer wins over stray tool calls; only an empty
+                // one has nothing to deliver.
+                if has_text(&response) {
+                    return Self::complete_run(store, command, response, progress);
+                }
+                return Err((AgentRunStatus::LimitExceeded, limit_error(reason, limits)));
+            }
+            normalize_tool_call_ids(&mut response.tool_calls, round, &seen_tool_call_ids);
+            validate_tool_batch(&response.tool_calls, &seen_tool_call_ids)?;
+            seen_tool_call_ids.extend(response.tool_calls.iter().map(|call| call.id.clone()));
             messages.push(AgentMessage::Assistant {
                 content: response.content,
                 tool_calls: response.tool_calls.clone(),
                 reasoning: response.reasoning,
             });
-            if let Err((status, error)) = validate_tool_batch(
-                &response.tool_calls,
-                &seen_tool_call_ids,
-                command.limits.max_tool_calls - tool_call_count,
-                command.limits.max_tool_calls,
-            ) {
-                finish_failed_run_best_effort(
-                    store,
-                    &command.run_id,
-                    status,
-                    round,
-                    tool_call_count,
-                    &trace,
-                    error.clone(),
-                );
-                return Err(error);
-            }
-
-            seen_tool_call_ids.extend(response.tool_calls.iter().map(|call| call.id.clone()));
-            for call in response.tool_calls {
-                if cancel.is_cancelled() {
-                    return Err(cancelled_run(
-                        store,
-                        &command.run_id,
-                        round,
-                        tool_call_count,
-                        &trace,
-                    ));
-                }
-                tool_call_count += 1;
-
-                store.begin_tool_call(&BeginAgentToolCallCommand {
-                    run_id: command.run_id.clone(),
-                    call_id: call.id.clone(),
-                    sequence: tool_call_count,
-                    round,
-                    tool_name: call.name.clone(),
-                    arguments: tools.audit_arguments(&call),
-                })?;
-                let execution = tools.execute(&call).await;
-                store.finish_tool_call(&FinishAgentToolCallCommand {
-                    run_id: command.run_id.clone(),
-                    call_id: call.id.clone(),
-                    sequence: tool_call_count,
-                    status: execution.status,
-                    result: execution.audit_result,
-                    error: execution.error.as_ref().map(error_json),
-                })?;
-                messages.push(AgentMessage::ToolResult {
-                    tool_call_id: call.id,
-                    content: if is_streaming { bound_tool_output(execution.model_content) } else { execution.model_content },
-                    is_error: execution.status != AgentToolStatus::Succeeded,
-                });
-                if cancel.is_cancelled() {
-                    return Err(cancelled_run(
-                        store, &command.run_id, round, tool_call_count, &trace,
-                    ));
-                }
-            }
+            run_tool_batch(
+                store, tools, cancel, command, response.tool_calls, progress, &mut messages,
+            )
+            .await?;
         }
+        Err((AgentRunStatus::LimitExceeded, limit_error("max_rounds", limits)))
+    }
 
-        let error = ApplicationError::new(
-            "agent.max_rounds_exceeded",
-            format!(
-                "agent exceeded the round limit of {}",
-                command.limits.max_rounds
-            ),
+    fn complete_run<S: AgentStore>(
+        store: &S,
+        command: &RunAgentCommand,
+        response: AgentModelResponse,
+        progress: &RunProgress,
+    ) -> Result<AgentRunOutcome, RunFailure> {
+        let content = response
+            .content
+            .as_deref()
+            .map(str::trim)
+            .filter(|content| !content.is_empty())
+            .ok_or_else(|| {
+                let error = ApplicationError::new(
+                    "agent.invalid_response",
+                    "agent response has neither content nor tool calls",
+                    false,
+                );
+                (AgentRunStatus::Failed, error)
+            })?
+            .to_string();
+        let trace = &progress.trace;
+        store
+            .finish_run(&FinishAgentRunCommand {
+                id: command.run_id.clone(),
+                status: AgentRunStatus::Completed,
+                rounds: progress.round,
+                tool_call_count: progress.tool_calls,
+                result: Some(trace.result_json(true)),
+                error: None,
+            })
+            .map_err(|error| (AgentRunStatus::Failed, error))?;
+        let actual_model = trace
+            .actual_model
+            .clone()
+            .unwrap_or_else(|| command.model.clone());
+        Ok(AgentRunOutcome {
+            run_id: command.run_id.clone(),
+            content,
+            model: actual_model.clone(),
+            run_kind: command.run_kind,
+            actual_model,
+            rounds: progress.round,
+            tool_calls: progress.tool_calls,
+            latency_ms: trace.latency_ms,
+            retry_count: trace.retry_count,
+            prompt_hash: trace.prompt_hash.clone(),
+            usage: trace.usage.clone(),
+            provider_request_id: trace.provider_request_id.clone(),
+        })
+    }
+}
+
+type RunFailure = (AgentRunStatus, ApplicationError);
+
+/// Counters the loop advances and the single failure exit reads back.
+struct RunProgress {
+    round: u32,
+    tool_calls: u32,
+    trace: AgentRunTrace,
+}
+
+pub const LIMIT_NOTICE: &str = "Tool budget is used up. Answer now from what you have; say what you could not check.";
+
+/// Why this round must be the last: a spent tool budget, or the final round of
+/// a multi-round run. A single-round run has no loop to close.
+fn closing_reason(round: u32, tool_calls: u32, limits: AgentLimits) -> Option<&'static str> {
+    if tool_calls >= limits.max_tool_calls {
+        Some("max_tool_calls")
+    } else if round > 1 && round == limits.max_rounds {
+        Some("max_rounds")
+    } else {
+        None
+    }
+}
+
+fn has_text(response: &AgentModelResponse) -> bool {
+    response.content.as_deref().is_some_and(|text| !text.trim().is_empty())
+}
+
+/// Only a closing call that still asks for tools, or a loop that never
+/// closed, ends in a limit error.
+fn limit_error(reason: &str, limits: AgentLimits) -> ApplicationError {
+    if reason == "max_tool_calls" {
+        return ApplicationError::new(
+            "agent.max_tool_calls_exceeded",
+            format!("agent exceeded the tool call limit of {}", limits.max_tool_calls),
             false,
         );
-        finish_failed_run_best_effort(
-            store,
-            &command.run_id,
-            AgentRunStatus::LimitExceeded,
-            command.limits.max_rounds,
-            tool_call_count,
-            &trace,
-            error.clone(),
-        );
-        Err(error)
     }
+    ApplicationError::new(
+        "agent.max_rounds_exceeded",
+        format!("agent exceeded the round limit of {}", limits.max_rounds),
+        false,
+    )
+}
+
+fn ensure_not_cancelled(cancel: &AgentCancelToken) -> Result<(), RunFailure> {
+    if cancel.is_cancelled() {
+        return Err(cancelled_failure());
+    }
+    Ok(())
+}
+
+/// Run the calls in order. Calls beyond the remaining budget get a rejection
+/// result so the model sees an answer for every id it sent.
+async fn run_tool_batch<S: AgentStore, T: AgentToolExecutor>(
+    store: &S,
+    tools: &T,
+    cancel: &AgentCancelToken,
+    command: &RunAgentCommand,
+    calls: Vec<AgentToolCall>,
+    progress: &mut RunProgress,
+    messages: &mut Vec<AgentMessage>,
+) -> Result<(), RunFailure> {
+    for call in calls {
+        ensure_not_cancelled(cancel)?;
+        if progress.tool_calls >= command.limits.max_tool_calls {
+            messages.push(over_budget_result(call.id));
+            continue;
+        }
+        progress.tool_calls += 1;
+        let sequence = progress.tool_calls;
+        messages.push(run_tool_call(store, tools, command, call, progress.round, sequence).await?);
+        ensure_not_cancelled(cancel)?;
+    }
+    Ok(())
+}
+
+fn over_budget_result(tool_call_id: String) -> AgentMessage {
+    let rejection = AgentToolExecution::rejected(
+        "agent.tool_budget_exhausted",
+        "Tool budget is used up; this call was not run. Answer from what you already have.",
+        json!({}),
+    );
+    AgentMessage::ToolResult { tool_call_id, content: rejection.model_content, is_error: true }
+}
+
+async fn run_tool_call<S: AgentStore, T: AgentToolExecutor>(
+    store: &S,
+    tools: &T,
+    command: &RunAgentCommand,
+    call: AgentToolCall,
+    round: u32,
+    sequence: u32,
+) -> Result<AgentMessage, RunFailure> {
+    store
+        .begin_tool_call(&BeginAgentToolCallCommand {
+            run_id: command.run_id.clone(),
+            call_id: call.id.clone(),
+            sequence,
+            round,
+            tool_name: call.name.clone(),
+            arguments: tools.audit_arguments(&call),
+        })
+        .map_err(|error| (AgentRunStatus::Failed, error))?;
+    let execution = tools.execute(&call).await;
+    let finish = |status, result, error| FinishAgentToolCallCommand {
+        run_id: command.run_id.clone(),
+        call_id: call.id.clone(),
+        sequence,
+        status,
+        result,
+        error,
+    };
+    let finished = store.finish_tool_call(&finish(
+        execution.status,
+        execution.audit_result.clone(),
+        execution.error.as_ref().map(error_json),
+    ));
+    if let Err(error) = finished {
+        // A tool row left `running` would make the run itself unfinalizable.
+        let marker = json!({"auditFinishFailed": true});
+        let _ = store.finish_tool_call(&finish(
+            AgentToolStatus::Interrupted,
+            marker,
+            Some(error_json(&error)),
+        ));
+        return Err((AgentRunStatus::Failed, error));
+    }
+    Ok(AgentMessage::ToolResult {
+        tool_call_id: call.id,
+        content: bound_tool_output(execution.model_content, command.limits.tool_output_bytes),
+        is_error: execution.status != AgentToolStatus::Succeeded,
+    })
 }
 
 async fn respond_round<M: AgentModel>(
@@ -722,62 +819,48 @@ async fn respond_round<M: AgentModel>(
     }
 }
 
-const TOOL_OUTPUT_BYTES: usize = 8 * 1024;
-
-fn bound_tool_output(content: String) -> String {
-    if content.len() <= TOOL_OUTPUT_BYTES {
+/// Cap a tool result at `limit` bytes of serialized JSON. No limit, no change.
+/// The wrapper is always valid JSON, even when the tool returned plain text.
+fn bound_tool_output(content: String, limit: Option<usize>) -> String {
+    let Some(limit) = limit else { return content };
+    if content.len() <= limit {
         return content;
     }
-    // JSON escaping can expand one byte to six. Preserve complete characters and
-    // always deliver valid JSON even when the original tool returned plain text.
-    let end = content.floor_char_boundary((TOOL_OUTPUT_BYTES - 64) / 6);
-    json!({"truncated":true,"preview":&content[..end]}).to_string()
+    let mut end = content.floor_char_boundary(limit);
+    loop {
+        let wrapped = json!({"truncated":true,"preview":&content[..end]}).to_string();
+        if wrapped.len() <= limit || end == 0 {
+            return wrapped;
+        }
+        // Escaping can grow the preview; give back what overflows, then retry.
+        let excess = wrapped.len() - limit;
+        end = content.floor_char_boundary(end.saturating_sub(excess.max(1)));
+    }
 }
 
-/// Land a cancelled run as `Interrupted` (best-effort) and surface a
-/// retryable cancellation error. Cancellation is an audit state, not a
-/// provider failure.
-fn cancelled_run<S: AgentStore>(
-    store: &S,
-    run_id: &str,
-    rounds: u32,
-    tool_calls: u32,
-    trace: &AgentRunTrace,
-) -> ApplicationError {
-    let error = ApplicationError::new(
-        "agent.run_cancelled",
-        "agent run was cancelled",
-        true,
-    );
-    finish_failed_run_best_effort(
-        store,
-        run_id,
-        AgentRunStatus::Interrupted,
-        rounds,
-        tool_calls,
-        trace,
-        error.clone(),
-    );
-    error
+/// The failure a cancelled run lands as: `Interrupted` and a retryable
+/// cancellation error. Cancellation is an audit state, not a provider failure.
+fn cancelled_failure() -> RunFailure {
+    let error = ApplicationError::new("agent.run_cancelled", "agent run was cancelled", true);
+    (AgentRunStatus::Interrupted, error)
+}
+
+/// Some compatible endpoints omit tool call ids or restart their numbering each
+/// round. The id the model later sees on the result is the one sent back, so
+/// a missing or already-used id is replaced here, once, before anything is
+/// recorded. Provider ids that are present and unused stay untouched.
+fn normalize_tool_call_ids(calls: &mut [AgentToolCall], round: u32, seen: &HashSet<String>) {
+    for (index, call) in calls.iter_mut().enumerate() {
+        if call.id.trim().is_empty() || seen.contains(&call.id) {
+            call.id = format!("r{round}-{index}");
+        }
+    }
 }
 
 fn validate_tool_batch(
     calls: &[AgentToolCall],
     seen_ids: &HashSet<String>,
-    remaining_limit: u32,
-    max_tool_calls: u32,
-) -> Result<(), (AgentRunStatus, ApplicationError)> {
-    if calls.len() > remaining_limit as usize {
-        return Err((
-            AgentRunStatus::LimitExceeded,
-            ApplicationError::new(
-                "agent.max_tool_calls_exceeded",
-                format!("agent exceeded the tool call limit of {}", max_tool_calls),
-                false,
-            ),
-        ));
-    }
-
+) -> Result<(), RunFailure> {
     let mut ids = seen_ids.clone();
     if calls.iter().any(|call| {
         call.id.trim().is_empty() || call.name.trim().is_empty() || !ids.insert(call.id.clone())
@@ -861,7 +944,8 @@ fn error_json(error: &ApplicationError) -> Value {
     })
 }
 
-fn merge_usage(current: Option<TokenUsage>, next: Option<TokenUsage>) -> Option<TokenUsage> {
+/// Sums two usage reports; a missing side contributes nothing.
+pub fn merge_usage(current: Option<TokenUsage>, next: Option<TokenUsage>) -> Option<TokenUsage> {
     match (current, next) {
         (None, None) => None,
         (Some(usage), None) | (None, Some(usage)) => Some(usage),
@@ -893,6 +977,7 @@ mod tests {
         calls_started: Vec<BeginAgentToolCallCommand>,
         calls_finished: Vec<FinishAgentToolCallCommand>,
         run_finished: Option<FinishAgentRunCommand>,
+        fail_begin_tool_call_once: bool,
         fail_finish_tool_call_once: bool,
         fail_finish_run_once: bool,
     }
@@ -910,7 +995,16 @@ mod tests {
             &self,
             call: &BeginAgentToolCallCommand,
         ) -> Result<(), ApplicationError> {
-            self.0.lock().unwrap().calls_started.push(call.clone());
+            let mut state = self.0.lock().unwrap();
+            if state.fail_begin_tool_call_once {
+                state.fail_begin_tool_call_once = false;
+                return Err(ApplicationError::new(
+                    "agent.persistence_failed",
+                    "injected tool audit start failure",
+                    true,
+                ));
+            }
+            state.calls_started.push(call.clone());
             Ok(())
         }
 
@@ -1359,9 +1453,14 @@ mod tests {
         assert_eq!(error.code, "agent.persistence_failed");
         assert_eq!(model.requests.lock().unwrap().len(), 1);
         assert_eq!(*tools.0.lock().unwrap(), vec!["read_file"]);
+        // The audit failure must not leave an orphan: the tool row is closed and
+        // the run lands as failed.
         let state = store.0.lock().unwrap();
-        assert!(state.calls_finished.is_empty());
-        assert!(state.run_finished.is_none());
+        assert_eq!(state.calls_finished.len(), 1);
+        assert_eq!(state.calls_finished[0].status, AgentToolStatus::Interrupted);
+        let run = state.run_finished.as_ref().unwrap();
+        assert_eq!(run.status, AgentRunStatus::Failed);
+        assert_eq!(run.error.as_ref().unwrap()["code"], "agent.persistence_failed");
     }
 
     #[tokio::test]
@@ -1374,7 +1473,10 @@ mod tests {
             .unwrap_err();
 
         assert_eq!(error.code, "agent.persistence_failed");
-        assert!(store.0.lock().unwrap().run_finished.is_none());
+        assert_eq!(
+            store.0.lock().unwrap().run_finished.as_ref().unwrap().status,
+            AgentRunStatus::Failed
+        );
     }
 
     #[tokio::test]
@@ -1391,29 +1493,231 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn enforces_tool_call_limit() {
+    async fn over_budget_batch_runs_the_first_calls_and_rejects_the_rest() {
         let store = FakeStore::default();
         let model = model(
             &store,
-            vec![Ok(response(
-                None,
-                vec![call("call-1", "read_file"), call("call-2", "read_file")],
-            ))],
+            vec![
+                Ok(response(
+                    None,
+                    vec![call("call-1", "read_file"), call("call-2", "read_file")],
+                )),
+                Ok(response(Some("answer from one read"), vec![])),
+            ],
         );
         let mut command = command();
         command.limits.max_tool_calls = 1;
+        let tools = FakeTools::default();
+        let outcome = AgentService::run(&store, &model, &tools, command, &AgentCancelToken::new())
+            .await
+            .unwrap();
+
+        assert_eq!(outcome.content, "answer from one read");
+        assert_eq!(*tools.0.lock().unwrap(), vec!["read_file"]);
+        let requests = model.requests.lock().unwrap();
+        // Budget spent: the next call offers no tools and carries the host notice.
+        assert!(requests[1].tool_choice_none);
+        assert!(!requests[1].tools.is_empty());
+        assert!(matches!(
+            requests[1].messages.last(),
+            Some(AgentMessage::User { content }) if content == LIMIT_NOTICE
+        ));
+        let results: Vec<_> = requests[1]
+            .messages
+            .iter()
+            .filter_map(|message| match message {
+                AgentMessage::ToolResult { tool_call_id, is_error, .. } => Some((tool_call_id.as_str(), *is_error)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(results, vec![("call-1", false), ("call-2", true)]);
+        let state = store.0.lock().unwrap();
+        assert_eq!(state.calls_started.len(), 1);
+        let run = state.run_finished.as_ref().unwrap();
+        assert_eq!(run.status, AgentRunStatus::Completed);
+        assert_eq!(run.result.as_ref().unwrap()["limitReached"], "max_tool_calls");
+    }
+
+    #[tokio::test]
+    async fn last_round_offers_no_tools_and_completes_with_text() {
+        let store = FakeStore::default();
+        let model = model(
+            &store,
+            vec![
+                Ok(response(None, vec![call("call-1", "read_file")])),
+                Ok(response(Some("best effort answer"), vec![])),
+            ],
+        );
+        let mut command = command();
+        command.limits.max_rounds = 2;
+        let outcome = AgentService::run(&store, &model, &FakeTools::default(), command, &AgentCancelToken::new())
+            .await
+            .unwrap();
+
+        assert_eq!(outcome.content, "best effort answer");
+        assert_eq!(outcome.rounds, 2);
+        let requests = model.requests.lock().unwrap();
+        assert!(!requests[0].tool_choice_none);
+        assert!(requests[1].tool_choice_none);
+        assert!(!requests[1].tools.is_empty());
+        let state = store.0.lock().unwrap();
+        let run = state.run_finished.as_ref().unwrap();
+        assert_eq!(run.status, AgentRunStatus::Completed);
+        assert_eq!(run.result.as_ref().unwrap()["limitReached"], "max_rounds");
+    }
+
+    #[tokio::test]
+    async fn closing_call_that_still_asks_for_tools_is_a_limit_error() {
+        let store = FakeStore::default();
+        let model = model(
+            &store,
+            vec![
+                Ok(response(None, vec![call("call-1", "read_file")])),
+                Ok(response(None, vec![call("call-2", "read_file")])),
+            ],
+        );
+        let mut command = command();
+        command.limits.max_rounds = 2;
         let error = AgentService::run(&store, &model, &FakeTools::default(), command, &AgentCancelToken::new())
             .await
             .unwrap_err();
 
-        assert_eq!(error.code, "agent.max_tool_calls_exceeded");
-        let state = store.0.lock().unwrap();
-        assert!(state.calls_started.is_empty());
-        assert!(state.calls_finished.is_empty());
+        assert_eq!(error.code, "agent.max_rounds_exceeded");
         assert_eq!(
-            state.run_finished.as_ref().unwrap().status,
+            store.0.lock().unwrap().run_finished.as_ref().unwrap().status,
             AgentRunStatus::LimitExceeded
         );
+    }
+
+    #[tokio::test]
+    async fn closing_answer_wins_over_stray_tool_calls() {
+        let store = FakeStore::default();
+        let model = model(
+            &store,
+            vec![
+                Ok(response(None, vec![call("call-1", "read_file")])),
+                Ok(response(Some("answer anyway"), vec![call("call-2", "read_file")])),
+            ],
+        );
+        let mut command = command();
+        command.limits.max_rounds = 2;
+        let tools = FakeTools::default();
+        let outcome = AgentService::run(&store, &model, &tools, command, &AgentCancelToken::new())
+            .await
+            .unwrap();
+
+        assert_eq!(outcome.content, "answer anyway");
+        assert_eq!(*tools.0.lock().unwrap(), vec!["read_file"]);
+        let state = store.0.lock().unwrap();
+        let run = state.run_finished.as_ref().unwrap();
+        assert_eq!(run.status, AgentRunStatus::Completed);
+        assert_eq!(run.result.as_ref().unwrap()["limitReached"], "max_rounds");
+    }
+
+    #[tokio::test]
+    async fn missing_and_restarted_tool_call_ids_are_accepted_and_answered() {
+        let store = FakeStore::default();
+        let model = model(
+            &store,
+            vec![
+                Ok(response(None, vec![call("", "read_file"), call("call_0", "read_file")])),
+                Ok(response(None, vec![call("call_0", "read_file")])),
+                Ok(response(Some("done"), vec![])),
+            ],
+        );
+        AgentService::run(&store, &model, &FakeTools::default(), command(), &AgentCancelToken::new())
+            .await
+            .unwrap();
+
+        let requests = model.requests.lock().unwrap();
+        let sent: Vec<_> = requests[2]
+            .messages
+            .iter()
+            .filter_map(|message| match message {
+                AgentMessage::Assistant { tool_calls, .. } => Some(tool_calls.iter().map(|c| c.id.clone())),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        let answered: Vec<_> = requests[2]
+            .messages
+            .iter()
+            .filter_map(|message| match message {
+                AgentMessage::ToolResult { tool_call_id, .. } => Some(tool_call_id.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(sent, vec!["r1-0", "call_0", "r2-0"]);
+        assert_eq!(answered, sent);
+    }
+
+    #[tokio::test]
+    async fn tool_audit_begin_failure_finalizes_the_run() {
+        let store = FakeStore::default();
+        store.0.lock().unwrap().fail_begin_tool_call_once = true;
+        let model = model(&store, vec![Ok(response(None, vec![call("call-1", "read_file")]))]);
+        let error = AgentService::run(&store, &model, &FakeTools::default(), command(), &AgentCancelToken::new())
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.code, "agent.persistence_failed");
+        let state = store.0.lock().unwrap();
+        assert_eq!(state.run_finished.as_ref().unwrap().status, AgentRunStatus::Failed);
+    }
+
+    #[tokio::test]
+    async fn tool_output_is_bounded_only_when_the_run_asks_for_it() {
+        struct BigTool;
+
+        #[async_trait]
+        impl AgentToolExecutor for BigTool {
+            fn definitions(&self) -> Vec<AgentToolDefinition> {
+                FakeTools::default().definitions()
+            }
+
+            fn audit_arguments(&self, _call: &AgentToolCall) -> Value {
+                json!({})
+            }
+
+            async fn execute(&self, _call: &AgentToolCall) -> AgentToolExecution {
+                AgentToolExecution::succeeded("x\n".repeat(20 * 1024), json!({}))
+            }
+        }
+
+        async fn tool_result_len(limit: Option<usize>) -> usize {
+            let store = FakeStore::default();
+            let model = model(
+                &store,
+                vec![
+                    Ok(response(None, vec![call("call-1", "read_file")])),
+                    Ok(response(Some("done"), vec![])),
+                ],
+            );
+            let mut command = command();
+            command.limits.tool_output_bytes = limit;
+            AgentService::run(&store, &model, &BigTool, command, &AgentCancelToken::new())
+                .await
+                .unwrap();
+            let requests = model.requests.lock().unwrap();
+            let Some(AgentMessage::ToolResult { content, .. }) = requests[1].messages.last() else {
+                panic!("the tool result must close the history");
+            };
+            content.len()
+        }
+
+        let limit = 8 * 1024;
+        assert!(tool_result_len(Some(limit)).await <= limit);
+        assert_eq!(tool_result_len(None).await, 40 * 1024);
+    }
+
+    #[test]
+    fn bounded_output_is_valid_json_within_the_limit() {
+        let escaped = "\"\u{1}".repeat(5_000);
+        let bounded = bound_tool_output(escaped, Some(8 * 1024));
+        assert!(bounded.len() <= 8 * 1024);
+        let parsed: Value = serde_json::from_str(&bounded).unwrap();
+        assert_eq!(parsed["truncated"], true);
+        assert_eq!(bound_tool_output("short".into(), Some(8 * 1024)), "short");
     }
 
     #[tokio::test]

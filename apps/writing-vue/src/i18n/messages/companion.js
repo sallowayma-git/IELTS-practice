@@ -13,6 +13,26 @@ export const companionMessages = {
   "companion.ref-limit": ["每条消息最多引用 4 项。", "Attach up to 4 items per message."],
   "companion.ref-duplicate": ["已经引用了这份资料", "Already attached"],
   "companion.remove-ref": ["移除 {label}", "Remove {label}"],
+  "companion.period-morning": ["早上好", "Good morning"],
+  "companion.period-noon": ["中午好", "Good afternoon"],
+  "companion.period-afternoon": ["下午好", "Good afternoon"],
+  "companion.period-evening": ["晚上好", "Good evening"],
+  "companion.topic-fresh": ["我们先聊聊你为什么想考雅思吧。", "Let's start with why you want to take the IELTS."],
+  "companion.topic-stuck": ["最近哪道题卡住了？我们一起看。", "Which question has you stuck lately? Let's look at it together."],
+  "companion.topic-start": ["今天想从哪项练习开始？", "Where would you like to start today?"],
+  "companion.topic-review": ["想复盘一道题，还是安排接下来的练习？", "Want to review a question, or plan what to practise next?"],
+  "companion.topic-ask": ["练习里有什么困惑，直接问我。", "Anything confusing in your practice? Just ask me."],
+  "companion.greeting": ["{period}，我是 {name}。{topic}", "{period}, I'm {name}. {topic}"],
+  "companion.greeting-named": ["{period}，{nickname}，我是 {name}。{topic}", "{period}, {nickname}. I'm {name}. {topic}"],
+  "companion.suggest-start": ["我刚决定考雅思，该从哪开始？", "I've just decided to take the IELTS. Where do I start?"],
+  "companion.suggest-scoring": ["雅思考什么，分数怎么算？", "What does the IELTS test, and how is it scored?"],
+  "companion.suggest-howto": ["这个软件怎么用？", "How does this app work?"],
+  "companion.suggest-mistakes": ["帮我复盘最近的阅读错题", "Help me review my recent Reading mistakes"],
+  "companion.suggest-countdown": ["离考试还有 {days} 天，接下来怎么练？", "The exam is {days} day(s) away. What should I practise next?"],
+  "companion.suggest-writing": ["我的写作最该先改哪一项？", "What should I fix first in my Writing?"],
+  "companion.suggest-locate": ["阅读判断题该怎么定位？", "How do I locate answers in True/False/Not Given questions?"],
+  "companion.suggest-task2": ["写作 Task 2 怎么展开论证？", "How do I develop an argument in Writing Task 2?"],
+  "companion.suggest-week": ["这周该怎么安排复习？", "How should I plan my revision this week?"],
   "companion.default-name": [
     "Nina",
     "Nina"
@@ -224,6 +244,10 @@ export const companionMessages = {
   "companion.retry": [
     "重试",
     "Retry"
+  ],
+  "companion.regenerate": [
+    "重新生成",
+    "Regenerate"
   ],
   "companion.reply-unconfirmed": [
     "暂时无法确认发送结果。核对时会取回已有回复，如果原请求未送达，会再次发送。",

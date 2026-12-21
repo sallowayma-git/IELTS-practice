@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseInline, parseMarkdown } from '../../../apps/writing-vue/src/modules/companion/markdown.js'
+import { parseInline, parseMarkdown } from '../../../apps/writing-vue/src/modules/coach-core/markdown.js'
 
 const textOf = (nodes) => nodes.map((node) => node.text ?? textOf(node.children ?? [])).join('')
 

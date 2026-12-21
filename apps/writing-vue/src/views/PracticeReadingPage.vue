@@ -475,7 +475,7 @@ import { useReadingTimer } from '@/modules/practice-reading/useReadingTimer'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
 import { useReadingAttempt } from '@/modules/practice-reading/useReadingAttempt'
 import { useReadingUiPreferences } from '@/modules/practice-reading/useReadingUiPreferences'
-import { suiteWorkflow } from '@/api/suite-workflow.js'
+import { suiteWorkflow } from '@/api/commands.js'
 import { projectSuiteHtml } from '@/modules/practice-reading/suiteNumbering.js'
 import { useReadingInteractions } from '@/modules/practice-reading/useReadingInteractions'
 import {

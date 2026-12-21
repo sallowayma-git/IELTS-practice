@@ -64,15 +64,16 @@ fn promote_cross_scope_memories(
     now: &str,
     report: &mut CrossModuleReport,
 ) -> DbResult<()> {
-    let mut statement = conn.prepare(
+    let unexpired = crate::memory::unexpired_sql("?2");
+    let mut statement = conn.prepare(&format!(
         "SELECT canonical_key,id,scope,namespace,content
          FROM memory_items
          WHERE user_id=?1 AND status='active'
-           AND (valid_to IS NULL OR valid_to > ?2)
+           AND {unexpired}
            AND scope LIKE 'activity:%' AND subject_key IS NULL
            AND namespace <> 'preference'
-         ORDER BY canonical_key,scope,id",
-    )?;
+         ORDER BY canonical_key,scope,id"
+    ))?;
     let rows = statement.query_map(params![user_id, now], |row| {
         Ok((
             row.get::<_, String>(0)?,

@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use ielts_application::{
     AgentModel, AgentModelFailure, AgentModelRequest, AgentModelResponse,
     AgentToolCall, CompletionRequest, CompletionResponse, LanguageModel, ModelError,
-    ReasoningEcho, TokenUsage,
+    ReasoningEcho, TokenUsage, merge_usage,
 };
 use serde::de::DeserializeOwned;
 use ielts_db::{MAX_USAGE_COUNT, UNLINKED_REQUEST_HASH};
@@ -496,8 +496,27 @@ impl AgentModel for AiRuntime {
     ) -> Result<AgentModelResponse, AgentModelFailure> {
         let body = self.build_body(CanonicalRequest::agent(&self.config.model, &request)).await;
         let context_warning = self.context_warning(|| agent_input_tokens(&request.messages, &request.tools));
-        let result = self.send_ledgered(self.send_agent_streaming(&body, delta)).await;
+        let mut emitted = false;
+        let mut result = {
+            let mut forward = |text: &str| {
+                emitted = true;
+                delta(text)
+            };
+            self.send_ledgered(self.send_agent_streaming(&body, &mut forward)).await
+        };
+        // Nothing was shown and no tool call exists yet (calls surface only
+        // when the stream completes), so one fresh attempt is invisible.
+        let mut first_attempt = None;
+        if retry_stream_once(&result, emitted) {
+            self.record_agent(&body, &result, context_warning);
+            first_attempt = result.err();
+            result = self.send_ledgered(self.send_agent_streaming(&body, delta)).await;
+        }
         self.record_agent(&body, &result, context_warning);
+        // The ledger keeps one row per attempt; the caller gets one merged reply.
+        if let Some(first) = first_attempt {
+            result = carry_first_attempt(first, result);
+        }
         result.and_then(AgentReply::into_result).map(|reply| reply.response)
     }
 
@@ -675,7 +694,7 @@ impl AiRuntime {
         if !response.status().is_success() {
             return None;
         }
-        let info = serde_json::from_slice(&bounded_response_body(response).await).ok()?;
+        let info = serde_json::from_slice(&bounded_response_body(response, self.config.timeout.min(Duration::from_secs(3))).await).ok()?;
         Some(MessagesLimits::from_metadata(&info))
     }
 
@@ -752,14 +771,14 @@ impl AiRuntime {
         timeout: Duration,
     ) -> Result<(T, u64, u32, Option<String>), ChatCompletionFailure> {
         let started = Instant::now();
-        let OpenedResponse { response, retry_count: attempt, .. } = self
+        let OpenedResponse { response, retry_count: attempt, clock, .. } = self
             .send_with_retries(body, started, timeout)
             .await
             .map_err(|rejected| rejected.failure)?;
         let provider_request_id = provider_request_id_from_headers(response.headers());
-        let value = response.json::<Value>().await.map_err(|error| {
+        let value = read_json_body(response, Vec::new(), clock).await.map_err(|error| {
             ChatCompletionFailure::new(
-                invalid_response(format!("{invalid_envelope}: {error}")),
+                error.into_error(|message| invalid_response(format!("{invalid_envelope}: {message}"))),
                 elapsed_ms(started),
                 attempt,
                 provider_request_id.clone(),
@@ -799,16 +818,16 @@ impl AiRuntime {
                     status_and_body: None,
                 });
             }
-            // A per-request deadline overrides the client default through the body read.
-            let (failure, rejected, wait) = match request.timeout(timeout).send().await {
+            let (failure, rejected, wait) = match send_request(request, streamed, timeout).await {
                 Ok(response) if response.status().is_success() => {
-                    return Ok(OpenedResponse { response, retry_count, endpoint, streamed });
+                    let clock = IdleClock::for_timeout(timeout);
+                    return Ok(OpenedResponse { response, retry_count, endpoint, streamed, clock });
                 }
                 Ok(response) => {
                     let status = response.status();
                     let wait = retry_after(response.headers());
                     if let (ActiveAuth::Subscription(state), Some(prepared)) = (&mut credentials, prepared) {
-                        let error_body = bounded_response_body(response).await;
+                        let error_body = bounded_response_body(response, timeout).await;
                         match state.recover(status.as_u16(), &error_body, &prepared).await {
                             Ok(SubscriptionRecovery::Resend) => {
                                 retry_count += 1;
@@ -822,7 +841,7 @@ impl AiRuntime {
                         }
                     } else {
                         let id = provider_request_id_from_headers(response.headers());
-                        let text = response.text().await.unwrap_or_default();
+                        let text = String::from_utf8_lossy(&bounded_response_body(response, timeout).await).into_owned();
                         let retryable = (status.is_server_error() || status.as_u16() == 429)
                             && !is_quota_exhausted_body(&text);
                         let error = provider_http_error(status, &text, retryable);
@@ -831,8 +850,6 @@ impl AiRuntime {
                     }
                 }
                 Err(error) => {
-                    let retryable = error.is_timeout() || error.is_connect();
-                    let error = transport_error(&error, retryable);
                     (ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, None), None, None)
                 }
             };
@@ -845,6 +862,30 @@ impl AiRuntime {
             return Err(Rejected { failure, status_and_body: rejected });
         }
     }
+}
+
+/// Sends one request and returns once the response head has arrived.
+///
+/// A plain request carries `timeout` as its total deadline, through the body
+/// read. A streamed one must not: `timeout` bounds only the wait for the head,
+/// and the request itself gets the generous [`stream_total_cap`] while
+/// [`IdleClock`] guards the silence between chunks. A per-request deadline
+/// always overrides the client default.
+async fn send_request(
+    request: reqwest::RequestBuilder,
+    streamed: bool,
+    timeout: Duration,
+) -> Result<reqwest::Response, ModelError> {
+    let sent = if streamed {
+        let request = request.timeout(stream_total_cap(timeout));
+        match tokio::time::timeout(timeout, request.send()).await {
+            Ok(sent) => sent,
+            Err(_) => return Err(ModelError::classed("AI request failed: no response before the timeout", true, "timeout")),
+        }
+    } else {
+        request.timeout(timeout).send().await
+    };
+    sent.map_err(|error| transport_error(&error, error.is_timeout() || error.is_connect()))
 }
 
 /// A non-success answer (or no answer) that the retry policy gave up on.
@@ -861,6 +902,8 @@ struct OpenedResponse {
     /// Whether the body actually sent (after any subscription rewrite) asked
     /// for a stream: how to read a reply that names no content type.
     streamed: bool,
+    /// Idle deadline for reading the body of a streamed reply.
+    clock: IdleClock,
 }
 
 fn decode_chat_envelope<T: DeserializeOwned>(
@@ -884,20 +927,106 @@ fn decode_chat_envelope<T: DeserializeOwned>(
     })
 }
 
+/// The longest silence tolerated between two chunks of a streamed reply.
+const STREAM_IDLE_CEILING: Duration = Duration::from_secs(90);
+/// Floor of the hard cap on one streamed reply, whatever it keeps sending.
+const STREAM_TOTAL_FLOOR: Duration = Duration::from_secs(600);
+
+/// The hard cap on one streamed request: a healthy but slow reply may run far
+/// past the configured timeout, as long as bytes keep arriving.
+fn stream_total_cap(configured: Duration) -> Duration {
+    configured.saturating_mul(4).max(STREAM_TOTAL_FLOOR)
+}
+
+/// Why one read of a streamed body ended without a chunk.
+enum ChunkFailure {
+    Idle(Duration),
+    Wire(reqwest::Error),
+    /// The body outgrew its byte budget.
+    TooLarge(usize),
+}
+
+/// Byte budget of a model-output JSON body (plain chat, stream-fallback JSON,
+/// Responses and Anthropic). 8 MiB is far above any real reply: the longest
+/// essay feedback is tens of KiB of text, and the stream path already caps
+/// accumulated content at the same 8 MiB ([`MAX_STREAM_CONTENT_BYTES`]).
+/// Anything bigger is a misbehaving gateway, not a model answer.
+const MODEL_BODY_LIMIT: usize = 8 << 20;
+/// Byte budget of an error body or model metadata, kept for diagnostics only.
+const DIAGNOSTIC_BODY_LIMIT: usize = 64 << 10;
+
+impl ChunkFailure {
+    fn retryable(&self) -> bool {
+        match self {
+            Self::Idle(_) => true,
+            Self::Wire(error) => body_read_retryable(error),
+            Self::TooLarge(_) => false,
+        }
+    }
+
+    fn into_stream_error(self) -> ModelError {
+        let retryable = self.retryable();
+        let message = match &self {
+            Self::Idle(window) => format!("AI stream failed: no data for {}s", window.as_secs()),
+            Self::Wire(error) => format!("AI stream failed: {error}"),
+            Self::TooLarge(limit) => format!("AI response body exceeds {limit} bytes"),
+        };
+        stream_error(message, retryable)
+    }
+}
+
+/// Idle deadline of one streamed body. Any received bytes (text, reasoning,
+/// keep-alive comments) restart it. Before the first chunk the reply may be
+/// thinking silently, so that wait is the configured timeout; afterwards the
+/// silence allowed is `min(configured, 90s)`.
+#[derive(Clone, Copy)]
+struct IdleClock {
+    first: Duration,
+    idle: Duration,
+    seen: bool,
+}
+
+impl IdleClock {
+    fn for_timeout(configured: Duration) -> Self {
+        Self { first: configured, idle: configured.min(STREAM_IDLE_CEILING), seen: false }
+    }
+
+    async fn read<T>(
+        &mut self,
+        next: impl std::future::Future<Output = Result<Option<T>, reqwest::Error>>,
+    ) -> Result<Option<T>, ChunkFailure> {
+        let window = if self.seen { self.idle } else { self.first };
+        match tokio::time::timeout(window, next).await {
+            Err(_) => Err(ChunkFailure::Idle(window)),
+            Ok(Err(error)) => Err(ChunkFailure::Wire(error)),
+            Ok(Ok(chunk)) => {
+                self.seen |= chunk.is_some();
+                Ok(chunk)
+            }
+        }
+    }
+}
+
 struct CompletionBody {
     response: reqwest::Response,
     event_stream: bool,
     prefix: Vec<u8>,
+    clock: IdleClock,
 }
 
 impl CompletionBody {
-    async fn open(mut response: reqwest::Response, streamed: bool, observe: bool) -> Result<Self, reqwest::Error> {
+    async fn open(
+        mut response: reqwest::Response,
+        streamed: bool,
+        observe: bool,
+        mut clock: IdleClock,
+    ) -> Result<Self, ChunkFailure> {
         let mut event_stream = is_event_stream(&response, streamed);
         let mut prefix = Vec::new();
         if observe && event_stream && !response.headers().contains_key(reqwest::header::CONTENT_TYPE) {
             // Writing also supports gateways that return JSON despite stream=true.
             // Discard leading whitespace and pass the first meaningful chunk to its decoder.
-            while let Some(chunk) = response.chunk().await? {
+            while let Some(chunk) = clock.read(response.chunk()).await? {
                 if let Some(first) = chunk.iter().position(|byte| !byte.is_ascii_whitespace()) {
                     event_stream = !matches!(chunk[first], b'{' | b'[');
                     prefix.extend_from_slice(&chunk[first..]);
@@ -905,17 +1034,69 @@ impl CompletionBody {
                 }
             }
         }
-        Ok(Self { response, event_stream, prefix })
+        Ok(Self { response, event_stream, prefix, clock })
     }
 
-    async fn json(self) -> Result<Value, String> {
-        let Self { response, mut prefix, .. } = self;
-        if prefix.is_empty() {
-            return response.json().await.map_err(|error| error.to_string());
+    /// Reads the whole body as JSON, bounded by the same clock as a streamed
+    /// body: a gateway that sends headers and then stalls fails as idle.
+    async fn json(self) -> Result<Value, JsonBodyError> {
+        let Self { response, prefix, clock, .. } = self;
+        read_json_body(response, prefix, clock).await
+    }
+}
+
+/// Reads one model-output body to the end, chunk by chunk, and parses it as
+/// JSON. The single path of every non-error body: each chunk restarts the idle
+/// clock, the body may not exceed [`MODEL_BODY_LIMIT`], and a body that was cut
+/// off is never parsed. `body` holds bytes already consumed from `response`.
+async fn read_json_body(
+    mut response: reqwest::Response,
+    mut body: Vec<u8>,
+    mut clock: IdleClock,
+) -> Result<Value, JsonBodyError> {
+    read_body(&mut response, &mut body, &mut clock, MODEL_BODY_LIMIT).await.map_err(JsonBodyError::Read)?;
+    serde_json::from_slice(&body).map_err(|_| JsonBodyError::Invalid("invalid JSON body".into()))
+}
+
+/// Appends the rest of `response` to `body`, at most `limit` bytes in all. On
+/// any failure `body` keeps what arrived (up to the limit) for diagnostics.
+async fn read_body(
+    response: &mut reqwest::Response,
+    body: &mut Vec<u8>,
+    clock: &mut IdleClock,
+    limit: usize,
+) -> Result<(), ChunkFailure> {
+    while let Some(chunk) = clock.read(response.chunk()).await? {
+        let room = limit.saturating_sub(body.len());
+        body.extend_from_slice(&chunk[..room.min(chunk.len())]);
+        if chunk.len() > room {
+            return Err(ChunkFailure::TooLarge(limit));
         }
-        let remainder = response.bytes().await.map_err(|error| error.to_string())?;
-        prefix.extend_from_slice(&remainder);
-        serde_json::from_slice(&prefix).map_err(|_| "invalid JSON body".into())
+    }
+    Ok(())
+}
+
+/// Why a plain JSON body of a model reply could not be read.
+enum JsonBodyError {
+    Read(ChunkFailure),
+    Invalid(String),
+}
+
+impl JsonBodyError {
+    /// A stall is a retryable stream error, and a body cut on the wire is a
+    /// retryable transport or timeout error (the caller decides whether to ask
+    /// again; nothing here retries). Oversize and malformed JSON are `invalid`.
+    fn into_error(self, invalid: impl FnOnce(String) -> ModelError) -> ModelError {
+        match self {
+            Self::Read(stall @ ChunkFailure::Idle(_)) => stall.into_stream_error(),
+            Self::Read(ChunkFailure::Wire(error)) if body_read_retryable(&error) => {
+                let class = if error.is_timeout() { "timeout" } else { "transport" };
+                ModelError::classed(format!("AI response body failed: {error}"), true, class)
+            }
+            Self::Read(ChunkFailure::Wire(error)) => invalid(error.to_string()),
+            Self::Read(oversize @ ChunkFailure::TooLarge(_)) => invalid(oversize.into_stream_error().message),
+            Self::Invalid(message) => invalid(message),
+        }
     }
 }
 
@@ -1017,16 +1198,14 @@ impl SubscriptionTransport<'_> {
     }
 }
 
-async fn bounded_response_body(mut response: reqwest::Response) -> Vec<u8> {
-    const LIMIT: usize = 64 << 10;
+/// At most [`DIAGNOSTIC_BODY_LIMIT`] of the body, read for at most `timeout`: a
+/// gateway that sends headers and stalls yields whatever arrived (the status
+/// is known). Every failure, an oversize body included, keeps the partial text.
+async fn bounded_response_body(mut response: reqwest::Response, timeout: Duration) -> Vec<u8> {
     let mut bytes = Vec::new();
-    while let Ok(Some(chunk)) = response.chunk().await {
-        let to_copy = LIMIT.saturating_sub(bytes.len()).min(chunk.len());
-        bytes.extend_from_slice(&chunk[..to_copy]);
-        if bytes.len() >= LIMIT {
-            break;
-        }
-    }
+    let mut clock = IdleClock::for_timeout(timeout);
+    let read = read_body(&mut response, &mut bytes, &mut clock, DIAGNOSTIC_BODY_LIMIT);
+    let _ = tokio::time::timeout(timeout, read).await;
     bytes
 }
 
@@ -1384,6 +1563,8 @@ impl AgentResponseMessage {
 
 #[derive(Deserialize)]
 struct WireToolCall {
+    /// Some compatible endpoints omit it; the agent loop assigns a stable one.
+    #[serde(default)]
     id: String,
     function: WireFunctionCall,
 }
@@ -1491,18 +1672,20 @@ impl AiRuntime {
                 .into_completion(&self.config.model)
                 .map_err(|failure| self.safe_wire_failure(failure));
         }
-        let OpenedResponse { response, retry_count, streamed, .. } = opened;
+        let OpenedResponse { response, retry_count, streamed, clock, .. } = opened;
         let header_request_id = provider_request_id_from_headers(response.headers());
         let fail = |error: ModelError| {
             ChatCompletionFailure::new(error, elapsed_ms(started), retry_count, header_request_id.clone())
                 .into_trace()
         };
-        let body = CompletionBody::open(response, streamed, observed).await
-            .map_err(|error| fail(stream_error(format!("AI stream failed: {error}"), error.is_timeout())))?;
+        let body = CompletionBody::open(response, streamed, observed, clock).await
+            .map_err(|error| fail(error.into_stream_error()))?;
         if !body.event_stream {
             let value = body.json()
                 .await
-                .map_err(|error| fail(invalid_response(format!("AI response envelope invalid: {error}"))))?;
+                .map_err(|error| fail(error.into_error(|message| {
+                    invalid_response(format!("AI response envelope invalid: {message}"))
+                })))?;
             let latency = elapsed_ms(started);
             let envelope = if observed {
                 decode_chat_envelope(value, "AI response envelope invalid", latency, retry_count, &header_request_id)
@@ -1628,13 +1811,13 @@ impl AiRuntime {
         on_activity: Option<&mut (dyn FnMut() + Send)>,
         agent: bool,
     ) -> Result<WireReply, AgentModelFailure> {
-        let OpenedResponse { response, retry_count, endpoint, streamed } = opened;
+        let OpenedResponse { response, retry_count, endpoint, streamed, clock } = opened;
         let adapter = adapter(self.config.protocol);
         let header_id = (!self.uses_subscription())
             .then(|| provider_request_id_from_headers(response.headers())).flatten();
-        let body = CompletionBody::open(response, streamed, on_activity.is_some()).await.map_err(|error| {
+        let body = CompletionBody::open(response, streamed, on_activity.is_some(), clock).await.map_err(|error| {
             ChatCompletionFailure::new(
-                stream_error(format!("AI stream failed: {error}"), error.is_timeout()),
+                error.into_stream_error(),
                 elapsed_ms(started), retry_count, header_id.clone(),
             ).into_trace()
         })?;
@@ -1653,9 +1836,9 @@ impl AiRuntime {
             };
             read_sse(body, fold, on_delta, on_activity, started, retry_count, &header_id).await?
         } else {
-            let value = body.json().await.map_err(|_| {
+            let value = body.json().await.map_err(|error| {
                 ChatCompletionFailure::new(
-                    invalid_response("AI response envelope invalid"),
+                    error.into_error(|_| invalid_response("AI response envelope invalid")),
                     elapsed_ms(started),
                     retry_count,
                     header_id.clone(),
@@ -1739,7 +1922,7 @@ async fn read_sse(
     retry_count: u32,
     header_request_id: &Option<String>,
 ) -> Result<StreamFold, AgentModelFailure> {
-    let CompletionBody { mut response, prefix, .. } = body;
+    let CompletionBody { mut response, prefix, mut clock, .. } = body;
     let mut prelude = (!prefix.is_empty()).then_some(prefix);
     loop {
         let prefix = prelude.take();
@@ -1747,12 +1930,11 @@ async fn read_sse(
         let bytes = if let Some(prefix) = prefix.as_deref() {
             prefix
         } else {
-            received = match response.chunk().await {
+            received = match clock.read(response.chunk()).await {
                 Ok(Some(bytes)) => bytes,
                 Ok(None) => break,
                 Err(error) => {
-                    let retryable = error.is_timeout();
-                    let error = stream_error(format!("AI stream failed: {error}"), retryable);
+                    let error = error.into_stream_error();
                     return Err(fold.failure(error, elapsed_ms(started), retry_count, header_request_id.clone()));
                 }
             };
@@ -2209,6 +2391,46 @@ fn stream_error(message: impl Into<String>, retryable: bool) -> ModelError {
     ModelError::classed(message, retryable, "stream_error")
 }
 
+/// A body read that died on the wire (timeout, dropped connection) may succeed
+/// on a fresh request; a malformed event never will.
+fn body_read_retryable(error: &reqwest::Error) -> bool {
+    error.is_timeout() || error.is_body() || error.is_decode()
+}
+
+/// A failure after the request went out and before any text reached the
+/// caller: a dead stream. A header-wait timeout already spent the whole
+/// configured timeout, so it is not retried.
+fn retry_stream_once(result: &Result<AgentReply, AgentModelFailure>, emitted: bool) -> bool {
+    !emitted && result.as_ref().err().is_some_and(|failure| {
+        failure.error.retryable && failure.error.class == "stream_error"
+    })
+}
+
+/// Folds a failed first stream attempt into the outcome of its retry: total
+/// duration, retries (its own plus the stream retry itself) and usage add up;
+/// the final attempt's request id and model stay.
+fn carry_first_attempt(
+    first: AgentModelFailure,
+    second: Result<AgentReply, AgentModelFailure>,
+) -> Result<AgentReply, AgentModelFailure> {
+    let carry = |latency_ms: &mut u64, retry_count: &mut u32, usage: &mut Option<TokenUsage>| {
+        *latency_ms = latency_ms.saturating_add(first.latency_ms);
+        *retry_count = retry_count.saturating_add(first.retry_count).saturating_add(1);
+        *usage = merge_usage(first.usage.clone(), usage.take());
+    };
+    match second {
+        Ok(mut reply) => {
+            let response = &mut reply.response;
+            carry(&mut response.latency_ms, &mut response.retry_count, &mut response.usage);
+            Ok(reply)
+        }
+        Err(mut failure) => {
+            carry(&mut failure.latency_ms, &mut failure.retry_count, &mut failure.usage);
+            Err(failure)
+        }
+    }
+}
+
 /// A send that never got an answer: a timeout, or a transport failure.
 fn transport_error(error: &reqwest::Error, retryable: bool) -> ModelError {
     let class = if error.is_timeout() { "timeout" } else { "transport" };
@@ -2441,6 +2663,7 @@ mod tests {
             tools: vec![],
             temperature: 0.2,
             cache_key: None,
+            tool_choice_none: false,
         }
     }
 
@@ -2577,6 +2800,7 @@ mod tests {
             }],
             temperature: 0.0,
             cache_key: None,
+            tool_choice_none: false,
         };
         let requests = [
             completion_body("gpt-4o", "https://api.openai.com/v1", &writing),
@@ -2775,6 +2999,7 @@ mod tests {
             }],
             temperature: 0.1,
             cache_key: None,
+            tool_choice_none: false,
         };
         let body = agent_request_body("fake-model", "https://example.test/v1", &request);
         assert!(body.get("response_format").is_none());
@@ -2995,6 +3220,7 @@ mod tests {
                 tools: vec![],
                 temperature: 0.0,
                 cache_key: None,
+                tool_choice_none: false,
             };
             let body = agent_request_body("deepseek-reasoner", "https://example.test/v1", &request);
             assert!(body["messages"][1][echoed].to_string().contains(COT), "{name} must echo in-turn");
@@ -3411,6 +3637,7 @@ mod tests {
             tools: vec![],
             temperature: 0.1,
             cache_key: Some(ielts_application::prompt_cache_key("agent-workspace", system)),
+            tool_choice_none: false,
         };
         let first = agent_request_body("m", "https://api.openai.com/v1", &request("sys", "one"));
         let second = agent_request_body("m", "https://api.openai.com/v1", &request("sys", "two"));
@@ -4383,7 +4610,7 @@ mod tests {
                     "HTTP/1.1 200 Fixture\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{START}",
                     START.len() + remaining.len(),
                 ).unwrap();
-                thread::sleep(Duration::from_millis(450));
+                thread::sleep(Duration::from_millis(700));
                 // The ordinary call may have already closed the connection.
                 let _ = stream.write_all(remaining.as_bytes());
             }
@@ -4447,6 +4674,66 @@ mod tests {
         assert_eq!(failure.retry_count, 0);
     }
 
+    #[tokio::test]
+    async fn an_agent_stream_cut_before_any_output_is_retried_once() {
+        let cut = r#"{"id":"cut","model":"m","choices":[{"delta":{"role":"assistant"}}]}"#;
+        let first: &'static str = Box::leak(sse(&[cut]).into_boxed_str());
+        let done = r#"{"id":"ok","model":"m","choices":[{"delta":{"content":"hello"},"finish_reason":"stop"}]}"#;
+        let second: &'static str = Box::leak(format!("{}data: [DONE]\n\n", sse(&[done])).into_boxed_str());
+        let (runtime, server) = scripted_fixture(vec![
+            (200, "text/event-stream", first),
+            (200, "text/event-stream", second),
+        ]);
+        let response = runtime
+            .respond_streaming(fixture_agent_request(), &mut |_: &str| {})
+            .await
+            .unwrap();
+        assert_eq!(server.join().unwrap().len(), 2);
+        assert_eq!(response.content.as_deref(), Some("hello"));
+        assert_eq!(response.retry_count, 1, "the stream retry is part of the reply the agent sees");
+    }
+
+    #[test]
+    fn a_retried_stream_reports_both_attempts_to_the_caller() {
+        let usage = |input, output| TokenUsage { input_tokens: input, output_tokens: output, ..Default::default() };
+        let mut first = AgentModelFailure::with_trace(
+            stream_error("cut", true), Some("m".into()), 40, Some(usage(10, 1)), Some("req-1".into()), 1,
+        );
+        first.retry_count = 1;
+        let reply = AgentReply {
+            response: AgentModelResponse {
+                content: Some("ok".into()),
+                tool_calls: Vec::new(),
+                model: "m".into(),
+                latency_ms: 60,
+                usage: Some(usage(12, 5)),
+                provider_request_id: Some("req-2".into()),
+                retry_count: 0,
+                reasoning: None,
+            },
+            finish_reason: Some("stop".into()),
+        };
+        let merged = carry_first_attempt(first.clone(), Ok(reply)).ok().unwrap().response;
+        assert_eq!((merged.latency_ms, merged.retry_count), (100, 2));
+        assert_eq!(merged.usage, Some(usage(22, 6)));
+        assert_eq!(merged.provider_request_id.as_deref(), Some("req-2"));
+
+        let second = AgentModelFailure::with_trace(stream_error("cut again", true), None, 5, None, Some("req-3".into()), 0);
+        let merged = carry_first_attempt(first, Err(second)).err().unwrap();
+        assert_eq!((merged.latency_ms, merged.retry_count), (45, 2));
+        assert_eq!(merged.usage, Some(usage(10, 1)), "usage reported by the first attempt is not lost");
+        assert_eq!(merged.provider_request_id.as_deref(), Some("req-3"));
+    }
+
+    #[test]
+    fn a_stream_failure_is_retried_only_before_output_and_only_when_retryable() {
+        let failed = |retryable, class| Err(AgentModelFailure::new(ModelError::classed("cut", retryable, class)));
+        assert!(retry_stream_once(&failed(true, "stream_error"), false));
+        assert!(!retry_stream_once(&failed(true, "stream_error"), true));
+        assert!(!retry_stream_once(&failed(false, "stream_error"), false));
+        assert!(!retry_stream_once(&failed(true, "http_5xx"), false));
+    }
+
     #[test]
     fn an_incomplete_stream_reply_keeps_metadata_and_prefers_the_header_request_id() {
         for (header_request_id, expected_id) in [(None, "body-id"), (Some("header-id"), "header-id")] {
@@ -4506,6 +4793,244 @@ mod tests {
         assert_eq!(deltas, [r#"{"answer":"json"}"#]);
     }
 
+    /// A loopback SSE provider that answers each connection with a script of
+    /// `(pause before write in ms, bytes)` pieces. Returns the listener, no
+    /// longer blocking, so a test can assert that no further request arrived.
+    fn drip_fixture(timeout: Duration, scripts: Vec<Vec<(u64, String)>>) -> (AiRuntime, thread::JoinHandle<TcpListener>) {
+        drip_fixture_typed("text/event-stream", timeout, scripts)
+    }
+
+    fn drip_fixture_typed(
+        content_type: &'static str,
+        timeout: Duration,
+        scripts: Vec<Vec<(u64, String)>>,
+    ) -> (AiRuntime, thread::JoinHandle<TcpListener>) {
+        let (runtime, listener) = loopback_endpoint(WireProtocol::OpenAiChat, "configured-model", timeout);
+        let server = thread::spawn(move || {
+            // Each connection is served on its own thread, so one stalled
+            // script never delays accepting the next request.
+            let mut handlers = Vec::new();
+            for script in scripts {
+                let (mut stream, _) = listener.accept().unwrap();
+                handlers.push(thread::spawn(move || {
+                    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                    read_chat_request(&mut stream);
+                    let head = format!("HTTP/1.1 200 Fixture\r\nContent-Type: {content_type}\r\nConnection: close\r\n\r\n");
+                    if stream.write_all(head.as_bytes()).is_err() {
+                        return;
+                    }
+                    for (pause, piece) in script {
+                        thread::sleep(Duration::from_millis(pause));
+                        if stream.write_all(piece.as_bytes()).and_then(|_| stream.flush()).is_err() {
+                            break;
+                        }
+                    }
+                }));
+            }
+            for handler in handlers {
+                handler.join().unwrap();
+            }
+            listener.set_nonblocking(true).unwrap();
+            listener
+        });
+        (runtime, server)
+    }
+
+    const DRIP_ROLE: &str = r#"{"id":"s","model":"m","choices":[{"delta":{"role":"assistant"}}]}"#;
+    const DRIP_TEXT: &str = r#"{"id":"s","model":"m","choices":[{"delta":{"content":"hello"}}]}"#;
+    const DRIP_DONE: &str = r#"{"id":"s","model":"m","choices":[{"delta":{"content":" world"},"finish_reason":"stop"}]}"#;
+
+    fn drip_finish() -> String {
+        format!("{}data: [DONE]\n\n", sse(&[DRIP_DONE]))
+    }
+
+    #[tokio::test]
+    async fn a_slow_stream_that_keeps_sending_outlives_the_configured_timeout() {
+        let script = vec![
+            (0, ": ping\n\n".to_owned()),
+            (250, sse(&[DRIP_ROLE])),
+            (250, ": ping\n\n".to_owned()),
+            (250, sse(&[DRIP_TEXT])),
+            (250, drip_finish()),
+        ];
+        let timeout = Duration::from_millis(600);
+        let (runtime, server) = drip_fixture(timeout, vec![script]);
+        let started = Instant::now();
+        let response = runtime
+            .respond_streaming(fixture_agent_request(), &mut |_: &str| {})
+            .await
+            .unwrap();
+        assert!(started.elapsed() > timeout, "the reply must outlast the configured timeout");
+        assert_eq!(response.content.as_deref(), Some("hello world"));
+        assert!(no_request_reached(&server.join().unwrap()));
+    }
+
+    const JSON_REPLY_HEAD: &str = r#"{"model":"m","choices":[{"message":{"content":""#;
+    const JSON_REPLY_TAIL: &str = r#""},"finish_reason":"stop"}]}"#;
+
+    #[tokio::test]
+    async fn a_slow_but_steady_json_body_is_not_killed_by_the_idle_clock() {
+        // 3 x 300ms of drip against a 600ms window: no gap is long, the sum is.
+        let script = vec![
+            (0, JSON_REPLY_HEAD.to_owned()),
+            (300, "slow ".to_owned()),
+            (300, "and steady".to_owned()),
+            (300, JSON_REPLY_TAIL.to_owned()),
+        ];
+        let (runtime, server) = drip_fixture_typed("application/json", Duration::from_millis(600), vec![script]);
+        let started = Instant::now();
+        let (response, _) = runtime
+            .complete_with_trace_streaming(fixture_completion_request(), &mut |_: &str| {})
+            .await
+            .unwrap();
+        assert!(started.elapsed() > Duration::from_millis(600));
+        assert_eq!(response.content, "slow and steady");
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_json_body_over_the_model_budget_fails_instead_of_parsing_a_cut_body() {
+        let oversize = "a".repeat(MODEL_BODY_LIMIT + 1);
+        let script = vec![
+            (0, JSON_REPLY_HEAD.to_owned()),
+            (0, oversize),
+            (0, JSON_REPLY_TAIL.to_owned()),
+        ];
+        let (runtime, server) = drip_fixture_typed("application/json", Duration::from_secs(30), vec![script]);
+        let failure = runtime
+            .complete_with_trace_streaming(fixture_completion_request(), &mut |_: &str| {})
+            .await
+            .unwrap_err();
+        server.join().unwrap();
+        assert_eq!(failure.error.class, "invalid_response");
+        assert!(!failure.error.retryable);
+        assert!(failure.error.message.contains("exceeds"), "{}", failure.error.message);
+    }
+
+    /// A one-shot loopback HTTP response with an exact Content-Length.
+    async fn served_body(body: &'static [u8]) -> reqwest::Response {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            read_chat_request(&mut stream);
+            let head = format!("HTTP/1.1 200 Fixture\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+            let _ = stream.write_all(head.as_bytes()).and_then(|_| stream.write_all(body));
+        });
+        reqwest::Client::new().post(format!("http://{address}")).body("{}").send().await.unwrap()
+    }
+
+    /// Promises `promised` bytes, sends `sent`, then closes (or stalls first).
+    async fn cut_body(sent: &'static [u8], promised: usize, stall_ms: u64, client_timeout: Duration) -> reqwest::Response {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            read_chat_request(&mut stream);
+            let head = format!("HTTP/1.1 200 Fixture\r\nContent-Length: {promised}\r\nConnection: close\r\n\r\n");
+            let _ = stream.write_all(head.as_bytes()).and_then(|_| stream.write_all(sent));
+            thread::sleep(Duration::from_millis(stall_ms));
+        });
+        reqwest::Client::builder().timeout(client_timeout).build().unwrap()
+            .post(format!("http://{address}")).body("{}").send().await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_plain_body_cut_or_stalled_mid_read_is_retryable_not_invalid() {
+        let invalid = |message: String| invalid_response(message);
+        let clock = IdleClock::for_timeout(Duration::from_secs(5));
+
+        let cut = cut_body(b"{\"a\":", 100, 0, Duration::from_secs(5)).await;
+        let error = read_json_body(cut, Vec::new(), clock).await.err().expect("cut body").into_error(invalid);
+        assert!(error.retryable, "{}", error.message);
+        assert_eq!(error.class, "transport");
+        assert!(!error.message.contains("stream failed"), "{}", error.message);
+
+        // On a plain request reqwest's total deadline fires before the idle clock.
+        let stalled = cut_body(b"{\"a\":", 100, 1500, Duration::from_millis(300)).await;
+        let error = read_json_body(stalled, Vec::new(), clock).await.err().expect("stalled body").into_error(invalid);
+        assert!(error.retryable, "{}", error.message);
+        assert_eq!(error.class, "timeout");
+
+        let oversize = JsonBodyError::Read(ChunkFailure::TooLarge(8)).into_error(invalid);
+        assert!(!oversize.retryable);
+        assert_eq!(oversize.class, "invalid_response");
+        let malformed = JsonBodyError::Invalid("invalid JSON body".into()).into_error(invalid);
+        assert_eq!((malformed.class, malformed.retryable), ("invalid_response", false));
+    }
+
+    #[tokio::test]
+    async fn the_shared_body_reader_enforces_its_byte_budget() {
+        let mut clock = IdleClock::for_timeout(Duration::from_secs(5));
+
+        let mut response = served_body(b"0123456789").await;
+        let mut body = Vec::new();
+        read_body(&mut response, &mut body, &mut clock, 10).await.ok().expect("exactly at the budget is fine");
+        assert_eq!(body, b"0123456789");
+
+        let mut response = served_body(b"0123456789").await;
+        let mut body = Vec::new();
+        let failure = read_body(&mut response, &mut body, &mut clock, 4).await.err().expect("over the budget");
+        assert!(matches!(failure, ChunkFailure::TooLarge(4)));
+        assert_eq!(body, b"0123", "the partial text stays for diagnostics");
+
+        let response = served_body(br#"{"ok":true}"#).await;
+        let value = read_json_body(response, Vec::new(), clock).await.ok().expect("a normal body parses");
+        assert_eq!(value, json!({"ok": true}));
+    }
+
+    #[tokio::test]
+    async fn a_stream_that_stalls_past_the_idle_window_fails_as_retryable() {
+        let script = vec![(0, ": connected\n\n".to_owned()), (1200, sse(&[DRIP_ROLE]))];
+        let (runtime, server) = drip_fixture(Duration::from_millis(600), vec![script]);
+        let started = Instant::now();
+        let failure = runtime
+            .complete_with_trace_streaming(fixture_completion_request(), &mut |_: &str| {})
+            .await
+            .unwrap_err();
+        assert!(started.elapsed() < Duration::from_millis(1150), "the stall must be cut at the idle window");
+        server.join().unwrap();
+        assert_eq!(failure.error.class, "stream_error");
+        assert!(failure.error.retryable);
+        assert!(failure.error.message.contains("no data"), "{}", failure.error.message);
+    }
+
+    #[tokio::test]
+    async fn an_agent_stream_stalled_before_any_text_is_retried_once() {
+        let stalled = vec![(0, ": connected\n\n".to_owned()), (900, String::new())];
+        let healthy = vec![(0, sse(&[DRIP_ROLE])), (0, sse(&[DRIP_TEXT])), (0, drip_finish())];
+        let (runtime, server) = drip_fixture(Duration::from_millis(600), vec![stalled, healthy]);
+        let response = runtime
+            .respond_streaming(fixture_agent_request(), &mut |_: &str| {})
+            .await
+            .unwrap();
+        assert_eq!(response.content.as_deref(), Some("hello world"));
+        assert!(no_request_reached(&server.join().unwrap()));
+    }
+
+    #[test]
+    fn an_idle_stall_is_retried_only_before_text_was_emitted() {
+        let stall = ChunkFailure::Idle(Duration::from_secs(90)).into_stream_error();
+        let result: Result<AgentReply, AgentModelFailure> = Err(AgentModelFailure::new(stall));
+        assert!(retry_stream_once(&result, false));
+        assert!(!retry_stream_once(&result, true), "text already shown: never retried");
+        let timeout = ModelError::classed("no response", true, "timeout");
+        let result: Result<AgentReply, AgentModelFailure> = Err(AgentModelFailure::new(timeout));
+        assert!(!retry_stream_once(&result, false), "a header-wait timeout already spent the full wait");
+    }
+
+    #[test]
+    fn stream_deadlines_follow_the_configured_timeout() {
+        let clock = IdleClock::for_timeout(Duration::from_secs(300));
+        assert_eq!((clock.first, clock.idle), (Duration::from_secs(300), Duration::from_secs(90)));
+        let clock = IdleClock::for_timeout(Duration::from_secs(45));
+        assert_eq!((clock.first, clock.idle), (Duration::from_secs(45), Duration::from_secs(45)));
+        assert_eq!(stream_total_cap(Duration::from_secs(45)), Duration::from_secs(600));
+        assert_eq!(stream_total_cap(Duration::from_secs(300)), Duration::from_secs(1200));
+    }
+
     fn loopback_endpoint(protocol: WireProtocol, model: &str, timeout: Duration) -> (AiRuntime, TcpListener) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
@@ -4550,6 +5075,7 @@ mod tests {
             tools: vec![],
             temperature: 0.2,
             cache_key: None,
+            tool_choice_none: false,
         }
     }
 

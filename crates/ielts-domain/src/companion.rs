@@ -278,9 +278,41 @@ pub struct SendResult {
 )]
 pub struct CompanionProfile {
     pub name: String,
-    pub greeting: String,
-    pub suggestions: Vec<String>,
+    pub greeting: CompanionGreeting,
+    pub suggestions: Vec<CompanionSuggestion>,
     pub ai_configured: bool,
+}
+
+/// What Nina opens with, as facts. The UI owns the words, so the language follows its locale.
+/// `period` is morning, noon, afternoon or evening; `topic` is fresh, stuck, start, review or ask.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct CompanionGreeting {
+    pub period: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub nickname: Option<String>,
+    pub topic: String,
+}
+
+/// A starter question by id; `days` fills the exam countdown one.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(
+    feature = "ts-export",
+    derive(ts_rs::TS),
+    ts(export, export_to = "../../../apps/writing-vue/src/types/generated/")
+)]
+pub struct CompanionSuggestion {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub days: Option<i32>,
 }
 
 #[derive(Serialize, Deserialize)]

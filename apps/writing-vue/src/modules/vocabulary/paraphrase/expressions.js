@@ -1,3 +1,5 @@
+import { shuffled } from '../shuffle.js'
+
 export const normalize = text => text.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, ' ').trim()
 
 // Keep bundled resource labels out of filtering and option selection.
@@ -23,14 +25,6 @@ export function catalog(entries) {
     const difficulty = noteDifficulty.get(entry.difficulty) ?? entry.difficulty
     return { ...entry, key, occurrence, id, from, to, why: alternative ? gloss : '', kind, difficulty, sources: sources.get(term) }
   })
-}
-export function shuffled(items) {
-  const result = [...items]
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[result[i], result[j]] = [result[j], result[i]]
-  }
-  return result
 }
 
 // Index each direction once. All answers for the same normalized prompt are

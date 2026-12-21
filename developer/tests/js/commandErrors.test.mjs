@@ -11,7 +11,7 @@ register('data:text/javascript,' + encodeURIComponent(`
 const { unwrapCommandResponse } = await import(new URL('api/tauri-bridge.js', src))
 const { listBooks, initializeCoreVocabulary, mergeVocabularyWordList } = await import(new URL('api/vocabulary-books.js', src))
 const { expressions } = await import(new URL('api/expressions.js', src))
-const { onlineReadingSuite } = await import(new URL('api/online-reading-suite.js', src))
+const { onlineReadingSuite } = await import(new URL('api/commands.js', src))
 
 function runtime(t, invoke) {
   const previous = globalThis.window
