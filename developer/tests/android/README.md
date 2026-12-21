@@ -66,6 +66,18 @@ The frozen `fixtures/phase1-pack.json` is included only in the test APK and JVM 
 
 Emulator preparation waits for ADB before and after requesting root, then verifies shell UID 0. Only preparation transport disconnects and timeouts are retried, at most three attempts with a 30-second command timeout. Each attempt retains its own log and outcome in the device report. Root permission failures stop immediately; application tests are never retried. Python regression tests cover the observed root-connection closure, reconnection after restart, exhausted retries, timeouts and insufficient privileges.
 
+After applying screen and font settings, a window preflight opens the application
+and requires eight seconds of continuous foreground focus within a 30-second
+observation window. It records each focus dump. If a system error dialog names
+the resolved AOSP launcher, it records the launcher ANR and may stop that launcher
+once before restarting the focus check. Application, instrumentation, System UI,
+unknown-process and repeated launcher errors fail preparation. The guard verifies
+that the target is an emulator and runs before any acceptance test; it never
+retries tests or changes their assertions and required counts. This addresses the
+Quickstep dialogs captured in the P2-07 integrated runs
+[50807682093](https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50807682093)
+and [50809652745](https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50809652745).
+
 The accepted Phase 1 build and its complete evidence are recorded in [the acceptance report](reports/phase-1/README.md).
 
 P2-05 adds opt-in `verify_beta` manual CI for four upgrades of original distributed
