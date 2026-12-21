@@ -32,3 +32,5 @@ sidecar 采用懒启动：`setup()`（`lib.rs:199-248`）只 `.manage()` Runtime
 ## Rollback and metrics
 
 该 slice 已接入 shipping bundle。sidecar 缺失或 hash 不匹配时，cognitive 请求返回可重试的 `memory.runtime_unavailable`，不会写入 canonical 数据。`RuntimeMetrics`（starts/crashes/unavailable/forced_shutdowns）与 `RuntimeStatus` 已由 `cognitive_runtime_status`/`cognitive_runtime_health` 命令暴露。
+
+> 补记：`cognitive_runtime_health` 与 `cognitive_runtime_cancel` 两个 Tauri 命令已移除（`RuntimeManager::health()` / `cancel()` 无其他调用方）。运行状态仅通过 `cognitive_runtime_status` 获取。

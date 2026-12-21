@@ -117,9 +117,7 @@ import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import StoragePanel from './StoragePanel.vue'
 import { useStorageUsage } from './useStorageUsage.js'
 import ZyzReadingImport from '@/modules/practice-reading/components/ZyzReadingImport.vue'
-import { useDialogFocus } from './useDialogFocus.js'
-import { useScrimDismiss } from './useScrimDismiss.js'
-import { useEscapeClose } from './useEscapeClose.js'
+import { useModal } from '@/composables/useModal.js'
 import { useSettingsConfirm } from './useSettingsConfirm.js'
 import { useWritingLibraryStats } from './useWritingLibraryStats.js'
 
@@ -138,9 +136,7 @@ const sections = {
   history: 'settings.practice-history'
 }
 const root = ref(null)
-const scrim = useScrimDismiss(() => emit('close'))
-useDialogFocus(root)
-useEscapeClose(() => emit('close'))
+const { scrim } = useModal({ root, close: () => emit('close'), escape: true })
 
 const router = useRouter()
 const confirm = useSettingsConfirm()

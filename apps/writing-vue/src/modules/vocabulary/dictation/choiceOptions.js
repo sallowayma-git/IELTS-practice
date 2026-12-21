@@ -1,5 +1,7 @@
 // Meaning options for the two choice modes. Option 5 ("不知道") is added by the UI.
 
+import { shuffled } from '../shuffle.js'
+
 export const CHOICE_COUNT = 4
 
 const POS_PREFIX = /^\s*(?:[a-z]{1,6}\.(?:\s*[/&,]\s*[a-z]{1,6}\.)*\s*)+/i
@@ -16,15 +18,6 @@ export function firstSense(definition) {
   const sense = raw.split(/[；;\n]/).map(part => part.trim()).find(Boolean) || ''
   const cleaned = sense.replace(POS_PREFIX, '').replace(PARENTHESES, '').trim()
   return cleaned || sense || raw
-}
-
-export function shuffled(list, random = Math.random) {
-  const copy = [...list]
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
-  }
-  return copy
 }
 
 function distractors(target, pool, fallback, random) {

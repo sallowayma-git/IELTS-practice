@@ -43,7 +43,7 @@
 <script setup>
 import { t } from '../../../i18n/index.js'
 import { ref, shallowRef } from 'vue'
-import { commitZyzReadingImport, previewZyzReadingImport } from '@/api/zyz-reading-import.js'
+import { commitZyzReadingImport, previewZyzReadingImport } from '@/api/commands.js'
 
 const props = defineProps({ readOnly: Boolean })
 const emit = defineEmits(['changed', 'busy'])

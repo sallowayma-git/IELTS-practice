@@ -52,6 +52,7 @@ const ERROR_MESSAGES = {
   'ai.subscription.quota_exhausted': '订阅额度已用完。可以在设置中改用 API Key。',
   'ai.subscription.login_failed': '订阅登录失败。可以在设置中改用 API Key。',
   'ai.subscription.backend_rejected': '订阅后端拒绝了请求。可以在设置中改用 API Key。',
+  'ai.subscription.refresh_failed': '暂时无法刷新订阅登录。稍后会自动重试，也可以在 设置 → API 配置 中改用 API Key。',
   tauri_required: '需要 Tauri 运行时（Electron/Fastify 已移除）',
   unknown_error: '未知错误，请重试'
 }

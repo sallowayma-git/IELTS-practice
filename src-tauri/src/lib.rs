@@ -192,8 +192,6 @@ fn run_with_database(
             commands::learning::learning_observations_get_by_ids,
             commands::learning::learning_events_get_evidence_by_ids,
             commands::memory::cognitive_runtime_status,
-            commands::memory::cognitive_runtime_health,
-            commands::memory::cognitive_runtime_cancel,
             #[cfg(feature = "developer-tools")]
             commands::memory::cognitive_runtime_restart,
             commands::memory::memory_put_explicit_preference,
@@ -439,6 +437,7 @@ fn run_with_database(
             commands::companion::companion_send,
             commands::companion::companion_cancel,
             commands::companion::companion_schedule_undo,
+            commands::companion::companion_goal_undo,
             commands::enrichment::suite_run_ai_review,
             commands::enrichment::coach_forget_preference,
             commands::coach_feedback::coach_record_feedback,

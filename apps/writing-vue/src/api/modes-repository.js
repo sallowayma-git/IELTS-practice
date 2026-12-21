@@ -2,7 +2,7 @@
  * Suite / endless / memorize mode repository — Tauri only.
  */
 
-import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData, isTauriRuntime } from '@/api/tauri-bridge.js'
 import { endlessSubmitIdempotencyKey } from './mode-idempotency.js'
 
 function newKey(prefix = 'mode') {
@@ -10,7 +10,7 @@ function newKey(prefix = 'mode') {
 }
 
 export async function createSuite(payload) {
-  const response = await invokeCommand('suite_create', {
+  return { source: 'tauri', session: await invokeData('suite_create', {
     cmd: {
       flowMode: payload.flowMode || 'simulation',
       frequencyScope: payload.frequencyScope || 'all',
@@ -27,17 +27,15 @@ export async function createSuite(payload) {
       timer: payload.timer || null,
       idempotencyKey: payload.idempotencyKey || newKey('suite-create')
     }
-  })
-  return { source: 'tauri', session: unwrapCommandResponse(response, 'suite_create') }
+  }) }
 }
 
 export async function getSuite(suiteId) {
-  const response = await invokeCommand('suite_get', { suiteId })
-  return { source: 'tauri', session: unwrapCommandResponse(response, 'suite_get') }
+  return { source: 'tauri', session: await invokeData('suite_get', { suiteId }) }
 }
 
 export async function submitSuitePassage(payload) {
-  const response = await invokeCommand('suite_submit_passage', {
+  return { source: 'tauri', result: await invokeData('suite_submit_passage', {
     revisions: payload.revisions || null,
     cmd: {
       suiteId: payload.suiteId,
@@ -52,45 +50,39 @@ export async function submitSuitePassage(payload) {
       timerSnapshot: payload.timerSnapshot || null,
       idempotencyKey: payload.idempotencyKey || newKey('suite-submit')
     }
-  })
-  return { source: 'tauri', result: unwrapCommandResponse(response, 'suite_submit_passage') }
+  }) }
 }
 
 export async function cancelSuite(suiteId) {
-  const response = await invokeCommand('suite_cancel', { suiteId })
-  return { source: 'tauri', session: unwrapCommandResponse(response, 'suite_cancel') }
+  return { source: 'tauri', session: await invokeData('suite_cancel', { suiteId }) }
 }
 
 export async function createEndless(payload) {
-  const response = await invokeCommand('endless_create', {
+  return { source: 'tauri', session: await invokeData('endless_create', {
     cmd: {
       poolPolicy: payload.poolPolicy || null,
       seed: payload.seed || null,
       idempotencyKey: payload.idempotencyKey || newKey('endless-create')
     }
-  })
-  return { source: 'tauri', session: unwrapCommandResponse(response, 'endless_create') }
+  }) }
 }
 
 export async function getEndless(sessionId) {
-  const response = await invokeCommand('endless_get', { sessionId })
-  return { source: 'tauri', session: unwrapCommandResponse(response, 'endless_get') }
+  return { source: 'tauri', session: await invokeData('endless_get', { sessionId }) }
 }
 
 export async function listActiveEndless() {
-  const response = await invokeCommand('endless_list_active')
-  return unwrapCommandResponse(response, 'endless_list_active')
+  return await invokeData('endless_list_active')
 }
 
 export async function advanceEndless(sessionId) {
-  const response = await invokeCommand('endless_advance', {
+  return { source: 'tauri', session: await invokeData('endless_advance', {
     cmd: { sessionId }
-  })
-  return { source: 'tauri', session: unwrapCommandResponse(response, 'endless_advance') }
+  }) }
 }
 
 export async function saveEndlessPassageDraft(payload) {
-  const response = await invokeCommand('endless_save_passage_draft', {
+  return { source: 'tauri', result: await invokeData('endless_save_passage_draft', {
     cmd: {
       sessionId: payload.sessionId,
       assetId: payload.assetId,
@@ -103,12 +95,11 @@ export async function saveEndlessPassageDraft(payload) {
       timerSnapshot: payload.timerSnapshot || null,
       idempotencyKey: payload.idempotencyKey || `endless-draft-${payload.sessionId}-${payload.assetId}`
     }
-  })
-  return { source: 'tauri', result: unwrapCommandResponse(response, 'endless_save_passage_draft') }
+  }) }
 }
 
 export async function saveSuitePassageDraft(payload) {
-  const response = await invokeCommand('suite_save_passage_draft', {
+  return { source: 'tauri', result: await invokeData('suite_save_passage_draft', {
     cmd: {
       position: payload.position,
       suiteId: payload.suiteId,
@@ -122,19 +113,17 @@ export async function saveSuitePassageDraft(payload) {
       timerSnapshot: payload.timerSnapshot || null,
       idempotencyKey: payload.idempotencyKey || `suite-draft-${payload.suiteId}-${payload.assetId}`
     }
-  })
-  return { source: 'tauri', result: unwrapCommandResponse(response, 'suite_save_passage_draft') }
+  }) }
 }
 
 export async function cancelEndless(sessionId) {
-  const response = await invokeCommand('endless_cancel', { sessionId })
-  return { source: 'tauri', session: unwrapCommandResponse(response, 'endless_cancel') }
+  return { source: 'tauri', session: await invokeData('endless_cancel', { sessionId }) }
 }
 
 export async function submitEndless(payload) {
   const sessionId = String(payload.sessionId || '').trim()
   const assetId = String(payload.assetId || '').trim()
-  const response = await invokeCommand('endless_submit', {
+  return { source: 'tauri', result: await invokeData('endless_submit', {
     revisions: payload.revisions || null,
     cmd: {
       sessionId,
@@ -151,24 +140,21 @@ export async function submitEndless(payload) {
       // new submission. The server owns replay; this key must survive reload.
       idempotencyKey: payload.idempotencyKey || endlessSubmitIdempotencyKey(sessionId, assetId)
     }
-  })
-  return { source: 'tauri', result: unwrapCommandResponse(response, 'endless_submit') }
+  }) }
 }
 
 export async function createMemorize(payload) {
-  const response = await invokeCommand('memorize_create', {
+  return { source: 'tauri', session: await invokeData('memorize_create', {
     cmd: {
       assetId: payload.assetId,
       titleSnapshot: payload.titleSnapshot || null,
       idempotencyKey: payload.idempotencyKey || newKey('memorize')
     }
-  })
-  return { source: 'tauri', session: unwrapCommandResponse(response, 'memorize_create') }
+  }) }
 }
 
 export async function finishMemorize(attemptId) {
-  const response = await invokeCommand('memorize_finish', { attemptId })
-  return { source: 'tauri', attempt: unwrapCommandResponse(response, 'memorize_finish') }
+  return { source: 'tauri', attempt: await invokeData('memorize_finish', { attemptId }) }
 }
 
 export const modesRepository = {

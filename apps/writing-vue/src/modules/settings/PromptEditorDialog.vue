@@ -64,9 +64,7 @@
 import { t } from '@/i18n/index.js'
 import { computed, ref } from 'vue'
 import DiscardBar from './DiscardBar.vue'
-import { useDialogFocus } from './useDialogFocus.js'
-import { useScrimDismiss } from './useScrimDismiss.js'
-import { useEscapeClose } from './useEscapeClose.js'
+import { useModal } from '@/composables/useModal.js'
 
 const props = defineProps({
   /** { id, label, group, description } */
@@ -79,9 +77,7 @@ const emit = defineEmits(['save', 'cancel', 'clear'])
 const root = ref(null)
 const textareaEl = ref(null)
 const clearBtn = ref(null)
-const scrim = useScrimDismiss(requestCancel)
-useDialogFocus(root)
-useEscapeClose(requestCancel)
+const { scrim } = useModal({ root, close: requestCancel, escape: true })
 
 const limit = computed(() => props.point.maxChars)
 const draft = ref(props.initialBody)

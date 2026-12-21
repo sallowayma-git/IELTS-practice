@@ -14,6 +14,7 @@ use crate::sqlite::{DbError, DbResult};
 mod cards;
 pub mod companion;
 mod context;
+pub mod overview;
 mod profile;
 mod replay;
 mod trace;

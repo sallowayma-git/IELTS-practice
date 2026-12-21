@@ -13,7 +13,7 @@
             <h1>{{ sectionTitle }}</h1>
           </div>
           <div class="history-head__actions">
-            <RouterLink v-if="recordsOpen && !lanHides('expressions')" class="btn btn-secondary btn-sm" to="/expressions?reports=1">{{ t('expressions.reports') }}</RouterLink>
+            <RouterLink v-if="recordsOpen && !lanHides('expressions')" class="btn btn-secondary btn-sm" to="/vocabulary?mode=paraphrase&tab=records&from=history">{{ t('expressions.reports') }}</RouterLink>
             <button
               v-if="recordsOpen"
               type="button"
@@ -268,7 +268,7 @@ import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
 import MistakeBook from '@/modules/mistake-book/MistakeBook.vue'
 import ReviewQueuePanel from '@/modules/review-queue/ReviewQueuePanel.vue'
 import { historyPosition, rememberHistoryPosition } from '@/modules/history/return.js'
-import { onlineReadingSuite } from '@/api/online-reading-suite.js'
+import { onlineReadingSuite } from '@/api/commands.js'
 import { debounce } from '@/utils/debounce.js'
 import { createRequestGate } from '@/utils/request-gate.js'
 import HistoryDeleteDialog from '@/modules/history/components/HistoryDeleteDialog.vue'

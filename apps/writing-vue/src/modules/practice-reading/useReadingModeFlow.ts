@@ -2,7 +2,7 @@ import { t } from '../../i18n/index.js'
 import { nextTick, unref, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { Router } from 'vue-router'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
-import { suiteWorkflow } from '@/api/suite-workflow.js'
+import { suiteWorkflow } from '@/api/commands.js'
 import {
   cancelEndless as tauriCancelEndless,
   createMemorize as tauriCreateMemorize,

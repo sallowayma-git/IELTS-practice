@@ -1,12 +1,6 @@
 export const READING_ACTIVITY = 'reading'
 export const READING_COACH_ENABLED_SETTING_KEY = 'practice.readingCoach.enabled'
 
-export interface ReadingSuitePayload {
-  flowMode?: string
-  frequencyScope?: string
-  sequence?: string[]
-}
-
 export function normalizeReadingRecordId(value: unknown): string {
   return String(value || '').trim()
 }
@@ -29,16 +23,4 @@ export function normalizeReadingCoachEnabled(value: unknown, fallback = true): b
     return true
   }
   return Boolean(fallback)
-}
-
-export function normalizeReadingSuitePayload(payload: ReadingSuitePayload = {}): ReadingSuitePayload {
-  const source = payload || {}
-  const normalized: ReadingSuitePayload = {
-    flowMode: source.flowMode,
-    frequencyScope: source.frequencyScope
-  }
-  if (Array.isArray(source.sequence) && source.sequence.length) {
-    normalized.sequence = source.sequence
-  }
-  return normalized
 }

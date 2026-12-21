@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import * as routing from '../../../apps/writing-vue/src/modules/practice-reading/coachTurnRouting.js'
+import * as coreTranscript from '../../../apps/writing-vue/src/modules/coach-core/coachTranscript.js'
 
 // Coach feedback / re-ask contract: the TS wire values and command shapes must
 // match crates/ielts-domain/src/coach_feedback.rs exactly (serde snake_case
@@ -43,9 +44,9 @@ function loadMemoryRepository() {
     calls.push({ command, args })
     return { ok: true }
   }
-  const exported = new Function('invokeCommand', 'unwrapCommandResponse',
+  const exported = new Function('invokeData',
     `${source}\nreturn { COACH_FEEDBACK_KINDS, recordCoachFeedback, recordCoachReaskLink, listCoachFeedback }`)(
-    invokeCommand, (response) => response
+    invokeCommand
   )
   return { ...exported, calls }
 }
@@ -180,7 +181,7 @@ function harness({ messages, feedbackFails = false, reaskFails = false, savedFee
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(
-    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : appRequire(name),
+    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : name === '../coach-core/coachTranscript.js' ? coreTranscript : appRequire(name),
     module, module.exports
   )
   const submission = { sessionId: 'attempt-1', examId: 'exam-1' }
@@ -199,9 +200,9 @@ const baseMessages = [
 test('only persisted completed assistant messages are feedback-eligible', async () => {
   const { coach, module } = harness({ messages: baseMessages })
   await settle()
-  const eligible = coach.coachTranscript.value.filter(module.isFeedbackEligible).map((entry) => entry.id)
+  const eligible = coach.coachTranscript.value.filter(coreTranscript.isFeedbackEligible).map((entry) => entry.id)
   assert.deepEqual(eligible, ['a1'])
-  assert.equal(module.isFeedbackEligible({ id: 'coach-error-1', role: 'assistant', status: 'failed', isError: true, persisted: false }), false)
+  assert.equal(coreTranscript.isFeedbackEligible({ id: 'coach-error-1', role: 'assistant', status: 'failed', isError: true, persisted: false }), false)
 })
 
 test('feedback is optimistic, sent once per message, and locked after save', async () => {

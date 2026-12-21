@@ -120,9 +120,7 @@ import { t } from '@/i18n/index.js'
 import { computed, onMounted, ref } from 'vue'
 import { useAppUpdates } from '@/composables/useAppUpdates.js'
 import { formatBytes } from './format.js'
-import { useDialogFocus } from './useDialogFocus.js'
-import { useScrimDismiss } from './useScrimDismiss.js'
-import { useEscapeClose } from './useEscapeClose.js'
+import { useModal } from '@/composables/useModal.js'
 
 defineProps({
   appVersion: { type: String, default: '' }
@@ -138,9 +136,7 @@ function closeUpdateDialog() {
   if (updates.leaveUpdates()) emit('close')
 }
 const root = ref(null)
-const scrim = useScrimDismiss(closeUpdateDialog)
-useDialogFocus(root)
-useEscapeClose(closeUpdateDialog)
+const { scrim } = useModal({ root, close: closeUpdateDialog, escape: true })
 
 const readingUpdateBlockers = computed(() => updates.state.content.results.flatMap(
   result => result.readingBlockers || []

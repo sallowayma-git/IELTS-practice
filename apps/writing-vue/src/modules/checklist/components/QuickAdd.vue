@@ -24,7 +24,7 @@ import { t } from '@/i18n/index.js'
 import { draftFor, withDate } from '../checklistCore.js'
 import { repeatText, whenText } from '../taskText.js'
 import { useChecklist } from '../useChecklist.js'
-import { useOutsidePress } from '../useOutsidePress.js'
+import { useOutsidePress } from '@/composables/useOutsidePress.js'
 import ChecklistIcon from './ChecklistIcon.vue'
 import SchedulePicker from './SchedulePicker.vue'
 

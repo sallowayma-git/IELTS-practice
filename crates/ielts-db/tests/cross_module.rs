@@ -665,3 +665,28 @@ fn all_statements_over_budget_skip_promotion_without_failing() {
     assert!(active_global(&conn, "strategy.skim_stem").is_none());
     assert_eq!(active_global_count(&conn), 0);
 }
+
+#[test]
+fn expiry_compares_instants_not_text_and_a_malformed_valid_to_stays_visible() {
+    let (_dir, conn) = open_db();
+    // Promotion needs a key in two scopes; each case pairs a probe with a plain partner.
+    let cases = [
+        ("live", "2026-11-13T12:00:00-14:00", true),
+        ("gone", "2026-11-14T10:00:00+14:00", false),
+        ("bad", "not-a-timestamp", true),
+        ("far", "2099-01-01T00:00:00+14:00", true),
+    ];
+    for (name, valid_to, _) in cases {
+        let key = format!("strategy.expiry_{name}");
+        insert_memory(&conn, &format!("mem-{name}-r"), "activity:reading", "strategy", "procedural", &key, "Probe.");
+        insert_memory(&conn, &format!("mem-{name}-w"), "activity:writing", "strategy", "procedural", &key, "Partner.");
+        conn.execute("UPDATE memory_items SET valid_to=?2 WHERE id=?1", params![format!("mem-{name}-r"), valid_to]).unwrap();
+    }
+
+    promote_cross_module_memories(&conn, "local", NOW).unwrap();
+
+    for (name, _, promoted) in cases {
+        let key = format!("strategy.expiry_{name}");
+        assert_eq!(active_global(&conn, &key).is_some(), promoted, "{name}");
+    }
+}

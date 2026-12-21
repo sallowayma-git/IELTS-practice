@@ -55,7 +55,7 @@ test('in LAN mode idictation, bulk history, vocab restore and clear-list are hid
       assert.equal(lan.lanHides(feature), true, feature)
     }
     assert.equal(lan.lanHides('something-else'), false)
-    for (const name of ['Settings', 'IdictationSpeaking', 'AgentConsole']) assert.equal(lan.lanBlocksRoute(name), true, name)
+    for (const name of ['Settings', 'IdictationSpeaking']) assert.equal(lan.lanBlocksRoute(name), true, name)
     assert.equal(lan.lanBlocksRoute('Vocabulary'), false)
 
     const options = [{ value: 'idictation' }, { value: 'idictation-exam' }, { value: 'idictation-jijing' }, { value: 'jiufen' }]

@@ -147,10 +147,6 @@ export const shellPageMessages = {
     "应用更新",
     "App updates"
   ],
-  "settings.question-bank-updates-in-place-app-updates": [
-    "题库热更新、应用 OTA 与重新安装提示",
-    "Question-bank updates, in-place app updates, and reinstall notices"
-  ],
   "settings.check-for-updates": [
     "检查更新",
     "Check for updates"
@@ -179,37 +175,9 @@ export const shellPageMessages = {
     "无法打开项目的 GitHub 页面。",
     "Could not open the project's GitHub page."
   ],
-  "settings.app-version-runtime-and-feedback": [
-    "应用版本、运行环境与反馈入口。",
-    "App version, runtime, and feedback."
-  ],
   "settings.version": [
     "版本",
     "Version"
-  ],
-  "settings.app-type": [
-    "应用形态",
-    "App type"
-  ],
-  "settings.native-tauri-2-desktop-client": [
-    "Tauri 2 原生桌面客户端",
-    "Native Tauri 2 desktop client"
-  ],
-  "settings.app-and-data-backend": [
-    "业务与数据内核",
-    "App and data backend"
-  ],
-  "settings.desktop-host": [
-    "桌面宿主",
-    "Desktop host"
-  ],
-  "settings.tauri-version": [
-    "Tauri 版本",
-    "Tauri version"
-  ],
-  "settings.data-folder": [
-    "数据目录",
-    "Data folder"
   ],
   "settings.unavailable": [
     "未获取",
@@ -223,41 +191,13 @@ export const shellPageMessages = {
     "写作",
     "Writing"
   ],
-  "settings.topic-bank-free-writing-draft-recovery-and": [
-    "题库与自由写作、草稿恢复、AI 评测",
-    "Topic bank, free writing, draft recovery, and AI evaluation"
-  ],
   "settings.reading": [
     "阅读",
     "Reading"
   ],
-  "settings.practice-sets-endless-mode-answering-and-review": [
-    "套题、无尽模式、作答与复盘",
-    "Practice sets, endless mode, answering, and review"
-  ],
-  "settings.rust-and-sqlite-store-practice-settings-and": [
-    "Rust/SQLite 统一保存练习、设置与历史",
-    "Rust and SQLite store practice, settings, and history locally"
-  ],
-  "settings.security": [
-    "安全",
-    "Security"
-  ],
   "settings.updates": [
     "更新",
     "Updates"
-  ],
-  "settings.release-builds-can-enable-native-tauri-update": [
-    "发布配置可启用 Tauri 原生更新检查",
-    "Release builds can enable native Tauri update checks"
-  ],
-  "settings.send-feedback": [
-    "问题反馈",
-    "Send feedback"
-  ],
-  "settings.created-by-salloway": [
-    "Salloway呈现",
-    "Created by Salloway"
   ],
   "settings.configurations": [
     "个配置",
@@ -439,10 +379,6 @@ export const shellPageMessages = {
     "恢复",
     "Restore"
   ],
-  "settings.destructive-actions": [
-    "危险操作",
-    "Destructive actions"
-  ],
   "settings.atlas-uses-a-local-rust-and-sqlite": [
     "重新读取只会查询 Rust/SQLite 本地索引。",
     "IELTS EVO uses a local Rust and SQLite index. Reloading reads the local index."
@@ -470,10 +406,6 @@ export const shellPageMessages = {
   "settings.open-the-writing-topic-bank": [
     "打开写作题库",
     "Open the writing topic bank"
-  ],
-  "settings.browse-the-topic-bank-and-start-practicing": [
-    "浏览题库并开始练习",
-    "Browse the topic bank and start practicing"
   ],
   "settings.back": [
     "上一步",
@@ -649,10 +581,6 @@ export const shellPageMessages = {
   "settings.confirm": [
     "确认",
     "Confirm"
-  ],
-  "settings.unavailable-outside-the-tauri-runtime": [
-    "无法获取（需 Tauri 运行时）",
-    "Unavailable outside the Tauri runtime"
   ],
   "settings.could-not-load-api-configurations": [
     "加载 API 配置失败:",
@@ -1166,14 +1094,6 @@ export const shellPageMessages = {
     "外观",
     "Appearance"
   ],
-  "settings.api-keys-are-stored-in-the-system": [
-    "API Key 存于系统密钥环，不进入导出文件",
-    "API keys are stored in the system keychain and omitted from exports"
-  ],
-  "settings.export-and-verify-imports-or-restore-from": [
-    "数据导出、校验导入与时光机",
-    "Export and verify imports, or restore from Time Machine"
-  ],
   "settings.configure-models-custom-instructions-and-temperature-api": [
     "配置模型、自定义提示词与温度。API Key 保存在系统密钥环，不会写入导出文件。",
     "Configure models, custom instructions and temperature. API keys are stored in the system keychain and omitted from data exports."
@@ -1201,10 +1121,6 @@ export const shellPageMessages = {
   "settings.this-configuration-was-imported-and-its-api": [
     "该配置来自导入的数据，但此设备无法读取 API Key；请重新填写后保存。",
     "This configuration was imported, and its API key is unavailable on this device. Enter the key again and save."
-  ],
-  "settings.export-and-import-data-restore-a-point": [
-    "导出、导入与时间点恢复，以及题库和练习记录。",
-    "Export and import data, restore a point in time, or manage question banks and practice records."
   ],
   "settings.transfer": ["导入与导出", "Import and export"],
   "settings.import-hint": ["从文件导入", "Import from a file"],
@@ -1250,25 +1166,9 @@ export const shellPageMessages = {
     "选择文件…",
     "Choose a file…"
   ],
-  "settings.restore-your-data-to-a-previous-point": [
-    "回到之前某个时间点",
-    "Restore your data to a previous point in time"
-  ],
-  "settings.automatic-protection": [
-    "自动保护",
-    "Automatic protection"
-  ],
   "settings.data-management": [
     "数据管理",
     "Data management"
-  ],
-  "settings.database-healthy": [
-    "数据库完整",
-    "Database healthy"
-  ],
-  "settings.database-damaged": [
-    "数据库已损坏",
-    "Database damaged"
   ],
   "settings.data-management-help": [
     "管理本地存储、题库和练习记录",
@@ -1278,14 +1178,6 @@ export const shellPageMessages = {
     "关闭数据管理",
     "Close data management"
   ],
-  "settings.reading-practice-records": [
-    "阅读记录",
-    "Reading practice records"
-  ],
-  "settings.export-the-records-to-a-json-file": [
-    "导出为 JSON 文件，保存在你选择的位置；导入会先完整校验，失败时不会写入任何记录",
-    "Export the records to a JSON file at a location you choose. IELTS EVO verifies imports before writing any records."
-  ],
   "settings.export-records": [
     "导出记录",
     "Export records"
@@ -1293,10 +1185,6 @@ export const shellPageMessages = {
   "settings.import-records": [
     "导入记录",
     "Import records"
-  ],
-  "settings.clearing-history-is-permanent-use-export-data": [
-    "清空前会自动备份。草稿和进行中的练习会保留。",
-    "A backup is made before clearing. Drafts and active practice stay intact."
   ],
   "settings.additional-instructions": [
     "额外指引",
@@ -1506,10 +1394,6 @@ export const shellPageMessages = {
     "读取自定义提示词失败：",
     "Could not read custom instructions:"
   ],
-  "settings.writing-question-bank-questions-task-1-task": [
-    "写作题库 {p0} 题 · Task 1 {p1} · Task 2 {p2}",
-    "Writing question bank: {p0} questions · Task 1 {p1} · Task 2 {p2}"
-  ],
   "settings.discard-unsaved-changes": [
     "放弃未保存的修改",
     "Discard unsaved changes"
@@ -1564,8 +1448,6 @@ export const shellPageMessages = {
   "settings.short.reading": ["阅读", "Reading"],
   "settings.short.writing": ["写作", "Writing"],
   "settings.short.history": ["记录", "History"],
-  "settings.manage-storage": ["管理存储", "Manage storage"],
-  "settings.passage-counts": ["可练习 {html} 篇 · 仅 PDF {pdf} 篇", "Interactive · {html}   /   PDF only · {pdf}"],
   "settings.bank-help": ["按篇章查看题目，或导入和导出阅读练习记录。", "Browse passages by part, or import and export reading records."],
   "settings.browse-reading": ["浏览题库", "Browse passages"],
   "settings.browse-count": ["查看 {name}（{n}）", "Browse {name} ({n})"],
@@ -1638,10 +1520,6 @@ export const shellPageMessages = {
   "settings.the-mirror-folder-is-currently-unavailable-local-2": [
     "镜像文件夹当前不可用（可能是移动硬盘未连接），本地保存点不受影响",
     "The mirror folder is currently unavailable. Local auto-save points are still being saved."
-  ],
-  "settings.latest-automatic-snapshot-2": [
-    "{p0} · 最近自动保存点 {p1}",
-    "{p0} · Latest auto-save point {p1}"
   ],
   "settings.copy-all-instructions-from-the-active-snapshot": [
     "将复制当前快照的全部提示词",

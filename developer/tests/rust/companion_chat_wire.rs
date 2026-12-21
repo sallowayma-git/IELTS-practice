@@ -47,6 +47,7 @@ fn chat_history_omits_empty_calls_but_keeps_live_tool_pairs() {
         tools: vec![],
         temperature: 0.3,
         cache_key: Some("coach-test".into()),
+        tool_choice_none: false,
     };
     let canonical = CanonicalRequest::agent("model", &request);
     for (url, field) in [

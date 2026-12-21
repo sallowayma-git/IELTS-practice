@@ -1053,18 +1053,19 @@ fn cap_lines(lines: Vec<WeeklyLine>, budget: u32) -> (Vec<WeeklyLine>, usize) {
 }
 
 pub(crate) fn active_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<PackMemory>> {
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare(&format!(
         "SELECT id, namespace, scope, canonical_key, content, version, COALESCE(last_observed_at, updated_at),
                 improvement_state, recall_count
            FROM memory_items
           WHERE user_id = ?1 AND status = 'active'
-            AND (valid_to IS NULL OR julianday(valid_to) > julianday('now'))
+            AND {}
             AND source_class != 'user_explicit'
             AND namespace IN ('knowledge','language','strategy')
             AND scope IN ('activity:reading','activity:writing') AND trim(content) != ''
           ORDER BY julianday(COALESCE(last_observed_at, updated_at)) DESC, id
           LIMIT ?2",
-    )?;
+        crate::memory::unexpired_sql("'now'")
+    ))?;
     let rows = statement.query_map(params![user_id, MAX_MEMORIES as i64], |row| {
         let content = row.get::<_, String>(4)?;
         Ok(PackMemory {
@@ -1086,17 +1087,20 @@ pub(crate) fn active_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<
     Ok(memories.into_iter().flatten().collect())
 }
 
-/// The memories the learner confirmed, newest first. A stored statement that fails
+/// The memories the learner confirmed, newest first. Model-facing, so expired ones
+/// are left out (unlike the learner's own catalog). A stored statement that fails
 /// today's guards is left out, like any other memory.
 fn confirmed_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<PackConfirmed>> {
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare(&format!(
         "SELECT namespace, scope, canonical_key, content
            FROM memory_items
           WHERE user_id = ?1 AND status = 'active' AND source_class = 'user_explicit'
-            AND scope IN ('activity:reading','activity:writing') AND trim(content) != ''
+            AND {}
+            AND trim(content) != ''
           ORDER BY julianday(COALESCE(last_observed_at, updated_at)) DESC, id
           LIMIT ?2",
-    )?;
+        crate::memory::unexpired_sql("'now'")
+    ))?;
     let rows = statement.query_map(params![user_id, MAX_CONFIRMED as i64], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, String>(3)?))
     })?;
@@ -1111,10 +1115,12 @@ fn confirmed_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<PackConf
 }
 
 fn explicit_preferences(conn: &Connection, user_id: &str) -> DbResult<Vec<PackPreference>> {
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare(&format!(
         "SELECT preference_key, scope, value_json FROM explicit_user_preferences
-          WHERE user_id = ?1 AND status = 'active' ORDER BY preference_key, scope LIMIT ?2",
-    )?;
+          WHERE user_id = ?1 AND status = 'active' AND {}
+          ORDER BY julianday(updated_at) DESC, preference_key, scope LIMIT ?2",
+        crate::soul::LEARNER_WRITTEN_SQL
+    ))?;
     let rows = statement.query_map(params![user_id, MAX_PREFERENCES as i64], |row| {
         Ok(PackPreference {
             key: row.get(0)?,

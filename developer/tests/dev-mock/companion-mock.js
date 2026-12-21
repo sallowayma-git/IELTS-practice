@@ -33,8 +33,8 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor, planE
   const scenario = new URLSearchParams(globalThis.window?.location?.search).get('mockCompanion')
   let profile = {
     name: 'Nina',
-    greeting: '嗨，我是 Nina。最近练习里有什么卡住的地方，直接问我。',
-    suggestions: ['帮我看看最近阅读的错题', '写作 Task 2 最近的问题在哪', '这周该怎么安排复习'],
+    greeting: { period: 'morning', topic: 'stuck' },
+    suggestions: [{ id: 'mistakes' }, { id: 'task2' }, { id: 'week' }],
     aiConfigured: scenario !== 'unconfigured'
   }
   const summary = (id, title, extra = {}) => ({
@@ -119,6 +119,12 @@ export function createCompanionHandlers(host, { feedbackFor, cardStateFor, planE
         undoEdits(message.scheduleEdits).forEach((outcome, index) => { message.scheduleEdits[index].undo = outcome })
       }
       return JSON.parse(JSON.stringify(message.scheduleEdits))
+    },
+    companion_goal_undo: ({ messageId }) => {
+      const message = Object.values(messages).flat().find((row) => row.id === messageId)
+      if (!message?.goalEdit) throw fail('companion.invalid_request', '这条回复没有目标改动')
+      message.goalEdit.undo = 'undone'
+      return JSON.parse(JSON.stringify(message.goalEdit))
     },
     companion_cancel: ({ clientRequestId }) => {
       const turn = active.get(clientRequestId)

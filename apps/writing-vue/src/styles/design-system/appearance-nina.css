@@ -145,9 +145,7 @@ html[data-atlas-theme="nina"] .atlas-paper .doodle-icon--vermilion .doodle-icon_
   fill: var(--accent-pink);
 }
 
-html[data-atlas-theme="nina"] .atlas-paper :is(.btn-primary, .btn-brand, .btn-dark,
-  .submit-btn, .primary-action, .vocab-add, .agent-run-button,
-  .hero-btn:not(.hero-btn--ghost, .hero-btn--warn, .hero-btn--danger)
+html[data-atlas-theme="nina"] .atlas-paper :is(.btn-primary, .btn-brand, .submit-btn, .primary-action, .vocab-add, .agent-run-button
 ):not(:disabled, [aria-disabled="true"]) {
   --btn-border: #9e2856;
   --btn-border-hover: #862048;

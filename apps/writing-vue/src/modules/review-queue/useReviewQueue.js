@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { loadReviewQueue, rateReview } from '@/api/review-repository.js'
+import { loadReviewQueue, rateReview } from '@/api/commands.js'
 import { formatUiError } from '@/i18n/index.js'
 import { createRequestGate } from '@/utils/request-gate.js'
 

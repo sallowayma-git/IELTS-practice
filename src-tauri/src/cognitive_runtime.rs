@@ -911,40 +911,6 @@ impl RuntimeManager {
         Ok(())
     }
 
-    pub(crate) async fn health(&self) -> Result<RuntimeStatus, RuntimeHostError> {
-        let state = self.inner.lock().await.lifecycle.state();
-        if state != RuntimeState::Ready {
-            return Ok(self.status().await);
-        }
-        let response = self.request("runtime.health", json!({})).await?;
-        if response.get("state").and_then(Value::as_str) != Some("ready") {
-            return Err(RuntimeHostError::InvalidResponse(
-                "health response did not report ready".into(),
-            ));
-        }
-        Ok(self.status().await)
-    }
-
-    pub(crate) async fn request(
-        &self,
-        method: &str,
-        params: Value,
-    ) -> Result<Value, RuntimeHostError> {
-        let _request = self
-            .request_operation
-            .clone()
-            .try_lock_owned()
-            .map_err(|_| RuntimeHostError::Busy)?;
-        self.request_internal(
-            method,
-            params,
-            None,
-            &[RuntimeState::Ready],
-            REQUEST_TIMEOUT,
-        )
-        .await
-    }
-
     pub(crate) async fn reserve_generation(
         &self,
         app: &AppHandle,
@@ -1171,32 +1137,6 @@ impl RuntimeManager {
                 .unwrap_or_default(),
             metrics: process.metrics.clone(),
         }
-    }
-
-    pub(crate) async fn cancel(&self) -> Result<(), RuntimeHostError> {
-        let child = {
-            let mut process = self.inner.lock().await;
-            if process.active_run.is_none() {
-                return Err(RuntimeHostError::InvalidResponse(
-                    "no cognitive run is active".into(),
-                ));
-            }
-            process.generation = process.generation.saturating_add(1);
-            let child = process.child.take();
-            if child.is_some() {
-                process.metrics.forced_shutdowns += 1;
-            }
-            process.lifecycle.shutdown();
-            process.termination = None;
-            process.active_run = None;
-            for (_, pending) in std::mem::take(&mut process.pending) {
-                let _ = pending.sender.send(Err(RuntimeHostError::Cancelled));
-            }
-            child
-        };
-        child
-            .map(|child| child.kill().map_err(|error| RuntimeHostError::Process(error.to_string())))
-            .unwrap_or(Ok(()))
     }
 
     async fn handle_event(

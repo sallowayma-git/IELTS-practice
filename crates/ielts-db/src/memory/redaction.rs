@@ -1,5 +1,5 @@
-//! Permanent forgetting follows structured memory ids. Ordinary archives and
-//! learner-authored practice text do not invalidate a frozen profile.
+//! Forgetting and learner withdrawals follow structured memory ids. System
+//! archives and capacity evictions do not invalidate a frozen coach profile.
 use std::collections::BTreeSet;
 
 use ielts_domain::rendered_hash;
@@ -61,8 +61,27 @@ pub(crate) fn deleted_references(conn: &Connection, ids: &BTreeSet<String>) -> D
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// Frozen profiles and already assembled sends must agree about withdrawals.
+/// A correction archives the old inference in the same transaction.
+pub(crate) fn withdrawn_coach_references(conn: &Connection, ids: &BTreeSet<String>) -> DbResult<BTreeSet<String>> {
+    if ids.is_empty() {
+        return Ok(BTreeSet::new());
+    }
+    let mut stmt = conn.prepare(
+        "SELECT i.id FROM memory_items i
+          WHERE i.id IN (SELECT value FROM json_each(?1))
+            AND (i.status='deleted' OR (i.status='archived' AND
+                 (SELECT m.actor_type='user' AND COALESCE(m.reason,'')!='capacity'
+                    FROM memory_mutations m
+                   WHERE m.memory_id=i.id AND m.operation='archive'
+                   ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1)=1))",
+    )?;
+    let rows = stmt.query_map([serde_json::to_string(ids)?], |row| row.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 pub fn ensure_coach_memories_current(conn: &Connection, ids: &BTreeSet<String>) -> DbResult<()> {
-    if !deleted_references(conn, ids)?.is_empty() {
+    if !withdrawn_coach_references(conn, ids)?.is_empty() {
         return Err(DbError::Validation("学习记忆已变更，请重新提问。".into()));
     }
     Ok(())

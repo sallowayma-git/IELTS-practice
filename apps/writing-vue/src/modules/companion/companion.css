@@ -197,7 +197,8 @@
 .atlas-paper .co-answer { display: grid; gap: var(--anth-space-3); min-width: 0; }
 .atlas-paper .co-answer__head { display: flex; align-items: center; gap: 8px; }
 .atlas-paper .co-answer__name { font-family: var(--anth-font-serif); font-weight: 700; font-size: 14px; }
-.atlas-paper .co-answer__note { margin: 0; font-size: 12.5px; color: var(--ink-secondary); }
+.atlas-paper .co-answer__note { display: flex; align-items: center; gap: var(--anth-space-3); margin: 0; font-size: 12.5px; color: var(--ink-secondary); }
+.atlas-paper .co-answer__note p { margin: 0; }
 .atlas-paper .co-answer__fail { display: flex; align-items: center; gap: var(--anth-space-3); flex-wrap: wrap; padding: 8px 12px; border: var(--co-line); border-radius: var(--co-radius-control); background: var(--co-wash-vermilion); font-size: 13px; }
 .atlas-paper .co-answer__fail p { margin: 0; flex: 1 1 200px; }
 .atlas-paper .co-answer__thinking { margin: 0; font-size: 13px; color: var(--ink-secondary); font-style: italic; }
@@ -292,6 +293,7 @@
 .atlas-paper .co-tasks { padding: 8px 10px; border: var(--border-width-thin) solid var(--border-ink); border-radius: var(--co-radius-control); background: var(--bg-surface-raised); }
 .atlas-paper .co-tasks__head { display: flex; align-items: center; gap: 4px; padding: 0 4px 4px 6px; font-size: 13px; }
 .atlas-paper .co-tasks__head b { margin-inline-end: auto; }
+.atlas-paper .co-tasks__head b.is-undone { color: var(--ink-secondary); font-weight: 400; }
 .atlas-paper .co-tasks__gone { margin: 4px 6px; font-size: 13px; color: var(--ink-secondary); }
 .atlas-paper .co-tasks__list { margin: 0; padding: 0 6px 2px; list-style: none; font-size: 13.5px; line-height: 1.7; }
 .atlas-paper .co-tasks__list li.is-undone span { color: var(--ink-secondary); text-decoration: line-through; }

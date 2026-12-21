@@ -1,4 +1,4 @@
-import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
+import { invokeData } from './tauri-bridge.js'
 
 /**
  * Soul repository — the settings page reads and edits the audited `soul.%`
@@ -8,7 +8,7 @@ import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
 
 async function call(name, args = {}) {
   try {
-    return unwrapCommandResponse(await invokeCommand(name, args), name)
+    return await invokeData(name, args)
   } catch (error) {
     // Keep the backend's explanation (e.g. undo refused because the field was
     // edited afterwards) instead of replacing it with a generic sentence.

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import * as routing from '../../../apps/writing-vue/src/modules/practice-reading/coachTurnRouting.js'
+import * as coreTranscript from '../../../apps/writing-vue/src/modules/coach-core/coachTranscript.js'
 
 // The whole-attempt AI review is opt-in: submit and replay never start it; only
 // the review chip / retry button does, and the host answers repeats from the
@@ -34,7 +35,7 @@ function harness({ messages = [] } = {}) {
   }
   const module = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(
-    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : appRequire(name),
+    (name) => name === 'vue' ? vue : name === './api' ? api : name === './coachTurnRouting.js' ? routing : name === '../coach-core/coachTranscript.js' ? coreTranscript : appRequire(name),
     module, module.exports
   )
   const submission = { sessionId: 'attempt-1', examId: 'exam-1' }

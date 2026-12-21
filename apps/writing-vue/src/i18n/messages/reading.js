@@ -596,5 +596,14 @@ export const readingMessages = {
   "reading.library-not-practised": ["尚未练习","Not practised yet"],
   "reading.library-practised": ["已练习 {p0} 次","Practised {p0} times"],
   "reading.library-accuracy-practised": ["平均正确率 {p0}，练习 {p1} 次","Average accuracy {p0}, practised {p1} times"],
-  "reading.add-to-favourites": ["收藏","Add to favourites"]
+  "reading.add-to-favourites": ["收藏","Add to favourites"],
+  "reading.suite-ai-review-title": ["整套 AI 复盘","Full-set AI review"],
+  "reading.suite-ai-review-pending": ["整套完成后生成 AI 诊断；当前可查看已交篇的成绩与解析。","The AI diagnosis is generated after the full set is complete. Scores and explanations for submitted passages are available now."],
+  "reading.suite-ai-review-generating": ["正在依据三篇作答生成整套诊断…","Generating the full-set diagnosis from your three passages…"],
+  "reading.suite-ai-review-retry": ["重试整套复盘","Retry full-set review"],
+  "reading.suite-ai-coach-disabled": ["AI 教练已关闭；客观成绩和解析仍可查看。","AI coach is off. Objective scores and explanations are still available."],
+  "reading.suite-ai-diagnosis-incomplete": ["整套诊断尚未完成，请重试。","The full-set diagnosis is not finished yet. Please retry."],
+  "reading.suite-ai-unavailable": ["AI 尚未配置或暂时不可用，成绩已保留。","AI is not set up or is temporarily unavailable. Your scores are kept."],
+  "reading.suite-ai-last-run-incomplete": ["上次整套 AI 复盘未完成，可点击重试。","The last full-set AI review did not finish. Click retry to try again."],
+  "reading.suite-ai-temporarily-unavailable": ["AI 暂时不可用，成绩已保留。","AI is temporarily unavailable. Your scores are kept."]
 }

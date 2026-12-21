@@ -7,7 +7,7 @@
  *   tool.state = 'running' | 'done' | 'failed'
  */
 
-export const emptyDraft = () => ({ segments: [], memoryCard: null, scheduleEdits: [] })
+export const emptyDraft = () => ({ segments: [], memoryCard: null, scheduleEdits: [], goalEdit: null })
 
 function appendText(draft, text) {
   const last = draft.segments.at(-1)
@@ -27,7 +27,8 @@ const reducers = {
   toolStart: (draft, data) => draft.segments.push({ type: 'tool', callId: data.callId, tool: data.tool, label: data.label, state: 'running' }),
   toolEnd: finishTool,
   memoryProposal: (draft, data) => { draft.memoryCard = data.card },
-  scheduleEdits: (draft, data) => { draft.scheduleEdits = data.edits }
+  scheduleEdits: (draft, data) => { draft.scheduleEdits = data.edits },
+  goalEdit: (draft, data) => { draft.goalEdit = data.edit }
 }
 
 /** Applies a stream event to the draft. Events the draft does not own are ignored. */

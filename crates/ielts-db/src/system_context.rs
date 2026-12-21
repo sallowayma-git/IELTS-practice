@@ -111,13 +111,11 @@ fn build_coach_system_context_for_activity_at(conn: &Connection, user_id: &str, 
     let mut seen: HashSet<String> = stated.iter().map(|entry| identity(&entry.statement)).collect();
 
     // The learner's own words share one cap; Soul entries do not compete for it.
-    // What applies to this activity comes first, then the newest global words,
-    // so the cap and the budget take the least specific, oldest ones.
-    let mut said = memory_rows(conn, user_id, scope, true, now)?;
+    // Global corrections compete by recency without displacing newer words.
+    let mut said = memory_stamped(conn, user_id, scope, true, now)?;
     said.extend(explicit_preference_rows(conn, user_id, scope)?);
-    said.extend(memory_rows(conn, user_id, "global", true, now)?);
-    let mut said = keep_new(said, |entry| entry.statement.as_str(), &seen);
-    said.truncate(PROFILE_MAX_PREFERENCES);
+    said.extend(memory_stamped(conn, user_id, "global", true, now)?);
+    let said = select_preferences(said, &seen);
     remember(&mut seen, &said);
     let mut preferences = stated;
     preferences.extend(said);
@@ -158,7 +156,7 @@ fn tokens(profile: &LearnerProfileSnapshot) -> u32 {
 /// (facts, but not the learner's words), weak skills, and the learner's own
 /// preferences last, with their Soul settings at the very head.
 /// Within each list, the lowest-priority tail goes first.
-fn fit(mut profile: LearnerProfileSnapshot, budget: u32) -> LearnerProfileSnapshot {
+pub(crate) fn fit(mut profile: LearnerProfileSnapshot, budget: u32) -> LearnerProfileSnapshot {
     while tokens(&profile) > budget {
         if profile.recent_signals.pop().is_none()
             && profile.memories.pop().is_none()
@@ -172,7 +170,7 @@ fn fit(mut profile: LearnerProfileSnapshot, budget: u32) -> LearnerProfileSnapsh
     profile
 }
 
-fn accept(statement: String) -> Option<String> {
+pub(crate) fn accept(statement: String) -> Option<String> {
     let statement = statement.trim().to_owned();
     (!statement.is_empty()
         && statement.chars().count() <= MAX_STATEMENT_CHARS
@@ -216,28 +214,58 @@ fn soul_statements(soul: &Map<String, Value>) -> (Vec<ProfileStatement>, Vec<Pro
 
 /// Explicit preferences that are not Soul. A cleared preference is stored as an
 /// active JSON null and is not something the learner currently wants.
-fn explicit_preference_rows(conn: &Connection, user_id: &str, scope: &str) -> DbResult<Vec<ProfileStatement>> {
+fn explicit_preference_rows(conn: &Connection, user_id: &str, scope: &str) -> DbResult<Vec<Stamped>> {
     let mut query = conn.prepare(
-        "SELECT preference_key,scope,value_json FROM explicit_user_preferences
+        "SELECT preference_key,scope,value_json,IFNULL(julianday(updated_at),0),
+                scope='global' AND preference_key IN (
+                    SELECT f.payload_json->>'$.preferenceKey' FROM memory_feedback f
+                      JOIN memory_items m ON m.id=f.memory_id AND m.scope='global'
+                     WHERE f.user_id=?1 AND f.feedback_kind='inaccurate'
+                       AND json_type(f.payload_json,'$.preferenceKey')='text'
+                )
+           FROM explicit_user_preferences
          WHERE user_id=?1 AND status='active' AND scope IN ('global',?2)
            AND preference_key NOT LIKE 'soul.%'
          ORDER BY scope='global', julianday(updated_at) DESC, preference_key",
     )?;
     let rows = query.query_map(params![user_id, scope], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?,
+            row.get::<_, f64>(3)?, row.get::<_, bool>(4)?))
     })?;
     let mut out = Vec::new();
     for row in rows {
-        let (key, scope, raw) = row?;
+        let (key, scope, raw, at, correction) = row?;
         let rendered = match serde_json::from_str::<Value>(&raw)? {
             Value::Null => continue,
             Value::String(text) => text,
             other => other.to_string(),
         };
         let text = if is_free_text_key(&key) { rendered } else { format!("{key}: {rendered}") };
-        out.extend(statement(&format!("preference:{scope}:{key}"), text));
+        let id = format!("preference:{scope}:{key}");
+        out.extend(statement(&id, text).map(|entry| Stamped { global: scope == "global", correction, at, entry }));
     }
     Ok(out)
+}
+
+struct Stamped {
+    global: bool,
+    correction: bool,
+    at: f64,
+    entry: ProfileStatement,
+}
+
+fn select_preferences(mut rows: Vec<Stamped>, seen: &HashSet<String>) -> Vec<ProfileStatement> {
+    // Activity wins text collisions. Stable sorts retain deterministic SQL
+    // ordering within each source when timestamps tie.
+    rows.sort_by(|a, b| a.global.cmp(&b.global).then(b.at.total_cmp(&a.at)));
+    let mut rows = keep_new(rows, |row| row.entry.statement.as_str(), seen);
+    rows.sort_by(|a, b| b.at.total_cmp(&a.at));
+    // Protect a recent global correction only while it fits by recency.
+    // Include newer words too, so it never jumps a newer global preference.
+    let recent = rows.iter().take(PROFILE_MAX_PREFERENCES)
+        .rposition(|row| row.correction).map_or(0, |i| i + 1);
+    rows[recent..].sort_by_key(|row| row.global);
+    rows.into_iter().take(PROFILE_MAX_PREFERENCES).map(|row| row.entry).collect()
 }
 
 /// Free-text preferences read as their bare value: the storage key means nothing to the coach.
@@ -279,26 +307,34 @@ pub(crate) fn companion_global_memories(conn: &Connection) -> DbResult<Vec<Profi
 }
 
 fn memory_rows(conn: &Connection, user_id: &str, scope: &str, explicit: bool, now: DateTime<Utc>) -> DbResult<Vec<ProfileStatement>> {
+    Ok(memory_stamped(conn, user_id, scope, explicit, now)?.into_iter().map(|row| row.entry).collect())
+}
+
+fn memory_stamped(conn: &Connection, user_id: &str, scope: &str, explicit: bool, now: DateTime<Utc>) -> DbResult<Vec<Stamped>> {
     let now = now.to_rfc3339();
-    let mut query = conn.prepare(
-        "SELECT id,content FROM memory_items
+    let global = scope == "global";
+    let mut query = conn.prepare(&format!(
+        "SELECT id,content,IFNULL(julianday(COALESCE(last_observed_at,updated_at)),0) FROM memory_items
          WHERE user_id=?1 AND scope=?2 AND status='active'
            AND (subject_key IS NULL OR scope = 'global')
            AND (source_class='user_explicit')=?3
-           AND (valid_to IS NULL OR valid_to>?4)
+           AND {}
          ORDER BY CASE namespace
                     WHEN 'preference' THEN 0 WHEN 'goal' THEN 0 WHEN 'strategy' THEN 1
                     WHEN 'metacognition' THEN 2 WHEN 'behavior' THEN 2 ELSE 3 END,
                   confidence DESC,
                   julianday(COALESCE(last_observed_at,updated_at)) DESC, id",
-    )?;
+        crate::memory::unexpired_sql("?4")
+    ))?;
     let rows = query.query_map(params![user_id, scope, explicit, now], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, f64>(2)?))
     })?;
     let mut out = Vec::new();
     for row in rows {
-        let (id, content) = row?;
-        out.extend(accept(content).map(|statement| ProfileStatement { id, statement }));
+        let (id, content, at) = row?;
+        out.extend(accept(content).map(|statement| Stamped {
+            global, correction: false, at, entry: ProfileStatement { id, statement },
+        }));
     }
     Ok(out)
 }

@@ -167,7 +167,7 @@ fn catalog_lists_active_items_with_evidence() {
         .memory_id.unwrap();
     let catalog = load_memory_catalog(
         &conn,
-        &MemoryCatalogQuery { user_id: "local".into(), include_archived: false, limit: 100 },
+        &MemoryCatalogQuery { user_id: "local".into(), include_archived: false, limit: 100, offset: 0 },
     )
     .unwrap();
     assert_eq!(catalog.entries.len(), 1);
@@ -192,7 +192,7 @@ fn the_catalog_ranks_by_confidence_then_recency() {
     }
     let catalog = load_memory_catalog(
         &conn,
-        &MemoryCatalogQuery { user_id: "local".into(), include_archived: false, limit: 100 },
+        &MemoryCatalogQuery { user_id: "local".into(), include_archived: false, limit: 100, offset: 0 },
     )
     .unwrap();
     let ids: Vec<&str> = catalog.entries.iter().map(|entry| entry.id.as_str()).collect();
@@ -573,7 +573,7 @@ fn user_archive_preserves_content_evidence_and_rejects_stale_version() {
     assert_eq!(count(&conn, "memory_evidence"), evidence_count);
     assert_eq!(count(&conn, "learning_events"), facts_count);
     let catalog = load_memory_catalog(&conn, &MemoryCatalogQuery {
-        user_id: "local".into(), include_archived: true, limit: 100,
+        user_id: "local".into(), include_archived: true, limit: 100, offset: 0,
     }).unwrap();
     assert!(catalog.entries.iter().any(|e| e.id == id && !e.evidence_observation_ids.is_empty()));
     let context = memory_context_preview(&conn, &MemoryContextQuery {

@@ -104,13 +104,6 @@ hr {
   gap: var(--anth-space-6);
 }
 
-.hero-panel {
-  background: var(--anth-surface);
-  border: 1px solid var(--anth-rule);
-  border-radius: var(--anth-radius-md);
-  box-shadow: var(--anth-shadow-1);
-}
-
 /* Button variants live in components/button.css (scoped to .atlas-paper). */
 
 .card {

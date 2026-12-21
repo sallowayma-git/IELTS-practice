@@ -6,10 +6,13 @@
     </header>
     <ToolTrail :trail="message.toolTrail ?? []" />
     <MarkdownView v-if="message.content" :source="message.content" />
-    <p v-if="message.status === 'cancelled'" class="co-answer__note">{{ t('companion.cancelled') }}</p>
+    <div v-if="message.status === 'cancelled'" class="co-answer__note">
+      <p>{{ t('companion.cancelled') }}</p>
+      <button v-if="retryable" class="btn btn-secondary btn-sm" type="button" @click="$emit('retry')">{{ t('companion.regenerate') }}</button>
+    </div>
     <div v-if="message.status === 'failed'" class="co-answer__fail" role="alert">
       <p>{{ failureText }}</p>
-      <button v-if="canRetry" class="btn btn-secondary btn-sm" type="button" @click="$emit('retry')">{{ t('companion.retry') }}</button>
+      <button v-if="retryable" class="btn btn-secondary btn-sm" type="button" @click="$emit('retry')">{{ t('companion.retry') }}</button>
     </div>
     <AddedTasksCard
       v-if="message.scheduleEdits?.length || message.taskIds?.length"
@@ -18,13 +21,14 @@
       :message-id="message.id"
       @update="emit('update', $event)"
     />
-    <MemoryProposalCard
-      v-if="message.memoryCard"
-      :card="message.memoryCard"
+    <GoalEditCard v-if="message.goalEdit" :edit="message.goalEdit" :message-id="message.id" @update="emit('update', $event)" />
+    <CoachMemoryCard
+      v-if="memoryCard"
+      variant="paper"
+      :card="memoryCard"
       :name="name"
-      :busy="memoryBusy"
-      :error="memoryError"
-      @decide="decideMemory"
+      @confirm="decideMemory('confirm')"
+      @dismiss="decideMemory('dismiss')"
     />
     <CitationChips :citations="message.citations ?? []" @open="$emit('open-ref', $event)" />
     <footer v-if="message.status === 'completed'" class="co-answer__actions">
@@ -42,8 +46,9 @@ import { t, formatUiError } from '@/i18n/index.js'
 import { confirmCoachMemoryCard, dismissCoachMemoryCard, recordCoachFeedback } from '@/api/memory-repository.js'
 import AddedTasksCard from './AddedTasksCard.vue'
 import CitationChips from './CitationChips.vue'
-import MarkdownView from './MarkdownView.vue'
-import MemoryProposalCard from './MemoryProposalCard.vue'
+import GoalEditCard from './GoalEditCard.vue'
+import CoachMemoryCard from '../../coach-core/CoachMemoryCard.vue'
+import MarkdownView from '../../coach-core/MarkdownView.vue'
 import NinaSeal from './NinaSeal.vue'
 import ToolTrail from './ToolTrail.vue'
 
@@ -54,6 +59,11 @@ const props = defineProps({
 })
 const emit = defineEmits(['retry', 'open-ref', 'update'])
 
+// A turn that already applied edits must not be re-run: edit_schedule is additive.
+const retryable = computed(() => {
+  const { scheduleEdits, taskIds, goalEdit } = props.message
+  return props.canRetry && !scheduleEdits?.length && !taskIds?.length && !goalEdit
+})
 const copied = ref(false)
 const verdict = computed(() => props.message.feedback)
 const feedbackBusy = ref(false)
@@ -61,6 +71,9 @@ const feedbackError = ref('')
 const memoryBusy = ref(false)
 const memoryError = ref('')
 
+const memoryCard = computed(() =>
+  props.message.memoryCard && { ...props.message.memoryCard, busy: memoryBusy.value, error: memoryError.value }
+)
 const failureText = computed(() => props.message.error?.message || t('companion.send-failed'))
 
 async function copy() {

@@ -36,7 +36,7 @@
         >
           <span class="writing-coach__role">{{ isUser(message) ? t('writing.you') : t('writing.coach') }}</span>
           <p class="writing-coach__text">{{ messageText(message) }}</p>
-          <ReadingCoachMemoryCard
+          <CoachMemoryCard
             v-if="memoryCards[message.id]"
             :card="memoryCards[message.id]"
             @confirm="decideMemoryCard($event.messageId, $event.text)"
@@ -74,8 +74,8 @@ import { t, formatUiError } from '../../../i18n/index.js'
 import { computed, nextTick, ref } from 'vue'
 import { practiceCoach } from '@/api/practice-client.js'
 import { confirmCoachMemoryCard, dismissCoachMemoryCard } from '@/api/memory-repository.js'
-import ReadingCoachMemoryCard from '@/modules/practice-reading/components/ReadingCoachMemoryCard.vue'
-import { memoryCardViews, normalizeCoachTranscript } from '@/modules/practice-reading/useReadingCoach'
+import CoachMemoryCard from '@/modules/coach-core/CoachMemoryCard.vue'
+import { memoryCardViews, normalizeCoachTranscript } from '@/modules/coach-core/coachTranscript.js'
 
 const props = defineProps({
   attemptId: { type: String, required: true },

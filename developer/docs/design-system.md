@@ -198,9 +198,13 @@ States: `:focus-visible` → `--anth-focus-ring`; `:disabled, [aria-disabled=tru
 opacity 1 and take bg `surface-sunken`, ink-muted text, `rule-strong` border, no
 shadow (a faded white label reads as broken); `.is-loading` → text transparent +
 14px spinner centered. Transition fast on bg/border/shadow/transform.
-Legacy → canonical: `btn-brand, hero-btn(primary), submit-btn → btn-primary`;
-`btn-warm-sand, btn-outline, page-btn, action-btn → btn-secondary`;
-`btn-text → btn-link` (or ghost in toolbars); `btn-dark → btn-primary`;
+Removed aliases: `hero-btn`, `page-btn`, `action-btn`, `btn-dark` and `btn-outline`
+no longer exist in the CSS and must not be used. Use the canonical classes in
+`components/button.css` instead: `.btn-primary` for the main action, `.btn-secondary`
+(or plain `.btn`) for the default, and `.btn-ghost` in toolbars.
+
+Remaining legacy → canonical: `btn-brand, submit-btn → btn-primary`;
+`btn-warm-sand → btn-secondary`; `btn-text → btn-link` (or ghost in toolbars);
 `btn-warning → btn-secondary`.
 
 **Touch floor.** On desktop the controls keep their spec sizes, with a 24px floor (WCAG 2.5.8). In touch contexts (`pointer: coarse` or width 640px and below) buttons, icon buttons (also 44px wide), segmented items, tabs, inputs, selects and checkbox/radio labels take a 44px minimum height (`--anth-touch-target`). Legacy `a11y-performance.css` sizing applies only outside `.atlas-paper`.

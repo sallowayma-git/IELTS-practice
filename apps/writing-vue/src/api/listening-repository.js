@@ -11,7 +11,7 @@ import { t } from '../i18n/index.js'
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { jiufen, isJiufenAsset } from '@/api/jiufen.js'
 import { idictation, isIdictationListeningPreview } from '@/api/idictation.js'
-import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData, isTauriRuntime } from '@/api/tauri-bridge.js'
 
 export function newKey(prefix = 'l') {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
@@ -19,8 +19,7 @@ export function newKey(prefix = 'l') {
 
 /** Bare array of index entries (id, title, category, questionKinds, ...). */
 export async function listListeningAssets() {
-  const response = await invokeCommand('listening_list_assets')
-  const items = unwrapCommandResponse(response, 'listening_list_assets')
+  const items = await invokeData('listening_list_assets')
   return { source: 'tauri', items: Array.isArray(items) ? items : [] }
 }
 
@@ -34,15 +33,13 @@ export async function getListeningAssetPayload(assetId) {
   if (isJiufenAsset(normalizedAssetId)) return (await jiufen.payload(normalizedAssetId)).payload
   if (isIdictationListeningPreview(normalizedAssetId)) return idictation.listeningPayload(normalizedAssetId)
 
-  const response = await invokeCommand('listening_get_asset_payload', {
+  return await invokeData('listening_get_asset_payload', {
     assetId: normalizedAssetId
   })
-  return unwrapCommandResponse(response, 'listening_get_asset_payload')
 }
 
 export async function getIndexedListeningAssetPayload(assetId) {
-  const response = await invokeCommand('listening_get_asset_payload', { assetId, includeAsset: true })
-  return unwrapCommandResponse(response, 'listening_get_asset_payload')
+  return await invokeData('listening_get_asset_payload', { assetId, includeAsset: true })
 }
 
 /**
@@ -62,7 +59,7 @@ export function getListeningAudioUrl(assetId) {
 
 export async function saveListeningDraft(payload) {
   if (isIdictationListeningPreview(payload.assetId)) throw new Error(t('listening.this-test-supports-temporary-answers-only'))
-  const response = await invokeCommand('listening_save_draft', {
+  return { source: 'tauri', attempt: await invokeData('listening_save_draft', {
     resumePosition: payload.resumePosition || null,
     cmd: {
       attemptId: payload.attemptId,
@@ -76,18 +73,16 @@ export async function saveListeningDraft(payload) {
       timerSnapshot: payload.timerSnapshot || null,
       idempotencyKey: payload.idempotencyKey || newKey('draft')
     }
-  })
-  return { source: 'tauri', attempt: unwrapCommandResponse(response, 'listening_save_draft') }
+  }) }
 }
 
 export async function getOpenListeningDraft(assetId) {
   if (isIdictationListeningPreview(assetId)) return { source: 'tauri', attempt: null }
-  const response = await invokeCommand('listening_get_open_draft', {
-    assetId: String(assetId || '').trim()
-  })
   return {
     source: 'tauri',
-    attempt: unwrapCommandResponse(response, 'listening_get_open_draft') || null
+    attempt: await invokeData('listening_get_open_draft', {
+    assetId: String(assetId || '').trim()
+  }) || null
   }
 }
 
@@ -96,7 +91,9 @@ export async function submitListeningAttempt(payload) {
   if (isJiufenAsset(payload.assetId)) {
     return { source: 'tauri', result: await jiufen.submit('listening', payload) }
   }
-  const response = await invokeCommand('listening_submit_attempt', {
+  return {
+    source: 'tauri',
+    result: await invokeData('listening_submit_attempt', {
     cmd: {
       attemptId: payload.attemptId,
       assetId: payload.assetId,
@@ -110,9 +107,6 @@ export async function submitListeningAttempt(payload) {
       idempotencyKey: payload.idempotencyKey || newKey('submit')
     }
   })
-  return {
-    source: 'tauri',
-    result: unwrapCommandResponse(response, 'listening_submit_attempt')
   }
 }
 

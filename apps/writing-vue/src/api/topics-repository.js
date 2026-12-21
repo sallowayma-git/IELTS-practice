@@ -6,7 +6,7 @@
  * Vue view-model names; it never caches or persists topic data in the browser.
  */
 
-import { invokeCommand, isTauriRuntime, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData, isTauriRuntime } from '@/api/tauri-bridge.js'
 
 function asTopicId(value) {
   const id = String(value ?? '').trim()
@@ -92,10 +92,9 @@ function normalizeFilters(filters = {}) {
 
 export async function listWritingTopics(filters = {}, pagination = {}) {
   const { page, limit, offset } = normalizePagination(pagination)
-  const response = await invokeCommand('writing_topic_list', {
+  const result = await invokeData('writing_topic_list', {
     query: { ...normalizeFilters(filters), limit, offset }
-  })
-  const result = unwrapCommandResponse(response, 'writing_topic_list') || {}
+  }) || {}
   return {
     source: 'tauri',
     data: Array.isArray(result.items) ? result.items.map(normalizeTopic) : [],
@@ -106,29 +105,25 @@ export async function listWritingTopics(filters = {}, pagination = {}) {
 }
 
 export async function getWritingTopic(id) {
-  const response = await invokeCommand('writing_topic_get', { id: asTopicId(id) })
-  const result = unwrapCommandResponse(response, 'writing_topic_get')
+  const result = await invokeData('writing_topic_get', { id: asTopicId(id) })
   return result ? normalizeTopic(result) : null
 }
 
 export async function upsertWritingTopic(data, id = undefined) {
-  const response = await invokeCommand('writing_topic_upsert', {
+  return normalizeTopic(await invokeData('writing_topic_upsert', {
     cmd: topicCommand(data, id)
-  })
-  return normalizeTopic(unwrapCommandResponse(response, 'writing_topic_upsert'))
+  }))
 }
 
 export async function deleteWritingTopic(id) {
-  const response = await invokeCommand('writing_topic_delete', { id: asTopicId(id) })
-  return Boolean(unwrapCommandResponse(response, 'writing_topic_delete'))
+  return Boolean(await invokeData('writing_topic_delete', { id: asTopicId(id) }))
 }
 
 export async function importWritingTopics(topics) {
   const values = Array.isArray(topics) ? topics : []
-  const response = await invokeCommand('writing_topic_import', {
+  const result = await invokeData('writing_topic_import', {
     cmd: { topics: values.map((topic) => topicCommand(topic)) }
-  })
-  const result = unwrapCommandResponse(response, 'writing_topic_import') || {}
+  }) || {}
   const created = numberOr(result.created)
   const updated = numberOr(result.updated)
   return {
@@ -141,8 +136,7 @@ export async function importWritingTopics(topics) {
 }
 
 export async function getWritingTopicStatistics() {
-  const response = await invokeCommand('writing_topic_statistics')
-  const result = unwrapCommandResponse(response, 'writing_topic_statistics') || {}
+  const result = await invokeData('writing_topic_statistics') || {}
   const byType = Array.isArray(result.byTaskType)
     ? result.byTaskType.map((row) => ({
       type: normalizeTaskType(row?.taskType ?? row?.task_type),

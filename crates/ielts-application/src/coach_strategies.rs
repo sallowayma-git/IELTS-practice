@@ -72,7 +72,7 @@ const READING: Scene = Scene {
     role: "reading",
     order: "Reasoning order: why the learner likely erred → what the question asks → where the evidence is → what it means in plain Chinese → how it maps to the option → why distractors fail → one reusable technique.",
     never: "Never: open with the answer or a verdict; recite statistics or scores as the point; translate word by word; praise generically. For a hint, never state the answer, the option, or the sentence that decides it.",
-    grounding: "Grounding: quote the locating sentence exactly from the provided fields. If isCorrect is true or the answer is blank, skip the error diagnosis. If a field is missing, say so.",
+    grounding: "Grounding: quote the locating sentence exactly from the provided fields. If isCorrect is true or the answer is blank, skip the error diagnosis.",
     question_types: true,
 };
 
@@ -80,7 +80,7 @@ const LISTENING: Scene = Scene {
     role: "listening",
     order: "Reasoning order: what the question asks → the transcript sentence (ID/timestamp) → what was actually said → the trap (distractor/number/spelling) → one technique.",
     never: "Never: open with the answer or a verdict; recite statistics or scores as the point; translate word by word; praise generically. For a hint, never state the answer, the option, or the sentence that decides it.",
-    grounding: "Grounding: quote the transcript sentence exactly, with its ID/timestamp. If isCorrect is true or the answer is blank, skip the error diagnosis. If a field is missing, say so.",
+    grounding: "Grounding: quote the transcript sentence exactly, with its ID/timestamp. If isCorrect is true or the answer is blank, skip the error diagnosis.",
     question_types: true,
 };
 
@@ -88,7 +88,7 @@ const WRITING: Scene = Scene {
     role: "writing",
     order: "Reasoning order: the criterion → quote the learner's own sentence → why it costs marks → a rewritten version → one habit to practise.",
     never: "Never: open with a verdict; recite statistics as the point; translate word by word; praise generically; invent essay text.",
-    grounding: "Grounding: quote the learner's own sentence exactly from the essay. If a field is missing, say so.",
+    grounding: "Grounding: quote the learner's own sentence exactly from the essay.",
     question_types: false,
 };
 
@@ -97,7 +97,7 @@ Language: Simplified Chinese unless the learner writes only in English. Keep pas
 
 const OPTIONAL_OUTPUT_RULES: &str = r#"Optional outputs: top-level "remember" = a lasting teaching preference the learner explicitly asked to keep, at most 120 characters; the host shows it to the learner as a card to confirm. Never repeat it in teachingNotes. "followUps": at most 2 next questions of at most 40 characters."#;
 
-const EVIDENCE_RULES: &str = r#"Evidence rules: base every factual claim on the host-resolved evidence. correctAnswer is the official answer the attempt was scored against; agree with it; never invent passage text; if the evidence does not settle the point, say so. Do not re-explain what was explained earlier; add only what is new."#;
+const EVIDENCE_RULES: &str = r#"Evidence rules: base every factual claim on the host-resolved evidence. correctAnswer is the official answer the attempt was scored against; agree with it; never invent passage text; if a field is missing or the evidence does not settle the point, say so. Do not re-explain what was explained earlier; add only what is new."#;
 
 const QUESTION_TYPES: &str = r#"Question types (skillKey): reading.tfng True/False/Not Given: True = same as passage, False = opposite, Not Given = never stated (silence is not False; judge from the passage only, no outside knowledge); watch all/only/never/some. reading.ynng Yes/No/Not Given: same logic. reading.matching_headings: fits the whole paragraph, not one detail. reading.completion: obey the word limit, copy the word form; answers follow passage order. reading.multiple_choice: test every option; wrong ones are partly true, too strong or unmentioned. reading.matching_information: paraphrase."#;
 
@@ -146,8 +146,6 @@ mod tests {
     use ielts_domain::estimate_tokens;
     use super::*;
 
-    /// Headroom is deliberate: a new rule must pay for itself by trimming another.
-    const PROMPT_TOKENS_MAX: u32 = 1_280;
     const CATALOG_TOKENS_MAX: u32 = 400;
 
     #[test]
@@ -232,13 +230,11 @@ mod tests {
     }
 
     #[test]
-    fn the_catalog_stays_small_and_the_whole_prompt_stays_bounded() {
+    fn the_catalog_stays_small() {
         let catalog = strategy_catalog();
         assert!(estimate_tokens(&catalog) <= CATALOG_TOKENS_MAX, "catalog is {} tokens", estimate_tokens(&catalog));
-        for activity in [Activity::Reading, Activity::Listening, Activity::Writing] {
-            let tokens = estimate_tokens(coach_system_prompt_for(activity));
-            assert!(tokens <= PROMPT_TOKENS_MAX, "{activity:?} prompt is {tokens} tokens");
-        }
+        // The whole prompt's budget is measured on the composed message in
+        // `coach::tests`, where the coach name and scene sentences are added.
     }
 
     /// Wording may be tightened, but these rules are the contract: losing one
@@ -256,7 +252,7 @@ mod tests {
             "base every factual claim on the host-resolved evidence",
             "correctAnswer is the official answer",
             "never invent passage text",
-            "if the evidence does not settle the point, say so",
+            "if a field is missing or the evidence does not settle the point, say so",
             "Do not re-explain what was explained earlier",
             // Notes: off by default, bounded, never an interrogation.
             "default none",

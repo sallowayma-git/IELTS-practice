@@ -53,7 +53,6 @@ SCRIPT_GROUPS = (
     (
         "shell-route",
         (
-            "agent_workspace_visual_check.py",
             "notebook_visual_check.py",
             "nav_responsive_visual_check.py",
             "settings_modal_visual_check.py",

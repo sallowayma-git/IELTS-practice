@@ -12,7 +12,7 @@
       ref="cardsPanel" :marking="Boolean(lib.mutating)" @mark-pronunciation="lib.markPronunciation"
       @changed="cardsChanged = true" @close="closeCards" />
     <WordbookStory v-else-if="storyTerms" :terms="storyTerms" @close="storyTerms = null" />
-    <WordbookMistakes v-else-if="mistakeBookOpen" :title="lib.scopeTitle" :list-id="lib.dataId" :words="lib.scopedItems"
+    <WordbookMistakeList v-else-if="mistakeBookOpen" :title="lib.scopeTitle" :list-id="lib.dataId" :words="lib.scopedItems"
       @retry="practiceMistakes" @close="mistakeBookOpen = false" />
     <SynonymMatch v-else-if="matchRound" :pairs="matchRound" @close="matchRound = null" />
     <ReadingVocabularySources v-else-if="tool === 'reading-sources' && !lib.loading && !lib.loadError"
@@ -60,7 +60,7 @@
       <details v-if="!lib.loading && !lib.loadError" class="wordbook-controls">
         <summary>{{ t('vocabulary.tools-and-filters') }}</summary>
         <div class="vwords__tools">
-          <RouterLink v-if="!lanHides('expressions')" class="btn btn-secondary btn-sm" to="/expressions?words=1">{{ t('expressions.practice-words') }}</RouterLink>
+          <RouterLink v-if="!lanHides('expressions')" class="btn btn-secondary btn-sm" to="/vocabulary?mode=paraphrase&library=words">{{ t('expressions.practice-words') }}</RouterLink>
           <select v-model="lib.importance" class="input" :aria-label="t('vocabulary.importance')">
             <option value="all">{{ t('vocabulary.all-importance') }}</option>
             <option v-for="level in [3, 2, 1, 0]" :key="level" :value="level">{{ level }}</option>
@@ -192,7 +192,8 @@ import { t } from '../../../i18n/index.js'
 import { useVocabularyLibrary } from '../useVocabularyLibrary.js'
 import { VOCAB_VIEW_SCOPES, VOCAB_WORDS_SCOPE_KEY } from '../vocabStudyLists.js'
 import { dictationListTitle } from '../vocabDictationCore.js'
-import { posOf, shuffled } from '../dictation/choiceOptions.js'
+import { posOf } from '../dictation/choiceOptions.js'
+import { shuffled } from '../shuffle.js'
 import MemoryOverview from '../../memory/MemoryOverview.vue'
 import CoreVocabularyCatalog from './CoreVocabularyCatalog.vue'
 import VocabularyMoreMenu from './VocabularyMoreMenu.vue'
@@ -201,7 +202,7 @@ import VocabularyWordRow from './VocabularyWordRow.vue'
 import WordPronunciation from './WordPronunciation.vue'
 import WordbookCards from './WordbookCards.vue'
 import WordbookStory from './WordbookStory.vue'
-import WordbookMistakes from './WordbookMistakes.vue'
+import WordbookMistakeList from '../mistakes/WordbookMistakeList.vue'
 import SynonymMatch from './SynonymMatch.vue'
 import ReadingVocabularySources from './ReadingVocabularySources.vue'
 import { lanHides } from '@/utils/lan-mode.js'

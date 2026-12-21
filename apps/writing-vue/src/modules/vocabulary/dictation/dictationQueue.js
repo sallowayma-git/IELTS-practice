@@ -3,7 +3,7 @@
 //           cleared:Set, history:[{itemId,correct,typed,copy}], streak, outbox:[command] }
 // Rounds are immutable: every function returns a new round.
 
-import { shuffled } from './choiceOptions.js'
+import { shuffled } from '../shuffle.js'
 import { UNSENDABLE_CODES } from './answerOutbox.js'
 
 export const DICTATION_SNAPSHOT_KEY = 'vocabulary-dictation-session'

@@ -722,13 +722,6 @@ function buildNotebookSeed(now) {
       evidenceCount: 2 + (i % 5), distinctAssetCount: 1 + (i % 3), avoidAssetIds: i % 2 ? ['p1-high-01'] : [],
       dueAt: new Date(now + ((i % 6) - 1) * DAY_MS).toISOString(),
     })),
-    plan: {
-      plan: { id: 'plan-1', userId: 'local', goal: '复习判断题边界', availableMinutes: 45, targetDate: null, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z' },
-      items: [
-        { id: 'spi-1', planId: 'plan-1', skillProbe: { skillKey: 'reading.tfng', probeKind: 'contrastive_pair' }, whyText: '用两组“错误 / 未提及”对照题，练习定位原文证据。', estimatedMinutes: 15, done: false, createdAt: '2026-10-01T00:00:00Z' },
-        { id: 'spi-2', planId: 'plan-1', skillProbe: 'reading.matching_headings', whyText: '段落大意的干扰项要逐段排除。', estimatedMinutes: 10, done: false, createdAt: '2026-10-01T00:00:00Z' },
-      ],
-    },
   }
 }
 

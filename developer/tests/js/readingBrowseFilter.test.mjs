@@ -58,7 +58,7 @@ async function browseState(t, {
       set: () => {},
       get: (key, fallback) => key === 'browse_view_preferences_v2' ? savedPreferences : fallback
     }),
-    useReadingLibrary: () => ({ loadReadingAssets: async () => ({ data: assets }) }),
+    readingLibraryApi: { listAssets: async () => ({ data: assets }) },
     beginReadingLibraryQueue, supportsReadingLibraryProgress,
     getPracticeLibraryProgress: async () => [],
     suiteWorkflow: { active: async () => [] },

@@ -118,15 +118,14 @@ MOCK = r"""
         job('j3', 'daily_journal', 'running', 'daily_journal:local:2026-10-03')
       ] };
       case 'journal_get_daily': return { ok: true, data: journals[args.query.journalDate] || journalShell(args.query.journalDate, {}) };
-      case 'memory_catalog_list': return { ok: true, data: { userId: 'local',
-        entries: window.__notebookEmpty ? [] : window.__catalog.filter(row => row.status === 'active'), truncated: false } };
-      case 'study_plan_get_latest': return { ok: true, data: { plan: { id: 'plan-1', userId: 'local', goal: '复习判断题边界',
-        availableMinutes: 45, targetDate: null, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z' }, items: [
-        { id: 'spi-1', planId: 'plan-1', skillProbe: { skillKey: 'reading.tfng', probeKind: 'contrastive_pair' },
-          whyText: '用两组“错误 / 未提及”对照题，练习定位原文证据。', estimatedMinutes: 15, done: false, createdAt: '2026-10-01T00:00:00Z' },
-        { id: 'spi-2', planId: 'plan-1', skillProbe: 'reading.matching_headings',
-          whyText: '已完成的项不再出现。', estimatedMinutes: 10, done: true, createdAt: '2026-10-01T00:00:00Z' }
-      ] } };
+      case 'memory_catalog_list': {
+        if (window.__failCatalog) return {ok: false, error: {message: 'fixture failure'}};
+        const rows = window.__notebookEmpty ? [] : window.__catalog.filter(row => row.status === 'active');
+        if (window.__pagedCatalog) rows.reverse();
+        const offset = args.input.offset;
+        const end = offset + (window.__pagedCatalog ? 1 : args.input.limit);
+        return {ok: true, data: {userId: 'local', entries: rows.slice(offset, end), truncated: end < rows.length}};
+      }
       case 'weekly_report_current': return { ok: true, data: window.__weeklyReports(window.__weeklyScenario || 'live_final').current };
       case 'weekly_report_list': return { ok: true, data: window.__weeklyReports(window.__weeklyScenario || 'live_final').list };
       case 'learning_observations_get_by_ids': return { ok: true, data: { schemaVersion: 1, projectorKey: 'learning_observations',
@@ -201,7 +200,7 @@ def read_page(page):
               id: node.dataset.memoryId,
               actions: [...node.querySelectorAll('button')].map(button => button.textContent.trim())
             })),
-            machinery: root.querySelectorAll('textarea, .agent-heartbeat-card, .agent-run-button, [data-agent-console]').length,
+            machinery: root.querySelectorAll('textarea, .agent-heartbeat-card, .agent-run-button').length,
             navActive: document.querySelector('.nav-item[aria-current=page]')?.textContent.trim(),
             journalDays: window.__notebookCalls.filter(call => call.command === 'journal_get_daily')
               .map(call => call.args.query.journalDate).sort()
@@ -275,6 +274,8 @@ def exercise_actions(page, name, full=True):
     open_first_day(page)
     sheet = read_day_sheet(page)
     assert_sheet(name, sheet)
+    if "未提及" not in sheet["text"]:
+        raise AssertionError(f"{name}: fixture memory missing before forget")
     page.locator("[data-notebook-sheet] .notebook-ref").first.click()
     page.get_by_text("第 9 题改答后仍错误", exact=False).wait_for()
     footnote = page.locator("[data-notebook-sheet] .notebook-footnote")
@@ -289,6 +290,36 @@ def exercise_actions(page, name, full=True):
         exercise_preferences(page, name)
         exercise_memory_actions(page, name)
     return sheet
+
+
+def check_paged_journal(browser):
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.add_init_script(WEEKLY_MOCK)
+    page.add_init_script(MOCK)
+    page.add_init_script("window.__pagedCatalog = true")
+    page.goto(f"{BASE_URL}/#/notebook", wait_until="networkidle")
+    wait_for_route_layout(page, "[data-notebook-entry]")
+    open_first_day(page)
+    if "未提及" in read_day_sheet(page)["text"]:
+        raise AssertionError("page two was visible before loading")
+    close_sheet(page)
+    page.locator(".notebook-memory__more").click()
+    card = page.locator('[data-memory-id="mem-tfng"]')
+    card.wait_for()
+    open_first_day(page)
+    if "未提及" not in read_day_sheet(page)["text"]:
+        raise AssertionError("journal did not pick up the newly loaded memory")
+    close_sheet(page)
+    page.evaluate("window.__failCatalog = true")
+    page.once("dialog", lambda dialog: dialog.accept())
+    card.locator("button", has_text="忘记").click()
+    card.wait_for(state="detached")
+    page.locator('[data-notebook-memory] > p[role="alert"]').wait_for()
+    page.locator('[data-memory-id="mem-pace"]').wait_for()
+    open_first_day(page)
+    if "未提及" in read_day_sheet(page)["text"]:
+        raise AssertionError("failed refresh restored a forgotten memory in the journal")
+    page.close()
 
 
 def exercise_memory_actions(page, name):
@@ -309,6 +340,10 @@ def exercise_memory_actions(page, name):
     page.once("dialog", lambda dialog: dialog.accept())
     page.locator('[data-memory-id="mem-tfng"] button', has_text="忘记").click()
     page.wait_for_function("() => !document.querySelector('[data-memory-id=\"mem-tfng\"]')")
+    open_first_day(page)
+    if "未提及" in read_day_sheet(page)["text"]:
+        raise AssertionError(f"{name}: forgotten memory still visible in the journal")
+    close_sheet(page)
     calls = page.evaluate("() => window.__notebookCalls.filter(call => ['memory_record_feedback', 'memory_forget'].includes(call.command))")
     if [call["command"] for call in calls] != ["memory_record_feedback", "memory_forget"]:
         raise AssertionError(f"{name}: unexpected memory mutations {calls}")
@@ -668,6 +703,8 @@ def main():
                     capture_state(page, "notebook-empty-desktop")
                 report.append({"name": name, "entries": data["entries"], "sections": sheet["sections"]})
                 page.close()
+            check_paged_journal(browser)
+            report.append({"name": "paged-journal", "status": "passed"})
             for width in (1440, 390):
                 check_daily_review(browser, width)
                 report.append({"name": f"daily-review-{width}", "status": "passed"})

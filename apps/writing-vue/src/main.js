@@ -17,6 +17,16 @@ import './styles/design-system/appearance-nina.css'
 import './styles/a11y-performance.css'
 import './styles/route-motion.css'
 
+// Old /expressions links: ?reports=1 opens the records tab, ?words=1 the
+// by-passage library. A recorded-from-history link keeps its way back.
+function paraphraseQuery({ reports, words, from }) {
+    return {
+        mode: 'paraphrase',
+        ...(reports ? { tab: 'records', from: from || 'history' } : from ? { from } : {}),
+        ...(words ? { library: 'words' } : {})
+    }
+}
+
 const SESSION_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,127}$/i
 
 function isValidSessionId(sessionId) {
@@ -87,21 +97,18 @@ const router = createRouter({
             name: 'MemoryCenter',
             redirect: { name: 'Notebook' }
         },
-        // The agent workbench is a developer surface: off the user nav, and
-        // registered only when VITE_FEATURE_AGENT_WORKSPACE_V1=true.
-        ...(featureFlags.agentWorkspaceV1 ? [{
-            path: '/dev/agent',
-            name: 'AgentConsole',
-            component: () => import('./views/AgentConsolePage.vue')
-        }] : []),
+        // The Agent console was retired in favour of the Nina companion; keep old links alive.
         {
             path: '/agent',
-            redirect: featureFlags.agentWorkspaceV1 ? { name: 'AgentConsole' } : { name: 'Notebook' }
+            redirect: { name: 'Notebook' }
         },
         {
             path: '/expressions',
             name: 'Expressions',
-            component: () => import('./views/ExpressionsPage.vue')
+            // The tablet cannot open expressions: same outcome as the LAN guard.
+            redirect: to => lanBlocksRoute('Expressions')
+                ? { name: 'PracticeLibrary', replace: true }
+                : { name: 'Vocabulary', query: paraphraseQuery(to.query) }
         },
         {
             path: '/reading-recall/:assetId?',

@@ -224,3 +224,86 @@ fn forgetting_leaves_the_answer_payload_untouched() {
 
     assert_eq!(payload_of(&conn, "cmsg-a1"), before);
 }
+
+fn insert_pref(conn: &Connection, key: &str, value: Value, updated_at: &str) {
+    conn.execute(
+        "INSERT INTO explicit_user_preferences (user_id,preference_key,scope,value_json,status,source,created_at,updated_at)
+         VALUES ('local',?1,'global',?2,'active','user',?3,?3)",
+        params![key, value.to_string(), updated_at],
+    )
+    .unwrap();
+}
+
+fn preview_entries(conn: &Connection) -> Vec<ielts_domain::MemoryContextEntry> {
+    memory_context_preview(
+        conn,
+        &MemoryContextQuery { user_id: "local".into(), activity: Activity::Reading, current_instruction: None, limit: 50 },
+    )
+    .unwrap()
+    .entries
+}
+
+#[test]
+fn model_written_soul_notes_never_read_as_learner_preferences() {
+    let (_dir, conn) = open_db();
+    insert_pref(&conn, "soul.companionNotes", json!("prefers long answers"), "2026-10-01T00:00:00Z");
+    insert_pref(&conn, "soul.toneSuggestion", json!("direct"), "2026-10-01T00:00:00Z");
+    insert_pref(&conn, "soul.tone", json!("gentle"), "2026-10-01T00:00:00Z");
+    let keys: Vec<String> = preview_entries(&conn).into_iter().map(|entry| entry.key).collect();
+    assert_eq!(keys, vec!["soul.tone".to_owned()]);
+}
+
+#[test]
+fn an_expired_memory_is_not_active_context_or_catalog_even_across_offsets() {
+    let (_dir, conn) = open_db();
+    for (id, valid_to) in [("mem-live", "2999-01-01T00:00:00+08:00"), ("mem-gone", "2000-01-01T00:00:00+08:00")] {
+        conn.execute(
+            "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,created_by,content_hash,created_at,updated_at,valid_to)
+             VALUES (?1,'local','strategy','activity:reading',?1,?1,'c','active','consolidated',0.5,'test',?1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z',?2)",
+            params![id, valid_to],
+        )
+        .unwrap();
+    }
+    let active: Vec<String> = preview_entries(&conn).into_iter().filter_map(|entry| entry.id).collect();
+    assert_eq!(active, vec!["mem-live".to_owned()]);
+    let catalog = ielts_db::load_memory_catalog(
+        &conn,
+        &ielts_domain::MemoryCatalogQuery { user_id: "local".into(), include_archived: false, limit: 50, offset: 0 },
+    )
+    .unwrap();
+    let ids: Vec<&str> = catalog.entries.iter().map(|item| item.id.as_str()).collect();
+    assert_eq!(ids, vec!["mem-live"]);
+}
+
+fn insert_expiring(conn: &Connection, id: &str, source: &str, valid_to: &str) {
+    conn.execute(
+        "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,confidence,created_by,content_hash,created_at,updated_at,valid_to)
+         VALUES (?1,'local','strategy','activity:reading',?1,?1,'c','active',?2,0.5,'test',?1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z',?3)",
+        params![id, source, valid_to],
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_malformed_valid_to_never_hides_a_memory() {
+    let (_dir, conn) = open_db();
+    insert_expiring(&conn, "mem-odd", "consolidated", "not-a-date");
+    insert_expiring(&conn, "mem-gone", "consolidated", "2000-01-01T00:00:00+08:00");
+    let active: Vec<String> = preview_entries(&conn).into_iter().filter_map(|entry| entry.id).collect();
+    assert_eq!(active, vec!["mem-odd".to_owned()]);
+}
+
+#[test]
+fn an_expired_explicit_memory_stays_in_the_catalog_but_not_in_context() {
+    let (_dir, conn) = open_db();
+    insert_expiring(&conn, "mem-mine", "user_explicit", "2000-01-01T00:00:00+08:00");
+    insert_expiring(&conn, "mem-inferred", "consolidated", "2000-01-01T00:00:00+08:00");
+    let catalog = ielts_db::load_memory_catalog(
+        &conn,
+        &ielts_domain::MemoryCatalogQuery { user_id: "local".into(), include_archived: false, limit: 50, offset: 0 },
+    )
+    .unwrap();
+    let ids: Vec<&str> = catalog.entries.iter().map(|item| item.id.as_str()).collect();
+    assert_eq!(ids, vec!["mem-mine"]);
+    assert!(preview_entries(&conn).into_iter().filter_map(|entry| entry.id).next().is_none());
+}

@@ -227,7 +227,7 @@ def executable_version(path: str | None) -> str | None:
 # neither be silently dropped nor invented at report time.
 FLOW_CHECKS = (
     "launch", "databaseUpgrade", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
-    "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
+    "agentIpcBoundary", "workbenchAccessDenied", "companionContinuity",
     "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
     "historyWidgets", "mistakeBook", "readingView", "readingPerformance", "notesDialog",
     "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
@@ -643,13 +643,11 @@ def weekday_fake_now(now: datetime) -> datetime:
 
 
 class FakeAgentProvider:
-    FINAL_REQUEST_ID = "packaged-request-final"
+    FINAL_REQUEST_ID = "packaged-continuity"
 
-    def __init__(self, expected_tool_hash: str):
+    def __init__(self):
         self.port = free_tcp_port()
         self.requests: list[dict] = []
-        self.expected_tool_hash = expected_tool_hash
-        self.tool_result_verified = False
         owner = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -661,54 +659,23 @@ class FakeAgentProvider:
                     send_journal_completion(self, body, "packaged-fake-model-actual")
                     return
                 messages = body.get("messages") or []
-                tool_results = [message for message in messages if message.get("role") == "tool"]
                 if any(m.get("tool_calls") == [] for m in messages):
                     self.send_error(400, "empty tool_calls in assistant history")
                     return
                 prompt = (messages[-1].get("content") or "") if messages else ""
-                if prompt.startswith("continuity-"):
-                    message = {"content": f"reply to {prompt}", "tool_calls": None}
-                    body_request_id = "chatcmpl-continuity"
-                    header_request_id = "packaged-continuity"
-                elif tool_results:
-                    try:
-                        tool_result = json.loads(tool_results[-1].get("content") or "")
-                    except (TypeError, json.JSONDecodeError):
-                        self.send_error(422, "tool result was not valid JSON")
-                        return
-                    expected = {
-                        "path": "note.txt",
-                        "content": "Packaged Agent workspace evidence.",
-                        "sha256": owner.expected_tool_hash,
-                    }
-                    if any(tool_result.get(key) != value for key, value in expected.items()):
-                        self.send_error(422, "read_file did not return the expected file")
-                        return
-                    owner.tool_result_verified = True
-                    message = {"content": "Packaged Agent run completed from the local fake provider.",
-                               "tool_calls": []}
-                    body_request_id = "chatcmpl-packaged-final"
-                    header_request_id = owner.FINAL_REQUEST_ID
-                else:
-                    message = {
-                        "content": None,
-                        "tool_calls": [{
-                            "id": "packaged-read-1",
-                            "type": "function",
-                            "function": {"name": "read_file", "arguments": "{\"path\":\"note.txt\"}"},
-                        }],
-                    }
-                    body_request_id = "chatcmpl-packaged-tool"
-                    header_request_id = "packaged-request-tool"
+                if not prompt.startswith("continuity-navi-"):
+                    self.send_error(400, "unexpected companion prompt")
+                    return
+                message = {"content": f"reply to {prompt}", "tool_calls": None}
                 payload = json.dumps({
-                    "id": body_request_id,
+                    "id": "chatcmpl-continuity",
                     "model": "packaged-fake-model-actual",
                     "choices": [{"message": message}],
                     "usage": {"prompt_tokens": 7, "completion_tokens": 3},
                 }).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
-                self.send_header("x-request-id", header_request_id)
+                self.send_header("x-request-id", owner.FINAL_REQUEST_ID)
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)
@@ -908,7 +875,27 @@ def invoke_data(driver: Driver, command: str, arguments: dict):
     return value["data"]
 
 
-def check_conversation_continuity(driver, provider, workspace_id, first_answer):
+WORKBENCH_COMMANDS = (
+    "agent_get_workspace", "agent_run", "agent_cancel_run",
+    "agent_thread_create", "agent_thread_append_message", "agent_thread_list",
+    "agent_thread_list_messages", "agent_thread_archive",
+    "agent_approval_list", "agent_approval_decide", "study_plan_run",
+    "study_plan_get_latest", "study_plan_list_items", "study_plan_mark_done", "memory_archive",
+)
+
+
+def assert_host_only(driver, commands):
+    for command in commands:
+        rejected = driver.script("""
+            return window.__TAURI_INTERNALS__.invoke(arguments[0], {})
+              .then(value => ({resolved: true, value}))
+              .catch(error => ({resolved: false, error: String(error)}));
+        """, [command])
+        require(rejected == {"resolved": False, "error": f"Command {command} not allowed by ACL"},
+                f"command outside the allow-list reached from the webview: {command}: {rejected}")
+
+
+def check_conversation_continuity(driver, provider, app_data):
     """Interleave real Tauri sessions against a strict local Chat endpoint."""
     def dialogue():
         return [m for m in provider.requests[-1]["messages"] if m["role"] != "system"]
@@ -919,13 +906,6 @@ def check_conversation_continuity(driver, provider, workspace_id, first_answer):
     def assistant(answer):
         return {"role": "assistant", "content": answer}
 
-    def workspace(thread, prompt):
-        grant = invoke_data(driver, "agent_get_workspace", {})
-        invoke_data(driver, "agent_run", {"request": {
-            "grantId": grant["grantId"], "threadId": thread,
-            "runId": str(uuid.uuid4()), "prompt": prompt,
-        }})
-
     def navi(thread, prompt):
         reply = invoke_data(driver, "companion_send", {"request": {
             "threadId": thread, "clientRequestId": str(uuid.uuid4()), "content": prompt,
@@ -933,12 +913,6 @@ def check_conversation_continuity(driver, provider, workspace_id, first_answer):
         require(reply["assistantMessage"]["content"] == f"reply to {prompt}", "Navi reply mismatch")
         return reply["thread"]["id"]
 
-    first_question = dialogue()[0]
-    workspace(str(uuid.uuid4()), "continuity-workspace-b")
-    require(dialogue() == [user("continuity-workspace-b")], "New workspace inherited another dialogue")
-    workspace(workspace_id, "continuity-workspace-a2")
-    require(dialogue() == [first_question, assistant(first_answer), user("continuity-workspace-a2")],
-            "Workspace did not restore exactly its own completed exchange after grant renewal")
     a = navi(None, "continuity-navi-a1")
     b = navi(None, "continuity-navi-b1")
     require(a != b and dialogue() == [user("continuity-navi-b1")], "Navi conversations mixed")
@@ -946,6 +920,22 @@ def check_conversation_continuity(driver, provider, workspace_id, first_answer):
     require(dialogue() == [user("continuity-navi-a1"), assistant("reply to continuity-navi-a1"),
                            user("continuity-navi-a2")], "Navi lost or mixed conversation history")
     require("continuity-navi-b1" not in json.dumps(provider.requests[-1]), "Another title leaked into A")
+
+    # Read the run linked to the actual reply, without exposing extra fields in the UI.
+    with closing(database_connection(app_data)) as conn:
+        row = conn.execute(
+            "SELECT structured_payload FROM coach_messages WHERE thread_id=? AND role='assistant' "
+            "ORDER BY sequence DESC LIMIT 1", (a,),
+        ).fetchone()
+    require(row is not None, "Missing persisted companion reply")
+    run_id = json.loads(row["structured_payload"])["runId"]
+    run = invoke_data(driver, "agent_get_run", {"runId": run_id})
+    require(run and run["status"] == "completed", "Companion run did not complete")
+    trace = run["result"]
+    required = ("actualModel", "latencyMs", "usage", "retryCount", "providerRequestId", "promptHash")
+    require(all(key in trace for key in required) and "content" not in trace, "Invalid companion trace")
+    require(trace["providerRequestId"] == provider.FINAL_REQUEST_ID, "Request header did not win over completion ID")
+    return {"runId": run_id, "trace": trace, "providerRounds": model_calls(provider)}
 
 
 def check_device_names(driver: Driver) -> dict:
@@ -3448,14 +3438,7 @@ def main() -> int:
         staged_runtime, runtime_app, sidecar_metadata = stage_test_runtime(
             app, {"listening": LISTENING_FIXTURE})
         metadata["stagedExternalBin"] = sidecar_metadata
-        # The product workspace is persistent and installation-relative. Only
-        # the complete test installation is temporary, to isolate test writes.
-        agent_workspace = runtime_app.parent / "agent-workspace"
-        agent_workspace.mkdir()
-        agent_note = agent_workspace / "note.txt"
-        agent_note.write_text("Packaged Agent workspace evidence.", encoding="utf-8")
-        expected_agent_note_hash = sha256_file(agent_note)
-        fake_agent_provider = FakeAgentProvider(expected_agent_note_hash)
+        fake_agent_provider = FakeAgentProvider()
         fake_agent_provider.start()
         fake_coach_provider = FakeCoachProvider()
         fake_coach_provider.start()
@@ -3539,19 +3522,10 @@ def main() -> int:
                     or rejected.get("error") != f"Command {command} not allowed by ACL"):
                 raise RuntimeError(f"product prompt authority still exposed: {command}: {rejected}")
         checks["promptAuthorityBoundary"] = "passed"
-        # The capability refuses host-only commands.
-        for command in (
-            "learning_observations_rebuild", "cognitive_runtime_restart",
-        ):
-            rejected = driver.script("""
-                return window.__TAURI_INTERNALS__.invoke(arguments[0], {})
-                  .then(value => ({resolved: true, value}))
-                  .catch(error => ({resolved: false, error: String(error)}));
-            """, [command])
-            if (not isinstance(rejected, dict) or rejected.get("resolved") is not False
-                    or rejected.get("error") != f"Command {command} not allowed by ACL"):
-                raise RuntimeError(f"command outside the allow-list reached from the webview: {command}: {rejected}")
+        assert_host_only(driver, ("learning_observations_rebuild", "cognitive_runtime_restart"))
         checks["ipcAllowList"] = "passed"
+        assert_host_only(driver, WORKBENCH_COMMANDS)
+        checks["workbenchAccessDenied"] = "passed"
         missing_agent_run = driver.script(
             "return window.__TAURI_INTERNALS__.invoke('agent_get_run', {runId: 'e2e-missing-agent-run'})"
         )
@@ -3559,8 +3533,8 @@ def main() -> int:
                 or missing_agent_run.get("data") is not None):
             raise RuntimeError(f"agent_get_run command contract failed: {missing_agent_run}")
         invalid_agent_request = driver.script("""
-            return window.__TAURI_INTERNALS__.invoke('agent_run', {
-              request: {grantId: 'unused-for-empty-prompt', prompt: '', configId: null}
+            return window.__TAURI_INTERNALS__.invoke('agent_run_attempt_review', {
+              request: {attemptId: '', configId: null}
             })
         """)
         invalid_agent_error = (
@@ -3568,7 +3542,7 @@ def main() -> int:
         ) or {}
         if (not isinstance(invalid_agent_request, dict) or invalid_agent_request.get("ok")
                 or invalid_agent_error.get("code") != "agent.invalid_request"):
-            raise RuntimeError(f"agent_run empty-prompt boundary failed: {invalid_agent_request}")
+            raise RuntimeError(f"agent_run_attempt_review empty-attempt boundary failed: {invalid_agent_request}")
         checks["agentIpcBoundary"] = "passed"
         ai_config = driver.script("""
             return window.__TAURI_INTERNALS__.invoke('ai_upsert_config', {cmd: {
@@ -3588,72 +3562,11 @@ def main() -> int:
         if not isinstance(selected_ai, dict) or not selected_ai.get("ok"):
             raise RuntimeError(f"packaged Agent default provider selection failed: {selected_ai}")
 
-        # The agent workbench is a developer-only route (not in the shipping
-        # build), so the packaged run drives the same IPC the workbench uses.
-        default_grant = driver.script(
-            "return window.__TAURI_INTERNALS__.invoke('agent_get_workspace', {path: arguments[0]})",
-            [str(runtime_app.parent)],
-        )
-        grant_data = (default_grant or {}).get("data") or {}
-        if (not default_grant.get("ok") or not grant_data.get("grantId")
-                or not Path(grant_data.get("displayPath", "")).samefile(agent_workspace)):
-            raise RuntimeError(f"default grant escaped the staged installation subdirectory: {default_grant}")
-        checks["agentDefaultWorkspace"] = "passed"
-        client_run_id = str(uuid.uuid4())
-        workspace_thread = str(uuid.uuid4())
-        agent_run = driver.script("""
-            return window.__TAURI_INTERNALS__.invoke('agent_run', {request: {
-              grantId: arguments[0], prompt: arguments[1], configId: null, runId: arguments[2], threadId: arguments[3]
-            }});
-        """, [grant_data["grantId"], "请先阅读已选上下文，提炼关键事实，再给出一份简洁、可执行的学习建议。", client_run_id, workspace_thread])
-        agent_outcome = (agent_run or {}).get("data") if isinstance(agent_run, dict) else None
-        if not isinstance(agent_run, dict) or not agent_run.get("ok") or not isinstance(agent_outcome, dict):
-            raise RuntimeError(f"packaged Agent run failed over IPC: {agent_run}")
-        run_id = agent_outcome.get("runId")
-        if not run_id:
-            raise RuntimeError(f"packaged Agent run returned no run id: {agent_outcome}")
-        hydrated_agent_run = driver.script(
-            "return window.__TAURI_INTERNALS__.invoke('agent_get_run', {runId: arguments[0]})",
-            [run_id],
-        )
-        hydrated_data = (
-            hydrated_agent_run.get("data") if isinstance(hydrated_agent_run, dict) else None
-        )
-        tool_calls = hydrated_data.get("toolCalls") if isinstance(hydrated_data, dict) else None
-        tool_call = tool_calls[0] if isinstance(tool_calls, list) and len(tool_calls) == 1 else {}
-        tool_result = tool_call.get("result") or {}
-        if (not isinstance(hydrated_agent_run, dict) or not hydrated_agent_run.get("ok")
-                or not isinstance(hydrated_data, dict) or hydrated_data.get("status") != "completed"
-                or len(tool_calls or []) != 1 or tool_call.get("toolName") != "read_file"
-                or tool_call.get("status") != "succeeded" or tool_result.get("path") != "note.txt"
-                or tool_result.get("sha256") != expected_agent_note_hash):
-            raise RuntimeError(f"packaged Agent SQLite hydration failed: {hydrated_agent_run}")
-        trace = hydrated_data.get("result") or {}
-        required_trace = ("actualModel", "latencyMs", "usage", "retryCount",
-                          "providerRequestId", "promptHash")
-        if any(key not in trace for key in required_trace) or "content" in trace:
-            raise RuntimeError(f"packaged Agent trace is incomplete or retained response content: {trace}")
-        if trace.get("providerRequestId") != FakeAgentProvider.FINAL_REQUEST_ID:
-            raise RuntimeError(f"provider request header did not win over body completion ID: {trace}")
-        if not fake_agent_provider.tool_result_verified:
-            raise RuntimeError("fake provider did not observe a successful read_file result")
-        if model_calls(fake_agent_provider) != 2:
-            raise RuntimeError(
-                f"packaged Agent fake provider expected two rounds, got {model_calls(fake_agent_provider)}"
-            )
-        metadata["agentWorkspaceRun"] = {
-            "runId": run_id,
-            "output": agent_outcome.get("content", ""),
-            "toolCalls": hydrated_data["toolCalls"],
-            "trace": trace,
-            "providerRounds": model_calls(fake_agent_provider),
-            "workspacePath": grant_data["displayPath"],
-        }
-        check_conversation_continuity(driver, fake_agent_provider, workspace_thread, agent_outcome["content"])
+        metadata["companionContinuity"] = check_conversation_continuity(
+            driver, fake_agent_provider, Path(isolated_app_data.name))
         agent_calls = model_calls(fake_agent_provider)
-        require(agent_calls == 7, f"Unexpected Agent and Navi model call count {agent_calls}")
-        metadata["agentWorkspaceRun"]["conversationContinuity"] = "passed"
-        checks["agentWorkspaceRun"] = "passed"
+        require(agent_calls == 3, f"Unexpected companion model call count {agent_calls}")
+        checks["companionContinuity"] = "passed"
         archive = driver.script(
             "return window.__TAURI_INTERNALS__.invoke('reading_export_archive')"
         )

@@ -79,8 +79,7 @@
 }
 
 /* Quiet labels. English uppercase eyebrows are retired. */
-.atlas-paper :is(.hero-panel__eyebrow, .library-workspace-header__eyebrow, .agent-page-header__eyebrow,
-  .agent-panel__eyebrow, .history-eyebrow, .topic-eyebrow, .settings-detail-eyebrow, .panel-label, .config-label) {
+.atlas-paper :is(.agent-page-header__eyebrow, .agent-panel__eyebrow, .panel-label) {
   margin: 0 0 var(--anth-space-1);
   color: var(--anth-ink-muted);
   font-family: var(--anth-font-sans);
@@ -90,19 +89,14 @@
   text-transform: none;
 }
 
-.atlas-paper :is(.hero-panel__title, .overview-section-title, .backup-list-title) {
-  font-family: var(--anth-font-serif);
-  color: var(--anth-ink-strong);
-}
-
-.atlas-paper :is(.category-meta, .exam-meta, .hero-panel__muted, .more-view-subtitle, .backup-entry-meta) {
+.atlas-paper :is(.category-meta, .more-view-subtitle) {
   color: var(--anth-ink-muted);
   font-size: var(--anth-text-sm);
 }
 
 /* ── Surfaces: flat containers sit on the canvas; design-system cards,
    panels and dialogs (.card, .dialog, .list) keep their own tiered surface. ── */
-.atlas-paper :is(.surface, .shell, .hero-surface) {
+.atlas-paper :is(.surface, .shell) {
   border: 0;
   border-radius: 0;
   background: var(--anth-canvas);
@@ -110,8 +104,7 @@
 }
 
 /* Rows in a list are separated by a rule, never boxed. */
-.atlas-paper :is(.category-card, .exam-item, .tool-card, .backup-entry,
-  .custom-suite-selection-bar, .system-info-surface, .app-update-details-row) {
+.atlas-paper :is(.category-card, .exam-item, .tool-card, .custom-suite-selection-bar) {
   border: 0;
   border-top: 1px solid var(--anth-rule);
   border-radius: 0;
@@ -126,32 +119,6 @@
   box-shadow: var(--anth-focus-ring);
 }
 
-
-.atlas-paper :is(.hero-chip, .settings-badge, .visual-system-note) {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--anth-ink-soft);
-  font-size: var(--anth-text-sm);
-  font-weight: var(--anth-weight-normal);
-}
-
-.atlas-paper :is(.hero-chip, .settings-badge, .visual-system-note)::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  flex: 0 0 auto;
-  background: currentColor;
-}
-
-.atlas-paper .settings-badge--muted {
-  color: var(--anth-ink-muted);
-}
-
 /* ── Overlays ───────────────────────────────────────────────────────── */
 /* Fixed overlays escape the main/nav stacking boundary and lock the scroll
    owner (both themes). Hidden Library overlays do not participate. */
@@ -164,22 +131,6 @@ body:has(.atlas-source-ui :is(.dialog-overlay, .settings-detail-modal, .suite-mo
 .atlas-source-ui .app-main:has(:is(.dialog-overlay, .settings-detail-modal, .suite-mode-selector-modal.show, .pdf-viewer-overlay)) {
   z-index: var(--anth-z-overlay);
 }
-
-.atlas-paper .exam-list-empty-icon {
-  color: var(--anth-ink-muted);
-}
-
-/* Writing annotation washes (data, not decoration). */
-.atlas-paper :is(.highlight-grammar, .highlight-spelling, .highlight-word_choice, .highlight-sentence_structure, .highlight-coherence) {
-  border-radius: 0;
-  padding: 1px 1px;
-}
-
-.atlas-paper .highlight-grammar { background: rgba(155, 58, 50, 0.14); }
-.atlas-paper .highlight-spelling { background: rgba(138, 100, 32, 0.16); }
-.atlas-paper .highlight-word_choice { background: rgba(62, 94, 134, 0.14); }
-.atlas-paper .highlight-sentence_structure { background: rgba(75, 71, 65, 0.12); }
-.atlas-paper .highlight-coherence { background: rgba(61, 107, 79, 0.14); }
 
 /* ── Tool overlays and toast ───────────────────────────────────────── */
 html:has(.focus-clock[open]),

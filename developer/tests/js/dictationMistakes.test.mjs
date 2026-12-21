@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-const dir = new URL('../../../apps/writing-vue/src/modules/vocabulary/dictation-mistakes/', import.meta.url)
+const dir = new URL('../../../apps/writing-vue/src/modules/vocabulary/mistakes/', import.meta.url)
 const facets = await import(new URL('mistakeFacets.js', dir))
 const exporter = await import(new URL('mistakeExport.js', dir))
 const view = await import(new URL('mistakeView.js', dir))

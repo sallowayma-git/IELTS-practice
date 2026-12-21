@@ -100,9 +100,8 @@ html[data-atlas-theme="dark"] .atlas-paper:not(:where(.atlas-exam *, .atlas-unif
   background-image: none;
 }
 
-html[data-atlas-theme="dark"] .atlas-paper :is(.btn-primary, .btn-brand, .btn-dark, .submit-btn,
-  .primary-action, .vocab-add, .hero-btn:not(.hero-btn--ghost, .hero-btn--warn, .hero-btn--danger),
-  .agent-run-button):not(:disabled, [aria-disabled="true"]) {
+html[data-atlas-theme="dark"] .atlas-paper :is(.btn-primary, .btn-brand, .submit-btn,
+  .primary-action, .vocab-add, .agent-run-button):not(:disabled, [aria-disabled="true"]) {
   --btn-fg: var(--anth-accent-contrast);
   --btn-bg-hover: var(--anth-accent-hover);
   --btn-bg-active: var(--anth-accent-press);
@@ -182,12 +181,6 @@ html[data-atlas-theme="dark"] .atlas-paper .segmented--dark .segmented-item:is(
   background: var(--anth-accent-soft);
   color: var(--anth-accent-ink);
 }
-
-html[data-atlas-theme="dark"] .atlas-paper .highlight-grammar { background: var(--anth-danger-soft); }
-html[data-atlas-theme="dark"] .atlas-paper .highlight-spelling { background: var(--anth-warning-soft); }
-html[data-atlas-theme="dark"] .atlas-paper .highlight-word_choice { background: var(--anth-info-soft); }
-html[data-atlas-theme="dark"] .atlas-paper .highlight-sentence_structure { background: var(--anth-surface-hover); }
-html[data-atlas-theme="dark"] .atlas-paper .highlight-coherence { background: var(--anth-success-soft); }
 
 /* The notebook has a separate paper palette, including a body-level sheet. */
 html[data-atlas-theme="dark"] .atlas-paper .notebook-page,

@@ -32,16 +32,6 @@
   border: 0;
 }
 
-.a11y-status-live--visible {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: 0;
-  overflow: visible;
-  clip: auto;
-  white-space: normal;
-}
-
 /* Skip link */
 .a11y-skip-link {
   position: absolute;
@@ -69,15 +59,6 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-
-  .shui-bg,
-  .typing-cursor,
-  .flip-clock,
-  .ambient-clock,
-  .dynamic-background {
-    animation: none !important;
-    transition: none !important;
-  }
 }
 
 /* Drag alternatives: ensure drop targets remain keyboard-focusable */
@@ -90,25 +71,6 @@
 [data-drop-target]:focus-visible {
   outline: var(--a11y-focus-ring);
   outline-offset: var(--a11y-focus-offset);
-}
-
-/* Dense virtualized list scaffolding */
-.virtual-list {
-  position: relative;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
-.virtual-list__spacer {
-  position: relative;
-  width: 100%;
-}
-
-.virtual-list__window {
-  position: absolute;
-  left: 0;
-  right: 0;
-  will-change: transform;
 }
 
 /* Dialog / modal accessibility baseline */

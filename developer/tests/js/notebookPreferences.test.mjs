@@ -87,7 +87,7 @@ test('host messages are shown only for learner-facing preference codes', () => {
 
 test('the write path is wired end to end', () => {
   for (const command of ['memory_put_explicit_preference', 'memory_list_explicit_preferences', 'memory_delete_explicit_preference']) {
-    assert.match(repository, new RegExp(`invokeCommand\\('${command}'`), command)
+    assert.match(repository, new RegExp(`invokeData\\('${command}'`), command)
     assert.match(host, new RegExp(`commands::memory::${command},`), command)
   }
   assert.match(notebook, /<LearnerPreferences\b[^>]*\/>/)

@@ -94,7 +94,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { getLearnerReviewNeeds, getLearnerState } from '../api/learner-repository.js'
+import { getLearnerReviewNeeds, getLearnerState } from '../api/commands.js'
 import { formatReasonCodes, formatSkillKey } from '../modules/learner/labels.js'
 
 const loading = ref(true)

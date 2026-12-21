@@ -4,8 +4,7 @@ import { computed, ref } from 'vue'
 import { hasReadingPracticePayload } from './readingAssetCore'
 import { normalizeCategory } from './browseFilters.js'
 import { libraryFailureMessage } from './libraryFailure'
-import { useReadingHistory } from './useReadingHistory'
-import { useReadingLibrary } from './useReadingLibrary'
+import { readingHistoryApi, readingLibraryApi } from './api'
 
 /**
  * Reading library status plus the native archive export/import, for the
@@ -13,9 +12,6 @@ import { useReadingLibrary } from './useReadingLibrary'
  * Rust/SQLite; this only reads them and reports what happened.
  */
 export function useReadingDataTools() {
-  const { loadReadingAssets } = useReadingLibrary()
-  const { exportReadingHistoryArchive, importReadingHistoryArchive } = useReadingHistory()
-
   const assets = ref([])
   const loadedAt = ref(null)
   const loading = ref(false)
@@ -49,7 +45,7 @@ export function useReadingDataTools() {
   async function reload() {
     loading.value = true
     try {
-      const result = await loadReadingAssets()
+      const result = await readingLibraryApi.listAssets()
       if (!Array.isArray(result?.data)) throw new Error('reading library returned no asset list')
       assets.value = result.data
       loadedAt.value = new Date()
@@ -72,7 +68,7 @@ export function useReadingDataTools() {
     if (busy.value) return
     busy.value = true
     try {
-      const archive = requireReadingArchiveExport(await exportReadingHistoryArchive())
+      const archive = requireReadingArchiveExport(await readingHistoryApi.exportArchive())
       downloadJsonFile(`${APP_SLUG}-reading-practice-export-${new Date().toISOString().slice(0, 10)}.json`, archive)
       report('success', t('reading.exported-reading-records', { p0: (archive.count) }))
     } catch (error) {
@@ -90,7 +86,7 @@ export function useReadingDataTools() {
     busy.value = true
     try {
       const payload = JSON.parse(await file.text())
-      const result = requireCommittedReadingArchiveImport(await importReadingHistoryArchive(payload))
+      const result = requireCommittedReadingArchiveImport(await readingHistoryApi.importArchive(payload))
       report('success', t('reading.imported-reading-records', { p0: (result?.imported || result?.importedCount || 0) }))
       return true
     } catch (error) {

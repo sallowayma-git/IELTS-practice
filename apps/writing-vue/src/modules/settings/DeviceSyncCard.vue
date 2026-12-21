@@ -149,7 +149,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { isTauriRuntime, invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData, isTauriRuntime } from '@/api/tauri-bridge.js'
 import { isLanMode } from '@/utils/lan-mode.js'
 import { t, formatUiDate } from '@/i18n/index.js'
 import { useLanState } from '@/composables/useLanState.js'
@@ -200,8 +200,7 @@ const notes = computed(() => countNotes(state.value?.counts))
 
 // One host call that returns the review page it leaves behind.
 async function send(action, payload) {
-  const response = await invokeCommand('device_sync', { action, value: JSON.stringify({ page: page.value, section: section.value, ...payload }) })
-  const next = unwrapCommandResponse(response, 'device_sync')
+  const next = await invokeData('device_sync', { action, value: JSON.stringify({ page: page.value, section: section.value, ...payload }) })
   if (next.failed || !next.review) throw new Error(t('sync.failed'))
   if (!managing.value) return next
   page.value = payload.page ?? page.value
@@ -284,8 +283,7 @@ let timer
 let request = 0
 async function saveName(value) {
   const action = value === undefined ? 'shuffle' : 'rename'
-  const result = await invokeCommand('device_sync', { action, value })
-  const next = unwrapCommandResponse(result, 'device_sync')
+  const next = await invokeData('device_sync', { action, value })
   if (next.failed || !next.names?.local) throw new Error(t('sync.nameFailed'))
   // Ignore polls begun before the save. Keep the current pairing and review UI.
   ++request
@@ -294,8 +292,7 @@ async function saveName(value) {
 async function run(action, value) {
   const id = ++request
   try {
-    const result = await invokeCommand('device_sync', { action, value })
-    const next = unwrapCommandResponse(result, 'device_sync')
+    const next = await invokeData('device_sync', { action, value })
     if (request === id && next.phase) {
       if (action === 'add' || action === 'start' || action === 'cancel') target.value = ''
       state.value = next

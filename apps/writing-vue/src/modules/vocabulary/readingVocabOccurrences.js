@@ -1,7 +1,7 @@
 import { listSettings, upsertSetting } from '@/api/settings-repository.js'
 import { detachReadingShelfRecord, removeReadingShelfOccurrence } from './readingVocabShelf.js'
 
-export const READING_OCCURRENCES_KEY = 'reading-vocabulary-occurrences'
+const READING_OCCURRENCES_KEY = 'reading-vocabulary-occurrences'
 let tail = Promise.resolve()
 
 export function readingVocabSourceKey(activity, assetId) {

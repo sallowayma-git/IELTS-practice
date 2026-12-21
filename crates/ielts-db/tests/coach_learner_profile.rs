@@ -337,3 +337,186 @@ fn global_memories_are_capped_at_the_two_most_important() {
     let ids: Vec<&str> = snapshot.memories.iter().map(|m| m.id.as_str()).collect();
     assert_eq!(ids, vec!["mem-g-high", "mem-g-mid"]);
 }
+
+fn archive_cmd(id: &str, actor: &str) -> ielts_domain::MemoryArchiveCommand {
+    ielts_domain::MemoryArchiveCommand {
+        memory_id: id.into(),
+        expected_version: 1,
+        actor_type: actor.into(),
+        actor_id: None,
+        reason: "test".into(),
+    }
+}
+
+#[test]
+fn a_frozen_thread_keeps_system_archives_but_drops_what_the_learner_withdrew() {
+    let (_dir, conn) = open();
+    let thread = thread(&conn, "coach-t1");
+    for id in ["mem-sys", "mem-user", "mem-del", "mem-keep"] {
+        learned(&conn, id, &format!("Habit {id}."), 0.9);
+    }
+    preference(&conn, "user_note.n1", "global", json!("answer briefly"));
+    let first = freeze_coach_learner_profile_for_activity(&conn, &thread, Activity::Reading).unwrap();
+    assert_eq!(first.memory_ids().len(), 4);
+
+    archive_memory(&conn, &archive_cmd("mem-sys", "system")).unwrap();
+    archive_memory(&conn, &archive_cmd("mem-user", "user")).unwrap();
+    forget_memory(
+        &conn,
+        &ielts_domain::MemoryForgetCommand {
+            memory_id: "mem-del".into(),
+            expected_version: 1,
+            actor_type: "user".into(),
+            actor_id: None,
+            reason: "test".into(),
+        },
+    )
+    .unwrap();
+    delete_explicit_preference(
+        &conn,
+        &ielts_domain::ExplicitPreferenceDelete { user_id: "local".into(), preference_key: "user_note.n1".into(), scope: "global".into() },
+    )
+    .unwrap();
+    let again = freeze_coach_learner_profile_for_activity(&conn, &thread, Activity::Reading).unwrap();
+    let mut ids = again.memory_ids();
+    ids.sort();
+    assert_eq!(ids, vec!["mem-keep", "mem-sys"]);
+    assert!(again.preferences.is_empty());
+}
+
+#[test]
+fn a_correction_refreshes_only_the_threads_that_carried_the_old_memory() {
+    let (_dir, conn) = open();
+    let carrying = thread(&conn, "coach-t1");
+    let other = thread(&conn, "coach-t2");
+    learned(&conn, "mem-a", "Misses qualifiers in TFNG statements.", 0.9);
+    freeze_coach_learner_profile_for_activity(&conn, &carrying, Activity::Reading).unwrap();
+    conn.execute("UPDATE coach_threads SET learner_profile_json='{}' WHERE id=?1", [&other]).unwrap();
+
+    correct_memory(&conn, "mem-a", 1, "local", "I do read qualifiers", "2026-10-02T00:00:00Z").unwrap();
+    assert!(!coach_profile_is_frozen(&conn, &carrying).unwrap());
+    assert!(coach_profile_is_frozen(&conn, &other).unwrap());
+    let refreshed = freeze_coach_learner_profile_for_activity(&conn, &carrying, Activity::Reading).unwrap();
+    assert!(refreshed.preferences.iter().any(|entry| entry.statement.contains("I do read qualifiers")));
+    assert!(refreshed.memory_ids().is_empty());
+}
+
+#[test]
+fn a_fresh_correction_is_the_newest_word_and_keeps_its_slot_against_five_older_explicit_memories() {
+    let (_dir, conn) = open();
+    learned(&conn, "mem-a", "Misses qualifiers in TFNG statements.", 0.9);
+    for index in 0..5 {
+        memory(&conn, &format!("mem-e{index}"), &format!("Explicit habit {index}."), "active", "user_explicit", 0.9, "activity:reading");
+    }
+    correct_memory(&conn, "mem-a", 1, "local", "I do read qualifiers", "2026-10-02T00:00:00Z").unwrap();
+    let snapshot = select_learner_profile_for_scene(&conn, &reading()).unwrap();
+    assert_eq!(snapshot.preferences.len(), PROFILE_MAX_PREFERENCES);
+    assert!(snapshot.preferences[0].statement.contains("I do read qualifiers"));
+    assert!(snapshot.preferences[0].id.starts_with("preference:"));
+}
+
+#[test]
+fn a_global_correction_reaches_the_next_turn_even_when_the_activity_slots_were_full() {
+    let (_dir, conn) = open();
+    let carrying = thread(&conn, "coach-global");
+    learned_in(&conn, "mem-global", "Misses qualifiers.", 0.9, "global");
+    for index in 0..PROFILE_MAX_PREFERENCES {
+        memory(&conn, &format!("mem-e{index}"), &format!("Explicit habit {index}."), "active", "user_explicit", 0.9, "activity:reading");
+    }
+    let first = freeze_coach_learner_profile_for_activity(&conn, &carrying, Activity::Reading).unwrap();
+    let prepared = json!({"messages":[{"role":"user","content":coach_profile_message(&first).unwrap()}]});
+    let ids = coach_request_memory_ids(&prepared);
+    assert!(ids.contains("mem-global"));
+    ensure_coach_memories_current(&conn, &ids).unwrap();
+    correct_memory(&conn, "mem-global", 1, "local", "I check qualifiers", "2026-10-02T00:00:00Z").unwrap();
+    assert!(ensure_coach_memories_current(&conn, &ids).is_err());
+    conn.execute("UPDATE explicit_user_preferences SET updated_at='2026-10-02T00:00:00Z' WHERE preference_key LIKE 'user_note.%'", []).unwrap();
+    let refreshed = freeze_coach_learner_profile_for_activity(&conn, &carrying, Activity::Reading).unwrap();
+    assert_eq!(refreshed.preferences.len(), PROFILE_MAX_PREFERENCES);
+    assert_eq!(refreshed.preferences[0].statement, "I check qualifiers");
+    let retained = refreshed.memory_ids();
+    assert_eq!(retained.len(), PROFILE_MAX_PREFERENCES - 1);
+    assert!(retained.iter().all(|id| id.starts_with("mem-e")));
+
+    conn.execute("UPDATE memory_items SET updated_at='2026-11-01T00:00:00Z' WHERE id LIKE 'mem-e%'", []).unwrap();
+    let later = select_learner_profile_for_scene(&conn, &reading()).unwrap();
+    assert!(!later.preferences.iter().any(|entry| entry.statement.contains("I check qualifiers")));
+}
+
+#[test]
+fn older_global_corrections_do_not_crowd_out_a_newer_notebook_entry() {
+    let (_dir, conn) = open();
+    for i in 0..PROFILE_MAX_PREFERENCES {
+        let id = format!("mem-global{i}");
+        learned_in(&conn, &id, &format!("Old inference {i}"), 0.9, "global");
+        correct_memory(&conn, &id, 1, "local", &format!("Correction {i}"), "2026-10-02T00:00:00Z").unwrap();
+    }
+    preference(&conn, "user_note.latest", "global", json!("Latest notebook note"));
+    conn.execute("UPDATE explicit_user_preferences SET updated_at=CASE WHEN preference_key='user_note.latest'
+        THEN '2026-10-03T00:00:00Z' ELSE '2026-10-02T00:00:00Z' END", []).unwrap();
+    let profile = select_learner_profile_for_scene(&conn, &reading()).unwrap();
+    assert_eq!(profile.preferences.len(), PROFILE_MAX_PREFERENCES);
+    assert_eq!(profile.preferences[0].statement, "Latest notebook note");
+}
+
+#[test]
+fn an_old_correction_loses_its_slot_to_five_newer_explicit_memories() {
+    let (_dir, conn) = open();
+    learned(&conn, "mem-a", "Misses qualifiers in TFNG statements.", 0.9);
+    for index in 0..5 {
+        memory(&conn, &format!("mem-e{index}"), &format!("Explicit habit {index}."), "active", "user_explicit", 0.9, "activity:reading");
+    }
+    correct_memory(&conn, "mem-a", 1, "local", "I do read qualifiers", "2026-10-02T00:00:00Z").unwrap();
+    conn.execute("UPDATE explicit_user_preferences SET updated_at='2026-10-02T00:00:00Z' WHERE preference_key LIKE 'user_note.%'", []).unwrap();
+    conn.execute("UPDATE memory_items SET updated_at='2026-11-01T00:00:00Z' WHERE id LIKE 'mem-e%'", []).unwrap();
+    let snapshot = select_learner_profile_for_scene(&conn, &reading()).unwrap();
+    assert_eq!(snapshot.preferences.len(), PROFILE_MAX_PREFERENCES);
+    assert!(!snapshot.preferences.iter().any(|entry| entry.statement.contains("I do read qualifiers")));
+}
+
+#[test]
+fn a_capacity_eviction_made_under_a_learner_action_stays_frozen() {
+    let (_dir, conn) = open();
+    let thread = thread(&conn, "coach-t1");
+    for id in ["mem-evicted", "mem-user"] {
+        learned(&conn, id, &format!("Habit {id}."), 0.9);
+    }
+    freeze_coach_learner_profile_for_activity(&conn, &thread, Activity::Reading).unwrap();
+
+    // The shape `evict_least_valuable` writes when a learner's confirmation made room.
+    let mut evicted = archive_cmd("mem-evicted", "user");
+    evicted.reason = "capacity".into();
+    archive_memory(&conn, &evicted).unwrap();
+    archive_memory(&conn, &archive_cmd("mem-user", "user")).unwrap();
+
+    let again = freeze_coach_learner_profile_for_activity(&conn, &thread, Activity::Reading).unwrap();
+    assert_eq!(again.memory_ids(), vec!["mem-evicted"]);
+    ensure_coach_memories_current(&conn, &coach_request_memory_ids(&json!(again))).unwrap();
+}
+
+#[test]
+fn a_frozen_memory_expires_by_instant_and_a_malformed_valid_to_stays() {
+    use chrono::{Duration, FixedOffset, Utc};
+    let (_dir, conn) = open();
+    let id = thread(&conn, "thread-expiry");
+    let at = |hours: i64, offset: i32| {
+        (Utc::now() + Duration::hours(hours)).with_timezone(&FixedOffset::east_opt(offset * 3600).unwrap()).to_rfc3339()
+    };
+    let cases = [
+        ("mem-live", at(1, -14)),
+        ("mem-gone", at(-1, 14)),
+        ("mem-bad", "not-a-timestamp".to_owned()),
+        ("mem-far", "2099-01-01T00:00:00+14:00".to_owned()),
+    ];
+    for (memory_id, valid_to) in &cases {
+        memory(&conn, memory_id, "Probe.", "active", "consolidated", 0.7, "global");
+        conn.execute("UPDATE memory_items SET valid_to=?2 WHERE id=?1", params![memory_id, valid_to]).unwrap();
+    }
+    let frozen = json!({ "global_memories": cases.iter().map(|(memory_id, _)| json!({ "id": memory_id })).collect::<Vec<_>>() });
+    conn.execute("UPDATE coach_threads SET learner_profile_json=?2 WHERE id=?1", params![id, frozen.to_string()]).unwrap();
+
+    let profile = ielts_db::coach::companion::load_frozen_profile(&conn, &id).unwrap();
+
+    let kept: Vec<&str> = profile["global_memories"].as_array().unwrap().iter().map(|entry| entry["id"].as_str().unwrap()).collect();
+    assert_eq!(kept, vec!["mem-live", "mem-bad", "mem-far"]);
+}

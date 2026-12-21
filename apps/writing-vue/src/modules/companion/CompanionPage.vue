@@ -98,7 +98,11 @@ function syncFromRoute(id) {
   if (!id) conversation.startNew()
   else if (id !== activeId.value) conversation.open(id)
 }
-watch(() => route.query.thread, (id) => syncFromRoute(id ? String(id) : ''))
+watch(() => route.query.thread, (id) => {
+  syncFromRoute(id ? String(id) : '')
+  // A goal may have been set or undone without remounting the page.
+  if (!id) reloadProfile()
+})
 
 async function openRef(ref) {
   if (ref.kind === 'thread') return openThread(ref.id)

@@ -309,6 +309,56 @@ async fn suite_tools_reject_missing_unknown_and_foreign_parts_and_keep_one_call_
     assert_eq!(tools.execute(&first).await.status, crate::AgentToolStatus::Succeeded, "the part's own gate reopens with the round");
 }
 
+#[tokio::test]
+async fn evidence_errors_say_what_to_send_instead_and_keep_one_code() {
+    let full = context();
+    let tools = EvidenceTools::new(&full);
+    let block = tools.blocks()[0]["blockId"].as_str().unwrap().to_owned();
+    let call = |name: &str, args: Value| suite_call(name, args);
+    let cases = [
+        ("get_question_evidence", json!({"questionIds":["q99"]}), vec!["q99", "Valid questionIds", "q1, q2"]),
+        ("get_question_evidence", json!({"questionIds":[]}), vec!["1 to 3", "Valid questionIds"]),
+        ("get_question_evidence", json!({"questionIds":["q1"],"page":4}), vec!["page 4", "omit page"]),
+        ("get_question_evidence", json!({"ids":["q1"]}), vec!["unknown field", "Expected {questionIds"]),
+        ("search_passage_evidence", json!({"query":"x","blockId":"nope"}), vec!["Unknown blockId", block.as_str()]),
+        ("search_passage_evidence", json!({"query":"  "}), vec!["1 to 240"]),
+        ("read_passage_blocks", json!({"blockId":"nope"}), vec!["Unknown blockId", block.as_str()]),
+        ("read_passage_blocks", json!({"blockId":block,"offset":99}), vec!["offset 99", "use 0 to"]),
+        ("read_passage_blocks", json!({"offset":1}), vec!["missing field", "Expected {blockId"]),
+        ("get_unknown", json!({}), vec!["Unknown tool", "read_passage_blocks"]),
+    ];
+    for (name, args, wanted) in cases {
+        tools.begin_round();
+        let out = tools.execute(&call(name, args)).await;
+        assert_eq!(out.error.as_ref().unwrap().code, "coach.evidence_selector");
+        for piece in wanted {
+            assert!(out.model_content.contains(piece), "{name}: {piece} not in {}", out.model_content);
+        }
+    }
+}
+
+#[tokio::test]
+async fn suite_errors_name_the_valid_parts_and_the_questions_of_the_part() {
+    let context = suite_context();
+    let tools = EvidenceTools::new(&context);
+    let cases = [
+        (json!({"questionIds":["q1"]}), vec!["Missing part", "1 to 3"]),
+        (json!({"part":"1","questionIds":["q1"]}), vec!["must be an integer", "1 to 3"]),
+        (json!({"part":4,"questionIds":["q1"]}), vec!["part 4 does not exist", "parts 1 to 3"]),
+        (json!({"part":1,"questionIds":["Q5"]}), vec!["not in part 1", "q1 (Q1), q2 (Q2)"]),
+        (json!({"part":2,"questionIds":[7]}), vec!["must be strings"]),
+        (json!({"part":1,"questionIds":["q1"],"page":"x"}), vec!["Invalid arguments", "page"]),
+    ];
+    for (args, wanted) in cases {
+        tools.begin_round();
+        let out = tools.execute(&suite_call("get_question_evidence", args)).await;
+        assert_eq!(out.error.as_ref().unwrap().code, "coach.evidence_selector");
+        for piece in wanted {
+            assert!(out.model_content.contains(piece), "{piece} not in {}", out.model_content);
+        }
+    }
+}
+
 #[test]
 fn a_suite_review_projection_is_compact_seeded_per_part_and_carries_the_suite_contract() {
     let context = suite_context();

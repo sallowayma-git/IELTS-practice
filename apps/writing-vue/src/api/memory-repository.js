@@ -1,9 +1,9 @@
-import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
+import { invokeData } from './tauri-bridge.js'
 
 /**
  * Memory Center repository — Tauri command bridge.
  *
- * Mirrors learner-repository.js: invoke + unwrapCommandResponse.
+ * Thin wrappers over invokeData.
  * No special cases, no per-command branching. Each export is one capability
  * already registered in src-tauri/src/lib.rs invoke_handler.
  */
@@ -11,47 +11,35 @@ import { invokeCommand, unwrapCommandResponse } from './tauri-bridge.js'
 // --- M3 memory core ---
 
 export async function getMemoryContextPreview(query = {}) {
-  const response = await invokeCommand('memory_context_preview', { input: query })
-  return unwrapCommandResponse(response, 'memory_context_preview')
+  return await invokeData('memory_context_preview', { input: query })
 }
 
-// M9/18.3 product-host catalog read: governable memory items with governance
-// metadata + evidence ids. The console reads this instead of the
-// compiler-scoped context preview.
+// Notebook reads the governable catalog with metadata and evidence IDs.
 export async function getMemoryCatalog(query = {}) {
-  const response = await invokeCommand('memory_catalog_list', {
+  return await invokeData('memory_catalog_list', {
     input: {
       includeArchived: query?.includeArchived ?? false,
-      limit: query?.limit ?? 100
+      limit: query?.limit ?? 100,
+      offset: query?.offset ?? 0
     }
   })
-  return unwrapCommandResponse(response, 'memory_catalog_list')
 }
 
 export async function putExplicitPreference(command) {
-  const response = await invokeCommand('memory_put_explicit_preference', { input: command })
-  return unwrapCommandResponse(response, 'memory_put_explicit_preference')
+  return await invokeData('memory_put_explicit_preference', { input: command })
 }
 
 // The learner's own active preferences (Notebook "你告诉我们的").
 export async function listExplicitPreferences() {
-  const response = await invokeCommand('memory_list_explicit_preferences', {})
-  return unwrapCommandResponse(response, 'memory_list_explicit_preferences')
+  return await invokeData('memory_list_explicit_preferences', {})
 }
 
 export async function deleteExplicitPreference(command) {
-  const response = await invokeCommand('memory_delete_explicit_preference', { input: command })
-  return unwrapCommandResponse(response, 'memory_delete_explicit_preference')
-}
-
-export async function archiveMemory(command) {
-  const response = await invokeCommand('memory_archive', { input: command })
-  return unwrapCommandResponse(response, 'memory_archive')
+  return await invokeData('memory_delete_explicit_preference', { input: command })
 }
 
 export async function forgetMemory(command) {
-  const response = await invokeCommand('memory_forget', { input: command })
-  return unwrapCommandResponse(response, 'memory_forget')
+  return await invokeData('memory_forget', { input: command })
 }
 
 // --- M6 + M8 feedback ---
@@ -101,8 +89,7 @@ export async function recordCoachFeedback(coachMessageId, feedbackKind, payload 
     feedbackKind
   }
   if (payload !== undefined && payload !== null) command.payload = payload
-  const response = await invokeCommand('coach_record_feedback', { command })
-  return unwrapCommandResponse(response, 'coach_record_feedback')
+  return await invokeData('coach_record_feedback', { command })
 }
 
 /**
@@ -116,8 +103,7 @@ export async function recordCoachReaskLink(parentAssistantMessageId, newUserMess
     parentAssistantMessageId: requireText(parentAssistantMessageId, 'parentAssistantMessageId'),
     newUserMessageId: requireText(newUserMessageId, 'newUserMessageId')
   }
-  const response = await invokeCommand('coach_record_reask_link', { command })
-  return unwrapCommandResponse(response, 'coach_record_reask_link')
+  return await invokeData('coach_record_reask_link', { command })
 }
 
 /**
@@ -125,10 +111,9 @@ export async function recordCoachReaskLink(parentAssistantMessageId, newUserMess
  * the one-verdict-per-answer lock when a past attempt is reopened.
  */
 export async function listCoachFeedback(threadId) {
-  const response = await invokeCommand('coach_list_feedback', {
+  const records = await invokeData('coach_list_feedback', {
     threadId: requireText(threadId, 'threadId')
   })
-  const records = unwrapCommandResponse(response, 'coach_list_feedback')
   return Array.isArray(records) ? records : []
 }
 
@@ -140,41 +125,37 @@ export async function listCoachFeedback(threadId) {
  * Errors carry `memory_card.*` codes (see memory-repository.d.ts).
  */
 export async function confirmCoachMemoryCard(messageId, noteIndex, text) {
-  const response = await invokeCommand('coach_confirm_memory_card', {
+  return await invokeData('coach_confirm_memory_card', {
     messageId: requireText(messageId, 'messageId'),
     noteIndex,
     text: String(text ?? '')
   })
-  return unwrapCommandResponse(response, 'coach_confirm_memory_card')
 }
 
 export async function dismissCoachMemoryCard(messageId, noteIndex) {
-  const response = await invokeCommand('coach_dismiss_memory_card', {
+  return await invokeData('coach_dismiss_memory_card', {
     messageId: requireText(messageId, 'messageId'),
     noteIndex
   })
-  return unwrapCommandResponse(response, 'coach_dismiss_memory_card')
 }
 
 export async function recordMemoryFeedback(memoryId, feedbackKind, correction = undefined) {
-  const response = await invokeCommand('memory_record_feedback', {
+  return await invokeData('memory_record_feedback', {
     memoryId,
     feedbackKind,
     ...(correction ? { correction } : {})
   })
-  return unwrapCommandResponse(response, 'memory_record_feedback')
 }
 
 export async function notebookPreferenceQueue(action) {
   const command = 'coach_notebook_preference_queue'
-  return unwrapCommandResponse(await invokeCommand(command, { action }), command)
+  return await invokeData(command, { action })
 }
 
 // --- M7 journal / dream ---
 
 export async function triggerDailyDream(query) {
-  const response = await invokeCommand('dream_run_daily', { query })
-  return unwrapCommandResponse(response, 'dream_run_daily')
+  return await invokeData('dream_run_daily', { query })
 }
 
 // Round-3 audit (A3): `triggerWeeklyDream` was removed. The `dream_run_weekly`
@@ -184,18 +165,15 @@ export async function triggerDailyDream(query) {
 // the Python sidecar over the host-gated reverse RPC.
 
 export async function getDailyJournal(query) {
-  const response = await invokeCommand('journal_get_daily', { query })
-  return unwrapCommandResponse(response, 'journal_get_daily')
+  return await invokeData('journal_get_daily', { query })
 }
 
 export async function getBackgroundJobStatus() {
-  const response = await invokeCommand('background_job_status', {})
-  return unwrapCommandResponse(response, 'background_job_status')
+  return await invokeData('background_job_status', {})
 }
 
 export async function getWeeklyReports(limit = 8, offset = 0) {
-  const response = await invokeCommand('weekly_report_list', { limit, offset })
-  return unwrapCommandResponse(response, 'weekly_report_list')
+  return await invokeData('weekly_report_list', { limit, offset })
 }
 
 // The host caps a page at 52 rows. Read the archive to its end before numbering
@@ -216,8 +194,7 @@ export async function getAllWeeklyReports() {
 
 /** This week's report so far (state "live"), or null when nothing was practised since the last finished week. */
 export async function getCurrentWeeklyReport() {
-  const response = await invokeCommand('weekly_report_current', {})
-  return unwrapCommandResponse(response, 'weekly_report_current')
+  return await invokeData('weekly_report_current', {})
 }
 
 export const memoryRepository = {
@@ -225,7 +202,6 @@ export const memoryRepository = {
   putExplicitPreference,
   listExplicitPreferences,
   deleteExplicitPreference,
-  archiveMemory,
   forgetMemory,
   recordCoachFeedback,
   recordCoachReaskLink,

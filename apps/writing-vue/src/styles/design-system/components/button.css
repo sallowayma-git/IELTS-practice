@@ -23,9 +23,9 @@
 /* Layout and resting state, shared by canonical and legacy button names. */
 .atlas-paper :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-danger,
   .btn-danger-ghost, .btn-link, .btn-icon,
-  .btn-brand, .btn-dark, .btn-warm-sand, .btn-outline, .btn-warning, .btn-success,
+  .btn-brand, .btn-warm-sand, .btn-warning, .btn-success,
   .btn-info, .btn-text, .btn-text--danger, .btn-icon-inline, .submit-btn,
-  .primary-action, .vocab-add, .hero-btn, .page-btn, .action-btn, .header-btn,
+  .primary-action, .vocab-add, .header-btn,
   .data-mgmt-btn, .agent-run-button, .agent-text-button, .agent-icon-button,
   .remove-btn, .search-clear-btn, .clock-close-btn, .shui-glass-btn) {
   position: relative;
@@ -74,10 +74,9 @@
 
 /* Hover and press. Disabled buttons never react. */
 .atlas-paper :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-danger,
-  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-dark, .btn-warm-sand,
-  .btn-outline, .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
-  .submit-btn, .primary-action, .vocab-add, .hero-btn, .page-btn, .action-btn,
-  .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
+  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-warm-sand,
+  .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
+  .submit-btn, .primary-action, .vocab-add, .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
   .shui-glass-btn):hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--btn-bg-hover);
   border-color: var(--btn-border-hover);
@@ -85,10 +84,9 @@
 }
 
 .atlas-paper :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-danger,
-  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-dark, .btn-warm-sand,
-  .btn-outline, .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
-  .submit-btn, .primary-action, .vocab-add, .hero-btn, .page-btn, .action-btn,
-  .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
+  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-warm-sand,
+  .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
+  .submit-btn, .primary-action, .vocab-add, .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
   .shui-glass-btn):active:not(:disabled, [aria-disabled="true"]) {
   background: var(--btn-bg-active);
   box-shadow: var(--anth-shadow-inset);
@@ -97,10 +95,9 @@
 
 /* Keyboard focus: the ring replaces the resting shadow. */
 .atlas-paper :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-danger,
-  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-dark, .btn-warm-sand,
-  .btn-outline, .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
-  .btn-icon-inline, .submit-btn, .primary-action, .vocab-add, .hero-btn, .page-btn,
-  .action-btn, .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
+  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-warm-sand,
+  .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
+  .btn-icon-inline, .submit-btn, .primary-action, .vocab-add, .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
   .agent-icon-button, .remove-btn, .search-clear-btn, .clock-close-btn,
   .shui-glass-btn):focus-visible {
   outline: none;
@@ -109,10 +106,9 @@
 
 /* Disabled: faded, no shadow, no press. */
 .atlas-paper :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-danger,
-  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-dark, .btn-warm-sand,
-  .btn-outline, .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
-  .btn-icon-inline, .submit-btn, .primary-action, .vocab-add, .hero-btn, .page-btn,
-  .action-btn, .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
+  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-warm-sand,
+  .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
+  .btn-icon-inline, .submit-btn, .primary-action, .vocab-add, .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
   .agent-icon-button, .remove-btn, .search-clear-btn, .clock-close-btn,
   .shui-glass-btn):is(:disabled, [aria-disabled="true"]) {
   opacity: 0.45;
@@ -123,8 +119,7 @@
 
 /* Filled variants keep full opacity when disabled: a sunken well with muted
  * ink reads as "unavailable" without a faded white label. */
-.atlas-paper :is(.btn-primary, .btn-danger, .submit-btn, .btn-brand, .btn-dark,
-  .primary-action, .hero-btn, .agent-run-button):is(:disabled, [aria-disabled="true"]) {
+.atlas-paper :is(.btn-primary, .btn-danger, .submit-btn, .btn-brand, .primary-action, .agent-run-button):is(:disabled, [aria-disabled="true"]) {
   --btn-bg: var(--anth-surface-sunken);
   --btn-fg: var(--anth-ink-muted);
   --btn-border: var(--anth-rule-strong);
@@ -134,20 +129,18 @@
 /* Loading: label hidden, spinner centred. The spinner takes --btn-fg, which
  * stays set while the label colour is transparent. */
 .atlas-paper :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-danger,
-  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-dark, .btn-warm-sand,
-  .btn-outline, .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
-  .submit-btn, .primary-action, .vocab-add, .hero-btn, .page-btn, .action-btn,
-  .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
+  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-warm-sand,
+  .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
+  .submit-btn, .primary-action, .vocab-add, .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
   .shui-glass-btn).is-loading {
   color: transparent;
   pointer-events: none;
 }
 
 .atlas-paper :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-danger,
-  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-dark, .btn-warm-sand,
-  .btn-outline, .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
-  .submit-btn, .primary-action, .vocab-add, .hero-btn, .page-btn, .action-btn,
-  .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
+  .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-warm-sand,
+  .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
+  .submit-btn, .primary-action, .vocab-add, .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
   .shui-glass-btn).is-loading::after {
   content: "";
   position: absolute;
@@ -169,10 +162,9 @@
 /* Reduced motion: the spinner stays as a static arc, it does not rotate. */
 @media (prefers-reduced-motion: reduce) {
   .atlas-paper :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-danger,
-    .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-dark, .btn-warm-sand,
-    .btn-outline, .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
-    .submit-btn, .primary-action, .vocab-add, .hero-btn, .page-btn, .action-btn,
-    .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
+    .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-warm-sand,
+    .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
+    .submit-btn, .primary-action, .vocab-add, .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
     .shui-glass-btn).is-loading::after {
     animation: none;
   }
@@ -303,10 +295,9 @@
  * min-height beats each size's fixed height, so no variant needs repeating. */
 @media (pointer: coarse), (max-width: 640px) {
   .atlas-paper :is(.btn, .btn-primary, .btn-secondary, .btn-ghost, .btn-danger,
-    .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-dark, .btn-warm-sand,
-    .btn-outline, .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
-    .btn-icon-inline, .submit-btn, .primary-action, .vocab-add, .hero-btn, .page-btn,
-    .action-btn, .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
+    .btn-danger-ghost, .btn-link, .btn-icon, .btn-brand, .btn-warm-sand,
+    .btn-warning, .btn-success, .btn-info, .btn-text, .btn-text--danger,
+    .btn-icon-inline, .submit-btn, .primary-action, .vocab-add, .header-btn, .data-mgmt-btn, .agent-run-button, .agent-text-button,
     .agent-icon-button, .remove-btn, .search-clear-btn, .clock-close-btn,
     .shui-glass-btn) {
     min-height: var(--anth-touch-target);

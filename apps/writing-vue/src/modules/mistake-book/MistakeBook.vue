@@ -146,7 +146,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowR
 import { useRoute, useRouter } from 'vue-router'
 import { isJiufenAsset } from '@/api/jiufen.js'
 import { isIdictationListeningPreview, isIdictationMaterial, isIdictationReading } from '@/api/idictation.js'
-import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData } from '@/api/tauri-bridge.js'
 import MistakeDetail from './MistakeDetail.vue'
 import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import { SUBJECTS, answerText, beginMistakeClipboardWrite, formatMistakeTime, kindLabel, mistakeMarkdown, mistakeScope, occurrenceKey, questionLabel } from './mistakeBook.js'
@@ -247,7 +247,7 @@ function reasonLabel(ids) {
 }
 
 function command(name, args) {
-  return invokeCommand(name, args).then(result => unwrapCommandResponse(result, name))
+  return invokeData(name, args)
 }
 
 // `silent` refreshes in place for device sync: no loading state, and a failure keeps what is shown.

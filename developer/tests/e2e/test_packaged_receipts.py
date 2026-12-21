@@ -25,6 +25,20 @@ def replay_migrations(schema: sqlite3.Connection) -> None:
 
 
 class PackagedRouteTests(unittest.TestCase):
+    def test_workbench_denial_covers_the_retired_webview_permissions(self):
+        capability = flow.ROOT / "src-tauri/capabilities/main.json"
+        permissions = json.loads(capability.read_text(encoding="utf-8"))["permissions"]
+        grants = {name.removeprefix("allow-").replace("-", "_") for name in permissions
+                  if isinstance(name, str) and name.startswith("allow-")}
+        self.assertEqual(len(set(flow.WORKBENCH_COMMANDS)), 15)
+        self.assertFalse(grants.intersection(flow.WORKBENCH_COMMANDS))
+        self.assertTrue({"agent_get_run", "agent_run_attempt_review", "companion_send", "memory_forget"} <= grants)
+
+        # An app-level error means the command reached Rust. Require an ACL refusal.
+        reached_host = SimpleNamespace(script=lambda *_: {"resolved": True, "value": {"ok": False}})
+        with self.assertRaisesRegex(RuntimeError, "agent_run"):
+            flow.assert_host_only(reached_host, ["agent_run"])
+
     def test_real_page_targets_and_visuals_share_one_visit(self):
         expected = {
             "library": ("#/", "[data-practice-reading-home]"),
@@ -118,7 +132,7 @@ class PackagedReceiptTests(unittest.TestCase):
         # Keep the blocked and live report keys in the same order.
         expected = [
             "launch", "databaseUpgrade", "vueRoutes", "uiRouteVisuals", "readingIpc", "bundledResources",
-            "agentIpcBoundary", "agentDefaultWorkspace", "agentWorkspaceRun",
+            "agentIpcBoundary", "workbenchAccessDenied", "companionContinuity",
             "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
             "historyWidgets", "mistakeBook", "readingView", "readingPerformance", "notesDialog",
             "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",

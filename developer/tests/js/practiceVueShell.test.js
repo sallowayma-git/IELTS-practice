@@ -12,11 +12,6 @@ import { featureFlags, resolveFeatureFlag } from '../../../apps/writing-vue/src/
 import { t, applyUiLocale } from '../../../apps/writing-vue/src/i18n/index.js'
 import { NAV_ITEMS } from '../../../apps/writing-vue/src/config/nav-items.js'
 import { unwrapCommandResponse } from '../../../apps/writing-vue/src/api/tauri-bridge.js'
-import {
-  formatPreferenceValue,
-  summarizeApproval,
-  summarizeJournal
-} from '../../../apps/writing-vue/src/modules/agent-console/format.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '..', '..', '..')
@@ -57,8 +52,7 @@ ${read('apps/writing-vue/src/config/nav-items.js')}`
     "path: '/reading-suite/:sessionId'",
     "path: '/reading/:assetId/review/:sessionId'",
     "path: '/writing'",
-    "path: '/notebook'",
-    "path: '/dev/agent'"
+    "path: '/notebook'"
   ]) has(routes, route, 'Vue practice route')
   has(routes, "redirect: { name: 'Notebook' }", 'retired memory center lands on the notebook')
 
@@ -89,10 +83,10 @@ ${read('apps/writing-vue/src/config/nav-items.js')}`
   has(nav, "t('shell.sections', { name: activeEntry.label })", 'sub-row landmark')
   lacks(nav, "'/result/', '/topics'", 'top-level writing must not match /topics')
   lacks(nav, "label: '智能体'", 'agent workbench is not a learner nav entry')
-  lacks(nav, 'featureFlags.agentWorkspaceV1', 'agent workbench stays off the learner nav')
-  has(routes, 'featureFlags.agentWorkspaceV1', 'Agent route feature flag')
+  lacks(routes, 'AgentConsole', 'the retired Agent console has no route')
+  has(routes, "path: '/agent'", 'old /agent links still resolve')
   has(app, "'atlas-exam'", 'exam routes keep their frozen theme root')
-  has(flags, 'VITE_FEATURE_AGENT_WORKSPACE_V1', 'Agent build-time rollback flag')
+  lacks(flags, 'agentWorkspaceV1', 'the retired Agent console flag is gone')
   has(flags, 'VITE_FEATURE_READING_ATTEMPT_REVIEW_V1', 'Attempt Review build-time rollback flag')
   const readingPage = read('apps/writing-vue/src/views/PracticeReadingPage.vue')
   const readingReview = read('apps/writing-vue/src/modules/practice-reading/components/ReadingReviewPanel.vue')
@@ -102,7 +96,6 @@ ${read('apps/writing-vue/src/config/nav-items.js')}`
   for (const command of ['learning_compare_attempts', 'agent_run_attempt_review', 'agent_get_run']) {
     has(learningRepository, command, 'Attempt Review Tauri repository command')
   }
-  assert.equal(featureFlags.agentWorkspaceV1, false, 'developer agent workbench is off by default')
   assert.equal(resolveFeatureFlag(undefined, true), true, 'unset flags keep their default')
   assert.equal(resolveFeatureFlag('false', true), false, 'explicit false disables a flag')
   assert.equal(resolveFeatureFlag('TRUE', false), true, 'feature flag parsing is case-insensitive')
@@ -235,7 +228,7 @@ function testTauriCommandBoundary() {
   has(ai, 'config_id: String', 'selected AI config test command parameter')
   has(ai, 'load_runtime_for_config', 'selected AI config runtime loader')
   has(writing, 'load_provider_config(&db, &vault)', 'vault-aware writing preflight')
-  has(settings, "invokeCommand('ai_test_provider', { configId })", 'Vue selected-config test command')
+  has(settings, "invokeData('ai_test_provider', { configId })", 'Vue selected-config test command')
 }
 
 function testSettingsNativeBackupOwnership() {
@@ -345,33 +338,7 @@ function testNoRetiredHostBoundary() {
   assert.ok(!/\bfastify\s*=/.test(read('src-tauri/Cargo.toml')), 'Tauri host declares Fastify')
 }
 
-function testAgentWorkspaceFailureContract() {
-  const workspace = read('apps/writing-vue/src/views/AgentConsolePage.vue')
-  const repository = read('apps/writing-vue/src/api/agent-repository.js')
-
-  has(workspace, "workspaceBusy.value || runState.value === 'running'", 'Agent workspace run mutex')
-  has(workspace, 'initializeWorkspace()', 'default workspace initializes without a picker')
-  has(workspace, 'workspaceGrant.value = await agentRepository.getWorkspace()', 'default grant renews automatically')
-  has(workspace, 'data-agent-workspace-path', 'default directory remains visible')
-  lacks(workspace, 'pickWorkspace', 'no manual workspace selection')
-  has(repository, "invokeCommand('agent_get_workspace')", 'host-owned default workspace')
-  has(workspace, '!workspaceLocked.value', 'Agent run button shares workspace mutex')
-  has(workspace, 'error?.context?.runId', 'failed Agent run hydration ID')
-  has(workspace, 'agentRepository.getRun(runId)', 'failed Agent SQLite hydration')
-  lacks(workspace, 'JSON.stringify(approval.payload)', 'approval payload must not dump JSON')
-  lacks(workspace, 'JSON.stringify(value)', 'memory values must not dump JSON')
-  lacks(workspace, '{{ journalSummary.facts }}', 'journal card must not interpolate raw facts')
-  has(workspace, 'summarizeJournal', 'journal facts go through product copy')
-  has(workspace, 'journalSummary.lede', 'journal card uses human lede')
-  const consoleCss = read('apps/writing-vue/src/modules/agent-console/styles/console.css')
-  has(
-    consoleCss,
-    'grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.5fr) minmax(0, 0.92fr)',
-    'Agent workbench column layout'
-  )
-  has(workspace, 'src="../modules/agent-console/styles/console.css"', 'Agent console CSS extraction')
-  lacks(repository, 'record?.model', 'requested model fallback for actual model')
-
+function testCommandErrorEnvelope() {
   let thrown
   try {
     unwrapCommandResponse({
@@ -393,23 +360,6 @@ function testAgentWorkspaceFailureContract() {
   assert.equal(thrown?.causeId, 'cause-failed')
 }
 
-function testMemoryMutationContract() {
-  const page = read('apps/writing-vue/src/views/AgentConsolePage.vue')
-  const repository = read('apps/writing-vue/src/api/memory-repository.js')
-  const host = read('src-tauri/src/lib.rs')
-  const archiveHandler = page.split('async function archiveEntry(entry)')[1].split('async function forgetEntry(entry)')[0]
-  has(archiveHandler, 'await archiveMemory(', 'archive uses non-destructive command')
-  lacks(archiveHandler, 'forgetMemory(', 'archive must not forget')
-  has(page, 'window.confirm(', 'permanent forget requires confirmation')
-  has(page, "submitMemoryFeedback(entry, 'accurate')", 'accurate verdict wire enum')
-  has(page, "submitMemoryFeedback(entry, 'inaccurate')", 'inaccurate verdict wire enum')
-  lacks(page, "submitMemoryFeedback(entry, 'helpful')", 'unsupported feedback enum')
-  has(page, 'await refreshMemoryCatalog()', 'refresh authoritative lifecycle state')
-  has(repository, "invokeCommand('memory_archive', { input: command })", 'archive bridge')
-  has(repository, "invokeCommand('memory_forget', { input: command })", 'forget bridge remains separate')
-  has(host, 'commands::memory::memory_archive,', 'archive registered in real command table')
-}
-
 function testDashboardReadsDayAggregate() {
   const dashboard = read('apps/writing-vue/src/modules/dashboard/useDashboard.js')
   // Streak and this-week counts span the whole history, so they come from the
@@ -417,57 +367,6 @@ function testDashboardReadsDayAggregate() {
   has(dashboard, 'listHistoryActivityDays()', 'dashboard reads the whole-history day aggregate')
   lacks(dashboard, 'listHistoryAll', 'dashboard must not page every record')
   lacks(dashboard, 'LOAD_LIMIT', 'dashboard has no single-page record cap')
-}
-
-function testAgentConsoleCopy() {
-  const quiet = summarizeJournal({
-    journalDate: '2026-08-24',
-    facts: {
-      journalDate: '2026-08-24',
-      attemptsCount: 0,
-      writingEvalSummary: { completed: 0, degraded: 0, averageBand: null },
-      skillDeltas: [],
-      memoryChanges: {
-        newCandidates: 0, promoted: 0, reinforced: 0, refined: 0,
-        improved: 0, regressed: 0, contradicted: 0, superseded: 0
-      },
-      coachFeedbackCount: 0,
-      coachReaskCount: 0,
-      timeSpentMs: 0,
-      sourceHash: 'deadbeef'
-    }
-  })
-  assert.equal(quiet.dateLabel, '2026年8月24日')
-  assert.equal(quiet.quiet, true)
-  assert.ok(!quiet.lede.includes('{'))
-  assert.ok(quiet.rows.every((row) => typeof row.value === 'string' && !row.value.trim().startsWith('{')))
-  assert.ok(quiet.rows.every((row) => !String(row.value).includes('sourceHash')))
-  assert.ok(quiet.rows.some((row) => row.label === '练习次数' && row.value === '还没有练习'))
-
-  const active = summarizeJournal({
-    journalDate: '2026-08-24',
-    facts: {
-      attemptsCount: 2,
-      writingEvalSummary: { completed: 1, degraded: 0, averageBand: 6.5 },
-      skillDeltas: [{ skillKey: 'reading.tfng', delta: 0.4, evidenceCount: 3 }],
-      memoryChanges: { newCandidates: 1, promoted: 0, reinforced: 0, refined: 0, improved: 2, regressed: 0, contradicted: 0, superseded: 0 },
-      coachFeedbackCount: 3,
-      timeSpentMs: 180000
-    }
-  })
-  assert.equal(active.quiet, false)
-  assert.ok(active.rows.find((row) => row.label === '写作评测').value.includes('均分 6.5'))
-  assert.ok(active.rows.find((row) => row.label === '技能变化').value.includes('判断题'))
-  assert.ok(active.rows.find((row) => row.label === '记忆变更').value.includes('新候选'))
-
-  assert.equal(formatPreferenceValue({ enabled: true }), '开启')
-  assert.equal(formatPreferenceValue({ foo: 1, bar: 2 }), '已保存的偏好')
-  const approval = summarizeApproval({
-    actionKind: 'set_explicit_preference',
-    payload: { preferenceKey: 'hint_density', path: 'C:\\\\notes\\\\plan.md' }
-  })
-  assert.equal(approval.title, '固定一条偏好')
-  assert.ok(!approval.detail.includes('{'))
 }
 
 testVueRoutesAndShell()
@@ -478,8 +377,6 @@ testTauriCommandBoundary()
 testSettingsNativeBackupOwnership()
 testSettingsPromptManagementContract()
 testNoRetiredHostBoundary()
-testAgentWorkspaceFailureContract()
-testMemoryMutationContract()
-testAgentConsoleCopy()
+testCommandErrorEnvelope()
 testDashboardReadsDayAggregate()
 console.log('Tauri Vue shell contract: ok')

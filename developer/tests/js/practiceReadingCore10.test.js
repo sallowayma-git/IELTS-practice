@@ -56,56 +56,6 @@ function toPlain(value) {
   return JSON.parse(JSON.stringify(value))
 }
 
-function testUseReadingLibraryLoadsAssets() {
-  const calls = []
-  const expected = { data: [{ id: 'p1-high-01' }] }
-  const { useReadingLibrary } = loadModule('apps/writing-vue/src/modules/practice-reading/useReadingLibrary.ts', {
-    api: {
-      readingLibraryApi: {
-        listAssets: async () => {
-          calls.push('default')
-          return expected
-        },
-        getAsset: async () => null
-      }
-    }
-  })
-
-  return useReadingLibrary({ api: {
-    listAssets: async () => {
-      calls.push('injected')
-      return expected
-    },
-    getAsset: async () => null
-  } }).loadReadingAssets().then((result) => {
-    assert.strictEqual(result, expected)
-    assert.deepStrictEqual(calls, ['injected'])
-  })
-}
-
-function testUseReadingHistoryExposesArchiveBackupOnly() {
-  const { useReadingHistoryWithDependencies } = loadModule('apps/writing-vue/src/modules/practice-reading/useReadingHistory.ts')
-  const calls = []
-  const history = useReadingHistoryWithDependencies({
-    api: {
-      exportArchive: async () => { calls.push('export'); return { count: 0 } },
-      importArchive: async (payload) => { calls.push(['import', payload]); return { committed: true } }
-    }
-  })
-
-  // Browsing / deleting / exporting records moved to the unified history page.
-  assert.deepStrictEqual(Object.keys(history).sort(), ['exportReadingHistoryArchive', 'importReadingHistoryArchive'])
-  return history.exportReadingHistoryArchive()
-    .then((archive) => {
-      assert.deepStrictEqual(archive, { count: 0 })
-      return history.importReadingHistoryArchive({ submissions: [] })
-    })
-    .then((result) => {
-      assert.deepStrictEqual(result, { committed: true })
-      assert.deepStrictEqual(calls, ['export', ['import', { submissions: [] }]])
-    })
-}
-
 function testReadingBrowsePanelSearchAndFilter() {
   const { buildBrowseTitle, filterReadingAssets } = loadModule('apps/writing-vue/src/modules/practice-reading/browseFilters.js')
   const assets = [
@@ -190,13 +140,18 @@ function testReadingLibraryUsesOnlyNativeArchiveAndIndexTruth() {
   const repository = read('apps/writing-vue/src/api/reading-repository.js')
   const api = read('apps/writing-vue/src/modules/practice-reading/api.ts')
 
+  // Library and archive reads call the api object directly; there are no thin wrapper hooks.
+  assert.ok(dataTools.includes('readingLibraryApi.listAssets()'), 'library index is read through readingLibraryApi')
+  assert.ok(dataTools.includes('readingHistoryApi.exportArchive()'), 'archive export goes through readingHistoryApi')
+  assert.ok(dataTools.includes('readingHistoryApi.importArchive(payload)'), 'archive import goes through readingHistoryApi')
+
   for (const required of [
     'requireReadingArchiveExport',
     'requireCommittedReadingArchiveImport',
     'id="settings-reading"',
-    "invokeCommand('reading_export_archive')",
-    "invokeCommand('reading_import_archive'",
-    "invokeCommand('reading_pick_practice_asset'"
+    "invokeData('reading_export_archive')",
+    "invokeData('reading_import_archive'",
+    "invokeData('reading_pick_practice_asset'"
   ]) {
     assert.ok([page, settings, dataTools, client, repository].some((source) => source.includes(required)), `native Reading boundary missing: ${required}`)
   }
@@ -231,8 +186,6 @@ function testReadingLibraryUsesOnlyNativeArchiveAndIndexTruth() {
 }
 
 async function main() {
-  await testUseReadingLibraryLoadsAssets()
-  await testUseReadingHistoryExposesArchiveBackupOnly()
   testReadingBrowsePanelSearchAndFilter()
   await testReadingPageLoadAssetSuccessAndFailure()
   testReadingLibraryUsesOnlyNativeArchiveAndIndexTruth()

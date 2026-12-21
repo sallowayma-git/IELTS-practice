@@ -278,6 +278,10 @@ def registered_checks(run_command) -> list[dict[str, Any]]:
         ),
         run_command("Vue typecheck", [NPM, "--prefix", "apps/writing-vue", "run", "typecheck"]),
         run_command(
+            "Registered UI messages and literal translations",
+            [sys.executable, "developer/tests/ci/check_i18n_dead_keys.py", "--quiet", "--check-missing"],
+        ),
+        run_command(
             "Writing feedback asset and issue taxonomy contracts",
             [sys.executable, "developer/tests/ci/check_writing_feedback_assets.py"],
         ),
@@ -375,7 +379,6 @@ def registered_checks(run_command) -> list[dict[str, Any]]:
             [sys.executable, "developer/tests/ci/release_contract_test.py"],
         ),
         run_command("Memory evidence navigation contract", ["node", "developer/tests/js/memoryEvidence.test.mjs"]),
-        run_command("Agent console durable state contract", ["node", "developer/tests/js/agentConsoleState.test.mjs"]),
         run_command("Notebook prose composition", ["node", "developer/tests/js/notebookCompose.test.mjs"]),
         run_command("Notebook daily findings", ["node", "--test", "developer/tests/js/notebookDaily.test.mjs"]),
         run_command("Notebook phrasing bank", ["node", "developer/tests/js/notebookPhrasing.test.mjs"]),
@@ -513,7 +516,7 @@ def registered_checks(run_command) -> list[dict[str, Any]]:
         ),
         run_command(
             "Rust M7–M12 phase repairs",
-            ["cargo", "test", "-p", "ielts-db", "--test", "journal", "--test", "journal_lifecycle", "--test", "agent_thread", "--test", "reading_asset_revision", "--locked", "--offline"],
+            ["cargo", "test", "-p", "ielts-db", "--test", "journal", "--test", "journal_lifecycle", "--test", "agent_thread", "--test", "agent_runs", "--test", "reading_asset_revision", "--locked", "--offline"],
         ),
         run_command(
             "Rust canonical Coach evidence",

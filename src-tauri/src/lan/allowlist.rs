@@ -26,6 +26,7 @@ const ALLOWED: &[&str] = &[
     "coach_record_reask_link",
     "coach_run",
     "companion_cancel",
+    "companion_goal_undo",
     "companion_profile_get",
     "companion_schedule_undo",
     "companion_send",

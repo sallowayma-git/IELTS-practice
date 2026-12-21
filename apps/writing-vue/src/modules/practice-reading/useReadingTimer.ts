@@ -1,5 +1,5 @@
 import { computed, ref, unref, watch } from 'vue'
-import { invokeCommand, unwrapCommandResponse } from '@/api/tauri-bridge.js'
+import { invokeData } from '@/api/tauri-bridge.js'
 
 type TimerMode = 'elapsed' | 'countdown'
 
@@ -153,8 +153,7 @@ export function useReadingTimer(options: ReadingTimerOptions = {}) {
     tickPending = true
     try {
       const nowMs = Date.now()
-      const response = await invokeCommand<TimerReading>('timer_read', { timer, nowMs })
-      const reading = unwrapCommandResponse(response, 'timer_read') as TimerReading
+      const reading = await invokeData<TimerReading>('timer_read', { timer, nowMs })
       if (!enabled.value || runtimeTimer.value !== timer) return
       elapsedSeconds.value = reading.elapsedSeconds
       if (reading.shouldAutoSubmit && timer.running && !autoSubmitTriggered && !reviewMode.value) {

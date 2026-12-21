@@ -71,6 +71,10 @@ fn permanent_forget_revokes_old_profiles_and_in_flight_coach_requests_only() {
     let conn = fixture();
     let forgotten = json!({"id":FORGOTTEN,"statement":SECRET});
     let retained = json!({"id":"mem-kept","statement":"still frozen"});
+    upsert_explicit_preference(&conn, &ielts_domain::ExplicitPreferenceUpsert {
+        user_id: "local".into(), preference_key: "tone".into(), scope: "global".into(),
+        value: json!("brief"), source: "user".into(),
+    }).unwrap();
     let raw = json!({
         "preferences":[forgotten,{"id":"preference:global:tone","statement":"brief"}],
         "memories":[forgotten,retained], "legacy":{"keep":true}

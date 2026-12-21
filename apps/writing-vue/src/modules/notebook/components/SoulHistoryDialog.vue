@@ -106,9 +106,7 @@
 <script setup>
 import { ref } from 'vue'
 import { t, formatUiDate } from '@/i18n/index.js'
-import { useDialogFocus } from '@/modules/settings/useDialogFocus.js'
-import { useEscapeClose } from '@/modules/settings/useEscapeClose.js'
-import { useScrimDismiss } from '@/modules/settings/useScrimDismiss.js'
+import { useModal } from '@/composables/useModal.js'
 
 const props = defineProps({
   profile: { type: Object, required: true },
@@ -128,9 +126,7 @@ const actors = {
 }
 
 const root = ref(null)
-const scrim = useScrimDismiss(() => emit('close'))
-useDialogFocus(root)
-useEscapeClose(() => emit('close'))
+const { scrim } = useModal({ root, close: () => emit('close'), escape: true })
 
 const text = (value) => (value == null || value === '' ? t('notebook.not-set') : value)
 const actorName = (actor) => actors[actor] || actor

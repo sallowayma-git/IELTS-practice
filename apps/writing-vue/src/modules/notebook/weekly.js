@@ -9,7 +9,7 @@ import { formatUiDate, formatUiNumber, t, uiLocale } from '../../i18n/index.js'
  * the page shows is a value the block's data or the report's fact map carries.
  * The title is the report's `displayTitle`, never derived here.
  */
-import { formatJournalDate } from '../agent-console/format.js'
+import { formatJournalDate } from '../../utils/format.js'
 
 const weekdays = () => [t('notebook.sun'), t('notebook.mon'), t('notebook.tue'), t('notebook.wed'), t('notebook.thu'), t('notebook.fri'), t('notebook.sat')]
 

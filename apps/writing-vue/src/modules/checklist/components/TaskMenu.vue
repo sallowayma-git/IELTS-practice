@@ -48,7 +48,7 @@ import { openFocusClock } from '@/modules/focus-clock/focusClock.js'
 import { PRIORITIES, addDays, nextDate, parentCandidates, repeatChoices, withRepeat } from '../checklistCore.js'
 import { repeatText } from '../taskText.js'
 import { useChecklist } from '../useChecklist.js'
-import { useOutsidePress } from '../useOutsidePress.js'
+import { useOutsidePress } from '@/composables/useOutsidePress.js'
 import ChecklistIcon from './ChecklistIcon.vue'
 import SchedulePicker from './SchedulePicker.vue'
 

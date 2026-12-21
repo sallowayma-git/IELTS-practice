@@ -7,23 +7,22 @@
  * name that carries a button box. Segmented items are styled directly in
  * segmented.css. Add new mappings here, never as new rule bodies.
  *
- *   btn-brand, btn-dark, submit-btn, primary-action, vocab-add,
- *   hero-btn, agent-run-button           -> .btn-primary
- *   btn-warm-sand, btn-outline, page-btn, action-btn, header-btn,
- *   data-mgmt-btn, shui-glass-btn,
- *   hero-btn--ghost                      -> .btn (secondary)
- *   btn-warning, hero-btn--warn          -> .btn with warning text
+ *   btn-brand, submit-btn, primary-action, vocab-add,
+ *   agent-run-button                     -> .btn-primary
+ *   btn-warm-sand, header-btn,
+ *   data-mgmt-btn, shui-glass-btn        -> .btn (secondary)
+ *   btn-warning                          -> .btn with warning text
  *   btn-success / btn-info               -> .btn with success / info text
  *   btn-text, agent-text-button          -> .btn-ghost
- *   btn-text--danger, hero-btn--danger   -> .btn-danger-ghost
+ *   btn-text--danger                     -> .btn-danger-ghost
  *   btn-icon-inline, agent-icon-button,
  *   remove-btn, search-clear-btn,
  *   clock-close-btn                      -> .btn-icon
  */
 
 /* ── Primary ────────────────────────────────────────────────────────── */
-.atlas-paper :is(.btn-brand, .btn-dark, .submit-btn, .primary-action, .vocab-add,
-  .hero-btn, .agent-run-button) {
+.atlas-paper :is(.btn-brand, .submit-btn, .primary-action, .vocab-add,
+  .agent-run-button) {
   --btn-bg: var(--anth-accent);
   --btn-fg: var(--anth-ink-inverse);
   --btn-border: var(--anth-accent);
@@ -35,9 +34,8 @@
 }
 
 /* ── Secondary (the default .btn) ───────────────────────────────────── */
-.atlas-paper :is(.btn-warm-sand, .btn-outline, .btn-warning, .btn-success, .btn-info,
-  .page-btn, .action-btn, .header-btn, .data-mgmt-btn, .shui-glass-btn,
-  .hero-btn--ghost) {
+.atlas-paper :is(.btn-warm-sand, .btn-warning, .btn-success, .btn-info,
+  .header-btn, .data-mgmt-btn, .shui-glass-btn) {
   --btn-bg: var(--anth-surface-raised);
   --btn-fg: var(--anth-ink);
   --btn-border: var(--anth-rule-strong);
@@ -48,7 +46,7 @@
   --btn-bg-active: var(--anth-surface-sunken);
 }
 
-.atlas-paper :is(.btn-warning, .hero-btn--warn) {
+.atlas-paper .btn-warning {
   --btn-fg: var(--anth-warning);
   --btn-fg-hover: var(--anth-warning);
 }
@@ -76,7 +74,7 @@
 }
 
 /* ── Danger ghost: destructive row actions, never a grey outline ────── */
-.atlas-paper :is(.btn-text--danger, .hero-btn--danger) {
+.atlas-paper .btn-text--danger {
   --btn-bg: transparent;
   --btn-fg: var(--anth-danger);
   --btn-border: transparent;

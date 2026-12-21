@@ -49,9 +49,7 @@
 <script setup>
 import { t } from '@/i18n/index.js'
 import { ref } from 'vue'
-import { useDialogFocus } from './useDialogFocus.js'
-import { useScrimDismiss } from './useScrimDismiss.js'
-import { useEscapeClose } from './useEscapeClose.js'
+import { useModal } from '@/composables/useModal.js'
 import { formatBytes } from './format.js'
 import { formatPointTime, pointSource } from './useDataTransfer.js'
 
@@ -65,9 +63,7 @@ defineProps({
 })
 const emit = defineEmits(['close', 'restore'])
 const root = ref(null)
-const scrim = useScrimDismiss(() => emit('close'))
-useDialogFocus(root)
-useEscapeClose(() => emit('close'))
+const { scrim } = useModal({ root, close: () => emit('close'), escape: true })
 </script>
 
 <style scoped>

@@ -128,7 +128,7 @@ import LocalPracticeRecord from '@/components/LocalPracticeRecord.vue'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { practiceReadingSuite } from '@/api/practice-client.js'
-import { suiteWorkflow } from '@/api/suite-workflow.js'
+import { suiteWorkflow } from '@/api/commands.js'
 import { getOpenReadingDraft } from '@/api/reading-repository.js'
 
 const props = defineProps({

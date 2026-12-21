@@ -162,7 +162,7 @@ class FakeWeeklyAnswerTests(unittest.TestCase):
             weekly_body(json.dumps({"pack": {"facts": {}}}))))
 
     def test_agent_provider_answers_weekly_with_a_v3_digest(self):
-        provider = flow.FakeAgentProvider("unused")
+        provider = flow.FakeAgentProvider()
         provider.start()
         self.addCleanup(provider.close)
         body = weekly_body(json.dumps({"pack": {"facts": {"volume.reading": fact(3)}}}))

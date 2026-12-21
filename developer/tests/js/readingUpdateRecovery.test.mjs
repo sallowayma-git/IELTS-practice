@@ -93,7 +93,7 @@ function loadReadingModeFlow(cancelEndless) {
   const mocks = {
     vue,
     '@/api/tauri-bridge.js': { isTauriRuntime: () => true },
-    '@/api/suite-workflow.js': {},
+    '@/api/commands.js': {},
     '@/api/modes-repository.js': { cancelEndless },
     './readingModeFlowCore.js': {}
   }

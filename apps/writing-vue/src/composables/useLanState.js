@@ -1,7 +1,7 @@
 import { readonly, shallowRef } from 'vue'
 import { listen } from '@tauri-apps/api/event'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
-import { disconnectLan, getLanStatus, resolveLanPair, startLan, stopLan } from '@/api/lan-client.js'
+import { disconnectLan, getLanStatus, resolveLanPair, startLan, stopLan } from '@/api/commands.js'
 import { isLanMode } from '@/utils/lan-mode.js'
 
 // One shared view of the tablet server. The host emits `lan-state` on every

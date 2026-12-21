@@ -168,7 +168,7 @@ export function useCompanionConversation(hooks = {}) {
     if (sending.value || sendBlocked.value || orphan.value) return Promise.resolve()
     const [user, answer] = messages.value.slice(-2)
     if (user?.role !== 'user' || user.id !== userMessage?.id || answer?.role !== 'assistant' ||
-        answer.status !== 'failed' || answer.error?.retryable === false) return Promise.resolve()
+        !['failed', 'cancelled'].includes(answer.status) || answer.error?.retryable === false) return Promise.resolve()
     messages.value.pop()
     return run({
       threadId: thread.value.id, clientRequestId: newClientRequestId(),

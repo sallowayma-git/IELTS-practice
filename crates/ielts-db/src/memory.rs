@@ -589,6 +589,9 @@ pub fn memory_context_preview(
 /// governance metadata + bounded evidence ids. This is NOT a Context Pack —
 /// the compiler preview (``memory_context_preview``) stays scoped to the
 /// compiler; the console reads this instead.
+///
+/// LEARNER VIEW, not model context: expired `user_explicit` memories stay listed
+/// so the learner can renew or forget them. Never feed this to a model.
 pub fn load_memory_catalog(conn: &Connection, query: &MemoryCatalogQuery) -> DbResult<MemoryCatalog> {
     require_text(&query.user_id, "userId")?;
     let limit = query.limit.clamp(1, ielts_domain::MAX_MEMORY_CATALOG_ITEMS) as usize;
@@ -596,6 +599,7 @@ pub fn load_memory_catalog(conn: &Connection, query: &MemoryCatalogQuery) -> DbR
     if query.include_archived {
         status_sql = String::from("('active','archived')");
     }
+    let unexpired = unexpired_sql("'now'");
     let sql = format!(
         "SELECT m.id, m.content, m.namespace, m.scope, m.canonical_key, m.status,
                 m.source_class, m.confidence, m.version,
@@ -612,11 +616,13 @@ pub fn load_memory_catalog(conn: &Connection, query: &MemoryCatalogQuery) -> DbR
          FROM memory_items m
          WHERE m.user_id = ?1
            AND m.status IN {status_sql}
+           AND (m.status != 'active' OR m.source_class = 'user_explicit' OR {unexpired})
          ORDER BY m.confidence DESC, julianday(COALESCE(m.last_observed_at, m.updated_at)) DESC, m.id
-         LIMIT ?2"
+         LIMIT ?2 OFFSET ?3"
     );
     let mut statement = conn.prepare(&sql)?;
-    let rows = statement.query_map(params![query.user_id, limit as i64], |row| {
+    // One row past the page says whether there is a next one.
+    let rows = statement.query_map(params![query.user_id, limit as i64 + 1, query.offset as i64], |row| {
         let confidence: f64 = row.get(7)?;
         let evidence_csv: Option<String> = row.get(13)?;
         let evidence_ids: Vec<String> = evidence_csv
@@ -648,7 +654,8 @@ pub fn load_memory_catalog(conn: &Connection, query: &MemoryCatalogQuery) -> DbR
     for row in rows {
         entries.push(row?);
     }
-    let truncated = entries.len() == limit;
+    let truncated = entries.len() > limit;
+    entries.truncate(limit);
     Ok(MemoryCatalog {
         user_id: query.user_id.clone(),
         entries,
@@ -1248,17 +1255,32 @@ fn attach_evidence(
     Ok(())
 }
 
+/// Every read that feeds the model (context preview, recall, weekly pack, type
+/// profile) must filter with this. Only the learner-facing notebook catalog
+/// (`load_memory_catalog`) deliberately lists expired `user_explicit` rows so
+/// the learner can manage them.
+///
+/// The one definition of "not expired": no `valid_to`, or one still ahead of
+/// `now` (an SQL expression or bound parameter). `julianday` compares instants,
+/// not text, so timestamps with different offsets order correctly. A `valid_to`
+/// that does not parse counts as unexpired: a bad value never hides a memory.
+pub(crate) fn unexpired_sql(now: &str) -> String {
+    format!("(valid_to IS NULL OR COALESCE(julianday(valid_to) > julianday({now}), 1))")
+}
+
 fn load_explicit_context(
     conn: &Connection,
     user_id: &str,
     scope: &str,
     out: &mut Vec<MemoryContextEntry>,
 ) -> DbResult<()> {
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare(&format!(
         "SELECT preference_key,value_json,scope FROM explicit_user_preferences
          WHERE user_id=?1 AND status='active' AND scope IN ('global',?2)
+           AND {}
          ORDER BY preference_key,scope",
-    )?;
+        crate::soul::LEARNER_WRITTEN_SQL
+    ))?;
     let rows = statement.query_map(params![user_id, scope], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
     })?;
@@ -1281,11 +1303,12 @@ fn load_active_context(
     scope: &str,
     out: &mut Vec<MemoryContextEntry>,
 ) -> DbResult<()> {
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare(&format!(
         "SELECT id,canonical_key,content FROM memory_items
-         WHERE user_id=?1 AND scope=?2 AND status='active'
+         WHERE user_id=?1 AND scope=?2 AND status='active' AND {}
          ORDER BY confidence DESC,julianday(COALESCE(last_observed_at, updated_at)) DESC,id",
-    )?;
+        unexpired_sql("'now'")
+    ))?;
     let rows = statement.query_map(params![user_id, scope], |row| {
         Ok((
             row.get::<_, String>(0)?,

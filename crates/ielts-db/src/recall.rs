@@ -23,6 +23,22 @@ pub fn rebuild_recall_index(conn: &Connection) -> DbResult<()> {
     Ok(())
 }
 
+/// Rebuilds the index when its row count differs from its sources', as after a
+/// restore or an interrupted write the triggers never saw. Two counts, so cheap
+/// enough for every start. Returns whether it rebuilt.
+pub fn ensure_recall_index_consistent(conn: &Connection) -> DbResult<bool> {
+    let (sources, indexed): (i64, i64) = conn.query_row(
+        "SELECT (SELECT COUNT(*) FROM recall_sources), (SELECT COUNT(*) FROM recall_fts)",
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    if sources == indexed {
+        return Ok(false);
+    }
+    rebuild_recall_index(conn)?;
+    Ok(true)
+}
+
 pub(crate) struct RecallQuery {
     pub phrase: String,
     pub short_terms: String,
@@ -93,6 +109,7 @@ pub fn search_recall(
     let date = input.trim();
     let by_day = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok()
         && (sources.is_empty() || sources.iter().any(|s| s == "journal"));
+    let unexpired = crate::memory::unexpired_sql("'now'");
     let mut stmt = conn.prepare(&format!(
         "WITH hits AS MATERIALIZED ({}),
          visible AS (
@@ -102,9 +119,14 @@ pub fn search_recall(
                   AND j.user_id='local' AND j.status='published'))
              AND (source <> 'message' OR EXISTS (
                 SELECT 1 FROM coach_messages m WHERE m.id=h.ref_id AND {REPLAY_ALLOWED}))
+             AND (source <> 'thread' OR NOT EXISTS (
+                SELECT 1 FROM coach_messages m WHERE m.thread_id=h.ref_id AND m.role='user'
+                  AND m.sequence=(SELECT min(f.sequence) FROM coach_messages f
+                                  WHERE f.thread_id=m.thread_id AND f.role='user')
+                  AND NOT {REPLAY_ALLOWED}))
              AND (source <> 'memory' OR EXISTS (
                 SELECT 1 FROM memory_items m WHERE m.id=h.ref_id AND m.user_id='local'
-                  AND m.status='active' AND (m.valid_to IS NULL OR julianday(m.valid_to)>julianday('now'))))
+                  AND m.status='active' AND {unexpired}))
              AND (source <> 'weekly' OR EXISTS (
                 SELECT 1 FROM dream_runs r WHERE r.id=h.ref_id AND r.user_id='local'
                   AND r.status='completed' AND r.input_hash LIKE 'weekly:%'))

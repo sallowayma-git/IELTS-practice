@@ -1658,8 +1658,6 @@ export function createHandlers(state, host) {
     ota_content_control: () => bare(false),
     ota_open_download_page: () => rejectBare('请先检查更新。'),
     cognitive_runtime_status: () => ({ status: 'stopped' }),
-    cognitive_runtime_health: () => ({ status: 'stopped', healthy: false }),
-    cognitive_runtime_cancel: () => null,
     cognitive_runtime_restart: () => null,
     timer_read: ({ timer, nowMs }) => {
       const elapsedSeconds = Math.floor(mockTimerElapsedMs(timer, nowMs) / 1000)
@@ -1668,32 +1666,14 @@ export function createHandlers(state, host) {
         shouldAutoSubmit: timer.mode === 'countdown' && timer.limitSeconds != null && elapsedSeconds >= timer.limitSeconds
       }
     },
-    agent_get_workspace: () => ({ threads: [], runs: [], approvals: [], studyPlanId: notebook.plan.plan.id }),
-    agent_run: ({ request }) => ({ runId: request?.runId || idFrom('run'), status: 'completed' }),
     agent_run_attempt_review: ({ request }) => ({ runId: idFrom('run'), attemptId: request?.attemptId, status: 'completed' }),
     agent_get_run: ({ runId }) => ({ runId, status: 'completed', steps: [], output: null }),
-    agent_cancel_run: ({ runId }) => ({ runId, status: 'cancelled' }),
     device_sync: createDeviceSync(host.syncScene),
-    study_plan_run: () => ({ planId: notebook.plan.plan.id, status: 'completed' }),
     checklist: checklist.run,
     day_moods: dayMoods.read,
     day_mood_set: dayMoods.set,
     review_queue: reviewQueue.read,
     review_rate: reviewQueue.rate,
-    study_plan_get_latest: () => clone(notebook.plan),
-    study_plan_list_items: () => clone(notebook.plan.items),
-    study_plan_mark_done: ({ itemId }) => {
-      const row = notebook.plan.items.find((item) => item.id === itemId)
-      if (row) row.done = true
-      return true
-    },
-    agent_thread_create: ({ title }) => ({ id: idFrom('thread'), title: title || 'New thread', archived: false, createdAt: new Date().toISOString() }),
-    agent_thread_list: () => [],
-    agent_thread_list_messages: () => [],
-    agent_thread_append_message: ({ threadId, text }) => ({ id: idFrom('msg'), threadId, role: 'user', text, createdAt: new Date().toISOString() }),
-    agent_thread_archive: () => true,
-    agent_approval_list: () => [],
-    agent_approval_decide: () => true,
     memory_context_preview: () => ({ items: [], tokenBudget: 0 }),
     memory_catalog_list: ({ input = {} }) => ({ userId: 'local', entries: clone(notebook.catalog), truncated: false, includeArchived: Boolean(input.includeArchived) }),
     memory_list_explicit_preferences: () => clone(preferences),
@@ -1710,7 +1690,6 @@ export function createHandlers(state, host) {
       preferences.splice(index, 1)
       return true
     },
-    memory_archive: ({ input }) => ({ memoryId: input?.memoryId || null, status: 'archived' }),
     memory_forget: ({ input }) => {
       const memory = notebook.catalog.find(row => row.id === input?.memoryId)
       if (memory && memory.version === input.expectedVersion) memory.status = 'deleted'

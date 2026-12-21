@@ -399,3 +399,29 @@ fn a_signal_repeating_a_selected_memory_is_dropped() {
     coach_answer(&conn, &thread, json!([difficulty(TFNG_SKILL, said)]));
     assert_eq!(ids(&ask(&conn, &thread, &["q1"])), vec!["mem-said"]);
 }
+
+fn set_valid_to(conn: &Connection, id: &str, valid_to: &str) {
+    conn.execute("UPDATE memory_items SET valid_to=?2 WHERE id=?1", params![id, valid_to]).unwrap();
+}
+
+#[test]
+fn expiry_compares_instants_not_text_and_a_malformed_valid_to_stays_visible() {
+    use chrono::{Duration, FixedOffset};
+    let (_dir, conn) = open();
+    let thread = two_type_passage(&conn);
+    // One memory, so the per-type quota and ordering cannot affect the outcome.
+    tfng(&conn, "mem-one", 0.9);
+    let at = |hours: i64, offset: i32| {
+        (Utc::now() + Duration::hours(hours)).with_timezone(&FixedOffset::east_opt(offset * 3600).unwrap()).to_rfc3339()
+    };
+    let offered = |conn: &Connection, valid_to: &str| {
+        set_valid_to(conn, "mem-one", valid_to);
+        !ask(conn, &thread, &["q1"]).is_empty()
+    };
+    // Text order says "already past" (-14:00 shifts the clock back), the instant is an hour ahead.
+    assert!(offered(&conn, &at(1, -14)), "ahead by instant");
+    // Text order says "still ahead" (+14:00), the instant was an hour ago.
+    assert!(!offered(&conn, &at(-1, 14)), "past by instant");
+    assert!(offered(&conn, "not-a-timestamp"), "malformed stays visible");
+    assert!(offered(&conn, "2099-01-01T00:00:00+14:00"), "far future");
+}

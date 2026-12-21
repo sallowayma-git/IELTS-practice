@@ -853,3 +853,62 @@ fn untrusted_learner_text_is_neutralised_before_it_reaches_the_model() {
         assert!(!serialized.contains(leaked), "{leaked} reached the pack");
     }
 }
+
+#[test]
+fn confirmed_memories_cover_every_scope_and_preferences_are_cut_by_recency_not_key() {
+    let (_dir, conn) = fixture();
+    for scope in ["activity:listening", "activity:vocabulary", "global"] {
+        conn.execute(
+            "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,created_by,content_hash,last_observed_at,created_at,updated_at)
+             VALUES (?1,'local','preference',?2,?2,'label','Likes short answers.','active','user_explicit','user',?1,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
+            params![format!("mem-scope-{scope}"), scope],
+        )
+        .unwrap();
+    }
+    for index in 0..25 {
+        conn.execute(
+            "INSERT INTO explicit_user_preferences (user_id,preference_key,scope,value_json,status,source,created_at,updated_at)
+             VALUES ('local',?1,'global','\"v\"','active','user','2026-10-01T00:00:00Z',?2)",
+            params![format!("a_old_{index:02}"), "2026-10-01T00:00:00Z"],
+        )
+        .unwrap();
+    }
+    conn.execute(
+        "INSERT INTO explicit_user_preferences (user_id,preference_key,scope,value_json,status,source,created_at,updated_at)
+         VALUES ('local','user_note.zz','global','\"newest\"','active','user','2026-10-05T00:00:00Z','2026-10-05T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO explicit_user_preferences (user_id,preference_key,scope,value_json,status,source,created_at,updated_at)
+         VALUES ('local','soul.companionNotes','global','\"model\"','active','user','2026-10-06T00:00:00Z','2026-10-06T00:00:00Z')",
+        [],
+    )
+    .unwrap();
+    let pack = pack(&conn, "2026-10-03T00:00:00Z", "2026-10-10T00:00:00Z");
+    assert_eq!(pack.confirmed.len(), 3);
+    assert_eq!(pack.preferences[0].key, "user_note.zz");
+    assert!(pack.preferences.iter().all(|preference| preference.key != "soul.companionNotes"));
+}
+
+#[test]
+fn an_expired_confirmed_memory_stays_out_of_the_pack_and_a_malformed_expiry_stays_in() {
+    let (_dir, conn) = fixture();
+    for (id, valid_to) in [
+        ("mem-open", None),
+        ("mem-future", Some("2099-01-01T00:00:00+14:00")),
+        ("mem-expired", Some("2020-01-01T00:00:00Z")),
+        ("mem-bad", Some("not-a-timestamp")),
+    ] {
+        conn.execute(
+            "INSERT INTO memory_items (id,user_id,namespace,scope,canonical_key,normalized_label,content,status,source_class,created_by,content_hash,valid_to,last_observed_at,created_at,updated_at)
+             VALUES (?1,'local','strategy','activity:reading',?1,'label','Reads the stem first.','active','user_explicit','user',?1,?2,'2026-10-01T00:00:00Z','2026-10-01T00:00:00Z','2026-10-01T00:00:00Z')",
+            params![id, valid_to],
+        )
+        .unwrap();
+    }
+    let pack = pack(&conn, "2026-10-03T00:00:00Z", "2026-10-10T00:00:00Z");
+    let mut kept: Vec<&str> = pack.confirmed.iter().map(|entry| entry.canonical_key.as_str()).collect();
+    kept.sort_unstable();
+    assert_eq!(kept, vec!["mem-bad", "mem-future", "mem-open"]);
+}

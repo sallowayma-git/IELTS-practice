@@ -7,13 +7,12 @@ import {
   recordCoachReaskLink
 } from '@/api/memory-repository.js'
 import type { CoachFeedbackKind } from '@/api/memory-repository.js'
-import { practiceAssets, practiceCoach, practiceHistory, practiceReadingSuite, practiceSessions } from '@/api/practice-client.js'
+import { practiceAssets, practiceCoach, practiceHistory, practiceSessions } from '@/api/practice-client.js'
 import {
   READING_ACTIVITY,
   READING_COACH_ENABLED_SETTING_KEY,
   normalizeReadingCoachEnabled,
-  normalizeReadingRecordId,
-  normalizeReadingSuitePayload
+  normalizeReadingRecordId
 } from './contracts'
 
 interface CoachOptions {
@@ -39,12 +38,6 @@ export const readingHistoryApi = {
 
   async importArchive(payload: unknown) {
     return practiceHistory.importArchive(READING_ACTIVITY, payload)
-  }
-}
-
-export const readingSuiteApi = {
-  async create(payload = {}) {
-    return practiceReadingSuite.create(normalizeReadingSuitePayload(payload))
   }
 }
 

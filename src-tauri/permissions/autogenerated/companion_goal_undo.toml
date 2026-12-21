@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-companion-goal-undo"
+description = "Enables the companion_goal_undo command without any pre-configured scope."
+commands.allow = ["companion_goal_undo"]
+
+[[permission]]
+identifier = "deny-companion-goal-undo"
+description = "Denies the companion_goal_undo command without any pre-configured scope."
+commands.deny = ["companion_goal_undo"]

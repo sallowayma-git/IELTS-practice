@@ -340,6 +340,10 @@ fn signals_are_dropped_first_when_the_budget_is_tight() {
 #[test]
 fn an_old_frozen_profile_loads_and_keeps_its_bytes() {
     let (_dir, conn) = open();
+    upsert_explicit_preference(&conn, &ielts_domain::ExplicitPreferenceUpsert {
+        user_id: "local".into(), preference_key: "tone".into(), scope: "global".into(),
+        value: json!("brief"), source: "user".into(),
+    }).unwrap();
     let old = r#"{"preferences":[{"id":"preference:global:tone","statement":"tone: brief"}],"memories":[{"id":"mem-1","statement":"Misses qualifiers."}],"weakSkills":[{"skillKey":"reading.tfng","label":"TFNG","mastery":0.31,"distinctArticles":3}]}"#;
     let t = thread(&conn);
     conn.execute("UPDATE coach_threads SET learner_profile_json=?1 WHERE id=?2", params![old, t]).unwrap();

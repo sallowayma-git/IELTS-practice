@@ -831,18 +831,6 @@
           "markdownDescription": "Enables the coach_run command without any pre-configured scope."
         },
         {
-          "description": "Enables the cognitive_runtime_cancel command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-cognitive-runtime-cancel",
-          "markdownDescription": "Enables the cognitive_runtime_cancel command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the cognitive_runtime_health command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-cognitive-runtime-health",
-          "markdownDescription": "Enables the cognitive_runtime_health command without any pre-configured scope."
-        },
-        {
           "description": "Enables the cognitive_runtime_restart command without any pre-configured scope.",
           "type": "string",
           "const": "allow-cognitive-runtime-restart",
@@ -859,6 +847,12 @@
           "type": "string",
           "const": "allow-companion-cancel",
           "markdownDescription": "Enables the companion_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the companion_goal_undo command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-companion-goal-undo",
+          "markdownDescription": "Enables the companion_goal_undo command without any pre-configured scope."
         },
         {
           "description": "Enables the companion_profile_get command without any pre-configured scope.",
@@ -2733,18 +2727,6 @@
           "markdownDescription": "Denies the coach_run command without any pre-configured scope."
         },
         {
-          "description": "Denies the cognitive_runtime_cancel command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-cognitive-runtime-cancel",
-          "markdownDescription": "Denies the cognitive_runtime_cancel command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the cognitive_runtime_health command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-cognitive-runtime-health",
-          "markdownDescription": "Denies the cognitive_runtime_health command without any pre-configured scope."
-        },
-        {
           "description": "Denies the cognitive_runtime_restart command without any pre-configured scope.",
           "type": "string",
           "const": "deny-cognitive-runtime-restart",
@@ -2761,6 +2743,12 @@
           "type": "string",
           "const": "deny-companion-cancel",
           "markdownDescription": "Denies the companion_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the companion_goal_undo command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-companion-goal-undo",
+          "markdownDescription": "Denies the companion_goal_undo command without any pre-configured scope."
         },
         {
           "description": "Denies the companion_profile_get command without any pre-configured scope.",

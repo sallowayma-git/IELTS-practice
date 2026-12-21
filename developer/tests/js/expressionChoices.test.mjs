@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { catalog, choicePool, choices, normalize, status } from '../../../apps/writing-vue/src/modules/reading-recall/expressions.js'
+import { catalog, choicePool, choices, normalize, status } from '../../../apps/writing-vue/src/modules/vocabulary/paraphrase/expressions.js'
 
 const pair = (from, to, kind = 'word') => ({ from, to, kind })
 

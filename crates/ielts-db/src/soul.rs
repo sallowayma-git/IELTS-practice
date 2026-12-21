@@ -32,13 +32,17 @@ pub fn weekly_persona() -> String {
 }
 
 const MODEL_EDITABLE: [&str; 2] = ["soul.companionNotes", "soul.toneSuggestion"];
+/// SQL condition on `preference_key`: drops what the weekly pass wrote
+/// (`MODEL_EDITABLE`), so it is never read back as something the learner said.
+pub(crate) const LEARNER_WRITTEN_SQL: &str =
+    "preference_key NOT IN ('soul.companionNotes','soul.toneSuggestion')";
 pub const MAX_SOUL_REVISIONS: usize = 8;
 
 fn is_empty_value(value: &Value) -> bool {
     value.is_null() || value.as_str() == Some("")
 }
 
-fn values_equal(left: &Value, right: &Value) -> bool {
+pub(crate) fn values_equal(left: &Value, right: &Value) -> bool {
     if left == right || (is_empty_value(left) && is_empty_value(right)) {
         return true;
     }
@@ -230,20 +234,34 @@ fn prune_revisions(conn: &Connection, user_id: &str) -> DbResult<()> {
 
 /// The settings page's save: changed fields are audited as user edits.
 pub fn soul_update(conn: &Connection, user_id: &str, fields: &Value) -> DbResult<Value> {
+    let tx = conn.unchecked_transaction()?;
+    soul_write_in_transaction(&tx, user_id, fields, "user", "用户编辑")?;
+    tx.commit()?;
+    soul_snapshot(conn, user_id)
+}
+
+/// What `soul_update` writes, inside the caller's transaction, so another
+/// change (a chat answer's undo record) can commit with it. `actor` is one of
+/// the values `soul_revisions` accepts.
+pub(crate) fn soul_write_in_transaction(
+    conn: &rusqlite::Transaction<'_>,
+    user_id: &str,
+    fields: &Value,
+    actor: &str,
+    reason: &str,
+) -> DbResult<()> {
     let fields = fields
         .as_object()
         .ok_or_else(|| DbError::Validation("Soul fields must be an object".into()))?;
-    let tx = conn.unchecked_transaction()?;
     for (key, value) in fields {
         validate_soul_field(key, value)?;
-        let active = current(&tx, user_id, key)?;
+        let active = current(conn, user_id, key)?;
         if values_equal(&active, value) {
             continue;
         }
-        revise(&tx, user_id, key, value, "user", &json!([]), "用户编辑", None, None)?;
+        revise(conn, user_id, key, value, actor, &json!([]), reason, None, None)?;
     }
-    tx.commit()?;
-    soul_snapshot(conn, user_id)
+    Ok(())
 }
 
 /// Apply the weekly model's proposed edits inside the caller's transaction, so

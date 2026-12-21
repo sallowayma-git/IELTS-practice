@@ -19,7 +19,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { t, formatUiDate } from '@/i18n/index.js'
 import MoodMascot from '@/components/mascot/MoodMascot.vue'
 import { MOOD_NAMES } from '@/components/mascot/moods.js'
-import { useOutsidePress } from '@/modules/checklist/useOutsidePress.js'
+import { useOutsidePress } from '@/composables/useOutsidePress.js'
 import { useDayMoods } from './useDayMoods.js'
 
 const EDGE = 8
