@@ -26,7 +26,8 @@ P2-04 adds a `phone` adaptation profile on API 26 and six API 37 profiles: `phon
 two reading journeys and one annotation-editor journey; `boundary` also exercises
 actual single/dual-pane transitions. P2-07 adds `physical-tablet` and
 `physical-tablet-large-font` at the HONOR tablet's native 1200 x 2000 pixels and
-280 dpi. Both run the three adaptation journeys plus the pane-transition case,
+280 dpi, using a Pixel C AVD to avoid a phone cutout reducing the landscape width.
+Both run the three adaptation journeys plus the pane-transition case,
 asserting the effective landscape window, simultaneous panes despite less than
 480 dp of remaining reading height, retained scroll positions and focused input.
 The complete matrix executes **90 tests** (60 baseline plus 30 adaptation
