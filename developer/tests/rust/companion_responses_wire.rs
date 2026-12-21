@@ -191,3 +191,44 @@ fn responses_replays_ordered_output_phase_and_done_ciphertext() {
         assert_eq!(input, expected);
     }
 }
+
+#[test]
+fn responses_complete_calls_without_item_ids_supersede_argument_fragments() {
+    let delta = json!({"type":"response.function_call_arguments.delta","item_id":"item","delta":"{\"n\":"});
+    let call = json!({"type":"function_call","call_id":"call","name":"lookup","arguments":"{\"n\":2}"});
+    for (done_id, terminal_id) in [(false, false), (true, false), (false, true)] {
+        let mut decoder = ResponsesDecoder::default();
+        decoder.decode_sse(None, &delta.to_string()).unwrap();
+        let mut done = json!({"type":"response.output_item.done","item":call});
+        if done_id { done["item"]["id"] = json!("item"); }
+        decoder.decode_sse(None, &done.to_string()).unwrap();
+        let mut completed = json!({"type":"response.completed","response":{"output":[call]}});
+        if terminal_id { completed["response"]["output"][0]["id"] = json!("item"); }
+        let events = decoder.decode_sse(None, &completed.to_string()).unwrap();
+        let calls: Vec<_> = events.into_iter().filter_map(|e| match e {
+            CanonicalEvent::ToolCall(call) => Some(call), _ => None,
+        }).collect();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].arguments_json, r#"{"n":2}"#);
+    }
+
+    let mut decoder = ResponsesDecoder::default();
+    decoder.decode_sse(None, &delta.to_string()).unwrap();
+    let missing = json!({"type":"response.completed","response":{"output":[
+        {"type":"function_call","call_id":"call","name":"lookup"}
+    ]}});
+    assert!(decoder.decode_sse(None, &missing.to_string()).is_err());
+}
+
+#[test]
+fn responses_one_complete_anonymous_item_cannot_cover_two_unfinished_calls() {
+    let mut decoder = ResponsesDecoder::default();
+    for id in ["one", "two"] {
+        let delta = json!({"type":"response.function_call_arguments.delta","item_id":id,"delta":"{"});
+        decoder.decode_sse(None, &delta.to_string()).unwrap();
+    }
+    let completed = json!({"type":"response.completed","response":{"output":[
+        {"type":"function_call","call_id":"call","name":"lookup","arguments":"{}"}
+    ]}});
+    assert!(decoder.decode_sse(None, &completed.to_string()).is_err());
+}

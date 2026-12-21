@@ -57,3 +57,46 @@ fn anthropic_echoes_signed_blocks_only_in_the_live_tool_round() {
     })).unwrap();
     assert!(!final_events.iter().any(|e| matches!(e, CanonicalEvent::ReasoningEcho(_))));
 }
+
+#[test]
+fn anthropic_end_turn_replays_tools_and_only_signed_thinking_on_both_paths() {
+    let signed = json!({"type":"thinking","thinking":"","signature":"keep"});
+    let text = json!({"type":"text","text":"checking"});
+    let redacted = json!({"type":"redacted_thinking","data":"opaque"});
+    let tool = json!({"type":"tool_use","id":"one","name":"lookup","input":{"n":1}});
+    let blocks = [
+        json!({"type":"thinking","thinking":"unsigned"}),
+        text.clone(), json!({"type":"text","text":""}), signed.clone(),
+        json!({"type":"thinking","thinking":"also unsigned","signature":""}),
+        redacted.clone(), tool.clone(),
+    ];
+    let plain = AnthropicAdapter.decode_json(&json!({"stop_reason":"end_turn","content":blocks})).unwrap();
+    let mut decoder = AnthropicDecoder::default();
+    let mut stream = Vec::new();
+    let mut send = |frame: Value| stream.extend(decoder.decode_sse(None, &frame.to_string()).unwrap());
+    send(json!({"type":"message_start","message":{}}));
+    for (index, block) in blocks.iter().enumerate() {
+        send(json!({"type":"content_block_start","index":index,"content_block":block}));
+        send(json!({"type":"content_block_stop","index":index}));
+    }
+    send(json!({"type":"message_delta","delta":{"stop_reason":"end_turn"}}));
+    send(json!({"type":"message_stop"}));
+    for events in [plain, stream] {
+        let mut calls = Vec::new();
+        let mut reasoning = None;
+        for event in events {
+            match event {
+                CanonicalEvent::ToolCall(call) => calls.push(call),
+                CanonicalEvent::ReasoningEcho(echo) => reasoning = Some(echo),
+                _ => {}
+            }
+        }
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].id, "one");
+        let request = turns(&[
+            Message::Assistant { content: None, tool_calls: calls, reasoning },
+            Message::ToolResult { id:"one".into(), content:"ok".into(), is_error:false },
+        ]);
+        assert_eq!(request[0].content, [text.clone(), signed.clone(), redacted.clone(), tool.clone()]);
+    }
+}

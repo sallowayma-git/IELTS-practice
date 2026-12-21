@@ -375,12 +375,16 @@ async fn test_tools(runtime: &AiRuntime) -> Result<u64, ErrorEnvelope> {
     const RESULT: &str = "atlas-ready";
     let mut request = AgentModelRequest {
         messages: vec![AgentMessage::User {
-            content: "Call connection_probe exactly once with {}. Then reply with only the value of its result field.".into(),
+            content: "Call connection_probe exactly once with the string 'ping' in the message field. Then reply with only the value of its result field.".into(),
         }],
         tools: vec![AgentToolDefinition {
             name: TOOL.into(),
             description: "Return the connectivity check result.".into(),
-            parameters: json!({"type":"object","properties":{}}),
+            parameters: json!({
+                "type":"object",
+                "properties":{"message":{"type":"string"}},
+                "required":["message"],
+            }),
         }],
         temperature: 0.0,
         cache_key: None,
@@ -390,7 +394,8 @@ async fn test_tools(runtime: &AiRuntime) -> Result<u64, ErrorEnvelope> {
         .map_err(|failure| test_error(failure.error))?;
     reply.normalize_tool_call_ids(1, &Default::default());
     let [call] = reply.tool_calls.as_slice() else { return Err(invalid_tool_probe()) };
-    if call.name != TOOL || !serde_json::from_str::<Value>(&call.arguments_json).is_ok_and(|v| v == json!({})) {
+    let args = serde_json::from_str::<Value>(&call.arguments_json).map_err(|_| invalid_tool_probe())?;
+    if call.name != TOOL || !args["message"].is_string() {
         return Err(invalid_tool_probe());
     }
     let tool_call_id = call.id.clone();
@@ -403,7 +408,7 @@ async fn test_tools(runtime: &AiRuntime) -> Result<u64, ErrorEnvelope> {
     request.tool_choice_none = true;
     let answer = runtime.respond_streaming(request, &mut |_: &str| {}).await
         .map_err(|failure| test_error(failure.error))?;
-    if !answer.tool_calls.is_empty() || answer.content.as_deref().map(str::trim) != Some(RESULT) {
+    if !answer.tool_calls.is_empty() || answer.content.as_deref().is_none_or(|text| !text.contains(RESULT)) {
         return Err(invalid_tool_probe());
     }
     Ok(reply.latency_ms.saturating_add(answer.latency_ms))

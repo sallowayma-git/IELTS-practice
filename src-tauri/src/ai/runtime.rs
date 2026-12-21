@@ -638,7 +638,7 @@ impl AgentReply {
 /// `length` is OpenAI-style; `max_tokens` is Anthropic-style `stop_reason`.
 /// `model_context_window_exceeded` stops the reply the same way: the prompt
 /// plus the output reached the window before the answer finished.
-fn is_truncated(finish_reason: Option<&str>) -> bool {
+pub(super) fn is_truncated(finish_reason: Option<&str>) -> bool {
     matches!(
         finish_reason,
         Some("length" | "max_tokens" | "model_context_window_exceeded")
@@ -2978,8 +2978,9 @@ mod tests {
         ] {
             let mut script = vec![(200, "application/json", reply)];
             if expected_error.is_none() {
-                script.push((200, "text/event-stream", "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"id\":\"\",\"function\":{\"name\":\"connection_probe\",\"arguments\":\"{}\"},\"extra_content\":{\"google\":{\"thought_signature\":\"opaque\"}}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"));
-                script.push((200, "application/json", r#"{"choices":[{"message":{"content":"atlas-ready"},"finish_reason":"stop"}]}"#));
+                let call = r#"{"choices":[{"delta":{"tool_calls":[{"id":"","function":{"name":"connection_probe","arguments":"{\"message\":\"ping\"}"},"extra_content":{"google":{"thought_signature":"opaque"}}}]},"finish_reason":"tool_calls"}]}"#;
+                script.push((200, "text/event-stream", Box::leak(sse(&[call]).into_boxed_str())));
+                script.push((200, "application/json", r#"{"choices":[{"message":{"content":"\"atlas-ready\"."},"finish_reason":"stop"}]}"#));
             }
             let (runtime, server) = scripted_fixture_for("vendor/reasoner:free", script);
             let result = crate::commands::ai::test_runtime(runtime).await;
@@ -2988,6 +2989,9 @@ mod tests {
             let bodies = server.join().unwrap();
             assert_eq!(bodies.len(), if expected_error.is_none() { 3 } else { 1 });
             if expected_error.is_none() {
+                let schema = &bodies[1]["tools"][0]["function"]["parameters"];
+                assert_eq!(schema["required"], json!(["message"]));
+                assert_eq!(schema["properties"]["message"]["type"], "string");
                 let messages = &bodies[2]["messages"];
                 assert_eq!(messages[1]["tool_calls"][0]["extra_content"]["google"]["thought_signature"], "opaque");
                 assert_eq!(messages[1]["tool_calls"][0]["id"], "r1-0");

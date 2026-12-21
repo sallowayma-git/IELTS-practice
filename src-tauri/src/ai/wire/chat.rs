@@ -100,6 +100,7 @@ struct ChatDecoder {
     calls: BTreeMap<u64, AgentToolCall>,
     last: Option<u64>,
     extras: BTreeMap<u64, Value>,
+    completed_extras: Vec<Value>,
     reasoning: serde_json::Map<String, Value>,
 }
 
@@ -127,6 +128,9 @@ impl ChatDecoder {
 
     fn fragment(&mut self, entry: &Value) -> Result<(), String> {
         let (index, repeated) = self.resolve(entry)?;
+        if self.completed_extras.len() + self.calls.len() >= 128 && !self.calls.contains_key(&index) {
+            return Err("AI returned too many tool calls".into());
+        }
         self.last = Some(index);
         let call = self.calls.entry(index).or_insert_with(|| AgentToolCall {
             id: String::new(), name: String::new(), arguments_json: String::new(),
@@ -166,13 +170,20 @@ impl ChatDecoder {
 
     fn finish_calls(&mut self) -> Vec<CanonicalEvent> {
         self.last = None;
-        if !self.extras.is_empty() {
-            let extras = self.calls.keys().map(|i| self.extras.remove(i).unwrap_or(Value::Null));
-            self.reasoning.insert("call_extras".into(), Value::Array(extras.collect()));
+        // A gateway can restart indexes after each finish_reason. The fold
+        // appends calls but replaces its echo, so snapshots use reply positions.
+        let mut events = Vec::new();
+        for (index, call) in std::mem::take(&mut self.calls) {
+            self.completed_extras.push(self.extras.remove(&index).unwrap_or(Value::Null));
+            events.push(CanonicalEvent::ToolCall(call));
         }
-        let mut events = std::mem::take(&mut self.calls).into_values().map(CanonicalEvent::ToolCall).collect::<Vec<_>>();
-        if !events.is_empty() && !self.reasoning.is_empty() {
-            events.push(CanonicalEvent::ReasoningEcho(ReasoningEcho::Chat(std::mem::take(&mut self.reasoning))));
+        if events.is_empty() { return events; }
+        let mut echo = self.reasoning.clone();
+        if self.completed_extras.iter().any(|extra| !extra.is_null()) {
+            echo.insert("call_extras".into(), Value::Array(self.completed_extras.clone()));
+        }
+        if !echo.is_empty() {
+            events.push(CanonicalEvent::ReasoningEcho(ReasoningEcho::Chat(echo)));
         }
         events
     }

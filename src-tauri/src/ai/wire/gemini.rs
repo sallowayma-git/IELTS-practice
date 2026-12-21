@@ -235,6 +235,14 @@ impl GeminiDecoder {
                 events.push(CanonicalEvent::TextDelta(text));
             }
         }
+        // Empty text can carry a standalone signature. A function call
+        // is also meaningful even if a gateway adds an empty text field.
+        if part["text"] == ""
+            && part.get("functionCall").is_none()
+            && part.get("thoughtSignature").is_none()
+        {
+            return Ok(());
+        }
         self.parts.push(part.clone());
         Ok(())
     }

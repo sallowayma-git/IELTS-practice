@@ -152,3 +152,44 @@ fn indexless_fragments_still_require_an_anchor_and_obey_limits() {
     assert!(decoder.fragment(&json!({"function":{"name":"extra"}})).is_err());
     assert!(decoder.fragment(&json!({"function":{"arguments":"x".repeat(65537)}})).is_err());
 }
+
+#[test]
+fn chat_signatures_follow_reply_positions_across_repeated_finish_markers() {
+    let mut decoder = ChatDecoder::default();
+    let mut events = Vec::new();
+    for (id, signature) in [("a", None), ("b", Some("first")), ("c", None), ("d", Some("last"))] {
+        let mut call = json!({"index":0,"id":id,"function":{"name":"find","arguments":"{}"}});
+        if let Some(sig) = signature {
+            call["extra_content"] = json!({"google":{"thought_signature":sig}});
+        }
+        let frame = json!({"choices":[{"delta":{"tool_calls":[call]},"finish_reason":"tool_calls"}]});
+        events.extend(decoder.decode_sse(None, &frame.to_string()).unwrap());
+    }
+    let mut tool_calls = Vec::new();
+    let mut reasoning = None;
+    for event in events {
+        match event {
+            CanonicalEvent::ToolCall(call) => tool_calls.push(call),
+            CanonicalEvent::ReasoningEcho(echo) => reasoning = Some(echo),
+            _ => {}
+        }
+    }
+    let message = message_json(&Message::Assistant { content: None, tool_calls, reasoning });
+    let calls = message["tool_calls"].as_array().unwrap();
+    assert_eq!(calls.len(), 4);
+    assert!(calls[0].get("extra_content").is_none());
+    assert_eq!(calls[1]["extra_content"]["google"]["thought_signature"], "first");
+    assert!(calls[2].get("extra_content").is_none());
+    assert_eq!(calls[3]["extra_content"]["google"]["thought_signature"], "last");
+}
+
+#[test]
+fn chat_finish_markers_do_not_reset_the_call_limit() {
+    let mut decoder = ChatDecoder::default();
+    let entry = json!({"index":0,"function":{"name":"lookup","arguments":"{}"}});
+    for _ in 0..128 {
+        decoder.fragment(&entry).unwrap();
+        assert_eq!(decoder.finish_calls().len(), 1);
+    }
+    assert!(decoder.fragment(&entry).is_err());
+}

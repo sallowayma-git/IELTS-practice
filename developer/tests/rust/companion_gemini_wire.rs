@@ -31,8 +31,10 @@ fn gemini_parallel_results_follow_original_calls_and_preserve_anonymous_parts() 
         {"thoughtSignature":"standalone"},
         {"functionCall":{"id":"upstream","name":"find","args":{}}}
     ]);
+    let mut received = parts.clone();
+    received.as_array_mut().unwrap().push(json!({"text":""}));
     let events = GeminiAdapter.decode_json(&json!({
-        "candidates":[{"content":{"parts":parts},"finishReason":"STOP"}]
+        "candidates":[{"content":{"parts":received},"finishReason":"STOP"}]
     })).unwrap();
     let mut reasoning = None;
     let mut calls = Vec::new();
@@ -87,10 +89,12 @@ fn gemini_preserves_stream_order_and_opaque_parts_without_displaying_thoughts() 
         {"text":"b"},{"functionCall":{"id":"a","name":"find","args":{}}},
         {"text":"c"},{"functionCall":{"name":"search"}},{"text":"","thoughtSignature":"sig"}
     ]);
+    let mut received = second.clone();
+    received.as_array_mut().unwrap().push(json!({"text":""}));
     let mut events = Vec::new();
     for frame in [
         json!({"candidates":[{"content":{"parts":first}}],"usageMetadata":{"promptTokenCount":1}}),
-        json!({"candidates":[{"content":{"parts":second},"finishReason":"STOP"}]}),
+        json!({"candidates":[{"content":{"parts":received},"finishReason":"STOP"}]}),
         json!({"usageMetadata":{"promptTokenCount":5,"cachedContentTokenCount":2,
             "toolUsePromptTokenCount":3,"candidatesTokenCount":7,"thoughtsTokenCount":4}}),
     ] {

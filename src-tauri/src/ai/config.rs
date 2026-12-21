@@ -77,7 +77,7 @@ fn gemini_base_url(url: &str) -> String {
         _ => base,
     };
     let base = base.trim_end_matches('/');
-    if base == "https://generativelanguage.googleapis.com" {
+    if base.split_once("://").is_some_and(|(_, host)| !host.is_empty() && !host.contains('/')) {
         return format!("{base}/v1beta");
     }
     base.into()
@@ -473,7 +473,14 @@ mod tests {
                        "/models/m:streamGenerateContent?alt=sse"] {
             assert_eq!(normalize_base_url(&format!("{google}{suffix}"), "", WireProtocol::Gemini), google);
         }
-        assert_eq!(normalize_base_url("proxy.test", "", WireProtocol::Gemini), "https://proxy.test");
+        for (input, expected) in [
+            ("proxy.test", "https://proxy.test/v1beta"),
+            ("http://localhost:8123/", "http://localhost:8123/v1beta"),
+            ("proxy.test/openai", "https://proxy.test/v1beta"),
+            ("proxy.test/v1beta/", "https://proxy.test/v1beta"),
+        ] {
+            assert_eq!(normalize_base_url(input, "", WireProtocol::Gemini), expected);
+        }
         assert_eq!(normalize_base_url("proxy.test/path/openai", "", WireProtocol::Gemini), "https://proxy.test/path");
         let compat = format!("{google}/openai");
         assert_eq!(normalize_base_url(&compat, "", WireProtocol::OpenAiChat), compat);

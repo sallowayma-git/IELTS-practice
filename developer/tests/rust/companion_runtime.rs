@@ -129,15 +129,15 @@ async fn native_probes_require_an_actual_tool_round_trip() {
     for (protocol, text, call, answer) in [
         (WireProtocol::Gemini,
             r#"{"candidates":[{"content":{"parts":[{"text":"{\"ok\":true}"}]},"finishReason":"STOP"}]}"#,
-            r#"{"candidates":[{"content":{"parts":[{"functionCall":{"name":"connection_probe","args":{}},"thoughtSignature":"opaque"}]},"finishReason":"STOP"}]}"#,
+            r#"{"candidates":[{"content":{"parts":[{"functionCall":{"name":"connection_probe","args":{"message":"ping"}},"thoughtSignature":"opaque"}]},"finishReason":"STOP"}]}"#,
             r#"{"candidates":[{"content":{"parts":[{"text":"atlas-ready"}]},"finishReason":"STOP"}]}"#),
         (WireProtocol::OpenAiResponses,
             r#"{"output":[{"type":"message","content":[{"type":"output_text","text":"{\"ok\":true}"}]}]}"#,
-            r#"{"output":[{"type":"function_call","call_id":"a","name":"connection_probe","arguments":"{}"}]}"#,
+            r#"{"output":[{"type":"function_call","call_id":"a","name":"connection_probe","arguments":"{\"message\":\"ping\"}"}]}"#,
             r#"{"output":[{"type":"message","content":[{"type":"output_text","text":"atlas-ready"}]}]}"#),
         (WireProtocol::AnthropicMessages,
             r#"{"content":[{"type":"text","text":"{\"ok\":true}"}],"stop_reason":"end_turn"}"#,
-            r#"{"content":[{"type":"tool_use","id":"a","name":"connection_probe","input":{}}],"stop_reason":"tool_use"}"#,
+            r#"{"content":[{"type":"tool_use","id":"a","name":"connection_probe","input":{"message":"ping"}}],"stop_reason":"tool_use"}"#,
             r#"{"content":[{"type":"text","text":"atlas-ready"}],"stop_reason":"end_turn"}"#),
     ] {
         let script = [text, call, answer].map(|s| (200, "application/json", s)).to_vec();
@@ -198,4 +198,86 @@ async fn gemini_two_tool_rounds_preserve_each_signature_and_pair_results_once() 
     assert_eq!(turns[3]["parts"][1]["functionCall"]["id"], "b");
     assert_eq!(turns[4]["parts"][0]["functionResponse"]["id"], "b");
     assert_eq!(turns[4]["parts"][0]["functionResponse"]["name"], "read");
+}
+
+fn anthropic_broken_input_stream(reason: &str) -> &'static str {
+    let summary = json!({"type":"message_delta","delta":{"stop_reason":reason},"usage":{"output_tokens":9}});
+    let body = sse(&[
+        r#"{"type":"message_start","message":{}}"#,
+        r#"{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"valid","name":"search_learning_events","input":{"limit":1}}}"#,
+        r#"{"type":"content_block_stop","index":0}"#,
+        r#"{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"broken","name":"search_learning_events","input":{}}}"#,
+        r#"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"limit\":"}}"#,
+        r#"{"type":"content_block_stop","index":1}"#,
+        &summary.to_string(),
+        r#"{"type":"message_stop"}"#,
+    ]);
+    Box::leak(body.into_boxed_str())
+}
+
+#[tokio::test]
+async fn anthropic_partial_arguments_do_not_mask_truncation() {
+    for reason in ["max_tokens", "model_context_window_exceeded"] {
+        let (runtime, server) = scripted_wire_fixture(WireProtocol::AnthropicMessages, "model",
+            vec![(200, "text/event-stream", anthropic_broken_input_stream(reason))]);
+        let failure = runtime.respond_streaming(fixture_agent_request(), &mut |_: &str| {}).await.unwrap_err();
+        assert!(failure.error.truncated);
+        assert_eq!(failure.usage.unwrap().output_tokens, 9);
+        assert_eq!(server.join().unwrap().len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn anthropic_bad_json_rejects_every_call_and_allows_a_corrective_turn() {
+    use ielts_application::{AgentCancelToken, AgentService, RunAgentCommand};
+    let temp = tempfile::tempdir().unwrap();
+    let db = crate::app::state::test_support::test_db(temp.path());
+    let store = crate::app::application_store::ApplicationStore::new(&db);
+    let tools = crate::agent::LearningReadTools::new(&db);
+    let (runtime, server) = scripted_wire_fixture(WireProtocol::AnthropicMessages, "model", vec![
+        (200, "text/event-stream", anthropic_broken_input_stream("tool_use")),
+        (200, "application/json", r#"{"content":[{"type":"text","text":"corrected"}],"stop_reason":"end_turn"}"#),
+    ]);
+    let command = RunAgentCommand {
+        run_id:"broken-input".into(), provider_id:"anthropic".into(), model:"model".into(),
+        run_kind:ielts_domain::AgentRunKind::Coach, system_prompt:"coach".into(),
+        user_prompt:"look up evidence".into(), temperature:0.0, limits:Default::default(),
+    };
+    let answer = AgentService::run_coach_streaming(
+        &store, &runtime, &tools, command, &AgentCancelToken::new(), "thread", vec![], &mut |_, _: &str| {},
+    ).await.unwrap();
+    assert_eq!(answer.content, "corrected");
+    let requests = server.join().unwrap();
+    let turns = &requests[1]["messages"];
+    assert_eq!(turns[1]["content"][0]["input"], json!({"limit":1}));
+    assert_eq!(turns[1]["content"][1]["input"], json!({}));
+    for (index, id) in ["valid", "broken"].iter().enumerate() {
+        let result = &turns[2]["content"][index];
+        assert_eq!(result["tool_use_id"], *id);
+        assert_eq!(result["is_error"], true);
+        assert!(result["content"].as_str().unwrap().contains("agent.invalid_arguments"));
+    }
+}
+
+#[tokio::test]
+async fn probe_rejects_wrong_tool_invalid_arguments_and_missing_result() {
+    let text = r#"{"choices":[{"message":{"content":"{\"ok\":true}"}}]}"#;
+    for (tool, args, check_result) in [
+        ("wrong", r#"{"message":"ping"}"#, false),
+        ("connection_probe", "{", false),
+        ("connection_probe", "[]", false),
+        ("connection_probe", "{}", false),
+        ("connection_probe", r#"{"message":2}"#, false),
+        ("connection_probe", r#"{"message":"ping"}"#, true),
+    ] {
+        let call = json!({"id":"a","function":{"name":tool,"arguments":args}});
+        let body = json!({"choices":[{"message":{"tool_calls":[call]},"finish_reason":"tool_calls"}]});
+        let body: &'static str = Box::leak(body.to_string().into_boxed_str());
+        let mut script = vec![(200, "application/json", text), (200, "application/json", body)];
+        if check_result { script.push((200, "application/json", text)); }
+        let (runtime, server) = scripted_fixture(script);
+        let error = crate::commands::ai::test_runtime(runtime).await.error.unwrap();
+        assert_eq!(error.code, "ai.invalid_tool_probe");
+        assert_eq!(server.join().unwrap().len(), if check_result { 3 } else { 2 });
+    }
 }

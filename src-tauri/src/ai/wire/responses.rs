@@ -202,7 +202,11 @@ impl ResponsesDecoder {
             item["arguments"] = json!(call.arguments_json);
             events.push(CanonicalEvent::ToolCall(call));
         }
-        if !self.arguments.is_empty() {
+        // A gateway may drop the item ID on a complete call. Such a call
+        // cannot consume its keyed deltas, but its final arguments suffice.
+        // Excess unmatched streams still indicate a missing call.
+        let unkeyed = calls.len() - ids.len();
+        if self.arguments.len() > unkeyed {
             return Err("AI Responses tool call is incomplete".into());
         }
         events.extend(replay(output));
@@ -218,7 +222,7 @@ fn merge_item(terminal: &mut Value, done: Value) -> Result<(), String> {
     }
     if done["type"] == "function_call" {
         let call = tool_call(&done, None)?;
-        if terminal["id"] != done["id"] || tool_call(terminal, Some(&call.arguments_json))? != call {
+        if tool_call(terminal, Some(&call.arguments_json))? != call {
             return Err("AI Responses returned conflicting tool calls".into());
         }
     }
@@ -360,7 +364,7 @@ fn text_message(role: &str, text: &str) -> Value {
 fn tool_call(item: &Value, fallback: Option<&str>) -> Result<AgentToolCall, String> {
     let arguments = match item["arguments"].as_str() {
         None if item["arguments"].is_null() => fallback,
-        Some("") => fallback.or(Some("")),
+        Some("") => fallback,
         other => other,
     };
     let call = (|| {
