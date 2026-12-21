@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import build_info
 import create_beta_kit
+import download_upgrade_baseline
 import run_upgrade_checks
 import upgrade_support as upgrade
 
@@ -84,6 +85,26 @@ class UpgradeTests(unittest.TestCase):
         snapshot = upgrade.database_snapshot(directory)
         self.assertEqual(99, snapshot["tables"]["drafts"]["rows"][0][2])
 
+    def test_snapshot_reads_files_when_android_requires_shell_builtin_test(self):
+        source = self.database()
+        adb = upgrade.Adb("emulator-5554", self.root / "logs", "adb")
+        def old_android(label, *args, **kwargs):
+            entry = {"returncode": 0}
+            adb.commands.append(entry)
+            if label == "snapshot-stopped":
+                return ""
+            if label.startswith("exists-"):
+                if args[-3:-1] != ("sh", "-c"):
+                    raise RuntimeError("run-as: exec failed for test: Permission denied")
+                self.assertTrue(args[-1].startswith("'test -f ") and args[-1].endswith("'"))
+                relative = args[-1][1:-1].removeprefix("test -f ")
+                entry["returncode"] = 0 if (source / relative).exists() else 1
+                return ""
+            return (source / args[-1]).read_bytes()
+        with patch.object(adb, "run", side_effect=old_android):
+            result = adb.snapshot(self.root / "copied")
+        self.assertEqual(upgrade.database_snapshot(source), result)
+
     def test_missing_corrupt_and_wrong_schema_snapshots_fail(self):
         with self.assertRaises(ValueError):
             upgrade.database_snapshot(self.root)
@@ -151,6 +172,15 @@ class UpgradeTests(unittest.TestCase):
         (self.root / "upgrade-report.json").write_text(json.dumps({"device": {"sdk": "26"}, "baseline": "p1", "passed": False}))
         with self.assertRaises(ValueError):
             create_beta_kit.verified_reports(self.root, self.root, {})
+
+    def test_expired_baseline_does_not_create_a_replacement_download(self):
+        metadata = {"id": upgrade.baselines()["baselines"]["p1"]["artifact_id"], "expired": True}
+        output = self.root / "download"
+        with patch("sys.argv", ["download", "--baseline", "p1", "--output", str(output)]), \
+             patch.object(download_upgrade_baseline.subprocess, "check_output", return_value=json.dumps(metadata)):
+            with self.assertRaises(ValueError):
+                download_upgrade_baseline.main()
+        self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":

@@ -168,7 +168,11 @@ class Adb:
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=False)
         for relative in DATA_FILES:
-            exists = self.run("exists-" + Path(relative).name, "shell", "run-as", PACKAGE, "test", "-f", relative, missing=True)
+            # Android 8 does not expose an executable test to run-as. Invoke the
+            # shell builtin. adb joins shell arguments, so retain quotes around
+            # its command; relative comes only from the fixed DATA_FILES list.
+            self.run("exists-" + Path(relative).name, "shell", "run-as", PACKAGE, "sh", "-c",
+                     "'test -f " + relative + "'", missing=True)
             if self.commands[-1]["returncode"] == 1:
                 if relative == DATA_FILES[0]:
                     raise ValueError("Installed application has no database to verify")
