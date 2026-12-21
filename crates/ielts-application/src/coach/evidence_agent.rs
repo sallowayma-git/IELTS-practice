@@ -174,7 +174,7 @@ fn replay_overhead(message: &AgentMessage) -> u32 {
     let AgentMessage::Assistant { reasoning: Some(echo), .. } = message else { return 0 };
     match echo {
         ReasoningEcho::Chat(fields) => estimate_tokens(&json!(fields).to_string()),
-        ReasoningEcho::Anthropic(items) | ReasoningEcho::Responses(items) => {
+        ReasoningEcho::Anthropic(items) | ReasoningEcho::Responses(items) | ReasoningEcho::Gemini(items) => {
             let wire = estimate_tokens(&json!(items).to_string());
             wire.saturating_sub(estimate_tokens(&json!(message).to_string()))
         }

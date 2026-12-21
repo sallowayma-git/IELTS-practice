@@ -1,6 +1,7 @@
 ## yetone/magpie
 
 Portions adapted from yetone/magpie, commit fc8eb2d2.
+Gemini protocol reference, commit 757c20deefb6a63d4462174c5f91a192145c65c5.
 
 MIT License
 
@@ -31,6 +32,32 @@ Chat tool call handling references commit 4e9fb3075fa6bd495bbe9da040d85c5f4272f3
 MIT License
 
 Copyright (c) 2025 Jason Young
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## jeremychone/rust-genai
+
+Gemini protocol reference, v0.7.7, commit 30334a2a173d53707563d903c42177adc84b1bde.
+
+MIT License
+
+Copyright (c) 2026 Jeremy Chone
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

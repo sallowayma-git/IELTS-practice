@@ -15,6 +15,10 @@ export const PROVIDER_DEFAULTS = Object.freeze({
     base_url: 'https://api.anthropic.com',
     protocol: 'anthropic'
   },
+  gemini: {
+    base_url: 'https://generativelanguage.googleapis.com/v1beta',
+    protocol: 'gemini'
+  },
   custom: {
     base_url: '',
     protocol: 'chat'

@@ -772,7 +772,7 @@ impl AiRuntime {
     ) -> Result<(T, u64, u32, Option<String>), ChatCompletionFailure> {
         let started = Instant::now();
         let OpenedResponse { response, retry_count: attempt, clock, .. } = self
-            .send_with_retries(body, started, timeout)
+            .send_with_retries(body, started, timeout, false)
             .await
             .map_err(|rejected| rejected.failure)?;
         let provider_request_id = provider_request_id_from_headers(response.headers());
@@ -801,6 +801,7 @@ impl AiRuntime {
         body: &Value,
         started: Instant,
         timeout: Duration,
+        stream: bool,
     ) -> Result<OpenedResponse, Rejected> {
         let adapter = adapter(self.config.protocol);
         let mut credentials = ActiveAuth::start(&self.credential).await
@@ -808,9 +809,9 @@ impl AiRuntime {
         let mut attempt = 0;
         let mut retry_count = 0;
         loop {
-            let endpoint = adapter.endpoint(credentials.base_url(&self.config.base_url));
+            let endpoint = adapter.endpoint(credentials.base_url(&self.config.base_url), &self.config.model, stream);
             let (request, prepared) = credentials.request(&self.client, &endpoint, adapter, body);
-            let streamed = prepared.as_ref().map_or(body, |wire| &wire.body)["stream"] == true;
+            let streamed = prepared.as_ref().map_or(stream, |wire| wire.body["stream"] == true);
             if self.send_guard.as_ref().is_some_and(|allow| !allow(body)) {
                 let error = ModelError::classed("请求已失效，请重新发起。", false, "interrupted");
                 return Err(Rejected {
@@ -842,6 +843,7 @@ impl AiRuntime {
                     } else {
                         let id = provider_request_id_from_headers(response.headers());
                         let text = String::from_utf8_lossy(&bounded_response_body(response, timeout).await).into_owned();
+                        let text = self.redact_key(text);
                         let retryable = (status.is_server_error() || status.as_u16() == 429)
                             && !is_quota_exhausted_body(&text);
                         let error = provider_http_error(status, &text, retryable);
@@ -1484,6 +1486,7 @@ fn separates_reasoning(url: &reqwest::Url) -> bool {
         (Some("api.openai.com"), "/v1" | "/v1/chat/completions")
             | (Some("api.deepseek.com"), "/v1" | "/v1/chat/completions")
             | (Some("openrouter.ai"), "/api/v1" | "/api/v1/chat/completions")
+            | (Some("generativelanguage.googleapis.com"), "/v1beta/openai" | "/v1beta/openai/chat/completions")
     )
 }
 
@@ -1746,7 +1749,7 @@ impl AiRuntime {
         timeout: Duration,
         observed: bool,
     ) -> Result<Option<OpenedResponse>, ChatCompletionFailure> {
-        match self.send_with_retries(body, Instant::now(), timeout).await {
+        match self.send_with_retries(body, Instant::now(), timeout, true).await {
             Ok(open) => Ok(Some(open)),
             Err(Rejected { status_and_body: Some((status, text)), .. })
                 if stream_refused(status, &text)
@@ -1792,7 +1795,7 @@ impl AiRuntime {
 
     async fn post_wire(&self, body: &Value, timeout: Duration) -> Result<WireReply, AgentModelFailure> {
         let started = Instant::now();
-        let opened = self.send_with_retries(body, started, timeout).await
+        let opened = self.send_with_retries(body, started, timeout, false).await
             .map_err(|rejected| rejected.failure.into_trace())?;
         self.read_wire(opened, started, &mut |_: &str| {}, None).await
     }
@@ -1829,7 +1832,7 @@ impl AiRuntime {
         let fold = if body.event_stream {
             let fold = StreamFold {
                 decoder: Some(adapter.decoder()),
-                requires_terminal_event: self.config.protocol != WireProtocol::OpenAiChat,
+                requires_terminal_event: adapter.requires_terminal_event(),
                 strip_upstream_metadata: self.uses_subscription(),
                 allow_plain_text: agent,
                 ..if agent && self.config.protocol == WireProtocol::OpenAiChat {
@@ -1871,7 +1874,15 @@ impl AiRuntime {
         Ok(WireReply { fold, started, retry_count, header_id })
     }
 
+    fn redact_key(&self, message: String) -> String {
+        match &self.credential {
+            RuntimeCredential::ApiKey(key) if !key.is_empty() => message.replace(key.as_str(), "[redacted]"),
+            _ => message,
+        }
+    }
+
     fn safe_wire_failure(&self, mut failure: AgentModelFailure) -> AgentModelFailure {
+        failure.error.message = self.redact_key(failure.error.message);
         if self.uses_subscription() && !failure.error.retryable && !failure.error.truncated {
             let error = subscription_failure("ai.subscription.backend_rejected", "订阅后端返回了无效响应");
             failure.error = ModelError::recoverable_with_api_key(error, None);
@@ -2496,6 +2507,7 @@ mod tests {
                         WireProtocol::OpenAiChat => ("/chat/completions", "authorization: bearer fixture-key"),
                         WireProtocol::OpenAiResponses => ("/responses", "authorization: bearer fixture-key"),
                         WireProtocol::AnthropicMessages => ("/v1/messages", "x-api-key: fixture-key"),
+                        WireProtocol::Gemini => ("/models/configured-model:generateContent", "x-goog-api-key: fixture-key"),
                     };
                     assert!(headers.starts_with(&format!("POST {path} HTTP/1.1")));
                     assert!(headers.to_ascii_lowercase().lines().any(|line| line == authentication));
@@ -2531,8 +2543,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn three_wire_protocols_record_usage_from_the_provider() {
+    async fn wire_protocols_record_usage_from_the_provider() {
         for (protocol, reply) in [
+            (WireProtocol::Gemini, r#"{"candidates":[{"content":{"parts":[{"text":"hello"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":7,"candidatesTokenCount":4}}"#),
             (WireProtocol::OpenAiChat, r#"{"choices":[{"message":{"content":"hello"}}],"usage":{"prompt_tokens":7,"completion_tokens":4}}"#),
             (WireProtocol::OpenAiResponses, r#"{"output":[{"type":"message","content":[{"type":"output_text","text":"hello"}]}],"usage":{"input_tokens":7,"output_tokens":4}}"#),
             (WireProtocol::AnthropicMessages, r#"{"content":[{"type":"text","text":"hello"}],"usage":{"input_tokens":7,"output_tokens":4}}"#),
@@ -2963,12 +2976,23 @@ mod tests {
             (cut, Some("ai.test_output_truncated")),
             (invalid, Some("ai.invalid_test_response")),
         ] {
-            let (runtime, server) = scripted_fixture_for("vendor/reasoner:free", vec![(200, "application/json", reply)]);
+            let mut script = vec![(200, "application/json", reply)];
+            if expected_error.is_none() {
+                script.push((200, "text/event-stream", "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"id\":\"\",\"function\":{\"name\":\"connection_probe\",\"arguments\":\"{}\"},\"extra_content\":{\"google\":{\"thought_signature\":\"opaque\"}}}]},\"finish_reason\":\"tool_calls\"}]}\n\n"));
+                script.push((200, "application/json", r#"{"choices":[{"message":{"content":"atlas-ready"},"finish_reason":"stop"}]}"#));
+            }
+            let (runtime, server) = scripted_fixture_for("vendor/reasoner:free", script);
             let result = crate::commands::ai::test_runtime(runtime).await;
             assert_eq!(result.ok, expected_error.is_none());
             assert_eq!(result.error.as_ref().map(|e| e.code.as_str()), expected_error);
             let bodies = server.join().unwrap();
-            assert_eq!(bodies.len(), 1);
+            assert_eq!(bodies.len(), if expected_error.is_none() { 3 } else { 1 });
+            if expected_error.is_none() {
+                let messages = &bodies[2]["messages"];
+                assert_eq!(messages[1]["tool_calls"][0]["extra_content"]["google"]["thought_signature"], "opaque");
+                assert_eq!(messages[1]["tool_calls"][0]["id"], "r1-0");
+                assert_eq!(messages[2]["tool_call_id"], "r1-0");
+            }
             for field in ["max_tokens", "max_completion_tokens", "max_output_tokens"] {
                 assert!(bodies[0].get(field).is_none(), "{field}");
             }
@@ -3879,6 +3903,8 @@ mod tests {
         for (protocol, official, custom) in [
             (WireProtocol::OpenAiResponses, "https://api.openai.com/v1/responses", "https://api.openai.com/custom/responses"),
             (WireProtocol::OpenAiResponses, "https://chatgpt.com/backend-api/codex/responses", "https://api.openai.com/v1/responses"),
+            (WireProtocol::Gemini, "https://generativelanguage.googleapis.com/v1beta/models/m:streamGenerateContent?alt=sse",
+                "https://gateway.example/v1beta/models/m:streamGenerateContent?alt=sse"),
             (WireProtocol::AnthropicMessages, "https://api.anthropic.com/v1/messages", "https://api.anthropic.com/custom/v1/messages"),
         ] {
             let adapter = adapter(protocol);
@@ -4312,7 +4338,9 @@ mod tests {
         responses: Vec<(u16, &'static str, &'static str)>,
     ) -> (AiRuntime, thread::JoinHandle<Vec<Value>>) {
         let model = model.to_owned();
-        let path = adapter(protocol).endpoint("");
+        let route = |stream| adapter(protocol).endpoint("http://localhost", &model, stream)
+            .trim_start_matches("http://localhost").to_string();
+        let paths = [route(false), route(true)];
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let address = listener.local_addr().unwrap();
@@ -4343,7 +4371,7 @@ mod tests {
                     }
                 };
                 let headers = std::str::from_utf8(&request[..headers_end]).unwrap().to_owned();
-                assert!(headers.starts_with(&format!("POST {path} HTTP/1.1")));
+                assert!(paths.iter().any(|path| headers.starts_with(&format!("POST {path} HTTP/1.1"))));
                 let length: usize = headers
                     .lines()
                     .find_map(|line| {

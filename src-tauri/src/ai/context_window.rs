@@ -38,7 +38,7 @@ fn agent_message_tokens(message: &AgentMessage) -> u32 {
         AgentMessage::System { content } | AgentMessage::User { content } => estimate_tokens(content),
         AgentMessage::ToolResult { content, .. } => estimate_tokens(content),
         AgentMessage::Assistant { content, tool_calls, reasoning } => {
-            if let Some(ReasoningEcho::Anthropic(items) | ReasoningEcho::Responses(items)) = reasoning {
+            if let Some(ReasoningEcho::Anthropic(items) | ReasoningEcho::Responses(items) | ReasoningEcho::Gemini(items)) = reasoning {
                 return items.iter().fold(0u32, |total, item| {
                     total.saturating_add(estimate_tokens(&item.to_string()))
                 });

@@ -14,7 +14,7 @@ use crate::ai::runtime::extract_provider_error_detail;
 pub(in crate::ai) struct ChatAdapter;
 
 impl WireAdapter for ChatAdapter {
-    fn endpoint(&self, base_url: &str) -> String {
+    fn endpoint(&self, base_url: &str, _model: &str, _stream: bool) -> String {
         format!("{}/chat/completions", base_url.trim_end_matches('/'))
     }
 
@@ -67,6 +67,8 @@ impl WireAdapter for ChatAdapter {
         }
         body
     }
+
+    fn requires_terminal_event(&self) -> bool { false }
 
     fn enable_stream(&self, body: &mut Value) {
         body["stream"] = json!(true);

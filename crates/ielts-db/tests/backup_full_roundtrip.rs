@@ -714,6 +714,8 @@ fn backup_creation_refuses_plaintext_secret_even_if_sql_bypassed_settings_api() 
     assert!(error.to_string().contains("secret material"));
 }
 
+include!("../../../developer/tests/rust/gemini_backup.rs");
+
 #[test]
 fn cross_device_restore_keeps_ai_reference_unavailable_until_key_is_reentered() {
     let dir = tempdir().unwrap();

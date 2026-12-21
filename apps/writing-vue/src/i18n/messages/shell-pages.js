@@ -307,6 +307,18 @@ export const shellPageMessages = {
     "自定义",
     "Custom"
   ],
+  "settings.gemini-hint": [
+    "原生 Gemini 使用 generateContent。请填写模型 ID，密钥只填在 API Key 栏。",
+    "Native Gemini uses generateContent. Enter the model ID and put your key only in the API Key field."
+  ],
+  "settings.tool-probe-hint": [
+    "连接测试会检查文字回复和工具调用，通常发送 3 次请求，可能产生少量费用。",
+    "The test checks text replies and tool calls. It usually sends 3 requests and may incur a small charge."
+  ],
+  "settings.tool-probe-failed": [
+    "文字测试通过，但模型未正确调用测试工具或返回工具结果。请检查协议和模型的工具支持。",
+    "The text check passed, but the tool call or its result was incorrect. Check tool support for this protocol and model."
+  ],
   "settings.protocol": [
     "协议",
     "Protocol"
@@ -699,8 +711,8 @@ export const shellPageMessages = {
     "Re-enter this configuration's API key on this device before testing."
   ],
   "settings.connected-ms-latency": [
-    "连接成功，延迟 {p0}ms",
-    "Connected · {p0} ms latency"
+    "文字和工具测试通过，共耗时 {p0} 毫秒",
+    "Text and tool checks passed in {p0} ms"
   ],
   "settings.test-output-truncated": [
     "已收到模型服务的响应，但服务端截断了回复，无法验证测试结果。",

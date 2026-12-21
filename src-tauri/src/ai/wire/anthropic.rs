@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use ielts_application::{AgentToolCall, ReasoningEcho, TokenUsage};
-use reqwest::{redirect::Policy, ClientBuilder, RequestBuilder};
+use reqwest::{ClientBuilder, RequestBuilder};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -36,7 +36,7 @@ fn fallback_max_tokens(model: &str) -> u32 {
 }
 
 impl WireAdapter for AnthropicAdapter {
-    fn endpoint(&self, base_url: &str) -> String {
+    fn endpoint(&self, base_url: &str, _model: &str, _stream: bool) -> String {
         format!("{}/v1/messages", base_url.trim_end_matches('/'))
     }
 
@@ -47,26 +47,12 @@ impl WireAdapter for AnthropicAdapter {
     }
 
     fn client_builder(&self, builder: ClientBuilder) -> ClientBuilder {
-        // reqwest only strips standard authentication headers on redirects.
-        builder.redirect(Policy::custom(|attempt| {
-            if attempt
-                .previous()
-                .last()
-                .is_some_and(|url| url.origin() != attempt.url().origin())
-            {
-                return attempt.stop();
-            }
-            Policy::limited(10).redirect(attempt)
-        }))
+        super::same_origin(builder)
     }
 
     fn authenticate(&self, request: RequestBuilder, api_key: &str) -> RequestBuilder {
         let request = request.header("anthropic-version", "2023-06-01");
-        let Ok(mut key) = reqwest::header::HeaderValue::from_str(api_key) else {
-            return request.header("x-api-key", api_key);
-        };
-        key.set_sensitive(true);
-        request.header("x-api-key", key)
+        super::api_key_header(request, "x-api-key", api_key)
     }
 
     fn build(&self, request: &CanonicalRequest, base_url: &str) -> Value {
@@ -650,7 +636,7 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("one valid JSON object"));
-        let endpoint = AnthropicAdapter.endpoint("http://127.0.0.1:4242/proxy");
+        let endpoint = AnthropicAdapter.endpoint("http://127.0.0.1:4242/proxy", "m", false);
         let request = AnthropicAdapter
             .authenticate(reqwest::Client::new().post(endpoint), "fixture-key")
             .build()

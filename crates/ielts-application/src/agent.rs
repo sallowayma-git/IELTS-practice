@@ -25,6 +25,7 @@ pub enum ReasoningEcho {
     Chat(serde_json::Map<String, Value>),
     Anthropic(Vec<Value>),
     Responses(Vec<Value>),
+    Gemini(Vec<Value>),
 }
 
 impl ReasoningEcho {
@@ -33,7 +34,8 @@ impl ReasoningEcho {
             Self::Anthropic(items) => (items, "tool_use", "id"),
             Self::Responses(items) => (items, "function_call", "call_id"),
             // Chat uses the canonical IDs when building its envelope.
-            Self::Chat(_) => return,
+            // Gemini sends the original optional ID, even when a local ID was assigned.
+            Self::Chat(_) | Self::Gemini(_) => return,
         };
         if let Some(item) = items.iter_mut().filter(|item| item["type"] == kind).nth(index) {
             item[field] = Value::String(id.into());
@@ -1784,6 +1786,22 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(error.code, "agent.invalid_response");
+    }
+
+    #[test]
+    fn gemini_normalizes_local_ids_without_changing_wire_parts() {
+        let parts = vec![
+            json!({"functionCall":{"name":"find","args":{}},"thoughtSignature":"private"}),
+            json!({"functionCall":{"name":"find","args":{},"id":"used"}}),
+        ];
+        let mut reply = response(None, vec![call("", "find"), call("used", "find")]);
+        reply.reasoning = Some(ReasoningEcho::Gemini(parts.clone()));
+        reply.normalize_tool_call_ids(2, &HashSet::from(["used".into()]));
+        assert_eq!(reply.tool_calls[0].id, "r2-0");
+        assert_eq!(reply.tool_calls[1].id, "r2-1");
+        assert_eq!(reply.reasoning, Some(ReasoningEcho::Gemini(parts)));
+        assert!(!format!("{reply:?}").contains("private"));
+        assert!(!serde_json::to_string(&reply).unwrap().contains("private"));
     }
 
     #[test]

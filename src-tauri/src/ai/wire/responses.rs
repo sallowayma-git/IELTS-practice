@@ -12,7 +12,7 @@ use super::{is_direct_https, StreamDecoder, WireAdapter};
 pub(in crate::ai) struct ResponsesAdapter;
 
 impl WireAdapter for ResponsesAdapter {
-    fn endpoint(&self, base_url: &str) -> String {
+    fn endpoint(&self, base_url: &str, _model: &str, _stream: bool) -> String {
         format!("{}/responses", base_url.trim_end_matches('/'))
     }
 
