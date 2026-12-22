@@ -36,8 +36,8 @@ def execute(args):
         counts = {table: len(value["rows"]) for table, value in before["tables"].items()}
         if counts.get("drafts") != 1 or counts.get("attempts") != 1:
             raise ValueError("Baseline must contain the original seeded draft and attempt")
-        if args.baseline == "p2-04" and (counts.get("annotations") != 2 or counts.get("annotation_versions") != 2):
-            raise ValueError("P2-04 baseline must contain both seeded versioned annotations")
+        if spec["room_version"] == 2 and (counts.get("annotations") != 2 or counts.get("annotation_versions") != 2):
+            raise ValueError("Schema-2 baseline must contain both seeded versioned annotations")
         report["before"] = snapshot_summary(before)
         adb.run("upgrade-app", "install", "-r", "-t", args.apk.resolve(), timeout=120)
         adb.run("upgrade-tests", "install", "-r", "-t", args.test_apk.resolve(), timeout=120)

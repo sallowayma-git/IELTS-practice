@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ielts.evo.android.AnnotationContentTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-22T12:04:37.882Z" hostname="ip-10-0-134-145" time="0.084">
+  <properties/>
+  <testcase name="utf16RangesCannotSplitSurrogatesOrEscapeTheirBlock" classname="org.ielts.evo.android.AnnotationContentTest" time="0.029"/>
+  <testcase name="versionsTrackProvenanceAndRenderedBlocksButNotUnrelatedPackCommits" classname="org.ielts.evo.android.AnnotationContentTest" time="0.051"/>
+  <testcase name="repeatedQuotesAndOverlappingRangesKeepTheirExactPositions" classname="org.ielts.evo.android.AnnotationContentTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

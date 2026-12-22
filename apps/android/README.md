@@ -1,8 +1,8 @@
 # Android reading preview
 
-The current internal beta is **0.2.0-beta.1 (version code 2)**. Its package ID and
-authorized preview certificate remain unchanged. See the [P2-05 release notes](../../developer/tests/android/reports/p2-05/RELEASE_NOTES.md)
-and [compatible-upgrade procedure](../../developer/tests/android/reports/p2-05/UPGRADE.md).
+The current internal beta is **0.2.0-beta.2 (version code 3)**. Its package ID and
+authorized preview certificate remain unchanged. See the [P2-08 release notes](../../developer/tests/android/reports/p2-08/RELEASE_NOTES.md)
+and [compatible-upgrade procedure](../../developer/tests/android/reports/p2-08/UPGRADE.md).
 
 ## Build
 
@@ -44,6 +44,24 @@ Long-press text within a passage block and use the native selection handles, the
 `AnnotationRepository` stores annotations independently of answers and scores. Identity includes the asset ID, content schema, source payload hash and serialized rendered blocks. Anchors retain block and UTF-16 offsets plus the exact quote; Unicode surrogate boundaries and snapshot correspondence are validated. Matching content versions share notes across practice and history without modifying an attempt. **其他版本** opens the independently retained snapshot without opening or replacing a draft; anchors are never automatically moved to revised text.
 
 Only committed writes display success. Failed writes retain the input or original record for retry. Editor state survives Activity recreation; saved annotations survive process restart. Unsaved editor text is not guaranteed across process death. The schema-1 migration fixture, version isolation, stale writes, native selection, history sharing and separate-process checks run in the Android test suite.
+
+## History management
+
+Use **删除** on a history card for one record, or **管理** to select multiple records.
+**全选** includes every existing history record, including those outside the viewport;
+it does not automatically include subsequently added records. Confirmation freezes
+the selected IDs and states that the review and answer snapshots cannot be restored.
+Canceling keeps the records and selection. A failed write keeps the confirmation
+open for retry; controls are disabled while a deletion is running.
+
+Deletion batches at most 900 IDs per SQL statement in one Room transaction. No
+history or count is removed optimistically: Room's committed history flow updates
+the list, library total and per-passage counts. Other attempts, active drafts and
+versioned annotations are untouched, including notes whose only history record
+was deleted. Their older passage remains accessible through **查看其他版本**.
+Selection and confirmation survive Activity recreation but reset after process
+termination; committed deletion survives both. Filtering, custom sorting,
+archiving and undo are outside this increment.
 
 ## Scope
 

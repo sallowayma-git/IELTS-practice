@@ -32,6 +32,7 @@ class EvoViewModelPersistenceTest {
                 override suspend fun saveDraft(draft: Draft) { if (fail) error("Simulated disk write failure"); persisted = draft }
                 override suspend fun submit(draft: Draft): Attempt = error("Not part of this test")
                 override suspend fun attempt(id: String): Attempt = error("Not part of this test")
+                override suspend fun deleteAttempts(ids: Set<String>): Int = error("Not part of this test")
             }
             val model = ViewModelProvider(store, EvoViewModel.Factory(repo, app.preferences))[EvoViewModel::class.java]
             runCurrent()

@@ -9,14 +9,14 @@ from build_info import apk_integrity, sha256
 from upgrade_support import baselines, validate_target, write_json
 
 DEVICE_COUNTS = {
-    "android-device-26-baseline/phone": 28,
-    "android-device-26-phone/adaptation": 3,
-    "android-device-37.0-baseline/phone": 28,
-    "android-device-37.0-baseline/large-font": 2,
-    "android-device-37.0-baseline/tablet": 2,
-    **{f"android-device-37.0-{name}/adaptation": 4 if name == "boundary" else 3
+    "android-device-26-baseline/phone": 43,
+    "android-device-26-phone/adaptation": 4,
+    "android-device-37.0-baseline/phone": 43,
+    "android-device-37.0-baseline/large-font": 3,
+    "android-device-37.0-baseline/tablet": 3,
+    **{f"android-device-37.0-{name}/adaptation": 5 if name == "boundary" else 4
        for name in ("phone", "compact", "compact-large-font", "tablet", "tablet-large-font", "boundary")},
-    **{f"android-device-37.0-{name}/adaptation": 4
+    **{f"android-device-37.0-{name}/adaptation": 5
        for name in ("physical-tablet", "physical-tablet-large-font")},
 }
 
@@ -26,7 +26,7 @@ def verified_reports(upgrade_root, device_root, metadata):
     for path in Path(upgrade_root).rglob("upgrade-report.json"):
         report = json.loads(path.read_text(encoding="utf-8"))
         key = (report.get("device", {}).get("sdk"), report.get("baseline"))
-        if key in upgrades or key not in {(api, name) for api in ("26", "37") for name in ("p1", "p2-04")}:
+        if key in upgrades or key not in {(api, name) for api in ("26", "37") for name in ("p1", "p2-04", "p2-05")}:
             raise ValueError("Unexpected or duplicate upgrade report")
         if (not report.get("passed") or report.get("device_kind") != "emulator" or
                 report.get("target_build") != metadata or
@@ -38,8 +38,8 @@ def verified_reports(upgrade_root, device_root, metadata):
         if not commands or not all(item["passed"] for item in commands) or not required.issubset({item["name"] for item in commands}):
             raise ValueError("Upgrade report has failed or missing executed checks")
         upgrades[key] = report
-    if len(upgrades) != 4:
-        raise ValueError("Four passing API/baseline upgrade reports are required")
+    if len(upgrades) != 6:
+        raise ValueError("Six passing API/baseline upgrade reports are required")
     devices = {}
     for path in Path(device_root).rglob("device-report.json"):
         relative = path.relative_to(device_root).as_posix()
@@ -72,8 +72,8 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()
     metadata = json.loads(args.build_info.read_text(encoding="utf-8"))
-    validate_target(args.apk, metadata, 1)
-    if metadata["version_name"] != "0.2.0-beta.1" or metadata["version_code"] != 2:
+    validate_target(args.apk, metadata, 2)
+    if metadata["version_name"] != "0.2.0-beta.2" or metadata["version_code"] != 3:
         raise ValueError("This kit must identify the approved P2 beta version")
     integrity = apk_integrity(args.apk)
     if any(metadata.get(key) != value for key, value in integrity.items()):
@@ -81,13 +81,13 @@ def main():
     validation = verified_reports(args.upgrade_reports, args.device_reports, metadata)
     args.output.mkdir(parents=True, exist_ok=False)
     scripts = Path(__file__).resolve().parent
-    shutil.copyfile(args.apk, args.output / "IELTS-EVO-0.2.0-beta.1.apk")
+    shutil.copyfile(args.apk, args.output / "IELTS-EVO-0.2.0-beta.2.apk")
     shutil.copyfile(args.build_info, args.output / "build-info.json")
     for name in ("build_info.py", "upgrade_support.py", "upgrade-baselines.json", "collect_upgrade_evidence.py",
                  "collect_physical_evidence.py", "run_device_checks.py", "verify_physical_upgrade_ui.py"):
         shutil.copyfile(scripts / name, args.output / name)
     for name in ("RELEASE_NOTES.md", "UPGRADE.md"):
-        shutil.copyfile(scripts / "reports/p2-05" / name, args.output / name)
+        shutil.copyfile(scripts / "reports/p2-08" / name, args.output / name)
     write_json(args.output / "validation.json", validation)
     (args.output / "README.md").write_text(
         "# IELTS EVO internal reading beta\n\n"
@@ -96,7 +96,7 @@ def main():
         "Read RELEASE_NOTES.md and UPGRADE.md before updating. Verify SHA256SUMS. "
         "This package uses the existing authorized internal preview certificate. "
         "The application APK is the exact tested APK; it is not rebuilt during packaging.\n\n"
-        f"validation.json identifies the {sum(DEVICE_COUNTS.values())} required device executions and four real APK upgrade paths. "
+        f"validation.json identifies the {sum(DEVICE_COUNTS.values())} required device executions and six real APK upgrade paths. "
         "Physical-device and main integration acceptance are recorded separately. "
         "The included run_device_checks.py is a Python dependency; never run its clearing tests on a physical device.\n\n"
         "Actions artifacts are retained for 90 days. Keep a local copy for later verification. "

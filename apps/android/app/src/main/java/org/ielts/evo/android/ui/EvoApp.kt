@@ -29,7 +29,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel) {
     }
     EvoTheme(state.theme) {
         BackHandler(enabled = state.screen != Screen.LIBRARY) {
-            model.navigate(if (state.screen == Screen.REVIEW) Screen.HISTORY else Screen.LIBRARY)
+            model.back()
         }
         Scaffold(
             modifier = Modifier.fillMaxSize().imePadding(),
@@ -38,6 +38,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         listOf(Screen.LIBRARY to "题库", Screen.HISTORY to "记录", Screen.SETTINGS to "设置").forEach { (screen, label) ->
                             NavigationBarItem(selected = state.screen == screen, onClick = { model.navigate(screen) },
+                                enabled = !state.busy,
                                 icon = { NavDrawing(screen) }, label = { Text(label) },
                                 modifier = Modifier.testTag("nav-${screen.name}"))
                         }

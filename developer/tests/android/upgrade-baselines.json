@@ -12,6 +12,17 @@
       "version_name": "0.1.0-preview",
       "room_version": 1
     },
+    "p2-05": {
+      "source_commit": "eeda35c0574ee512f41b8cf54359744b708375a2",
+      "run_id": 50784896286,
+      "artifact_id": 17430703530,
+      "artifact_sha256": "77eb06e5299195195685cce4281d19c57913f75ff31c4375a3398342adf453ad",
+      "apk_sha256": "1f7e84646539458346690b875380488d28a7c441f61b0c585a9000eca843de23",
+      "test_apk_sha256": "f6c8c062aab46c06bb5cf0ea47e4d67c4d6c46eb7128509d2d67c42a1ef12972",
+      "version_code": 2,
+      "version_name": "0.2.0-beta.1",
+      "room_version": 2
+    },
     "p2-04": {
       "source_commit": "2616880948f0fdefb30b83a4bdf5c9c4e5b30e06",
       "run_id": 50650915448,

@@ -22,6 +22,7 @@ interface ReadingRepository {
     suspend fun saveDraft(draft: Draft)
     suspend fun submit(draft: Draft): Attempt
     suspend fun attempt(id: String): Attempt
+    suspend fun deleteAttempts(ids: Set<String>): Int
 }
 
 class RoomReadingRepository(
@@ -84,6 +85,14 @@ class RoomReadingRepository(
     override suspend fun attempt(id: String): Attempt = EvoJson.decodeFromString(
         requireNotNull(dao.attempt(id)) { "Attempt is unavailable" }.attemptJson,
     )
+
+    override suspend fun deleteAttempts(ids: Set<String>): Int {
+        if (ids.isEmpty()) return 0
+        // Stay below older SQLite bind limits, with one commit for every batch.
+        return database.withTransaction {
+            ids.chunked(900).sumOf { dao.deleteAttempts(it) }
+        }
+    }
 
     companion object {
         fun create(context: Context, database: EvoDatabase) = RoomReadingRepository(database) {

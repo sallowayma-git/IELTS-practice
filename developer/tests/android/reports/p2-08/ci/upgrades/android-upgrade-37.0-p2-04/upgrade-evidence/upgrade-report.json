@@ -1,0 +1,562 @@
+{
+  "device_kind": "emulator",
+  "serial": "emulator-5554",
+  "baseline": "p2-04",
+  "passed": true,
+  "commands": [
+    {
+      "name": "device-state",
+      "passed": true,
+      "log": "000-device-state.txt",
+      "returncode": 0
+    },
+    {
+      "name": "qemu",
+      "passed": true,
+      "log": "001-qemu.txt",
+      "returncode": 0
+    },
+    {
+      "name": "device-model",
+      "passed": true,
+      "log": "002-device-model.txt",
+      "returncode": 0
+    },
+    {
+      "name": "device-sdk",
+      "passed": true,
+      "log": "003-device-sdk.txt",
+      "returncode": 0
+    },
+    {
+      "name": "device-fingerprint",
+      "passed": true,
+      "log": "004-device-fingerprint.txt",
+      "returncode": 0
+    },
+    {
+      "name": "initial-package",
+      "passed": true,
+      "log": "005-initial-package.txt",
+      "returncode": 1
+    },
+    {
+      "name": "install-baseline",
+      "passed": true,
+      "log": "006-install-baseline.txt",
+      "returncode": 0
+    },
+    {
+      "name": "install-baseline-tests",
+      "passed": true,
+      "log": "007-install-baseline-tests.txt",
+      "returncode": 0
+    },
+    {
+      "name": "package-path",
+      "passed": true,
+      "log": "008-package-path.txt",
+      "returncode": 0
+    },
+    {
+      "name": "installed-apk",
+      "passed": true,
+      "log": "009-installed-apk.bin",
+      "returncode": 0
+    },
+    {
+      "name": "seed-in-original-app",
+      "passed": true,
+      "log": "010-seed-in-original-app.txt",
+      "returncode": 0
+    },
+    {
+      "name": "force-stop",
+      "passed": true,
+      "log": "011-force-stop.txt",
+      "returncode": 0
+    },
+    {
+      "name": "verify-stopped",
+      "passed": true,
+      "log": "012-verify-stopped.txt",
+      "returncode": 1
+    },
+    {
+      "name": "snapshot-stopped",
+      "passed": true,
+      "log": "013-snapshot-stopped.txt",
+      "returncode": 1
+    },
+    {
+      "name": "exists-evo-reading.db",
+      "passed": true,
+      "log": "014-exists-evo-reading.db.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db",
+      "passed": true,
+      "log": "015-copy-evo-reading.db.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-evo-reading.db-wal",
+      "passed": true,
+      "log": "016-exists-evo-reading.db-wal.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db-wal",
+      "passed": true,
+      "log": "017-copy-evo-reading.db-wal.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-evo-reading.db-shm",
+      "passed": true,
+      "log": "018-exists-evo-reading.db-shm.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db-shm",
+      "passed": true,
+      "log": "019-copy-evo-reading.db-shm.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-display.preferences_pb",
+      "passed": true,
+      "log": "020-exists-display.preferences_pb.txt",
+      "returncode": 1
+    },
+    {
+      "name": "upgrade-app",
+      "passed": true,
+      "log": "021-upgrade-app.txt",
+      "returncode": 0
+    },
+    {
+      "name": "upgrade-tests",
+      "passed": true,
+      "log": "022-upgrade-tests.txt",
+      "returncode": 0
+    },
+    {
+      "name": "package-path",
+      "passed": true,
+      "log": "023-package-path.txt",
+      "returncode": 0
+    },
+    {
+      "name": "installed-apk",
+      "passed": true,
+      "log": "024-installed-apk.bin",
+      "returncode": 0
+    },
+    {
+      "name": "verify-repositories",
+      "passed": true,
+      "log": "025-verify-repositories.txt",
+      "returncode": 0
+    },
+    {
+      "name": "force-stop",
+      "passed": true,
+      "log": "026-force-stop.txt",
+      "returncode": 0
+    },
+    {
+      "name": "verify-stopped",
+      "passed": true,
+      "log": "027-verify-stopped.txt",
+      "returncode": 1
+    },
+    {
+      "name": "snapshot-stopped",
+      "passed": true,
+      "log": "028-snapshot-stopped.txt",
+      "returncode": 1
+    },
+    {
+      "name": "exists-evo-reading.db",
+      "passed": true,
+      "log": "029-exists-evo-reading.db.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db",
+      "passed": true,
+      "log": "030-copy-evo-reading.db.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-evo-reading.db-wal",
+      "passed": true,
+      "log": "031-exists-evo-reading.db-wal.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db-wal",
+      "passed": true,
+      "log": "032-copy-evo-reading.db-wal.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-evo-reading.db-shm",
+      "passed": true,
+      "log": "033-exists-evo-reading.db-shm.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db-shm",
+      "passed": true,
+      "log": "034-copy-evo-reading.db-shm.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-display.preferences_pb",
+      "passed": true,
+      "log": "035-exists-display.preferences_pb.txt",
+      "returncode": 1
+    },
+    {
+      "name": "verify-restart",
+      "passed": true,
+      "log": "036-verify-restart.txt",
+      "returncode": 0
+    },
+    {
+      "name": "force-stop",
+      "passed": true,
+      "log": "037-force-stop.txt",
+      "returncode": 0
+    },
+    {
+      "name": "verify-stopped",
+      "passed": true,
+      "log": "038-verify-stopped.txt",
+      "returncode": 1
+    },
+    {
+      "name": "snapshot-stopped",
+      "passed": true,
+      "log": "039-snapshot-stopped.txt",
+      "returncode": 1
+    },
+    {
+      "name": "exists-evo-reading.db",
+      "passed": true,
+      "log": "040-exists-evo-reading.db.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db",
+      "passed": true,
+      "log": "041-copy-evo-reading.db.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-evo-reading.db-wal",
+      "passed": true,
+      "log": "042-exists-evo-reading.db-wal.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db-wal",
+      "passed": true,
+      "log": "043-copy-evo-reading.db-wal.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-evo-reading.db-shm",
+      "passed": true,
+      "log": "044-exists-evo-reading.db-shm.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db-shm",
+      "passed": true,
+      "log": "045-copy-evo-reading.db-shm.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-display.preferences_pb",
+      "passed": true,
+      "log": "046-exists-display.preferences_pb.txt",
+      "returncode": 1
+    },
+    {
+      "name": "reopen-in-ui",
+      "passed": true,
+      "log": "047-reopen-in-ui.txt",
+      "returncode": 0
+    },
+    {
+      "name": "screenshots",
+      "passed": true,
+      "log": "048-screenshots.txt",
+      "returncode": 0
+    },
+    {
+      "name": "force-stop",
+      "passed": true,
+      "log": "049-force-stop.txt",
+      "returncode": 0
+    },
+    {
+      "name": "verify-stopped",
+      "passed": true,
+      "log": "050-verify-stopped.txt",
+      "returncode": 1
+    },
+    {
+      "name": "snapshot-stopped",
+      "passed": true,
+      "log": "051-snapshot-stopped.txt",
+      "returncode": 1
+    },
+    {
+      "name": "exists-evo-reading.db",
+      "passed": true,
+      "log": "052-exists-evo-reading.db.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db",
+      "passed": true,
+      "log": "053-copy-evo-reading.db.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-evo-reading.db-wal",
+      "passed": true,
+      "log": "054-exists-evo-reading.db-wal.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db-wal",
+      "passed": true,
+      "log": "055-copy-evo-reading.db-wal.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-evo-reading.db-shm",
+      "passed": true,
+      "log": "056-exists-evo-reading.db-shm.txt",
+      "returncode": 0
+    },
+    {
+      "name": "copy-evo-reading.db-shm",
+      "passed": true,
+      "log": "057-copy-evo-reading.db-shm.bin",
+      "returncode": 0
+    },
+    {
+      "name": "exists-display.preferences_pb",
+      "passed": true,
+      "log": "058-exists-display.preferences_pb.txt",
+      "returncode": 1
+    },
+    {
+      "name": "logcat",
+      "passed": true,
+      "log": "059-logcat.txt",
+      "returncode": 0
+    }
+  ],
+  "device": {
+    "model": "Android SDK built for x86_64",
+    "sdk": "37",
+    "fingerprint": "Android/sdk_phone64_x86_64/emu64x:17/CE2A.260420.051.A3/16571990:userdebug/test-keys"
+  },
+  "baseline_build": {
+    "source_commit": "2616880948f0fdefb30b83a4bdf5c9c4e5b30e06",
+    "run_id": 50650915448,
+    "artifact_id": 17375931799,
+    "artifact_sha256": "d6c613e1396f27667222358bddbab5c403567f33e284f6ee709c2bfe97f7bef1",
+    "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+    "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+    "version_code": 1,
+    "version_name": "0.1.0-preview",
+    "room_version": 2
+  },
+  "target_build": {
+    "source_commit": "4cb50c1c44efa1e652d127cf6ed3be5961a3d2c0",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 3,
+    "version_name": "0.2.0-beta.2",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51055913878",
+    "run_attempt": "1",
+    "apk_sha256": "f61782fa33745a2769aeea2a4462a5d1caf67be9395dbc09cb78cb084d64ff39",
+    "test_apk_sha256": "cee93d61db103a11712c74512fc1ce7901f6071978e307b4cc3be86c844f2926",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "before": {
+    "room_version": 2,
+    "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+    "preferences_sha256": null,
+    "tables": {
+      "drafts": {
+        "rows": 1,
+        "sha256": "274aa9b976ab33b4d43c56cecb5dd6f66a039f1dd3812793d00e5f9c55d5f58e"
+      },
+      "attempts": {
+        "rows": 1,
+        "sha256": "afbd88c9431691c26185b57634b9f7995bd6cebfdfe6472810e528d2a661f706"
+      },
+      "annotation_versions": {
+        "rows": 2,
+        "sha256": "3e9c546411b3d1481b9c3edd321687e93961e7214baa64694b489396c8c4608b"
+      },
+      "annotations": {
+        "rows": 2,
+        "sha256": "2e6543e702b282dbb202149660a698f156651edc311beb3b80adb479121f9abc"
+      }
+    }
+  },
+  "installed_target": {
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 3,
+    "version_name": "0.2.0-beta.2",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ]
+  },
+  "comparison": {
+    "passed": true,
+    "before": {
+      "room_version": 2,
+      "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+      "preferences_sha256": null,
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "274aa9b976ab33b4d43c56cecb5dd6f66a039f1dd3812793d00e5f9c55d5f58e"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "afbd88c9431691c26185b57634b9f7995bd6cebfdfe6472810e528d2a661f706"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "3e9c546411b3d1481b9c3edd321687e93961e7214baa64694b489396c8c4608b"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "2e6543e702b282dbb202149660a698f156651edc311beb3b80adb479121f9abc"
+        }
+      }
+    },
+    "after": {
+      "room_version": 2,
+      "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+      "preferences_sha256": null,
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "274aa9b976ab33b4d43c56cecb5dd6f66a039f1dd3812793d00e5f9c55d5f58e"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "afbd88c9431691c26185b57634b9f7995bd6cebfdfe6472810e528d2a661f706"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "3e9c546411b3d1481b9c3edd321687e93961e7214baa64694b489396c8c4608b"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "2e6543e702b282dbb202149660a698f156651edc311beb3b80adb479121f9abc"
+        }
+      }
+    }
+  },
+  "restart_comparison": {
+    "passed": true,
+    "before": {
+      "room_version": 2,
+      "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+      "preferences_sha256": null,
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "274aa9b976ab33b4d43c56cecb5dd6f66a039f1dd3812793d00e5f9c55d5f58e"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "afbd88c9431691c26185b57634b9f7995bd6cebfdfe6472810e528d2a661f706"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "3e9c546411b3d1481b9c3edd321687e93961e7214baa64694b489396c8c4608b"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "2e6543e702b282dbb202149660a698f156651edc311beb3b80adb479121f9abc"
+        }
+      }
+    },
+    "after": {
+      "room_version": 2,
+      "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+      "preferences_sha256": null,
+      "tables": {
+        "drafts": {
+          "rows": 1,
+          "sha256": "274aa9b976ab33b4d43c56cecb5dd6f66a039f1dd3812793d00e5f9c55d5f58e"
+        },
+        "attempts": {
+          "rows": 1,
+          "sha256": "afbd88c9431691c26185b57634b9f7995bd6cebfdfe6472810e528d2a661f706"
+        },
+        "annotation_versions": {
+          "rows": 2,
+          "sha256": "3e9c546411b3d1481b9c3edd321687e93961e7214baa64694b489396c8c4608b"
+        },
+        "annotations": {
+          "rows": 2,
+          "sha256": "2e6543e702b282dbb202149660a698f156651edc311beb3b80adb479121f9abc"
+        }
+      }
+    }
+  },
+  "after_ui": {
+    "room_version": 2,
+    "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+    "preferences_sha256": null,
+    "tables": {
+      "drafts": {
+        "rows": 1,
+        "sha256": "b800b52381b55753f769ceb5eab2e2a328997c5d704874bf3b79fd5e2492459f"
+      },
+      "attempts": {
+        "rows": 1,
+        "sha256": "afbd88c9431691c26185b57634b9f7995bd6cebfdfe6472810e528d2a661f706"
+      },
+      "annotation_versions": {
+        "rows": 2,
+        "sha256": "3e9c546411b3d1481b9c3edd321687e93961e7214baa64694b489396c8c4608b"
+      },
+      "annotations": {
+        "rows": 2,
+        "sha256": "2e6543e702b282dbb202149660a698f156651edc311beb3b80adb479121f9abc"
+      }
+    }
+  }
+}

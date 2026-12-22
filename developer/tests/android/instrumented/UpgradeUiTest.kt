@@ -32,7 +32,7 @@ class UpgradeUiTest {
 
     @Test fun reopenPreservedDraftHistoryAndAnnotations() {
         val baseline = InstrumentationRegistry.getArguments().getString("upgradeBaseline")
-        require(baseline in setOf("p1", "p2-04"))
+        require(baseline in setOf("p1", "p2-04", "p2-05"))
         val attempt = runBlocking { app.repository.history.first().single() }
         val original = runBlocking { app.repository.attempt(attempt.id) }
         waitFor("library-list")
@@ -52,7 +52,7 @@ class UpgradeUiTest {
         waitFor("annotations-open")
         compose.onNodeWithTag("annotations-open").performClick()
         waitFor("annotations-list")
-        if (baseline == "p2-04") compose.onNodeWithText("persisted draft note").assertExists()
+        if (baseline != "p1") compose.onNodeWithText("persisted draft note").assertExists()
         screenshot("draft-annotations")
         compose.onNodeWithText("关闭").performClick()
         compose.onNodeWithTag("leave-practice").performClick()
@@ -68,7 +68,7 @@ class UpgradeUiTest {
         waitFor("annotations-open")
         compose.onNodeWithTag("annotations-open").performClick()
         waitFor("annotations-list")
-        if (baseline == "p2-04") compose.onNodeWithText("persisted history note").assertExists()
+        if (baseline != "p1") compose.onNodeWithText("persisted history note").assertExists()
         screenshot("history-annotations")
         compose.onNodeWithText("关闭").performClick()
         assertEquals(original, runBlocking { app.repository.attempt(attempt.id) })

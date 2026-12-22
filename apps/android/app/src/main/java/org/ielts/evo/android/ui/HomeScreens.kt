@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.ielts.evo.android.BuildConfig
 
 @Composable
 fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
@@ -42,7 +43,7 @@ fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
                     Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) { Text("${state.assets.size} 篇精选", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("library-passage-count")); Text("P1 · P2 · P3", style = MaterialTheme.typography.bodySmall) }
                         Column(Modifier.weight(1f)) { Text("${state.assets.sumOf { it.questions.size }} 道题", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("library-question-count")); Text("覆盖核心题型", style = MaterialTheme.typography.bodySmall) }
-                        Column(Modifier.weight(1f)) { Text("${state.history.size} 次", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium); Text("已完成练习", style = MaterialTheme.typography.bodySmall) }
+                        Column(Modifier.weight(1f)) { Text("${state.history.size} 次", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("library-attempt-count")); Text("已完成练习", style = MaterialTheme.typography.bodySmall) }
                     }
                 }
             }
@@ -68,7 +69,8 @@ fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Eyebrow("${asset.category}  ·  ${asset.questions.size} 道题")
                             Text(if (draft) "草稿已保存" else if (attempts > 0) "已完成 $attempts 次" else "未开始",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.testTag("library-status-${asset.id}"))
                         }
                         Text(asset.title, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, lineHeight = 30.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -83,42 +85,6 @@ fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
             }
             item { Text("精选内容来自 IELTS EVO · 阅读进度保存在本机", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp)) }
-        }
-    }
-}
-
-@Composable
-fun HistoryScreen(state: EvoUiState, model: EvoViewModel) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = 900.dp).fillMaxSize().testTag("history-list"),
-            contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item {
-                Eyebrow("YOUR PROGRESS")
-                Spacer(Modifier.height(12.dp))
-                Text("每一次，都算数。", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
-                Text("${state.history.size} 次练习记录", Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (state.history.isEmpty()) item {
-                Card(Modifier.fillMaxWidth().padding(top = 28.dp)) {
-                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("你的第一篇，正在等你。", style = MaterialTheme.typography.titleLarge)
-                        Text("完成一篇练习后，可以在这里回顾答案和解析。")
-                        Button(onClick = { model.navigate(Screen.LIBRARY) }) { Text("去题库") }
-                    }
-                }
-            }
-            items(state.history, key = { it.id }) { attempt ->
-                OutlinedCard(onClick = { model.review(attempt.id) }, modifier = Modifier.fillMaxWidth().testTag("history-${attempt.id}")) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(dateLabel(attempt.submittedAt), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(attempt.title, style = MaterialTheme.typography.titleMedium)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${scoreLabel(attempt.correct)} / ${scoreLabel(attempt.total)} 题正确", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                            Text("${durationLabel(attempt.durationMs)}  ·  查看复盘", style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -140,7 +106,7 @@ fun SettingsScreen(state: EvoUiState, model: EvoViewModel) {
             HorizontalDivider()
             Spacer(Modifier.height(20.dp))
             Text("IELTS EVO · Android 预览版", style = MaterialTheme.typography.titleMedium)
-            Text("0.1.0 · 离线阅读\n\n文章、答案与解析随应用提供。练习记录仅保存在此设备，卸载应用会移除本机记录。",
+            Text("${BuildConfig.VERSION_NAME} · 离线阅读\n\n文章、答案与解析随应用提供。练习记录仅保存在此设备，卸载应用会移除本机记录。",
                 Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium)
             Text("源自 IELTS EVO（GPL-3.0）。来源版本：ca4f15bd497a。开源许可随应用打包，完整声明见项目 THIRD_PARTY_NOTICES.md。",
                 Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

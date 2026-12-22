@@ -149,5 +149,6 @@ class EvoViewModelClockTest {
             draft.id, draft, "2026-12-19T00:01:00Z", asset, ReadingScorer.score(asset, draft.answers),
         )
         override suspend fun attempt(id: String): Attempt = error("Not part of this test")
+        override suspend fun deleteAttempts(ids: Set<String>): Int = error("Not part of this test")
     }
 }

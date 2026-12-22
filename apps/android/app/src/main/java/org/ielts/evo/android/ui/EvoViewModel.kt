@@ -17,12 +17,21 @@ import org.ielts.evo.android.domain.*
 
 enum class Screen { LIBRARY, PRACTICE, HISTORY, REVIEW, SETTINGS }
 
+data class HistoryManagementState(
+    val managing: Boolean = false,
+    val selectedIds: Set<String> = emptySet(),
+    val pending: List<AttemptSummary> = emptyList(),
+    val error: String? = null,
+    val notice: String? = null,
+)
+
 data class EvoUiState(
     val loading: Boolean = true,
     val screen: Screen = Screen.LIBRARY,
     val assets: List<ReadingAsset> = emptyList(),
     val drafts: List<DraftSummary> = emptyList(),
     val history: List<AttemptSummary> = emptyList(),
+    val historyManagement: HistoryManagementState = HistoryManagementState(),
     val session: PracticeSession? = null,
     val review: Attempt? = null,
     val theme: String = "system",
@@ -69,7 +78,18 @@ class EvoViewModel(
             }
         }
         viewModelScope.launch { repository.drafts.collect { rows -> mutableState.update { it.copy(drafts = rows) } } }
-        viewModelScope.launch { repository.history.collect { rows -> mutableState.update { it.copy(history = rows) } } }
+        viewModelScope.launch {
+            repository.history.collect { rows ->
+                val ids = rows.map { it.id }.toSet()
+                mutableState.update { current ->
+                    val management = current.historyManagement
+                    current.copy(history = rows, historyManagement = management.copy(
+                        selectedIds = management.selectedIds.intersect(ids),
+                        managing = management.managing && (rows.isNotEmpty() || management.pending.isNotEmpty()),
+                    ))
+                }
+            }
+        }
         viewModelScope.launch { preferences.theme.collect { theme -> mutableState.update { it.copy(theme = theme) } } }
         reload()
         viewModelScope.launch {
@@ -95,6 +115,83 @@ class EvoViewModel(
     fun search(value: String) { mutableState.update { it.copy(query = value) } }
     fun category(value: String) { mutableState.update { it.copy(category = value) } }
     fun dismissError() { mutableState.update { it.copy(error = null) } }
+
+    fun manageHistory() {
+        val current = mutableState.value
+        if (current.screen != Screen.HISTORY || current.busy || current.history.isEmpty() || current.historyManagement.pending.isNotEmpty()) return
+        mutableState.update { it.copy(historyManagement = HistoryManagementState(managing = true)) }
+    }
+
+    fun finishHistoryManagement() {
+        val current = mutableState.value
+        if (!current.busy && current.historyManagement.pending.isEmpty())
+            mutableState.update { it.copy(historyManagement = HistoryManagementState()) }
+    }
+
+    fun toggleHistorySelection(id: String) {
+        val current = mutableState.value
+        val management = current.historyManagement
+        if (current.screen != Screen.HISTORY || current.busy || !management.managing || management.pending.isNotEmpty() || current.history.none { it.id == id }) return
+        val selected = management.selectedIds
+        mutableState.update { it.copy(historyManagement = management.copy(
+            selectedIds = if (id in selected) selected - id else selected + id,
+        )) }
+    }
+
+    fun toggleAllHistory() {
+        val current = mutableState.value
+        val management = current.historyManagement
+        if (current.screen != Screen.HISTORY || current.busy || !management.managing || management.pending.isNotEmpty()) return
+        val ids = current.history.map { it.id }.toSet()
+        mutableState.update { it.copy(historyManagement = management.copy(
+            selectedIds = if (management.selectedIds == ids) emptySet() else ids,
+        )) }
+    }
+
+    fun requestHistoryDelete(id: String? = null) {
+        val current = mutableState.value
+        val management = current.historyManagement
+        if (current.screen != Screen.HISTORY || current.busy || management.pending.isNotEmpty()) return
+        val ids = id?.let { setOf(it) } ?: management.selectedIds
+        val pending = current.history.filter { it.id in ids }
+        if (pending.isEmpty()) return
+        mutableState.update { it.copy(historyManagement = management.copy(pending = pending, error = null, notice = null)) }
+    }
+
+    fun cancelHistoryDelete() {
+        if (!mutableState.value.busy) mutableState.update {
+            it.copy(historyManagement = it.historyManagement.copy(pending = emptyList(), error = null))
+        }
+    }
+
+    fun deleteHistory() = viewModelScope.launch {
+        val current = mutableState.value
+        val pending = current.historyManagement.pending
+        if (current.busy || current.screen != Screen.HISTORY || pending.isEmpty()) return@launch
+        mutableState.update { it.copy(busy = true, historyManagement = it.historyManagement.copy(error = null)) }
+        try {
+            val deleted = repository.deleteAttempts(pending.map { it.id }.toSet())
+            // The Room history flow is the sole source of records and counts.
+            mutableState.update { it.copy(busy = false, historyManagement = HistoryManagementState(
+                notice = if (deleted == 0) "所选记录已不存在。" else "已删除 $deleted 条练习记录。",
+            )) }
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            mutableState.update { it.copy(busy = false, historyManagement = it.historyManagement.copy(
+                error = "删除失败，记录未更改。请重试。",
+            )) }
+        }
+    }
+
+    fun back() {
+        val current = mutableState.value
+        if (current.busy) return
+        when {
+            current.historyManagement.pending.isNotEmpty() -> cancelHistoryDelete()
+            current.screen == Screen.HISTORY && current.historyManagement.managing -> finishHistoryManagement()
+            else -> navigate(if (current.screen == Screen.REVIEW) Screen.HISTORY else Screen.LIBRARY)
+        }
+    }
 
     fun open(assetId: String) = viewModelScope.launch {
         if (mutableState.value.busy) return@launch
@@ -187,7 +284,7 @@ class EvoViewModel(
 
     fun navigate(target: Screen) = viewModelScope.launch {
         val current = mutableState.value
-        if (current.busy) return@launch
+        if (current.busy || current.historyManagement.pending.isNotEmpty() || current.screen == target) return@launch
         if (current.screen == Screen.PRACTICE && current.session != null) {
             clock.setActive(false, nowMs())
             val draft = current.session.draft.copy(durationMs = clock.elapsed(nowMs()), revision = current.session.draft.revision + 1)
@@ -198,7 +295,8 @@ class EvoViewModel(
                 return@launch
             }
         }
-        mutableState.update { it.copy(screen = target, session = null, review = null, busy = false) }
+        mutableState.update { it.copy(screen = target, session = null, review = null, busy = false,
+            historyManagement = HistoryManagementState()) }
     }
 
     fun submit() = viewModelScope.launch {
@@ -224,7 +322,8 @@ class EvoViewModel(
     }
 
     fun review(id: String) = viewModelScope.launch {
-        if (mutableState.value.busy) return@launch
+        val current = mutableState.value
+        if (current.busy || current.historyManagement.managing || current.historyManagement.pending.isNotEmpty()) return@launch
         mutableState.update { it.copy(busy = true) }
         try { val attempt = repository.attempt(id); mutableState.update { it.copy(screen = Screen.REVIEW, review = attempt, busy = false) } }
         catch (e: Exception) { if (e is CancellationException) throw e; mutableState.update { it.copy(busy = false, error = "记录读取失败，请重试。") } }
