@@ -1,0 +1,141 @@
+# opensource owns the shared reading bank. When it changes here, open or refresh
+# one pull request per product branch. Nothing is merged automatically.
+# EVO-in-Android is excluded: its bank is maintained in its own repository.
+
+name: Sync reading bank
+
+on:
+  push:
+    branches: [opensource]
+    paths:
+      - 'assets/generated/reading-exams/*.js'
+      - 'assets/generated/reading-exams/media/**'
+      - 'assets/generated/reading-explanations/*.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-reading-bank
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'sallowayma-git/IELTS-practice' && github.ref == 'refs/heads/opensource'
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: main
+            kind: atlas
+            paths: assets/generated js/bundles
+          - target: product/multi-device
+            kind: atlas
+            paths: assets/generated js/bundles
+          - target: IELTS-EVO
+            kind: evo
+            paths: >-
+              assets/generated/reading-exams assets/generated/reading-explanations
+              assets/resource-pack/reading assets/wordlists/reading-language.json
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/${{ matrix.target }}
+          path: target
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Copy the bank and rebuild bundles
+        if: matrix.kind == 'atlas'
+        working-directory: target
+        run: |
+          python ../source/developer/tests/tools/reading-json/sync_reading_bank.py .
+          node scripts/build-bundles.mjs
+          node scripts/build-bundles.mjs --check
+
+      - name: Convert the bank into the EVO reading pack
+        if: matrix.kind == 'evo'
+        working-directory: target
+        run: |
+          python developer/tests/tools/reading-json/sync_atlas.py ../source
+          python developer/tests/ci/verify_reading_resources.py
+
+      - name: Check reading data integrity
+        working-directory: target
+        run: python developer/tests/ci/check_reading_data_integrity.py
+
+      - name: Open or refresh the pull request
+        working-directory: target
+        env:
+          # A personal token, so that the pull request starts the branch's CI.
+          GH_TOKEN: ${{ secrets.BANK_SYNC_TOKEN }}
+          TARGET: ${{ matrix.target }}
+          PATHS: ${{ matrix.paths }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Add the BANK_SYNC_TOKEN secret (Contents and Pull requests: read and write)."
+            exit 1
+          fi
+          gh auth setup-git
+          branch="bot/reading-bank/$TARGET"
+          bot="41898282+github-actions[bot]@users.noreply.github.com"
+          pr="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base "$TARGET" --head "$branch" --json number --jq '.[0].number // empty')"
+
+          read -ra paths <<< "$PATHS"
+          git add -A -- "${paths[@]}"
+          if git diff --cached --quiet; then
+            echo "$TARGET already matches the shared bank." >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$pr" ]; then
+              gh pr close "$pr" --repo "$GITHUB_REPOSITORY" --comment "目标分支已与 opensource 题库一致，关闭这个过期的同步 PR。"
+            fi
+            exit 0
+          fi
+
+          if [ -n "$pr" ]; then
+            git fetch --quiet origin "refs/heads/$branch"
+            manual="$(git log --no-merges --format=%ae "HEAD..FETCH_HEAD" | grep -vxF "$bot" || true)"
+            if [ -n "$manual" ]; then
+              echo "::error::PR #$pr contains manual commits. Merge or close it, then run this workflow again."
+              exit 1
+            fi
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "$bot"
+          git commit --quiet -m "chore(reading): sync shared bank from opensource" -m "Source-Commit: $GITHUB_SHA"
+          git push --force origin "HEAD:refs/heads/$branch"
+
+          {
+            echo "从 \`opensource\` 同步共享阅读题库。来源提交：$GITHUB_SHA"
+            echo
+            echo "- 由 [Sync reading bank]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) 生成。请在 \`opensource\` 改题目，直接改这里会被下次同步覆盖。"
+            echo "- 请使用 **Squash and merge**。"
+            if [ "$TARGET" = IELTS-EVO ]; then
+              echo "- **合并后会立即向 EVO 用户发布阅读题库 OTA。** 如果混入题库以外的文件，则不会自动发布。"
+            fi
+          } > "$RUNNER_TEMP/body.md"
+          title="chore(reading): 同步共享阅读题库"
+          if [ -n "$pr" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$pr" -F body=@"$RUNNER_TEMP/body.md" --jq .html_url
+          else
+            gh pr create --repo "$GITHUB_REPOSITORY" --base "$TARGET" --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi >> "$GITHUB_STEP_SUMMARY"
