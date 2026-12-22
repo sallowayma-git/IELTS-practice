@@ -32,8 +32,6 @@ Selection rationale:
 - includes explanation-present and explanation-absent signals via `assets/generated/reading-explanations/`
 - includes a non-answerable / 无题目 style asset
 
-Related existing pilot list: `developer/tests/fixtures/reading-pilot-selection.json`.
-
 ## 2. Writing evaluation fixtures
 
 Directory: `tests/fixtures/writing/`
@@ -52,9 +50,6 @@ Each completed fixture intentionally contains **legacy aliases** (`score`/`score
 
 | path | use |
 |---|---|
-| `developer/tests/fixtures/reading-pilot-selection.json` | question-type signature pilot |
-| `developer/tests/fixtures/reading-migration-report.json` | historical migration evidence |
-| `developer/tests/fixtures/reading-crosswalk*.json` | asset identity crosswalk |
 | `developer/tests/baseline/*` | older Phase0 selenium/playwright scripts (legacy file:// era) |
 
 ## 5. Visual baseline
