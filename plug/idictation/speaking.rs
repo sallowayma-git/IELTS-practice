@@ -1,7 +1,7 @@
 //! Speaking topic material is isolated from practice results and recordings.
 use super::{
     article,
-    service::{verify, Account},
+    service::{verify_source, Account},
     training, transport, vocabulary,
 };
 use crate::app::state::AppDb;
@@ -150,11 +150,9 @@ pub async fn idictation_speaking_catalog(app: AppHandle, account: State<'_, Acco
         _ => return Err("请选择有效的口语分组".into()),
     };
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
     session.speaking.grants.clear();
-    let source = transport::read(&app, operation, json!({})).await?;
-    verify(&app, &mut session).await?;
-    catalog(&source, selection, &mut session.speaking)
+    super::directory::load(&app, &mut session, operation, json!({}),
+        |session, source| catalog(source, selection, &mut session.speaking)).await
 }
 
 #[tauri::command]
@@ -162,10 +160,10 @@ pub async fn idictation_speaking_open(app: AppHandle, account: State<'_, Account
     -> Result<Value, String>
 {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
+    verify_source(&app, &mut session).await?;
     let expected_part = *session.speaking.grants.get(&topic_id).ok_or("请从当前口语目录选择可用话题")?;
     let source = transport::read(&app, "speakingTopic", json!({"topicId":topic_id})).await?;
-    verify(&app, &mut session).await?;
+    verify_source(&app, &mut session).await?;
     let (mut topic, media) = convert(&source, &topic_id, expected_part)?;
     let asset_id = format!("idictation-speaking-{}", uuid::Uuid::new_v4());
     db.with_conn(|conn| ielts_db::transient_assets::put(conn, "idictation", &asset_id, media))

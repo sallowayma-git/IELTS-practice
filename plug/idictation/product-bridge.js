@@ -3,32 +3,32 @@
 function startIdictationRead(slot, operation, input) {
   const origin = 'https://www.idictation.cn'
   const allowed = {
-    readingCatalog: '/api/study/zhenti/v1/combined/jianya/list',
-    listeningCatalog: '/api/study/zhenti/v1/combined/jianya/list',
-    listeningJijingCatalog: '/api/study/zhenti/v1/combined/jijing/list',
-    writingCatalog: '/api/study/zhenti/v1/combined/jianya/list',
-    writingJijingTask1: '/api/study/xiezuo-jijing/v1/xiaozuowen/list',
-    writingJijingTask2: '/api/study/xiezuo-jijing/v1/dazuowen/list',
-    writingGeneralTask2: '/api/study/xiezuo-g-zhenti/v1/dazuowen/list',
+    readingCatalog: sourceLists.combined,
+    listeningCatalog: sourceLists.combined,
+    listeningJijingCatalog: sourceLists.listeningJijingCatalog,
+    writingCatalog: sourceLists.combined,
+    writingJijingTask1: sourceLists.writingJijingTask1,
+    writingJijingTask2: sourceLists.writingJijingTask2,
+    writingGeneralTask2: sourceLists.writingGeneralTask2,
     writingExtraPrompt: null,
-    speakingPart1: '/api/study/kouyu-zhenti/v1/part1/list',
-    speakingPart2: '/api/study/kouyu-zhenti/v1/part2/list',
+    speakingPart1: sourceLists.speakingPart1,
+    speakingPart2: sourceLists.speakingPart2,
     speakingTopic: null,
     readingExam: null,
     listeningExam: null,
     listeningJijingExam: null,
     listeningJijingPart: null,
     writingExam: null,
-    readingSubmit: '/api/study/yuedu-zhenti/v1/submit',
-    account: '/api/study/customer/v1/login/msg',
-    books: '/api/study/lexicon/v1/group/list',
-    chapters: '/api/study/lexicon/v2/chapter/list',
-    words: '/api/study/lexicon/v1/list',
+    readingSubmit: readingSubmitPath,
+    account: sourceLists.account,
+    books: sourceLists.books,
+    chapters: sourceLists.chapters,
+    words: sourceLists.words,
     mistakeWords: '/api/study/lexicon/v1/error/list',
-    synonymBooks: '/api/study/synonym/v1/book/list',
-    synonymChapters: '/api/study/synonym/v1/chapter/list',
-    synonymChapter: '/api/study/synonym/v1/chapter/detail',
-    readerCatalog: '/api/study/reader/v1/documents/list',
+    synonymBooks: sourceLists.synonymBooks,
+    synonymChapters: sourceLists.synonymChapters,
+    synonymChapter: sourceLists.synonymChapter,
+    readerCatalog: sourceLists.readerCatalog,
     readerDocument: '/api/study/reader/v1/documents/show',
     readerCollections: '/api/study/reader/v1/sentences/collections/list',
     readerBookmark: '/api/study/reader/v1/sentences/bookmarks/set',
@@ -36,7 +36,7 @@ function startIdictationRead(slot, operation, input) {
     readerCompletion: '/api/study/reader/v1/progress/completion/set',
     readerAnnotationSave: '/api/study/reader/v1/annotations/save',
     readerAnnotationDelete: '/api/study/reader/v1/annotations/delete',
-    articleChapters: '/api/study/lexicon/v2/chapter/list',
+    articleChapters: sourceLists.chapters,
     articleDocument: '/api/study/article/v1/list',
     articleCollections: '/api/study/article/v2/collect/list',
     articleMark: 'api/study/article/v1/practice/biaoji/result',
@@ -47,7 +47,7 @@ function startIdictationRead(slot, operation, input) {
     articleDictationSave: '/api/study/article/v1/practice/result',
     trainingWords: '/api/study/lexicon/v1/list',
     trainingDictionary: '/api/notice/diy-string/2',
-    trainingPreferences: '/api/study/customer/v1/login/msg',
+    trainingPreferences: sourceLists.account,
     trainingAnswer: '/api/study/lexicon/v1/practice/result',
     trainingAudio: null,
     trainingFinish: '/api/study/lexicon/v1/chapter/list',
@@ -55,19 +55,6 @@ function startIdictationRead(slot, operation, input) {
   }
   if (window.top !== window || location.origin !== origin || !Object.hasOwn(allowed, operation)) return false
   if (document.readyState === 'loading') return 'loading'
-  const pick = (row, fields) => Object.fromEntries(fields.filter(k => Object.hasOwn(row, k)).map(k => [k, row[k]]))
-  const expandPrompt = html => {
-    if (typeof html !== 'string' || !html.trim() || html.length > 24000) throw {atlasCode:'request'}
-    const template = document.createElement('template')
-    template.innerHTML = html
-    const fragment = template.content
-    fragment.querySelectorAll('script,style,template,iframe,object,embed').forEach(node => node.remove())
-    // Keep structural breaks but never send remote HTML to the IELTS EVO editor.
-    fragment.querySelectorAll('br').forEach(node => node.replaceWith('\n'))
-    fragment.querySelectorAll('p,div,li,tr,blockquote,h1,h2,h3,h4,h5,h6').forEach(node => node.append('\n'))
-    const images = [...fragment.querySelectorAll('img')].map(node => node.getAttribute('src'))
-    return { text: fragment.textContent.replace(/[ \t\u00a0]+/g, ' ').trim(), images }
-  }
   const loadChart = async raw => {
     const limit = 3 * 1024 * 1024
     const validTypes = ['image/png', 'image/jpeg', 'image/webp']
@@ -120,66 +107,9 @@ function startIdictationRead(slot, operation, input) {
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
     return asDataUrl(type, bytes)
   }
-  const object = value => {
-    if (typeof value === 'string') {
-      try { value = JSON.parse(value) } catch { return {} }
-    }
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
-  }
-  const text = value => typeof value === 'string' && value.trim()
-    ? expandPrompt(value.replace(/\\r\\n?|\\n/g, '\n')).text
-    : ''
-  const speakingRows = (value, max = 500) => {
-    if (!Array.isArray(value) || value.length > max) throw {atlasCode:'request'}
-    return value
-  }
-  const topicQuestions = (value, part) => {
-    const rows = Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : []
-    return speakingRows(rows, 100).map(row => {
-      const ideas = object(row.answer_ideas)
-      const bilingual = (en, zh) => ({en:text(en),zh:text(zh)})
-      return {
-        id:row.topic_issues_id ?? row.id, owner:row.oral_materials_id, part,
-        title:text(row.mkt_topic_issues_title || row.question_title || row.topic_problem || ideas.question),
-        audio:ideas.question_audio_url ?? null,
-        cues:[row.problem_prompt,row.problem_guide,row.mkt_topic_issues_example1,row.mkt_topic_issues_example2].map(text).filter(Boolean),
-        ideas:speakingRows(ideas.ideas ?? [], 12).map(idea => ({
-          title:bilingual(idea.title_en || idea.en, idea.title_zh || idea.zh),
-          points:speakingRows(idea.points ?? [], 24).map(point => bilingual(point.en || point.title_en, point.zh || point.title_zh)),
-          samples:[idea.band_6_0,idea.band_7_0].map(sample => bilingual(sample?.en,sample?.zh))
-        }))
-      }
-    })
-  }
-  const listeningPart = (part, jijing) => ({
-    ...pick(part, ['paper_id', 'title', 'question_number', 'full_audio', 'paragraph_img']),
-    ...(jijing ? {
-      file_url:part.file_url,
-      question_number:part.question.flatMap(group => group.list.map(item => item.number))
-    } : {}),
-    content: part.content.map(row => pick(row, ['en_text', 'cn_text', 'start_time', 'end_time'])),
-    question: part.question.map(group => ({
-      ...pick(group, ['type', 'group_id', 'desc', 'title', 'question_title', 'collect', 'img_url']),
-      collect_option: group.collect_option,
-      list: group.list.map(item => pick(item, ['id', 'number', 'title', 'option', 'display_answer', 'img_url']))
-    }))
-  })
-  const writingContent = row => {
-    const raw = object(row.detail_raw_payload || row.raw_payload)
-    return {content:row.content || raw.content || '', image:row.img_url || raw.img_url || ''}
-  }
-  const writingRows = value => {
-    if (Array.isArray(value.list)) return value.list
-    if (!Array.isArray(value.books)) throw {atlasCode:'request'}
-    return value.books.flatMap(book => (book.children || []).flatMap(test => (test.children || []).map(paper => ({
-      ...paper,test_id:paper.test_id ?? test.test_id
-    }))))
-  }
-  const writingId = value => {
-    if (!/^[1-9]\d{0,14}$/.test(String(value))) return null
-    return Number(value)
-  }
   const project = value => {
+    const source = projectIdictationSource(operation, value)
+    if (source !== undefined) return source
     if (operation === 'readerAnnotationSave') return {
       ...pick(value,['id','client_key','kind','note','lock_version']),
       anchor_segments:Array.isArray(value.anchor_segments)
@@ -195,57 +125,7 @@ function startIdictationRead(slot, operation, input) {
     }
     if (operation === 'articleMark' || operation === 'articleCollect') return true
     if (operation === 'articleCloze' || operation === 'articleSentenceScore' || operation === 'articleDictationSave') return value
-    if (operation === 'speakingPart1' || operation === 'speakingPart2') {
-      return ['list','non_mainland_list','practiced_list'].map(key =>
-        speakingRows(value[key] ?? []).map(row => ({
-          id:row.oral_materials_id, title:text(row.mkt_oral_materials_title),
-          part:row.part_type, locked:row.mkt_oral_materials_lock, offline:row.is_offline
-        })))
-    }
-    if (operation === 'speakingTopic') {
-      const topic = value.topic
-      const part = Number(topic.part_type)
-      const detail = object(topic.detail_text)
-      const primary = part === 2 ? detail.tIssuesPart2 : detail.mktTopicIssuesList
-      const questions = topicQuestions(primary, part)
-      const result = {
-        id:topic.oral_materials_id, part, locked:topic.mkt_oral_materials_lock, offline:topic.is_offline,
-        title:text(topic.mkt_oral_materials_title),
-        questions:[...(questions.length ? questions : topicQuestions(topic.topic_issues, part)),
-          ...(part === 2 ? topicQuestions(detail.mktTopicIssuesList, 3) : [])]
-      }
-      if (JSON.stringify(result).length > 512_000) throw {atlasCode:'request'}
-      return result
-    }
     if (operation === 'writingExam' || operation === 'writingExtraPrompt') return value
-    if (['writingJijingTask1','writingJijingTask2','writingGeneralTask2'].includes(operation)) {
-      const rows = writingRows(value)
-      if (rows.length > 2000) throw {atlasCode:'request'}
-      return rows.map(row => ({
-        paperId:writingId(row.paper_id || row.id), testId:writingId(row.test_id),
-        title:text(row.name || row.title || row.test_name),
-        inline:row.content_is_preview ? null : writingContent(row)
-      })).filter(row => row.paperId !== null)
-    }
-    if (operation === 'writingCatalog') return value.books.flatMap(book => book.children
-      .filter(test => test.writing?.test_id)
-      .map(test => ({id:test.writing.test_id, bookId:book.book_id, title:[book.name,test.name].join(' '),
-        task1:test.writing.xiaozuowen?.paper_id ?? null, task2:test.writing.dazuowen?.paper_id ?? null})))
-    if (operation === 'readingCatalog' || operation === 'listeningCatalog') {
-      const subject = operation === 'readingCatalog' ? 'reading' : 'listening'
-      return value.books.flatMap(book => book.children
-        .filter(test => test[subject]?.test_id)
-        .map(test => ({ id:test[subject].test_id, title:[book.name,test.name].join(' ') })))
-    }
-    if (operation === 'listeningJijingCatalog') return value.tests.filter(row => row.listening).map(row => ({
-      id:row.listening.test_id, title:row.listening.name || row.name,
-      parts:row.listening.parts.map(part => pick(part, ['paper_id','title','question_name']))
-    }))
-    if (operation === 'listeningJijingPart') return listeningPart(value, true)
-    if (operation === 'listeningExam' || operation === 'listeningJijingExam') return {
-      ...pick(value, ['test_id', 'jianya_name', 'test_name']),
-      parts: value.parts.map(part => listeningPart(part, operation === 'listeningJijingExam'))
-    }
     if (operation === 'readingSubmit') return null
     if (operation === 'mistakeWords') return {
       ...pick(value, ['current_page', 'per_page', 'last_page', 'total']),
@@ -253,44 +133,6 @@ function startIdictationRead(slot, operation, input) {
         ...pick(row, ['id', 'user_id', 'is_delete']),
         lexicon: row.lexicon == null ? null : pick(row.lexicon, ['id', 'word', 'translate', 'phonetic_transcription', 'example'])
       }))
-    }
-    if (operation === 'synonymBooks') return value.map(row => pick(row, ['id', 'name', 'pair_count']))
-    if (operation === 'synonymChapters') return {
-      book: pick(value.book, ['id']),
-      categories: value.categories.map(category => ({
-        ...pick(category, ['id', 'name']),
-        chapters: category.chapters.map(row => pick(row, ['id', 'category_id', 'name', 'pair_count']))
-      }))
-    }
-    if (operation === 'synonymChapter') return {
-      book: pick(value.book, ['id']),
-      category: pick(value.category, ['id']),
-      chapter: pick(value.chapter, ['id']),
-      groups: value.groups.map(group => ({
-        ...pick(group, ['id', 'chapter_id', 'version', 'pair_count']),
-        pairs: group.pairs.map(pair => pick(pair, [
-          'id', 'group_id', 'is_delete', 'left_text', 'right_text', 'meaning_zh'
-        ]))
-      }))
-    }
-    if (operation === 'readingExam') {
-      const result = row => row == null ? null : pick(row, [
-        'id','user_id','jianya_test_id','jianya_part_id','jijing_test_id','jijing_part_id',
-        'g_jianya_test_id','g_jianya_part_id','class_exam_id','action','key','answer','result_blanks',
-        'duration','zhengquelv','zhengquegeshu','created_at','updated_at','highlights','notes'
-      ])
-      return { ...pick(value,['test_id','jianya_name','test_name']),
-        practice_result:result(value.practice_result),
-        practice_result_shoudong:result(value.practice_result_shoudong),
-        parts:value.parts.map(part=>({
-          ...pick(part,['paper_id','title','question_number','content','paragraph_img']),
-          question:part.question.map(group=>({
-            ...pick(group,['type','group_id','desc','title','question_title','collect','img_url']),
-            collect_option:group.collect_option,
-            list:group.list.map(item=>pick(item,['id','number','title','option','display_answer','img_url']))
-          }))
-        }))
-      }
     }
     if (operation === 'trainingPreferences') return { id:value.id, config:pick(value.config,
       ['is_check_size','word_wrong_word_cycle','wrong_wrong_word_cycle','phonetic_type','play_speed']) }
@@ -302,9 +144,6 @@ function startIdictationRead(slot, operation, input) {
     }
     if (operation === 'trainingMastery') return pick(value,['short_term_count'])
     if (operation === 'trainingAnswer' || operation === 'trainingAudio' || operation === 'articleAudio') return value
-    if (operation === 'articleChapters') return {chapters:value.chapters.map(group=>({title:group.title,list:group.list.map(row=>({
-      ...pick(row,['id','g_id','name','article_duration','word_total']),short_chapter:row.short_chapter?pick(row.short_chapter,['id','g_id','word_total']):null
-    }))}))}
     if (operation === 'articleDocument') {
       const completed = new Set(Array.isArray(value.existing_id) ? value.existing_id.map(String) : [])
       return {
@@ -330,22 +169,6 @@ function startIdictationRead(slot, operation, input) {
           'id','content','translate','start_time','end_time','split_audio_url_new','split_audio_url','phonetic'
         ])
       }))
-    }
-    if (operation === 'account') return {
-      id: value.id,
-      memberStatus: value.member?.status || '',
-      enterpriseAllowed: value.enterprise_pro?.can_use === true
-    }
-    if (operation === 'books') return value.map(row => pick(row,
-      ['id', 'g_id', 'name', 'type', 'need_buy', 'already_buy', 'word_total', 'chapter_total']))
-    if (operation === 'chapters') return { chapters: value.chapters.map(group => ({
-      title: group.title,
-      list: group.list.map(row => pick(row, ['id', 'g_id', 'name', 'word_total', 'lexicon_count']))
-    })) }
-    if (operation === 'readerCatalog') return {
-      page: value.page, total: value.total, page_size: value.page_size,
-      items: value.items.map(row => pick(row, ['id', 'subject', 'track', 'book_number',
-        'test_number', 'part_number', 'title', 'word_count', 'version_id']))
     }
     if (operation === 'readerCollections') return {
       ...pick(value, ['page','total','page_size']),
@@ -390,10 +213,13 @@ function startIdictationRead(slot, operation, input) {
       data:value.data.map(row=>pick(row,['id','g_id','c_id','word','translate','phonetic_transcription',
         'various_words','spelling_combinations','error_options','is_proficient','phonetic-m','phonetic-y',
         'word_audio_url','answer_sentence_audio_url'])) }
-    return { total: value.total, data: value.data.map(row => pick(row,
-      ['id', 'g_id', 'c_id', 'word', 'translate', 'phonetic_transcription', 'example'])) }
+    throw {atlasCode:'format'}
   }
   const controller = new AbortController()
+  const stream = window.__atlasSource
+  const generation = stream?.generation()
+  let fromStream = false
+  stream?.exclude(controller.signal)
   const state = { ready: false, cancel: () => controller.abort() }
   Object.defineProperty(window, slot, { value: state, configurable: true })
   if (operation === 'articleAudio') {
@@ -408,6 +234,7 @@ function startIdictationRead(slot, operation, input) {
   }
   const ensureActive = () => {
     if (controller.signal.aborted || window[slot] !== state || location.origin !== origin) throw { atlasCode: 'cancelled' }
+    if (operation !== 'account' && stream?.generation() !== generation) throw {atlasCode:'account'}
   }
   // The HMAC key ships in the product entry; read it once per page load and
   // fall back to the last known key if the signer shape is not found.
@@ -452,15 +279,22 @@ function startIdictationRead(slot, operation, input) {
       ensureActive()
       state.dispatched = true
     }
+    if (operation === 'readingSubmit' && url === allowed.readingSubmit) stream?.invalidateReading()
     const response = await fetch(new URL(url, origin + '/').href, {
       method: 'POST', credentials: 'same-origin', redirect: 'error', cache: 'no-store',
       headers, body: JSON.stringify(body), signal: controller.signal
-    })
+    }).catch(() => { throw {atlasCode:'network'} })
     ensureActive()
     const payload = await response.json().catch(() => null)
     ensureActive()
+    if (response.status === 401 || payload?.status === 401) stream?.reset()
     if (!response.ok) throw { status: response.status, values: payload?.values }
+    if (!payload || typeof payload.status !== 'number') throw {atlasCode:'format'}
     if (payload?.status !== 0) throw { status: Number(payload?.status) || 502, values: payload?.values }
+    if (url === allowed.account) {
+      stream?.requireLiveAccount()
+      stream?.confirm(payload.values?.id)
+    }
     return payload.values
   }
   async function writingPrompt(content, rawImage, requireChart) {
@@ -470,11 +304,22 @@ function startIdictationRead(slot, operation, input) {
     const media = [...new Set([String(rawImage || '').trim(), ...prompt.images].filter(Boolean))]
     if (media.length !== 0 || requireChart) {
       if (media.length !== 1) throw {atlasCode:'writingImage'}
+      // The host fetches only the observed public PNG bucket, without site credentials.
+      if (requireChart &&
+          media[0].startsWith('https://xxf-audio.oss-cn-beijing.aliyuncs.com/')) {
+        return {prompt:prompt.text, chartUrl:media[0]}
+      }
       try { image = await loadChart(media[0]) } catch { throw {atlasCode:'writingImage'} }
     }
     return {prompt:prompt.text,image}
   }
-  async function read() {
+  async function read(observed) {
+    if (operation === 'account') return post({url:allowed.account, data:{}})
+    if (academicCatalogs.includes(operation)) {
+      const value = await post({url:allowed[operation], data:{with_practice_summary:1}})
+      stream?.catalog(value, operation)
+      return value
+    }
     if (['synonymChapters', 'synonymChapter'].includes(operation)) {
       const field = operation === 'synonymChapters' ? 'book_id' : 'chapter_id'
       if (!Number.isSafeInteger(input[field]) || input[field] <= 0) throw { atlasCode: 'request' }
@@ -532,27 +377,21 @@ function startIdictationRead(slot, operation, input) {
     }
     if (['readingExam','listeningExam','listeningJijingExam','listeningJijingPart'].includes(operation)) {
       if (!/^[1-9]\d{0,14}$/.test(input.testId)) throw {atlasCode:'request'}
-      const path = {
-        readingExam:'/api/study/yuedu-zhenti/v1/jianya/test/show/',
-        listeningExam:'/api/study/zhenti/v1/test/show/',
-        listeningJijingExam:'/api/study/zhenti/v1/jj/test/show/',
-        listeningJijingPart:'/api/study/zhenti/v1/jj/part/show/'
-      }[operation]
-      return post({url:path+input.testId,data:{}})
+      return post({url:sourcePapers[operation]+input.testId,data:{}})
     }
     if (operation === 'speakingTopic') {
       if (!/^[1-9]\d{0,14}$/.test(input.topicId)) throw {atlasCode:'request'}
-      return post({url:'/api/study/kouyu-zhenti/v1/show/'+input.topicId,data:{}})
+      return post({url:sourcePapers.speakingTopic+input.topicId,data:{}})
     }
     if (operation === 'writingExam') {
       if (!/^[1-9]\d{0,14}$/.test(input.testId) || !['task1','task2'].includes(input.task)) throw {atlasCode:'request'}
-      const result = await post({url:'/api/study/xiezuo-zhenti/v1/test/show/'+input.testId,data:{}})
+      const result = observed ?? await post({url:sourcePapers.writingExam+input.testId,data:{}})
       ensureActive()
       const part = input.task === 'task1' ? result.xiaozuowen : result.dazuowen
       if (!part || String(result.test_id) !== input.testId ||
           result.book_id !== input.bookId || part.paper_id !== input.paperId) throw {atlasCode:'request'}
       return {testId:result.test_id,bookId:result.book_id,paperId:part.paper_id,
-        ...await writingPrompt(part.content,part.img_url,input.task === 'task1')}
+        ...await writingPrompt(part.content,part.img_url || part.image_url,input.task === 'task1')}
     }
     if (operation === 'writingExtraPrompt') {
       const prefix = {general:'xiezuo-g-zhenti',jijing:'xiezuo-jijing'}[input.bank]
@@ -615,22 +454,53 @@ function startIdictationRead(slot, operation, input) {
     }
     return post({ url: allowed[operation], data: input })
   }
-  read().then(value => {
+  async function resolveSource() {
+    // Only the initial reading open may use observed practice state. Saving and
+    // reconciling a round always fetch the latest record. Writing validates its
+    // paper grant and resolves the chart inside read() on either path.
+    const canObserve = sourceDirectories.has(operation) || Object.hasOwn(sourcePapers, operation)
+      || Object.hasOwn(sourceLists, operation)
+    const fresh = (operation === 'account' || operation === 'readingExam') && input.fromPage !== true
+    let observed
+    if (stream && canObserve && !fresh) {
+      await stream.wait(operation, input)
+      ensureActive()
+      observed = stream.take(operation, input)
+      fromStream = observed !== undefined
+      if (fromStream && operation !== 'writingExam') return observed
+      if (!fromStream) stream.requireLiveAccount()
+    }
+    const value = await read(observed)
     ensureActive()
-    const projected = project(value)
+    try { return project(value) }
+    catch (error) {
+      if (canObserve && !error?.atlasCode) throw {atlasCode:'format'}
+      throw error
+    }
+  }
+  resolveSource().then(projected => {
+    ensureActive()
     if (operation === 'account' && projected.id == null) throw { status: 401 }
+    if (operation === 'account' && stream?.consumeReset()) projected.sessionChanged = true
     state.result = { ok: true, value: projected }
   }).catch(error => {
     const status = Number(error?.status)
     state.result = { ok: false, error: state.dispatched && error?.values?.submissionState === 'rejected_before_write' ? 'readingRejected'
-      : status === 401 || /^\/login(?:\/|$)/.test(location.pathname || '') ? 'expired'
       : [403, 429, 468].includes(status) ? 'restricted'
+      : status >= 500 && status <= 599 ? 'service'
+      : error?.atlasCode === 'network' ? 'network'
+      : error?.atlasCode === 'format' ? 'format'
+      : status === 401 || /^\/login(?:\/|$)/.test(location.pathname || '') ? 'expired'
       : error?.atlasCode === 'account' ? 'account'
       : ['readerProgress','readerAnnotationSave','readerAnnotationDelete'].includes(operation) &&
         error?.values?.code === 'CONFLICT' ? 'readerConflict'
       : error?.atlasCode === 'cloze' ? 'cloze'
       : error?.atlasCode === 'writingImage' ? 'writingImage' : 'request' }
   }).finally(() => {
+    if (stream && state.result) {
+      state.result.fromStream = fromStream
+      state.result.sourceIssues = stream.diagnostic()
+    }
     state.ready = true
     if (window.__atlasVocabularyAudioRequest?.cancel===state.cancel) delete window.__atlasVocabularyAudioRequest
     if (window.__atlasArticleAudioRequest?.cancel===state.cancel) delete window.__atlasArticleAudioRequest

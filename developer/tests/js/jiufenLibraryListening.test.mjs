@@ -491,13 +491,14 @@ function readingReviewHarness() {
     'hydrateReadingCoachFromSubmission','restoreSubmittedMetadata','restoreSubmittedViewport']) context[name]=noop
   const mode = functionSource('const replaySessionId = computed(', '\nconst {\n  answeredCount,')
   const canSubmit = functionSource('const canSubmit = computed(', '\nconst canRecycleSubmittedAttempt =')
-  const code = [mode,canSubmit,functionSource('async function loadAsset()', '\nwatch('),
+  const preview = functionSource('const idictationPreview = computed(', '\nconst idictationPart =')
+  const code = [mode,preview,canSubmit,functionSource('async function loadAsset()', '\nwatch('),
     functionSource('async function loadSubmittedSession(', '\nasync function hydrateOpenDraft('),
-    functionSource('function fillCorrectAnswersFromPayload(', '\nasync function loadReadingCoachPreference(')]
+  ]
   // Extract only the helper declaration, not any unrelated functions between it and the next anchor.
   const fillStart = source.indexOf('function fillCorrectAnswersFromPayload(')
   const fillEnd = source.indexOf('\n}\n',fillStart)+2
-  code[4]=source.slice(fillStart,fillEnd)
+  code.push(source.slice(fillStart,fillEnd))
   const functions = new Function('context', `with(context){${code.join('\n')}; return {loadAsset,retryProviderReview,loadProviderReview,reviewMode,readOnlyMode,canSubmit};}`)(context)
   return {context,local,answers,...functions}
 }
@@ -522,6 +523,19 @@ test('reading history stays read-only, restores answers and retries remote revie
   assert.equal(h.context.submission.value.answerComparison.q1.correctAnswer,'B')
   assert.equal(h.canSubmit.value,false)
   assert.equal(h.context.timerStarts,0)
+})
+
+test('iDictation preview allows answers but disables submission until a regular exam opens', () => {
+  const h = readingReviewHarness()
+  const c = h.context
+  c.props = { assetId: 'idictation-reading-preview', sessionId: '' }
+  c.idictationExam.value = true
+  c.examReady.value = true
+  c.idictationState.value = { previewOnly: true }
+  assert.equal(h.readOnlyMode.value, false)
+  assert.equal(h.canSubmit.value, false)
+  c.idictationState.value = { previewOnly: false }
+  assert.equal(h.canSubmit.value, true)
 })
 
 test('iDictation writable routes wait for a live owner and a frozen draft resumes by its exact id', async () => {

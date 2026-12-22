@@ -7,6 +7,8 @@ use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, WebviewUrl}
 pub const WINDOW: &str = "idictation-product";
 const ORIGIN: &str = "https://www.idictation.cn";
 const BRIDGE: &str = include_str!("product-bridge.js");
+const SOURCE: &str = include_str!("product-source.js");
+const STREAM: &str = include_str!("product-stream.js");
 const HELPERS: &str = include_str!("product-helpers.js");
 const ARTICLE_AUDIO: &str = include_str!("article-audio.js");
 
@@ -23,6 +25,7 @@ fn ensure_window(app: &AppHandle) -> Result<WebviewWindow, String> {
         .focused(false)
         .skip_taskbar(true)
         .data_directory(paths.app_data.join("providers").join("idictation"))
+        .initialization_script(format!("(()=>{{{SOURCE};{STREAM};installIdictationStream();}})()"))
         .on_navigation(|url| url.origin().ascii_serialization() == ORIGIN)
         .build().map_err(|_| "无法启动爱听写连接".into())
 }
@@ -120,6 +123,11 @@ pub async fn read(app: &AppHandle, operation: &'static str, body: Value) -> Resu
     read_with_permit(app, operation, body, None).await
 }
 
+pub(super) async fn has_directory(app: &AppHandle, operation: &str, scope: &Value) -> Result<bool, String> {
+    let script = format!("window.__atlasSource?.hasDirectory({},{}) !== false", json!(operation), scope);
+    Ok(evaluate(&window(app)?, script).await? == true)
+}
+
 pub(super) enum ReadingReply {
     Submitted,
     RejectedBeforeWrite,
@@ -156,7 +164,7 @@ async fn read_with_permit(
     let window = window(app)?;
     let slot = format!("__atlas_read_{}", uuid::Uuid::new_v4().simple());
     let slot_json = json!(slot).to_string();
-    let start = format!("(()=>{{{HELPERS};{ARTICLE_AUDIO};{BRIDGE};return startIdictationRead({slot_json},{},{});}})()",
+    let start = format!("(()=>{{{HELPERS};{ARTICLE_AUDIO};{SOURCE};{BRIDGE};return startIdictationRead({slot_json},{},{});}})()",
         json!(operation), body);
     let mut cleanup = RequestSlot { window: &window, key: slot_json.clone(), keep_audio:false };
     tokio::time::timeout(Duration::from_secs(10), async {
@@ -169,7 +177,7 @@ async fn read_with_permit(
             tokio::time::sleep(Duration::from_millis(150)).await;
         }
     }).await.map_err(|_| "爱听写页面尚未加载完成，请稍后重试".to_owned())??;
-    let poll = format!("(()=>{{const s=window[{slot_json}];return s?.ready?s.result:s?.dispatch?{{dispatch:true}}:null;}})()");
+    let poll = format!("(()=>{{const s=window[{slot_json}];if(!s)return {{error:'navigation'}};return s.ready?s.result:s.dispatch?{{dispatch:true}}:null;}})()");
     let result = tokio::time::timeout(Duration::from_secs(55), async {
         loop {
             tokio::time::sleep(Duration::from_millis(150)).await;
@@ -187,6 +195,18 @@ async fn read_with_permit(
         }
     }).await.map_err(|_| "爱听写读取超时，未重试请求".to_owned()).and_then(|r| r);
     let response = result?;
+    // Remote data must never control log text. Only emit fixed categories.
+    for event in response["sourceIssues"].as_array().into_iter().flatten().take(16) {
+        let Some(source) = event["op"].as_str().filter(|op| OPERATIONS.contains(op)
+            || matches!(*op, "combined" | "unknown")) else { continue; };
+        let Some(issue) = event["reason"].as_str().filter(|s| matches!(*s,
+            "route" | "version" | "oversize" | "mime" | "status" | "format" | "envelope"
+            | "identity" | "parts" | "catalog" | "content" | "unsupported")) else { continue; };
+        tracing::info!(source, issue, "idictation source compatibility");
+    }
+    if let Some(observed) = response["fromStream"].as_bool() {
+        tracing::debug!(operation, observed, "idictation source read");
+    }
     if operation == "readingSubmit" && body["awaitDispatch"] == true && response["error"] == "readingRejected" {
         return Ok(json!({"rejectedBeforeWrite":true}));
     }
@@ -197,15 +217,21 @@ async fn read_with_permit(
     if response["error"] == "expired" {
         open(app)?;
     }
-    Err(match response["error"].as_str() {
+    let reason = match response["error"].as_str() {
+        Some("navigation") => "爱听写页面已重新加载，本次请求已中断，未自动重试",
+        Some("network") => "无法连接爱听写，请检查网络后重试",
+        Some("format") => "爱听写返回的内容不是预期的 JSON 数据",
+        Some("service") => "爱听写服务暂时不可用，请稍后再试",
         Some("expired") => "爱听写会话已过期，请在登录窗口重新登录",
         Some("restricted") => "原站限制了本次请求，请检查账号权限或稍后再试",
-        Some("account") => "爱听写账号已改变，已停止写入，请重新连接",
+        Some("account") => "爱听写账号已改变，本次操作已中止，请重新连接",
         Some("writingImage") => "原站图表暂无法安全加载，本次未加入题库",
         Some("cloze") => "此原站版本的挖空组件暂不可用，请切换为整句听写",
         Some("readerConflict") => "原站记录已在其他窗口更新，请重新打开文章",
         _ => "爱听写未返回可用数据，请检查原站登录状态和权限",
-    }.into())
+    };
+    tracing::warn!(operation, reason, "idictation request failed");
+    Err(format!("{operation} · {reason}"))
 }
 
 pub fn disconnect(app: &AppHandle) -> Result<(), String> {

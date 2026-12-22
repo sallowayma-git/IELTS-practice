@@ -211,3 +211,17 @@ fn official_reading_result_survives_reopen_and_resolves_through_local_coach() {
         .unwrap()
         .is_empty());
 }
+
+#[test]
+fn grouped_draft_digest_includes_each_selection_and_group_identity() {
+    let mut rows = json!([
+        {"type":7,"id":0,"group_id":7,"answer":["A","D"],"mark":false},
+        {"type":7,"id":0,"group_id":8,"answer":["B","C"],"mark":false}
+    ]);
+    let digest = answer_digest(&rows);
+    rows.as_array_mut().unwrap().reverse();
+    rows[1]["answer"] = json!(["D","A"]);
+    assert_eq!(digest, answer_digest(&rows));
+    rows[1]["answer"] = json!(["B","D"]);
+    assert_ne!(digest, answer_digest(&rows));
+}

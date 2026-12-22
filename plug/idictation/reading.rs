@@ -30,10 +30,13 @@ pub fn idictation_reading_state(
     let mut state = db.with_conn(|conn| submission::state(conn, &asset_id, attempt_id.as_deref()))
         .map_err(|error| error.to_string())?;
     // A busy or disconnected account must not delay inspecting a saved draft.
-    let active = account.0.try_lock().is_ok_and(|session| {
-        session.owner.is_some() && session.reading.active.as_ref().is_some_and(|row| row.asset_id == asset_id)
+    let preview = account.0.try_lock().ok().and_then(|session| {
+        session.owner.as_ref()?;
+        session.reading.active.as_ref().filter(|row| row.asset_id == asset_id)
+            .map(|row| row.exam.preview_only())
     });
-    state["sessionReady"] = json!(active);
+    state["sessionReady"] = json!(preview.is_some());
+    state["previewOnly"] = json!(preview.unwrap_or(false));
     Ok(state)
 }
 
@@ -136,11 +139,15 @@ fn answer_digest(answers: &Value) -> Option<String> {
         .as_array()?
         .iter()
         .map(|row| {
-            let value = row["answer"].as_str().filter(|value| !value.is_empty());
+            let mut value = row["answer"].clone();
+            if value == "" { value = Value::Null; }
+            if let Some(items) = value.as_array_mut() {
+                items.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+            }
             json!([row["id"], row["type"], row["group_id"], value, row["mark"]])
         })
         .collect();
-    rows.sort_by_key(|row| row[0].as_u64().unwrap_or_default());
+    rows.sort_by_key(|row| (row[0].as_u64(), row[2].as_u64()));
     Some(digest(&json!(rows)))
 }
 
@@ -150,13 +157,15 @@ pub async fn idictation_reading_catalog(
     account: State<'_, Account>,
 ) -> Result<Value, String> {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
     load_catalog(&app, &mut session).await
 }
 
 async fn load_catalog(app: &AppHandle, session: &mut Session) -> Result<Value, String> {
-    let rows = transport::read(app, "readingCatalog", json!({})).await?;
-    verify(app, session).await?;
+    session.reading.catalog.clear();
+    super::directory::load(app, session, "readingCatalog", json!({}), reading_catalog).await
+}
+
+fn reading_catalog(session: &mut Session, rows: &Value) -> Result<Value, String> {
     let rows = rows
         .as_array()
         .filter(|r| r.len() <= 200)
@@ -193,10 +202,17 @@ pub async fn idictation_reading_open(
         _ => return Err("请先从当前账号的爱听写目录选择套卷".into()),
     };
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
+    if expected.is_some() {
+        verify(&app, &mut session).await?;
+    } else {
+        super::service::verify_source(&app, &mut session).await?;
+    }
     let account_owner = owner(&session)?.to_owned();
     let key = pending_key(&account_owner, &test_id);
     let pending = db.with_conn(|conn| submission::get(conn, &key)).map_err(|e| e.to_string())?;
+    if expected.is_none() && pending.is_some() {
+        verify(&app, &mut session).await?;
+    }
     let round = pending.as_ref().and_then(|row| row.request["key"].as_u64())
         .unwrap_or_else(|| chrono::Utc::now().timestamp_millis() as u64);
     if let Some(row) = pending.as_ref().filter(|row| row.phase == submission::Phase::Unknown) {
@@ -216,7 +232,13 @@ pub async fn idictation_reading_open(
     if !session.reading.catalog.contains(&test_id) {
         return Err("请先从当前账号的爱听写目录选择套卷".into());
     }
-    let raw = fetch(&app, &mut session, &test_id).await?;
+    let from_page = expected.is_none() && pending.is_none();
+    let raw = transport::read(&app, "readingExam", json!({"testId":test_id,"fromPage":from_page})).await?;
+    if from_page {
+        super::service::verify_source(&app, &mut session).await?;
+    } else {
+        verify(&app, &mut session).await?;
+    }
     let exam = exam::convert(Subject::Reading, &test_id, &raw)?;
     let owner = owner(&session)?;
     let asset_id = reading_asset_id(owner, &exam);
@@ -277,7 +299,7 @@ pub async fn idictation_reading_open(
                 "本机草稿尚未同步，原站记录也已变化。本机草稿已保留".into(),
             ));
         }
-        if draft["action"] == "自动保存"
+        if !exam.preview_only() && draft["action"] == "自动保存"
             && !(current.is_some() && local_matches_source)
             && !(saved_revision.is_none() && current.as_ref()
                 .is_some_and(|draft| draft.id.starts_with("idictation-recovered-")))
@@ -333,39 +355,7 @@ fn resume_answers(
     draft: &Value,
 ) -> Result<(Map<String, Value>, Vec<String>), String> {
     check_result_identity(exam, owner, draft)?;
-    let rows = exam::rows(draft, "answer")?;
-    if rows.len() != exam.questions.len() {
-        return Err("爱听写草稿题数不完整".into());
-    }
-    let mut answers = Map::new();
-    let mut marks = Vec::new();
-    for row in rows {
-        let q = exam
-            .questions
-            .iter()
-            .find(|q| {
-                row["id"] == q.source_id
-                    && row["group_id"] == q.group_id
-                    && row["type"] == q.source_type
-            })
-            .ok_or("爱听写草稿题目身份不一致")?;
-        let answer = row
-            .get("answer")
-            .filter(|v| v.is_null() || v.is_string())
-            .ok_or("爱听写草稿答案格式无效")?;
-        let answer = if answer.as_str() == Some("") {
-            Value::Null
-        } else {
-            answer.clone()
-        };
-        if answers.insert(q.key.clone(), answer).is_some() {
-            return Err("爱听写草稿含重复题目".into());
-        }
-        if row["mark"].as_bool().ok_or("爱听写草稿标记格式无效")? {
-            marks.push(q.key.clone());
-        }
-    }
-    Ok((answers, marks))
+    exam::result::expand_answers(exam, draft)
 }
 
 fn check_result_identity(exam: &Exam, owner: &str, record: &Value) -> Result<(), String> {
@@ -383,15 +373,14 @@ fn check_result_identity(exam: &Exam, owner: &str, record: &Value) -> Result<(),
 
 async fn checked(app: &AppHandle, session: &mut Session, asset_id: &str) -> Result<Value, String> {
     verify(app, session).await?;
-    let test = session
+    let active = session
         .reading
         .active
         .as_ref()
         .filter(|a| a.asset_id == asset_id)
-        .ok_or("请从爱听写题库重新打开这套题")?
-        .exam
-        .test_id
-        .clone();
+        .ok_or("请从爱听写题库重新打开这套题")?;
+    if active.exam.preview_only() { return Err("预览试卷不能同步草稿".into()); }
+    let test = active.exam.test_id.clone();
     fetch(app, session, &test).await
 }
 
@@ -518,8 +507,10 @@ pub async fn idictation_reading_submit(
     let mut session = account.0.lock().await;
     verify(&app, &mut session).await?;
     let account_owner = owner(&session)?.to_owned();
-    let test_id = session.reading.active.as_ref().filter(|active| active.asset_id == cmd.asset_id)
-        .ok_or("请从爱听写题库重新打开这套题")?.exam.test_id.clone();
+    let active = session.reading.active.as_ref().filter(|active| active.asset_id == cmd.asset_id)
+        .ok_or("请从爱听写题库重新打开这套题")?;
+    if active.exam.preview_only() { return Err("预览试卷不能交卷".into()); }
+    let test_id = active.exam.test_id.clone();
     let key = pending_key(&account_owner, &test_id);
     let existing = db.with_conn(|conn| submission::get(conn, &key)).map_err(|e| e.to_string())?;
     let replay = existing.as_ref().is_some_and(|row| row.phase == submission::Phase::Unknown);

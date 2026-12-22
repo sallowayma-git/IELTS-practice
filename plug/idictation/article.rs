@@ -89,20 +89,21 @@ pub(super) fn practice_round(round: &Value) -> Value {
 
 #[tauri::command]
 pub async fn idictation_article_books(app:AppHandle,account:State<'_,Account>)->Result<Vec<Book>,String>{
-    let mut session=account.0.lock().await;verify(&app,&mut session).await?;
+    let mut session=account.0.lock().await;
     session.article.books.clear();session.article.chapters.clear();
-    let value=transport::read(&app,"books",json!({"s_id":152,"check_data":1,"scene_type":1})).await?;
-    verify(&app,&mut session).await?;books(&mut session.article,&value)
+    let scope = json!({"s_id":152,"check_data":1,"scene_type":1});
+    super::directory::load(&app, &mut session, "books", scope,
+        |session, value| books(&mut session.article, value)).await
 }
 #[tauri::command]
 pub async fn idictation_article_chapters(app:AppHandle,account:State<'_,Account>,book_id:String)->Result<Vec<Chapter>,String>{
-    let mut session=account.0.lock().await;verify(&app,&mut session).await?;
+    let mut session=account.0.lock().await;
     let book=session.article.books.get(&book_id).ok_or("请先加载精听书目")?;
     if vocabulary::enabled(&book["need_buy"])&&!vocabulary::enabled(&book["already_buy"]){return Err("此书需要原站授权".into());}
     let source=book_id.parse::<u64>().map_err(|_|"精听书目编号异常")?;
     session.article.chapters.clear();
-    let value=transport::read(&app,"articleChapters",json!({"g_id":source})).await?;
-    verify(&app,&mut session).await?;chapters(&mut session.article,&book_id,&value)
+    super::directory::load(&app, &mut session, "articleChapters", json!({"g_id":source}),
+        |session, value| chapters(&mut session.article, &book_id, value)).await
 }
 #[tauri::command]
 pub async fn idictation_open_article(app:AppHandle,account:State<'_,Account>,db:State<'_,AppDb>,chapter_id:String,mode:String)->Result<String,String>{

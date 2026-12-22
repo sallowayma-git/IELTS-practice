@@ -24,6 +24,7 @@ export async function loadReadingCatalog() {
   const current = ++generation
   readingBusy.value = true
   readingError.value = ''
+  rows.value = []
   try {
     const result = await idictation.readingCatalog()
     if (current === generation) rows.value = result

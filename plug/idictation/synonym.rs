@@ -1,6 +1,6 @@
 //! Read-only synonym materials, kept separate from vocabulary and SM-2.
 use super::{
-    service::{verify, Account},
+    service::{verify_source, Account},
     transport,
     vocabulary::id,
 };
@@ -195,11 +195,9 @@ pub async fn idictation_synonym_books(
     account: State<'_, Account>,
 ) -> Result<Vec<CatalogItem>> {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
     session.synonym = SynonymSession::default();
-    let raw = transport::read(&app, "synonymBooks", json!({})).await?;
-    verify(&app, &mut session).await?;
-    books(&mut session.synonym, &raw)
+    super::directory::load(&app, &mut session, "synonymBooks", json!({}),
+        |session, raw| books(&mut session.synonym, raw)).await
 }
 
 #[tauri::command]
@@ -209,15 +207,13 @@ pub async fn idictation_synonym_chapters(
     book_id: String,
 ) -> Result<Vec<Category>> {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
     session.synonym.chapters.clear();
     if !session.synonym.books.contains(&book_id) {
         return Err("请先从当前账号的同义替换目录选择词书".into());
     }
     let source_id = book_id.parse::<u64>().map_err(|_| "同义替换词书身份无效")?;
-    let raw = transport::read(&app, "synonymChapters", json!({"book_id":source_id})).await?;
-    verify(&app, &mut session).await?;
-    chapters(&mut session.synonym, &book_id, &raw)
+    super::directory::load(&app, &mut session, "synonymChapters", json!({"book_id":source_id}),
+        |session, raw| chapters(&mut session.synonym, &book_id, raw)).await
 }
 
 #[tauri::command]
@@ -227,7 +223,7 @@ pub async fn idictation_synonym_chapter(
     chapter_id: String,
 ) -> Result<Vec<Group>> {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
+    verify_source(&app, &mut session).await?;
     if !session.synonym.chapters.contains_key(&chapter_id) {
         return Err("请先从当前账号的同义替换目录选择章节".into());
     }
@@ -235,7 +231,7 @@ pub async fn idictation_synonym_chapter(
         .parse::<u64>()
         .map_err(|_| "同义替换章节身份无效")?;
     let raw = transport::read(&app, "synonymChapter", json!({"chapter_id":source_id})).await?;
-    verify(&app, &mut session).await?;
+    verify_source(&app, &mut session).await?;
     let grant = session
         .synonym
         .chapters

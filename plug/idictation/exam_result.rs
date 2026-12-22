@@ -27,20 +27,49 @@ fn require_answer(row: &Value) -> Result<()> {
     }
     Ok(())
 }
-fn index_answers<'a>(values: &'a [Value]) -> Result<HashMap<(u64, u64, u64), &'a Value>> {
-    let mut out = HashMap::new();
-    for row in values {
-        require_answer(row)?;
-        let key = (
-            number(row, "type")?,
-            number(row, "id")?,
-            number(row, "group_id")?,
-        );
-        if !row["mark"].is_boolean() || out.insert(key, row).is_some() {
+/// The source sends one id=0 row per checkbox group. Keep the local draft
+/// keyed by question, in the same order as the native checkbox controls.
+pub(crate) fn expand_answers(exam: &Exam, record: &Value) -> Result<(Map<String, Value>, Vec<String>)> {
+    let mut index = HashMap::new();
+    for row in rows(record, "answer")? {
+        let id = row["id"].as_u64().ok_or("爱听写作答标识无效")?;
+        let key = (number(row, "type")?, id, number(row, "group_id")?);
+        if !row["mark"].is_boolean() || index.insert(key, row).is_some() {
             return Err("爱听写结果作答重复或标记格式无效".into());
         }
     }
-    Ok(out)
+    let mut answers = Map::new();
+    let mut marks = Vec::new();
+    for q in &exam.questions {
+        if answers.contains_key(&q.key) { continue; }
+        let id = if q.grouped { 0 } else { q.source_id };
+        let row = index.remove(&(q.source_type, id, q.group_id)).ok_or("爱听写作答缺题或身份不一致")?;
+        if !q.grouped {
+            require_answer(row)?;
+            answers.insert(q.key.clone(), normalized(&row["answer"]));
+            if row["mark"] == true { marks.push(q.key.clone()); }
+            continue;
+        }
+        let members: Vec<_> = exam.questions.iter().filter(|m| m.group_id == q.group_id && m.grouped).collect();
+        let mut selected = match row.get("answer") {
+            Some(Value::Null) => Vec::new(),
+            Some(Value::Array(a)) if a.len() <= members.len() => a.iter()
+                .map(|v| v.as_str().filter(|s| q.choices.iter().any(|k| k == *s))
+                    .ok_or("爱听写多选答案不属于当前选项"))
+                .collect::<std::result::Result<Vec<_>, _>>()?,
+            _ => return Err("爱听写多选作答格式无效".into()),
+        };
+        selected.sort_unstable();
+        if selected.windows(2).any(|pair| pair[0] == pair[1]) {
+            return Err("爱听写多选作答重复".into());
+        }
+        for (i, member) in members.iter().enumerate() {
+            answers.insert(member.key.clone(), json!(selected.get(i)));
+            if row["mark"] == true { marks.push(member.key.clone()); }
+        }
+    }
+    if !index.is_empty() { return Err("爱听写作答包含未知题目".into()); }
+    Ok((answers, marks))
 }
 pub fn verify_reading(
     exam: &Exam,
@@ -79,13 +108,11 @@ pub fn verify_reading(
     {
         return Err("爱听写官方结果与本次轮次/时长不一致".into());
     }
-    let submitted_answers = index_answers(rows(submitted, "answer")?)?;
-    let returned_answers = index_answers(rows(record, "answer")?)?;
-    if submitted_answers.len() != exam.questions.len()
-        || returned_answers.len() != exam.questions.len()
-    {
-        return Err("爱听写结果作答不完整".into());
+    let returned = expand_answers(exam, record)?;
+    if expand_answers(exam, submitted)? != returned {
+        return Err("爱听写官方作答与本次提交不一致".into());
     }
+    let (returned_answers, marks) = returned;
     let blank_value: Value = match &record["result_blanks"] {
         Value::String(raw) => serde_json::from_str(raw).map_err(|_| "爱听写逐题结果JSON无效")?,
         _ => return Err("爱听写逐题结果类型尚未核验".into()),
@@ -105,17 +132,8 @@ pub fn verify_reading(
     let mut official_answers = Map::new();
     let mut correct = 0u32;
     for q in &exam.questions {
-        let identity = (q.source_type, q.source_id, q.group_id);
-        let sent = submitted_answers
-            .get(&identity)
-            .ok_or("爱听写提交题目身份不匹配")?;
-        let returned = returned_answers
-            .get(&identity)
-            .ok_or("爱听写回读题目身份不匹配")?;
         let blank = blanks.remove(&q.source_id).ok_or("爱听写官方判分缺题")?;
-        if normalized(&sent["answer"]) != normalized(&returned["answer"])
-            || sent["mark"] != returned["mark"]
-            || normalized(&sent["answer"]) != normalized(&blank["answer"])
+        if returned_answers[&q.key] != normalized(&blank["answer"])
             || number(blank, "group_id")? != q.group_id
         {
             return Err("爱听写官方作答与本次提交不一致".into());
@@ -134,7 +152,7 @@ pub fn verify_reading(
         official_answers.insert(q.key.clone(), json!(expected));
         answers.push(AttemptAnswer {
             question_id: q.key.clone(),
-            answer: normalized(&returned["answer"]),
+            answer: returned_answers[&q.key].clone(),
             is_correct: Some(is_correct),
             weight: 1.0,
             question_kind: exam.payload["questionGroups"]
@@ -151,7 +169,7 @@ pub fn verify_reading(
             change_count: 0,
             visit_count: 0,
             elapsed_ms: 0,
-            marked: returned["mark"].as_bool().unwrap(),
+            marked: marks.contains(&q.key),
             answered_at: None,
         });
     }

@@ -43,20 +43,26 @@ pub struct Exam {
     pub annotations: Value,
 }
 
-pub(super) fn rows<'a>(v: &'a Value, key: &str) -> Result<&'a [Value]> {
+pub(super) fn rows<'a>(v: &'a Value, key: &'static str) -> Result<&'a [Value]> {
     v[key]
         .as_array()
         .map(Vec::as_slice)
-        .ok_or_else(|| format!("爱听写真题缺少 {key}"))
+        .ok_or_else(|| {
+            tracing::warn!(field = key, "idictation expected a list");
+            format!("爱听写真题缺少 {key}")
+        })
 }
 fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or_default()
 }
-pub(super) fn number(v: &Value, key: &str) -> Result<u64> {
+pub(super) fn number(v: &Value, key: &'static str) -> Result<u64> {
     v[key]
         .as_u64()
         .filter(|n| *n > 0 && *n <= 9_007_199_254_740_991)
-        .ok_or_else(|| format!("爱听写真题 {key} 标识无效"))
+        .ok_or_else(|| {
+            tracing::warn!(field = key, "idictation expected a numeric identifier");
+            format!("爱听写真题 {key} 标识无效")
+        })
 }
 fn judgement(value: &str) -> Result<&str> {
     match value {
@@ -73,7 +79,7 @@ fn options(value: &Value, judge: bool) -> Result<Vec<(String, String)>> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for row in rows {
-        let raw = text(row, "title");
+        let raw = row.as_str().unwrap_or_else(|| text(row, "title"));
         let code = if judge { judgement(raw)? } else { raw };
         if code.is_empty() || !seen.insert(code.to_owned()) {
             return Err("爱听写选项标识重复或为空".into());
@@ -115,20 +121,79 @@ enum Control {
     Select,
     Group,
 }
-fn kind(subject: Subject, t: u64) -> Result<(&'static str, Control, bool)> {
+type Layout = (&'static str, Control, bool);
+
+fn known_layout(subject: Subject, t: u64) -> Option<Layout> {
     use Control::*;
-    match (subject, t) {
-        (Subject::Listening, 1) => Ok(("single_choice", Radio, false)),
-        (Subject::Listening, 2) => Ok(("multi_choice", Group, false)),
-        (Subject::Listening, 5) => Ok(("sentence_completion", Text, true)),
-        (Subject::Listening, 8) => Ok(("matching", Select, false)),
-        (Subject::Reading, 1) => Ok(("true_false_not_given", Radio, false)),
-        (Subject::Reading, 2) => Ok(("matching_features", Select, false)),
-        (Subject::Reading, 3) => Ok(("matching_information", Radio, false)),
-        (Subject::Reading, 5) => Ok(("single_choice", Radio, false)),
-        (Subject::Reading, 8) => Ok(("sentence_completion", Text, true)),
-        (Subject::Reading, 10) => Ok(("summary_completion", Select, true)),
-        _ => Err(format!("爱听写真题类型 {t} 尚未完成转换核验")),
+    Some(match (subject, t) {
+        (Subject::Listening, 1) | (Subject::Reading, 5) => ("single_choice", Radio, false),
+        (Subject::Listening, 2) | (Subject::Reading, 7) => ("multi_choice", Group, false),
+        (Subject::Listening, 5) | (Subject::Reading, 8) => ("sentence_completion", Text, true),
+        (Subject::Listening, 7) => ("map_labelling", Text, false),
+        (Subject::Listening, 8) => ("matching", Select, false),
+        (Subject::Reading, 1) => ("true_false_not_given", Radio, false),
+        (Subject::Reading, 2) => ("matching_features", Select, false),
+        (Subject::Reading, 3) => ("matching_information", Radio, false),
+        (Subject::Reading, 10) => ("summary_completion", Select, true),
+        _ => return None,
+    })
+}
+
+fn validate_bank(list: &[Value], bank: &[(String, String)]) -> Result<()> {
+    let answer = text(&list[0], "display_answer");
+    let codes: HashSet<_> = answer.split(',').map(str::trim).collect();
+    if list.len() < 2 || list.len() >= bank.len() || codes.len() != list.len()
+        || answer.split(',').count() != list.len()
+        || !codes.iter().all(|code| bank.iter().any(|(k, _)| k == *code))
+        || list.iter().any(|row| text(row, "display_answer") != answer)
+    {
+        return Err("爱听写多选题的选项、题号与选择数量不一致".into());
+    }
+    Ok(())
+}
+
+// Unknown source codes can be rendered when the control is unambiguous.
+// The source code is preserved; inferred layouts never authorize a write.
+fn layout(subject: Subject, t: u64, group: &Value, list: &[Value]) -> Result<Layout> {
+    use Control::*;
+    let bank = group["collect_option"]["list"].as_array().filter(|v| !v.is_empty());
+    let embedded = text(group, "collect").contains('$');
+    if subject == Subject::Listening && t == 7 {
+        if !group["map_data"].is_string() { return Err("爱听写地图题缺少图片".into()); }
+        return Ok(("map_labelling", if bank.is_some() { Select } else { Text }, embedded));
+    }
+    if let Some(known) = known_layout(subject, t) { return Ok(known); }
+    tracing::info!(?subject, source_type = t, "idictation unrecognized question type");
+    let individual = |row: &Value| row["option"].as_array().is_some_and(|a| !a.is_empty());
+    let titled = list.iter().all(|row| !text(row, "title").trim().is_empty());
+    let image = subject == Subject::Listening && group["map_data"].is_string();
+    if bank.is_some() && !list.iter().any(individual) {
+        if !embedded && list.iter().all(|q| text(q,"display_answer").contains(',')) {
+            return Ok(("multi_choice", Group, false));
+        }
+        if embedded || titled {
+            let name = if image { "map_labelling" } else if subject == Subject::Reading {
+                "matching_features"
+            } else { "matching" };
+            return Ok((name, Select, embedded));
+        }
+    }
+    if bank.is_none() && titled && !embedded && list.iter().all(individual) {
+        return Ok(("single_choice", Radio, false));
+    }
+    if bank.is_none() && !list.iter().any(individual) && image && (titled || embedded) {
+        return Ok(("map_labelling", Text, embedded));
+    }
+    if embedded && bank.is_none() && !list.iter().any(individual) {
+        // fragment() verifies every source placeholder exactly once.
+        return Ok(("sentence_completion", Text, true));
+    }
+    Err(format!("爱听写真题类型 {t} 的答题方式无法确定，未省略题目"))
+}
+
+impl Exam {
+    pub(super) fn preview_only(&self) -> bool {
+        self.questions.iter().any(|q| known_layout(self.subject, q.source_type).is_none())
     }
 }
 
@@ -189,12 +254,12 @@ fn convert_scope(subject: Subject, expected_test: &str, source: &Value, single_s
                 return Err("爱听写真题组重复".into());
             }
             let source_type = number(group, "type")?;
-            let (mut group_kind, control, embedded) = kind(subject, source_type)?;
             let judge = subject == Subject::Reading && source_type == 1;
             let list = rows(group, "list")?;
             if list.is_empty() {
                 return Err("爱听写真题组为空".into());
             }
+            let (mut group_kind, control, embedded) = layout(subject, source_type, group, list)?;
             let shared = match control {
                 Control::Group | Control::Select => {
                     options(&group["collect_option"]["list"], false)?
@@ -208,6 +273,9 @@ fn convert_scope(subject: Subject, expected_test: &str, source: &Value, single_s
             let mut controls = HashMap::new();
             let mut body = String::new();
             markup::reject_image(group)?;
+            if matches!(control, Control::Group) && (subject == Subject::Reading || source_type != 2) {
+                validate_bank(list, &shared)?;
+            }
             for item in list {
                 markup::reject_image(item)?;
                 let source_id = number(item, "id")?;
@@ -240,6 +308,7 @@ fn convert_scope(subject: Subject, expected_test: &str, source: &Value, single_s
                 }
                 let answer = text(item, "display_answer");
                 if answer.is_empty() {
+                    tracing::warn!(?subject, field = "display_answer", "idictation missing answer");
                     return Err("爱听写真题缺少标准答案".into());
                 }
                 official_answers.insert(
@@ -265,6 +334,11 @@ fn convert_scope(subject: Subject, expected_test: &str, source: &Value, single_s
             }
             if matches!(control, Control::Group) {
                 body = markup::checkboxes(&keys, &shared, text(&group["collect_option"], "title"))
+            }
+            if subject == Subject::Listening && group["map_data"].is_string() {
+                let image = text(group, "map_data");
+                super::image::validate_map(image)?;
+                body.insert_str(0, &format!("<img src=\"{}\" alt=\"Listening diagram\">", markup::escape(image)));
             }
             let lead = format!(
                 "<p>{}</p><h3>{}</h3><p>{}</p>",
@@ -347,6 +421,9 @@ pub fn submission(
     duration: u64,
     finish: bool,
 ) -> Result<Value> {
+    if exam.preview_only() {
+        return Err("试卷含尚未核验的题型，仅支持练习，不能同步草稿或交卷".into());
+    }
     if key == 0 || key > 9_007_199_254_740_991 || duration > 604800 {
         return Err("爱听写轮次或时长无效".into());
     }
@@ -366,7 +443,7 @@ pub fn submission(
             let members: Vec<_> = exam
                 .questions
                 .iter()
-                .filter(|q| q.group_id == question.group_id)
+                .filter(|q| q.group_id == question.group_id && q.grouped)
                 .collect();
             let mut selected = Vec::new();
             for member in &members {

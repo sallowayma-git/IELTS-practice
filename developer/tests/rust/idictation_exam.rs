@@ -101,6 +101,10 @@ fn unknown_partial_and_ambiguous_content_is_rejected_before_practice() {
     assert!(convert(Subject::Reading, "2101", &changed).is_err());
     let mut changed = source.clone();
     changed["parts"][0]["question"][0]["type"] = json!(99);
+    let preview = convert(Subject::Reading, "2101", &changed).unwrap();
+    assert!(preview.preview_only());
+    assert!(submission(&preview, &Map::new(), &HashSet::new(), 1, 5, false).is_err());
+    changed["parts"][0]["question"][0]["collect"] = json!("");
     assert!(convert(Subject::Reading, "2101", &changed).is_err());
     let mut changed = source.clone();
     changed["parts"][0]["question"][0]["list"][1]["id"] = json!(40193);
@@ -278,4 +282,135 @@ fn resumed_annotations_remain_private_and_are_preserved_in_submission() {
     assert_eq!(body["answer"][0]["answer"], "mining ore.");
     source["practice_result"]["notes"] = json!("unverified string");
     assert!(convert(Subject::Reading, "2101", &source).is_err());
+}
+
+// Synthetic type-7 rows. The historical fixture has neither the map nor the
+// reading multi-select. No live submission or assertion about an unseen receipt.
+fn reading_pair() -> Value {
+    let mut source = fixture(Subject::Reading);
+    let groups = source["parts"][0]["question"].as_array_mut().unwrap();
+    let choices = json!([{"title":"A"},{"title":"B"},{"title":"C"},{"title":"D"},{"title":"E"}]);
+    let first = &mut groups[0];
+    first["type"] = json!(5);
+    let list = first["list"].as_array_mut().unwrap();
+    let mut pair: Vec<_> = list.drain(0..2).collect();
+    for row in list {
+        row["option"] = choices.clone();
+        row["display_answer"] = json!("C");
+    }
+    for row in &mut pair { row["display_answer"] = json!("A,D"); }
+    groups.insert(0, json!({"group_id":99999,"type":7,"list":pair,
+        "collect_option":{"title":"Choose TWO","list":choices}}));
+    source
+}
+
+#[test]
+fn reading_pair_renders_once_and_round_trips_drafts_with_a_shared_mark() {
+    let mut source = reading_pair();
+    let exam = convert(Subject::Reading,"2101",&source).unwrap();
+    let html = exam.payload["questionGroups"][0]["bodyHtml"].as_str().unwrap();
+    assert_eq!(html.matches("name=\"q1_q2\"").count(),5);
+    assert!(html.contains("data-max-selections=\"2\""));
+    assert!(!html.contains("A,D"));
+    let answers = serde_json::from_value(json!({"q1":"D","q2":"A"})).unwrap();
+    let mut body = submission(&exam,&answers,&HashSet::from(["q2".into()]),1,5,false).unwrap();
+    assert_eq!(body["answer"].as_array().unwrap().len(),39);
+    assert_eq!(body["answer"][0],json!({"type":7,"group_id":99999,"id":0,"answer":["A","D"],"mark":true}));
+    let (answers, marks) = result::expand_answers(&exam,&body).unwrap();
+    assert_eq!(answers["q1"],"A");
+    assert_eq!(answers["q2"],"D");
+    assert_eq!(marks,["q1","q2"]);
+    for invalid in [json!(["A","A"]),json!(["A","B","C"]),json!(["Z"]),json!("A,D")] {
+        body["answer"][0]["answer"] = invalid;
+        assert!(result::expand_answers(&exam,&body).is_err());
+    }
+    body["answer"][0]["answer"] = json!(["B"]);
+    assert!(result::expand_answers(&exam,&body).unwrap().0["q2"].is_null());
+    body["answer"][0]["id"] = json!(1);
+    assert!(result::expand_answers(&exam,&body).is_err());
+    source["parts"][0]["question"][0]["list"][0]["display_answer"] = json!("A,B");
+    assert!(convert(Subject::Reading,"2101",&source).is_err());
+}
+
+#[test]
+fn grouped_receipt_still_requires_individual_official_blank_evidence() {
+    let exam = convert(Subject::Reading,"2101",&reading_pair()).unwrap();
+    let input = serde_json::from_value(json!({"q1":"A","q2":"D"})).unwrap();
+    let body = submission(&exam,&input,&HashSet::new(),9,329,true).unwrap();
+    let sample: Value = serde_json::from_str(include_str!("../fixtures/idictation/observed-reading-result.json")).unwrap();
+    let mut record = sample["result"].clone();
+    record["answer"] = body["answer"].clone();
+    let (expanded,_) = result::expand_answers(&exam,&body).unwrap();
+    let mut blanks: Vec<_> = exam.questions.iter().map(|q| json!({
+        "blank_id":q.source_id,"group_id":q.group_id,"answer":expanded[&q.key],
+        "correct_answer":exam.official_answers[&q.key],"is_correct":q.grouped
+    })).collect();
+    record["result_blanks"] = json!(serde_json::to_string(&blanks).unwrap());
+    let verify = |record: &Value| result::verify_reading(&exam,"7","asset",&body,record);
+    assert_eq!(verify(&record).unwrap().attempt.answers.len(),40);
+    record["answer"][0]["answer"] = json!(["A","C"]);
+    assert!(verify(&record).is_err());
+    record["answer"] = body["answer"].clone();
+    blanks.remove(0);
+    record["result_blanks"] = json!(serde_json::to_string(&blanks).unwrap());
+    assert!(verify(&record).is_err());
+}
+
+#[test]
+fn map_requires_an_embedded_image_and_individual_inputs() {
+    let mut source = fixture(Subject::Listening);
+    source["parts"][0]["question"][0]["type"] = json!(7);
+    assert!(convert(Subject::Listening,"2101",&source).is_err());
+    source["parts"][0]["question"][0]["map_data"] = json!(
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    );
+    let exam = convert(Subject::Listening,"2101",&source).unwrap();
+    let group = &exam.payload["questionGroups"][0];
+    assert_eq!(group["kind"],"map_labelling");
+    let body = group["bodyHtml"].as_str().unwrap();
+    assert_eq!(body.matches("<img ").count(),1);
+    assert!(body.contains("name=\"q1\""));
+    assert!(body.contains("name=\"q2\""));
+    assert!(!exam.questions[0].grouped);
+    source["parts"][0]["question"][0]["img_url"] = json!("https://other.invalid/map.png");
+    assert!(convert(Subject::Listening,"2101",&source).is_err());
+}
+
+#[test]
+fn shared_choice_limits_follow_the_number_of_slots() {
+    let mut source = reading_pair();
+    let groups = source["parts"][0]["question"].as_array_mut().unwrap();
+    let third = groups[1]["list"].as_array_mut().unwrap().remove(0);
+    let group = &mut groups[0];
+    group["list"].as_array_mut().unwrap().push(third);
+    for item in group["list"].as_array_mut().unwrap() {
+        item["display_answer"] = json!("A,C,F");
+    }
+    group["collect_option"]["list"] = json!(["A","B","C","D","E","F","G"]);
+    let exam = convert(Subject::Reading,"2101",&source).unwrap();
+    let html = exam.payload["questionGroups"][0]["bodyHtml"].as_str().unwrap();
+    assert_eq!(html.matches("name=\"q1_q2_q3\"").count(),7);
+    assert_eq!(html.matches("data-max-selections=\"3\"").count(),7);
+    let answers = serde_json::from_value(json!({"q1":"F","q2":"A","q3":"C"})).unwrap();
+    let body = submission(&exam,&answers,&HashSet::new(),1,5,false).unwrap();
+    assert_eq!(body["answer"][0]["answer"],json!(["A","C","F"]));
+    assert_eq!(body["answer"].as_array().unwrap().len(),38);
+    let (restored,_) = result::expand_answers(&exam,&body).unwrap();
+    assert_eq!(restored["q3"],"F");
+}
+
+#[test]
+fn inferred_groups_keep_the_source_identity_but_can_never_submit() {
+    let mut source = reading_pair();
+    source["parts"][0]["question"][0]["type"] = json!(701);
+    let exam = convert(Subject::Reading,"2101",&source).unwrap();
+    assert!(exam.preview_only());
+    assert_eq!(exam.questions[0].source_type,701);
+    assert!(exam.questions[0].grouped);
+    assert!(exam.payload["answerKey"].as_object().unwrap().is_empty());
+    for finish in [false,true] {
+        assert!(submission(&exam,&Map::new(),&HashSet::new(),1,5,finish).is_err());
+    }
+    source["parts"][0]["question"][0]["collect_option"] = Value::Null;
+    assert!(convert(Subject::Reading,"2101",&source).is_err());
 }
