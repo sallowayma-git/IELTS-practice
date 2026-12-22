@@ -16,11 +16,24 @@ import collect_upgrade_evidence
 import download_upgrade_baseline
 import run_upgrade_checks
 import upgrade_support as upgrade
+import verify_physical_upgrade_ui
 
 SCHEMAS = Path(__file__).resolve().parents[3] / "apps/android/app/schemas/org.ielts.evo.android.data.EvoDatabase"
 
 
 class UpgradeTests(unittest.TestCase):
+    def test_physical_ui_selects_an_annotated_content_snapshot(self):
+        asset = {"id": "article", "passage": ["original"]}
+        revised = {"id": "article", "passage": ["changed"]}
+        latest = {"id": "new", "attemptJson": json.dumps({"asset": revised})}
+        annotated = {"id": "old", "attemptJson": json.dumps({"asset": asset})}
+        versions = {"v1": {"assetJson": json.dumps(asset)}}
+        notes = [{"versionId": "v1"}]
+        self.assertEqual(annotated, verify_physical_upgrade_ui.annotated_history([latest, annotated], versions, notes))
+        self.assertEqual(latest, verify_physical_upgrade_ui.annotated_history([latest], versions, notes))
+        with self.assertRaisesRegex(ValueError, "Existing history"):
+            verify_physical_upgrade_ui.annotated_history([], versions, notes)
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

@@ -72,6 +72,14 @@ def rows(snapshot, table):
     return [dict(zip(values["columns"], row)) for row in values["rows"]]
 
 
+def annotated_history(attempts, versions, notes):
+    """Prefer a real annotated snapshot, not an unrelated most recent attempt."""
+    if not attempts:
+        raise ValueError("Existing history is required for preserving UI verification")
+    assets = [json.loads(versions[note["versionId"]]["assetJson"]) for note in notes]
+    return next((attempt for attempt in attempts if json.loads(attempt["attemptJson"])["asset"] in assets), attempts[0])
+
+
 def execute(args):
     state_path = args.session / "session.json"
     state = json.loads(state_path.read_text(encoding="utf-8"))
@@ -93,6 +101,7 @@ def execute(args):
         attempts = sorted(rows(before, "attempts"), key=lambda item: item["submittedAt"], reverse=True)
         versions = {row["id"]: row for row in rows(before, "annotation_versions")}
         notes = rows(before, "annotations")
+        attempt = annotated_history(attempts, versions, notes)
         annotated_assets = {versions[note["versionId"]]["assetId"] for note in notes}
         draft = next((row for row in drafts if row["assetId"] in annotated_assets), drafts[0])
         title = json.loads(draft["assetJson"])["title"]
@@ -106,7 +115,7 @@ def execute(args):
         if not re.fullmatch(r"[+-]\d{4}", offset):
             raise ValueError("Cannot resolve the tablet's displayed history timestamps")
         minutes = (int(offset[1:3])*60 + int(offset[3:])) * (1 if offset[0] == "+" else -1)
-        local = datetime.fromisoformat(attempts[0]["submittedAt"]).astimezone(timezone(timedelta(minutes=minutes)))
+        local = datetime.fromisoformat(attempt["submittedAt"]).astimezone(timezone(timedelta(minutes=minutes)))
         history_date = local.strftime("%m月%d日 %H:%M")
         for setting in ("accelerometer_rotation", "user_rotation"):
             original[setting] = adb.run("original-" + setting, "shell", "settings", "get", "system", setting)
@@ -131,7 +140,7 @@ def execute(args):
             # Several attempts may share a passage title. Select the observed
             # clickable card containing both its title and displayed timestamp.
             ui.tap(lambda node: node.get("clickable") == "true" and
-                   any(child.get("text") == attempts[0]["title"] for child in node.iter("node")) and
+                   any(child.get("text") == attempt["title"] for child in node.iter("node")) and
                    any(child.get("text") == history_date for child in node.iter("node")), scroll=True)
             ui.expect("本次结果已保存")
             adb.screenshot(orientation + "-history")
@@ -139,13 +148,13 @@ def execute(args):
             ui.click("查看原文")
             ui.tap(lambda node: re.fullmatch(r"批注（\d+）", node.get("text", "")) is not None)
             ui.expect("当前原文")
-            history = json.loads(attempts[0]["attemptJson"])
+            history = json.loads(attempt["attemptJson"])
             matching = [note for note in notes if versions[note["versionId"]]["assetJson"] == json.dumps(history["asset"], ensure_ascii=False, separators=(",", ":"))]
             # Match serialized content semantically, since JSON whitespace is not identity.
             if not matching:
                 matching = [note for note in notes if json.loads(versions[note["versionId"]]["assetJson"]) == history["asset"]]
             if not matching:
-                raise ValueError("Most recent history has no matching annotation; manual annotation navigation is required")
+                raise ValueError("No existing history has a matching annotation; manual annotation navigation is required")
             ui.expect(matching[0]["note"] or matching[0]["quote"])
             adb.screenshot(orientation + "-annotations")
             report["checks"].append({"scenario": orientation + "-annotations-reopened", "passed": True})
