@@ -188,7 +188,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        baseline: [p1, p2-04]
+        baseline: [p1, p2-04, p2-05]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

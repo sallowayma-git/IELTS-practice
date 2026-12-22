@@ -287,11 +287,19 @@ def main():
                 "archivedVersionCanBeRevisitedWithoutReplacingTheDraft",
                 "darkAppearanceKeepsHighlightsAndEditorReadable",
             )]
-            instrument("repository-and-ui", ",".join(classes), expected_tests=26)
+            classes += ["org.ielts.evo.android.HistoryRepositoryTest", "org.ielts.evo.android.HistoryViewModelTest", "org.ielts.evo.android.HistoryUiTest"]
+            instrument("repository-and-ui", ",".join(classes), expected_tests=38)
             instrument("persist-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
             run("force-stop", "shell", "am", "force-stop", PACKAGE)
             run("upgrade-install", "install", "-r", "-t", args.apk.resolve())
             instrument("persist-verify", "org.ielts.evo.android.ProcessPersistenceTest#verify")
+            instrument("history-persist-seed", "org.ielts.evo.android.HistoryProcessPersistenceTest#seed")
+            run("history-stop-before-delete", "shell", "am", "force-stop", PACKAGE)
+            instrument("history-persist-delete", "org.ielts.evo.android.HistoryProcessPersistenceTest#delete")
+            run("history-stop-after-delete", "shell", "am", "force-stop", PACKAGE)
+            instrument("history-persist-verify", "org.ielts.evo.android.HistoryProcessPersistenceTest#verify")
+        if args.adaptation_profile or args.large_font_only or args.tablet_only:
+            instrument("history-management-layout", "org.ielts.evo.android.HistoryUiTest#historyControlsRemainUsable")
         run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output)
         captured = True
     except Exception:

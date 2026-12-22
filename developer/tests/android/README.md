@@ -82,12 +82,20 @@ and [50809652745](https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/
 
 The accepted Phase 1 build and its complete evidence are recorded in [the acceptance report](reports/phase-1/README.md).
 
-P2-05 adds opt-in `verify_beta` manual CI for four upgrades of original distributed
-P1/P2-04 APKs on API 26/37. `run_upgrade_checks.py` uses fresh emulators and the old
+P2-08 extends opt-in `verify_beta` manual CI to six upgrades of original distributed
+P1/P2-04/P2-05 APKs on API 26/37. `run_upgrade_checks.py` uses fresh emulators and the old
 APK's own seed, compares all business fields before UI navigation, and reopens data
 with dedicated non-clearing instrumentation. `create_beta_kit.py` requires all
-four upgrade reports and all 90 required device executions before packaging.
+six upgrade reports and all 131 required device executions before packaging.
 Build provenance now includes actual manifest versions/SDKs, both APK certificates
 and exact packaged assets. Physical-tablet upgrades use separate preserving ADB
-tools with local-only raw snapshots. See [P2-05 instructions](reports/p2-05/UPGRADE.md)
-and the [verification report](reports/p2-05/README.md).
+tools with local-only raw snapshots. See [P2-08 instructions](reports/p2-08/UPGRADE.md).
+
+History tests cover atomic multi-batch rollback, idempotent deletion, unchanged
+drafts/other attempts/versioned annotations, failure/retry and deferred Flow updates.
+UI checks exercise single and multi-selection, all off-screen records, cancel,
+recreation/rotation, counts, empty state and access to notes on a deleted attempt's
+older passage. The baseline runs four repository, four ViewModel and four UI tests,
+plus three separately invoked deletion-persistence stages. All non-baseline
+profiles also execute the dark history-management journey at their configured size
+and font scale. The required count includes each execution, never a skipped test.

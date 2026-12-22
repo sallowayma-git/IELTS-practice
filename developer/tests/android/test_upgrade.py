@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import build_info
 import create_beta_kit
+import collect_upgrade_evidence
 import download_upgrade_baseline
 import run_upgrade_checks
 import upgrade_support as upgrade
@@ -177,7 +178,7 @@ class UpgradeTests(unittest.TestCase):
         metadata = {"source_commit": "a" * 40, "ci_run": "https://github.com/example/run/1", "run_attempt": "1"}
         upgrades, devices = self.root / "upgrades", self.root / "devices"
         for api in ("26", "37"):
-            for baseline in ("p1", "p2-04"):
+            for baseline in ("p1", "p2-04", "p2-05"):
                 directory = upgrades / f"{api}-{baseline}"
                 directory.mkdir(parents=True)
                 report = {"device": {"sdk": api}, "baseline": baseline, "passed": True,
@@ -194,12 +195,18 @@ class UpgradeTests(unittest.TestCase):
                 "passed": True, "device_kind": "emulator", "build": metadata,
                 "checks": [{"passed": True, "expected_tests": count, "completed_tests": count, "reported_tests": [count]}],
             }))
-        self.assertEqual(90, create_beta_kit.verified_reports(upgrades, devices, metadata)["device_executions"])
+        self.assertEqual(131, create_beta_kit.verified_reports(upgrades, devices, metadata)["device_executions"])
+        p205 = upgrades / "26-p2-05" / "upgrade-report.json"
+        original_p205 = p205.read_text()
+        p205.unlink()
+        with self.assertRaisesRegex(ValueError, "Six passing"):
+            create_beta_kit.verified_reports(upgrades, devices, metadata)
+        p205.write_text(original_p205)
         for profile in ("physical-tablet", "physical-tablet-large-font"):
             path = devices / f"android-device-37.0-{profile}/adaptation/device-report.json"
             original = path.read_text()
             path.unlink()
-            with self.assertRaisesRegex(ValueError, "complete 90-execution"):
+            with self.assertRaisesRegex(ValueError, "complete 131-execution"):
                 create_beta_kit.verified_reports(upgrades, devices, metadata)
             incomplete = json.loads(original)
             incomplete["checks"][0]["completed_tests"] -= 1
@@ -207,6 +214,22 @@ class UpgradeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "skipped or mismatched"):
                 create_beta_kit.verified_reports(upgrades, devices, metadata)
             path.write_text(original)
+
+    def test_physical_upgrade_accepts_only_a_verified_explicit_baseline_pair(self):
+        apk, info = self.root / "baseline.apk", self.root / "baseline.json"
+        metadata = {"source_commit": "a" * 40, "version_code": 2, "apk_sha256": "b" * 64}
+        info.write_text(json.dumps(metadata))
+        with self.assertRaisesRegex(ValueError, "both baseline"):
+            collect_upgrade_evidence.physical_baseline(argparse.Namespace(baseline_apk=apk))
+        with patch.object(collect_upgrade_evidence, "validate_target") as validate:
+            label, actual = collect_upgrade_evidence.physical_baseline(argparse.Namespace(baseline_apk=apk, baseline_build_info=info))
+            validate.assert_called_once_with(apk, metadata, 0)
+            self.assertEqual("installed-build", label)
+            self.assertEqual(metadata, actual)
+        with patch.object(collect_upgrade_evidence, "validate_target", side_effect=ValueError("Wrong signer")):
+            with self.assertRaisesRegex(ValueError, "Wrong signer"):
+                collect_upgrade_evidence.physical_baseline(argparse.Namespace(baseline_apk=apk, baseline_build_info=info))
+        self.assertEqual("p2-04", collect_upgrade_evidence.physical_baseline(argparse.Namespace())[0])
 
     def test_expired_baseline_does_not_create_a_replacement_download(self):
         metadata = {"id": upgrade.baselines()["baselines"]["p1"]["artifact_id"], "expired": True}

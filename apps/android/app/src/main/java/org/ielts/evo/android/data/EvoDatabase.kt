@@ -64,6 +64,9 @@ interface ReadingDao {
     @Query("SELECT * FROM attempts WHERE id = :id")
     suspend fun attempt(id: String): AttemptEntity?
 
+    @Query("DELETE FROM attempts WHERE id IN (:ids)")
+    suspend fun deleteAttempts(ids: List<String>): Int
+
     @Query("SELECT id, assetId, title, submittedAt, correct, total, durationMs FROM attempts ORDER BY submittedAt DESC")
     fun history(): Flow<List<AttemptSummary>>
 }
