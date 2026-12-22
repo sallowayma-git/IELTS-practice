@@ -1,0 +1,221 @@
+{
+  "read_at_utc": "2026-12-22T14:13:44.024446+00:00",
+  "phase": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/5",
+  "accepted_deliveries": [
+    {
+      "key": "P2-01",
+      "issue": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/6",
+      "title": "[P2-01] Integrate the accepted Android baseline into main",
+      "state": "closed",
+      "state_reason": "completed",
+      "project_status": "Done",
+      "health": "On track",
+      "acceptance_criteria": [
+        "Reconcile codex/android-phase-1 with current main, retaining the original-commit publishing workflow and both documentation sets.",
+        "Verify commit signature requirements and Android CI on the proposed integrated source.",
+        "After separately authorized merge, verify main and the Source-to-Base publication result. Do not recreate or force-push original commits."
+      ],
+      "acceptance_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50485364462",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50485364594",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/commit/bc8f0c09f398b9716e02169425499d27f6ddc63b",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/19",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/19#discussion_r4987706870",
+        "https://github.com/sallowayma-git/IELTS-practice/commit/bc8f0c09f398b9716e02169425499d27f6ddc63b"
+      ],
+      "acceptance_body_sha256": "9c7d84eb1eae28bdeab152f2271d6bb720a74d01b1870f757b4dc14aaf7a8a2a"
+    },
+    {
+      "key": "P2-02",
+      "issue": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/7",
+      "title": "[P2-02] Expand validated reading-content coverage",
+      "state": "closed",
+      "state_reason": "completed",
+      "project_status": "Done",
+      "health": "On track",
+      "acceptance_criteria": [
+        "Agree and record an explicit content/question-type coverage matrix before extending the curated pack.",
+        "Pin content provenance and validate converter behavior, scoring fixtures and explanation mappings for every addition.",
+        "Retain existing draft and attempt snapshots across content updates."
+      ],
+      "acceptance_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50512697553",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50512697554",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50512697554/artifacts/17319174320",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50512697554/artifacts/17319747237",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50512697554/artifacts/17320200909",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50512697554/job/155860297625",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50512697554/job/155861188697",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50512697554/job/155861188781",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/70451cc882acb0f7d459311ec812ade8e93245a7/developer/tests/android/coverage.json",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/70451cc882acb0f7d459311ec812ade8e93245a7/developer/tests/android/fixtures/p2-scoring-cases.json",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/70451cc882acb0f7d459311ec812ade8e93245a7/developer/tests/android/instrumented/ProcessPersistenceTest.kt#L22",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/70451cc882acb0f7d459311ec812ade8e93245a7/developer/tests/android/instrumented/RoomReadingRepositoryTest.kt#L74",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/70451cc882acb0f7d459311ec812ade8e93245a7/developer/tests/android/reports/p2-02/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/9eb07a448d14f589348594a1d3f5547102a271f3/developer/tests/android/COVERAGE.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/commit/70451cc882acb0f7d459311ec812ade8e93245a7",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/22",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/22#issuecomment-7870467805",
+        "https://github.com/sallowayma-git/IELTS-practice/commit/70451cc882acb0f7d459311ec812ade8e93245a7"
+      ],
+      "acceptance_body_sha256": "cf68c4a9e0b62c56a1d26be7cecdef83effd555bad1362debd787cea25d91bc7"
+    },
+    {
+      "key": "P2-03",
+      "issue": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/8",
+      "title": "[P2-03] Add persistent native reading annotations",
+      "state": "closed",
+      "state_reason": "completed",
+      "project_status": "Done",
+      "health": "On track",
+      "acceptance_criteria": [
+        "Create, revisit, edit and remove passage annotations using native Android controls.",
+        "Preserve annotations across recreation and process restart, with an explicit content-version association.",
+        "Verify phone, tablet, dark appearance and enlarged-font interaction."
+      ],
+      "acceptance_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50600164555",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50600164588",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50600164588/artifacts/17355724758",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50600164588/artifacts/17355982094",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50600164588/attempts/1",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50600164588/attempts/2",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/e794556d8a420c6e544e078fc9e013707e6cfa80/developer/tests/android/reports/p2-03/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/commit/e794556d8a420c6e544e078fc9e013707e6cfa80",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/23",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/23#issuecomment-7882878538",
+        "https://github.com/sallowayma-git/IELTS-practice/commit/e794556d8a420c6e544e078fc9e013707e6cfa80"
+      ],
+      "acceptance_body_sha256": "9cc7122ee1f68400acbcba5cb93c9d284d4049af5760a0ce87653d7fca22cee5"
+    },
+    {
+      "key": "P2-04",
+      "issue": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/9",
+      "title": "[P2-04] Validate reading interaction and device adaptation",
+      "state": "closed",
+      "state_reason": "completed",
+      "project_status": "Done",
+      "health": "On track",
+      "acceptance_criteria": [
+        "Exercise keyboard, question navigation, orientation changes, responsive panes and 200% fonts on the integrated beta.",
+        "Record physical-device usability/performance evidence separately from emulator evidence.",
+        "Resolve blocking regressions and retain reproducible checks and screenshots."
+      ],
+      "acceptance_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50633823661",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50650915448",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50650915448/artifacts/17375853604",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50650915448/artifacts/17376003551",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50650915448/artifacts/17376266006",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50650915448/artifacts/17376406808",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50650915448/artifacts/17376860422",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50650915448/artifacts/17376945841",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50650915448/artifacts/17377170482",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50650915456",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/2616880948f0fdefb30b83a4bdf5c9c4e5b30e06/developer/tests/android/reports/p2-04/MANUAL_TABLET.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/2616880948f0fdefb30b83a4bdf5c9c4e5b30e06/developer/tests/android/reports/p2-04/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/2616880948f0fdefb30b83a4bdf5c9c4e5b30e06/developer/tests/android/reports/p2-04/candidates/2596d8f/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/2616880948f0fdefb30b83a4bdf5c9c4e5b30e06/developer/tests/android/reports/p2-04/physical/honor-eln-w09-2596d8f-20261220/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/2616880948f0fdefb30b83a4bdf5c9c4e5b30e06/developer/tests/android/reports/p2-04/physical/honor-eln-w09-2596d8f-20261220/results.json",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/commit/2616880948f0fdefb30b83a4bdf5c9c4e5b30e06",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/24",
+        "https://github.com/sallowayma-git/IELTS-practice/tree/2616880948f0fdefb30b83a4bdf5c9c4e5b30e06"
+      ],
+      "acceptance_body_sha256": "069c208d2a248b79693f978297cb06f9aea2100b62d7098579ee2bb65f046d2a"
+    },
+    {
+      "key": "P2-05",
+      "issue": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/10",
+      "title": "[P2-05] Verify the beta build and compatible upgrade",
+      "state": "closed",
+      "state_reason": "completed",
+      "project_status": "Done",
+      "health": "On track",
+      "acceptance_criteria": [
+        "Produce a traceable beta artifact and release notes tied to the tested source.",
+        "Verify a compatible update preserves drafts, history and annotations using the authorized preview certificate.",
+        "Confirm build integrity and Source-to-Base publication status without changing release-signing authority."
+      ],
+      "acceptance_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50758243174",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50781626802",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50781626830",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50783280331",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50783280331/artifacts/17429744784",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50784896286",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50784896286/artifacts/17430738646",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50784896286/artifacts/17431061333",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50784896286/attempts/1",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50784896286/attempts/2",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/eeda35c0574ee512f41b8cf54359744b708375a2/developer/tests/android/reports/p2-05/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/eeda35c0574ee512f41b8cf54359744b708375a2/developer/tests/android/reports/p2-05/physical/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/eeda35c0574ee512f41b8cf54359744b708375a2/developer/tests/android/reports/p2-05/physical/verification.json",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/commit/eeda35c0574ee512f41b8cf54359744b708375a2",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/25",
+        "https://github.com/sallowayma-git/IELTS-practice/tree/eeda35c0574ee512f41b8cf54359744b708375a2"
+      ],
+      "acceptance_body_sha256": "5ca8bce1cbddb5d391b2333373fdea8cfca2adafe777e256a0b055a21096a407"
+    },
+    {
+      "key": "P2-07",
+      "issue": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/26",
+      "title": "[P2-07] Fix landscape dual-pane adaptation",
+      "state": "closed",
+      "state_reason": "completed",
+      "project_status": "Done",
+      "health": "On track",
+      "acceptance_criteria": [
+        "Use the accepted P2-05 beta as the implementation baseline and record P2-04 as the source of the adaptation finding.",
+        "Show passage and questions together on the HONOR ELN-W09 at native 1200x2000 resolution, 280 dpi, default font scale, full-screen landscape and with the keyboard closed.",
+        "Keep keyboard input, rotation and 200% fonts usable while preserving answers, the active question and independent passage/question scroll positions.",
+        "Add automated assertions matching the physical tablet's effective window dimensions, retain existing compact and boundary checks, and record fresh candidate and physical-device evidence.",
+        "After separately authorized merge, verify the integrated source and accept this delivery independently before P2-06."
+      ],
+      "acceptance_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50820295705",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50820295752",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50820321372",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/50820321372/artifacts/17447045789",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/ee7308d86550b098994830c5890827cd6d3350b4/developer/tests/android/reports/p2-07/physical/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/28",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/29",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/29#issuecomment-7913942004"
+      ],
+      "acceptance_body_sha256": "fe1db545d09b91d0c3abe190402946919dd115db3b6803ab57e88f3562599f7d"
+    },
+    {
+      "key": "P2-08",
+      "issue": "https://github.com/k-undurkhaan-2/EVO-in-Android/issues/27",
+      "title": "[P2-08] Add practice history management",
+      "state": "closed",
+      "state_reason": "completed",
+      "project_status": "Done",
+      "health": "On track",
+      "acceptance_criteria": [
+        "Use accepted P2-05 as the behavioral and data compatibility baseline, independently of P2-07, while retaining improvements already integrated into current main.",
+        "Deliver single and multi-select batch deletion, including select all and clear selection, with explicit irreversible-deletion confirmation; cancellation and failed writes preserve records and permit retry. Filtering, custom sorting and archiving are excluded; retain newest-first ordering.",
+        "Update the history list and practice counts only after successful persistence, and verify that deleted records stay deleted after recreation and process restart.",
+        "Preserve unrelated history, active drafts, answers, article annotations and their content-version associations; verify these boundaries with repository and UI checks.",
+        "Deliver internal beta 0.2.0-beta.2 (version code 3), fresh build/device evidence, and six original-APK upgrade paths on API 26/37 from P1, P2-04 and accepted P2-05; preserve the package ID and authorized preview certificate.",
+        "Independently accept the integrated delivery after separately authorized merge and before P2-06."
+      ],
+      "acceptance_urls": [
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51068097814",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51068097853",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51068098086",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51070112466",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51070112466/artifacts/17551863284",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/5489f4c93d3c00f6530c2a02aab8e6b8119c4346/developer/tests/android/reports/p2-08/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/5489f4c93d3c00f6530c2a02aab8e6b8119c4346/developer/tests/android/reports/p2-08/physical/README.md",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/30",
+        "https://github.com/k-undurkhaan-2/EVO-in-Android/pull/30#issuecomment-7951215646"
+      ],
+      "acceptance_body_sha256": "0ce0aec9abf50762a36c8b07954e35fe7888016e14efe389a3eedae72a35335e"
+    }
+  ],
+  "accepted_count": 7,
+  "required_count": 8,
+  "pending_delivery": "P2-06",
+  "approved_scope_transfers": [],
+  "note": "Historical acceptance records retain their original applicability; final-source validation is recorded separately."
+}

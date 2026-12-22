@@ -1,0 +1,107 @@
+{
+  "checked_at_utc": "2026-12-22T14:17:24.419492+00:00",
+  "branches": [
+    {
+      "repository": "k-undurkhaan-2/EVO-in-Android",
+      "branch": "main",
+      "sha": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346"
+    },
+    {
+      "repository": "sallowayma-git/IELTS-practice",
+      "branch": "EVO-in-Android",
+      "sha": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346"
+    }
+  ],
+  "publication": {
+    "attempt": 1,
+    "conclusion": "success",
+    "event": "push",
+    "headSha": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346",
+    "status": "completed",
+    "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51068097853"
+  },
+  "signatures": [
+    {
+      "repository": "k-undurkhaan-2/EVO-in-Android",
+      "sha": "b1b20e58dc6af5d38b9e6c2b149fbc2ceb5746f5",
+      "tree": "cbd9c33f15c5658930b73a6d679d5823069cfeb0",
+      "parents": [
+        "c7cea4ac09aea6f9649b038284f4f8d283463ecb"
+      ],
+      "verified": true,
+      "reason": "valid"
+    },
+    {
+      "repository": "k-undurkhaan-2/EVO-in-Android",
+      "sha": "4cb50c1c44efa1e652d127cf6ed3be5961a3d2c0",
+      "tree": "4112b743f72d45305b183a4ec331841e0d666122",
+      "parents": [
+        "b1b20e58dc6af5d38b9e6c2b149fbc2ceb5746f5"
+      ],
+      "verified": true,
+      "reason": "valid"
+    },
+    {
+      "repository": "k-undurkhaan-2/EVO-in-Android",
+      "sha": "0563c90d68c686b41f585d6988cc37c57212b831",
+      "tree": "46c4133ab08238f55faf427f63f341dae179f10b",
+      "parents": [
+        "4cb50c1c44efa1e652d127cf6ed3be5961a3d2c0"
+      ],
+      "verified": true,
+      "reason": "valid"
+    },
+    {
+      "repository": "k-undurkhaan-2/EVO-in-Android",
+      "sha": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346",
+      "tree": "46c4133ab08238f55faf427f63f341dae179f10b",
+      "parents": [
+        "c7cea4ac09aea6f9649b038284f4f8d283463ecb",
+        "0563c90d68c686b41f585d6988cc37c57212b831"
+      ],
+      "verified": true,
+      "reason": "valid"
+    },
+    {
+      "repository": "sallowayma-git/IELTS-practice",
+      "sha": "b1b20e58dc6af5d38b9e6c2b149fbc2ceb5746f5",
+      "tree": "cbd9c33f15c5658930b73a6d679d5823069cfeb0",
+      "parents": [
+        "c7cea4ac09aea6f9649b038284f4f8d283463ecb"
+      ],
+      "verified": true,
+      "reason": "valid"
+    },
+    {
+      "repository": "sallowayma-git/IELTS-practice",
+      "sha": "4cb50c1c44efa1e652d127cf6ed3be5961a3d2c0",
+      "tree": "4112b743f72d45305b183a4ec331841e0d666122",
+      "parents": [
+        "b1b20e58dc6af5d38b9e6c2b149fbc2ceb5746f5"
+      ],
+      "verified": true,
+      "reason": "valid"
+    },
+    {
+      "repository": "sallowayma-git/IELTS-practice",
+      "sha": "0563c90d68c686b41f585d6988cc37c57212b831",
+      "tree": "46c4133ab08238f55faf427f63f341dae179f10b",
+      "parents": [
+        "4cb50c1c44efa1e652d127cf6ed3be5961a3d2c0"
+      ],
+      "verified": true,
+      "reason": "valid"
+    },
+    {
+      "repository": "sallowayma-git/IELTS-practice",
+      "sha": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346",
+      "tree": "46c4133ab08238f55faf427f63f341dae179f10b",
+      "parents": [
+        "c7cea4ac09aea6f9649b038284f4f8d283463ecb",
+        "0563c90d68c686b41f585d6988cc37c57212b831"
+      ],
+      "verified": true,
+      "reason": "valid"
+    }
+  ]
+}

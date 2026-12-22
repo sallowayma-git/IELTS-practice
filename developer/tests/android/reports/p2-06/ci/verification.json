@@ -1,0 +1,680 @@
+{
+  "build": {
+    "source_commit": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 3,
+    "version_name": "0.2.0-beta.2",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51070112466",
+    "run_attempt": "1",
+    "apk_sha256": "f61782fa33745a2769aeea2a4462a5d1caf67be9395dbc09cb78cb084d64ff39",
+    "test_apk_sha256": "cee93d61db103a11712c74512fc1ce7901f6071978e307b4cc3be86c844f2926",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "validation": {
+    "source_commit": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346",
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51070112466",
+    "run_attempt": "1",
+    "device_executions": 131,
+    "devices": {
+      "android-device-26-baseline/phone": 43,
+      "android-device-26-phone/adaptation": 4,
+      "android-device-37.0-baseline/large-font": 3,
+      "android-device-37.0-baseline/phone": 43,
+      "android-device-37.0-baseline/tablet": 3,
+      "android-device-37.0-boundary/adaptation": 5,
+      "android-device-37.0-compact/adaptation": 4,
+      "android-device-37.0-compact-large-font/adaptation": 4,
+      "android-device-37.0-phone/adaptation": 4,
+      "android-device-37.0-physical-tablet/adaptation": 5,
+      "android-device-37.0-physical-tablet-large-font/adaptation": 5,
+      "android-device-37.0-tablet/adaptation": 4,
+      "android-device-37.0-tablet-large-font/adaptation": 4
+    },
+    "upgrade_paths": [
+      {
+        "api": "26",
+        "baseline": "p1",
+        "passed": true
+      },
+      {
+        "api": "26",
+        "baseline": "p2-04",
+        "passed": true
+      },
+      {
+        "api": "26",
+        "baseline": "p2-05",
+        "passed": true
+      },
+      {
+        "api": "37",
+        "baseline": "p1",
+        "passed": true
+      },
+      {
+        "api": "37",
+        "baseline": "p2-04",
+        "passed": true
+      },
+      {
+        "api": "37",
+        "baseline": "p2-05",
+        "passed": true
+      }
+    ],
+    "physical_upgrade": "pending separate device-bound evidence",
+    "integration_acceptance": "pending separately authorized merge and main verification"
+  },
+  "raw_logs_verified": true,
+  "new_history_tests_executed_on_each_api": 15,
+  "unit_executions": 14,
+  "lint_errors": 0,
+  "lint_warnings": 9,
+  "devices": [
+    {
+      "path": "android-device-26-baseline/device-reports/phone/device-report.json",
+      "device": {
+        "sdk": "26",
+        "release": "8.0.0",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420"
+      },
+      "tests": [
+        {
+          "name": "repository-and-ui",
+          "executed": 38
+        },
+        {
+          "name": "persist-seed",
+          "executed": 1
+        },
+        {
+          "name": "persist-verify",
+          "executed": 1
+        },
+        {
+          "name": "history-persist-seed",
+          "executed": 1
+        },
+        {
+          "name": "history-persist-delete",
+          "executed": 1
+        },
+        {
+          "name": "history-persist-verify",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-26-phone/device-reports/adaptation/device-report.json",
+      "device": {
+        "sdk": "26",
+        "release": "8.0.0",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "phone",
+          "screen": "1080x2400",
+          "density": "420",
+          "font_scale": "1.0"
+        }
+      },
+      "tests": [
+        {
+          "name": "reading-and-annotation-adaptation",
+          "executed": 3
+        },
+        {
+          "name": "history-management-layout",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-37.0-baseline/device-reports/large-font/device-report.json",
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420"
+      },
+      "tests": [
+        {
+          "name": "large-font-flow",
+          "executed": 1
+        },
+        {
+          "name": "annotation-large-font",
+          "executed": 1
+        },
+        {
+          "name": "history-management-layout",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-37.0-baseline/device-reports/phone/device-report.json",
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420"
+      },
+      "tests": [
+        {
+          "name": "repository-and-ui",
+          "executed": 38
+        },
+        {
+          "name": "persist-seed",
+          "executed": 1
+        },
+        {
+          "name": "persist-verify",
+          "executed": 1
+        },
+        {
+          "name": "history-persist-seed",
+          "executed": 1
+        },
+        {
+          "name": "history-persist-delete",
+          "executed": 1
+        },
+        {
+          "name": "history-persist-verify",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-37.0-baseline/device-reports/tablet/device-report.json",
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400\nOverride size: 1600x1200",
+        "density": "Physical density: 420\nOverride density: 160"
+      },
+      "tests": [
+        {
+          "name": "tablet-flow",
+          "executed": 1
+        },
+        {
+          "name": "annotation-tablet",
+          "executed": 1
+        },
+        {
+          "name": "history-management-layout",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-37.0-boundary/device-reports/adaptation/device-report.json",
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "boundary",
+          "screen": "800x1280",
+          "density": "160",
+          "font_scale": "1.0"
+        }
+      },
+      "tests": [
+        {
+          "name": "reading-and-annotation-adaptation",
+          "executed": 4
+        },
+        {
+          "name": "history-management-layout",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-37.0-compact/device-reports/adaptation/device-report.json",
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "compact",
+          "screen": "1080x2400",
+          "density": "480",
+          "font_scale": "1.0"
+        }
+      },
+      "tests": [
+        {
+          "name": "reading-and-annotation-adaptation",
+          "executed": 3
+        },
+        {
+          "name": "history-management-layout",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-37.0-compact-large-font/device-reports/adaptation/device-report.json",
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "compact-large-font",
+          "screen": "1080x2400",
+          "density": "480",
+          "font_scale": "2.0"
+        }
+      },
+      "tests": [
+        {
+          "name": "reading-and-annotation-adaptation",
+          "executed": 3
+        },
+        {
+          "name": "history-management-layout",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-37.0-phone/device-reports/adaptation/device-report.json",
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "phone",
+          "screen": "1080x2400",
+          "density": "420",
+          "font_scale": "1.0"
+        }
+      },
+      "tests": [
+        {
+          "name": "reading-and-annotation-adaptation",
+          "executed": 3
+        },
+        {
+          "name": "history-management-layout",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-37.0-physical-tablet/device-reports/adaptation/device-report.json",
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 2560x1800\nOverride size: 1080x2400",
+        "density": "Physical density: 320\nOverride density: 420",
+        "profile": {
+          "name": "physical-tablet",
+          "screen": "1200x2000",
+          "density": "280",
+          "font_scale": "1.0"
+        }
+      },
+      "tests": [
+        {
+          "name": "reading-and-annotation-adaptation",
+          "executed": 4
+        },
+        {
+          "name": "history-management-layout",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-37.0-physical-tablet-large-font/device-reports/adaptation/device-report.json",
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 2560x1800\nOverride size: 1080x2400",
+        "density": "Physical density: 320\nOverride density: 420",
+        "profile": {
+          "name": "physical-tablet-large-font",
+          "screen": "1200x2000",
+          "density": "280",
+          "font_scale": "2.0"
+        }
+      },
+      "tests": [
+        {
+          "name": "reading-and-annotation-adaptation",
+          "executed": 4
+        },
+        {
+          "name": "history-management-layout",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-37.0-tablet/device-reports/adaptation/device-report.json",
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "tablet",
+          "screen": "1200x1600",
+          "density": "160",
+          "font_scale": "1.0"
+        }
+      },
+      "tests": [
+        {
+          "name": "reading-and-annotation-adaptation",
+          "executed": 3
+        },
+        {
+          "name": "history-management-layout",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    },
+    {
+      "path": "android-device-37.0-tablet-large-font/device-reports/adaptation/device-report.json",
+      "device": {
+        "sdk": "37",
+        "release": "17",
+        "screen": "Physical size: 1080x2400",
+        "density": "Physical density: 420",
+        "profile": {
+          "name": "tablet-large-font",
+          "screen": "1200x1600",
+          "density": "160",
+          "font_scale": "2.0"
+        }
+      },
+      "tests": [
+        {
+          "name": "reading-and-annotation-adaptation",
+          "executed": 3
+        },
+        {
+          "name": "history-management-layout",
+          "executed": 1
+        }
+      ],
+      "passed": true
+    }
+  ],
+  "upgrades": [
+    {
+      "api": "26",
+      "baseline": "p1",
+      "baseline_build": {
+        "source_commit": "d823249abd136231cc89224feebe14288b76cb97",
+        "run_id": 50356874513,
+        "artifact_id": 17252873720,
+        "artifact_sha256": "c63bad62b7912b2f34a34196447a45216f8500f8121209284a07bf31425080e8",
+        "apk_sha256": "df444981a30241eaeffd2ae134d31526816fae4e945cd61605c1545dfa6ef4db",
+        "test_apk_sha256": "39265f580f8e918101c1f7e01a5abfb353b51fa0c5b794be6489876ea90a2e13",
+        "version_code": 1,
+        "version_name": "0.1.0-preview",
+        "room_version": 1
+      },
+      "before": {
+        "room_version": 1,
+        "room_identity_hash": "beae3698320df9dd1e1c4fbbd0b65217",
+        "preferences_sha256": null,
+        "tables": {
+          "drafts": {
+            "rows": 1,
+            "sha256": "cd1bf81728d65ad7520710e6e2e65d9416d89fdafc12ab6655026ba848ee23d3"
+          },
+          "attempts": {
+            "rows": 1,
+            "sha256": "a8fa3b0f151ec55f7f35a05ea91733cf5c62076267c05a68a3ba77328dc74643"
+          }
+        }
+      },
+      "data_preserved_after_upgrade": true,
+      "data_preserved_after_restart": true,
+      "ui_reopen": true,
+      "instrumentation_executions": 4
+    },
+    {
+      "api": "26",
+      "baseline": "p2-04",
+      "baseline_build": {
+        "source_commit": "2616880948f0fdefb30b83a4bdf5c9c4e5b30e06",
+        "run_id": 50650915448,
+        "artifact_id": 17375931799,
+        "artifact_sha256": "d6c613e1396f27667222358bddbab5c403567f33e284f6ee709c2bfe97f7bef1",
+        "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+        "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+        "version_code": 1,
+        "version_name": "0.1.0-preview",
+        "room_version": 2
+      },
+      "before": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": null,
+        "tables": {
+          "drafts": {
+            "rows": 1,
+            "sha256": "a90855516abd5b9e41ee0f96d7a7cc8dab9e61d7f5252d84a15ec6480ae0adfb"
+          },
+          "attempts": {
+            "rows": 1,
+            "sha256": "63e13049718d81bfc7a5628fde1af7b358dfb8d401a53354400d83488c288dbe"
+          },
+          "annotation_versions": {
+            "rows": 2,
+            "sha256": "7c0ac3d8eef4bf0afa8282765d9a67bd13db1bec4a19bfab371c1cb66707244d"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "4154546e3521f51e19f41efaeab7a3bbdfcdb6ed6d589570196da890fc4f433c"
+          }
+        }
+      },
+      "data_preserved_after_upgrade": true,
+      "data_preserved_after_restart": true,
+      "ui_reopen": true,
+      "instrumentation_executions": 4
+    },
+    {
+      "api": "26",
+      "baseline": "p2-05",
+      "baseline_build": {
+        "source_commit": "eeda35c0574ee512f41b8cf54359744b708375a2",
+        "run_id": 50784896286,
+        "artifact_id": 17430703530,
+        "artifact_sha256": "77eb06e5299195195685cce4281d19c57913f75ff31c4375a3398342adf453ad",
+        "apk_sha256": "1f7e84646539458346690b875380488d28a7c441f61b0c585a9000eca843de23",
+        "test_apk_sha256": "f6c8c062aab46c06bb5cf0ea47e4d67c4d6c46eb7128509d2d67c42a1ef12972",
+        "version_code": 2,
+        "version_name": "0.2.0-beta.1",
+        "room_version": 2
+      },
+      "before": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": null,
+        "tables": {
+          "drafts": {
+            "rows": 1,
+            "sha256": "62df48a5171bcb28b383f0d076762f51f8e7b8fe9582537a2e046b3449d1e595"
+          },
+          "attempts": {
+            "rows": 1,
+            "sha256": "47a181cb3bb29a07b5d2f658a9746d42b5312e09437ad63598b6b8d09648e950"
+          },
+          "annotation_versions": {
+            "rows": 2,
+            "sha256": "306fc76b156d026dfad9b9dcd66600b7c23593ee7b36a11878644e52e2b0b47c"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "c9069a599a8217d92753c5b9eb22cc0b1f1532b279da660e8768edd6aa2ececb"
+          }
+        }
+      },
+      "data_preserved_after_upgrade": true,
+      "data_preserved_after_restart": true,
+      "ui_reopen": true,
+      "instrumentation_executions": 4
+    },
+    {
+      "api": "37",
+      "baseline": "p1",
+      "baseline_build": {
+        "source_commit": "d823249abd136231cc89224feebe14288b76cb97",
+        "run_id": 50356874513,
+        "artifact_id": 17252873720,
+        "artifact_sha256": "c63bad62b7912b2f34a34196447a45216f8500f8121209284a07bf31425080e8",
+        "apk_sha256": "df444981a30241eaeffd2ae134d31526816fae4e945cd61605c1545dfa6ef4db",
+        "test_apk_sha256": "39265f580f8e918101c1f7e01a5abfb353b51fa0c5b794be6489876ea90a2e13",
+        "version_code": 1,
+        "version_name": "0.1.0-preview",
+        "room_version": 1
+      },
+      "before": {
+        "room_version": 1,
+        "room_identity_hash": "beae3698320df9dd1e1c4fbbd0b65217",
+        "preferences_sha256": null,
+        "tables": {
+          "drafts": {
+            "rows": 1,
+            "sha256": "40d9f1c5acdc851d92c5eaf96ab893f8be92e773891a6a8d2fe4c49d04a62bc0"
+          },
+          "attempts": {
+            "rows": 1,
+            "sha256": "ba9686c799cbf51083e3a4287a5c5747783bce4c672b3498f4e649724d0554f3"
+          }
+        }
+      },
+      "data_preserved_after_upgrade": true,
+      "data_preserved_after_restart": true,
+      "ui_reopen": true,
+      "instrumentation_executions": 4
+    },
+    {
+      "api": "37",
+      "baseline": "p2-04",
+      "baseline_build": {
+        "source_commit": "2616880948f0fdefb30b83a4bdf5c9c4e5b30e06",
+        "run_id": 50650915448,
+        "artifact_id": 17375931799,
+        "artifact_sha256": "d6c613e1396f27667222358bddbab5c403567f33e284f6ee709c2bfe97f7bef1",
+        "apk_sha256": "f33e0a8de44364231fd630a324d1e3dfa125ba0a2a5a100ac9c81f32ed3c2d4f",
+        "test_apk_sha256": "63843dae9326024092b7dacfd5b9e275ecd92c2952b92984b5dd2f77dce77f9a",
+        "version_code": 1,
+        "version_name": "0.1.0-preview",
+        "room_version": 2
+      },
+      "before": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": null,
+        "tables": {
+          "drafts": {
+            "rows": 1,
+            "sha256": "e2a1e055c4a97c02f5bbc5602705ab86d3f2fec783607b18b329a9f6f867a093"
+          },
+          "attempts": {
+            "rows": 1,
+            "sha256": "2cccbf66c6920b645caac4c975cb3e6de6421e7b3e2c1d771892b8a090bd0589"
+          },
+          "annotation_versions": {
+            "rows": 2,
+            "sha256": "69e561a0dfe2d367d268837e5398f3f0abbe13d9974e9c02fafdc67ec122eef3"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "34479ebffc352e08887efc46844680e8a0e5490dda84f059e03f1b25156df773"
+          }
+        }
+      },
+      "data_preserved_after_upgrade": true,
+      "data_preserved_after_restart": true,
+      "ui_reopen": true,
+      "instrumentation_executions": 4
+    },
+    {
+      "api": "37",
+      "baseline": "p2-05",
+      "baseline_build": {
+        "source_commit": "eeda35c0574ee512f41b8cf54359744b708375a2",
+        "run_id": 50784896286,
+        "artifact_id": 17430703530,
+        "artifact_sha256": "77eb06e5299195195685cce4281d19c57913f75ff31c4375a3398342adf453ad",
+        "apk_sha256": "1f7e84646539458346690b875380488d28a7c441f61b0c585a9000eca843de23",
+        "test_apk_sha256": "f6c8c062aab46c06bb5cf0ea47e4d67c4d6c46eb7128509d2d67c42a1ef12972",
+        "version_code": 2,
+        "version_name": "0.2.0-beta.1",
+        "room_version": 2
+      },
+      "before": {
+        "room_version": 2,
+        "room_identity_hash": "fa6cd4a16a29f7974c7ab37b5dbc7b8b",
+        "preferences_sha256": null,
+        "tables": {
+          "drafts": {
+            "rows": 1,
+            "sha256": "1264912079f92091bdbe34d3241b7ad94bebcb452e47844c6c060abf48c1e71c"
+          },
+          "attempts": {
+            "rows": 1,
+            "sha256": "4ab5bf633c78b49ac3af9237c79ea806c2186c06929b4929cba4bcbe67f8c070"
+          },
+          "annotation_versions": {
+            "rows": 2,
+            "sha256": "cb37ddfc96818eeb15e74012b90dd7ac5b2fea9cfd5eab5070093b133cfada12"
+          },
+          "annotations": {
+            "rows": 2,
+            "sha256": "2cea74916a6711ca8b041e318d173d2cb6e49b7466cdfb782fdc0bba3e18161b"
+          }
+        }
+      },
+      "data_preserved_after_upgrade": true,
+      "data_preserved_after_restart": true,
+      "ui_reopen": true,
+      "instrumentation_executions": 4
+    }
+  ]
+}
