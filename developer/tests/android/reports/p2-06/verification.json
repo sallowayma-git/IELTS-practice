@@ -1,0 +1,53 @@
+{
+  "verified_at_utc": "2026-12-22T14:17:24.424230+00:00",
+  "stage": "report_review",
+  "source_commit": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346",
+  "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51070112466",
+  "run_attempt": 1,
+  "jobs_passed": 19,
+  "build": {
+    "source_commit": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 3,
+    "version_name": "0.2.0-beta.2",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51070112466",
+    "run_attempt": "1",
+    "apk_sha256": "f61782fa33745a2769aeea2a4462a5d1caf67be9395dbc09cb78cb084d64ff39",
+    "test_apk_sha256": "cee93d61db103a11712c74512fc1ce7901f6071978e307b4cc3be86c844f2926",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "content_passages": 12,
+  "content_scoring_positions": 160,
+  "python_tests": 66,
+  "jvm_tests": 14,
+  "lifecycle_tests": 44,
+  "lint_errors": 0,
+  "lint_warnings": 9,
+  "device_executions": 131,
+  "device_report_groups": 13,
+  "new_history_methods_per_baseline_api": 15,
+  "upgrade_paths": 6,
+  "upgrade_instrumentation_executions": 24,
+  "original_archive_digests_verified": 21,
+  "extracted_files_verified": 1773,
+  "raw_device_logs_verified": true,
+  "upgrade_business_rows_verified": true,
+  "physical_evidence": "physical-readback.json",
+  "publication": "publication.json",
+  "mandatory_deliveries": "deliveries.json",
+  "final_delivery_acceptance": "pending report merge and exact-main verification",
+  "phase_closure": "pending independent P2-06 acceptance and close-phase"
+}

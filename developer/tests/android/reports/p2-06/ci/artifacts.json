@@ -1,0 +1,216 @@
+{
+  "source_commit": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346",
+  "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51070112466",
+  "artifacts": [
+    {
+      "id": 17553295542,
+      "name": "android-upgrade-26-p1",
+      "digest": "sha256:8ddddc93d00ad45e3c5474f16576b892753fdb4191d44f498ead6058546bda5c",
+      "size_in_bytes": 37603095,
+      "created_at": "2026-12-22T13:33:58Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 88
+    },
+    {
+      "id": 17553080719,
+      "name": "android-device-37.0-physical-tablet-large-font",
+      "digest": "sha256:7aa9da733d02c39763b02030d1eea4d65dd0c937e6f666d4d86f3d14af4c78e8",
+      "size_in_bytes": 2882660,
+      "created_at": "2026-12-22T13:36:30Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 95
+    },
+    {
+      "id": 17553020376,
+      "name": "android-device-37.0-compact-large-font",
+      "digest": "sha256:0d122f99c0b34183f4c8af4e0455d208829c3e55b47141b55d56c6bb85e87d68",
+      "size_in_bytes": 2412536,
+      "created_at": "2026-12-22T13:36:12Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 93
+    },
+    {
+      "id": 17552990189,
+      "name": "android-device-37.0-tablet-large-font",
+      "digest": "sha256:11aab5a18b8492f9ff123ec3bbf73455f615922d384d8f77eec0224627cc76d6",
+      "size_in_bytes": 3329771,
+      "created_at": "2026-12-22T13:35:28Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 93
+    },
+    {
+      "id": 17552720216,
+      "name": "android-room-schema",
+      "digest": "sha256:1867aee01dbd8ce1d752033944d7384e37d4419371a1168d1e522347cc38f68b",
+      "size_in_bytes": 2248,
+      "created_at": "2026-12-22T13:32:12Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 2
+    },
+    {
+      "id": 17552651125,
+      "name": "android-build",
+      "digest": "sha256:a6632aea1deae19f9c413858331cf9d528ffba4683958f170203c6e695a1e46e",
+      "size_in_bytes": 13751091,
+      "created_at": "2026-12-22T13:32:11Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 22
+    },
+    {
+      "id": 17552567811,
+      "name": "android-device-26-baseline",
+      "digest": "sha256:7800854e2bdfbb70aaa737c34ef246264a621e82df11336bdb3837284b75bb2c",
+      "size_in_bytes": 3151551,
+      "created_at": "2026-12-22T13:37:22Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 93
+    },
+    {
+      "id": 17552413124,
+      "name": "android-device-37.0-baseline",
+      "digest": "sha256:f949932692330b770345d5fcff46ca2845bcc5dfb809e15aee1b0d75b7a6926f",
+      "size_in_bytes": 6387766,
+      "created_at": "2026-12-22T13:39:56Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 275
+    },
+    {
+      "id": 17552056500,
+      "name": "android-upgrade-37.0-p2-05",
+      "digest": "sha256:3c8742dc545fb3d3d5abeb39094a24e20bd778a33fbe1f17bd166a513a09b7fd",
+      "size_in_bytes": 37951164,
+      "created_at": "2026-12-22T13:34:39Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 88
+    },
+    {
+      "id": 17552007522,
+      "name": "android-upgrade-26-p2-05",
+      "digest": "sha256:cb8336dab0f393c943253e33ff8b9063104f3f6d84570b0939b5af5ecd59d427",
+      "size_in_bytes": 38017558,
+      "created_at": "2026-12-22T13:34:24Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 88
+    },
+    {
+      "id": 17551869162,
+      "name": "android-upgrade-37.0-p1",
+      "digest": "sha256:9e59e4152994ceafcd26c37fdd3196ebb28ec41a305cf82c4d6a00af7001e853",
+      "size_in_bytes": 37615516,
+      "created_at": "2026-12-22T13:34:15Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 88
+    },
+    {
+      "id": 17551863284,
+      "name": "android-beta-kit",
+      "digest": "sha256:af5d250d0bb84b500d19bec50648101660b7c397154aff3e29e4bf3aaca9925f",
+      "size_in_bytes": 12394607,
+      "created_at": "2026-12-22T13:40:34Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 14
+    },
+    {
+      "id": 17551627510,
+      "name": "android-device-37.0-physical-tablet",
+      "digest": "sha256:93c262f7e4797d50dc087baa7db228e517f4046b831f7d4cfde2df63baf9f653",
+      "size_in_bytes": 2512230,
+      "created_at": "2026-12-22T13:36:59Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 95
+    },
+    {
+      "id": 17551627391,
+      "name": "android-device-37.0-tablet",
+      "digest": "sha256:5b48cf9042d1050eb2e07426ab6839de06af5d934b77951f10e1d2efa5ea1203",
+      "size_in_bytes": 2787100,
+      "created_at": "2026-12-22T13:36:05Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 93
+    },
+    {
+      "id": 17551473323,
+      "name": "android-device-26-phone",
+      "digest": "sha256:6eacbc50f999ccaa32d68d1a25c981ce11f7732a70449da62cfb217720cbbe54",
+      "size_in_bytes": 2069854,
+      "created_at": "2026-12-22T13:35:27Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 81
+    },
+    {
+      "id": 17551408148,
+      "name": "android-upgrade-26-p2-04",
+      "digest": "sha256:1c82c95106948d7d0b002625b962a736a242a10e1157f031b3e686c74a8978c5",
+      "size_in_bytes": 38016093,
+      "created_at": "2026-12-22T13:34:09Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 88
+    },
+    {
+      "id": 17551084350,
+      "name": "android-device-37.0-phone",
+      "digest": "sha256:6af2b0e2678c5df84fe53fd516cf769d3eb9ff27b91bd8ec941bc31b649a937c",
+      "size_in_bytes": 2056324,
+      "created_at": "2026-12-22T13:36:27Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 93
+    },
+    {
+      "id": 17551048733,
+      "name": "android-tablet-kit",
+      "digest": "sha256:8d5f5e6c04b1bb3abb873475b1e19e1b91d7bbcc93b71e3f8c66cbea0d0d8711",
+      "size_in_bytes": 12378737,
+      "created_at": "2026-12-22T13:32:10Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 8
+    },
+    {
+      "id": 17550578877,
+      "name": "android-upgrade-37.0-p2-04",
+      "digest": "sha256:170ea05a51d9350cf10643f769226278abf26c3b9081319c5c4eb23ca3b0134a",
+      "size_in_bytes": 37954691,
+      "created_at": "2026-12-22T13:34:51Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 88
+    },
+    {
+      "id": 17550409852,
+      "name": "android-device-37.0-boundary",
+      "digest": "sha256:3abfe6cadb3c9bbd56971d1e09f684f97d93b88bc628e97265cbe4f1d40759b9",
+      "size_in_bytes": 1653037,
+      "created_at": "2026-12-22T13:36:16Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 95
+    },
+    {
+      "id": 17550409817,
+      "name": "android-device-37.0-compact",
+      "digest": "sha256:2817eb69861ad59b3688c9ea018d596e1847cb6671967dc7a2a3d28fb79e216b",
+      "size_in_bytes": 2051429,
+      "created_at": "2026-12-22T13:36:01Z",
+      "expires_at": "2027-03-22T13:31:12Z",
+      "archive_verified": true,
+      "extracted_files_verified": 93
+    }
+  ]
+}

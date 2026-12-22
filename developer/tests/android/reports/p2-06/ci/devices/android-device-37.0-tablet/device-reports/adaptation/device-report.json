@@ -1,0 +1,445 @@
+{
+  "device_kind": "emulator",
+  "serial": "emulator-5554",
+  "device": {
+    "sdk": "37",
+    "release": "17",
+    "screen": "Physical size: 1080x2400",
+    "density": "Physical density: 420",
+    "profile": {
+      "name": "tablet",
+      "screen": "1200x1600",
+      "density": "160",
+      "font_scale": "1.0"
+    }
+  },
+  "checks": [
+    {
+      "name": "root-test-emulator",
+      "passed": true,
+      "attempts": [
+        {
+          "number": 1,
+          "passed": true,
+          "log": "root-test-emulator-attempt-1.txt"
+        }
+      ],
+      "seconds": 1.73
+    },
+    {
+      "name": "device-sdk",
+      "passed": true,
+      "seconds": 0.15
+    },
+    {
+      "name": "device-release",
+      "passed": true,
+      "seconds": 0.09
+    },
+    {
+      "name": "device-screen",
+      "passed": true,
+      "seconds": 0.16
+    },
+    {
+      "name": "device-density",
+      "passed": true,
+      "seconds": 0.15
+    },
+    {
+      "name": "install-app",
+      "passed": true,
+      "seconds": 4.22
+    },
+    {
+      "name": "install-tests",
+      "passed": true,
+      "seconds": 1.19
+    },
+    {
+      "name": "original-airplane_mode_on",
+      "passed": true,
+      "seconds": 0.05
+    },
+    {
+      "name": "set-airplane_mode_on",
+      "passed": true,
+      "seconds": 0.08
+    },
+    {
+      "name": "airplane-broadcast",
+      "passed": true,
+      "seconds": 2.11
+    },
+    {
+      "name": "original-network-links",
+      "passed": true,
+      "seconds": 0.04
+    },
+    {
+      "name": "disable-network-links",
+      "passed": true,
+      "seconds": 0.45
+    },
+    {
+      "name": "verify-no-default-route",
+      "passed": true,
+      "seconds": 0.18
+    },
+    {
+      "name": "original-show_ime_with_hard_keyboard",
+      "passed": true,
+      "seconds": 0.13
+    },
+    {
+      "name": "set-show_ime_with_hard_keyboard",
+      "passed": true,
+      "seconds": 0.29
+    },
+    {
+      "name": "original-window_animation_scale",
+      "passed": true,
+      "seconds": 0.16
+    },
+    {
+      "name": "set-window_animation_scale",
+      "passed": true,
+      "seconds": 0.13
+    },
+    {
+      "name": "original-transition_animation_scale",
+      "passed": true,
+      "seconds": 0.12
+    },
+    {
+      "name": "set-transition_animation_scale",
+      "passed": true,
+      "seconds": 0.05
+    },
+    {
+      "name": "original-animator_duration_scale",
+      "passed": true,
+      "seconds": 0.07
+    },
+    {
+      "name": "set-animator_duration_scale",
+      "passed": true,
+      "seconds": 0.08
+    },
+    {
+      "name": "original-accelerometer_rotation",
+      "passed": true,
+      "seconds": 0.09
+    },
+    {
+      "name": "set-accelerometer_rotation",
+      "passed": true,
+      "seconds": 0.09
+    },
+    {
+      "name": "original-user_rotation",
+      "passed": true,
+      "seconds": 0.05
+    },
+    {
+      "name": "set-user_rotation",
+      "passed": true,
+      "seconds": 0.08
+    },
+    {
+      "name": "original-font_scale",
+      "passed": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "set-font_scale",
+      "passed": true,
+      "seconds": 0.09
+    },
+    {
+      "name": "clear-old-screenshots",
+      "passed": true,
+      "seconds": 0.03
+    },
+    {
+      "name": "profile-size",
+      "passed": true,
+      "seconds": 0.16
+    },
+    {
+      "name": "profile-density",
+      "passed": true,
+      "seconds": 0.1
+    },
+    {
+      "name": "profile-font",
+      "passed": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "window-preflight",
+      "passed": true,
+      "recovered_launcher": false,
+      "home_activity": "com.android.launcher3/.uioverrides.QuickstepLauncher",
+      "seconds": 8.44,
+      "focus_samples": 9
+    },
+    {
+      "name": "window-is-emulator",
+      "passed": true,
+      "seconds": 0.04
+    },
+    {
+      "name": "window-home",
+      "passed": true,
+      "seconds": 0.07
+    },
+    {
+      "name": "window-launch",
+      "passed": true,
+      "seconds": 4.48
+    },
+    {
+      "name": "window-focus-0",
+      "passed": true,
+      "seconds": 0.13
+    },
+    {
+      "name": "window-focus-1",
+      "passed": true,
+      "seconds": 0.06
+    },
+    {
+      "name": "window-focus-2",
+      "passed": true,
+      "seconds": 0.11
+    },
+    {
+      "name": "window-focus-3",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "window-focus-4",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "window-focus-5",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "window-focus-6",
+      "passed": true,
+      "seconds": 0.04
+    },
+    {
+      "name": "window-focus-7",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "window-focus-8",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "window-stop-before-tests",
+      "passed": true,
+      "seconds": 0.04
+    },
+    {
+      "name": "reading-and-annotation-adaptation",
+      "passed": true,
+      "seconds": 95.76,
+      "expected_tests": 3,
+      "completed_tests": 3,
+      "reported_tests": [
+        3
+      ]
+    },
+    {
+      "name": "history-management-layout",
+      "passed": true,
+      "seconds": 8.66,
+      "expected_tests": 1,
+      "completed_tests": 1,
+      "reported_tests": [
+        1
+      ]
+    },
+    {
+      "name": "screenshots",
+      "passed": true,
+      "seconds": 0.17
+    },
+    {
+      "name": "logcat",
+      "passed": true,
+      "seconds": 0.05
+    },
+    {
+      "name": "restore-font_scale",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-user_rotation",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-accelerometer_rotation",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-animator_duration_scale",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-transition_animation_scale",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-window_animation_scale",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-show_ime_with_hard_keyboard",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-link-thread-wpan",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-link-wlan0",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-link-eth0",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-link-hwsim0",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-link-ip6gre0",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-link-ip6tnl0",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-link-sit0",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-link-ip6_vti0",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-link-ip_vti0",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-link-erspan0",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-link-gretap0",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-link-gre0",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-link-tunl0",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-link-ifb1",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-link-ifb0",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-link-dummy0",
+      "passed": true,
+      "seconds": 0.01
+    },
+    {
+      "name": "restore-airplane_mode_on",
+      "passed": true,
+      "seconds": 0.02
+    },
+    {
+      "name": "restore-airplane-broadcast",
+      "passed": true,
+      "seconds": 0.05
+    },
+    {
+      "name": "restore-density",
+      "passed": true,
+      "seconds": 0.19
+    },
+    {
+      "name": "restore-screen",
+      "passed": true,
+      "seconds": 0.08
+    }
+  ],
+  "passed": true,
+  "apk_sha256": "f61782fa33745a2769aeea2a4462a5d1caf67be9395dbc09cb78cb084d64ff39",
+  "test_apk_sha256": "cee93d61db103a11712c74512fc1ce7901f6071978e307b4cc3be86c844f2926",
+  "build": {
+    "source_commit": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 3,
+    "version_name": "0.2.0-beta.2",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51070112466",
+    "run_attempt": "1",
+    "apk_sha256": "f61782fa33745a2769aeea2a4462a5d1caf67be9395dbc09cb78cb084d64ff39",
+    "test_apk_sha256": "cee93d61db103a11712c74512fc1ce7901f6071978e307b4cc3be86c844f2926",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  }
+}

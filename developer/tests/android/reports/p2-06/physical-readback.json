@@ -1,0 +1,29 @@
+{
+  "operation": "Readback only; no installation or UI scenario repetition",
+  "performed_at": "2026-12-22T13:23:41.696129+00:00",
+  "integrated_commit": "5489f4c93d3c00f6530c2a02aab8e6b8119c4346",
+  "installed": {
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 3,
+    "version_name": "0.2.0-beta.2",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ]
+  },
+  "apk_sha256": "f61782fa33745a2769aeea2a4462a5d1caf67be9395dbc09cb78cb084d64ff39",
+  "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+  "matches_reviewed_physical_apk": true,
+  "installed_apk_bytes_rechecked_against_integrated_kit": true,
+  "data_comparison_passed": true,
+  "room_version": 2,
+  "preserved_rows": {
+    "drafts": 4,
+    "attempts": 5,
+    "annotation_versions": 1,
+    "annotations": 2
+  },
+  "original_ui_report": "https://github.com/k-undurkhaan-2/EVO-in-Android/blob/5489f4c93d3c00f6530c2a02aab8e6b8119c4346/developer/tests/android/reports/p2-08/physical/README.md",
+  "recheck_scope": "Rechecked retained readback and APK bytes; no new device operation or UI repetition."
+}
