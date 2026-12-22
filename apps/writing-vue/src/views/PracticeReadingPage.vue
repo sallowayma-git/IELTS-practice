@@ -47,7 +47,7 @@
         <button class="btn-text" type="button" @click="setDarkMode(!darkMode)">{{ darkMode ? t('reading.light') : t('reading.dark') }}</button>
         <button v-if="vocabularySourceMode" class="btn-text" type="button" :disabled="readingVocabExporting"
           @click="exportReadingSourceVocabulary">{{ t('reading.export-this-passage-s-words-to') }}</button>
-        <button class="btn-text" type="button" @click="handleLeave">{{ vocabularySourceMode ? t('reading.back-to-reading-vocabulary') : historyBack ? t('reading.back-to-history') : t('reading.back-to-the-reading-library') }}</button>
+        <button class="btn-text" type="button" @click="handleLeave">{{ vocabularySourceMode ? t('reading.back-to-reading-vocabulary') : returnLabelKey(historyBack) ? t(returnLabelKey(historyBack)) : historyBack ? t('reading.back-to-history') : t('reading.back-to-the-reading-library') }}</button>
       </template>
     </UnifiedExamHeader>
     <slot v-if="embeddedSuiteReview" />
@@ -440,7 +440,7 @@ import UnifiedNotes from '@/modules/reading-unified/components/UnifiedNotes.vue'
 import UnifiedOptionsPanel from '@/modules/reading-unified/components/UnifiedOptionsPanel.vue'
 import UnifiedSelectionBar from '@/modules/reading-unified/components/UnifiedSelectionBar.vue'
 import SentenceAnalysisDrawer from '@/modules/practice-reading/components/SentenceAnalysisDrawer.vue'
-import { historyReturnPath, returnToHistory } from '@/modules/history/return.js'
+import { historyReturnPath, returnLabelKey, returnToHistory } from '@/modules/history/return.js'
 import { downloadTextFile } from '@/modules/history/export.js'
 import { listVocab } from '@/api/enrichment-repository.js'
 import { loadVocabulary } from '@/modules/vocabulary/loadVocabulary.js'
@@ -918,7 +918,7 @@ const headerSummary = computed(() => {
 })
 const historyBack = computed(() => historyReturnPath(route))
 const returnRoute = computed(() => historyBack.value || { name: 'PracticeLibrary' })
-const returnLabel = computed(() => (vocabularySourceMode.value ? t('reading.back-to-reading-vocabulary') : historyBack.value ? t('reading.back-to-practice-records') : t('reading.back-to-the-practice-library')))
+const returnLabel = computed(() => (vocabularySourceMode.value ? t('reading.back-to-reading-vocabulary') : returnLabelKey(historyBack.value) ? t(returnLabelKey(historyBack.value)) : historyBack.value ? t('reading.back-to-practice-records') : t('reading.back-to-the-practice-library')))
 const replaySessionId = computed(() => String(props.sessionId || route.params.sessionId || '').trim())
 const reviewMode = computed(() => Boolean(vocabularySourceMode.value || (submission.value
   && (replaySessionId.value || activeSuiteSessionId.value || isEndlessMode.value))))
@@ -1152,7 +1152,7 @@ const {
   ensureAttemptId: () => {
     if (materialMode.value || !examReady.value) return ''
     if (!tauriAttemptId) {
-      tauriAttemptId = readingAttempt.newAttemptId()
+      tauriAttemptId = readingAttempt.newAttemptId(asset.value?.id || props.assetId)
     }
     return tauriAttemptId
   },
@@ -2178,7 +2178,7 @@ async function writeTauriDraft() {
     tauriAttemptId = String(result?.attempt?.id || tauriAttemptId || '')
     return
   }
-  if (!tauriAttemptId) tauriAttemptId = readingAttempt.newAttemptId()
+  if (!tauriAttemptId) tauriAttemptId = readingAttempt.newAttemptId(asset.value.id)
   await readingAttempt.persistDraft({
     attemptId: tauriAttemptId,
     assetId: asset.value.id,
@@ -2250,7 +2250,7 @@ const modeFlow = useReadingModeFlow({
   returnRoute,
   getAttemptId: () => tauriAttemptId,
   setAttemptId: (id) => { tauriAttemptId = id },
-  newAttemptId: () => readingAttempt.newAttemptId(),
+  newAttemptId: () => readingAttempt.newAttemptId(asset.value?.id || props.assetId),
   submitSingleAttempt,
   buildRevisions,
   snapshotAnswerMap,

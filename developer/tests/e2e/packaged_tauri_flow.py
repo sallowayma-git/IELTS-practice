@@ -1673,7 +1673,7 @@ def check_silent_upgrade(driver: Driver, app_data: Path, before: dict) -> dict:
     require(previous_release_rows(path) == before, "the upgrade changed rows of the previous release")
     with closing(database_connection(app_data)) as conn:
         versions = [row[0] for row in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
-        require(versions == [9, 10, 11], f"unexpected schema versions: {versions}")
+        require(versions == [9, 10, 11, 12], f"unexpected schema versions: {versions}")
     copies = list((app_data / "IELTS EVO/backups").glob("pre-migrate-*.db"))
     require(len(copies) == 1 and previous_release_rows(copies[0]) == before,
             f"the copy taken before the upgrade is missing or incomplete: {copies}")

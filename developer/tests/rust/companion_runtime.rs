@@ -288,6 +288,38 @@ async fn anthropic_bad_json_rejects_every_call_and_allows_a_corrective_turn() {
 }
 
 #[tokio::test]
+async fn responses_empty_arguments_are_refused_and_allow_a_corrective_turn() {
+    use ielts_application::{AgentCancelToken, AgentService, RunAgentCommand};
+    let temp = tempfile::tempdir().unwrap();
+    let db = crate::app::state::test_support::test_db(temp.path());
+    let store = crate::app::application_store::ApplicationStore::new(&db);
+    let tools = crate::agent::LearningReadTools::new(&db);
+    let call = json!({"type":"function_call","id":"item","call_id":"empty","name":"search_learning_events","arguments":""});
+    let done = json!({"type":"response.output_item.done","item":call}).to_string();
+    let terminal = json!({"type":"response.completed","response":{"output":[call]}}).to_string();
+    let body: &'static str = Box::leak(sse(&[&done, &terminal]).into_boxed_str());
+    let (runtime, server) = scripted_wire_fixture(WireProtocol::OpenAiResponses, "model", vec![
+        (200, "text/event-stream", body),
+        (200, "application/json", r#"{"output":[{"type":"message","content":[{"type":"output_text","text":"corrected"}]}]}"#),
+    ]);
+    let command = RunAgentCommand {
+        run_id:"empty-arguments".into(), provider_id:"openai".into(), model:"model".into(),
+        run_kind:ielts_domain::AgentRunKind::Coach, system_prompt:"coach".into(),
+        user_prompt:"look up evidence".into(), temperature:0.0, limits:Default::default(),
+    };
+    let answer = AgentService::run_coach_streaming(
+        &store, &runtime, &tools, command, &AgentCancelToken::new(), "thread", vec![], &mut |_, _: &str| {},
+    ).await.unwrap();
+    assert_eq!(answer.content, "corrected");
+    let requests = server.join().unwrap();
+    let results: Vec<_> = requests[1]["input"].as_array().unwrap().iter()
+        .filter(|item| item["type"] == "function_call_output").collect();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0]["call_id"], "empty");
+    assert!(results[0]["output"].as_str().unwrap().contains("agent.invalid_arguments"));
+}
+
+#[tokio::test]
 async fn probe_rejects_wrong_tool_invalid_arguments_and_missing_result() {
     let text = r#"{"choices":[{"message":{"content":"{\"ok\":true}"}}]}"#;
     for (tool, args, check_result) in [

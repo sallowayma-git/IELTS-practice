@@ -594,6 +594,7 @@ pub fn import_backup_path(
             );
         }
         if report.ok && !dry_run {
+            crate::app::startup::restore_authored_files(&paths, &db);
             match crate::ai::list_ai_configs_with_vault(db.inner(), vault.inner()) {
                 Ok(configs) => {
                     let unavailable = configs.iter().filter(|config| !config.has_secret).count();

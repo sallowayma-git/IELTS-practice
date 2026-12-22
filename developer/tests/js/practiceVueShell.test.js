@@ -64,10 +64,10 @@ ${read('apps/writing-vue/src/config/nav-items.js')}`
   const primary = ['overview', 'coach', 'browse', 'vocabulary', 'notebook', 'history', 'more', 'settings']
     .map(key => NAV_ITEMS.find(item => item.key === key))
   const entries = [...primary, ...browse.sub]
-  assert.deepEqual(entries.map(item => item.label), ['总览', 'Nina', '题库', '生词', '札记', '历史', '更多', '设置', '阅读', '写作', '听力'])
+  assert.deepEqual(entries.map(item => item.label), ['总览', 'Nina', '题库', '生词', '札记', '历史', '更多', '设置', '阅读', '写作', '听力', '我的题目', '我的套题'])
   try {
     applyUiLocale('en-US')
-    assert.deepEqual(entries.map(item => item.label), ['Overview', 'Nina', 'Question bank', 'Vocabulary', 'Notebook', 'History', 'More', 'Settings', 'Reading', 'Writing', 'Listening'])
+    assert.deepEqual(entries.map(item => item.label), ['Overview', 'Nina', 'Question bank', 'Vocabulary', 'Notebook', 'History', 'More', 'Settings', 'Reading', 'Writing', 'Listening', 'My questions', 'My sets'])
     assert.equal(t('shell.sections', { name: browse.label }), 'Question bank sections')
   } finally {
     applyUiLocale('zh-CN')

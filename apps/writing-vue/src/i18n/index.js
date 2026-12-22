@@ -25,6 +25,9 @@ import { moodMessages } from './messages/mood.js'
 import { memoryMessages } from './messages/memory.js'
 import { lanMessages } from './messages/lan.js'
 import { syncMessages } from './messages/sync.js'
+import { authoringMessages } from './messages/authoring.js'
+import { examImportMessages } from './messages/exam-import.js'
+import { practiceSetMessages } from './messages/practice-sets.js'
 
 export const UI_LOCALES = ['zh-CN', 'en-US']
 const locale = ref(UI_LOCALES[0])
@@ -58,7 +61,10 @@ export const messageModules = {
   moodMessages,
   memoryMessages,
   lanMessages,
-  syncMessages
+  syncMessages,
+  authoringMessages,
+  examImportMessages,
+  practiceSetMessages
 }
 const messages = Object.assign(Object.create(null), ...Object.values(messageModules))
 

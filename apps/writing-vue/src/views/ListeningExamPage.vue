@@ -371,7 +371,7 @@ const {
 } = useReadingHighlights({
   assetIdSource: () => props.assetId,
   getAttemptId: () => attemptId.value,
-  ensureAttemptId: () => (attemptId.value ||= listeningAttempt.newAttemptId()),
+  ensureAttemptId: () => (attemptId.value ||= listeningAttempt.newAttemptId(props.assetId)),
   onAttemptEnsured: () => draftQueue.save(),
   reviewModeSource: () => reviewMode.value,
   dictionaryLookupEnabled: () => reviewMode.value,
@@ -875,7 +875,7 @@ function pauseDraftPlayback() {
 
 async function saveDraftNow() {
   if (!canWriteDraft()) return
-  if (!attemptId.value) attemptId.value = listeningAttempt.newAttemptId()
+  if (!attemptId.value) attemptId.value = listeningAttempt.newAttemptId(props.assetId)
   if (!draftKey) draftKey = listeningAttempt.newIdempotencyKey('draft')
   // Flush first: the open question's elapsed time belongs to this save.
   timeline.flushActiveQuestionVisit()
@@ -995,7 +995,7 @@ async function submitAnswers() {
     pauseDraftPlayback()
     if (!await draftQueue.save()) return
     if (!await flushHighlightWrites() || !await flushReadingNotes()) return
-    if (!attemptId.value) attemptId.value = listeningAttempt.newAttemptId()
+    if (!attemptId.value) attemptId.value = listeningAttempt.newAttemptId(props.assetId)
     if (!submitKey) submitKey = listeningAttempt.newIdempotencyKey('submit')
     // Flush first: the open question's elapsed time belongs to this submit.
     timeline.flushActiveQuestionVisit()

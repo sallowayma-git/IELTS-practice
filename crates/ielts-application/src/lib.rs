@@ -15,6 +15,7 @@ pub mod cognitive_read;
 pub mod consolidation;
 pub mod dream;
 pub mod error;
+pub mod exam_import;
 pub mod journal;
 pub mod learning_observations;
 pub mod learner;

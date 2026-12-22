@@ -94,10 +94,15 @@
   line-height: var(--anth-text-small-line);
 }
 
-.atlas-paper .list-row-meta > * + *::before {
+.atlas-paper .list-row-meta > * + *:not(.tag)::before {
   content: "\00b7";
   margin: 0 6px;
   color: var(--anth-ink-muted);
+}
+
+/* A tag has its own shape; a dot would land inside it. */
+.atlas-paper .list-row-meta > * + .tag {
+  margin-left: 6px;
 }
 
 /* Group heading inside a long list. Sticks to the top of the scroll region. */

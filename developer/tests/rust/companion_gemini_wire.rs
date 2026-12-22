@@ -53,8 +53,8 @@ fn gemini_parallel_results_follow_original_calls_and_preserve_anonymous_parts() 
         model:"gemini-4-neon".into(), stream:true, temperature:0.4,
         cache_key:None, json_output:false, tool_choice_none:true,
         messages:vec![
-            Message::Text { role:"system".into(), content:"policy".into() },
-            Message::Text { role:"user".into(), content:"ask".into() },
+            Message::Text { role:"system".into(), content:"policy".into(), images:Vec::new() },
+            Message::Text { role:"user".into(), content:"ask".into(), images:Vec::new() },
             Message::Assistant { content:None, tool_calls:calls, reasoning },
             Message::ToolResult { id:"local-b".into(), content:r#"{"hit":42}"#.into(), is_error:false },
             Message::ToolResult { id:"local-a".into(), content:"plain text".into(), is_error:false },
@@ -131,4 +131,26 @@ fn gemini_rejects_repeated_ids_but_allows_parallel_anonymous_calls() {
     assert!(decode(named).is_err());
     let events = decode(anonymous).unwrap();
     assert_eq!(events.iter().filter(|e| matches!(e, CanonicalEvent::ToolCall(_))).count(), 2);
+}
+
+#[test]
+fn gemini_sends_user_images_inline_and_keeps_text_only_turns() {
+    let image = ielts_application::ChatImage {
+        label: "Page 1".into(), media_type: "image/jpeg".into(), data: "QUJD".into(),
+    };
+    let request = ielts_application::CompletionRequest {
+        messages: vec![
+            ielts_application::ChatMessage::new("user", "plain"),
+            ielts_application::ChatMessage::new("user", "read").with_images(vec![image]),
+        ],
+        temperature: 0.0,
+        cache_key: None,
+    };
+    let body = GeminiAdapter.build(&CanonicalRequest::completion("m", &request), "");
+    assert_eq!(body["contents"][0], json!({"role":"user","parts":[{"text":"plain"}]}));
+    assert_eq!(body["contents"][1], json!({"role":"user","parts":[
+        {"text":"read"},
+        {"text":"Page 1"},
+        {"inlineData":{"mimeType":"image/jpeg","data":"QUJD"}},
+    ]}));
 }

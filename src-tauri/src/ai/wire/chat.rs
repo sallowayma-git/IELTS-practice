@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::ir::{CanonicalEvent, CanonicalRequest, Message};
+use super::ir::{content_parts, data_url, CanonicalEvent, CanonicalRequest, Message};
 use super::{StreamDecoder, WireAdapter};
 use crate::ai::runtime::extract_provider_error_detail;
 
@@ -327,7 +327,15 @@ fn restore_extras(message: &mut Value, extras: &Value) {
 
 fn message_json(message: &Message) -> Value {
     match message {
-        Message::Text { role, content } => json!({"role":role,"content":content}),
+        Message::Text { role, content, images } if images.is_empty() => {
+            json!({"role":role,"content":content})
+        }
+        Message::Text { role, content, images } => json!({"role":role,"content":content_parts(
+            content,
+            images,
+            |text| json!({"type":"text","text":text}),
+            |image| json!({"type":"image_url","image_url":{"url":data_url(image)}}),
+        )}),
         Message::Assistant {
             content,
             tool_calls,
@@ -422,7 +430,29 @@ mod tests {
     use super::*;
 
     fn text(role: &str, content: &str) -> Message {
-        Message::Text { role: role.into(), content: content.into() }
+        Message::Text { role: role.into(), content: content.into(), images: Vec::new() }
+    }
+
+    #[test]
+    fn user_images_follow_the_text_and_text_only_messages_are_unchanged() {
+        let image = ielts_application::ChatImage {
+            label: "Page 1".into(), media_type: "image/jpeg".into(), data: "QUJD".into(),
+        };
+        let request = ielts_application::CompletionRequest {
+            messages: vec![
+                ielts_application::ChatMessage::new("user", "plain"),
+                ielts_application::ChatMessage::new("user", "read").with_images(vec![image]),
+            ],
+            temperature: 0.0,
+            cache_key: None,
+        };
+        let body = ChatAdapter.build(&CanonicalRequest::completion("m", &request), "");
+        assert_eq!(body["messages"][0], json!({"role":"user","content":"plain"}));
+        assert_eq!(body["messages"][1], json!({"role":"user","content":[
+            {"type":"text","text":"read"},
+            {"type":"text","text":"Page 1"},
+            {"type":"image_url","image_url":{"url":"data:image/jpeg;base64,QUJD"}},
+        ]}));
     }
 
 

@@ -291,7 +291,7 @@ pub fn search_reading_browser(
         .unwrap_or_default();
     let mut stmt = conn.prepare("SELECT id, title, fingerprint, pdf_only FROM practice_assets
         WHERE activity='reading' AND (content_ref IS NOT NULL OR pdf_only = 1)
-          AND id NOT LIKE 'jiufen-native-%' AND id NOT LIKE 'jiufen-reading-%' AND id NOT LIKE 'idictation-%'
+          AND id NOT LIKE 'jiufen-native-%' AND id NOT LIKE 'jiufen-reading-%' AND id NOT LIKE 'idictation-%' AND id NOT LIKE 'user-%'
           AND (CASE WHEN json_valid(metadata_json) THEN json_extract(metadata_json,'$.remoteProvider') END) IS NULL
         ORDER BY id")?;
     let rows = stmt.query_map([], |row| {

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-authoring"
+description = "Enables the authoring command without any pre-configured scope."
+commands.allow = ["authoring"]
+
+[[permission]]
+identifier = "deny-authoring"
+description = "Denies the authoring command without any pre-configured scope."
+commands.deny = ["authoring"]

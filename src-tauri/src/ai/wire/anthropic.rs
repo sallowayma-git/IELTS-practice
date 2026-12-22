@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use super::chat::{read_string, stream_failure, supports_temperature};
-use super::ir::{CanonicalEvent, CanonicalRequest, Message};
+use super::ir::{content_parts, CanonicalEvent, CanonicalRequest, Message};
 use super::{is_direct_https, StreamDecoder, WireAdapter};
 use crate::ai::runtime::is_truncated;
 
@@ -145,10 +145,17 @@ fn turns(messages: &[Message]) -> Vec<Turn> {
 
 fn turn_block(message: &Message) -> (&'static str, Vec<Value>) {
     match message {
-        Message::Text { role, content } if role == "assistant" => {
+        Message::Text { role, content, .. } if role == "assistant" => {
             ("assistant", vec![text_block(content)])
         }
-        Message::Text { role, content } if role != "system" => ("user", vec![text_block(content)]),
+        Message::Text { role, content, images } if role != "system" => (
+            "user",
+            content_parts(content, images, text_block, |image| {
+                json!({"type":"image","source":{
+                    "type":"base64","media_type":image.media_type,"data":image.data,
+                }})
+            }),
+        ),
         Message::Assistant {
             content,
             tool_calls,
@@ -523,7 +530,7 @@ mod tests {
     fn closing_request(tool_choice_none: bool) -> CanonicalRequest {
         CanonicalRequest {
             model: "m".into(),
-            messages: vec![Message::Text { role: "user".into(), content: "answer now".into() }],
+            messages: vec![Message::Text { role: "user".into(), content: "answer now".into(), images: Vec::new() }],
             tools: vec![ielts_application::AgentToolDefinition {
                 name: "find".into(),
                 description: "Find".into(),
@@ -598,6 +605,25 @@ mod tests {
         assert_eq!(body["messages"][2]["content"][1]["tool_use_id"], "b");
         assert_eq!(body["messages"][2]["content"][2]["text"], "finish");
         assert_eq!(body["max_tokens"], 64_000);
+    }
+
+    #[test]
+    fn user_images_become_base64_blocks_and_merge_in_order() {
+        let image = ielts_application::ChatImage {
+            label: "Page 1".into(), media_type: "image/jpeg".into(), data: "QUJD".into(),
+        };
+        let request = CompletionRequest {
+            messages: vec![ChatMessage::new("user", "read").with_images(vec![image]), ChatMessage::new("user", "plain")],
+            temperature: 0.0,
+            cache_key: None,
+        };
+        let body = AnthropicAdapter.build(&CanonicalRequest::completion("claude-sonnet-4", &request), "");
+        assert_eq!(body["messages"], json!([{"role":"user","content":[
+            {"type":"text","text":"read"},
+            {"type":"text","text":"Page 1"},
+            {"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"QUJD"}},
+            {"type":"text","text":"plain"},
+        ]}]));
     }
 
     #[test]

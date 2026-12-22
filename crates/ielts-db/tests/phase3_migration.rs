@@ -33,7 +33,7 @@ fn a_fresh_database_applies_the_initial_schema_once() {
     let mut conn = open_connection(&DbOpenOptions::create(dir.path().join("m.db"))).unwrap();
     assert_eq!(schema_state(&conn).unwrap(), SchemaState::Empty);
     let applied = migrate(&mut conn).unwrap();
-    assert_eq!(applied, [9, 10, 11]);
+    assert_eq!(applied, [9, 10, 11, 12]);
     assert!(migrate(&mut conn).unwrap().is_empty());
 }
 
@@ -123,4 +123,73 @@ fn memory_tables_start_empty_and_refuse_deletes_outside_the_gate() {
         let error = conn.execute(delete, []).unwrap_err().to_string();
         assert!(error.contains("delete_gate"), "{error}");
     }
+}
+
+#[test]
+fn practice_set_preview_upgrades_and_its_pre_migration_snapshot_restores() {
+    let dir = tempdir().unwrap();
+    let mut conn = open_and_migrate(dir.path().join("preview.db")).unwrap();
+    conn.execute_batch(
+        "ALTER TABLE practice_set_sessions RENAME COLUMN ended_at TO completed_at;
+         DROP INDEX idx_practice_set_session_items_attempt;
+         INSERT INTO practice_sets VALUES ('s','Example','then','then',NULL);
+         INSERT INTO practice_set_sessions VALUES ('run','s','Example','completed','then','later');",
+    ).unwrap();
+    assert_eq!(schema_state(&conn).unwrap(), SchemaState::Upgradable(12));
+    let snapshot = ielts_db::snapshot_before(&conn, dir.path(), "migrate").unwrap();
+    let before = ielts_db::backup::read_restore_point(&snapshot).unwrap();
+    migrate(&mut conn).unwrap();
+    assert_eq!(schema_state(&conn).unwrap(), SchemaState::Current);
+    assert!(migrate(&mut conn).unwrap().is_empty());
+    let check = |db: &rusqlite::Connection| {
+        let end: String = db.query_row(
+            "SELECT ended_at FROM practice_set_sessions WHERE id='run'", [], |row| row.get(0),
+        ).unwrap();
+        assert_eq!(end, "later");
+        let unique: bool = db.query_row(
+            "SELECT [unique] FROM pragma_index_list('practice_set_session_items')
+             WHERE name='idx_practice_set_session_items_attempt'", [], |row| row.get(0),
+        ).unwrap();
+        assert!(unique);
+    };
+    check(&conn);
+    let target = open_and_migrate(dir.path().join("restored.db")).unwrap();
+    let report = ielts_db::backup::import_backup(&target, &before, false).unwrap();
+    assert!(report.ok, "{:?}", report.errors);
+    check(&target);
+}
+
+#[test]
+fn schema_eleven_gains_the_practice_set_tables_and_keeps_its_rows() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("eleven.db");
+    let conn = open_connection(&DbOpenOptions::create(path.clone())).unwrap();
+    conn.execute_batch(concat!(
+        include_str!("../migrations/0001_baseline.sql"),
+        include_str!("../migrations/0002_checklist.sql"),
+        include_str!("../migrations/0002_memory.sql"),
+        include_str!("../migrations/0003_device_sync.sql"),
+        include_str!("../migrations/0003_sync_revisions.sql"),
+        include_str!("../migrations/0003_sync_layout.sql"),
+        include_str!("../migrations/0003_sync_triggers.sql"),
+        include_str!("../migrations/0003_storage.sql"),
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, applied_at TEXT NOT NULL);
+         INSERT INTO schema_migrations VALUES (11, 'device_sync', 'then');
+         INSERT INTO practice_assets (id, activity, source_kind, title, schema_version, fingerprint, created_at, updated_at)
+           VALUES ('a', 'reading', 'builtin', 'A', 1, 'fp', 'then', 'then');"
+    ))
+    .unwrap();
+    assert_eq!(schema_state(&conn).unwrap(), SchemaState::Upgradable(11));
+    let old = ielts_db::backup::create_backup_package(&conn, "eleven").unwrap();
+    drop(conn);
+
+    let mut conn = open_connection(&DbOpenOptions::create(path)).unwrap();
+    assert_eq!(migrate(&mut conn).unwrap(), [12]);
+    assert_eq!(schema_state(&conn).unwrap(), SchemaState::Current);
+    let title: String = conn
+        .query_row("SELECT title FROM practice_assets WHERE id = 'a'", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(title, "A");
+    let report = ielts_db::backup::import_backup(&conn, &old, false).unwrap();
+    assert!(report.ok, "{:?}", report.errors);
 }

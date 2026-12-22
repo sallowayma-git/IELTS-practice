@@ -143,6 +143,13 @@ pub fn seed_builtin_reading_pack_for_ota(
     let mut retained = 0;
     let mut blockers = Vec::new();
     for entry in &manifest.entries {
+        // A pack must never overwrite a paper the learner wrote.
+        if entry.exam_id.starts_with(ielts_domain::authored::AUTHORED_ASSET_PREFIX) {
+            return Err(DbError::Validation(format!(
+                "reading resource uses a reserved id: {}",
+                entry.exam_id
+            )));
+        }
         let relative = Path::new(&entry.file);
         // Manifest paths are always forward-slash relative. A rooted path like
         // "\Windows\x" has no drive prefix, so is_absolute() is false on
@@ -494,7 +501,7 @@ pub fn list_assets(
 ) -> DbResult<Vec<AssetIndexEntry>> {
     let mut sql = String::from(
         "SELECT id, title, category, difficulty, frequency, fingerprint, schema_version, content_ref, pdf_only, question_kinds_json, activity, json_extract(metadata_json, '$.parts'), source_kind
-         FROM practice_assets WHERE id NOT LIKE 'jiufen-native-%'",
+         FROM practice_assets WHERE id NOT LIKE 'jiufen-native-%' AND (activity = 'writing' OR id NOT LIKE 'user-%')",
     );
     if activity.is_some() {
         sql.push_str(" AND activity = ?1");

@@ -1,17 +1,47 @@
 //! Input estimates for advisory warnings when a provider reports its window.
 use ielts_application::{AgentMessage, AgentToolDefinition, ChatMessage, ReasoningEcho};
 use ielts_domain::estimate_tokens;
+use serde_json::Value;
 
 /// Framing cost per message (role and separators). Small on purpose: the
 /// estimator is a chars/4 approximation and already covers the text itself.
 const PER_MESSAGE_OVERHEAD: u32 = 4;
+/// Flat cost of one image, whatever its size: about one page scan.
+const IMAGE_TOKENS: u32 = 1600;
 
 pub(crate) fn completion_input_tokens(messages: &[ChatMessage]) -> u32 {
     messages.iter().fold(0u32, |total, message| {
         total
             .saturating_add(PER_MESSAGE_OVERHEAD)
             .saturating_add(estimate_tokens(&message.content))
+            .saturating_add(message.images.iter().fold(0u32, |sum, image| {
+                sum.saturating_add(IMAGE_TOKENS)
+                    .saturating_add(estimate_tokens(&image.label))
+            }))
     })
+}
+
+/// Input estimate for a serialized wire body: image parts count as
+/// [`IMAGE_TOKENS`] each, never as the text of their base64.
+pub(crate) fn wire_body_tokens(body: &Value) -> u32 {
+    let mut text = body.clone();
+    let images = blank_images(&mut text);
+    estimate_tokens(&text.to_string()).saturating_add(images.saturating_mul(IMAGE_TOKENS))
+}
+
+/// Replaces every image part, in any wire format, with null and counts them.
+fn blank_images(value: &mut Value) -> u32 {
+    let image = matches!(value["type"].as_str(), Some("image_url" | "input_image" | "image"))
+        || value.get("inlineData").is_some();
+    if image {
+        *value = Value::Null;
+        return 1;
+    }
+    match value {
+        Value::Array(items) => items.iter_mut().map(blank_images).sum(),
+        Value::Object(fields) => fields.values_mut().map(blank_images).sum(),
+        _ => 0,
+    }
 }
 
 /// Input estimate for an agent request: every message (text, tool-call names and

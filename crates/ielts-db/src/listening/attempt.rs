@@ -21,7 +21,9 @@ use crate::reading::attempt::{
     answers_to_vec, check_indexed_asset, is_jiufen_asset, progress_by_question, value_to_map,
     ReadingDraftCommand, ReadingQuestionProgress, ReadingSubmitCommand,
 };
-use crate::reading::scoring::{compare_answer, normalize_question_id, question_weight};
+use crate::reading::scoring::{
+    align_checkbox_answers, compare_answer, normalize_question_id, question_weight,
+};
 use crate::sqlite::{DbError, DbResult};
 
 pub type ListeningDraftCommand = ReadingDraftCommand;
@@ -262,7 +264,8 @@ fn submit_listening_attempt_in_transaction(
     }
     let kinds = load_kinds(&loaded.payload);
     let question_order = question_order(&loaded.payload)?;
-    let user_map = value_to_map(&cmd.answers);
+    let mut user_map = value_to_map(&cmd.answers);
+    align_checkbox_answers(&loaded.payload, &answer_key, &mut user_map);
     let progress = progress_by_question(&cmd.question_timeline);
     let now = chrono::Utc::now().to_rfc3339();
 
@@ -366,9 +369,10 @@ fn submit_listening_attempt_in_transaction(
 ///
 /// IELTS Listening awards one mark per correct letter in a multiple-answer
 /// question (partial credit). This scorer deliberately mirrors Reading instead:
-/// a multiple-choice set is all-or-nothing and carries the weight of the number
-/// of required answers, so listening and reading accuracy stay comparable in
-/// the same progress views. Completion, short answer, single choice, matching
+/// letters keyed one per question score one by one, in any order, while a
+/// multiple-choice set under one key is all-or-nothing and carries the weight
+/// of the number of required answers, so listening and reading accuracy stay
+/// comparable in the same progress views. Completion, short answer, single choice, matching
 /// and the three labelling kinds are single-mark answers (an array in the
 /// answer key is an alternatives list, never a set).
 fn match_control(kind: &str) -> Option<&'static str> {

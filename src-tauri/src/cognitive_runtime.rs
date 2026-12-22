@@ -1793,7 +1793,12 @@ fn validate_model_request(request: &CompletionRequest, kind: RunKind) -> Result<
     let bytes = request
         .messages
         .iter()
-        .try_fold(0usize, |total, ChatMessage { role, content }| {
+        .try_fold(0usize, |total, ChatMessage { role, content, images }| {
+            if !images.is_empty() {
+                return Err(RuntimeHostError::InvalidResponse(
+                    "model request images are not allowed".into(),
+                ));
+            }
             if !matches!(role.as_str(), "system" | "user") {
                 return Err(RuntimeHostError::InvalidResponse(
                     "model request role is not allowed".into(),

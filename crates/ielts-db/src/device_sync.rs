@@ -5,12 +5,14 @@ mod drafts;
 mod entities;
 mod handoff;
 pub mod merge;
+mod own_papers;
 mod revisions;
 mod rows_v1;
 pub(crate) mod schedule;
 mod settlement;
 mod words;
 use crate::sqlite::{DbError, DbResult};
+use ielts_domain::authored::AUTHORED_ASSET_PREFIX;
 pub use drafts::adopt_on_open;
 pub(crate) use settlement::settle_local_submission;
 pub(crate) use entities::drop_triggers;
@@ -122,11 +124,19 @@ fn valid_flag(key: &str) -> bool {
             && id.len() <= 256
             && !id.starts_with("jiufen")
             && !id.starts_with("idictation")
+            && !id.starts_with(AUTHORED_ASSET_PREFIX)
             && !id.chars().any(char::is_control)
     })
 }
 
 pub fn export(c: &Connection, key: &str) -> DbResult<Option<Record>> {
+    if own_papers::withheld(c, key)? {
+        return Ok(None);
+    }
+    export_public(c, key)
+}
+/// The record of a key that `own_papers::withheld` has let through.
+fn export_public(c: &Connection, key: &str) -> DbResult<Option<Record>> {
     if key.starts_with("v:") || key.starts_with("x:") {
         return revisions::export(c, key);
     }
@@ -227,7 +237,13 @@ impl Catalog {
                 self.index.insert(k, REMOVED.into());
                 continue;
             }
-            match export(&tx, &k) {
+            let exported = match own_papers::withheld(&tx, &k) {
+                // Not counted as skipped: there is nothing a peer is missing.
+                Ok(true) => continue,
+                Ok(false) => export_public(&tx, &k),
+                Err(e) => Err(e),
+            };
+            match exported {
                 Ok(Some(record)) => {
                     self.index.insert(k, digest(&record)?);
                 }
@@ -404,6 +420,12 @@ fn insert_verified(
         |r| r.get(0),
     )?;
     if removed {
+        return Ok(Outcome::Settled);
+    }
+    // A peer restored from our backup may still hold rows about own papers.
+    if own_papers::owned(&tx, key)? {
+        revisions::see(&tx, key, expected)?;
+        tx.commit()?;
         return Ok(Outcome::Settled);
     }
     let outcome = match apply_record(&tx, key, expected, record) {

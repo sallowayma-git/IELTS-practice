@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-practice-sets"
+description = "Enables the practice_sets command without any pre-configured scope."
+commands.allow = ["practice_sets"]
+
+[[permission]]
+identifier = "deny-practice-sets"
+description = "Denies the practice_sets command without any pre-configured scope."
+commands.deny = ["practice_sets"]

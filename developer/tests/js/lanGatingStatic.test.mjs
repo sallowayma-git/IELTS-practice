@@ -26,8 +26,9 @@ test('every blocked route name is a real route', () => {
   for (const name of LAN_BLOCKED_ROUTE_NAMES) assert.match(main, new RegExp(`name: '${name}'`), name)
 })
 
-test('every blocked nav key is a real top-level nav entry', () => {
-  for (const key of LAN_BLOCKED_NAV_KEYS) assert.ok(NAV_ITEMS.some(item => item.key === key), key)
+test('every blocked nav key is a real nav entry', () => {
+  const entries = NAV_ITEMS.flatMap(item => [item, ...(item.sub ?? [])])
+  for (const key of LAN_BLOCKED_NAV_KEYS) assert.ok(entries.some(item => item.key === key), key)
 })
 
 test('every blocked source is still a library source', () => {

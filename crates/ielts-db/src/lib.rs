@@ -6,6 +6,7 @@ pub mod agent;
 pub mod agent_thread;
 pub mod annotations;
 pub mod attempts;
+pub mod authoring;
 mod charts;
 pub mod background_jobs;
 pub mod backup;
@@ -22,6 +23,7 @@ pub mod dictionary;
 pub mod dream;
 pub mod history;
 pub mod practice_library;
+pub mod practice_sets;
 pub mod device_sync;
 pub mod prompt_profiles;
 pub mod mistake_book;
@@ -86,6 +88,7 @@ pub use listening::assets::{
     load_listening_payload_for_view, load_listening_sections, load_sections, resolve_listening_audio,
     seed_builtin_listening_pack, validate_exam_source, ListeningExamMeta, ListeningExamSourceV1,
     ListeningQuestionGroup, ListeningResourceAsset, ListeningResourceManifestV1,
+    MAX_LISTENING_AUDIO_BYTES,
 };
 pub use listening::attempt::{
     get_open_listening_draft, save_listening_draft, submit_listening_attempt,
