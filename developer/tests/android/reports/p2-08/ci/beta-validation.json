@@ -1,0 +1,55 @@
+{
+  "source_commit": "4cb50c1c44efa1e652d127cf6ed3be5961a3d2c0",
+  "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51055913878",
+  "run_attempt": "1",
+  "device_executions": 131,
+  "devices": {
+    "android-device-37.0-physical-tablet-large-font/adaptation": 5,
+    "android-device-37.0-compact/adaptation": 4,
+    "android-device-37.0-boundary/adaptation": 5,
+    "android-device-26-phone/adaptation": 4,
+    "android-device-37.0-tablet/adaptation": 4,
+    "android-device-37.0-phone/adaptation": 4,
+    "android-device-37.0-physical-tablet/adaptation": 5,
+    "android-device-37.0-tablet-large-font/adaptation": 4,
+    "android-device-37.0-baseline/phone": 43,
+    "android-device-37.0-baseline/tablet": 3,
+    "android-device-37.0-baseline/large-font": 3,
+    "android-device-26-baseline/phone": 43,
+    "android-device-37.0-compact-large-font/adaptation": 4
+  },
+  "upgrade_paths": [
+    {
+      "api": "26",
+      "baseline": "p1",
+      "passed": true
+    },
+    {
+      "api": "26",
+      "baseline": "p2-04",
+      "passed": true
+    },
+    {
+      "api": "26",
+      "baseline": "p2-05",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "baseline": "p1",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "baseline": "p2-04",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "baseline": "p2-05",
+      "passed": true
+    }
+  ],
+  "physical_upgrade": "pending separate device-bound evidence",
+  "integration_acceptance": "pending separately authorized merge and main verification"
+}
