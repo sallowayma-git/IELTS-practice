@@ -46,6 +46,8 @@ python developer/tests/e2e/suite_practice_flow.py
 
 ## 一级题库热更新
 
+**每月阅读题库走自动同步。** 只在 `opensource` 更新题目、详解和 manifest。**Sync reading bank** 会为 `main`、`product/multi-device` 和 `IELTS-EVO` 各开一个同步 PR。`IELTS-EVO` 的同步 PR 合并后，**Publish reading bank** 自动运行 **OTA content**，只发 `reading`，不限制最低应用版本。合并即发布，所以合并前要完成下方检查。同步 PR 混入题库以外的文件时不会自动发布，其他 PR 也不会触发。写作题目、需要限制最低版本的题库和补发仍按下文手动操作。新题的长难句分析和词汇注释不在 OTA 包内，随下次应用更新发布。
+
 **不改应用版本、不打标签、不建桌面 Release。** 在分支上合入要发送的完整题库目录，检查其中没有临时文件。工作流发送所选目录的完整内容，无法只发送某个提交的差异。
 
 | `packs` | 发布源与必查项 |

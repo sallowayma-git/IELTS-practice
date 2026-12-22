@@ -1,0 +1,44 @@
+# Merging the automatic reading-bank PR publishes the reading pack over OTA.
+# Any other pull request, and any bank PR carrying other files, publishes nothing.
+
+name: Publish reading bank
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [IELTS-EVO]
+
+permissions: {}
+
+jobs:
+  publish:
+    if: >-
+      github.event.pull_request.merged &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'bot/reading-bank/IELTS-EVO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Start the reading OTA for a bank-only change
+        run: |
+          set -euo pipefail
+          files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')"
+          bank='^assets/(generated/reading-(exams|explanations)/|resource-pack/reading/|wordlists/reading-language\.json$)'
+          other="$(grep -vE "$bank" <<< "$files" || true)"
+          if [ -n "$other" ]; then
+            echo "::error::Not published: PR #$PR also changes files outside the reading bank."
+            echo "$other"
+            exit 1
+          fi
+          if ! grep -q '^assets/resource-pack/reading/' <<< "$files"; then
+            echo "The reading pack did not change, so there is nothing to publish." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh workflow run ota-content.yml --repo "$GITHUB_REPOSITORY" --ref IELTS-EVO \
+            -f packs=reading -f notes="更新阅读题目与详解" >> "$GITHUB_STEP_SUMMARY"
