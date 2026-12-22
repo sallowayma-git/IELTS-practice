@@ -13,19 +13,33 @@ use crate::ports::routing_key;
 use crate::{ApplicationError, ModelError, TokenUsage};
 use ielts_domain::{companion::{CompletedTurn, HISTORY_TURNS}, estimate_tokens};
 
-/// Provider reasoning that must be echoed back, verbatim, within ONE tool-calling
-/// turn (DeepSeek `reasoning_content`; OpenRouter `reasoning` / `reasoning_details`).
+/// Chat extends an assistant message with provider fields. Native protocols
+/// replay a complete ordered list of output items instead.
 ///
 /// This is transport state, not content: it lives only in the in-memory message
 /// list of a single `AgentService::run` loop, is never serialized (`serde(skip)`
 /// at every use), never reaches the audit store, and `Debug` is redacted so it
 /// cannot leak through `{:?}` logging. It is dropped with the loop.
-#[derive(Clone, PartialEq, Default)]
-pub struct ReasoningEcho(pub serde_json::Map<String, Value>);
+#[derive(Clone, PartialEq)]
+pub enum ReasoningEcho {
+    Chat(serde_json::Map<String, Value>),
+    Anthropic(Vec<Value>),
+    Responses(Vec<Value>),
+    Gemini(Vec<Value>),
+}
 
 impl ReasoningEcho {
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+    fn replace_id(&mut self, index: usize, id: &str) {
+        let (items, kind, field) = match self {
+            Self::Anthropic(items) => (items, "tool_use", "id"),
+            Self::Responses(items) => (items, "function_call", "call_id"),
+            // Chat uses the canonical IDs when building its envelope.
+            // Gemini sends the original optional ID, even when a local ID was assigned.
+            Self::Chat(_) | Self::Gemini(_) => return,
+        };
+        if let Some(item) = items.iter_mut().filter(|item| item["type"] == kind).nth(index) {
+            item[field] = Value::String(id.into());
+        }
     }
 }
 
@@ -607,7 +621,7 @@ impl AgentService {
                 }
                 return Err((AgentRunStatus::LimitExceeded, limit_error(reason, limits)));
             }
-            normalize_tool_call_ids(&mut response.tool_calls, round, &seen_tool_call_ids);
+            response.normalize_tool_call_ids(round, &seen_tool_call_ids);
             validate_tool_batch(&response.tool_calls, &seen_tool_call_ids)?;
             seen_tool_call_ids.extend(response.tool_calls.iter().map(|call| call.id.clone()));
             messages.push(AgentMessage::Assistant {
@@ -737,6 +751,10 @@ async fn run_tool_batch<S: AgentStore, T: AgentToolExecutor>(
     progress: &mut RunProgress,
     messages: &mut Vec<AgentMessage>,
 ) -> Result<(), RunFailure> {
+    // Reject the entire batch before the first side effect. Still audit and
+    // answer each ID so the model can correct malformed input next round.
+    let valid = calls.iter().all(|call| serde_json::from_str::<Value>(&call.arguments_json)
+        .is_ok_and(|args| args.is_object()));
     for call in calls {
         ensure_not_cancelled(cancel)?;
         if progress.tool_calls >= command.limits.max_tool_calls {
@@ -745,7 +763,7 @@ async fn run_tool_batch<S: AgentStore, T: AgentToolExecutor>(
         }
         progress.tool_calls += 1;
         let sequence = progress.tool_calls;
-        messages.push(run_tool_call(store, tools, command, call, progress.round, sequence).await?);
+        messages.push(run_tool_call(store, tools, command, call, progress.round, sequence, valid).await?);
         ensure_not_cancelled(cancel)?;
     }
     Ok(())
@@ -767,6 +785,7 @@ async fn run_tool_call<S: AgentStore, T: AgentToolExecutor>(
     call: AgentToolCall,
     round: u32,
     sequence: u32,
+    valid_batch: bool,
 ) -> Result<AgentMessage, RunFailure> {
     store
         .begin_tool_call(&BeginAgentToolCallCommand {
@@ -778,7 +797,15 @@ async fn run_tool_call<S: AgentStore, T: AgentToolExecutor>(
             arguments: tools.audit_arguments(&call),
         })
         .map_err(|error| (AgentRunStatus::Failed, error))?;
-    let execution = tools.execute(&call).await;
+    let execution = if valid_batch {
+        tools.execute(&call).await
+    } else {
+        AgentToolExecution::rejected(
+            "agent.invalid_arguments",
+            "No tools ran. Every call in the batch must have a JSON object as arguments.",
+            json!({"invalidBatch": true}),
+        )
+    };
     let finish = |status, result, error| FinishAgentToolCallCommand {
         run_id: command.run_id.clone(),
         call_id: call.id.clone(),
@@ -845,14 +872,27 @@ fn cancelled_failure() -> RunFailure {
     (AgentRunStatus::Interrupted, error)
 }
 
-/// Some compatible endpoints omit tool call ids or restart their numbering each
-/// round. The id the model later sees on the result is the one sent back, so
-/// a missing or already-used id is replaced here, once, before anything is
-/// recorded. Provider ids that are present and unused stay untouched.
-fn normalize_tool_call_ids(calls: &mut [AgentToolCall], round: u32, seen: &HashSet<String>) {
-    for (index, call) in calls.iter_mut().enumerate() {
-        if call.id.trim().is_empty() || seen.contains(&call.id) {
-            call.id = format!("r{round}-{index}");
+impl AgentModelResponse {
+    /// Gateways can omit IDs or restart their numbering each round. Preserve
+    /// existing IDs and update only the corresponding call in the replay.
+    pub fn normalize_tool_call_ids(&mut self, round: u32, seen: &HashSet<String>) {
+        let mut reserved = seen.clone();
+        reserved.extend(self.tool_calls.iter().map(|call| call.id.clone()));
+        let mut restarted = HashSet::new();
+        for (index, call) in self.tool_calls.iter_mut().enumerate() {
+            // Leave repeated nonempty IDs invalid for validate_tool_batch,
+            // including two copies of an ID already used in an earlier round.
+            if !call.id.trim().is_empty() && (!seen.contains(&call.id) || !restarted.insert(call.id.clone())) {
+                continue;
+            }
+            let mut id = format!("r{round}-{index}");
+            while !reserved.insert(id.clone()) {
+                id.push('_');
+            }
+            if let Some(echo) = &mut self.reasoning {
+                echo.replace_id(index, &id);
+            }
+            call.id = id;
         }
     }
 }
@@ -1214,7 +1254,7 @@ mod tests {
         const SECRET: &str = "CHAIN_OF_THOUGHT_SENTINEL";
         let store = FakeStore::default();
         let mut first = response(None, vec![call("call-1", "read_file")]);
-        first.reasoning = Some(ReasoningEcho(
+        first.reasoning = Some(ReasoningEcho::Chat(
             json!({"reasoning_content": SECRET}).as_object().unwrap().clone(),
         ));
         let model = model(&store, vec![Ok(first), Ok(response(Some("finished"), vec![]))]);
@@ -1229,7 +1269,7 @@ mod tests {
         let AgentMessage::Assistant { reasoning: Some(echo), .. } = &requests[1].messages[2] else {
             panic!("the assistant turn that called the tool must carry its reasoning");
         };
-        assert_eq!(echo.0["reasoning_content"], SECRET);
+        assert!(matches!(echo, ReasoningEcho::Chat(fields) if fields["reasoning_content"] == SECRET));
 
         // Never serialized, never debug-printed, never audited, never returned.
         assert!(!serde_json::to_string(&requests[1]).unwrap().contains(SECRET));
@@ -1746,6 +1786,52 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(error.code, "agent.invalid_response");
+    }
+
+    #[test]
+    fn gemini_normalizes_local_ids_without_changing_wire_parts() {
+        let parts = vec![
+            json!({"functionCall":{"name":"find","args":{}},"thoughtSignature":"private"}),
+            json!({"functionCall":{"name":"find","args":{},"id":"used"}}),
+        ];
+        let mut reply = response(None, vec![call("", "find"), call("used", "find")]);
+        reply.reasoning = Some(ReasoningEcho::Gemini(parts.clone()));
+        reply.normalize_tool_call_ids(2, &HashSet::from(["used".into()]));
+        assert_eq!(reply.tool_calls[0].id, "r2-0");
+        assert_eq!(reply.tool_calls[1].id, "r2-1");
+        assert_eq!(reply.reasoning, Some(ReasoningEcho::Gemini(parts)));
+        assert!(!format!("{reply:?}").contains("private"));
+        assert!(!serde_json::to_string(&reply).unwrap().contains("private"));
+    }
+
+    #[test]
+    fn normalized_ids_update_only_matching_replay_slots() {
+        for (kind, field) in [("tool_use", "id"), ("function_call", "call_id")] {
+            let mut item = json!({"type":kind,"id":"item","name":"find","opaque":"keep"});
+            item[field] = json!("used");
+            let mut items = vec![json!({"type":"text","id":"used"}), item.clone(), item];
+            items[1][field] = json!("first");
+            let mut reply = response(None, vec![call("first", "find"), call("used", "find")]);
+            let echo = |v| if kind == "tool_use" { ReasoningEcho::Anthropic(v) } else { ReasoningEcho::Responses(v) };
+            reply.reasoning = Some(echo(items.clone()));
+            reply.normalize_tool_call_ids(2, &HashSet::from(["used".into()]));
+            items[2][field] = json!("r2-1");
+            assert_eq!(reply.reasoning, Some(echo(items)));
+        }
+    }
+
+    #[tokio::test]
+    async fn one_malformed_call_prevents_the_whole_batch_from_executing() {
+        let store = FakeStore::default();
+        let tools = FakeTools::default();
+        let mut bad = call("b", "read_file");
+        bad.arguments_json = "[]".into();
+        let model = model(&store, vec![
+            Ok(response(None, vec![call("a", "read_file"), bad])),
+            Ok(response(Some("handled"), vec![])),
+        ]);
+        AgentService::run(&store, &model, &tools, command(), &AgentCancelToken::new()).await.unwrap();
+        assert!(tools.0.lock().unwrap().is_empty());
     }
 
     #[tokio::test]

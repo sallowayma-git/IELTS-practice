@@ -39,6 +39,7 @@
             <div>
               <h3>{{ t('settings.evaluation-channel') }}</h3>
               <p>{{ t('settings.the-default-configuration-must-be-enabled-with') }}</p>
+              <p>{{ t('settings.tool-probe-hint') }}</p>
             </div>
             <div class="settings-badges">
               <span class="tag tag-neutral">{{ totalConfigCount }} {{ t('settings.configurations') }}</span>
@@ -129,6 +130,7 @@
                 <option value="openrouter">OpenRouter</option>
                 <option value="deepseek">DeepSeek</option>
                 <option value="anthropic">Anthropic</option>
+                <option value="gemini">Google Gemini</option>
                 <option value="custom">{{ t('settings.custom') }}</option>
               </select>
             </label>
@@ -138,16 +140,18 @@
                 <option value="chat">Chat Completions</option>
                 <option value="responses">Responses</option>
                 <option value="anthropic">Anthropic Messages</option>
+                <option value="gemini">Gemini</option>
               </select>
             </label>
             <label class="field field--wide">
               <span class="field-label">Base URL</span>
-              <input class="input" v-model="apiForm.base_url" placeholder="https://api.openai.com/v1" />
-              <small class="field-help">{{ isApiFormUrlLinked ? t('settings.using-the-provider-s-default-address') : t('settings.using-a-custom-address') }}</small>
+              <input class="input" v-model="apiForm.base_url" :placeholder="apiForm.protocol === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta' : 'https://api.openai.com/v1'" />
+              <small v-if="apiForm.protocol === 'gemini'" class="field-help">{{ t('settings.gemini-hint') }}</small>
+              <small v-else class="field-help">{{ isApiFormUrlLinked ? t('settings.using-the-provider-s-default-address') : t('settings.using-a-custom-address') }}</small>
             </label>
             <label class="field">
               <span class="field-label">{{ t('settings.default-model') }}</span>
-              <input class="input" v-model="apiForm.default_model" placeholder="gpt-4o-mini" />
+              <input class="input" v-model="apiForm.default_model" :placeholder="apiForm.protocol === 'gemini' ? 'gemini-4-neon' : 'gpt-4o-mini'" />
             </label>
             <label class="field">
               <span class="field-label">API Key</span>
@@ -479,6 +483,10 @@ async function testConfig(id) {
     const result = await configs.test(id)
     setSectionMessage('api', 'success', t('settings.connected-ms-latency', { p0: (result.latencyMs ?? result.latency_ms ?? 0) }))
   } catch (error) {
+    if (error?.code === 'ai.invalid_tool_probe') {
+      setSectionMessage('api', 'error', t('settings.tool-probe-failed'))
+      return
+    }
     const message = error?.code === 'ai.test_output_truncated'
       ? t('settings.test-output-truncated')
       : t('settings.connection-failed') + ' ' + formatUiError(error)

@@ -1,49 +1,39 @@
 // Portions adapted from yetone/magpie (MIT), commit fc8eb2d2
+// Protocol reference: vercel/ai (Apache-2.0), 98d8322c7394946f01e5ad718896f9ce4bd139b3.
 
 use std::collections::{BTreeMap, HashSet};
 
 use ielts_application::{AgentToolCall, ReasoningEcho, TokenUsage};
-use reqwest::{redirect::Policy, ClientBuilder, RequestBuilder};
+use reqwest::{ClientBuilder, RequestBuilder};
 use serde::Serialize;
 use serde_json::{json, Value};
 
 use super::chat::{read_string, stream_failure, supports_temperature};
 use super::ir::{CanonicalEvent, CanonicalRequest, Message};
 use super::{is_direct_https, StreamDecoder, WireAdapter};
+use crate::ai::runtime::is_truncated;
 
 pub(in crate::ai) struct AnthropicAdapter;
-const THINKING_BLOCKS: &str = "anthropic_thinking_blocks";
-
-// Only the current tool loop may reuse signed blocks. Never turn their
-// contents into answer text, or include them in a later conversation turn.
-fn thinking_echo(reason: &str, blocks: impl Iterator<Item = Value>) -> Option<CanonicalEvent> {
-    if reason != "tool_use" { return None; }
-    let signed: Vec<_> = blocks.filter(|block| match block["type"].as_str() {
-        Some("thinking") => block["signature"].as_str().is_some_and(|s| !s.is_empty()),
-        Some("redacted_thinking") => block["data"].is_string(),
-        _ => false,
-    }).collect();
-    if signed.is_empty() { return None; }
-    let mut echo = ReasoningEcho::default();
-    echo.0.insert(THINKING_BLOCKS.into(), Value::Array(signed));
-    Some(CanonicalEvent::ReasoningEcho(echo))
-}
 
 // Messages requires max_tokens even on gateways without model metadata.
 // Keep the conservative default for original Claude 3 models and unknown IDs.
 fn fallback_max_tokens(model: &str) -> u32 {
     let name = model.trim().rsplit('/').next().unwrap_or_default().to_ascii_lowercase();
     let mut parts = name.split(['-', '.', ':']);
-    match (parts.next(), parts.next(), parts.next()) {
-        (Some("claude"), Some("opus" | "sonnet" | "haiku"), Some("5")) => 128_000,
-        (Some("claude"), Some("opus" | "sonnet" | "haiku"), Some("4"))
-        | (Some("claude"), Some("3"), Some("5" | "7")) => 8_192,
+    match (parts.next(), parts.next(), parts.next(), parts.next()) {
+        (Some("claude"), Some("opus" | "sonnet" | "haiku" | "fable" | "mythos"), Some("5"), _)
+        | (Some("claude"), Some("opus"), Some("4"), Some("6" | "7" | "8"))
+        | (Some("claude"), Some("sonnet"), Some("4"), Some("6")) => 128_000,
+        (Some("claude"), Some("sonnet" | "haiku"), Some("4"), _)
+        | (Some("claude"), Some("opus"), Some("4"), Some("5")) => 64_000,
+        (Some("claude"), Some("opus"), Some("4"), _) => 32_000,
+        (Some("claude"), Some("3"), Some("5" | "7"), _) => 8_192,
         _ => 4_096,
     }
 }
 
 impl WireAdapter for AnthropicAdapter {
-    fn endpoint(&self, base_url: &str) -> String {
+    fn endpoint(&self, base_url: &str, _model: &str, _stream: bool) -> String {
         format!("{}/v1/messages", base_url.trim_end_matches('/'))
     }
 
@@ -54,26 +44,12 @@ impl WireAdapter for AnthropicAdapter {
     }
 
     fn client_builder(&self, builder: ClientBuilder) -> ClientBuilder {
-        // reqwest only strips standard authentication headers on redirects.
-        builder.redirect(Policy::custom(|attempt| {
-            if attempt
-                .previous()
-                .last()
-                .is_some_and(|url| url.origin() != attempt.url().origin())
-            {
-                return attempt.stop();
-            }
-            Policy::limited(10).redirect(attempt)
-        }))
+        super::same_origin(builder)
     }
 
     fn authenticate(&self, request: RequestBuilder, api_key: &str) -> RequestBuilder {
         let request = request.header("anthropic-version", "2023-06-01");
-        let Ok(mut key) = reqwest::header::HeaderValue::from_str(api_key) else {
-            return request.header("x-api-key", api_key);
-        };
-        key.set_sensitive(true);
-        request.header("x-api-key", key)
+        super::api_key_header(request, "x-api-key", api_key)
     }
 
     fn build(&self, request: &CanonicalRequest, base_url: &str) -> Value {
@@ -130,20 +106,9 @@ impl WireAdapter for AnthropicAdapter {
             events.push(CanonicalEvent::Rejected("AI Messages envelope has no content array".into()));
             return Ok(events);
         };
-        for block in blocks {
-            match decode_block(block) {
-                Ok(decoded) => events.extend(decoded),
-                Err(message) => {
-                    events.push(CanonicalEvent::Rejected(message));
-                    return Ok(events);
-                }
-            }
-        }
-        if let Some(reason) = reason {
-            events.extend(thinking_echo(&reason, blocks.iter().cloned()));
-            events.push(CanonicalEvent::Finish(reason));
-        }
-        events.push(CanonicalEvent::Done);
+        events.extend(blocks.iter().filter_map(text_event));
+        let blocks = blocks.iter().cloned().map(|raw| StreamBlock { raw, input: String::new() });
+        events.extend(finish_turn(reason, blocks));
         Ok(events)
     }
 
@@ -189,11 +154,10 @@ fn turn_block(message: &Message) -> (&'static str, Vec<Value>) {
             tool_calls,
             reasoning,
         } => {
-            let mut blocks = Vec::new();
-            if !tool_calls.is_empty() {
-                blocks.extend(reasoning.as_ref().and_then(|echo| echo.0.get(THINKING_BLOCKS))
-                    .and_then(Value::as_array).into_iter().flatten().cloned());
+            if let Some(ReasoningEcho::Anthropic(blocks)) = reasoning {
+                return ("assistant", blocks.clone());
             }
+            let mut blocks = Vec::new();
             blocks.extend(content.iter().map(|text| text_block(text)));
             blocks.extend(tool_calls.iter().filter_map(|call| {
                 let input: serde_json::Map<String, Value> =
@@ -252,7 +216,7 @@ fn pair_tools(turns: &mut [Turn]) {
 
 fn matching_calls(turn: &mut Turn, result_ids: &HashSet<String>) -> HashSet<String> {
     let mut matched = HashSet::new();
-    turn.content.retain(|block| match read_string(block, "id") {
+    turn.content.retain(|block| block["type"] != "tool_use" || match read_string(block, "id") {
         Some(id) => result_ids.contains(&id) && matched.insert(id),
         None => true,
     });
@@ -263,20 +227,24 @@ fn matching_calls(turn: &mut Turn, result_ids: &HashSet<String>) -> HashSet<Stri
 struct AnthropicDecoder {
     started: bool,
     blocks: BTreeMap<u64, StreamBlock>,
-    thinking: BTreeMap<u64, Value>,
+    completed: BTreeMap<u64, StreamBlock>,
     thinking_bytes: usize,
     stop_reason: Option<String>,
     usage: AnthropicUsage,
 }
 
-enum StreamBlock {
-    Text,
-    Thinking { block: Value, text: String, signature: String },
-    Tool {
-        call: AgentToolCall,
-        complete_input: bool,
-    },
-    Other,
+struct StreamBlock {
+    raw: Value,
+    input: String,
+}
+
+fn append_string(block: &mut Value, key: &str, part: &str) -> Result<(), String> {
+    if block[key].is_null() {
+        block[key] = Value::String(String::new());
+    }
+    let Value::String(text) = &mut block[key] else { return Err("AI Messages invalid field".into()) };
+    text.push_str(part);
+    Ok(())
 }
 
 impl StreamDecoder for AnthropicDecoder {
@@ -313,72 +281,49 @@ impl StreamDecoder for AnthropicDecoder {
 impl AnthropicDecoder {
     fn start_block(&mut self, value: &Value) -> Result<Vec<CanonicalEvent>, String> {
         let index = block_index(value)?;
-        if self.blocks.contains_key(&index) {
-            return Err("AI Messages block index is already open".into());
+        if self.blocks.contains_key(&index) || self.completed.contains_key(&index) {
+            return Err("AI Messages repeated a content block index".into());
         }
         let block = &value["content_block"];
-        let (state, events) = match block["type"].as_str() {
-            Some("text") => (StreamBlock::Text, decode_block(block)?),
-            Some("thinking" | "redacted_thinking") => {
-                self.thinking_bytes += block.to_string().len();
-                if self.thinking_bytes > 1 << 20 {
-                    return Err("AI Messages thinking blocks are too large".into());
-                }
-                let state = StreamBlock::Thinking {
-                    block: block.clone(),
-                    text: read_string(block, "thinking").unwrap_or_default(),
-                    signature: read_string(block, "signature").unwrap_or_default(),
-                };
-                (state, Vec::new())
+        let kind = block["type"].as_str().ok_or("AI Messages content block type is missing")?;
+        if matches!(kind, "thinking" | "redacted_thinking") {
+            self.thinking_bytes += block.to_string().len();
+            if self.thinking_bytes > 1 << 20 {
+                return Err("AI Messages thinking blocks are too large".into());
             }
-            Some("tool_use") => {
-                let mut call = parse_tool(block)?;
-                let complete_input = block["input"]
-                    .as_object()
-                    .is_some_and(|object| !object.is_empty());
-                if !complete_input {
-                    call.arguments_json.clear();
-                }
-                (
-                    StreamBlock::Tool { call, complete_input },
-                    Vec::new(),
-                )
-            }
-            Some(_) => (StreamBlock::Other, Vec::new()),
-            None => return Err("AI Messages content block type is missing".into()),
-        };
-        self.blocks.insert(index, state);
+        }
+        let events = text_event(block).into_iter().collect();
+        self.blocks.insert(index, StreamBlock { raw: block.clone(), input: String::new() });
         Ok(events)
     }
 
     fn delta(&mut self, value: &Value) -> Result<Vec<CanonicalEvent>, String> {
         let delta = &value["delta"];
-        let state = self
-            .blocks
-            .get_mut(&block_index(value)?)
+        let block = self.blocks.get_mut(&block_index(value)?)
             .ok_or("AI Messages delta has no open content block")?;
-        match (state, delta["type"].as_str()) {
-            (StreamBlock::Text, Some("text_delta")) => {
+        let kind = delta["type"].as_str().ok_or("AI Messages content delta type is missing")?;
+        match (block.raw["type"].as_str(), kind) {
+            (Some("text"), "text_delta") => {
                 let text = read_string(delta, "text").ok_or("AI Messages text delta is missing")?;
+                append_string(&mut block.raw, "text", &text)?;
                 return Ok(vec![CanonicalEvent::TextDelta(text)]);
             }
-            (StreamBlock::Thinking { text, signature, .. }, Some(kind @ ("thinking_delta" | "signature_delta"))) => {
-                let (key, target) = if kind == "thinking_delta" { ("thinking", text) } else { ("signature", signature) };
+            (Some("thinking"), "thinking_delta" | "signature_delta") => {
+                let key = if kind == "thinking_delta" { "thinking" } else { "signature" };
                 let part = delta[key].as_str().ok_or("AI Messages thinking delta is missing")?;
                 self.thinking_bytes += part.len();
                 if self.thinking_bytes > 1 << 20 {
                     return Err("AI Messages thinking blocks are too large".into());
                 }
-                target.push_str(part);
+                append_string(&mut block.raw, key, part)?;
             }
-            (StreamBlock::Tool { call, complete_input: false }, Some("input_json_delta")) => {
+            (Some("tool_use"), "input_json_delta") => {
                 let part = delta["partial_json"].as_str().ok_or("AI Messages tool delta is missing")?;
-                if call.arguments_json.len() + part.len() > 1 << 20 {
+                if block.input.len() + part.len() > 1 << 20 {
                     return Err("AI tool input too large".into());
                 }
-                call.arguments_json.push_str(part);
+                block.input.push_str(part);
             }
-            (_, None) => return Err("AI Messages content delta type is missing".into()),
             _ => {}
         }
         Ok(Vec::new())
@@ -386,25 +331,10 @@ impl AnthropicDecoder {
 
     fn finish_block(&mut self, value: &Value) -> Result<Vec<CanonicalEvent>, String> {
         let index = block_index(value)?;
-        let state = self
-            .blocks
-            .remove(&index)
-            .ok_or("AI Messages stop has no open content block")?;
-        if let StreamBlock::Thinking { mut block, text, signature } = state {
-            if block["type"] == "thinking" {
-                block["thinking"] = Value::String(text);
-                block["signature"] = Value::String(signature);
-            }
-            self.thinking.insert(index, block);
-            return Ok(Vec::new());
-        }
-        let StreamBlock::Tool { mut call, .. } = state else {
-            return Ok(Vec::new());
-        };
-        if call.arguments_json.is_empty() {
-            call.arguments_json = "{}".into();
-        }
-        Ok(vec![CanonicalEvent::ToolCall(call)])
+        let block = self.blocks.remove(&index).ok_or("AI Messages stop has no open content block")?;
+        // A truncated input is indistinguishable from bad JSON until message_delta.
+        self.completed.insert(index, block);
+        Ok(Vec::new())
     }
 
     fn message_delta(&mut self, value: &Value) -> Vec<CanonicalEvent> {
@@ -446,11 +376,43 @@ impl AnthropicDecoder {
         if let Some(message) = stop_rejection(Some(&reason)) {
             return Ok(vec![CanonicalEvent::Rejected(message.into())]);
         }
-        let mut events = Vec::new();
-        events.extend(thinking_echo(&reason, std::mem::take(&mut self.thinking).into_values()));
-        events.extend([CanonicalEvent::Finish(reason), CanonicalEvent::Done]);
-        Ok(events)
+        let blocks = std::mem::take(&mut self.completed).into_values();
+        Ok(finish_turn(Some(reason), blocks))
     }
+}
+
+// Some gateways label a complete tool turn as end_turn. The blocks determine
+// whether calls exist. Refusals have already been rejected by both decoders.
+fn finish_turn(
+    reason: Option<String>,
+    blocks: impl Iterator<Item = StreamBlock>,
+) -> Vec<CanonicalEvent> {
+    let mut events = if is_truncated(reason.as_deref()) {
+        Vec::new()
+    } else {
+        match tool_events(blocks) {
+            Ok(events) => events,
+            Err(error) => return vec![CanonicalEvent::Rejected(error)],
+        }
+    };
+    events.extend(reason.map(CanonicalEvent::Finish));
+    events.push(CanonicalEvent::Done);
+    events
+}
+
+fn tool_events(blocks: impl Iterator<Item = StreamBlock>) -> Result<Vec<CanonicalEvent>, String> {
+    let mut events = Vec::new();
+    let mut replay = Vec::new();
+    for mut block in blocks.filter(|block| block.replayable()) {
+        if block.raw["type"] == "tool_use" {
+            events.push(CanonicalEvent::ToolCall(block.tool_call()?));
+        }
+        replay.push(block.raw);
+    }
+    if !events.is_empty() {
+        events.push(CanonicalEvent::ReasoningEcho(ReasoningEcho::Anthropic(replay)));
+    }
+    Ok(events)
 }
 
 fn stop_rejection(reason: Option<&str>) -> Option<&'static str> {
@@ -467,29 +429,36 @@ fn block_index(value: &Value) -> Result<u64, String> {
         .ok_or_else(|| "AI Messages block index is missing".into())
 }
 
-fn decode_block(block: &Value) -> Result<Vec<CanonicalEvent>, String> {
-    match block["type"].as_str() {
-        Some("text") => Ok(read_string(block, "text")
-            .filter(|text| !text.is_empty())
-            .map(CanonicalEvent::TextDelta)
-            .into_iter()
-            .collect()),
-        Some("tool_use") => Ok(vec![CanonicalEvent::ToolCall(parse_tool(block)?)]),
-        _ => Ok(Vec::new()),
-    }
+fn text_event(block: &Value) -> Option<CanonicalEvent> {
+    if block["type"] != "text" { return None; }
+    read_string(block, "text").filter(|s| !s.is_empty()).map(CanonicalEvent::TextDelta)
 }
 
-fn parse_tool(block: &Value) -> Result<AgentToolCall, String> {
-    let id = read_string(block, "id").ok_or("AI Messages tool call ID is missing")?;
-    let name = read_string(block, "name").ok_or("AI Messages tool name is missing")?;
-    let input = block["input"]
-        .as_object()
-        .ok_or("AI Messages tool input is invalid")?;
-    Ok(AgentToolCall {
-        id,
-        name,
-        arguments_json: json!(input).to_string(),
-    })
+impl StreamBlock {
+    fn replayable(&self) -> bool {
+        match self.raw["type"].as_str() {
+            Some("thinking") => self.raw["signature"].as_str().is_some_and(|s| !s.is_empty()),
+            Some("text") => self.raw["text"].as_str().is_some_and(|s| !s.is_empty()),
+            _ => true,
+        }
+    }
+
+    fn tool_call(&mut self) -> Result<AgentToolCall, String> {
+        let id = read_string(&self.raw, "id").ok_or("AI Messages tool call ID is missing")?;
+        let name = read_string(&self.raw, "name").ok_or("AI Messages tool name is missing")?;
+        // The executor must see malformed arguments to reject the entire batch.
+        // Only the next request's tool_use envelope needs an object placeholder.
+        let arguments_json = if self.input.is_empty() {
+            self.raw["input"].to_string()
+        } else {
+            self.raw["input"] = serde_json::from_str(&self.input).unwrap_or(Value::Null);
+            std::mem::take(&mut self.input)
+        };
+        if !self.raw["input"].is_object() {
+            self.raw["input"] = json!({});
+        }
+        Ok(AgentToolCall { id, name, arguments_json })
+    }
 }
 
 fn message_events(message: &Value) -> Vec<CanonicalEvent> {
@@ -628,7 +597,7 @@ mod tests {
         assert_eq!(body["messages"][2]["content"][0]["tool_use_id"], "a");
         assert_eq!(body["messages"][2]["content"][1]["tool_use_id"], "b");
         assert_eq!(body["messages"][2]["content"][2]["text"], "finish");
-        assert_eq!(body["max_tokens"], 8_192);
+        assert_eq!(body["max_tokens"], 64_000);
     }
 
     #[test]
@@ -645,6 +614,13 @@ mod tests {
             ("anthropic/claude-3-opus-20240229:beta", 4_096, true),
             ("claude-3-5-sonnet-20241022", 8_192, true),
             ("anthropic/claude-3.5-haiku", 8_192, true),
+            ("claude-fable-5-2", 128_000, false),
+            ("claude-mythos-5", 128_000, false),
+            ("claude-opus-4-7", 128_000, false),
+            ("anthropic/claude-opus-4-8", 128_000, false),
+            ("claude-opus-4-6", 128_000, true),
+            ("claude-sonnet-4-6", 128_000, true),
+            ("claude-haiku-4-5", 64_000, true),
             ("claude-opus-5-5", 128_000, false),
             ("anthropic/claude-sonnet-5.5", 128_000, false),
             ("claude-haiku-5-5", 128_000, false),
@@ -669,12 +645,12 @@ mod tests {
             },
         );
         let body = AnthropicAdapter.build(&request, "");
-        assert_eq!(body["max_tokens"], 8_192);
+        assert_eq!(body["max_tokens"], 64_000);
         assert!(body["system"]
             .as_str()
             .unwrap()
             .contains("one valid JSON object"));
-        let endpoint = AnthropicAdapter.endpoint("http://127.0.0.1:4242/proxy");
+        let endpoint = AnthropicAdapter.endpoint("http://127.0.0.1:4242/proxy", "m", false);
         let request = AnthropicAdapter
             .authenticate(reqwest::Client::new().post(endpoint), "fixture-key")
             .build()
@@ -702,17 +678,16 @@ mod tests {
         send(r#"{"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"a","name":"find","input":{}}}"#).unwrap();
         send(r#"{"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\"x\":"}}"#).unwrap();
         send(r#"{"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"1}"}}"#).unwrap();
-        let tool = send(r#"{"type":"content_block_stop","index":2}"#).unwrap();
-        assert!(
-            matches!(&tool[..], [CanonicalEvent::ToolCall(call)] if call.arguments_json == r#"{"x":1}"#)
-        );
+        assert!(send(r#"{"type":"content_block_stop","index":2}"#).unwrap().is_empty());
         let usage = send(r#"{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":5}}"#).unwrap();
         assert!(matches!(&usage[..], [
             CanonicalEvent::Usage(TokenUsage { input_tokens: 20, output_tokens: 5, cached_input_tokens: 10, .. }),
         ]));
         assert!(matches!(
             &send(r#"{"type":"message_stop"}"#).unwrap()[..],
-            [CanonicalEvent::Finish(reason), CanonicalEvent::Done] if reason == "tool_use"
+            [CanonicalEvent::ToolCall(call), CanonicalEvent::ReasoningEcho(_),
+             CanonicalEvent::Finish(reason), CanonicalEvent::Done]
+                if reason == "tool_use" && call.arguments_json == r#"{"x":1}"#
         ));
         assert!(send(r#"{"type":"error","error":{"message":"overloaded"}}"#)
             .err()

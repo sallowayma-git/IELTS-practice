@@ -1,4 +1,5 @@
 // Portions adapted from yetone/magpie (MIT), commit fc8eb2d2
+// Protocol reference: vercel/ai (Apache-2.0), 98d8322c7394946f01e5ad718896f9ce4bd139b3.
 
 use ielts_application::{AgentToolCall, ReasoningEcho, TokenUsage};
 use serde_json::{json, Value};
@@ -9,10 +10,9 @@ use super::ir::{CanonicalEvent, CanonicalRequest, Message};
 use super::{is_direct_https, StreamDecoder, WireAdapter};
 
 pub(in crate::ai) struct ResponsesAdapter;
-const ENCRYPTED_ITEMS: &str = "responses_encrypted_items";
 
 impl WireAdapter for ResponsesAdapter {
-    fn endpoint(&self, base_url: &str) -> String {
+    fn endpoint(&self, base_url: &str, _model: &str, _stream: bool) -> String {
         format!("{}/responses", base_url.trim_end_matches('/'))
     }
 
@@ -92,7 +92,9 @@ impl WireAdapter for ResponsesAdapter {
                 _ => {}
             }
         }
-        events.extend(reasoning_echo(items.iter().filter_map(encrypted_item).collect()));
+        if reason == "stop" {
+            events.extend(replay(items.to_vec()));
+        }
         events.push(CanonicalEvent::Finish(reason.into()));
         events.push(CanonicalEvent::Done);
         Ok(events)
@@ -106,58 +108,130 @@ impl WireAdapter for ResponsesAdapter {
 #[derive(Default)]
 struct ResponsesDecoder {
     arguments: HashMap<String, String>,
-    encrypted: Vec<Value>,
-    emitted_calls: Vec<EmittedCall>,
+    done: Vec<(Option<u64>, Value)>,
+    reasoning_count: usize,
+    phases: HashMap<String, String>,
     emitted_text: String,
 }
 
-struct EmittedCall {
-    item_id: Option<String>,
-    call: AgentToolCall,
-    in_terminal: bool,
+fn same_item(a: &Value, b: &Value) -> bool {
+    a["id"].is_string() && a["id"] == b["id"]
+        || a["call_id"].is_string() && a["call_id"] == b["call_id"]
 }
 
 impl ResponsesDecoder {
-    fn finish_call(&mut self, item: &Value, terminal: bool) -> Result<Option<CanonicalEvent>, String> {
-        let id = item["call_id"].as_str().ok_or("AI Responses tool call is incomplete")?;
-        let item_id = read_string(item, "id");
-        let previous = self.emitted_calls.iter_mut().find(|sent| {
-            sent.call.id == id || (item_id.is_some() && sent.item_id == item_id)
-        });
-        let buffered = item_id.as_deref().and_then(|id| self.arguments.remove(id));
-        let fallback = buffered.as_deref()
-            .or_else(|| previous.as_ref().map(|sent| sent.call.arguments_json.as_str()));
-        let call = tool_call(item, fallback)?;
-        // Only one replay from output_item.done into response.completed is valid.
-        // A collision within either batch must fail before any tool executes.
-        if let Some(sent) = previous {
-            if !terminal || sent.in_terminal || sent.item_id != item_id || sent.call != call {
-                return Err("AI Responses returned conflicting or duplicate tool calls".into());
-            }
-            sent.in_terminal = true;
-            return Ok(None);
+    fn remember_phase(&mut self, item: &Value) -> Result<(), String> {
+        let (Some(id), Some(phase)) = (read_string(item, "id"), read_string(item, "phase")) else {
+            return Ok(());
+        };
+        if self.phases.len() >= 1024 {
+            return Err("AI Responses sent too many messages".into());
         }
-        if self.emitted_calls.len() >= 128 {
-            return Err("AI Responses returned too many tool calls".into());
-        }
-        self.emitted_calls.push(EmittedCall { item_id, call: call.clone(), in_terminal: terminal });
-        Ok(Some(CanonicalEvent::ToolCall(call)))
-    }
-
-    // Some gateways deliver only response.completed. Full streams repeat
-    // the same items here, so a call must never run twice.
-    fn remaining_output(&mut self, response: &Value, events: &mut Vec<CanonicalEvent>) -> Result<(), String> {
-        let streamed = std::mem::take(&mut self.emitted_text);
-        let mut prefix = streamed.as_str();
-        for item in response["output"].as_array().into_iter().flatten() {
-            match item["type"].as_str() {
-                Some("message") => append_remaining_text(item, &mut prefix, events)?,
-                Some("function_call") => events.extend(self.finish_call(item, true)?),
-                _ => {}
-            }
-        }
+        self.phases.insert(id, phase);
         Ok(())
     }
+
+    fn save_item(&mut self, frame: &Value) -> Result<(), String> {
+        let mut item = frame["item"].clone();
+        let index = frame["output_index"].as_u64();
+        if item["type"] == "reasoning" {
+            self.reasoning_count += 1;
+            if self.reasoning_count > 32 {
+                return Err("AI Responses sent too many reasoning items".into());
+            }
+        }
+        if self.done.len() >= 1024 || self.done.iter().any(|(i, other)| {
+            index.is_some() && *i == index || same_item(other, &item)
+        }) {
+            return Err("AI Responses duplicate or excessive output items".into());
+        }
+        if item["type"] == "function_call" {
+            let buffered = item["id"].as_str().and_then(|id| self.arguments.remove(id));
+            let call = tool_call(&item, buffered.as_deref())?;
+            item["arguments"] = Value::String(call.arguments_json);
+        }
+        self.done.push((index, item));
+        Ok(())
+    }
+
+    // A gateway may supply only the terminal array, only done events, or
+    // both. Merge before emitting calls so IDs and replay slots always agree.
+    fn output(&mut self, response: &Value) -> Result<Vec<Value>, String> {
+        let mut output = response["output"].as_array().cloned().unwrap_or_default();
+        self.done.sort_by_key(|(index, _)| *index);
+        for (slot, (index, item)) in std::mem::take(&mut self.done).into_iter().enumerate() {
+            let pos = index.and_then(|i| usize::try_from(i).ok()).unwrap_or(slot);
+            let matched = output.iter().position(|other| same_item(&item, other))
+                .or_else(|| output.get(pos).filter(|other| {
+                    other["type"] == item["type"] && (index.is_some() ||
+                        (item["type"] != "function_call" && other["id"].is_null() && item["id"].is_null()))
+                }).map(|_| pos));
+            if let Some(i) = matched {
+                merge_item(&mut output[i], item)?;
+            } else if index.is_some() {
+                output.insert(pos.min(output.len()), item);
+            } else {
+                output.push(item);
+            }
+        }
+        Ok(output)
+    }
+
+    fn remaining_output(&mut self, response: &Value, events: &mut Vec<CanonicalEvent>) -> Result<(), String> {
+        let mut output = self.output(response)?;
+        let mut prefix = self.emitted_text.as_str();
+        let mut calls = std::collections::HashSet::new();
+        let mut ids = std::collections::HashSet::new();
+        for item in &mut output {
+            if item["type"] == "message" {
+                let phase = item["id"].as_str().and_then(|id| self.phases.remove(id));
+                if item["phase"].is_null() && phase.is_some() {
+                    item["phase"] = json!(phase);
+                }
+                append_remaining_text(item, &mut prefix, events)?;
+                continue;
+            }
+            if item["type"] != "function_call" { continue; }
+            let buffered = item["id"].as_str().and_then(|id| self.arguments.remove(id));
+            let call = tool_call(item, buffered.as_deref())?;
+            if calls.len() >= 128 || !calls.insert(call.id.clone())
+                || read_string(item, "id").is_some_and(|id| !ids.insert(id))
+            {
+                return Err("AI Responses duplicate or excessive tool calls".into());
+            }
+            item["arguments"] = json!(call.arguments_json);
+            events.push(CanonicalEvent::ToolCall(call));
+        }
+        // A gateway may drop the item ID on a complete call. Such a call
+        // cannot consume its keyed deltas, but its final arguments suffice.
+        // Excess unmatched streams still indicate a missing call.
+        let unkeyed = calls.len() - ids.len();
+        if self.arguments.len() > unkeyed {
+            return Err("AI Responses tool call is incomplete".into());
+        }
+        events.extend(replay(output));
+        Ok(())
+    }
+}
+
+fn merge_item(terminal: &mut Value, done: Value) -> Result<(), String> {
+    if terminal["type"] != done["type"]
+        || (terminal["id"].is_string() && done["id"].is_string() && terminal["id"] != done["id"])
+    {
+        return Err("AI Responses output item type changed".into());
+    }
+    if done["type"] == "function_call" {
+        let call = tool_call(&done, None)?;
+        if tool_call(terminal, Some(&call.arguments_json))? != call {
+            return Err("AI Responses returned conflicting tool calls".into());
+        }
+    }
+    // Keep fields only present at completion, with done authoritative
+    // for opaque encrypted content, phase and accumulated arguments.
+    let fields = terminal.as_object_mut().ok_or("AI Responses invalid output item")?;
+    let Value::Object(done) = done else { return Err("AI Responses invalid done item".into()) };
+    fields.extend(done.into_iter().filter(|(key, v)| key != "phase" || !v.is_null()));
+    Ok(())
 }
 
 impl StreamDecoder for ResponsesDecoder {
@@ -196,14 +270,12 @@ impl StreamDecoder for ResponsesDecoder {
                 arguments.push_str(fragment);
                 Ok(Vec::new())
             }
-            Some("response.output_item.done") if value["item"]["type"] == "function_call" => {
-                Ok(self.finish_call(&value["item"], false)?.into_iter().collect())
+            Some("response.output_item.added") if value["item"]["type"] == "message" => {
+                self.remember_phase(&value["item"])?;
+                Ok(Vec::new())
             }
-            Some("response.output_item.done") if value["item"]["type"] == "reasoning" => {
-                if let Some(item) = encrypted_item(&value["item"]) {
-                    if self.encrypted.len() >= 32 { return Err("AI Responses sent too many reasoning items".into()); }
-                    self.encrypted.push(item);
-                }
+            Some("response.output_item.done") => {
+                self.save_item(&value)?;
                 Ok(Vec::new())
             }
             Some("response.completed" | "response.incomplete" | "response.failed" | "response.cancelled") => {
@@ -218,11 +290,6 @@ impl StreamDecoder for ResponsesDecoder {
                         if reason == "stop" {
                             self.remaining_output(response, &mut events)?;
                         }
-                        let mut encrypted = std::mem::take(&mut self.encrypted);
-                        if encrypted.is_empty() {
-                            encrypted.extend(response["output"].as_array().into_iter().flatten().filter_map(encrypted_item));
-                        }
-                        events.extend(reasoning_echo(encrypted));
                         events.push(CanonicalEvent::Finish(reason.into()));
                         events.push(CanonicalEvent::Done);
                     }
@@ -236,15 +303,16 @@ impl StreamDecoder for ResponsesDecoder {
     }
 }
 
-fn encrypted_item(item: &Value) -> Option<Value> {
-    (item["type"]=="reasoning" && item["encrypted_content"].as_str().is_some())
-        .then(||item.clone())
-}
-
-fn reasoning_echo(items: Vec<Value>) -> Option<CanonicalEvent> {
-    (!items.is_empty()).then(||CanonicalEvent::ReasoningEcho(ReasoningEcho(
-        [(ENCRYPTED_ITEMS.to_owned(),Value::Array(items))].into_iter().collect()
-    )))
+fn replay(mut items: Vec<Value>) -> Option<CanonicalEvent> {
+    if !items.iter().any(|item| item["type"] == "function_call") {
+        return None;
+    }
+    items.retain(|item| match item["type"].as_str() {
+        Some("reasoning") => item["encrypted_content"].as_str().is_some_and(|s| !s.is_empty()),
+        Some("message" | "function_call") => true,
+        _ => false,
+    });
+    Some(CanonicalEvent::ReasoningEcho(ReasoningEcho::Responses(items)))
 }
 
 fn input_messages(messages: &[Message]) -> Vec<Value> {
@@ -259,8 +327,10 @@ fn input_messages(messages: &[Message]) -> Vec<Value> {
                 tool_calls,
                 reasoning,
             } => {
-                items.extend(reasoning.as_ref().and_then(|echo|echo.0.get(ENCRYPTED_ITEMS))
-                    .and_then(Value::as_array).into_iter().flatten().cloned());
+                if let Some(ReasoningEcho::Responses(output)) = reasoning {
+                    items.extend(output.iter().cloned());
+                    continue;
+                }
                 items.extend(content.as_ref().map(|text| text_message("assistant", text)));
                 items.extend(tool_calls.iter().map(|call| {
                     json!({
@@ -493,7 +563,7 @@ mod tests {
             .unwrap();
         assert!(matches!(&text[..], [CanonicalEvent::TextDelta(value)] if value == "hello"));
         let tool = decoder.decode_sse(None, r#"{"type":"response.output_item.done","item":{"type":"function_call","id":"item","call_id":"call","name":"find","arguments":"{}"}}"#).unwrap();
-        assert!(matches!(&tool[..], [CanonicalEvent::ToolCall(call)] if call.id == "call"));
+        assert!(tool.is_empty());
         let end = decoder.decode_sse(None, r#"{"type":"response.completed","response":{"model":"model","usage":{"input_tokens":10,"output_tokens":4,"input_tokens_details":{"cached_tokens":9},"output_tokens_details":{"reasoning_tokens":2}}}}"#).unwrap();
         assert!(matches!(
             &end[..],
@@ -505,6 +575,8 @@ mod tests {
                     cached_input_tokens: 9,
                     reasoning_tokens: 2
                 }),
+                CanonicalEvent::ToolCall(_),
+                CanonicalEvent::ReasoningEcho(_),
                 CanonicalEvent::Finish(_),
                 CanonicalEvent::Done,
             ]

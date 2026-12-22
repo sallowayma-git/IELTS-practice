@@ -21,6 +21,14 @@ async function main() {
     'default URL detection should ignore trailing slash'
   );
 
+  assert.deepStrictEqual(providerForm.PROVIDER_DEFAULTS.gemini, {
+    base_url: 'https://generativelanguage.googleapis.com/v1beta',
+    protocol: 'gemini'
+  });
+  const compat = 'https://generativelanguage.googleapis.com/v1beta/openai';
+  assert.strictEqual(providerForm.resolveProviderBaseUrlOnChange({
+    provider: 'gemini', currentBaseUrl: compat, isLinked: false
+  }), compat);
   assert.deepStrictEqual(providerForm.PROVIDER_DEFAULTS.anthropic, {
     base_url: 'https://api.anthropic.com',
     protocol: 'anthropic'

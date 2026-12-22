@@ -19,6 +19,7 @@ fn provider_defaults(provider: &str) -> (&'static str, &'static str) {
         "openrouter" => ("https://openrouter.ai/api/v1", "openai-compatible"),
         "deepseek" => ("https://api.deepseek.com/v1", "openai-compatible"),
         "openai" => (DEFAULT_BASE_URL, "openai-compatible"),
+        "gemini" => ("https://generativelanguage.googleapis.com/v1beta", "gemini"),
         "anthropic" => ("https://api.anthropic.com", "anthropic"),
         "custom" => ("", "openai-compatible"),
         _ => (DEFAULT_BASE_URL, "openai-compatible"),
@@ -44,6 +45,7 @@ fn normalize_base_url(raw: &str, default_url: &str, protocol: WireProtocol) -> S
         WireProtocol::OpenAiChat => "/chat/completions",
         WireProtocol::OpenAiResponses => "/responses",
         WireProtocol::AnthropicMessages => "/v1/messages",
+        WireProtocol::Gemini => return gemini_base_url(&url),
     };
     let trimmed_url = url.trim_end_matches('/');
     let mut url = trimmed_url
@@ -62,6 +64,23 @@ fn normalize_base_url(raw: &str, default_url: &str, protocol: WireProtocol) -> S
     }
 
     url
+}
+
+fn gemini_base_url(url: &str) -> String {
+    // Discard pasted query credentials before storing the configuration.
+    let base = url.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/');
+    let base = base.strip_suffix("/chat/completions").unwrap_or(base);
+    let base = base.strip_suffix("/openai").unwrap_or(base);
+    let base = match base.rsplit_once("/models/") {
+        Some((prefix, path)) if path.ends_with(":generateContent")
+            || path.ends_with(":streamGenerateContent") => prefix,
+        _ => base,
+    };
+    let base = base.trim_end_matches('/');
+    if base.split_once("://").is_some_and(|(_, host)| !host.is_empty() && !host.contains('/')) {
+        return format!("{base}/v1beta");
+    }
+    base.into()
 }
 
 pub(crate) fn normalize_provider(
@@ -444,6 +463,27 @@ mod tests {
             let (_, base_url) = normalize_provider("deepseek", Some(entered), WireProtocol::OpenAiChat);
             assert_eq!(base_url, "https://api.deepseek.com/v1");
         }
+    }
+
+    #[test]
+    fn gemini_bases_keep_custom_prefixes_and_drop_pasted_keys() {
+        let google = "https://generativelanguage.googleapis.com/v1beta";
+        assert_eq!(normalize_provider("gemini", None, WireProtocol::Gemini).1, google);
+        for suffix in ["/openai/", "/openai/chat/completions", "/models/m:generateContent?key=secret",
+                       "/models/m:streamGenerateContent?alt=sse"] {
+            assert_eq!(normalize_base_url(&format!("{google}{suffix}"), "", WireProtocol::Gemini), google);
+        }
+        for (input, expected) in [
+            ("proxy.test", "https://proxy.test/v1beta"),
+            ("http://localhost:8123/", "http://localhost:8123/v1beta"),
+            ("proxy.test/openai", "https://proxy.test/v1beta"),
+            ("proxy.test/v1beta/", "https://proxy.test/v1beta"),
+        ] {
+            assert_eq!(normalize_base_url(input, "", WireProtocol::Gemini), expected);
+        }
+        assert_eq!(normalize_base_url("proxy.test/path/openai", "", WireProtocol::Gemini), "https://proxy.test/path");
+        let compat = format!("{google}/openai");
+        assert_eq!(normalize_base_url(&compat, "", WireProtocol::OpenAiChat), compat);
     }
 
     #[test]

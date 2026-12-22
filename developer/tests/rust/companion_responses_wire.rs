@@ -101,8 +101,7 @@ fn companion_responses_accumulates_arguments_before_done() {
             .to_string(),
         )
         .unwrap();
-    assert!(matches!(&events[0],CanonicalEvent::ToolCall(call)
-        if call.id=="call_1" && call.arguments_json==r#"{"limit":2}"#));
+    assert!(events.is_empty());
     let terminal = json!({"type":"response.completed","response":{"output":[
         {"type":"function_call","id":"item","call_id":"call_1","name":"list_recent_practice","arguments":r#"{"limit":2}"#},
         {"type":"function_call","id":"second","call_id":"call_2","name":"lookup","arguments":"{}"}
@@ -112,14 +111,14 @@ fn companion_responses_accumulates_arguments_before_done() {
         CanonicalEvent::ToolCall(call) => Some(call.id),
         _ => None,
     }).collect();
-    assert_eq!(ids, ["call_2"]);
+    assert_eq!(ids, ["call_1", "call_2"]);
 }
 
 #[test]
 fn companion_responses_echoes_encrypted_reasoning_only_to_the_next_wire_request() {
     let mut decoder = ResponsesDecoder::default();
     let reason = json!({"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"opaque"});
-    let frame = json!({"type":"response.output_item.done","item":reason});
+    let frame = json!({"type":"response.output_item.done","output_index":0,"item":reason});
     assert!(decoder
         .decode_sse(None, &frame.to_string())
         .unwrap()
@@ -127,7 +126,10 @@ fn companion_responses_echoes_encrypted_reasoning_only_to_the_next_wire_request(
     let events = decoder
         .decode_sse(
             None,
-            &json!({"type":"response.completed","response":{"status":"completed"}}).to_string(),
+            &json!({"type":"response.completed","response":{"status":"completed","output":[
+                {"type":"reasoning","id":"rs_1","summary":[]},
+                {"type":"function_call","call_id":"call_1","name":"search_recall","arguments":"{}"}
+            ]}}).to_string(),
         )
         .unwrap();
     let echo = events
@@ -148,4 +150,85 @@ fn companion_responses_echoes_encrypted_reasoning_only_to_the_next_wire_request(
     }]);
     assert_eq!(request[0], reason);
     assert_eq!(request[1]["type"], "function_call");
+}
+
+#[test]
+fn responses_replays_ordered_output_phase_and_done_ciphertext() {
+    let items = vec![
+        json!({"type":"reasoning","id":"r1","encrypted_content":"opaque","summary":[]}),
+        json!({"type":"message","id":"m1","phase":"commentary","role":"assistant",
+            "content":[{"type":"output_text","text":"checking","annotations":[]}]}),
+        json!({"type":"reasoning","id":"r2","summary":[]}),
+        json!({"type":"function_call","id":"fc1","call_id":"a","name":"lookup","arguments":"{}"}),
+        json!({"type":"message","id":"m2","phase":"final_answer","role":"assistant",
+            "content":[{"type":"output_text","text":"more"}]}),
+        json!({"type":"function_call","id":"fc2","call_id":"b","name":"find","arguments":"{}"}),
+    ];
+    let mut decoder = ResponsesDecoder::default();
+    let added = json!({"type":"response.output_item.added","item":items[1]});
+    decoder.decode_sse(None, &added.to_string()).unwrap();
+    for (i, item) in items.iter().enumerate() {
+        let mut frame = json!({"type":"response.output_item.done","output_index":i,"item":item});
+        if i == 1 { frame["item"].as_object_mut().unwrap().remove("phase"); }
+        decoder.decode_sse(None, &frame.to_string()).unwrap();
+    }
+    let mut terminal = json!({"type":"response.completed","response":{"output":items}});
+    terminal["response"]["output"][0]["encrypted_content"] = Value::Null;
+    terminal["response"]["output"][1].as_object_mut().unwrap().remove("phase");
+    let mut expected = items.clone();
+    expected.remove(2);
+    for events in [
+        ResponsesAdapter.decode_json(&json!({"output":items})).unwrap(),
+        decoder.decode_sse(None, &terminal.to_string()).unwrap(),
+    ] {
+        let reasoning = events.into_iter().find_map(|e| match e {
+            CanonicalEvent::ReasoningEcho(echo) => Some(echo),
+            _ => None,
+        });
+        let input = input_messages(&[Message::Assistant {
+            content: Some("must not be appended".into()), tool_calls: vec![], reasoning,
+        }]);
+        assert_eq!(input, expected);
+    }
+}
+
+#[test]
+fn responses_complete_calls_without_item_ids_supersede_argument_fragments() {
+    let delta = json!({"type":"response.function_call_arguments.delta","item_id":"item","delta":"{\"n\":"});
+    let call = json!({"type":"function_call","call_id":"call","name":"lookup","arguments":"{\"n\":2}"});
+    for (done_id, terminal_id) in [(false, false), (true, false), (false, true)] {
+        let mut decoder = ResponsesDecoder::default();
+        decoder.decode_sse(None, &delta.to_string()).unwrap();
+        let mut done = json!({"type":"response.output_item.done","item":call});
+        if done_id { done["item"]["id"] = json!("item"); }
+        decoder.decode_sse(None, &done.to_string()).unwrap();
+        let mut completed = json!({"type":"response.completed","response":{"output":[call]}});
+        if terminal_id { completed["response"]["output"][0]["id"] = json!("item"); }
+        let events = decoder.decode_sse(None, &completed.to_string()).unwrap();
+        let calls: Vec<_> = events.into_iter().filter_map(|e| match e {
+            CanonicalEvent::ToolCall(call) => Some(call), _ => None,
+        }).collect();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].arguments_json, r#"{"n":2}"#);
+    }
+
+    let mut decoder = ResponsesDecoder::default();
+    decoder.decode_sse(None, &delta.to_string()).unwrap();
+    let missing = json!({"type":"response.completed","response":{"output":[
+        {"type":"function_call","call_id":"call","name":"lookup"}
+    ]}});
+    assert!(decoder.decode_sse(None, &missing.to_string()).is_err());
+}
+
+#[test]
+fn responses_one_complete_anonymous_item_cannot_cover_two_unfinished_calls() {
+    let mut decoder = ResponsesDecoder::default();
+    for id in ["one", "two"] {
+        let delta = json!({"type":"response.function_call_arguments.delta","item_id":id,"delta":"{"});
+        decoder.decode_sse(None, &delta.to_string()).unwrap();
+    }
+    let completed = json!({"type":"response.completed","response":{"output":[
+        {"type":"function_call","call_id":"call","name":"lookup","arguments":"{}"}
+    ]}});
+    assert!(decoder.decode_sse(None, &completed.to_string()).is_err());
 }

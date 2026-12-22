@@ -638,7 +638,7 @@ impl AgentReply {
 /// `length` is OpenAI-style; `max_tokens` is Anthropic-style `stop_reason`.
 /// `model_context_window_exceeded` stops the reply the same way: the prompt
 /// plus the output reached the window before the answer finished.
-fn is_truncated(finish_reason: Option<&str>) -> bool {
+pub(super) fn is_truncated(finish_reason: Option<&str>) -> bool {
     matches!(
         finish_reason,
         Some("length" | "max_tokens" | "model_context_window_exceeded")
@@ -772,7 +772,7 @@ impl AiRuntime {
     ) -> Result<(T, u64, u32, Option<String>), ChatCompletionFailure> {
         let started = Instant::now();
         let OpenedResponse { response, retry_count: attempt, clock, .. } = self
-            .send_with_retries(body, started, timeout)
+            .send_with_retries(body, started, timeout, false)
             .await
             .map_err(|rejected| rejected.failure)?;
         let provider_request_id = provider_request_id_from_headers(response.headers());
@@ -801,6 +801,7 @@ impl AiRuntime {
         body: &Value,
         started: Instant,
         timeout: Duration,
+        stream: bool,
     ) -> Result<OpenedResponse, Rejected> {
         let adapter = adapter(self.config.protocol);
         let mut credentials = ActiveAuth::start(&self.credential).await
@@ -808,9 +809,9 @@ impl AiRuntime {
         let mut attempt = 0;
         let mut retry_count = 0;
         loop {
-            let endpoint = adapter.endpoint(credentials.base_url(&self.config.base_url));
+            let endpoint = adapter.endpoint(credentials.base_url(&self.config.base_url), &self.config.model, stream);
             let (request, prepared) = credentials.request(&self.client, &endpoint, adapter, body);
-            let streamed = prepared.as_ref().map_or(body, |wire| &wire.body)["stream"] == true;
+            let streamed = prepared.as_ref().map_or(stream, |wire| wire.body["stream"] == true);
             if self.send_guard.as_ref().is_some_and(|allow| !allow(body)) {
                 let error = ModelError::classed("请求已失效，请重新发起。", false, "interrupted");
                 return Err(Rejected {
@@ -842,6 +843,7 @@ impl AiRuntime {
                     } else {
                         let id = provider_request_id_from_headers(response.headers());
                         let text = String::from_utf8_lossy(&bounded_response_body(response, timeout).await).into_owned();
+                        let text = self.redact_key(text);
                         let retryable = (status.is_server_error() || status.as_u16() == 429)
                             && !is_quota_exhausted_body(&text);
                         let error = provider_http_error(status, &text, retryable);
@@ -1288,6 +1290,7 @@ pub(super) fn extract_provider_error_detail(body: &str) -> Option<String> {
     let extracted = serde_json::from_str::<Value>(body)
         .ok()
         .and_then(|value| {
+            let value = value.get(0).unwrap_or(&value);
             let error = value.get("error").or_else(|| value.get("message"))?;
             error
                 .get("message")
@@ -1483,6 +1486,7 @@ fn separates_reasoning(url: &reqwest::Url) -> bool {
         (Some("api.openai.com"), "/v1" | "/v1/chat/completions")
             | (Some("api.deepseek.com"), "/v1" | "/v1/chat/completions")
             | (Some("openrouter.ai"), "/api/v1" | "/api/v1/chat/completions")
+            | (Some("generativelanguage.googleapis.com"), "/v1beta/openai" | "/v1beta/openai/chat/completions")
     )
 }
 
@@ -1551,13 +1555,15 @@ impl AgentResponseMessage {
             ("reasoning", self.reasoning.take()),
             ("reasoning_details", self.reasoning_details.take()),
         ];
-        let echo = ReasoningEcho(
-            fields
-                .into_iter()
-                .filter_map(|(name, value)| Some((name.to_string(), value.filter(|v| !v.is_null())?)))
-                .collect(),
-        );
-        (!echo.is_empty()).then_some(echo)
+        let mut echo: serde_json::Map<String, Value> = fields.into_iter()
+            .filter_map(|(name, value)| Some((name.to_string(), value.filter(|v| !v.is_null())?)))
+            .collect();
+        let extras: Vec<_> = self.tool_calls.iter_mut().flatten()
+            .map(|call| call.extra_content.take()).collect();
+        if extras.iter().any(|v| !v.is_null()) {
+            echo.insert("call_extras".into(), Value::Array(extras));
+        }
+        (!echo.is_empty()).then_some(ReasoningEcho::Chat(echo))
     }
 }
 
@@ -1567,6 +1573,8 @@ struct WireToolCall {
     #[serde(default)]
     id: String,
     function: WireFunctionCall,
+    #[serde(default)]
+    extra_content: Value,
 }
 
 #[derive(Deserialize)]
@@ -1741,7 +1749,7 @@ impl AiRuntime {
         timeout: Duration,
         observed: bool,
     ) -> Result<Option<OpenedResponse>, ChatCompletionFailure> {
-        match self.send_with_retries(body, Instant::now(), timeout).await {
+        match self.send_with_retries(body, Instant::now(), timeout, true).await {
             Ok(open) => Ok(Some(open)),
             Err(Rejected { status_and_body: Some((status, text)), .. })
                 if stream_refused(status, &text)
@@ -1787,7 +1795,7 @@ impl AiRuntime {
 
     async fn post_wire(&self, body: &Value, timeout: Duration) -> Result<WireReply, AgentModelFailure> {
         let started = Instant::now();
-        let opened = self.send_with_retries(body, started, timeout).await
+        let opened = self.send_with_retries(body, started, timeout, false).await
             .map_err(|rejected| rejected.failure.into_trace())?;
         self.read_wire(opened, started, &mut |_: &str| {}, None).await
     }
@@ -1824,7 +1832,7 @@ impl AiRuntime {
         let fold = if body.event_stream {
             let fold = StreamFold {
                 decoder: Some(adapter.decoder()),
-                requires_terminal_event: self.config.protocol != WireProtocol::OpenAiChat,
+                requires_terminal_event: adapter.requires_terminal_event(),
                 strip_upstream_metadata: self.uses_subscription(),
                 allow_plain_text: agent,
                 ..if agent && self.config.protocol == WireProtocol::OpenAiChat {
@@ -1866,7 +1874,15 @@ impl AiRuntime {
         Ok(WireReply { fold, started, retry_count, header_id })
     }
 
+    fn redact_key(&self, message: String) -> String {
+        match &self.credential {
+            RuntimeCredential::ApiKey(key) if !key.is_empty() => message.replace(key.as_str(), "[redacted]"),
+            _ => message,
+        }
+    }
+
     fn safe_wire_failure(&self, mut failure: AgentModelFailure) -> AgentModelFailure {
+        failure.error.message = self.redact_key(failure.error.message);
         if self.uses_subscription() && !failure.error.retryable && !failure.error.truncated {
             let error = subscription_failure("ai.subscription.backend_rejected", "订阅后端返回了无效响应");
             failure.error = ModelError::recoverable_with_api_key(error, None);
@@ -2491,6 +2507,7 @@ mod tests {
                         WireProtocol::OpenAiChat => ("/chat/completions", "authorization: bearer fixture-key"),
                         WireProtocol::OpenAiResponses => ("/responses", "authorization: bearer fixture-key"),
                         WireProtocol::AnthropicMessages => ("/v1/messages", "x-api-key: fixture-key"),
+                        WireProtocol::Gemini => ("/models/configured-model:generateContent", "x-goog-api-key: fixture-key"),
                     };
                     assert!(headers.starts_with(&format!("POST {path} HTTP/1.1")));
                     assert!(headers.to_ascii_lowercase().lines().any(|line| line == authentication));
@@ -2526,8 +2543,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn three_wire_protocols_record_usage_from_the_provider() {
+    async fn wire_protocols_record_usage_from_the_provider() {
         for (protocol, reply) in [
+            (WireProtocol::Gemini, r#"{"candidates":[{"content":{"parts":[{"text":"hello"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":7,"candidatesTokenCount":4}}"#),
             (WireProtocol::OpenAiChat, r#"{"choices":[{"message":{"content":"hello"}}],"usage":{"prompt_tokens":7,"completion_tokens":4}}"#),
             (WireProtocol::OpenAiResponses, r#"{"output":[{"type":"message","content":[{"type":"output_text","text":"hello"}]}],"usage":{"input_tokens":7,"output_tokens":4}}"#),
             (WireProtocol::AnthropicMessages, r#"{"content":[{"type":"text","text":"hello"}],"usage":{"input_tokens":7,"output_tokens":4}}"#),
@@ -2877,14 +2895,14 @@ mod tests {
         for model in [
             "o1", "o3-mini", "o4-mini", "gpt-5", "gpt-5-mini", "openai/o3",
             "gpt-6-luna", "openai/gpt-6.2-sol", "gpt-6-terra", "gpt-6.1-terra",
-            "anthropic/claude-sonnet-5.5",
+            "anthropic/claude-sonnet-5.5", "google/gemini-3.5-flash", "gemini-4-pro",
         ] {
             let body = completion_body(model, "https://api.openai.com/v1", &request);
             assert!(body.get("temperature").is_none(), "{model}");
             assert!(body.get("max_completion_tokens").is_none(), "{model}");
             assert!(body.get("max_tokens").is_none(), "{model}");
         }
-        for model in ["gpt-4o", "gpt-4.1-mini", "deepseek-chat", "qwen-o3"] {
+        for model in ["gpt-4o", "gpt-4.1-mini", "deepseek-chat", "qwen-o3", "gemini-3.1-pro-preview"] {
             let body = completion_body(model, "https://api.openai.com/v1", &request);
             assert!(body.get("temperature").is_some(), "{model}");
         }
@@ -2958,12 +2976,27 @@ mod tests {
             (cut, Some("ai.test_output_truncated")),
             (invalid, Some("ai.invalid_test_response")),
         ] {
-            let (runtime, server) = scripted_fixture_for("vendor/reasoner:free", vec![(200, "application/json", reply)]);
+            let mut script = vec![(200, "application/json", reply)];
+            if expected_error.is_none() {
+                let call = r#"{"choices":[{"delta":{"tool_calls":[{"id":"","function":{"name":"connection_probe","arguments":"{\"message\":\"ping\"}"},"extra_content":{"google":{"thought_signature":"opaque"}}}]},"finish_reason":"tool_calls"}]}"#;
+                script.push((200, "text/event-stream", Box::leak(sse(&[call]).into_boxed_str())));
+                script.push((200, "application/json", r#"{"choices":[{"message":{"content":"\"atlas-ready\"."},"finish_reason":"stop"}]}"#));
+            }
+            let (runtime, server) = scripted_fixture_for("vendor/reasoner:free", script);
             let result = crate::commands::ai::test_runtime(runtime).await;
             assert_eq!(result.ok, expected_error.is_none());
             assert_eq!(result.error.as_ref().map(|e| e.code.as_str()), expected_error);
             let bodies = server.join().unwrap();
-            assert_eq!(bodies.len(), 1);
+            assert_eq!(bodies.len(), if expected_error.is_none() { 3 } else { 1 });
+            if expected_error.is_none() {
+                let schema = &bodies[1]["tools"][0]["function"]["parameters"];
+                assert_eq!(schema["required"], json!(["message"]));
+                assert_eq!(schema["properties"]["message"]["type"], "string");
+                let messages = &bodies[2]["messages"];
+                assert_eq!(messages[1]["tool_calls"][0]["extra_content"]["google"]["thought_signature"], "opaque");
+                assert_eq!(messages[1]["tool_calls"][0]["id"], "r1-0");
+                assert_eq!(messages[2]["tool_call_id"], "r1-0");
+            }
             for field in ["max_tokens", "max_completion_tokens", "max_output_tokens"] {
                 assert!(bodies[0].get(field).is_none(), "{field}");
             }
@@ -3173,6 +3206,26 @@ mod tests {
     }
 
     #[test]
+    fn chat_json_preserves_call_scoped_signature_and_array_error_detail() {
+        let extra = json!({"google":{"thought_signature":"opaque/+/=="}, "nested":[true]});
+        let response = agent_response(json!({"tool_calls":[
+            {"id":"a","function":{"name":"one","arguments":"{}"}},
+            {"id":"b","function":{"name":"two","arguments":"{}"},"extra_content":extra}
+        ]}));
+        assert!(!format!("{response:?}").contains("opaque"));
+        assert!(!serde_json::to_string(&response).unwrap().contains("opaque"));
+        let mut request = fixture_agent_request();
+        request.messages = vec![AgentMessage::Assistant {
+            content: None, tool_calls: response.tool_calls, reasoning: response.reasoning,
+        }];
+        let body = agent_request_body("gemini-4", "", &request);
+        let calls = &body["messages"][0]["tool_calls"];
+        assert!(calls[0].get("extra_content").is_none());
+        assert_eq!(calls[1]["extra_content"], extra);
+        assert_eq!(extract_provider_error_detail(r#"[{"error":{"message":"bad key"}}]"#).as_deref(), Some("bad key"));
+    }
+
+    #[test]
     fn tool_intents_come_only_from_structured_tool_calls() {
         // A tool call written in prose, or smuggled into reasoning, is not a call.
         let fake = r#"{"name":"read_file","arguments":{"path":"/etc/passwd"}}"#;
@@ -3200,7 +3253,7 @@ mod tests {
             message.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
             let response = agent_response(message);
             let echo = response.reasoning.clone().unwrap_or_else(|| panic!("{name}: echo missing"));
-            assert!(echo.0.contains_key(echoed), "{name}");
+            assert!(matches!(echo, ReasoningEcho::Chat(fields) if fields.contains_key(echoed)), "{name}");
             // Never serializable or debug-printable, so it cannot be persisted or logged.
             assert!(!serde_json::to_string(&response).unwrap().contains(COT), "{name}");
             assert!(!format!("{response:?}").contains(COT), "{name}");
@@ -3854,6 +3907,8 @@ mod tests {
         for (protocol, official, custom) in [
             (WireProtocol::OpenAiResponses, "https://api.openai.com/v1/responses", "https://api.openai.com/custom/responses"),
             (WireProtocol::OpenAiResponses, "https://chatgpt.com/backend-api/codex/responses", "https://api.openai.com/v1/responses"),
+            (WireProtocol::Gemini, "https://generativelanguage.googleapis.com/v1beta/models/m:streamGenerateContent?alt=sse",
+                "https://gateway.example/v1beta/models/m:streamGenerateContent?alt=sse"),
             (WireProtocol::AnthropicMessages, "https://api.anthropic.com/v1/messages", "https://api.anthropic.com/custom/v1/messages"),
         ] {
             let adapter = adapter(protocol);
@@ -4287,7 +4342,9 @@ mod tests {
         responses: Vec<(u16, &'static str, &'static str)>,
     ) -> (AiRuntime, thread::JoinHandle<Vec<Value>>) {
         let model = model.to_owned();
-        let path = adapter(protocol).endpoint("");
+        let route = |stream| adapter(protocol).endpoint("http://localhost", &model, stream)
+            .trim_start_matches("http://localhost").to_string();
+        let paths = [route(false), route(true)];
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let address = listener.local_addr().unwrap();
@@ -4318,7 +4375,7 @@ mod tests {
                     }
                 };
                 let headers = std::str::from_utf8(&request[..headers_end]).unwrap().to_owned();
-                assert!(headers.starts_with(&format!("POST {path} HTTP/1.1")));
+                assert!(paths.iter().any(|path| headers.starts_with(&format!("POST {path} HTTP/1.1"))));
                 let length: usize = headers
                     .lines()
                     .find_map(|line| {

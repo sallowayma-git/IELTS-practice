@@ -1,12 +1,15 @@
 //! AI configuration IPC commands.
 
-use ielts_application::{strip_fence, ChatMessage, CompletionRequest, LanguageModel};
+use ielts_application::{
+    strip_fence, AgentMessage, AgentModel, AgentModelRequest, AgentToolDefinition,
+    ChatMessage, CompletionRequest, LanguageModel, ModelError,
+};
 use ielts_domain::dto::{
     AiConfigDto, AiUpsertConfigCommand, CommandResponse, CredentialSource, WireProtocol,
 };
 use ielts_domain::ErrorEnvelope;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use tauri::State;
 use uuid::Uuid;
 
@@ -19,7 +22,7 @@ use ielts_db::{ai_secret_name, DbError};
 fn supported_provider(provider: &str) -> bool {
     matches!(
         provider.trim().to_ascii_lowercase().as_str(),
-        "openai" | "openrouter" | "deepseek" | "anthropic" | "custom"
+        "openai" | "openrouter" | "deepseek" | "anthropic" | "gemini" | "custom"
     )
 }
 
@@ -333,45 +336,98 @@ pub async fn vocab_generate_story(
     Ok(story.to_owned())
 }
 
-pub(crate) async fn test_runtime(runtime: AiRuntime) -> CommandResponse<AiProviderTestResult> {
-    let response = runtime
-        .complete(CompletionRequest {
-            messages: vec![
-                ChatMessage::new("system", "Return JSON only."),
-                ChatMessage::new("user", "Return exactly {\"ok\":true}."),
-            ],
-            temperature: 0.0,
-            cache_key: None,
-        })
-        .await;
-    match response {
-        Ok(response) => {
-            let content = match runtime.config.protocol {
-                WireProtocol::OpenAiChat => &response.content,
-                _ => strip_fence(&response.content),
-            };
-            let valid = serde_json::from_str::<Value>(content)
-                .ok()
-                .and_then(|value| value.get("ok").and_then(Value::as_bool))
-                == Some(true);
-            if !valid {
-                return CommandResponse::failure(ErrorEnvelope::new(
-                    "ai.invalid_test_response",
-                    "AI provider returned an invalid connectivity response",
-                    false,
-                ));
-            }
-            CommandResponse::success(AiProviderTestResult {
-                provider: runtime.config.provider,
-                model: runtime.config.model,
-                reachable: true,
-                authenticated: true,
-                latency_ms: response.latency_ms,
-            })
-        }
-        Err(error) => CommandResponse::failure(error.recovery.unwrap_or_else(|| {
-            let code = if error.truncated { "ai.test_output_truncated" } else { "ai.provider_test_failed" };
-            ErrorEnvelope::new(code, error.message, error.retryable)
-        })),
+fn test_error(error: ModelError) -> ErrorEnvelope {
+    error.recovery.unwrap_or_else(|| {
+        let code = if error.truncated { "ai.test_output_truncated" } else { "ai.provider_test_failed" };
+        ErrorEnvelope::new(code, error.message, error.retryable)
+    })
+}
+
+async fn test_text(runtime: &AiRuntime) -> Result<u64, ErrorEnvelope> {
+    let response = runtime.complete(CompletionRequest {
+        messages: vec![
+            ChatMessage::new("system", "Return JSON only."),
+            ChatMessage::new("user", "Return exactly {\"ok\":true}."),
+        ],
+        temperature: 0.0,
+        cache_key: None,
+    }).await.map_err(test_error)?;
+    let content = match runtime.config.protocol {
+        WireProtocol::OpenAiChat => &response.content,
+        _ => strip_fence(&response.content),
+    };
+    if !serde_json::from_str::<Value>(content).is_ok_and(|value| value["ok"] == true) {
+        return Err(ErrorEnvelope::new(
+            "ai.invalid_test_response", "AI provider returned an invalid connectivity response", false,
+        ));
     }
+    Ok(response.latency_ms)
+}
+
+fn invalid_tool_probe() -> ErrorEnvelope {
+    ErrorEnvelope::new("ai.invalid_tool_probe", "The model did not complete the test tool round trip.", false)
+}
+
+// Exercise the same streaming transport and in-memory replay as Nina and
+// the coach, with a single inert tool and no access to any user data.
+async fn test_tools(runtime: &AiRuntime) -> Result<u64, ErrorEnvelope> {
+    const TOOL: &str = "connection_probe";
+    const RESULT: &str = "atlas-ready";
+    let mut request = AgentModelRequest {
+        messages: vec![AgentMessage::User {
+            content: "Call connection_probe exactly once with the string 'ping' in the message field. Then reply with only the value of its result field.".into(),
+        }],
+        tools: vec![AgentToolDefinition {
+            name: TOOL.into(),
+            description: "Return the connectivity check result.".into(),
+            parameters: json!({
+                "type":"object",
+                "properties":{"message":{"type":"string"}},
+                "required":["message"],
+            }),
+        }],
+        temperature: 0.0,
+        cache_key: None,
+        tool_choice_none: false,
+    };
+    let mut reply = runtime.respond_streaming(request.clone(), &mut |_: &str| {}).await
+        .map_err(|failure| test_error(failure.error))?;
+    reply.normalize_tool_call_ids(1, &Default::default());
+    let [call] = reply.tool_calls.as_slice() else { return Err(invalid_tool_probe()) };
+    let args = serde_json::from_str::<Value>(&call.arguments_json).map_err(|_| invalid_tool_probe())?;
+    if call.name != TOOL || !args["message"].is_string() {
+        return Err(invalid_tool_probe());
+    }
+    let tool_call_id = call.id.clone();
+    request.messages.push(AgentMessage::Assistant {
+        content: reply.content, tool_calls: reply.tool_calls, reasoning: reply.reasoning,
+    });
+    request.messages.push(AgentMessage::ToolResult {
+        tool_call_id, content: json!({"result":RESULT}).to_string(), is_error: false,
+    });
+    request.tool_choice_none = true;
+    let answer = runtime.respond_streaming(request, &mut |_: &str| {}).await
+        .map_err(|failure| test_error(failure.error))?;
+    if !answer.tool_calls.is_empty() || answer.content.as_deref().is_none_or(|text| !text.contains(RESULT)) {
+        return Err(invalid_tool_probe());
+    }
+    Ok(reply.latency_ms.saturating_add(answer.latency_ms))
+}
+
+pub(crate) async fn test_runtime(runtime: AiRuntime) -> CommandResponse<AiProviderTestResult> {
+    let text_ms = match test_text(&runtime).await {
+        Ok(ms) => ms,
+        Err(error) => return CommandResponse::failure(error),
+    };
+    let tool_ms = match test_tools(&runtime).await {
+        Ok(ms) => ms,
+        Err(error) => return CommandResponse::failure(error),
+    };
+    CommandResponse::success(AiProviderTestResult {
+        provider: runtime.config.provider,
+        model: runtime.config.model,
+        reachable: true,
+        authenticated: true,
+        latency_ms: text_ms.saturating_add(tool_ms),
+    })
 }

@@ -362,6 +362,8 @@ pub enum WireProtocol {
     OpenAiResponses,
     #[serde(rename = "anthropic")]
     AnthropicMessages,
+    #[serde(rename = "gemini")]
+    Gemini,
 }
 
 impl WireProtocol {
@@ -370,6 +372,7 @@ impl WireProtocol {
             Self::OpenAiChat => "chat",
             Self::OpenAiResponses => "responses",
             Self::AnthropicMessages => "anthropic",
+            Self::Gemini => "gemini",
         }
     }
 }

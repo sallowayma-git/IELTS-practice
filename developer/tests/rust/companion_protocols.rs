@@ -7,8 +7,9 @@ mod conversation_tests {
 
     fn dialogue() -> CanonicalRequest {
         let user = |value: &str| Message::Text { role: "user".into(), content: value.into() };
-        let mut echo = ReasoningEcho::default();
-        echo.0.insert("reasoning_content".into(), json!("live echo"));
+        let echo = ReasoningEcho::Chat(
+            [("reasoning_content".into(), json!("live echo"))].into_iter().collect()
+        );
         CanonicalRequest {
             model: "model".into(),
             messages: vec![
@@ -42,6 +43,7 @@ mod conversation_tests {
             (OpenAiResponses, "https://api.openai.com/v1", Some("prompt_cache_key")),
             (OpenAiResponses, "https://chatgpt.com/backend-api/codex", Some("prompt_cache_key")),
             (AnthropicMessages, "https://api.anthropic.com", None),
+            (Gemini, "https://generativelanguage.googleapis.com/v1beta", None),
             (OpenAiChat, "https://openrouter.ai/api/v1", Some("session_id")),
             (OpenAiResponses, "https://openrouter.ai/api/v1", Some("session_id")),
             (AnthropicMessages, "https://openrouter.ai/api", Some("session_id")),
@@ -57,11 +59,17 @@ mod conversation_tests {
                 OpenAiChat => &body["messages"].as_array().unwrap()[1..],
                 OpenAiResponses => &body["input"].as_array().unwrap()[..],
                 AnthropicMessages => &body["messages"].as_array().unwrap()[..],
+                Gemini => &body["contents"].as_array().unwrap()[..],
             };
             assert_eq!(items.len(), 5);
             for (item, (role, answer)) in items.iter().zip([("user","first"), ("assistant","answer"), ("user","follow-up")]) {
+                let role = if protocol == Gemini && role == "assistant" { "model" } else { role };
                 assert_eq!(item["role"], role);
-                let text = if protocol == OpenAiChat { &item["content"] } else { &item["content"][0]["text"] };
+                let text = match protocol {
+                    OpenAiChat => &item["content"],
+                    Gemini => &item["parts"][0]["text"],
+                    _ => &item["content"][0]["text"],
+                };
                 assert_eq!(text, answer);
                 assert!(item.get("tool_calls").is_none());
             }
@@ -74,6 +82,11 @@ mod conversation_tests {
                     assert_eq!(items[3]["call_id"], "c1");
                     assert_eq!(items[4]["call_id"], "c1");
                     assert_eq!(items[4]["type"], "function_call_output");
+                }
+                Gemini => {
+                    assert_eq!(items[3]["parts"][0]["functionCall"]["id"], "c1");
+                    assert_eq!(items[4]["parts"][0]["functionResponse"]["id"], "c1");
+                    assert_eq!(items[4]["parts"][0]["functionResponse"]["name"], "lookup");
                 }
                 AnthropicMessages => {
                     assert_eq!(items[3]["content"][0]["id"], "c1");

@@ -1,6 +1,7 @@
 // Portions adapted from yetone/magpie (MIT), commit fc8eb2d2
 
 mod anthropic;
+mod gemini;
 pub(super) mod chat;
 pub(super) mod ir;
 mod responses;
@@ -18,6 +19,7 @@ pub(super) fn adapter(protocol: WireProtocol) -> &'static dyn WireAdapter {
         WireProtocol::OpenAiChat => &chat::ChatAdapter,
         WireProtocol::OpenAiResponses => &responses::ResponsesAdapter,
         WireProtocol::AnthropicMessages => &anthropic::AnthropicAdapter,
+        WireProtocol::Gemini => &gemini::GeminiAdapter,
     }
 }
 
@@ -38,7 +40,8 @@ fn apply_routing(body: &mut Value, base_url: &str, protocol: WireProtocol, key: 
 }
 
 pub(super) trait WireAdapter: Sync {
-    fn endpoint(&self, base_url: &str) -> String;
+    fn endpoint(&self, base_url: &str, model: &str, stream: bool) -> String;
+    fn requires_terminal_event(&self) -> bool { true }
     fn build(&self, request: &CanonicalRequest, base_url: &str) -> Value;
 
     fn separates_stream_reasoning(&self, _url: &reqwest::Url) -> bool {
@@ -66,6 +69,29 @@ pub(super) trait WireAdapter: Sync {
     }
 
     fn decoder(&self) -> Box<dyn StreamDecoder>;
+}
+
+// reqwest strips only standard authentication headers on cross-origin redirects.
+fn same_origin(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    use reqwest::redirect::Policy;
+    builder.redirect(Policy::custom(|attempt| {
+        if attempt.previous().last().is_some_and(|url| url.origin() != attempt.url().origin()) {
+            return attempt.stop();
+        }
+        Policy::limited(10).redirect(attempt)
+    }))
+}
+
+fn api_key_header(
+    request: reqwest::RequestBuilder,
+    header: &'static str,
+    api_key: &str,
+) -> reqwest::RequestBuilder {
+    let Ok(mut key) = reqwest::header::HeaderValue::from_str(api_key) else {
+        return request.header(header, api_key);
+    };
+    key.set_sensitive(true);
+    request.header(header, key)
 }
 
 pub(super) fn is_direct_https(url: &reqwest::Url) -> bool {

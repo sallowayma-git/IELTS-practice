@@ -1,6 +1,6 @@
 import type { ImportBackupReport } from '@/types/generated/domain'
 
-export type AiWireProtocol = 'chat' | 'responses' | 'anthropic'
+export type AiWireProtocol = 'chat' | 'responses' | 'anthropic' | 'gemini'
 export type AiCredentialSource =
   | { kind: 'api_key' }
   | { kind: 'subscription'; pluginId: string; accountId: string }

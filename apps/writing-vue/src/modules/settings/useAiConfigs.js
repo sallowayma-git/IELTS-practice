@@ -87,6 +87,9 @@ function editConfig(item) {
 }
 
 function onApiProviderChange(provider) {
+  if (!apiForm.value.id && provider === 'gemini' && apiForm.value.default_model === 'gpt-4o-mini') {
+    apiForm.value.default_model = ''
+  }
   apiForm.value.protocol = PROVIDER_DEFAULTS[provider].protocol
   apiForm.value.base_url = resolveProviderBaseUrlOnChange({
     provider,
