@@ -4,7 +4,7 @@ use super::{
     article,
     exam::{self, Subject},
     material,
-    service::{verify, Account},
+    service::{verify_source, Account},
     transport,
 };
 use crate::app::state::AppDb;
@@ -216,23 +216,51 @@ pub async fn idictation_listening_catalog(
     bank: Option<Bank>,
 ) -> Result<Vec<CatalogCard>, String> {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
     if matches!(bank, Some(Bank::Jijing)) {
         session.listening.jijing.clear();
         session.listening.jijing_parts.clear();
-        let value = transport::read(&app, "listeningJijingCatalog", json!({})).await?;
-        verify(&app, &mut session).await?;
-        let directory = jijing_catalog(&value)?;
+        let directory = super::directory::load(&app, &mut session, "listeningJijingCatalog", json!({}),
+            |_, value| jijing_catalog(value)).await?;
         session.listening.jijing = directory.suites;
         session.listening.jijing_parts = directory.parts;
         return Ok(directory.cards);
     }
     session.listening.catalog.clear();
-    let value = transport::read(&app, "listeningCatalog", json!({})).await?;
-    verify(&app, &mut session).await?;
-    let (grants, cards) = catalog(&value)?;
+    let (grants, cards) = super::directory::load(&app, &mut session, "listeningCatalog", json!({}),
+        |_, value| catalog(value)).await?;
     session.listening.catalog = grants;
     Ok(cards)
+}
+
+async fn load_paper(app: &AppHandle, operation: &'static str, id: &str) -> Result<Value, String> {
+    let mut value = transport::read(app, operation, json!({"testId":id})).await?;
+    let single = operation == "listeningJijingPart";
+    let identity = if single { "paper_id" } else { "test_id" };
+    // Jijing can omit test_id. convert_jijing checks the complete ordered paper grant.
+    if !(operation == "listeningJijingExam" && value[identity].is_null())
+        && exam::number(&value, identity)?.to_string() != id
+    {
+        return Err("爱听写听力题目与目录不一致".into());
+    }
+    let parts = if single {
+        std::slice::from_mut(&mut value)
+    } else {
+        value["parts"].as_array_mut().ok_or("听力套卷缺少 Part")?.as_mut_slice()
+    };
+    let mut count = 0;
+    for part in parts {
+        let groups = part["question"].as_array_mut().ok_or("听力 Part 缺少题组")?;
+        for group in groups.iter_mut().filter(|g| {
+            g["img_url"].as_str().is_some_and(|s| !s.is_empty() && s != "[]")
+        }) {
+            count += 1;
+            if count > 4 { return Err("爱听写听力题图数量异常".into()); }
+            let image = group["img_url"].take();
+            let url = image.as_str().ok_or("爱听写地图题缺少图片")?;
+            group["map_data"] = json!(super::image::download(super::image::Kind::Map, url).await?);
+        }
+    }
+    Ok(value)
 }
 
 #[tauri::command]
@@ -245,25 +273,25 @@ pub async fn idictation_listening_open(
     paper_id: Option<u64>,
 ) -> Result<String, String> {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
+    verify_source(&app, &mut session).await?;
     let (id, payload) = if let Some(paper_id) = paper_id {
         if !matches!(bank, Some(Bank::Jijing)) { return Err("单 Part 仅适用于机经听力".into()); }
         let grant = session.listening.jijing_parts.get(&(test_id.clone(), paper_id)).cloned()
             .ok_or("请从当前账号的机经目录选择 Part")?;
-        let value = transport::read(&app, "listeningJijingPart", json!({"testId":paper_id.to_string()})).await?;
-        verify(&app, &mut session).await?;
+        let value = load_paper(&app, "listeningJijingPart", &paper_id.to_string()).await?;
+        verify_source(&app, &mut session).await?;
         convert_jijing_part(session.owner.as_deref().ok_or("尚未连接账号")?, &test_id, paper_id, &grant, value)?
     } else if matches!(bank, Some(Bank::Jijing)) {
         let grant = session.listening.jijing.get(&test_id).cloned().ok_or("请从当前账号的机经目录选择听力套卷")?;
-        let value = transport::read(&app, "listeningJijingExam", json!({"testId":test_id})).await?;
-        verify(&app, &mut session).await?;
+        let value = load_paper(&app, "listeningJijingExam", &test_id).await?;
+        verify_source(&app, &mut session).await?;
         convert_jijing(session.owner.as_deref().ok_or("尚未连接账号")?, &test_id, &grant, value)?
     } else {
         if !session.listening.catalog.contains(&test_id) {
             return Err("请从当前账号的爱听写听力目录选择套卷".into());
         }
-        let value = transport::read(&app, "listeningExam", json!({"testId":test_id})).await?;
-        verify(&app, &mut session).await?;
+        let value = load_paper(&app, "listeningExam", &test_id).await?;
+        verify_source(&app, &mut session).await?;
         convert(session.owner.as_deref().ok_or("尚未连接账号")?, &test_id, &value)?
     };
     db.with_conn(|conn| ielts_db::transient_assets::put(conn, "idictation", &id, payload))
@@ -287,7 +315,7 @@ pub async fn idictation_listening_payload(
     asset_id: String,
 ) -> Result<Value, String> {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
+    verify_source(&app, &mut session).await?;
     if !session.listening.previews.contains(&asset_id) {
         return Err("请从当前账号的爱听写听力目录重新打开".into());
     }

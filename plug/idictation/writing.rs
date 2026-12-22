@@ -1,7 +1,7 @@
 //! Source writing prompts become ordinary, locally editable IELTS EVO topics.
 use super::{
     exam,
-    service::{verify, Account},
+    service::{verify_source, Account},
     transport,
 };
 use crate::app::state::AppDb;
@@ -253,9 +253,9 @@ pub async fn idictation_writing_catalog(
     task: Option<WritingTaskType>,
 ) -> Result<Vec<CatalogCard>, String> {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
     let bank = bank.unwrap_or_default();
     if bank != Bank::Academic {
+        verify_source(&app, &mut session).await?;
         let task = task.ok_or("请选择写作任务类型")?;
         let (operation, body) = match (bank, task) {
             (Bank::Jijing, WritingTaskType::Task1) => (
@@ -273,13 +273,20 @@ pub async fn idictation_writing_catalog(
         };
         session.writing.supplemental.clear();
         let value = transport::read(&app, operation, body).await?;
-        verify(&app, &mut session).await?;
+        verify_source(&app, &mut session).await?;
         return supplemental_catalog(&value, bank, task, &mut session.writing);
     }
     session.writing.catalog.clear();
-    let value = transport::read(&app, "writingCatalog", json!({})).await?;
-    verify(&app, &mut session).await?;
-    catalog(&value, &mut session.writing)
+    super::directory::load(&app, &mut session, "writingCatalog", json!({}),
+        |session, value| catalog(value, &mut session.writing)).await
+}
+
+async fn resolve_chart(mut value: Value) -> Result<Value, String> {
+    if let Some(url) = value["chartUrl"].as_str() {
+        let image = super::image::download(super::image::Kind::Chart, url).await?;
+        value["image"] = json!(image);
+    }
+    Ok(value)
 }
 
 #[tauri::command]
@@ -292,7 +299,7 @@ pub async fn idictation_writing_import(
     bank: Option<Bank>,
 ) -> Result<String, String> {
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
+    verify_source(&app, &mut session).await?;
     let bank = bank.unwrap_or_default();
     if bank != Bank::Academic {
         let grant = session
@@ -306,7 +313,8 @@ pub async fn idictation_writing_import(
         })).await?;
         let paper_id = grant.paper_id;
         let upstream_test = grant.test_id;
-        verify(&app, &mut session).await?;
+        let value = resolve_chart(value).await?;
+        verify_source(&app, &mut session).await?;
         let owner = session.owner.as_deref().ok_or("请先连接爱听写账号")?;
         let category = if bank == Bank::Jijing {
             "idictation_jijing"
@@ -341,7 +349,8 @@ pub async fn idictation_writing_import(
         json!({"testId":test_id,"task":task,"bookId":suite.book_id,"paperId":paper_id}),
     )
     .await?;
-    verify(&app, &mut session).await?;
+    let value = resolve_chart(value).await?;
+    verify_source(&app, &mut session).await?;
     let suite = session
         .writing
         .catalog

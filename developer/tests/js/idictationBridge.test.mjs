@@ -5,7 +5,9 @@ import vm from 'node:vm'
 import {createHmac, randomUUID} from 'node:crypto'
 
 const helpers = await readFile(new URL('../../../plug/idictation/product-helpers.js', import.meta.url), 'utf8')
-const source = await readFile(new URL('../../../plug/idictation/product-bridge.js', import.meta.url), 'utf8')
+const source = (await Promise.all(['product-source','product-bridge'].map(name =>
+  readFile(new URL(`../../../plug/idictation/${name}.js`, import.meta.url), 'utf8')))).join('\n')
+const stream = await readFile(new URL('../../../plug/idictation/product-stream.js', import.meta.url), 'utf8')
 const guard=await readFile(new URL('../../../src-tauri/src/app/prototype-guard.js',import.meta.url),'utf8')
 const discoveredKey='atlas-test-key'
 const signerSource=name=>`var ${name}="${discoveredKey}";async function XD(e){let n="";return n=n.replace(/&$/,""),KD(n,${name}).toString(JD)}`
@@ -135,7 +137,10 @@ test('login expiry and access limits are distinguished from network failures',as
     [{postError:{http:401}},'expired'],
     [{postError:{http:403}},'restricted'],
     [{postError:{http:468}},'restricted'],
-    [{postError:{http:503}},'request'],
+    [{postError:{http:503}},'service'],
+    [{pathname:'/login',postError:{http:429}},'restricted'],
+    [{pathname:'/login',postError:{http:503}},'service'],
+    [{pathname:'/login',postError:{http:200}},'format'],
     [{postError:{status:1}},'request'],
     [{value:{}},'expired']
   ]){
@@ -231,6 +236,7 @@ test('Academic reading uses only its original catalog, detail and submission rou
   ]}] } })
   assert.deepEqual(catalog.result.value, [{id:2101,title:'剑雅21 Test 1'}])
   assert.equal(catalog.calls[1].url, '/api/study/zhenti/v1/combined/jianya/list')
+  assert.deepEqual(catalog.calls[1].data,{with_practice_summary:1})
   const detail = await run({operation:'readingExam',input:{testId:'2101'},value:{test_id:2101,parts:[],
     practice_result_shoudong:{id:4,action:'手动提交',answer:[],ai_review:'omit'}}})
   assert.equal(detail.calls[1].url,'/api/study/yuedu-zhenti/v1/jianya/test/show/2101')
@@ -302,6 +308,12 @@ test('Academic writing selects one granted task and never imports an unknown cha
   const chart=await run({...args,input:{...args.input,task:'task1',paperId:11}})
   assert.deepEqual(chart.result,{ok:false,error:'writingImage'})
   assert.equal(chart.calls.length,2)
+  const chartUrl='https://xxf-audio.oss-cn-beijing.aliyuncs.com/paper/chart.png'
+  const external=await run({...args,input:{...args.input,task:'task1',paperId:11},value:{
+    ...value,xiaozuowen:{...value.xiaozuowen,img_url:chartUrl}
+  }})
+  assert.equal(external.result.value.chartUrl,chartUrl)
+  assert.equal(external.result.value.image,undefined)
   const embedded = await run({...args,input:{...args.input,task:'task1',paperId:11},value:{
     ...value,xiaozuowen:{...value.xiaozuowen,img_url:'data:image/png;base64,iVBORw0KGgo='}
   }})
@@ -564,4 +576,255 @@ test('local sentence score and cloze match the product without a business POST',
   assert.deepEqual(result.calls,[])
   const stale = await run({operation:'articleCloze', input:{sentence:{...sentence,content:'Changed.'},categories:['logic_signal']}})
   assert.deepEqual(stale.result.value,[])
+})
+
+const papers = JSON.parse(await readFile(new URL('../fixtures/idictation/observed-exams.json',import.meta.url),'utf8'))
+function productPage() {
+  const origin='https://www.idictation.cn'
+  const location={origin,pathname:'/main/book',href:origin+'/main/book'}
+  const base=origin+'/api/study/'
+  let now=0
+  class Xhr extends EventTarget {
+    open(method,url){this.responseURL=url}
+    send(body){this.body=body}
+    getResponseHeader(){return this.mime ?? 'application/json; charset=utf-8'}
+    reply(values,overrides={}){
+      Object.assign(this,{status:200,responseText:JSON.stringify({status:0,values})},overrides)
+      this.dispatchEvent(new Event('loadend'))
+    }
+  }
+  const window=new EventTarget()
+  window.top=window
+  window.fetch=async url=>{
+    const response=Response.json({status:0,values:{...papers.listening,test_id:2102,private:'not projected'}})
+    Object.defineProperty(response,'url',{value:url})
+    return response
+  }
+  const context=vm.createContext({window,location,XMLHttpRequest:Xhr,URL,AbortController,
+    TextEncoder,TextDecoder,Date:{now:()=>now},setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),
+    clearTimeout,document:{readyState:'complete',querySelectorAll(){throw Error('unexpected fallback')},
+      createElement:()=>({set innerHTML(v){this.content={textContent:v,querySelectorAll:()=>[]}}})}})
+  vm.runInContext(source+'\n'+stream+'\ninstallIdictationStream()',context)
+  const request=(path,params={})=>{
+    const x=new Xhr()
+    x.open('POST',new URL(path,base).href)
+    x.send(JSON.stringify(params))
+    return x
+  }
+  const login=id=>request('customer/v1/login/msg').reply({id,member:{status:'ok'},private:'omit'})
+  const read=async(op,input={})=>{
+    context.startIdictationRead('slot',op,input)
+    for(let i=0;i<100 && !window.slot.ready;i++) await new Promise(resolve=>setTimeout(resolve,2))
+    assert.equal(window.slot.result?.ok,true,JSON.stringify(window.slot.result))
+    return JSON.parse(JSON.stringify(window.slot.result.value))
+  }
+  login(7)
+  return {window,location,request,login,read,base,take:window.__atlasSource.take,advance:ms=>{now+=ms}}
+}
+
+test('one native XHR supplies three projected catalogs without an entry script or a second POST',async()=>{
+  const page=productPage()
+  assert.equal(page.take('account',{}),undefined)
+  assert.deepEqual(await page.read('account',{fromPage:true}),{id:7,memberStatus:'ok',enterpriseAllowed:false})
+  const xhr=page.request('zhenti/v1/combined/jianya/list',{with_practice_summary:1})
+  const first=page.read('readingCatalog')
+  xhr.reply({books:[{book_id:21,name:'Book',children:[{name:'Test',reading:{test_id:1,private:42},
+    listening:{test_id:2},writing:{test_id:3,xiaozuowen:{paper_id:4}}}]}]})
+  assert.deepEqual(await first,[{title:'Book Test',id:1}])
+  assert.deepEqual(await page.read('listeningCatalog'),[{title:'Book Test',id:2}])
+  assert.deepEqual(await page.read('writingCatalog'),[{title:'Book Test',id:3,bookId:21,task1:4,task2:null}])
+  assert.equal(page.take('readingCatalog',{}),undefined)
+  assert.match(xhr.responseText,/private/)
+})
+
+test('observation binds scope, account, page and lifetime and rejects late replies',async()=>{
+  const {request,login,take,location,advance}=productPage()
+  const params={s_id:158,scene_type:1,check_data:1}
+  const books=()=>request('lexicon/v1/group/list',params)
+  const value=[{id:7,type:'lexicon',extra:true}]
+  books().reply(value)
+  assert.equal(take('books',{...params,s_id:152}),undefined)
+  assert.equal(take('books',params)[0].extra,undefined)
+  const late=books()
+  login(8)
+  late.reply(value)
+  assert.equal(take('books',params),undefined)
+  books().reply(value)
+  location.pathname='/other'
+  assert.equal(take('books',params)[0].id,7)
+  books().reply(value)
+  advance(91000)
+  assert.equal(take('books',params),undefined)
+  for(const changes of [{status:429},{mime:'text/html'},{responseText:'{"status":1,"values":[]}'},
+    {responseURL:'https://other.invalid/'},{responseText:' '.repeat(4*1024*1024+1)}]){
+    books().reply(value,changes)
+    assert.equal(take('books',params),undefined)
+  }
+  request('lexicon/v2/chapter/list',{g_id:42}).reply({chapters:[{title:'Unit',list:[]}]})
+  assert.equal(take('chapters',{g_id:7}),undefined)
+  assert.equal(take('chapters',{g_id:42}).chapters[0].title,'Unit')
+})
+
+test('observed paper is never a result readback, wrong paper, submission or replay',async()=>{
+  const {request,read,take}=productPage()
+  const path='yuedu-zhenti/v1/jianya/test/show/2102'
+  const input={testId:'2102',fromPage:true}
+  const value={...papers.reading,test_id:2102,ai_review:'omit'}
+  request(path,{result:{id:1}}).reply(value)
+  assert.equal(take('readingExam',input),undefined)
+  request(path).reply({...value,practice_result:{user_id:7,action:'自动保存',answer:[]}})
+  assert.equal(take('readingExam',input),undefined)
+  request(path).reply({...value,practice_result_shoudong:{user_id:99}})
+  assert.equal(take('readingExam',input),undefined)
+  request(path).reply({...value,test_id:2103})
+  assert.equal(take('readingExam',input),undefined)
+  request(path).reply(value)
+  assert.equal(take('readingExam',{testId:'2102'}),undefined)
+  assert.equal(take('readingExam',{...input,testId:'2103'}),undefined)
+  assert.equal((await read('readingExam',input)).ai_review,undefined)
+  request(path).reply(value)
+  request('yuedu-zhenti/v1/submit').reply({})
+  assert.equal(take('readingExam',input),undefined)
+  assert.equal(take('readingSubmit',input),undefined)
+  request('xiezuo-zhenti/v1/test/show/2102').reply({test_id:2102,book_id:21,
+    dazuowen:{paper_id:9,content:'Essay',answer:'private'}})
+  assert.deepEqual(await read('writingExam',{...input,bookId:21,paperId:9,task:'task2'}),
+    {testId:2102,bookId:21,paperId:9,prompt:'Essay',image:null})
+})
+
+test('a fetch clone leaves the original body readable and is limited to this origin',async()=>{
+  const {window,base,take,read}=productPage()
+  const path='zhenti/v1/test/show/2102'
+  const options={method:'POST',body:'{}'}
+  await window.fetch('https://example.org/api/study/'+path,options)
+  assert.equal(take('listeningExam',{testId:'2102'}),undefined)
+  const response=await window.fetch(base+path,options)
+  assert.equal((await response.json()).values.private,'not projected')
+  const paper = await read('listeningExam',{testId:'2102'})
+  assert.equal(paper.test_id,2102)
+  assert.equal(paper.parts.length,4)
+  assert.equal(paper.private,undefined)
+})
+
+test('catalog survives SPA navigation and independent scopes cannot supersede each other',async()=>{
+  const {request,location,read,take,window,advance}=productPage()
+  const mine={s_id:2,scene_type:1,check_data:1}, ielts={...mine,s_id:158}
+  const first=request('lexicon/v3/group/list',mine)
+  const second=request('lexicon/v3/group/list',ielts)
+  location.pathname='/test'
+  window.dispatchEvent(new Event('popstate'))
+  second.reply([{id:8,type:'lexicon',name:'IELTS'}])
+  first.reply([{id:7,type:'lexicon',name:'Mine'}])
+  assert.equal(window.__atlasSource.hasDirectory('books',mine),true)
+  assert.equal((await read('books',mine))[0].id,7)
+  assert.equal((await read('books',ielts))[0].id,8)
+  assert.equal(window.__atlasSource.hasDirectory('books',mine),false)
+  request('lexicon/v3/group/list',mine).reply({unexpected:true})
+  assert.equal(window.__atlasSource.hasDirectory('books',mine),true)
+  assert.equal(take('books',mine),undefined)
+  assert.equal((await read('account',{fromPage:true})).id,7)
+  advance(15001)
+  assert.equal(take('account',{fromPage:true}),undefined)
+})
+
+test('version and field aliases converge on the original sanitized paper model',async()=>{
+  const {request,read,window}=productPage()
+  const source=structuredClone(papers.reading)
+  const original='yuedu-zhenti/v1/jianya/test/show/2101'
+  const input={testId:'2101',fromPage:true}
+  request(original).reply(source)
+  const baseline=await read('readingExam',input)
+  for(const part of source.parts){
+    part.questions=part.question
+    delete part.question
+    for(const group of part.questions){
+      group.items=group.list
+      delete group.list
+      group.private='do-not-export'
+      for(const item of group.items){
+        item.options=item.option
+        delete item.option
+        item.ai_analyze='do-not-export'
+      }
+    }
+  }
+  request(original.replace('/v1/','/v12/')).reply(null,{responseText:JSON.stringify({status:0,data:source})})
+  assert.deepEqual(await read('readingExam',input),baseline)
+  assert.deepEqual(JSON.parse(JSON.stringify(window.slot.result.sourceIssues)),[{op:'readingExam',reason:'version'}])
+  assert.doesNotMatch(JSON.stringify(window.slot.result),/do-not-export/)
+})
+
+test('paper type, account generation and active route must agree, diagnostics contain no payload',()=>{
+  const {request,take,window,location,login}=productPage()
+  const input={testId:'2101',fromPage:true}
+  const path='yuedu-zhenti/v2/jianya/test/show/2101'
+  request(path).reply({...papers.listening,private:'sensitive'})
+  assert.equal(take('readingExam',input),undefined)
+  request('yuedu-zhenti/v2/new-route/show/2101').reply(papers.reading)
+  assert.equal(take('readingExam',input),undefined)
+  const issues=JSON.parse(JSON.stringify(window.__atlasSource.diagnostic()))
+  assert.deepEqual(issues,[{op:'readingExam',reason:'content'},{op:'unknown',reason:'route'}])
+  const late=request(path)
+  login(8)
+  login(7)
+  late.reply(papers.reading)
+  assert.equal(take('readingExam',input),undefined)
+  assert.equal(window.__atlasSource.consumeReset(),true)
+  assert.equal(window.__atlasSource.consumeReset(),false)
+  request(path).reply(papers.reading)
+  location.pathname='/other'
+  window.dispatchEvent(new Event('popstate'))
+  assert.equal(take('readingExam',input),undefined)
+})
+
+test('read-only projections never become training, receipt or progress data',async()=>{
+  const {request,take,read}=productPage()
+  const body={c_id:12,compact:1,pagesize:9999}
+  request('lexicon/v1/list',body).reply({total:1,last_key:'private',existing_id:[3],
+    data:[{id:3,g_id:4,c_id:12,word:'test',history:'private'}]})
+  assert.equal(take('trainingWords',body),undefined)
+  assert.equal(take('words',{...body,compact:0}),undefined)
+  assert.deepEqual(await read('words',body),{total:1,data:[{id:3,g_id:4,c_id:12,word:'test'}]})
+  request('lexicon/v1/chapter/list',{g_id:4}).reply({chapters:[{list:[]}]})
+  assert.equal(take('chapters',{g_id:4}),undefined)
+  request('lexicon/v2/chapter/list',{g_id:4}).reply({chapters:[{list:[{id:12,g_id:4,article_duration:7}]}]})
+  assert.equal((await read('articleChapters',{g_id:4})).chapters[0].list[0].article_duration,7)
+  assert.equal((await read('chapters',{g_id:4})).chapters[0].list[0].article_duration,undefined)
+  request('reader/v1/documents/show',{id:7}).reply({annotations:['private']})
+  assert.equal(take('readerDocument',{id:7}),undefined)
+})
+
+test('jijing suite and part with the same numeric key remain independent',async()=>{
+  const {request,read}=productPage()
+  const input={testId:'11'}
+  const part={...papers.listening.parts[0],paper_id:11,file_url:'part'}
+  request('zhenti/v2/jj/test/show/11').reply({parts:[{...part,file_url:'suite'}]})
+  request('zhenti/v2/jj/part/show/11').reply(part)
+  assert.equal((await read('listeningJijingPart',input)).file_url,'part')
+  assert.equal((await read('listeningJijingExam',input)).parts[0].file_url,'suite')
+})
+
+test('jijing suite and single part both reject missing transcripts',()=>{
+  const {request,take}=productPage()
+  const part={...papers.listening.parts[0],paper_id:11,content:[]}
+  request('zhenti/v2/jj/test/show/11').reply({parts:[part]})
+  request('zhenti/v2/jj/part/show/11').reply(part)
+  assert.equal(take('listeningJijingPart',{testId:'11'}),undefined)
+  assert.equal(take('listeningJijingExam',{testId:'11'}),undefined)
+})
+
+test('speaking, synonyms and paged reading catalogs retain their own scope',async()=>{
+  const {request,take,read}=productPage()
+  request('kouyu-zhenti/v2/part1/list').reply({list:[{oral_materials_id:7,part_type:1,
+    mkt_oral_materials_title:'Sports',practice_results:'private'}]})
+  assert.equal(take('speakingPart2',{}),undefined)
+  assert.equal((await read('speakingPart1'))[0][0].title,'Sports')
+  request('synonym/v2/chapter/list',{book_id:10}).reply({book:{id:10},categories:[]})
+  assert.equal(take('synonymChapters',{book_id:11}),undefined)
+  assert.equal((await read('synonymChapters',{book_id:10})).book.id,10)
+  const scope={subject:'reading',track:'a',book:21,page:2}
+  request('reader/v1/documents/list',scope).reply({items:[{id:4,subject:'reading',track:'a',
+    book_number:21,version_id:9}],page:2,page_size:1,total:2})
+  assert.equal(take('readerCatalog',{...scope,track:'g'}),undefined)
+  assert.equal((await read('readerCatalog',scope)).items[0].version_id,9)
 })

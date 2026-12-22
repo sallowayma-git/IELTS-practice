@@ -20,11 +20,13 @@ fn only_catalog_granted_books_are_readable() {
 fn changing_account_invalidates_all_grants() {
     let mut session = Session::default();
     session.accept_owner("1".into()).unwrap();
+    session.directory.insert("readingCatalog", json!({}), json!([{"id":1}]));
     catalog(&mut session, json!([{"id":1,"name":"Book","type":"lexicon"}])).unwrap();
     assert!(session.accept_owner("2".into()).is_err());
     assert!(session.owner.is_none());
     assert!(session.books.is_empty());
     assert!(session.chapters.is_empty());
+    assert!(session.directory.get("readingCatalog", &json!({})).is_none());
     session.accept_owner("2".into()).unwrap();
     assert_eq!(session.owner.as_deref(), Some("2"));
 }

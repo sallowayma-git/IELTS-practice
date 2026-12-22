@@ -193,6 +193,9 @@
       </template>
       <button v-if="localRecord || reviewMode || historyBack" class="btn-text" type="button" @click="handleLeave">{{ returnLabel }}</button>
     </p>
+    <p v-if="idictationPreview && examReady" class="runified-status" role="status">
+      {{ t('providers.idictation.reading-preview') }}
+    </p>
     <p v-if="idictationPending && examReady && !submission" class="runified-status" role="status">
       {{ idictationState.phase === 'prepared' ? t('providers.idictation.reading-prepared') : t('providers.idictation.reading-unknown') }}
       <button class="btn-text" type="button" :disabled="submitting || leaving" @click="handleLeave">{{ t('providers.idictation.leave-with-draft') }}</button>
@@ -594,6 +597,7 @@ const idictationExam = computed(() => isIdictationReading(props.assetId || route
 const idictationState = ref(null)
 const idictationSending = ref(false)
 const idictationPending = computed(() => idictationExam.value && readingFrozen(idictationState.value))
+const idictationPreview = computed(() => idictationExam.value && idictationState.value?.previewOnly === true)
 const idictationPart = ref(1)
 watch(() => props.assetId, () => { idictationPart.value = 1 })
 const idictationSections = computed(() => idictationExam.value && payload.value
@@ -1195,6 +1199,7 @@ function askCoachFromSelection() {
 }
 const canSubmit = computed(() => Boolean(
   asset.value
+  && !idictationPreview.value
   && payload.value
   && !loading.value
   && !submitting.value
@@ -2139,6 +2144,7 @@ async function flushReadingEdits() {
 }
 
 function canWriteDraft() {
+  if (idictationPreview.value) return false
   const committed = suiteSession.value?.sequence?.some(entry => entry.assetId === asset.value?.id && entry.status === 'submitted')
   return isTauriRuntime() && examReady.value && Boolean(asset.value?.id) && !readOnlyMode.value && !committed
 }
@@ -2291,7 +2297,7 @@ function goToNextEndlessAsset() { return modeFlow.goToNextEndlessAsset() }
 function stopEndlessMode() { return modeFlow.stopEndlessMode() }
 async function handleLeave() {
   if (!await flushReadingEdits()) return
-  if (idictationPending.value) return router.push(readingBank)
+  if (idictationPending.value || idictationPreview.value) return router.push(readingBank)
   if (vocabularySourceMode.value) {
     return router.push({ name: 'Vocabulary', query: { readingSources: '1', vocabularyAsset: asset.value?.id || props.assetId } })
   }

@@ -344,12 +344,12 @@ export const idictationMessages = {
     "Close iDictation sync"
   ],
   "providers.idictation.connecting-loads-resources-in-the-background-the": [
-    "连接后会在后台加载题源。首次使用或登录过期时，在原站窗口登录后回来确认。同步的章节可在生词本中选择和复习。",
-    "Connecting loads resources in the background. The first time you connect, or when your session expires, sign in on iDictation and come back to confirm. Synced chapters are available for review in Vocabulary."
+    "首次使用或会话过期时，在原站窗口登录后回来确认。若题库加载失败，可在该窗口打开对应目录或试卷，保持页面打开，再回到 EVO 选择同一项。同步的章节可在生词本中复习。",
+    "Sign in on iDictation and return to confirm. If loading fails, open the matching list or paper in that window. Keep it open and select the same item in EVO. Review synced chapters in Vocabulary."
   ],
   "providers.idictation.open-idictation-sign-in": [
-    "打开原站登录",
-    "Open iDictation sign-in"
+    "打开原站登录或选题",
+    "Open iDictation to sign in or choose a paper"
   ],
   "providers.idictation.verifying-account": [
     "正在验证账号…",
@@ -970,6 +970,10 @@ export const idictationMessages = {
   "providers.idictation.back-to-reading-bank": [
     "返回爱听写真题库",
     "Return to iDictation reading tests"
+  ],
+  "providers.idictation.reading-preview": [
+    "本卷含新题型，可在此试做。作答不会保存或提交，离开后将清空。",
+    "This paper includes a new question type. You can practise here, but answers are discarded on exit and cannot be submitted."
   ],
   "providers.idictation.reading-prepared": [
     "交卷请求尚未发出，原稿已保存在本机。可继续发送或退出后再处理。",

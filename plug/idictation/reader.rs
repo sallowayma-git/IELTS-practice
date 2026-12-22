@@ -124,11 +124,10 @@ pub async fn idictation_reader_catalog(app: AppHandle, account: State<'_, Accoun
         return Err("请选择有效的精读书册和页码".into());
     }
     let mut session = account.0.lock().await;
-    verify(&app, &mut session).await?;
     session.reader.grants.clear();
-    let value = transport::read(&app, "readerCatalog", json!({"subject":"reading","track":track,"book":book,"page":page})).await?;
-    verify(&app, &mut session).await?;
-    catalog(&mut session.reader, value, &track, book, page)
+    let scope = json!({"subject":"reading","track":track,"book":book,"page":page});
+    super::directory::load(&app, &mut session, "readerCatalog", scope,
+        |session, value| catalog(&mut session.reader, value.clone(), &track, book, page)).await
 }
 
 #[tauri::command]

@@ -93,7 +93,7 @@ test('a pending reading exits without an autosave but protects edits while submi
     readingFrozen: examLibrary({}).readingFrozen,
     props: {}, suiteSession: vue.ref(null), isTauriRuntime: () => true,
     examReady: vue.ref(true), asset: vue.ref({ id: 'idictation-reading-asset' }),
-    readOnlyMode: vue.ref(true), submitting: vue.ref(false), tauriAttemptId: 'saved',
+    readOnlyMode: vue.ref(true), idictationPreview: vue.ref(false), submitting: vue.ref(false), tauriAttemptId: 'saved',
     draftQueue: { save: () => assert.fail('a pending submission must not autosave') }
   }
   const canWrite = source.slice(source.indexOf('function canWriteDraft()'), source.indexOf('async function writeTauriDraft()'))
@@ -105,6 +105,11 @@ test('a pending reading exits without an autosave but protects edits while submi
     return guard
   }`)(state)
   assert.notEqual(await leave(), false)
+  state.readOnlyMode.value = false
+  state.idictationPreview.value = true
+  assert.notEqual(await leave(), false)
+  state.idictationPreview.value = false
+  state.readOnlyMode.value = true
   state.idictationSending.value = true
   assert.equal(await leave(), false)
   state.idictation.readingState = async () => ({ phase: 'unknown', attemptId: 'other' })

@@ -1,6 +1,8 @@
 //! 爱听写 source adapter. Product-owned transport, vocabulary and material contracts.
 pub mod vocabulary;
 mod material;
+mod image;
+mod directory;
 mod transport;
 pub mod service;
 pub mod reader;
