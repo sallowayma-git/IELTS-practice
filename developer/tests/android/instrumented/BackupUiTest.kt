@@ -34,6 +34,12 @@ class BackupUiTest {
     private fun status(text: String) = compose.waitUntil(20_000) {
         compose.onAllNodes(hasTestTag("backup-status") and hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
     }
+    private fun waitForPicker() = compose.waitUntil(20_000) {
+        // Keep advancing Compose's test clock while capture finishes and the
+        // LaunchedEffect opens the external Activity. UiDevice.wait alone does
+        // not drive the app's pending recomposition under the Compose rule.
+        device.hasObject(By.pkg(Pattern.compile(".*documentsui")))
+    }
     @Before fun prepare() {
         app.database.clearAllTables()
         runBlocking { seedBackupFixture(app.database); app.preferences.setTheme("system") }
@@ -42,7 +48,7 @@ class BackupUiTest {
     }
     private fun chooseAndSave() {
         val roots = By.text("EVO backup tests")
-        device.wait(Until.hasObject(By.pkg(Pattern.compile(".*documentsui"))), 10_000)
+        waitForPicker()
         if (!device.hasObject(roots)) {
             requireNotNull(device.wait(Until.findObject(By.desc(Pattern.compile("Show roots|Open navigation drawer", Pattern.CASE_INSENSITIVE))), 5_000))
                 { "Missing document roots control" }.click()
@@ -69,13 +75,24 @@ class BackupUiTest {
     @Test fun systemPickerCancelRecreationAndSavePreserveAllData() {
         val before = runBlocking { app.backups.capture() }
         action("backup-export")
-        assertTrue(device.wait(Until.hasObject(By.pkg(Pattern.compile(".*documentsui"))), 10_000))
+        waitForPicker()
         device.pressBack(); status("取消")
         assertEquals(before, runBlocking { app.backups.capture() })
+        val previous = compose.activity
         action("backup-export")
-        assertTrue(device.wait(Until.hasObject(By.pkg(Pattern.compile(".*documentsui"))), 10_000))
-        compose.activityRule.scenario.recreate()
-        chooseAndSave(); status("已保存并验证")
+        waitForPicker()
+        try {
+            // Recreate through a real configuration change while DocumentsUI
+            // owns the foreground. ActivityScenario.recreate waits for an idle
+            // target Activity and cannot drive this external-Activity flow.
+            device.setOrientationLeft()
+            chooseAndSave(); status("已保存并验证")
+            compose.waitUntil(20_000) { compose.runOnUiThread {
+                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                    .filterIsInstance<MainActivity>().any { it !== previous }
+            } }
+        } finally { device.setOrientationNatural(); device.unfreezeRotation() }
         assertEquals(before, exported()); assertEquals(before, runBlocking { app.backups.capture() })
         assertEquals(1, app.contentResolver.call(provider, "result", null, null)!!.getInt("count"))
         assertEquals("system", runBlocking { app.preferences.theme.first() })
