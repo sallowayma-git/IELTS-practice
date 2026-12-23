@@ -53,21 +53,28 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     require('name="q14" placeholder="27" aria-label="27"' in projected and 'name="q16" aria-label="29"' in projected, 'native controls retained old numbers')
 
     assets = invoke(driver, 'reading_list_assets', {})
-    chosen = [next(a for a in assets if a['id']=='p3-low-219'),
-              next(a for a in assets if a['id']=='p1-medium-57'),
-              next(a for a in assets if a.get('category')=='P2' and not a.get('pdfOnly') and a.get('sourceKind')=='builtin')]
+    p2 = next(a['id'] for a in assets if a.get('category') == 'P2' and not a.get('pdfOnly') and a.get('sourceKind') == 'builtin')
+
+    def start_custom(mode, p1):
+        choose_mode(mode, 'custom')
+        for asset_id in ('p3-low-219', p1, p2):
+            click(f'[data-reading-asset-id="{asset_id}"] [data-action="start"]')
+        if mode == 'stationary':
+            # Remove P1 without losing P2/P3, then replace it.
+            click('[aria-label="删除 P1 已选题"]')
+            require(driver.script("return document.querySelector('[data-custom-suite-category=P2]').textContent.includes('删除') && document.querySelector('[data-custom-suite-category=P3]').textContent.includes('删除')"), 'removing P1 erased other slots')
+            click(f'[data-reading-asset-id="{p1}"] [data-action="start"]')
+        click('[data-custom-suite-confirm]')
+
     results = []
     for mode in ("simulation", "classic", "stationary"):
         library()
-        choose_mode(mode, 'custom' if mode == 'stationary' else 'all')
-        if mode == 'stationary':
-            # Fill out of order, remove P1 without losing P2/P3, then replace it.
-            for asset in chosen:
-                click(f'[data-reading-asset-id="{asset["id"]}"] [data-action="start"]')
-            click('[aria-label="删除 P1 已选题"]')
-            require(driver.script("return document.querySelector('[data-custom-suite-category=P2]').textContent.includes('删除') && document.querySelector('[data-custom-suite-category=P3]').textContent.includes('删除')"), 'removing P1 erased other slots')
-            click(f'[data-reading-asset-id="{chosen[1]["id"]}"] [data-action="start"]')
-            click('[data-custom-suite-confirm]')
+        if mode == 'classic':
+            choose_mode(mode, 'all')
+        else:
+            # A random P1 can be entirely drag-and-drop. Use a known radio question
+            # for restoration and a distinct paper for the two-attempt redo check.
+            start_custom(mode, 'p1-high-05' if mode == 'simulation' else 'p1-medium-57')
         wait_part(1)
         wait(driver, """
             const timer = document.querySelector('#timer')?.textContent.trim();
@@ -241,10 +248,7 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     results.append({'mode':'timeout','suiteId':timeout_id,'status':'passed'})
     # Leave an unfinished paper for the harness's actual process restart.
     library()
-    choose_mode('simulation', 'custom')
-    for asset in chosen:
-        click(f'[data-reading-asset-id="{asset["id"]}"] [data-action="start"]')
-    click('[data-custom-suite-confirm]')
+    start_custom('simulation', 'p1-medium-57')
     wait_part(1)
     restart_id = driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
     filled = driver.script('''
