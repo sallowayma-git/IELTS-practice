@@ -293,17 +293,17 @@ pub fn list_learning_events_filtered(
 ) -> DbResult<Vec<LearningEvent>> {
     let limit = i64::from(query.limit.clamp(1, 101));
     let mut statement = conn.prepare(
-        "SELECT id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,attempt_id,question_id,skill_key,occurred_at,payload_json,schema_version,consolidation_state,sensitivity,created_at,updated_at
+        "SELECT id,user_id,event_type,source_kind,source_id,idempotency_key,activity,asset_id,attempt_id,question_id,skill_key,ielts_attempt_time(occurred_at),payload_json,schema_version,consolidation_state,sensitivity,created_at,updated_at
          FROM learning_events
          WHERE (?1 IS NULL OR event_type = ?1)
            AND (?2 IS NULL OR skill_key = ?2)
            AND (?3 IS NULL OR activity = ?3)
-           AND (?4 IS NULL OR occurred_at >= ?4)
-           AND (?5 IS NULL OR occurred_at <= ?5)
+           AND (?4 IS NULL OR julianday(ielts_attempt_time(occurred_at)) >= julianday(?4))
+           AND (?5 IS NULL OR julianday(ielts_attempt_time(occurred_at)) <= julianday(?5))
            AND (?6 IS NULL OR asset_id = ?6)
            AND (?7 IS NULL OR attempt_id = ?7)
            AND sensitivity = 'normal'
-         ORDER BY occurred_at DESC, id DESC LIMIT ?8",
+         ORDER BY julianday(ielts_attempt_time(occurred_at)) DESC, id DESC LIMIT ?8",
     )?;
     let rows = statement.query_map(
         params![
@@ -689,7 +689,7 @@ fn completed_reading_attempt_ids(conn: &Connection, limit: u32) -> DbResult<Vec<
     let mut statement = conn.prepare(
         "SELECT id FROM attempts
          WHERE activity = 'reading' AND status = 'completed'
-         ORDER BY COALESCE(completed_at, submitted_at, started_at), id LIMIT ?1",
+         ORDER BY julianday(ielts_attempt_time(COALESCE(completed_at, submitted_at, started_at))), id LIMIT ?1",
     )?;
     let rows = statement.query_map(params![limit], |row| row.get::<_, String>(0))?;
     rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
@@ -700,7 +700,7 @@ fn completed_listening_attempt_ids(conn: &Connection, limit: u32) -> DbResult<Ve
     let mut statement = conn.prepare(
         "SELECT id FROM attempts
          WHERE activity = 'listening' AND status = 'completed'
-         ORDER BY COALESCE(completed_at, submitted_at, started_at), id LIMIT ?1",
+         ORDER BY julianday(ielts_attempt_time(COALESCE(completed_at, submitted_at, started_at))), id LIMIT ?1",
     )?;
     let rows = statement.query_map(params![limit], |row| row.get::<_, String>(0))?;
     rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
@@ -829,18 +829,25 @@ fn attempt_ordinal_and_gap(
         return Ok(frozen);
     }
     let asset_id = attempt.asset_id.as_deref().unwrap_or_default();
-    let terminal_at = attempt
+    let mut terminal_at = attempt
         .completed_at
         .as_deref()
         .or(attempt.submitted_at.as_deref())
-        .unwrap_or(&attempt.started_at);
-    let ordinal = conn.query_row(
-        "SELECT COUNT(*) FROM attempts
-         WHERE activity = 'reading' AND status = 'completed' AND asset_id = ?1
-           AND (COALESCE(completed_at,submitted_at,started_at) < ?2
-                OR (COALESCE(completed_at,submitted_at,started_at) = ?2 AND id <= ?3))",
-        params![asset_id, terminal_at, attempt.id],
-        |row| row.get::<_, i64>(0),
+        .unwrap_or(&attempt.started_at)
+        .to_owned();
+    crate::attempts::time::for_display(&mut terminal_at);
+    // Only new events reach this point. Keep existing ordinals and gaps frozen.
+    let (ordinal, previous): (i64, Option<String>) = conn.query_row(
+        "WITH earlier AS (
+            SELECT id, ielts_attempt_time(COALESCE(completed_at,submitted_at,started_at)) AS stamp
+            FROM attempts
+            WHERE activity='reading' AND status='completed' AND asset_id=?1 AND id<>?2
+              AND (julianday(stamp),id) < (julianday(?3),?2)
+         )
+         SELECT COUNT(*)+1, (SELECT stamp FROM earlier ORDER BY julianday(stamp) DESC,id DESC LIMIT 1)
+         FROM earlier",
+        params![asset_id, attempt.id, terminal_at],
+        |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
     let persisted_ordinal: i64 = conn.query_row(
         "SELECT COALESCE(MAX(json_extract(payload_json, '$.attemptOrdinal')), 0)
@@ -850,20 +857,9 @@ fn attempt_ordinal_and_gap(
         params![asset_id, attempt.id],
         |row| row.get(0),
     )?;
-    let previous: Option<String> = conn
-        .query_row(
-            "SELECT COALESCE(completed_at,submitted_at,started_at) FROM attempts
-             WHERE activity = 'reading' AND status = 'completed' AND asset_id = ?1 AND id != ?2
-               AND (COALESCE(completed_at,submitted_at,started_at) < ?3
-                    OR (COALESCE(completed_at,submitted_at,started_at) = ?3 AND id < ?2))
-             ORDER BY COALESCE(completed_at,submitted_at,started_at) DESC,id DESC LIMIT 1",
-            params![asset_id, attempt.id, terminal_at],
-            |row| row.get(0),
-        )
-        .optional()?;
     let gap_hours = previous.as_deref().and_then(|previous| {
         let previous = chrono::DateTime::parse_from_rfc3339(previous).ok()?;
-        let current = chrono::DateTime::parse_from_rfc3339(terminal_at).ok()?;
+        let current = chrono::DateTime::parse_from_rfc3339(&terminal_at).ok()?;
         Some((current - previous).num_seconds() as f64 / 3600.0)
     });
     let ordinal = u32::try_from(ordinal.max(persisted_ordinal.saturating_add(1)))

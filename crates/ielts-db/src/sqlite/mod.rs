@@ -122,6 +122,7 @@ pub fn open_connection(opts: &DbOpenOptions) -> DbResult<Connection> {
     }
 
     let conn = Connection::open_with_flags(&opts.path, flags)?;
+    crate::attempts::time::register(&conn)?;
     conn.busy_timeout(std::time::Duration::from_millis(
         opts.busy_timeout_ms as u64,
     ))?;

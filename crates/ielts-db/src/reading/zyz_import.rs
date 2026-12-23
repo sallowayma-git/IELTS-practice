@@ -500,15 +500,30 @@ fn timestamp(value: &Value) -> Option<DateTime<Utc>> {
         return DateTime::from_timestamp_millis(milliseconds);
     }
     let raw = text(value)?;
-    DateTime::parse_from_rfc3339(raw)
-        .ok()
-        .map(|value| value.with_timezone(&Utc))
+    crate::local_day::practice_instant(raw).map(|value| value.to_utc()).or_else(|| {
+        let day = NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok()?;
+        crate::local_day::midnight_utc(day, &chrono::Local).ok()
+    })
+}
+
+fn attempt_times(
+    summary: &Value, duration_ms: u64, clock: impl Fn(&Value) -> Option<DateTime<Utc>>,
+) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
+    let completed = [
+        &summary["browseScore"]["submittedAt"],
+        &summary["completedAt"],
+        &summary["endTime"],
+        &summary["date"],
+        &summary["timestamp"],
+    ]
+    .into_iter()
+    .find_map(&clock)?;
+    let started = clock(&summary["startTime"])
         .or_else(|| {
-            NaiveDate::parse_from_str(raw, "%Y-%m-%d")
-                .ok()
-                .and_then(|value| value.and_hms_opt(0, 0, 0))
-                .map(|value| value.and_utc())
+            completed.checked_sub_signed(chrono::Duration::milliseconds(duration_ms as i64))
         })
+        .filter(|start| *start <= completed)?;
+    Some((started, completed))
 }
 
 fn duration_ms(summary: &Value) -> Option<u64> {
@@ -627,23 +642,8 @@ fn build_attempt(
 ) -> Result<AttemptRecord, ZyzImportStatus> {
     use ZyzImportStatus::UnsupportedRecord;
     let ungraded = summary["graded"] == false || summary["gradable"] == false;
-    let completed = [
-        &summary["browseScore"]["submittedAt"],
-        &summary["completedAt"],
-        &summary["endTime"],
-        &summary["date"],
-        &summary["timestamp"],
-    ]
-    .into_iter()
-    .find_map(timestamp)
-    .ok_or(UnsupportedRecord)?;
     let duration_ms = duration_ms(summary).ok_or(UnsupportedRecord)?;
-    let started = timestamp(&summary["startTime"])
-        .or_else(|| {
-            completed.checked_sub_signed(chrono::Duration::milliseconds(duration_ms as i64))
-        })
-        .filter(|start| *start <= completed)
-        .ok_or(UnsupportedRecord)?;
+    let (started, completed) = attempt_times(summary, duration_ms, timestamp).ok_or(UnsupportedRecord)?;
     let earned = summary["browseScore"]["earned"].as_f64();
     let possible = summary["browseScore"]["possible"]
         .as_u64()
@@ -712,7 +712,7 @@ struct PlannedImport {
     history_origins: Vec<(String, Origin)>,
 }
 
-fn estimate_status(conn: &Connection, attempt: &AttemptRecord) -> DbResult<ZyzImportStatus> {
+fn estimate_status(conn: &Connection, attempt: &AttemptRecord, summary: &Value) -> DbResult<ZyzImportStatus> {
     let exists: bool = conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM attempts WHERE id = ?1)",
         [&attempt.id],
@@ -721,13 +721,31 @@ fn estimate_status(conn: &Connection, attempt: &AttemptRecord) -> DbResult<ZyzIm
     if !exists {
         return Ok(ZyzImportStatus::Ready);
     }
-    Ok(
-        if same_attempt(&get_history_detail(conn, &attempt.id)?.attempt, attempt) {
-            ZyzImportStatus::Duplicate
-        } else {
-            ZyzImportStatus::Conflict
-        },
-    )
+    let existing = get_history_detail(conn, &attempt.id)?.attempt;
+    if same_attempt(&existing, attempt) {
+        return Ok(ZyzImportStatus::Duplicate);
+    }
+    // Compare only. Older imports recorded date-only values at UTC midnight
+    // and skipped bare clocks. Reimporting the same source must stay idempotent.
+    let legacy_clock = |value: &Value| {
+        if let Some(milliseconds) = value.as_i64() {
+            return DateTime::from_timestamp_millis(milliseconds);
+        }
+        let raw = text(value)?;
+        DateTime::parse_from_rfc3339(raw).ok().map(|at| at.to_utc()).or_else(|| {
+            Some(NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok()?.and_hms_opt(0, 0, 0)?.and_utc())
+        })
+    };
+    if let Some((start, end)) = attempt_times(summary, attempt.duration_ms, legacy_clock) {
+        let mut legacy = attempt.clone();
+        legacy.started_at = iso(start);
+        legacy.completed_at = Some(iso(end));
+        legacy.submitted_at = legacy.completed_at.clone();
+        if same_attempt(&existing, &legacy) {
+            return Ok(ZyzImportStatus::Duplicate);
+        }
+    }
+    Ok(ZyzImportStatus::Conflict)
 }
 
 fn same_attempt(existing: &AttemptRecord, incoming: &AttemptRecord) -> bool {
@@ -823,6 +841,7 @@ fn estimate_with_origin(
     attempt: &mut AttemptRecord,
     origin: &Origin,
     owners: &SourceOwners,
+    summary: &Value,
     planned: &BTreeMap<String, usize>,
     inserts: &[AttemptRecord],
 ) -> DbResult<ZyzImportStatus> {
@@ -838,7 +857,7 @@ fn estimate_with_origin(
             ZyzImportStatus::Conflict
         });
     }
-    estimate_status(conn, attempt)
+    estimate_status(conn, attempt, summary)
 }
 
 fn plan(conn: &Connection, payload: &str) -> DbResult<PlannedImport> {
@@ -905,6 +924,7 @@ fn plan_for(conn: &Connection, payload: &str, all_history: bool) -> DbResult<Pla
                         &mut attempt,
                         origin,
                         &owners,
+                        summary,
                         &planned,
                         &inserts,
                     )?;

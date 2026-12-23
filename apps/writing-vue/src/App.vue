@@ -88,7 +88,7 @@ const route = useRoute()
 const router = useRouter()
 // The reading exam routes own their whole viewport under the unified IELTS
 // skin; neither shell skin applies, so they run under a neutral root class.
-const unifiedExamRouteNames = new Set(['PracticeReading', 'OnlineReadingSuite', 'PracticeReadingReview', 'PracticeReadingSuiteReview', 'PracticeListening', 'PracticeListeningReview'])
+const unifiedExamRouteNames = new Set(['PracticeReading', 'PracticeReadingReview', 'PracticeReadingSuiteReview', 'PracticeListening', 'PracticeListeningReview'])
 const shellSkinClass = computed(() => {
   if (unifiedExamRouteNames.has(route.name)) return 'atlas-unified'
   return showShellNav.value ? 'atlas-paper' : 'atlas-exam'
@@ -100,7 +100,12 @@ const prefersReducedMotion = computed(() => {
 })
 // With View Transitions the router drives the motion; <transition> is the fallback.
 const showRouteTransition = computed(() => !supportsViewTransitions && showShellNav.value && !prefersReducedMotion.value)
-const routeViewKey = computed(() => route.path || String(route.name || route.fullPath))
+const routeViewKey = computed(() => {
+  if (route.name === 'PracticeListening' || route.name === 'PracticeListeningReview') {
+    return `${route.path}:${route.query.suiteSessionId || ''}`
+  }
+  return route.path || String(route.name || route.fullPath)
+})
 </script>
 
 <style scoped>
@@ -166,7 +171,7 @@ const routeViewKey = computed(() => route.path || String(route.name || route.ful
     padding: 22px 16px 36px;
   }
 
-  .app-main--frameless:has(> :is(.listening-exam, .online-suite)) {
+  .app-main--frameless:has(> .listening-exam) {
     padding: 0;
   }
 }

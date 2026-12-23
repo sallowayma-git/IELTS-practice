@@ -2,59 +2,21 @@
  * Suite / endless / memorize mode repository — Tauri only.
  */
 
-import { invokeData, isTauriRuntime } from '@/api/tauri-bridge.js'
+import { invokeData, isTauriRuntime } from './tauri-bridge.js'
 import { endlessSubmitIdempotencyKey } from './mode-idempotency.js'
 
 function newKey(prefix = 'mode') {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-export async function createSuite(payload) {
-  return { source: 'tauri', session: await invokeData('suite_create', {
-    cmd: {
-      flowMode: payload.flowMode || 'simulation',
-      frequencyScope: payload.frequencyScope || 'all',
-      seed: payload.seed || null,
-      sequence: (payload.sequence || []).map((item) =>
-        typeof item === 'string'
-          ? { assetId: item }
-          : {
-              assetId: item.assetId || item.examId || item.id,
-              title: item.title || null,
-              category: item.category || null
-            }
-      ),
-      timer: payload.timer || null,
-      idempotencyKey: payload.idempotencyKey || newKey('suite-create')
-    }
-  }) }
-}
-
 export async function getSuite(suiteId) {
   return { source: 'tauri', session: await invokeData('suite_get', { suiteId }) }
 }
 
-export async function submitSuitePassage(payload) {
-  return { source: 'tauri', result: await invokeData('suite_submit_passage', {
-    revisions: payload.revisions || null,
-    cmd: {
-      suiteId: payload.suiteId,
-      assetId: payload.assetId,
-      assetRevision: payload.assetRevision ?? null,
-      assetFingerprint: payload.assetFingerprint || null,
-      answers: payload.answers || {},
-      markedQuestions: payload.markedQuestions || [],
-      questionTimeline: payload.questionTimeline || [],
-      durationMs: payload.durationMs ?? null,
-      titleSnapshot: payload.titleSnapshot || null,
-      timerSnapshot: payload.timerSnapshot || null,
-      idempotencyKey: payload.idempotencyKey || newKey('suite-submit')
-    }
+export async function cancelSuite(suiteId, force = false, { expectedUpdatedAt, expectedSentAssetIds } = {}) {
+  return { source: 'tauri', session: await invokeData('suite_cancel', {
+    suiteId, force, expectedUpdatedAt, expectedSentAssetIds
   }) }
-}
-
-export async function cancelSuite(suiteId) {
-  return { source: 'tauri', session: await invokeData('suite_cancel', { suiteId }) }
 }
 
 export async function createEndless(payload) {
@@ -100,6 +62,7 @@ export async function saveEndlessPassageDraft(payload) {
 
 export async function saveSuitePassageDraft(payload) {
   return { source: 'tauri', result: await invokeData('suite_save_passage_draft', {
+    expectedUpdatedAt: payload.expectedUpdatedAt,
     cmd: {
       position: payload.position,
       suiteId: payload.suiteId,
@@ -158,9 +121,7 @@ export async function finishMemorize(attemptId) {
 }
 
 export const modesRepository = {
-  createSuite,
   getSuite,
-  submitSuitePassage,
   saveSuitePassageDraft,
   cancelSuite,
   createEndless,

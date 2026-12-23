@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
 import {
   buildEndlessNextRoute,
-  buildSuiteReviewNavigationTarget,
-  findNextActiveSuitePassage,
   mapTauriSubmissionToUi,
   readingDraftOwnerMatches
 } from '../../../apps/writing-vue/src/modules/practice-reading/readingModeFlowCore.js'
@@ -57,33 +55,6 @@ const withAnalysis = mapTauriSubmissionToUi({
 }, { assetId: 'asset-1' })
 assert.deepEqual(withAnalysis.analysisSignals, analysisSignals)
 assert.deepEqual(withAnalysis.singleAttemptAnalysis, singleAttemptAnalysis)
-
-const sequence = [
-  { status: 'submitted', assetId: 'a1', sessionId: 's1' },
-  { status: 'active', assetId: 'a2' },
-  { status: 'pending', assetId: 'a3' }
-]
-assert.equal(findNextActiveSuitePassage(sequence, 'a1').assetId, 'a2')
-assert.equal(findNextActiveSuitePassage(sequence, 'a2'), null)
-
-const reviewTarget = buildSuiteReviewNavigationTarget({
-  direction: 'next',
-  currentIndex: 0,
-  sequence,
-  suiteSessionId: 'suite-1'
-})
-assert.equal(reviewTarget.name, 'PracticeReading')
-assert.equal(reviewTarget.params.assetId, 'a2')
-assert.equal(reviewTarget.query.suiteSessionId, 'suite-1')
-
-const prevTarget = buildSuiteReviewNavigationTarget({
-  direction: 'prev',
-  currentIndex: 1,
-  sequence,
-  suiteSessionId: 'suite-1'
-})
-assert.equal(prevTarget.name, 'PracticeReadingReview')
-assert.equal(prevTarget.params.sessionId, 's1')
 
 const endlessRoute = buildEndlessNextRoute('next-asset', 'endless-1')
 assert.deepEqual(endlessRoute, {

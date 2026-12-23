@@ -1,3 +1,4 @@
+import { endSuite } from '../../../apps/writing-vue/src/modules/practice-library/suiteLock.js'
 import { t } from '../../../apps/writing-vue/src/i18n/index.js'
 
 import assert from 'node:assert/strict'
@@ -199,9 +200,9 @@ test('the bank dialog allows cancellation up to the switch and protects the swit
 })
 
 
-test('a still-readable suite can be ended after confirming its own session', async () => {
+test('any running suite can be ended after confirming its own session', async () => {
   const source = read('views/PracticeReadingSuitePage.vue')
-  const start = source.lastIndexOf('<button ', source.indexOf('route.query.resolveReadingUpdate'))
+  const start = source.lastIndexOf('<button ', source.indexOf('data-suite-end'))
   const end = source.indexOf('</button>', start) + '</button>'.length
   const handlerStart = source.indexOf('async function closeSuite()')
   const handlerEnd = source.indexOf('async function openPassage(', handlerStart)
@@ -210,19 +211,16 @@ test('a still-readable suite can be ended after confirming its own session', asy
   const closing = vue.ref(false)
   const loading = vue.ref(false)
   const error = vue.ref('')
-  const route = vue.reactive({ query: {} })
   const cancelled = []
   let confirmed = false
-  const createHandler = new Function('suite', 'unavailableVersion', 'closing', 'loading', 'error', 'window', 'practiceReadingSuite', 't',
+  const createHandler = new Function('suite', 'unavailableVersion', 'closing', 'loading', 'error', 'window', 'suiteWorkflow', 't',
+    'endSuite', 'retryFailed',
     source.slice(handlerStart, handlerEnd) + '\nreturn closeSuite')
   const closeSuite = createHandler(suite, unavailableVersion, closing, loading, error,
     { confirm: () => confirmed }, {
       async cancel(id) { cancelled.push(id); return { sessionId: id, status: 'cancelled' } }
-    }, t)
-  const root = mountFragment(source.slice(start, end), () => ({ suite, unavailableVersion, closing, loading, route, closeSuite }))
-  assert.equal(buttons(root, '结束这套练习').length, 0)
-  route.query.resolveReadingUpdate = '1'
-  await settle()
+    }, t, endSuite, null)
+  const root = mountFragment(source.slice(start, end), () => ({ suite, unavailableVersion, closing, loading, closeSuite }))
   buttons(root, '结束这套练习')[0].props.onClick()
   await settle()
   assert.deepEqual(cancelled, [])

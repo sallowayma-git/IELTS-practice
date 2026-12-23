@@ -88,7 +88,7 @@ pub use listening::assets::{
     ListeningQuestionGroup, ListeningResourceAsset, ListeningResourceManifestV1,
 };
 pub use listening::attempt::{
-    get_open_listening_draft, save_listening_draft, submit_listening_attempt,
+    get_open_listening_draft, get_open_listening_draft_for_scope, save_listening_draft, submit_listening_attempt,
     ListeningDraftCommand, ListeningQuestionProgress, ListeningSubmitCommand, ListeningSubmitResult,
 };
 pub use memory::*;

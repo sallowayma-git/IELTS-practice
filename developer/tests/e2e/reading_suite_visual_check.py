@@ -127,6 +127,7 @@ def read_geometry(page):
             viewport: [innerWidth, innerHeight],
             documentScrollWidth: document.documentElement.scrollWidth,
             bodyScrollWidth: document.body.scrollWidth,
+            canEnd: Boolean(document.querySelector('[data-suite-end]:enabled')?.getClientRects().length),
             navVisible: Boolean(nav),
             mainFrameless: document.querySelector('.app-main')?.classList.contains('app-main--frameless'),
             summaryShadow: summary ? getComputedStyle(summary).boxShadow : '',
@@ -165,6 +166,8 @@ def assert_no_overflow(name, geometry):
 
 def assert_success(name, width, geometry):
     assert_no_overflow(name, geometry)
+    if not geometry["canEnd"]:
+        raise AssertionError(f"{name}: active suite lost its end action")
     if geometry["summaryShadow"] in ("", "none") or geometry["passagesShadow"] in ("", "none"):
         raise AssertionError(f"{name}: suite workspace lost its raised surfaces")
     if len(geometry["rows"]) != 3:
@@ -230,6 +233,8 @@ def main():
                 page.wait_for_selector(".suite-empty-state")
                 empty = read_geometry(page)
                 assert_no_overflow(f"{name}: empty", empty)
+                if empty["canEnd"] or page.locator(".inline-message-error").count():
+                    raise AssertionError(f"{name}: missing suite still offers an end action or shows a load error")
                 if page.locator(".suite-empty-state a").count() != 1:
                     raise AssertionError(f"{name}: empty state lost library return link")
 

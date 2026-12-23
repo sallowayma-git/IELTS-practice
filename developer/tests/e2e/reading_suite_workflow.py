@@ -44,28 +44,37 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     projection = (Path(__file__).resolve().parents[3] / 'apps/writing-vue/src/modules/practice-reading/suiteNumbering.js').read_text(encoding='utf-8').replace('export function', 'function')
     projected = driver.script(projection + '''
         const html = '<h4>Questions 11–13 and 14</h4><span class="matching-num">14.</span><li>15 <input id="q15" name="q15" placeholder="Answer for 15"></li><div class="flowchart-box">16 <input name="q12_40"></div><p>The year was 1907 and the population 14.</p>';
-        const result = projectSuiteHtml(html, {q11:'11',q14:'14',q15:'15',q16:'16'}, {q11:'24–26',q14:'27',q15:'28',q16:'29'}, true);
+        const native = '<input name="q14" placeholder="14" aria-label="14"><select name="q16" aria-label="16"></select>';
+        const result = projectSuiteHtml(html + native, {q11:'11',q14:'14',q15:'15',q16:'16'}, {q11:'24–26',q14:'27',q15:'28',q16:'29'}, true);
         return result;
     ''')
     require('Questions 24–26 and 27' in projected and '>27.</span>' in projected and '>28 <input' in projected and '>29 <input' in projected, f'numbering incomplete: {projected}')
     require('name="q12_40"' in projected and 'id="q15"' in projected and 'Answer for 28' in projected and '1907 and the population 14' in projected, 'numbering changed original identities or prose')
+    require('name="q14" placeholder="27" aria-label="27"' in projected and 'name="q16" aria-label="29"' in projected, 'native controls retained old numbers')
 
     assets = invoke(driver, 'reading_list_assets', {})
-    chosen = [next(a for a in assets if a['id']=='p3-low-219'),
-              next(a for a in assets if a['id']=='p1-medium-57'),
-              next(a for a in assets if a.get('category')=='P2' and not a.get('pdfOnly') and a.get('sourceKind')=='builtin')]
+    p2 = next(a['id'] for a in assets if a.get('category') == 'P2' and not a.get('pdfOnly') and a.get('sourceKind') == 'builtin')
+
+    def start_custom(mode, p1):
+        choose_mode(mode, 'custom')
+        for asset_id in ('p3-low-219', p1, p2):
+            click(f'[data-reading-asset-id="{asset_id}"] [data-action="start"]')
+        if mode == 'stationary':
+            # Remove P1 without losing P2/P3, then replace it.
+            click('[aria-label="删除 P1 已选题"]')
+            require(driver.script("return document.querySelector('[data-custom-suite-category=P2]').textContent.includes('删除') && document.querySelector('[data-custom-suite-category=P3]').textContent.includes('删除')"), 'removing P1 erased other slots')
+            click(f'[data-reading-asset-id="{p1}"] [data-action="start"]')
+        click('[data-custom-suite-confirm]')
+
     results = []
     for mode in ("simulation", "classic", "stationary"):
         library()
-        choose_mode(mode, 'custom' if mode == 'stationary' else 'all')
-        if mode == 'stationary':
-            # Fill out of order, remove P1 without losing P2/P3, then replace it.
-            for asset in chosen:
-                click(f'[data-reading-asset-id="{asset["id"]}"] [data-action="start"]')
-            click('[aria-label="删除 P1 已选题"]')
-            require(driver.script("return document.querySelector('[data-custom-suite-category=P2]').textContent.includes('删除') && document.querySelector('[data-custom-suite-category=P3]').textContent.includes('删除')"), 'removing P1 erased other slots')
-            click(f'[data-reading-asset-id="{chosen[1]["id"]}"] [data-action="start"]')
-            click('[data-custom-suite-confirm]')
+        if mode == 'classic':
+            choose_mode(mode, 'all')
+        else:
+            # A random P1 can be entirely drag-and-drop. Use a known radio question
+            # for restoration and a distinct paper for the two-attempt redo check.
+            start_custom(mode, 'p1-high-05' if mode == 'simulation' else 'p1-medium-57')
         wait_part(1)
         wait(driver, """
             const timer = document.querySelector('#timer')?.textContent.trim();
@@ -239,10 +248,7 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     results.append({'mode':'timeout','suiteId':timeout_id,'status':'passed'})
     # Leave an unfinished paper for the harness's actual process restart.
     library()
-    choose_mode('simulation', 'custom')
-    for asset in chosen:
-        click(f'[data-reading-asset-id="{asset["id"]}"] [data-action="start"]')
-    click('[data-custom-suite-confirm]')
+    start_custom('simulation', 'p1-medium-57')
     wait_part(1)
     restart_id = driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
     filled = driver.script('''

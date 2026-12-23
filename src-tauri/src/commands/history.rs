@@ -99,7 +99,7 @@ pub(super) async fn online_history_owner(app: &AppHandle, db: &AppDb, activity: 
     if !matches!(activity, None | Some(Activity::Reading)) {
         return None;
     }
-    practice::suite_owner_scope(&app.state::<Account>(), db).await.ok()
+    practice::library_owner_scope(&app.state::<Account>(), db).ok()
 }
 
 fn confirmed_scope(

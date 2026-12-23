@@ -3,6 +3,7 @@
 //! Lives outside `import/` — product writes must not go through "legacy import".
 
 pub(crate) mod receipt;
+pub(crate) mod time;
 pub mod timeline;
 
 use rusqlite::{params, Connection, OptionalExtension};

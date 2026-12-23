@@ -155,15 +155,28 @@ const simulation = startSuite('simulation')
 const [firstPassage, secondPassage] = simulation.sequence
 const draftArgs = { suiteId: simulation.sessionId, assetId: firstPassage.assetId }
 const firstKey = handlers.reading_get_asset_payload({ assetId: firstPassage.assetId }).payload.answerKey.q1
-handlers.suite_save_passage_draft({ cmd: { ...draftArgs, answers: { q1: firstKey }, markedQuestions: ['q2'] } })
-handlers.suite_save_progress({ cmd: { ...draftArgs, nextIndex: secondPassage.index, position: { left: 50 }, timerSnapshot: simulation.timer } })
+const savedPart = handlers.suite_save_passage_draft({
+  cmd: { ...draftArgs, answers: { q1: firstKey }, markedQuestions: ['q2'] },
+  expectedUpdatedAt: simulation.updatedAt
+})
+const nextPart = { ...draftArgs, nextIndex: secondPassage.index, position: { left: 50 }, timerSnapshot: simulation.timer }
+const staleVersion = { expectedUpdatedAt: simulation.updatedAt }
+const staleConflict = err => err.envelope?.context?.errorKind === 'conflict'
+assert.throws(() => handlers.suite_save_passage_draft({ cmd: { ...draftArgs, answers: {} }, ...staleVersion }), staleConflict)
+assert.throws(() => handlers.suite_save_progress({ cmd: nextPart, ...staleVersion }), staleConflict)
+assert.throws(() => handlers.suite_cancel({ suiteId: simulation.sessionId, force: true, ...staleVersion }), staleConflict)
+const movedPart = handlers.suite_save_progress({ cmd: nextPart, expectedUpdatedAt: savedPart.suiteSession.updatedAt })
 assert.equal(handlers.suite_get({ suiteId: simulation.sessionId }).currentIndex, 1)
 assert.equal(handlers.reading_get_open_draft({ assetId: firstPassage.assetId }), null)
 assert.equal(handlers.reading_get_open_draft(draftArgs).attempt.answers[0].answer, firstKey)
-const simulationDone = handlers.suite_submit_all({ cmd: { suiteId: simulation.sessionId } })
+const handIn = { suiteId: simulation.sessionId, assetId: null, expectedUpdatedAt: movedPart.updatedAt }
+const handInResult = handlers.suite_submit(handIn)
+const simulationDone = handInResult.suite
+assert.equal(handInResult.failed, null)
+assert.equal(handInResult.submitted.length, 3)
+assert.deepEqual(handlers.suite_submit(handIn), handInResult)
 assert.equal(simulationDone.status, 'completed')
 assert.deepEqual([simulationDone.aggregate.correct, simulationDone.aggregate.totalQuestions], [1, 40])
-assert.deepEqual(handlers.suite_submit_all({ cmd: { suiteId: simulation.sessionId } }), simulationDone)
 assert.equal(handlers.suite_get_review({ suiteId: simulation.sessionId }).passages.filter(passage => passage.detail).length, 3)
 assert.equal(handlers.suite_run_ai_review({ suiteId: simulation.sessionId }).messages.length, 1)
 assert.equal(handlers.suite_compare({ suiteId: simulation.sessionId }).attempts.length, 1)
@@ -174,7 +187,10 @@ assert.deepEqual(handlers.timer_read({ timer: simulation.timer, nowMs: simulatio
 for (const mode of ['classic', 'stationary']) {
   const suite = startSuite(mode)
   for (const passage of suite.sequence) {
-    const { suiteSession } = handlers.suite_submit_passage({ cmd: { suiteId: suite.sessionId, assetId: passage.assetId } })
+    const current = handlers.suite_get({ suiteId: suite.sessionId })
+    const { suite: suiteSession } = handlers.suite_submit({
+      suiteId: suite.sessionId, assetId: passage.assetId, expectedUpdatedAt: current.updatedAt
+    })
     assert.equal(suiteSession.aggregate.submittedPassages, passage.index + 1)
     assert.equal(suiteSession.timer.running, false)
     if (mode === 'stationary' && passage.index < suite.sequence.length - 1) {

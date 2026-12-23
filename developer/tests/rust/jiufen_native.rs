@@ -23,10 +23,90 @@ fn suite_version_ignores_static_image_signature_only() {
     for address in [
         "https://static.9fnnn.com/other.png?width=320&amp;token=old",
         "https://static.9fnnn.com/diagram.png?width=640&amp;token=old",
+        "https://static.9fnnn.com/diagram.png?width=320&amp;token=old&amp;x-oss-process=image/crop",
+        "https://static.9fnnn.com/diagram.png?width=320&amp;token=old&amp;x-amz-version-id=next",
         "https://other.invalid/diagram.png?width=320&amp;token=old",
     ] {
         assert_ne!(fingerprint, remote::suite_source_fingerprint(payload(address)));
     }
+}
+
+#[test]
+fn reopening_a_signed_exam_reuses_only_the_same_account_and_question_version() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("reopen.db");
+    let owner = owner_scope("account-01");
+    let mut payload = signed_exam("reading", "old");
+    let first = {
+        let conn = ielts_db::open_and_migrate(&path).unwrap();
+        index_open_unit(&conn, &owner, Activity::Reading, &mut payload).unwrap()
+    };
+    let conn = ielts_db::open_and_migrate(&path).unwrap();
+    let mut next = signed_exam("reading", "new");
+    let reopened = index_open_unit(&conn, &owner, Activity::Reading, &mut next).unwrap();
+    assert_eq!(first.id, reopened.id);
+    assert_eq!(first.fingerprint, reopened.fingerprint);
+    assert_eq!(next["examId"], first.id);
+    assert_eq!(
+        reopened.metadata.unwrap()["sourceFingerprint"],
+        remote::source_fingerprint(&next)
+    );
+    let indexed = ielts_db::get_practice_asset(&conn, &first.id).unwrap();
+    assert_eq!(indexed.metadata, first.metadata);
+
+    let other = owner_scope("account-02");
+    let mut other_unit = next.clone();
+    other_unit["jiufen"]["unitId"] = json!("unit-02");
+    let mut changed = next.clone();
+    changed["jiufen"]["questions"][0]["questionId"] = json!("different-question");
+    for (scope, mut exam) in [(&other, next), (&owner, other_unit), (&owner, changed)] {
+        let asset = index_open_unit(&conn, scope, Activity::Reading, &mut exam).unwrap();
+        assert_ne!(asset.id, first.id);
+    }
+    let mut listening = signed_exam("listening", "old");
+    let audio = index_open_unit(&conn, &owner, Activity::Listening, &mut listening).unwrap();
+    assert_ne!(audio.id, first.id);
+    let mut refreshed = signed_exam("listening", "new");
+    let again = index_open_unit(&conn, &owner, Activity::Listening, &mut refreshed).unwrap();
+    assert_eq!(audio.id, again.id);
+    assert_eq!(audio.fingerprint, again.fingerprint);
+}
+
+#[test]
+fn a_strict_only_legacy_asset_requires_an_exact_exam_and_stays_unchanged() {
+    let temp = tempfile::tempdir().unwrap();
+    let conn = ielts_db::open_and_migrate(temp.path().join("legacy.db")).unwrap();
+    let owner = owner_scope("account-01");
+    let mut original = signed_exam("reading", "old");
+    let first = index_open_unit(&conn, &owner, Activity::Reading, &mut original).unwrap();
+    let legacy_id = "jiufen-native-legacy";
+    conn.execute(
+        "UPDATE practice_assets SET id=?1,
+         metadata_json=json_remove(metadata_json,'$.stableSourceFingerprint') WHERE id=?2",
+        (legacy_id, &first.id),
+    )
+    .unwrap();
+    let before = ielts_db::get_practice_asset(&conn, legacy_id).unwrap();
+    let same = index_open_unit(&conn, &owner, Activity::Reading, &mut original).unwrap();
+    assert_eq!(same.id, legacy_id);
+    let mut next = signed_exam("reading", "new");
+    let different = index_open_unit(&conn, &owner, Activity::Reading, &mut next).unwrap();
+    assert_ne!(different.id, legacy_id);
+    let after = ielts_db::get_practice_asset(&conn, legacy_id).unwrap();
+    assert_eq!(after.metadata, before.metadata);
+    assert_eq!(after.fingerprint, before.fingerprint);
+}
+
+fn signed_exam(channel: &str, signature: &str) -> Value {
+    json!({
+        "meta":{"title":"Fixture","category":"P1"},
+        "passage":{"blocks":[]},
+        "questionGroups":[{
+            "section":1, "questionIds":["q1"],
+            "bodyHtml":format!("<img src=\"https://static.9fnnn.com/map.png?token={signature}\" alt=\"map\">"),
+        }],
+        "jiufen":{"unitId":"unit-01","channel":channel,"questions":[{"questionId":"question-01"}]},
+    })
 }
 
 #[test]

@@ -46,6 +46,10 @@ function install() {
     // ?mockSync=off|quiet|many|busy|pending shows the device-sync card in that state.
     syncScene: urlParams.get('mockSync') || 'quiet',
     jiufenCatalogDemo,
+    // With ?mockJiufen=1, ?mockJiufenFail=P2 makes the source refuse that suite part once.
+    jiufenSuiteFailPart: urlParams.get('mockJiufenFail'),
+    // ?mockJiufenUnsettled=1 keeps sent results unreachable, so ending the set asks to force it.
+    jiufenSuiteUnsettled: urlParams.get('mockJiufenUnsettled') === '1',
     loadCoreVocabulary: async () => (await import('../../../assets/wordlists/ielts_core.json')).default,
     send(channel, index, message) {
       const callback = callbacks.get(channel?.id)

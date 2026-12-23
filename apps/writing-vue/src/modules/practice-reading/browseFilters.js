@@ -1,4 +1,5 @@
 import { t } from '../../i18n/index.js'
+import { hotlistComparator } from '../../../../../plug/jiufen/hotlist.js'
 export function normalizeCategory(category) {
   const value = String(category || '').trim().toUpperCase()
   if (value.includes('P1')) return 'P1'
@@ -61,16 +62,6 @@ export function buildBrowseTitle(selectedCategory, selectedType) {
   return t('reading.reading-2', { p0: (selectedCategory) })
 }
 
-function hotlistPosition(asset, selectedPart) {
-  let best = null
-  for (const row of asset.hotlist || []) {
-    if (selectedPart !== 'all' && row.part !== selectedPart) continue
-    if (!/^P[1-3]$/.test(row.part) || !Number.isSafeInteger(row.rank) || row.rank <= 0) continue
-    if (!best || row.part < best.part || (row.part === best.part && row.rank < best.rank)) best = row
-  }
-  return best
-}
-
 export function filterReadingAssets(readingAssets, options = {}) {
   const {
     keyword = '',
@@ -82,7 +73,8 @@ export function filterReadingAssets(readingAssets, options = {}) {
     sortMode = 'default'
   } = options
   const query = String(keyword || '').trim().toLowerCase()
-  const sortByHotlist = sortMode === 'hotlist-rank' || (hotlistOnly && sortMode === 'default')
+  // The trending view always shows the source order, whatever sort is selected.
+  const sortByHotlist = hotlistOnly || sortMode === 'hotlist-rank'
   const filtered = (Array.isArray(readingAssets) ? readingAssets : []).filter((asset) => {
     if (questionKind && !(asset?.questionKinds || []).includes(questionKind)) return false
     if (selectedType !== 'all' && asset?.activity !== selectedType) return false
@@ -103,14 +95,10 @@ export function filterReadingAssets(readingAssets, options = {}) {
     ].filter(Boolean).join(' ').toLowerCase().includes(query)
   })
 
-  const positions = sortByHotlist && new Map(filtered.map(asset => [asset, hotlistPosition(asset, selectedCategory)]))
+  const byHotlist = sortByHotlist && hotlistComparator(filtered, selectedCategory)
   return filtered.slice().sort((left, right) => {
-    if (positions) {
-      const a = positions.get(left)
-      const b = positions.get(right)
-      const rankOrder = (a?.part || 'P4').localeCompare(b?.part || 'P4') || (a?.rank || 0) - (b?.rank || 0)
-      if (rankOrder) return rankOrder
-    }
+    const rankOrder = byHotlist ? byHotlist(left, right) : 0
+    if (rankOrder) return rankOrder
     if (sortMode === 'frequency-desc') {
       return frequencyRank(right) - frequencyRank(left)
         || String(left?.category || '').localeCompare(String(right?.category || ''), 'zh-Hans-CN')

@@ -1323,9 +1323,7 @@ fn gap_hours(previous: &str, current: &str) -> Option<f64> {
 }
 
 fn parse_time(value: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(value)
-        .ok()
-        .map(|value| value.with_timezone(&Utc))
+    crate::local_day::practice_instant(value).map(|value| value.to_utc())
 }
 
 /// Replay order: parsed instants chronologically, then unparseable text by its raw

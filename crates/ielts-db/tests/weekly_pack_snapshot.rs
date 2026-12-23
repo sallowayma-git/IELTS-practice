@@ -225,7 +225,9 @@ fn stable(conn: &Connection, mut text: String) -> String {
 }
 
 fn pack_text(conn: &Connection) -> String {
-    let pack = weekly_pack(conn, "local", at("2026-10-03T00:00:00Z"), at("2026-10-10T00:00:00Z")).unwrap();
+    // The JSON fixture dates are UTC. Keep the original snapshot portable.
+    let pack = weekly_pack_in(conn, "local", at("2026-10-03T00:00:00Z"), at("2026-10-10T00:00:00Z"),
+                              Some(FixedOffset::east_opt(0).unwrap())).unwrap();
     let mut value = pack.to_value();
     let dimensions = value.as_object_mut().unwrap().remove("learnerDimensions").unwrap();
     assert!(dimensions.as_array().unwrap().iter().any(|d| d["key"] == "reading.unanswered_share"));
@@ -239,6 +241,29 @@ fn check(name: &str, expected: &str, actual: &str) {
         return;
     }
     assert_eq!(expected, actual, "snapshot {name} changed");
+}
+
+#[test]
+fn pack_and_report_agree_on_a_late_utc_submission_in_the_desktop_zone() {
+    let (_dir, conn) = seeded();
+    let start = at("2026-10-03T00:00:00Z");
+    let end = at("2026-10-10T00:00:00Z");
+    let instant = at("2026-10-06T23:30:00Z");
+    let desktop = weekly_pack(&conn, "local", start, end).unwrap();
+    for (pack, offset, expected) in [
+        (desktop, None, instant.with_timezone(&chrono::Local).date_naive()),
+        {
+            let zone = FixedOffset::east_opt(20700).unwrap();
+            (weekly_pack_in(&conn, "local", start, end, Some(zone)).unwrap(),
+             Some(zone), instant.with_timezone(&zone).date_naive())
+        },
+    ] {
+        let facts = week_facts(&conn, "local", start, end, offset).unwrap();
+        let reading = facts.reading.iter().find(|row| row.attempt_id == "a4").unwrap();
+        assert_eq!(reading.day, expected);
+        let line = pack.lines.iter().find(|line| line.kind == "reading" && line.ids.contains(&reading.obs_id)).unwrap();
+        assert_eq!(line.date, expected.to_string());
+    }
 }
 
 #[test]

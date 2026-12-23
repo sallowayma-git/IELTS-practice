@@ -6,6 +6,8 @@ import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import { useDraftSaveQueue } from '../../../apps/writing-vue/src/modules/reading-unified/composables/useDraftSaveQueue.js'
 import { createListeningDraftClock, readListeningDraftPosition } from '../../../apps/writing-vue/src/modules/practice-listening/listeningDraftState.js'
+import { SUITE_PARTS, isSuiteCandidate } from '../../../apps/writing-vue/src/modules/practice-listening/listeningSuite.js'
+import * as jiufenHotlist from '../../../plug/jiufen/hotlist.js'
 import { mergeListeningStudyMaterial } from '../../../apps/writing-vue/src/modules/practice-listening/listeningStudyMaterial.js'
 
 const require = createRequire(new URL('../../../apps/writing-vue/package.json', import.meta.url))
@@ -13,6 +15,10 @@ const { computed, ref, watch } = require('vue')
 const ts = require('typescript')
 const read = path => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const script = path => read(path).split('<script setup>')[1].split('</script>')[0].replace(/^import .*$/gm, '')
+
+// The library page's full-set entry, idle.
+const noSuite = ref => ({ SUITE_PARTS, isSuiteCandidate, useTauriPreferences: () => ({}), useListeningSuiteStart: () => ({ draft: ref(null) }),
+  jiufenConnected: ref(false), jiufenSyncing: ref(false) })
 
 function jiufenApi(invoke) {
   const source = read('apps/writing-vue/src/api/jiufen.js').replace(/^import .*$/gm, '').replace(/export /g, '')
@@ -234,7 +240,7 @@ test('tablet background saves suspend only foreground time, independently of sav
   const { hooks, visibility, useDraftLeaveGuard } = tabletDraftGuard()
   const source = read('apps/writing-vue/src/views/ListeningExamPage.vue')
   const begin = source.indexOf('function flushListeningDraft()')
-  const end = source.indexOf('onBeforeUnmount(() => draftQueue.reset())', begin)
+  const end = source.indexOf('onBeforeUnmount(', begin)
   let mono = 0, pauses = 0, finish
   const snapshots = []
   const draftClock = createListeningDraftClock(() => mono, () => 5000)
@@ -247,6 +253,7 @@ test('tablet background saves suspend only foreground time, independently of sav
   const ctx = {
     draftClock, draftQueue, timeline: { commitPendingText() {} }, loading: ref(false), submitting: ref(false), attemptId: ref('draft'),
     useDraftLeaveGuard, canWriteDraft: () => true, pauseDraftPlayback: () => pauses++,
+    savedDestination: null, suite: null, busy: ref(false), leaving: ref(false), props: { embedded: false },
     flushReadingNotes: async () => true, flushHighlightWrites: async () => true
   }
   new Function(...Object.keys(ctx), source.slice(begin, end))(...Object.values(ctx))
@@ -407,7 +414,7 @@ test('listening hotlist filter composes with source, Part and frequency', async 
   ])
   const listeningExamCards = ref([{id:'academic',title:'剑雅21 Test 1',provider:'idictation-exam',parts:['P1','P2','P3','P4']}])
   const useIncrementalList = items => ({ visibleItems: items, hasMore: ref(false), sentinel: ref(null) })
-  const deps = { computed,ref,watch,t,lanBlocksSource,lanSources,onMounted:()=>{},useRouter:()=>({}),useRoute:()=>({}),remoteCards:()=>remote,articleCards:ref([]),listeningExamCards,useIncrementalList }
+  const deps = { computed,ref,watch,t,lanBlocksSource,lanSources,onMounted:()=>{},useRouter:()=>({}),useRoute:()=>({}),remoteCards:()=>remote,articleCards:ref([]),listeningExamCards,useIncrementalList,...jiufenHotlist,...noSuite(ref) }
   const state = new Function(...Object.keys(deps), `${source}; return {assets,hotlistOnly,sourceFilter,partFilter,frequencyFilter,filteredAssets}`)(...Object.values(deps))
   state.assets.value = [{id:'local',title:'Local',category:'P4',frequency:'high'}]
   const ids = () => state.filteredAssets.value.map(item => item.id)
@@ -428,6 +435,49 @@ test('listening hotlist filter composes with source, Part and frequency', async 
   state.hotlistOnly.value = true
   state.sourceFilter.value = 'idictation-exam'
   assert.deepEqual(ids(), ['academic'], 'hidden ninefen filters must not remove the Academic suite')
+})
+
+test('listening trending view follows source Part and rank order, then returns to titles', () => {
+  const source = read('apps/writing-vue/src/views/ListeningLibraryPage.vue')
+    .split('<script setup>')[1].split('</script>')[0]
+    .replace(/^import[\s\S]*?from ['"][^'"]+['"]\r?\n/gm, '')
+  const card = (id, title, part, rank) => ({id,title,provider:'jiufen',parts:[part],category:part,
+    hotlist:[{albumId:'hot',part,rank}]})
+  const remote = ref([card('p4-1','Zulu','P4',1), card('p4-3','Alpha','P4',3), card('p1-2','Mike','P1',2), card('p1-1','Yankee','P1',1)])
+  const articleCards = ref([{id:'material',title:'Book',provider:'idictation',practiceKind:'material'}])
+  const useIncrementalList = items => ({ visibleItems: items, hasMore: ref(false), sentinel: ref(null) })
+  const deps = { computed,ref,watch,t,lanBlocksSource,lanSources,onMounted:()=>{},useRouter:()=>({}),useRoute:()=>({}),remoteCards:()=>remote,articleCards,listeningExamCards:ref([]),useIncrementalList,...jiufenHotlist,...noSuite(ref) }
+  const state = new Function(...Object.keys(deps), `${source}; return {hotlistOnly,sourceFilter,partFilter,searchKeyword,favoritesOnly,filteredAssets,hotlistView,hotlistSkipped}`)(...Object.values(deps))
+  const ids = () => state.filteredAssets.value.map(item => item.id)
+  const titles = ['p4-3','material','p1-2','p1-1','p4-1']
+  assert.deepEqual(ids(), titles)
+  assert.equal(jiufenHotlist.hotlistRankLabel(remote.value[1], state.partFilter.value, state.hotlistView.value), '', 'ranks stay hidden outside the trending view')
+  state.hotlistOnly.value = true
+  assert.deepEqual(ids(), ['p1-1','p1-2','p4-1','p4-3'])
+  assert.equal(jiufenHotlist.hotlistRankLabel(remote.value[1], state.partFilter.value, state.hotlistView.value), ' #3', 'gaps are not renumbered')
+  assert.equal(state.hotlistSkipped.value, true)
+  const acrossParts = { parts: ['P1', 'P4'], hotlist: [
+    { part: 'P1', rank: 1, averageAccuracy: 0.9 }, { part: 'P4', rank: 3, averageAccuracy: 0.5 }
+  ] }
+  assert.equal(jiufenHotlist.catalogAverageAccuracy(acrossParts, 'all'), '')
+  assert.equal(jiufenHotlist.catalogAverageAccuracy(acrossParts, 'P4'), '50%')
+  for (const [scope, skipped] of [['jiufen', true], ['local', false], ['idictation', false], ['all', true]]) {
+    state.sourceFilter.value = scope
+    assert.equal(state.hotlistSkipped.value, skipped, scope)
+  }
+  state.searchKeyword.value = 'missing'
+  state.favoritesOnly.value = true
+  assert.equal(state.hotlistSkipped.value, true, 'other filters do not decide the notice')
+  state.searchKeyword.value = ''
+  state.favoritesOnly.value = false
+  state.partFilter.value = 'P1'
+  assert.deepEqual(ids(), ['p1-1','p1-2'])
+  assert.equal(state.hotlistSkipped.value, false)
+  state.partFilter.value = 'P4'
+  assert.deepEqual(ids(), ['p4-1','p4-3'])
+  state.hotlistOnly.value = false
+  state.partFilter.value = 'all'
+  assert.deepEqual(ids(), titles)
 })
 
 test('matching selects restore saved answers and become read-only in review', () => {
@@ -463,7 +513,8 @@ function readingReviewHarness() {
     answers:{q1:'A',q2:''}, answerComparison:{q1:{isCorrect:false,correctAnswer:null}} }
   const answers = {}
   const noop = () => {}
-  const context = { t, suiteWorkflow:{owner:async()=>null}, ref, computed, assetLoadGeneration:0, pageAlive:ref(true), examReady:ref(false),
+  const context = { t, suiteReviewLocation:async()=>null, suiteSubmitFailed:ref(false), practiceBusy:ref(false),
+    usePracticeSuite:()=>({sentLocked:ref(false),partSubmitted:ref(false),awaitingStatus:ref(false),outdated:ref(false)}), ref, computed, assetLoadGeneration:0, pageAlive:ref(true), examReady:ref(false),
     flushReadingEdits:async()=>true,
     idictationExam:ref(false), idictationState:ref(null), idictationPending:ref(false), idictationSending:ref(false),
     draftQueue:{reset:noop},tauriAttemptId:'',props:{assetId:local.assetId,sessionId:local.attemptId},route:{params:{},query:{}},
@@ -821,14 +872,13 @@ test('late remote review cannot overwrite a new page or its retry state', async 
 
 test('recovered submission shows the frozen completion time instead of retry waiting time', () => {
   const source=read('apps/writing-vue/src/modules/practice-reading/useReadingModeFlow.ts')
-  const start=source.indexOf('      const completedDuration =')
-  const end=source.indexOf('\n      await maybeAdvanceSuitePassage()',start)
-  const actual=source.slice(start,end)
+  const start=source.indexOf('    const completedDuration =')
+  const end=source.indexOf('\n  }',start)
   const displayed=[]
-  const options={submission:ref({duration:61}),setPracticeTimerElapsedSeconds:value=>displayed.push(value)}
-  new Function('options','durationSec',actual)(options,3600)
-  options.submission.value.duration=0
-  new Function('options','durationSec',actual)(options,3600)
+  const options={setPracticeTimerElapsedSeconds:value=>displayed.push(value)}
+  const show=new Function('options','durationSec','submission',source.slice(start,end))
+  show(options,3600,{duration:61})
+  show(options,3600,{duration:0})
   assert.deepEqual(displayed,[61,0])
 })
 

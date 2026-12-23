@@ -12,11 +12,24 @@ MOCK = r"""
 (() => {
   const remote = ['reading','listening'].flatMap(channel => [
     {id:channel+'-hot',title:'Hot '+channel,channel,parts:['P1','P2'],available:true,
-      albums:[{id:'z',title:'Z家精选'}], hotlist:[{part:'P2',rank:2},{part:'P2',rank:3}]},
+      albums:[{id:'z',title:'Z家精选'}], hotlist:[{part:'P2',rank:3,averageAccuracy:0.73},{part:'P2',rank:4}]},
+    {id:channel+'-first',title:'Z first '+channel,channel,parts:['P2'],available:true,
+      albums:[], hotlist:[{part:'P2',rank:1}]},
     {id:channel+'-plain',title:'Plain '+channel,channel,parts:['P2'],available:true,albums:[]}
   ]);
-  const invoke = async command => {
-    if (command === 'suite_list_active' || command === 'endless_list_active') return {ok:true,data:[]};
+  for (const part of ['P1', 'P3', 'P4']) {
+    remote.push({
+      id:'single-'+part, title:'Listening '+part+' · Planning a community garden', channel:'listening',
+      parts:[part], available:true, questionKinds:['single_choice', 'map_labelling'],
+      albums:[{id:'garden', title:'社区花园规划'}], hotlist:[]
+    });
+  }
+  const invoke = async (command, args = {}) => {
+    if (['suite_list_active','online_suite_list','endless_list_active'].includes(command)) return {ok:true,data:[]};
+    if (command === 'practice_library_progress') return {ok:true,data:[{
+      assetId:'jiufen:'+args.activity+':'+args.activity+'-first',attemptCount:1,averageAccuracy:null,
+      timedAttemptCount:0,totalDurationMs:0,isFavorite:false,isManuallyDone:false
+    }]};
     if (command === 'jiufen_restore' || command === 'jiufen_is_connected') return true;
     if (command === 'jiufen_library') return {items:remote,warning:null};
     if (command === 'reading_list_assets' || command === 'listening_list_assets') {
@@ -32,6 +45,37 @@ MOCK = r"""
   window.__TAURI_INTERNALS__ = {invoke};
 })();
 """
+
+
+def check_listening_selection(page, width):
+    page.locator("#listening-search").fill("missing")
+    page.locator("[data-listening-suite-open]").click()
+    page.locator("#suite-frequency-scope").select_option("custom")
+    page.locator('[data-suite-flow-mode="classic"]').click()
+    bar = page.locator("[data-listening-suite-draft]")
+    expect(bar.locator("strong")).to_contain_text("0/4")
+    expect(page.locator("#listening-search")).to_have_value("")
+    expect(page.locator("[data-hotlist-filter]")).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("[data-listening-suite-pick]")).to_have_count(5)
+    confirm = bar.locator("[data-custom-suite-confirm]")
+    expect(confirm).to_be_disabled()
+    for part in ("P1", "P2", "P3", "P4"):
+        bar.locator(f"[data-custom-suite-category={part}] button").first.click()
+        expect(page.locator(f"[data-library-part={part}]")).to_have_attribute("aria-pressed", "true")
+        bar.get_by_role("button", name="收起", exact=True).click()
+        card = page.locator("[data-listening-asset-id]").first
+        expect(card.locator("[data-part]")).to_have_text(part)
+        pick = card.locator("[data-listening-suite-pick]")
+        pick.click()
+        expect(pick).to_have_attribute("aria-pressed", "true")
+        bar.get_by_role("button", name="展开已选题", exact=True).click()
+    expect(bar.locator("strong")).to_contain_text("4/4")
+    expect(confirm).to_be_enabled()
+    page.screenshot(path=str(REPORTS / f"listening-custom-suite-{width}.png"), full_page=True)
+    bar.locator("[data-custom-suite-category=P4] button").last.click()
+    expect(confirm).to_be_disabled()
+    bar.locator("[data-custom-suite-cancel]").click()
+    expect(bar).to_have_count(0)
 
 
 def main():
@@ -67,21 +111,46 @@ def main():
                         page.goto(f"{base}/#{route}", wait_until="networkidle")
                         settle(page, selector)
                         cards = page.locator(selector)
-                        expect(cards).to_have_count(3)
-                        expect(page.locator("[data-hotlist-tag]")).to_have_count(1)
+                        expect(cards).to_have_count(7 if channel == "listening" else 4)
+                        boxes = cards.evaluate_all("els => els.map(el => el.getBoundingClientRect().toJSON())")
+                        assert all(box["left"] >= -1 and box["right"] <= width + 1 for box in boxes)
+                        if width == 1440:
+                            assert boxes[1]["top"] == boxes[0]["top"] and boxes[0]["width"] < width / 2
+                        else:
+                            assert boxes[1]["top"] >= boxes[0]["bottom"]
+                        if channel == "listening":
+                            expect(page.locator(".listening-library__filter").filter(has_text="场景")).to_have_count(0)
+                            expect(page.locator("[data-part=P4]")).to_have_count(1)
+                            page.screenshot(path=str(REPORTS / f"listening-library-cards-{width}.png"), full_page=True)
+                        ranks = page.locator("[data-hotlist-tag]")
+                        expect(ranks).to_have_count(2)
                         toggle = page.locator("[data-hotlist-filter]")
                         expect(toggle).to_have_attribute("aria-pressed", "false")
+                        if channel == "reading":
+                            page.locator("#browse-sort-select").select_option("frequency-desc")
                         toggle.click()
-                        expect(cards).to_have_count(1)
-                        expect(cards).to_contain_text(f"Hot {channel}")
+                        if channel == "reading":
+                            expect(page.locator("#browse-sort-select")).to_have_value("hotlist-rank")
+                            expect(page.locator("#browse-sort-select")).to_be_disabled()
+                        expect(cards).to_have_count(2)
+                        expect(cards.first).to_contain_text(f"Z first {channel}")
+                        expect(cards.last).to_contain_text(f"Hot {channel}")
+                        expect(ranks).to_contain_text(["#1", "#3"])
+                        expect(cards.first.locator('[data-accuracy-band]')).to_have_attribute('data-accuracy-band', 'done')
+                        expect(cards.last.locator('[data-accuracy-band]')).to_have_attribute('data-accuracy-band', 'none')
+                        expect(cards.last.locator("[data-part]")).to_have_text(["P1", "P2"])
+                        expect(cards.first.locator(f"[data-{channel}-attempt-count] strong")).to_have_text("1")
+                        expect(page.locator('.inline-message-error')).to_have_count(0)
                         page.locator("[data-library-part=P1]").click()
                         expect(cards).to_have_count(0)
                         page.locator("[data-library-part=P2]").click()
-                        expect(cards).to_have_count(1)
+                        expect(cards).to_have_count(2)
+                        expect(cards.last.locator(f"[data-{channel}-average-accuracy] strong")).to_have_text("73%")
                         page.locator('select[aria-label="题源"]').select_option("local")
                         expect(cards).to_have_count(0)
                         page.locator('select[aria-label="题源"]').select_option("jiufen")
-                        expect(cards).to_have_count(1)
+                        expect(cards).to_have_count(2)
+                        expect(ranks).to_contain_text(["#1", "#3"])
                         page.locator('select[aria-label="题源"]').select_option("all")
                         if channel == "reading":
                             expect(page.locator("[data-frequency-filter]")).to_have_count(3)
@@ -98,13 +167,15 @@ def main():
                         else:
                             page.locator('.listening-library__filter').filter(has_text="频率").locator("select").select_option("all")
                         toggle.click()
-                        expect(cards).to_have_count(1)
-                        expect(page.locator("[data-hotlist-tag]")).to_have_count(1)
+                        expect(cards).to_have_count(2)
+                        expect(ranks).to_contain_text(["#1", "#3"])
                         toggle.scroll_into_view_if_needed()
                         geometry = toggle.bounding_box()
                         assert geometry and geometry["x"] >= -1 and geometry["x"] + geometry["width"] <= width + 1
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), f"{channel}/{width} overflows"
                         page.screenshot(path=str(REPORTS / f"jiufen-hotlist-{channel}-{width}.png"), full_page=True)
+                        if channel == "listening":
+                            check_listening_selection(page, width)
                         report.append({"channel": channel, "width": width, "status": "passed"})
                     page.close()
             finally:

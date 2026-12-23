@@ -158,7 +158,7 @@ fn weekly_window_report(
         conn,
         "local",
         window,
-        *now.offset(),
+        crate::app::clock::weekly_offset(),
         ielts_domain::WeeklyReportState::Live,
         now.with_timezone(&chrono::Utc),
     )
@@ -171,7 +171,9 @@ pub(crate) fn weekly_pack_value(
     window: &ielts_db::WeeklyWindow,
 ) -> Result<Value, RuntimeHostError> {
     db.with_conn(|conn| {
-        let mut pack = ielts_db::weekly_pack(conn, "local", window.start, window.end)?.to_value();
+        let mut pack = ielts_db::weekly_pack_in(
+            conn, "local", window.start, window.end, crate::app::clock::weekly_offset(),
+        )?.to_value();
         // The report built for the same window is the single source of every
         // number the model may cite: blocks for layout, facts for prose.
         let report = weekly_window_report(conn, window)?;

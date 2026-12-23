@@ -5,6 +5,11 @@ import { createRequire } from 'node:module'
 import { lanBlocksSource, lanSources } from '../../../apps/writing-vue/src/utils/lan-mode.js'
 import * as browseFilters from '../../../apps/writing-vue/src/modules/practice-reading/browseFilters.js'
 import * as jiufenReading from '../../../plug/jiufen/readingCatalog.js'
+import * as jiufenHotlist from '../../../plug/jiufen/hotlist.js'
+import { suiteWorkflow } from '../../../apps/writing-vue/src/api/commands.js'
+import { mergeLibraryProgress } from '../../../apps/writing-vue/src/modules/practice-library/libraryProgress.js'
+import { startSuite } from '../../../apps/writing-vue/src/modules/practice-library/startSuite.js'
+import { hasReadingPracticePayload } from '../../../apps/writing-vue/src/modules/practice-reading/readingAssetCore.js'
 import { QUESTION_KIND_LABELS } from '../../../apps/writing-vue/src/modules/practice-reading/readingTags.js'
 import { beginReadingLibraryQueue, supportsReadingLibraryProgress } from '../../../apps/writing-vue/src/modules/practice-reading/readingLibraryQueue.js'
 
@@ -29,6 +34,9 @@ async function flushVue() {
 async function browseState(t, {
   query = { view: 'browse', kind: 'judgement', from: 'weekly-report' },
   remote = [],
+  local = assets,
+  getPracticeLibraryProgress = async () => [],
+  start = startSuite,
   readers = [],
   exams = [],
   savedPreferences = {}
@@ -41,6 +49,7 @@ async function browseState(t, {
   const deps = {
     ...browseFilters,
     ...jiufenReading,
+    ...jiufenHotlist,
     remoteCards: () => ref(remote),
     readerCards: ref(readers),
     examCards: ref(exams),
@@ -58,19 +67,22 @@ async function browseState(t, {
       set: () => {},
       get: (key, fallback) => key === 'browse_view_preferences_v2' ? savedPreferences : fallback
     }),
-    readingLibraryApi: { listAssets: async () => ({ data: assets }) },
+    readingLibraryApi: { listAssets: async () => ({ data: local }) },
+    openNativeUnit: async card => ({ name: 'PracticeReading', params: { assetId: `jiufen-native-${card.unitId}` } }),
     beginReadingLibraryQueue, supportsReadingLibraryProgress,
-    getPracticeLibraryProgress: async () => [],
-    suiteWorkflow: { active: async () => [] },
+    getPracticeLibraryProgress, mergeLibraryProgress,
+    hasReadingPracticePayload, startSuite: start, suiteWorkflow: { ...suiteWorkflow, active: async () => [] },
     isTauriRuntime: () => true, listActiveEndless: async () => [],
-    onlineReadingSuite: { list: async () => [] },
+    listArchivedReading: async () => [],
     formatTodayLabel: () => 'Today',
     usePracticeClock: () => ({ today: ref('2026-12-13') })
   }
   const state = scope.run(() => new Function(...Object.keys(deps), `${script}
     return { readingAssets, filteredReadingAssets, questionKind, questionKindLabel,
       selectedType, selectedCategory, frequencyFilter, hotlistOnly, keyword, sortMode,
-      sourceFilter, clearQuestionKind, clearSearch, loadAssets, activeView, handleBrowsePrimaryAction };
+      readingCompletionFilter, libraryProgress, refreshLibraryProgress,
+      customSuiteSource, startReadingSuite, startCustomSuiteSelection, confirmCustomSuiteSelection, customSuiteReady, suiteError,
+      sourceFilter, clearQuestionKind, clearSearch, loadAssets, activeView, handleBrowsePrimaryAction, hotlistSkipped };
   `)(...Object.values(deps)))
   await mounted()
   await flushVue()
@@ -242,36 +254,103 @@ const jiufenCard = (unitId, title, part, extras = {}) => ({
   provider: 'jiufen', activity: 'reading', albums: [zjia], ...extras
 })
 
-test('a Z家 or hotlist match is one built-in card whose primary action opens the local asset', async t => {
+test('an unverified title match keeps the original online card, progress and practice link', async t => {
   const remote = [jiufenCard('animal', 'ANIMAL Intelligence!', 'P1', {
-    available: false,
+    available: true,
     averageAccuracy: 0.7385,
     hotlist: [{ part: 'P1', rank: 2, averageAccuracy: 0.72 }]
   })]
-  const state = await browseState(t, { remote, query: { view: 'browse' } })
-  assert.deepEqual(ids(state), ['judgement-1', 'completion-1', 'mixed-1'])
+  const state = await browseState(t, {
+    remote, query: { view: 'browse' }, local: [{ ...assets[0], contentRef: 'animal.json' }],
+    getPracticeLibraryProgress: async () => [{ assetId: remote[0].id, attemptCount: 1 }]
+  })
+  assert.deepEqual(new Set(ids(state)), new Set(['judgement-1', remote[0].id]))
+  state.readingCompletionFilter.value = 'done'
+  assert.deepEqual(ids(state), [remote[0].id])
+  state.readingCompletionFilter.value = 'all'
   state.sourceFilter.value = 'zjia-reading'
-  assert.deepEqual(ids(state), ['judgement-1'])
+  assert.deepEqual(ids(state), [remote[0].id])
   state.hotlistOnly.value = true
   const card = state.filteredReadingAssets.value[0]
-  assert.equal(card.jiufenUnitId, 'animal')
-  assert.equal(card.verifiedJiufenUnitId, undefined)
-  assert.equal(card.available, undefined, 'remote access does not disable the local resource')
-  assert.equal(jiufenReading.readingAverageAccuracy(card, 'P1'), '72%')
+  assert.equal(card.unitId, 'animal')
+  assert.equal(card.provider, 'jiufen')
+  assert.equal(jiufenHotlist.catalogAverageAccuracy(card, 'P1'), '72%')
   await state.handleBrowsePrimaryAction(card)
-  assert.deepEqual(state.navigations, [{ name: 'PracticeReading', params: { assetId: 'judgement-1' }, query: {} }])
+  assert.deepEqual(state.navigations, [{ name: 'PracticeReading', params: { assetId: 'jiufen-native-animal' }, query: {} }])
 })
 
-test('a collision, Part mismatch, imported copy, or multi-Part item never redirects automatically', () => {
+test('random composition on the overview waits for verified copies and progress', async t => {
+  const local = [{ ...assets[0], id: 'p1-medium-63', contentRef: 'local.json' }]
+  const remote = [jiufenCard('2017137445860642818', 'Online', 'P1', { available: false })]
+  const calls = []
+  const state = await browseState(t, {
+    query: {}, local, remote,
+    getPracticeLibraryProgress: async () => [{ assetId: remote[0].id, attemptCount: 1 }],
+    start: async (_, { completedCopies }) => calls.push(completedCopies)
+  })
+  await state.startReadingSuite()
+  assert.deepEqual(calls, [[local[0].id]])
+})
+
+test('receipt recovery refreshes a verified local card even when the previous read was in flight', async t => {
+  const local = [{ ...assets[0], id: 'p1-medium-63', contentRef: 'local.json' }]
+  const remote = [jiufenCard('2017137445860642818', 'Online', 'P1', { available: false })]
+  let finishOldRead
+  let reads = 0
+  const state = await browseState(t, {
+    local, remote, query: { view: 'browse' },
+    getPracticeLibraryProgress: async () => {
+      if (++reads === 1) return new Promise(resolve => { finishOldRead = resolve })
+      return [{ assetId: remote[0].id, attemptCount: 1 }]
+    }
+  })
+  const refreshed = state.refreshLibraryProgress()
+  finishOldRead([])
+  await refreshed
+  state.readingCompletionFilter.value = 'done'
+  assert.deepEqual(ids(state), [local[0].id])
+  assert.equal(state.libraryProgress.value.get(local[0].id).attemptCount, 1)
+  const card = state.filteredReadingAssets.value[0]
+  assert.equal(card.available, undefined, 'remote access does not disable the local resource')
+  await state.handleBrowsePrimaryAction(card)
+  assert.deepEqual(state.navigations, [{ name: 'PracticeReading', params: { assetId: local[0].id }, query: {} }])
+})
+
+test('the shared draft panel notifies both libraries only after a receipt was recovered', async () => {
+  const drafts = readFileSync(new URL('../../../apps/writing-vue/src/components/JiufenDrafts.vue', import.meta.url), 'utf8')
+    .split('<script setup>')[1].split('</script>')[0].replace(/^import .*$/gm, '')
+  for (const channel of ['reading', 'listening']) {
+    const events = []
+    const deps = {
+      computed, ref, onMounted: () => {}, isTauri: () => true, t: key => key,
+      defineProps: () => ({ channel }), defineEmits: () => event => events.push(event),
+      resolveApiErrorMessage: failure => failure.message,
+      jiufen: {
+        draftAssets: async () => [],
+        recover: async (scope, assetId, attemptId) => {
+          assert.equal(scope, channel)
+          assert.equal(assetId, 'asset')
+          if (attemptId === 'pending') throw new Error('Still waiting')
+          return { score: { correct: 1, total: 1 } }
+        }
+      }
+    }
+    const recover = new Function(...Object.keys(deps), `${drafts}; return recover`)(...Object.values(deps))
+    await recover({ assetId: 'asset', pendingAttemptId: 'pending' })
+    assert.deepEqual(events, [])
+    await recover({ assetId: 'asset', pendingAttemptId: 'received' })
+    assert.deepEqual(events, ['recovered'])
+  }
+})
+
+test('a verified ID still requires the matching single Part and a built-in practice card', () => {
   const { combineJiufenReading } = jiufenReading
-  const remote = [jiufenCard('animal', 'Animal intelligence', 'P1')]
-  const local = assets[0]
-  const secondLocal = { ...local, id: 'judgement-2' }
+  const remote = [jiufenCard('2017137445860642818', 'Online', 'P1')]
+  const local = { ...assets[0], id: 'p1-medium-63' }
   const imported = { ...local, sourceKind: 'imported' }
   const mismatched = { ...local, category: 'P2' }
   for (const [locals, online] of [
-    [[local, secondLocal], remote],
-    [[local], [remote[0], jiufenCard('animal-v2', 'Animal intelligence V2', 'P1')]],
+    [[{ ...local, pdfOnly: true }], remote],
     [[imported], remote],
     [[mismatched], remote],
     [[local], [{ ...remote[0], parts: ['P1', 'P2'] }]]
@@ -280,17 +359,61 @@ test('a collision, Part mismatch, imported copy, or multi-Part item never redire
   }
 })
 
+test('Z家 selection combines verified local passages with available online singles through the shared suite flow', async t => {
+  const local = [
+    { ...assets[0], id: 'p1-medium-63', contentRef: 'first.json' },
+    { ...assets[1], id: 'p2-low-140', contentRef: 'second.json' },
+    { ...assets[2], contentRef: 'unverified.json' }
+  ]
+  const remote = [
+    jiufenCard('2017137445860642818', 'First', 'P1', { available: false }),
+    jiufenCard('2017137445936140291', 'Second', 'P2', { available: true }),
+    jiufenCard('third', local[2].title, 'P3', { available: true }),
+    jiufenCard('locked', 'Locked', 'P3', { available: false }),
+    jiufenCard('whole', 'Whole', 'P3', { available: true, parts: ['P1', 'P2', 'P3'] }),
+    jiufenCard('other', 'Other', 'P3', { available: true, albums: [] })
+  ]
+  const state = await browseState(t, { local, remote, query: { view: 'browse' } })
+  state.startCustomSuiteSelection()
+  state.customSuiteSource.value = 'zjia-reading'
+  assert.deepEqual(ids(state), [local[0].id, local[1].id, remote[2].id])
+  for (const card of state.filteredReadingAssets.value) await state.handleBrowsePrimaryAction(card)
+  assert.equal(state.customSuiteReady.value, true)
+
+  const previous = globalThis.window
+  t.after(() => { if (previous === undefined) delete globalThis.window; else globalThis.window = previous })
+  const calls = []
+  const sequence = [local[0].id, local[1].id, 'jiufen-native-third'].map(assetId => ({ assetId }))
+  globalThis.window = { __TAURI_INTERNALS__: { invoke: async (command, args) => {
+    if (command === 'jiufen_is_connected') return true
+    calls.push([command, args.source || args.cmd])
+    if (command === 'suite_prepare') return { sequence, passages: sequence.map(row => ({ ...row, fingerprint: 'v1' })) }
+    if (command === 'suite_start') return { sequence, sessionId: 'zjia' }
+    throw new Error(command)
+  } } }
+  await state.confirmCustomSuiteSelection()
+  assert.equal(state.suiteError.value, '')
+  assert.deepEqual(calls.map(([command]) => command), ['suite_prepare', 'suite_start'])
+  assert.deepEqual(calls[0][1].selections, [
+    { provider: 'local', assetId: local[0].id, part: 'P1', title: local[0].title },
+    { provider: 'local', assetId: local[1].id, part: 'P2', title: local[1].title },
+    { provider: 'jiufen', assetId: 'third', part: 'P3', title: remote[2].title }
+  ])
+  assert.deepEqual(calls[1][1].sequence, sequence)
+  assert.equal(state.navigations.at(-1).query.suiteSessionId, 'zjia')
+})
+
 test('a verified unit ID selects its audited local version despite title ambiguity', () => {
   const title = 'A Brief History of Humans and Food'
   const local = [{ ...assets[0], id: 'p1-medium-63', title }, { ...assets[0], id: 'different-version', title }]
   const remote = [jiufenCard('2017137445860642818', title, 'P1', { averageAccuracy: 0.7385 })]
   const cards = jiufenReading.combineJiufenReading(local, remote)
   assert.deepEqual(cards.map(card => card.id), ['p1-medium-63', 'different-version'])
-  assert.equal(cards[0].verifiedJiufenUnitId, '2017137445860642818')
-  assert.equal(jiufenReading.readingAverageAccuracy(cards[0], 'all'), '73.85%')
-  assert.equal(jiufenReading.readingAverageAccuracy(cards[1], 'all'), '')
-  assert.equal(jiufenReading.readingAverageAccuracy({ ...cards[0], averageAccuracy: 0 }, 'all'), '0%')
-  assert.equal(jiufenReading.readingAverageAccuracy({ ...cards[0], averageAccuracy: 1.1 }, 'all'), '')
+  assert.equal(cards[0].jiufenUnitId, '2017137445860642818')
+  assert.equal(jiufenHotlist.catalogAverageAccuracy(cards[0], 'all'), '73.85%')
+  assert.equal(jiufenHotlist.catalogAverageAccuracy(cards[1], 'all'), '')
+  assert.equal(jiufenHotlist.catalogAverageAccuracy({ ...cards[0], averageAccuracy: 0 }, 'all'), '0%')
+  assert.equal(jiufenHotlist.catalogAverageAccuracy({ ...cards[0], averageAccuracy: 1.1 }, 'all'), '')
 })
 
 test('only a live verified binding hides duplicates from the normal library', () => {
@@ -307,14 +430,15 @@ test('only a live verified binding hides duplicates from the normal library', ()
     [duplicate.id, remote.id])
 })
 
-test('a standalone hotlist can match a local title independently of Z家 membership', () => {
+test('a standalone hotlist stays online despite sharing a local title', () => {
   const remote = jiufenCard('animal', 'Animal intelligence', 'P1', {
     albums: [], hotlist: [{ part: 'P1', rank: 1, averageAccuracy: 0.69 }]
   })
-  const [card] = jiufenReading.combineJiufenReading([assets[0]], [remote])
-  assert.equal(card.id, 'judgement-1')
+  const [local, card] = jiufenReading.combineJiufenReading([assets[0]], [remote])
+  assert.equal(local.hotlist, undefined)
+  assert.equal(card.id, remote.id)
   assert.equal(card.zjia, false)
-  assert.equal(jiufenReading.readingAverageAccuracy(card, 'all'), '69%')
+  assert.equal(jiufenHotlist.catalogAverageAccuracy(card, 'all'), '69%')
 })
 
 test('hotlist ordering uses the upstream rank inside each Part', () => {
@@ -329,4 +453,84 @@ test('hotlist ordering uses the upstream rank inside each Part', () => {
     ['jiufen:reading:a', 'judgement-1', 'completion-1'])
   assert.deepEqual(browseFilters.filterReadingAssets(ranked, { sortMode: 'hotlist-rank' }).map(card => card.id),
     ['jiufen:reading:a', 'judgement-1', 'completion-1', 'mixed-1'])
+})
+
+const ranked = (part, rank, title, extras = {}) => jiufenCard(`${part}-${rank}`, title, part, {
+  hotlist: [{ albumId: 'hot', part, rank }], ...extras
+})
+
+test('the trending view keeps source order across every sort mode, Part and search', async t => {
+  const remote = [
+    ranked('P2', 1, 'Trend alpha', { frequency: 'high' }),
+    ranked('P1', 3, 'Trend beta', { frequency: 'high' }),
+    ranked('P1', 1, 'Trend zulu', { frequency: 'low' })
+  ]
+  const state = await browseState(t, { remote, query: { view: 'browse' } })
+  state.hotlistOnly.value = true
+  const source = ['jiufen:reading:P1-1', 'jiufen:reading:P1-3', 'jiufen:reading:P2-1']
+  for (const mode of ['default', 'hotlist-rank', 'frequency-desc', 'difficulty-desc']) {
+    state.sortMode.value = mode
+    assert.deepEqual(ids(state), source, mode)
+  }
+  state.keyword.value = 'Trend'
+  assert.deepEqual(ids(state), source)
+  state.selectedCategory.value = 'P1'
+  assert.deepEqual(ids(state), source.slice(0, 2))
+  assert.equal(state.hotlistSkipped.value, true, 'P1 rank 2 is missing')
+  state.selectedCategory.value = 'P2'
+  assert.equal(state.hotlistSkipped.value, false)
+})
+
+test('turning the trending view off returns to the selected sort', async t => {
+  const remote = [ranked('P1', 1, 'Zulu', { frequency: 'low' }), ranked('P2', 1, 'Alpha', { frequency: 'high' })]
+  const state = await browseState(t, { remote, query: { view: 'browse' } })
+  state.sourceFilter.value = 'jiufen'
+  assert.deepEqual(ids(state), ['jiufen:reading:P1-1', 'jiufen:reading:P2-1'])
+  state.sortMode.value = 'frequency-desc'
+  assert.deepEqual(ids(state), ['jiufen:reading:P2-1', 'jiufen:reading:P1-1'])
+  state.hotlistOnly.value = true
+  assert.deepEqual(ids(state), ['jiufen:reading:P1-1', 'jiufen:reading:P2-1'])
+  state.hotlistOnly.value = false
+  assert.deepEqual(ids(state), ['jiufen:reading:P2-1', 'jiufen:reading:P1-1'])
+})
+
+test('a merged built-in card keeps the source rank among online cards', () => {
+  const online = ranked('P1', 1, 'Unmatched article')
+  const matched = jiufenCard('2017137445860642818', 'Online', 'P1', { hotlist: [{ part: 'P1', rank: 2 }] })
+  const local = { ...assets[0], id: 'p1-medium-63' }
+  const cards = jiufenReading.combineJiufenReading([local], [matched, online])
+  assert.deepEqual(browseFilters.filterReadingAssets(cards, { hotlistOnly: true }).map(card => card.id),
+    [online.id, local.id])
+})
+
+test('the shared comparator ranks P4 and keeps unranked cards last', () => {
+  const cards = [{ id: 'none' }, ranked('P4', 2, 'b'), ranked('P4', 1, 'a'), ranked('P3', 5, 'c')]
+  const order = part => [...cards].sort(jiufenHotlist.hotlistComparator(cards, part)).map(card => card.id)
+  assert.deepEqual(order('all'), ['jiufen:reading:P3-5', 'jiufen:reading:P4-1', 'jiufen:reading:P4-2', 'none'])
+  assert.deepEqual(order('P4').slice(0, 2), ['jiufen:reading:P4-1', 'jiufen:reading:P4-2'])
+})
+
+test('the skipped-entry notice needs a source that shows ranked cards', async t => {
+  const state = await browseState(t, { remote: [ranked('P1', 2, 'Online only')], query: { view: 'browse' } })
+  state.hotlistOnly.value = true
+  for (const [source, skipped] of [['all', true], ['jiufen', true], ['zjia-reading', true], ['local', false], ['idictation', false]]) {
+    state.sourceFilter.value = source
+    assert.equal(state.hotlistSkipped.value, skipped, source)
+  }
+  state.sourceFilter.value = 'all'
+  state.keyword.value = 'missing'
+  state.frequencyFilter.value = 'low'
+  assert.equal(state.hotlistSkipped.value, true, 'other filters do not decide the notice')
+
+  // A ranked card merged into the built-in library is shown by the local source too.
+  const merged = await browseState(t, {
+    local: [{ ...assets[0], id: 'p1-medium-63' }],
+    remote: [jiufenCard('2017137445860642818', 'Online', 'P1', { hotlist: [{ part: 'P1', rank: 2 }] })],
+    query: { view: 'browse' }
+  })
+  merged.hotlistOnly.value = true
+  merged.sourceFilter.value = 'local'
+  assert.equal(merged.hotlistSkipped.value, true)
+  merged.selectedCategory.value = 'P2'
+  assert.equal(merged.hotlistSkipped.value, false)
 })

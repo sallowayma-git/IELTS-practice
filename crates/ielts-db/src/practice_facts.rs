@@ -9,7 +9,7 @@ pub(crate) fn practice_times(
 ) -> DbResult<Vec<DateTime<Utc>>> {
     let mut query = conn.prepare(
         "SELECT at FROM (
-            SELECT completed_at AS at FROM attempts
+            SELECT ielts_attempt_time(completed_at) AS at FROM attempts
             WHERE status='completed' AND mode!='memorize'
             UNION ALL
             SELECT occurred_at FROM learning_events

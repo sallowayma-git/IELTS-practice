@@ -7,12 +7,13 @@ use super::{
     service::{verify_source, Account},
     transport,
 };
-use crate::app::state::AppDb;
+use crate::app::state::{AppDb, AppPaths};
+use ielts_domain::{domain::{Activity, AssetSourceKind}, dto::PracticeAssetV2};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet, VecDeque};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 pub const PREVIEW_PREFIX: &str = "idictation-listening-preview-";
 const TRACK_ID: &str = "academic-full-track";
@@ -209,6 +210,45 @@ fn jijing_preview(owner: &str, scope: Value, exam: exam::Exam, media: Vec<Value>
     (id, payload)
 }
 
+/// A preview is answered like any other paper, so it needs the asset row its drafts, highlights and
+/// flags hang off. The file holds no answer key and no audio address, and the paper is never submitted.
+fn keep_preview(
+    conn: &rusqlite::Connection,
+    dir: &std::path::Path,
+    test_id: &str,
+    id: &str,
+    payload: &Value,
+) -> ielts_db::DbResult<()> {
+    let mut payload = payload.clone();
+    if let Some(object) = payload.as_object_mut() {
+        object.remove("studyMaterial");
+    }
+    let bytes = serde_json::to_vec(&payload).map_err(|e| ielts_db::DbError::Message(e.to_string()))?;
+    let path = dir.join(format!("{id}.json"));
+    if std::fs::read(&path).ok().as_deref() != Some(bytes.as_slice()) {
+        std::fs::create_dir_all(dir)?;
+        let staged = dir.join(format!("{}.tmp", uuid::Uuid::new_v4()));
+        std::fs::write(&staged, &bytes)?;
+        std::fs::rename(&staged, &path)?;
+    }
+    ielts_db::upsert_practice_asset(conn, &PracticeAssetV2 {
+        schema_version: PracticeAssetV2::SCHEMA_VERSION,
+        id: id.into(),
+        activity: Activity::Listening,
+        source_kind: AssetSourceKind::Imported,
+        source_key: Some(id.into()),
+        title: payload["meta"]["title"].as_str().unwrap_or(id).into(),
+        category: payload["meta"]["category"].as_str().map(str::to_owned),
+        difficulty: None,
+        frequency: None,
+        content_ref: Some(path.to_string_lossy().into_owned()),
+        fingerprint: hex::encode(Sha256::digest(&bytes)),
+        pdf_only: false,
+        // Both keys keep the row out of library search and device sync.
+        metadata: Some(json!({"remoteProvider":"idictation","idictationTestId":test_id})),
+    })
+}
+
 #[tauri::command]
 pub async fn idictation_listening_catalog(
     app: AppHandle,
@@ -294,8 +334,12 @@ pub async fn idictation_listening_open(
         verify_source(&app, &mut session).await?;
         convert(session.owner.as_deref().ok_or("尚未连接账号")?, &test_id, &value)?
     };
-    db.with_conn(|conn| ielts_db::transient_assets::put(conn, "idictation", &id, payload))
-        .map_err(|e| e.to_string())?;
+    let dir = app.state::<AppPaths>().app_data.join("providers").join("idictation-listening-assets");
+    db.with_conn(|conn| {
+        keep_preview(conn, &dir, &test_id, &id, &payload)?;
+        ielts_db::transient_assets::put(conn, "idictation", &id, payload)
+    })
+    .map_err(|e| e.to_string())?;
     session
         .listening
         .previews

@@ -78,7 +78,7 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
              ) WHERE weekday IS NOT NULL GROUP BY weekday,block"),
         Projection::Passages => format!(
             "SELECT json_object('passage',upper(p.category),'kind',q.question_kind,'correct',SUM(q.is_correct),'n',COUNT(*))
-             FROM (SELECT id,asset_id FROM attempts {completed} AND activity='reading') a
+             FROM (SELECT id,asset_id FROM {TIMED_ATTEMPTS} {completed} AND activity='reading') a
              JOIN practice_assets p ON p.id=a.asset_id JOIN attempt_answers q ON q.attempt_id=a.id
              WHERE upper(p.category) IN ('P1','P2','P3') AND q.is_correct IN (0,1)
              GROUP BY upper(p.category), q.question_kind"),
@@ -89,7 +89,7 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
                     SELECT json_extract(j.value,'$.kind') AS kind,json_extract(j.value,'$.initial') AS initial_ok,
                       json_extract(j.value,'$.final') AS final_ok,json_extract(j.value,'$.elapsed') AS elapsed,
                       json_extract(j.value,'$.edit') AS edit
-                    FROM (SELECT id FROM attempts {completed} AND activity='reading') a
+                    FROM (SELECT id FROM {TIMED_ATTEMPTS} {completed} AND activity='reading') a
                     JOIN attempt_idempotency r ON r.attempt_id=a.id AND r.scope='reading.submit'
                     JOIN json_each(CASE WHEN json_valid(r.response_json) THEN r.response_json END,'$.revisions') j)
                  SELECT json_object('kind',kind,'changed',COUNT(*),'gained',SUM(NOT initial_ok AND final_ok),
@@ -104,7 +104,7 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
                 "SELECT json_object('kind',q.question_kind,'correct',SUM(q.is_correct),'wrong',SUM(1-q.is_correct),
                    'timed',SUM(q.elapsed_ms>0),'elapsed',TOTAL(CASE WHEN q.elapsed_ms>0 THEN q.elapsed_ms END),
                    'timedCorrect',SUM(q.is_correct*(q.elapsed_ms>0)),'slow',SUM(q.elapsed_ms>={ms}))
-                 FROM (SELECT id FROM attempts {completed} AND activity IN ('reading','listening')) a
+                 FROM (SELECT id FROM {TIMED_ATTEMPTS} {completed} AND activity IN ('reading','listening')) a
                  JOIN attempt_answers q ON q.attempt_id=a.id WHERE q.is_correct IN (0,1)
                  GROUP BY q.question_kind")
         }
@@ -115,7 +115,7 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
                 SELECT a.id,a.at_time,a.activity,q.is_correct AS ok,
                   lower(replace(replace(trim(q.question_kind),'-','_'),' ','_')) AS tag
                 FROM (SELECT id,activity,COALESCE(submitted_at,started_at) AS at_time
-                      FROM attempts {completed} AND activity IN ('reading','listening')) a
+                      FROM {TIMED_ATTEMPTS} {completed} AND activity IN ('reading','listening')) a
                 JOIN attempt_answers q ON q.attempt_id=a.id WHERE q.is_correct IN (0,1)
              ), grouped AS (
                 SELECT id,at_time,SUM(ok) AS correct,COUNT(*) AS n,
@@ -130,7 +130,7 @@ pub fn widget_metrics(conn: &Connection, query: WidgetQuery) -> DbResult<Value> 
                     ELSE tag END AS kind
                 FROM answers GROUP BY id,kind
              ), ranked AS (
-                SELECT *,ROW_NUMBER() OVER (PARTITION BY kind ORDER BY at_time DESC,id DESC) AS recency FROM grouped
+                SELECT *,ROW_NUMBER() OVER (PARTITION BY kind ORDER BY julianday(at_time) DESC,id DESC) AS recency FROM grouped
              )
              SELECT json_object('kind',kind,'correct',SUM(correct),'wrong',SUM(n-correct),'attempts',COUNT(*),
                  'latestCorrect',SUM(correct*(recency=1)),'latestCount',SUM(n*(recency=1))) FROM ranked GROUP BY kind"),

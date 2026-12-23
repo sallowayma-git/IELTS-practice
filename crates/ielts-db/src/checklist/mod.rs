@@ -283,9 +283,7 @@ fn day_text(date: NaiveDate) -> String {
 }
 
 fn instant(raw: &str) -> DbResult<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(raw)
-        .map(|at| at.with_timezone(&Utc))
-        .map_err(|_| invalid())
+    crate::local_day::practice_instant(raw).map(|at| at.to_utc()).ok_or_else(invalid)
 }
 
 fn local_day(at: &DateTime<Utc>) -> String {

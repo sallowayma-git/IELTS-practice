@@ -206,7 +206,10 @@ function testReadingActionOwnership() {
   has(preferences, 'function focusFirstPanelControl', 'Reading settings initial focus')
   has(preferenceStore, 'async function setDurable', 'awaitable SQLite preference write')
   has(preferenceStore, 'async function hydrateStrict', 'fail-closed preference hydration')
-  has(preferences, 'await preferences.hydrateStrict()', 'reading preferences hydrate fail-closed')
+  has(page, 'await initializeDisplayPreferences()', 'reading initializes the shared display preferences')
+  has(read('apps/writing-vue/src/modules/reading-unified/composables/useUnifiedDisplay.js'),
+    'await preferences.hydrateStrict()', 'reading display preferences hydrate fail-closed')
+  lacks(preferences, 'suite_auto_advance_after_submit', 'the suite flow owns passage transitions')
   lacks(preferences, 'localStorage', 'reading preferences live only in SQLite')
   has(page, "return t('listening.submit-answers')", 'Reading uses the saved submit label')
   bilingual('listening.submit-answers', '提交作答', 'Submit answers')

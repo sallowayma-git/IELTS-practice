@@ -1,5 +1,7 @@
 import { t } from '../i18n/index.js'
 import { invokeCommand, invokeData, invokeData as call, unwrapCommandResponse } from './tauri-bridge.js'
+import { getSuite, cancelSuite, saveSuitePassageDraft } from './modes-repository.js'
+import { archivedReading, isArchivedReading, listArchivedReading } from './archived-reading.js'
 
 // Learner model
 export async function getLearnerState(query = {}) {
@@ -40,18 +42,7 @@ export async function commitZyzReadingImport(payloadText, planId) {
   return unwrapCommandResponse(response, t('reading.import-zyz-reading-records'))
 }
 
-// Online reading suite
-export const onlineReadingSuite = {
-  create: (selections, idempotencyKey) => call('online_suite_create', { selections, idempotencyKey }),
-  get: suiteId => call('online_suite_get', { suiteId }),
-  progress: suiteId => call('online_suite_get', { suiteId, progressOnly: true }),
-  list: () => call('online_suite_list'),
-  retry: suiteId => call('online_suite_retry', { suiteId }),
-  // A null answers value saves only the time checkpoint.
-  save: (suiteId, part, answers, durationMs) => call('online_suite_save', { suiteId, part, answers, durationMs }, { allowNull: true }),
-  submit: (suiteId, part, answers, durationMs) => call('online_suite_submit', { suiteId, part, answers, durationMs }),
-  restart: (suiteId, idempotencyKey) => call('online_suite_restart', { suiteId, idempotencyKey })
-}
+export { listArchivedReading }
 
 // Writing feedback entries
 export async function listWritingFeedbackEntries(attemptId) {
@@ -92,17 +83,38 @@ export async function rateReview(assetId, grade) {
   return unwrapCommandResponse(await invokeCommand('review_rate', { assetId, grade }), 'review rating')
 }
 
-// Suite workflow
-export const suiteWorkflow = {
+const nativeSuites = {
+  get: async suiteId => (await getSuite(suiteId)).session,
+  save: async draft => (await saveSuitePassageDraft(draft)).result,
   review: suiteId => call('suite_get_review', { suiteId }),
+  progress: (cmd, expectedUpdatedAt) => call('suite_save_progress', { cmd, expectedUpdatedAt }),
+  submit: args => call('suite_submit', args)
+}
+
+function storage(id) {
+  return isArchivedReading(id) ? archivedReading : nativeSuites
+}
+
+export const suiteWorkflow = {
+  get: (id, options) => storage(id).get(id, options),
+  save: (draft, suite) => storage(draft.suiteId).save(draft, suite),
+  review: id => storage(id).review(id),
+  progress: (cmd, version, suite) => storage(cmd.suiteId).progress(cmd, version, suite),
+  submit: (args, suite) => storage(args.suiteId).submit(args, suite),
+  cancel: async (suiteId, force, observed) => (await cancelSuite(suiteId, force, observed)).session,
   compare: suiteId => call('suite_compare', { suiteId }),
   restart: cmd => call('suite_restart', { cmd }),
   aiReview: suiteId => call('suite_get_ai_review', { suiteId }),
   runAiReview: suiteId => call('suite_run_ai_review', { suiteId }),
   owner: attemptId => call('reading_suite_owner', { attemptId }),
-  prepare: (cmd) => call('suite_prepare', { cmd }),
+  prepare: (cmd, source, completedCopies) => call('suite_prepare', { cmd, source, completedCopies }),
   start: (cmd) => call('suite_start', { cmd }),
-  progress: (cmd) => call('suite_save_progress', { cmd }),
-  submit: (suiteId) => call('suite_submit_all', { cmd: { suiteId, idempotencyKey: `${suiteId}:finalize` } }),
+  submitAnswers(suite, draft) {
+    const whole = (suite.workflow && suite.flowMode === 'simulation') || (suite.allowSubmitAll && draft.whole)
+    return this.submit({
+      suiteId: suite.sessionId, assetId: whole ? null : draft.assetId,
+      expectedUpdatedAt: suite.updatedAt, revisions: whole ? undefined : draft.revisions
+    }, suite)
+  },
   active: () => call('suite_list_active')
 }

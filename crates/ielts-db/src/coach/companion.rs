@@ -971,7 +971,7 @@ pub fn list_recent_practice(
          FROM attempts h LEFT JOIN practice_assets p ON p.id=h.asset_id
          WHERE (?1 IS NULL OR h.activity=?1) AND h.status='completed' AND h.mode<>'memorize'
            AND (length(h.asset_id)>0 OR h.activity='writing')
-         ORDER BY julianday(COALESCE(h.submitted_at,h.completed_at)) DESC, h.id DESC LIMIT ?2",
+         ORDER BY julianday(ielts_attempt_time(COALESCE(h.submitted_at,h.completed_at))) DESC, h.id DESC LIMIT ?2",
     ))?;
     let rows = stmt.query_map(params![activity_key.as_str(), limit.clamp(1, 12)], |row| {
         let activity = parse_activity(row.get::<_, String>(7)?)?;
@@ -1160,7 +1160,7 @@ pub fn profile_hints(conn: &Connection) -> DbResult<(bool, bool)> {
     Ok(conn.query_row("SELECT EXISTS(
         SELECT 1 FROM attempts a JOIN attempt_answers q ON q.attempt_id=a.id
         WHERE a.activity='reading' AND a.status='completed' AND a.mode!='memorize' AND q.is_correct=0
-          AND julianday(COALESCE(a.completed_at,a.submitted_at))>=julianday('now','-30 days')
+          AND julianday(ielts_attempt_time(COALESCE(a.completed_at,a.submitted_at)))>=julianday('now','-30 days')
     ), EXISTS(
         SELECT 1 FROM writing_evaluations WHERE result_json IS NOT NULL
          AND json_type(result_json,'$.feedback')='object'

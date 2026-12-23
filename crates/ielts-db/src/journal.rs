@@ -8,6 +8,7 @@
 //! Private memory content is never copied into facts; only counts and redacted
 //! summaries leave the projection.
 
+use crate::attempts::time::{TIMED_OBSERVATIONS, TIMED_SKILLS};
 use std::collections::BTreeMap;
 
 use ielts_domain::{
@@ -44,13 +45,12 @@ pub fn build_daily_facts(conn: &Connection, user_id: &str, day: &str) -> DbResul
     require_text(day, "journalDate")?;
     let (day_start, day_end) = day_bounds(day)?;
 
-    let attempts_count = count_attempts(conn, &user_id, &day_start, &day_end)?;
+    let (attempts_count, time_spent_ms) = practice_totals(conn, &day_start, &day_end)?;
     let writing_eval_summary = writing_eval_summary(conn, &user_id, &day_start, &day_end)?;
     let skill_deltas = skill_deltas(conn, &user_id, &day_start, &day_end)?;
     let memory_changes = memory_mutations(conn, &user_id, &day_start, &day_end)?;
     let coach_feedback_count = coach_feedback_count(conn, &user_id, &day_start, &day_end)?;
     let coach_reask_count = coach_reask_count(conn, &user_id, &day_start, &day_end)?;
-    let time_spent_ms = time_spent(conn, &user_id, &day_start, &day_end)?;
     let today_observation_ids = today_observation_ids(conn, &user_id, &day_start, &day_end)?;
     let memory_events = memory_events(conn, &user_id, &day_start, &day_end)?;
 
@@ -276,25 +276,15 @@ fn map_journal(row: &rusqlite::Row<'_>) -> rusqlite::Result<DailyJournal> {
     })
 }
 
-fn count_attempts(
-    conn: &Connection,
-    user_id: &str,
-    day_start: &str,
-    day_end: &str,
-) -> DbResult<u64> {
-    let count: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM attempts
-             WHERE julianday(COALESCE(submitted_at, started_at)) >= julianday(?1)
-               AND julianday(COALESCE(submitted_at, started_at)) < julianday(?2)",
-            params![day_start, day_end],
-            |row| row.get(0),
-        )
-        .optional()?
-        .unwrap_or(0);
-    // attempts table has no user_id column; it is single-user (local).
-    let _ = user_id;
-    Ok(count as u64)
+fn practice_totals(conn: &Connection, day_start: &str, day_end: &str) -> DbResult<(u64, u64)> {
+    // Local attempts carry no user_id. Count and duration share one day boundary.
+    Ok(conn.query_row(
+        "SELECT COUNT(*), COALESCE(SUM(duration_ms), 0) FROM attempts
+         WHERE julianday(ielts_attempt_time(COALESCE(submitted_at, started_at))) >= julianday(?1)
+           AND julianday(ielts_attempt_time(COALESCE(submitted_at, started_at))) < julianday(?2)",
+        params![day_start, day_end],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?)
 }
 
 fn writing_eval_summary(
@@ -369,18 +359,18 @@ fn skill_deltas(
     day_end: &str,
 ) -> DbResult<Vec<SkillDelta>> {
     let mut stmt = conn.prepare(
-        "SELECT skill_key,
+        &format!("SELECT skill_key,
                 SUM(julianday(observed_at) >= julianday(?2)),
                 AVG(CASE WHEN julianday(observed_at) >= julianday(?2) THEN outcome END),
                 SUM(julianday(observed_at) >= julianday(?2) AND outcome < ?5),
                 AVG(CASE WHEN julianday(observed_at) < julianday(?2) THEN outcome END),
                 SUM(julianday(observed_at) < julianday(?2) AND outcome < ?5)
-         FROM learner_skill_observations
+         FROM {TIMED_SKILLS}
          WHERE user_id = ?1 AND julianday(observed_at) < julianday(?3)
          GROUP BY skill_key
          HAVING SUM(julianday(observed_at) >= julianday(?2)) > 0
          ORDER BY skill_key
-         LIMIT ?4",
+         LIMIT ?4"),
     )?;
     let rows = stmt.query_map(
         params![
@@ -435,14 +425,14 @@ fn today_observation_ids(
     day_end: &str,
 ) -> DbResult<Vec<String>> {
     let mut stmt = conn.prepare(
-        "SELECT id FROM learner_observations
+        &format!("SELECT id FROM {TIMED_OBSERVATIONS}
          WHERE user_id = ?1
            AND NOT (observation_type IN ('writing.evaluation.overall_band', 'writing.evaluation.criterion_score')
                     AND evidence_strength = 0)
            AND julianday(observed_at) >= julianday(?2)
            AND julianday(observed_at) < julianday(?3)
          ORDER BY julianday(observed_at) DESC, id ASC
-         LIMIT ?4",
+         LIMIT ?4"),
     )?;
     let rows = stmt.query_map(
         params![
@@ -526,9 +516,9 @@ fn memory_evidence_for_event(
     day_end: &str,
 ) -> DbResult<Vec<String>> {
     let mut stmt = conn.prepare(
-        "SELECT DISTINCT o.id, o.observed_at FROM memory_mutations m
+        &format!("SELECT DISTINCT o.id, o.observed_at FROM memory_mutations m
          JOIN memory_evidence e ON e.memory_id = m.memory_id
-         JOIN learner_observations o ON o.id = e.observation_id
+         JOIN {TIMED_OBSERVATIONS} o ON o.id = e.observation_id
            AND o.source_fingerprint = e.source_fingerprint
            AND o.projector_key = e.projector_key
            AND o.projector_version = e.projector_version
@@ -551,7 +541,7 @@ fn memory_evidence_for_event(
              WHERE sibling.id != m.id AND sibling.memory_id = m.memory_id
                AND sibling.created_at = m.created_at
            )
-         ORDER BY julianday(o.observed_at) DESC, o.id ASC LIMIT 32",
+         ORDER BY julianday(o.observed_at) DESC, o.id ASC LIMIT 32"),
     )?;
     let rows = stmt.query_map(params![mutation_id, user_id, day_start, day_end], |row| {
         row.get(0)
@@ -650,25 +640,6 @@ fn coach_reask_count(
         .unwrap_or(0);
     let _ = user_id;
     Ok(count as u64)
-}
-
-fn time_spent(
-    conn: &Connection,
-    user_id: &str,
-    day_start: &str,
-    day_end: &str,
-) -> DbResult<u64> {
-    let total: Option<i64> = conn
-        .query_row(
-            "SELECT COALESCE(SUM(duration_ms), 0) FROM attempts
-             WHERE julianday(COALESCE(submitted_at, started_at)) >= julianday(?1)
-               AND julianday(COALESCE(submitted_at, started_at)) < julianday(?2)",
-            params![day_start, day_end],
-            |row| row.get(0),
-        )
-        .optional()?;
-    let _ = user_id;
-    Ok(total.unwrap_or(0) as u64)
 }
 
 fn daily_source_hash(

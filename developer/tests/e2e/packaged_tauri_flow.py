@@ -231,7 +231,7 @@ FLOW_CHECKS = (
     "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
     "historyWidgets", "mistakeBook", "readingView", "readingPerformance", "notesDialog",
     "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
-    "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
+    "listeningSubmitBoundary", "listeningSuiteWorkflow", "coachReceipts", "selectionCoachUi",
     "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
     "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
     "vocabularyDictation", "passageReview", "writingStreamingEvaluation", "databaseStartupRecovery",
@@ -2462,6 +2462,12 @@ def check_notebook_week(driver: Driver, weekly_run: dict) -> dict:
         return source ? source.textContent.trim() : null;
     """, 15, label="weekly citation source")
     require("依据" in citation, f"weekly citation source is not labelled: {citation}")
+    # The next step closes the report and navigates to Settings for the undo check.
+    wait_for_value(driver, """
+        return !document.documentElement.hasAttribute('data-route-motion')
+            && Boolean(document.querySelector('[data-notebook-sheet] [data-weekly-detail][data-week-state="final"]'));
+    """, 15, label="weekly report ready for screenshot")
+    driver.screenshot(NOTEBOOK_WEEKLY_SCREENSHOT)
     driver.script("""
         const close = document.querySelector('[data-notebook-sheet] .notebook-sheet__close');
         if (close) close.click();
@@ -2686,6 +2692,121 @@ def listening_answer_marks(exam: dict, question_id: str) -> float:
 def listening_total_marks(exam: dict) -> float:
     """The exam's mark total: the sum of what each question is worth."""
     return sum(listening_answer_marks(exam, question_id) for question_id in exam["questionOrder"])
+
+
+def stage_listening_parts(pack: Path) -> list[str]:
+    """Split the existing fixture only in the disposable runtime, before pack seeding."""
+    exam = listening_fixture()["exam"]
+    manifest = pack / "manifest.json"
+    index = json.loads(manifest.read_text(encoding="utf-8"))
+    # The single-paper probe has only two samples. Use a playable recording so
+    # the WebView can exercise the one-play restriction through the ended event.
+    with wave.open(str(pack / "audio/suite.wav"), "wb") as audio:
+        audio.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+        audio.writeframes(bytes(16000))
+    ids = []
+    for group in exam["questionGroups"]:
+        part = group["section"]
+        asset_id = f"e2e-listening-p{part}"
+        ids.append(asset_id)
+        questions = group["questionIds"]
+        paper = {
+            "schemaVersion": 1, "examId": asset_id, "questionGroups": [group],
+            "questionOrder": questions, "questionCount": len(questions),
+            "meta": {**exam["meta"], "title": asset_id, "category": f"P{part}",
+                     "audio": "audio/suite.wav", "durationSeconds": 1},
+        }
+        for key in ("interactionModel", "answerKey", "questionDisplayMap"):
+            paper[key] = {q: exam[key][q] for q in questions if q in exam[key]}
+        path = pack / f"{asset_id}.json"
+        path.write_text(json.dumps(paper), encoding="utf-8")
+        index["assets"].append({"id": asset_id, "file": path.name, "sha256": sha256_file(path)})
+    manifest.write_text(json.dumps(index), encoding="utf-8")
+    return ids
+
+
+def check_listening_suite(driver: Driver, ids: list[str]) -> dict:
+    """Exercise the shared IPC and real exam UI using only local listening assets."""
+    prepared = invoke_data(driver, "suite_prepare", {"cmd": {
+        "sequence": [{"assetId": asset_id} for asset_id in ids],
+        "frequencyScope": "all", "sourceScope": "all"}})
+    session = invoke_data(driver, "suite_start", {"cmd": {
+        "flowMode": "simulation", "frequencyScope": "all", "sourceScope": "all",
+        "selectionMode": "custom", "sequence": prepared["sequence"],
+        "fingerprints": {p["assetId"]: p["fingerprint"] for p in prepared["passages"]},
+        "idempotencyKey": str(uuid.uuid4())}})
+    suite_id = session["sessionId"]
+    require(session["activity"] == "listening" and session["timer"]["limitSeconds"] == 1920,
+            "listening simulation did not start with 32 minutes")
+    driver.script("location.hash = arguments[0]", [f"#/listening/{ids[0]}?suiteSessionId={suite_id}&suiteStart=1"])
+
+    def ready(part):
+        wait_for_value(driver, """
+            return document.querySelectorAll('.listening-section-nav__item')[arguments[0]]?.ariaPressed === 'true'
+                && !!document.querySelector('[data-suite-mode] #submit-btn:enabled')
+                && !!document.querySelector('[data-listening-play-once]')
+                && !!document.querySelector('.listening-audio__seek:disabled');
+        """, args=[part - 1], label=f"listening simulation P{part}")
+
+    ready(1)
+    require(driver.script("""
+        const arrows = document.querySelector('#floating-passage-nav').getBoundingClientRect();
+        const footer = document.querySelector('[data-unified-practice-nav]').getBoundingClientRect();
+        return arrows.height > 0 && arrows.bottom <= footer.top;
+    """), "listening part navigation overlaps the submit controls")
+    wait_for_value(driver, "return !!document.querySelector('.listening-audio__play:enabled')", label="local audio")
+    driver.script("document.querySelector('.listening-audio__play').click()")
+    wait_for_value(driver, """return document.querySelector('[data-listening-audio] audio')?.ended
+        && !!document.querySelector('.listening-audio__play:disabled')""", label="single playback ended")
+    for question, answer in (("q1", "waterproof"), ("q2", "cotton")):
+        require(fill_native_answer(driver, question, answer).get("value") == answer, f"cannot answer {question}")
+    driver.script("document.querySelector('[data-question-id=q1] .q-item').focus()")
+    wait_for_value(driver, "return !!document.querySelector('[data-question-id=q1] [data-question-flag]')")
+    driver.script("document.querySelector('[data-question-id=q1] [data-question-flag]').click()")
+    select_listening_section(driver, 2)
+    ready(2)
+    checkpoint = invoke_data(driver, "suite_get", {"suiteId": suite_id})
+    position = checkpoint["workflow"]["passages"][0]["position"]
+    require(position["audioPositionMs"] >= 990, f"audio checkpoint lost: {position}")
+    select_listening_section(driver, 1)
+    ready(1)
+    wait_for_value(driver, """return document.querySelector('#question-groups input[name=q1]')?.value === 'waterproof'
+        && !!document.querySelector('[data-question-id=q1] .q-item.is-marked')
+        && !!document.querySelector('.listening-audio__play:disabled')
+        && document.querySelector('[data-listening-audio] audio')?.readyState >= 1""",
+        label="restored answer, flag and completed recording")
+    driver.screenshot(REPORT.parent / "suite-listening-simulation.png")
+    for part, kind, answers in (
+        (2, "radio", [("q3", "B")]), (3, "checkbox", [("q4", "A"), ("q4", "C")]),
+        (4, "radio", [("q5", "B"), ("q6", "A")]),
+    ):
+        select_listening_section(driver, part)
+        ready(part)
+        for question, answer in answers:
+            require(click_native_control(driver, question, kind, answer).get("checked"),
+                    f"cannot select {question} {answer}")
+    driver.script("document.querySelector('#submit-btn').click()")
+    wait_for_value(driver, """return document.querySelectorAll('[data-listening-suite-scores] [data-suite-review-part]').length === 4
+        && !!document.querySelector('[data-listening-review] [data-review-question-id=q1]')""",
+        label="merged listening review")
+    completed = invoke_data(driver, "suite_get", {"suiteId": suite_id})
+    score = completed["aggregate"]
+    require(completed["status"] == "completed" and score["submittedPassages"] == 4
+            and score["correct"] == 4 and score["totalQuestions"] == 7, f"listening suite result: {score}")
+    driver.script("""document.querySelector('[data-suite-review-part="3"]').click()""")
+    wait_for_value(driver, "return !!document.querySelector('[data-listening-review] [data-review-question-id=q6]')",
+                   label="listening P4 review")
+    require(driver.script("""
+        const buttons = document.querySelectorAll('.listening-section-nav__item');
+        return buttons.length === 1 && buttons[0].querySelector('.part-nav-name').textContent.trim() === 'Part 4'
+            && document.querySelector('[data-suite-review-part="3"]').textContent.includes('P4 · 0/2');
+    """), "merged review lost the active section number or showed empty parts")
+    driver.screenshot(REPORT.parent / "suite-listening-review.png")
+    rows = invoke_data(driver, "list_history", {"query": {"activity": "listening", "offset": 0, "limit": 200}})["items"]
+    require(sum(item["id"] == suite_id for item in rows) == 1
+            and not any(item.get("suiteId") == suite_id and item["id"] != suite_id for item in rows),
+            "listening suite history missing or duplicated")
+    return {"sessionId": suite_id, "score": score, "firstPartPosition": position}
 
 
 def wait_for_listening_view(driver: Driver, marker: str, timeout_seconds: int = 30):
@@ -3437,6 +3558,7 @@ def main() -> int:
         previous_rows = seed_previous_release(Path(isolated_app_data.name))
         staged_runtime, runtime_app, sidecar_metadata = stage_test_runtime(
             app, {"listening": LISTENING_FIXTURE})
+        listening_parts = stage_listening_parts(runtime_app.parent / "listening")
         metadata["stagedExternalBin"] = sidecar_metadata
         fake_agent_provider = FakeAgentProvider()
         fake_agent_provider.start()
@@ -3712,6 +3834,8 @@ def main() -> int:
             driver, Path(isolated_app_data.name), listening_exam, listening_view["assetId"],
             listening_view["attemptId"], listening_view["answers"], listening_view["correct"])
         checks["listeningSubmitBoundary"] = "passed"
+        metadata["listeningSuiteWorkflow"] = check_listening_suite(driver, listening_parts)
+        checks["listeningSuiteWorkflow"] = "passed"
         created_backup = driver.script(
             "return window.__TAURI_INTERNALS__.invoke('create_backup', {appVersion: null})"
         )
@@ -3871,7 +3995,6 @@ def main() -> int:
                 "the weekly probe did not receive a fresh reading submission")
         weekly_run["probeReceipt"] = receipt[0]
         week = check_notebook_week(driver, weekly_run)
-        driver.screenshot(NOTEBOOK_WEEKLY_SCREENSHOT)
         weekly_requests = sum(is_weekly_request(body) for provider in (fake_agent_provider, fake_coach_provider)
                               for body in provider.requests)
         require(weekly_requests == 1, f"expected exactly one weekly provider request, got {weekly_requests}")

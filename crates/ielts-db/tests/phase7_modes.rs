@@ -814,6 +814,21 @@ fn suite_draft_recovers_answers_progress_and_timer_after_reopen() {
     assert_eq!(restored_session.timer.paused_offset_ms, 2_500);
     assert_eq!(restored_session.timer.paused_at_ms, timer.paused_at_ms);
     assert!(!restored_session.timer.running);
+
+    // The common hand-in path reads the saved draft even if the old suite
+    // predates manifests. It must not invent an attempt for the next part.
+    assert!(restored_session.workflow.is_none());
+    let command = ielts_db::suite_submission_from_draft(&reopened, &restored_session, 0, "saved-p1").unwrap();
+    assert_eq!(command.answers["q1"], "TRUE");
+    assert_eq!(command.duration_ms, Some(5_500));
+    assert!(command.marked_questions.iter().any(|id| id == "q2"));
+    assert!(ielts_db::suite_submission_from_draft(&reopened, &restored_session, 1, "missing-p2").is_err());
+    let submitted = ielts_db::submit_suite_part_from_draft(
+        &reopened, &session.session_id, 0, "saved-p1", None,
+    ).unwrap();
+    assert_eq!(submitted.aggregate.submitted_passages, 1);
+    assert_eq!(submitted.current_index, 1);
+    assert_eq!(submitted.sequence[0].attempt_id.as_deref(), Some(restored.id.as_str()));
 }
 
 #[test]

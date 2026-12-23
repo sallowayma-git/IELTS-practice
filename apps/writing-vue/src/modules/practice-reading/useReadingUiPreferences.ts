@@ -1,10 +1,8 @@
 import { t } from '../../i18n/index.js'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
-import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { upsertAnnotation, listAnnotations, deleteAnnotation } from '@/api/enrichment-repository.js'
 import { useDraftSaveQueue } from '@/modules/reading-unified/composables/useDraftSaveQueue.js'
 
-const SUITE_AUTO_ADVANCE_STORAGE_KEY = 'suite_auto_advance_after_submit'
 type AssetLike = { id?: string | null } | null | undefined
 
 type ReadingUiPreferencesOptions = {
@@ -26,7 +24,6 @@ type ReadingNoteScope = {
  * Reading chrome preferences — Tauri SQLite settings only.
  */
 export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
-  const preferences = useTauriPreferences([SUITE_AUTO_ADVANCE_STORAGE_KEY])
   const settingsPanelOpen = ref(false)
   const notesPanelOpen = ref(false)
   const settingsPanel = ref<HTMLElement | null>(null)
@@ -48,24 +45,7 @@ export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
   const notesError = computed(() => noteScope.value?.queue.error.value
     ? t('reading.could-not-save-your-reading-notes')
     : notesLoadError.value)
-  const suiteAutoAdvance = ref(true)
-  let suitePreferenceLoaded = false
   let floatingPanelReturnFocus: HTMLElement | null = null
-
-  async function initializeReadingPreferences() {
-    try {
-      await preferences.hydrateStrict()
-    } catch (error) {
-      // The passage is still usable. Keep this session's defaults local.
-      console.warn('Could not read the suite auto-advance preference', error)
-      return
-    }
-    const storedSuiteFlow = preferences.get(SUITE_AUTO_ADVANCE_STORAGE_KEY, '')
-    if (storedSuiteFlow === 'true' || storedSuiteFlow === 'false') {
-      suiteAutoAdvance.value = storedSuiteFlow === 'true'
-    }
-    suitePreferenceLoaded = true
-  }
 
   function closeFloatingPanels(options: { restoreFocus?: boolean } = {}) {
     const shouldRestoreFocus = options.restoreFocus !== false
@@ -148,11 +128,6 @@ export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
     if (!notesPanelOpen.value) return
     const dialog = notesPanel.value?.querySelector<HTMLElement>('[role="dialog"]') ?? null
     handleFloatingPanelKeydown(event, dialog)
-  }
-
-  function setSuiteAutoAdvance(value: unknown) {
-    suiteAutoAdvance.value = Boolean(value)
-    if (suitePreferenceLoaded) preferences.set(SUITE_AUTO_ADVANCE_STORAGE_KEY, String(suiteAutoAdvance.value))
   }
 
   function withQuote(text: string, quote: string) {
@@ -252,14 +227,11 @@ export function useReadingUiPreferences(options: ReadingUiPreferencesOptions) {
     notesReady,
     notesError,
     appendReadingNoteQuote,
-    suiteAutoAdvance,
-    initializeReadingPreferences,
     toggleSettingsPanel,
     toggleNotesPanel,
     handleSettingsDialogKeydown,
     handleNotesDialogKeydown,
     closeFloatingPanels,
-    setSuiteAutoAdvance,
     loadReadingNotes,
     flushReadingNotes,
     clearReadingNotesDraft

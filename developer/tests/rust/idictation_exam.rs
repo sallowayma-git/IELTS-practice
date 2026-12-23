@@ -225,6 +225,13 @@ fn source_result_receipt_matches_observed_manual_request_and_never_invents_a_ban
     let mut changed = fixture["result"].clone();
     changed["created_at"] = json!("invalid");
     assert!(result::verify_reading(&exam, "7", "asset", &built, &changed).is_err());
+    changed["created_at"] = json!("2026-11-21 23:50:00");
+    changed["updated_at"] = json!("2026-11-22 00:10:57");
+    let verified = result::verify_reading(&exam, "7", "asset", &built, &changed).unwrap();
+    let saved = verified.attempt.submitted_at.as_deref().unwrap();
+    let time = chrono::DateTime::parse_from_rfc3339(saved).unwrap();
+    assert_eq!(time.with_timezone(&chrono::Local).format("%F %T").to_string(), "2026-11-22 00:10:57");
+    assert_eq!(verified.attempt.completed_at.as_deref(), Some(saved));
 }
 fn fixture_subject() -> Value {
     fixture(Subject::Reading)

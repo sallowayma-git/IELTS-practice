@@ -1,4 +1,5 @@
-//! IELTS EVO reading suites assembled from individual local and Jiufen passages.
+//! Compatibility store for issued online reading suites. Only missing snapshots and outstanding
+//! receipts may be fetched. The shared reader handles navigation, timing and drafts.
 
 use crate::app::state::AppDb;
 use crate::jiufen::{practice, service::Account};
@@ -8,7 +9,6 @@ use ielts_db::modes::remote_suite::{
 };
 use ielts_db::{DbError, DbResult};
 use ielts_domain::dto::PracticeAssetV2Payload;
-use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -53,16 +53,6 @@ impl OnlineSuiteWork {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct OnlineSelection {
-    provider: String,
-    asset_id: String,
-    part: String,
-    #[serde(default)]
-    title: String,
-}
-
 fn part_number(part: &str) -> Result<u8, String> {
     match part {
         "P1" => Ok(1),
@@ -84,8 +74,9 @@ fn summary_wire(summary: RemoteSuiteSummary) -> Value {
     })
 }
 
-fn suite_wire(suite: RemoteSuite, loading: bool) -> Value {
+fn suite_wire(suite: RemoteSuite, revision: String) -> Value {
     let first_missing = suite.parts.iter().find(|slot| slot.snapshot.is_none()).map(|slot| slot.selection.part);
+    let mut offset = 0;
     let slots: Vec<_> = suite.parts.into_iter().map(|slot| {
         let status = if slot.result.is_some() {
             "completed"
@@ -97,8 +88,6 @@ fn suite_wire(suite: RemoteSuite, loading: bool) -> Value {
             "waiting"
         } else if slot.load_error.is_some() {
             "failed"
-        } else if loading {
-            "loading"
         } else {
             "interrupted"
         };
@@ -112,17 +101,28 @@ fn suite_wire(suite: RemoteSuite, loading: bool) -> Value {
         wire["answers"] = slot.answers;
         wire["review"] = slot.result.map_or(Value::Null, |result| result.review);
         if let Some(mut snapshot) = slot.snapshot {
+            let order = snapshot.payload["questionOrder"].as_array().into_iter().flatten()
+                .filter_map(Value::as_str).map(str::to_owned);
+            wire["displayMap"] = json!(ielts_db::suite_display_map(
+                order, &ielts_db::load_answer_key(&snapshot.payload),
+                &ielts_db::load_controls(&snapshot.payload), &mut offset,
+            ));
             ielts_db::strip_answer_attributes(&mut snapshot.payload);
             if let Some(fields) = snapshot.payload.as_object_mut() {
+                if wire["review"].is_null() {
+                    fields.remove("studyMaterial");
+                }
                 fields.remove("answerKey");
                 fields.remove("reviewExplanations");
             }
+            wire["fingerprint"] = Value::String(snapshot.fingerprint);
             wire["payload"] = snapshot.payload;
         }
         wire
     }).collect();
     let mut summary = summary_wire(suite.summary);
-    summary["slots"] = json!(slots);
+    summary["updatedAt"] = Value::String(revision);
+    summary["slots"] = Value::Array(slots);
     summary
 }
 
@@ -194,97 +194,61 @@ async fn load_passages(
     }
 }
 
-fn start_loading(app: &AppHandle, owner: String, mut suite: RemoteSuite) -> Result<Value, String> {
-    let suite_id = suite.summary.id.clone();
-    let mut selections = Vec::new();
-    for part in suite.parts.iter_mut().filter(|part| part.snapshot.is_none()) {
-        part.load_error = None;
-        selections.push(part.selection.clone());
-    }
-    if selections.is_empty() {
-        return Ok(suite_wire(suite, false));
-    }
-    if let Some(job) = app.state::<OnlineSuiteWork>().claim(&suite_id, Job::Load) {
-        db_result(app.state::<AppDb>().with_conn(|conn| store::reset_load_errors(conn, &owner, &suite_id)))?;
-        tauri::async_runtime::spawn(load_passages(app.clone(), owner, suite_id, selections, job));
-    }
-    Ok(suite_wire(suite, true))
-}
-
-#[tauri::command]
-pub(crate) async fn online_suite_create(
-    app: AppHandle,
-    selections: Vec<OnlineSelection>,
-    idempotency_key: Option<String>,
-) -> Result<Value, String> {
-    let db = app.state::<AppDb>();
-    let owner = practice::suite_owner_scope(&app.state::<Account>(), &db).await?;
-    if selections.len() != 3 || !selections.iter().any(|slot| slot.provider == "jiufen") {
-        return Err("请选择 P1、P2、P3，至少包含一篇九分学长阅读".into());
-    }
-    let mut selected = Vec::with_capacity(3);
-    for slot in selections {
-        let part = part_number(&slot.part)?;
-        let (provider, title) = match slot.provider.as_str() {
-            "local" => (
-                RemoteSuiteProvider::Local,
-                local_passage(&db, &slot.asset_id, part)?.asset.title,
-            ),
-            "jiufen" => (RemoteSuiteProvider::Jiufen, slot.title),
-            _ => return Err("不支持该组卷题源".into()),
-        };
-        selected.push(RemoteSuiteSelection {
-            provider,
-            unit_id: slot.asset_id,
-            part,
-            title,
-        });
-    }
-    let request = idempotency_key.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-    let suite = db_result(db.with_conn(|conn| store::create(conn, &owner, &selected, &request)))?;
-    start_loading(&app, owner, suite)
+fn read_suite(
+    db: &AppDb,
+    owner: &str,
+    id: &str,
+    work: &OnlineSuiteWork,
+    finished: Option<RunningJob>,
+) -> Result<(RemoteSuite, String), String> {
+    db_result(db.with_conn(|conn| {
+        // Allow edits again only under the same database lock as the reply.
+        drop(finished);
+        let mut suite = store::get(conn, owner, id)?;
+        // The host can stop after freezing a draft, before the provider writes
+        // its request. Local scoring never has an outstanding remote request.
+        if !work.running(id, Job::Submit) {
+            for slot in suite.parts.iter_mut().filter(|part| part.submitting && part.result.is_none()) {
+                let Some(snapshot) = &slot.snapshot else { continue };
+                if slot.selection.provider == RemoteSuiteProvider::Local
+                    || practice::suite_unposted(conn, &slot.submission_id, &snapshot.asset_id)?
+                {
+                    store::release_unposted(conn, owner, id, slot.selection.part)?;
+                    slot.submitting = false;
+                }
+            }
+        }
+        Ok((suite, store::revision(conn, owner, id)?))
+    }))
 }
 
 #[tauri::command]
 pub(crate) async fn online_suite_get(
     app: AppHandle,
     suite_id: String,
-    progress_only: Option<bool>,
+    fill_missing: Option<bool>,
 ) -> Result<Value, String> {
     let db = app.state::<AppDb>();
-    let owner = practice::suite_owner_scope(&app.state::<Account>(), &db).await?;
+    let owner = practice::library_owner_scope(&app.state::<Account>(), &db)?;
     let work = app.state::<OnlineSuiteWork>();
-    // Sample the worker first. If it just finished, the following DB read will
-    // see the terminal state, or the client will perform one more progress poll.
-    let loading = work.running(&suite_id, Job::Load);
-    if progress_only.unwrap_or(false) {
-        let (ready, failed) = db_result(db.with_conn(|conn| store::load_progress(conn, &owner, &suite_id)))?;
-        return Ok(json!({"readyCount":ready, "loading":loading && !failed && ready < 3}));
-    }
-    let suite = db_result(db.with_conn(|conn| {
-        let mut suite = store::get(conn, &owner, &suite_id)?;
-        if !work.running(&suite_id, Job::Submit) {
-            // A previous process may have stopped between saving Jiufen's
-            // rejection and releasing the host-side draft.
-            for slot in suite.parts.iter_mut().filter(|part| part.submitting && part.result.is_none()) {
-                let Some(snapshot) = &slot.snapshot else { continue };
-                if slot.selection.provider == RemoteSuiteProvider::Jiufen
-                    && practice::suite_rejected(conn, &slot.submission_id, &snapshot.asset_id)?
-                {
-                    store::release_unposted(conn, &owner, &suite_id, slot.selection.part)?;
-                    slot.submitting = false;
-                }
-            }
+    let (suite, revision) = read_suite(&db, &owner, &suite_id, &work, None)?;
+    // Opening a review or a saved part never requires the live catalog.
+    if fill_missing.unwrap_or(false) && suite.parts.iter().any(|p| p.snapshot.is_none()) {
+        if let Some(job) = work.claim(&suite_id, Job::Load) {
+            let missing = suite.parts.into_iter().filter(|p| p.snapshot.is_none())
+                .map(|p| p.selection).collect();
+            load_passages(app.clone(), owner.clone(), suite_id.clone(), missing, job).await;
+            let (loaded, version) = read_suite(&db, &owner, &suite_id, &work, None)?;
+            return Ok(suite_wire(loaded, version));
         }
-        Ok(suite)
-    }))?;
-    Ok(suite_wire(suite, loading))
+    }
+    Ok(suite_wire(suite, revision))
 }
 
 #[tauri::command]
 pub(crate) async fn online_suite_list(app: AppHandle) -> Result<Vec<Value>, String> {
     let db = app.state::<AppDb>();
-    let Ok(owner) = practice::suite_owner_scope(&app.state::<Account>(), &db).await else {
+    let Ok(owner) = practice::library_owner_scope(&app.state::<Account>(), &db) else {
         return Ok(vec![]);
     };
     let suites = db_result(db.with_conn(|conn| store::list(conn, &owner)))?;
@@ -292,34 +256,30 @@ pub(crate) async fn online_suite_list(app: AppHandle) -> Result<Vec<Value>, Stri
 }
 
 #[tauri::command]
-pub(crate) async fn online_suite_retry(app: AppHandle, suite_id: String) -> Result<Value, String> {
-    let db = app.state::<AppDb>();
-    let owner = practice::suite_owner_scope(&app.state::<Account>(), &db).await?;
-    let suite = db_result(db.with_conn(|conn| store::get(conn, &owner, &suite_id)))?;
-    start_loading(&app, owner, suite)
-}
-
-#[tauri::command]
 pub(crate) async fn online_suite_save(
     app: AppHandle,
     suite_id: String,
     part: String,
-    answers: Option<Value>,
-    duration_ms: Option<u64>,
-) -> Result<(), String> {
-    let part = part_number(&part)?;
+    answers: Value,
+    duration_ms: u64,
+    expected_updated_at: String,
+) -> Result<String, ielts_domain::ErrorEnvelope> {
+    let error = |message| ielts_domain::ErrorEnvelope::new("modes.error", message, false);
+    let part = part_number(&part).map_err(error)?;
     let db = app.state::<AppDb>();
-    let owner = practice::suite_owner_scope(&app.state::<Account>(), &db).await?;
-    db_result(db.with_conn(|conn| {
-        store::save_draft(
-            conn,
-            &owner,
-            &suite_id,
-            part,
-            answers.as_ref(),
-            duration_ms.unwrap_or_default(),
-        )
-    }))
+    let owner = practice::library_owner_scope(&app.state::<Account>(), &db).map_err(error)?;
+    let work = app.state::<OnlineSuiteWork>();
+    db.with_conn(|conn| {
+        if work.running(&suite_id, Job::Submit) {
+            return Err(DbError::Conflict("套题正在交卷".into()));
+        }
+        let tx = conn.unchecked_transaction()?;
+        store::require_revision(&tx, &owner, &suite_id, &expected_updated_at)?;
+        store::save_draft(&tx, &owner, &suite_id, part, &answers, duration_ms)?;
+        let version = store::revision(&tx, &owner, &suite_id)?;
+        tx.commit()?;
+        Ok(version)
+    }).map_err(|e| e.into_envelope("modes.error"))
 }
 
 fn score_field(result: &Value, key: &str) -> Result<u32, String> {
@@ -392,18 +352,19 @@ pub(crate) async fn online_suite_submit(
     app: AppHandle,
     suite_id: String,
     part: Option<String>,
-    answers: Option<Value>,
-    duration_ms: Option<u64>,
+    expected_updated_at: String,
 ) -> Result<Value, String> {
     let part = part.as_deref().map(part_number).transpose()?;
     let db = app.state::<AppDb>();
     let account = app.state::<Account>();
-    let owner = practice::suite_owner_scope(&account, &db).await?;
-    let _job = app
-        .state::<OnlineSuiteWork>()
-        .claim(&suite_id, Job::Submit)
+    let owner = practice::library_owner_scope(&account, &db)?;
+    let work = app.state::<OnlineSuiteWork>();
+    let job = work.claim(&suite_id, Job::Submit)
         .ok_or("这套题正在交卷，请稍候")?;
-    let suite = db_result(db.with_conn(|conn| store::get(conn, &owner, &suite_id)))?;
+    let suite = db_result(db.with_conn(|conn| {
+        store::require_revision(conn, &owner, &suite_id, &expected_updated_at)?;
+        store::get(conn, &owner, &suite_id)
+    }))?;
     let pending: Vec<_> = suite
         .parts
         .into_iter()
@@ -412,54 +373,28 @@ pub(crate) async fn online_suite_submit(
     if pending.iter().any(|slot| slot.snapshot.is_none()) {
         return Err("请等所选题面加载完成后交卷".into());
     }
+    let mut failed = Value::Null;
     for slot in pending {
         let part_number = slot.selection.part;
-        let blank = json!({});
-        let draft = if slot.answers.is_object() {
-            &slot.answers
-        } else {
-            &blank
-        };
-        let sent = if part.is_some() {
-            answers.as_ref().unwrap_or(draft)
-        } else {
-            draft
-        };
-        let time = if part.is_some() {
-            duration_ms.unwrap_or(slot.duration_ms)
-        } else {
-            slot.duration_ms
-        };
         let frozen = db_result(db.with_conn(|conn| {
-            store::begin_submit(conn, &owner, &suite_id, part_number, sent, time)
+            store::begin_submit(conn, &owner, &suite_id, part_number)
         }))?;
+        if frozen.result.is_some() {
+            continue;
+        }
         let result = match submit_passage(&db, &account, frozen).await {
-            Err(error @ (practice::SubmitFailure::RejectedBeforeWrite | practice::SubmitFailure::ChangedSource)) => {
-                db_result(db.with_conn(|conn| store::release_unposted(conn, &owner, &suite_id, part_number)))?;
-                return Err(error.message());
+            Ok(result) => result,
+            Err(error) => {
+                failed = json!({"category": format!("P{part_number}"), "message": error.message()});
+                break;
             }
-            result => result.map_err(practice::SubmitFailure::message)?,
         };
         db_result(db.with_conn(|conn| {
             store::finish_submit(conn, &owner, &suite_id, part_number, &result)
         }))?;
     }
-    let loading = app.state::<OnlineSuiteWork>().running(&suite_id, Job::Load);
-    let suite = db_result(db.with_conn(|conn| store::get(conn, &owner, &suite_id)))?;
-    Ok(suite_wire(suite, loading))
-}
-
-#[tauri::command]
-pub(crate) async fn online_suite_restart(
-    app: AppHandle,
-    suite_id: String,
-    idempotency_key: Option<String>,
-) -> Result<Value, String> {
-    let db = app.state::<AppDb>();
-    let owner = practice::suite_owner_scope(&app.state::<Account>(), &db).await?;
-    let request = idempotency_key.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-    let suite = db_result(db.with_conn(|conn| store::restart(conn, &owner, &suite_id, &request)))?;
-    Ok(suite_wire(suite, false))
+    let (suite, revision) = read_suite(&db, &owner, &suite_id, &work, Some(job))?;
+    Ok(json!({"suite": suite_wire(suite, revision), "failed": failed}))
 }
 
 #[cfg(test)]

@@ -4,10 +4,6 @@ use crate::jiufen::{catalog, practice, EXAM, REVIEW};
 use std::sync::{Arc, Mutex as StdMutex};
 use tokio::sync::Notify;
 
-// Restart/expiry scenarios intentionally clear the process-wide provider cache.
-// Isolate independent fixtures while retaining concurrency inside each scenario.
-static PROVIDER_CACHE: Mutex<()> = Mutex::const_new(());
-
 #[derive(Default)]
 struct Server {
     submissions: Vec<Value>,
@@ -395,7 +391,7 @@ async fn remote_suite_reuses_saved_examination_and_receipt_without_standalone_hi
     }));
     let api = transport(server.clone());
     let current = account(api.clone());
-    let owner = practice::suite_owner_scope(&current, &db).await.unwrap();
+    let owner = practice::library_owner_scope(&current, &db).unwrap();
     db.with_conn(|conn| {
         settings::upsert_setting(conn, NS, &format!("catalog-v1-{owner}"), &json!([
             {"id":"unit-01","title":"fixture","channel":"reading","parts":["P1"],"available":true}
@@ -407,6 +403,12 @@ async fn remote_suite_reuses_saved_examination_and_receipt_without_standalone_hi
         .await.unwrap_err().contains("Part"));
     let snapshot = practice::fetch_suite_reading_unit(&current, &db, &owner, "unit-01", 1)
         .await.unwrap();
+    // The library progress query matches this scope against the stored
+    // metadata, so both must be the SHA-256 of the account id, not the raw id.
+    let library_owner = practice::library_owner_scope(&current, &db).unwrap();
+    assert_eq!(library_owner, "2c5a434788b449268f6542ca0d48f41bf78c6374cdc24d5d8b243a9878dbc034"); // account-01
+    let saved = db.with_conn(|conn| ielts_db::get_practice_asset(conn, &snapshot.asset.id)).unwrap();
+    assert_eq!(saved.metadata.unwrap()["jiufenOwner"], library_owner.as_str());
     let fetched_before_submit = server.lock().unwrap().exam_gets;
     let attempt_id = format!("suite-{}", uuid::Uuid::new_v4());
     let first = practice::submit_suite_reading_passage(
@@ -492,6 +494,7 @@ async fn suite_rejection_survives_restart_and_only_the_corrected_request_can_cha
     }));
     let api = transport(server.clone());
     let attempt = "suite-rejected-01";
+    assert!(db.with_conn(|conn| practice::suite_unposted(conn, attempt, asset_id)).unwrap());
     let rejected = practice::submit_suite_reading_passage(
         &account(api.clone()), &db, &snapshot, attempt, Default::default(), vec![], None,
     ).await;
@@ -499,8 +502,8 @@ async fn suite_rejection_survives_restart_and_only_the_corrected_request_can_cha
     let path = db.path.clone();
     drop(db);
     let db = AppDb::from_test_connection(ielts_db::open_and_migrate(&path).unwrap(), path);
-    assert!(db.with_conn(|conn| practice::suite_rejected(conn, attempt, asset_id)).unwrap());
-    assert!(!db.with_conn(|conn| practice::suite_rejected(conn, attempt, "other")).unwrap());
+    assert!(db.with_conn(|conn| practice::suite_unposted(conn, attempt, asset_id)).unwrap());
+    assert!(!db.with_conn(|conn| practice::suite_unposted(conn, attempt, "other")).unwrap());
     let answers = json!({"q1":"C"}).as_object().unwrap().clone();
     let current = account(api);
     server.lock().unwrap().lose_receipt = true;
@@ -508,7 +511,7 @@ async fn suite_rejection_survives_restart_and_only_the_corrected_request_can_cha
         &current, &db, &snapshot, attempt, answers, vec![], None,
     ).await;
     assert!(matches!(uncertain, Err(practice::SubmitFailure::Protected(_))));
-    assert!(!db.with_conn(|conn| practice::suite_rejected(conn, attempt, asset_id)).unwrap());
+    assert!(!db.with_conn(|conn| practice::suite_unposted(conn, attempt, asset_id)).unwrap());
     let completed = practice::submit_suite_reading_passage(
         &current, &db, &snapshot, attempt, Default::default(), vec![], None,
     ).await.unwrap();
@@ -1020,4 +1023,24 @@ async fn delayed_renewal_cannot_block_foreground_or_restore_a_logged_out_session
     let (result, ()) = tokio::join!(renewal, interaction);
     assert!(result.err().unwrap().contains("登录状态已变化"));
     assert!(current.0.lock().await.is_none());
+}
+
+#[tokio::test]
+async fn learner_flags_are_stored_even_when_the_official_review_returns_none() {
+    let _cache = PROVIDER_CACHE.lock().await;
+    let temp = tempfile::tempdir().unwrap();
+    let db = test_db(temp.path());
+    let mut cmd = fixture(&db);
+    cmd["markedQuestions"] = json!(["q1"]);
+    let current = account(transport(Arc::new(StdMutex::new(Server::default()))));
+    let receipt = submit(&current, &db, &cmd).await.unwrap();
+    let attempt_id = cmd["attemptId"].as_str().unwrap();
+    let stored = db
+        .with_conn(|c| Ok(ielts_db::get_history_detail(c, attempt_id)?.attempt))
+        .unwrap();
+    for answer in &stored.answers {
+        assert_eq!(answer.marked, answer.question_id == "q1", "{}", answer.question_id);
+    }
+    assert!(receipt["attempt"]["answers"].as_array().unwrap().iter()
+        .any(|a| a["questionId"] == "q1" && a["marked"] == true));
 }

@@ -89,15 +89,16 @@ pub fn build_weekly_report(
     conn: &Connection,
     user_id: &str,
     window: &WeeklyWindow,
-    offset: FixedOffset,
+    offset: impl Into<Option<FixedOffset>>,
     state: WeeklyReportState,
     now: DateTime<Utc>,
 ) -> DbResult<WeeklyReport> {
+    let offset = offset.into();
     let current = week_facts(conn, user_id, window.start, window.end, offset)?;
     let span = window.end - window.start;
     let previous = week_facts(conn, user_id, window.start - span, window.start, offset)?;
     let needs = review_needs(conn, window.end);
-    let memories = crate::weekly_pack::active_memories(conn, user_id)?;
+    let memories = crate::weekly_pack::active_memories(conn, user_id, offset)?;
     let context = SkillContext { current: &current, previous: &previous, review_needs: &needs, memories: &memories };
     let mut blocks = build_blocks(&context);
     for block in &mut blocks {
@@ -109,7 +110,7 @@ pub fn build_weekly_report(
         }
     }
     let exam_date = crate::soul::soul_exam_date(conn, user_id)?;
-    let facts = project_weekly_facts(&blocks, exam_date, now.with_timezone(&offset).date_naive());
+    let facts = project_weekly_facts(&blocks, exam_date, facts::report_day(&now, offset));
     let mut report=WeeklyReport {
         schema_version: WEEKLY_REPORT_SCHEMA_VERSION,
         window: window.key.clone(),
@@ -133,10 +134,20 @@ pub(crate) fn rfc3339(value: DateTime<Utc>) -> String {
 }
 
 // Display units are separate from the passage/question evidence used by skills.
-fn add_suite_volume(conn:&Connection,data:&mut serde_json::Value,facts:&WeekFacts,start:DateTime<Utc>,end:DateTime<Utc>)->DbResult<()> {
+pub(crate) fn add_suite_volume(conn:&Connection,data:&mut serde_json::Value,facts:&WeekFacts,start:DateTime<Utc>,end:DateTime<Utc>)->DbResult<()> {
     let mut singles=0u32;
     for fact in &facts.reading {if crate::suite_for_attempt(conn,&fact.attempt_id)?.is_none(){singles+=1;}}
-    let suites:u32=conn.query_row("SELECT COUNT(*) FROM reading_suites WHERE status='completed' AND julianday(completed_at)>julianday(?1) AND julianday(completed_at)<=julianday(?2)",rusqlite::params![start.to_rfc3339(),end.to_rfc3339()],|r|r.get(0))?;
+    // Listening suites share the table; their papers say which subject they are.
+    use crate::attempts::time::TIMED_SUITES;
+    let suites: u32 = conn.query_row(
+        &format!("SELECT COUNT(*) FROM {TIMED_SUITES} s
+          WHERE s.status='completed' AND julianday(s.completed_at)>julianday(?1)
+            AND julianday(s.completed_at)<=julianday(?2)
+            AND NOT EXISTS (SELECT 1 FROM reading_suite_items i JOIN practice_assets pa ON pa.id=i.asset_id
+                            WHERE i.suite_id=s.id AND pa.activity<>'reading')"),
+        rusqlite::params![start.to_rfc3339(), end.to_rfc3339()],
+        |r| r.get(0),
+    )?;
     data["readingSingles"]=serde_json::json!(singles);data["readingSuites"]=serde_json::json!(suites);data["readingSessions"]=serde_json::json!(singles+suites);
     Ok(())
 }

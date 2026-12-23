@@ -9,7 +9,7 @@ import { formatUiDate, formatUiNumber, t, uiLocale } from '../../i18n/index.js'
  * the page shows is a value the block's data or the report's fact map carries.
  * The title is the report's `displayTitle`, never derived here.
  */
-import { formatJournalDate } from '../../utils/format.js'
+import { formatJournalDate, localDay } from '../../utils/format.js'
 
 const weekdays = () => [t('notebook.sun'), t('notebook.mon'), t('notebook.tue'), t('notebook.wed'), t('notebook.thu'), t('notebook.fri'), t('notebook.sat')]
 
@@ -163,13 +163,6 @@ export function dayTick(day) {
   if (!match) return { short: String(day || ''), weekday: '' }
   const weekday = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay()
   return { short: `${Number(match[2])}/${Number(match[3])}`, weekday: weekdays()[weekday] }
-}
-
-/** The viewer's local calendar day ("YYYY-MM-DD") of an instant, or ''. */
-function localDay(time) {
-  if (Number.isNaN(time.getTime())) return ''
-  const pad = (value) => String(value).padStart(2, '0')
-  return `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())}`
 }
 
 /**

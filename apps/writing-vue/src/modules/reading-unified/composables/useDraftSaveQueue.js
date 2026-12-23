@@ -7,6 +7,7 @@ export function useDraftSaveQueue(write, delay = 800) {
   let version = 0
   let saved = 0
   let generation = 0
+  let stored = false
   let timer
   let inFlight
 
@@ -33,6 +34,7 @@ export function useDraftSaveQueue(write, delay = 800) {
         }
         if (current === generation) {
           saved = target
+          stored = true
           error.value = ''
         }
       }
@@ -56,12 +58,23 @@ export function useDraftSaveQueue(write, delay = 800) {
     return flush()
   }
 
+  // Annotations need a durable parent row, not another upload of the answers.
+  function markStored() {
+    stored = true
+  }
+
+  function ensureStored() {
+    if (stored) return Promise.resolve(true)
+    return saved === version ? save() : flush()
+  }
+
   function reset() {
     clearTimer()
     generation++
+    stored = false
     saved = version
     error.value = ''
   }
 
-  return { error, saving, schedule, save, flush, reset }
+  return { error, saving, schedule, save, flush, reset, markStored, ensureStored }
 }

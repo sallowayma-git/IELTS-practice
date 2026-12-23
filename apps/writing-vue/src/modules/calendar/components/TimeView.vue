@@ -43,6 +43,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t, formatUiDate } from '@/i18n/index.js'
 import { DAY_MINUTES, clock, fit, itemsOn, layout } from '../calendarCore.js'
+import { practiceTime } from '@/utils/practice-day.js'
 import DayMood from '@/modules/day-mood/DayMood.vue'
 import { vLongPress } from '@/utils/long-press.js'
 import { useDayMoods } from '@/modules/day-mood/useDayMoods.js'
@@ -77,7 +78,7 @@ const columns = computed(() => {
 })
 
 const area = ref(null)
-const minuteNow = () => new Date().getHours() * 60 + new Date().getMinutes()
+const minuteNow = () => practiceTime(Date.now()).minute
 const now = ref(minuteNow())
 let timer
 

@@ -510,6 +510,15 @@ mod localization_tests;
 #[path = "../../developer/tests/rust/jiufen_transport.rs"]
 mod test_transport;
 
+// Both recovery and suite tests simulate restarts by clearing the same
+// process-wide provider cache. Keep concurrency inside each scenario intact.
+#[cfg(test)]
+static PROVIDER_CACHE: Mutex<()> = Mutex::const_new(());
+
 #[cfg(test)]
 #[path = "../../developer/tests/rust/jiufen_recovery.rs"]
 mod recovery_tests;
+
+#[cfg(test)]
+#[path = "../../developer/tests/rust/jiufen_suite.rs"]
+mod suite_tests;

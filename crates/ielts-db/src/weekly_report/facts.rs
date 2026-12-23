@@ -2,8 +2,8 @@
 //!
 //! Built from the same sources as the weekly pack (the M2 observation
 //! projection plus the canonical rows it does not cover), so the report and the
-//! model's pack never disagree. Days are the learner's local days: `offset` is
-//! the local UTC offset the caller resolved for this window.
+//! model's pack never disagree. Resolve the desktop offset at each instant.
+//! A simulated clock can pin the entire window to one explicit offset.
 
 use std::collections::BTreeMap;
 
@@ -180,15 +180,22 @@ pub fn criterion_label(criterion: &str) -> String {
     .to_owned()
 }
 
-pub(super) fn local_day(at: &str, offset: Option<FixedOffset>) -> NaiveDate {
-    DateTime::parse_from_rfc3339(at)
-        .map(|instant| offset.map_or_else(|| instant.date_naive(), |zone| instant.with_timezone(&zone).date_naive()))
-        .unwrap_or_else(|_| NaiveDate::parse_from_str(at.get(..10).unwrap_or(""), "%Y-%m-%d").unwrap_or_default())
+pub(crate) fn report_day<Tz: chrono::TimeZone>(at: &DateTime<Tz>, offset: Option<FixedOffset>) -> NaiveDate {
+    match offset {
+        Some(zone) => at.with_timezone(&zone).date_naive(),
+        None => at.with_timezone(&chrono::Local).date_naive(),
+    }
 }
 
-fn window_days(start: DateTime<Utc>, end: DateTime<Utc>, offset: FixedOffset) -> Vec<NaiveDate> {
-    let first = (start + chrono::Duration::seconds(1)).with_timezone(&offset).date_naive();
-    let last = end.with_timezone(&offset).date_naive();
+pub(super) fn local_day(at: &str, offset: Option<FixedOffset>) -> NaiveDate {
+    crate::local_day::practice_instant(at)
+        .map(|instant| report_day(&instant, offset))
+        .unwrap_or_else(|| NaiveDate::parse_from_str(at.get(..10).unwrap_or(""), "%Y-%m-%d").unwrap_or_default())
+}
+
+fn window_days(start: DateTime<Utc>, end: DateTime<Utc>, offset: Option<FixedOffset>) -> Vec<NaiveDate> {
+    let first = report_day(&(start + chrono::Duration::seconds(1)), offset);
+    let last = report_day(&end, offset);
     first.iter_days().take_while(|day| *day <= last).collect()
 }
 
@@ -349,18 +356,17 @@ fn writing_facts(conn: &Connection, window: &[Obs], offset: Option<FixedOffset>)
         .collect()
 }
 
-/// The facts of the window `(start, end]`, with days in the local `offset`.
-/// Deterministic: the same database and window give the same facts.
+/// The facts of the window `(start, end]`. None follows the desktop time zone.
 pub fn week_facts(
     conn: &Connection,
     user_id: &str,
     start: DateTime<Utc>,
     end: DateTime<Utc>,
-    offset: FixedOffset,
+    offset: impl Into<Option<FixedOffset>>,
 ) -> DbResult<WeekFacts> {
     ensure_observations_fresh(conn)?;
     let window = window_observations(conn, user_id, &instant(start), &instant(end))?;
-    facts_of_window(conn, user_id, &window, &mut AssetBook::new(conn), (start, end), Some(offset))
+    facts_of_window(conn, user_id, &window, &mut AssetBook::new(conn), (start, end), offset.into())
 }
 
 /// The facts of an already read window, so the weekly pack (which also needs
@@ -378,11 +384,11 @@ pub(crate) fn facts_of_window(
     let coach = coach_week(conn, user_id, window, &from, &to, offset)?;
     let practice_days = crate::practice_facts::practice_times(
         conn, &start.to_rfc3339(), &end.to_rfc3339(), i64::MAX,
-    )?.into_iter().map(|at| offset.map_or_else(|| at.date_naive(), |zone| at.with_timezone(&zone).date_naive()))
+    )?.into_iter().map(|at| report_day(&at, offset))
         .collect();
     Ok(WeekFacts {
         practice_days,
-        days: window_days(start, end, offset.unwrap_or_else(|| FixedOffset::east_opt(0).expect("zero is a valid offset"))),
+        days: window_days(start, end, offset),
         reading: reading_facts(conn, window, assets, offset),
         misses: miss_facts(window, assets, offset),
         redos: redo_facts(window, assets, offset),
@@ -408,7 +414,7 @@ mod tests {
         let beijing = FixedOffset::east_opt(8 * 3600).unwrap();
         // 2026-10-12 23:30 UTC is already the 13th in Beijing.
         assert_eq!(local_day("2026-10-12T23:30:00Z", Some(beijing)), NaiveDate::from_ymd_opt(2026, 10, 13).unwrap());
-        let days = window_days(utc("2026-10-03T16:00:00Z"), utc("2026-10-10T15:59:59Z"), beijing);
+        let days = window_days(utc("2026-10-03T16:00:00Z"), utc("2026-10-10T15:59:59Z"), Some(beijing));
         assert_eq!(days.first(), NaiveDate::from_ymd_opt(2026, 10, 4).as_ref());
         assert_eq!(days.last(), NaiveDate::from_ymd_opt(2026, 10, 10).as_ref());
         assert_eq!(days.len(), 7);

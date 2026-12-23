@@ -1,4 +1,6 @@
-//! Reading suite state machine (Phase 7).
+//! Suite state machine: a full Reading paper (3 passages) or a full Listening
+//! paper (4 parts). The subject is the subject of the papers in it; where they
+//! came from matters only to whoever grades them.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -8,19 +10,43 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use ielts_domain::domain::{AttemptMode, SuiteFlowMode, SuiteStatus};
-use ielts_domain::dto::AttemptRecord;
+use ielts_domain::domain::{AttemptMode, AttemptStatus, SuiteFlowMode, SuiteStatus};
+use ielts_domain::dto::{AttemptRecord, PracticeAssetV2};
 
 use crate::modes::timer::{
     load_reading_timer_state, save_reading_timer_state, TimerOwnerScope, TimerState,
 };
-use crate::reading::assets::{list_assets, AssetIndexEntry};
-use crate::reading::attempt::{
-    save_reading_draft_in_scope, submit_reading_attempt_in_scope, ReadingDraftCommand,
-    ReadingQuestionProgress, ReadingSubmitCommand, ReadingSubmitResult,
+use crate::attempts::persist_with_timeline;
+use crate::listening::attempt::{
+    finish_listening_draft, save_listening_draft_in_scope, submit_listening_attempt_in_scope,
+    ListeningDraftPosition, ListeningSubmitResult,
 };
+use crate::reading::assets::{activity_name, get_practice_asset, list_assets, AssetIndexEntry};
+use crate::reading::attempt::{
+    is_jiufen_asset, save_reading_draft_in_scope, submit_reading_attempt_in_scope,
+    ReadingDraftCommand, ReadingQuestionProgress, ReadingSubmitCommand, ReadingSubmitResult,
+};
+use crate::reading::scoring::ScoreSummary;
 use crate::sqlite::{DbError, DbResult};
 use ielts_domain::domain::Activity;
+
+/// Exam simulation limits. Listening is 30 minutes of audio plus 2 of checking.
+pub const READING_SIMULATION_SECONDS: u64 = 3600;
+pub const LISTENING_SIMULATION_SECONDS: u64 = 1920;
+
+/// How many papers make a full test of this subject.
+pub(crate) fn suite_parts(subject: Activity) -> usize {
+    if subject == Activity::Listening {
+        4
+    } else {
+        3
+    }
+}
+
+/// The attempt that holds part `index` (0-based) of a suite, draft and result alike.
+pub fn suite_attempt_id(subject: Activity, suite_id: &str, index: usize) -> String {
+    format!("{}-{suite_id}-p{}", activity_name(subject), index + 1)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -89,10 +115,33 @@ pub struct ReadingSuiteSession {
     pub total_passages: u32,
     pub sequence: Vec<SuitePassageEntry>,
     pub aggregate: SuiteAggregate,
+    /// Derived on every read, never stored: parts whose request is frozen and
+    /// possibly graded by their source, but not booked here yet.
+    #[serde(default)]
+    pub sent_asset_ids: Vec<String>,
     pub created_at: String,
     pub updated_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completed_at: Option<String>,
+}
+
+impl ReadingSuiteSession {
+    /// The saved drafts are the submission snapshot. Once any part of a
+    /// simulation is sent, even the parts still waiting their turn are sealed.
+    pub(crate) fn answers_frozen(&self, asset_id: &str) -> bool {
+        match self.flow_mode {
+            SuiteFlowMode::Simulation => !self.sent_asset_ids.is_empty(),
+            _ => self.sent_asset_ids.iter().any(|sent| sent == asset_id),
+        }
+    }
+
+    pub fn subject(&self) -> Activity {
+        if self.activity == "listening" {
+            Activity::Listening
+        } else {
+            Activity::Reading
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -104,7 +153,7 @@ pub struct CreateSuiteCommand {
     pub frequency_scope: Option<String>,
     #[serde(default)]
     pub seed: Option<String>,
-    /// Ordered asset ids for custom sequence (must be length 3: P1/P2/P3).
+    /// Ordered asset ids, P1 first: 3 reading passages or 4 listening parts.
     #[serde(default)]
     pub sequence: Vec<SuiteAssetSeed>,
     #[serde(default)]
@@ -339,6 +388,14 @@ pub fn create_suite_session(
     cmd: &CreateSuiteCommand,
 ) -> DbResult<ReadingSuiteSession> {
     let tx = conn.unchecked_transaction()?;
+    // Only old local reading clients use this entry. A new type of paper
+    // requires the manifest and clock installed by start_suite.
+    for seed in &cmd.sequence {
+        let asset = get_practice_asset(&tx, &seed.asset_id)?;
+        if asset.activity != Activity::Reading || is_jiufen_asset(&asset) {
+            return Err(DbError::Validation("请先预览套题，再开始练习".into()));
+        }
+    }
     let session = create_suite_in_transaction(&tx, cmd)?;
     tx.commit()?;
     Ok(session)
@@ -350,7 +407,8 @@ pub(crate) fn create_suite_in_transaction(
 ) -> DbResult<ReadingSuiteSession> {
     if let Some(key) = cmd.idempotency_key.as_deref() {
         if !key.trim().is_empty() {
-            if let Some(prev) = load_idempotent(conn, "suite.create", key)? {
+            if let Some(mut prev) = load_idempotent(conn, "suite.create", key)? {
+                prev.sent_asset_ids = load_suite(conn, &prev.session_id)?.sent_asset_ids;
                 return Ok(prev);
             }
         }
@@ -368,7 +426,8 @@ pub(crate) fn create_suite_in_transaction(
         .normalize(now_ms);
 
     // Auto-pick P1/P2/P3 when sequence is empty (non-custom scopes). Custom must pass seeds.
-    let seeds = if cmd.sequence.is_empty() {
+    // Listening is never picked here: its caller names the four parts.
+    let (subject, seeds) = if cmd.sequence.is_empty() {
         if matches!(freq, FrequencyScope::Custom) {
             return Err(DbError::Validation(
                 "custom suite requires an explicit P1/P2/P3 sequence".into(),
@@ -376,13 +435,8 @@ pub(crate) fn create_suite_in_transaction(
         }
         let assets = list_answerable_reading_assets(conn)?;
         let picker_seed = cmd.seed.as_deref().unwrap_or(session_id.as_str());
-        pick_suite_sequence(&assets, freq, Some(picker_seed))?
+        (Activity::Reading, pick_suite_sequence(&assets, freq, Some(picker_seed))?)
     } else {
-        if cmd.sequence.len() != 3 {
-            return Err(DbError::Validation(
-                "suite sequence must contain exactly 3 passages (P1/P2/P3)".into(),
-            ));
-        }
         validate_suite_sequence(conn, &cmd.sequence)?
     };
 
@@ -417,7 +471,7 @@ pub(crate) fn create_suite_in_transaction(
     let session = ReadingSuiteSession {
         workflow: None,
         session_id: session_id.clone(),
-        activity: "reading".into(),
+        activity: activity_name(subject).into(),
         practice_mode: "suite".into(),
         status: SuiteStatus::Active,
         flow_mode: flow,
@@ -427,6 +481,7 @@ pub(crate) fn create_suite_in_transaction(
         total_passages: sequence.len() as u32,
         sequence,
         aggregate: empty_aggregate(seeds.len() as u32),
+        sent_asset_ids: vec![],
         created_at: now.clone(),
         updated_at: now.clone(),
         completed_at: None,
@@ -530,35 +585,77 @@ pub fn pick_reading_practice_asset(
     })
 }
 
+/// A paper may join a suite when this machine or its question source can grade it.
+fn suite_asset(
+    conn: &Connection,
+    asset_id: &str,
+    local_reading: &[AssetIndexEntry],
+) -> DbResult<PracticeAssetV2> {
+    let unusable = || {
+        DbError::Validation(format!("suite asset is missing or not answerable: {asset_id}"))
+    };
+    let asset = get_practice_asset(conn, asset_id).map_err(|_| unusable())?;
+    let local = match asset.activity {
+        Activity::Reading => local_reading.iter().any(|entry| entry.id == asset.id),
+        Activity::Listening => {
+            !asset.pdf_only
+                && !asset.id.starts_with("idictation-")
+                && asset.content_ref.as_deref().is_some_and(|path| Path::new(path).is_file())
+        }
+        _ => false,
+    };
+    let sourced = matches!(asset.activity, Activity::Reading | Activity::Listening)
+        && is_jiufen_asset(&asset);
+    if local || sourced {
+        Ok(asset)
+    } else {
+        Err(unusable())
+    }
+}
+
+/// The subject comes from the first paper; the rest must be the same subject
+/// and fill P1.. in order.
 pub(crate) fn validate_suite_sequence(
     conn: &Connection,
     requested: &[SuiteAssetSeed],
-) -> DbResult<Vec<SuiteAssetSeed>> {
-    if requested.len() != 3 {
+) -> DbResult<(Activity, Vec<SuiteAssetSeed>)> {
+    let subject = requested
+        .first()
+        .and_then(|seed| get_practice_asset(conn, &seed.asset_id).ok())
+        .map_or(Activity::Reading, |asset| asset.activity);
+    if requested.len() != suite_parts(subject) {
         return Err(DbError::Validation(
-            "suite sequence must contain exactly 3 passages (P1/P2/P3)".into(),
+            if subject == Activity::Listening {
+                "suite sequence must contain exactly 4 parts (P1/P2/P3/P4)"
+            } else {
+                "suite sequence must contain exactly 3 passages (P1/P2/P3)"
+            }
+            .into(),
         ));
     }
-    let answerable = list_answerable_reading_assets(conn)?;
+    let local_reading = list_answerable_reading_assets(conn)?;
     let mut seen = std::collections::HashSet::new();
-    let mut canonical = Vec::with_capacity(3);
+    let mut canonical = Vec::with_capacity(requested.len());
     for (index, seed) in requested.iter().enumerate() {
         if !seen.insert(seed.asset_id.as_str()) {
             return Err(DbError::Validation(
                 "suite sequence cannot contain duplicate assets".into(),
             ));
         }
-        let asset = answerable
-            .iter()
-            .find(|asset| asset.id == seed.asset_id)
-            .ok_or_else(|| {
-                DbError::Validation(format!(
-                    "suite asset is missing or not answerable: {}",
-                    seed.asset_id
-                ))
-            })?;
+        let asset = suite_asset(conn, &seed.asset_id, &local_reading)?;
+        if asset.activity != subject {
+            return Err(DbError::Validation(
+                "suite sequence cannot mix reading and listening".into(),
+            ));
+        }
         let expected = format!("P{}", index + 1);
-        let actual = normalize_category(asset.category.as_deref());
+        // Local reading labels are free text. Anything else must name exactly one
+        // part, so a source paper spanning "P1 / P2" cannot pose as P1.
+        let actual = if subject == Activity::Reading && !is_jiufen_asset(&asset) {
+            normalize_category(asset.category.as_deref())
+        } else {
+            asset.category.as_deref().unwrap_or("").trim().to_ascii_uppercase()
+        };
         if actual != expected {
             return Err(DbError::Validation(format!(
                 "suite passage {} must be {}, got {}",
@@ -568,12 +665,12 @@ pub(crate) fn validate_suite_sequence(
             )));
         }
         canonical.push(SuiteAssetSeed {
-            asset_id: asset.id.clone(),
-            title: Some(asset.title.clone()),
+            asset_id: asset.id,
+            title: Some(asset.title),
             category: Some(expected),
         });
     }
-    Ok(canonical)
+    Ok((subject, canonical))
 }
 
 /// Pure suite picker: one asset each for P1/P2/P3 under the frequency scope.
@@ -667,7 +764,10 @@ pub(crate) fn frequency_tier(
 }
 
 pub(crate) fn frequency_matches(scope: FrequencyScope, asset: &AssetIndexEntry) -> bool {
-    let freq = normalize_asset_frequency(asset);
+    tier_in_scope(scope, normalize_asset_frequency(asset))
+}
+
+pub(crate) fn tier_in_scope(scope: FrequencyScope, freq: &str) -> bool {
     match scope {
         FrequencyScope::All | FrequencyScope::Custom => true,
         FrequencyScope::High => freq == "high",
@@ -764,15 +864,45 @@ pub(crate) fn suite_session(conn: &Connection, suite_id: &str) -> DbResult<Readi
     Ok(session)
 }
 
+/// Where the learner left a part. In a listening simulation the recording only
+/// plays once, so the stored audio position never moves back.
+pub(crate) fn passage_position(
+    session: &ReadingSuiteSession,
+    previous: &Value,
+    next: &Value,
+) -> DbResult<Value> {
+    if session.subject() != Activity::Listening {
+        return Ok(next.clone());
+    }
+    if next.is_null() {
+        return Ok(previous.clone());
+    }
+    let mut position: ListeningDraftPosition = serde_json::from_value(next.clone())
+        .map_err(|error| DbError::Validation(format!("听力套题位置无效: {error}")))?;
+    if session.flow_mode == SuiteFlowMode::Simulation {
+        let heard = previous["audioPositionMs"].as_u64().unwrap_or(0);
+        position.audio_position_ms = position.audio_position_ms.max(heard);
+    }
+    Ok(json!(position))
+}
+
 pub fn save_suite_passage_draft(
     conn: &Connection,
     cmd: &SaveSuitePassageDraftCommand,
+) -> DbResult<SaveSuitePassageDraftResult> {
+    save_suite_passage_draft_at(conn, cmd, None)
+}
+
+pub fn save_suite_passage_draft_at(
+    conn: &Connection,
+    cmd: &SaveSuitePassageDraftCommand,
+    expected_updated_at: Option<&str>,
 ) -> DbResult<SaveSuitePassageDraftResult> {
     if cmd.idempotency_key.trim().is_empty() {
         return Err(DbError::Validation("idempotency_key required".into()));
     }
     let tx = conn.unchecked_transaction()?;
-    let mut session = load_suite(&tx, &cmd.suite_id)?;
+    let mut session = load_suite_at(&tx, &cmd.suite_id, expected_updated_at)?;
     if session.status != SuiteStatus::Active {
         return Err(DbError::Conflict("suite is not active".into()));
     }
@@ -784,6 +914,9 @@ pub fn save_suite_passage_draft(
     if session.sequence[passage_index].status == PassageStatus::Submitted {
         return Err(DbError::Conflict("passage already submitted".into()));
     }
+    if session.answers_frozen(&cmd.asset_id) {
+        return Err(DbError::Conflict("答案已送交判分，不能再修改，请刷新套题".into()));
+    }
     if session.flow_mode == SuiteFlowMode::Stationary
         && passage_index as u32 != session.current_index
     {
@@ -791,34 +924,53 @@ pub fn save_suite_passage_draft(
             "save the active suite passage before moving on".into(),
         ));
     }
-    let attempt_id = format!("reading-{}-p{}", session.session_id, passage_index + 1);
+    let subject = session.subject();
+    let attempt_id = suite_attempt_id(subject, &session.session_id, passage_index);
     let frozen_fingerprint = session
         .workflow
         .as_ref()
         .map(|w| w.passages[passage_index].fingerprint.clone())
         .or_else(|| cmd.asset_fingerprint.clone());
-    let attempt = save_reading_draft_in_scope(
-        &tx,
-        &ReadingDraftCommand {
-            attempt_id: attempt_id.clone(),
-            asset_id: cmd.asset_id.clone(),
-            answers: cmd.answers.clone(),
-            marked_questions: cmd.marked_questions.clone(),
-            question_timeline: cmd.question_timeline.clone(),
-            asset_revision: cmd.asset_revision,
-            asset_fingerprint: frozen_fingerprint,
-            title_snapshot: cmd.title_snapshot.clone(),
-            timer_snapshot: None,
-            idempotency_key: format!("suite-draft-{}", cmd.idempotency_key),
-        },
-        AttemptMode::Suite,
-        Some(&session.session_id),
-    )?;
+    let previous = session
+        .workflow
+        .as_ref()
+        .map_or(Value::Null, |w| w.passages[passage_index].position.clone());
+    let position = cmd
+        .position
+        .as_ref()
+        .map(|next| passage_position(&session, &previous, next))
+        .transpose()?;
+    let draft = ReadingDraftCommand {
+        attempt_id: attempt_id.clone(),
+        asset_id: cmd.asset_id.clone(),
+        answers: cmd.answers.clone(),
+        marked_questions: cmd.marked_questions.clone(),
+        question_timeline: cmd.question_timeline.clone(),
+        asset_revision: cmd.asset_revision,
+        asset_fingerprint: frozen_fingerprint,
+        title_snapshot: cmd.title_snapshot.clone(),
+        timer_snapshot: None,
+        idempotency_key: format!("suite-draft-{}", cmd.idempotency_key),
+    };
+    let attempt = if subject == Activity::Listening {
+        let resume: Option<ListeningDraftPosition> = position
+            .as_ref()
+            .and_then(|value| serde_json::from_value(value.clone()).ok());
+        save_listening_draft_in_scope(
+            &tx,
+            &draft,
+            resume.as_ref(),
+            AttemptMode::Suite,
+            Some(&session.session_id),
+        )?
+    } else {
+        save_reading_draft_in_scope(&tx, &draft, AttemptMode::Suite, Some(&session.session_id))?
+    };
     super::suite_workflow::checkpoint(&mut session, cmd.timer_snapshot.as_ref(), passage_index)?;
     if let Some(workflow) = session.workflow.as_mut() {
         let progress = &mut workflow.passages[passage_index];
-        if let Some(position) = &cmd.position {
-            progress.position = position.clone();
+        if let Some(position) = position {
+            progress.position = position;
         }
         progress.answered_count = attempt
             .answers
@@ -929,7 +1081,8 @@ pub(crate) fn submit_suite_passage_in_transaction(
         return Err(DbError::Conflict("passage already submitted".into()));
     }
 
-    let attempt_id = format!("reading-{}-p{}", session.session_id, passage_index + 1);
+    let subject = session.subject();
+    let attempt_id = suite_attempt_id(subject, &session.session_id, passage_index);
     let frozen_fingerprint = session
         .workflow
         .as_ref()
@@ -941,39 +1094,87 @@ pub(crate) fn submit_suite_passage_in_transaction(
         .as_ref()
         .map(|workflow| workflow.passages[passage_index].duration_ms)
         .or(cmd.duration_ms);
-    let submit = submit_reading_attempt_in_scope(
-        conn,
-        &ReadingSubmitCommand {
-            attempt_id: attempt_id.clone(),
-            asset_id: cmd.asset_id.clone(),
-            asset_revision: cmd.asset_revision,
-            asset_fingerprint: frozen_fingerprint,
-            answers: cmd.answers.clone(),
-            marked_questions: cmd.marked_questions.clone(),
-            question_timeline: cmd.question_timeline.clone(),
-            duration_ms,
-            title_snapshot: cmd.title_snapshot.clone(),
-            idempotency_key: format!("suite-pass-{}", cmd.idempotency_key),
-        },
-        AttemptMode::Suite,
-        Some(&session.session_id),
-        revisions,
-    )?;
+    // Grading is the only step that differs by subject on this machine. A paper
+    // graded by its source has no local key and is booked through
+    // `record_graded_suite_part` instead.
+    let grade = ReadingSubmitCommand {
+        attempt_id,
+        asset_id: cmd.asset_id.clone(),
+        asset_revision: cmd.asset_revision,
+        asset_fingerprint: frozen_fingerprint,
+        answers: cmd.answers.clone(),
+        marked_questions: cmd.marked_questions.clone(),
+        question_timeline: cmd.question_timeline.clone(),
+        duration_ms,
+        title_snapshot: cmd.title_snapshot.clone(),
+        idempotency_key: format!("suite-pass-{}", cmd.idempotency_key),
+    };
+    let submit = if subject == Activity::Listening {
+        listening_submission(submit_listening_attempt_in_scope(
+            conn,
+            &grade,
+            AttemptMode::Suite,
+            Some(&session.session_id),
+        )?)
+    } else {
+        submit_reading_attempt_in_scope(
+            conn,
+            &grade,
+            AttemptMode::Suite,
+            Some(&session.session_id),
+            revisions,
+        )?
+    };
+    apply_graded_passage(conn, &mut session, passage_index, &submit.attempt)?;
 
+    let result = SubmitSuitePassageResult {
+        suite_session: session.clone(),
+        submission: submit,
+    };
+    store_idempotent_submit(conn, &cmd.idempotency_key, &session.session_id, &result)?;
+    Ok(result)
+}
+
+/// The suite wire carries one submission shape. Listening has no per-question
+/// comparisons; its answers are on the attempt.
+fn listening_submission(result: ListeningSubmitResult) -> ReadingSubmitResult {
+    ReadingSubmitResult {
+        score: ScoreSummary {
+            correct: result.correct_count,
+            total: f64::from(result.question_count),
+            accuracy: result.score_value,
+            percentage: (result.score_value * 100.0).round(),
+        },
+        attempt: result.attempt,
+        comparisons: vec![],
+        idempotent_replay: result.idempotent_replay,
+        analysis_signals: None,
+        single_attempt_analysis: None,
+    }
+}
+
+/// Mark one part submitted, move on or finish, and save the suite.
+fn apply_graded_passage(
+    conn: &Connection,
+    session: &mut ReadingSuiteSession,
+    passage_index: usize,
+    attempt: &AttemptRecord,
+) -> DbResult<()> {
     {
         let passage = &mut session.sequence[passage_index];
         passage.status = PassageStatus::Submitted;
-        passage.attempt_id = Some(attempt_id.clone());
-        passage.session_id = Some(attempt_id);
-        passage.submitted_at = submit.attempt.submitted_at.clone();
-        if let Some(title) = &submit.attempt.title_snapshot {
+        session.sent_asset_ids.retain(|id| *id != passage.asset_id);
+        passage.attempt_id = Some(attempt.id.clone());
+        passage.session_id = Some(attempt.id.clone());
+        passage.submitted_at = attempt.submitted_at.clone();
+        if let Some(title) = &attempt.title_snapshot {
             passage.title = title.clone();
         }
         passage.score_info = Some(passage_score(
-            submit.attempt.correct_count,
-            submit.attempt.question_count,
-            submit.attempt.score_value,
-            submit.attempt.duration_ms,
+            attempt.correct_count,
+            attempt.question_count,
+            attempt.score_value,
+            attempt.duration_ms,
         ));
     }
 
@@ -996,7 +1197,12 @@ pub(crate) fn submit_suite_passage_in_transaction(
     } else {
         session.current_index = passage_index as u32;
         session.status = SuiteStatus::Completed;
-        session.completed_at = submit.attempt.submitted_at.clone();
+        // A recovered receipt may predate another part booked earlier in this transaction.
+        session.completed_at = session.sequence.iter()
+            .filter_map(|part| part.submitted_at.as_ref())
+            .max_by_key(|time| chrono::DateTime::parse_from_rfc3339(time).ok())
+            .cloned()
+            .or_else(|| Some(chrono::Utc::now().to_rfc3339()));
     }
     if session.workflow.is_some() {
         session.timer.pause(chrono::Utc::now().timestamp_millis());
@@ -1004,29 +1210,181 @@ pub(crate) fn submit_suite_passage_in_transaction(
     session.aggregate = recompute_aggregate(&session.sequence);
     session.updated_at = chrono::Utc::now().to_rfc3339();
 
-    persist_suite(conn, &session)?;
+    persist_suite(conn, session)
+}
 
-    let result = SubmitSuitePassageResult {
-        suite_session: session.clone(),
-        submission: submit,
-    };
-    store_idempotent_submit(conn, &cmd.idempotency_key, &session.session_id, &result)?;
-    Ok(result)
+/// Book a part that its question source has already graded: save the attempt and
+/// advance the suite in one transaction (the caller's, when it holds one).
+///
+/// `attempt` must be completed, in suite mode, owned by `suite_id` and carry
+/// [`suite_attempt_id`]; `fingerprint` is the paper revision it was graded
+/// against. Its duration is replaced by the suite's own timing of the part.
+/// Booking the same attempt again returns the suite unchanged.
+///
+/// A simulation caller has every part graded first and then books them all in
+/// one transaction: a booked attempt shows its score.
+pub fn record_graded_suite_part(
+    conn: &Connection,
+    suite_id: &str,
+    attempt: &AttemptRecord,
+    fingerprint: &str,
+    question_timeline: Option<&[ReadingQuestionProgress]>,
+) -> DbResult<ReadingSuiteSession> {
+    if conn.is_autocommit() {
+        let tx = conn.unchecked_transaction()?;
+        let session =
+            record_graded_suite_part(&tx, suite_id, attempt, fingerprint, question_timeline)?;
+        tx.commit()?;
+        return Ok(session);
+    }
+    let mut session = load_suite(conn, suite_id)?;
+    let index = session
+        .sequence
+        .iter()
+        .position(|entry| attempt.asset_id.as_deref() == Some(entry.asset_id.as_str()))
+        .ok_or_else(|| DbError::Validation("题目不属于套题".into()))?;
+    let subject = session.subject();
+    if attempt.activity != subject
+        || attempt.mode != AttemptMode::Suite
+        || attempt.suite_id.as_deref() != Some(suite_id)
+        || attempt.id != suite_attempt_id(subject, suite_id, index)
+        || attempt.status != AttemptStatus::Completed
+    {
+        return Err(DbError::Validation("判分结果与套题不匹配".into()));
+    }
+    if session.sequence[index].status == PassageStatus::Submitted {
+        return if session.sequence[index].attempt_id.as_deref() == Some(attempt.id.as_str()) {
+            Ok(session)
+        } else {
+            Err(DbError::Conflict("passage already submitted".into()))
+        };
+    }
+    if session.status != SuiteStatus::Active {
+        return Err(DbError::Conflict("suite is not active".into()));
+    }
+    if session.flow_mode == SuiteFlowMode::Stationary && index as u32 != session.current_index {
+        return Err(DbError::Validation(
+            "submit the active suite passage before moving on".into(),
+        ));
+    }
+    let mut record = attempt.clone();
+    if let Some(manifest) = session.workflow.as_ref().map(|w| &w.passages[index]) {
+        if manifest.fingerprint != fingerprint
+            || record.question_count != Some(manifest.question_count)
+        {
+            return Err(DbError::Conflict("判分所用题面与组卷时不一致".into()));
+        }
+        record.duration_ms = manifest.duration_ms;
+    }
+    persist_with_timeline(conn, &record, fingerprint, question_timeline)?;
+    if subject == Activity::Listening {
+        finish_listening_draft(conn, &record.id, None)?;
+    }
+    apply_graded_passage(conn, &mut session, index, &record)?;
+    Ok(session)
+}
+
+/// Parts whose question source may already have graded them (plug/jiufen keeps
+/// the request under `submit-v1-{attempt}` until the part is booked). One the
+/// source refused before writing does not count.
+fn sent_asset_ids(
+    conn: &Connection,
+    subject: Activity,
+    suite_id: &str,
+    sequence: &[SuitePassageEntry],
+) -> DbResult<Vec<String>> {
+    let mut sent = vec![];
+    for (index, entry) in sequence.iter().enumerate() {
+        if entry.status == PassageStatus::Submitted {
+            continue;
+        }
+        let attempt = suite_attempt_id(subject, suite_id, index);
+        let pending = crate::settings::get_setting(conn, "jiufen.online", &format!("submit-v1-{attempt}"))?;
+        if pending.is_some_and(|row| {
+            !row.value["receipt"].is_null() || row.value["rejected_before_write"] != true
+        }) {
+            sent.push(entry.asset_id.clone());
+        }
+    }
+    Ok(sent)
+}
+
+/// Whether this is a part of a simulation still being sat: it has no score and
+/// no review until the whole paper is in (or the suite is given up).
+pub fn in_active_simulation(conn: &Connection, attempt_id: &str) -> DbResult<bool> {
+    has_suite_attempt(conn, attempt_id, true)
+}
+
+/// An unopened part may already own a request even without an attempts row.
+pub fn ensure_non_suite_attempt(conn: &Connection, attempt_id: &str) -> DbResult<()> {
+    if has_suite_attempt(conn, attempt_id, false)? {
+        return Err(DbError::Conflict("作答编号属于套题，请从套题继续".into()));
+    }
+    Ok(())
+}
+
+fn has_suite_attempt(conn: &Connection, attempt_id: &str, active_simulation: bool) -> DbResult<bool> {
+    let Some((_, suffix)) = attempt_id.split_once('-') else { return Ok(false) };
+    let Some((suite_id, _)) = suffix.rsplit_once("-p") else { return Ok(false) };
+    Ok(conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM reading_suites s
+         JOIN reading_suite_items i ON i.suite_id = s.id
+         JOIN practice_assets a ON a.id = i.asset_id
+         WHERE s.id=?2 AND (NOT ?3 OR (s.flow_mode='simulation' AND s.status='active'))
+           AND ?1 = a.activity || '-' || s.id || '-p' || (i.item_index + 1))",
+        params![attempt_id, suite_id, active_simulation],
+        |row| row.get(0),
+    )?)
+}
+
+/// Check the same version before freezing a request and before booking grades.
+pub fn ensure_suite_version(conn: &Connection, suite: &ReadingSuiteSession) -> DbResult<()> {
+    let current: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM reading_suites WHERE id=?1 AND status=?2 AND updated_at=?3)",
+        params![suite.session_id, status_str(suite.status), suite.updated_at],
+        |row| row.get(0),
+    )?;
+    if !current {
+        return Err(DbError::Conflict("套题已变更，请刷新后核对答案".into()));
+    }
+    Ok(())
 }
 
 pub fn cancel_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingSuiteSession> {
-    let tx = conn.unchecked_transaction()?;
-    let mut session = load_suite(&tx, suite_id)?;
-    if session.status == SuiteStatus::Active {
-        session.status = SuiteStatus::Cancelled;
-        session.updated_at = chrono::Utc::now().to_rfc3339();
-        persist_suite_row(&tx, &session)?;
+    cancel_suite_with_pending(conn, suite_id, &[])
+}
+
+/// Only abandon receipts that were visible at confirmation. A concurrent
+/// request can add a pending receipt without changing the draft timestamp.
+pub fn cancel_suite_with_pending(
+    conn: &Connection,
+    suite_id: &str,
+    allowed_pending: &[String],
+) -> DbResult<ReadingSuiteSession> {
+    if conn.is_autocommit() {
+        let tx = conn.unchecked_transaction()?;
+        let session = cancel_suite_with_pending(&tx, suite_id, allowed_pending)?;
+        tx.commit()?;
+        return Ok(session);
     }
-    tx.commit()?;
+    let mut session = load_suite(conn, suite_id)?;
+    if session.status != SuiteStatus::Active {
+        return Ok(session);
+    }
+    if session.sent_asset_ids.iter().any(|id| !allowed_pending.contains(id)) {
+        return Err(DbError::Conflict(
+            "部分题目已送交九分学长判分但尚未记账，请先重试交卷，完成后再放弃套题".into(),
+        ));
+    }
+    session.status = SuiteStatus::Cancelled;
+    session.updated_at = chrono::Utc::now().to_rfc3339();
+    persist_suite_row(conn, &session)?;
     Ok(session)
 }
 
 pub(crate) fn persist_suite_row(conn: &Connection, session: &ReadingSuiteSession) -> DbResult<()> {
+    // Replacing one answer with another need not change the answered count or
+    // position. Keep the draft version even when the workflow JSON is identical.
     conn.execute(
         "INSERT INTO reading_suites (
             id, flow_mode, status, current_index, created_at, updated_at,
@@ -1040,8 +1398,8 @@ pub(crate) fn persist_suite_row(conn: &Connection, session: &ReadingSuiteSession
             frequency_scope = excluded.frequency_scope,
             completed_at = excluded.completed_at,
             workflow_json = excluded.workflow_json
-         WHERE (flow_mode,status,current_index,frequency_scope,completed_at,workflow_json)
-            IS NOT (?2,?3,?4,?7,?8,?9)",
+          WHERE (flow_mode,status,current_index,updated_at,frequency_scope,completed_at,workflow_json)
+            IS NOT (?2,?3,?4,?6,?7,?8,?9)",
         params![
             session.session_id,
             flow_str(session.flow_mode),
@@ -1123,11 +1481,24 @@ fn passage_score(
     })
 }
 
+pub(crate) fn load_suite_at(
+    conn: &Connection,
+    suite_id: &str,
+    expected_updated_at: Option<&str>,
+) -> DbResult<ReadingSuiteSession> {
+    let session = load_suite(conn, suite_id)?;
+    if expected_updated_at.is_some_and(|expected| expected != session.updated_at) {
+        return Err(DbError::Conflict("套题已变更，请重新打开后核对答案".into()));
+    }
+    Ok(session)
+}
+
 pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingSuiteSession> {
+    use crate::attempts::time::TIMED_SUITES;
     let row = conn.query_row(
-        "SELECT id, flow_mode, status, current_index, created_at, updated_at,
+        &format!("SELECT id, flow_mode, status, current_index, created_at, updated_at,
                 frequency_scope, completed_at, workflow_json
-         FROM reading_suites WHERE id = ?1",
+         FROM {TIMED_SUITES} WHERE id = ?1"),
         params![suite_id],
         |r| {
             Ok((
@@ -1166,16 +1537,19 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
     let mut stmt = conn.prepare(
         "SELECT item.item_index, item.asset_id, item.attempt_id, item.status,
                 COALESCE(CASE WHEN item.status = 'submitted' THEN a.title_snapshot END, asset.title, item.asset_id),
-                a.submitted_at, a.correct_count, a.question_count, a.score_value, a.duration_ms,
+                ielts_attempt_time(a.submitted_at), a.correct_count, a.question_count, a.score_value, a.duration_ms,
                 item.status <> 'submitted' AND COALESCE(
                     item.fingerprint, a.submitted_asset_fingerprint, asset.fingerprint
-                ) IS NOT asset.fingerprint
+                ) IS NOT asset.fingerprint,
+                asset.activity
          FROM reading_suite_items item
          LEFT JOIN attempts a ON a.id = item.attempt_id
          LEFT JOIN practice_assets asset ON asset.id = item.asset_id
          WHERE item.suite_id = ?1 ORDER BY item.item_index",
     )?;
+    let mut activity = None;
     let rows = stmt.query_map(params![suite_id], |r| {
+        activity = activity.take().or(r.get::<_, Option<String>>(11)?);
         let index = r.get::<_, u32>(0)?;
         let asset_id: String = r.get(1)?;
         let attempt_id: Option<String> = r.get(2)?;
@@ -1201,6 +1575,9 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
     })?;
     let sequence = rows.collect::<Result<Vec<_>, _>>()?;
     let aggregate = recompute_aggregate(&sequence);
+    let activity = activity.unwrap_or_else(|| "reading".into());
+    let subject = if activity == "listening" { Activity::Listening } else { Activity::Reading };
+    let sent_asset_ids = sent_asset_ids(conn, subject, &id, &sequence)?;
 
     Ok(ReadingSuiteSession {
         workflow: workflow_json
@@ -1208,7 +1585,7 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
             .transpose()
             .map_err(|e| DbError::Message(format!("invalid suite workflow: {e}")))?,
         session_id: id,
-        activity: "reading".into(),
+        activity,
         practice_mode: "suite".into(),
         status: parse_status(&status),
         flow_mode: parse_flow(&flow_mode),
@@ -1218,6 +1595,7 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
         total_passages: sequence.len() as u32,
         sequence,
         aggregate,
+        sent_asset_ids,
         created_at,
         updated_at,
         completed_at,
@@ -1271,7 +1649,9 @@ fn store_idempotent_submit(
     entity_id: &str,
     result: &SubmitSuitePassageResult,
 ) -> DbResult<()> {
-    let json = json!({"suiteV1": &result.suite_session}).to_string();
+    let mut session = result.suite_session.clone();
+    session.sent_asset_ids.clear();
+    let json = json!({"suiteV1": session}).to_string();
     conn.execute(
         "INSERT INTO mode_idempotency (scope, idempotency_key, entity_id, response_json, created_at, attempt_id)
          VALUES ('suite.submit', ?1, ?2, ?3, ?4, ?5)
@@ -1293,10 +1673,24 @@ fn load_idempotent_submit(
         let json: String = row.get(0)?;
         let mut value: Value = serde_json::from_str(&json).map_err(|e| DbError::Message(e.to_string()))?;
         if let Some(session) = value.get_mut("suiteV1") {
-            let submission = crate::reading::attempt::replay_mode_submission(
-                conn, &format!("suite-pass-{key}"), &row.get::<_, String>(1)?)?;
+            let attempt_id = row.get::<_, String>(1)?;
+            let replay_key = format!("suite-pass-{key}");
+            let listening: bool = conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM attempts WHERE id=?1 AND activity='listening')",
+                [&attempt_id],
+                |r| r.get(0),
+            )?;
+            let submission = if listening {
+                listening_submission(crate::listening::attempt::replay_mode_submission(
+                    conn, &replay_key, &attempt_id)?)
+            } else {
+                crate::reading::attempt::replay_mode_submission(conn, &replay_key, &attempt_id)?
+            };
+            let mut suite_session: ReadingSuiteSession =
+                serde_json::from_value(session.take()).map_err(|e| DbError::Message(e.to_string()))?;
+            suite_session.sent_asset_ids = load_suite(conn, &suite_session.session_id)?.sent_asset_ids;
             return Ok(Some(SubmitSuitePassageResult {
-                suite_session: serde_json::from_value(session.take()).map_err(|e| DbError::Message(e.to_string()))?,
+                suite_session,
                 submission,
             }));
         }

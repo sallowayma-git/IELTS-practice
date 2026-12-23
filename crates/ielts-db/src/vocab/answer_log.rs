@@ -89,7 +89,7 @@ fn format_time(time: chrono::DateTime<chrono::Utc>) -> String {
 /// (clamped to `now`) and not older than 30 days. Anything else is `now`.
 fn resolve_answered_at(requested: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> String {
     let parsed = requested
-        .and_then(|text| chrono::DateTime::parse_from_rfc3339(text).ok())
+        .and_then(crate::local_day::practice_instant)
         .map(|time| time.with_timezone(&chrono::Utc));
     let plausible = parsed.filter(|time| {
         *time <= now + chrono::Duration::seconds(MAX_CLOCK_SKEW_SECS)

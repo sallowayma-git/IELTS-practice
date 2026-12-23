@@ -37,7 +37,7 @@ const CRITERIA: [&str; 4] =
 /// Attempts that count as practice, whatever the activity.
 const COMPLETED: &str = "status = 'completed' AND mode != 'memorize'";
 /// `?1` = window start, `?2` = window end (RFC3339, compared as instants).
-const IN_WINDOW: &str = "julianday(completed_at) BETWEEN julianday(?1) AND julianday(?2)";
+const IN_WINDOW: &str = "julianday(ielts_attempt_time(completed_at)) BETWEEN julianday(?1) AND julianday(?2)";
 
 /// `(value, n, statement)` of one measurement.
 type Reading = (f64, usize, String);
@@ -377,11 +377,12 @@ fn coach_feedback_pattern(conn: &Connection, now: DateTime<Utc>) -> DbResult<Opt
 
 fn reading_redo_share(conn: &Connection, now: DateTime<Utc>) -> DbResult<Option<Reading>> {
     let (from, to) = window(now, WINDOW_DAYS);
+    use crate::attempts::time::TIMED_OBSERVATIONS;
     let (still_wrong, total): (u32, u32) = conn.query_row(
-        "SELECT COUNT(CASE WHEN observation_type='reading.repeat.still_wrong' THEN 1 END), COUNT(*)
-         FROM learner_observations
+        &format!("SELECT COUNT(CASE WHEN observation_type='reading.repeat.still_wrong' THEN 1 END), COUNT(*)
+         FROM {TIMED_OBSERVATIONS}
          WHERE user_id='local' AND observation_type IN ('reading.repeat.still_wrong','reading.repeat.corrected')
-         AND julianday(observed_at) BETWEEN julianday(?1) AND julianday(?2)",
+         AND julianday(observed_at) BETWEEN julianday(?1) AND julianday(?2)"),
         params![from, to],
         |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
@@ -407,7 +408,7 @@ fn chronic_vocabulary_misses(conn: &Connection, now: DateTime<Utc>) -> DbResult<
                  AND e.asset_id=v.source_asset_id
                  AND json_extract(e.payload_json,'$.isCorrect')=0
                  AND COALESCE(json_extract(e.payload_json,'$.answered'),1)=1
-                 AND julianday(e.occurred_at) <= julianday(?1)
+                 AND julianday(ielts_attempt_time(e.occurred_at)) <= julianday(?1)
             ) AS chronic
            FROM reviewed JOIN vocabulary_items v ON v.id=reviewed.item_id
           ORDER BY reviewed.lapses DESC, v.normalized_term, v.id",

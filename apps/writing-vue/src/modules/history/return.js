@@ -1,6 +1,6 @@
 const DETAIL_ROUTES = new Set([
   'Result', 'PracticeReadingReview', 'PracticeListeningReview',
-  'PracticeReadingSuiteReview', 'PracticeReadingSuite', 'OnlineReadingSuite',
+  'PracticeReadingSuiteReview', 'PracticeReadingSuite',
   'PracticeReading'
 ])
 

@@ -100,7 +100,8 @@
         </div>
         <div class="browse-sort-wrapper">
           <select
-            :value="sortMode"
+            :value="hotlistOnly ? 'hotlist-rank' : sortMode"
+            :disabled="hotlistOnly"
             id="browse-sort-select"
             class="select browse-sort-select"
             :aria-label="t('reading.library-order')"
@@ -120,6 +121,7 @@
           {{ t('reading.clear-question-type-filter') }}
         </button>
       </div>
+      <p v-if="hotlistOnly && hotlistSkipped" class="reading-search-status" role="status">{{ t('listening.trending-recall-skipped') }}</p>
       <p v-if="searchUnavailable" class="reading-search-status" role="status">{{ t('reading.full-text-search-is-unavailable-you') }}</p>
     </LibrarySearchCard>
 
@@ -148,45 +150,31 @@
           <button class="btn btn-secondary exam-list-empty-action" type="button" @click="$emit('clear-search', $event)">{{ t('reading.clear-search') }}</button>
         </div>
       </MascotState>
-      <div v-else class="exam-list reading-card-grid">
-        <article
+      <div v-else class="exam-list library-card-grid">
+        <LibraryAssetCard
           v-for="asset in visibleAssets"
           :key="asset.id"
           class="reading-card exam-item"
+          activity="reading"
+          :asset="asset"
           :data-exam-id="asset.id"
-          :data-reading-asset-id="asset.id"
-          :data-category="categoryOf(asset)"
           :data-pdf-only="asset.pdfOnly ? 'true' : undefined"
+          :parts="asset.parts?.length ? asset.parts : [normalizeCategory(asset.category)]"
+          :selected-part="selectedCategory"
+          :source="asset.provider ? asset.source || t('reading.online-source') : ''"
+          :show-rank="hotlistOnly"
+          :selecting="Boolean(customSuiteDraft)"
+          :highlight="asset.librarySearchHit?.kind === 'title' ? asset.librarySearchHit.matchText : ''"
+          :kinds="questionKindTags(asset)"
+          :progress="showLibraryMarks(asset) ? libraryProgress.get(asset.id) || {} : null"
+          :flags-disabled="flagWrites.has(asset.id)"
+          @set-flag="(id, patch) => $emit('set-library-flag', id, patch)"
         >
-          <div class="reading-card__body">
-            <div class="reading-card__tags">
-              <LibraryAccuracyDot
-                v-if="showLibraryMarks(asset)"
-                data-reading-manually-done
-                data-tour="library-accuracy"
-                :accuracy="libraryProgress.get(asset.id)?.averageAccuracy ?? null"
-                :attempts="libraryProgress.get(asset.id)?.attemptCount ?? 0"
-                :pressed="Boolean(libraryProgress.get(asset.id)?.isManuallyDone)"
-                :disabled="flagWrites.has(asset.id)"
-                :item-title="asset.title"
-                @toggle="$emit('set-library-flag', asset.id, { isManuallyDone: !libraryProgress.get(asset.id)?.isManuallyDone })"
-              />
-              <span class="tag reading-card__part" :data-part="categoryOf(asset)">{{ categoryOf(asset) }}</span>
-              <span v-if="asset.provider" class="tag tag-info">{{ asset.source || t('reading.online-source') }}</span>
-              <span v-if="asset.hotlist?.length" class="tag tag-accent" :title="t('listening.jiufen-trending-over-7-days')" data-hotlist-tag>{{ t('listening.trending') }}</span>
-              <span v-for="tag in asset.sourceTags || []" :key="tag" class="tag tag-neutral reading-card__source" data-source-tag>{{ tag }}</span>
-              <span
-                v-if="frequencyTagOf(asset)"
-                class="tag"
-                :class="frequencyTagOf(asset).cls"
-              >{{ frequencyTagOf(asset).label }}</span>
-              <span v-if="asset.pdfOnly" class="tag tag-info">PDF</span>
-            </div>
-            <h4 class="reading-card__title">
-              <template v-for="(part, index) in searchParts(asset.title, asset.librarySearchHit?.kind === 'title' ? asset.librarySearchHit.matchText : '')" :key="index">
-                <mark v-if="part.highlight">{{ part.text }}</mark><template v-else>{{ part.text }}</template>
-              </template>
-            </h4>
+          <template #tags>
+            <span v-if="frequencyTagOf(asset)" class="tag" :class="frequencyTagOf(asset).cls">{{ frequencyTagOf(asset).label }}</span>
+            <span v-if="asset.pdfOnly" class="tag tag-info">PDF</span>
+          </template>
+          <template #match>
             <button
               v-if="asset.librarySearchHit && asset.librarySearchHit.kind !== 'title' && !customSuiteDraft"
               class="reading-card__match"
@@ -202,124 +190,60 @@
                 </template>
               </span>
             </button>
-            <div v-if="questionKindTags(asset).length" class="reading-card__kinds">
-              <span
-                v-for="kind in questionKindTags(asset)"
-                :key="kind.key"
-                class="reading-card__kind"
-                :data-kind="kind.key"
-              >{{ kind.label }}</span>
-            </div>
-          </div>
-          <LibraryFavoriteStar
-            v-if="showLibraryMarks(asset)"
-            class="reading-card__star"
-            data-reading-favorite
-            data-tour="library-favorite"
-            :pressed="Boolean(libraryProgress.get(asset.id)?.isFavorite)"
-            :disabled="flagWrites.has(asset.id)"
-            :label="asset.title"
-            @toggle="$emit('set-library-flag', asset.id, { isFavorite: !libraryProgress.get(asset.id)?.isFavorite })"
-          />
-          <footer class="reading-card__footer">
-            <div class="reading-card__stats"
-                v-if="accuracies.get(asset.id) || (!customSuiteDraft && libraryProgress && supportsReadingLibraryProgress(asset))">
-              <span
-                v-if="accuracies.get(asset.id)"
-                class="reading-card__accuracy"
-                :title="t('reading.average-accuracy-in-the-jiufen-library')"
-                data-reading-average-accuracy
-              >{{ t('reading.average-accuracy') }} <strong>{{ accuracies.get(asset.id) }}</strong></span>
-              <template v-if="!customSuiteDraft && libraryProgress && supportsReadingLibraryProgress(asset)">
-                <span data-reading-attempt-count>{{ t('history.practice') }} <strong>{{ libraryProgress.get(asset.id)?.attemptCount ?? 0 }}</strong> {{ t('reading.attempts-2') }}</span>
-                <span data-reading-average-duration :title="t('reading.my-average-time-spent-answering')">{{ t('reading.average-time') }} <strong>{{ formatLibraryPracticeDuration(libraryProgress.get(asset.id)?.averageDurationMs) }}</strong></span>
-              </template>
-            </div>
+          </template>
+          <button
+            v-if="asset.pdfOnly && !customSuiteDraft"
+            class="btn btn-secondary btn-sm reading-card__cta"
+            type="button"
+            data-action="pdf"
+            :data-exam-id="asset.id"
+            :aria-label="t('reading.view-pdf', { p0: (asset.title) })"
+            @click="$emit('view-pdf', asset)"
+          >
+            {{ t('reading.view-pdf-2') }}
+          </button>
+          <template v-else>
             <button
-              v-if="asset.pdfOnly && !customSuiteDraft"
-              class="btn btn-secondary btn-sm reading-card__cta"
+              v-if="asset.pdfOnly"
+              class="btn btn-ghost btn-sm"
               type="button"
               data-action="pdf"
               :data-exam-id="asset.id"
               :aria-label="t('reading.view-pdf', { p0: (asset.title) })"
               @click="$emit('view-pdf', asset)"
             >
-              {{ t('reading.view-pdf-2') }}
+              PDF
             </button>
-            <template v-else>
-              <button
-                v-if="asset.pdfOnly"
-                class="btn btn-ghost btn-sm"
-                type="button"
-                data-action="pdf"
-                :data-exam-id="asset.id"
-                :aria-label="t('reading.view-pdf', { p0: (asset.title) })"
-                @click="$emit('view-pdf', asset)"
-              >
-                PDF
-              </button>
-              <button
-                class="btn btn-sm reading-card__cta"
-                :class="customSuiteDraft ? 'btn-primary' : 'btn-secondary'"
-                type="button"
-                :disabled="asset.available === false"
-                data-action="start"
-                :data-exam-id="asset.id"
-                :aria-label="`${customSuiteDraft ? t('history.select') : asset.practiceKind === 'material' ? t('reading.start-intensive-reading') : t('listening.start-practice')} ${asset.title}`"
-                @click="$emit('browse-primary-action', asset)"
-              >
-                {{ asset.available === false ? t('listening.access-unavailable') : customSuiteDraft ? (customSuitePickedByCategory[asset.category]?.id === asset.id ? t('reading.selected') : customSuitePickedByCategory[asset.category] ? t('reading.replace', { p0: (asset.category) }) : t('reading.select-this-passage')) : asset.practiceKind === 'material' ? t('reading.start-intensive-reading') : t('listening.start-practice') }}
-              </button>
-            </template>
-          </footer>
-        </article>
+            <button
+              class="btn btn-sm reading-card__cta"
+              :class="customSuiteDraft ? 'btn-primary' : 'btn-secondary'"
+              type="button"
+              :disabled="asset.available === false || (Boolean(customSuiteDraft) && creatingSuite)"
+              data-action="start"
+              :data-exam-id="asset.id"
+              :aria-label="`${customSuiteDraft ? t('history.select') : asset.practiceKind === 'material' ? t('reading.start-intensive-reading') : t('listening.start-practice')} ${asset.title}`"
+              @click="$emit('browse-primary-action', asset)"
+            >
+              {{ asset.available === false ? t('listening.access-unavailable') : customSuiteDraft ? (customSuitePickedByCategory[asset.category]?.id === asset.id ? t('reading.selected') : customSuitePickedByCategory[asset.category] ? t('reading.replace', { p0: (asset.category) }) : t('reading.select-this-passage')) : asset.practiceKind === 'material' ? t('reading.start-intensive-reading') : t('listening.start-practice') }}
+            </button>
+          </template>
+        </LibraryAssetCard>
       </div>
       <div v-if="hasMoreAssets" ref="sentinel" class="reading-card-sentinel" aria-hidden="true"></div>
-      <div
+      <LibrarySuiteSelection
         v-if="customSuiteDraft"
-        id="custom-suite-selection-bar"
-        class="card custom-suite-selection-bar"
-        :class="{ 'is-collapsed': selectionCollapsed }"
-        data-custom-suite-selection
-      >
-        <div class="custom-suite-selection-main">
-          <strong>{{ t('reading.custom-reading-set') }} {{ Object.keys(customSuitePickedByCategory).length }}/3</strong>
-          <button type="button" class="btn-text" :aria-expanded="!selectionCollapsed" aria-controls="custom-suite-slots" @click="selectionCollapsed = !selectionCollapsed">{{ selectionCollapsed ? t('reading.expand-selected-passages') : t('reading.collapse') }}</button>
-        </div>
-        <div v-show="!selectionCollapsed" id="custom-suite-slots" class="custom-suite-picked-list" :aria-label="t('reading.selected-passages')">
-          <span>{{ t('reading.choose-one-passage-per-part-you') }}</span>
-          <div
-            v-for="category in customSuiteCategories"
-            :key="category"
-            class="custom-suite-picked-chip"
-            :class="{ filled: Boolean(customSuitePickedByCategory[category]) }"
-            :data-custom-suite-category="category"
-          >
-            <button type="button" class="btn-text" @click="$emit('focus-custom-suite', category)">{{ category }} · {{ customSuitePickedByCategory[category]?.title || t('reading.no-selection') }}</button>
-            <button v-if="customSuitePickedByCategory[category]" type="button" class="btn-text" :aria-label="t('reading.remove-selected-passage-for', { p0: (category) })" @click="$emit('remove-custom-suite', category)">{{ t('reading.delete') }}</button>
-          </div>
-        </div>
-        <div class="custom-suite-selection-actions">
-          <button
-            class="btn btn-primary btn-lg"
-            type="button"
-            data-custom-suite-confirm
-            :disabled="!customSuiteReady || creatingSuite"
-            @click="$emit('confirm-custom-suite-selection', $event)"
-          >
-            {{ customSuiteOnline ? t('reading.start-online-practice') : t('reading.start-choose-a-practice-mode') }}
-          </button>
-          <button
-            class="btn btn-secondary btn-lg"
-            type="button"
-            data-custom-suite-cancel
-            :disabled="creatingSuite"
-            @click="$emit('cancel-custom-suite-selection', $event)"
-          >
-            {{ t('reading.cancel-selection') }}
-          </button>
-        </div>
-      </div>
+        :parts="customSuiteCategories"
+        :picks="customSuitePickedByCategory"
+        :title="t('reading.custom-reading-set')"
+        :hint="t('reading.choose-one-passage-per-part-you')"
+        :confirm-label="t('reading.start-choose-a-practice-mode')"
+        :ready="customSuiteReady"
+        :busy="creatingSuite"
+        @focus-part="$emit('focus-custom-suite', $event)"
+        @remove="$emit('remove-custom-suite', $event)"
+        @confirm="$emit('confirm-custom-suite-selection')"
+        @cancel="$emit('cancel-custom-suite-selection')"
+      />
     </div>
     </div>
   </div>
@@ -327,21 +251,17 @@
 
 <script setup>
 import { t } from '../../../i18n/index.js'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import MascotState from '@/components/mascot/MascotState.vue'
 import { useIncrementalList } from '@/composables/useInfiniteScroll.js'
 import { normalizeCategory, normalizeFrequency } from '../browseFilters.js'
 import { questionKindTags } from '../readingTags.js'
-import { readingAverageAccuracy } from '../../../../../../plug/jiufen/readingCatalog.js'
 import { searchParts } from '../readingSearchFocus.js'
-import { formatLibraryPracticeDuration } from '@/modules/practice-library/practiceLibraryQueue.js'
 import { supportsReadingLibraryProgress } from '../readingLibraryQueue.js'
-import LibraryAccuracyDot from '@/components/library/LibraryAccuracyDot.vue'
+import LibraryAssetCard from '@/components/library/LibraryAssetCard.vue'
 import ProviderPrompt from '@/components/library/ProviderPrompt.vue'
 import LibrarySearchCard from '@/components/library/LibrarySearchCard.vue'
-import LibraryFavoriteStar from '@/components/library/LibraryFavoriteStar.vue'
-
-const selectionCollapsed = ref(false)
+import LibrarySuiteSelection from '@/components/library/LibrarySuiteSelection.vue'
 
 const props = defineProps({
   providerPrompt: { type: String, default: '' },
@@ -354,6 +274,7 @@ const props = defineProps({
   frequencyFilters: { type: Array, required: true },
   frequencyFilter: { type: String, required: true },
   hotlistOnly: { type: Boolean, default: false },
+  hotlistSkipped: { type: Boolean, default: false },
   sortMode: { type: String, required: true },
   selectedCategory: { type: String, default: 'all' },
   error: { type: String, default: '' },
@@ -365,11 +286,9 @@ const props = defineProps({
   libraryProgress: { type: Map, default: null },
   flagWrites: { type: Set, default: () => new Set() },
   customSuiteDraft: { type: Object, default: null },
-  customSuiteCurrentCategory: { type: String, required: true },
   customSuiteCategories: { type: Array, required: true },
   customSuitePickedByCategory: { type: Object, required: true },
   customSuiteReady: { type: Boolean, default: false },
-  customSuiteOnline: { type: Boolean, default: false },
   creatingSuite: { type: Boolean, default: false },
   icons: { type: Object, required: true }
 })
@@ -385,10 +304,6 @@ const { visibleItems: visibleAssets, hasMore: hasMoreAssets, sentinel, revealWhe
 // Lets the page scroll to a remembered card that sits past the first batch.
 defineExpose({ revealAsset: (id) => revealWhere((asset) => asset.id === id) })
 
-const accuracies = computed(() => new Map(props.customSuiteDraft ? [] : props.filteredReadingAssets.map(
-  asset => [asset.id, readingAverageAccuracy(asset, props.selectedCategory)]
-)))
-
 const FREQUENCY_TAGS = {
   high: { label: t('reading.high-frequency'), cls: 'tag-accent' },
   medium: { label: t('reading.next-highest-frequency'), cls: 'tag-neutral' },
@@ -397,10 +312,6 @@ const FREQUENCY_TAGS = {
 
 function showLibraryMarks(asset) {
   return !props.customSuiteDraft && Boolean(props.libraryProgress) && supportsReadingLibraryProgress(asset)
-}
-
-function categoryOf(asset) {
-  return asset.parts?.length ? asset.parts.join(' / ') : normalizeCategory(asset?.category)
 }
 
 function frequencyTagOf(asset) {
@@ -434,26 +345,6 @@ function handleBrowseRememberPositionChange(event) {
 </script>
 
 <style scoped>
-#custom-suite-selection-bar { position: fixed; right: 24px; bottom: 24px; width: min(390px, calc(100vw - 32px)); z-index: var(--anth-z-overlay); padding: 18px; background: var(--anth-surface-raised, white); border: 1px solid var(--anth-card-border); box-shadow: var(--anth-shadow-2); max-height: 50dvh; overflow: auto; }
-#custom-suite-selection-bar .custom-suite-picked-list { display: grid; gap: 12px; }
-#custom-suite-selection-bar .custom-suite-selection-main { display: flex; justify-content: space-between; gap: 12px; }
-#custom-suite-selection-bar .custom-suite-picked-chip { display: flex; justify-content: space-between; gap: 12px; }
-#custom-suite-selection-bar .custom-suite-picked-chip { min-width: 0; width: 100%; padding: 8px 0; }
-#custom-suite-selection-bar .btn-text { text-align: left; overflow-wrap: anywhere; white-space: normal; height: auto; min-height: 0; padding-block: 0; }
-#custom-suite-selection-bar .custom-suite-picked-chip > button:first-child { min-width: 0; flex: 1; }
-#custom-suite-selection-bar .custom-suite-picked-chip > button:last-child:not(:first-child) { flex: none; }
-#browse-view:has(#custom-suite-selection-bar) .reading-card-grid { padding-bottom: 280px; }
-
-@media (max-width: 640px) {
-  #custom-suite-selection-bar.is-collapsed { padding: 8px 12px; }
-  #custom-suite-selection-bar.is-collapsed .custom-suite-selection-main {
-    display: flex;
-    align-items: center;
-  }
-  #custom-suite-selection-bar.is-collapsed .custom-suite-selection-actions { display: none; }
-}
-
-
 .browse-question-kind {
   display: flex;
   align-items: center;
@@ -464,79 +355,8 @@ function handleBrowseRememberPositionChange(event) {
 
 #reading-browse-resumes { display: contents; }
 
-/* Browse cards mirror the writing topic cards (TopicManagePage .topic-card). */
-.reading-card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  gap: var(--anth-space-4);
-}
-
 .reading-card-sentinel { flex: 0 0 auto; height: var(--anth-space-6); }
 
-.reading-card {
-  position: relative;
-  /* Off-screen cards skip layout and paint; 190px is a typical card height. */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 190px;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  border: var(--border-width-thin) solid var(--border-ink);
-  border-radius: var(--anth-radius-card);
-  background: var(--anth-surface-raised);
-  box-shadow: var(--anth-shadow-1);
-  transition: transform var(--anth-duration-fast) var(--anth-ease), box-shadow var(--anth-duration-fast) var(--anth-ease);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .reading-card:hover { transform: translate(-2px, -2px); box-shadow: var(--shadow-press); }
-  .reading-card:hover .reading-card__cta.btn-secondary:not(:disabled) {
-    --btn-bg: var(--ink-primary);
-    --btn-fg: var(--bg-surface-raised);
-  }
-}
-
-.reading-card__body {
-  display: grid;
-  flex: 1 1 auto;
-  align-content: start;
-  gap: 10px;
-  min-width: 0;
-  padding: 16px 16px 12px;
-}
-
-.reading-card__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; padding-inline-end: 28px; }
-.reading-card__part {
-  border: var(--border-width-thin) solid var(--border-ink);
-  border-radius: var(--radius-pill);
-  background: var(--accent-cobalt);
-  color: #FFF;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-.reading-card__part[data-part="P2"] { background: var(--accent-grass); }
-.reading-card__part[data-part="P3"] { background: var(--accent-mustard); color: var(--ink-primary); }
-.reading-card__star { position: absolute; top: 14px; right: var(--anth-space-3); }
-.reading-card__source { max-width: 100%; min-height: 20px; height: auto; padding: 2px 8px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
-
-/* Bold crisp sans title as the clear focal anchor of each card. */
-.reading-card__title {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--anth-ink);
-  font-family: var(--anth-font-sans);
-  font-size: 16.5px;
-  font-weight: 700;
-  line-height: 1.45;
-  letter-spacing: -0.015em;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.reading-card__kinds { display: flex; flex-wrap: wrap; gap: var(--anth-space-1); min-width: 0; }
 .reading-search-status { color: var(--anth-ink-muted); margin: 0; }
 .reading-card__match {
   display: grid;
@@ -554,40 +374,7 @@ function handleBrowseRememberPositionChange(event) {
 }
 .reading-card__match:hover { border-color: var(--anth-rule-strong); }
 .reading-card__match-label { color: var(--anth-ink-muted); font-size: var(--anth-text-tag-size); }
-.reading-card mark { background: #ffe08a; color: #3b2605; border-radius: 2px; }
-
-/* Question-kind tags: a faint tint per family (choice / judgement /
-   completion / matching) — enough to tell apart, never louder than text. */
-.reading-card__kind {
-  --kind-tint: var(--anth-ink);
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 var(--anth-space-2);
-  border-radius: var(--radius-pill, 999px);
-  background: color-mix(in srgb, var(--kind-tint) 10%, transparent);
-  color: var(--anth-ink-soft);
-  font-size: var(--anth-text-tag-size);
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.reading-card__kind:is([data-kind="single_choice"], [data-kind="multi_choice"]) { --kind-tint: var(--accent-cobalt); }
-.reading-card__kind[data-kind="judgement"] { --kind-tint: var(--accent-grass); }
-.reading-card__kind[data-kind="completion"] { --kind-tint: var(--accent-mustard); }
-.reading-card__kind:is([data-kind="heading_match"], [data-kind="paragraph_match"], [data-kind="matching"]) { --kind-tint: var(--accent-vermilion); }
-
-.reading-card__footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--anth-space-2) var(--anth-space-3);
-  margin-top: auto;
-  padding: 11px 16px;
-  border-top: 1.5px dashed var(--anth-rule-strong);
-  background: var(--bg-surface);
-}
+.reading-card__match mark { background: #ffe08a; color: #3b2605; border-radius: 2px; }
 
 .browse-sort-select {
   appearance: none;
@@ -599,26 +386,5 @@ function handleBrowseRememberPositionChange(event) {
   background-color: var(--bg-surface-raised);
   font-size: var(--anth-text-small-size);
   font-weight: 600;
-}
-
-/* PDF stays a quiet secondary action next to the primary select/start button. */
-.reading-card__footer .btn-ghost { color: var(--anth-ink-muted); }
-
-.reading-card__stats {
-  margin-inline-end: auto;
-  color: var(--ink-secondary);
-  font-size: 12px;
-  font-weight: 500;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-}
-
-.reading-card__stats span { white-space: nowrap; }
-.reading-card__stats strong {
-  color: var(--ink-primary);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
 }
 </style>

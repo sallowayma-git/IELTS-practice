@@ -58,24 +58,42 @@ fn practice_wire_only_exposes_scoring_material_after_a_receipt_is_saved() {
                 fingerprint: "fingerprint".into(),
                 asset: None,
                 payload: json!({
-                    "answerKey":{"q1":"wood"}, "reviewExplanations": [],
+                    "answerKey":{"q1":"wood"}, "reviewExplanations": [], "studyMaterial":{"analysis":"wood"},
                     "questionGroups":[{"bodyHtml":"<input name=q1 data-answer=wood>"}]
                 }),
             }),
         }],
     };
-    let wire = suite_wire(suite.clone(), false);
+    let wire = suite_wire(suite.clone(), "revision".into());
     let slot = &wire["slots"][0];
+    assert_eq!(wire["updatedAt"], "revision");
+    assert_eq!(slot["fingerprint"], "fingerprint");
     assert_eq!(slot["part"], "P1");
     assert_eq!(slot["status"], "ready");
     assert!(slot["review"].is_null());
     assert!(slot.get("submissionId").is_none());
     assert!(slot["payload"].get("answerKey").is_none());
     assert!(slot["payload"].get("reviewExplanations").is_none());
+    assert!(slot["payload"].get("studyMaterial").is_none());
     assert_eq!(
         slot["payload"]["questionGroups"][0]["bodyHtml"],
         "<input name=q1>"
     );
+
+    let mut mixed = suite.clone();
+    let mut next = mixed.parts[0].clone();
+    next.selection.part = 2;
+    next.snapshot.as_mut().unwrap().payload["questionOrder"] = json!(["q1"]);
+    mixed.parts.push(next);
+    mixed.parts[0].snapshot.as_mut().unwrap().payload = json!({
+        "questionOrder":["Q1","q2"], "questionDisplayMap":{"Q1":"1","q2":"2"},
+        "answerKey":{"q1":["wood","timber"],"q2":["A","C","D"]},
+        "questionGroups":[{"kind":"multi_choice","questionIds":["q2"]}]
+    });
+    let numbered = suite_wire(mixed, "revision".into());
+    assert_eq!(numbered["slots"][0]["displayMap"], json!({"Q1":"1","q2":"2–4"}));
+    assert_eq!(numbered["slots"][1]["displayMap"]["q1"], "5");
+    assert!(numbered["slots"][0]["payload"].get("answerKey").is_none());
 
     suite.parts[0].result = Some(RemoteSuiteResult {
         receipt_id: None,
@@ -83,13 +101,13 @@ fn practice_wire_only_exposes_scoring_material_after_a_receipt_is_saved() {
         total_count: 1,
         review: json!({"answerKey":{"q1":"wood"}}),
     });
-    let wire = suite_wire(suite, false);
+    let wire = suite_wire(suite, "revision".into());
     assert_eq!(wire["slots"][0]["status"], "completed");
     assert_eq!(wire["slots"][0]["review"]["answerKey"]["q1"], "wood");
 }
 
 #[test]
-fn only_the_first_missing_passage_can_be_loading_or_failed() {
+fn only_the_first_missing_passage_reports_the_interruption() {
     let mut suite = RemoteSuite {
         summary: RemoteSuiteSummary {
             id: "suite".into(), created_at: String::new(), completed_at: None,
@@ -108,13 +126,10 @@ fn only_the_first_missing_passage_can_be_loading_or_failed() {
             }),
         }).collect(),
     };
-    let wire = suite_wire(suite.clone(), false);
+    let wire = suite_wire(suite.clone(), "revision".into());
     assert_eq!(wire["slots"][0]["status"], "ready");
     assert_eq!(wire["slots"][1]["status"], "failed");
     assert_eq!(wire["slots"][2]["status"], "waiting");
     suite.parts[1].load_error = None;
-    assert_eq!(suite_wire(suite.clone(), false)["slots"][1]["status"], "interrupted");
-    let wire = suite_wire(suite, true);
-    assert_eq!(wire["slots"][1]["status"], "loading");
-    assert_eq!(wire["slots"][2]["status"], "waiting");
+    assert_eq!(suite_wire(suite.clone(), "revision".into())["slots"][1]["status"], "interrupted");
 }

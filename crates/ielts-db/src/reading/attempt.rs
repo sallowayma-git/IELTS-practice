@@ -309,23 +309,9 @@ pub(crate) fn submit_reading_attempt_in_scope(
 
     ensure_open_reading_attempt_scope(conn, &cmd.attempt_id, &cmd.asset_id, mode, suite_id)?;
 
-    let loaded = load_answerable_asset(
-        conn,
-        &cmd.asset_id,
-        Activity::Reading,
-        cmd.asset_revision,
-        cmd.asset_fingerprint.as_deref(),
+    let (loaded, answer_key) = load_reading_for_scoring(
+        conn, &cmd.asset_id, cmd.asset_revision, cmd.asset_fingerprint.as_deref(),
     )?;
-    let answer_key = load_answer_key(&loaded.payload);
-    if loaded.payload["idictation"]["subject"] == "reading" {
-        return Err(DbError::Validation("爱听写真题需要官方交卷".into()));
-    }
-    if answer_key.is_empty() {
-        return Err(DbError::Validation(format!(
-            "reading asset is not answerable: {}",
-            cmd.asset_id
-        )));
-    }
     let controls = load_controls(&loaded.payload);
     let kinds = load_kinds(&loaded.payload);
     let mut user_map = value_to_map(&cmd.answers);
@@ -477,6 +463,9 @@ fn ensure_open_reading_attempt_scope(
     suite_id: Option<&str>,
 ) -> DbResult<()> {
     let Some(existing) = load_existing_reading_attempt(conn, attempt_id)? else {
+        if mode != AttemptMode::Suite {
+            return crate::modes::ensure_non_suite_attempt(conn, attempt_id);
+        }
         return Ok(());
     };
     validate_open_reading_attempt_scope(&existing, asset_id, mode, suite_id)
@@ -954,23 +943,22 @@ fn load_draftable_asset(
     Ok(asset)
 }
 
-fn load_answerable_asset(
+pub(crate) fn load_reading_for_scoring(
     conn: &Connection,
     asset_id: &str,
-    expected_activity: Activity,
     expected_revision: Option<u32>,
     expected_fingerprint: Option<&str>,
-) -> DbResult<ielts_domain::dto::PracticeAssetV2Payload> {
-    let loaded =
-        crate::reading::assets::load_practice_asset_payload_for_activity(conn, asset_id, expected_activity)?;
-    let label = crate::reading::assets::activity_name(expected_activity);
-    check_indexed_asset(&loaded.asset, expected_activity, expected_revision, expected_fingerprint)?;
-    if load_answer_key(&loaded.payload).is_empty() && !is_jiufen_asset(&loaded.asset) {
-        return Err(DbError::Validation(format!(
-            "{label} asset is not answerable: {asset_id}"
-        )));
+) -> DbResult<(ielts_domain::dto::PracticeAssetV2Payload, serde_json::Map<String, Value>)> {
+    let loaded = crate::reading::assets::load_practice_asset_payload(conn, asset_id)?;
+    check_indexed_asset(&loaded.asset, Activity::Reading, expected_revision, expected_fingerprint)?;
+    if loaded.payload["idictation"]["subject"] == "reading" {
+        return Err(DbError::Validation("爱听写真题需要官方交卷".into()));
     }
-    Ok(loaded)
+    let key = load_answer_key(&loaded.payload);
+    if key.is_empty() {
+        return Err(DbError::Validation(format!("reading asset is not answerable: {asset_id}")));
+    }
+    Ok((loaded, key))
 }
 
 /// Incremental answer save without full resubmit.

@@ -15,7 +15,7 @@ use crate::{practice_library, soul, DbResult};
 /// Finished practice; word memorising is not an exam-style attempt.
 const DONE: &str = "status='completed' AND mode<>'memorize'";
 // Regrading updates completed_at. Practice happened when the learner submitted.
-const WHEN: &str = "COALESCE(submitted_at,completed_at,started_at)";
+const WHEN: &str = "ielts_attempt_time(COALESCE(submitted_at,completed_at,started_at))";
 const TIERS: [&str; 4] = ["high", "medium", "low", "unknown"];
 const SCORES: usize = 5;
 
@@ -106,11 +106,7 @@ fn recent_scores(conn: &Connection) -> DbResult<Value> {
 /// account: online twins of bank papers are matched on the page by a network
 /// listing, so they cannot be seen from here.
 fn done_assets(conn: &Connection, activity: Activity) -> DbResult<HashSet<String>> {
-    Ok(practice_library::get_progress(conn, activity, None, None)?
-        .into_iter()
-        .filter(|item| item.attempt_count > 0 || item.flags.is_manually_done)
-        .map(|item| item.asset_id)
-        .collect())
+    practice_library::done_assets(conn, activity, None)
 }
 
 /// Online providers' papers (the library page hides them from its bank by the

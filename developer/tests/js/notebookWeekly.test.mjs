@@ -16,12 +16,25 @@ import {
   weeklySequence,
   weeklyTarget,
   weeklyText,
-  weeklyTokens
+  weeklyTokens,
+  windowDays
 } from '../../../apps/writing-vue/src/modules/notebook/weekly.js'
 
 // Window instants are read as the viewer's local days; pin the zone so the
 // expected dates hold wherever the suite runs.
 process.env.TZ = 'Asia/Shanghai'
+
+test('a paired device uses the desktop week across a daylight-saving change', () => {
+  const previous = globalThis.window
+  globalThis.window = { __LAN_MODE__: true, __LAN_TIME_ZONE__: 'America/New_York' }
+  try {
+    assert.deepEqual(windowDays('2026-03-02T04:59:59Z', '2026-03-09T03:59:59Z'),
+      { startDay: '2026-03-02', endDay: '2026-03-08' })
+  } finally {
+    if (previous === undefined) delete globalThis.window
+    else globalThis.window = previous
+  }
+})
 
 const DAYS = ['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09', '2026-10-10', '2026-10-11']
 const review = (assetId, sessionId) => ({ name: 'PracticeReadingReview', params: { assetId, sessionId } })

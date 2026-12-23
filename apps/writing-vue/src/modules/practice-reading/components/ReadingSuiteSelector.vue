@@ -60,7 +60,7 @@
             </option>
           </select>
         </label>
-        <label class="suite-frequency-selector" for="suite-source-scope">
+        <label v-if="sourceScope" class="suite-frequency-selector" for="suite-source-scope">
           <span>{{ t('reading.source') }}</span>
           <select id="suite-source-scope" :value="sourceScope" :disabled="busy" @change="$emit('update:sourceScope', $event.target.value)">
             <option value="all">{{ t('reading.all-local') }}</option>
@@ -88,7 +88,8 @@ const props = defineProps({
   selectedSuiteFlowMode: { type: String, required: true },
   suiteFrequencyOptions: { type: Array, required: true },
   selectedSuiteFrequencyScope: { type: String, required: true },
-  sourceScope: { type: String, required: true },
+  // '' for a subject without a choice of local libraries.
+  sourceScope: { type: String, default: '' },
   busy: { type: Boolean, default: false },
   error: { type: String, default: '' }
 })
@@ -125,3 +126,52 @@ function trapTab(event) {
   }
 }
 </script>
+
+<style scoped>
+.suite-mode-selector-modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--anth-z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--anth-space-5);
+  background: var(--anth-scrim);
+}
+
+.suite-mode-selector-modal:not(.show) { display: none; }
+.suite-mode-selector-content .dialog-header h3 {
+  font-family: var(--anth-font-serif);
+  font-size: var(--anth-text-h2-size);
+  line-height: var(--anth-text-h2-line);
+}
+.suite-mode-selector-subtitle { margin: var(--anth-space-1) 0 0; color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); }
+.suite-flow-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--anth-space-4); border-bottom: 1px solid var(--anth-rule); }
+.suite-flow-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--anth-space-1);
+  min-height: 96px;
+  padding: var(--anth-space-3) var(--anth-space-1) var(--anth-space-3) 0;
+  border: 0;
+  border-top: 2px solid var(--anth-rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--anth-ink);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.suite-flow-option span { font-weight: var(--anth-weight-medium); }
+.suite-flow-option small { color: var(--anth-ink-muted); font-size: var(--anth-text-caption-size); line-height: var(--anth-text-small-line); }
+.suite-flow-option:hover { border-top-color: var(--anth-ink-soft); }
+.suite-flow-option.active { border-top-color: var(--anth-accent); }
+.suite-frequency-selector { display: grid; gap: 6px; margin-top: var(--anth-space-4); color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); }
+.suite-mode-selector-actions { display: flex; justify-content: flex-end; gap: var(--anth-space-2); margin: var(--anth-space-4) 0 var(--anth-space-5); }
+
+@media (max-width: 900px) {
+  .suite-flow-options { grid-template-columns: minmax(0, 1fr); }
+}
+</style>

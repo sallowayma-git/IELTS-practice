@@ -16,7 +16,9 @@ use ielts_domain::dto::{
 };
 use ielts_domain::{history_item_from_attempt, AttemptRecord, HistoryListItemVm};
 
+use crate::attempts::time::{timed_attempts, timed_suites, TIMED_ATTEMPTS};
 use crate::attempts::{parse_writing_task_type, writing_task_type_str};
+use crate::modes::suite::{suite_attempt_id, suite_parts};
 use crate::safety::with_delete_gate;
 use crate::sqlite::{DbError, DbResult};
 use crate::writing::evaluation::{
@@ -76,7 +78,7 @@ fn register_history_clock<Tz: TimeZone + Send + 'static>(conn: &Connection, zone
             if stamp.len() == 10 {
                 return NaiveDate::parse_from_str(stamp, "%Y-%m-%d").ok().map(|date| date.to_string());
             }
-            let at = DateTime::parse_from_rfc3339(stamp).ok()?;
+            let at = crate::local_day::practice_instant_in(stamp, &zone)?;
             Some(at.with_timezone(&zone).naive_local().format("%Y-%m-%d %H:%M").to_string())
         })),
     )?;
@@ -233,7 +235,7 @@ fn history_selection(
     }
     let (mut where_sql, binds) = build_where(filter)?;
     if grouped { where_sql = where_sql.replace(RETAINABLE_TERMINAL_STATUS_SQL, RECORD_STATUS_SQL); }
-    let source = if grouped { HISTORY_RECORDS_SOURCE } else { "attempts" };
+    let source = if grouped { HISTORY_RECORDS_SOURCE } else { TIMED_ATTEMPTS };
     let count_sql = format!("SELECT COUNT(*) FROM {source} {where_sql}");
     let count = conn.query_row(&count_sql, params_from_iter(binds.iter().map(|b| b.as_ref())), |r| r.get(0))?;
     Ok((where_sql, binds, count))
@@ -301,7 +303,7 @@ fn visit_items(
     let (source, progress_sql, elapsed_sql) = if grouped {
         (HISTORY_RECORDS_SOURCE, SUITE_PROGRESS_SQL, SUITE_ELAPSED_SQL)
     } else {
-        ("attempts", "NULL", "NULL")
+        (TIMED_ATTEMPTS, "NULL", "NULL")
     };
     let estimate = writing_estimate_sql();
     let mut stmt = conn.prepare(&format!(
@@ -354,26 +356,39 @@ const SUITE_PROGRESS_SQL: &str = "CASE WHEN h.suite_id = h.id THEN (
 const SUITE_ELAPSED_SQL: &str = "CASE WHEN h.suite_id = h.id THEN (
     SELECT CASE WHEN json_valid(s.workflow_json) THEN json_extract(s.workflow_json, '$.elapsedMs') END FROM reading_suites s WHERE s.id = h.id) END";
 
-const HISTORY_RECORDS_SOURCE: &str = "(
+/// Subject of the suite row aliased as s, taken from its papers. A suite
+/// without items predates listening suites, so it is a reading one.
+macro_rules! suite_activity_sql {
+    () => {
+        "COALESCE((SELECT pa.activity FROM reading_suite_items i JOIN practice_assets pa ON pa.id=i.asset_id
+          WHERE i.suite_id=s.id ORDER BY i.item_index LIMIT 1),'reading')"
+    };
+}
+
+/// A suite is scored once every one of its items has a completed attempt.
+const HISTORY_RECORDS_SOURCE: &str = concat!("(
  SELECT a.id, a.activity, a.asset_id, a.mode, a.suite_id, a.status, a.started_at,
    a.submitted_at, a.completed_at, a.duration_ms, a.score_value, a.score_scale,
    a.correct_count, a.question_count, a.title_snapshot, a.prompt_snapshot,
    a.content_text, a.schema_version, a.task_type
- FROM attempts a WHERE NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=a.suite_id)
+ FROM ", timed_attempts!(), " a WHERE NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=a.suite_id)
  UNION ALL
- SELECT s.id, 'reading', NULL, 'suite', s.id, s.status, s.created_at,
-   COALESCE(s.completed_at,s.updated_at), s.completed_at,
+ SELECT s.id, ", suite_activity_sql!(), ", NULL, 'suite', s.id, s.status, ielts_attempt_time(s.created_at),
+   COALESCE(s.completed_at,ielts_attempt_time(s.updated_at)), s.completed_at,
    COALESCE(SUM(CASE WHEN a.status='completed' THEN a.duration_ms ELSE 0 END),0),
-   CASE WHEN s.status='completed' AND COUNT(a.id)=3 AND SUM(a.question_count)>0 THEN SUM(a.correct_count)*1.0/SUM(a.question_count) END,
-   'ratio', CASE WHEN s.status='completed' AND COUNT(a.id)=3 THEN SUM(a.correct_count) END,
-   CASE WHEN s.status='completed' AND COUNT(a.id)=3 THEN SUM(a.question_count) END,
-   '阅读套题 · ' || COALESCE((SELECT GROUP_CONCAT(title,' / ') FROM (SELECT COALESCE(CASE WHEN i.status='submitted' THEN a.title_snapshot END, pa.title, i.asset_id) AS title
+   CASE WHEN s.status='completed' AND COUNT(a.id)=(SELECT COUNT(*) FROM reading_suite_items i WHERE i.suite_id=s.id)
+     AND SUM(a.question_count)>0 THEN SUM(a.correct_count)*1.0/SUM(a.question_count) END,
+   'ratio', CASE WHEN s.status='completed' AND COUNT(a.id)=(SELECT COUNT(*) FROM reading_suite_items i WHERE i.suite_id=s.id)
+     THEN SUM(a.correct_count) END,
+   CASE WHEN s.status='completed' AND COUNT(a.id)=(SELECT COUNT(*) FROM reading_suite_items i WHERE i.suite_id=s.id)
+     THEN SUM(a.question_count) END,
+   CASE ", suite_activity_sql!(), " WHEN 'listening' THEN '听力套题 · ' ELSE '阅读套题 · ' END || COALESCE((SELECT GROUP_CONCAT(title,' / ') FROM (SELECT COALESCE(CASE WHEN i.status='submitted' THEN a.title_snapshot END, pa.title, i.asset_id) AS title
           FROM reading_suite_items i LEFT JOIN attempts a ON a.id=i.attempt_id
           LEFT JOIN practice_assets pa ON pa.id=i.asset_id WHERE i.suite_id=s.id ORDER BY i.item_index)),s.id),
    NULL, NULL, 1, NULL
- FROM reading_suites s LEFT JOIN attempts a ON a.suite_id=s.id AND a.status='completed'
+ FROM ", timed_suites!(), " s LEFT JOIN attempts a ON a.suite_id=s.id AND a.status='completed'
  GROUP BY s.id
-)";
+)");
 
 /// Completed practices per local day and activity, in the same grouped view
 /// the history list shows (a finished suite is one practice). `start_day` and
@@ -416,7 +431,11 @@ pub struct HistoryActivityDay {
 }
 
 pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<HistoryDetailResponse> {
-    let attempt = load_attempt(conn, attempt_id)?;
+    let mut attempt = load_attempt(conn, attempt_id)?;
+    // Keep the underlying loader byte-faithful for archives and ledger replay.
+    for stamp in [Some(&mut attempt.started_at), attempt.submitted_at.as_mut(), attempt.completed_at.as_mut()].into_iter().flatten() {
+        crate::attempts::time::for_display(stamp);
+    }
     let mut summary = history_item_from_attempt(&attempt);
     let submitted_asset_fingerprint = conn.query_row(
         "SELECT submitted_asset_fingerprint FROM attempts WHERE id = ?1",
@@ -747,7 +766,7 @@ pub fn prepare_history_deletion<'a>(
     }
     let mut empty_suites = Vec::new();
     for id in suites {
-        if suite_is_orphaned(conn, &id)? {
+        if orphaned_suite_activity(conn, &id)?.is_some() {
             empty_suites.push(id);
         }
     }
@@ -785,8 +804,8 @@ pub fn count_deletable_history_attempts(conn: &Connection, attempt_ids: &[String
 }
 
 /// Delete a visible history selection atomically. A stale UI must never turn a
-/// bulk operation into a half-deleted list, and it must not be able to erase a
-/// draft/reviewing workflow that history intentionally hides.
+/// bulk operation into a half-deleted list. Explicitly selecting an ended
+/// suite also selects its remaining drafts.
 pub fn delete_history_attempts(conn: &Connection, attempt_ids: &[String]) -> DbResult<u32> {
     prepare_history_deletion(conn, attempt_ids)?.commit()
 }
@@ -815,8 +834,15 @@ fn expand_history_targets(conn: &Connection, ids: &[String]) -> DbResult<(Vec<St
 }
 
 fn clearable_attempt_filter() -> String {
-    format!("mode != 'memorize' AND {RETAINABLE_TERMINAL_STATUS_SQL}
-        AND NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=attempts.suite_id AND s.status='active')")
+    // Keep the entire suite if any part would survive the clear. Otherwise
+    // deleting a completed part would leave a submitted item with no result.
+    let terminal = format!("mode != 'memorize' AND {RETAINABLE_TERMINAL_STATUS_SQL}");
+    format!("{terminal} AND NOT EXISTS (
+        SELECT 1 FROM reading_suites s WHERE s.id=attempts.suite_id
+          AND (s.status='active' OR EXISTS (
+              SELECT 1 FROM attempts part WHERE part.suite_id=s.id AND NOT ({terminal})
+          ))
+    )")
 }
 
 /// Single read-only pass for the overview and the confirmation. Hash the
@@ -846,8 +872,8 @@ pub fn clearable_by_activity(
     while let Some(row) = rows.next()? {
         add(&row.get::<_, String>(0)?, "attempt", &row.get::<_, String>(1)?)?;
     }
-    for id in orphaned_suite_ids(conn, Some(Activity::Reading))? {
-        add("reading", "suite", &id)?;
+    for (id, activity) in orphaned_suites(conn, None)? {
+        add(&activity, "suite", &id)?;
     }
     if let Some(owner) = online_owner {
         for id in crate::modes::remote_suite::completed_ids(conn, owner)? {
@@ -912,18 +938,19 @@ pub fn clearable_scope(
     Ok(clearable_by_activity(conn, online_owner)?[key])
 }
 
-/// Finished suites with no attempts left (reading only). They show in History
-/// but have no attempt to select, so `clear_history` removes them directly.
-fn orphaned_suite_ids(conn: &Connection, activity: Option<Activity>) -> DbResult<Vec<String>> {
-    if !matches!(activity, None | Some(Activity::Reading)) {
-        return Ok(Vec::new());
-    }
-    let mut stmt = conn.prepare(
-        "SELECT s.id FROM reading_suites s WHERE s.status != 'active'
-           AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id = s.id) ORDER BY s.id",
-    )?;
-    let ids = stmt.query_map([], |row| row.get(0))?.collect::<Result<Vec<String>, _>>()?;
-    Ok(ids)
+/// Finished suites with no attempts left, as `(id, subject)`. They show in
+/// History but have no attempt to select, so `clear_history` removes them
+/// directly.
+fn orphaned_suites(conn: &Connection, activity: Option<Activity>) -> DbResult<Vec<(String, String)>> {
+    let mut stmt = conn.prepare(concat!(
+        "SELECT s.id, ", suite_activity_sql!(), " FROM reading_suites s WHERE s.status != 'active'
+           AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id = s.id)
+           AND (?1 IS NULL OR ", suite_activity_sql!(), " = ?1) ORDER BY s.id"
+    ))?;
+    let suites = stmt
+        .query_map(params![activity.map(activity_str)], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(suites)
 }
 
 /// Clear terminal history in one transaction. `None` means every activity,
@@ -947,7 +974,7 @@ pub fn clear_history_with_online(
     if deleted > 0 {
         crate::learning_observations::learning_observations_rebuild_in_transaction(&tx)?;
     }
-    for suite_id in orphaned_suite_ids(&tx, activity)? {
+    for (suite_id, _) in orphaned_suites(&tx, activity)? {
         deleted += u32::from(delete_suite_if_orphaned(&tx, &suite_id)?);
     }
     if let (None | Some(Activity::Reading), Some(owner)) = (activity, online_owner) {
@@ -996,7 +1023,10 @@ fn is_deletable_history_attempt(conn: &Connection, attempt_id: &str) -> DbResult
         status.as_str(),
         "completed" | "cancelled" | "failed" | "interrupted"
     );
-    if mode == "memorize" || !is_terminal {
+    // A draft left in a suite that has ended can never be resumed; it goes with
+    // the suite. An active suite was refused above.
+    let ended_suite_part: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM attempts a JOIN reading_suites s ON s.id=a.suite_id WHERE a.id=?1)", [attempt_id], |r|r.get(0))?;
+    if mode == "memorize" || !(is_terminal || ended_suite_part) {
         return Err(DbError::Validation(
             "only terminal history attempts may be deleted".into(),
         ));
@@ -1052,23 +1082,33 @@ fn delete_attempt_graph_gated(conn: &Connection, attempt_id: &str) -> DbResult<b
     Ok(deleted > 0)
 }
 
-fn suite_is_orphaned(conn: &Connection, suite_id: &str) -> DbResult<bool> {
+fn orphaned_suite_activity(conn: &Connection, suite_id: &str) -> DbResult<Option<Activity>> {
     Ok(conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM reading_suites s WHERE s.id = ?1 AND s.status != 'active'
-                       AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id = s.id))",
+        concat!("SELECT ", suite_activity_sql!(), " FROM reading_suites s
+                WHERE s.id = ?1 AND s.status != 'active'
+                  AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.suite_id = s.id)"),
         params![suite_id],
-        |row| row.get(0),
-    )?)
+        |row| parse_activity(&row.get::<_, String>(0)?),
+    ).optional()?)
 }
 
 /// A finished suite whose last attempt is gone has nothing left to show. Only
 /// the given suite is considered; other suites are untouched. Returns whether
 /// the suite was removed.
 fn delete_suite_if_orphaned(conn: &Connection, suite_id: &str) -> DbResult<bool> {
-    if !suite_is_orphaned(conn, suite_id)? {
+    let Some(activity) = orphaned_suite_activity(conn, suite_id)? else {
         return Ok(false);
-    }
+    };
     conn.execute("DELETE FROM mode_idempotency WHERE entity_id = ?1", params![suite_id])?;
+    // Blank parts can have a pending request without an attempt row. Imported
+    // suite IDs can be suffixes of other IDs or contain glob characters.
+    let mut delete_request = conn.prepare_cached(
+        "DELETE FROM settings WHERE namespace='jiufen.online' AND key = ?1",
+    )?;
+    for index in 0..suite_parts(activity) {
+        let attempt = suite_attempt_id(activity, suite_id, index);
+        delete_request.execute(params![format!("submit-v1-{attempt}")])?;
+    }
     conn.execute("DELETE FROM reading_suites WHERE id = ?1", params![suite_id])?;
     Ok(true)
 }
@@ -1349,6 +1389,10 @@ mod export_tests;
 #[cfg(test)]
 #[path = "../../../../developer/tests/rust/history_days.rs"]
 mod day_tests;
+
+#[cfg(test)]
+#[path = "../../../../developer/tests/rust/listening_suite_history.rs"]
+mod listening_suite_tests;
 
 #[cfg(test)]
 mod tests {

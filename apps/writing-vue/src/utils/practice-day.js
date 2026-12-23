@@ -1,4 +1,8 @@
-import { localDayOf } from '../modules/checklist/checklistCore.js'
+/** Calendar page keys are already civil dates in the rendering device. */
+export function deviceDay(value) {
+  const at = value instanceof Date ? value : new Date(value)
+  return new Date(at.getTime() - at.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+}
 
 // The desktop stores instants. A paired tablet receives the desktop's IANA
 // zone once at startup. Older hosts and unknown zones use device-local time.
@@ -29,7 +33,7 @@ export function practiceTime(value) {
     return date.toISOString().slice(0, 10) === value ? { day: value, minute: 0 } : null
   }
   const clock = desktopClock()
-  if (!clock) return { day: localDayOf(date), minute: date.getHours() * 60 + date.getMinutes() }
+  if (!clock) return { day: deviceDay(date), minute: date.getHours() * 60 + date.getMinutes() }
   const parts = Object.fromEntries(clock.formatToParts(date).map(({ type, value }) => [type, value]))
   return {
     day: `${parts.year}-${parts.month}-${parts.day}`,
@@ -38,3 +42,5 @@ export function practiceTime(value) {
 }
 
 export const practiceDay = value => practiceTime(value)?.day || ''
+
+export const practiceTimeZone = () => desktopClock()?.resolvedOptions().timeZone

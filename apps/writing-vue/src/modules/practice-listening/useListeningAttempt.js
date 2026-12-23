@@ -167,8 +167,8 @@ export function useListeningAttempt() {
     return attempt || null
   }
 
-  async function fetchOpenDraft(assetId) {
-    const { attempt } = await listeningGetOpenDraft(assetId)
+  async function fetchOpenDraft(assetId, suiteId) {
+    const { attempt } = await listeningGetOpenDraft(assetId, suiteId)
     return attempt || null
   }
 

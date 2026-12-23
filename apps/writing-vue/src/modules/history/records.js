@@ -133,8 +133,13 @@ export function activityLabel(activity) {
   return ACTIVITIES[activity]?.label || String(activity || '')
 }
 
+const isSuiteRow = item => Boolean(item.suiteId) && item.id === item.suiteId
+
+// Both subjects share the suite overview and the merged review pages.
+const suiteRoute = item => ({ name: item.status === 'completed' ? 'PracticeReadingSuiteReview' : 'PracticeReadingSuite', params: { sessionId: item.suiteId } })
+
 export function readingReviewRoute(item) {
-  if (item.suiteId && item.id === item.suiteId) return { name: item.status === 'completed' ? 'PracticeReadingSuiteReview' : 'PracticeReadingSuite', params: { sessionId: item.suiteId } }
+  if (isSuiteRow(item)) return suiteRoute(item)
   if (!item.assetId || !item.sessionId) return null
   const route = {
     name: 'PracticeReadingReview',
@@ -145,11 +150,14 @@ export function readingReviewRoute(item) {
 }
 
 export function listeningReviewRoute(item) {
+  if (isSuiteRow(item)) return suiteRoute(item)
   if (!item.assetId || !item.sessionId) return null
-  return {
+  const route = {
     name: 'PracticeListeningReview',
     params: { assetId: item.assetId, attemptId: item.sessionId }
   }
+  if (item.suiteId) route.query = { suiteSessionId: item.suiteId }
+  return route
 }
 
 const WRITING_KINDS = {
@@ -173,7 +181,7 @@ const adapters = {
   }),
   listening: (item) => ({
     kind: 'listening',
-    subtitle: t('history.listening'),
+    subtitle: item.suiteId ? t('history.listening-set', { p0: (item.status === 'active' ? t('history.listening-running-set', { done: item.suiteProgress ?? 0 }) : item.status !== 'completed' ? t('history.incomplete-set') : '') }) : t('history.listening'),
     detailRoute: listeningReviewRoute(item),
     meta: [['Session', item.sessionId || ''], ['Asset', item.assetId || '']]
   })

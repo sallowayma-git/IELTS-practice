@@ -58,7 +58,6 @@ export function getListeningAudioUrl(assetId) {
 }
 
 export async function saveListeningDraft(payload) {
-  if (isIdictationListeningPreview(payload.assetId)) throw new Error(t('listening.this-test-supports-temporary-answers-only'))
   return { source: 'tauri', attempt: await invokeData('listening_save_draft', {
     resumePosition: payload.resumePosition || null,
     cmd: {
@@ -76,12 +75,12 @@ export async function saveListeningDraft(payload) {
   }) }
 }
 
-export async function getOpenListeningDraft(assetId) {
-  if (isIdictationListeningPreview(assetId)) return { source: 'tauri', attempt: null }
+export async function getOpenListeningDraft(assetId, suiteId) {
   return {
     source: 'tauri',
     attempt: await invokeData('listening_get_open_draft', {
-    assetId: String(assetId || '').trim()
+    assetId: String(assetId || '').trim(),
+    ...(suiteId ? { suiteId } : {})
   }) || null
   }
 }

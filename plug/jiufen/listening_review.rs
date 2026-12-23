@@ -24,13 +24,19 @@ fn entry<'a>(
     }
     let now = std::time::Instant::now();
     let cached = cache.entry(key).or_insert_with(|| Entry {
-        document: loaded.payload["studyMaterial"].clone(),
+        document: Value::Null,
         analyses: HashMap::new(),
         analyses_requested: false,
         translations_requested: false,
         review: None,
         last_used: now,
     });
+    // Receipt recovery can cache analyses from the saved question map alone.
+    // Fill the transcript on the first full load, preserving any translations.
+    if cached.document.is_null() && loaded.payload["studyMaterial"].is_object() {
+        cached.document = loaded.payload["studyMaterial"].clone();
+        cached.translations_requested = false;
+    }
     cached.last_used = now;
     cached
 }

@@ -136,7 +136,7 @@ class PackagedReceiptTests(unittest.TestCase):
             "promptAuthorityBoundary", "ipcAllowList", "readingArchiveBoundary",
             "historyWidgets", "mistakeBook", "readingView", "readingPerformance", "notesDialog",
             "readingSubmitBoundary", "readingSuiteWorkflow", "listeningIpc", "listeningView",
-            "listeningSubmitBoundary", "coachReceipts", "selectionCoachUi",
+            "listeningSubmitBoundary", "listeningSuiteWorkflow", "coachReceipts", "selectionCoachUi",
             "selectionCoachRequest", "sentenceAnalysisReview", "automaticDaily", "dailyRestartDedupe", "dailyNotebook",
             "weeklyReport", "backupPathBoundary", "updaterBoundary", "sqliteRestart", "libraryProgressAndZyz",
             "vocabularyDictation", "passageReview", "writingStreamingEvaluation", "databaseStartupRecovery",

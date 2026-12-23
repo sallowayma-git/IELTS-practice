@@ -14,6 +14,11 @@ pub fn now() -> DateTime<FixedOffset> {
     override_now().unwrap_or_else(|| Local::now().fixed_offset())
 }
 
+/// Only the simulated clock has a fixed offset. Real weeks may cross a DST boundary.
+pub fn weekly_offset() -> Option<FixedOffset> {
+    override_now().map(|time| *time.offset())
+}
+
 pub(super) fn override_now() -> Option<DateTime<FixedOffset>> {
     std::env::var(FAKE_NOW_ENV)
         .ok()

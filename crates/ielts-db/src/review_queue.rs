@@ -185,7 +185,7 @@ fn entry<Tz: TimeZone>(asset_id: String, passage: Passage, today: &str, tz: &Tz)
 fn passages<Tz: TimeZone>(conn: &Connection, tz: &Tz) -> DbResult<BTreeMap<String, Passage>> {
     let mut stmt = conn.prepare(
         "SELECT a.id, a.asset_id, a.suite_id, p.activity, p.title, p.category,
-                COALESCE(a.submitted_at, a.started_at), a.correct_count, a.question_count
+                ielts_attempt_time(COALESCE(a.submitted_at, a.started_at)), a.correct_count, a.question_count
          FROM attempts a JOIN practice_assets p ON p.id = a.asset_id
          WHERE a.activity IN ('reading', 'listening') AND lower(a.status) = 'completed' AND a.mode != 'memorize'
            AND a.correct_count IS NOT NULL AND a.question_count > 0 AND p.content_ref IS NOT NULL

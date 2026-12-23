@@ -83,17 +83,28 @@ pub fn manually_done_asset_ids(conn: &Connection, activity: Activity) -> DbResul
         .collect())
 }
 
+pub fn done_assets(
+    conn: &Connection,
+    activity: Activity,
+    owner: Option<&str>,
+) -> DbResult<std::collections::HashSet<String>> {
+    Ok(get_progress(conn, activity, owner)?
+        .into_iter()
+        .filter(|row| row.attempt_count > 0 || row.flags.is_manually_done)
+        .map(|row| row.asset_id)
+        .collect())
+}
+
 pub fn get_progress(
     conn: &Connection,
     activity: Activity,
-    online_owner: Option<&str>,
-    provider_owner: Option<&str>,
+    owner: Option<&str>,
 ) -> DbResult<Vec<LibraryProgress>> {
     let scope = activity_key(activity)?;
     let mut stmt = conn.prepare("
         WITH library_attempts(asset_id, duration_ms, accuracy) AS (
             SELECT CASE
-                WHEN json_extract(asset.metadata_json, '$.jiufenOwner') = ?3 AND asset.source_key IS NOT NULL
+                WHEN json_extract(asset.metadata_json, '$.jiufenOwner') = ?2 AND asset.source_key IS NOT NULL
                     THEN 'jiufen:' || a.activity || ':' || asset.source_key
                 WHEN a.activity = 'reading' AND json_type(asset.metadata_json, '$.idictationTestId') = 'text'
                     THEN 'idictation:reading:' || json_extract(asset.metadata_json, '$.idictationTestId')
@@ -118,7 +129,7 @@ pub fn get_progress(
         FROM library_attempts GROUP BY asset_id
     ")?;
     let mut rows = stmt
-        .query_map(params![scope, online_owner, provider_owner], |row| {
+        .query_map(params![scope, owner], |row| {
             let asset_id: String = row.get(0)?;
             let attempt_count = row.get(1)?;
             let average_duration_ms = row.get(2)?;

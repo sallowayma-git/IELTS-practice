@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { localDayOf } from '../../../apps/writing-vue/src/modules/checklist/checklistCore.js'
 import {
   clock, daysIn, drawn, fit, isDay, itemsOn, layout, movedTo, patchFor, rangeOf, resized, sessionItems, taskItems, turnPage
 } from '../../../apps/writing-vue/src/modules/calendar/calendarCore.js'
@@ -105,6 +106,8 @@ test('LAN calendar uses the desktop zone for each practice, including DST and a 
   globalThis.window = { __LAN_MODE__: true, __LAN_TIME_ZONE__: 'America/New_York' }
   try {
     const range = rangeOf('month', '2026-03-08')
+    assert.equal(localDayOf('2026-03-08T04:30:00Z'), '2026-03-07')
+    assert.equal(localDayOf('2026-03-09T04:30:00Z'), '2026-03-09')
     const rows = sessionItems([
       { id: 'early', end: '2026-03-08T04:30:00Z' },
       { id: 'late', end: '2026-03-09T04:30:00Z' },

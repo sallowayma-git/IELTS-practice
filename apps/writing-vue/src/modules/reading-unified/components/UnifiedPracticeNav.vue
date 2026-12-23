@@ -223,15 +223,17 @@ watch([activePartKey, () => Boolean(props.partSummaries)], revealActivePart, { f
 
 const partSections = computed(() => (
   (props.sections ? props.sections.map((part) => `p${part.section}`) : PART_KEYS).map((key, sectionIndex) => {
+    const section = props.sections?.[sectionIndex]
+    const index = section?.section ?? sectionIndex + 1
     const placeholder = key !== activePartKey.value
     if (placeholder) {
       const summary = props.partSummaries?.[key] || null
       return {
         key,
-        index: sectionIndex + 1,
+        index,
         placeholder: true,
         answeredCount: summary?.answeredCount ?? 0,
-        total: props.sections?.[sectionIndex]?.questionIds.length ?? summary?.total ?? PART_TOTALS[key],
+        total: summary?.total ?? section?.questionIds.length ?? PART_TOTALS[key],
         link: summary?.link || null,
         questions: Object.entries(summary?.displayMap || {})
           .sort(([, a], [, b]) => Number.parseInt(a, 10) - Number.parseInt(b, 10))
@@ -256,7 +258,7 @@ const partSections = computed(() => (
     })
     return {
       key,
-      index: sectionIndex + 1,
+      index,
       placeholder: false,
       answeredCount: questions.filter((question) => props.hasAnswer(question.questionId)).reduce((count, question) => {
         const range = String(question.label).match(/^(\d+)\s*[-–]\s*(\d+)$/)

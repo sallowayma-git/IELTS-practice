@@ -12,10 +12,15 @@ function restoreSession() {
   return pendingRestore
 }
 
+// An active session can serve cached material while background renewal or
+// catalog refresh is offline. Only a cold account needs restoration here.
+// Resolves to whether an account is signed in now.
+export async function ensureSession() {
+  return await invoke('jiufen_is_connected') || restoreSession()
+}
+
 async function invokeAuthenticated(command, args) {
-  // An active session can serve cached material while background renewal or
-  // catalog refresh is offline. Only a cold account needs restoration here.
-  if (!await invoke('jiufen_is_connected')) await restoreSession()
+  await ensureSession()
   return invoke(command, args)
 }
 

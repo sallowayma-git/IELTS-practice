@@ -74,6 +74,17 @@ pub struct Catalog {
     warning: Option<String>,
 }
 
+impl Catalog {
+    /// Units that can fill one part of a suite: available, and that Part alone.
+    pub(super) fn single_part_units(&self, channel: &str, part: &str) -> Vec<&str> {
+        self.items
+            .iter()
+            .filter(|unit| unit.available && unit.channel == channel && unit.parts == [part])
+            .map(|unit| unit.id.as_str())
+            .collect()
+    }
+}
+
 fn parts(row: &Value) -> Vec<String> {
     let mut labels = Vec::new();
     let parts = std::iter::once(&row["partNo"]).chain(

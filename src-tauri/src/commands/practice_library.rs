@@ -24,13 +24,12 @@ pub fn practice_library_progress(
     activity: Activity,
 ) -> CommandResponse<Vec<LibraryProgress>> {
     let db = app.state::<AppDb>();
-    let owner = practice::library_owner_scopes(&app.state::<Account>(), &db).ok();
+    let owner = practice::library_owner_scope(&app.state::<Account>(), &db).ok();
     response(db.with_conn(|conn| {
         practice_library::get_progress(
             conn,
             activity,
-            owner.as_ref().map(|item| item.0.as_str()),
-            owner.as_ref().map(|item| item.1.as_str()),
+            owner.as_deref(),
         )
     }))
 }

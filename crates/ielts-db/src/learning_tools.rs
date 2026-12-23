@@ -9,6 +9,7 @@ use ielts_domain::{
 };
 use rusqlite::{params, Connection};
 
+use crate::attempts::time::TIMED_ATTEMPTS;
 use crate::learning_events::list_learning_events_filtered;
 use crate::sqlite::{DbError, DbResult};
 
@@ -17,8 +18,8 @@ const MAX_QUESTION_OBSERVATIONS: u32 = 50;
 
 pub fn get_attempt_evidence(conn: &Connection, attempt_id: &str) -> DbResult<AttemptEvidenceView> {
     let attempt = conn.query_row(
-        "SELECT id,asset_id,mode,started_at,COALESCE(completed_at,submitted_at),duration_ms,score_value,correct_count,question_count
-         FROM attempts WHERE id = ?1 AND activity = 'reading' AND status = 'completed'",
+        &format!("SELECT id,asset_id,mode,started_at,COALESCE(completed_at,submitted_at),duration_ms,score_value,correct_count,question_count
+         FROM {TIMED_ATTEMPTS} WHERE id = ?1 AND activity = 'reading' AND status = 'completed'"),
         params![attempt_id],
         |row| {
             Ok((
@@ -65,14 +66,14 @@ pub fn compare_attempts_for_asset(
     require_text(&query.asset_id, "asset_id")?;
     let limit = query.limit.clamp(1, MAX_COMPARE_ATTEMPTS);
     let mut statement = conn.prepare(
-        "WITH ranked AS (
+        &format!("WITH ranked AS (
            SELECT id,COALESCE(completed_at,submitted_at) completed_at,duration_ms,score_value,correct_count,question_count,
-                  ROW_NUMBER() OVER (ORDER BY COALESCE(completed_at,submitted_at),id) ordinal
-           FROM attempts
+                  ROW_NUMBER() OVER (ORDER BY julianday(COALESCE(completed_at,submitted_at)),id) ordinal
+           FROM {TIMED_ATTEMPTS}
            WHERE activity = 'reading' AND status = 'completed' AND asset_id = ?1
          )
          SELECT id,completed_at,duration_ms,score_value,correct_count,question_count,ordinal
-         FROM ranked ORDER BY ordinal DESC LIMIT ?2",
+         FROM ranked ORDER BY ordinal DESC LIMIT ?2"),
     )?;
     let rows = statement.query_map(params![query.asset_id, i64::from(limit)], |row| {
         Ok((
@@ -174,10 +175,10 @@ pub fn get_question_history(
     require_text(&query.question_id, "question_id")?;
     let limit = query.limit.clamp(1, MAX_QUESTION_OBSERVATIONS);
     let mut statement = conn.prepare(
-        "SELECT a.id,COALESCE(a.completed_at,a.submitted_at),aa.is_correct,aa.change_count,aa.visit_count,aa.elapsed_ms,aa.marked
-         FROM attempts a JOIN attempt_answers aa ON aa.attempt_id = a.id
+        &format!("SELECT a.id,COALESCE(a.completed_at,a.submitted_at),aa.is_correct,aa.change_count,aa.visit_count,aa.elapsed_ms,aa.marked
+         FROM {TIMED_ATTEMPTS} a JOIN attempt_answers aa ON aa.attempt_id = a.id
          WHERE a.activity = 'reading' AND a.status = 'completed' AND a.asset_id = ?1 AND aa.question_id = ?2
-         ORDER BY COALESCE(a.completed_at,a.submitted_at),a.id LIMIT ?3",
+         ORDER BY julianday(COALESCE(a.completed_at,a.submitted_at)),a.id LIMIT ?3"),
     )?;
     let rows = statement.query_map(
         params![query.asset_id, query.question_id, i64::from(limit)],

@@ -2,7 +2,6 @@
 // transition. Shared by App.vue (layout) and the route transition driver.
 export const framelessRouteNames = new Set([
   'PracticeReading',
-  'OnlineReadingSuite',
   'PracticeReadingSuite',
   'PracticeReadingSuiteReview',
   'PracticeReadingReview',

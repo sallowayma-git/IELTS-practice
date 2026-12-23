@@ -494,7 +494,7 @@ pub fn list_assets(
 ) -> DbResult<Vec<AssetIndexEntry>> {
     let mut sql = String::from(
         "SELECT id, title, category, difficulty, frequency, fingerprint, schema_version, content_ref, pdf_only, question_kinds_json, activity, json_extract(metadata_json, '$.parts'), source_kind
-         FROM practice_assets WHERE id NOT LIKE 'jiufen-native-%'",
+         FROM practice_assets WHERE id NOT LIKE 'jiufen-native-%' AND id NOT LIKE 'idictation-listening-preview-%'",
     );
     if activity.is_some() {
         sql.push_str(" AND activity = ?1");

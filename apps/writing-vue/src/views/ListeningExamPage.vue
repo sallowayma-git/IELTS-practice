@@ -1,25 +1,42 @@
 <template>
   <div
     class="runified listening-exam"
-    :class="{ 'is-review': reviewMode, 'reading-pane-resizing': dragging }"
+    :class="{ 'is-review': reviewMode, 'is-embedded': embedded, 'reading-pane-resizing': dragging }"
+    :data-suite-mode="suiteNav ? 'true' : null"
     data-listening-practice
     :data-review-mode="reviewMode ? 'true' : null"
   >
-    <UnifiedExamHeader :title="pageTitle" :subtitle="headerMeta" :show-timer="false" :reading-controls="false"
-      :part-index="activeSection" :instruction="headerMeta" :options-open="optionsOpen" @toggle-options="toggleOptions">
-      <template #heading><h1 class="listening-exam__title">{{ pageTitle }}</h1></template>
+    <UnifiedExamHeader :title="pageTitle" :subtitle="headerMeta" :show-timer="suiteTimed" :reading-controls="false"
+      :timer-text="suite?.timer.formattedTimer" :timer-running="suite?.timer.timerRunning" @toggle-timer="toggleSuiteTimer"
+      :part-index="suiteNav ? suite.index + 1 : activeSection" :instruction="headerMeta" :options-open="optionsOpen" @toggle-options="toggleOptions">
+      <!-- The heading slot replaces the timer button, so a timed suite leaves it alone. -->
+      <template v-if="!suiteTimed" #heading>
+        <span v-if="embedded"></span>
+        <h1 v-else class="listening-exam__title">{{ pageTitle }}</h1>
+      </template>
       <template #extra-controls>
-        <button v-if="payload && !isPreview && !loading" type="button" class="header-btn reading-notes-btn"
+        <button v-if="payload && !loading && !error" type="button" :disabled="busy" class="header-btn reading-notes-btn"
           aria-controls="reading-note-editor" :aria-expanded="notesPanelOpen" @click="toggleNotesPanel">Notes</button>
       </template>
     </UnifiedExamHeader>
     <UnifiedOptionsPanel v-if="optionsOpen" :reading-controls="false" @close="toggleOptions">
       <template #actions>
-        <HistoryExitLink class="settings-option listening-exam__back" :fallback="{ name: 'ListeningLibrary' }">{{ t('listening.back-to-the-listening-library') }}</HistoryExitLink>
+        <HistoryExitLink v-if="!embedded" class="settings-option listening-exam__back" :fallback="{ name: 'ListeningLibrary' }">{{ t('listening.back-to-the-listening-library') }}</HistoryExitLink>
       </template>
     </UnifiedOptionsPanel>
 
-    <main class="listening-exam__workspace">
+    <div v-if="suitePaused" class="listening-suite-cover" role="status" data-listening-suite-paused>
+      <strong>{{ suite.timer.timerExpired ? t('reading.time-is-up') : t('reading.practice-paused') }}</strong>
+      <p>{{ suite.timer.timerExpired ? t('reading.your-answers-are-locked-submit-the') : t('reading.the-timer-is-paused-and-your') }}</p>
+      <p v-if="submitError" role="alert">{{ submitError }}</p>
+      <DraftSaveNotice v-if="draftError" :error="draftError" :saving="draftSaving" @retry="draftQueue.flush()" />
+      <SuiteEndNotice v-if="suiteEndable" :can-retry="false" :submitting="submitting" :ending="endingSuite" @end="endListeningSuite" />
+      <button class="btn btn-primary" type="button" :disabled="busy" @click="suite.timer.timerExpired ? submitSuite({ auto: true }) : toggleSuiteTimer()">{{ suite.timer.timerExpired ? t('reading.submit-full-test') : t('reading.resume-answering') }}</button>
+    </div>
+    <p v-if="suite?.outdated" class="listening-practice__notice" role="alert">{{ t('reading.suite-changed-reopen') }}</p>
+    <SuiteEndNotice v-if="suiteEndable && !suitePaused" :locked="suite.sentLocked" :can-retry="suiteNav" :submitting="submitting" :ending="endingSuite"
+      @retry="submitSuite()" @end="endListeningSuite" />
+    <main class="listening-exam__workspace" :inert="suitePaused || busy || undefined">
       <LocalPracticeRecord v-if="localRecord && (loading || !payload)" :record="localRecord" />
       <p v-if="reviewVersionMismatch" class="listening-practice__notice" role="status" data-listening-version-mismatch>
         {{ t('listening.this-version-could-not-be-matched') }}
@@ -39,20 +56,26 @@
           :loading="audioLoading || (isPreview && previewPlayback.busy.value)"
           :error="audioError || (isPreview ? previewAudioError : '')" :duration-seconds="durationSeconds"
           :resume-seconds="pendingAudioPosition"
+          :blocked="busy || (!reviewMode && readOnlyAnswers)"
+          :play-once="playOnce"
+          :start-at-ms="audioStartMs"
+          :track-key="suite?.attemptId || ''"
+          @progress="handleAudioProgress"
           @retry="retryPracticeAudio"
           @timeupdate="handleAudioTime"
           @playing-change="handleAudioPlaying"
           @position-restored="completeAudioRestore"
           @user-seek="scheduleDraftSave"
         />
-        <DraftSaveNotice v-if="!reviewMode && !isPreview && !submitted" :error="draftError" :saving="draftSaving" @retry="draftQueue.flush()" />
+        <DraftSaveNotice v-if="!reviewMode && !submitted && !suite?.outdated" :error="draftError" :saving="draftSaving" @retry="draftQueue.flush()" />
         <p v-if="submitted && !reviewMode" class="listening-practice__notice" role="status" data-listening-submitted>
-          {{ reviewNavigationFailed ? t('listening.your-answers-were-submitted-review-is') : t('listening.your-answers-were-submitted') }}
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="openingReview" @click="openCommittedReview">{{ t('listening.open-review') }}</button>
+          {{ reviewNavigationFailed && !nextPartPending ? t('listening.your-answers-were-submitted-review-is') : t('listening.your-answers-were-submitted') }}
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="openingReview" @click="openCommittedReview">{{ t(nextPartPending ? 'listening.open-next-part' : 'listening.open-review') }}</button>
         </p>
+        <p v-if="suiteNotice" class="listening-practice__notice" role="status">{{ suiteNotice }}</p>
         <p v-if="isPreview" class="listening-practice__notice">
           {{ previewPartTracks ? t('listening.audio-is-available-by-part-switch') : t('listening.the-full-recording-keeps-playing-when') }}
-          {{ t('listening.answers-are-kept-on-this-page') }}
+          {{ t('listening.preview-is-saved-locally-without-submission') }}
         </p>
         <div v-if="reviewMode && review && !blindReview" class="listening-score" data-listening-score :aria-label="t('listening.listening-score')">
           <p class="listening-score__value">{{ t('listening.correct') }} <strong>{{ review.correctCount }}</strong><span>/ {{ review.questionCount }}</span></p>
@@ -143,12 +166,16 @@
               <button type="button" data-listening-review-view="answers" :aria-pressed="reviewView === 'answers'" :aria-controls="!blindReview ? 'listening-answer-content' : undefined"
                 @click="setReviewView('answers')">{{ t('listening.answers-and-explanations') }}</button>
             </div>
+            <p v-if="reviewMode && !blindReview && markedSections.length" class="listening-practice__notice" data-listening-marks-hint>
+              {{ t('listening.this-attempt-has-highlights-in-questions') }}
+              <button type="button" class="btn btn-secondary btn-sm" @click="openMarkedQuestions">{{ t('listening.view-highlighted-questions') }}</button>
+            </p>
             <div class="listening-exam__pane-body" tabindex="0" :aria-label="t('listening.listening-question-and-explanation-content')">
               <p v-if="draftRestored && !reviewMode" class="listening-practice__notice" role="status">{{ t('listening.unsubmitted-draft-restored') }}</p>
               <p v-if="submitError" class="listening-practice__error" role="alert">{{ submitError }}</p>
               <div v-if="!reviewMode || blindReview" id="listening-question-content">
-                <ListeningQuestionPane v-if="activeGroups.length" :groups="activeGroups" :display-map="displayMap"
-                  :question-only="blindReview" :locked="submitted" @question-input="handleQuestionInput" />
+                <ListeningQuestionPane v-if="activeGroups.length" :groups="paneGroups" :display-map="displayMap"
+                  :question-only="blindReview" :locked="readOnlyAnswers" @question-input="handleQuestionInput" />
                 <p v-else role="status">{{ t('listening.no-questions-are-available-for-this') }}</p>
               </div>
               <div v-else-if="reviewMode && review" id="listening-answer-content">
@@ -163,12 +190,12 @@
         <p v-if="!reviewMode" class="listening-practice__progress sr-only" role="status">{{ t('listening.answered') }} {{ answeredCount }} / {{ questionCount }} {{ t('listening.questions') }}</p>
       </template>
     </main>
-    <div v-if="!isPreview" ref="notesPanel" @keydown="handleNotesDialogKeydown">
+    <div ref="notesPanel" :inert="busy || undefined" @keydown="handleNotesDialogKeydown">
       <UnifiedNotes v-model:text="notesText" :editor-open="notesPanelOpen" :error="notesError"
         :ready="notesReady" @retry-load="loadReadingNotes"
         @close-editor="closeFloatingPanels" />
     </div>
-    <UnifiedSelectionBar v-if="!reviewMode && !isPreview && !submitted"
+    <UnifiedSelectionBar v-if="!readOnlyAnswers"
       :visible="selectionToolbarVisible" :position="selectionToolbarStyle" :can-remove="selectionHasMark"
       @hold="keepSelectionToolbar = $event" @highlight="applySelectionHighlight('highlight')"
       @note="applySelectionNote" @remove="removeSelectionHighlight" />
@@ -223,14 +250,17 @@
       @ask="askCoach"
     />
 
+    <SuitePassageNav v-if="suiteNav" :can-prev="!busy && suite.canOpen(suite.index - 1)" :can-next="!busy && suite.canOpen(suite.index + 1)"
+      @navigate="direction => openSuitePart(suite.index + (direction === 'prev' ? -1 : 1))" />
     <UnifiedPracticeNav
-      :sections="navSections" :question-order="activeQuestionOrder" :display-map="displayMap"
-      :category="`P${activeSection}`" :has-answer="blindReview ? noAnswer : hasAnswer" :active-question-id="activeQuestionId"
+      :sections="suiteNav ? suite.navSections(activeQuestionOrder) : navSections"
+      :part-summaries="suiteNav ? suite.partSummaries : null" :show-exit="suiteNav" :question-order="activeQuestionOrder" :display-map="displayMap"
+      :category="`P${suiteNav ? suite.index + 1 : activeSection}`" :has-answer="blindReview ? noAnswer : hasAnswer" :active-question-id="activeQuestionId"
       :review-mode="reviewMode" :answer-comparison="blindReview ? null : answerComparison"
       :is-marked="isMarkedQuestion" :flags-read-only="flagsReadOnly" @toggle-marked-question="toggleMarkedQuestion"
-      :submit-disabled="loading || !payload || submitting || isPreview || submitted"
-      :submit-label="submitted ? t('listening.answers-submitted') : isPreview ? t('listening.submission-unavailable') : submitting ? t('listening.submitting') : t('listening.submit-answers')"
-      @open-part="selectSection" @scroll-to-question="focusQuestion" @submit="submitAnswers" @leave="exitReview"
+      :submit-disabled="readOnlyAnswers || isPreview"
+      :submit-label="submitted ? t('listening.answers-submitted') : isPreview ? t('listening.submission-unavailable') : submitting ? t('listening.submitting') : suite?.simulation && !reviewMode ? t('reading.submit-full-set') : t('listening.submit-answers')"
+      @open-part="openPart" @scroll-to-question="focusQuestion" @submit="submitAnswers" @leave="leaveExam"
     />
   </div>
 </template>
@@ -253,12 +283,15 @@ import { useReadingCoach } from '@/modules/practice-reading/useReadingCoach'
 import { jiufen, isJiufenAsset } from '@/api/jiufen.js'
 import { openNativeUnit } from '../../../../plug/jiufen/library.js'
 import { loadLocalCompletedDetail } from '@/api/local-practice-record.js'
+import { listAnnotations } from '@/api/enrichment-repository.js'
+import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import LocalPracticeRecord from '@/components/LocalPracticeRecord.vue'
 import { isIdictationListeningPreview } from '@/api/idictation.js'
 import { useArticlePlayback } from '../../../../plug/idictation/useArticlePlayback.js'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { isNavigationFailure, useRoute, useRouter } from 'vue-router'
 import DraftSaveNotice from '@/components/DraftSaveNotice.vue'
+import SuiteEndNotice from '@/components/SuiteEndNotice.vue'
 import { useDraftSaveQueue } from '@/modules/reading-unified/composables/useDraftSaveQueue.js'
 import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
 import { createListeningDraftClock, readListeningDraftPosition } from '@/modules/practice-listening/listeningDraftState.js'
@@ -271,6 +304,11 @@ import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import { returnToHistory } from '@/modules/history/return.js'
 import ReviewRatingBar from '@/modules/review-queue/ReviewRatingBar.vue'
 import UnifiedPracticeNav from '@/modules/reading-unified/components/UnifiedPracticeNav.vue'
+import SuitePassageNav from '@/modules/reading-unified/components/SuitePassageNav.vue'
+import { projectSuiteHtml } from '@/modules/practice-reading/suiteNumbering.js'
+import { suiteReviewLocation } from '@/modules/practice-library/usePracticeSuite.js'
+import { useListeningSuite } from '@/modules/practice-listening/useListeningSuite.js'
+import { getListeningAssetPayload } from '@/api/listening-repository.js'
 import { useListeningAsset } from '@/modules/practice-listening/useListeningAsset.js'
 import { useListeningAudio } from '@/modules/practice-listening/useListeningAudio.js'
 import { mergeListeningStudyMaterial } from '@/modules/practice-listening/listeningStudyMaterial.js'
@@ -298,7 +336,10 @@ import { useUnifiedDivider } from '@/modules/reading-unified/composables/useUnif
 
 const props = defineProps({
   assetId: { type: String, required: true },
-  attemptId: { type: String, default: '' }
+  attemptId: { type: String, default: '' },
+  // Whole-suite question numbers, and whether the merged suite review hosts this view.
+  displayMap: { type: Object, default: null },
+  embedded: { type: Boolean, default: false }
 })
 
 const route = useRoute()
@@ -349,6 +390,14 @@ async function openNextQueuedPractice() {
 const loading = ref(true)
 const error = ref('')
 const submitting = ref(false)
+const switching = ref(false)
+const leaving = ref(false)
+const endingSuite = ref(false)
+const busy = computed(() => submitting.value || switching.value || leaving.value || endingSuite.value)
+let savedDestination = null
+let disposed = false
+const suiteNotice = ref('')
+const audioStartMs = ref(0)
 const submitError = ref('')
 const draftRestored = ref(false)
 const activeSection = ref(1)
@@ -361,7 +410,7 @@ const {
   notesPanel, notesText, notesReady, notesError, notesPanelOpen, toggleNotesPanel, closeFloatingPanels,
   appendReadingNoteQuote,
   handleNotesDialogKeydown, loadReadingNotes, flushReadingNotes
-} = useReadingUiPreferences({ assetSource: () => asset.value, persistenceEnabled: () => !isPreview.value })
+} = useReadingUiPreferences({ assetSource: () => asset.value })
 const {
   dictionaryBubble, closeDictionaryBubble, lookupVocabularyAt, saveDictionaryBubbleWord,
   selectionToolbarVisible, selectionToolbarStyle, selectionHasMark, keepSelectionToolbar,
@@ -372,7 +421,7 @@ const {
   assetIdSource: () => props.assetId,
   getAttemptId: () => attemptId.value,
   ensureAttemptId: () => (attemptId.value ||= listeningAttempt.newAttemptId()),
-  onAttemptEnsured: () => draftQueue.save(),
+  onAttemptEnsured: () => draftRestored.value ? undefined : draftQueue.ensureStored(),
   reviewModeSource: () => reviewMode.value,
   dictionaryLookupEnabled: () => reviewMode.value,
   getHighlightScope: () => `listening-${activeSection.value}`,
@@ -477,12 +526,53 @@ const {
   getDisplayLabel: id => payload.value?.questionDisplayMap?.[id] || id,
   formatReviewAnswer: value => Array.isArray(value) ? value.join(', ') : String(value ?? '')
 })
-const draftClock = createListeningDraftClock()
+// The merged review passes `embedded` and runs its own navigation, so it needs no suite.
+const suiteId = String(route.query?.suiteSessionId || '').trim()
+const suite = suiteId && !props.embedded ? reactive(useListeningSuite({
+  suiteId,
+  assetId: () => props.assetId,
+  reviewMode: () => reviewMode.value,
+  ready: () => !loading.value && !error.value && Boolean(payload.value),
+  onExpired: () => submitSuite({ auto: true })
+})) : null
+const singleClock = createListeningDraftClock()
+// A suite is timed by the suite clock, so pausing the draft pauses that too.
+const draftClock = !suite || reviewMode.value ? singleClock : {
+  ...singleClock,
+  pause() {
+    const wasRunning = suite.timer.timerRunning
+    suite.timer.stopPracticeTimer()
+    singleClock.pause()
+    return wasRunning
+  },
+  start() {
+    suite.timer.startPracticeTimer()
+    singleClock.start()
+  }
+}
 const committedReview = ref(null)
 const submitted = computed(() => Boolean(committedReview.value))
 const openingReview = ref(false)
 const reviewNavigationFailed = ref(false)
-const readOnlyAnswers = computed(() => reviewMode.value || submitted.value)
+// A classic suite goes on to its next part, not to a review.
+const nextPartPending = computed(() => committedReview.value?.name === 'PracticeListening')
+const playOnce = computed(() => Boolean(suite && !reviewMode.value && suite.simulation))
+const submitFailed = ref(false)
+const suiteEndable = computed(() => Boolean(suite && !suite.outdated && !reviewMode.value && suite.active
+  && (suite.sentLocked || submitFailed.value)))
+const suiteNav = computed(() => Boolean(!loading.value && !error.value && suite?.session && suite.index >= 0))
+const suiteTimed = computed(() => Boolean(suite && !reviewMode.value && suite.timer.suiteTimerReady))
+if (suite) watch(() => suite.outdated, changed => {
+  if (changed) {
+    draftClock.pause()
+    pauseDraftPlayback()
+  }
+})
+const suitePaused = computed(() => suiteTimed.value && !suite.outdated && !suite.timer.timerRunning && !suite.sentLocked && !loading.value
+  && Boolean(payload.value) && !submitting.value && !switching.value && !submitted.value)
+// The final explicit save must still run while input and background writes are frozen.
+const readOnlyAnswers = computed(() => busy.value || !canWriteDraft()
+  || Boolean(suite && (!suite.timer.timerRunning || suite.timer.timerExpired)))
 const { shellRef, dividerRef, dragging, valueNow, startDrag, handleKeydown } = useUnifiedDivider()
 
 const {
@@ -543,7 +633,7 @@ const timeline = useQuestionTimeline({
   )
 })
 
-const flagsReadOnly = computed(() => loading.value || submitting.value || !canWriteDraft())
+const flagsReadOnly = readOnlyAnswers
 const { isMarkedQuestion, toggleMarkedQuestion, restoreMarkedQuestions } = useMarkedQuestions({
   normalizeId: normalizeQuestionId,
   markedQuestions: timeline.markedQuestions,
@@ -589,7 +679,8 @@ const nativeControls = useNativeAnswerControls({
 
 const pageTitle = computed(() => review.value?.title || asset.value?.title || t('listening.listening-practice'))
 const questionCount = computed(() => Number(payload.value?.questionCount) || questionOrder.value.length || 0)
-const displayMap = computed(() => payload.value?.questionDisplayMap || {})
+const suiteDisplayMap = computed(() => props.displayMap || suite?.passage?.displayMap || null)
+const displayMap = computed(() => suiteDisplayMap.value || payload.value?.questionDisplayMap || {})
 const durationSeconds = computed(() => Number(asset.value?.durationSeconds) || 0)
 const explanationMap = computed(() => buildListeningExplanationMap(payload.value?.reviewExplanations))
 const activeMaterial = computed(() => payload.value?.studyMaterial?.parts?.find(part => Number(part.section) === activeSection.value))
@@ -716,10 +807,16 @@ const sectionNav = computed(() => [1, 2, 3, 4].map((section) => ({
   label: sectionLabel(section),
   count: sectionCounts.value.get(section) || 0,
   disabled: !(sectionCounts.value.get(section) > 0)
-})).filter(entry => !payload.value?.idictationJijing || questionCount.value !== 10 || !entry.disabled))
+})).filter(entry => sectionCounts.value.size !== 1 || !entry.disabled))
 const activeGroups = computed(() => (payload.value?.questionGroups || [])
   .filter((group) => Number(group?.section) === activeSection.value))
 const activeQuestionOrder = computed(() => activeGroups.value.flatMap(group => group.questionIds || []))
+// Display only: ids and input names keep the paper's own numbering.
+const paneGroups = computed(() => {
+  if (!suiteDisplayMap.value) return activeGroups.value
+  const project = (html, body) => projectSuiteHtml(html, payload.value.questionDisplayMap, suiteDisplayMap.value, body)
+  return activeGroups.value.map(group => ({ ...group, leadHtml: project(group.leadHtml), bodyHtml: project(group.bodyHtml, true) }))
+})
 const navSections = computed(() => sectionNav.value.map(item => ({
   section: item.section,
   questionIds: (payload.value?.questionGroups || [])
@@ -802,10 +899,17 @@ function syncDomAnswers() {
   if (!reviewMode.value) nativeControls.syncDomAnswers()
 }
 
+// Initial hydration may take place behind a pause cover. Native controls
+// remember their individual disabled state even after the fieldset is unlocked.
+watch(readOnlyAnswers, locked => { if (!locked) syncDomAnswers() }, { flush: 'post' })
+
 async function selectSection(section) {
   const target = sectionNav.value.find((entry) => entry.section === section)
   if (!target || target.disabled) return
-  if (section !== activeSection.value && !await flushHighlightWrites()) return
+  if (section !== activeSection.value && !await flushHighlightWrites()) {
+    submitError.value = t('reading.highlights-and-selection-notes-haven-t')
+    return
+  }
   // Opening a section is navigation: it ends the previous question's elapsed
   // clock and starts the section's first question, exactly like scrolling to a
   // question on the reading page.
@@ -843,15 +947,18 @@ function handleQuestionInput(event) {
 }
 
 function scheduleDraftSave() {
-  if (canWriteDraft() && !loading.value && !hydrating) draftQueue.schedule()
+  if (!busy.value && !hydrating && canWriteDraft()) draftQueue.schedule()
 }
 
 function canWriteDraft() {
-  return !isPreview.value && !reviewMode.value && !submitted.value && Boolean(payload.value && asset.value?.id)
+  if (disposed || loading.value || error.value || reviewMode.value || submitted.value) return false
+  if (suite && (suite.outdated || !suite.timer.suiteTimerReady || suite.partSubmitted || suite.sentLocked || !suite.active)) return false
+  return Boolean(payload.value && asset.value?.id)
 }
 
 function handleAudioTime(seconds) {
-  if (pendingAudioPosition.value != null) return
+  // A play-once recording reports through `progress` instead.
+  if (playOnce.value || pendingAudioPosition.value != null) return
   audioTime.value = seconds
   if (Math.abs(seconds - audioCheckpoint) >= 5) scheduleDraftSave()
 }
@@ -873,43 +980,35 @@ function pauseDraftPlayback() {
   if (Number.isFinite(position) && pendingAudioPosition.value == null) audioTime.value = position
 }
 
+function draftPosition() {
+  const seconds = pendingAudioPosition.value ?? audioTime.value
+  return {
+    part: activeSection.value,
+    questionId: activeQuestionOrder.value.includes(activeQuestionId.value) ? activeQuestionId.value : null,
+    audioPositionMs: Math.min(86_400_000, Math.max(0, Math.round(seconds * 1000) || 0))
+  }
+}
+
 async function saveDraftNow() {
   if (!canWriteDraft()) return
   if (!attemptId.value) attemptId.value = listeningAttempt.newAttemptId()
   if (!draftKey) draftKey = listeningAttempt.newIdempotencyKey('draft')
   // Flush first: the open question's elapsed time belongs to this save.
   timeline.flushActiveQuestionVisit()
-  const audioPosition = pendingAudioPosition.value ?? audioTime.value
-  audioCheckpoint = audioPosition
+  const draft = { ...submitDraft(), attemptId: attemptId.value }
+  const position = draftPosition()
+  audioCheckpoint = position.audioPositionMs / 1000
+  if (suite) return suite.save({ ...draft, position, idempotencyKey: draftKey })
   await listeningAttempt.persistDraft({
-    attemptId: attemptId.value,
-    assetId: asset.value.id,
-    assetRevision: asset.value.schemaVersion,
-    assetFingerprint: asset.value.fingerprint,
-    answers: snapshotAnswers(),
-    markedQuestions: timeline.markedQuestions.value.slice(),
-    questionTimeline: timeline.buildPersistedQuestionTimeline(),
-    titleSnapshot: pageTitle.value,
-    timerSnapshot: draftClock.snapshot(),
-    resumePosition: {
-      part: activeSection.value,
-      questionId: activeQuestionOrder.value.includes(activeQuestionId.value) ? activeQuestionId.value : null,
-      audioPositionMs: Math.min(86_400_000, Math.max(0, Math.round(audioPosition * 1000) || 0))
-    },
-    idempotencyKey: draftKey
+    ...draft, timerSnapshot: draftClock.snapshot(), resumePosition: position, idempotencyKey: draftKey
   })
 }
 
-async function restoreDraft(savedDraft = null) {
-  const draft = savedDraft || await listeningAttempt.fetchOpenDraft(props.assetId)
-  if (!draft) return
-  if (!isDraftForAsset(draft, props.assetId)) {
-    console.warn('忽略不属于当前听力资源的草稿', {
-      assetId: props.assetId,
-      draftAssetId: draft.assetId ?? draft.asset_id,
-      draftId: draft.id
-    })
-    return
+async function restoreDraft(savedDraft = null, suiteSessionId = '') {
+  const draft = savedDraft || await listeningAttempt.fetchOpenDraft(props.assetId, suiteSessionId || undefined)
+  if (!draft && !(suiteSessionId && suite.entry?.attemptId)) return
+  if (!isDraftForAsset(draft, props.assetId) || (suiteSessionId && draft.id !== suite.attemptId)) {
+    throw new Error(t('listening.this-draft-no-longer-exists-return'))
   }
   attemptId.value = String(draft.id || '').trim()
   draftClock.restore(Number(draft.durationMs))
@@ -986,7 +1085,8 @@ async function collectSpellingWords(submission, gradedPayload = payload.value) {
 }
 
 async function submitAnswers() {
-  if (isPreview.value || submitting.value || readOnlyAnswers.value || !payload.value) return
+  if (route.query.suiteSessionId) return submitSuite()
+  if (isPreview.value || readOnlyAnswers.value) return
   timeline.commitPendingText()
   submitting.value = true
   submitError.value = ''
@@ -994,21 +1094,15 @@ async function submitAnswers() {
   try {
     pauseDraftPlayback()
     if (!await draftQueue.save()) return
-    if (!await flushHighlightWrites() || !await flushReadingNotes()) return
+    if (!await flushListeningEdits()) return
     if (!attemptId.value) attemptId.value = listeningAttempt.newAttemptId()
     if (!submitKey) submitKey = listeningAttempt.newIdempotencyKey('submit')
     // Flush first: the open question's elapsed time belongs to this submit.
     timeline.flushActiveQuestionVisit()
     const { submission, raw } = await listeningAttempt.submit({
+      ...submitDraft(),
       attemptId: attemptId.value,
-      assetId: asset.value.id,
-      assetRevision: asset.value.schemaVersion,
-      assetFingerprint: asset.value.fingerprint,
-      answers: snapshotAnswers(),
-      markedQuestions: timeline.markedQuestions.value.slice(),
-      questionTimeline: timeline.buildPersistedQuestionTimeline(),
       durationMs: draftClock.elapsed(),
-      titleSnapshot: pageTitle.value,
       idempotencyKey: submitKey
     })
     if (!submission.attemptId) {
@@ -1050,6 +1144,186 @@ async function openCommittedReview() {
   }
 }
 
+function submitDraft() {
+  return {
+    assetId: asset.value.id,
+    assetRevision: asset.value.schemaVersion,
+    assetFingerprint: asset.value.fingerprint,
+    answers: snapshotAnswers(),
+    markedQuestions: timeline.markedQuestions.value.slice(),
+    questionTimeline: timeline.buildPersistedQuestionTimeline(),
+    titleSnapshot: pageTitle.value
+  }
+}
+
+async function submitSuite({ auto = false } = {}) {
+  if (!suite?.active || suite.outdated || !suiteNav.value || reviewMode.value || busy.value || submitted.value) return
+  timeline.commitPendingText()
+  submitting.value = true
+  submitError.value = ''
+  submitFailed.value = false
+  const wasRunning = draftClock.pause()
+  let sent = false
+  try {
+    pauseDraftPlayback()
+    // The host grades what is saved, so nothing is sent before the draft is written.
+    if (canWriteDraft() && !await draftQueue.save()) return
+    if (!await flushListeningEdits()) return
+    const open = suite.unanswered()
+    if (!auto && !suite.sentLocked && open && !window.confirm(t('listening.suite-unanswered', { p0: open }))) return
+    timeline.flushActiveQuestionVisit()
+    sent = true
+    const failed = await suite.grade()
+    if (failed) {
+      submitFailed.value = true
+      submitError.value = t('reading.suite-part-submit-failed', { p0: failed.category, p1: failed.message })
+      return
+    }
+    committedReview.value = suite.afterSubmit()
+    // A simulation reveals nothing until every part is graded.
+    const graded = suite.simulation ? suite.session.sequence : [suite.entry]
+    void collectSuiteSpelling(graded)
+  } catch (failure) {
+    console.warn('提交听力套题失败:', failure)
+    submitFailed.value = true
+    submitError.value = t('listening.submission-failed', { p0: failure?.message || String(failure) })
+  } finally {
+    submitting.value = false
+    // As in reading, a suite that was sent and failed stays stopped until resumed.
+    if (!sent && !suite.outdated && !suite.sentLocked && !suite.timer.timerExpired && wasRunning) draftClock.start()
+  }
+  if (committedReview.value) await openCommittedReview()
+}
+
+async function endListeningSuite() {
+  if (busy.value || !suiteEndable.value) return
+  endingSuite.value = true
+  submitError.value = ''
+  try {
+    if (!await flushListeningEdits()) return
+    if (canWriteDraft() && !await draftQueue.save()) return
+    if (!await suite.end(message => window.confirm(message))) return
+  } catch (failure) {
+    submitError.value = t('reading.could-not-end-the-set', { p0: failure?.message || String(failure) })
+  } finally {
+    endingSuite.value = false
+  }
+  if (!suite.active) await router.replace({ name: 'PracticeReadingSuite', params: { sessionId: suiteId } })
+}
+
+async function collectSuiteSpelling(entries) {
+  for (const entry of entries) {
+    try {
+      const graded = mapHistoryDetailToListeningReview(await listeningAttempt.fetchReviewDetail(entry.attemptId))
+      const paper = await getListeningAssetPayload(entry.assetId)
+      const official = isJiufenAsset(entry.assetId) ? await jiufen.review(entry.assetId, entry.attemptId) : {}
+      await collectSpellingWords(graded, { ...paper, ...official })
+    } catch (failure) {
+      console.warn('收集听力错词失败:', failure)
+    }
+  }
+}
+
+function openPart(part) {
+  if (busy.value || loading.value || error.value || submitted.value) return
+  if (!suiteNav.value) return selectSection(part)
+  // The part header sends its number, a question of another part sends its link.
+  return typeof part === 'number' ? openSuitePart(part - 1) : openSuitePart(part.index, part.questionId)
+}
+
+// Same order as reading: save, record the position, then leave. A failed save stays.
+async function openSuitePart(target, questionId) {
+  if (!suiteNav.value || busy.value || submitted.value || target === suite.index || !suite.canOpen(target)) return
+  if (!reviewMode.value) timeline.commitPendingText()
+  switching.value = true
+  submitError.value = ''
+  const toReview = suite.sequence[target].status === 'submitted'
+  const wasRunning = suite.timer.timerRunning
+  let left = false
+  try {
+    if (!await flushListeningEdits()) return
+    pauseDraftPlayback()
+    // As in reading: time spent looking at a sent part is not suite time.
+    if (toReview) suite.timer.stopPracticeTimer()
+    if (canWriteDraft() && !await draftQueue.save()) return
+    const location = await suite.switchPart(target, questionId, reviewMode.value ? null : draftPosition(), wasRunning || reviewMode.value)
+    if (!location) return
+    savedDestination = location
+    const navigation = reviewMode.value ? router.push(location) : router.replace(location)
+    left = !isNavigationFailure(await navigation)
+  } catch (failure) {
+    submitError.value = failure?.message || String(failure)
+  } finally {
+    savedDestination = null
+    if (toReview && wasRunning && !left && !suite.outdated) suite.timer.startPracticeTimer()
+    switching.value = false
+  }
+}
+
+function leaveExam() {
+  if (suite && !reviewMode.value) return router.push({ name: 'PracticeReadingSuite', params: { sessionId: suiteId } })
+  return exitReview()
+}
+
+function toggleSuiteTimer() {
+  if (!suiteTimed.value || suite.timer.timerExpired || busy.value || !canWriteDraft()) return
+  suite.timer.toggleTimer()
+  void draftQueue.save()
+}
+
+function handleAudioProgress({ audioPositionMs, immediate, trackKey }) {
+  if (!suite || trackKey !== suite.attemptId) return
+  audioTime.value = audioPositionMs / 1000
+  // Submitting and switching save the draft themselves.
+  if (!immediate) scheduleDraftSave()
+  else if (!busy.value && canWriteDraft()) void draftQueue.save()
+}
+
+// Resolves to where this part has to go instead, or null to stay.
+async function enterSuite() {
+  if (!suite) return null
+  if (reviewMode.value) {
+    await suite.load().catch(failure => console.warn('加载听力套题失败:', failure))
+    return null
+  }
+  await suite.load()
+  return suite.redirect()
+}
+
+// The suite keeps the audio position, the draft keeps the open question.
+function restoreSuitePosition() {
+  const position = readListeningDraftPosition(suite.passage?.position, payload.value?.questionGroups)
+  if (position) {
+    activeSection.value = position.section
+    activeQuestionId.value = position.questionId
+    audioTime.value = audioCheckpoint = position.audioSeconds
+    pendingAudioPosition.value = position.audioSeconds || null
+  }
+  audioStartMs.value = Math.round((position?.audioSeconds ?? pendingAudioPosition.value ?? 0) * 1000)
+  // The play-once bar restores from `start-at-ms` and never reports `position-restored`.
+  if (playOnce.value) {
+    audioTime.value = audioStartMs.value / 1000
+    pendingAudioPosition.value = null
+  }
+}
+
+function beginSuiteClock() {
+  const { suiteStart, suiteContinue, suiteRepeated, question } = route.query
+  // A clock saved as running keeps running; a paused one reopens paused.
+  suite.timer.applySuiteTimerState(suite.session.workflow?.elapsedMs,
+    !suite.sentLocked && (suiteStart === '1' || suiteContinue === '1' || suite.session.timer.running))
+  // The saved clock may still say running; on a sent part it stands still.
+  if (suite.sentLocked) suite.timer.stopPracticeTimer()
+  if (suite.timer.timerRunning) singleClock.start()
+  else singleClock.pause()
+  const repeated = String(suiteRepeated || '').split(',').filter(part => /^P[1-4]$/.test(part))
+  if (suiteStart === '1' && repeated.length) suiteNotice.value = t('listening.suite-repeated', { p0: repeated.join(' / ') })
+  if (typeof question === 'string') void focusQuestion(question)
+  if (suiteStart || suiteContinue) {
+    void router.replace({ query: { ...route.query, suiteStart: undefined, suiteContinue: undefined, suiteRepeated: undefined } })
+  }
+}
+
 function formatDurationMs(value) {
   const totalSeconds = Math.max(0, Math.round((Number(value) || 0) / 1000))
   const minutes = Math.floor(totalSeconds / 60)
@@ -1058,7 +1332,8 @@ function formatDurationMs(value) {
 }
 
 function retryPracticeAudio(seconds) {
-  if (canWriteDraft() && Number.isFinite(seconds) && seconds > 0) pendingAudioPosition.value = seconds
+  // A preview plays through its source: nothing would ever report the position restored.
+  if (!isPreview.value && !playOnce.value && canWriteDraft() && Number.isFinite(seconds) && seconds > 0) pendingAudioPosition.value = seconds
   return loadPracticeAudio()
 }
 
@@ -1102,6 +1377,13 @@ async function initialize() {
   audioCheckpoint = 0
   timeline.reset()
   try {
+    if (route.query.suiteSessionId && !props.embedded) {
+      const redirect = await enterSuite()
+      if (redirect) {
+        await router.replace(redirect)
+        return
+      }
+    }
     if (isPreview.value && reviewMode.value) throw new Error(t('listening.this-test-has-no-submitted-attempt'))
     let savedDraft = null
     let savedDetail = null
@@ -1111,7 +1393,15 @@ async function initialize() {
         throw failure
       })
       localRecord.value = savedDetail.attempt
-    } else if (isJiufenAsset(props.assetId) && route.query.resume === '1') {
+      if (!props.embedded && savedDetail.attempt.suiteId && !suiteId) {
+        const target = await suiteReviewLocation(props.attemptId, savedDetail.attempt.suiteId, route.query.question)
+        if (disposed) return
+        if (target) {
+          await router.replace(target)
+          return
+        }
+      }
+    } else if (!route.query.suiteSessionId && isJiufenAsset(props.assetId) && route.query.resume === '1') {
       savedDraft = await listeningAttempt.fetchOpenDraft(props.assetId)
       localRecord.value = savedDraft
       if (!savedDraft) throw new Error(t('listening.this-draft-no-longer-exists-return'))
@@ -1136,10 +1426,18 @@ async function initialize() {
       void loadPracticeAudio()
       await loadReview(savedDetail)
       if (savedDetail) void loadStudyMaterial()
-    } else if (!isPreview.value) {
-      await restoreDraft(savedDraft)
-      draftClock.start()
-      void loadPracticeAudio()
+    } else {
+      if (route.query.suiteSessionId) {
+        attemptId.value = suite.attemptId
+        await restoreDraft(savedDraft, route.query.suiteSessionId)
+        restoreSuitePosition()
+      } else {
+        await restoreDraft(savedDraft)
+        draftClock.start()
+      }
+      // Preview audio is started by the learner and does not restore a position.
+      if (isPreview.value) pendingAudioPosition.value = null
+      else void loadPracticeAudio()
     }
   } catch (loadError) {
     console.error('加载听力练习失败:', loadError)
@@ -1153,14 +1451,35 @@ async function initialize() {
     if (!error.value && draftRestored.value && activeQuestionId.value) {
       scrollToPracticeQuestion(activeQuestionId.value)
     }
+    if (route.query.suiteSessionId && !error.value && !reviewMode.value && payload.value && !disposed) beginSuiteClock()
   }
+}
+
+// Review opens on the answers tab, where highlights made on the question pane are out of sight.
+const markedSections = ref([])
+watch([reviewMode, attemptId, () => props.assetId], async ([reviewing, id, assetId], _, onCleanup) => {
+  markedSections.value = []
+  if (!reviewing || !id || !isTauriRuntime()) return
+  let active = true
+  onCleanup(() => { active = false })
+  const { items } = await listAnnotations(assetId, id).catch(() => ({ items: [] }))
+  if (!active) return
+  markedSections.value = [...new Set((items || [])
+    .filter(item => item.attemptId === id && ['highlight', 'note'].includes(item.kind))
+    .map(item => Number(/^listening-(\d)$/.exec(item.scope)?.[1]))
+    .filter(Boolean))].sort()
+}, { immediate: true })
+
+async function openMarkedQuestions() {
+  setReviewView('questions')
+  if (!markedSections.value.includes(activeSection.value)) await selectSection(markedSections.value[0])
 }
 
 // Each part replaces the question DOM. Only restore marks belonging to the
 // current attempt and part, after Vue has mounted the new question pane.
 watch([loading, activeSection, blindReview, submitted, error], async (_, __, onCleanup) => {
   resetHighlightUiState()
-  if (loading.value || error.value || !payload.value || isPreview.value || submitted.value) return
+  if (loading.value || error.value || !payload.value || submitted.value) return
   loadReadingNotes()
   if (reviewMode.value && !blindReview.value) return
   let active = true
@@ -1183,33 +1502,68 @@ function flushListeningDraft() {
   return attemptId.value ? draftQueue.save() : draftQueue.flush()
 }
 
+// Unsaved marks keep the learner where they are, and always say why.
+async function flushListeningEdits() {
+  if (!await flushReadingNotes()) submitError.value = notesError.value
+  else if (!await flushHighlightWrites()) submitError.value = t('reading.highlights-and-selection-notes-haven-t')
+  else return true
+  return false
+}
+
 async function handleTabVisibility(hidden) {
   draftClock.setHidden(hidden)
-  if (!hidden || loading.value) return
+  if (!hidden || loading.value || busy.value || suite?.outdated) return
+  if (suite && canWriteDraft()) draftClock.pause()
   const pending = [flushReadingNotes(), flushHighlightWrites()]
-  if (canWriteDraft() && !submitting.value) {
+  if (canWriteDraft()) {
     pauseDraftPlayback()
     pending.push(flushListeningDraft())
   }
   await Promise.all(pending)
 }
 
-useDraftLeaveGuard(async () => {
-  if (!await flushReadingNotes() || !await flushHighlightWrites()) return false
-  if (loading.value || !canWriteDraft()) return
-  if (submitting.value) return false
-  timeline.commitPendingText()
-  const wasRunning = draftClock.pause()
+function changesListeningDraft(to, from) {
+  return to.path !== from.path || to.query.suiteSessionId !== from.query.suiteSessionId
+    || (props.embedded && to.query.part !== from.query.part)
+}
+
+useDraftLeaveGuard(async to => {
+  if (savedDestination && to?.name === savedDestination.name && to.params.assetId === savedDestination.params.assetId
+    && to.query.suiteSessionId === suiteId) return true
+  if (busy.value) return false
+  if (suite?.outdated) return window.confirm(t('reading.suite-changed-leave'))
+  if (canWriteDraft()) timeline.commitPendingText()
+  leaving.value = true
+  let wasRunning = false
   let saved = false
   try {
+    if (!await flushListeningEdits()) return false
+    if (!canWriteDraft()) return true
+    wasRunning = draftClock.pause()
     pauseDraftPlayback()
     saved = await flushListeningDraft()
     return saved
   } finally {
-    if (!saved && wasRunning) draftClock.start()
+    leaving.value = false
+    if (!saved && wasRunning && !suite?.outdated) draftClock.start()
   }
-}, (to, from) => to.path !== from.path, handleTabVisibility)
-onBeforeUnmount(() => draftQueue.reset())
+}, changesListeningDraft, handleTabVisibility)
+onBeforeUnmount(() => {
+  disposed = true
+  draftQueue.reset()
+})
+
+if (suite) watch(() => suite.timer.timerRunning, running => running ? singleClock.start() : singleClock.pause())
+let suiteCheckpoint
+onMounted(() => {
+  suiteCheckpoint = suite && window.setInterval(() => {
+    if (suite.timer.timerRunning && canWriteDraft() && !busy.value) void draftQueue.save()
+  }, 10000)
+})
+onBeforeUnmount(() => {
+  window.clearInterval(suiteCheckpoint)
+  suite?.timer.stopPracticeTimer()
+})
 </script>
 
 <style src="../modules/practice-listening/styles/listening.css"></style>
@@ -1218,4 +1572,6 @@ onBeforeUnmount(() => draftQueue.reset())
 .listening-core-words { width: min(38rem, calc(100% - 2rem)); max-height: min(42rem, 85dvh); overflow: auto; padding: var(--anth-space-4); }
 .listening-core-words header { display: flex; align-items: center; justify-content: space-between; gap: var(--anth-space-2); }
 .listening-core-words h2 { margin: 0; }
+.listening-suite-cover { position: fixed; inset: 135px 0 78px; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--bg, #f5f3ed); }
+.listening-exam.is-embedded :deep(.practice-review-exit) { display: none; }
 </style>
