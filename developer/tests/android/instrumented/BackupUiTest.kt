@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import java.io.File
@@ -29,10 +31,13 @@ class BackupUiTest {
     private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()
     private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private val provider = Uri.parse("content://org.ielts.evo.android.debug.test.backup-control")
-    private fun waitFor(tag: String) = compose.waitUntil(20_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitFor(tag: String) = compose.waitUntil(20_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    }
     private fun action(tag: String) { compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag(tag)); compose.onNodeWithTag(tag).performScrollTo().performClick() }
     private fun status(text: String) = compose.waitUntil(20_000) {
-        compose.onAllNodes(hasTestTag("backup-status") and hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+        compose.onAllNodes(hasTestTag("backup-status") and hasText(text, substring = true))
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     }
     private fun waitForPicker() = compose.waitUntil(20_000) {
         // Keep advancing Compose's test clock while capture finishes and the
@@ -40,21 +45,48 @@ class BackupUiTest {
         // not drive the app's pending recomposition under the Compose rule.
         device.hasObject(By.pkg(Pattern.compile(".*documentsui")))
     }
+    private fun cancelPicker() {
+        waitForPicker()
+        // A first Back may dismiss the filename keyboard or the roots drawer.
+        // Stop as soon as DocumentsUI leaves, without navigating the app itself.
+        repeat(3) {
+            device.pressBack()
+            if (device.wait(Until.gone(By.pkg(Pattern.compile(".*documentsui"))), 2_000)) return
+        }
+        error("System picker did not close after cancellation")
+    }
     @Before fun prepare() {
         app.database.clearAllTables()
         runBlocking { seedBackupFixture(app.database); app.preferences.setTheme("system") }
         app.contentResolver.call(provider, "reset", null, null)
         waitFor("library-list"); compose.onNodeWithTag("nav-SETTINGS").performClick(); waitFor("settings-list")
     }
+    private fun clickSystem(selector: BySelector, missing: String) {
+        repeat(5) {
+            device.waitForIdle()
+            try {
+                val bounds = device.wait(Until.findObject(selector), 2_000)?.visibleBounds
+                if (bounds != null && !bounds.isEmpty) {
+                    // Do not keep an accessibility-node reference across the
+                    // click: opening the drawer immediately replaces its tree.
+                    check(device.click(bounds.centerX(), bounds.centerY()))
+                    return
+                }
+            } catch (_: StaleObjectException) {
+                // Only locating the control is retried; no click was injected.
+            }
+        }
+        error(missing)
+    }
     private fun chooseAndSave() {
         val roots = By.text("EVO backup tests")
         waitForPicker()
         if (!device.hasObject(roots)) {
-            requireNotNull(device.wait(Until.findObject(By.desc(Pattern.compile("Show roots|Open navigation drawer", Pattern.CASE_INSENSITIVE))), 5_000))
-                { "Missing document roots control" }.click()
+            clickSystem(By.desc(Pattern.compile("Show roots|Open navigation drawer", Pattern.CASE_INSENSITIVE)),
+                "Missing document roots control")
         }
-        requireNotNull(device.wait(Until.findObject(roots), 10_000)) { "Missing test document provider" }.click()
-        requireNotNull(device.wait(Until.findObject(By.text(Pattern.compile("save", Pattern.CASE_INSENSITIVE))), 10_000)) { "Missing system Save action" }.click()
+        clickSystem(roots, "Missing test document provider")
+        clickSystem(By.text(Pattern.compile("save", Pattern.CASE_INSENSITIVE)), "Missing system Save action")
     }
     private fun exported(): BackupSnapshotV1 {
         val uri = Uri.parse(requireNotNull(app.contentResolver.call(provider, "result", null, null)!!.getString("uri")))
@@ -75,8 +107,7 @@ class BackupUiTest {
     @Test fun systemPickerCancelRecreationAndSavePreserveAllData() {
         val before = runBlocking { app.backups.capture() }
         action("backup-export")
-        waitForPicker()
-        device.pressBack(); status("取消")
+        cancelPicker(); status("取消")
         assertEquals(before, runBlocking { app.backups.capture() })
         val previous = compose.activity
         action("backup-export")
