@@ -9,7 +9,7 @@ use reqwest::{ClientBuilder, RequestBuilder, Url};
 use serde_json::{json, Value};
 
 use super::chat::{read_string, stream_failure};
-use super::ir::{CanonicalEvent, CanonicalRequest, Message};
+use super::ir::{content_parts, CanonicalEvent, CanonicalRequest, Message};
 use super::{StreamDecoder, WireAdapter};
 
 pub(super) struct GeminiAdapter;
@@ -91,9 +91,12 @@ fn contents(messages: &[Message]) -> Vec<Value> {
     let mut turns = Vec::new();
     for (index, message) in messages.iter().enumerate() {
         match message {
-            Message::Text { role, content } if role != "system" => {
+            Message::Text { role, content, images } if role != "system" => {
                 let role = if role == "assistant" { "model" } else { "user" };
-                turns.push(json!({"role":role,"parts":[{"text":content}]}));
+                let parts = content_parts(content, images, |text| json!({"text":text}), |image| {
+                    json!({"inlineData":{"mimeType":image.media_type,"data":image.data}})
+                });
+                turns.push(json!({"role":role,"parts":parts}));
             }
             Message::Assistant { content, tool_calls, reasoning } => {
                 let parts = match reasoning {

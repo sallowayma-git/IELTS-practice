@@ -26,9 +26,20 @@ pub(crate) fn setup_writes(
     // Bundled packs, or a newer signed content pack installed by OTA.
     commands::ota::seed_content_at_startup(app, paths, db)?;
     seed_listening_pack(&app.path().resource_dir()?.join("listening"), db);
+    restore_authored_files(paths, db);
     recover_interrupted_work(db);
     heal_recall_index_in_background(app);
     Ok(())
+}
+
+/// A database restored from another machine brings the learner's papers without
+/// their payload files. A failure leaves the rest of the app usable.
+pub(crate) fn restore_authored_files(paths: &AppPaths, db: &AppDb) {
+    match db.with_conn(|conn| ielts_db::authoring::rewrite_files(conn, &paths.authored)) {
+        Ok(0) => {}
+        Ok(count) => tracing::info!(count, "restored authored paper files"),
+        Err(err) => tracing::error!(error = %err, "failed to restore authored paper files"),
+    }
 }
 
 /// The listening pack is optional: a build without it stays usable, and a bad

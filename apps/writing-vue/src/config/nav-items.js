@@ -25,8 +25,10 @@ export const NAV_ITEMS = [
     sub: [
       { key: 'reading', to: libraryView('browse'), get label() { return t('settings.reading') }, match: ['/'], view: 'browse' },
       { key: 'writing', to: '/topics', get label() { return t('settings.writing') }, match: ['/topics', '/writing', '/evaluating/', '/result/'] },
-      { key: 'listening', to: '/listening', get label() { return t('shell.listening') }, match: ['/listening'] }
-    ]
+      { key: 'listening', to: '/listening', get label() { return t('shell.listening') }, match: ['/listening'] },
+      { key: 'mine', to: '/my-questions', get label() { return t('authoring.my-questions') }, match: ['/my-questions'] },
+      { key: 'sets', to: '/sets', get label() { return t('sets.my-sets') }, match: ['/sets'] }
+    ].filter((item) => !lanBlocksNavKey(item.key))
   },
   ...(featureFlags.learnerModelV1
     ? [{ key: 'learner', to: '/reading/learner', get label() { return t('shell.skills') }, match: ['/reading/learner'] }]

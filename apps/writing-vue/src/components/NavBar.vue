@@ -49,7 +49,7 @@ import DoodleIcon from './DoodleIcon.vue'
 import { useNavLayout } from '../composables/useNavLayout.js'
 import { APP_NAME } from '../config/branding.js'
 import { NAV_ITEMS } from '../config/nav-items.js'
-import { historyReturnPath } from '../modules/history/return.js'
+import { historyReturnPath, returnLabelKey } from '../modules/history/return.js'
 import { loadCompanionProfile } from '../modules/companion/composables/useCompanionProfile.js'
 
 const route = useRoute()
@@ -66,7 +66,8 @@ function matchesEntry(entry) {
 
 function isNavActive(item) {
   // A record opened from 历史 keeps 历史 lit instead of its own section.
-  if (historyReturnPath(route)) return item.key === 'history'
+  const origin = historyReturnPath(route)
+  if (origin) return item.key === (returnLabelKey(origin) ? 'browse' : 'history')
   return matchesEntry(item) || (item.sub ?? []).some(matchesEntry)
 }
 

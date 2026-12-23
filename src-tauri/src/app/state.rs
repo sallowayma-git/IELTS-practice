@@ -22,6 +22,8 @@ pub struct AppPaths {
     pub exports: PathBuf,
     pub diagnostics: PathBuf,
     pub db_dir: PathBuf,
+    /// Payload copies of the learner's own papers, and their recordings in `audio/`.
+    pub authored: PathBuf,
 }
 
 impl AppPaths {
@@ -33,6 +35,7 @@ impl AppPaths {
         let exports = app_data.join("exports");
         let diagnostics = app_data.join("diagnostics");
         let db_dir = app_data.join("db");
+        let authored = app_data.join("authored");
 
         Self {
             app_data,
@@ -42,6 +45,7 @@ impl AppPaths {
             exports,
             diagnostics,
             db_dir,
+            authored,
         }
     }
 
@@ -54,6 +58,7 @@ impl AppPaths {
             &self.exports,
             &self.diagnostics,
             &self.db_dir,
+            &self.authored.join("audio"),
         ] {
             fs::create_dir_all(dir)?;
         }
@@ -326,6 +331,7 @@ pub(crate) mod test_support {
             exports: root.join("exports"),
             diagnostics: root.join("diagnostics"),
             db_dir: root.join("db"),
+            authored: root.join("authored"),
         }
     }
 

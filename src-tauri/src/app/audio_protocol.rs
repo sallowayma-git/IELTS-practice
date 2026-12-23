@@ -149,7 +149,11 @@ pub(crate) fn serve(path: PathBuf, mime: &'static str, range: Option<String>) ->
 /// The file and MIME type behind an asset id. The database lock covers the
 /// lookup only; callers do the file IO after it is released.
 pub(crate) fn resolve<R: Runtime>(app: &AppHandle<R>, asset_id: &str) -> Option<(PathBuf, &'static str)> {
-    let root = crate::commands::listening::pack_root(app).ok()?;
+    let root = if asset_id.starts_with(ielts_domain::authored::AUTHORED_ASSET_PREFIX) {
+        app.state::<super::state::AppPaths>().authored.clone()
+    } else {
+        crate::commands::listening::pack_root(app).ok()?
+    };
     let db = app.state::<AppDb>();
     db.with_conn(|conn| ielts_db::resolve_listening_audio(conn, asset_id, &root)).ok()
 }

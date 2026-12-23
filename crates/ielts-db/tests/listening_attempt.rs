@@ -144,6 +144,73 @@ fn multi_choice_is_all_or_nothing_with_the_required_weight() {
 }
 
 #[test]
+fn an_array_key_scores_the_whole_set_in_any_order_or_nothing() {
+    for (chosen, marks) in [(json!(["C", "A"]), 2.0), (json!(["A", "B"]), 0.0)] {
+        let (_dir, conn, _pack, _sha) = seeded();
+        let result = submit_choices(&conn, "l1-test", json!({ "q4": chosen }));
+        assert_eq!(result.correct_count, marks);
+        assert_eq!(result.question_count, 7);
+    }
+}
+
+/// A shipped-style checkbox group: q4 and q5 share one bank, one key each.
+#[test]
+fn per_question_checkbox_keys_score_in_any_order() {
+    let mut payload = sample_payload();
+    payload["questionGroups"][2]["questionIds"] = json!(["q4", "q5"]);
+    payload["questionGroups"][2]["bodyHtml"] =
+        json!(r#"<input type="checkbox" name="q4-q5" value="A">"#);
+    payload["questionGroups"][3]["questionIds"] = json!(["q6"]);
+    payload["interactionModel"] = json!({});
+    payload["answerKey"]["q4"] = json!("A");
+    payload["answerKey"]["q5"] = json!("C");
+
+    for (q4, q5, expected) in [
+        ("C", "A", [true, true]),
+        ("B", "C", [false, true]),
+        ("A", "A", [true, false]),
+    ] {
+        let (dir, conn) = open_db();
+        let pack = dir.path().join("listening");
+        write_pack(&pack, &payload, &wav_bytes());
+        seed_builtin_listening_pack(&conn, &pack).unwrap();
+
+        let result = submit_choices(&conn, "l1-test", json!({ "q4": q4, "q5": q5 }));
+        let verdicts = ["q4", "q5"].map(|id| {
+            let answer = result.attempt.answers.iter().find(|a| a.question_id == id).unwrap();
+            answer.is_correct == Some(true)
+        });
+        assert_eq!(verdicts, expected, "{q4} {q5}");
+        let marks = expected.iter().filter(|mark| **mark).count() as f64;
+        assert_eq!(result.correct_count, marks);
+        assert_eq!(result.question_count, 6);
+    }
+}
+
+fn submit_choices(
+    conn: &rusqlite::Connection,
+    asset_id: &str,
+    answers: serde_json::Value,
+) -> ielts_db::listening::attempt::ListeningSubmitResult {
+    submit_listening_attempt(
+        conn,
+        &ListeningSubmitCommand {
+            attempt_id: "l-att-choices".into(),
+            asset_id: asset_id.into(),
+            asset_revision: None,
+            asset_fingerprint: None,
+            answers,
+            marked_questions: vec![],
+            question_timeline: vec![],
+            duration_ms: None,
+            title_snapshot: None,
+            idempotency_key: "listen-choices".into(),
+        },
+    )
+    .unwrap()
+}
+
+#[test]
 fn draft_restores_and_submit_is_idempotent() {
     let (_dir, conn, _pack, sha) = seeded();
     let draft = save_listening_draft(

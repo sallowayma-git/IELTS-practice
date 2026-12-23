@@ -519,7 +519,7 @@ fn audio_over_32_mib_is_rejected() {
     insert_listening_asset(&conn, &pack, &payload);
     fs::create_dir_all(pack.join("audio")).unwrap();
     let huge = fs::File::create(pack.join("audio/huge.wav")).unwrap();
-    huge.set_len(32 * 1024 * 1024 + 1).unwrap();
+    huge.set_len(ielts_db::MAX_LISTENING_AUDIO_BYTES + 1).unwrap();
 
     let err = resolve_listening_audio(&conn, "l1-test", &pack).unwrap_err();
     assert!(err.to_string().contains("exceeds"), "{err}");

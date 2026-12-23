@@ -154,8 +154,8 @@ export function buildListeningExplanationMap(value) {
 }
 
 export function useListeningAttempt() {
-  function newAttemptId() {
-    return listeningRepository.newKey('listen')
+  function newAttemptId(assetId = '') {
+    return listeningRepository.newKey(assetId.startsWith('user-') ? 'authored-attempt' : 'listen')
   }
 
   function newIdempotencyKey(prefix = 'draft') {

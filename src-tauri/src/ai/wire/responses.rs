@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 use super::chat::{supports_temperature, read_string, stream_failure};
-use super::ir::{CanonicalEvent, CanonicalRequest, Message};
+use super::ir::{content_parts, data_url, CanonicalEvent, CanonicalRequest, Message};
 use super::{is_direct_https, StreamDecoder, WireAdapter};
 
 pub(in crate::ai) struct ResponsesAdapter;
@@ -214,13 +214,17 @@ impl ResponsesDecoder {
     }
 }
 
-fn merge_item(terminal: &mut Value, done: Value) -> Result<(), String> {
+fn merge_item(terminal: &mut Value, mut done: Value) -> Result<(), String> {
     if terminal["type"] != done["type"]
         || (terminal["id"].is_string() && done["id"].is_string() && terminal["id"] != done["id"])
     {
         return Err("AI Responses output item type changed".into());
     }
     if done["type"] == "function_call" {
+        // An empty done value is only a placeholder when the terminal has one.
+        if done["arguments"] == "" && terminal["arguments"].is_string() {
+            done["arguments"] = terminal["arguments"].clone();
+        }
         let call = tool_call(&done, None)?;
         if tool_call(terminal, Some(&call.arguments_json))? != call {
             return Err("AI Responses returned conflicting tool calls".into());
@@ -319,8 +323,17 @@ fn input_messages(messages: &[Message]) -> Vec<Value> {
     let mut items = Vec::new();
     for message in messages {
         match message {
-            Message::Text { role, content } if role != "system" => {
-                items.push(text_message(role, content));
+            Message::Text { role, content, images } if role != "system" => {
+                items.push(if images.is_empty() {
+                    text_message(role, content)
+                } else {
+                    json!({"type": "message", "role": role, "content": content_parts(
+                        content,
+                        images,
+                        |text| json!({"type": "input_text", "text": text}),
+                        |image| json!({"type": "input_image", "image_url": data_url(image)}),
+                    )})
+                });
             }
             Message::Assistant {
                 content,
@@ -364,6 +377,7 @@ fn text_message(role: &str, text: &str) -> Value {
 fn tool_call(item: &Value, fallback: Option<&str>) -> Result<AgentToolCall, String> {
     let arguments = match item["arguments"].as_str() {
         None if item["arguments"].is_null() => fallback,
+        // Kept as is: the agent refuses the batch and the model can correct it.
         Some("") => fallback.or(Some("")),
         other => other,
     };
@@ -464,7 +478,7 @@ mod tests {
     fn closing_request(tool_choice_none: bool) -> CanonicalRequest {
         CanonicalRequest {
             model: "m".into(),
-            messages: vec![Message::Text { role: "user".into(), content: "answer now".into() }],
+            messages: vec![Message::Text { role: "user".into(), content: "answer now".into(), images: Vec::new() }],
             tools: vec![ielts_application::AgentToolDefinition {
                 name: "find".into(),
                 description: "Find".into(),
@@ -550,6 +564,30 @@ mod tests {
             assert!(body.get("max_output_tokens").is_none());
             assert!(body.get("temperature").is_none());
         }
+    }
+
+    #[test]
+    fn user_images_become_input_image_parts_and_text_only_messages_are_unchanged() {
+        let image = ielts_application::ChatImage {
+            label: "Page 1".into(), media_type: "image/jpeg".into(), data: "QUJD".into(),
+        };
+        let request = CompletionRequest {
+            messages: vec![
+                ChatMessage::new("user", "plain"),
+                ChatMessage::new("user", "read").with_images(vec![image]),
+            ],
+            temperature: 0.0,
+            cache_key: None,
+        };
+        let body = ResponsesAdapter.build(&CanonicalRequest::completion("m", &request), "");
+        assert_eq!(body["input"][0], json!({"type":"message","role":"user","content":[
+            {"type":"input_text","text":"plain"},
+        ]}));
+        assert_eq!(body["input"][1]["content"], json!([
+            {"type":"input_text","text":"read"},
+            {"type":"input_text","text":"Page 1"},
+            {"type":"input_image","image_url":"data:image/jpeg;base64,QUJD"},
+        ]));
     }
 
     #[test]

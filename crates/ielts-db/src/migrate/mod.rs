@@ -49,6 +49,20 @@ const STEPS: &[Step] = &[
         carry: |_| Ok(()),
         tables: &["sync_revisions", "sync_schedules", "sync_focus", "receipt_pools", "chart_files"],
     },
+    Step {
+        version: 12,
+        name: "practice_sets",
+        schema: include_str!("../../migrations/0004_practice_sets.sql"),
+        carry: |_| Ok(()),
+        tables: &[
+            "authored_exams",
+            "authored_versions",
+            "practice_sets",
+            "practice_set_items",
+            "practice_set_sessions",
+            "practice_set_session_items",
+        ],
+    },
 ];
 
 fn carry_version_9(conn: &Connection) -> DbResult<()> {
@@ -164,7 +178,7 @@ const LAYOUT_FINAL: i64 = 3;
 /// Created by schema 11, absent from every other layout.
 pub(crate) const STORAGE_TABLES: &[&str] = &["receipt_pools", "chart_files"];
 
-/// The structure of a database of `version`: only schema 11 has more than one.
+/// The sync layout changed during development of schema 11.
 fn layout_of(conn: &Connection, version: i64) -> DbResult<i64> {
     if version != 11 {
         return Ok(LAYOUT_FINAL);
@@ -196,6 +210,18 @@ fn has_layout(conn: &Connection) -> DbResult<bool> {
     )?)
 }
 
+// The first development build of schema 12 called the end time completed_at
+// and did not yet enforce a single owner per attempt. Never treat a missing
+// column in an unrelated layout as this preview.
+fn practice_set_preview(conn: &Connection) -> DbResult<bool> {
+    Ok(conn.query_row(
+        "SELECT group_concat(name, ',') = 'id,set_id,title,status,started_at,completed_at'
+         FROM (SELECT name FROM pragma_table_info('practice_set_sessions') ORDER BY cid)",
+        [],
+        |row| row.get(0),
+    )?)
+}
+
 /// Classify the schema marker without writing, even when the file is old.
 pub fn schema_state(conn: &Connection) -> DbResult<SchemaState> {
     let version = current_version(conn)?;
@@ -208,7 +234,8 @@ pub fn schema_state(conn: &Connection) -> DbResult<SchemaState> {
             return Err(newer(version));
         }
         check_tables(conn, version, layout)?;
-        let current = version == latest_version() && layout == LAYOUT_FINAL;
+        let current = version == latest_version() && layout == LAYOUT_FINAL
+            && !(version == 12 && practice_set_preview(conn)?);
         return Ok(if current { SchemaState::Current } else { SchemaState::Upgradable(version) });
     }
     if version != 0 {
@@ -330,8 +357,15 @@ pub fn initialize_schema(conn: &mut Connection) -> DbResult<Vec<i64>> {
         );",
     )?;
     let mut applied = Vec::new();
-    if version == 11 {
+    if version == 11 && layout_of(&tx, 11)? != LAYOUT_FINAL {
         upgrade_development_layout(&tx)?;
+    }
+    if version == 12 && practice_set_preview(&tx)? {
+        tx.execute_batch(
+            "ALTER TABLE practice_set_sessions RENAME COLUMN completed_at TO ended_at;
+             CREATE UNIQUE INDEX idx_practice_set_session_items_attempt
+               ON practice_set_session_items(attempt_id) WHERE attempt_id IS NOT NULL;",
+        )?;
     }
     for step in STEPS.iter().filter(|step| step.version > version) {
         tx.execute_batch(step.schema)?;

@@ -2,6 +2,7 @@
 //! SQL. No table names, clauses, paths or executable actions come from a peer.
 use super::*;
 use super::words;
+use super::own_papers;
 use rusqlite::{params, params_from_iter};
 use serde_json::json;
 
@@ -395,6 +396,11 @@ pub(super) fn overlay(c: &Connection, key: &str, v: &mut Value, head: &Value) ->
             let (ns, k) = (v["namespace"].as_str().unwrap_or("").to_owned(), v["key"].as_str().unwrap_or("").to_owned());
             let mut value = v["value"].clone();
             words::note_carry(c, &ns, &k, &mut value, &head["value"])?;
+            // Editing only a local highlight moves the row's stamp but is
+            // not a new revision.
+            if own_papers::is_sources(&ns, &k) && value == head["value"] {
+                v["updated_at"] = head["updated_at"].clone();
+            }
             v["value"] = value;
         }
         _ => (),
@@ -410,7 +416,10 @@ fn put_note(c: &Connection, id: &str, v: &Value) -> DbResult<()> {
     if !listed || json!([ns, k]).to_string() != id {
         return Err(invalid());
     }
-    let value = words::note_in(c, ns, k, &v["value"])?;
+    let mut value = words::note_in(c, ns, k, &v["value"])?;
+    if own_papers::is_sources(ns, k) {
+        own_papers::keep_own_sources(c, &mut value)?;
+    }
     // The stamp is part of the document: applying it must not make a new edit.
     c.execute("INSERT INTO settings(namespace,key,value_json,updated_at) VALUES(?1,?2,?3,?4)
         ON CONFLICT(namespace,key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at",

@@ -6,6 +6,7 @@
 /// task rules append after it, so identity wording lives in exactly one place.
 pub const TEACHER_IDENTITY: &str = "You are IELTS EVO, a local-first IELTS study coach.";
 
+pub mod authored;
 pub mod cognitive_read;
 pub mod coach_feedback;
 pub mod companion;

@@ -3,8 +3,25 @@ const DETAIL_ROUTES = new Set([
   'PracticeReadingSuiteReview', 'PracticeReadingSuite', 'OnlineReadingSuite',
   'PracticeReading'
 ])
+// What a paper opened from a set, or from My questions, can pass through on its way back.
+const PRACTICE_ROUTES = new Set([
+  'PracticeReading', 'PracticeReadingReview', 'PracticeListening', 'PracticeListeningReview',
+  'Compose', 'Evaluating', 'Result'
+])
 
 const isHistoryPath = path => typeof path === 'string' && (path === '/history' || path.startsWith('/history?'))
+export const isSetSessionPath = path => typeof path === 'string' && path.startsWith('/sets/session/')
+const isMyQuestionsPath = path => typeof path === 'string' && /^\/my-questions(?:$|[/?])/.test(path)
+const returnsFrom = (name, path) => (isHistoryPath(path) && DETAIL_ROUTES.has(name)) ||
+  ((isSetSessionPath(path) || isMyQuestionsPath(path)) && PRACTICE_ROUTES.has(name))
+const ORIGIN_ROUTES = new Set(['History', 'PracticeSetSession', 'MyQuestions', 'ExamEditor'])
+
+/** The message key naming where `path` leads; null for the records list. */
+export function returnLabelKey(path) {
+  if (isSetSessionPath(path)) return 'sets.back-to-set'
+  if (!isMyQuestionsPath(path)) return null
+  return path.startsWith('/my-questions/') ? 'authoring.back-to-editor' : 'authoring.back-to-my-questions'
+}
 
 // Keep the source on the browser entry so a reload, suite part change or
 // visit to another review in the same chain can still exit to the list.
@@ -14,25 +31,27 @@ export function installHistoryReturn(router) {
     if (failure) return
     const state = window.history.state || {}
     const { position } = state
-    if (current && DETAIL_ROUTES.has(to.name) && position === current.position + 1 && state.back === from.fullPath) {
-      const origin = from.name === 'History'
+    if (current && position === current.position + 1 && state.back === from.fullPath) {
+      const origin = ORIGIN_ROUTES.has(from.name)
         ? { path: from.fullPath, position: current.position }
         : current.origin
-      if (origin && !state.practiceHistoryOrigin) {
+      if (origin && returnsFrom(to.name, origin.path) && !state.practiceHistoryOrigin) {
         window.history.replaceState({ ...state, practiceHistoryOrigin: origin }, '')
       }
     }
-    current = { position, origin: DETAIL_ROUTES.has(to.name) ? window.history.state?.practiceHistoryOrigin : null }
+    const origin = window.history.state?.practiceHistoryOrigin
+    current = { position, origin: returnsFrom(to.name, origin?.path) ? origin : null }
   })
 }
 
+/** Where this page was opened from: the records list, a set run or My questions. */
 export function historyReturnPath(route) {
-  if (!route || !DETAIL_ROUTES.has(route.name) || typeof window === 'undefined') return null
+  if (!route || typeof window === 'undefined') return null
   void route.fullPath
   const state = window.history.state
   const path = state?.practiceHistoryOrigin?.path
-  if (isHistoryPath(path)) return path
-  return !state?.replaced && isHistoryPath(state?.back) ? state.back : null
+  if (returnsFrom(route.name, path)) return path
+  return !state?.replaced && returnsFrom(route.name, state?.back) ? state.back : null
 }
 
 export function returnToHistory(router, route, event) {

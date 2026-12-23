@@ -110,8 +110,9 @@ interface ReadingAttemptDependencies {
   isTauri?: () => boolean
 }
 
-function newAttemptId() {
-  return readingRepository.newKey('attempt')
+function newAttemptId(assetId = '') {
+  // A quoted id must still identify a local paper after the attempt is deleted.
+  return readingRepository.newKey(assetId.startsWith('user-') ? 'authored-attempt' : 'attempt')
 }
 
 function comparisonsToMap(comparisons: AnswerComparisonEntry[] | null | undefined) {
@@ -234,7 +235,7 @@ export function useReadingAttempt(options: ReadingAttemptDependencies = {}) {
     idempotencyKey,
     timerSnapshot
   }: PersistDraftInput) {
-    const id = attemptId || newAttemptId()
+    const id = attemptId || newAttemptId(assetId)
     return deps.saveReadingDraft({
       attemptId: id,
       assetId,
@@ -275,7 +276,7 @@ export function useReadingAttempt(options: ReadingAttemptDependencies = {}) {
     titleSnapshot,
     idempotencyKey
   }: SubmitInput) {
-    const id = attemptId || newAttemptId()
+    const id = attemptId || newAttemptId(assetId)
     const { source, result } = await deps.submitReadingAttempt({
       revisions,
       attemptId: id,

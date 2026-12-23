@@ -616,6 +616,7 @@ mod tests {
             exports: root.join("exports"),
             diagnostics: root.join("diagnostics"),
             db_dir: root.join("db"),
+            authored: root.join("authored"),
         };
         let db = AppDb::open(&paths).unwrap();
         (dir, db)

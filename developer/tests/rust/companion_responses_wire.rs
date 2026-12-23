@@ -221,6 +221,73 @@ fn responses_complete_calls_without_item_ids_supersede_argument_fragments() {
 }
 
 #[test]
+fn responses_keeps_empty_arguments_for_the_agent_and_refuses_absent_ones() {
+    let call = json!({"type":"function_call","id":"item","call_id":"c1","name":"lookup","arguments":""});
+    let done = |item: &Value| json!({"type":"response.output_item.done","item":item}).to_string();
+    let completed = |output: Value| json!({"type":"response.completed","response":{"output":output}}).to_string();
+    let arguments = |events: &[CanonicalEvent]| -> Vec<String> {
+        assert!(!events.iter().any(|e| matches!(e, CanonicalEvent::Rejected(_))));
+        events.iter().filter_map(|e| match e {
+            CanonicalEvent::ToolCall(call) => Some(call.arguments_json.clone()),
+            _ => None,
+        }).collect()
+    };
+    for (streamed, output) in [(true, json!([call])), (true, json!([])), (false, json!([call]))] {
+        let mut decoder = ResponsesDecoder::default();
+        if streamed {
+            assert!(decoder.decode_sse(None, &done(&call)).unwrap().is_empty());
+        }
+        let events = decoder.decode_sse(None, &completed(output)).unwrap();
+        assert_eq!(arguments(&events), [""]);
+    }
+    assert_eq!(arguments(&ResponsesAdapter.decode_json(&json!({"output":[call]})).unwrap()), [""]);
+
+    let mut absent = call.clone();
+    absent["arguments"] = Value::Null;
+    assert!(ResponsesDecoder::default().decode_sse(None, &done(&absent)).is_err());
+    assert!(ResponsesDecoder::default().decode_sse(None, &completed(json!([absent]))).is_err());
+}
+
+#[test]
+fn responses_full_arguments_win_over_empty_ones_in_either_item() {
+    let call = |arguments: Value| json!({
+        "type":"function_call","id":"item","call_id":"c1","name":"lookup","arguments":arguments
+    });
+    let merge = |done: &Value, terminal: &Value| {
+        let mut decoder = ResponsesDecoder::default();
+        let done = json!({"type":"response.output_item.done","item":done});
+        decoder.decode_sse(None, &done.to_string()).unwrap();
+        let completed = json!({"type":"response.completed","response":{"output":[terminal]}});
+        decoder.decode_sse(None, &completed.to_string())
+    };
+    let (empty, full) = (call(json!("")), call(json!(r#"{"q":1}"#)));
+    let absent = call(Value::Null);
+    for (done, terminal, expected) in [
+        (&empty, &full, &full),
+        (&full, &empty, &full),
+        (&full, &absent, &full),
+        (&empty, &absent, &empty),
+    ] {
+        let events = merge(done, terminal).unwrap();
+        let calls: Vec<_> = events.iter().filter_map(|e| match e {
+            CanonicalEvent::ToolCall(call) => Some(json!(call.arguments_json)),
+            _ => None,
+        }).collect();
+        assert_eq!(calls, [expected["arguments"].clone()]);
+        // The replayed item must carry the same arguments as the call.
+        assert!(events.iter().any(|e| matches!(e,
+            CanonicalEvent::ReasoningEcho(ReasoningEcho::Responses(items)) if items[0] == *expected)));
+    }
+
+    assert!(merge(&full, &call(json!(r#"{"q":2}"#))).is_err());
+    for field in ["name", "call_id"] {
+        let mut other = full.clone();
+        other[field] = json!("other");
+        assert!(merge(&empty, &other).is_err(), "{field}");
+    }
+}
+
+#[test]
 fn responses_one_complete_anonymous_item_cannot_cover_two_unfinished_calls() {
     let mut decoder = ResponsesDecoder::default();
     for id in ["one", "two"] {

@@ -21,6 +21,30 @@ use crate::ApplicationError;
 pub struct ChatMessage {
     pub role: String,
     pub content: String,
+    /// Sent after the text, in user turns only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<ChatImage>,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatImage {
+    /// Names the image for the model, such as "Page 3".
+    pub label: String,
+    pub media_type: String,
+    /// Base64, without a data-URL prefix.
+    pub data: String,
+}
+
+/// Never prints the image itself.
+impl std::fmt::Debug for ChatImage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ChatImage")
+            .field("label", &self.label)
+            .field("media_type", &self.media_type)
+            .field("data_bytes", &self.data.len())
+            .finish()
+    }
 }
 
 impl ChatMessage {
@@ -28,7 +52,13 @@ impl ChatMessage {
         Self {
             role: role.into(),
             content: content.into(),
+            images: Vec::new(),
         }
+    }
+
+    pub fn with_images(mut self, images: Vec<ChatImage>) -> Self {
+        self.images = images;
+        self
     }
 }
 

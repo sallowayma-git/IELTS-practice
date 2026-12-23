@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use super::wire::chat::{finish_reason_of, read_usage, token_usage, ChatAdapter, ChatUsage};
 use super::wire::ir::{CanonicalEvent, CanonicalRequest};
 use super::wire::{adapter, is_direct_https, StreamDecoder, WireAdapter};
-use super::context_window::{agent_input_tokens, completion_input_tokens};
+use super::context_window::{agent_input_tokens, completion_input_tokens, wire_body_tokens};
 use super::subscription::{failure as subscription_failure, AccountRef, PreparedRequest, SubscriptionPlugin, UpstreamAuth, UpstreamError};
 
 /// Transport-layer retries (5xx / 429 / timeout / connect) inside ONE gateway
@@ -433,7 +433,7 @@ fn agent_estimate_text(response: &AgentModelResponse) -> String {
 
 /// No provider usage: estimate the serialized request and the answer, flagged.
 fn estimated_usage_json(request: &Value, content: &str) -> Value {
-    let prompt = u64::from(estimate_tokens(&request.to_string()));
+    let prompt = u64::from(wire_body_tokens(request));
     let completion = u64::from(estimate_tokens(content));
     json!({
         "promptTokens": prompt,
@@ -1304,6 +1304,11 @@ pub(super) fn extract_provider_error_detail(body: &str) -> Option<String> {
     if collapsed.is_empty() {
         return None;
     }
+    // Some gateways echo the request: never carry an image into a message.
+    let collapsed = match collapsed.split_once(";base64,") {
+        Some((head, _)) => format!("{head};base64,…"),
+        None => collapsed,
+    };
     Some(match collapsed.char_indices().nth(MAX_PROVIDER_ERROR_DETAIL) {
         Some((cut, _)) => format!("{}…", &collapsed[..cut]),
         None => collapsed,

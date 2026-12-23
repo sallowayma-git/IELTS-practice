@@ -6,14 +6,14 @@ mod conversation_tests {
     use WireProtocol::*;
 
     fn dialogue() -> CanonicalRequest {
-        let user = |value: &str| Message::Text { role: "user".into(), content: value.into() };
+        let user = |value: &str| Message::Text { role: "user".into(), content: value.into(), images: Vec::new() };
         let echo = ReasoningEcho::Chat(
             [("reasoning_content".into(), json!("live echo"))].into_iter().collect()
         );
         CanonicalRequest {
             model: "model".into(),
             messages: vec![
-                Message::Text { role: "system".into(), content: "policy".into() },
+                Message::Text { role: "system".into(), content: "policy".into(), images: Vec::new() },
                 user("first"),
                 Message::Assistant { content: Some("answer".into()), tool_calls: vec![], reasoning: None },
                 user("follow-up"),

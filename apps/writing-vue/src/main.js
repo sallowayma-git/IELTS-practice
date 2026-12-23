@@ -187,6 +187,28 @@ const router = createRouter({
             component: () => import('./views/TopicManagePage.vue')
         },
         {
+            path: '/my-questions',
+            name: 'MyQuestions',
+            component: () => import('./modules/authoring/MyQuestionsPage.vue')
+        },
+        {
+            path: '/my-questions/:examId',
+            name: 'ExamEditor',
+            component: () => import('./modules/authoring/ExamEditorPage.vue'),
+            props: true
+        },
+        {
+            path: '/sets',
+            name: 'PracticeSets',
+            component: () => import('./modules/practice-sets/PracticeSetsPage.vue')
+        },
+        {
+            path: '/sets/session/:sessionId',
+            name: 'PracticeSetSession',
+            component: () => import('./modules/practice-sets/PracticeSetSessionPage.vue'),
+            props: true
+        },
+        {
             path: '/speaking',
             name: 'IdictationSpeaking',
             component: () => import('../../../plug/idictation/SpeakingTopics.vue')

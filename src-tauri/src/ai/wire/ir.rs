@@ -1,9 +1,10 @@
 // Portions adapted from yetone/magpie (MIT), commit fc8eb2d2
 
 use ielts_application::{
-    AgentMessage, AgentModelRequest, AgentToolCall, AgentToolDefinition, CompletionRequest,
-    ReasoningEcho, TokenUsage,
+    AgentMessage, AgentModelRequest, AgentToolCall, AgentToolDefinition, ChatImage,
+    CompletionRequest, ReasoningEcho, TokenUsage,
 };
+use serde_json::Value;
 
 pub(in crate::ai) struct CanonicalRequest {
     pub model: String,
@@ -21,6 +22,8 @@ pub(in crate::ai) enum Message {
     Text {
         role: String,
         content: String,
+        /// Only user turns carry images.
+        images: Vec<ChatImage>,
     },
     Assistant {
         content: Option<String>,
@@ -48,13 +51,32 @@ pub(in crate::ai) enum CanonicalEvent {
     Done,
 }
 
+/// A user turn with images: its text, then each image's label and the image.
+pub(super) fn content_parts(
+    content: &str,
+    images: &[ChatImage],
+    text: impl Fn(&str) -> Value,
+    image: impl Fn(&ChatImage) -> Value,
+) -> Vec<Value> {
+    let mut parts = vec![text(content)];
+    for item in images {
+        parts.push(text(&item.label));
+        parts.push(image(item));
+    }
+    parts
+}
+
+pub(super) fn data_url(image: &ChatImage) -> String {
+    format!("data:{};base64,{}", image.media_type, image.data)
+}
+
 impl CanonicalRequest {
     pub fn system(&self) -> Option<String> {
         let system = self
             .messages
             .iter()
             .filter_map(|message| match message {
-                Message::Text { role, content } if role == "system" => Some(content.as_str()),
+                Message::Text { role, content, .. } if role == "system" => Some(content.as_str()),
                 _ => None,
             })
             .collect::<Vec<_>>();
@@ -70,6 +92,7 @@ impl CanonicalRequest {
                 .map(|message| Message::Text {
                     role: message.role.clone(),
                     content: message.content.clone(),
+                    images: if message.role == "user" { message.images.clone() } else { Vec::new() },
                 })
                 .collect(),
             tools: Vec::new(),
@@ -101,10 +124,12 @@ impl From<&AgentMessage> for Message {
             AgentMessage::System { content } => Self::Text {
                 role: "system".into(),
                 content: content.clone(),
+                images: Vec::new(),
             },
             AgentMessage::User { content } => Self::Text {
                 role: "user".into(),
                 content: content.clone(),
+                images: Vec::new(),
             },
             AgentMessage::Assistant {
                 content,

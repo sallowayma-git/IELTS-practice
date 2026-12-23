@@ -59,7 +59,9 @@ export const practiceAssets = {
 
   async get(activity, assetId) {
     const normalizedAssetId = String(assetId || '').trim()
-    if (isJiufenAsset(normalizedAssetId) || isIdictationMaterial(normalizedAssetId) || isIdictationReading(normalizedAssetId)) {
+    // Not in the bundled list: online papers, and the learner's own.
+    if (isJiufenAsset(normalizedAssetId) || isIdictationMaterial(normalizedAssetId) || isIdictationReading(normalizedAssetId)
+      || normalizedAssetId.startsWith('user-')) {
       const loaded = await getReadingAssetPayload(normalizedAssetId)
       return { ...loaded.asset, payload: loaded.payload }
     }

@@ -156,9 +156,12 @@ pub fn ensure_coach_thread(
         .clone()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| format!("coach-{}", Uuid::new_v4()));
+    // Deleting the attempt clears attempt_id. A thread about a paper the learner
+    // wrote names the paper itself, so device sync can still keep it here.
     conn.execute(
         "INSERT INTO coach_threads (id, attempt_id, asset_id, status, created_at, updated_at, kind, last_error_json)
-         VALUES (?1, ?2, ?3, 'active', ?4, ?4, ?5, NULL)",
+         VALUES (?1, ?2, coalesce(?3, (SELECT asset_id FROM attempts
+                    WHERE id = ?2 AND asset_id GLOB 'user-*' AND activity <> 'writing')), 'active', ?4, ?4, ?5, NULL)",
         params![id, cmd.attempt_id, cmd.asset_id, now, kind],
     )?;
     get_thread(conn, &id)

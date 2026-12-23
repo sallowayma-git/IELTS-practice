@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-authoring-pick-audio"
+description = "Enables the authoring_pick_audio command without any pre-configured scope."
+commands.allow = ["authoring_pick_audio"]
+
+[[permission]]
+identifier = "deny-authoring-pick-audio"
+description = "Denies the authoring_pick_audio command without any pre-configured scope."
+commands.deny = ["authoring_pick_audio"]

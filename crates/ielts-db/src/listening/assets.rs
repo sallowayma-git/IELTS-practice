@@ -16,20 +16,21 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
+use ielts_domain::authored::AUTHORED_ASSET_PREFIX;
 use ielts_domain::domain::{Activity, AssetSourceKind};
 use ielts_domain::dto::{PracticeAssetV2, PracticeAssetV2Payload};
 
 use crate::reading::assets::{
-    list_assets, practice_asset_from_row, set_question_kinds, strip_answer_attributes, AssetIndexEntry,
+    fingerprint_payload, list_assets, practice_asset_from_row, set_question_kinds, strip_answer_attributes, AssetIndexEntry,
 };
 use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::{DbError, DbResult};
 
 use super::question_kinds;
 
-/// The exam payload is a listening recording plus a paper; 32 MiB is far above
-/// any IELTS audio file and keeps a corrupt pack from exhausting memory.
-const MAX_AUDIO_BYTES: u64 = 32 * 1024 * 1024;
+/// A 30 minute paper at 320 kbps is about 70 MiB. The player asks for it in
+/// ranges, so the whole file is not held in memory.
+pub const MAX_LISTENING_AUDIO_BYTES: u64 = 128 * 1024 * 1024;
 
 const LISTENING_ACTIVITY: &str = "listening";
 
@@ -469,7 +470,8 @@ pub fn list_listening_assets(conn: &Connection) -> DbResult<Vec<AssetIndexEntry>
 }
 
 /// Load the listening payload (answer material included). The pack bytes were
-/// verified against the fingerprint at seed time and are not re-hashed here.
+/// verified against the fingerprint at seed time and are not re-hashed here;
+/// the learner's own papers are.
 pub fn load_listening_payload(
     conn: &Connection,
     asset_id: &str,
@@ -484,6 +486,10 @@ pub fn load_listening_payload(
     let raw = fs::read_to_string(content_ref)?;
     let payload: Value = serde_json::from_str(&raw)
         .map_err(|err| DbError::Validation(format!("listening asset json: {err}")))?;
+    // An authored version number can be reused after a restore.
+    if asset_id.starts_with(AUTHORED_ASSET_PREFIX) && fingerprint_payload(&payload) != asset.fingerprint {
+        return Err(DbError::Validation(format!("listening asset fingerprint mismatch: {asset_id}")));
+    }
     Ok(PracticeAssetV2Payload { asset, payload })
 }
 
@@ -554,9 +560,9 @@ pub fn resolve_listening_audio(
         })?;
     let resolved = resolve_pack_audio(pack_root, audio)?;
     let len = fs::metadata(&resolved)?.len();
-    if len == 0 || len > MAX_AUDIO_BYTES {
+    if len == 0 || len > MAX_LISTENING_AUDIO_BYTES {
         return Err(DbError::Validation(format!(
-            "listening audio is empty or exceeds {MAX_AUDIO_BYTES} bytes: {audio}"
+            "listening audio is empty or exceeds {MAX_LISTENING_AUDIO_BYTES} bytes: {audio}"
         )));
     }
     let mime = audio_mime(&resolved)?;

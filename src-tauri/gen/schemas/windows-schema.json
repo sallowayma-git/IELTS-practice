@@ -735,6 +735,18 @@
           "markdownDescription": "Enables the annotation_upsert command without any pre-configured scope."
         },
         {
+          "description": "Enables the authoring command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-authoring",
+          "markdownDescription": "Enables the authoring command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the authoring_pick_audio command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-authoring-pick-audio",
+          "markdownDescription": "Enables the authoring_pick_audio command without any pre-configured scope."
+        },
+        {
           "description": "Enables the background_job_status command without any pre-configured scope.",
           "type": "string",
           "const": "allow-background-job-status",
@@ -1027,6 +1039,18 @@
           "type": "string",
           "const": "allow-endless-submit",
           "markdownDescription": "Enables the endless_submit command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the exam_import_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-exam-import-cancel",
+          "markdownDescription": "Enables the exam_import_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the exam_import_run command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-exam-import-run",
+          "markdownDescription": "Enables the exam_import_run command without any pre-configured scope."
         },
         {
           "description": "Enables the export_history command without any pre-configured scope.",
@@ -1777,6 +1801,12 @@
           "type": "string",
           "const": "allow-practice-library-update-flags",
           "markdownDescription": "Enables the practice_library_update_flags command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the practice_sets command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-practice-sets",
+          "markdownDescription": "Enables the practice_sets command without any pre-configured scope."
         },
         {
           "description": "Enables the prompt_points_list command without any pre-configured scope.",
@@ -2631,6 +2661,18 @@
           "markdownDescription": "Denies the annotation_upsert command without any pre-configured scope."
         },
         {
+          "description": "Denies the authoring command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-authoring",
+          "markdownDescription": "Denies the authoring command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the authoring_pick_audio command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-authoring-pick-audio",
+          "markdownDescription": "Denies the authoring_pick_audio command without any pre-configured scope."
+        },
+        {
           "description": "Denies the background_job_status command without any pre-configured scope.",
           "type": "string",
           "const": "deny-background-job-status",
@@ -2923,6 +2965,18 @@
           "type": "string",
           "const": "deny-endless-submit",
           "markdownDescription": "Denies the endless_submit command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the exam_import_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-exam-import-cancel",
+          "markdownDescription": "Denies the exam_import_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the exam_import_run command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-exam-import-run",
+          "markdownDescription": "Denies the exam_import_run command without any pre-configured scope."
         },
         {
           "description": "Denies the export_history command without any pre-configured scope.",
@@ -3673,6 +3727,12 @@
           "type": "string",
           "const": "deny-practice-library-update-flags",
           "markdownDescription": "Denies the practice_library_update_flags command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the practice_sets command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-practice-sets",
+          "markdownDescription": "Denies the practice_sets command without any pre-configured scope."
         },
         {
           "description": "Denies the prompt_points_list command without any pre-configured scope.",

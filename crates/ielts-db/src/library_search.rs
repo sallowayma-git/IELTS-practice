@@ -161,6 +161,7 @@ fn materials(
            AND (?1 IS NULL OR pa.activity = ?1)
            AND (?2 IS NULL OR pa.id = ?2)
            AND (?3 IS NULL OR pa.id != ?3)
+           AND (?2 IS NOT NULL OR pa.activity = 'writing' OR pa.id NOT LIKE 'user-%')
          ORDER BY pa.id",
     )?;
     let rows = statement.query_map(

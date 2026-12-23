@@ -23,13 +23,16 @@ use crate::settings::{list_secret_refs, list_settings, NS_AI, NS_AI_SUB, NS_SECR
 use crate::sqlite::{open_connection, DbError, DbOpenOptions, DbResult};
 
 /// The format of a package taken from a database of the final structure: schema
-/// 11 with chart files and receipt pools. Format 29 is every older package
-/// (schemas 9, 10 and development builds of 11); it has neither and no
+/// 11 or newer with chart files and receipt pools. Later schemas only add
+/// tables, which the database version already selects. Format 29 is every older
+/// package (schemas 9, 10 and development builds of 11); it has neither and no
 /// attachments. Attempts are carried once, in `database`; the top-level
 /// `attempts` array is always empty. A package of any other format is
 /// rejected. Older rows are carried forward during the restore.
 pub const BACKUP_SCHEMA_VERSION: u32 = 30;
 const LEGACY_FORMAT: u32 = 29;
+/// The first schema a package of the current format can carry.
+const STORAGE_SCHEMA: i64 = 11;
 /// Settings namespace that describes this machine (e.g. the snapshot mirror
 /// folder). It is neither exported nor restored: a backup from another PC must
 /// not point this one at a folder it cannot reach, and a restore must not
@@ -139,6 +142,12 @@ pub const CANONICAL_TABLES: &[&str] = &[
     "sync_focus",
     "receipt_pools",
     "chart_files",
+    "authored_exams",
+    "authored_versions",
+    "practice_sets",
+    "practice_set_items",
+    "practice_set_sessions",
+    "practice_set_session_items",
 ];
 
 pub fn create_backup_package(conn: &Connection, app_version: &str) -> DbResult<BackupPackage> {
@@ -280,10 +289,9 @@ pub fn validate_backup(package: &BackupPackage) -> DbResult<Vec<String>> {
     }
     let version = i64::from(package.manifest.database_schema_version);
     require_supported_schema(version)?;
-    if format == BACKUP_SCHEMA_VERSION && version != latest_version() {
+    if format == BACKUP_SCHEMA_VERSION && version < STORAGE_SCHEMA {
         return Err(DbError::Validation(format!(
-            "backup format {format} carries database schema {}, not {version}",
-            latest_version()
+            "backup format {format} carries database schema {STORAGE_SCHEMA} or newer, not {version}"
         )));
     }
     if package.manifest.includes_secrets {
@@ -571,6 +579,15 @@ fn sql_value(value: &BackupSqlValue) -> SqlValue {
 }
 
 
+// Only translate the preview column name after verifying the original checksum.
+// Both the schema comparison and the INSERT use this exact projection.
+fn restore_columns(table: &BackupTable) -> impl Iterator<Item = &str> {
+    table.columns.iter().map(move |column| match (table.name.as_str(), column.as_str()) {
+        ("practice_set_sessions", "completed_at") => "ended_at",
+        (_, name) => name,
+    })
+}
+
 fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResult<()> {
     let target_version = current_version(conn)?;
     if target_version != latest_version() {
@@ -581,7 +598,7 @@ fn validate_target_schema(conn: &Connection, package: &BackupPackage) -> DbResul
     }
     for table in &package.database {
         let expected = table_columns(conn, &table.name)?;
-        if table.columns != expected {
+        if restore_columns(table).ne(expected.iter().map(String::as_str)) {
             return Err(DbError::Validation(format!(
                 "backup table {} columns do not match target schema",
                 table.name
@@ -658,10 +675,8 @@ fn restore_snapshot(
             restore_settings(tx, table)?;
             continue;
         }
-        let columns = table
-            .columns
-            .iter()
-            .map(|column| quote_identifier(column))
+        let columns = restore_columns(table)
+            .map(quote_identifier)
             .collect::<Vec<_>>()
             .join(", ");
         let placeholders = (1..=table.columns.len())
@@ -684,6 +699,12 @@ fn restore_snapshot(
     for (id, path) in local {
         bind.execute(params![id, path])?;
     }
+    // Authored payloads travel in `authored_versions`; the file copy is written
+    // again on this machine (`authoring::rewrite_files`).
+    tx.execute(
+        "UPDATE practice_assets SET content_ref = NULL WHERE id IN (SELECT asset_id FROM authored_versions)",
+        [],
+    )?;
     carry_rows_from(tx, version)?;
     // Verify the original package before restoring. Older packages may
     // contain now-forgotten copies, even when their source was tombstoned.
@@ -1112,7 +1133,32 @@ fn validate_logical_references(tables: &HashMap<&str, &BackupTable>) -> DbResult
     let journals = tables["daily_journals"];
     require_optional_refs(journals, "superseded_by", &journal_ids)?;
     require_refs(tables["dream_runs"], "journal_id", &journal_ids)?;
+    validate_practice_set_references(tables, &assets, &attempts)?;
     validate_prompt_profiles(tables["prompt_profiles"], tables["prompt_profile_items"])
+}
+
+/// Absent from packages older than schema 12.
+fn validate_practice_set_references(
+    tables: &HashMap<&str, &BackupTable>,
+    assets: &HashSet<String>,
+    attempts: &HashSet<String>,
+) -> DbResult<()> {
+    let Some(exams) = tables.get("authored_exams") else {
+        return Ok(());
+    };
+    let versions = tables["authored_versions"];
+    require_refs(versions, "exam_id", &text_set(exams, "id")?)?;
+    require_refs(versions, "asset_id", assets)?;
+    let sets = text_set(tables["practice_sets"], "id")?;
+    let members = tables["practice_set_items"];
+    require_refs(members, "set_id", &sets)?;
+    require_refs(members, "asset_id", assets)?;
+    let runs = tables["practice_set_sessions"];
+    require_refs(runs, "set_id", &sets)?;
+    let items = tables["practice_set_session_items"];
+    require_refs(items, "session_id", &text_set(runs, "id")?)?;
+    require_refs(items, "asset_id", assets)?;
+    require_optional_refs(items, "attempt_id", attempts)
 }
 
 /// At most one active profile; every item belongs to a profile, names a catalog

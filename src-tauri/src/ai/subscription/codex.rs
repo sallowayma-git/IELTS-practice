@@ -74,6 +74,16 @@ struct BrowserFlow {
     verifier: String,
 }
 
+fn has_images(body: &Value) -> bool {
+    body["input"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| item["content"].as_array())
+        .flatten()
+        .any(|part| part["type"] == "input_image")
+}
+
 #[async_trait]
 impl SubscriptionPlugin for CodexPlugin {
     fn manifest(&self) -> &PluginManifest {
@@ -198,6 +208,15 @@ impl SubscriptionPlugin for CodexPlugin {
     fn classify_error(&self, status: u16, body: &[u8], request: &PreparedRequest) -> UpstreamError {
         match status {
             401 => UpstreamError::Authenticate(relogin()),
+            // Checked first: resending without JSON mode cannot help here.
+            400 if has_images(&request.body)
+                && String::from_utf8_lossy(body).to_ascii_lowercase().contains("image") =>
+            {
+                UpstreamError::Rejected(failure(
+                    "ai.subscription.backend_rejected",
+                    "订阅后端不接受图片输入，请改用支持图片的 API Key 模型",
+                ))
+            }
             400 if request.body.pointer("/text/format/type")
                 == Some(&Value::String("json_object".into())) =>
             {

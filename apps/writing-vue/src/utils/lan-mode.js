@@ -5,10 +5,10 @@
 import { t } from '../i18n/index.js'
 
 /** Nav entries that do not exist on the tablet. */
-export const LAN_BLOCKED_NAV_KEYS = new Set(['settings'])
+export const LAN_BLOCKED_NAV_KEYS = new Set(['settings', 'mine', 'sets'])
 
 /** Route names the tablet cannot open; they redirect to the overview. */
-export const LAN_BLOCKED_ROUTE_NAMES = new Set(['Settings', 'IdictationSpeaking', 'Expressions'])
+export const LAN_BLOCKED_ROUTE_NAMES = new Set(['Settings', 'IdictationSpeaking', 'Expressions', 'MyQuestions', 'ExamEditor', 'PracticeSets', 'PracticeSetSession'])
 
 /** Library source filters backed by the desktop-only idictation window. */
 export const LAN_BLOCKED_SOURCES = new Set(['idictation', 'idictation-exam', 'idictation-jijing'])

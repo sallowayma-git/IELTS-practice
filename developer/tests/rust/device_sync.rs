@@ -31,8 +31,9 @@ fn every_backup_table_has_an_explicit_sync_policy() {
     let included = "sync_revisions sync_schedules sync_focus attempts attempt_answers writing_evaluations learning_events settings";
     let local="receipt_pools chart_files practice_assets prompt_profiles prompt_profile_items attempt_idempotency evaluation_events mode_idempotency agent_runs agent_tool_calls agent_context_snapshots background_jobs agent_checkpoints agent_action_approvals dictionary_entries vocabulary_review_state vocabulary_review_receipts";
     let documents="writing_topics reading_suites attempt_annotations writing_feedback_entries writing_drafts reading_suite_items endless_sessions reading_timer_states coach_threads coach_messages coach_feedback coach_reask_links explicit_user_preferences memory_items daily_journals weekly_digests memory_feedback agent_threads agent_messages study_plans study_plan_items checklist_lists checklist_tasks vocabulary_items vocabulary_memory practice_review_ratings vocabulary_list_metadata vocabulary_answer_log vocabulary_dictation_known vocabulary_dictation_dismissals";
+    let authored="authored_exams authored_versions practice_sets practice_set_items practice_set_sessions practice_set_session_items";
     let deferred="writing_simulations remote_reading_suites remote_reading_suite_snapshots remote_reading_suite_parts coach_strategy_assignments_v0 memory_evidence dream_runs memory_mutations soul_revisions memory_relations vocabulary_books vocabulary_book_units vocabulary_book_entries";
-    let mut policy: Vec<_> = [included, local, documents, deferred]
+    let mut policy: Vec<_> = [included, local, documents, deferred, authored]
         .into_iter()
         .flat_map(str::split_whitespace)
         .collect();
@@ -516,7 +517,7 @@ fn preview_eleven_adds_tables_once_without_a_second_version() {
         ielts_db::schema_state(&c).unwrap(),
         ielts_db::SchemaState::Upgradable(11)
     );
-    assert!(migrate(&mut c).unwrap().is_empty());
+    assert_eq!(migrate(&mut c).unwrap(), [12]);
     assert_eq!(
         ielts_db::schema_state(&c).unwrap(),
         ielts_db::SchemaState::Current
@@ -559,7 +560,7 @@ fn version_ten_upgrade_and_restore_invalidate_only_local_binding() {
     .unwrap();
     attempt(&c, "original", "untouched");
     let old = backup::create_backup_package(&c, "test").unwrap();
-    assert_eq!(migrate(&mut c).unwrap(), [11]);
+    assert_eq!(migrate(&mut c).unwrap(), [11, 12]);
     c.execute("INSERT INTO sync_binding VALUES(1,'test',1)", [])
         .unwrap();
     let current = backup::create_backup_package(&c, "test").unwrap();
@@ -1806,10 +1807,17 @@ fn local_submit_and_both_pending_keys_commit_or_roll_back_together() {
 
 // ---- the development layout of schema 11, as it really was --------------------
 
+/// Take a new database back to schema 11.
+fn forget_twelve(c: &Connection) {
+    c.execute_batch("DROP TABLE practice_set_session_items; DROP TABLE practice_set_sessions;
+        DROP TABLE practice_set_items; DROP TABLE practice_sets; DROP TABLE authored_versions;
+        DROP TABLE authored_exams; DELETE FROM schema_migrations WHERE version=12").unwrap();
+}
 /// A database file in the layout commit d9d83943 created, with learning rows,
 /// pairing state and copies in it.
 fn old_layout_file(path: &std::path::Path) {
     let c = ielts_db::migrate::open_and_migrate(path).unwrap();
+    forget_twelve(&c);
     let mut q = c.prepare("SELECT name FROM sqlite_schema WHERE type='trigger' AND name LIKE 'sync\\_%' ESCAPE '\\'").unwrap();
     let triggers: Vec<String> = q.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
     drop(q);
@@ -2566,6 +2574,7 @@ fn early_preview(path: &std::path::Path) {
 /// Sync layout 2: paired, with a head, a copy and a waiting draft, but no storage tables.
 fn layout_two(path: &std::path::Path) {
     let c = ielts_db::migrate::open_and_migrate(path).unwrap();
+    forget_twelve(&c);
     learner(&c);
     c.execute_batch("DROP TABLE receipt_pools; DROP TABLE chart_files; UPDATE sync_layout SET layout=2;
         INSERT INTO sync_binding VALUES(1,'kept-generation',1);
@@ -2627,21 +2636,21 @@ fn every_older_database_reaches_the_final_schema_eleven_in_a_file() {
 }
 
 #[test]
-fn a_database_of_version_twelve_is_refused_untouched_and_a_missing_final_table_is_broken() {
+fn a_database_of_version_thirteen_is_refused_untouched_and_a_missing_final_table_is_broken() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("live.db");
     let state = |c: &Connection| (schema_text(c), learning_rows(c), migration_rows(c));
     let before = {
         let c = ielts_db::migrate::open_and_migrate(&path).unwrap();
         learner(&c);
-        c.execute("INSERT INTO schema_migrations VALUES(12,'newer','now')", []).unwrap();
+        c.execute("INSERT INTO schema_migrations VALUES(13,'newer','now')", []).unwrap();
         state(&c)
     };
     assert!(ielts_db::migrate::open_and_migrate(&path).is_err());
     let c = Connection::open(&path).unwrap();
     assert!(ielts_db::schema_state(&c).is_err());
     assert_eq!(state(&c), before);
-    c.execute("DELETE FROM schema_migrations WHERE version=12", []).unwrap();
+    c.execute("DELETE FROM schema_migrations WHERE version=13", []).unwrap();
     c.execute_batch("DROP TABLE chart_files").unwrap();
     assert!(ielts_db::schema_state(&c).is_err());
     drop(c);
@@ -3332,4 +3341,218 @@ fn long_text_review_shows_the_difference_and_never_replaces_a_later_edit() {
     assert!(!decide(&fresh));
     assert_eq!(std::fs::read_dir(&a.worker.backups).unwrap().filter_map(|r| r.ok())
         .filter(|entry| entry.file_name().to_string_lossy().starts_with("pre-sync-decision-")).count(), 1);
+}
+
+// ---- the learner's own papers stay here --------------------------------------
+
+const HIGHLIGHTS: &str = "reading-vocabulary-occurrences";
+const OWN_SOURCE: &str = r#"["reading","user-mine-v1"]"#;
+const BUILTIN_SOURCE: &str = r#"["reading","p1"]"#;
+
+fn source_of(title: &str, quote: &str, item: &str) -> serde_json::Value {
+    let id = json!([item, "passage", 0, 1, quote]).to_string();
+    json!({"sourceTitle":title,"occurrences":[{"id":id,"itemId":item,"quote":quote,"context":format!("{quote} in context")}]})
+}
+fn highlights(c: &Connection) -> serde_json::Value {
+    ielts_db::get_setting(c, "frontend-preferences", HIGHLIGHTS).unwrap().unwrap().value
+}
+fn put_highlights(c: &Connection, value: &serde_json::Value) {
+    ielts_db::upsert_setting(c, "frontend-preferences", HIGHLIGHTS, value).unwrap();
+}
+/// A paper the learner wrote, one attempt on it, and a mistake note about that.
+fn own_paper(c: &Connection) {
+    c.execute_batch("INSERT INTO practice_assets(schema_version,id,activity,source_kind,title,fingerprint,created_at,updated_at)
+            VALUES(1,'user-mine-v1','reading','imported','SECRET own title','fp','now','now');
+        INSERT INTO attempts(schema_version,id,activity,asset_id,mode,status,started_at,title_snapshot,created_at,updated_at)
+            VALUES(1,'authored-attempt-own','reading','user-mine-v1','single','completed','2026-12-10','SECRET own title','now','now');
+        INSERT INTO agent_threads(id,user_id,thread_kind,title,created_at,updated_at)
+            VALUES('own-thread','local','workspace','chat','now','now');
+        INSERT INTO agent_messages(id,thread_id,role,sequence,content,created_at)
+            VALUES('own-message','own-thread','assistant',1,'About user-mine-v1','now')").unwrap();
+    let key = json!(["authored-attempt-own", "q1"]).to_string();
+    ielts_db::upsert_setting(c, "mistake_entries", &key,
+        &json!({"attemptId":"authored-attempt-own","reasonIds":[],"note":"SECRET note"})).unwrap();
+}
+/// Two machines sharing one word, the first one also holding its own paper.
+fn with_own_paper() -> (Db, Db) {
+    let (a, b) = (database(), database());
+    word(&a, "a-id", "serene");
+    word(&b, "b-id", "serene");
+    own_paper(&a);
+    (a, b)
+}
+fn own_entry() -> serde_json::Value {
+    source_of("SECRET own title", "SECRET quote", "a-id")
+}
+fn assert_nothing_secret(a: &Db, b: &Db) {
+    for key in live(a).keys() {
+        if let Some(record) = db::export(a, key).unwrap() {
+            let wire = serde_json::to_string(&record).unwrap();
+            assert!(!wire.contains("SECRET") && !wire.contains("user-mine"), "{key}: {wire}");
+        }
+    }
+    assert_eq!(count(b, "SELECT count(*) FROM settings WHERE value_json LIKE '%SECRET%'"), 0);
+    assert_eq!(count(b, "SELECT count(*) FROM sync_revisions WHERE payload LIKE '%SECRET%'"), 0);
+}
+#[test]
+fn own_paper_content_is_never_exported_and_ordinary_entries_still_sync() {
+    let (a, b) = with_own_paper();
+    put_highlights(&a, &json!({OWN_SOURCE: own_entry(), BUILTIN_SOURCE: source_of("Bees", "hive", "a-id")}));
+    converge(&[&a, &b]);
+    assert_nothing_secret(&a, &b);
+    assert_eq!(highlights(&b)[BUILTIN_SOURCE]["occurrences"][0]["itemId"], "b-id");
+    assert!(highlights(&b).get(OWN_SOURCE).is_none());
+    assert_eq!(highlights(&a)[OWN_SOURCE], own_entry());
+
+    // Editing only the local entry sends nothing.
+    let mut edited = highlights(&a);
+    edited[OWN_SOURCE]["sourceTitle"] = "SECRET renamed".into();
+    put_highlights(&a, &edited);
+    quiet(&[&a, &b]);
+}
+#[test]
+fn restored_word_list_evidence_is_local_even_when_the_word_is_shared() {
+    let (a, b) = with_own_paper();
+    let put = |db: &Connection, list: &str, item: &str, metadata: serde_json::Value| {
+        db.execute(
+            "INSERT INTO vocabulary_list_metadata(list_id,item_id,metadata_json,updated_at)
+             VALUES(?1,?2,?3,'now')",
+            [list, item, &metadata.to_string()],
+        ).unwrap();
+    };
+    put(&a, "errors", "a-id", json!({"examId":"user-mine-v1","questionId":"q1","userInput":"SECRET"}));
+    put(&a, "imported", "a-id", json!({"sourceAssetId":"user-mine-v1"}));
+    put(&a, "practice", "a-id", json!({"sourceAttemptId":"authored-attempt-own","source":"SECRET"}));
+    put(&a, "shared", "a-id", json!({"examId":"builtin"}));
+    put(&b, "errors", "b-id", json!({"examId":"other"}));
+    quiesce(&[&a, &b]);
+    assert_nothing_secret(&a, &b);
+    assert_eq!(count(&a, "SELECT count(*) FROM vocabulary_list_metadata WHERE metadata_json LIKE '%SECRET%'"), 2);
+    assert_eq!(count(&b, "SELECT count(*) FROM vocabulary_list_metadata"), 2);
+    assert_eq!(count(&b, "SELECT count(*) FROM vocabulary_list_metadata WHERE list_id='shared'"), 1);
+}
+#[test]
+fn an_ordinary_title_and_an_imported_topic_id_hold_nothing_back() {
+    let c = database();
+    own_paper(&c);
+    c.execute_batch("UPDATE practice_assets SET title='Reading';
+        INSERT INTO agent_messages(id,thread_id,role,sequence,content,created_at)
+            VALUES('plain','own-thread','assistant',2,'Reading takes practice','now');
+        INSERT INTO practice_assets(schema_version,id,activity,source_kind,title,fingerprint,created_at,updated_at)
+            VALUES(1,'user-topic','writing','imported','t','fp','now','now');
+        INSERT INTO writing_topics VALUES('user-topic','task2','\"t\"',NULL,0,'now','now',NULL);
+        INSERT INTO attempts(schema_version,id,activity,asset_id,mode,status,started_at,title_snapshot,created_at,updated_at)
+            VALUES(1,'essay-draft','writing','user-topic','bank','draft','2026-12-10','t','now','now');
+        INSERT INTO writing_drafts(attempt_id,content_text,updated_at) VALUES('essay-draft','one','now')").unwrap();
+    let keys = live(&c);
+    assert!(keys.keys().any(|key| key.contains("plain")), "{keys:?}");
+    assert!(keys.keys().any(|key| key.contains("essay-draft")), "{keys:?}");
+    assert!(!keys.keys().any(|key| key.contains("own-message") || key.contains("authored-attempt-own")), "{keys:?}");
+}
+#[test]
+fn local_entries_survive_a_peers_deletion_and_a_conflict() {
+    let (a, b) = with_own_paper();
+    put_highlights(&a, &json!({OWN_SOURCE: own_entry(), BUILTIN_SOURCE: source_of("Bees", "hive", "a-id")}));
+    converge(&[&a, &b]);
+
+    let rename = |c: &Connection, title: &str| {
+        let mut value = highlights(c);
+        value[BUILTIN_SOURCE]["sourceTitle"] = title.into();
+        put_highlights(c, &value);
+    };
+    rename(&a, "Bees at home");
+    rename(&b, "Bees abroad");
+    quiesce(&[&a, &b]);
+    assert_eq!(highlights(&a)[BUILTIN_SOURCE]["sourceTitle"], highlights(&b)[BUILTIN_SOURCE]["sourceTitle"]);
+    assert_eq!(highlights(&a)[OWN_SOURCE], own_entry());
+
+    put_highlights(&b, &json!({}));
+    quiesce(&[&a, &b]);
+    assert!(highlights(&a).get(BUILTIN_SOURCE).is_none());
+    assert_eq!(highlights(&a)[OWN_SOURCE], own_entry());
+    assert_nothing_secret(&a, &b);
+}
+#[test]
+fn a_document_of_local_entries_only_is_not_sent_but_still_receives() {
+    let (a, b) = with_own_paper();
+    put_highlights(&a, &json!({OWN_SOURCE: own_entry()}));
+    let key = format!("v:note:{}", json!(["frontend-preferences", HIGHLIGHTS]));
+    assert!(!live(&a).contains_key(&key));
+    put_highlights(&b, &json!({BUILTIN_SOURCE: source_of("Bees", "hive", "b-id")}));
+    quiesce(&[&a, &b]);
+    assert_eq!(highlights(&a)[OWN_SOURCE], own_entry());
+    assert_eq!(highlights(&a)[BUILTIN_SOURCE]["occurrences"][0]["itemId"], "a-id");
+    assert_nothing_secret(&a, &b);
+}
+#[test]
+fn a_quoted_local_attempt_id_still_blocks_export_after_deletion() {
+    let (a, b) = with_own_paper();
+    a.execute_batch(
+        "INSERT INTO attempts(schema_version,id,activity,asset_id,mode,status,started_at,created_at,updated_at)
+         VALUES(1,'authored-attempt-123-abc','reading','user-mine-v1','single','completed','2026-12-10','now','now');
+         INSERT INTO agent_messages(id,thread_id,role,sequence,content,created_at)
+         VALUES('quotation','own-thread','assistant',2,'authored-attempt-123-abc SECRET','now');",
+    ).unwrap();
+    ielts_db::with_delete_gate(&a, || {
+        Ok(a.execute("DELETE FROM attempts WHERE id='authored-attempt-123-abc'", [])?)
+    }).unwrap();
+    // There is no longer a matching attempt row, even on a fresh catalog.
+    assert!(!live(&a).keys().any(|key| key.contains("quotation")));
+    quiesce(&[&a, &b]);
+    assert_nothing_secret(&a, &b);
+}
+#[test]
+fn only_notes_about_own_papers_stay_here_after_their_attempt_is_deleted() {
+    let (a, b) = with_own_paper();
+    ielts_db::upsert_setting(&a, "mistake_entries", &json!(["ordinary", "q1"]).to_string(),
+        &json!({"attemptId":"ordinary","reasonIds":[],"note":"kept"})).unwrap();
+    ielts_db::with_delete_gate(&a, || {
+        Ok(a.execute("DELETE FROM attempts WHERE id='authored-attempt-own'", [])?)
+    }).unwrap();
+    quiesce(&[&a, &b]);
+    assert_nothing_secret(&a, &b);
+    assert_eq!(count(&b, "SELECT count(*) FROM settings WHERE namespace='mistake_entries'"), 1);
+}
+#[test]
+fn an_unreadable_row_is_skipped_and_the_rest_still_syncs() {
+    let (a, b) = with_own_paper();
+    let skipped = index(&a).skipped;
+    // An id with a control character cannot become a key.
+    a.execute_batch("INSERT INTO agent_messages(id,thread_id,role,sequence,content,created_at)
+        VALUES('bad'||char(10)||'id','own-thread','assistant',2,'plain','now')").unwrap();
+    word(&a, "late", "resilient");
+    quiesce(&[&a, &b]);
+    assert_eq!(index(&a).skipped, skipped + 1);
+    assert_eq!(count(&b, "SELECT count(*) FROM vocabulary_items WHERE term='resilient'"), 1);
+}
+#[test]
+fn a_coach_thread_about_an_own_paper_stays_here_after_its_attempt_is_deleted() {
+    let (a, b) = with_own_paper();
+    let start = |attempt: &str| {
+        let command = ielts_db::EnsureCoachThreadCommand {
+            thread_id: None, attempt_id: Some(attempt.into()), asset_id: None, kind: "chat".into(),
+        };
+        ielts_db::ensure_coach_thread(&a, &command).unwrap()
+    };
+    attempt(&a, "essay", "text");
+    assert_eq!(start("essay").asset_id, None, "an ordinary thread is stored as before");
+    let thread = start("authored-attempt-own");
+    a.execute("INSERT INTO coach_messages(id,thread_id,role,content,status,sequence,created_at)
+        VALUES('own-turn',?1,'assistant','SECRET answer','completed',1,'now')", [&thread.id]).unwrap();
+    assert!(ielts_db::delete_attempt(&a, "authored-attempt-own").unwrap());
+    let keys = live(&a);
+    assert!(!keys.keys().any(|key| key.contains("own-turn") || key.contains(&thread.id)), "{keys:?}");
+    quiesce(&[&a, &b]);
+    assert_nothing_secret(&a, &b);
+}
+#[test]
+fn a_word_from_a_deleted_topic_keeps_its_source_on_the_wire() {
+    let (a, _) = with_own_paper();
+    let source = |asset: &str| {
+        a.execute("UPDATE vocabulary_items SET source_asset_id=?1", [asset]).unwrap();
+        let db::Record::Document { body, .. } = db::export(&a, "v:word:serene").unwrap().unwrap() else { panic!() };
+        body["source_asset_id"].clone()
+    };
+    assert_eq!(source("user-deleted-topic"), "user-deleted-topic");
+    assert_eq!(source("user-mine-v1"), json!(null));
 }

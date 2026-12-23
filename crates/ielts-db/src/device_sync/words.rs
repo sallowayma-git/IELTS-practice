@@ -2,6 +2,7 @@
 //! and is never rewritten: ids in the vocabulary settings are translated to
 //! terms on export and back to this machine's ids on apply.
 use super::*;
+use super::own_papers;
 use serde_json::{json, Map};
 use std::collections::HashMap;
 
@@ -56,10 +57,11 @@ pub(super) fn read(c: &Connection, kind: &str, id: &str) -> DbResult<Option<Valu
         canonical(c, id)?.map_or(Ok(None), |item| json_row(c, &sql, [id, item.as_str()]))
     };
     match kind {
-        "word" => json_row(c, "SELECT json_object('normalized_term',normalized_term,'term',term,'definition',definition,
-            'phonetic',phonetic,'part_of_speech',part_of_speech,'example',example,'source_asset_id',source_asset_id,
-            'source_attempt_id',source_attempt_id,'tags_json',tags_json,'created_at',created_at,'updated_at',updated_at)
-            FROM vocabulary_items WHERE normalized_term=?1 ORDER BY created_at,id LIMIT 1", [id]),
+        "word" => json_row(c, &format!("SELECT json_object('normalized_term',normalized_term,'term',term,'definition',definition,
+            'phonetic',phonetic,'part_of_speech',part_of_speech,'example',example,
+            'source_asset_id',CASE WHEN {} THEN NULL ELSE source_asset_id END,
+            'source_attempt_id',CASE WHEN {} THEN NULL ELSE source_attempt_id END,'tags_json',tags_json,'created_at',created_at,'updated_at',updated_at)
+            FROM vocabulary_items WHERE normalized_term=?1 ORDER BY created_at,id LIMIT 1", own_source_asset(), own_source_attempt()), [id]),
         "wordLog" => Ok(json_row(c, "SELECT json_object('id',l.id,'term',v.normalized_term,'list_id',l.list_id,'session_id',l.session_id,
             'answered_at',l.answered_at,'recognition',l.recognition,'grade',l.grade,'spelling_answer',l.spelling_answer,
             'spelling_misses',l.spelling_misses,'skipped',l.skipped,'cycle_type',l.cycle_type,'intra_cycles',l.intra_cycles,
@@ -96,6 +98,25 @@ fn scalars(v: &Value, cols: &[&str]) -> DbResult<()> {
 fn word_item(c: &Connection, term: &str) -> DbResult<String> {
     canonical(c, term)?.ok_or_else(unavailable)
 }
+/// SQL: the word comes from a paper the learner wrote.
+fn own_source_asset() -> String {
+    own_papers::own_asset("vocabulary_items.source_asset_id")
+}
+/// SQL: the word comes from an attempt on such a paper.
+fn own_source_attempt() -> String {
+    format!("EXISTS(SELECT 1 FROM attempts a WHERE a.id=vocabulary_items.source_attempt_id AND {})", own_papers::own_asset("a.asset_id"))
+}
+/// A link to the learner's own paper was never sent, so its absence in a
+/// peer's copy does not remove it here.
+fn word_update(column: &str) -> String {
+    let incoming = format!("json_extract(?1,'$.{column}')");
+    let own = match column {
+        "source_asset_id" => own_source_asset(),
+        "source_attempt_id" => own_source_attempt(),
+        _ => return format!("{column}={incoming}"),
+    };
+    format!("{column}=CASE WHEN {incoming} IS NULL AND {own} THEN {column} ELSE {incoming} END")
+}
 fn put_word(c: &Connection, term: &str, v: &Value) -> DbResult<()> {
     scalars(v, WORD)?;
     if v["normalized_term"] != term || v["term"].as_str().is_none_or(|t| t.trim().is_empty()) {
@@ -116,7 +137,7 @@ fn put_word(c: &Connection, term: &str, v: &Value) -> DbResult<()> {
         None => c.execute(&format!("INSERT INTO vocabulary_items(id,normalized_term,{}) VALUES(?2,?3,{values})", WORD.join(",")),
             rusqlite::params![text, format!("vocab-{}", uuid::Uuid::new_v4()), term])?,
         Some(item) => {
-            let sets = WORD.iter().map(|k| format!("{k}=json_extract(?1,'$.{k}')")).collect::<Vec<_>>().join(",");
+            let sets = WORD.iter().map(|k| word_update(k)).collect::<Vec<_>>().join(",");
             c.execute(&format!("UPDATE vocabulary_items SET {sets} WHERE id=?2"), rusqlite::params![text, item])?
         }
     };
@@ -298,6 +319,13 @@ pub(super) fn note_out(c: &Connection, ns: &str, key: &str, v: &Value) -> DbResu
         return Ok(v.clone());
     }
     let terms = Terms::load(c)?;
+    let public;
+    let v = if own_papers::is_sources(ns, key) {
+        public = own_papers::public_sources(v);
+        &public
+    } else {
+        v
+    };
     Ok(walk(ns, key, v, &mut |id| terms.id_term.get(id).cloned()))
 }
 /// This machine's version of a wire document. A word it does not have yet
