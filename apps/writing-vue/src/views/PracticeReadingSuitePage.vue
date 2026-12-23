@@ -207,7 +207,7 @@ async function loadSuite(fillMissing = false) {
   try {
     const current = await suiteWorkflow.get(normalizedSessionId, { fillMissing })
     if (generation !== suiteLoadGeneration) return
-    const selected = current.sequence[Number(route.query.part)]
+    const selected = current?.sequence[Number(route.query.part)]
     if (selected?.status === 'submitted' && canOpenSuitePart(current, selected.index)) {
       await router.replace({ name: 'PracticeReadingSuiteReview', params: { sessionId: normalizedSessionId },
         query: { ...route.query, suiteSessionId: normalizedSessionId } })
