@@ -186,13 +186,12 @@ pub fn verify_reading(
         .as_str()
         .filter(|s| !s.is_empty())
         .ok_or("爱听写结果提交时间缺失")?;
-    let created_time =
-        chrono::DateTime::parse_from_rfc3339(created).map_err(|_| "爱听写创建时间格式未知")?;
-    let completed_time =
-        chrono::DateTime::parse_from_rfc3339(completed).map_err(|_| "爱听写提交时间格式未知")?;
+    let created_time = ielts_db::local_day::practice_instant(created).ok_or("爱听写创建时间格式未知")?;
+    let completed_time = ielts_db::local_day::practice_instant(completed).ok_or("爱听写提交时间格式未知")?;
     if created_time > completed_time {
         return Err("爱听写结果时间顺序异常".into());
     }
+    let completed_at = completed_time.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true);
     let duration = record["duration"]
         .as_u64()
         .filter(|n| *n <= 604800)
@@ -219,9 +218,9 @@ pub fn verify_reading(
             mode: AttemptMode::Single,
             suite_id: None,
             status: AttemptStatus::Completed,
-            started_at: created.into(),
-            submitted_at: Some(completed.into()),
-            completed_at: Some(completed.into()),
+            started_at: created_time.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
+            submitted_at: Some(completed_at.clone()),
+            completed_at: Some(completed_at),
             duration_ms: duration * 1000,
             score_value: Some(correct as f64 / answers.len() as f64),
             score_scale: Some(ScoreScale::Ratio),

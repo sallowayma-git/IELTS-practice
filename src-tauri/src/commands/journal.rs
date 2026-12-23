@@ -142,7 +142,7 @@ pub(crate) fn live_weekly_report(
             conn,
             "local",
             &window,
-            *now.offset(),
+            crate::app::clock::weekly_offset(),
             ielts_domain::WeeklyReportState::Live,
             now.with_timezone(&chrono::Utc),
         )
@@ -405,7 +405,9 @@ fn validate_weekly_mutations(
 ) -> Result<(Vec<MemoryMutationProposal>, usize), ApplicationError> {
     let pack = ctx
         .db
-        .with_conn(|conn| ielts_db::weekly_pack(conn, &ctx.query.user_id, ctx.window.start, ctx.window.end))
+        .with_conn(|conn| ielts_db::weekly_pack_in(
+            conn, &ctx.query.user_id, ctx.window.start, ctx.window.end, crate::app::clock::weekly_offset(),
+        ))
         .map_err(|error| ApplicationError::new("weekly.pack_failed", error.to_string(), true))?;
     let (signal_ids, promoted_signal_ids) = pack.signal_ids();
     let evidence = WeeklyEvidence {
@@ -492,7 +494,7 @@ pub(crate) fn finished_report(
             conn,
             "local",
             window,
-            *now.offset(),
+            crate::app::clock::weekly_offset(),
             state,
             now.with_timezone(&chrono::Utc),
         )

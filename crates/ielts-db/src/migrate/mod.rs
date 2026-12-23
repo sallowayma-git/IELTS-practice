@@ -312,6 +312,8 @@ fn rekey_words(tx: &Connection) -> DbResult<()> {
 /// missing steps share one transaction: the file is either fully upgraded or
 /// exactly what it was. The caller snapshots an existing database first.
 pub fn initialize_schema(conn: &mut Connection) -> DbResult<Vec<i64>> {
+    // Also used directly on in-memory connections, before replaying checklist receipts.
+    crate::attempts::time::register(conn)?;
     if schema_state(conn)? == SchemaState::Current {
         return Ok(Vec::new());
     }

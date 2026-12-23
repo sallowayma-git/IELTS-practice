@@ -1,4 +1,5 @@
 import { t, formatUiDate, uiLocale } from '../../i18n/index.js'
+import { practiceDay, practiceTimeZone } from '../../utils/practice-day.js'
 import { QUESTION_KIND_LABELS } from '../practice-reading/readingTags.js'
 import { LISTENING_KIND_LABELS } from '../practice-listening/listeningTags.js'
 
@@ -26,21 +27,14 @@ function questionKey(occurrence) {
 
 function occurredAt(value) {
   if (typeof value !== 'string' || !value) return null
-  const timestamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(value)
-    ? `${value.replace(' ', 'T')}Z`
-    : value
-  const date = new Date(timestamp)
+  const date = new Date(value.replace(/^(\d{4}-\d{2}-\d{2}) /, '$1T'))
   return Number.isFinite(date.getTime()) ? date : null
 }
 
-function localDay(date) {
-  if (!date) return ''
-  const pad = value => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
 export function formatMistakeTime(value) {
-  return formatUiDate(occurredAt(value), { dateStyle: 'medium', timeStyle: 'medium' }) || t('history.unknown-time-2')
+  return formatUiDate(occurredAt(value), {
+    dateStyle: 'medium', timeStyle: 'medium', timeZone: practiceTimeZone()
+  }) || t('history.unknown-time-2')
 }
 
 export function kindKey(occurrence) {
@@ -79,7 +73,7 @@ export function mistakeScope(occurrences, reasons, filters, { byOccurrence = fal
     seen.add(eventKey)
 
     if (filters.activity && filters.activity !== occurrence.activity) continue
-    const day = localDay(date)
+    const day = practiceDay(date)
     if (filters.start && (!day || day < filters.start)) continue
     if (filters.end && (!day || day > filters.end)) continue
 

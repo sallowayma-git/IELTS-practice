@@ -430,7 +430,7 @@ fn redone_questions(conn: &Connection, window: &[Obs]) -> DbResult<Vec<RedoQuest
         if !started.contains_key(attempt) {
             started.insert(attempt.to_owned(), attempt_start(conn, attempt));
         }
-        let before = started[attempt].or_else(|| instant_of(&o.at));
+        let before = started[attempt].or_else(|| moment(&o.at));
         let explained = before.is_some_and(|before| {
             asks[&(asset, revision)].iter().any(|(at, questions)| *at < before && questions.contains(&question))
         });
@@ -466,7 +466,7 @@ fn learner_asks(conn: &Connection, asset: &str, revision: &str) -> DbResult<Vec<
         let (at, payload) = row?;
         let payload = parse(payload.as_deref());
         let questions: BTreeSet<String> = focus_questions(&payload).into_iter().collect();
-        if let (Some(at), false) = (instant_of(&at), field(&payload, "action") == REVIEW_ACTION) {
+        if let (Some(at), false) = (moment(&at), field(&payload, "action") == REVIEW_ACTION) {
             asks.push((at, questions));
         }
     }
@@ -476,11 +476,7 @@ fn learner_asks(conn: &Connection, asset: &str, revision: &str) -> DbResult<Vec<
 fn attempt_start(conn: &Connection, attempt: &str) -> Option<DateTime<Utc>> {
     conn.query_row("SELECT started_at FROM attempts WHERE id = ?1", [attempt], |row| row.get::<_, String>(0))
         .ok()
-        .and_then(|at| instant_of(&at))
-}
-
-fn instant_of(at: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(at).ok().map(|value| value.with_timezone(&Utc))
+        .and_then(|at| moment(&at))
 }
 
 fn parse(payload: Option<&str>) -> Value {

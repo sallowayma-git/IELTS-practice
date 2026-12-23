@@ -6,9 +6,33 @@
 //! Each function has a `*_in(tz)` core so tests can pin a zone; production
 //! passes `chrono::Local`.
 
-use chrono::{DateTime, Local, NaiveDate, NaiveTime, TimeZone, Utc};
+use chrono::{DateTime, FixedOffset, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
 
 use crate::sqlite::{DbError, DbResult};
+
+/// A provider's explicit offset identifies an instant. A bare clock belongs
+/// to the desktop zone on that date, which may differ from today's offset.
+pub fn practice_instant(raw: &str) -> Option<DateTime<FixedOffset>> {
+    practice_instant_in(raw, &Local)
+}
+
+pub(crate) fn practice_instant_in<Tz: TimeZone>(raw: &str, tz: &Tz) -> Option<DateTime<FixedOffset>> {
+    let raw = raw.trim();
+    DateTime::parse_from_rfc3339(raw).ok().or_else(|| wall_time_in(raw, tz))
+}
+
+/// Like local midnight, the first occurrence wins during a fall-back.
+/// A skipped clock or a calendar date alone cannot prove a submission time.
+pub(crate) fn wall_time_in<Tz: TimeZone>(raw: &str, tz: &Tz) -> Option<DateTime<FixedOffset>> {
+    let format = match raw.as_bytes().get(10).copied()? {
+        b' ' => "%Y-%m-%d %H:%M:%S%.f",
+        b'T' => "%Y-%m-%dT%H:%M:%S%.f",
+        b't' => "%Y-%m-%dt%H:%M:%S%.f",
+        _ => return None,
+    };
+    let clock = NaiveDateTime::parse_from_str(raw, format).ok()?;
+    tz.from_local_datetime(&clock).earliest().map(|time| time.fixed_offset())
+}
 
 /// `[start, end)` of local day `day` (`YYYY-MM-DD`) in the machine's zone.
 pub fn day_bounds(day: &str) -> DbResult<(String, String)> {
@@ -36,7 +60,7 @@ pub fn day_of_in<Z: TimeZone, Tz: TimeZone>(instant: &DateTime<Z>, tz: &Tz) -> S
 }
 
 /// Register `ielts_local_day(ts)` on `conn`: the calendar day in `tz` of an
-/// RFC3339 timestamp, or NULL when malformed. Lets SQLite group by local day so
+/// practice timestamp, or NULL when malformed. Lets SQLite group by local day so
 /// only distinct days, not every event, leave the database.
 pub(crate) fn register_local_day_fn<Tz>(conn: &rusqlite::Connection, tz: Tz) -> DbResult<()>
 where
@@ -51,14 +75,14 @@ where
     Ok(())
 }
 
-/// Calendar day in `tz` of a stored RFC3339 timestamp; `None` when malformed.
+/// Calendar day in `tz` of a stored practice timestamp; `None` when malformed.
 pub(crate) fn day_of_timestamp_in<Tz: TimeZone>(timestamp: &str, tz: &Tz) -> Option<String> {
-    DateTime::parse_from_rfc3339(timestamp.trim()).ok().map(|instant| day_of_in(&instant, tz))
+    practice_instant_in(timestamp, tz).map(|instant| day_of_in(&instant, tz))
 }
 
 /// Start of `date` in `tz`. A midnight skipped by a DST gap starts at the first
 /// instant that does exist (the earliest mapping of the following hours).
-fn midnight_utc<Tz: TimeZone>(date: NaiveDate, tz: &Tz) -> DbResult<DateTime<Utc>> {
+pub(crate) fn midnight_utc<Tz: TimeZone>(date: NaiveDate, tz: &Tz) -> DbResult<DateTime<Utc>> {
     (0..=3)
         .find_map(|hour| {
             let time = NaiveTime::from_hms_opt(hour, 0, 0)?;

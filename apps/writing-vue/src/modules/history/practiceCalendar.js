@@ -1,5 +1,4 @@
-import { localDayOf } from '../checklist/checklistCore.js'
-import { practiceDay } from '../../utils/practice-day.js'
+import { deviceDay as localDayOf, practiceDay } from '../../utils/practice-day.js'
 
 // The selected month is a displayed calendar page. Its query keys name days
 // directly, with no UTC conversion of the page's first or last midnight.

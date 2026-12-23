@@ -37,7 +37,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, FixedOffset, SecondsFormat, Utc};
 use ielts_domain::{contains_security_marker, estimate_tokens, is_safe_for_prompt, REDACTED_UNTRUSTED_TEXT};
 use rusqlite::{params, Connection};
 use serde::Serialize;
@@ -55,7 +55,7 @@ use crate::learner::canonical_reading_skill_key;
 use crate::reading::scoring::normalize_question_id;
 use crate::sqlite::DbResult;
 use crate::weekly_report::coach_facts::{read_entry, CoachFact, LatestEvent, NoteVerdict};
-use crate::weekly_report::facts::{facts_of_window, WeekFacts};
+use crate::weekly_report::facts::{facts_of_window, report_day, WeekFacts};
 use crate::writing::evaluation::{EVALUATION_PROVIDER_SQL, LATEST_EVALUATION_ORDER};
 
 pub const WEEKLY_PACK_SCHEMA_VERSION: u32 = 4;
@@ -289,8 +289,8 @@ pub(crate) fn instant(value: DateTime<Utc>) -> String {
     value.to_rfc3339_opts(SecondsFormat::Secs, true)
 }
 
-fn day(at: &str) -> String {
-    at.chars().take(10).collect()
+fn day(at: &str, offset: Option<FixedOffset>) -> String {
+    moment(at).map(|at| report_day(&at, offset).to_string()).unwrap_or_else(|| at.chars().take(10).collect())
 }
 
 fn clip(text: &str, chars: usize) -> String {
@@ -338,9 +338,10 @@ pub(crate) fn window_observations(conn: &Connection, user_id: &str, from: &str, 
 }
 
 fn raw_window_observations(conn: &Connection, user_id: &str, from: &str, to: &str) -> DbResult<Vec<Obs>> {
+    use crate::attempts::time::TIMED_OBSERVATIONS;
     let mut statement = conn.prepare(&format!(
         "SELECT id, observation_type, polarity, value_num, value_text, payload_json, observed_at
-           FROM learner_observations
+           FROM {TIMED_OBSERVATIONS}
           WHERE user_id = ?1 AND projector_key = ?2 AND projector_version = ?3
             AND observation_type IN ({PACK_OBSERVATION_TYPES})
             AND julianday(observed_at) > julianday(?4) AND julianday(observed_at) <= julianday(?5)
@@ -707,7 +708,7 @@ fn attempt_score_id(conn: &Connection, user_id: &str, attempt: &str) -> Option<S
 
 /// A stored timestamp as an instant, so differently formatted offsets still order by real time.
 pub(crate) fn moment(at: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(at).ok().map(|value| value.with_timezone(&Utc))
+    crate::local_day::practice_instant(at).map(|value| value.to_utc())
 }
 
 /// One coach day on one attempt as a line citing the attempt's score, the one
@@ -716,7 +717,6 @@ pub(crate) fn moment(at: &str) -> Option<DateTime<Utc>> {
 /// `signals`, summarised once over the whole window. `None` when the day holds
 /// no feedback and no re-ask (it only asked, or only left notes).
 fn coach_line(fact: &CoachFact, title: &str, score: Option<&String>) -> Option<WeeklyLine> {
-    let latest = fact.latest.as_ref()?;
     let kinds: Vec<String> = fact
         .feedback
         .iter()
@@ -734,7 +734,7 @@ fn coach_line(fact: &CoachFact, title: &str, score: Option<&String>) -> Option<W
     }
     let facet = Facet::Coach { kinds: fact.feedback.clone(), reasks: fact.reasks };
     let ids = score.cloned().into_iter().collect();
-    Some(line(ids, day(&latest.at), "coach", format!("coach on {title}: {}", parts.join("; ")), facet))
+    Some(line(ids, fact.day.to_string(), "coach", format!("coach on {title}: {}", parts.join("; ")), facet))
 }
 
 /// The coach lines of the window, newest day first, within `budget` tokens, and
@@ -792,18 +792,19 @@ fn coach_signals(
     start: DateTime<Utc>,
     end: DateTime<Utc>,
     budget: u32,
+    offset: Option<FixedOffset>,
 ) -> DbResult<(Vec<PackSignal>, usize)> {
     let notes = read_coach_notes(conn, NoteRange::between(&instant(start), &instant(end)))?;
     let days = ((end - start).num_seconds() + 86_399).div_euclid(86_400).max(1);
     let entries = digest_notes(&notes, end, SignalWindows { recent_days: days, durable_days: days });
-    let traced: Vec<PackSignal> = entries.iter().filter_map(|entry| pack_signal(conn, user_id, entry)).collect();
+    let traced: Vec<PackSignal> = entries.iter().filter_map(|entry| pack_signal(conn, user_id, entry, offset)).collect();
     let total = traced.len();
     let (kept, _) = take_fitting(traced.into_iter().take(MAX_SIGNALS).collect(), budget);
     let omitted = total - kept.len();
     Ok((kept, omitted))
 }
 
-fn pack_signal(conn: &Connection, user_id: &str, entry: &SignalDigestEntry) -> Option<PackSignal> {
+fn pack_signal(conn: &Connection, user_id: &str, entry: &SignalDigestEntry, offset: Option<FixedOffset>) -> Option<PackSignal> {
     let read = read_entry(entry)?;
     let mut ids: Vec<String> = Vec::new();
     for message in &entry.source_message_ids {
@@ -831,8 +832,8 @@ fn pack_signal(conn: &Connection, user_id: &str, entry: &SignalDigestEntry) -> O
         horizon: entry.horizon.as_str(),
         repeat_count: entry.repeat_count,
         distinct_assets: entry.distinct_assets,
-        first_seen: day(&instant(entry.first_seen)),
-        last_seen: day(&instant(entry.last_seen)),
+        first_seen: report_day(&entry.first_seen, offset).to_string(),
+        last_seen: report_day(&entry.last_seen, offset).to_string(),
         ids,
     })
 }
@@ -909,14 +910,17 @@ fn is_id_token(token: &str) -> bool {
 
 /// A coach thread opened in the window on an attempt finished before it: the
 /// learner went back to an older attempt.
-fn review_lines(conn: &Connection, user_id: &str, from: &str, to: &str, assets: &mut AssetBook<'_>) -> DbResult<Vec<WeeklyLine>> {
+fn review_lines(
+    conn: &Connection, user_id: &str, from: &str, to: &str, assets: &mut AssetBook<'_>, offset: Option<FixedOffset>,
+) -> DbResult<Vec<WeeklyLine>> {
+    use crate::attempts::time::TIMED_ATTEMPTS;
     let mut statement = conn.prepare(
-        "SELECT t.attempt_id, a.asset_id, t.created_at, a.completed_at
-           FROM coach_threads t JOIN attempts a ON a.id = t.attempt_id
+        &format!("SELECT t.attempt_id, a.asset_id, t.created_at, a.completed_at
+           FROM coach_threads t JOIN {TIMED_ATTEMPTS} a ON a.id = t.attempt_id
           WHERE a.activity = 'reading' AND a.completed_at IS NOT NULL
             AND julianday(t.created_at) > julianday(?1) AND julianday(t.created_at) <= julianday(?2)
             AND julianday(a.completed_at) <= julianday(?1)
-          ORDER BY julianday(t.created_at), t.id",
+          ORDER BY julianday(t.created_at), t.id"),
     )?;
     let rows = statement.query_map(params![from, to], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?, row.get::<_, String>(2)?, row.get::<_, String>(3)?))
@@ -925,9 +929,9 @@ fn review_lines(conn: &Connection, user_id: &str, from: &str, to: &str, assets: 
     for row in rows {
         let (attempt, asset, opened, finished) = row?;
         let asset = asset.unwrap_or_default();
-        let text = format!("reviewed {asset} \"{}\", attempt of {}", assets.title(&asset, &attempt), day(&finished));
+        let text = format!("reviewed {asset} \"{}\", attempt of {}", assets.title(&asset, &attempt), day(&finished, offset));
         let ids = attempt_score_id(conn, user_id, &attempt).into_iter().collect();
-        lines.push(line(ids, day(&opened), "review", text, Facet::Review));
+        lines.push(line(ids, day(&opened, offset), "review", text, Facet::Review));
     }
     Ok(lines)
 }
@@ -1052,7 +1056,7 @@ fn cap_lines(lines: Vec<WeeklyLine>, budget: u32) -> (Vec<WeeklyLine>, usize) {
     (kept, omitted)
 }
 
-pub(crate) fn active_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<PackMemory>> {
+pub(crate) fn active_memories(conn: &Connection, user_id: &str, offset: Option<FixedOffset>) -> DbResult<Vec<PackMemory>> {
     let mut statement = conn.prepare(&format!(
         "SELECT id, namespace, scope, canonical_key, content, version, COALESCE(last_observed_at, updated_at),
                 improvement_state, recall_count
@@ -1075,7 +1079,7 @@ pub(crate) fn active_memories(conn: &Connection, user_id: &str) -> DbResult<Vec<
             canonical_key: row.get(3)?,
             statement: clip(&content, MEMORY_CHARS),
             version: row.get::<_, i64>(5)? as u64,
-            last_observed_at: day(&row.get::<_, String>(6)?),
+            last_observed_at: day(&row.get::<_, String>(6)?, offset),
             improvement_state: row.get(7)?,
             recall_count: row.get::<_, i64>(8)?.max(0) as u32,
         })
@@ -1131,21 +1135,27 @@ fn explicit_preferences(conn: &Connection, user_id: &str) -> DbResult<Vec<PackPr
     rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
 }
 
-/// Build the weekly pack for the window `(start, end]`. Deterministic: the same
-/// database and window always give the same bytes.
+/// Build the weekly pack for the window `(start, end]` in the desktop zone.
 pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: DateTime<Utc>) -> DbResult<WeeklyPack> {
+    weekly_pack_in(conn, user_id, start, end, None)
+}
+
+/// The pack and its report must use the same clock, including simulated weeks.
+pub fn weekly_pack_in(
+    conn: &Connection, user_id: &str, start: DateTime<Utc>, end: DateTime<Utc>, offset: Option<FixedOffset>,
+) -> DbResult<WeeklyPack> {
     ensure_observations_fresh(conn)?;
     let (from, to) = (instant(start), instant(end));
     let window = window_observations(conn, user_id, &from, &to)?;
     let mut assets = AssetBook::new(conn);
-    let facts = facts_of_window(conn, user_id, &window, &mut assets, (start, end), None)?;
+    let facts = facts_of_window(conn, user_id, &window, &mut assets, (start, end), offset)?;
     let mut lines = reading_lines(conn, &facts, &mut assets);
     lines.extend(redo_lines(&facts));
     lines.extend(writing_lines(&facts));
-    let (signals, signals_omitted) = coach_signals(conn, user_id, start, end, WEEKLY_SIGNAL_TOKEN_BUDGET)?;
+    let (signals, signals_omitted) = coach_signals(conn, user_id, start, end, WEEKLY_SIGNAL_TOKEN_BUDGET, offset)?;
     let signal_cost: u32 = signals.iter().map(item_tokens).sum();
     let line_budget = WEEKLY_COACH_TOKEN_BUDGET.saturating_sub(signal_cost);
-    let companion = companion_learner_lines(conn, user_id, &from, &to)?;
+    let companion = companion_learner_lines(conn, user_id, &from, &to, offset)?;
     let companion_count = companion.len();
     let (dialogue, remaining) = take_fitting(companion, line_budget / 2);
     let spent = line_budget / 2 - remaining;
@@ -1153,7 +1163,7 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
     let coach_omitted = signals_omitted + lines_omitted + companion_count - dialogue.len();
     lines.extend(coach);
     lines.extend(dialogue);
-    lines.extend(review_lines(conn, user_id, &from, &to, &mut assets)?);
+    lines.extend(review_lines(conn, user_id, &from, &to, &mut assets, offset)?);
     lines.sort_by(|left, right| line_order(left).cmp(&line_order(right)));
 
     // Word-count estimates contribute practice volume, never a band, a
@@ -1181,7 +1191,7 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
     (pack.preferences, pack.confirmed, pack.memories) = fit_context(
         explicit_preferences(conn, user_id)?,
         confirmed_memories(conn, user_id)?,
-        active_memories(conn, user_id)?,
+        active_memories(conn, user_id, offset)?,
         WEEKLY_CONTEXT_TOKEN_BUDGET,
     );
     // The omitted note is part of what must fit, so reserve for it up front.
@@ -1198,7 +1208,7 @@ pub fn weekly_pack(conn: &Connection, user_id: &str, start: DateTime<Utc>, end: 
 }
 
 fn companion_learner_lines(
-    conn: &Connection, user_id: &str, from: &str, to: &str,
+    conn: &Connection, user_id: &str, from: &str, to: &str, offset: Option<FixedOffset>,
 ) -> DbResult<Vec<WeeklyLine>> {
     let mut stmt = conn.prepare(
         "SELECT m.created_at,m.content,
@@ -1216,7 +1226,7 @@ fn companion_learner_lines(
         let content: String = row.get(1)?;
         Ok(WeeklyLine {
             ids: row.get::<_, Option<String>>(2)?.into_iter().collect(),
-            date: date.chars().take(10).collect(), kind: "companion_learner",
+            date: day(&date, offset), kind: "companion_learner",
             text: untrusted(&content, 240), facet: Facet::Companion,
         })
     })?;

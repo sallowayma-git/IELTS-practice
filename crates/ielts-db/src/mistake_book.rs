@@ -18,7 +18,7 @@ const OCCURRENCES: &str = "
 WITH mistakes AS (
     SELECT a.id AS attempt_id, COALESCE(a.asset_id,'') AS asset_id, q.question_id AS question_id,
            a.activity AS activity, COALESCE(a.title_snapshot, asset.title, a.asset_id, '') AS title,
-           COALESCE(a.completed_at, a.submitted_at, a.started_at) AS completed_at,
+           ielts_attempt_time(COALESCE(a.completed_at, a.submitted_at, a.started_at)) AS completed_at,
            q.question_kind AS question_kind, q.answer_json AS answer, NULL AS correct_answer,
            a.submitted_asset_fingerprint AS asset_fingerprint,
            CASE WHEN a.mode = 'suite' THEN a.suite_id END AS native_suite_id,
@@ -38,7 +38,7 @@ WITH mistakes AS (
       AND (?2 IS NULL OR a.id = ?2)
     UNION ALL
     SELECT slot.submission_id, snapshot.asset_id, comparison.value ->> '$.questionId', 'reading',
-           slot.title, suite.completed_at,
+           slot.title, ielts_attempt_time(suite.completed_at),
            COALESCE(comparison.value ->> '$.questionKind', (
                SELECT group_data.value ->> '$.kind'
                FROM json_each(snapshot.payload_json, '$.questionGroups') group_data
@@ -66,7 +66,7 @@ FROM mistakes m
 LEFT JOIN settings entry ON entry.namespace = 'mistake_entries'
     AND entry.key = json_array(m.attempt_id, m.question_id)
 WHERE (?3 IS NULL OR m.question_id = ?3)
-ORDER BY m.completed_at DESC, m.attempt_id DESC, m.question_id";
+ORDER BY julianday(m.completed_at) DESC, m.attempt_id DESC, m.question_id";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -241,7 +241,7 @@ pub fn get(conn: &Connection, online_owner: Option<&str>) -> DbResult<MistakeBoo
 pub fn for_asset(conn: &Connection, activity: &str, id: &str, offset: i64) -> DbResult<Vec<MistakeOccurrence>> {
     let mut statement = conn.prepare(&format!(
         "SELECT * FROM ({OCCURRENCES}) WHERE activity=?5 AND asset_id=?6
-         ORDER BY completed_at DESC, attempt_id DESC, question_id LIMIT 6 OFFSET ?7"
+         ORDER BY julianday(completed_at) DESC, attempt_id DESC, question_id LIMIT 6 OFFSET ?7"
     ))?;
     let rows = statement.query_map(params![None::<String>, None::<String>, None::<String>, false, activity, id, offset], occurrence)?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -258,7 +258,7 @@ pub fn recent_for_companion(
            WHEN lower(?6) IN ('ynng','yes_no_not_given')
              THEN lower(question_kind) IN ('ynng','yes_no_not_given')
            ELSE lower(question_kind)=lower(?6)
-         END) ORDER BY completed_at DESC,attempt_id DESC,question_id LIMIT ?7"
+         END) ORDER BY julianday(completed_at) DESC,attempt_id DESC,question_id LIMIT ?7"
     ))?;
     let rows = statement.query_map(
         params![Option::<String>::None,Option::<String>::None,Option::<String>::None,false,activity,question_kind,limit.clamp(1,20)],

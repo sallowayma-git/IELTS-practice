@@ -213,6 +213,27 @@ fn a_listening_part_of_a_running_suite_cannot_be_deleted() {
 }
 
 #[test]
+fn legacy_mixed_suite_uses_last_real_submission_for_history_and_weekly_volume() {
+    let conn = database();
+    suite(&conn, "mixed", Activity::Reading, "completed", 3, 3);
+    crate::attempts::time::register_in(&conn, FixedOffset::west_opt(7 * 3600).unwrap()).unwrap();
+    crate::ensure_asset_stub(&conn, "jiufen-native-r3", Activity::Reading, "Passage 3", None).unwrap();
+    conn.execute("UPDATE reading_suite_items SET asset_id='jiufen-native-r3' WHERE attempt_id='mixed-2'", []).unwrap();
+    conn.execute("UPDATE attempts SET asset_id='jiufen-native-r3', submitted_at=?1, completed_at=?1 WHERE id='mixed-2'",
+                 ["2026-01-05 00:01:00"]).unwrap();
+    conn.pragma_update(None, "query_only", true).unwrap();
+    let items = records(&conn, "reading");
+    assert_eq!(items[0].submitted_at.as_deref(), Some("2026-01-05T00:01:00-07:00"));
+    let utc = |text: &str| DateTime::parse_from_rfc3339(text).unwrap().with_timezone(&Utc);
+    let (start, end) = (utc("2026-01-05T07:00:00Z"), utc("2026-01-05T07:02:00Z"));
+    let mut data = serde_json::json!({});
+    crate::weekly_report::add_suite_volume(&conn, &mut data, &Default::default(), start, end).unwrap();
+    assert_eq!(data["readingSuites"], 1);
+    let raw: String = conn.query_row("SELECT completed_at FROM reading_suites WHERE id='mixed'", [], |r| r.get(0)).unwrap();
+    assert_eq!(raw, AT);
+}
+
+#[test]
 fn the_weekly_suite_count_is_reading_only() {
     let conn = database();
     suite(&conn, "r", Activity::Reading, "completed", 3, 3);

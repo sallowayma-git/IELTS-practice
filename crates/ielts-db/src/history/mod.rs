@@ -16,6 +16,7 @@ use ielts_domain::dto::{
 };
 use ielts_domain::{history_item_from_attempt, AttemptRecord, HistoryListItemVm};
 
+use crate::attempts::time::{timed_attempts, timed_suites, TIMED_ATTEMPTS};
 use crate::attempts::{parse_writing_task_type, writing_task_type_str};
 use crate::modes::suite::{suite_attempt_id, suite_parts};
 use crate::safety::with_delete_gate;
@@ -77,7 +78,7 @@ fn register_history_clock<Tz: TimeZone + Send + 'static>(conn: &Connection, zone
             if stamp.len() == 10 {
                 return NaiveDate::parse_from_str(stamp, "%Y-%m-%d").ok().map(|date| date.to_string());
             }
-            let at = DateTime::parse_from_rfc3339(stamp).ok()?;
+            let at = crate::local_day::practice_instant_in(stamp, &zone)?;
             Some(at.with_timezone(&zone).naive_local().format("%Y-%m-%d %H:%M").to_string())
         })),
     )?;
@@ -234,7 +235,7 @@ fn history_selection(
     }
     let (mut where_sql, binds) = build_where(filter)?;
     if grouped { where_sql = where_sql.replace(RETAINABLE_TERMINAL_STATUS_SQL, RECORD_STATUS_SQL); }
-    let source = if grouped { HISTORY_RECORDS_SOURCE } else { "attempts" };
+    let source = if grouped { HISTORY_RECORDS_SOURCE } else { TIMED_ATTEMPTS };
     let count_sql = format!("SELECT COUNT(*) FROM {source} {where_sql}");
     let count = conn.query_row(&count_sql, params_from_iter(binds.iter().map(|b| b.as_ref())), |r| r.get(0))?;
     Ok((where_sql, binds, count))
@@ -302,7 +303,7 @@ fn visit_items(
     let (source, progress_sql, elapsed_sql) = if grouped {
         (HISTORY_RECORDS_SOURCE, SUITE_PROGRESS_SQL, SUITE_ELAPSED_SQL)
     } else {
-        ("attempts", "NULL", "NULL")
+        (TIMED_ATTEMPTS, "NULL", "NULL")
     };
     let estimate = writing_estimate_sql();
     let mut stmt = conn.prepare(&format!(
@@ -370,10 +371,10 @@ const HISTORY_RECORDS_SOURCE: &str = concat!("(
    a.submitted_at, a.completed_at, a.duration_ms, a.score_value, a.score_scale,
    a.correct_count, a.question_count, a.title_snapshot, a.prompt_snapshot,
    a.content_text, a.schema_version, a.task_type
- FROM attempts a WHERE NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=a.suite_id)
+ FROM ", timed_attempts!(), " a WHERE NOT EXISTS (SELECT 1 FROM reading_suites s WHERE s.id=a.suite_id)
  UNION ALL
- SELECT s.id, ", suite_activity_sql!(), ", NULL, 'suite', s.id, s.status, s.created_at,
-   COALESCE(s.completed_at,s.updated_at), s.completed_at,
+ SELECT s.id, ", suite_activity_sql!(), ", NULL, 'suite', s.id, s.status, ielts_attempt_time(s.created_at),
+   COALESCE(s.completed_at,ielts_attempt_time(s.updated_at)), s.completed_at,
    COALESCE(SUM(CASE WHEN a.status='completed' THEN a.duration_ms ELSE 0 END),0),
    CASE WHEN s.status='completed' AND COUNT(a.id)=(SELECT COUNT(*) FROM reading_suite_items i WHERE i.suite_id=s.id)
      AND SUM(a.question_count)>0 THEN SUM(a.correct_count)*1.0/SUM(a.question_count) END,
@@ -385,7 +386,7 @@ const HISTORY_RECORDS_SOURCE: &str = concat!("(
           FROM reading_suite_items i LEFT JOIN attempts a ON a.id=i.attempt_id
           LEFT JOIN practice_assets pa ON pa.id=i.asset_id WHERE i.suite_id=s.id ORDER BY i.item_index)),s.id),
    NULL, NULL, 1, NULL
- FROM reading_suites s LEFT JOIN attempts a ON a.suite_id=s.id AND a.status='completed'
+ FROM ", timed_suites!(), " s LEFT JOIN attempts a ON a.suite_id=s.id AND a.status='completed'
  GROUP BY s.id
 )");
 
@@ -430,7 +431,11 @@ pub struct HistoryActivityDay {
 }
 
 pub fn get_history_detail(conn: &Connection, attempt_id: &str) -> DbResult<HistoryDetailResponse> {
-    let attempt = load_attempt(conn, attempt_id)?;
+    let mut attempt = load_attempt(conn, attempt_id)?;
+    // Keep the underlying loader byte-faithful for archives and ledger replay.
+    for stamp in [Some(&mut attempt.started_at), attempt.submitted_at.as_mut(), attempt.completed_at.as_mut()].into_iter().flatten() {
+        crate::attempts::time::for_display(stamp);
+    }
     let mut summary = history_item_from_attempt(&attempt);
     let submitted_asset_fingerprint = conn.query_row(
         "SELECT submitted_asset_fingerprint FROM attempts WHERE id = ?1",

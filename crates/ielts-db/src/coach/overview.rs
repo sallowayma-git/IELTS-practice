@@ -15,7 +15,7 @@ use crate::{practice_library, soul, DbResult};
 /// Finished practice; word memorising is not an exam-style attempt.
 const DONE: &str = "status='completed' AND mode<>'memorize'";
 // Regrading updates completed_at. Practice happened when the learner submitted.
-const WHEN: &str = "COALESCE(submitted_at,completed_at,started_at)";
+const WHEN: &str = "ielts_attempt_time(COALESCE(submitted_at,completed_at,started_at))";
 const TIERS: [&str; 4] = ["high", "medium", "low", "unknown"];
 const SCORES: usize = 5;
 

@@ -29,6 +29,24 @@ function mistake(attemptId, attrs = {}) {
   }
 }
 
+test('legacy local clocks and paired desktop dates stay within their own day', () => {
+  const date = '2026-11-20'
+  const withinDay = { ...filters, start: date, end: date }
+  for (const clock of ['00:01:00', '23:59:00']) {
+    const row = mistake(clock, { completedAt: `${date} ${clock}` })
+    assert.equal(mistakeScope([row], reasons, withinDay).total, 1)
+  }
+  const previous = globalThis.window
+  globalThis.window = { __LAN_MODE__: true, __LAN_TIME_ZONE__: 'America/Los_Angeles' }
+  try {
+    const row = mistake('remote', { completedAt: '2026-11-21T07:59:00Z' })
+    assert.equal(mistakeScope([row], reasons, withinDay).total, 1)
+  } finally {
+    if (previous === undefined) delete globalThis.window
+    else globalThis.window = previous
+  }
+})
+
 test('represents each question by the latest distinct miss within dates, and keeps the reason denominator fixed', () => {
   const older = mistake('older', { completedAt: '2026-11-19T12:00:00', reasonIds: ['vocab'], note: 'Earlier answer' })
   const newest = mistake('newest', { reasonIds: ['synonym', 'vocab', 'vocab'], note: 'Later answer' })

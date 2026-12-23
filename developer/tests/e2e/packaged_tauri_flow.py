@@ -2462,6 +2462,12 @@ def check_notebook_week(driver: Driver, weekly_run: dict) -> dict:
         return source ? source.textContent.trim() : null;
     """, 15, label="weekly citation source")
     require("依据" in citation, f"weekly citation source is not labelled: {citation}")
+    # The next step closes the report and navigates to Settings for the undo check.
+    wait_for_value(driver, """
+        return !document.documentElement.hasAttribute('data-route-motion')
+            && Boolean(document.querySelector('[data-notebook-sheet] [data-weekly-detail][data-week-state="final"]'));
+    """, 15, label="weekly report ready for screenshot")
+    driver.screenshot(NOTEBOOK_WEEKLY_SCREENSHOT)
     driver.script("""
         const close = document.querySelector('[data-notebook-sheet] .notebook-sheet__close');
         if (close) close.click();
@@ -3989,7 +3995,6 @@ def main() -> int:
                 "the weekly probe did not receive a fresh reading submission")
         weekly_run["probeReceipt"] = receipt[0]
         week = check_notebook_week(driver, weekly_run)
-        driver.screenshot(NOTEBOOK_WEEKLY_SCREENSHOT)
         weekly_requests = sum(is_weekly_request(body) for provider in (fake_agent_provider, fake_coach_provider)
                               for body in provider.requests)
         require(weekly_requests == 1, f"expected exactly one weekly provider request, got {weekly_requests}")

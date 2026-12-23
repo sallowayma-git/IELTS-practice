@@ -176,12 +176,13 @@ fn skills(conn: &Connection, facts: &mut Calendar) -> DbResult<()> {
 }
 
 fn observations(conn: &Connection, facts: &mut Calendar) -> DbResult<()> {
+    use crate::attempts::time::TIMED_OBSERVATIONS;
     let mut statement = conn.prepare(
-        "SELECT ielts_local_day(observed_at), id FROM learner_observations
+        &format!("SELECT ielts_local_day(observed_at), id FROM {TIMED_OBSERVATIONS}
          WHERE user_id='local'
            AND NOT (observation_type IN ('writing.evaluation.overall_band', 'writing.evaluation.criterion_score')
                     AND evidence_strength=0)
-         ORDER BY julianday(observed_at) DESC, id ASC",
+         ORDER BY julianday(observed_at) DESC, id ASC"),
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {

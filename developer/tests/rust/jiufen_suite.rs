@@ -47,7 +47,9 @@ fn review_of(unit: &str, body: &Value) -> Value {
     }
     json!({"code":200,"data":{"attempt":{"id":format!("r-{unit}"),"unitId":unit,"userId":"account-01",
         "status":"submitted","totalCount":details.len(),"correctCount":0,
-        "createdAt":"2026-12-01T00:00:00Z","submittedAt":"2026-12-01T00:20:00Z"},"details":details}})
+        "createdAt":if unit.starts_with("unit-l") { "2026-12-01 08:00:00" } else { "2026-12-01T00:00:00Z" },
+        "submittedAt":if unit.starts_with("unit-l") { "2026-12-01 08:20:00" } else { "2026-12-01T00:20:00Z" }
+    },"details":details}})
 }
 
 fn transport(server: Arc<StdMutex<Server>>) -> test_transport::Transport {
@@ -341,6 +343,14 @@ async fn blank_listening_parts_submit_and_only_the_review_carries_the_transcript
     assert_eq!(suite.status, ielts_domain::SuiteStatus::Completed);
     assert_eq!(server.lock().unwrap().posts.len(), 4);
     let attempt_id = format!("listening-{id}-p1");
+    let stamp: (String, String) = db.with_conn(|conn| {
+        Ok(conn.query_row("SELECT submitted_at,completed_at FROM attempts WHERE id=?1",
+                          [&attempt_id], |row| Ok((row.get(0)?, row.get(1)?)))?)
+    }).unwrap();
+    use chrono::TimeZone;
+    let expected = chrono::Local.with_ymd_and_hms(2026, 12, 1, 8, 20, 0).earliest().unwrap();
+    assert_eq!(chrono::DateTime::parse_from_rfc3339(&stamp.0).unwrap(), expected);
+    assert_eq!(stamp.1, stamp.0);
     assert!(history(&db, &attempt_id).answers.iter().all(|a| a.answer == json!("")));
     let review = practice::review(&current, &db, &assets[0], &attempt_id).await.unwrap();
     assert_eq!(review["answerKey"]["q1"], "x");

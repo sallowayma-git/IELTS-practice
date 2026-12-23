@@ -683,8 +683,14 @@ fn official_result(
     let review = json!({"answerKey":keys,"reviewExplanations":review_explanations});
     let submitted_at = meta["submittedAt"]
         .as_str()
-        .ok_or("官方复盘缺少交卷时间")?
-        .to_string();
+        .and_then(ielts_db::local_day::practice_instant)
+        .map(|at| at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true))
+        .ok_or("官方复盘缺少有效的交卷时间")?;
+    let started_at = meta["createdAt"]
+        .as_str()
+        .and_then(ielts_db::local_day::practice_instant)
+        .map(|at| at.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true))
+        .unwrap_or_else(|| submitted_at.clone());
     let ratio = correct as f64 / total as f64;
     let record = AttemptRecord {
         schema_version: AttemptRecord::SCHEMA_VERSION,
@@ -694,7 +700,7 @@ fn official_result(
         mode: AttemptMode::Single,
         suite_id: None,
         status: AttemptStatus::Completed,
-        started_at: meta["createdAt"].as_str().unwrap_or(&submitted_at).into(),
+        started_at,
         submitted_at: Some(submitted_at.clone()),
         completed_at: Some(submitted_at),
         duration_ms: (loaded.asset.activity == Activity::Listening)

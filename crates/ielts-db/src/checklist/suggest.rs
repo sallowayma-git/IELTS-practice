@@ -67,7 +67,7 @@ fn suggestions(conn: &Connection) -> DbResult<Vec<NewTask>> {
     if needs.is_empty() {
         return Ok(vec![]);
     }
-    let memories = crate::weekly_pack::active_memories(conn, "local")?;
+    let memories = crate::weekly_pack::active_memories(conn, "local", None)?;
     let prior = crate::previous_weekly_digest(conn, "local", Utc::now())?.unwrap_or(Value::Null);
     let mut ranked = Vec::new();
     for need in needs {

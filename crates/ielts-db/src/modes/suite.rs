@@ -1494,10 +1494,11 @@ pub(crate) fn load_suite_at(
 }
 
 pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingSuiteSession> {
+    use crate::attempts::time::TIMED_SUITES;
     let row = conn.query_row(
-        "SELECT id, flow_mode, status, current_index, created_at, updated_at,
+        &format!("SELECT id, flow_mode, status, current_index, created_at, updated_at,
                 frequency_scope, completed_at, workflow_json
-         FROM reading_suites WHERE id = ?1",
+         FROM {TIMED_SUITES} WHERE id = ?1"),
         params![suite_id],
         |r| {
             Ok((
@@ -1536,7 +1537,7 @@ pub(crate) fn load_suite(conn: &Connection, suite_id: &str) -> DbResult<ReadingS
     let mut stmt = conn.prepare(
         "SELECT item.item_index, item.asset_id, item.attempt_id, item.status,
                 COALESCE(CASE WHEN item.status = 'submitted' THEN a.title_snapshot END, asset.title, item.asset_id),
-                a.submitted_at, a.correct_count, a.question_count, a.score_value, a.duration_ms,
+                ielts_attempt_time(a.submitted_at), a.correct_count, a.question_count, a.score_value, a.duration_ms,
                 item.status <> 'submitted' AND COALESCE(
                     item.fingerprint, a.submitted_asset_fingerprint, asset.fingerprint
                 ) IS NOT asset.fingerprint,

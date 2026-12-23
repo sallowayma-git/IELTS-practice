@@ -312,6 +312,30 @@ fn separate_files_dedupe_source_aliases_and_conflicting_submissions_do_not_overw
 }
 
 #[test]
+fn reading_and_listening_imports_use_the_desktop_clock_and_dedupe_old_date_only_rows() {
+    use chrono::{Local, TimeZone};
+    let local = Local.with_ymd_and_hms(2024, 9, 30, 0, 10, 57).earliest().unwrap();
+    assert_eq!(timestamp(&json!("2024-09-30 00:10:57")), Some(local.to_utc()));
+    assert_eq!(timestamp(&json!("2024-09-30T00:10:57")), Some(local.to_utc()));
+    assert_eq!(timestamp(&json!("2024-09-30T00:10:57-07:00")).unwrap().to_rfc3339(),
+               "2024-09-30T07:10:57+00:00");
+    let conn = db();
+    for subject in ["reading", "listening"] {
+        let raw = json!([{"id":subject, "type":subject, "date":"2024-09-30", "answers":{"1":"A"}}]).to_string();
+        let plan = plan_for(&conn, &raw, true).unwrap();
+        let row = &plan.inserts[0];
+        let midnight = Local.with_ymd_and_hms(2024, 9, 30, 0, 0, 0).earliest().unwrap();
+        assert_eq!(row.submitted_at.as_ref(), Some(&iso(midnight.to_utc())));
+        commit_history(&conn, &raw, &plan.preview.plan_id).unwrap();
+        let previous = "2024-09-30T00:00:00.000Z";
+        conn.execute("UPDATE attempts SET started_at=?1,submitted_at=?1,completed_at=?1 WHERE id=?2",
+                     params![previous,row.id]).unwrap();
+        assert_eq!(preview_history(&conn, &raw).unwrap().counts.duplicate, 1);
+        assert_eq!(get_history_detail(&conn, &row.id).unwrap().attempt.submitted_at.as_deref(), Some(previous));
+    }
+}
+
+#[test]
 fn history_only_aliases_survive_restore_and_expire_with_the_attempt() {
     for activity in ["reading", "listening"] {
         let conn = db();

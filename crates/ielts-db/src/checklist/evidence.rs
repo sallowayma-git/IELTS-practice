@@ -26,16 +26,6 @@ struct Submission {
     scores: HashMap<String, SkillScore>,
 }
 
-fn time(row: &Row<'_>, index: usize) -> rusqlite::Result<DateTime<Utc>> {
-    let raw: String = row.get(index)?;
-    DateTime::parse_from_rfc3339(&raw)
-        .map(|at| at.with_timezone(&Utc))
-        .map_err(|error| {
-            let kind = rusqlite::types::Type::Text;
-            rusqlite::Error::FromSqlConversionFailure(index, kind, Box::new(error))
-        })
-}
-
 /// Submitted work with `start <= time < end`, oldest first.
 fn submissions(
     conn: &Connection,
@@ -43,30 +33,34 @@ fn submissions(
     end: &DateTime<Utc>,
 ) -> DbResult<Vec<Submission>> {
     let (start, end) = (start.to_rfc3339(), end.to_rfc3339());
+    use crate::attempts::time::TIMED_ATTEMPTS;
     let estimate = crate::history::writing_estimate_sql();
     let mut stmt = conn.prepare(&format!(
         "SELECT h.id,h.activity,h.asset_id,h.submitted_at,
                 CASE WHEN NOT ({estimate}) THEN h.score_value END,
-                EXISTS(SELECT 1 FROM attempts p WHERE p.asset_id=h.asset_id AND p.id<>h.id
+                EXISTS(SELECT 1 FROM {TIMED_ATTEMPTS} p WHERE p.asset_id=h.asset_id AND p.id<>h.id
                        AND julianday(p.submitted_at)<julianday(h.submitted_at))
-         FROM attempts h WHERE julianday(h.submitted_at)>=julianday(?1) AND julianday(h.submitted_at)<julianday(?2)
+         FROM {TIMED_ATTEMPTS} h WHERE julianday(h.submitted_at)>=julianday(?1) AND julianday(h.submitted_at)<julianday(?2)
            AND ((h.activity IN ('reading','listening') AND h.status='completed') OR
                 (h.activity='writing' AND h.status NOT IN ('draft','active') AND trim(h.content_text)<>''))
          ORDER BY julianday(h.submitted_at),h.id"
     ))?;
-    let mut attempts = stmt
-        .query_map(params![start, end], |r| {
-            Ok(Submission {
-                id: r.get(0)?,
-                activity: r.get(1)?,
-                asset: r.get(2)?,
-                at: time(r, 3)?,
-                band: r.get(4)?,
-                repeated: r.get(5)?,
-                scores: HashMap::new(),
-            })
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut attempts = Vec::new();
+    let mut rows = stmt.query(params![start, end])?;
+    while let Some(r) = rows.next()? {
+        // SQLite accepts calendar dates as well as instants. Only a known
+        // instant can automatically complete a task.
+        let Ok(at) = instant(&r.get::<_, String>(3)?) else { continue };
+        attempts.push(Submission {
+            id: r.get(0)?,
+            activity: r.get(1)?,
+            asset: r.get(2)?,
+            at,
+            band: r.get(4)?,
+            repeated: r.get(5)?,
+            scores: HashMap::new(),
+        });
+    }
     let mut answers=conn.prepare("SELECT question_kind,answer_json,is_correct FROM attempt_answers WHERE attempt_id=?1 AND weight>0")?;
     for attempt in &mut attempts {
         let mut rows = answers.query([&attempt.id])?;
@@ -83,14 +77,21 @@ fn submissions(
             }
         }
     }
-    let mut dictation=conn.prepare("SELECT coalesce(session_id,id),min(answered_at),sum(grade=3),count(*) FROM vocabulary_answer_log
-        WHERE answer_mode='dictation' AND practice_mode='dictation' AND skipped=0
-        AND julianday(answered_at)>=julianday(?1) AND julianday(answered_at)<julianday(?2)
-        GROUP BY coalesce(session_id,id) ORDER BY julianday(min(answered_at)),1")?;
-    let sessions = dictation.query_map(params![start, end], |r| {
-        Ok(Submission {
+    // SQLite returns the stamp from the row with the minimum Julian day.
+    let mut dictation = conn.prepare(
+        "SELECT coalesce(session_id,id), ielts_attempt_time(answered_at) AS stamp,
+                sum(grade=3), count(*), min(julianday(ielts_attempt_time(answered_at)))
+         FROM vocabulary_answer_log
+         WHERE answer_mode='dictation' AND practice_mode='dictation' AND skipped=0
+           AND julianday(stamp)>=julianday(?1) AND julianday(stamp)<julianday(?2)
+         GROUP BY coalesce(session_id,id) ORDER BY 5,1"
+    )?;
+    let mut rows = dictation.query(params![start, end])?;
+    while let Some(r) = rows.next()? {
+        let Ok(at) = instant(&r.get::<_, String>(1)?) else { continue };
+        attempts.push(Submission {
             id: r.get(0)?,
-            at: time(r, 1)?,
+            at,
             activity: "vocabulary".into(),
             asset: None,
             band: None,
@@ -103,10 +104,7 @@ fn submissions(
                     total: r.get(3)?,
                 },
             )]),
-        })
-    })?;
-    for session in sessions {
-        attempts.push(session?)
+        });
     }
     attempts.sort_by_key(|submission| submission.at);
     Ok(attempts)
@@ -376,10 +374,11 @@ pub fn weekly_checks(conn: &Connection, window: &WeeklyWindow) -> DbResult<Vec<V
 }
 
 fn baseline(conn: &Connection, skill: &str, before: &str) -> DbResult<Value> {
-    let (count,mean):(i64,Option<f64>)=conn.query_row(
-        "SELECT count(*),round(avg(outcome),3) FROM (
-           SELECT outcome FROM learner_skill_observations WHERE user_id='local' AND skill_key=?1
-           AND julianday(observed_at)<julianday(?2) AND evidence_weight>0 ORDER BY observed_at DESC LIMIT 20)",
+    use crate::attempts::time::TIMED_SKILLS;
+    let (count, mean): (i64, Option<f64>) = conn.query_row(
+        &format!("SELECT count(*),round(avg(outcome),3) FROM (
+           SELECT outcome FROM {TIMED_SKILLS} WHERE user_id='local' AND skill_key=?1
+           AND julianday(observed_at)<julianday(?2) AND evidence_weight>0 ORDER BY julianday(observed_at) DESC LIMIT 20)"),
         params![skill,before],|r|Ok((r.get(0)?,r.get(1)?)))?;
     Ok(json!({"observations":count,"meanOutcome":mean}))
 }

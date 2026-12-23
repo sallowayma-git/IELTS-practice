@@ -162,6 +162,7 @@ fn writing_score(raw: &str) -> Option<WritingScoreV4> {
 fn load_attempts(
     conn: &Connection, user: &str, start: &str, end: &str, zone: &impl chrono::TimeZone,
 ) -> DbResult<Vec<Attempt>> {
+    use crate::attempts::time::{TIMED_ATTEMPTS, TIMED_SUITES};
     let mut st = conn.prepare(
         &format!("SELECT a.id, a.activity, a.asset_id, a.submitted_asset_fingerprint,
                 COALESCE(a.submitted_at, a.completed_at), a.title_snapshot,
@@ -169,11 +170,11 @@ fn load_attempts(
                 i.suite_id, i.item_index, CASE WHEN s.status = 'completed' THEN s.completed_at END,
                 CASE WHEN e.status IN ('completed', 'degraded') THEN e.result_json END,
                 e.rubric_version, e.prompt_version, {EVALUATION_PROVIDER_SQL}, e.model
-         FROM attempts a
+         FROM {TIMED_ATTEMPTS} a
          LEFT JOIN practice_assets p ON p.id = a.asset_id AND p.activity = a.activity
          LEFT JOIN reading_suite_items i ON i.suite_id = a.suite_id AND i.attempt_id = a.id
             AND i.status = 'submitted' AND a.activity = 'reading'
-         LEFT JOIN reading_suites s ON s.id = i.suite_id
+         LEFT JOIN {TIMED_SUITES} s ON s.id = i.suite_id
          LEFT JOIN writing_evaluations e ON e.id = (
             SELECT w.id FROM writing_evaluations w WHERE a.activity = 'writing' AND w.attempt_id = a.id
             ORDER BY COALESCE(w.started_at, w.updated_at) DESC, w.rowid DESC, w.id DESC LIMIT 1

@@ -68,6 +68,38 @@ mod tests {
     }
 
     #[test]
+    fn opening_checklist_counts_legacy_jiufen_once_and_ignores_incomplete_dates() {
+        let (_dir, conn) = db();
+        let id = add(&conn, json!({"title":"听力","listId":"listening","autoCheck":true}));
+        let end = Utc::now() - Duration::minutes(1);
+        let wall = end.with_timezone(&chrono::Local)
+            .format("%Y-%m-%d %H:%M:%S").to_string();
+        let armed = (end - Duration::days(2)).to_rfc3339();
+        conn.execute("UPDATE checklist_tasks SET armed_at=?1 WHERE id=?2", params![armed,id]).unwrap();
+        submit(&conn, "partial", "local", &day(-1), "A", "tfng");
+        crate::ensure_asset_stub(&conn, "jiufen-native-l1", ielts_domain::domain::Activity::Listening, "Part 1", None).unwrap();
+        conn.execute("INSERT INTO attempts(id,activity,asset_id,mode,status,started_at,submitted_at,completed_at,duration_ms,schema_version,created_at,updated_at)
+                      VALUES('old','listening','jiufen-native-l1','single','completed',?1,?2,?2,140000,1,?1,?1)",
+                     params![armed,wall]).unwrap();
+        conn.execute("INSERT INTO attempt_answers(attempt_id,question_id,answer_json,is_correct,question_kind)
+                      VALUES('old','q1','\"answer\"',1,'completion')", []).unwrap();
+        for _ in 0..2 {
+            let task = row(&act(&conn, json!({"kind":"read"})).unwrap(), &id);
+            assert_eq!(task["automatic"], true);
+            assert_eq!(instant(task["closedAt"].as_str().unwrap()).unwrap().timestamp(), end.timestamp());
+        }
+        let date = local_day(&end);
+        let range = act(&conn, json!({"kind":"range","from":date,"to":date})).unwrap();
+        let sessions = range["sessions"].as_array().unwrap();
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(instant(sessions[0]["end"].as_str().unwrap()).unwrap().timestamp(), end.timestamp());
+        let unchanged: bool = conn.query_row(
+            "SELECT submitted_at=?1 AND completed_at=?1 FROM attempts WHERE id='old'", [&wall], |r| r.get(0),
+        ).unwrap();
+        assert!(unchanged);
+    }
+
+    #[test]
     fn a_task_can_be_edited_closed_reopened_and_removed() {
         let (_dir, conn) = db();
         assert!(act(&conn, json!({"kind":"add","task":{"title":"  "}})).is_err());

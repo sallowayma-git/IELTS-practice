@@ -246,7 +246,11 @@ pub(super) fn command(attempt: &AttemptRecord) -> Submit {
 }
 
 fn verify_retained(attempt: &AttemptRecord, official: &AttemptRecord) -> Result<(), String> {
-    if attempt.completed_at != official.completed_at
+    let completed = |record: &AttemptRecord| {
+        record.completed_at.as_deref().and_then(ielts_db::local_day::practice_instant)
+    };
+    let local = completed(attempt);
+    if local.is_none() || local != completed(official)
         || attempt.correct_count != official.correct_count
         || attempt.question_count != official.question_count
         || attempt.score_value != official.score_value

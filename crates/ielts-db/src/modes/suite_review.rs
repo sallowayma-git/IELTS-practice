@@ -184,7 +184,14 @@ pub fn restart_suite(
 
 pub fn compare_suites(conn: &Connection, id: &str) -> DbResult<Value> {
     let current = suite_session(conn, id)?;
-    let mut stmt=conn.prepare("SELECT s.id FROM reading_suites s WHERE s.status='completed' AND (SELECT COUNT(*) FROM reading_suite_items i JOIN reading_suite_items j ON j.suite_id=?1 AND j.item_index=i.item_index AND j.asset_id=i.asset_id WHERE i.suite_id=s.id)=(SELECT COUNT(*) FROM reading_suite_items WHERE suite_id=?1) ORDER BY s.completed_at DESC,s.id DESC LIMIT 100")?;
+    use crate::attempts::time::TIMED_SUITES;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT s.id FROM {TIMED_SUITES} s WHERE s.status='completed'
+           AND (SELECT COUNT(*) FROM reading_suite_items i JOIN reading_suite_items j
+                ON j.suite_id=?1 AND j.item_index=i.item_index AND j.asset_id=i.asset_id WHERE i.suite_id=s.id)
+             = (SELECT COUNT(*) FROM reading_suite_items WHERE suite_id=?1)
+         ORDER BY julianday(s.completed_at) DESC,s.id DESC LIMIT 100"
+    ))?;
     let ids = stmt
         .query_map([id], |r| r.get::<_, String>(0))?
         .collect::<Result<Vec<_>, _>>()?;

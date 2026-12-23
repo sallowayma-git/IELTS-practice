@@ -1,5 +1,6 @@
 // Pure checklist rules: which tasks a view shows, in what groups and order.
 // No Vue or Tauri imports so node:test can load it.
+import { practiceDay } from '../../utils/practice-day.js'
 
 /** Built-in lists with a practice page behind them. */
 export const PRACTICE_LISTS = Object.freeze(['reading', 'listening', 'writing', 'speaking', 'vocabulary'])
@@ -96,10 +97,7 @@ export function lengthChoices(schedule) {
 }
 
 /** The learner's calendar day of an instant. */
-export function localDayOf(value) {
-  const at = new Date(value)
-  return new Date(at.getTime() - at.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-}
+export const localDayOf = practiceDay
 
 /** Six Monday-first weeks covering the month of `day`. */
 export function monthGrid(day) {
