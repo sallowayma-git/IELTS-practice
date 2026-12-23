@@ -8,8 +8,8 @@ reports = root / "apps/android/app/build/test-results/testDebugUnitTest"
 suites = [ET.parse(path).getroot() for path in reports.glob("TEST-*.xml")]
 assert suites, "No JUnit XML reports: custom Kotlin test source sets may not be configured"
 classes = {suite.attrib["name"] for suite in suites}
-assert {"org.ielts.evo.android.ReadingScorerTest", "org.ielts.evo.android.PracticeClockTest", "org.ielts.evo.android.AnnotationContentTest"} <= classes, classes
+assert {"org.ielts.evo.android.ReadingScorerTest", "org.ielts.evo.android.PracticeClockTest", "org.ielts.evo.android.AnnotationContentTest", "org.ielts.evo.android.BackupArchiveTest", "org.ielts.evo.android.BackupExporterTest"} <= classes, classes
 count = sum(int(s.attrib["tests"]) for s in suites)
-assert count >= 14, f"Expected at least 14 JVM tests, found {count}"
+assert count >= 25, f"Expected at least 25 JVM tests, found {count}"
 assert all(int(s.attrib.get("failures", 0)) == 0 and int(s.attrib.get("errors", 0)) == 0 and int(s.attrib.get("skipped", 0)) == 0 for s in suites)
 print(f"Verified {count} executed JVM tests with no failures or skips")

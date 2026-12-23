@@ -1,0 +1,112 @@
+package org.ielts.evo.android
+
+import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import java.io.File
+import java.util.regex.Pattern
+import java.util.zip.ZipInputStream
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.ielts.evo.android.domain.*
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+class BackupUiTest {
+    @get:Rule(order = 0) val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 1) val failures = object : org.junit.rules.TestWatcher() {
+        override fun failed(error: Throwable, description: org.junit.runner.Description) { runCatching { screenshot("failure-${description.methodName}") } }
+    }
+    private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()
+    private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val provider = Uri.parse("content://org.ielts.evo.android.debug.test.backup-control")
+    private fun waitFor(tag: String) = compose.waitUntil(20_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    private fun action(tag: String) { compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag(tag)); compose.onNodeWithTag(tag).performScrollTo().performClick() }
+    private fun status(text: String) = compose.waitUntil(20_000) {
+        compose.onAllNodes(hasTestTag("backup-status") and hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    }
+    @Before fun prepare() {
+        app.database.clearAllTables()
+        runBlocking { seedBackupFixture(app.database); app.preferences.setTheme("system") }
+        app.contentResolver.call(provider, "reset", null, null)
+        waitFor("library-list"); compose.onNodeWithTag("nav-SETTINGS").performClick(); waitFor("settings-list")
+    }
+    private fun chooseAndSave() {
+        val roots = By.text("EVO backup tests")
+        device.wait(Until.hasObject(By.pkg(Pattern.compile(".*documentsui"))), 10_000)
+        if (!device.hasObject(roots)) {
+            requireNotNull(device.wait(Until.findObject(By.desc(Pattern.compile("Show roots|Open navigation drawer", Pattern.CASE_INSENSITIVE))), 5_000))
+                { "Missing document roots control" }.click()
+        }
+        requireNotNull(device.wait(Until.findObject(roots), 10_000)) { "Missing test document provider" }.click()
+        requireNotNull(device.wait(Until.findObject(By.text(Pattern.compile("save", Pattern.CASE_INSENSITIVE))), 10_000)) { "Missing system Save action" }.click()
+    }
+    private fun exported(): BackupSnapshotV1 {
+        val uri = Uri.parse(requireNotNull(app.contentResolver.call(provider, "result", null, null)!!.getString("uri")))
+        ZipInputStream(app.contentResolver.openInputStream(uri)!!).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.name == "learning-data.json") return EvoJson.decodeFromString(zip.readBytes().toString(Charsets.UTF_8))
+            }
+        }
+        error("Missing backup payload")
+    }
+    private fun screenshot(name: String) {
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val directory = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+        File(directory, "backup-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+    }
+    @Test fun systemPickerCancelRecreationAndSavePreserveAllData() {
+        val before = runBlocking { app.backups.capture() }
+        action("backup-export")
+        assertTrue(device.wait(Until.hasObject(By.pkg(Pattern.compile(".*documentsui"))), 10_000))
+        device.pressBack(); status("取消")
+        assertEquals(before, runBlocking { app.backups.capture() })
+        action("backup-export")
+        assertTrue(device.wait(Until.hasObject(By.pkg(Pattern.compile(".*documentsui"))), 10_000))
+        compose.activityRule.scenario.recreate()
+        chooseAndSave(); status("已保存并验证")
+        assertEquals(before, exported()); assertEquals(before, runBlocking { app.backups.capture() })
+        assertEquals(1, app.contentResolver.call(provider, "result", null, null)!!.getInt("count"))
+        assertEquals("system", runBlocking { app.preferences.theme.first() })
+        screenshot("saved-and-verified")
+    }
+    @Test fun providerFailuresRemainRetryableAndNeverAlterLearningData() {
+        val before = runBlocking { app.backups.capture() }
+        for (failure in listOf("open", "read", "corrupt")) {
+            app.contentResolver.call(provider, "configure", failure, null)
+            action("backup-export"); chooseAndSave(); status("未完成")
+            assertEquals(before, runBlocking { app.backups.capture() })
+        }
+        screenshot("provider-failure")
+        app.contentResolver.call(provider, "configure", "", null)
+        action("backup-export"); chooseAndSave(); status("已保存并验证")
+        assertEquals(before, exported())
+    }
+    @Test fun backupControlsRemainUsable() {
+        runBlocking { app.preferences.setTheme("dark") }
+        compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("backup-export"))
+        compose.onNodeWithTag("backup-export").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        screenshot("controls-portrait")
+        val initial = compose.activity.requestedOrientation
+        try {
+            compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            compose.waitUntil(20_000) { app.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE }
+            device.waitForIdle(); waitFor("settings-list")
+            compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("backup-export"))
+            compose.onNodeWithTag("backup-export").performScrollTo().assertIsDisplayed().assertIsEnabled()
+            screenshot("controls-landscape")
+        } finally { compose.activity.requestedOrientation = initial }
+        assertEquals(backupFixture(), runBlocking { app.backups.capture() })
+    }
+}

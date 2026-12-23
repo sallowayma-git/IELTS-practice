@@ -13,8 +13,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel) {
+fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel, backups: BackupViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
+    val backupState by backups.state.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val annotationAsset = when (state.screen) {
@@ -29,7 +30,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel) {
     }
     EvoTheme(state.theme) {
         BackHandler(enabled = state.screen != Screen.LIBRARY) {
-            model.back()
+            if (!backupState.busy) model.back()
         }
         Scaffold(
             modifier = Modifier.fillMaxSize().imePadding(),
@@ -38,7 +39,7 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         listOf(Screen.LIBRARY to "题库", Screen.HISTORY to "记录", Screen.SETTINGS to "设置").forEach { (screen, label) ->
                             NavigationBarItem(selected = state.screen == screen, onClick = { model.navigate(screen) },
-                                enabled = !state.busy,
+                                enabled = !state.busy && !backupState.busy,
                                 icon = { NavDrawing(screen) }, label = { Text(label) },
                                 modifier = Modifier.testTag("nav-${screen.name}"))
                         }
@@ -59,13 +60,16 @@ fun EvoApp(model: EvoViewModel, annotations: AnnotationViewModel) {
                         Screen.PRACTICE -> state.session?.let { PracticeScreen(state, model, annotations) }
                         Screen.HISTORY -> HistoryScreen(state, model)
                         Screen.REVIEW -> state.review?.let { ReviewScreen(it, model, annotations) }
-                        Screen.SETTINGS -> SettingsScreen(state, model)
+                        Screen.SETTINGS -> SettingsScreen(state, model, backups)
                     }
                 }
                 if (state.busy && state.screen != Screen.PRACTICE) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
         AnnotationDialogs(annotations)
+        if (backupState.interrupted) AlertDialog(onDismissRequest = backups::acknowledgeInterruption,
+            title = { Text("备份导出已中断") }, text = { Text(backupState.message.orEmpty()) },
+            confirmButton = { TextButton(onClick = { backups.acknowledgeInterruption(); model.navigate(Screen.SETTINGS) }) { Text("前往备份设置") } })
         state.error?.let { error ->
             AlertDialog(onDismissRequest = model::dismissError, title = { Text("暂时无法完成") }, text = { Text(error) },
                 confirmButton = { TextButton(onClick = model::dismissError) { Text("知道了") } })

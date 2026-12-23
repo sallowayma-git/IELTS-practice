@@ -288,7 +288,8 @@ def main():
                 "darkAppearanceKeepsHighlightsAndEditorReadable",
             )]
             classes += ["org.ielts.evo.android.HistoryRepositoryTest", "org.ielts.evo.android.HistoryViewModelTest", "org.ielts.evo.android.HistoryUiTest"]
-            instrument("repository-and-ui", ",".join(classes), expected_tests=38)
+            classes += ["org.ielts.evo.android.BackupRepositoryTest", "org.ielts.evo.android.BackupViewModelTest", "org.ielts.evo.android.BackupUiTest"]
+            instrument("repository-and-ui", ",".join(classes), expected_tests=48)
             instrument("persist-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
             run("force-stop", "shell", "am", "force-stop", PACKAGE)
             run("upgrade-install", "install", "-r", "-t", args.apk.resolve())
@@ -300,6 +301,7 @@ def main():
             instrument("history-persist-verify", "org.ielts.evo.android.HistoryProcessPersistenceTest#verify")
         if args.adaptation_profile or args.large_font_only or args.tablet_only:
             instrument("history-management-layout", "org.ielts.evo.android.HistoryUiTest#historyControlsRemainUsable")
+            instrument("backup-controls-layout", "org.ielts.evo.android.BackupUiTest#backupControlsRemainUsable")
         run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output)
         captured = True
     except Exception:

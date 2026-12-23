@@ -191,7 +191,7 @@ class UpgradeTests(unittest.TestCase):
         metadata = {"source_commit": "a" * 40, "ci_run": "https://github.com/example/run/1", "run_attempt": "1"}
         upgrades, devices = self.root / "upgrades", self.root / "devices"
         for api in ("26", "37"):
-            for baseline in ("p1", "p2-04", "p2-05"):
+            for baseline in ("p1", "p2-04", "p2-05", "p2-beta2"):
                 directory = upgrades / f"{api}-{baseline}"
                 directory.mkdir(parents=True)
                 report = {"device": {"sdk": api}, "baseline": baseline, "passed": True,
@@ -208,18 +208,18 @@ class UpgradeTests(unittest.TestCase):
                 "passed": True, "device_kind": "emulator", "build": metadata,
                 "checks": [{"passed": True, "expected_tests": count, "completed_tests": count, "reported_tests": [count]}],
             }))
-        self.assertEqual(131, create_beta_kit.verified_reports(upgrades, devices, metadata)["device_executions"])
+        self.assertEqual(162, create_beta_kit.verified_reports(upgrades, devices, metadata)["device_executions"])
         p205 = upgrades / "26-p2-05" / "upgrade-report.json"
         original_p205 = p205.read_text()
         p205.unlink()
-        with self.assertRaisesRegex(ValueError, "Six passing"):
+        with self.assertRaisesRegex(ValueError, "eight passing"):
             create_beta_kit.verified_reports(upgrades, devices, metadata)
         p205.write_text(original_p205)
         for profile in ("physical-tablet", "physical-tablet-large-font"):
             path = devices / f"android-device-37.0-{profile}/adaptation/device-report.json"
             original = path.read_text()
             path.unlink()
-            with self.assertRaisesRegex(ValueError, "complete 131-execution"):
+            with self.assertRaisesRegex(ValueError, "complete 162-execution"):
                 create_beta_kit.verified_reports(upgrades, devices, metadata)
             incomplete = json.loads(original)
             incomplete["checks"][0]["completed_tests"] -= 1
