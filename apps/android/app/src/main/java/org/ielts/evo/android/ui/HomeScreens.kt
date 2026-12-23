@@ -90,9 +90,10 @@ fun LibraryScreen(state: EvoUiState, model: EvoViewModel) {
 }
 
 @Composable
-fun SettingsScreen(state: EvoUiState, model: EvoViewModel) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+fun SettingsScreen(state: EvoUiState, model: EvoViewModel, backups: BackupViewModel) {
+    LazyColumn(Modifier.fillMaxSize().testTag("settings-list"), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item { Eyebrow("MAKE IT YOURS"); Spacer(Modifier.height(12.dp)); Text("显示与关于", style = MaterialTheme.typography.headlineLarge) }
+        item { BackupControls(backups) }
         item {
             Text("外观", style = MaterialTheme.typography.titleMedium)
             listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色").forEach { (value, label) ->
@@ -106,7 +107,7 @@ fun SettingsScreen(state: EvoUiState, model: EvoViewModel) {
             HorizontalDivider()
             Spacer(Modifier.height(20.dp))
             Text("IELTS EVO · Android 预览版", style = MaterialTheme.typography.titleMedium)
-            Text("${BuildConfig.VERSION_NAME} · 离线阅读\n\n文章、答案与解析随应用提供。练习记录仅保存在此设备，卸载应用会移除本机记录。",
+            Text("${BuildConfig.VERSION_NAME} · 离线阅读\n\n文章、答案与解析随应用提供。练习记录保存在本机，可手动导出备份。卸载应用会移除本机记录，请妥善保存已导出的备份。",
                 Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium)
             Text("源自 IELTS EVO（GPL-3.0）。来源版本：ca4f15bd497a。开源许可随应用打包，完整声明见项目 THIRD_PARTY_NOTICES.md。",
                 Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

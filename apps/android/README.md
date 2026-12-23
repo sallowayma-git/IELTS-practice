@@ -1,8 +1,13 @@
 # Android reading preview
 
-The current internal beta is **0.2.0-beta.2 (version code 3)**. Its package ID and
-authorized preview certificate remain unchanged. See the [P2-08 release notes](../../developer/tests/android/reports/p2-08/RELEASE_NOTES.md)
-and [compatible-upgrade procedure](../../developer/tests/android/reports/p2-08/UPGRADE.md).
+The current internal beta candidate is **0.2.0-beta.3 (version code 4)**. Its package ID and
+authorized preview certificate remain unchanged. See the [P3-01 release notes](../../developer/tests/android/reports/p3-01/RELEASE_NOTES.md)
+and [compatible-upgrade procedure](../../developer/tests/android/reports/p3-01/UPGRADE.md).
+
+Settings supports unencrypted learning-data backup export through the system document picker.
+The versioned ZIP retains drafts, immutable history, annotations and frozen content versions;
+it excludes appearance settings. Export verifies the saved bytes before reporting success.
+Restore is a separate P3-02 delivery. See the [backup format](../../developer/tests/android/BACKUP_FORMAT.md).
 
 ## Build
 

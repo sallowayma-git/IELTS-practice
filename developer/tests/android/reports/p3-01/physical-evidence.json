@@ -1,0 +1,200 @@
+{
+  "delivery": "P3-01",
+  "observed_at": "2026-12-23",
+  "passed": true,
+  "device": {
+    "kind": "physical",
+    "manufacturer": "HONOR",
+    "model": "ELN-W09",
+    "api": 33,
+    "display": [
+      1200,
+      2000
+    ],
+    "density_dpi": 280
+  },
+  "baseline": {
+    "build": {
+      "source_commit": "c0fcf7b45cb95a2ad00b48671ef9b3ba08274c8a",
+      "package": "org.ielts.evo.android.debug",
+      "version_code": 3,
+      "version_name": "0.2.0-beta.2",
+      "min_sdk": 26,
+      "target_sdk": 37,
+      "permissions": [
+        "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+      "application_assets": [
+        "assets/licenses/GPL-3.0.txt",
+        "assets/licenses/THIRD_PARTY_NOTICES.md",
+        "assets/reading/pack.json"
+      ],
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51087983620",
+      "run_attempt": "1",
+      "apk_sha256": "f61782fa33745a2769aeea2a4462a5d1caf67be9395dbc09cb78cb084d64ff39",
+      "test_apk_sha256": "cee93d61db103a11712c74512fc1ce7901f6071978e307b4cc3be86c844f2926",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+      "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+      "test_package": "org.ielts.evo.android.debug.test"
+    },
+    "original_artifact_id": 17559482848,
+    "original_run_id": 51087983620,
+    "installed_apk_matches_original": true
+  },
+  "installed_candidate_build": {
+    "source_commit": "a5aeee11780d95a63fa4b48c2240d205b93e113b",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 4,
+    "version_name": "0.2.0-beta.3",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51327381556",
+    "run_attempt": "1",
+    "apk_sha256": "4e1c5ce851880be60d286171b85f4f9a8b93ce99fca0519ac1d55150fef4e191",
+    "test_apk_sha256": "ee0257a31cc92a3a9f30500190ed9e36bf0abde34a6507ad4c890ea77e4d9d48",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "final_candidate_binding": {
+    "candidate_build": {
+      "source_commit": "ff8a8cc19cb25d5946b909f23dbba8f4eab86d90",
+      "package": "org.ielts.evo.android.debug",
+      "version_code": 4,
+      "version_name": "0.2.0-beta.3",
+      "min_sdk": 26,
+      "target_sdk": 37,
+      "permissions": [
+        "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ],
+      "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+      "application_assets": [
+        "assets/licenses/GPL-3.0.txt",
+        "assets/licenses/THIRD_PARTY_NOTICES.md",
+        "assets/reading/pack.json"
+      ],
+      "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51339610654",
+      "run_attempt": "1",
+      "apk_sha256": "4e1c5ce851880be60d286171b85f4f9a8b93ce99fca0519ac1d55150fef4e191",
+      "test_apk_sha256": "e86045f4c91d1e5df9abf8d0699e5e205ed6ac90c87ff1bb8350c97af2c76c4d",
+      "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+      "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+      "test_package": "org.ielts.evo.android.debug.test"
+    },
+    "byte_identical_to_physically_exercised_apk": true,
+    "installed_apk_rechecked": true,
+    "data_and_preferences_unchanged": true,
+    "installed_apk_read_reference": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51334859042",
+    "binding_method": "The downloaded candidate APK is byte-identical to the earlier fresh installed-APK read and physically exercised build. Subsequent source changes only affect instrumentation."
+  },
+  "upgrade": {
+    "preserving_install": true,
+    "database_and_preferences_unchanged": true,
+    "restart_database_and_preferences_unchanged": true,
+    "reopen_checks": [
+      {
+        "scenario": "portrait-draft-reopened",
+        "passed": true
+      },
+      {
+        "scenario": "portrait-history-reopened",
+        "passed": true
+      },
+      {
+        "scenario": "portrait-annotations-reopened",
+        "passed": true
+      },
+      {
+        "scenario": "landscape-draft-reopened",
+        "passed": true
+      },
+      {
+        "scenario": "landscape-history-reopened",
+        "passed": true
+      },
+      {
+        "scenario": "landscape-annotations-reopened",
+        "passed": true
+      }
+    ],
+    "reopen_note": "Opening an existing draft legitimately updates its timer and revision. Draft IDs, answers, marks and content snapshots remain unchanged; history and annotation rows remain unchanged."
+  },
+  "export": {
+    "passed": true,
+    "counts": {
+      "drafts": 4,
+      "attempts": 5,
+      "annotationVersions": 1,
+      "annotations": 2
+    },
+    "archive_sha256": "d10fa991656761374a06d3fe911e4142f89dd37edf8a0c66ddbb411e06d56cfc",
+    "payload_sha256": "a6a1caed78be31a3fe3f063ef497d97da895e69087891e08de8ec89811545150",
+    "data_and_preferences_unchanged": true,
+    "background_process_killed": true,
+    "private_temporary_files_checked": true,
+    "private_temporary_file_count": 0,
+    "comparison": "Every exported column and raw JSON string in all four tables matches the pre-export database snapshot.",
+    "cancel_observed": true,
+    "system_create_document_used": true,
+    "process_interruption_prompt_observed": true,
+    "explicit_retry_succeeded": true
+  },
+  "display_profiles": {
+    "passed": true,
+    "checks": [
+      {
+        "profile": "dark-font200-portrait",
+        "passed": true,
+        "size": [
+          1200,
+          2000
+        ]
+      },
+      {
+        "profile": "dark-font200-landscape",
+        "passed": true,
+        "size": [
+          2000,
+          1200
+        ]
+      }
+    ],
+    "data_and_preferences_unchanged": true
+  },
+  "screenshots": [
+    {
+      "path": "physical-dark-font200-portrait.png",
+      "sha256": "4289731a26ab768a57b8765195c5c082be42d10b459eabcf554d876b30c546ed",
+      "dimensions": [
+        1200,
+        2000
+      ],
+      "visually_reviewed": true,
+      "contains_personal_answers_or_notes": false,
+      "visible_content_review": "Only static Settings copy, export button, theme choices, application version, bundled license text and system status/navigation bars. No learning counts, passage cards, answers, notes, document listings, account names or serial numbers are visible."
+    },
+    {
+      "path": "physical-dark-font200-landscape.png",
+      "sha256": "c39b9e498638849bdcf697397d0bcf9dbc5df44a3a8fda7a078cc79fa1f699d6",
+      "dimensions": [
+        2000,
+        1200
+      ],
+      "visually_reviewed": true,
+      "contains_personal_answers_or_notes": false,
+      "visible_content_review": "Only static Settings copy, export button, theme choices, application version, bundled license text and system status/navigation bars. No learning counts, passage cards, answers, notes, document listings, account names or serial numbers are visible."
+    }
+  ],
+  "privacy": "Raw databases, real backup ZIPs, document-provider listings, serial numbers and command logs remain local. Published screenshots were visually inspected.",
+  "acceptance": "Implementation evidence only; independent delivery and main integration acceptance remain pending."
+}

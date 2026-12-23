@@ -14,7 +14,7 @@ class UpgradeVerificationTest {
     @Test fun persistedRecordsRemainReadable() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<EvoApplication>()
         val baseline = InstrumentationRegistry.getArguments().getString("upgradeBaseline")
-        require(baseline in setOf("p1", "p2-04", "p2-05"))
+        require(baseline in setOf("p1", "p2-04", "p2-05", "p2-beta2"))
         assertEquals(2, app.database.openHelper.readableDatabase.version)
         val session = app.repository.openDraft("p2-high-235")
         assertEquals(listOf("Siberian polecat"), session.draft.answers["q1"])
@@ -26,6 +26,13 @@ class UpgradeVerificationTest {
         assertEquals(12500L, session.draft.durationMs)
         val expected = EvoJson.decodeFromString<Attempt>(File(app.filesDir, "acceptance-attempt.json").readText())
         assertEquals(expected, app.repository.attempt(expected.id))
+        val backup = app.backups.capture()
+        backup.validate()
+        val prepared = app.backupExporter.prepare(backup)
+        try {
+            assertEquals(backup.counts(), BackupArchive.verify(prepared.file).counts)
+            assertEquals(backup, app.backups.capture())
+        } finally { app.backupExporter.discard(prepared) }
         assertEquals(listOf(expected.id), app.repository.history.first().map { it.id })
         val assets = listOf(session.asset, expected.asset)
         for (asset in assets) {

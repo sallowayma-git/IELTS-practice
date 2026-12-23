@@ -43,6 +43,12 @@ data class AttemptSummary(val id: String, val assetId: String, val title: String
 
 @Dao
 interface ReadingDao {
+    @Query("SELECT * FROM drafts ORDER BY assetId")
+    suspend fun backupDrafts(): List<DraftEntity>
+
+    @Query("SELECT * FROM attempts ORDER BY id")
+    suspend fun backupAttempts(): List<AttemptEntity>
+
     @Query("SELECT * FROM drafts WHERE assetId = :assetId")
     suspend fun draft(assetId: String): DraftEntity?
 

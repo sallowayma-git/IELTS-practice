@@ -188,7 +188,7 @@ jobs:
       fail-fast: false
       matrix:
         api: ['26', '37.0']
-        baseline: [p1, p2-04, p2-05]
+        baseline: [p1, p2-04, p2-05, p2-beta2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -275,7 +275,7 @@ jobs:
           path: device-artifacts
       - name: Package validated internal beta
         run: |
-          python developer/tests/android/create_beta_kit.py --apk build-artifacts/outputs/apk/debug/app-debug.apk --build-info build-artifacts/reports/build-info.json --upgrade-reports upgrade-artifacts --device-reports device-artifacts --output android-beta-kit
+          python developer/tests/android/create_beta_kit.py --apk build-artifacts/outputs/apk/debug/app-debug.apk --build-info build-artifacts/reports/build-info.json --upgrade-reports upgrade-artifacts --device-reports device-artifacts --output android-beta-kit --expected-version-name 0.2.0-beta.3 --expected-version-code 4 --release-notes developer/tests/android/reports/p3-01/RELEASE_NOTES.md --upgrade-guide developer/tests/android/reports/p3-01/UPGRADE.md
       - uses: actions/upload-artifact@v4
         with:
           name: android-beta-kit

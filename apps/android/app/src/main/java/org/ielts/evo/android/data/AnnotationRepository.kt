@@ -36,6 +36,12 @@ data class AnnotationEntity(
 
 @Dao
 interface AnnotationDao {
+    @Query("SELECT * FROM annotation_versions ORDER BY id")
+    suspend fun backupVersions(): List<AnnotationVersionEntity>
+
+    @Query("SELECT * FROM annotations ORDER BY id")
+    suspend fun backupAnnotations(): List<AnnotationEntity>
+
     @Query("SELECT * FROM annotations WHERE versionId = :versionId ORDER BY blockIndex, start, end, id")
     fun annotations(versionId: String): Flow<List<AnnotationEntity>>
 

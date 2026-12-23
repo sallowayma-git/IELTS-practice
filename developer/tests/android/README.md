@@ -1,5 +1,18 @@
 # Android verification
 
+P3-01 adds the [version-1 backup contract](BACKUP_FORMAT.md), 11 JVM backup tests
+(25 JVM tests total), three Room snapshot tests, four export-state tests and three
+UI tests. The test-only DocumentsProvider exercises the real system picker and
+open/read/corruption failures; stream tests additionally cover write and close
+failures. It is packaged only in the instrumentation APK. Every device profile
+checks backup controls, including rotation, dark appearance and enlarged text.
+The complete matrix now requires 162 device executions. Trusted beta.3 verification
+adds accepted beta.2 to the original-APK registry, for eight API/baseline paths.
+Upgrade repository checks also validate an export without altering stored records.
+`verify_backup.py FILE.zip` independently verifies a saved archive and prints only
+aggregate metadata, never learning-data contents. P3-01 results belong in its own
+report directory; older reports retain their original version and test counts.
+
 Content checks require only Python's standard library. Kotlin unit and Android instrumented sources live here and are attached to the app module through Gradle source sets.
 
 ```sh
@@ -19,7 +32,7 @@ Run the same command on API 37. Use an AOSP `default;x86_64` image with a Pixel 
 
 The GitHub Actions Android workflow runs content checks, JVM tests, Lint and both APK builds, then runs API 26/API 37 device jobs, a 200% font case and a wide-window case. Build-report verification requires at least 14 executed JVM tests, including annotation-domain coverage, and rejects absent reports or skipped/failed unit tests. APKs, test reports and screenshots are uploaded as artifacts. Acceptance results and artifact hashes are recorded after the corresponding checks finish.
 
-The main device suite requires 38 tests per API: the existing 26 practice/annotation cases plus four history repository, four history ViewModel and four history UI cases. Five separate invocations verify persistence per API: the original seed/reinstall verification and the new history seed/delete/restart sequence. The font and tablet profiles each execute three tests on API 37, covering practice, annotations and history: **92 baseline instrumentation executions in total**.
+The main device suite requires 48 tests per API: the existing 38 practice, annotation and history cases plus three backup repository, four backup ViewModel and three backup UI cases. Five separate invocations verify persistence per API: the original seed/reinstall verification and history seed/delete/restart sequence. The font and tablet profiles each execute four tests on API 37, covering practice, annotations, history and backup controls: **114 baseline instrumentation executions in total**.
 
 P2-04 adds a `phone` adaptation profile on API 26 and six API 37 profiles: `phone`, `compact`,
 `compact-large-font`, `tablet`, `tablet-large-font`, and `boundary`. Each executes
@@ -30,8 +43,8 @@ actual single/dual-pane transitions. P2-07 adds `physical-tablet` and
 Both run the four adaptation journeys plus the pane-transition case,
 asserting the effective landscape window, simultaneous panes despite less than
 480 dp of remaining reading height, retained scroll positions and focused input.
-The complete matrix executes **131 tests** (92 baseline plus 39 adaptation
-executions). Font scale, physical rotation,
+The complete matrix executes **162 tests** (114 baseline plus 48 adaptation
+executions). Each adaptation profile also checks backup controls. Font scale, physical rotation,
 keyboard visibility, retained input and question targets are asserted; native
 annotation editors run in both orientations and light/dark appearance.
 
@@ -86,7 +99,7 @@ P2-08 extends opt-in `verify_beta` manual CI to six upgrades of original distrib
 P1/P2-04/P2-05 APKs on API 26/37. `run_upgrade_checks.py` uses fresh emulators and the old
 APK's own seed, compares all business fields before UI navigation, and reopens data
 with dedicated non-clearing instrumentation. `create_beta_kit.py` requires all
-six upgrade reports and all 131 required device executions before packaging.
+the original six upgrade reports and the then-required 131 device executions before packaging.
 Build provenance now includes actual manifest versions/SDKs, both APK certificates
 and exact packaged assets. Physical-tablet upgrades use separate preserving ADB
 tools with local-only raw snapshots. See [P2-08 instructions](reports/p2-08/UPGRADE.md).
