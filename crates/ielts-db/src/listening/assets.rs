@@ -1,9 +1,8 @@
 //! Listening asset index, resource pack seeding and audio serving.
 //!
 //! `practice_assets` is the queryable index; the exam payload stays in the
-//! immutable resource pack. Its sha256 is verified once, when the pack is
-//! seeded (or an OTA pack is installed); runtime loads trust the indexed
-//! fingerprint instead of re-hashing the file on every call. Audio never
+//! resource pack. Check the exam bytes against the indexed pack checksum
+//! on load so a replaced file cannot change a saved paper's answer key. Audio never
 //! reaches the webview as a path: it is resolved inside the pack root and
 //! streamed by the host's `ielts-audio` protocol.
 
@@ -468,8 +467,7 @@ pub fn list_listening_assets(conn: &Connection) -> DbResult<Vec<AssetIndexEntry>
     list_assets(conn, Some(Activity::Listening))
 }
 
-/// Load the listening payload (answer material included). The pack bytes were
-/// verified against the fingerprint at seed time and are not re-hashed here.
+/// Load the listening payload (answer material included).
 pub fn load_listening_payload(
     conn: &Connection,
     asset_id: &str,
@@ -482,6 +480,11 @@ pub fn load_listening_payload(
         DbError::Validation(format!("listening asset has no content_ref: {asset_id}"))
     })?;
     let raw = fs::read_to_string(content_ref)?;
+    if let Some(expected) = asset.metadata.as_ref().and_then(|m| m["sha256"].as_str()) {
+        if expected != asset.fingerprint || hex::encode(Sha256::digest(raw.as_bytes())) != expected {
+            return Err(DbError::Validation(format!("listening asset checksum mismatch: {asset_id}")));
+        }
+    }
     let payload: Value = serde_json::from_str(&raw)
         .map_err(|err| DbError::Validation(format!("listening asset json: {err}")))?;
     Ok(PracticeAssetV2Payload { asset, payload })
@@ -507,6 +510,12 @@ pub fn load_listening_asset_for_view(
 ) -> DbResult<PracticeAssetV2Payload> {
     let mut loaded = load_listening_payload(conn, asset_id)?;
     strip_answer_attributes(&mut loaded.payload);
+    // An online paper's cached payload carries the transcript; only the review hands it out.
+    if loaded.asset.metadata.as_ref().is_some_and(|m| m["remoteProvider"] == "jiufen") {
+        if let Some(payload) = loaded.payload.as_object_mut() {
+            payload.remove("studyMaterial");
+        }
+    }
     Ok(loaded)
 }
 
@@ -521,12 +530,18 @@ pub fn load_listening_sections(
     asset_id: &str,
 ) -> DbResult<BTreeMap<String, u8>> {
     let asset = load_listening_asset(conn, asset_id)?;
+    sections_for_asset(conn, &asset)
+}
+
+pub(super) fn sections_for_asset(
+    conn: &Connection,
+    asset: &PracticeAssetV2,
+) -> DbResult<BTreeMap<String, u8>> {
     if let Some(sections) = asset.metadata.as_ref().and_then(|m| m.get("remoteSections")) {
         return serde_json::from_value(sections.clone())
             .map_err(|error| DbError::Validation(error.to_string()));
     }
-    let payload = load_listening_payload_for_view(conn, asset_id)?;
-    Ok(load_sections(&payload))
+    Ok(load_sections(&load_listening_payload(conn, &asset.id)?.payload))
 }
 
 /// Resolve `meta.audio` inside the pack root to a playable file.

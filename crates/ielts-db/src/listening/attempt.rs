@@ -14,11 +14,11 @@ use ielts_domain::dto::{AttemptAnswer, AttemptRecord, PracticeAssetV2Payload};
 
 use crate::attempts::upsert_attempt;
 use crate::attempts::{persist_with_timeline, timeline};
-use crate::listening::assets::{load_listening_asset, load_listening_payload};
+use crate::listening::assets::{load_listening_asset, load_listening_payload, sections_for_asset};
 use crate::listening::question_kinds::load_kinds;
 use crate::reading::assets::load_answer_key;
 use crate::reading::attempt::{
-    answers_to_vec, check_indexed_asset, is_jiufen_asset, progress_by_question, value_to_map,
+    answers_to_vec, check_indexed_asset, progress_by_question, value_to_map,
     ReadingDraftCommand, ReadingQuestionProgress, ReadingSubmitCommand,
 };
 use crate::reading::scoring::{compare_answer, normalize_question_id, question_weight};
@@ -75,19 +75,20 @@ pub fn save_listening_draft_with_position(
         return Err(DbError::Validation("idempotency_key required".into()));
     }
     let tx = conn.unchecked_transaction()?;
-    let attempt = save_listening_draft_in_transaction(&tx, cmd, position)?;
+    let attempt = save_listening_draft_in_scope(&tx, cmd, position, AttemptMode::Single, None)?;
     tx.commit()?;
     Ok(attempt)
 }
 
-fn save_listening_draft_in_transaction(
+pub(crate) fn save_listening_draft_in_scope(
     conn: &Connection,
     cmd: &ListeningDraftCommand,
     position: Option<&ListeningDraftPosition>,
+    mode: AttemptMode,
+    suite_id: Option<&str>,
 ) -> DbResult<AttemptRecord> {
-    ensure_open_listening_attempt(conn, &cmd.attempt_id, &cmd.asset_id)?;
-    // Index-only validation: the payload is opened only to check a resume
-    // position. Submit loads it and checks the answer key.
+    ensure_open_listening_attempt(conn, &cmd.attempt_id, &cmd.asset_id, mode, suite_id)?;
+    // The section index survives eviction of a remote paper from memory.
     let asset = load_listening_asset(conn, &cmd.asset_id)?;
     check_indexed_asset(
         &asset,
@@ -116,8 +117,8 @@ fn save_listening_draft_in_transaction(
         id: cmd.attempt_id.clone(),
         activity: Activity::Listening,
         asset_id: Some(cmd.asset_id.clone()),
-        mode: AttemptMode::Single,
-        suite_id: None,
+        mode,
+        suite_id: suite_id.map(str::to_string),
         status: AttemptStatus::Draft,
         started_at: previous.map_or_else(|| now.clone(), |(started_at, _)| started_at),
         submitted_at: None,
@@ -141,17 +142,12 @@ fn save_listening_draft_in_transaction(
     upsert_attempt(conn, &attempt)?;
     timeline::save_draft(conn, &attempt, &cmd.question_timeline)?;
     if let Some(position) = position {
-        let payload = load_listening_payload(conn, &cmd.asset_id)?.payload;
-        if !(1..=4).contains(&position.part) || position.audio_position_ms > 86_400_000
-            || !payload["questionGroups"].as_array().is_some_and(|groups| {
-                groups.iter().any(|group| {
-                    group["section"].as_u64() == Some(u64::from(position.part))
-                        && position.question_id.as_ref().is_none_or(|id| {
-                            group["questionIds"].as_array().is_some_and(|ids| ids.iter().any(|q| q.as_str() == Some(id)))
-                        })
-                })
-            })
-        {
+        let sections = sections_for_asset(conn, &asset)?;
+        let matches_part = match &position.question_id {
+            Some(id) => sections.get(&normalize_question_id(id)) == Some(&position.part),
+            None => sections.values().any(|part| *part == position.part),
+        };
+        if !(1..=4).contains(&position.part) || position.audio_position_ms > 86_400_000 || !matches_part {
             return Err(DbError::Validation("听力草稿位置与试题不匹配".into()));
         }
         let value = serde_json::json!(position);
@@ -166,11 +162,22 @@ pub fn get_open_listening_draft_with_position(
     conn: &Connection,
     asset_id: &str,
 ) -> DbResult<Option<OpenListeningDraft>> {
-    let Some(mut attempt) = get_open_listening_draft(conn, asset_id)? else {
+    get_open_listening_draft_with_position_for_scope(conn, asset_id, None)
+}
+
+pub fn get_open_listening_draft_with_position_for_scope(
+    conn: &Connection,
+    asset_id: &str,
+    suite_id: Option<&str>,
+) -> DbResult<Option<OpenListeningDraft>> {
+    let Some(mut attempt) = get_open_listening_draft_for_scope(conn, asset_id, suite_id)? else {
         return Ok(None);
     };
     // Opening is when what another device saved for this draft is merged in.
-    if crate::device_sync::adopt_on_open(conn, &format!("v:draft:{}", attempt.id)).unwrap_or(false) {
+    // A suite draft travels with its suite, which merges when it is opened.
+    if attempt.suite_id.is_none()
+        && crate::device_sync::adopt_on_open(conn, &format!("v:draft:{}", attempt.id)).unwrap_or(false)
+    {
         attempt = get_open_listening_draft(conn, asset_id)?.unwrap_or(attempt);
     }
     let resume_position = crate::settings::get_setting(conn, DRAFT_POSITION_NS, &attempt.id)?
@@ -197,6 +204,15 @@ pub fn get_open_listening_draft(
     conn: &Connection,
     asset_id: &str,
 ) -> DbResult<Option<AttemptRecord>> {
+    get_open_listening_draft_for_scope(conn, asset_id, None)
+}
+
+/// The open draft of a paper, either standalone or inside one suite.
+pub fn get_open_listening_draft_for_scope(
+    conn: &Connection,
+    asset_id: &str,
+    suite_id: Option<&str>,
+) -> DbResult<Option<AttemptRecord>> {
     let asset_id = asset_id.trim();
     if asset_id.is_empty() {
         return Err(DbError::Validation("asset_id required".into()));
@@ -207,11 +223,12 @@ pub fn get_open_listening_draft(
             "SELECT id FROM attempts
              WHERE activity = 'listening' AND asset_id = ?1
                AND lower(status) IN ('draft', 'active')
-               AND mode = 'single' AND suite_id IS NULL
+               AND mode = CASE WHEN ?2 IS NULL THEN 'single' ELSE 'suite' END
+               AND suite_id IS ?2
              ORDER BY CASE WHEN asset_id LIKE 'jiufen-native-%' THEN updated_at ELSE started_at END DESC,
                       started_at DESC, id DESC
              LIMIT 1",
-            params![asset_id],
+            params![asset_id, suite_id],
             |row| row.get(0),
         )
         .optional()?;
@@ -226,14 +243,16 @@ pub fn submit_listening_attempt(
     cmd: &ListeningSubmitCommand,
 ) -> DbResult<ListeningSubmitResult> {
     let tx = conn.unchecked_transaction()?;
-    let result = submit_listening_attempt_in_transaction(&tx, cmd)?;
+    let result = submit_listening_attempt_in_scope(&tx, cmd, AttemptMode::Single, None)?;
     tx.commit()?;
     Ok(result)
 }
 
-fn submit_listening_attempt_in_transaction(
+pub(crate) fn submit_listening_attempt_in_scope(
     conn: &Connection,
     cmd: &ListeningSubmitCommand,
+    mode: AttemptMode,
+    suite_id: Option<&str>,
 ) -> DbResult<ListeningSubmitResult> {
     if cmd.idempotency_key.trim().is_empty() {
         return Err(DbError::Validation("idempotency_key required".into()));
@@ -245,51 +264,26 @@ fn submit_listening_attempt_in_transaction(
     }
     // A completed listening attempt is terminal: it cannot be re-submitted even
     // under a fresh idempotency key.
-    ensure_open_listening_attempt(conn, &cmd.attempt_id, &cmd.asset_id)?;
+    ensure_open_listening_attempt(conn, &cmd.attempt_id, &cmd.asset_id, mode, suite_id)?;
 
-    let loaded = load_answerable_listening_asset(
-        conn,
-        &cmd.asset_id,
-        cmd.asset_revision,
-        cmd.asset_fingerprint.as_deref(),
+    let (loaded, questions) = load_listening_for_scoring(
+        conn, &cmd.asset_id, cmd.asset_revision, cmd.asset_fingerprint.as_deref(),
     )?;
-    let answer_key = load_answer_key(&loaded.payload);
-    if answer_key.is_empty() {
-        return Err(DbError::Validation(format!(
-            "listening asset is not answerable: {}",
-            cmd.asset_id
-        )));
-    }
-    let kinds = load_kinds(&loaded.payload);
-    let question_order = question_order(&loaded.payload)?;
     let user_map = value_to_map(&cmd.answers);
     let progress = progress_by_question(&cmd.question_timeline);
     let now = chrono::Utc::now().to_rfc3339();
 
-    let mut answers = Vec::with_capacity(question_order.len());
+    let mut answers = Vec::with_capacity(questions.len());
     let mut correct = 0.0;
     let mut total = 0.0;
-    for question_id in &question_order {
-        let kind = kinds
-            .get(question_id)
-            .and_then(Value::as_str)
-            .ok_or_else(|| {
-                DbError::Validation(format!(
-                    "listening question has no question kind: {question_id}"
-                ))
-            })?;
-        let correct_answer = answer_key.get(question_id).cloned().ok_or_else(|| {
-            DbError::Validation(format!(
-                "listening question has no answer key entry: {question_id}"
-            ))
-        })?;
+    for (question_id, kind, correct_answer) in &questions {
         let user_answer = user_map
             .get(question_id)
             .cloned()
             .unwrap_or(Value::String(String::new()));
         let control = match_control(kind);
-        let (is_correct, _, _, _) = compare_answer(&user_answer, &correct_answer, control);
-        let weight = question_weight(&correct_answer, control);
+        let (is_correct, _, _, _) = compare_answer(&user_answer, correct_answer, control);
+        let weight = question_weight(correct_answer, control);
         total += weight;
         if is_correct == Some(true) {
             correct += weight;
@@ -320,8 +314,8 @@ fn submit_listening_attempt_in_transaction(
         id: cmd.attempt_id.clone(),
         activity: Activity::Listening,
         asset_id: Some(cmd.asset_id.clone()),
-        mode: AttemptMode::Single,
-        suite_id: None,
+        mode,
+        suite_id: suite_id.map(str::to_string),
         status: AttemptStatus::Completed,
         started_at: now.clone(),
         submitted_at: Some(now.clone()),
@@ -371,7 +365,7 @@ fn submit_listening_attempt_in_transaction(
 /// the same progress views. Completion, short answer, single choice, matching
 /// and the three labelling kinds are single-mark answers (an array in the
 /// answer key is an alternatives list, never a set).
-fn match_control(kind: &str) -> Option<&'static str> {
+pub(crate) fn match_control(kind: &str) -> Option<&'static str> {
     match kind {
         "multi_choice" => Some("checkbox"),
         _ => None,
@@ -406,25 +400,33 @@ fn question_order(payload: &Value) -> DbResult<Vec<String>> {
     Ok(order)
 }
 
-fn load_answerable_listening_asset(
+/// Question id, comparison kind and answer in the order used by the scorer.
+type ScoringQuestion = (String, String, Value);
+
+pub(crate) fn load_listening_for_scoring(
     conn: &Connection,
     asset_id: &str,
     expected_revision: Option<u32>,
     expected_fingerprint: Option<&str>,
-) -> DbResult<PracticeAssetV2Payload> {
+) -> DbResult<(PracticeAssetV2Payload, Vec<ScoringQuestion>)> {
     let loaded = load_listening_payload(conn, asset_id)?;
-    check_indexed_asset(
-        &loaded.asset,
-        Activity::Listening,
-        expected_revision,
-        expected_fingerprint,
-    )?;
-    if load_answer_key(&loaded.payload).is_empty() && !is_jiufen_asset(&loaded.asset) {
-        return Err(DbError::Validation(format!(
-            "listening asset is not answerable: {asset_id}"
-        )));
+    check_indexed_asset(&loaded.asset, Activity::Listening, expected_revision, expected_fingerprint)?;
+    let mut key = load_answer_key(&loaded.payload);
+    if key.is_empty() {
+        return Err(DbError::Validation(format!("listening asset is not answerable: {asset_id}")));
     }
-    Ok(loaded)
+    let mut kinds = load_kinds(&loaded.payload);
+    let mut questions = Vec::new();
+    for id in question_order(&loaded.payload)? {
+        let Some(Value::String(kind)) = kinds.remove(&id) else {
+            return Err(DbError::Validation(format!("listening question has no question kind: {id}")));
+        };
+        let answer = key.remove(&id).ok_or_else(|| {
+            DbError::Validation(format!("listening question has no answer key entry: {id}"))
+        })?;
+        questions.push((id, kind, answer));
+    }
+    Ok((loaded, questions))
 }
 
 #[derive(Debug)]
@@ -440,7 +442,10 @@ fn ensure_open_listening_attempt(
     conn: &Connection,
     attempt_id: &str,
     asset_id: &str,
+    mode: AttemptMode,
+    suite_id: Option<&str>,
 ) -> DbResult<()> {
+    let mode = if mode == AttemptMode::Suite { "suite" } else { "single" };
     let existing = conn
         .query_row(
             "SELECT activity, asset_id, mode, suite_id, status FROM attempts WHERE id = ?1",
@@ -457,12 +462,15 @@ fn ensure_open_listening_attempt(
         )
         .optional()?;
     let Some(existing) = existing else {
+        if mode != "suite" {
+            return crate::modes::ensure_non_suite_attempt(conn, attempt_id);
+        }
         return Ok(());
     };
     if existing.activity != "listening"
         || existing.asset_id.as_deref() != Some(asset_id)
-        || existing.mode != "single"
-        || existing.suite_id.is_some()
+        || existing.mode != mode
+        || existing.suite_id.as_deref() != suite_id
     {
         return Err(DbError::Conflict(
             "listening attempt belongs to another asset or mode".into(),
@@ -474,6 +482,21 @@ fn ensure_open_listening_attempt(
         ));
     }
     Ok(())
+}
+
+/// The stored receipt of a suite part graded on this machine.
+pub(crate) fn replay_mode_submission(
+    conn: &Connection,
+    key: &str,
+    attempt_id: &str,
+) -> DbResult<ListeningSubmitResult> {
+    let raw: String = conn.query_row(
+        "SELECT response_json FROM attempt_idempotency WHERE scope = 'listening.submit'
+         AND idempotency_key = ?1 AND attempt_id = ?2",
+        params![key, attempt_id],
+        |row| row.get(0),
+    )?;
+    crate::attempts::receipt::decode(conn, attempt_id, &raw)
 }
 
 fn lookup_submit_response(

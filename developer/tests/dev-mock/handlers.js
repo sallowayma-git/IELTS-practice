@@ -16,6 +16,7 @@ import {
   EVAL_EVENT_TEMPLATE,
   buildWritingEvaluation,
   writingDetail,
+  LISTENING_AUDIO_DATA_URL,
 } from './seed.js'
 import { coachScenarioMessages } from './coach-scenarios.js'
 import { createDeviceSync } from './device-sync.js'
@@ -644,7 +645,7 @@ function listeningDraftRecord(state, cmd) {
  * shape: weighted scoring over questionOrder, an empty string for a blank slot,
  * and the kind plus timeline fields on every answer row.
  */
-function recordListeningSubmission(state, cmd) {
+function recordListeningSubmission(state, cmd, suiteId = null) {
   const entry = ownOf(state.listening.payloads, cmd.assetId)
   if (!entry) throw fail('listening.error', `listening asset not found: ${cmd.assetId}`)
   const payload = entry.payload
@@ -690,8 +691,8 @@ function recordListeningSubmission(state, cmd) {
     schemaVersion: 1,
     id: attemptId,
     activity: 'listening',
-    mode: 'single',
-    suiteId: null,
+    mode: suiteId ? 'suite' : 'single',
+    suiteId,
     status: 'completed',
     startedAt,
     submittedAt,
@@ -707,10 +708,11 @@ function recordListeningSubmission(state, cmd) {
     annotations: [],
   }
   state.listening.drafts[attemptId] = { ...attempt }
-  const summary = { id: attemptId, activity: 'listening', mode: 'single', status: 'completed',
+  const summary = { id: attemptId, activity: 'listening', mode: attempt.mode, suiteId, status: 'completed',
     title: attempt.titleSnapshot, assetId: cmd.assetId, sessionId: attemptId, durationMs: attempt.durationMs,
     occurredAt: submittedAt, correctCount, questionCount, scoreValue, scoreScale: 'ratio' }
-  state.history.items = [summary, ...state.history.items.filter(row => row.id !== attemptId)]
+  // A suite has one history row of its own.
+  if (!suiteId) state.history.items = [summary, ...state.history.items.filter(row => row.id !== attemptId)]
   state.history.details[attemptId] = { summary, attempt: clone(attempt) }
   return { attempt, scoreValue, correctCount, questionCount, idempotentReplay: false }
 }
@@ -725,94 +727,71 @@ const JIUFEN_DEMO_ROWS = [
     hotlist: [{ ...JIUFEN_DEMO_HOTLIST, rank: 1, averageAccuracy: 0.6872 }] },
   { id: '2059138245116624897', title: 'War of the Plants', parts: ['P2'], averageAccuracy: 0.5994,
     hotlist: [{ ...JIUFEN_DEMO_HOTLIST, rank: 2, averageAccuracy: 0.5994 }] },
-  { id: 'mock-online-p3', title: 'The changing shape of cities', parts: ['P3'], averageAccuracy: 0.712, albums: [] }
+  { id: 'mock-online-p3', title: 'The changing shape of cities', parts: ['P3'], averageAccuracy: 0.712, albums: [] },
+  ...['P1', 'P2', 'P3', 'P4'].map(part => ({ id: `mock-listening-${part.toLowerCase()}`, channel: 'listening', parts: [part],
+    title: `Online listening ${part}`, albums: [] }))
 ].map(row => ({ channel: 'reading', available: true, albums: [JIUFEN_DEMO_ALBUM], ...row }))
 
-function mockOnlineSuites(state) {
-  const suites = new Map()
-  const keys = new Map()
+/** Source papers for the demo catalog and the sets composed from them (plug/jiufen). */
+function mockJiufenSuites(state, host, connected) {
   const fixtures = { P1: 'p1-medium-63', P2: 'p2-high-235', P3: 'p3-high-229' }
+  // `?mockJiufenFail=P2`: the source refuses that part once, a second submit goes through.
+  let failPart = host.jiufenSuiteFailPart || null
 
-  function open(id) {
-    const suite = suites.get(id)
-    if (!suite) throw fail('online_suite.not_found', '这条套卷记录不存在。')
-    return suite
-  }
-
-  function describe(suite) {
-    const { id, status, createdAt, completedAt, slots } = suite
-    return { id, status, createdAt, completedAt, titles: slots.map(slot => slot.title),
-      correct: slots.reduce((sum, slot) => sum + (slot.correct || 0), 0),
-      total: slots.reduce((sum, slot) => sum + (slot.total || 0), 0) }
-  }
-
-  function snapshot(suite) {
-    return { ...describe(suite), slots: suite.slots.map(slot => {
-      const { source, availableAt, ...summary } = slot
-      if (slot.status === 'pending' && Date.now() >= availableAt) slot.status = 'ready'
-      if (slot.status === 'pending') return summary
-      const { answerKey, reviewExplanations, studyMaterial, ...payload } = source
-      return { ...summary, status: slot.status, payload }
-    }) }
-  }
-
-  function create(selections, idempotencyKey, previous) {
-    if (idempotencyKey && keys.has(idempotencyKey)) return snapshot(open(keys.get(idempotencyKey)))
-    const suite = { id: idFrom('online-suite'), status: 'active', createdAt: new Date().toISOString(), completedAt: null,
-      slots: selections.map((selection, index) => {
-        const assetId = selection.provider === 'jiufen' ? fixtures[selection.part] : selection.assetId
-        const source = previous?.[index]?.source || ownOf(state.reading.payloads, assetId)?.payload
-        if (!source) throw fail('online_suite.missing', '这篇题暂时无法加载。')
-        const ready = index === 0 || previous
-        return { ...selection, source, availableAt: Date.now() + 3000 * index,
-          status: ready ? 'ready' : 'pending', answers: {}, durationMs: 0 }
-      }) }
-    suites.set(suite.id, suite)
-    if (idempotencyKey) keys.set(idempotencyKey, suite.id)
-    return snapshot(suite)
-  }
-
-  function save(suiteId, part, answers, durationMs) {
-    const slot = open(suiteId).slots.find(item => item.part === part)
-    if (slot?.status !== 'ready') throw fail('online_suite.not_editable', '这篇题目前不可编辑。')
-    if (durationMs < slot.durationMs) return
-    if (answers != null) slot.answers = clone(answers)
-    slot.durationMs = durationMs
-  }
-
-  function submit(suiteId, part, answers, durationMs) {
-    const suite = open(suiteId)
-    snapshot(suite)
-    const slots = part ? suite.slots.filter(slot => slot.part === part) : suite.slots
-    for (const slot of slots) {
-      if (slot.status === 'completed') continue
-      if (slot.status !== 'ready') throw fail('online_suite.not_ready', '请等题面加载完成后交卷。')
-      if (part && answers) save(suiteId, part, answers, durationMs)
-      const { answerKey, reviewExplanations, studyMaterial } = slot.source
-      const rows = Object.entries(answerKey).map(([questionId, correctAnswer]) => {
-        const userAnswer = slot.answers[questionId]
-        const expected = answerTokens(correctAnswer)
-        const actual = answerTokens(userAnswer)
-        const isCorrect = matchModeOf(correctAnswer, slot.source.interactionModel?.[questionId]?.control) === 'set'
-          ? expected.length === actual.length && expected.every(token => actual.some(a => sameAnswer(a, token)))
-          : actual.some(a => expected.some(token => sameAnswer(a, token)))
-        return { questionId, userAnswer, correctAnswer, isCorrect }
-      })
-      Object.assign(slot, { status: 'completed', review: { answerKey, reviewExplanations, studyMaterial, rows },
-        correct: rows.filter(row => row.isCorrect).length, total: rows.length, receiptId: `${suiteId}:${slot.part}` })
+  // Held by payload only, so they never show up in the local libraries.
+  function paper(channel, unitId) {
+    const row = JIUFEN_DEMO_ROWS.find(item => item.id === unitId && item.channel === channel)
+    if (!row) rejectBare('这篇题暂时无法加载')
+    const id = `jiufen-native-${channel}-${unitId}`
+    if (!state[channel].payloads[id]) {
+      const source = channel === 'reading'
+        ? state.reading.payloads[fixtures[row.parts[0]]]
+        : Object.values(state.listening.payloads)[0]
+      state[channel].payloads[id] = {
+        asset: { ...source.asset, id, activity: channel, title: row.title, category: row.parts[0],
+          sourceKind: 'imported', fingerprint: `fp-${id}` },
+        payload: clone(source.payload)
+      }
     }
-    if (suite.slots.every(slot => slot.status === 'completed')) {
-      suite.status = 'completed'
-      suite.completedAt ||= new Date().toISOString()
-    }
-    return snapshot(suite)
+    return id
   }
 
-  return { create, save, submit, get: id => snapshot(open(id)), list: () => [...suites.values()].reverse().map(describe),
-    restart: (id, key) => {
-      const { slots } = open(id)
-      return create(slots.map(({ provider, assetId, part, title }) => ({ provider, assetId, part, title })), key, slots)
-    } }
+  const loaded = assetId => clone(state.reading.payloads[assetId] || state.listening.payloads[assetId])
+
+  function prepare({ activity, selectionMode, selections = [] }) {
+    if (!connected()) rejectBare('请先登录九分学长')
+    const parts = activity === 'listening' ? ['P1', 'P2', 'P3', 'P4'] : ['P1', 'P2', 'P3']
+    const sequence = parts.map(part => {
+      const chosen = selections.find(item => item.part === part)
+      if (selectionMode === 'custom' && !chosen) rejectBare(`请选择 ${part} 题目`)
+      if (chosen?.provider === 'local') {
+        return { assetId: chosen.assetId, title: loaded(chosen.assetId)?.asset.title, category: part }
+      }
+      const unitId = chosen?.assetId
+        || JIUFEN_DEMO_ROWS.find(row => row.channel === activity && row.parts[0] === part)?.id
+      const assetId = paper(activity, unitId)
+      return { assetId, title: loaded(assetId).asset.title, category: part }
+    })
+    return { sequence, repeatedCategories: [] }
+  }
+
+  function fails(entry) {
+    if (entry.category !== failPart || !entry.assetId.startsWith('jiufen-native-')) return false
+    failPart = null
+    return true
+  }
+
+  return {
+    jiufen_open_unit: ({ unitId, channel }) => bare(paper(channel, unitId)),
+    jiufen_asset_payload: ({ assetId }) => bare(loaded(assetId) || rejectBare('这篇题暂时无法加载')),
+    jiufen_review: ({ assetId }) => {
+      const { answerKey, reviewExplanations, studyMaterial } = loaded(assetId).payload
+      return bare({ answerKey, reviewExplanations, studyMaterial })
+    },
+    jiufen_listening_audio: () => bare({ 1: LISTENING_AUDIO_DATA_URL }),
+    jiufen_draft_assets: () => bare([]),
+    prepare, fails
+  }
 }
 
 export function createHandlers(state, host) {
@@ -828,8 +807,9 @@ export function createHandlers(state, host) {
   let coachThreadId = 'coach-thread'
   let jiufenConnected = host.jiufenCatalogDemo === true
   const vocabulary = new Map()
-  const onlineSuites = mockOnlineSuites(state)
-  const localSuites = mockLocalReadingSuites(state, { clone, fail, idFrom, readingDraftRecord, readingQuestionWeight, recordReadingSubmission })
+  const localSuites = mockLocalReadingSuites(state, { clone, fail, idFrom, readingDraftRecord, readingQuestionWeight, recordReadingSubmission,
+    listeningDraftRecord, recordListeningSubmission })
+  const { prepare: prepareSource, fails: failsSource, ...jiufenSuites } = mockJiufenSuites(state, host, () => jiufenConnected)
 
   const sessionStub = (kind) => (args) => ({ id: `${kind}-mock`, kind, status: 'active', ...args?.cmd, startedAt: new Date().toISOString() })
 
@@ -940,6 +920,7 @@ export function createHandlers(state, host) {
     jiufen_is_connected: () => bare(jiufenConnected),
     jiufen_library: () => bare({ items: jiufenConnected ? JIUFEN_DEMO_ROWS : [], warning: null }),
     jiufen_disconnect: () => { jiufenConnected = false; return bare(null) },
+    ...jiufenSuites,
     reading_list_assets: () => clone(state.reading.assets),
     reading_get_asset_payload: ({ assetId }) => {
       const entry = ownOf(state.reading.payloads, assetId)
@@ -991,20 +972,22 @@ export function createHandlers(state, host) {
     },
     // Same query as crates/ielts-db get_open_listening_draft: newest open
     // (draft/active) single attempt for the asset, or null.
-    listening_get_open_draft: ({ assetId }) => {
+    listening_get_open_draft: ({ assetId, suiteId }) => {
+      if (suiteId) return localSuites.draft({ assetId, suiteId })
       const open = Object.values(state.listening.drafts)
-        .filter((entry) => entry.assetId === assetId && (entry.status === 'draft' || entry.status === 'active'))
+        .filter((entry) => !entry.suiteId && entry.assetId === assetId && (entry.status === 'draft' || entry.status === 'active'))
         .sort((left, right) => String(right.startedAt || '').localeCompare(String(left.startedAt || '')))
       return open.length ? clone(open[0]) : null
     },
     listening_submit_attempt: ({ cmd }) => recordListeningSubmission(state, cmd),
-    suite_create: ({ cmd }) => localSuites.create(cmd),
-    suite_prepare: ({ cmd }) => localSuites.prepare(cmd),
+    suite_prepare: ({ cmd, source, completedCopies }) => localSuites.prepare({
+      ...cmd, completedCopies, ...(source ? prepareSource(source) : {})
+    }),
+    suite_submit: ({ suiteId, assetId, expectedUpdatedAt }) => localSuites.submit(suiteId, assetId, failsSource, expectedUpdatedAt),
     suite_start: ({ cmd }) => localSuites.start(cmd),
     suite_get: ({ suiteId }) => localSuites.get(suiteId),
     suite_list_active: () => localSuites.active(),
-    suite_save_progress: ({ cmd }) => localSuites.progress(cmd),
-    suite_submit_all: ({ cmd }) => localSuites.submitAll(cmd.suiteId),
+    suite_save_progress: ({ cmd, expectedUpdatedAt }) => localSuites.progress(cmd, expectedUpdatedAt),
     suite_get_review: ({ suiteId }) => localSuites.review(suiteId),
     suite_compare: ({ suiteId }) => localSuites.compare(suiteId),
     suite_restart: ({ cmd }) => localSuites.restart(cmd),
@@ -1012,22 +995,9 @@ export function createHandlers(state, host) {
     suite_run_ai_review: ({ suiteId }) => localSuites.aiReview(suiteId, true),
     reading_suite_owner: ({ attemptId }) => ownOf(state.history.details, attemptId)?.attempt?.suiteId
       || ownOf(state.reading.drafts, attemptId)?.suiteId || null,
-    online_suite_create: ({ selections, idempotencyKey }) => bare(onlineSuites.create(selections, idempotencyKey)),
-    online_suite_get: ({ suiteId, progressOnly }) => {
-      const suite = onlineSuites.get(suiteId)
-      return bare(progressOnly ? {
-        readyCount: suite.slots.filter(slot => slot.payload).length,
-        loading: suite.slots.some(slot => slot.status === 'loading')
-      } : suite)
-    },
-    online_suite_list: () => bare(onlineSuites.list()),
-    online_suite_retry: ({ suiteId }) => bare(onlineSuites.get(suiteId)),
-    online_suite_save: ({ suiteId, part, answers, durationMs }) => bare(onlineSuites.save(suiteId, part, answers, durationMs) ?? null),
-    online_suite_submit: ({ suiteId, part, answers, durationMs }) => bare(onlineSuites.submit(suiteId, part, answers, durationMs)),
-    online_suite_restart: ({ suiteId, idempotencyKey }) => bare(onlineSuites.restart(suiteId, idempotencyKey)),
-    suite_submit_passage: ({ cmd }) => localSuites.submitPassage(cmd),
-    suite_save_passage_draft: ({ cmd }) => localSuites.saveDraft(cmd),
-    suite_cancel: ({ suiteId }) => localSuites.cancel(suiteId),
+    online_suite_list: () => bare([]),
+    suite_save_passage_draft: ({ cmd, expectedUpdatedAt }) => localSuites.saveDraft(cmd, expectedUpdatedAt),
+    suite_cancel: ({ suiteId, force, ...observed }) => localSuites.cancel(suiteId, force, Boolean(host.jiufenSuiteUnsettled), observed),
     endless_create: sessionStub('endless'),
     endless_get: ({ sessionId }) => ({ id: sessionId, kind: 'endless', status: 'active', passages: [] }),
     endless_list_active: () => [],

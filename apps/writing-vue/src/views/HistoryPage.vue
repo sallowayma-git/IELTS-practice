@@ -76,7 +76,7 @@
         <ul>
           <li v-for="suite in onlineSuites" :key="suite.id">
             <span>{{ suite.titles.filter(Boolean).join(' / ') || t('history.full-reading-set') }}</span>
-            <router-link class="btn btn-secondary btn-sm" :to="{ name: 'OnlineReadingSuite', params: { suiteId: suite.id } }">
+            <router-link class="btn btn-secondary btn-sm" :to="suite.location">
               {{ suite.status === 'completed' ? (suite.total > 0 ? suite.correct + '/' + suite.total + " " + t('history.review-full-set') : t('history.review-full-set-2')) : t('history.continue-practice') }}
             </router-link>
           </li>
@@ -268,7 +268,7 @@ import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
 import MistakeBook from '@/modules/mistake-book/MistakeBook.vue'
 import ReviewQueuePanel from '@/modules/review-queue/ReviewQueuePanel.vue'
 import { historyPosition, rememberHistoryPosition } from '@/modules/history/return.js'
-import { onlineReadingSuite } from '@/api/commands.js'
+import { listArchivedReading } from '@/api/commands.js'
 import { debounce } from '@/utils/debounce.js'
 import { createRequestGate } from '@/utils/request-gate.js'
 import HistoryDeleteDialog from '@/modules/history/components/HistoryDeleteDialog.vue'
@@ -686,7 +686,7 @@ watch(() => JSON.stringify(view.value), () => { if (started && recordsOpen.value
 
 async function loadOnlineSuites() {
   try {
-    onlineSuites.value = await onlineReadingSuite.list() || []
+    onlineSuites.value = await listArchivedReading() || []
   } catch (failure) {
     console.warn('读取在线套题记录失败:', failure)
   }

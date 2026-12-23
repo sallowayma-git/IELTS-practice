@@ -122,6 +122,14 @@ export function useReadingTimer(options: ReadingTimerOptions = {}) {
     return runtimeTimer.value?.anchorMs || (Number.isFinite(parsed) && parsed > 0 ? parsed : Date.now())
   }
 
+  // Per-question visits need millisecond precision and the same pause boundaries as the clock.
+  function activeElapsedMs() {
+    const timer = runtimeTimer.value
+    if (!timer) return 0
+    const now = timer.running ? Date.now() : (timer.pausedAtMs ?? timer.anchorMs)
+    return Math.max(0, now - timer.anchorMs - timer.pausedOffsetMs)
+  }
+
   function getPracticeTimerSnapshot() {
     const nowMs = Date.now()
     const timer = runtimeTimer.value ?? createLocalTimer(resolveTimerAnchorMs())
@@ -221,7 +229,7 @@ export function useReadingTimer(options: ReadingTimerOptions = {}) {
   watch(enabled, (active) => { if (!active) stopPracticeTimer() }, { flush: 'sync' })
 
   return {
-    elapsedSeconds, timerRunning, timerExpired, startedAt, suiteTimerState, suiteTimerReady, timerDisplaySeconds, formattedTimer,
+    elapsedSeconds, activeElapsedMs, timerRunning, timerExpired, startedAt, suiteTimerState, suiteTimerReady, timerDisplaySeconds, formattedTimer,
     applySuiteTimerState, applyPracticeTimerState, getPracticeTimerSnapshot, resolvePracticeTiming, startPracticeTimer,
     stopPracticeTimer, toggleTimer, resetPracticeTimerClock, setPracticeTimerElapsedSeconds
   }

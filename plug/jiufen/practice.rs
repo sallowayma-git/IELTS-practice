@@ -20,6 +20,8 @@ use super::{
 mod remote;
 #[path = "listening_review.rs"]
 mod listening_review;
+#[path = "suite.rs"]
+pub(crate) mod suite;
 pub(super) use listening_review::Entry as ListeningReviewEntry;
 pub(crate) use remote::prepare_coach_context;
 
@@ -116,8 +118,12 @@ pub(super) async fn study_material(
     attempt_id: Option<&str>,
     retry_missing: bool,
 ) -> Result<Value, String> {
+    if channel == "listening" && attempt_id.is_none() {
+        return Err("交卷后可查看听力原文".into());
+    }
     let loaded = load(db, asset_id, channel)?;
     if let Some(attempt) = attempt_id {
+        remote::refuse_sealed(db, attempt)?;
         db.with_conn(|conn| {
             let detail = ielts_db::get_history_detail(conn, attempt)?;
             if detail.attempt.asset_id.as_deref() != Some(asset_id)
@@ -261,20 +267,16 @@ pub(super) async fn open_unit(
     Ok(loaded.asset.id)
 }
 
-pub(crate) async fn suite_owner_scope(account: &Account, db: &AppDb) -> Result<String, String> {
-    Ok(library_owner_scopes(account, db)?.0)
-}
-
-pub(crate) fn library_owner_scopes(account: &Account, db: &AppDb) -> Result<(String, String), String> {
+/// The hashed account id: what question metadata and online suites are stored under.
+pub(crate) fn library_owner_scope(account: &Account, db: &AppDb) -> Result<String, String> {
     // Reading and saving local progress must not wait for a remote request
     // holding the session mutex. The credential is deleted on explicit logout.
     if let Ok(session) = account.0.try_lock() {
         if let Some(current) = session.as_ref() {
-            return Ok((owner_scope(&current.owner), current.owner.clone()));
+            return Ok(owner_scope(&current.owner));
         }
     }
-    let owner = saved_suite_session(db)?.owner;
-    Ok((owner_scope(&owner), owner))
+    Ok(owner_scope(&saved_suite_session(db)?.owner))
 }
 
 fn saved_suite_session(db: &AppDb) -> Result<super::service::Session, String> {
@@ -345,43 +347,73 @@ async fn fetch_open_unit(
             return Err("九分学长题目与所选 Part 不匹配".into());
         }
     }
-    let core = remote::source_fingerprint(&payload);
-    let existing = db.with_conn(|conn| {
-        use rusqlite::OptionalExtension;
-        Ok(conn.query_row("SELECT id FROM practice_assets WHERE source_key=?1 AND json_extract(metadata_json,'$.jiufenOwner')=?2 AND json_extract(metadata_json,'$.sourceFingerprint')=?3 ORDER BY created_at,id LIMIT 1",
-            (&unit_id,&owner,&core),|row|row.get::<_,String>(0)).optional()?)
-    }).map_err(|e|e.to_string())?;
-    let asset_id = existing.unwrap_or_else(|| {
-        format!(
-            "{PREFIX}{}",
-            digest(json!([owner, core]).to_string().as_bytes())
+    let asset = db
+        .with_conn(|conn| {
+            let asset = index_open_unit(conn, &owner, activity, &mut payload)?;
+            ielts_db::transient_assets::put(conn, "jiufen", &asset.id, payload.clone())?;
+            Ok(asset)
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(PracticeAssetV2Payload { asset, payload })
+}
+
+fn index_open_unit(
+    conn: &rusqlite::Connection,
+    owner: &str,
+    activity: Activity,
+    payload: &mut Value,
+) -> Result<PracticeAssetV2, DbError> {
+    use rusqlite::OptionalExtension;
+
+    let unit_id = string(&payload["jiufen"], "unitId").to_owned();
+    let channel = string(&payload["jiufen"], "channel");
+    let metadata = remote::metadata(payload, owner);
+    let strict = string(&metadata, "sourceFingerprint");
+    let stable = string(&metadata, "stableSourceFingerprint");
+    // Old indexes without a stable fingerprint must still match the exact exam.
+    let existing = conn
+        .query_row(
+            "SELECT id, fingerprint FROM practice_assets
+             WHERE source_key=?1 AND activity=?2
+               AND json_extract(metadata_json, '$.remoteProvider')='jiufen'
+               AND json_extract(metadata_json, '$.jiufenOwner')=?3
+               AND (json_extract(metadata_json, '$.sourceFingerprint')=?4
+                 OR json_extract(metadata_json, '$.stableSourceFingerprint')=?5)
+             ORDER BY created_at, id LIMIT 1",
+            (&unit_id, channel, owner, strict, stable),
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
         )
-    });
+        .optional()?;
+    let (asset_id, revision) = match existing {
+        Some((id, revision)) => (id, Some(revision)),
+        None => {
+            let key = json!([owner, channel, unit_id, stable]);
+            (format!("{PREFIX}{}", digest(key.to_string().as_bytes())), None)
+        }
+    };
     payload["examId"] = json!(asset_id);
-    let mut asset = PracticeAssetV2 {
+    // A new suite snapshot needs the exact fingerprint of today's payload.
+    // A reopened draft keeps its original database row and indexed revision.
+    let is_new = revision.is_none();
+    let asset = PracticeAssetV2 {
         schema_version: PracticeAssetV2::SCHEMA_VERSION,
-        id: asset_id.clone(),
+        id: asset_id,
         activity,
         source_kind: AssetSourceKind::Imported,
-        source_key: Some(unit_id.to_owned()),
-        title: string(&unit, "title").into(),
+        source_key: Some(unit_id),
+        title: string(&payload["meta"], "title").into(),
         category: payload["meta"]["category"].as_str().map(str::to_owned),
         difficulty: None,
         frequency: None,
         content_ref: None,
-        fingerprint: ielts_db::reading::fingerprint_payload(&payload),
+        fingerprint: revision.unwrap_or_else(|| ielts_db::reading::fingerprint_payload(payload)),
         pdf_only: false,
-        metadata: Some(remote::metadata(&payload, &owner)),
+        metadata: Some(metadata),
     };
-    db.with_conn(|conn| {
-        if let Ok(previous) = ielts_db::get_practice_asset(conn, &asset_id) {
-            asset.fingerprint = previous.fingerprint;
-        }
-        ielts_db::transient_assets::put(conn, "jiufen", &asset_id, payload.clone())?;
-        ielts_db::reading::upsert_practice_asset(conn, &asset)
-    })
-    .map_err(|e| e.to_string())?;
-    Ok(PracticeAssetV2Payload { asset, payload })
+    if is_new {
+        ielts_db::reading::upsert_practice_asset(conn, &asset)?;
+    }
+    Ok(asset)
 }
 
 fn check_owner(asset: &PracticeAssetV2, owner: &str) -> Result<(), String> {
@@ -458,38 +490,46 @@ fn load_pending(db: &AppDb, key: &str) -> Result<Option<Pending>, String> {
         .map_err(|_| "本机交卷状态损坏".into())
 }
 
-pub(crate) fn suite_rejected(
+/// Called when no submission is running. The request is durable before POST.
+/// A missing request or explicit rejection permits edits. An unreadable or
+/// uncertain request must remain frozen for receipt recovery.
+pub(crate) fn suite_unposted(
     conn: &rusqlite::Connection,
     attempt_id: &str,
     asset_id: &str,
 ) -> ielts_db::DbResult<bool> {
     let key = format!("suite-submit-v1-{attempt_id}");
     let Some(value) = settings::get_setting(conn, NS, &key)? else {
-        return Ok(false);
+        return Ok(true);
     };
     let frozen = serde_json::from_value::<Pending>(value.value);
     Ok(frozen.is_ok_and(|pending| pending.asset_id == asset_id && !pending.replay()))
 }
 
+fn official_answer(q: &SourceQuestion, cmd: &Submit) -> Result<String, String> {
+    let answer = match cmd.answers.get(&q.key) {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(value)) => value.trim().to_owned(),
+        Some(Value::Array(values)) if q.group_type == "multiple-choice" => values
+            .iter()
+            .map(|v| v.as_str().ok_or("多选答案格式错误"))
+            .collect::<Result<Vec<_>, _>>()?
+            .join(","),
+        _ => return Err(format!("第 {} 题的作答格式不受支持", q.number)),
+    };
+    if !answer.is_empty()
+        && !q.choices.is_empty()
+        && answer.split(',').any(|v| !q.choices.iter().any(|c| c == v))
+    {
+        return Err(format!("第 {} 题的选项无效", q.number));
+    }
+    Ok(answer)
+}
+
 fn submission(unit: &str, questions: &[SourceQuestion], cmd: &Submit) -> Result<Value, String> {
     let mut parts: Vec<Value> = Vec::new();
     for q in questions {
-        let answer = match cmd.answers.get(&q.key) {
-            None | Some(Value::Null) => String::new(),
-            Some(Value::String(value)) => value.trim().to_owned(),
-            Some(Value::Array(values)) if q.group_type == "multiple-choice" => values
-                .iter()
-                .map(|v| v.as_str().ok_or("多选答案格式错误"))
-                .collect::<Result<Vec<_>, _>>()?
-                .join(","),
-            _ => return Err(format!("第 {} 题的作答格式不受支持", q.number)),
-        };
-        if !answer.is_empty()
-            && !q.choices.is_empty()
-            && answer.split(',').any(|v| !q.choices.iter().any(|c| c == v))
-        {
-            return Err(format!("第 {} 题的选项无效", q.number));
-        }
+        let answer = official_answer(q, cmd)?;
         if parts.last().is_none_or(|p| p["id"] != q.part_id) {
             parts.push(json!({"id":q.part_id,"groups":[]}));
         }
@@ -618,7 +658,8 @@ fn official_result(
             question_id: q.key.clone(),
             answer: json!(answer),
             is_correct: Some(is_correct),
-            marked: row["bookmarked"].as_bool().unwrap_or(false),
+            // Flags are the learner's own marks; the site's `bookmarked` is not their source.
+            marked: cmd.marked_questions.contains(&q.key),
             question_kind: Some(q.kind.clone()),
             weight: 1.0,
             change_count: 0,
@@ -741,12 +782,26 @@ fn prepare_pending(
     loaded: &PracticeAssetV2Payload,
     cmd: &Submit,
     questions: &[SourceQuestion],
-    unit: &str,
     pending_key: &str,
     pending: Option<Pending>,
+    suite: Option<&ielts_db::ReadingSuiteSession>,
 ) -> Result<Pending, String> {
+    let unit = loaded.asset.source_key.as_deref().ok_or("缺少题源标识")?;
     let (frozen, state) = freeze_submission(cmd, questions, unit, pending)?;
-    if state != SubmissionState::Replay {
+    if state == SubmissionState::Replay {
+        return Ok(frozen);
+    }
+    if let Some(suite) = suite {
+        // The paper check may have awaited the network. Claim the *same*
+        // draft version before POST; the pending row now seals the drafts.
+        db.with_conn(|conn| {
+            let tx = conn.unchecked_transaction()?;
+            ielts_db::ensure_suite_version(&tx, suite)?;
+            settings::upsert_setting(&tx, NS, pending_key, &json!(frozen))?;
+            tx.commit()?;
+            Ok(())
+        }).map_err(|e| e.to_string())?;
+    } else {
         let draft = ielts_db::reading::ReadingDraftCommand {
             attempt_id: cmd.attempt_id.clone(),
             asset_id: cmd.asset_id.clone(),
@@ -940,8 +995,55 @@ pub async fn jiufen_submit(
     submit(&account, &db, cmd).await
 }
 
+/// A paper the site has graded and this machine has not booked yet.
+struct Graded {
+    loaded: PracticeAssetV2Payload,
+    /// What the caller sent now; the frozen request may be older.
+    latest: Submit,
+    frozen: Pending,
+    pending_key: String,
+    receipt: String,
+    owner: String,
+    questions: Vec<SourceQuestion>,
+    record: AttemptRecord,
+    result: Value,
+}
+
+enum Grade {
+    Booked(Value),
+    New(Box<Graded>),
+}
+
+/// A single paper: one request, one receipt, booked at once.
 pub(super) async fn submit(account: &Account, db: &AppDb, cmd: Submit) -> Result<Value, String> {
     let mut session = account.0.lock().await;
+    let mut graded = match grade(db, &mut session, cmd, None).await? {
+        Grade::Booked(result) => return Ok(result),
+        Grade::New(graded) => *graded,
+    };
+    db.with_conn(|conn| {
+        let tx = conn.unchecked_transaction()?;
+        graded.book(&tx, None)?;
+        tx.commit()?;
+        Ok(())
+    })
+    .map_err(|e| e.to_string())?;
+    if graded.loaded.asset.activity == Activity::Listening {
+        let current = session.as_mut().ok_or("请先登录九分学长")?;
+        listening_review::remember(current, &graded.loaded, &graded.record.id, &graded.result);
+    }
+    Ok(graded.result)
+}
+
+/// Send the paper and read its official result without booking it.
+async fn grade(
+    db: &AppDb,
+    session: &mut Option<super::service::Session>,
+    cmd: Submit,
+    checked: Option<(&ielts_db::ReadingSuiteSession, PracticeAssetV2Payload)>,
+) -> Result<Grade, String> {
+    let (suite, paper) = checked.unzip();
+    let suite_id = suite.map(|s| s.session_id.as_str());
     let pending_key = scoped_key("submit-v1", &cmd.attempt_id)?;
     let pending = load_pending(db, &pending_key)?;
     let replay = pending.as_ref().is_some_and(Pending::replay);
@@ -955,18 +1057,28 @@ pub(super) async fn submit(account: &Account, db: &AppDb, cmd: Submit) -> Result
         return Err("题目科目不匹配".into());
     }
     db.with_conn(|conn| {
-        let clash:bool=conn.query_row("SELECT EXISTS(SELECT 1 FROM attempts WHERE id=?1 AND (asset_id IS NOT ?2 OR activity IS NOT ?3 OR mode != 'single'))",
-            (&cmd.attempt_id,&cmd.asset_id,&cmd.channel),|r|r.get(0))?;
+        if suite_id.is_none() {
+            ielts_db::ensure_non_suite_attempt(conn, &cmd.attempt_id)?;
+        }
+        let mode = if suite_id.is_some() { "suite" } else { "single" };
+        let clash:bool=conn.query_row("SELECT EXISTS(SELECT 1 FROM attempts WHERE id=?1 AND (asset_id IS NOT ?2 OR activity IS NOT ?3 OR mode != ?4 OR suite_id IS NOT ?5))",
+            (&cmd.attempt_id,&cmd.asset_id,&cmd.channel,mode,suite_id),|r|r.get(0))?;
         if clash {return Err(DbError::Validation("作答编号已用于另一条记录".into()));}
         Ok(())
     }).map_err(|e|e.to_string())?;
-    let loaded = remote::submission_payload(db, &mut session, asset, replay || completed).await?;
+    let loaded = if let Some(paper) = paper {
+        if paper.asset.id != asset.id || paper.asset.fingerprint != asset.fingerprint {
+            return Err(SUITE_CHANGED_SOURCE.into());
+        }
+        paper
+    } else {
+        remote::submission_payload(db, session, asset, replay || completed).await?
+    };
     if completed {
-        let mut result = remote::review(db, &mut session, &loaded, &cmd.attempt_id, false).await?;
+        let mut result = remote::review(db, session, &loaded, &cmd.attempt_id, false).await?;
         result["idempotentReplay"] = json!(true);
-        return Ok(result);
+        return Ok(Grade::Booked(result));
     }
-    let unit = loaded.asset.source_key.as_deref().ok_or("缺少题源标识")?;
     let questions = source_questions(&loaded)?;
     let cmd = if cmd.recover_only {
         let draft = db.with_conn(|conn| Ok(ielts_db::get_history_detail(conn, &cmd.attempt_id)?.attempt))
@@ -975,21 +1087,15 @@ pub(super) async fn submit(account: &Account, db: &AppDb, cmd: Submit) -> Result
     } else {
         cmd
     };
-    let mut frozen = prepare_pending(db, &loaded, &cmd, &questions, unit, &pending_key, pending)?;
-    recover_receipt(db, &mut session, &mut frozen, &pending_key).await.map_err(SubmitFailure::message)?;
+    let mut frozen = prepare_pending(db, &loaded, &cmd, &questions, &pending_key, pending, suite)?;
+    recover_receipt(db, session, &mut frozen, &pending_key).await.map_err(SubmitFailure::message)?;
     let receipt = receipt_id(&frozen)?;
-    let latest_cmd = &cmd;
-    let cmd = frozen.command.as_ref().unwrap_or(latest_cmd);
-    let response = authorized(
-        &mut session,
-        &format!("/practice/v1/results/{receipt}/review"),
-        None,
-    )
-    .await?;
+    let sent = frozen.command.as_ref().unwrap_or(&cmd);
+    let response = authorized(session, &format!("/practice/v1/results/{receipt}/review"), None).await?;
     // Validate the receipt and every answer before asking for any explanations.
     let (mut record, _, mut result) = official_result(
         &loaded,
-        &cmd,
+        sent,
         &questions,
         &frozen,
         &owner,
@@ -998,14 +1104,14 @@ pub(super) async fn submit(account: &Account, db: &AppDb, cmd: Submit) -> Result
     )?;
     let current = session.as_mut().ok_or("请先登录九分学长")?;
     let analyses = if loaded.asset.activity == Activity::Listening {
-        listening_review::analyses(current, &loaded, &cmd.attempt_id, &questions, false).await
+        listening_review::analyses(current, &loaded, &sent.attempt_id, &questions, false).await
     } else {
         question_analyses(current, analysis_requests(&questions)).await
     };
     if !analyses.is_empty() {
         (record, _, result) = official_result(
             &loaded,
-            &cmd,
+            sent,
             &questions,
             &frozen,
             &owner,
@@ -1013,11 +1119,42 @@ pub(super) async fn submit(account: &Account, db: &AppDb, cmd: Submit) -> Result
             &analyses,
         )?;
     }
-    db.with_conn(|conn| {
-        let tx = conn.unchecked_transaction()?;
-        let draft = ielts_db::get_history_detail(&tx, &cmd.attempt_id)?.attempt;
-        let recovered_draft = preserve_changed_draft(&tx, draft.clone(), latest_cmd, &questions, &frozen)
-            .map_err(DbError::Validation)?;
+    Ok(Grade::New(Box::new(Graded {
+        loaded,
+        latest: cmd,
+        frozen,
+        pending_key,
+        receipt,
+        owner,
+        questions,
+        record,
+        result,
+    })))
+}
+
+impl Graded {
+    /// Save the result inside the caller's transaction and settle the request.
+    /// Returns the draft that keeps edits made after the request was frozen.
+    fn book(
+        &mut self,
+        tx: &rusqlite::Connection,
+        suite_id: Option<&str>,
+    ) -> ielts_db::DbResult<Option<String>> {
+        let Graded { loaded, latest, frozen, pending_key, receipt, owner, questions, record, result } = self;
+        let (latest, questions, frozen) = (&*latest, &*questions, &*frozen);
+        let cmd = frozen.command.as_ref().unwrap_or(latest);
+        // A suite part that was never opened has no draft to read or preserve.
+        let has_draft: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM attempts WHERE id=?1)", [&cmd.attempt_id], |r| r.get(0))?;
+        let draft = has_draft
+            .then(|| ielts_db::get_history_detail(tx, &cmd.attempt_id))
+            .transpose()?
+            .map(|detail| detail.attempt);
+        let recovered_draft = draft
+            .clone()
+            .map(|draft| preserve_changed_draft(tx, draft, latest, questions, frozen))
+            .transpose()
+            .map_err(DbError::Validation)?
+            .flatten();
         for answer in &mut record.answers {
             if let Some(saved) = frozen.command.as_ref().and_then(|cmd| {
                 cmd.question_timeline
@@ -1029,8 +1166,8 @@ pub(super) async fn submit(account: &Account, db: &AppDb, cmd: Submit) -> Result
                 answer.change_count = saved.change_count;
                 answer.answered_at = saved.answered_at.clone();
             } else if let Some(saved) = draft
-                .answers
                 .iter()
+                .flat_map(|draft| &draft.answers)
                 .find(|a| a.question_id == answer.question_id)
             {
                 answer.elapsed_ms = saved.elapsed_ms;
@@ -1039,32 +1176,37 @@ pub(super) async fn submit(account: &Account, db: &AppDb, cmd: Submit) -> Result
                 answer.answered_at = saved.answered_at.clone();
             }
         }
+        if let Some(suite_id) = suite_id {
+            record.mode = AttemptMode::Suite;
+            record.suite_id = Some(suite_id.into());
+        }
         result["attempt"] = json!(record);
         result["recoveredDraftId"] = json!(recovered_draft);
-        ielts_db::attempts::persist_with_timeline(
-            &tx, &record, &loaded.asset.fingerprint,
-            Some(frozen.command.as_ref().map(|cmd| cmd.question_timeline.as_slice()).unwrap_or_default()),
-        )?;
+        let timeline = frozen.command.as_ref().map(|cmd| cmd.question_timeline.as_slice()).unwrap_or_default();
+        // Before booking: this is what hands the listening position to a recovered draft.
         if loaded.asset.activity == Activity::Listening {
             ielts_db::listening::attempt::finish_listening_draft(
-                &tx, &record.id, recovered_draft.as_deref(),
+                tx, &record.id, recovered_draft.as_deref(),
+            )?;
+        }
+        if let Some(suite_id) = suite_id {
+            ielts_db::record_graded_suite_part(
+                tx, suite_id, record, &loaded.asset.fingerprint, Some(timeline),
+            )?;
+        } else {
+            ielts_db::attempts::persist_with_timeline(
+                tx, record, &loaded.asset.fingerprint, Some(timeline),
             )?;
         }
         settings::upsert_setting(
-            &tx,
+            tx,
             NS,
             &scoped_key("receipt-v2", &cmd.attempt_id).map_err(DbError::Validation)?,
-            &json!({"assetId":cmd.asset_id,"receipt":receipt,"owner":owner_scope(&owner),"recoveredDraftId":recovered_draft}),
+            &json!({"assetId":cmd.asset_id,"receipt":receipt,"owner":owner_scope(owner),"recoveredDraftId":recovered_draft}),
         )?;
-        settings::delete_setting(&tx, NS, &pending_key)?;
-        tx.commit()?;
-        Ok(())
-    })
-    .map_err(|e| e.to_string())?;
-    if loaded.asset.activity == Activity::Listening {
-        listening_review::remember(current, &loaded, &cmd.attempt_id, &result);
+        settings::delete_setting(tx, NS, pending_key)?;
+        Ok(recovered_draft)
     }
-    Ok(result)
 }
 
 fn preserve_changed_draft(
@@ -1109,6 +1251,9 @@ fn preserve_changed_draft(
         draft.duration_ms = latest.duration_ms.unwrap_or(draft.duration_ms);
     }
     draft.id = format!("jiufen-recovered-{}", uuid::Uuid::new_v4());
+    // Recovered edits are ordinary practice, even when they came out of a suite.
+    draft.mode = AttemptMode::Single;
+    draft.suite_id = None;
     ielts_db::upsert_attempt(conn, &draft).map_err(|e| e.to_string())?;
     ielts_db::attempts::timeline::recover_draft(
         conn, &latest.attempt_id, &draft, latest_changed.then_some(latest.question_timeline.as_slice()),
@@ -1139,8 +1284,23 @@ pub async fn jiufen_asset_payload(
     db: State<'_, AppDb>,
     asset_id: String,
 ) -> Result<PracticeAssetV2Payload, String> {
+    asset_payload(&account, &db, &asset_id).await
+}
+
+/// The paper as the practice page may see it: a listening transcript arrives with the review.
+pub(super) async fn asset_payload(
+    account: &Account,
+    db: &AppDb,
+    asset_id: &str,
+) -> Result<PracticeAssetV2Payload, String> {
     let mut session = account.0.lock().await;
-    remote::payload(&db, &mut session, &asset_id).await
+    let mut loaded = remote::payload(db, &mut session, asset_id).await?;
+    if loaded.asset.activity == Activity::Listening {
+        if let Some(payload) = loaded.payload.as_object_mut() {
+            payload.remove("studyMaterial");
+        }
+    }
+    Ok(loaded)
 }
 
 #[tauri::command]
@@ -1150,9 +1310,18 @@ pub async fn jiufen_review(
     asset_id: String,
     attempt_id: String,
 ) -> Result<Value, String> {
+    review(&account, &db, &asset_id, &attempt_id).await
+}
+
+pub(super) async fn review(
+    account: &Account,
+    db: &AppDb,
+    asset_id: &str,
+    attempt_id: &str,
+) -> Result<Value, String> {
     let mut session = account.0.lock().await;
-    let loaded = remote::payload(&db, &mut session, &asset_id).await?;
-    let result = remote::review(&db, &mut session, &loaded, &attempt_id, false).await?;
+    let loaded = remote::payload(db, &mut session, asset_id).await?;
+    let result = remote::review(db, &mut session, &loaded, attempt_id, false).await?;
     let mut review = result["review"].clone();
     if loaded.asset.activity == Activity::Listening {
         review["studyMaterial"] = result["studyMaterial"].clone();

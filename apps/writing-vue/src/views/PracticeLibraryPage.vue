@@ -55,7 +55,7 @@
     <div class="library-body">
     <!-- Keep the same draft panel mounted across the library views. -->
     <Teleport defer to="#reading-browse-resumes" :disabled="activeView !== 'browse'">
-      <JiufenDrafts channel="reading" />
+      <JiufenDrafts channel="reading" @recovered="refreshLibraryProgress" />
       <section v-if="activeEndless.length || endlessLoadError" class="surface online-suite-resume" :aria-label="t('reading.unfinished-endless-sessions')">
         <strong>{{ t('reading.unfinished-endless-sessions-2') }}</strong>
         <p v-if="endlessLoadError" class="inline-message inline-message-error" role="alert">{{ endlessLoadError }} <button class="btn-text" type="button" :disabled="loadingActiveEndless" @click="loadActiveEndless">{{ t('reading.retry-loading-2') }}</button></p>
@@ -74,7 +74,7 @@
       <section v-if="activeOnlineSuites.length" class="surface online-suite-resume" :aria-label="t('reading.unfinished-online-sets')">
         <strong>{{ t('reading.resume-an-online-set') }}</strong>
         <router-link v-for="session in activeOnlineSuites" :key="session.id" class="btn btn-secondary btn-sm"
-          :to="{ name: 'OnlineReadingSuite', params: { suiteId: session.id } }">{{ session.titles.find(Boolean) || t('history.full-reading-set') }}</router-link>
+          :to="session.location">{{ session.titles.find(Boolean) || t('history.full-reading-set') }}</router-link>
       </section>
     </Teleport>
     <DashboardOverview
@@ -107,6 +107,7 @@
       :frequency-filters="frequencyFilters"
       :frequency-filter="frequencyFilter"
       v-model:hotlist-only="hotlistOnly"
+      :hotlist-skipped="hotlistSkipped"
       v-model:sort-mode="sortMode"
       :selected-category="selectedCategory"
       :error="error"
@@ -118,11 +119,9 @@
       :library-progress="libraryProgress"
       :flag-writes="flagWrites"
       :custom-suite-draft="customSuiteDraft"
-      :custom-suite-current-category="customSuiteCurrentCategory"
       :custom-suite-categories="customSuiteCategories"
       :custom-suite-picked-by-category="customSuitePickedByCategory"
       :custom-suite-ready="customSuiteReady"
-      :custom-suite-online="customSuiteOnline"
       :creating-suite="creatingSuite"
       :icons="icons"
       @toggle-browse-preference="toggleBrowsePreference"
@@ -165,9 +164,9 @@
       <div v-if="customSuiteDraft" class="suite-library-filters">
         <label>{{ t('reading.source') }} <select v-model="customSuiteSource">
           <option value="all">{{ t('reading.all-local') }}</option><option value="builtin">{{ t('reading.built-in-library') }}</option><option value="imported">{{ t('reading.imported-library') }}</option>
-          <option value="zjia-reading">{{ t('reading.zyz-reading-matched') }}</option><option value="mixed">{{ t('reading.local-and-jiufen') }}</option><option value="jiufen">{{ t('reading.jiufen-online') }}</option>
+          <option value="zjia-reading">{{ t('reading.zyz-reading') }}</option><option value="mixed">{{ t('reading.local-and-jiufen') }}</option><option value="jiufen">{{ t('reading.jiufen-online') }}</option>
         </select></label>
-        <SettingsLink v-if="['mixed', 'jiufen'].includes(customSuiteSource) && !jiufenConnected"
+        <SettingsLink v-if="['mixed', 'jiufen', 'zjia-reading'].includes(customSuiteSource) && !jiufenConnected"
           class="btn btn-ghost btn-sm" :to="{ name: 'Settings' }">{{ t('reading.connect-jiufen') }}</SettingsLink>
         <button v-for="part in ['all', ...customSuiteCategories]" :key="part" class="btn btn-ghost btn-sm" :aria-pressed="selectedCategory === part" @click="selectedCategory = part">{{ part === 'all' ? t('history.all') : part }}</button>
       </div>
@@ -217,8 +216,10 @@ import { t, formatUiDate } from '../i18n/index.js'
 import LibraryFilters from '../../../../plug/jiufen/LibraryFilters.vue'
 import JiufenDrafts from '@/components/JiufenDrafts.vue'
 import { connected as jiufenConnected, syncing as jiufenSyncing, remoteCards, openNativeUnit } from '../../../../plug/jiufen/library.js'
-import { getPracticeLibraryProgress, onlineReadingSuite, suiteWorkflow, updatePracticeLibraryFlags } from '@/api/commands.js'
+import { getPracticeLibraryProgress, listArchivedReading, updatePracticeLibraryFlags } from '@/api/commands.js'
 import { combineJiufenReading, matchesReadingSource } from '../../../../plug/jiufen/readingCatalog.js'
+import { hasHotlistGaps } from '../../../../plug/jiufen/hotlist.js'
+import { startSuite } from '@/modules/practice-library/startSuite.js'
 import ReaderFilters from '../../../../plug/idictation/ReaderFilters.vue'
 import { readerBusy, readerCards, openReader } from '../../../../plug/idictation/readerLibrary.js'
 import { examCards, openReading, loadReadingCatalog, readingBusy, readingError } from '../../../../plug/idictation/readingLibrary.js'
@@ -253,7 +254,6 @@ const route = useRoute()
 const dashboardOverviewRef = ref(null)
 const SUITE_FLOW_MODE_STORAGE_KEY = 'suite_flow_mode'
 const SUITE_FREQUENCY_SCOPE_STORAGE_KEY = 'suite_frequency_scope'
-const SUITE_AUTO_ADVANCE_STORAGE_KEY = 'suite_auto_advance_after_submit'
 const preferences = useTauriPreferences([
   SUITE_FLOW_MODE_STORAGE_KEY, SUITE_FREQUENCY_SCOPE_STORAGE_KEY, 'suite_source_scope', 'browse_view_preferences_v2'
 ])
@@ -327,7 +327,7 @@ const endlessLoadError = ref('')
 const loadingActiveEndless = ref(false)
 const endlessCancelErrors = ref({})
 const endingEndless = ref(false)
-let pendingSuiteStart = null
+const pendingSuiteStart = {}
 const readingAssets = ref([])
 const storedLibraryProgress = ref(null)
 const libraryProgressError = ref(false)
@@ -366,9 +366,9 @@ const mergedBrowseAssets = computed(() => combineJiufenReading(localBrowseAssets
 const libraryProgress = computed(() => {
   if (!storedLibraryProgress.value) return null
   const progress = new Map(storedLibraryProgress.value)
-  for (const { id, verifiedJiufenUnitId } of mergedBrowseAssets.value) {
-    if (!verifiedJiufenUnitId) continue
-    const online = progress.get(`jiufen:reading:${verifiedJiufenUnitId}`)
+  for (const { id, jiufenUnitId } of mergedBrowseAssets.value) {
+    if (!jiufenUnitId) continue
+    const online = progress.get(`jiufen:reading:${jiufenUnitId}`)
     if (!online?.attemptCount) continue
     progress.set(id, mergeLibraryProgress(progress.get(id), online))
   }
@@ -382,7 +382,7 @@ const suiteCandidates = computed(() => {
   const local = localBrowseAssets.value
   if (source === 'jiufen') return onlineReading.value
   if (source === 'mixed') return mergedBrowseAssets.value
-  if (source === 'zjia-reading') return mergedBrowseAssets.value.filter(asset => asset.zjia && asset.jiufenUnitId)
+  if (source === 'zjia-reading') return mergedBrowseAssets.value.filter(asset => matchesReadingSource(asset, source))
   return local.filter(asset => source === 'all' || asset.sourceKind === source)
 })
 
@@ -453,13 +453,13 @@ const filteredReadingAssets = computed(() => {
   return assets.sort((left, right) => (ranks.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (ranks.get(right.id) ?? Number.MAX_SAFE_INTEGER))
 })
 
+const hotlistSkipped = computed(() => hasHotlistGaps(onlineReading.value, browseCards.value, selectedCategory.value))
+
 const htmlAssetCount = computed(() => readingAssets.value.filter(hasReadingPracticePayload).length)
 const pdfAssetCount = computed(() => readingAssets.value.filter((asset) => Boolean(asset?.pdfOnly)).length)
 const latestAssetReadLabel = computed(() => latestAssetReadAt.value ? formatUiDate(latestAssetReadAt.value, { dateStyle: 'medium', timeStyle: 'short' }) : t('reading.not-loaded'))
 const customSuitePickedByCategory = computed(() => customSuiteDraft.value?.pickedByCategory || {})
-const customSuiteCurrentCategory = computed(() => customSuiteCategories.find(part => !customSuitePickedByCategory.value[part]) || 'P1')
 const customSuiteReady = computed(() => customSuiteCategories.every((category) => Boolean(customSuitePickedByCategory.value[category]?.id)))
-const customSuiteOnline = computed(() => Object.values(customSuitePickedByCategory.value).some(asset => asset.provider === 'jiufen'))
 
 const { today } = usePracticeClock()
 const headerKicker = computed(() => activeView.value === 'overview' ? formatTodayLabel(today.value) : '')
@@ -473,7 +473,7 @@ onMounted(async () => {
   selectedSuiteFrequencyScope.value = suitePreference.frequencyScope
   suiteSourceScope.value = preferences.get('suite_source_scope', 'all')
   void loadActiveEndless()
-  onlineReadingSuite.list().then(items => {
+  listArchivedReading().then(items => {
     activeOnlineSuites.value = items.filter(item => item.status !== 'completed')
   }).catch(failure => { console.warn('读取在线套题失败:', failure) })
   syncViewFromRoute()
@@ -503,7 +503,13 @@ watch(selectedType, () => {
   nextTick(updateSegmentedIndicators)
 })
 
-async function loadAssets() {
+let assetRequest = null
+function loadAssets() {
+  assetRequest ||= readLibraryAssets().finally(() => { assetRequest = null })
+  return assetRequest
+}
+
+async function readLibraryAssets() {
   loading.value = true
   error.value = ''
   try {
@@ -527,6 +533,12 @@ async function loadAssets() {
   }
 }
 
+async function refreshLibraryProgress() {
+  // A read started before receipt recovery may still return the old progress.
+  await libraryProgressRequest
+  return loadLibraryProgress()
+}
+
 function loadLibraryProgress() {
   if (!isTauriRuntime() || libraryProgressRequest) return libraryProgressRequest
   libraryProgressError.value = false
@@ -534,6 +546,7 @@ function loadLibraryProgress() {
     storedLibraryProgress.value = new Map(rows.map(row => [row.assetId, row]))
   }).catch(failure => {
     console.warn('读取阅读练习进度失败:', failure)
+    storedLibraryProgress.value = null
     libraryProgressError.value = true
   }).finally(() => { libraryProgressRequest = null })
   return libraryProgressRequest
@@ -867,19 +880,13 @@ function resolveSuitePreference(overrides = {}) {
   const frequencyScope = normalizeSuiteFrequencyScope(overrides.frequencyScope)
     || normalizeSuiteFrequencyScope(readLocalStorageValue(SUITE_FREQUENCY_SCOPE_STORAGE_KEY))
     || 'all'
-  const autoAdvanceAfterSubmit = flowMode !== 'stationary'
-  return {
-    flowMode,
-    frequencyScope,
-    autoAdvanceAfterSubmit
-  }
+  return { flowMode, frequencyScope }
 }
 
 function persistSuitePreference(partial = {}) {
   const next = resolveSuitePreference(partial)
   writeLocalStorageValue(SUITE_FLOW_MODE_STORAGE_KEY, next.flowMode)
   writeLocalStorageValue(SUITE_FREQUENCY_SCOPE_STORAGE_KEY, next.frequencyScope)
-  writeLocalStorageValue(SUITE_AUTO_ADVANCE_STORAGE_KEY, next.autoAdvanceAfterSubmit ? 'true' : 'false')
   return next
 }
 
@@ -916,12 +923,13 @@ function startCustomSuiteSelection() {
 }
 
 function selectCustomSuiteAsset(asset) {
-  if (!customSuiteDraft.value || !isSuiteCandidate(asset)) return
+  if (creatingSuite.value || !customSuiteDraft.value || !isSuiteCandidate(asset)) return
   const category = asset.category
   customSuiteDraft.value = { pickedByCategory: { ...customSuitePickedByCategory.value, [category]: asset } }
 }
 
 function removeCustomSuiteAsset(category) {
+  if (creatingSuite.value || !customSuiteDraft.value) return
   const pickedByCategory = { ...customSuitePickedByCategory.value }
   delete pickedByCategory[category]
   customSuiteDraft.value = { pickedByCategory }
@@ -930,72 +938,50 @@ function removeCustomSuiteAsset(category) {
 async function confirmCustomSuiteSelection() {
   if (!customSuiteReady.value || creatingSuite.value) return
   const picked = customSuiteCategories.map(part => customSuitePickedByCategory.value[part])
-  if (!picked.some(asset => asset.provider === 'jiufen')) {
-    await startReadingSuite(picked.map(asset => ({ assetId: asset.id })))
-    return
-  }
-  const selections = picked.map(asset => ({
-    part: asset.category,
-    title: asset.title,
+  await startReadingSuite(picked.map(asset => ({
     provider: asset.provider === 'jiufen' ? 'jiufen' : 'local',
-    assetId: asset.provider === 'jiufen' ? asset.unitId : asset.id
-  }))
-  creatingSuite.value = true
-  suiteError.value = ''
-  try {
-    const identity = JSON.stringify(selections)
-    if (customSuiteDraft.value.onlineIdentity !== identity) {
-      customSuiteDraft.value.onlineIdentity = identity
-      customSuiteDraft.value.onlineKey = crypto.randomUUID()
-    }
-    const suite = await onlineReadingSuite.create(selections, customSuiteDraft.value.onlineKey)
-    await router.push({ name: 'OnlineReadingSuite', params: { suiteId: suite.id } })
-    customSuiteDraft.value = null
-  } catch (failure) {
-    suiteError.value = failure.message
-  } finally {
-    creatingSuite.value = false
-  }
+    assetId: asset.provider === 'jiufen' ? asset.unitId : asset.id,
+    part: asset.category,
+    title: asset.title
+  })))
 }
 
 function cancelCustomSuiteSelection() {
+  if (creatingSuite.value) return
   customSuiteDraft.value = null
   selectedCategory.value = 'all'
   selectedType.value = 'all'
 }
 
-async function startReadingSuite(sequence = []) {
+async function startReadingSuite(selections = []) {
   if (creatingSuite.value) return
   creatingSuite.value = true
   suiteError.value = ''
   const flowMode = selectedSuiteFlowMode.value
-  const selectionMode = sequence.length ? 'custom' : 'random'
-  const frequencyScope = sequence.length ? 'all' : selectedSuiteFrequencyScope.value
-  const sourceScope = sequence.length ? 'all' : suiteSourceScope.value
-  const identity = JSON.stringify({ flowMode, frequencyScope, sourceScope, sequence })
+  const custom = selections.length > 0
   try {
-    if (pendingSuiteStart?.identity !== identity) {
-      const prepared = await suiteWorkflow.prepare({ sequence, frequencyScope, sourceScope })
-      pendingSuiteStart = { identity, prepared, key: `suite-start-${crypto.randomUUID()}` }
+    // The overview can start a random set before the browse tab was opened.
+    if (!custom) {
+      await Promise.all([
+        libraryLoaded.value ? assetRequest : loadAssets(),
+        libraryProgress.value ? libraryProgressRequest : loadLibraryProgress()
+      ])
     }
-    const { prepared, key } = pendingSuiteStart
-    const suite = await suiteWorkflow.start({
-      flowMode, frequencyScope, sourceScope, selectionMode,
-      sequence: prepared.sequence,
-      fingerprints: Object.fromEntries(prepared.passages.map(p => [p.assetId, p.fingerprint])),
-      idempotencyKey: key
-    })
-    persistSuitePreference({ flowMode, frequencyScope: selectedSuiteFrequencyScope.value })
-    preferences.set('suite_source_scope', suiteSourceScope.value)
-    await router.push({
-      name: 'PracticeReading', params: { assetId: suite.sequence[0].assetId },
-      query: { suiteSessionId: suite.sessionId, suiteStart: '1', suiteRepeated: prepared.repeatedCategories?.join(',') || undefined }
+    await startSuite(pendingSuiteStart, {
+      activity: 'reading', router, flowMode, selections,
+      frequencyScope: custom ? 'all' : selectedSuiteFrequencyScope.value,
+      sourceScope: custom ? 'all' : suiteSourceScope.value,
+      completedCopies: custom ? undefined : mergedBrowseAssets.value
+        .filter(card => card.jiufenUnitId && libraryProgress.value?.get(card.id)?.attemptCount)
+        .map(card => card.id),
+      onStarted: () => {
+        persistSuitePreference({ flowMode, frequencyScope: selectedSuiteFrequencyScope.value })
+        preferences.set('suite_source_scope', suiteSourceScope.value)
+      }
     })
     customSuiteDraft.value = null
-    pendingSuiteStart = null
     suiteModeSelectorOpen.value = false
   } catch (failure) {
-    if (failure?.code === 'modes.error') pendingSuiteStart = null
     suiteError.value = failure?.message || String(failure)
   } finally {
     creatingSuite.value = false
@@ -1146,14 +1132,6 @@ function updateSegmentedIndicators() {
 }
 @keyframes practice-library-spin { to { transform: rotate(360deg); } }
 
-.atlas-paper [data-practice-reading-home] .custom-suite-selection-bar { display: grid; gap: var(--anth-space-3); margin-top: var(--anth-space-4); }
-.atlas-paper [data-practice-reading-home] .custom-suite-selection-main { display: grid; gap: 2px; }
-.atlas-paper [data-practice-reading-home] .custom-suite-selection-main span,
-.atlas-paper [data-practice-reading-home] .custom-suite-picked-chip { color: var(--anth-ink-muted); font-size: var(--anth-text-small-size); }
-.atlas-paper [data-practice-reading-home] .custom-suite-picked-list { display: flex; flex-wrap: wrap; gap: var(--anth-space-1) var(--anth-space-4); }
-.atlas-paper [data-practice-reading-home] .custom-suite-picked-chip.filled { color: var(--anth-ink); }
-.atlas-paper [data-practice-reading-home] .custom-suite-selection-actions { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); }
-
 /* ── More tools: three interactive cards in a column ─────────────────── */
 .atlas-paper [data-practice-reading-home] .more-view-subtitle { margin: 0 0 var(--anth-space-4); color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); }
 .atlas-paper [data-practice-reading-home] .more-tools-grid { display: grid; gap: var(--anth-space-3); }
@@ -1178,52 +1156,6 @@ function updateSegmentedIndicators() {
   font-size: var(--anth-text-small-size);
 }
 .atlas-paper [data-practice-reading-home] .tool-card-arrow { color: var(--anth-accent-ink); font-size: var(--anth-text-small-size); white-space: nowrap; }
-
-/* ── Suite flow dialog: .dialog-overlay > .dialog (shadow-2) ─────────── */
-/* Overlays are not .dialog-overlay while closed: the global scroll lock matches
-   * that class, so a permanently present overlay would lock the page. */
-.atlas-paper [data-practice-reading-home] .suite-mode-selector-modal {
-  position: fixed;
-  inset: 0;
-  z-index: var(--anth-z-overlay);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--anth-space-5);
-  background: var(--anth-scrim);
-}
-
-.atlas-paper [data-practice-reading-home] .suite-mode-selector-modal:not(.show) { display: none; }
-.atlas-paper [data-practice-reading-home] .suite-mode-selector-content .dialog-header h3 {
-  font-family: var(--anth-font-serif);
-  font-size: var(--anth-text-h2-size);
-  line-height: var(--anth-text-h2-line);
-}
-.atlas-paper [data-practice-reading-home] .suite-mode-selector-subtitle { margin: var(--anth-space-1) 0 0; color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); }
-.atlas-paper [data-practice-reading-home] .suite-flow-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--anth-space-4); border-bottom: 1px solid var(--anth-rule); }
-.atlas-paper [data-practice-reading-home] .suite-flow-option {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--anth-space-1);
-  min-height: 96px;
-  padding: var(--anth-space-3) var(--anth-space-1) var(--anth-space-3) 0;
-  border: 0;
-  border-top: 2px solid var(--anth-rule);
-  border-radius: 0;
-  background: transparent;
-  color: var(--anth-ink);
-  font: inherit;
-  text-align: left;
-  white-space: normal;
-  cursor: pointer;
-}
-.atlas-paper [data-practice-reading-home] .suite-flow-option span { font-weight: var(--anth-weight-medium); }
-.atlas-paper [data-practice-reading-home] .suite-flow-option small { color: var(--anth-ink-muted); font-size: var(--anth-text-caption-size); line-height: var(--anth-text-small-line); }
-.atlas-paper [data-practice-reading-home] .suite-flow-option:hover { border-top-color: var(--anth-ink-soft); }
-.atlas-paper [data-practice-reading-home] .suite-flow-option.active { border-top-color: var(--anth-accent); }
-.atlas-paper [data-practice-reading-home] .suite-frequency-selector { display: grid; gap: 6px; margin-top: var(--anth-space-4); color: var(--anth-ink-soft); font-size: var(--anth-text-small-size); }
-.atlas-paper [data-practice-reading-home] .suite-mode-selector-actions { display: flex; justify-content: flex-end; gap: var(--anth-space-2); margin: var(--anth-space-4) 0 var(--anth-space-5); }
 
 /* ── PDF viewer: .dialog with header and a full-height frame ─────────── */
 .atlas-paper [data-practice-reading-home] .pdf-viewer-dialog { --dialog-width: min(960px, calc(100vw - 32px)); height: min(82vh, 760px); padding: 0; }
@@ -1272,18 +1204,6 @@ function updateSegmentedIndicators() {
 .atlas-paper [data-practice-reading-home] .ui-emoji-icon svg { width: 100%; height: 100%; }
 
 /* ── Narrow widths: columns stack, toolbars wrap ─────────────────────── */
-@media (max-width: 900px) {
-  .atlas-paper [data-practice-reading-home] .suite-flow-options { grid-template-columns: minmax(0, 1fr); }
-}
-
-@media (max-width: 640px) {
-  .atlas-paper [data-practice-reading-home] .custom-suite-picked-chip { width: 100%; }
-  .atlas-paper [data-practice-reading-home] .custom-suite-selection-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 580px) {
   .atlas-paper [data-practice-reading-home] .tool-card-arrow { display: none; }
 }

@@ -261,6 +261,7 @@ async function restoreReading(scope = {}) {
     const assignAnswer = store.assignAnswer
     const showSnapshotMessage = () => {}
     const savedSuitePassages = new Set()
+    const draftQueue = { markStored() {} }
     // stand-in for the removed helper: a regression shows up as blank answers, not a ReferenceError
     const clearDraftFillIns = (_payload, rows) => rows.map(row => ({ ...row, answer: '' }))
     let tauriAttemptId = ''
@@ -321,7 +322,7 @@ test('listening draft restore keeps typed answers', () => {
 })
 
 test('no reading or listening page blanks typed answers when it restores a draft', () => {
-  for (const file of ['views/PracticeReadingPage.vue', 'views/ListeningExamPage.vue', 'views/OnlineReadingSuitePage.vue', 'App.vue', 'modules/practice-reading/useReadingModeFlow.ts', 'modules/reading-unified/composables/useNativeAnswerControls.js']) {
+  for (const file of ['views/PracticeReadingPage.vue', 'views/ListeningExamPage.vue', 'App.vue', 'modules/practice-reading/useReadingModeFlow.ts', 'modules/reading-unified/composables/useNativeAnswerControls.js']) {
     assert.doesNotMatch(src(file), /clearDraftFillIns|getFillInQuestionIds|clearUnvisitedSuiteFillIns|savedSuitePassages|beforeSubmitSimulation/, file)
   }
 })

@@ -24,6 +24,7 @@ import { jiufen } from '@/api/jiufen.js'
 import { resolveApiErrorMessage } from '@/api/client.js'
 
 const props = defineProps({ channel: { type: String, required: true } })
+const emit = defineEmits(['recovered'])
 const items = ref([])
 const error = ref('')
 const notice = ref('')
@@ -36,6 +37,7 @@ async function recover(item) {
   notice.value = ''
   try {
     const result = await jiufen.recover(props.channel, item.assetId, item.pendingAttemptId)
+    emit('recovered')
     notice.value = t('providers.jiufen.receipt-recovered', { title: item.title, correct: result.score.correct, total: result.score.total })
   } catch (failure) {
     notice.value = resolveApiErrorMessage(typeof failure === 'string' ? { message: failure } : failure)

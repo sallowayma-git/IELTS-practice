@@ -14,7 +14,7 @@ use crate::app::state::AppDb;
 use crate::idictation::listening::PREVIEW_PREFIX;
 use ielts_db::listening::assets::load_listening_asset_for_view;
 use ielts_db::listening::attempt::{
-    get_open_listening_draft_with_position, save_listening_draft_with_position,
+    get_open_listening_draft_with_position_for_scope, save_listening_draft_with_position,
     ListeningDraftPosition, OpenListeningDraft,
 };
 use ielts_db::{
@@ -76,9 +76,6 @@ pub fn listening_save_draft(
     cmd: ListeningDraftCommand,
     resume_position: Option<ListeningDraftPosition>,
 ) -> CommandResponse<AttemptRecord> {
-    if cmd.asset_id.starts_with(PREVIEW_PREFIX) {
-        return CommandResponse::failure(ErrorEnvelope::invalid_input("listening.error", "爱听写预览作答不保存"));
-    }
     match db.with_conn(|conn| save_listening_draft_with_position(conn, &cmd, resume_position.as_ref())) {
         Ok(attempt) => CommandResponse::success(attempt),
         Err(err) => CommandResponse::failure(map_err(err)),
@@ -89,8 +86,9 @@ pub fn listening_save_draft(
 pub fn listening_get_open_draft(
     db: State<'_, AppDb>,
     asset_id: String,
+    suite_id: Option<String>,
 ) -> CommandResponse<Option<OpenListeningDraft>> {
-    match db.with_conn(|conn| get_open_listening_draft_with_position(conn, &asset_id)) {
+    match db.with_conn(|conn| get_open_listening_draft_with_position_for_scope(conn, &asset_id, suite_id.as_deref())) {
         Ok(draft) => CommandResponse::success(draft),
         Err(err) => CommandResponse::failure(map_err(err)),
     }

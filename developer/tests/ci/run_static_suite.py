@@ -508,7 +508,14 @@ def registered_checks(run_command) -> list[dict[str, Any]]:
                 "listening_assets",
                 "--test",
                 "listening_attempt",
+                "--test",
+                "listening_suite",
             ],
+        ),
+        run_command(
+            "Rust reading and listening suite history",
+            ["cargo", "test", "-p", "ielts-db", "--lib", "--locked", "--offline", "--",
+             "history::listening_suite_tests", "modes::remote_suite::tests"],
         ),
         run_command(
             "Rust in-flight model cancellation",

@@ -133,10 +133,12 @@ pub(crate) fn rfc3339(value: DateTime<Utc>) -> String {
 }
 
 // Display units are separate from the passage/question evidence used by skills.
-fn add_suite_volume(conn:&Connection,data:&mut serde_json::Value,facts:&WeekFacts,start:DateTime<Utc>,end:DateTime<Utc>)->DbResult<()> {
+pub(crate) fn add_suite_volume(conn:&Connection,data:&mut serde_json::Value,facts:&WeekFacts,start:DateTime<Utc>,end:DateTime<Utc>)->DbResult<()> {
     let mut singles=0u32;
     for fact in &facts.reading {if crate::suite_for_attempt(conn,&fact.attempt_id)?.is_none(){singles+=1;}}
-    let suites:u32=conn.query_row("SELECT COUNT(*) FROM reading_suites WHERE status='completed' AND julianday(completed_at)>julianday(?1) AND julianday(completed_at)<=julianday(?2)",rusqlite::params![start.to_rfc3339(),end.to_rfc3339()],|r|r.get(0))?;
+    // Listening suites share the table; their papers say which subject they are.
+    let suites:u32=conn.query_row("SELECT COUNT(*) FROM reading_suites s WHERE status='completed' AND julianday(completed_at)>julianday(?1) AND julianday(completed_at)<=julianday(?2)
+        AND NOT EXISTS (SELECT 1 FROM reading_suite_items i JOIN practice_assets pa ON pa.id=i.asset_id WHERE i.suite_id=s.id AND pa.activity<>'reading')",rusqlite::params![start.to_rfc3339(),end.to_rfc3339()],|r|r.get(0))?;
     data["readingSingles"]=serde_json::json!(singles);data["readingSuites"]=serde_json::json!(suites);data["readingSessions"]=serde_json::json!(singles+suites);
     Ok(())
 }

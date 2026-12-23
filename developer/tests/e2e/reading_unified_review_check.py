@@ -26,7 +26,7 @@ MOCK = r"""
   }
   window.__reviewCalls = [];
   let idictationSession = null;
-  const asset = id => ({id, title: payloads[id].meta.title, category: payloads[id].meta.category,
+  const asset = id => ({id, fingerprint: 'fixture-' + id, title: payloads[id].meta.title, category: payloads[id].meta.category,
     activity: 'reading', schemaVersion: 1, pdfOnly: false, payloadRef: `payloads/${id}.json`});
   const invoke = async (command, args = {}) => {
     window.__reviewCalls.push({command, args: JSON.parse(JSON.stringify(args))});
@@ -34,12 +34,31 @@ MOCK = r"""
     const cmd = args.cmd || {};
     if (command === 'list_settings') {
       const keys = args.keys || [];
-      if (preferenceFailure && keys.includes('suite_auto_advance_after_submit')) {
-        throw new Error('fixture: suite preferences unavailable');
-      }
       data = preferenceFailure && keys.includes('runified_font_size') ? null : [];
     }
     if (command === 'reading_list_assets') data = Object.keys(payloads).map(asset);
+    if (command === 'online_suite_get' && args.suiteId === 'old') {
+      const saved = read('archive', {answers: {q5: 'Previous'}, revision: 1});
+      const slots = ['p1-medium-57', 'p2-high-201', 'p3-high-156'].map((assetId, index) => {
+        const {answerKey, reviewExplanations, ...payload} = payloads[assetId];
+        const displayMap = {...payload.questionDisplayMap};
+        if (!index) displayMap.q11 = '11–13';
+        const slot = {assetId, part: 'P' + (index + 1), provider: index === 2 ? 'jiufen' : 'local',
+          fingerprint: assetId, title: asset(assetId).title, payload, displayMap, durationMs: 3000,
+          status: ['ready', 'completed', 'submitting'][index], answers: index ? {} : saved.answers};
+        if (index === 1) Object.assign(slot, {correct: 1, total: 13, answers: {q7: 'C'},
+          review: {answerKey, rows: [{questionId: 'q7', isCorrect: true}]}});
+        return slot;
+      });
+      return {id: 'old', status: 'active', updatedAt: String(saved.revision), slots};
+    }
+    if (command === 'online_suite_save') {
+      const {revision} = read('archive', {revision: 1});
+      if (args.suiteId !== 'old' || args.part !== 'P1' || args.expectedUpdatedAt !== String(revision))
+        throw new Error('Unexpected archive write');
+      write('archive', {answers: args.answers, revision: revision + 1});
+      return String(revision + 1);
+    }
     if (command === 'idictation_reading_state') {
       return {phase: 'ready', sessionReady: idictationSession === args.assetId};
     }
@@ -61,7 +80,8 @@ MOCK = r"""
         score: {correct: 0, total: payload.questionOrder.length, percentage: 0, accuracy: 0},
         comparisons: payload.questionOrder.map(questionId => ({questionId, userAnswer: cmd.answers[questionId] || '',
           correctAnswer: payload.answerKey[questionId], isCorrect: false, weight: 1, matchMode: 'single'}))};
-      write('submittedAttempts', {...read('submittedAttempts', {}), [cmd.attemptId]: {attempt: {
+      write('submittedAttempts', {...read('submittedAttempts', {}), [cmd.attemptId]: {
+        submittedAssetFingerprint: asset(cmd.assetId).fingerprint, attempt: {
         ...data.attempt, activity: 'reading', questionCount: payload.questionOrder.length, scoreValue: 0,
         answers: data.comparisons.map(row => ({questionId: row.questionId, answer: row.userAnswer, isCorrect: row.isCorrect}))
       }}});
@@ -400,7 +420,8 @@ def check_full_test_highlights(browser, base):
 def check_unavailable_preferences(browser, base):
     with practice(browser, base, 'p1-medium-57', route='reading', preference_failure=True) as page:
         keys = {key for request in calls(page, 'list_settings') for key in request.get('keys', [])}
-        assert {'suite_auto_advance_after_submit', 'runified_font_size'} <= keys
+        assert 'runified_font_size' in keys
+        assert 'suite_auto_advance_after_submit' not in keys
         assert len(calls(page, 'reading_get_asset_payload')) == 1
         page.locator('#settings-btn').click()
         page.locator('#settings-panel [data-size="large"]').click()
@@ -448,7 +469,31 @@ def check_timed_fill_in(browser, base):
         expect(fill_in).to_have_value('New York')
 
 
+def check_archived_reading(browser, base):
+    route = 'archive-old-P1?suiteSessionId=archive-old&suiteContinue=1'
+    with practice(browser, base, route, route='reading') as page:
+        field = page.locator('#question-groups input[name=q5]')
+        expect(field).to_have_value('Previous')
+        field.fill('Stored offline')
+        page.wait_for_function("""() => window.__reviewCalls.some(call =>
+            call.command === 'online_suite_save' && call.args.answers.q5 === 'Stored offline')""")
+        assert not calls(page, 'reading_save_draft')
+        page.reload()
+        expect(field).to_have_value('Stored offline')
+        page.goto(f'{base}/#/online-reading-suite/old?part=P2&question=q7')
+        panel = page.locator('[data-suite-review-workspace] [data-reading-review-panel]')
+        expect(panel).to_be_visible()
+        expect(page).to_have_url(re.compile(r'/reading-suite/archive-old/review\?.*part=1'))
+        row = panel.locator('[data-review-question-id=q7]')
+        expect(row.locator('td').nth(0)).to_have_text('20')
+        expect(row.locator('td').nth(1)).to_have_text('C')
+        assert all(args == {'suiteId': 'old', 'fillMissing': False} for args in calls(page, 'online_suite_get'))
+        assert not calls(page, 'online_suite_submit') and not calls(page, 'reading_get_asset_payload')
+    print('PASS: archived reading draft and old review links use the shared reader offline')
+
+
 def run(browser, base):
+    check_archived_reading(browser, base)
     check_timed_fill_in(browser, base)
     check_unavailable_preferences(browser, base)
     check_full_test_highlights(browser, base)

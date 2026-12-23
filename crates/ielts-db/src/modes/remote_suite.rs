@@ -1,4 +1,4 @@
-//! Account-scoped plans, immutable source snapshots and per-passage receipts for IELTS EVO suites.
+//! Storage for previously issued online reading suites. New attempts use the shared suite store.
 
 use chrono::Utc;
 use ielts_domain::dto::PracticeAssetV2;
@@ -22,13 +22,6 @@ pub enum RemoteSuiteProvider {
 }
 
 impl RemoteSuiteProvider {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Local => "local",
-            Self::Jiufen => "jiufen",
-        }
-    }
-
     fn from_str(value: &str) -> DbResult<Self> {
         match value {
             "local" => Ok(Self::Local),
@@ -100,11 +93,6 @@ pub struct RemoteSuite {
     pub parts: Vec<RemoteSuitePart>,
 }
 
-struct StoredPart {
-    view: RemoteSuitePart,
-    snapshot_id: Option<String>,
-}
-
 fn invalid(message: &str) -> DbError {
     DbError::Validation(message.into())
 }
@@ -138,7 +126,7 @@ fn owned_header(conn: &Connection, owner: &str, id: &str) -> DbResult<(String, O
     .ok_or_else(|| invalid("找不到此账号的套题"))
 }
 
-fn read_part(row: &Row<'_>) -> DbResult<StoredPart> {
+fn read_part(row: &Row<'_>) -> DbResult<RemoteSuitePart> {
     let snapshot_id: Option<String> = row.get("snapshot_id")?;
     let snapshot = if snapshot_id.is_some() {
         Some(RemoteSuiteSnapshot {
@@ -164,23 +152,20 @@ fn read_part(row: &Row<'_>) -> DbResult<StoredPart> {
     } else {
         None
     };
-    Ok(StoredPart {
-        view: RemoteSuitePart {
-            selection: RemoteSuiteSelection {
-                part: row.get("part")?,
-                provider: RemoteSuiteProvider::from_str(&row.get::<_, String>("provider")?)?,
-                unit_id: row.get("unit_id")?,
-                title: row.get("title")?,
-            },
-            submission_id: row.get("submission_id")?,
-            answers: decode(&row.get::<_, String>("answers_json")?)?,
-            duration_ms: row.get("duration_ms")?,
-            load_error: row.get("load_error")?,
-            submitting: row.get("submitting")?,
-            snapshot,
-            result,
+    Ok(RemoteSuitePart {
+        selection: RemoteSuiteSelection {
+            part: row.get("part")?,
+            provider: RemoteSuiteProvider::from_str(&row.get::<_, String>("provider")?)?,
+            unit_id: row.get("unit_id")?,
+            title: row.get("title")?,
         },
-        snapshot_id,
+        submission_id: row.get("submission_id")?,
+        answers: decode(&row.get::<_, String>("answers_json")?)?,
+        duration_ms: row.get("duration_ms")?,
+        load_error: row.get("load_error")?,
+        submitting: row.get("submitting")?,
+        snapshot,
+        result,
     })
 }
 
@@ -188,7 +173,7 @@ const PART_SELECT: &str = "SELECT p.*, s.asset_id, s.fingerprint, s.asset_json, 
      FROM remote_reading_suite_parts p
      LEFT JOIN remote_reading_suite_snapshots s ON s.id = p.snapshot_id";
 
-fn all_parts(conn: &Connection, id: &str) -> DbResult<Vec<StoredPart>> {
+fn all_parts(conn: &Connection, id: &str) -> DbResult<Vec<RemoteSuitePart>> {
     let mut statement = conn.prepare(&format!(
         "{PART_SELECT} WHERE p.suite_id = ?1 ORDER BY part"
     ))?;
@@ -209,7 +194,7 @@ fn part_for_submit(conn: &Connection, id: &str, part: u8) -> DbResult<RemoteSuit
     ))?;
     let mut query = statement.query(params![id, part])?;
     let row = query.next()?.ok_or_else(|| invalid("套题篇目无效"))?;
-    Ok(read_part(row)?.view)
+    read_part(row)
 }
 
 fn summary_status(completed_at: &Option<String>) -> String {
@@ -223,10 +208,7 @@ fn summary_status(completed_at: &Option<String>) -> String {
 
 pub fn get(conn: &Connection, owner: &str, id: &str) -> DbResult<RemoteSuite> {
     let (created_at, completed_at) = owned_header(conn, owner, id)?;
-    let parts: Vec<_> = all_parts(conn, id)?
-        .into_iter()
-        .map(|part| part.view)
-        .collect();
+    let parts = all_parts(conn, id)?;
     let totals = completed_at.as_ref().map(|_| {
         parts
             .iter()
@@ -327,139 +309,6 @@ pub(crate) fn clear_completed_in_transaction(tx: &Transaction<'_>, owner: &str) 
     })
 }
 
-fn existing_request(
-    conn: &Connection,
-    owner: &str,
-    request_id: &str,
-) -> DbResult<Option<(String, Option<String>)>> {
-    Ok(conn.query_row(
-        "SELECT id, restarted_from FROM remote_reading_suites WHERE owner = ?1 AND request_id = ?2",
-        params![owner, request_id],
-        |row| Ok((row.get(0)?, row.get(1)?)),
-    ).optional()?)
-}
-
-fn insert_suite(
-    conn: &Connection,
-    owner: &str,
-    request_id: &str,
-    restarted_from: Option<&str>,
-    selections: &[RemoteSuiteSelection],
-    snapshot_ids: &[Option<String>],
-) -> DbResult<String> {
-    let id = Uuid::new_v4().to_string();
-    conn.execute(
-        "INSERT INTO remote_reading_suites (id, owner, request_id, restarted_from, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![id, owner, request_id, restarted_from, Utc::now().to_rfc3339()],
-    )?;
-    for (selection, snapshot_id) in selections.iter().zip(snapshot_ids) {
-        conn.execute(
-            "INSERT INTO remote_reading_suite_parts
-                (suite_id, part, provider, unit_id, title, submission_id, snapshot_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![
-                id,
-                selection.part,
-                selection.provider.as_str(),
-                selection.unit_id,
-                selection.title,
-                Uuid::new_v4().to_string(),
-                snapshot_id
-            ],
-        )?;
-    }
-    Ok(id)
-}
-
-pub fn create(
-    conn: &Connection,
-    owner: &str,
-    selections: &[RemoteSuiteSelection],
-    request_id: &str,
-) -> DbResult<RemoteSuite> {
-    if !token(owner) || !token(request_id) || selections.len() != 3 {
-        return Err(invalid("组卷参数无效"));
-    }
-    let mut selections = selections.to_vec();
-    selections.sort_by_key(|part| part.part);
-    if !selections.iter().zip(1..=3).all(|(row, part)| {
-        row.part == part
-            && token(&row.unit_id)
-            && !row.title.trim().is_empty()
-            && row.title.len() <= 4096
-    }) || !selections
-        .iter()
-        .any(|row| row.provider == RemoteSuiteProvider::Jiufen)
-        || selections.iter().enumerate().any(|(idx, row)| {
-            selections[..idx]
-                .iter()
-                .any(|prior| prior.provider == row.provider && prior.unit_id == row.unit_id)
-        })
-    {
-        return Err(invalid(
-            "请选择 P1、P2、P3 各一篇不同阅读，并包含至少一篇九分学长题目",
-        ));
-    }
-    let tx = write_transaction(conn)?;
-    let suite = if let Some((id, restarted)) = existing_request(&tx, owner, request_id)? {
-        let suite = get(&tx, owner, &id)?;
-        if restarted.is_some()
-            || !suite
-                .parts
-                .iter()
-                .map(|part| &part.selection)
-                .eq(selections.iter())
-        {
-            return Err(invalid("创建标识已用于另一份套题"));
-        }
-        suite
-    } else {
-        let id = insert_suite(
-            &tx,
-            owner,
-            request_id,
-            None,
-            &selections,
-            &[None, None, None],
-        )?;
-        get(&tx, owner, &id)?
-    };
-    tx.commit()?;
-    Ok(suite)
-}
-
-pub fn restart(
-    conn: &Connection,
-    owner: &str,
-    id: &str,
-    request_id: &str,
-) -> DbResult<RemoteSuite> {
-    if !token(request_id) {
-        return Err(invalid("重做标识不能为空"));
-    }
-    let tx = write_transaction(conn)?;
-    owned_header(&tx, owner, id)?;
-    let result_id = if let Some((old, restarted)) = existing_request(&tx, owner, request_id)? {
-        if restarted.as_deref() != Some(id) {
-            return Err(invalid("重做标识已用于另一份套题"));
-        }
-        old
-    } else {
-        let parts = all_parts(&tx, id)?;
-        let (selections, snapshots): (Vec<_>, Vec<_>) = parts
-            .into_iter()
-            .map(|part| (part.view.selection, part.snapshot_id))
-            .unzip();
-        if snapshots.iter().any(Option::is_none) {
-            return Err(invalid("三篇题面全部加载后才能重做套题"));
-        }
-        insert_suite(&tx, owner, request_id, Some(id), &selections, &snapshots)?
-    };
-    let suite = get(&tx, owner, &result_id)?;
-    tx.commit()?;
-    Ok(suite)
-}
-
 pub fn save_snapshot(
     conn: &Connection,
     owner: &str,
@@ -504,24 +353,26 @@ pub fn save_snapshot(
     Ok(())
 }
 
-/// Progress polling must not read the article snapshots or decode drafts and reviews.
-pub fn load_progress(conn: &Connection, owner: &str, id: &str) -> DbResult<(u8, bool)> {
+/// Old rows lack updated_at. Read only mutable state and immutable snapshot
+/// references, never the articles or answer keys, on each autosave.
+pub fn revision(conn: &Connection, owner: &str, id: &str) -> DbResult<String> {
+    use sha2::{Digest, Sha256};
     owned_header(conn, owner, id)?;
-    Ok(conn.query_row(
-        "SELECT COUNT(snapshot_id), COUNT(load_error) > 0
-         FROM remote_reading_suite_parts WHERE suite_id = ?1",
-        [id],
-        |row| Ok((row.get(0)?, row.get(1)?)),
-    )?)
+    let mut stmt = conn.prepare(
+        "SELECT json_array(part, snapshot_id, answers_json, duration_ms, submitting, review_json IS NOT NULL)
+         FROM remote_reading_suite_parts WHERE suite_id = ?1 ORDER BY part",
+    )?;
+    let mut digest = Sha256::new();
+    for row in stmt.query_map([id], |row| row.get::<_, String>(0))? {
+        digest.update(row?.as_bytes());
+    }
+    Ok(format!("{:x}", digest.finalize()))
 }
 
-pub fn reset_load_errors(conn: &Connection, owner: &str, id: &str) -> DbResult<()> {
-    owned_header(conn, owner, id)?;
-    conn.execute(
-        "UPDATE remote_reading_suite_parts SET load_error = NULL
-         WHERE suite_id = ?1 AND snapshot_id IS NULL AND load_error IS NOT NULL",
-        [id],
-    )?;
+pub fn require_revision(conn: &Connection, owner: &str, id: &str, expected: &str) -> DbResult<()> {
+    if revision(conn, owner, id)? != expected {
+        return Err(DbError::Conflict("套题已变更，请重新打开后核对答案".into()));
+    }
     Ok(())
 }
 
@@ -541,50 +392,36 @@ pub fn record_load_error(
     Ok(())
 }
 
-fn encode_draft_answers(answers: &Value) -> DbResult<String> {
-    if !answers.is_object() {
-        return Err(invalid("作答格式无效"));
-    }
-    json(answers)
-}
-
-fn draft_duration(duration_ms: u64) -> DbResult<i64> {
-    i64::try_from(duration_ms).map_err(|_| invalid("练习时长无效"))
-}
-
 pub fn save_draft(
-    conn: &Connection,
-    owner: &str,
-    id: &str,
-    part: u8,
-    answers: Option<&Value>,
-    duration_ms: u64,
-) -> DbResult<()> {
-    let answers = answers.map(encode_draft_answers).transpose()?;
-    let duration = draft_duration(duration_ms)?;
-    owned_header(conn, owner, id)?;
-    conn.execute(
-        "UPDATE remote_reading_suite_parts SET answers_json = COALESCE(?3, answers_json), duration_ms = ?4
-         WHERE suite_id = ?1 AND part = ?2 AND snapshot_id IS NOT NULL
-           AND submitting = 0 AND review_json IS NULL AND duration_ms <= ?4",
-        params![id, part, answers, duration],
-    )?;
-    Ok(())
-}
-
-pub fn begin_submit(
     conn: &Connection,
     owner: &str,
     id: &str,
     part: u8,
     answers: &Value,
     duration_ms: u64,
-) -> DbResult<RemoteSuitePart> {
-    let answers = encode_draft_answers(answers)?;
-    let duration = draft_duration(duration_ms)?;
+) -> DbResult<()> {
+    if !answers.is_object() {
+        return Err(invalid("作答格式无效"));
+    }
+    let duration = i64::try_from(duration_ms).map_err(|_| invalid("练习时长无效"))?;
+    owned_header(conn, owner, id)?;
+    let changed = conn.execute(
+        "UPDATE remote_reading_suite_parts SET answers_json = ?3, duration_ms = ?4
+         WHERE suite_id = ?1 AND part = ?2 AND snapshot_id IS NOT NULL
+           AND submitting = 0 AND review_json IS NULL AND duration_ms <= ?4",
+        params![id, part, json(answers)?, duration],
+    )?;
+    if changed != 1 {
+        return Err(DbError::Conflict("作答已锁定或进度已变更，请重新打开套题".into()));
+    }
+    Ok(())
+}
+
+/// Freeze the last saved version. Hand-in cannot supply a second answer map.
+pub fn begin_submit(conn: &Connection, owner: &str, id: &str, part: u8) -> DbResult<RemoteSuitePart> {
     let tx = write_transaction(conn)?;
     owned_header(&tx, owner, id)?;
-    let current = part_for_submit(&tx, id, part)?;
+    let mut current = part_for_submit(&tx, id, part)?;
     if current.snapshot.is_none() {
         return Err(invalid("请先加载题面"));
     }
@@ -592,13 +429,12 @@ pub fn begin_submit(
         return Ok(current);
     }
     tx.execute(
-        "UPDATE remote_reading_suite_parts SET answers_json = ?3, duration_ms = MAX(duration_ms, ?4), submitting = 1
-         WHERE suite_id = ?1 AND part = ?2",
-        params![id, part, answers, duration],
+        "UPDATE remote_reading_suite_parts SET submitting = 1 WHERE suite_id = ?1 AND part = ?2",
+        params![id, part],
     )?;
-    let frozen = part_for_submit(&tx, id, part)?;
     tx.commit()?;
-    Ok(frozen)
+    current.submitting = true;
+    Ok(current)
 }
 
 /// Release a frozen passage only when the provider has established no submission was sent.

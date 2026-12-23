@@ -44,11 +44,13 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     projection = (Path(__file__).resolve().parents[3] / 'apps/writing-vue/src/modules/practice-reading/suiteNumbering.js').read_text(encoding='utf-8').replace('export function', 'function')
     projected = driver.script(projection + '''
         const html = '<h4>Questions 11–13 and 14</h4><span class="matching-num">14.</span><li>15 <input id="q15" name="q15" placeholder="Answer for 15"></li><div class="flowchart-box">16 <input name="q12_40"></div><p>The year was 1907 and the population 14.</p>';
-        const result = projectSuiteHtml(html, {q11:'11',q14:'14',q15:'15',q16:'16'}, {q11:'24–26',q14:'27',q15:'28',q16:'29'}, true);
+        const native = '<input name="q14" placeholder="14" aria-label="14"><select name="q16" aria-label="16"></select>';
+        const result = projectSuiteHtml(html + native, {q11:'11',q14:'14',q15:'15',q16:'16'}, {q11:'24–26',q14:'27',q15:'28',q16:'29'}, true);
         return result;
     ''')
     require('Questions 24–26 and 27' in projected and '>27.</span>' in projected and '>28 <input' in projected and '>29 <input' in projected, f'numbering incomplete: {projected}')
     require('name="q12_40"' in projected and 'id="q15"' in projected and 'Answer for 28' in projected and '1907 and the population 14' in projected, 'numbering changed original identities or prose')
+    require('name="q14" placeholder="27" aria-label="27"' in projected and 'name="q16" aria-label="29"' in projected, 'native controls retained old numbers')
 
     assets = invoke(driver, 'reading_list_assets', {})
     chosen = [next(a for a in assets if a['id']=='p3-low-219'),

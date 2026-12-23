@@ -972,8 +972,8 @@ export const idictationMessages = {
     "Return to iDictation reading tests"
   ],
   "providers.idictation.reading-preview": [
-    "本卷含新题型，可在此试做。作答不会保存或提交，离开后将清空。",
-    "This paper includes a new question type. You can practise here, but answers are discarded on exit and cannot be submitted."
+    "本卷含新题型，可在此试做。作答、高亮和标记保存在本机，不能提交。",
+    "This paper includes a new question type. Answers, highlights and flags are saved on this device, but it cannot be submitted."
   ],
   "providers.idictation.reading-prepared": [
     "交卷请求尚未发出，原稿已保存在本机。可继续发送或退出后再处理。",

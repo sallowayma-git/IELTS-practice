@@ -21,6 +21,7 @@ pub mod listening;
 pub mod memory;
 pub mod memory_card;
 pub mod modes;
+pub(crate) mod suite;
 pub mod online_suite;
 pub mod ota;
 pub mod practice_library;

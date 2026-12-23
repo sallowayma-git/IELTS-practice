@@ -38,8 +38,14 @@ export function projectSuiteHtml(html, sourceMap, displayMap, questionBody = fal
     }
   }
   for (const element of doc.body.querySelectorAll('[placeholder],[title],[aria-label]')) {
+    const question = element.matches('input,select,textarea') && displayMap[element.getAttribute('name')]
     for (const attr of ['placeholder', 'title', 'aria-label']) {
-      if (element.hasAttribute(attr)) element.setAttribute(attr, projectReferences(element.getAttribute(attr)))
+      const label = element.getAttribute(attr)
+      if (label == null) continue
+      // Jiufen's native controls carry a bare question number. Keep name/id
+      // untouched so grading and draft restoration still use the source key.
+      const numeric = question && attr !== 'title' && /^\d+$/.test(label)
+      element.setAttribute(attr, numeric ? question : projectReferences(label))
     }
   }
   return doc.body.innerHTML

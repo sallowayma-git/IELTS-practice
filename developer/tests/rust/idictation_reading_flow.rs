@@ -13,9 +13,7 @@ fn manual_reading_survives_interruptions_before_dispatch_after_send_and_before_h
     let mut conn = ielts_db::open_connection(&options).unwrap();
     ielts_db::migrate(&mut conn).unwrap();
     let path = dir.path().join("exam.json");
-    let mut payload = exam.payload.clone();
-    payload["examId"] = json!(asset_id);
-    payload["answerKey"] = json!(exam.official_answers);
+    let payload = stored_reading_payload(&asset_id, &exam);
     std::fs::write(&path, payload.to_string()).unwrap();
     let asset = reading::import_asset_payload(&conn, &payload, Some(path.to_string_lossy().into_owned())).unwrap();
     assert_eq!(saved_test_id(&conn, &asset_id).unwrap(), "2101");
@@ -129,9 +127,7 @@ fn official_reading_result_survives_reopen_and_resolves_through_local_coach() {
     let mut conn = ielts_db::open_connection(&options).unwrap();
     ielts_db::migrate(&mut conn).unwrap();
     let path = dir.path().join("exam.json");
-    let mut payload = exam.payload.clone();
-    payload["examId"] = json!(asset_id);
-    payload["answerKey"] = json!(exam.official_answers);
+    let payload = stored_reading_payload(&asset_id, &exam);
     std::fs::write(&path, payload.to_string()).unwrap();
     let asset =
         reading::import_asset_payload(&conn, &payload, Some(path.to_string_lossy().into_owned()))
@@ -224,4 +220,39 @@ fn grouped_draft_digest_includes_each_selection_and_group_identity() {
     assert_eq!(digest, answer_digest(&rows));
     rows[1]["answer"] = json!(["B","D"]);
     assert_ne!(digest, answer_digest(&rows));
+}
+
+#[test]
+fn preview_paper_keeps_a_local_draft_that_owns_its_highlights_and_flags() {
+    let source: Value = serde_json::from_str(include_str!("../fixtures/idictation/observed-exams.json")).unwrap();
+    let raw = &source["reading"];
+    let mut preview = raw.clone();
+    preview["parts"][0]["question"][0]["type"] = json!(99);
+    let exam = exam::convert(Subject::Reading, "2101", &preview).unwrap();
+    let asset_id = reading_asset_id("7", &exam);
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::create(dir.path().join("preview.sqlite"))).unwrap();
+    ielts_db::migrate(&mut conn).unwrap();
+    let path = dir.path().join("exam.json");
+    let payload = stored_reading_payload(&asset_id, &exam);
+    std::fs::write(&path, payload.to_string()).unwrap();
+    reading::import_asset_payload(&conn, &payload, Some(path.to_string_lossy().into_owned())).unwrap();
+    let cmd: ReadingDraftCommand = serde_json::from_value(json!({
+        "attemptId":"preview-attempt","assetId":asset_id,"answers":{"q1":"mining"},
+        "markedQuestions":["q1"],"idempotencyKey":"preview"
+    })).unwrap();
+    let ordinary = Active { asset_id: asset_id.clone(), exam: exam::convert(Subject::Reading, "2101", raw).unwrap(), round: 1, revision: revision(raw) };
+    assert!(save_preview_draft(&conn, Some(&ordinary), &cmd).unwrap().is_none(), "ordinary papers still sync");
+
+    assert!(exam.preview_only());
+    let active = Active { asset_id: asset_id.clone(), exam, round: 1, revision: revision(&preview) };
+    save_preview_draft(&conn, Some(&active), &cmd).unwrap().expect("preview draft stays local");
+    let annotation = serde_json::from_value(json!({
+        "attemptId":"preview-attempt","assetId":asset_id,"scope":"passage","anchor":{"text":"mining"}
+    })).unwrap();
+    ielts_db::upsert_annotation(&conn, &annotation).unwrap();
+    let draft = reading::get_open_reading_draft(&conn, &asset_id).unwrap().unwrap();
+    assert_eq!(draft.status, ielts_domain::AttemptStatus::Draft);
+    assert!(draft.answers.iter().any(|a| a.question_id == "q1" && a.marked));
+    assert!(settings::get_setting(&conn, PENDING, &draft_key(&asset_id)).unwrap().is_none(), "nothing waits for the site");
 }

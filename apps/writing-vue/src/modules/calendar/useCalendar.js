@@ -2,7 +2,7 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { checklistAction } from '@/api/checklist-repository.js'
 import { normalizeHistoryViewModel } from '@/api/history-view-model.js'
-import { onlineReadingSuite } from '@/api/commands.js'
+import { listArchivedReading } from '@/api/commands.js'
 import { t, formatUiError } from '@/i18n/index.js'
 import { toRecord } from '@/modules/history/records.js'
 import { useChecklist } from '@/modules/checklist/useChecklist.js'
@@ -53,7 +53,7 @@ function onlineView(suite) {
   const span = Date.parse(suite.completedAt) - Date.parse(suite.createdAt)
   return {
     id: suite.id, end: suite.completedAt, start: span > 0 && span <= LONGEST_MS ? suite.createdAt : null,
-    tone: 'reading', route: { name: 'OnlineReadingSuite', params: { suiteId: suite.id } },
+    tone: 'reading', route: suite.location,
     title: suite.titles.filter(Boolean).join(' / ') || t('history.full-reading-set'),
     score: suite.total > 0 ? `${suite.correct}/${suite.total}` : ''
   }
@@ -96,7 +96,7 @@ export function useCalendar() {
     const tasks = data.value.tasks.filter((task) => task.id !== id && task.parentId !== id)
     data.value = { ...data.value, tasks }
   }, { flush: 'sync' })
-  onlineReadingSuite.list().then((suites) => { online.value = suites || [] }).catch(() => {})
+  listArchivedReading().then((suites) => { online.value = suites || [] }).catch(() => {})
 
   /** The stored page, overlaid with what the shared checklist already knows. */
   const tasks = computed(() => {

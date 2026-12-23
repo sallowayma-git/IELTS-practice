@@ -101,95 +101,6 @@
   min-height: 200px;
 }
 
-.listening-library__list {
-  display: grid;
-  gap: var(--anth-space-3);
-}
-
-.listening-card {
-  /* Off-screen cards skip layout and paint; 96px is a typical row height. */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 96px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--anth-space-4);
-  padding: var(--anth-space-4) var(--anth-space-5);
-  border: 1px solid var(--anth-card-border);
-  border-radius: var(--anth-radius-lg);
-  background: var(--anth-surface-raised);
-  box-shadow: var(--anth-shadow-1);
-  transition: box-shadow var(--anth-duration-fast) var(--anth-ease),
-    border-color var(--anth-duration-fast) var(--anth-ease);
-}
-
-.listening-card:hover {
-  border-color: var(--anth-rule-strong);
-  box-shadow: var(--anth-shadow-2);
-}
-
-.listening-card__main {
-  display: grid;
-  gap: var(--anth-space-2);
-  min-width: 0;
-}
-
-.listening-card__title {
-  margin: 0;
-  color: var(--anth-ink);
-  font-size: var(--anth-text-h3-size);
-  line-height: var(--anth-text-h3-line);
-}
-
-.listening-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--anth-space-1) var(--anth-space-3);
-  margin: 0;
-  color: var(--anth-ink-muted);
-  font-size: var(--anth-text-small-size);
-}
-
-.listening-card__meta span + span::before {
-  content: "·";
-  margin-right: var(--anth-space-3);
-  color: var(--anth-ink-faint);
-}
-
-.listening-card__kinds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--anth-space-1);
-}
-
-.listening-kind {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px var(--anth-space-2);
-  border: 1px solid var(--anth-accent-soft);
-  border-radius: var(--anth-radius-pill);
-  background: var(--anth-accent-subtle);
-  color: var(--anth-accent-ink);
-  font-size: var(--anth-text-caption-size);
-  line-height: var(--anth-text-caption-line);
-  white-space: nowrap;
-}
-
-.listening-card__start {
-  flex: 0 0 auto;
-}
-
-.listening-card .listening-card__source {
-  max-width: 100%;
-  min-height: 20px;
-  height: auto;
-  padding: 2px 8px;
-  line-height: 1.35;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 /* Practice shares the reading exam shell, typography and answer controls. */
 .runified.listening-exam {
   grid-template-rows: var(--header-height) auto minmax(0, 1fr) var(--footer-height);
@@ -407,8 +318,9 @@
 .runified.listening-exam .listening-state { display: grid; gap: 16px; justify-items: start; padding: 24px; }
 .runified.listening-exam .listening-state button, .runified.listening-exam .listening-practice__error button { padding: 4px 12px; border: 1px solid var(--line); }
 
+.runified.listening-exam .floating-nav-box { bottom: calc(var(--footer-height) + 16px); }
 .runified.listening-exam .practice-nav { position: relative; overflow-x: auto; }
-.runified.listening-exam .part-nav-section:not(.active) { flex: 0 0 110px; }
+.runified.listening-exam .practice-nav:not(.suite-part-nav) .part-nav-section:not(.active) { flex: 0 0 110px; }
 .runified.listening-exam .part-nav-section.active { flex: 1 1 auto; min-width: 0; gap: 24px; }
 .runified.listening-exam .part-nav-questions { overflow-x: auto; scrollbar-width: none; }
 .runified.listening-exam .listening-section-nav__item { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 44px; }
@@ -433,9 +345,7 @@
   .runified.listening-exam .listening-score__value strong { font-size: 16px; }
   .runified.listening-exam .part-nav-section { padding-right: 8px; padding-left: 8px; }
   .runified.listening-exam .part-nav-section.active { gap: 8px; }
-  .runified.listening-exam .part-nav-section:not(.active) { flex-basis: 56px; }
+  .runified.listening-exam .practice-nav:not(.suite-part-nav) .part-nav-section:not(.active) { flex-basis: 56px; }
   .runified.listening-exam .part-nav-section:not(.active) .part-nav-info { padding-inline: 4px; }
   .runified.listening-exam .part-nav-section:not(.active) .part-nav-status { display: none; }
-  .listening-card { align-items: stretch; flex-direction: column; }
-  .listening-card__start { align-self: flex-start; }
 }

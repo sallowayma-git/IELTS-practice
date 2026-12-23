@@ -16,6 +16,7 @@
       :timer-label="embeddedSuiteReview ? t('reading.total-set-time') : ''"
       :timer-running="timerRunning"
       :review-mode="reviewMode"
+      :reading-controls="canAnnotate"
       :note-count="noteEntries.length"
       :notes-open="noteDrawerOpen"
       :options-open="settingsPanelOpen"
@@ -29,6 +30,8 @@
       <template v-if="materialMode || vocabularySourceMode" #heading><strong>{{ pageTitle }}</strong></template>
       <template #extra-controls>
         <slot name="review-controls" />
+        <button v-if="suiteSession?.allowSubmitAll && !reviewMode" class="btn-text" type="button"
+          :disabled="primaryButtonDisabled" @click="submitAnswers(true)">{{ t('reading.submit-full-set-2') }}</button>
         <button v-if="nextLibraryReading" type="button" class="btn-text" data-next-reading-library
           :disabled="leaving" @click="openNextLibraryReading">{{ t('reading.next-passage') }}</button>
         <button v-if="reviewMode && readingVocabAsset" class="btn-text" type="button" aria-haspopup="dialog"
@@ -117,9 +120,9 @@
       </UnifiedOptionsPanel>
     </div>
 
-    <div ref="notesPanel" @keydown="handleNotesDialogKeydown">
+    <div ref="notesPanel" :inert="practiceBusy || undefined" @keydown="handleNotesDialogKeydown">
       <UnifiedNotes
-        v-if="!materialMode"
+        v-if="!materialMode && canAnnotate"
         v-model:text="notesText"
         :drawer-open="noteDrawerOpen"
         :editor-open="notesPanelOpen"
@@ -135,7 +138,7 @@
     </div>
 
     <UnifiedSelectionBar
-      v-if="!materialMode"
+      v-if="canAnnotate && !materialMode && !suiteFrozen && !practiceBusy"
       :visible="selectionToolbarVisible"
       :position="selectionToolbarStyle"
       :can-remove="selectionHasMark"
@@ -211,6 +214,9 @@
     </p>
     <p v-else-if="highlightRestoreWarning" class="runified-status is-error" role="status">{{ highlightRestoreWarning }}</p>
     <p v-else-if="snapshotMessage" class="runified-status snapshot-message" role="status" aria-live="polite">{{ snapshotMessage }}</p>
+    <p v-if="suiteOutdated" class="runified-status is-error" role="alert">{{ t('reading.suite-changed-reopen') }}</p>
+    <SuiteEndNotice v-if="suiteEndable" :locked="suiteSent" :can-end="suiteSession.canCancel !== false" :submitting="submitting" :ending="endingSuite"
+      @retry="submitAnswers(suiteSubmitFailed === 'whole')" @end="endReadingSuite" />
     <p v-if="reviewLoadError" class="runified-status is-error" role="alert" data-reading-review-error>
       <span>{{ reviewLoadError }}</span>
       <button class="btn-text" type="button" :disabled="reviewLoading" @click="retryProviderReview">{{ reviewLoading ? t('reading.retrying') : t('listening.retry-loading-review-material') }}</button>
@@ -226,9 +232,12 @@
     <p v-if="loading || localRecordLoading" class="runified-status" role="status" aria-live="polite" aria-busy="true">{{ t('reading.loading-reading-material') }}</p>
     <p v-else-if="!asset && !error" class="runified-status" role="status">{{ t('reading.could-not-find-the-reading-passage') }}</p>
 
-    <div v-if="suiteSession?.workflow && suiteTimerReady && !timerRunning && !reviewMode && examReady && !loading" class="suite-pause-cover" role="status">
+    <div v-if="suiteSession?.workflow && suiteTimerReady && !timerRunning && !reviewMode && !suiteFrozen && examReady && !loading" class="suite-pause-cover" role="status">
       <strong>{{ timerExpired ? t('reading.time-is-up') : t('reading.practice-paused') }}</strong>
       <p>{{ timerExpired ? t('reading.your-answers-are-locked-submit-the') : t('reading.the-timer-is-paused-and-your') }}</p>
+      <p v-if="submitError" role="alert">{{ submitError }}</p>
+      <DraftSaveNotice v-if="draftError" :error="draftError" :saving="draftSaving" @retry="draftQueue.flush()" />
+      <SuiteEndNotice v-if="suiteEndable && suiteSession.canCancel !== false" :can-retry="false" :submitting="submitting" :ending="endingSuite" @end="endReadingSuite" />
       <button class="btn btn-primary" :disabled="submitting" @click="timerExpired ? submitAnswers() : toggleTimer()">{{ timerExpired ? t('reading.submit-full-test') : t('reading.resume-answering') }}</button>
     </div>
     <p class="sr-only" aria-live="polite">{{ dragInteractionStatus }}</p>
@@ -238,7 +247,7 @@
       ref="shellRef"
       class="shell"
       :class="{ 'review-mode': reviewMode, 'memorize-mode': isMemorizeMode }"
-      :inert="(!materialMode && !examReady) || pendingSingleReview || suiteSwitchAssetId || (suiteSession?.workflow && !timerRunning && !reviewMode) ? true : undefined"
+      :inert="(!materialMode && !examReady) || pendingSingleReview || practiceBusy || (suiteSession?.workflow && !timerRunning && !reviewMode && !suiteFrozen) ? true : undefined"
       data-practice-reading-page
       @click="handleWorkspaceClick"
       @keydown="handleWorkspaceKeydown"
@@ -347,7 +356,7 @@
     </div>
 
     <ReadingCoachPanel
-      v-if="readingCoachEnabled && !materialMode && !vocabularySourceMode"
+      v-if="canAnnotate && readingCoachEnabled && !materialMode && !vocabularySourceMode"
       :submission="reviewSubmission"
       :reading-coach-open="readingCoachOpen"
       :coach-loading="coachLoading"
@@ -404,7 +413,7 @@
       :reset-label="embeddedSuiteReview ? t('reading.redo-this-set') : canRecycleSubmittedAttempt ? t('reading.redo-this-passage') : ''"
       :part-summaries="suitePartSummaries"
       :is-marked="isMarkedQuestion"
-      :flags-read-only="readOnlyMode"
+      :flags-read-only="answersLocked || !canAnnotate"
       @scroll-to-question="scrollToQuestion"
       @submit="handlePrimaryButton"
       @reset="embeddedSuiteReview ? $emit('suite-reset') : handleResetButton()"
@@ -423,7 +432,8 @@ import { useRoute, useRouter } from 'vue-router'
 import DraftSaveNotice from '@/components/DraftSaveNotice.vue'
 import { useDraftSaveQueue } from '@/modules/reading-unified/composables/useDraftSaveQueue.js'
 import { useDraftLeaveGuard } from '@/modules/reading-unified/composables/useDraftLeaveGuard.js'
-import { practiceReadingSuite } from '@/api/practice-client.js'
+import SuiteEndNotice from '@/components/SuiteEndNotice.vue'
+import { usePracticeSuite, suiteReviewLocation } from '@/modules/practice-library/usePracticeSuite.js'
 import { loadLocalCompletedDetail } from '@/api/local-practice-record.js'
 import { mapHistoryDetailToSubmission } from '@/api/history-repository.js'
 import LocalPracticeRecord from '@/components/LocalPracticeRecord.vue'
@@ -462,7 +472,7 @@ import { advancePracticeLibraryQueue, nextPracticeLibraryEntry, practiceLibraryQ
 import { openNativeUnit } from '../../../../plug/jiufen/library.js'
 import { jiufen, isJiufenAsset } from '@/api/jiufen.js'
 import { idictation, isIdictationMaterial, isIdictationReading } from '@/api/idictation.js'
-import { prepareReadingPractice, readingBank, readingFrozen, submitReadingPractice } from '../../../../plug/idictation/readingLibrary.js'
+import { openReading, prepareReadingPractice, readingBank, readingFrozen, submitReadingPractice } from '../../../../plug/idictation/readingLibrary.js'
 import ReaderSentenceAnnotations from '../../../../plug/idictation/ReaderSentenceAnnotations.vue'
 import { useReadingAsset } from '@/modules/practice-reading/useReadingAsset'
 import { useReadingAnswers } from '@/modules/practice-reading/useReadingAnswers'
@@ -478,7 +488,6 @@ import { useReadingTimer } from '@/modules/practice-reading/useReadingTimer'
 import { useQuestionTimeline } from '@/modules/practice-reading/useQuestionTimeline'
 import { useReadingAttempt } from '@/modules/practice-reading/useReadingAttempt'
 import { useReadingUiPreferences } from '@/modules/practice-reading/useReadingUiPreferences'
-import { suiteWorkflow } from '@/api/commands.js'
 import { projectSuiteHtml } from '@/modules/practice-reading/suiteNumbering.js'
 import { useReadingInteractions } from '@/modules/practice-reading/useReadingInteractions'
 import {
@@ -489,10 +498,7 @@ import {
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
 import { getOpenReadingDraft, listReadingAssets } from '@/api/reading-repository.js'
 import { hasReadingPracticePayload } from '@/modules/practice-reading/readingAssetCore.js'
-import {
-  saveEndlessPassageDraft,
-  saveSuitePassageDraft
-} from '@/api/modes-repository.js'
+import { saveEndlessPassageDraft } from '@/api/modes-repository.js'
 
 const EXPLANATION_SPLIT_KINDS = new Set([
   'single_choice',
@@ -516,6 +522,8 @@ const coachSelectionActions = [
 const emit = defineEmits(['suite-review-part', 'suite-review-ready', 'suite-reset'])
 const props = defineProps({
   embeddedSuiteReview: {type: Boolean, default: false},
+  reviewSession: { type: Object, default: null },
+  reviewDetail: { type: Object, default: null },
   reviewDisplayMaps: {type: Array, default: null},
   reviewAnswerComparisons: {type: Array, default: null},
   suiteReviewDuration: {type: Number, default: null},
@@ -654,8 +662,11 @@ const attemptReviewError = ref('')
 const attemptReviewContent = ref('')
 const attemptReviewToolCalls = ref([])
 const suiteSession = ref(null)
+// Snapshot-only records have no attempts row for annotation foreign keys.
+const canAnnotate = computed(() => suiteSession.value?.canAnnotate !== false)
 const suiteSwitchAssetId = ref('')
-const interactionCount = ref(0)
+const endingSuite = ref(false)
+const practiceBusy = computed(() => submitting.value || leaving.value || endingSuite.value || Boolean(suiteSwitchAssetId.value))
 const endlessCountdown = ref(0)
 const endlessNextAssetId = ref('')
 const readingCoachEnabled = ref(true)
@@ -696,23 +707,22 @@ const {
   hydrateFromDraftAnswers,
   hydrateFromSubmission,
   reset: resetQuestionTimeline,
-  buildQuestionTimelineLite,
   buildPersistedQuestionTimeline,
   buildRevisions
 } = useQuestionTimeline({
   trackRevisions: true,
+  elapsedClock: () => activeElapsedMs(),
   payloadSource: () => payload.value,
   readOnlySource: () => readOnlyMode.value,
   getRawAnswer: (questionId) => getRawAnswer(questionId),
   getDisplayLabel: (questionId) => getDisplayLabel(questionId),
-  onInteraction: () => recordInteraction(),
   onTextCommit: () => scheduleDraftAutosave()
 })
 
 const { isMarkedQuestion, toggleMarkedQuestion } = useMarkedQuestions({
   markedQuestions,
   normalizeId: normalizeQuestionId,
-  isReadOnly: () => readOnlyMode.value,
+  isReadOnly: () => answersLocked.value || !canAnnotate.value,
   onUserChange: () => scheduleDraftAutosave()
 })
 const readingPassagePane = ref(null)
@@ -816,12 +826,17 @@ let nativeControls = null
 const draftQueue = useDraftSaveQueue(writeTauriDraft)
 const { error: draftError, saving: draftSaving } = draftQueue
 function isSavedSuiteSwitch(to) {
-  return Boolean(suiteSwitchAssetId.value && to?.params?.assetId === suiteSwitchAssetId.value
-    && to.query.suiteSessionId === activeSuiteSessionId.value)
+  if (!suiteSwitchAssetId.value || to?.query?.suiteSessionId !== activeSuiteSessionId.value) return false
+  const target = to.name === 'PracticeReadingSuiteReview'
+    ? suiteSession.value?.sequence[Number(to.query.part)]?.assetId
+    : to.params.assetId
+  return target === suiteSwitchAssetId.value
 }
 useDraftLeaveGuard(async (to) => {
   if (isSavedSuiteSwitch(to)) return true
+  if (endingSuite.value && suiteSession.value?.status === 'active') return false
   if (suiteSwitchAssetId.value && to) return false
+  if (suiteOutdated.value) return Boolean((to || !document.hidden) && window.confirm(t('reading.suite-changed-leave')))
   if (!await flushReadingEdits()) return false
   if (idictationSending.value) {
     // A desktop close may interrupt the WebView only after this exact attempt
@@ -838,7 +853,7 @@ useDraftLeaveGuard(async (to) => {
   const wasRunning = timerRunning.value
   stopPracticeTimer()
   const saved = await (activeSuiteSessionId.value || tauriAttemptId ? draftQueue.save() : draftQueue.flush())
-  if (!saved && wasRunning) startPracticeTimer()
+  if (!saved && wasRunning && !suiteOutdated.value) startPracticeTimer()
   return saved
 }, (to, from) => !isSavedSuiteSwitch(to) && (to.path !== from.path ||
   ['mode', 'practiceMode', 'suiteSessionId', 'draftAttemptId', 'newRevision', 'endlessSessionId', 'readingVocabulary'].some(key => to.query[key] !== from.query[key])
@@ -855,20 +870,17 @@ const {
   notesReady,
   notesError,
   appendReadingNoteQuote,
-  suiteAutoAdvance,
-  initializeReadingPreferences,
   toggleSettingsPanel,
   toggleNotesPanel,
   handleSettingsDialogKeydown,
   handleNotesDialogKeydown,
   closeFloatingPanels,
-  setSuiteAutoAdvance,
   loadReadingNotes,
   flushReadingNotes,
   clearReadingNotesDraft
 } = useReadingUiPreferences({
   assetSource: () => asset.value,
-  persistenceEnabled: () => pageAlive.value && examReady.value && !materialMode.value
+  persistenceEnabled: () => canAnnotate.value && pageAlive.value && examReady.value && !materialMode.value
 })
 
 const activeSuiteSessionId = computed(() => {
@@ -929,16 +941,30 @@ const reviewMode = computed(() => Boolean(vocabularySourceMode.value || (submiss
 const reviewSubmission = computed(() => reviewMode.value ? submission.value : null)
 const isZyzImportedReview = computed(() => Boolean(replaySessionId.value && !activeSuiteSessionId.value
   && reviewSubmission.value?.attemptId?.startsWith('zyz-reading:')))
-const nextLibraryReading = computed(() => reviewSubmission.value && !activeSuiteSessionId.value && !isEndlessMode.value && !idictationExam.value
+const nextLibraryReading = computed(() => reviewSubmission.value && !activeSuiteSessionId.value && !isEndlessMode.value
   ? nextPracticeLibraryEntry('reading', route.query, asset.value?.id)
   : null)
 const pendingSingleReview = computed(() => Boolean(submission.value && !reviewMode.value))
 const pendingCompletedSuiteReview = computed(() => Boolean(activeSuiteSessionId.value) && !replaySessionId.value
   && !props.embeddedSuiteReview && suiteSession.value?.status === 'completed')
 watch(reviewSubmission, ready => { if (ready) void loadStudyMaterial() })
+const practiceSuite = usePracticeSuite({
+  activity: 'reading', suiteId: () => activeSuiteSessionId.value, assetId: () => String(props.assetId || route.params.assetId || '').trim(),
+  session: suiteSession, readTimer: () => getPracticeTimerSnapshot()
+})
+const suiteSent = practiceSuite.sentLocked
+const suiteOutdated = practiceSuite.outdated
+watch(suiteOutdated, changed => { if (changed) stopPracticeTimer() })
+// Sent answers and ended sets take no more edits.
+const suiteFrozen = computed(() => !reviewMode.value && (suiteOutdated.value || suiteSent.value || practiceSuite.partSubmitted.value
+  || ['cancelled', 'interrupted'].includes(suiteSession.value?.status)))
 const readOnlyMode = computed(() => unavailableVersion.value || materialMode.value || reviewMode.value
+  || Boolean(suiteSession.value && suiteFrozen.value)
   || (idictationExam.value && (!idictationState.value || idictationSending.value || idictationPending.value))
   || Boolean(replaySessionId.value) || pendingSingleReview.value || pendingCompletedSuiteReview.value || isMemorizeMode.value)
+// Block interactions during the final flush, while leaving the draft writable.
+const answersLocked = computed(() => readOnlyMode.value || practiceBusy.value
+  || Boolean(suiteSession.value?.workflow && (!timerRunning.value || timerExpired.value)))
 const {
   answeredCount,
   initializeAnswers: initializeReadingAnswers,
@@ -979,7 +1005,7 @@ const {
 } = useReadingInteractions({
   payloadSource: controlPayload,
   displayMapSource: () => suiteDisplayMap.value,
-  readOnlyModeSource: readOnlyMode,
+  readOnlyModeSource: answersLocked,
   getAnswerValue,
   getRawAnswer,
   assignAnswer,
@@ -987,7 +1013,7 @@ const {
 })
 nativeControls = useNativeAnswerControls({
   payloadSource: controlPayload,
-  readOnlySource: () => readOnlyMode.value,
+  readOnlySource: () => answersLocked.value,
   getInteraction,
   getRawAnswer,
   getAnswerEntries: () => idictationExam.value && visibleQuestionPayload.value
@@ -1021,6 +1047,7 @@ watch(
 )
 const {
   timerRunning,
+  activeElapsedMs,
   timerExpired,
   suiteTimerReady,
   formattedTimer,
@@ -1090,7 +1117,7 @@ const {
     if (isEndlessMode.value) return 'endless'
     return props.sessionId || route.params.sessionId ? 'review' : 'single'
   },
-  readCoachEnabled: () => readingCoachEnabled.value && !materialMode.value,
+  readCoachEnabled: () => canAnnotate.value && readingCoachEnabled.value && !materialMode.value,
   readSelectedContext: () => readSelectedContext(getDisplayLabel),
   readActiveQuestionId: () => activeQuestionId.value,
   getDisplayLabel,
@@ -1127,7 +1154,6 @@ const {
   dictionaryBubble,
   normalizeHighlightSnapshot: normalizeHighlightSnapshotState,
   resetHighlightUiState: resetHighlightUiStateFromComposable,
-  snapshotHighlights,
   flushHighlightWrites,
   restoreHighlightsFromRecords,
   applySelectionHighlight,
@@ -1148,25 +1174,26 @@ const {
   vocabularySourceTitle: () => pageTitle.value,
   vocabularyOccurrenceId: () => typeof route.query.vocabularyOccurrence === 'string' ? route.query.vocabularyOccurrence : null,
   reviewModeSource: () => reviewMode.value || materialMode.value,
+  // Marks made while reviewing a submitted attempt belong to that attempt.
+  persistsMarks: () => canAnnotate.value && !materialMode.value && !vocabularySourceMode.value,
   dictionaryLookupEnabled: () => canLookupDictionary.value,
   sentenceAnalysisEnabled: () => sentenceAnalysisEnabled.value,
   onSentenceAnalysis: selection => { sentenceSelection.value = selection },
-  getAttemptId: () => tauriAttemptId,
+  getAttemptId: () => reviewSubmission.value?.attemptId || (isMemorizeMode.value ? activeMemorizeAttemptId.value : tauriAttemptId),
   getReadingPart: () => idictationExam.value ? idictationPart.value : null,
   ensureAttemptId: () => {
-    if (materialMode.value || !examReady.value) return ''
+    if (readOnlyMode.value || !examReady.value) return ''
     if (!tauriAttemptId) {
       tauriAttemptId = readingAttempt.newAttemptId()
     }
     return tauriAttemptId
   },
   onAttemptEnsured: () => {
-    if (canWriteDraft()) return draftQueue.save()
+    if (canWriteDraft()) return draftQueue.ensureStored()
   },
-  onInteraction: () => recordInteraction(),
   appendReadingNoteQuote,
-  contextMenuEnabledSource: () => examReady.value && !materialMode.value && !vocabularySourceMode.value
-    && !isMemorizeMode.value && !pendingSingleReview.value
+  contextMenuEnabledSource: () => canAnnotate.value && examReady.value && !materialMode.value && !vocabularySourceMode.value
+    && !isMemorizeMode.value && !pendingSingleReview.value && !suiteFrozen.value
 })
 
 function saveSentenceWord(entry) {
@@ -1202,10 +1229,8 @@ const canSubmit = computed(() => Boolean(
   && !idictationPreview.value
   && payload.value
   && !loading.value
-  && !submitting.value
-  && !leaving.value
-  && !suiteSwitchAssetId.value
-  && (!readOnlyMode.value || (idictationPending.value && !submission.value && !reviewMode.value && !replaySessionId.value))
+  && !practiceBusy.value && !suiteOutdated.value
+  && (!readOnlyMode.value || (suiteSession.value && (suiteSent.value || suiteSubmitFailed.value === 'whole')) || (idictationPending.value && !submission.value && !reviewMode.value && !replaySessionId.value))
   && examReady.value
 ))
 const canRecycleSubmittedAttempt = computed(() => Boolean(
@@ -1257,13 +1282,13 @@ const primaryButtonLabel = computed(() => {
 })
 const primaryButtonDisabled = computed(() => {
   if (isMemorizeMode.value) return leaving.value
-  return !canSubmit.value || Boolean(suiteSession.value?.workflow && !reviewMode.value && !timerRunning.value)
+  return suiteSent.value || !canSubmit.value || Boolean(suiteSession.value?.workflow && !reviewMode.value && !timerRunning.value)
 })
 const resetButtonDisabled = computed(() => {
   if (idictationPending.value) return true
   if (isMemorizeMode.value) return leaving.value
   if (reviewMode.value) return !canRecycleSubmittedAttempt.value || leaving.value
-  return submitting.value || leaving.value
+  return answersLocked.value
 })
 const endlessStatusText = computed(() => {
   if (endlessCountdown.value > 0 && endlessNextAssetId.value) {
@@ -1481,7 +1506,6 @@ async function runAttemptReview() {
 
 const practicePreferencesReady = ref(false)
 onMounted(async () => {
-  await initializeReadingPreferences()
   if (!pageAlive.value) return
   await initializeDisplayPreferences()
   if (!pageAlive.value) return
@@ -1541,7 +1565,7 @@ function startCurrentRevision() {
 
 // Hydration, reset and Part navigation sync their own controls. Native input
 // and timer ticks must leave the currently edited DOM alone.
-watch([readOnlyMode, () => payload.value?.questionGroups], ([readOnly, groups], [, previousGroups]) => {
+watch([answersLocked, () => payload.value?.questionGroups], ([readOnly, groups], [, previousGroups]) => {
   if (!examReady.value || materialMode.value || !groups?.length) return
   if (groups !== previousGroups) syncDomAnswers()
   setReadOnlyDomControls(readOnly)
@@ -1563,7 +1587,7 @@ async function loadAsset() {
   if (!pageAlive.value) return
   const generation = ++assetLoadGeneration
   const isCurrent = () => pageAlive.value && generation === assetLoadGeneration
-  if (examReady.value && (!await flushReadingEdits() || !isCurrent())) return
+  if (examReady.value && !suiteOutdated.value && (!await flushReadingEdits() || !isCurrent())) return
   examReady.value = false
   idictationState.value = null
   unavailableVersion.value = false
@@ -1590,7 +1614,10 @@ async function loadAsset() {
   readerProgressError.value = ''
   readerProgressMessage.value = ''
   resetAttemptReviewState()
-  suiteSession.value = null
+  suiteSession.value = props.reviewSession || null
+  practiceSuite.awaitingStatus.value = false
+  suiteOutdated.value = false
+  suiteSubmitFailed.value = false
   resetAttemptMetadata()
   resetReadingCoachState()
   closeFloatingPanels()
@@ -1611,32 +1638,23 @@ async function loadAsset() {
       idictationState.value = state
     }
     if (replaySessionId && !props.embeddedSuiteReview) {
-      const owner = activeSuiteSessionId.value || await suiteWorkflow.owner(replaySessionId)
+      const target = await suiteReviewLocation(replaySessionId, activeSuiteSessionId.value, route.query.question)
       if (!isCurrent()) return
-      if (owner) {
-        const paper = await practiceReadingSuite.get(owner)
-        if (!isCurrent()) return
-        const index = paper.sequence.findIndex(p => p.attemptId === replaySessionId)
-        if (index >= 0) {
-          await router.replace({
-            name: 'PracticeReadingSuiteReview',
-            params: { sessionId: owner },
-            query: { suiteSessionId: owner, part: String(index), question: route.query.question }
-          })
-          return
-        }
+      if (target) {
+        await router.replace(target)
+        return
       }
     }
     if (replaySessionId) {
       // The original answers stay available even if the bundled passage is
       // absent on this device or has been replaced since the attempt.
-      savedDetail = await loadLocalCompletedDetail('reading', normalizedAssetId, replaySessionId).catch(failure => {
+      savedDetail = props.reviewDetail || await loadLocalCompletedDetail('reading', normalizedAssetId, replaySessionId).catch(failure => {
         if (isCurrent()) localRecord.value = null
         throw failure
       })
       if (!isCurrent()) return
       localRecord.value = savedDetail.attempt
-    } else if (isJiufenAsset(normalizedAssetId) && route.query.resume === '1') {
+    } else if (!activeSuiteSessionId.value && isJiufenAsset(normalizedAssetId) && route.query.resume === '1') {
       savedDraft = await getOpenReadingDraft(normalizedAssetId)
       if (!isCurrent()) return
       localRecord.value = savedDraft.attempt
@@ -1644,18 +1662,25 @@ async function loadAsset() {
     }
     if (!savedDraft && !replaySessionId && isTauriRuntime() && !materialMode.value
       && !vocabularySourceMode.value && !isMemorizeMode.value) {
+      // Pair the answers with a version obtained before reading the draft.
+      if (activeSuiteSessionId.value) {
+        await practiceSuite.load()
+        if (!isCurrent()) return
+      }
       const requestedAttemptId = readRouteQueryValue('draftAttemptId') || idictationState.value?.attemptId
       if (idictationState.value?.attemptId && requestedAttemptId !== idictationState.value.attemptId) {
         throw new Error(t('providers.idictation.resume-original-attempt'))
       }
-      savedDraft = await getOpenReadingDraft(
+      savedDraft = practiceSuite.entry?.value?.snapshot?.detail || await getOpenReadingDraft(
         normalizedAssetId, activeSuiteSessionId.value, activeEndlessSessionId.value, requestedAttemptId
       )
       if (!isCurrent()) return
       if (requestedAttemptId && !savedDraft.attempt) throw new Error(t('reading.this-draft-has-ended-return-to'))
     }
     localRecordLoading.value = false
-    const data = await loadReadingAsset(normalizedAssetId)
+    const selected = practiceSuite.entry?.value
+    if (selected?.missingSnapshot) throw new Error(selected.loadError || t('providers.jiufen.loading-interrupted'))
+    const data = await loadReadingAsset(normalizedAssetId, { snapshot: selected?.snapshot?.asset })
     if (!isCurrent() || !data) return
     if (vocabularySourceMode.value && isTauriRuntime()) {
       void rememberReadingVocabSource(normalizedAssetId, pageTitle.value).catch(error => {
@@ -1697,12 +1722,12 @@ async function loadAsset() {
     initializeReadingAnswers(data?.payload, { prefillAnswerKey: isMemorizeMode.value })
     if (activeSuiteSessionId.value) {
       try {
-        suiteSession.value = await practiceReadingSuite.get(activeSuiteSessionId.value)
+        if (!suiteSession.value) await practiceSuite.load()
         if (!isCurrent()) return
         const entry = suiteSession.value.sequence.find(item => item.assetId === normalizedAssetId)
         if (!entry) throw new Error(t('reading.this-passage-does-not-belong-to'))
         if (!replaySessionId && entry.status === 'submitted') {
-          await router.replace({ name: 'PracticeReadingReview', params: { assetId: normalizedAssetId, sessionId: entry.attemptId }, query: { suiteSessionId: activeSuiteSessionId.value } })
+          await router.replace(practiceSuite.location(entry.index, route.query.question))
           return
         }
         if (!replaySessionId && suiteSession.value.sequence.some(item => item.assetVersionUnavailable)) {
@@ -1766,8 +1791,8 @@ async function loadAsset() {
     await nextTick()
     if (!isCurrent()) return
     syncDomAnswers()
-    if (isTauriRuntime()) {
-      const attemptScope = tauriAttemptId || replaySessionId || null
+    if (isTauriRuntime() && suiteSession.value?.canAnnotate !== false) {
+      const attemptScope = (isMemorizeMode.value ? activeMemorizeAttemptId.value : tauriAttemptId) || replaySessionId || null
       const passageDocument = getTextNodes(readingPassagePane.value?.$el).map(node => node.textContent || '').join('').trim()
       await hydrateHighlightsFromStore(asset.value.id, attemptScope, passageDocument || null, RESTORED_ANNOTATION_KINDS)
       if (!isCurrent()) return
@@ -1788,7 +1813,11 @@ async function loadAsset() {
     if (suiteSession.value?.workflow) {
       applySuiteTimerState(suiteSession.value.workflow.elapsedMs, resumeSuite && !readOnlyMode.value)
     }
-    if (readOnlyMode.value) {
+    if (suiteSession.value?.workflow && suiteFrozen.value) {
+      // The saved clock may still say running; here it stands still.
+      stopPracticeTimer()
+      setReadOnlyDomControls(true)
+    } else if (readOnlyMode.value) {
       const seconds = idictationPending.value ? Number(idictationState.value.durationMs || 0) / 1000 : submission.value?.duration
       setPracticeTimerElapsedSeconds(Math.max(0, Number(seconds || 0)))
       setReadOnlyDomControls(true)
@@ -1853,7 +1882,7 @@ async function loadSubmittedSession(sessionId, isCurrent, detail) {
   // Field contraction: store may omit correctAnswer; fill from asset answerKey for review UI.
   fillCorrectAnswersFromPayload(loadedSubmission)
   const attemptScope = String(loadedSubmission.sessionId || loadedSubmission.attemptId || sessionId || '').trim()
-  if (isTauriRuntime() && asset.value?.id) {
+  if (isTauriRuntime() && asset.value?.id && suiteSession.value?.canAnnotate !== false) {
     const persisted = await hydrateHighlightsFromStore(asset.value.id, attemptScope || null, null, RESTORED_ANNOTATION_KINDS)
     if (!isCurrent() || materialMode.value) return
     if (!persisted.length) {
@@ -1934,6 +1963,7 @@ async function hydrateOpenDraft(assetId, suiteId = null, endlessSessionId = null
       return
     }
     tauriAttemptId = String(attempt.id)
+    draftQueue.markStored()
     // Every saved answer is restored, typed text included: the next autosave
     // replaces the stored set with whatever the store holds.
     const answers = attempt.answers || []
@@ -1988,13 +2018,6 @@ function restoreSubmittedViewport(loadedSubmission) {
 
 function resetAttemptMetadata() {
   resetQuestionTimeline()
-  interactionCount.value = 0
-}
-
-function getCurrentScrollY() {
-  if (typeof window === 'undefined') return 0
-  const numeric = Number(window.scrollY)
-  return Number.isFinite(numeric) && numeric > 0 ? Math.round(numeric) : 0
 }
 
 async function loadReadingCoachPreference() {
@@ -2051,7 +2074,7 @@ function restoreSubmittedMetadata(loadedSubmission) {
 }
 
 function resetAnswers() {
-  if (readOnlyMode.value) {
+  if (answersLocked.value) {
     return
   }
   initializeReadingAnswers(payload.value, { prefillAnswerKey: isMemorizeMode.value })
@@ -2099,8 +2122,8 @@ async function openNextLibraryReading() {
         return
       }
     }
-    const target = entry.provider === 'jiufen'
-      ? await openNativeUnit(entry)
+    const target = entry.provider
+      ? await (entry.provider === 'idictation-exam' ? openReading : openNativeUnit)(entry)
       : { name: 'PracticeReading', params: { assetId: entry.assetId } }
     if (!pageAlive.value || route.fullPath !== origin) return
     const query = advancePracticeLibraryQueue('reading', route.query, entry, target.params?.assetId)
@@ -2144,7 +2167,6 @@ async function flushReadingEdits() {
 }
 
 function canWriteDraft() {
-  if (idictationPreview.value) return false
   const committed = suiteSession.value?.sequence?.some(entry => entry.assetId === asset.value?.id && entry.status === 'submitted')
   return isTauriRuntime() && examReady.value && Boolean(asset.value?.id) && !readOnlyMode.value && !committed
 }
@@ -2152,41 +2174,7 @@ function canWriteDraft() {
 async function writeTauriDraft() {
   if (!canWriteDraft()) return
   flushActiveQuestionVisit()
-  if (activeSuiteSessionId.value) {
-    const { result } = await saveSuitePassageDraft({
-      position: suiteSession.value?.workflow ? suitePosition() : undefined,
-      suiteId: activeSuiteSessionId.value,
-      assetId: asset.value.id,
-      assetRevision: asset.value.schemaVersion ?? null,
-      assetFingerprint: asset.value.fingerprint || null,
-      answers: snapshotAnswerMap(),
-      markedQuestions: markedQuestions.value.slice(),
-      questionTimeline: buildPersistedQuestionTimeline(),
-      titleSnapshot: asset.value.title || asset.value.name || null,
-      timerSnapshot: getPracticeTimerSnapshot()
-    })
-    suiteSession.value = result?.suiteSession || suiteSession.value
-    tauriAttemptId = String(result?.attempt?.id || tauriAttemptId || '')
-    return
-  }
-  if (isEndlessMode.value && activeEndlessSessionId.value) {
-    const { result } = await saveEndlessPassageDraft({
-      sessionId: activeEndlessSessionId.value,
-      assetId: asset.value.id,
-      assetRevision: asset.value.schemaVersion ?? null,
-      assetFingerprint: asset.value.fingerprint || null,
-      answers: snapshotAnswerMap(),
-      markedQuestions: markedQuestions.value.slice(),
-      questionTimeline: buildPersistedQuestionTimeline(),
-      titleSnapshot: asset.value.title || asset.value.name || null,
-      timerSnapshot: getPracticeTimerSnapshot()
-    })
-    tauriAttemptId = String(result?.attempt?.id || tauriAttemptId || '')
-    return
-  }
-  if (!tauriAttemptId) tauriAttemptId = readingAttempt.newAttemptId()
-  await readingAttempt.persistDraft({
-    attemptId: tauriAttemptId,
+  const draft = {
     assetId: asset.value.id,
     assetRevision: asset.value.schemaVersion ?? null,
     assetFingerprint: asset.value.fingerprint || null,
@@ -2195,12 +2183,23 @@ async function writeTauriDraft() {
     questionTimeline: buildPersistedQuestionTimeline(),
     titleSnapshot: asset.value.title || asset.value.name || null,
     timerSnapshot: getPracticeTimerSnapshot()
-  })
+  }
+  const suiteId = activeSuiteSessionId.value
+  const sessionId = isEndlessMode.value && activeEndlessSessionId.value
+  if (!suiteId && !sessionId) {
+    if (!tauriAttemptId) tauriAttemptId = readingAttempt.newAttemptId()
+    await readingAttempt.persistDraft({ ...draft, attemptId: tauriAttemptId })
+    return
+  }
+  const attempt = suiteId
+    ? await practiceSuite.save({ ...draft, position: suiteSession.value?.workflow ? suitePosition() : undefined })
+    : (await saveEndlessPassageDraft({ ...draft, sessionId })).result?.attempt
+  tauriAttemptId = String(attempt?.id || tauriAttemptId || '')
 }
 
 function toggleTimer() {
-  if (materialMode.value || idictationPending.value || pendingSingleReview.value || pendingCompletedSuiteReview.value || !examReady.value) return
-  if (suiteSession.value?.workflow && timerExpired.value) return
+  if (practiceBusy.value || materialMode.value || idictationPending.value || pendingSingleReview.value || pendingCompletedSuiteReview.value || !examReady.value) return
+  if (suiteSession.value?.workflow && (timerExpired.value || suiteFrozen.value)) return
   togglePracticeTimer()
   if (canWriteDraft()) void draftQueue.save()
 }
@@ -2220,7 +2219,40 @@ async function submitSingleAttempt(input) {
   }
 }
 
+const suiteSubmitFailed = ref(false)
+const suiteEndable = computed(() => Boolean(activeSuiteSessionId.value && !reviewMode.value && !suiteOutdated.value
+  && suiteSession.value?.status === 'active' && (suiteSent.value || suiteSubmitFailed.value)))
+
+async function endReadingSuite() {
+  if (practiceBusy.value || !suiteEndable.value || suiteSession.value?.canCancel === false) return
+  const sessionId = activeSuiteSessionId.value
+  endingSuite.value = true
+  submitError.value = ''
+  try {
+    if (!await flushReadingEdits()) return
+    if (canWriteDraft() && !await draftQueue.save()) return
+    const ended = await practiceSuite.end(message => window.confirm(message))
+    if (!ended) return
+    stopPracticeTimer()
+    suiteSession.value = ended
+    await router.replace({ name: 'PracticeReadingSuite', params: { sessionId } })
+  } catch (failure) {
+    submitError.value = t('reading.could-not-end-the-set', { p0: failure?.message || String(failure) })
+  } finally {
+    endingSuite.value = false
+  }
+}
+
 const modeFlow = useReadingModeFlow({
+  practiceSuite,
+  suiteSubmitFailed,
+  restoreSubmittedMetadata,
+  loadSourceSubmission: async id => {
+    const submitted = mapHistoryDetailToSubmission(await loadLocalCompletedDetail('reading', asset.value.id, id))
+    fillCorrectAnswersFromPayload(submitted)
+    return submitted
+  },
+  loadSourceReview: () => retryProviderReview(),
   flushDraft: async () => {
     commitPendingText()
     if (!await flushReadingNotes()) {
@@ -2250,9 +2282,6 @@ const modeFlow = useReadingModeFlow({
   reviewMode,
   canSubmit,
   canRecycleSubmittedAttempt,
-  suiteAutoAdvance,
-  suiteSequence,
-  currentSuitePassageIndex,
   returnRoute,
   getAttemptId: () => tauriAttemptId,
   setAttemptId: (id) => { tauriAttemptId = id },
@@ -2261,15 +2290,11 @@ const modeFlow = useReadingModeFlow({
   buildRevisions,
   snapshotAnswerMap,
   markedQuestions,
-  interactionCount,
-  snapshotHighlights,
   flushHighlightWrites,
   highlightSnapshot,
-  buildQuestionTimelineLite,
   buildPersistedQuestionTimeline,
   getPracticeTimerSnapshot,
   resolvePracticeTiming,
-  getCurrentScrollY,
   flushActiveQuestionVisit,
   stopPracticeTimer,
   startPracticeTimer,
@@ -2283,9 +2308,9 @@ const modeFlow = useReadingModeFlow({
   recycleSubmittedAttempt
 })
 
-function submitAnswers() { return modeFlow.submitAnswers() }
+function submitAnswers(whole = false) { return modeFlow.submitAnswers(whole) }
 let suiteCheckpointTimer
-onMounted(() => { suiteCheckpointTimer = window.setInterval(() => { if (suiteSession.value?.workflow && timerRunning.value && canWriteDraft() && !submitting.value && !suiteSwitchAssetId.value) void draftQueue.save() }, 10000) })
+onMounted(() => { suiteCheckpointTimer = window.setInterval(() => { if (suiteSession.value?.workflow && timerRunning.value && canWriteDraft() && !practiceBusy.value) void draftQueue.save() }, 10000) })
 onBeforeUnmount(() => window.clearInterval(suiteCheckpointTimer))
 function clearEndlessTimer() { return modeFlow.clearEndlessTimer() }
 function navigateSuitePassage(direction) {
@@ -2296,8 +2321,8 @@ function navigateSuitePassage(direction) {
 function goToNextEndlessAsset() { return modeFlow.goToNextEndlessAsset() }
 function stopEndlessMode() { return modeFlow.stopEndlessMode() }
 async function handleLeave() {
-  if (!await flushReadingEdits()) return
-  if (idictationPending.value || idictationPreview.value) return router.push(readingBank)
+  if (!suiteOutdated.value && !await flushReadingEdits()) return
+  if (idictationPending.value) return router.push(readingBank)
   if (vocabularySourceMode.value) {
     return router.push({ name: 'Vocabulary', query: { readingSources: '1', vocabularyAsset: asset.value?.id || props.assetId } })
   }
@@ -2314,14 +2339,12 @@ function finishActiveMemorizeSession() { return modeFlow.finishActiveMemorizeSes
 function canOpenSuiteEntry(entry, index) {
   if (!suiteSession.value || !entry) return false
   if (props.embeddedSuiteReview) return entry.status === 'submitted'
-  if (entry.status === 'submitted') return suiteSession.value.flowMode !== 'simulation' || suiteSession.value.status === 'completed'
-  if (unavailableVersion.value || suiteSession.value.status !== 'active') return false
-  const { flowMode, workflow, currentIndex } = suiteSession.value
-  return flowMode === 'classic' || (flowMode === 'simulation' && !!workflow) || index === currentIndex
+  if (unavailableVersion.value && entry.status !== 'submitted') return false
+  return practiceSuite.canOpen(index)
 }
 
 async function openSuitePart(link) {
-  if (!link?.assetId || submitting.value || leaving.value || suiteSwitchAssetId.value) return
+  if (!link?.assetId || practiceBusy.value) return
   const target = suiteSequence.value.findIndex(entry => entry.assetId === link.assetId)
   if (target === currentSuitePassageIndex.value) return
   if (!canOpenSuiteEntry(suiteSequence.value[target], target)) return
@@ -2331,26 +2354,20 @@ async function openSuitePart(link) {
     emit('suite-review-part', target, link.questionId)
     return
   }
-  if (!await flushReadingEdits() || suiteSwitchAssetId.value || submitting.value || leaving.value) return
   const wasRunning = timerRunning.value
   const continuePractice = wasRunning || reviewMode.value
   suiteSwitchAssetId.value = link.assetId
   if (link.sessionId) stopPracticeTimer()
   try {
     commitPendingText()
+    if (!await flushReadingEdits()) return
     if (canWriteDraft() && !await draftQueue.save()) return
-    if (!link.sessionId && suiteSession.value.workflow) {
-      suiteSession.value = await suiteWorkflow.progress({ suiteId: activeSuiteSessionId.value, assetId: asset.value.id, timerSnapshot: getPracticeTimerSnapshot(), nextIndex: target, position: suitePosition() })
-    }
-    await router.replace({
-      name: link.sessionId ? 'PracticeReadingReview' : 'PracticeReading',
-      params: { assetId: link.assetId, ...(link.sessionId ? { sessionId: link.sessionId } : {}) },
-      query: { suiteSessionId: activeSuiteSessionId.value, question: link.questionId, ...(!link.sessionId && continuePractice ? { suiteContinue: '1' } : {}) }
-    })
+    const destination = await practiceSuite.switchPart(target, link.questionId, suitePosition(), continuePractice)
+    if (destination) await router.replace(destination)
   } catch (failure) {
     submitError.value = failure.message
   } finally {
-    if (link.sessionId && wasRunning && route.params.assetId === asset.value?.id) startPracticeTimer()
+    if (link.sessionId && wasRunning && !suiteOutdated.value && route.params.assetId === asset.value?.id) startPracticeTimer()
     suiteSwitchAssetId.value = ''
   }
 }
@@ -2490,12 +2507,6 @@ function getSeverityLabel(severity) {
     low: t('reading.low')
   }
   return labels[severity] || t('reading.hint')
-}
-
-function recordInteraction() {
-  if (!readOnlyMode.value) {
-    interactionCount.value += 1
-  }
 }
 
 function normalizeOfficialQuestionExplanationSection(section, index) {

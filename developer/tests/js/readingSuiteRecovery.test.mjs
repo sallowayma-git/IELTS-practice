@@ -1,4 +1,9 @@
 import { t } from '../../../apps/writing-vue/src/i18n/index.js'
+import { usePracticeSuite } from '../../../apps/writing-vue/src/modules/practice-library/usePracticeSuite.js'
+import { suiteWorkflow } from '../../../apps/writing-vue/src/api/commands.js'
+import { archivedSession, archivedLocation } from '../../../apps/writing-vue/src/api/archived-reading.js'
+import { restartSuite } from '../../../apps/writing-vue/src/modules/practice-library/startSuite.js'
+import { isSuiteSubmissionCommitted } from '../../../apps/writing-vue/src/modules/practice-library/suiteLock.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
@@ -7,9 +12,6 @@ const require = createRequire(new URL('../../../apps/writing-vue/package.json', 
 const vue = require('vue'), ts = require('typescript')
 const source = readFileSync(new URL('../../../apps/writing-vue/src/modules/practice-reading/useReadingModeFlow.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, { compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022} }).outputText
-
-const onlineSuitePage = readFileSync(new URL('../../../apps/writing-vue/src/views/OnlineReadingSuitePage.vue', import.meta.url), 'utf8')
-  .split('<script setup>')[1].split('</script>')[0].replace(/^import [^\n]*\n/gm, '')
 
 const reviewPage = readFileSync(new URL('../../../apps/writing-vue/src/views/PracticeReadingSuiteReviewPage.vue', import.meta.url), 'utf8')
   .split('<script setup>')[1].split('</script>')[0].replace(/^import [^\n]*\n/gm, '')
@@ -189,229 +191,201 @@ test('a standalone review cannot restore its viewport over a newer reader', () =
   assert.match(practicePage, /if \(!props\.embeddedSuiteReview\) restoreSubmittedViewport/)
 })
 
-function mountOnlineSuite(suite, api, { query = {}, push = async () => {} } = {}) {
-  let guard, routeChanged, mounted, unmount
-  const timers = new Map()
-  let nextTimer = 0
-  let clock = 0
-  const open = new Function('deps', `
-    const { computed, ref, api, mount, leave, performance } = deps
-    const defineProps = () => ({ suiteId: 'suite' })
-    const useRouter = () => deps.router
-    const useRoute = () => deps.route
-    const onMounted = mount
-    const useDraftLeaveGuard = leave
-    const t = key => key
-    const { onBeforeUnmount, setTimeout, clearTimeout } = deps
-    ${onlineSuitePage}
-    return { answersForSelected: () => answersFor(selected.value), edit, selectPart, submit, restart, flush, error, retry, suite }
-  `)({
-    ...vue, api: { get: async () => suite, ...api }, router: { push }, route: { query },
-    mount: callback => { mounted = callback },
-    onBeforeUnmount: callback => { unmount = callback },
-    setTimeout: (callback, delay) => {
-      const id = ++nextTimer
-      timers.set(id, { callback, delay })
-      return id
-    },
-    clearTimeout: id => timers.delete(id),
-    leave: (callback, changed) => { guard = callback; routeChanged = changed },
-    performance: { now: () => clock }
-  })
-  mounted()
-  return {
-    ...open, guard, routeChanged, unmount, timers, elapse: value => { clock += value },
-    async poll() {
-      const [id, timer] = [...timers].find(([, entry]) => entry.delay === 1200)
-      timers.delete(id)
-      await timer.callback()
-    }
-  }
-}
-
-function onlineSuiteFixture() {
-  return { status: 'active', slots: ['P1', 'P2'].map(part => ({
-    part, status: 'ready', payload: {},
-    answers: { q1: 'A', q2: 'stored answer' }, durationMs: 99
+function archiveFixture() {
+  return { id: 'old', status: 'active', updatedAt: 'v1', slots: ['P1', 'P2', 'P3'].map((part, index) => ({
+    part, status: 'ready', provider: index === 1 ? 'local' : 'jiufen', assetId: 'unit-' + index,
+    title: part + ' original', fingerprint: 'saved-' + index,
+    displayMap: { q1: (index * 3 + 1) + '–' + (index * 3 + 2), q2: String(index * 3 + 3) },
+    payload: { questionOrder: ['q1', 'q2'], questionDisplayMap: { q1: '1–2', q2: '3' } },
+    answers: { q1: ['A', 'B'], q2: 'stored answer' }, durationMs: 99
   })) }
 }
 
-test('a failed second passage stops polling while the third waits', async () => {
-  const initial = onlineSuiteFixture()
-  initial.slots[1] = { part: 'P2', status: 'loading' }
-  initial.slots.push({ part: 'P3', status: 'waiting' })
-  let next = initial
-  const page = mountOnlineSuite(initial, {
-    get: async () => next,
-    progress: async () => ({ readyCount: 1, loading: false })
+function withHost(t, invoke) {
+  const previous = globalThis.window
+  globalThis.window = { __TAURI_INTERNALS__: { invoke } }
+  t.after(() => { if (previous === undefined) delete globalThis.window; else globalThis.window = previous })
+}
+
+test('a saved part of an unfinished set opens the original review with its global numbering', async t => {
+  const record = archiveFixture()
+  Object.assign(record.slots[1], {
+    status: 'completed', correct: 2, total: 3,
+    review: { answerKey: { q2: 'real answer' }, rows: [{ questionId: 'Q2', isCorrect: false }] }
   })
-  await Promise.resolve()
-  next = structuredClone(initial)
-  next.slots[1] = { part: 'P2', status: 'failed', error: 'timeout' }
-  await page.poll()
-  assert.equal(page.suite.value.slots[1].status, 'failed')
-  assert.equal(page.timers.size, 0)
+  record.slots[2].status = 'submitting'
+  const route = archivedLocation(record.id, { part: 'P2', question: 'q2', from: 'history' }, true)
+  assert.equal(route.name, 'PracticeReadingSuiteReview')
+  assert.deepEqual(route.query, { part: '1', question: 'q2', from: 'history', suiteSessionId: 'archive-old' })
+  withHost(t, async (name, args) => {
+    assert.equal(name, 'online_suite_get')
+    assert.deepEqual(args, { suiteId: 'old', fillMissing: false })
+    return record
+  })
+  const { suite, passages } = await suiteWorkflow.review(route.params.sessionId)
+  const saved = passages[1]
+  assert.deepEqual(saved.displayMap, { q1: '4–5', q2: '6' })
+  assert.equal(saved.entry.snapshot.asset.fingerprint, 'saved-1')
+  assert.equal(saved.entry.snapshot.asset.payload.answerKey.q2, 'real answer')
+  assert.equal(saved.detail.attempt.answers[1].isCorrect, false)
+  assert.equal(saved.detail.attempt.answers[1].answer, 'stored answer')
+  assert.equal(saved.detail.attempt.suiteId, suite.sessionId)
+  assert.equal(passages[0].detail, null)
+  assert.deepEqual(suite.sentAssetIds, [passages[2].entry.assetId])
+  assert.equal(suite.canAnnotate, false)
+  assert.equal(suite.canCancel, false)
+  const run = usePracticeSuite({ activity: 'reading', suiteId: () => suite.sessionId,
+    session: vue.ref(suite), assetId: () => suite.sequence[0].assetId })
+  const next = await run.switchPart(1, 'q2')
+  assert.equal(next.name, 'PracticeReadingSuiteReview')
+  assert.equal(next.query.part, '1')
+  assert.equal(next.query.question, 'q2')
 })
 
-test('a slow last-passage retry polls only progress until it can display the new snapshot', async () => {
-  const failed = onlineSuiteFixture()
-  failed.slots.push({ part: 'P3', status: 'failed', error: 'timeout' })
-  const loading = structuredClone(failed)
-  loading.slots[2] = { part: 'P3', status: 'loading' }
-  const ready = structuredClone(failed)
-  ready.slots[2] = { part: 'P3', status: 'ready', payload: { title: 'Third passage' } }
-  let gets = 0, running = true
-  const page = mountOnlineSuite(failed, {
-    get: async () => ++gets === 1 ? failed : ready,
-    retry: async () => loading,
-    progress: async () => ({ readyCount: running ? 2 : 3, loading: running })
+test('incomplete snapshots leave saved parts usable and only reload on explicit request', async t => {
+  const record = archiveFixture()
+  Object.assign(record.slots[1], { status: 'failed', payload: null, error: 'timeout' })
+  Object.assign(record.slots[2], { status: 'waiting', payload: null })
+  const flags = []
+  withHost(t, async (name, args) => {
+    assert.equal(name, 'online_suite_get')
+    flags.push(args.fillMissing)
+    return args.fillMissing ? archiveFixture() : record
   })
-  await Promise.resolve()
-  assert.equal(page.timers.size, 0)
-  await page.retry()
-  await page.poll()
-  assert.equal(gets, 1)
-  assert.equal(page.suite.value.slots[2].status, 'loading')
-  running = false
-  await page.poll()
-  assert.equal(gets, 2)
-  assert.equal(page.suite.value.slots[2].payload.title, 'Third passage')
-  assert.equal(page.timers.size, 0)
+  const run = usePracticeSuite({ activity: 'reading', suiteId: () => 'archive-old', assetId: () => 'archive-old-P1' })
+  await run.load()
+  assert.equal(run.canOpen(0), true)
+  assert.equal(run.canOpen(1), false)
+  assert.equal(run.session.value.allowSubmitAll, false)
+  assert.equal(run.sequence.value[1].loadError, 'timeout')
+  const ready = await suiteWorkflow.get('archive-old', { fillMissing: true })
+  assert.equal(ready.allowSubmitAll, true)
+  assert.deepEqual(flags, [false, true])
 })
 
-test('an interrupted suite resumes once and leaving cancels an in-flight progress response', async () => {
-  const initial = onlineSuiteFixture()
-  initial.slots[1] = { part: 'P2', status: 'interrupted' }
-  let retries = 0, release
-  const page = mountOnlineSuite(initial, {
-    retry: async () => {
-      retries++
-      return { ...initial, slots: [initial.slots[0], { part: 'P2', status: 'loading' }] }
-    },
-    progress: () => new Promise(resolve => { release = resolve })
+for (const whole of [false, true]) {
+  test('the shared reader saves only the current part time and submits a versioned archive ' + (whole ? 'set' : 'part'), async t => {
+    const record = archiveFixture()
+    const calls = []
+    withHost(t, async (name, args) => {
+      calls.push(name)
+      if (name === 'online_suite_get') return record
+      if (name === 'online_suite_save') {
+        assert.equal(args.durationMs, 299)
+        assert.equal(args.expectedUpdatedAt, 'v1')
+        assert.equal(args.part, 'P2')
+        assert.equal(args.answers.q2, 'stored answer')
+        return 'v2'
+      }
+      assert.equal(name, 'online_suite_submit')
+      assert.deepEqual(args, { suiteId: 'old', part: whole ? null : 'P2', expectedUpdatedAt: 'v2' })
+      for (const slot of record.slots) {
+        if (whole || slot.part === args.part) Object.assign(slot, { status: 'completed', review: {}, correct: 1, total: 3 })
+      }
+      if (whole) Object.assign(record, { status: 'completed', correct: 3, total: 9 })
+      return { suite: record, failed: null }
+    })
+    const run = usePracticeSuite({ activity: 'reading', suiteId: () => 'archive-old', assetId: () => 'archive-old-P2',
+      readTimer: () => ({ anchorMs: 1000, pausedAtMs: 1507, pausedOffsetMs: 10 }) })
+    await run.load()
+    assert.equal(run.session.value.currentIndex, 1)
+    assert.equal(run.entry.value.snapshot.detail.attempt.answers[1].answer, 'stored answer')
+    await run.save({ assetId: run.entry.value.assetId, answers: record.slots[1].answers })
+    assert.equal(run.session.value.workflow.elapsedMs, 497)
+    await run.grade(undefined, whole)
+    assert.equal(run.afterSubmit().name, whole ? 'PracticeReadingSuiteReview' : 'PracticeReading')
+    assert.deepEqual(calls, ['online_suite_get', 'online_suite_save', 'online_suite_submit'])
   })
-  await Promise.resolve()
-  await Promise.resolve()
-  assert.equal(retries, 1)
-  const pending = page.poll()
-  page.unmount()
-  release({ readyCount: 1, loading: true })
-  await pending
-  assert.equal(page.timers.size, 0)
+}
+
+for (const part of ['P1', 'P3']) {
+  test('an archive hand-in reports the failed part even from ' + part + ' and resumes the same set', async t => {
+    const record = archiveFixture()
+    const failed = { category: 'P2', message: 'offline' }
+    let calls = 0
+    withHost(t, async (name, args) => {
+      if (name === 'online_suite_get') return structuredClone(record)
+      assert.equal(name, 'online_suite_submit')
+      assert.equal(args.part, null)
+      assert.equal(args.expectedUpdatedAt, calls ? 'v2' : 'v1')
+      if (!calls++) {
+        Object.assign(record.slots[0], { status: 'completed', review: {}, correct: 1, total: 3 })
+        record.slots[1].status = 'submitting'
+        record.updatedAt = 'v2'
+        return { suite: structuredClone(record), failed }
+      }
+      for (const slot of record.slots.slice(1)) Object.assign(slot, { status: 'completed', review: {}, correct: 1, total: 3 })
+      Object.assign(record, { status: 'completed', correct: 3, total: 9 })
+      return { suite: record, failed: null }
+    })
+    const run = usePracticeSuite({ activity: 'reading', suiteId: () => 'archive-old', assetId: () => 'archive-old-' + part })
+    await run.load()
+    assert.deepEqual(await run.grade(undefined, true), failed)
+    assert.equal(run.outdated.value, false)
+    assert.equal(run.sequence.value[0].status, 'submitted')
+    assert.deepEqual(run.session.value.sentAssetIds, ['archive-old-P2'])
+    assert.equal(await run.grade(undefined, true), null)
+    assert.equal(run.afterSubmit().name, 'PracticeReadingSuiteReview')
+  })
+}
+
+test('a lost whole-set reply cannot be confirmed by the current part alone', async t => {
+  const record = archiveFixture()
+  withHost(t, async name => {
+    if (name === 'online_suite_get') return structuredClone(record)
+    Object.assign(record.slots[0], { status: 'completed', review: {}, correct: 1, total: 3 })
+    record.updatedAt = 'v2'
+    throw new Error('lost')
+  })
+  const run = usePracticeSuite({ activity: 'reading', suiteId: () => 'archive-old', assetId: () => 'archive-old-P1' })
+  await run.load()
+  await assert.rejects(run.grade(undefined, true))
+  assert.equal(run.session.value.status, 'active')
+  assert.equal(run.outdated.value, true)
 })
 
-test('online suite switches and closes keeping typed fill-ins and without replacing stored answers', async () => {
-  const suite = onlineSuiteFixture()
-  const writes = []
-  const api = {
-    async save(id, part, answers, durationMs) {
-      writes.push({ id, part, answers, durationMs })
-      const slot = suite.slots.find(slot => slot.part === part)
-      if (answers != null) slot.answers = answers
-      slot.durationMs = durationMs
+test('redo of a frozen set composes an ordinary suite with the original selection and a stable start key', async t => {
+  const calls = []
+  withHost(t, async (name, args) => {
+    calls.push(name)
+    if (name === 'suite_prepare') {
+      assert.equal(args.source.legacySuiteId, 'old')
+      assert.deepEqual(args.source.selections.map(s => s.assetId), ['unit-0', 'unit-1', 'unit-2'])
+      return { sequence: [], passages: [] }
     }
-  }
-  const page = mountOnlineSuite(suite, api)
-  await Promise.resolve()
-  assert.deepEqual(page.answersForSelected(), { q1: 'A', q2: 'stored answer' })
-  page.elapse(200)
-  await page.selectPart('P2')
-  page.elapse(300)
-  await page.selectPart('P1')
-  assert.deepEqual(page.answersForSelected(), { q1: 'A', q2: 'stored answer' })
-  page.elapse(50)
-  assert.equal(await page.guard(), true)
-  assert.deepEqual(writes, [
-    { id: 'suite', part: 'P1', answers: null, durationMs: 299 },
-    { id: 'suite', part: 'P2', answers: null, durationMs: 399 },
-    { id: 'suite', part: 'P1', answers: null, durationMs: 349 }
-  ])
-  assert.ok(suite.slots.every(slot => slot.answers.q2 === 'stored answer'))
-  const reopened = mountOnlineSuite(suite, api)
-  await Promise.resolve()
-  assert.deepEqual(reopened.answersForSelected(), { q1: 'A', q2: 'stored answer' })
-})
-
-test('online suite close waits for edits arriving while a timing checkpoint saves', async () => {
-  const writes = []
-  let release
-  const page = mountOnlineSuite(onlineSuiteFixture(), {
-    async save(_id, _part, answers) {
-      writes.push(answers)
-      if (writes.length === 1) await new Promise(resolve => { release = resolve })
-    }
+    assert.equal(args.cmd.flowMode, 'stationary')
+    assert.equal(args.cmd.idempotencyKey, 'retry')
+    if (calls.length === 2) throw new Error('start reply lost')
+    return { sessionId: 'new', sequence: [{ assetId: 'first' }] }
   })
-  await Promise.resolve()
-  const close = page.guard()
-  await Promise.resolve()
-  page.edit('P1', { q1: 'A', q2: 'new edit' })
-  release()
-  assert.equal(await close, true)
-  assert.deepEqual(writes, [null, { q1: 'A', q2: 'new edit' }])
-  await page.selectPart('P2')
-  await page.selectPart('P1')
-  assert.deepEqual(page.answersForSelected(), { q1: 'A', q2: 'new edit' })
+  const record = archiveFixture()
+  for (const slot of record.slots) Object.assign(slot, { status: 'completed', review: {}, correct: 1, total: 3 })
+  Object.assign(record, { status: 'completed', completedAt: '2026-10-12T11:25:00Z', correct: 3, total: 9 })
+  const pending = {}
+  const redo = () => restartSuite(archivedSession(record), 'retry', 'stationary', pending)
+  await assert.rejects(redo())
+  const target = await redo()
+  assert.deepEqual(calls, ['suite_prepare', 'suite_start', 'suite_start'])
+  assert.equal(target.name, 'PracticeReading')
+  assert.equal(target.query.suiteSessionId, 'new')
 })
 
-test('online suite full submission keeps every stored answer even after timing checkpoints', async () => {
-  const suite = onlineSuiteFixture()
-  const snapshots = []
-  const page = mountOnlineSuite(suite, {
-    async save(_id, part, answers, time) {
-      const index = suite.slots.findIndex(slot => slot.part === part)
-      if (answers != null) suite.slots[index].answers = answers
-      suite.slots[index].durationMs = time
-    },
-    async submit(_id, part, answers) {
-      snapshots.push({ part, answers, stored: suite.slots.map(slot => slot.answers) })
-      return { ...suite, status: 'completed', slots: suite.slots.map(slot => ({ ...slot, status: 'completed' })) }
-    }
-  })
-  await Promise.resolve()
-  await page.selectPart('P2')
-  await page.submit(null)
-  assert.deepEqual(snapshots, [{ part: null, answers: null, stored: [{ q1: 'A', q2: 'stored answer' }, { q1: 'A', q2: 'stored answer' }] }])
-})
-
-test('online suite single submission sends the full saved answers and restart allows its own route update', async () => {
-  const suite = onlineSuiteFixture()
-  const submissions = []
-  const routed = []
-  const next = { params: { suiteId: 'new-suite' } }
-  const from = { params: { suiteId: 'suite' } }
-  const page = mountOnlineSuite(suite, {
-    save: async () => {},
-    async submit(...args) {
-      submissions.push(args)
-      return { ...suite, status: 'completed', slots: suite.slots.map(slot => ({ ...slot, status: 'completed' })) }
-    },
-    restart: async () => ({ id: 'new-suite' })
-  }, { async push(route) {
-    assert.equal(page.routeChanged(next, from), true)
-    assert.equal(await page.guard(next), true)
-    assert.equal(await page.guard(), false)
-    routed.push(route)
-  } })
-  await Promise.resolve()
-  await page.submit('P1')
-  assert.deepEqual(submissions, [['suite', 'P1', { q1: 'A', q2: 'stored answer' }, 99]])
-  await page.restart()
-  assert.deepEqual(routed, [{ name: 'OnlineReadingSuite', params: next.params }])
-})
-
-for (const mode of ['simulation', 'stationary']) {
+for (const mode of ['simulation', 'stationary', 'classic']) {
   test(`${mode}: a committed submission with a lost response recovers before another draft write`, async () => {
     let committed = false, writes = 0, submits = 0, resumes = 0
     const routes = [], noop = () => {}
     const session = () => ({ sessionId:'suite', workflow:{version:2}, flowMode:mode,
       status: committed && mode==='simulation' ? 'completed' : 'active',
-      sequence:[{assetId:'p1',status:committed?'submitted':'active',attemptId:committed?'attempt':null}] })
+      currentIndex: committed ? 1 : 0, updatedAt: committed ? 'v2' : 'v1',
+      sequence:[{assetId:'p1',status:committed?'submitted':'active',attemptId:committed?'attempt':null},
+        {assetId:'p2',status:'active'}] })
     const submit = async () => { submits++; committed=true; throw new Error('IPC response lost') }
     const deps = {
       vue,
       '@/api/tauri-bridge.js':{isTauriRuntime:()=>true},
-      '@/api/commands.js':{suiteWorkflow:{submit}},
-      '@/api/modes-repository.js':{getSuite:async()=>({session:session()}),submitSuitePassage:submit},
+      '../practice-library/suiteLock.js':{isSuiteSubmissionCommitted},
+      '@/api/commands.js':{suiteWorkflow:{submitAnswers:suiteWorkflow.submitAnswers,submit}},
+      '@/api/modes-repository.js':{getSuite:async()=>({session:session()})},
       './readingModeFlowCore.js':{}
     }
     const module={exports:{}}
@@ -423,10 +397,24 @@ for (const mode of ['simulation', 'stationary']) {
       flushDraft:async()=>{assert.equal(committed,false,'already committed draft was overwritten');writes++;return true},
       getPracticeTimerSnapshot:()=>({}),resolvePracticeTiming:()=>({startTimeMs:1,endTimeMs:2,effectiveEndTimeMs:2,duration:0}),
       snapshotAnswerMap:()=>({q1:'A'}),snapshotHighlights:()=>[],buildQuestionTimelineLite:()=>[],buildPersistedQuestionTimeline:()=>[],getCurrentScrollY:()=>0}
+    options.practiceSuite = usePracticeSuite({
+      activity: 'reading', suiteId: () => 'suite', assetId: () => 'p1', session: options.suiteSession
+    }, { ...suiteWorkflow, get: async () => session(), submit })
+    Object.assign(options, {
+      loadSourceSubmission: async attemptId => ({ attemptId, duration: 1, answers: {} }),
+      syncDomAnswers: noop, setReadingCoachOpen: noop, setReadOnlyDomControls: noop,
+      restoreHighlightsFromRecords: noop, setPracticeTimerElapsedSeconds: noop
+    })
     await module.exports.useReadingModeFlow(options).submitAnswers()
     assert.equal(writes,1);assert.equal(submits,1);assert.equal(resumes,0)
     assert.equal(options.submitError.value,'')
-    assert.equal(routes[0].name,mode==='simulation'?'PracticeReadingSuiteReview':'PracticeReadingReview')
+    if (mode === 'stationary') {
+      assert.equal(options.submission.value.attemptId, 'attempt')
+      assert.equal(routes.length, 0)
+    } else {
+      assert.equal(routes[0].name, mode === 'simulation' ? 'PracticeReadingSuiteReview' : 'PracticeReading')
+      if (mode === 'classic') assert.equal(routes[0].params.assetId, 'p2')
+    }
   })
 }
 
@@ -490,7 +478,8 @@ test('a completed suite can retry navigation without committing or restarting th
   const deps = {
     vue,
     '@/api/tauri-bridge.js': { isTauriRuntime: () => true },
-    '@/api/commands.js': { suiteWorkflow: { submit: async () => { submits++; return suite } } },
+    '../practice-library/suiteLock.js': { isSuiteSubmissionCommitted },
+    '@/api/commands.js': { suiteWorkflow: { submitAnswers: suiteWorkflow.submitAnswers, submit: async () => { submits++; return suite } } },
     '@/api/modes-repository.js': { getSuite: async () => ({ session: { status: 'active' } }) },
     './readingModeFlowCore.js': {}
   }
@@ -510,6 +499,9 @@ test('a completed suite can retry navigation without committing or restarting th
     flushActiveQuestionVisit() {}, stopPracticeTimer() {},
     startPracticeTimer: () => assert.fail('a saved suite must stay stopped')
   }
+  options.practiceSuite = usePracticeSuite({
+    activity: 'reading', suiteId: () => 'suite', assetId: () => 'p1', session: options.suiteSession
+  }, { ...suiteWorkflow, submit: async () => { submits++; return { suite, submitted: [] } } })
   const flow = module.exports.useReadingModeFlow(options)
   await flow.submitAnswers()
   assert.match(options.submitError.value, /整套作答已保存/)
@@ -518,4 +510,38 @@ test('a completed suite can retry navigation without committing or restarting th
   assert.equal(options.submitError.value, '')
   assert.equal(submits, 1)
   assert.equal(redirects, 2)
+})
+
+test('a mixed reading suite needs a single review response, including restored papers', async () => {
+  const calls = [], scope = vue.effectScope()
+  let mount
+  const sequence = [{ assetId: 'jiufen-native-r1', attemptId: 'a1' }, { assetId: 'local-p2', attemptId: 'a2' }]
+  const page = scope.run(() => new Function('deps', `with (deps) {
+    ${reviewPage}
+    return { readingPageProps }
+  }`)({
+    ...vue, t,
+    defineProps: () => ({ sessionId: 'suite' }),
+    useRoute: () => vue.reactive({ query: {} }),
+    useRouter: () => ({ replace() {} }),
+    onMounted: fn => { mount = fn },
+    onBeforeUnmount: () => {},
+    readingCoachSettingsApi: { getEnabled: async () => false },
+    suiteWorkflow: {
+      review: async () => {
+        calls.push(['review'])
+        return { suite: { activity: 'reading', status: 'completed', aggregate: {}, sequence },
+          passages: sequence.map(entry => ({ entry, detail: { attempt: { answers: [] } }, resourceAvailable: true })) }
+      },
+      compare: async () => ({ attempts: [] }),
+      aiReview: async () => ({ messages: [] })
+    },
+    mapHistoryDetailToSubmission: () => ({})
+  }))
+  await mount()
+  assert.deepEqual(calls, [['review']])
+  assert.equal(page.readingPageProps.value.assetId, 'jiufen-native-r1')
+  assert.equal(page.readingPageProps.value.reviewSession.sequence[0].attemptId, 'a1')
+  assert.deepEqual(page.readingPageProps.value.reviewDetail.attempt.answers, [])
+  scope.stop()
 })

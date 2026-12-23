@@ -17,11 +17,11 @@ export function createReadingAssetController(api, normalizeReadingRecordId) {
       return null
     }
 
-    const { afterLoad } = options || {}
+    const { afterLoad, snapshot } = options || {}
     state.loading = true
     state.error = ''
     try {
-      const data = normalizeReadingAssetViewModel(await api.getAsset(normalizedAssetId))
+      const data = normalizeReadingAssetViewModel(snapshot ?? await api.getAsset(normalizedAssetId))
       if (current !== generation) return null
       state.asset = data
       if (typeof afterLoad === 'function') {

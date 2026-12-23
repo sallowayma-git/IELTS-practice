@@ -11,7 +11,7 @@ register('data:text/javascript,' + encodeURIComponent(`
 const { unwrapCommandResponse } = await import(new URL('api/tauri-bridge.js', src))
 const { listBooks, initializeCoreVocabulary, mergeVocabularyWordList } = await import(new URL('api/vocabulary-books.js', src))
 const { expressions } = await import(new URL('api/expressions.js', src))
-const { onlineReadingSuite } = await import(new URL('api/commands.js', src))
+const { listArchivedReading } = await import(new URL('api/commands.js', src))
 
 function runtime(t, invoke) {
   const previous = globalThis.window
@@ -30,7 +30,7 @@ test('adapters accept raw and wrapped data and restrict bare null to unit comman
   assert.deepEqual(await expressions(), [])
   assert.deepEqual(await listBooks(), ['word'])
   assert.equal(await initializeCoreVocabulary(), null)
-  assert.equal(await onlineReadingSuite.save('suite', '1', null, 42), null)
+  await assert.rejects(listArchivedReading(), { code: 'tauri.empty' })
   await assert.rejects(listBooks(), { code: 'tauri.empty' })
   for (const value of [false, 0, '', { ok: 'unknown' }, { ok: true, count: 1 }]) {
     assert.equal(unwrapCommandResponse(value), value)

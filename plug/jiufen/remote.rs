@@ -6,7 +6,8 @@ pub(super) fn metadata(payload: &Value, owner: &str) -> Value {
     json!({"jiufenOwner":owner,"remoteProvider":"jiufen",
         "remoteQuestions":payload["jiufen"]["questions"],
         "remoteSections":ielts_db::load_sections(payload),
-        "sourceFingerprint":source_fingerprint(payload)})
+        "sourceFingerprint":source_fingerprint(payload),
+        "stableSourceFingerprint":suite_source_fingerprint(payload.clone())})
 }
 
 pub(super) fn source_fingerprint(payload: &Value) -> String {
@@ -20,6 +21,17 @@ pub(super) fn source_fingerprint(payload: &Value) -> String {
         .to_string()
         .as_bytes(),
     )
+}
+
+/// A simulation part opens for review only with the whole paper.
+pub(super) fn refuse_sealed(db: &AppDb, attempt: &str) -> Result<(), String> {
+    let sealed = db
+        .with_conn(|conn| ielts_db::in_active_simulation(conn, attempt))
+        .map_err(|e| e.to_string())?;
+    if sealed {
+        return Err("模拟套题全部交卷后才能查看复盘".into());
+    }
+    Ok(())
 }
 
 pub(super) fn completed(db: &AppDb, attempt: &str) -> Result<bool, String> {
@@ -98,7 +110,11 @@ pub(super) async fn bound_unit(
 ) -> Result<(Value, Value), String> {
     let (unit, payload) = fetch_bound_unit(session, asset).await?;
     let meta = asset.metadata.as_ref().ok_or("缺少本机题源映射")?;
-    if meta["sourceFingerprint"] != source_fingerprint(&payload) {
+    // A re-signed image address is the same question. Assets saved before the
+    // stable fingerprint keep the strict comparison alone.
+    if meta["sourceFingerprint"] != source_fingerprint(&payload)
+        && meta["stableSourceFingerprint"] != suite_source_fingerprint(payload.clone())
+    {
         return Err("官方题面已更新，当前版本与这次作答不一致".into());
     }
     Ok((unit, payload))
@@ -173,11 +189,19 @@ fn unsigned_image_source(html_src: &str) -> Option<String> {
     let mut stable = Vec::new();
     for (key, value) in url.query_pairs() {
         let lower_key = key.to_ascii_lowercase();
+        // Keep content selectors such as x-oss-process and x-amz-version-id.
+        // Only authentication fields can rotate without changing a diagram.
         let signing_key = matches!(
             lower_key.as_str(),
             "auth_key" | "token" | "sig" | "signature" | "expires" | "policy" | "key-pair-id"
-                | "ossaccesskeyid" | "q-ak" | "q-key-time" | "q-header-list" | "q-url-param-list"
-        ) || ["x-amz-", "x-oss-", "q-sign-"].iter().any(|prefix| lower_key.starts_with(prefix));
+                | "ossaccesskeyid" | "security-token" | "x-oss-security-token"
+                | "x-oss-signature-version" | "x-oss-credential" | "x-oss-date" | "x-oss-expires"
+                | "x-oss-additional-headers" | "x-oss-signature"
+                | "x-amz-algorithm" | "x-amz-credential" | "x-amz-date" | "x-amz-expires"
+                | "x-amz-signedheaders" | "x-amz-signature" | "x-amz-security-token"
+                | "q-ak" | "q-key-time" | "q-header-list" | "q-url-param-list"
+                | "q-sign-algorithm" | "q-sign-time" | "q-signature"
+        );
         if signing_key {
             signed = true;
         } else {
@@ -320,6 +344,7 @@ pub(super) async fn review(
     attempt_id: &str,
     retry_listening_analyses: bool,
 ) -> Result<Value, String> {
+    refuse_sealed(db, attempt_id)?;
     let attempt = db
         .with_conn(|conn| Ok(ielts_db::get_history_detail(conn, attempt_id)?.attempt))
         .map_err(|e| e.to_string())?;

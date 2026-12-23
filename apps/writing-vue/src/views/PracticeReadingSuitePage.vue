@@ -2,15 +2,16 @@
   <div class="reading-suite-page" data-reading-suite-page>
     <header class="suite-header">
       <div>
-        <span class="eyebrow">Reading Suite</span>
-        <h1>{{ suite?.status === 'completed' ? t('reading.set-results') : suite?.status === 'active' ? t('reading.continue-reading-set') : t('reading.set-record') }}</h1>
+        <span class="eyebrow">{{ listening ? 'Listening Suite' : 'Reading Suite' }}</span>
+        <h1>{{ suite?.status === 'completed' ? t('reading.set-results') : suite?.status === 'active' ? (listening ? t('listening.suite-continue') : t('reading.continue-reading-set')) : t('reading.set-record') }}</h1>
         <p>{{ headerSummary }}</p>
       </div>
       <div class="suite-actions">
-        <router-link v-if="suite?.aggregate.submittedPassages" class="btn btn-primary" data-suite-review-open :to="{name:'PracticeReadingSuiteReview',params:{sessionId}}">{{ t('history.review-full-set-2') }}</router-link>
-        <button v-if="suite?.status === 'active' && !unavailableVersion && route.query.resolveReadingUpdate === '1'" class="btn btn-secondary" type="button" :disabled="closing || loading" @click="closeSuite">{{ t('reading.end-this-set') }}</button>
-        <HistoryExitLink class="btn btn-secondary" fallback="/library">{{ t('reading.back-to-the-practice-library') }}</HistoryExitLink>
-        <button class="btn btn-secondary" type="button" :disabled="loading" @click="loadSuite">
+        <router-link v-if="suite?.aggregate.submittedPassages && !scoresWithheld" class="btn btn-primary" data-suite-review-open :to="{name:'PracticeReadingSuiteReview',params:{sessionId}}">{{ t('history.review-full-set-2') }}</router-link>
+        <button v-if="suite?.status === 'active' && suite.canCancel !== false && !unavailableVersion" class="btn btn-secondary" type="button" data-suite-end :disabled="closing || loading" @click="closeSuite">{{ closing ? t('reading.suite-ending') : t('reading.end-this-set') }}</button>
+        <button v-if="listening && suite.status === 'completed'" class="btn btn-secondary" type="button" data-listening-suite-redo :disabled="restarting || loading" @click="restartSuite">{{ restarting ? t('reading.creating-practice') : t('reading.redo-this-set') }}</button>
+        <HistoryExitLink class="btn btn-secondary" :fallback="listening ? '/listening' : '/library'">{{ listening ? t('listening.back-to-the-listening-library') : t('reading.back-to-the-practice-library') }}</HistoryExitLink>
+        <button class="btn btn-secondary" type="button" :disabled="loading" @click="loadSuite()">
           {{ loading ? t('reading.syncing') : t('reading.refresh') }}
         </button>
       </div>
@@ -18,16 +19,18 @@
 
     <div v-if="error" class="inline-message inline-message-error" role="alert" aria-live="assertive">
       <span>{{ error }}</span>
-      <button class="btn-text" type="button" @click="loadSuite">{{ t('history.retry') }}</button>
+      <button class="btn-text" type="button" :disabled="loading || closing || restarting" @click="retryError">{{ t('history.retry') }}</button>
     </div>
     <div v-if="unavailableVersion" class="surface suite-summary" role="status" data-suite-version-unavailable>
       <strong>{{ t('reading.this-set-uses-an-older-version') }}</strong>
       <p>{{ t('reading.view-your-saved-answers-below-or') }}</p>
       <div class="suite-actions">
-        <button v-if="suite.status === 'active'" class="btn btn-secondary" type="button" :disabled="closing" @click="closeSuite">{{ t('reading.end-this-set') }}</button>
-        <router-link class="btn btn-primary" :to="{ name: 'PracticeLibrary' }">{{ t('reading.back-to-the-library-to-build') }}</router-link>
+        <button v-if="suite.status === 'active' && suite.canCancel !== false" class="btn btn-secondary" type="button" :disabled="closing" @click="closeSuite">{{ closing ? t('reading.suite-ending') : t('reading.end-this-set') }}</button>
+        <router-link class="btn btn-primary" :to="{ name: listening ? 'ListeningLibrary' : 'PracticeLibrary' }">{{ t('reading.back-to-the-library-to-build') }}</router-link>
       </div>
     </div>
+
+    <p v-if="suite?.status === 'active' && suite.sentAssetIds?.length" class="surface suite-summary" role="status">{{ t('reading.suite-answers-sent') }}</p>
 
     <div v-if="loading" class="surface loading" role="status" aria-live="polite" aria-busy="true">{{ t('reading.loading-the-set-2') }}</div>
 
@@ -39,7 +42,7 @@
     <section v-if="!loading && suite" class="suite-workspace">
       <aside class="surface suite-summary" data-reading-suite-summary>
         <span class="panel-label">{{ modeLabel }}</span>
-        <h2>P1 · P2 · P3</h2>
+        <h2>{{ suite.sequence.map(entry => entry.category).join(' · ') }}</h2>
         <div class="summary-grid">
           <div>
             <span>{{ t('reading.status') }}</span>
@@ -66,13 +69,13 @@
           data-reading-suite-start-current
           @click="openPassage(currentPassage)"
         >
-          {{ t('reading.continue-this-passage') }}
+          {{ listening ? t('listening.suite-continue-part') : t('reading.continue-this-passage') }}
         </button>
       </aside>
 
       <main class="surface suite-passages">
         <div class="section-head">
-          <span class="panel-label">Passages</span>
+          <span class="panel-label">{{ listening ? 'Parts' : 'Passages' }}</span>
           <strong>{{ modeLabel }} · {{ scopeLabel }}</strong>
         </div>
         <article
@@ -90,11 +93,11 @@
               <span v-if="suite.workflow">{{ suite.workflow.passages[entry.index]?.questionCount }} {{ t('listening.questions') }}</span>
             </div>
             <h2>{{ entry.title }}</h2>
-            <p>{{ formatPassageScore(entry) }}</p>
+            <p>{{ entry.loadError || formatPassageScore(entry) }}</p>
           </div>
           <div class="passage-actions">
             <button
-              v-if="suite.status === 'active' && !unavailableVersion && (entry.index === suite.currentIndex || suite.workflow && suite.flowMode === 'simulation') && entry.status !== 'submitted'"
+              v-if="!unavailableVersion && entry.status !== 'submitted' && canOpenSuitePart(suite, entry.index)"
               class="btn btn-primary"
               type="button"
               @click="openPassage(entry)"
@@ -102,14 +105,15 @@
               {{ t('reading.start') }}
             </button>
             <button
-              v-else-if="entry.status === 'submitted' && passageSessionId(entry)"
+              v-else-if="entry.status === 'submitted' && passageSessionId(entry) && !scoresWithheld"
               class="btn btn-secondary"
               type="button"
               @click="openReview(entry)"
             >
               {{ t('reading.review') }}
             </button>
-            <span v-else class="passage-lock">{{ entry.assetVersionUnavailable ? t('reading.older-version-unavailable') : entry.status === 'submitted' ? t('reading.original-record-unavailable') : unavailableVersion ? t('reading.original-answers-kept') : t('reading.waiting-for-the-previous-passage-2') }}</span>
+            <button v-else-if="entry.missingSnapshot" type="button" class="btn btn-secondary" @click="loadSuite(true)">{{ t('reading.retry-loading') }}</button>
+            <span v-else class="passage-lock">{{ ended && entry.status !== 'submitted' ? t('reading.suite-part-unfinished') : scoresWithheld && entry.status === 'submitted' ? t('reading.submitted-2') : entry.assetVersionUnavailable ? t('reading.older-version-unavailable') : entry.status === 'submitted' ? t('reading.original-record-unavailable') : unavailableVersion ? t('reading.original-answers-kept') : listening ? t('listening.suite-waiting-for-part') : t('reading.waiting-for-the-previous-passage-2') }}</span>
           </div>
           <details v-if="savedDrafts[entry.assetId]" class="passage-main">
             <summary>{{ t('reading.view-saved-answers') }}</summary>
@@ -127,9 +131,11 @@ import { computed, onMounted, ref, watch } from 'vue'
 import LocalPracticeRecord from '@/components/LocalPracticeRecord.vue'
 import HistoryExitLink from '@/modules/history/components/HistoryExitLink.vue'
 import { useRoute, useRouter } from 'vue-router'
-import { practiceReadingSuite } from '@/api/practice-client.js'
+import { canOpenSuitePart, endSuite, suiteProgress } from '@/modules/practice-library/suiteLock.js'
 import { suiteWorkflow } from '@/api/commands.js'
 import { getOpenReadingDraft } from '@/api/reading-repository.js'
+import { getHistoryDetail } from '@/api/history-repository.js'
+import { restartSuite as restartPracticeSuite } from '@/modules/practice-library/startSuite.js'
 
 const props = defineProps({
   sessionId: {
@@ -145,9 +151,16 @@ const loading = ref(false)
 const error = ref('')
 const closing = ref(false)
 const savedDrafts = ref({})
+const restarting = ref(false)
 let suiteLoadGeneration = 0
-const modeLabel = computed(() => ({ simulation: t('reading.exam-simulation'), classic: t('reading.classic-practice'), stationary: t('reading.review-after-each-passage') })[suite.value?.flowMode] || t('reading.reading-set'))
-const scopeLabel = computed(() => suite.value?.workflow?.selectionMode === 'custom' ? t('reading.build-a-set') : ({ all: t('listening.all-frequencies'), high: t('reading.high-frequency-only'), high_medium: t('reading.high-and-next-highest-frequency'), custom: t('reading.build-a-set') })[suite.value?.frequencyScope])
+let redoKey = ''
+const listening = computed(() => suite.value?.activity === 'listening')
+// A running simulation shows no score until the whole paper is in.
+const scoresWithheld = computed(() => suite.value?.status === 'active' && suite.value.flowMode === 'simulation' && Boolean(suite.value.workflow))
+const modeLabel = computed(() => ({ simulation: t('reading.exam-simulation'), classic: t('reading.classic-practice'), stationary: listening.value ? t('listening.suite-review-after-each-part') : t('reading.review-after-each-passage') })[suite.value?.flowMode] || (listening.value ? t('listening.suite-set') : t('reading.reading-set')))
+const scopeLabel = computed(() => suite.value?.workflow?.selectionMode === 'custom' ? t('reading.build-a-set') : listening.value ? t('listening.suite-random') : ({ all: t('listening.all-frequencies'), high: t('reading.high-frequency-only'), high_medium: t('reading.high-and-next-highest-frequency'), custom: t('reading.build-a-set') })[suite.value?.frequencyScope])
+// An ended set takes no more answers: what was never sent stays unfinished.
+const ended = computed(() => ['cancelled', 'interrupted'].includes(suite.value?.status))
 const unavailableVersion = computed(() => suite.value?.sequence.some(entry => entry.assetVersionUnavailable))
 
 const currentPassage = computed(() => {
@@ -159,7 +172,7 @@ const currentPassage = computed(() => {
 
 const headerSummary = computed(() => {
   if (!suite.value) {
-    return t('reading.track-progress-scores-and-reviews-for')
+    return t('listening.suite-overview-summary')
   }
   return t('reading.submitted', { p0: (suite.value.aggregate.submittedPassages), p1: (suite.value.aggregate.totalPassages), p2: (suite.value.status === 'completed' ? ` · ${suite.value.aggregate.percentage}%` : t('reading.saved-answers-suffix')) })
 })
@@ -169,10 +182,18 @@ onMounted(() => {
 })
 
 watch(() => props.sessionId, () => {
+  redoKey = ''
   loadSuite()
 })
 
-async function loadSuite() {
+// "Retry" repeats whatever failed, not just the page load.
+let retryFailed = null
+function retryError() {
+  return (retryFailed || loadSuite)()
+}
+
+async function loadSuite(fillMissing = false) {
+  retryFailed = null
   const generation = ++suiteLoadGeneration
   const normalizedSessionId = String(props.sessionId || '').trim()
   if (!normalizedSessionId) {
@@ -184,20 +205,30 @@ async function loadSuite() {
   error.value = ''
   savedDrafts.value = {}
   try {
-    const current = await practiceReadingSuite.get(normalizedSessionId)
+    const current = await suiteWorkflow.get(normalizedSessionId, { fillMissing })
     if (generation !== suiteLoadGeneration) return
+    const selected = current.sequence[Number(route.query.part)]
+    if (selected?.status === 'submitted' && canOpenSuitePart(current, selected.index)) {
+      await router.replace({ name: 'PracticeReadingSuiteReview', params: { sessionId: normalizedSessionId },
+        query: { ...route.query, suiteSessionId: normalizedSessionId } })
+      return
+    }
     suite.value = current
     if (unavailableVersion.value) {
       const results = await Promise.allSettled(current.sequence
         .filter(entry => entry.status !== 'submitted')
-        .map(async entry => [entry.assetId, (await getOpenReadingDraft(entry.assetId, normalizedSessionId)).attempt]))
+        // A saved listening part already carries its attempt id.
+        .filter(entry => current.activity !== 'listening' || entry.attemptId)
+        .map(async entry => [entry.assetId, current.activity === 'listening'
+          ? (await getHistoryDetail(entry.attemptId)).detail.attempt
+          : (await getOpenReadingDraft(entry.assetId, normalizedSessionId)).attempt]))
       if (generation !== suiteLoadGeneration) return
       savedDrafts.value = Object.fromEntries(results.filter(result => result.status === 'fulfilled').map(result => result.value))
       if (results.some(result => result.status === 'rejected')) error.value = t('reading.some-saved-answers-could-not-be')
     }
   } catch (loadError) {
     if (generation !== suiteLoadGeneration) return
-    console.error('加载阅读套题失败:', loadError)
+    console.error('加载套题失败:', loadError)
     suite.value = null
     error.value = loadError?.message
       ? t('reading.could-not-load-the-reading-set-2', { p0: (loadError.message) })
@@ -208,16 +239,19 @@ async function loadSuite() {
 }
 
 async function closeSuite() {
-  if (suite.value?.status !== 'active' || closing.value || loading.value) return
-  if (!unavailableVersion.value && !window.confirm(t('reading.ending-this-set-stops-further-answers'))) return
+  if (suite.value?.status !== 'active' || suite.value.canCancel === false || closing.value || loading.value) return
   const sessionId = suite.value.sessionId
   closing.value = true
   error.value = ''
   try {
-    const cancelled = await practiceReadingSuite.cancel(sessionId)
+    const cancelled = await endSuite(suite.value, {
+      cancel: suiteWorkflow.cancel, confirm: message => window.confirm(message), ask: !unavailableVersion.value
+    })
+    if (!cancelled) return
     if (suite.value?.sessionId === sessionId) suite.value = cancelled
   } catch (failure) {
     if (suite.value?.sessionId === sessionId) error.value = t('reading.could-not-end-the-set', { p0: (failure.message) })
+    retryFailed = ['conflict', 'outcome_unknown'].includes(failure.kind) ? loadSuite : closeSuite
   } finally {
     closing.value = false
   }
@@ -228,15 +262,37 @@ async function openPassage(entry) {
   if (suite.value.workflow) {
     try {
       const current = suite.value.sequence[suite.value.currentIndex]
-      suite.value = await suiteWorkflow.progress({ suiteId: suite.value.sessionId, assetId: current.assetId, timerSnapshot: suite.value.timer, nextIndex: entry.index,
-        position: suite.value.workflow.passages[suite.value.currentIndex]?.position || null })
-    } catch (failure) { error.value = failure.message; return }
+      const position = suite.value.workflow.passages[suite.value.currentIndex]?.position || null
+      suite.value = await suiteWorkflow.progress(suiteProgress(suite.value, current.assetId, entry.index, position), suite.value.updatedAt, suite.value)
+    } catch (failure) {
+      error.value = failure.message
+      // A lost reply may have advanced the session. Reload before a new choice.
+      retryFailed = loadSuite
+      return
+    }
   }
   router.push({
-    name: 'PracticeReading',
+    name: listening.value ? 'PracticeListening' : 'PracticeReading',
     params: { assetId: entry.assetId },
     query: { suiteSessionId: suite.value.sessionId }
   })
+}
+
+async function restartSuite() {
+  if (!listening.value || suite.value.status !== 'completed' || restarting.value) return
+  restarting.value = true
+  error.value = ''
+  const { sessionId } = suite.value
+  try {
+    redoKey ||= `suite-redo-${crypto.randomUUID()}`
+    const target = await restartPracticeSuite(suite.value, redoKey)
+    if (props.sessionId !== sessionId) return
+    await router.push(target)
+  } catch (failure) {
+    if (props.sessionId === sessionId) { error.value = failure.message; retryFailed = restartSuite }
+  } finally {
+    restarting.value = false
+  }
 }
 
 function openReview(entry) {
@@ -262,13 +318,15 @@ function getStatusLabel(status) {
 
 function getPassageStatusLabel(status) {
   if (status === 'submitted') return t('reading.submitted-2')
-  if (status === 'active') return t('reading.current-passage')
+  if (ended.value) return t('reading.suite-part-unfinished')
+  if (status === 'active') return listening.value ? t('listening.suite-current-part') : t('reading.current-passage')
   return t('reading.not-started')
 }
 
 function formatPassageScore(entry) {
-  const score = entry?.scoreInfo
-  if (!score) return t('reading.available-after-submitting-this-passage')
+  const score = scoresWithheld.value ? null : entry?.scoreInfo
+  if (!score && ended.value && entry?.status !== 'submitted') return t('reading.suite-part-unfinished')
+  if (!score) return listening.value ? t('listening.suite-score-after-submitting-part') : t('reading.available-after-submitting-this-passage')
   return `${score.correct}/${score.totalQuestions} · ${score.percentage}%`
 }
 </script>

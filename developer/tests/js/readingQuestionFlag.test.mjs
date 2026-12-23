@@ -316,16 +316,19 @@ test('component contract: props and events', () => {
 test('the page owns marks through useMarkedQuestions and wires them to the nav and the autosave', () => {
   const page = readApp('views/PracticeReadingPage.vue')
   assert.match(page, /onUserChange: \(\) => scheduleDraftAutosave\(\)/, 'a toggle uses the same autosave as answers')
-  assert.match(page, /isReadOnly: \(\) => readOnlyMode\.value/)
+  assert.match(page, /isReadOnly: \(\) => answersLocked\.value \|\| !canAnnotate\.value/)
   assert.match(page, /:is-marked="isMarkedQuestion"/)
-  assert.match(page, /:flags-read-only="readOnlyMode"/)
+  assert.match(page, /:flags-read-only="answersLocked \|\| !canAnnotate"/)
   assert.match(page, /@toggle-marked-question="toggleMarkedQuestion"/)
   assert.doesNotMatch(page, /markedQuestions\.value\s*=[^=]/, 'all writes go through restore / clear / toggle')
   assert.match(page, /hydrateFromDraftAnswers\(answers, timelineState\)/, 'draft timeline restores flags from the same rows used for answers')
   assert.match(page, /hydrateFromSubmission\(loadedSubmission\)/, 'submission hydration')
   assert.match(page, /resetQuestionTimeline\(\)/, 'reset')
   const saves = (page.match(/markedQuestions: markedQuestions\.value\.slice\(\)/g) || []).length
-  assert.ok(saves >= 3, 'suite, endless and single drafts all carry the marks')
+  assert.equal(saves, 1, 'one marked-question snapshot for suite, endless and single drafts')
+  assert.match(page, /practiceSuite\.save\(\{ \.\.\.draft,/)
+  assert.match(page, /saveEndlessPassageDraft\(\{ \.\.\.draft,/)
+  assert.match(page, /readingAttempt\.persistDraft\(\{ \.\.\.draft,/)
   assert.match(page, /markedQuestions,\n/, 'the submit path still receives the list')
 })
 
@@ -333,17 +336,19 @@ test('listening keyboard and pointer flags follow the saved timeline across part
   const page = readApp('views/ListeningExamPage.vue')
   const setup = page.match(/^const flagsReadOnly = [\s\S]*?^\}\)/m)[0]
   const canWrite = page.match(/^function canWriteDraft\(\) \{[\s\S]*?^\}/m)[0]
+  const readOnly = page.match(/^const readOnlyAnswers = computed\([\s\S]*?\n\s*\|\| .*\)\)$/m)[0]
   const saves = []
   const timeline = { markedQuestions: Vue.ref([]) }
   const state = {
     computed: Vue.computed, normalizeQuestionId, useMarkedQuestions, timeline,
     payload: Vue.ref({}), asset: Vue.ref({ id: 'listening' }),
     loading: Vue.ref(false), isPreview: Vue.ref(false), reviewMode: Vue.ref(false),
-    submitting: Vue.ref(false), submitted: Vue.ref(false),
+    busy: Vue.ref(false), submitted: Vue.ref(false), suite: null, disposed: false, error: Vue.ref(''),
     scheduleDraftSave: () => saves.push(timeline.markedQuestions.value.slice())
   }
   const marks = new Function(...Object.keys(state), `
     ${canWrite}
+    ${readOnly}
     ${setup}
     return { flagsReadOnly, isMarkedQuestion, toggleMarkedQuestion }
   `)(...Object.values(state))
@@ -364,7 +369,12 @@ test('listening keyboard and pointer flags follow the saved timeline across part
   set({ category: 'P1', questionOrder: ['q1'] })
   await Vue.nextTick()
   assert.equal(flags(root)[0].props['aria-pressed'], 'true')
-  for (const mode of ['isPreview', 'submitting', 'submitted', 'reviewMode']) {
+  // A preview paper is flagged like any other.
+  state.isPreview.value = true
+  await Vue.nextTick()
+  assert.equal(marks.flagsReadOnly.value, false)
+  state.isPreview.value = false
+  for (const mode of ['busy', 'submitted', 'reviewMode', 'loading', 'error']) {
     state[mode].value = true
     await Vue.nextTick()
     assert.equal(flags(root)[0].tag, 'span', mode)
@@ -376,7 +386,11 @@ test('listening keyboard and pointer flags follow the saved timeline across part
   assert.match(page, /:is-marked="isMarkedQuestion" :flags-read-only="flagsReadOnly"/)
   assert.match(page, /@toggle-marked-question="toggleMarkedQuestion"/)
   assert.match(page, /timeline\.hydrateFromDraftAnswers\(answers, draft.timelineState\)/)
-  assert.equal(page.match(/markedQuestions: timeline\.markedQuestions\.value\.slice\(\)/g).length, 2)
+  const snapshot = new Function('asset', 'snapshotAnswers', 'timeline', 'pageTitle',
+    `${page.match(/^function submitDraft\(\) \{[\s\S]*?^\}/m)[0]}; return submitDraft()`)
+  const draft = snapshot(state.asset, () => ({}), { ...timeline, buildPersistedQuestionTimeline: () => [] }, Vue.ref('title'))
+  assert.deepEqual(draft.markedQuestions, ['q1', 'q2'])
+  assert.notEqual(draft.markedQuestions, timeline.markedQuestions.value)
 })
 
 // ---- 4. styles ---------------------------------------------------------------

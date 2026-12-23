@@ -2,20 +2,16 @@ import { t } from '../../i18n/index.js'
 import { nextTick, unref, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { Router } from 'vue-router'
 import { isTauriRuntime } from '@/api/tauri-bridge.js'
-import { suiteWorkflow } from '@/api/commands.js'
+import type { usePracticeSuite } from '../practice-library/usePracticeSuite.js'
 import {
   cancelEndless as tauriCancelEndless,
   createMemorize as tauriCreateMemorize,
   finishMemorize as tauriFinishMemorize,
   getEndless as tauriGetEndless,
-  getSuite as tauriGetSuite,
-  submitEndless as tauriSubmitEndless,
-  submitSuitePassage as tauriSubmitSuitePassage
+  submitEndless as tauriSubmitEndless
 } from '@/api/modes-repository.js'
 import {
   buildEndlessNextRoute,
-  buildSuiteReviewNavigationTarget,
-  findNextActiveSuitePassage,
   mapTauriSubmissionToUi
 } from './readingModeFlowCore.js'
 
@@ -32,6 +28,8 @@ export interface ReadingModeFlowOptions {
   router: Router
   routeQuerySource?: MaybeRefOrGetter<Record<string, unknown> | undefined>
   reviewRouteQuery?: () => Record<string, string>
+  practiceSuite: ReturnType<typeof usePracticeSuite>
+  suiteSubmitFailed?: Ref<boolean | 'whole'>
   assetSource: MaybeRefOrGetter<any>
   submission: Ref<any>
   suiteSession: Ref<any>
@@ -49,9 +47,6 @@ export interface ReadingModeFlowOptions {
   reviewMode: MaybeRefOrGetter<boolean>
   canSubmit: MaybeRefOrGetter<boolean>
   canRecycleSubmittedAttempt: MaybeRefOrGetter<boolean>
-  suiteAutoAdvance: MaybeRefOrGetter<boolean>
-  suiteSequence: MaybeRefOrGetter<any[]>
-  currentSuitePassageIndex: MaybeRefOrGetter<number>
   returnRoute: MaybeRefOrGetter<any>
   getAttemptId: () => string
   setAttemptId: (id: string) => void
@@ -59,13 +54,10 @@ export interface ReadingModeFlowOptions {
   submitSingleAttempt: (input: Record<string, unknown>) => Promise<{ submission: any }>
   snapshotAnswerMap: () => Record<string, unknown>
   markedQuestions: MaybeRefOrGetter<string[]>
-  interactionCount: MaybeRefOrGetter<number>
-  snapshotHighlights: () => unknown[]
   flushHighlightWrites?: () => Promise<boolean>
   highlightSnapshot: MaybeRefOrGetter<unknown[]>
   buildRevisions?: () => Record<string, { answer: string; elapsedMs: number }>
-  buildQuestionTimelineLite: () => any[]
-  buildPersistedQuestionTimeline: (timeline?: any[]) => any[]
+  buildPersistedQuestionTimeline: () => any[]
   getPracticeTimerSnapshot: () => unknown
   resolvePracticeTiming: (factor: number, timerSnapshot: unknown) => {
     startTimeMs: number
@@ -73,7 +65,6 @@ export interface ReadingModeFlowOptions {
     effectiveEndTimeMs: number
     duration: number
   }
-  getCurrentScrollY: () => number
   flushActiveQuestionVisit: () => void
   stopPracticeTimer: () => void
   flushDraft?: () => Promise<boolean>
@@ -85,6 +76,9 @@ export interface ReadingModeFlowOptions {
   restoreHighlightsFromRecords: (records?: unknown[]) => void
   setReadingCoachOpen: (open: boolean) => void
   resetAnswers?: () => void
+  restoreSubmittedMetadata?: (submission: any) => void
+  loadSourceSubmission?: (attemptId: string) => Promise<any>
+  loadSourceReview?: () => unknown
   recycleSubmittedAttempt?: () => void | Promise<void>
 }
 
@@ -248,42 +242,13 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     }
   }
 
-  function findNextSuitePassage() {
-    const session = resolveSource(options.suiteSession)
-    return findNextActiveSuitePassage(
-      session?.sequence,
-      asset()?.id,
-      Number(session?.currentIndex ?? -1)
-    )
-  }
-
-  function findSuiteReviewNavigationTarget(direction: 'prev' | 'next') {
-    return buildSuiteReviewNavigationTarget({
-      direction,
-      currentIndex: Number(resolveSource(options.currentSuitePassageIndex) || 0),
-      sequence: resolveSource(options.suiteSequence) || [],
-      suiteSessionId: activeSuiteSessionId()
-    })
-  }
-
-  function navigateSuiteReview(direction: 'prev' | 'next') {
-    const target = findSuiteReviewNavigationTarget(direction)
-    if (target) {
-      options.router.push(target)
-    }
-  }
-
   async function openCompletedSuiteReview() {
     const sessionId = activeSuiteSessionId()
     if (!sessionId || options.leaving.value || resolveSource(options.suiteSession)?.status !== 'completed') return
     options.leaving.value = true
     options.submitError.value = ''
     try {
-      const failure = await options.router.replace({
-        name: 'PracticeReadingSuiteReview',
-        params: { sessionId },
-        query: { suiteSessionId: sessionId }
-      })
+      const failure = await options.router.replace(options.practiceSuite.completedRoute())
       if (failure) throw failure
     } catch (failure) {
       console.warn('打开已提交套题复盘失败:', failure)
@@ -293,44 +258,27 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     }
   }
 
-  async function maybeAdvanceSuitePassage() {
-    const sessionId = activeSuiteSessionId()
-    if (!sessionId) return
-    const session = resolveSource(options.suiteSession)
-    if (session?.status === 'completed') {
+  async function submitWorkflow(whole: boolean) {
+    const suite = options.practiceSuite
+    const failed = await suite.grade(suite.simulation.value ? undefined : options.buildRevisions?.(), whole)
+    if (failed) {
+      throw new Error(t('reading.suite-part-submit-failed', { p0: failed.category, p1: failed.message }))
+    }
+    if (options.suiteSession.value.status === 'completed') {
       await openCompletedSuiteReview()
       return
     }
-    const automatic = session?.flowMode === 'classic' || (!session?.workflow && session?.flowMode === 'simulation')
-    if (!automatic) return
-    const nextPassage = findNextSuitePassage()
-    if (!nextPassage?.assetId) {
+    if (!suite.partSubmitted.value) throw new Error(t('reading.full-set-submission-has-not-finished'))
+    if (options.suiteSession.value.flowMode !== 'stationary') {
+      options.submitting.value = false
+      const failure = await options.router.replace(suite.afterSubmit())
+      if (failure) throw failure
       return
     }
-    options.submitting.value = false
-    await options.router.replace({
-      name: 'PracticeReading',
-      params: { assetId: nextPassage.assetId },
-      query: { suiteSessionId: sessionId, suiteContinue: '1' }
-    })
-  }
-
-  async function recoverSuiteSubmission() {
-    if (!activeSuiteSessionId() || !isTauriRuntime()) return false
-    const { session } = await tauriGetSuite(activeSuiteSessionId())
-    const entry = session?.sequence?.find((item: any) => item.assetId === asset()?.id)
-    if (session?.status !== 'completed' && entry?.status !== 'submitted') return false
-    options.suiteSession.value = session
-    options.submitting.value = false
-    options.submitError.value = ''
-    if (session.status === 'completed') {
-      await openCompletedSuiteReview()
-    } else {
-      // The page's leave guard uses the authoritative submitted entry. Load a
-      // real review DTO on the destination instead of fabricating one here.
-      await options.router.replace({ name: 'PracticeReadingReview', params: { assetId: entry.assetId, sessionId: entry.attemptId }, query: { suiteSessionId: activeSuiteSessionId() } })
-    }
-    return true
+    // Stationary reading keeps its inline review, including after a lost reply.
+    const saved = await options.loadSourceSubmission!(suite.entry.value.attemptId)
+    await showSubmission(saved, saved.duration || 0)
+    void options.loadSourceReview?.()
   }
 
   async function openSubmittedReview() {
@@ -360,162 +308,85 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
     }
   }
 
-  async function submitAnswers() {
+  async function showSubmission(submission: any, durationSec: number) {
+    options.submission.value = submission || null
+    if (submission) options.restoreSubmittedMetadata?.(submission)
+    options.setReadingCoachOpen(false)
+    for (const [id, value] of Object.entries(submission?.answers || {})) options.assignAnswer(id, value)
+    await nextTick()
+    options.syncDomAnswers()
+    options.setReadOnlyDomControls(true)
+    options.restoreHighlightsFromRecords(submission?.highlights || submission?.analysisArtifacts?.highlights
+      || resolveSource(options.highlightSnapshot) || [])
+    const completedDuration = Number(submission?.duration ?? durationSec)
+    options.setPracticeTimerElapsedSeconds(Number.isFinite(completedDuration) ? Math.max(0, completedDuration) : durationSec)
+  }
+
+  async function submitAnswers(whole = false) {
     if (!canSubmit()) {
       return
     }
     options.submitting.value = true
     options.submitError.value = ''
+    if (options.suiteSubmitFailed) options.suiteSubmitFailed.value = false
     options.snapshotMessage.value = ''
     options.flushActiveQuestionVisit()
     options.stopPracticeTimer()
     try {
-      if (await recoverSuiteSubmission()) return
       if (options.flushDraft && !await options.flushDraft()) {
         if (!activeSuiteSessionId()) options.startPracticeTimer()
         return
       }
-      const highlights = options.snapshotHighlights()
       if (options.flushHighlightWrites && !await options.flushHighlightWrites()) {
         throw new Error(t('reading.highlights-and-selection-notes-haven-t'))
       }
-      const suite = resolveSource(options.suiteSession)
-      if (suite?.workflow && suite.flowMode === 'simulation') {
-        const sessionId = activeSuiteSessionId()
-        const completed = await suiteWorkflow.submit(sessionId)
-        if (completed?.status !== 'completed') throw new Error(t('reading.full-set-submission-has-not-finished'))
-        options.suiteSession.value = completed
-        await openCompletedSuiteReview()
+      if (activeSuiteSessionId()) {
+        await submitWorkflow(whole)
         return
       }
+      if (!isTauriRuntime()) throw new Error('reading submission requires the Tauri runtime')
       const currentAsset = asset()
       const timerSnapshot = options.getPracticeTimerSnapshot()
-      const timing = options.resolvePracticeTiming(1, timerSnapshot)
-      const endTime = new Date(timing.endTimeMs).toISOString()
-      const effectiveEndTime = new Date(timing.effectiveEndTimeMs).toISOString()
-      const durationSec = timing.duration
-      const answers = options.snapshotAnswerMap()
-      const markedQuestions = [...(resolveSource(options.markedQuestions) || [])]
-      const questionTimelineLite = options.buildQuestionTimelineLite()
+      const durationSec = options.resolvePracticeTiming(1, timerSnapshot).duration
       const attempt = {
-        answers,
-        markedQuestions,
-        highlights,
-        questionTimelineLite,
-        interactionCount: Number(resolveSource(options.interactionCount) || 0),
-        startTime: new Date(timing.startTimeMs).toISOString(),
-        endTime,
-        durationSec,
-        timerSnapshot,
-        effectiveEndTime,
-        effectiveEndTimeMs: timing.effectiveEndTimeMs,
-        scrollY: options.getCurrentScrollY()
+        assetId: currentAsset.id,
+        assetRevision: currentAsset.schemaVersion ?? null,
+        assetFingerprint: currentAsset.fingerprint || null,
+        answers: options.snapshotAnswerMap(),
+        markedQuestions: [...(resolveSource(options.markedQuestions) || [])],
+        revisions: options.buildRevisions?.(),
+        questionTimeline: options.buildPersistedQuestionTimeline(),
+        durationMs: Math.round((durationSec || 0) * 1000),
+        titleSnapshot: currentAsset.title || currentAsset.name || null
       }
-      let result: any = null
-      if (isTauriRuntime() && activeSuiteSessionId()) {
-        const suiteResult = await tauriSubmitSuitePassage({
-          suiteId: activeSuiteSessionId(),
-          assetId: currentAsset.id,
-          assetRevision: currentAsset.schemaVersion ?? null,
-          assetFingerprint: currentAsset.fingerprint || null,
-          answers: attempt.answers,
-          markedQuestions: attempt.markedQuestions,
-          revisions: options.buildRevisions?.(),
-          questionTimeline: options.buildPersistedQuestionTimeline(attempt.questionTimelineLite),
-          durationMs: Math.round((durationSec || 0) * 1000),
-          titleSnapshot: currentAsset.title || currentAsset.name || null,
-          timerSnapshot: attempt.timerSnapshot || null
-          ,idempotencyKey: `${activeSuiteSessionId()}:${currentAsset.id}:submit`
+      if (isEndlessMode() && activeEndlessSessionId()) {
+        const { result } = await tauriSubmitEndless({
+          ...attempt, sessionId: activeEndlessSessionId(), timerSnapshot
         })
-        const rawSub = suiteResult.result && suiteResult.result.submission
-        result = {
-          submission: mapTauriSubmissionToUi(rawSub, {
-            assetId: currentAsset.id,
-            answers: attempt.answers,
-            markedQuestions: attempt.markedQuestions,
-            durationSec,
-            source: 'tauri'
-          }),
-          suiteSession: (suiteResult.result && suiteResult.result.suiteSession) || null
-        }
-      } else if (isTauriRuntime() && isEndlessMode() && activeEndlessSessionId()) {
-        const endlessResult = await tauriSubmitEndless({
-          sessionId: activeEndlessSessionId(),
-          assetId: currentAsset.id,
-          assetRevision: currentAsset.schemaVersion ?? null,
-          assetFingerprint: currentAsset.fingerprint || null,
-          answers: attempt.answers,
-          markedQuestions: attempt.markedQuestions,
-          revisions: options.buildRevisions?.(),
-          questionTimeline: options.buildPersistedQuestionTimeline(attempt.questionTimelineLite),
-          durationMs: Math.round((durationSec || 0) * 1000),
-          titleSnapshot: currentAsset.title || currentAsset.name || null,
-          timerSnapshot: attempt.timerSnapshot || null
-        })
-        const rawSub = endlessResult.result && endlessResult.result.submission
-        const nextId = endlessResult.result?.nextAssetId
-          || endlessResult.result?.session?.currentAssetId
-          || null
-        result = {
-          submission: mapTauriSubmissionToUi(rawSub, {
-            assetId: currentAsset.id,
-            answers: attempt.answers,
-            markedQuestions: attempt.markedQuestions,
-            durationSec,
-            source: 'tauri-endless'
-          }),
-          endlessSession: endlessResult.result?.session || null,
-          nextEndlessAssetId: nextId
-        }
-      } else if (isTauriRuntime()) {
-        let attemptId = options.getAttemptId()
-        if (!attemptId) {
-          attemptId = options.newAttemptId()
-          options.setAttemptId(attemptId)
-        }
-        const tauriResult = await options.submitSingleAttempt({
-          attemptId,
-          assetId: currentAsset.id,
-          assetRevision: currentAsset.schemaVersion ?? null,
-          assetFingerprint: currentAsset.fingerprint || null,
-          answers: attempt.answers,
-          markedQuestions: attempt.markedQuestions,
-          revisions: options.buildRevisions?.(),
-          questionTimeline: options.buildPersistedQuestionTimeline(attempt.questionTimelineLite),
-          durationMs: Math.round((durationSec || 0) * 1000),
-          titleSnapshot: currentAsset.title || currentAsset.name || null
-        })
-        options.submission.value = tauriResult.submission
-        await openSubmittedReview()
+        await showSubmission(mapTauriSubmissionToUi(result?.submission, {
+          ...attempt, durationSec, source: 'tauri-endless'
+        }), durationSec)
+        await scheduleEndlessNext(result?.nextAssetId || result?.session?.currentAssetId || null)
         return
-      } else {
-        throw new Error('reading submission requires the Tauri runtime')
       }
-      options.submission.value = result?.submission || null
-      // The coach stays a button after submit so the results table is not covered.
-      options.setReadingCoachOpen(false)
-      options.suiteSession.value = result?.suiteSession || options.suiteSession.value
-      if (options.submission.value?.answers) {
-        Object.entries(options.submission.value.answers).forEach(([questionId, value]) => {
-          options.assignAnswer(questionId, value)
-        })
+      let attemptId = options.getAttemptId()
+      if (!attemptId) {
+        attemptId = options.newAttemptId()
+        options.setAttemptId(attemptId)
       }
-      await nextTick()
-      options.syncDomAnswers()
-      options.setReadOnlyDomControls(true)
-      options.restoreHighlightsFromRecords(
-        options.submission.value?.highlights
-        || options.submission.value?.analysisArtifacts?.highlights
-        || resolveSource(options.highlightSnapshot)
-        || []
-      )
-      const completedDuration = Number(options.submission.value?.duration ?? durationSec)
-      options.setPracticeTimerElapsedSeconds(Number.isFinite(completedDuration) ? Math.max(0, completedDuration) : durationSec)
-      await maybeAdvanceSuitePassage()
-      await scheduleEndlessNext(result?.nextEndlessAssetId || null)
+      const result = await options.submitSingleAttempt({ ...attempt, attemptId })
+      options.submission.value = result.submission
+      await openSubmittedReview()
     } catch (submitFailure: any) {
-      try { if (await recoverSuiteSubmission()) return } catch { /* Keep the saved draft available for an explicit retry. */ }
+      try {
+        if (!whole && options.suiteSession.value && options.practiceSuite.partSubmitted.value && !options.submission.value) {
+          options.submitting.value = false
+          const failure = await options.router.replace(options.practiceSuite.location(options.practiceSuite.index.value))
+          if (!failure) return
+        }
+      } catch { /* Keep the saved draft available for an explicit retry. */ }
       console.error('提交阅读练习失败:', submitFailure)
+      if (activeSuiteSessionId() && options.suiteSubmitFailed) options.suiteSubmitFailed.value = whole ? 'whole' : true
       const message = typeof submitFailure === 'string' ? submitFailure : submitFailure?.message
       options.submitError.value = message
         ? t('reading.reading-submission-failed', { p0: (message) })
@@ -602,10 +473,6 @@ export function useReadingModeFlow(options: ReadingModeFlowOptions) {
   return {
     clearEndlessTimer,
     scheduleEndlessNext,
-    findNextSuitePassage,
-    findSuiteReviewNavigationTarget,
-    navigateSuiteReview,
-    maybeAdvanceSuitePassage,
     goToNextEndlessAsset,
     stopEndlessMode,
     handleLeave,

@@ -46,7 +46,7 @@ pub fn get_suite_review(conn: &Connection, id: &str) -> DbResult<Value> {
         // Even the display order must come from the version used for this
         // attempt. Otherwise a new answer key could renumber old answers.
         let loaded = expected.and_then(|fingerprint| {
-            crate::load_practice_asset_payload(conn, &entry.asset_id).ok()
+            super::suite_workflow::load_suite_payload(conn, &entry.asset_id).ok()
                 .filter(|p| &p.asset.fingerprint == fingerprint)
         });
         let mut display = BTreeMap::new();
@@ -85,7 +85,8 @@ pub fn get_suite_review(conn: &Connection, id: &str) -> DbResult<Value> {
         passages.push(json!({"entry":entry,"detail":retained,"displayMap":display,"resourceAvailable":available,
             "resourceMessage":if available {""} else {"原题资源缺失、版本已变化或旧版本无法验证；已保留成绩与作答。"}}));
     }
-    Ok(json!({"suite":suite,"passages":passages}))
+    let can_ai_review = supports_suite_ai(conn, &suite)?;
+    Ok(json!({"suite":suite,"passages":passages,"canAiReview":can_ai_review}))
 }
 
 #[derive(Deserialize)]
@@ -94,6 +95,23 @@ pub struct RestartSuiteCommand {
     pub suite_id: String,
     pub flow_mode: String,
     pub idempotency_key: String,
+}
+
+/// A retry after a lost reply must not require the source to be online again.
+pub fn restarted_suite(conn: &Connection, cmd: &RestartSuiteCommand) -> DbResult<Option<ReadingSuiteSession>> {
+    let id: Option<String> = conn.query_row(
+        "SELECT entity_id FROM mode_idempotency WHERE scope='suite.create' AND idempotency_key=?1",
+        [&cmd.idempotency_key], |r| r.get(0),
+    ).optional()?;
+    let Some(id) = id else { return Ok(None) };
+    let prior = suite_session(conn, &id)?;
+    let parent = prior.workflow.as_ref().and_then(|w| w.parent_suite_id.as_ref());
+    if parent != Some(&cmd.suite_id)
+        || serde_json::to_value(prior.flow_mode).unwrap_or_default().as_str() != Some(cmd.flow_mode.as_str())
+    {
+        return Err(DbError::Validation("重做标识与原套题不匹配".into()));
+    }
+    Ok(Some(prior))
 }
 
 pub fn restart_suite(
@@ -106,26 +124,12 @@ pub fn restart_suite(
     if source.status != SuiteStatus::Completed {
         return Err(DbError::Validation("完成整套后才能重做".into()));
     }
-    let replay:Option<String>=conn.query_row("SELECT entity_id FROM mode_idempotency WHERE scope='suite.create' AND idempotency_key=?1",[&cmd.idempotency_key],|r|r.get(0)).optional()?;
-    if let Some(id) = replay {
-        let prior = suite_session(conn, &id)?;
-        if prior
-            .workflow
-            .as_ref()
-            .and_then(|w| w.parent_suite_id.as_ref())
-            != Some(&source.session_id)
-            || serde_json::to_value(prior.flow_mode)
-                .unwrap_or_default()
-                .as_str()
-                != Some(&cmd.flow_mode)
-        {
-            return Err(DbError::Validation("重做标识与原套题不匹配".into()));
-        }
+    if let Some(prior) = restarted_suite(conn, cmd)? {
         return Ok(prior);
     }
     let review = get_suite_review(conn, &cmd.suite_id)?;
     if review["passages"].as_array().is_none_or(|p| {
-        p.len() != 3
+        p.len() != suite_parts(source.subject())
             || p.iter()
                 .any(|p| p["resourceAvailable"] != true || p["detail"].is_null())
     }) {
@@ -180,7 +184,7 @@ pub fn restart_suite(
 
 pub fn compare_suites(conn: &Connection, id: &str) -> DbResult<Value> {
     let current = suite_session(conn, id)?;
-    let mut stmt=conn.prepare("SELECT s.id FROM reading_suites s WHERE s.status='completed' AND (SELECT COUNT(*) FROM reading_suite_items i JOIN reading_suite_items j ON j.suite_id=?1 AND j.item_index=i.item_index AND j.asset_id=i.asset_id WHERE i.suite_id=s.id)=3 ORDER BY s.completed_at DESC,s.id DESC LIMIT 100")?;
+    let mut stmt=conn.prepare("SELECT s.id FROM reading_suites s WHERE s.status='completed' AND (SELECT COUNT(*) FROM reading_suite_items i JOIN reading_suite_items j ON j.suite_id=?1 AND j.item_index=i.item_index AND j.asset_id=i.asset_id WHERE i.suite_id=s.id)=(SELECT COUNT(*) FROM reading_suite_items WHERE suite_id=?1) ORDER BY s.completed_at DESC,s.id DESC LIMIT 100")?;
     let ids = stmt
         .query_map([id], |r| r.get::<_, String>(0))?
         .collect::<Result<Vec<_>, _>>()?;
@@ -234,10 +238,29 @@ pub fn compare_suites(conn: &Connection, id: &str) -> DbResult<Value> {
     Ok(json!({"attempts":matches,"repeatFamiliarityWarning":true}))
 }
 
+fn supports_suite_ai(conn: &Connection, suite: &ReadingSuiteSession) -> DbResult<bool> {
+    if suite.activity != "reading" || suite.status != SuiteStatus::Completed {
+        return Ok(false);
+    }
+    Ok(conn.query_row(
+        "SELECT NOT EXISTS(SELECT 1 FROM reading_suite_items i
+         LEFT JOIN practice_assets a ON a.id=i.asset_id
+         WHERE i.suite_id=?1 AND (a.id IS NULL OR json_extract(a.metadata_json,'$.remoteProvider') IS NOT NULL))",
+        [&suite.session_id], |row| row.get(0),
+    )?)
+}
+
 pub fn suite_ai_review(conn: &Connection, id: &str) -> DbResult<Value> {
     let suite = suite_session(conn, id)?;
     if suite.status != SuiteStatus::Completed {
         return Err(DbError::Validation("整套完成后才能生成 AI 复盘".into()));
+    }
+    // The evidence builder and its tools read reading passages only.
+    if suite.activity != "reading" {
+        return Err(DbError::Validation("听力套题暂不支持整套 AI 复盘".into()));
+    }
+    if !supports_suite_ai(conn, &suite)? {
+        return Err(DbError::Validation("含在线题目的套题暂不支持整套 AI 复盘".into()));
     }
     let first = suite
         .sequence

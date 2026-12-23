@@ -65,6 +65,13 @@ fn reading_asset_id(owner: &str, exam: &Exam) -> String {
     format!("{PREFIX}{}", digest(&json!([owner, exam.test_id, exam.fingerprint])))
 }
 
+fn stored_reading_payload(asset_id: &str, exam: &Exam) -> Value {
+    let mut payload = exam.payload.clone();
+    payload["examId"] = json!(asset_id);
+    payload["answerKey"] = json!(exam.official_answers);
+    payload
+}
+
 fn saved_test_id(conn: &rusqlite::Connection, asset_id: &str) -> ielts_db::DbResult<String> {
     let invalid = || DbError::Validation("练习记录与爱听写真题不一致".into());
     if !asset_id.starts_with(PREFIX) {
@@ -253,9 +260,7 @@ pub async fn idictation_reading_open(
     {
         return Ok(asset_id);
     }
-    let mut payload = exam.payload.clone();
-    payload["examId"] = json!(asset_id);
-    payload["answerKey"] = json!(exam.official_answers);
+    let payload = stored_reading_payload(&asset_id, &exam);
     let paths = app.state::<AppPaths>();
     let dir = paths
         .app_data
@@ -384,6 +389,19 @@ async fn checked(app: &AppHandle, session: &mut Session, asset_id: &str) -> Resu
     fetch(app, session, &test).await
 }
 
+/// A preview paper keeps the same local draft as any other paper, so highlights and flags have an
+/// attempt to belong to. Nothing of it goes to the site, and it can never be submitted.
+fn save_preview_draft(
+    conn: &rusqlite::Connection,
+    active: Option<&Active>,
+    cmd: &ReadingDraftCommand,
+) -> ielts_db::DbResult<Option<ielts_domain::dto::AttemptRecord>> {
+    active
+        .filter(|active| active.asset_id == cmd.asset_id && active.exam.preview_only())
+        .map(|_| reading::save_reading_draft(conn, cmd))
+        .transpose()
+}
+
 #[tauri::command]
 pub async fn idictation_reading_save(
     app: AppHandle,
@@ -392,6 +410,12 @@ pub async fn idictation_reading_save(
     cmd: ReadingDraftCommand,
 ) -> Result<ielts_domain::dto::AttemptRecord, String> {
     let mut session = account.0.lock().await;
+    if let Some(record) = db
+        .with_conn(|conn| save_preview_draft(conn, session.reading.active.as_ref(), &cmd))
+        .map_err(|e| e.to_string())?
+    {
+        return Ok(record);
+    }
     let raw = checked(&app, &mut session, &cmd.asset_id).await?;
     let account_owner = owner(&session)?.to_owned();
     let active = session.reading.active.as_mut().ok_or("爱听写会话已失效")?;

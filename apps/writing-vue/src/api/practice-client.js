@@ -10,12 +10,6 @@ import {
   getReadingAssetPayload
 } from '@/api/reading-repository.js'
 import {
-  createSuite,
-  getSuite,
-  submitSuitePassage,
-  cancelSuite
-} from '@/api/modes-repository.js'
-import {
   getHistoryDetail,
   mapHistoryDetailToSubmission
 } from '@/api/history-repository.js'
@@ -25,10 +19,6 @@ import {
 } from '@/api/enrichment-repository.js'
 import { Channel } from '@tauri-apps/api/core'
 import { invokeData } from '@/api/tauri-bridge.js'
-
-function newKey(prefix = 'p') {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-}
 
 export const practiceAssets = {
   async list(filters = {}, pagination = { page: 1, limit: 20 }) {
@@ -102,40 +92,6 @@ export const practiceSessions = {
   async cancel(activity, sessionId) {
     // No open cancel command for single reading; treat as no-op success.
     return { id: sessionId, activity, status: 'cancelled' }
-  }
-}
-
-export const practiceReadingSuite = {
-  async create(payload = {}) {
-    const { session } = await createSuite(payload)
-    return session
-  },
-
-  async get(sessionId) {
-    const { session } = await getSuite(sessionId)
-    return session
-  },
-
-  async submitPassage(sessionId, assetId, payload = {}) {
-    const { result } = await submitSuitePassage({
-      suiteId: sessionId,
-      assetId,
-      assetRevision: payload.assetRevision ?? payload.asset?.schemaVersion ?? null,
-      assetFingerprint: payload.assetFingerprint || payload.asset?.fingerprint || null,
-      answers: payload.answers || payload.attempt?.answers || {},
-      markedQuestions: payload.markedQuestions || payload.attempt?.markedQuestions || [],
-      questionTimeline: payload.questionTimeline || payload.attempt?.questionTimelineLite || [],
-      durationMs: payload.durationMs ?? payload.attempt?.durationMs ?? null,
-      titleSnapshot: payload.titleSnapshot || null,
-      timerSnapshot: payload.timerSnapshot || null,
-      idempotencyKey: payload.idempotencyKey || newKey('suite-submit')
-    })
-    return result
-  },
-
-  async cancel(sessionId) {
-    const { session } = await cancelSuite(sessionId)
-    return session
   }
 }
 
@@ -313,7 +269,6 @@ export const practiceCoach = {
 export default {
   assets: practiceAssets,
   sessions: practiceSessions,
-  readingSuite: practiceReadingSuite,
   history: practiceHistory,
   coach: practiceCoach
 }

@@ -131,6 +131,8 @@ export interface DictionaryEntry {
 export interface ReadingHighlightControllerOptions {
   assetIdSource?: () => string | null | undefined
   reviewModeSource?: () => boolean | undefined
+  /** Whether mark edits are written to the attempt. Defaults to "not in review mode". */
+  persistsMarks?: () => boolean
   dictionaryLookupEnabled?: () => boolean
   sentenceAnalysisEnabled?: () => boolean
   onSentenceAnalysis?: (selection: SentenceSelection) => void
@@ -209,7 +211,6 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   let activeVocabularyOccurrence: VocabularyOccurrence | null = null
   let occurrenceUndo: { row: VocabularyOccurrence; token: string } | null = null
   let highlightWrites = Promise.resolve(true)
-  let highlightAttemptReady: void | Promise<boolean> = undefined
   let retryHighlightWrite: (() => Promise<boolean>) | null = null
   // IDs are allocated when marking. A null entry is always an explicit remove,
   // including a remove made while the initial insert is still in flight.
@@ -221,6 +222,10 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
 
   function reviewMode() {
     return Boolean(options.reviewModeSource?.())
+  }
+
+  function persistsMarks() {
+    return options.persistsMarks?.() ?? !reviewMode()
   }
 
   function canLookupDictionary() {
@@ -656,23 +661,19 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
   function queueHighlightWrite() {
     const generation = highlightPersistGeneration
     const targetAssetId = assetId()
-    if (!highlightChanges.size || !isTauriRuntime() || !targetAssetId || reviewMode()) return
-    if (!attemptId()) {
-      if (!ensureAttempt()) return
-      highlightAttemptReady = options.onAttemptEnsured?.()
-    }
+    if (!highlightChanges.size || !isTauriRuntime() || !targetAssetId || !persistsMarks()) return
+    if (!attemptId() && !ensureAttempt()) return
     const write = async () => {
-      if ((await highlightAttemptReady) === false) return false
+      if (generation !== highlightPersistGeneration || assetId() !== targetAssetId) return true
+      // A generated id alone does not satisfy the annotation foreign key.
+      if ((await options.onAttemptEnsured?.()) === false) return false
       if (generation !== highlightPersistGeneration || assetId() !== targetAssetId) return true
       // Suite drafts may receive their authoritative attempt id during save.
       const targetAttemptId = attemptId()
       if (!targetAttemptId) return false
       return persistHighlightChanges(generation, targetAssetId, targetAttemptId)
     }
-    retryHighlightWrite = async () => {
-      if ((await highlightAttemptReady) === false) highlightAttemptReady = options.onAttemptEnsured?.()
-      return write()
-    }
+    retryHighlightWrite = write
     highlightWrites = highlightWrites.then(write).catch(handleHighlightWriteError)
   }
 
@@ -745,7 +746,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
       ...highlightSnapshot.value.filter(record => !record.id || !records.has(record.id)),
       ...normalizeHighlightSnapshot([...records.values()])
     ]
-    if (!reviewMode()) {
+    if (persistsMarks()) {
       records.forEach((entry, id) => highlightChanges.set(id, entry))
       queueHighlightWrite()
     }
@@ -998,7 +999,7 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     }
     if (targets.length) {
       highlightSnapshot.value = highlightSnapshot.value.filter(entry => !entry.id || !removed.has(entry.id))
-      if (!reviewMode()) {
+      if (persistsMarks()) {
         removed.forEach(id => highlightChanges.set(id, null))
         queueHighlightWrite()
       }
@@ -1234,7 +1235,6 @@ export function useReadingHighlights(options: ReadingHighlightControllerOptions 
     highlightSnapshot.value = []
     highlightRestoreWarning.value = ''
     highlightWrites = Promise.resolve(true)
-    highlightAttemptReady = undefined
     retryHighlightWrite = null
     highlightChanges.clear()
     clearVocabularyHighlights()

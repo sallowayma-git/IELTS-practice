@@ -292,7 +292,7 @@ pub(super) fn launch(conn: &Connection, task: &Task, now: &DateTime<Utc>) -> DbR
     }
     let tag =
         crate::reading::question_kinds::library_tag(skill.strip_prefix("reading.").unwrap_or(""));
-    let mut stmt=conn.prepare("SELECT p.id FROM practice_assets p WHERE p.activity=?1 AND p.pdf_only=0 AND p.content_ref IS NOT NULL
+    let mut stmt=conn.prepare("SELECT p.id FROM practice_assets p WHERE p.activity=?1 AND p.pdf_only=0 AND p.content_ref IS NOT NULL AND p.id NOT LIKE 'idictation-listening-preview-%'
         AND NOT EXISTS(SELECT 1 FROM attempts a WHERE a.asset_id=p.id AND a.submitted_at IS NOT NULL)
         AND NOT EXISTS(SELECT 1 FROM json_each(?2,'$.avoidAssetIds') WHERE value=p.id)
         ORDER BY CASE WHEN ?3 IS NOT NULL AND EXISTS(SELECT 1 FROM json_each(p.question_kinds_json) WHERE value=?3) THEN 0 ELSE 1 END,p.id LIMIT 40")?;

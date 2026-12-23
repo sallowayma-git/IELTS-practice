@@ -5,6 +5,7 @@ import path from 'node:path'
 import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
 import { applyUiLocale, t } from '../../../apps/writing-vue/src/i18n/index.js'
+import * as hotlist from '../../../plug/jiufen/hotlist.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -19,6 +20,7 @@ function loadModule(relativePath, injected = {}) {
   source = source
     .replace(/import\s+\{([^}]+)\}\s+from\s+'(?:\.\.\/)+i18n\/index\.js'/g, 'const {$1} = __deps.i18n')
     .replace(/import\s+\{([^}]+)\}\s+from\s+'vue'/g, 'const {$1} = __deps.vue')
+    .replace(/import\s+\{([^}]+)\}\s+from\s+'(?:\.\.\/)+plug\/jiufen\/hotlist\.js'/g, 'const {$1} = __deps.hotlist')
     .replace(/import\s+\{([^}]+)\}\s+from\s+'\.\/api'/g, 'const {$1} = __deps.api')
     .replace(/import\s+\{([^}]+)\}\s+from\s+'\.\/contracts'/g, 'const {$1} = __deps.contracts')
     .replace(/import\s+\{([^}]+)\}\s+from\s+'\.\/readingAssetCore\.js'/g, 'const {$1} = __deps.readingAssetCore')
@@ -28,7 +30,7 @@ function loadModule(relativePath, injected = {}) {
     .replace(/dependencies\s*:\s*(?:ReadingLibraryDependencies|ReadingHistoryDependencies|ReadingAssetDependencies)/g, 'dependencies')
     .replace(/assetId\s*:\s*string/g, 'assetId')
     .replace(/\bpayload\s*:\s*unknown\b/g, 'payload')
-    .replace(/options\s*:\s*\{\s*afterLoad\?:\s*\(asset\s*:\s*ReadingAsset\)\s*=>\s*Promise<void>\s*\|\s*void\s*\}/g, 'options')
+    .replace(/options\s*:\s*\{\s*snapshot\?:\s*ReadingAsset,\s*afterLoad\?:\s*\(asset\s*:\s*ReadingAsset\)\s*=>\s*Promise<void>\s*\|\s*void\s*\}/g, 'options')
     .replace(/export function /g, 'function ')
     .concat('\nmodule.exports = { ')
   source += exportNames.join(', ') + ' }\n'
@@ -42,6 +44,7 @@ function loadModule(relativePath, injected = {}) {
         computed: (getter) => ({ get value() { return getter() } })
       },
       i18n: { t },
+      hotlist,
       api: {},
       contracts: {},
       readingAssetCore: {},
@@ -107,6 +110,11 @@ async function testReadingPageLoadAssetSuccessAndFailure() {
     { assetId: 'reading-01' },
     { afterLoad: 'reading-01' }
   ])
+
+  const snapshot = { id: 'archived', payload: { questionOrder: ['q1'] } }
+  const original = await success.loadReadingAsset('archived', { snapshot })
+  assert.strictEqual(original, snapshot)
+  assert.strictEqual(successCalls.length, 2, 'saved snapshots must not fetch the current paper')
 
   const failed = useReadingAsset({
     api: {

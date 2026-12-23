@@ -99,7 +99,8 @@ def check(browser, base):
     expect(online_only.locator('[data-reading-attempt-count] strong')).to_have_text('1')
     expect(online_only.locator('[data-reading-average-duration] strong')).to_have_text('—')
     expect(title_only.locator('[data-reading-attempt-count] strong')).to_have_text('0')
-    expect(page.locator('[data-reading-asset-id="jiufen:reading:loose-title"]')).to_have_count(0)
+    same_title_remote = page.locator('[data-reading-asset-id="jiufen:reading:loose-title"]')
+    expect(same_title_remote.locator('[data-reading-attempt-count] strong')).to_have_text('8')
     first.locator('[data-reading-favorite]').click()
     completion_dot = second.locator('[data-reading-manually-done]')
     expect(completion_dot).to_have_attribute('data-accuracy-band', 'none')
@@ -134,12 +135,14 @@ def check(browser, base):
     expect(remote).to_have_count(0)
     expect(online_only).to_be_visible()
     expect(title_only).to_have_count(0)
+    expect(same_title_remote).to_be_visible()
     completion.select_option('new')
     expect(first).to_have_count(0)
     expect(second).to_have_count(0)
     expect(remote).to_be_visible()
     expect(online_only).to_have_count(0)
     expect(title_only).to_be_visible()
+    expect(same_title_remote).to_have_count(0)
     completion.select_option('all')
 
     first.locator('[data-action=start]').click()
@@ -187,6 +190,8 @@ def check(browser, base):
       const records = JSON.parse(localStorage.getItem('submittedAttempts') || '{}');
       records[id] = {attempt: {id, assetId, activity: 'reading', status: 'completed',
         scoreValue: 1 / 13, correctCount: 1, questionCount: 13,
+        annotations: [{scope: 'source', kind: 'zyz-import', attemptId: id, assetId,
+          anchor: {matchedFingerprint: 'fixture-' + assetId}}],
         answers: [{questionId: 'q1', answer: 'historic answer', isCorrect: false}]}};
       localStorage.setItem('submittedAttempts', JSON.stringify(records));
     }''', {'id': imported_attempt, 'assetId': FIRST})

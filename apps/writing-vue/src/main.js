@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
+import { archivedLocation } from './api/archived-reading.js'
 import { initializeAppearance } from './composables/appearance.js'
 import { useAppUpdates } from './composables/useAppUpdates.js'
 import { installHistoryReturn } from './modules/history/return.js'
@@ -129,9 +130,7 @@ const router = createRouter({
         },
         {
             path: '/online-reading-suite/:suiteId',
-            name: 'OnlineReadingSuite',
-            component: () => import('./views/OnlineReadingSuitePage.vue'),
-            props: true
+            redirect: to => archivedLocation(to.params.suiteId, to.query)
         },
         {
             path: '/reading-suite/:sessionId/review',

@@ -3,10 +3,10 @@ import { listAnnotations, lookupDictionary } from './enrichment-repository.js'
 import { idictation, isIdictationReading } from './idictation.js'
 import { jiufen, isJiufenAsset } from './jiufen.js'
 import { getIndexedListeningAssetPayload } from './listening-repository.js'
-import { onlineReadingSuite } from './commands.js'
+import { suiteWorkflow } from './commands.js'
+import { archivedLocation } from './archived-reading.js'
 import { getReadingAssetPayload } from './reading-repository.js'
 import { expandQuestionSequence, normalizeQuestionId, resolveAnswerAliases } from '@/modules/practice-reading/readingQuestionIds'
-import { suiteDisplayQuestionCount } from '@/modules/practice-reading/suiteNumbering.js'
 import { listeningQuestionLocation } from '@/modules/practice-listening/listeningBlindReview.js'
 
 const unavailableKey = 'history.the-question-or-explanation-is-unavailable'
@@ -147,18 +147,10 @@ export function explanationFor(payload, explanations, id) {
 async function reviewMaterial(occurrence, listeningFill) {
   const { activity, assetId, assetFingerprint, attemptId, onlineSuiteId, onlineSuitePart } = occurrence
   if (onlineSuiteId) {
-    const suite = await onlineReadingSuite.get(onlineSuiteId)
-    const slot = suite.slots?.find(item => item.part === onlineSuitePart)
-    const preceding = suite.slots?.slice(0, suite.slots.indexOf(slot)) || []
-    let offset = preceding.reduce((total, item) => total + (item.payload?.questionOrder || [])
-      .reduce((count, id) => count + suiteDisplayQuestionCount(item.payload.questionDisplayMap?.[id]), 0), 0)
-    const questionLabels = Object.fromEntries((slot?.payload?.questionOrder || []).map(id => {
-      const width = suiteDisplayQuestionCount(slot.payload.questionDisplayMap?.[id])
-      const first = offset + 1
-      offset += width
-      return [id, width === 1 ? String(first) : `${first}–${offset}`]
-    }))
-    return { payload: slot?.payload, review: slot?.review, questionLabels }
+    const { params, query } = archivedLocation(onlineSuiteId, { part: onlineSuitePart })
+    const { passages } = await suiteWorkflow.review(params.sessionId)
+    const passage = passages[Number(query.part)]
+    return { payload: passage?.entry.snapshot.asset.payload, questionLabels: passage?.displayMap }
   }
   if (isJiufenAsset(assetId)) {
     if (listeningFill) {
@@ -256,7 +248,7 @@ export async function loadMistakeDetail(occurrence, { listeningFill = false } = 
 export function mistakeReviewLocation({ activity, assetId, attemptId, questionId, suiteId, onlineSuiteId, onlineSuitePart }) {
   const query = { question: questionId }
   if (onlineSuiteId) {
-    return { name: 'OnlineReadingSuite', params: { suiteId: onlineSuiteId }, query: { ...query, part: onlineSuitePart } }
+    return archivedLocation(onlineSuiteId, { ...query, part: onlineSuitePart }, true)
   }
   if (!assetId || !attemptId) return null
   if (activity === 'listening') {

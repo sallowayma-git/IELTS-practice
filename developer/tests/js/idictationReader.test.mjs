@@ -88,6 +88,8 @@ test('a pending reading exits without an autosave but protects edits while submi
   const end = source.indexOf('let snapshotMessageTimer', start)
   const state = {
     isSavedSuiteSwitch: () => false, suiteSwitchAssetId: vue.ref(''),
+    endingSuite: vue.ref(false), suiteOutdated: vue.ref(false), timerRunning: vue.ref(false), stopPracticeTimer() {}, isEndlessMode: vue.ref(false),
+    activeSuiteSessionId: vue.ref(''), commitPendingText() {},
     flushReadingEdits: async () => true, idictationSending: vue.ref(false),
     idictation: { readingState: async () => ({ phase: 'ready' }) },
     readingFrozen: examLibrary({}).readingFrozen,
@@ -105,9 +107,15 @@ test('a pending reading exits without an autosave but protects edits while submi
     return guard
   }`)(state)
   assert.notEqual(await leave(), false)
+  // A preview paper saves its local draft on the way out like any other paper.
+  let previewSaves = 0
+  const refuseSave = state.draftQueue
+  state.draftQueue = { save: async () => { previewSaves += 1; return true }, flush: async () => true }
   state.readOnlyMode.value = false
   state.idictationPreview.value = true
   assert.notEqual(await leave(), false)
+  assert.equal(previewSaves, 1)
+  state.draftQueue = refuseSave
   state.idictationPreview.value = false
   state.readOnlyMode.value = true
   state.idictationSending.value = true
@@ -173,7 +181,7 @@ test('material reading takes the early branch before exam initialization', async
   const restored = []
   const unexpected=()=>{throw new Error('material reached exam side effect')}
   const noop=()=>{}
-  const context={t,assetLoadGeneration:0,pageAlive:ref(true),examReady:ref(true),draftQueue:{reset:noop},tauriAttemptId:'old',
+  const context={t,suiteOutdated:ref(false),practiceSuite:{awaitingStatus:ref(false)},suiteSubmitFailed:ref(false),assetLoadGeneration:0,pageAlive:ref(true),examReady:ref(true),draftQueue:{reset:noop},tauriAttemptId:'old',
     idictationExam:ref(false), idictationState:ref(null), idictationPending:ref(false),
     unavailableVersion:ref(false),previousVersionRecord:ref(null),isTauriRuntime:()=>true,
     props:{assetId:'idictation-material-test'},route:{params:{},query:{}},error:ref(''),submitError:ref(''),submission:ref(null),
@@ -203,6 +211,7 @@ test('late memorize and endless responses cannot navigate over a new Reader', as
   const {useReadingModeFlow}=moduleFrom('apps/writing-vue/src/modules/practice-reading/useReadingModeFlow.ts', {
     'vue':vue,'@/api/tauri-bridge.js':{isTauriRuntime:()=>true},
     '@/api/commands.js': { suiteWorkflow: {} },
+    '../practice-library/suiteLock.js': {},
     '@/api/modes-repository.js':{createMemorize:()=>new Promise(done=>resolve=done),getEndless:()=>new Promise(done=>resolve=done)},
     './readingModeFlowCore.js':{buildEndlessNextRoute:id=>({params:{assetId:id}})}
   })

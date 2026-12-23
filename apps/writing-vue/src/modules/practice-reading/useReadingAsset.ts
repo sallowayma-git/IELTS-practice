@@ -23,7 +23,7 @@ export function useReadingAsset(dependencies: ReadingAssetDependencies = {}) {
   const error = ref(controller.state.error)
   const payload = computed(() => asset.value?.payload || null)
 
-  async function loadReadingAsset(assetId: string, options: { afterLoad?: (asset: ReadingAsset) => Promise<void> | void } = {}) {
+  async function loadReadingAsset(assetId: string, options: { snapshot?: ReadingAsset, afterLoad?: (asset: ReadingAsset) => Promise<void> | void } = {}) {
     loading.value = true
     try {
       const data = await controller.loadReadingAsset(assetId, options)

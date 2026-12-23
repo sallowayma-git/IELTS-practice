@@ -78,3 +78,34 @@ fn jijing_single_part_preserves_question_labels_and_never_accepts_the_wrong_part
     part["title"] = json!("Part 2");
     assert!(convert_jijing_part("owner", "2101", paper, &grant, part).is_err());
 }
+
+#[test]
+fn preview_keeps_drafts_highlights_and_flags_without_entering_the_library() {
+    use ielts_db::listening::attempt::{
+        get_open_listening_draft_with_position, save_listening_draft_with_position, ListeningDraftPosition,
+    };
+    let (id, payload) = convert("owner", "2101", &suite()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = ielts_db::open_connection(&ielts_db::DbOpenOptions::create(dir.path().join("preview.sqlite"))).unwrap();
+    ielts_db::migrate(&mut conn).unwrap();
+    let assets = dir.path().join("assets");
+    keep_preview(&conn, &assets, "2101", &id, &payload).unwrap();
+    keep_preview(&conn, &assets, "2101", &id, &payload).unwrap();
+    let stored: Value = serde_json::from_slice(&std::fs::read(assets.join(format!("{id}.json"))).unwrap()).unwrap();
+    assert!(stored.get("studyMaterial").is_none(), "no audio address on disk");
+    assert!(ielts_db::list_listening_assets(&conn).unwrap().is_empty());
+
+    let cmd = serde_json::from_value(json!({
+        "attemptId":"preview-attempt","assetId":id,"answers":{"q1":"A"},
+        "markedQuestions":["q1"],"idempotencyKey":"preview"
+    })).unwrap();
+    let position = ListeningDraftPosition { part: 1, question_id: None, audio_position_ms: 0 };
+    save_listening_draft_with_position(&conn, &cmd, Some(&position)).unwrap();
+    let annotation = serde_json::from_value(json!({
+        "attemptId":"preview-attempt","assetId":id,"scope":"listening-1","anchor":{"text":"word"}
+    })).unwrap();
+    ielts_db::upsert_annotation(&conn, &annotation).unwrap();
+    let draft = get_open_listening_draft_with_position(&conn, &id).unwrap().unwrap();
+    assert!(draft.attempt.answers.iter().any(|a| a.question_id == "q1" && a.marked));
+    assert_eq!(draft.resume_position, Some(position));
+}
