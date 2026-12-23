@@ -1,6 +1,6 @@
 package org.ielts.evo.android
 
-import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.ui.test.*
@@ -95,18 +95,29 @@ class BackupUiTest {
     }
     @Test fun backupControlsRemainUsable() {
         runBlocking { app.preferences.setTheme("dark") }
-        compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("backup-export"))
-        compose.onNodeWithTag("backup-export").performScrollTo().assertIsDisplayed().assertIsEnabled()
-        screenshot("controls-portrait")
-        val initial = compose.activity.requestedOrientation
+        device.setOrientationNatural()
+        device.waitForIdle()
+        val naturalLandscape = device.displayWidth > device.displayHeight
         try {
-            compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            compose.waitUntil(20_000) { app.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE }
-            device.waitForIdle(); waitFor("settings-list")
-            compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("backup-export"))
-            compose.onNodeWithTag("backup-export").performScrollTo().assertIsDisplayed().assertIsEnabled()
-            screenshot("controls-landscape")
-        } finally { compose.activity.requestedOrientation = initial }
+            for (rotated in listOf(false, true)) {
+                if (rotated) device.setOrientationLeft() else device.setOrientationNatural()
+                val landscape = if (rotated) !naturalLandscape else naturalLandscape
+                val expected = if (landscape) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
+                compose.waitUntil(20_000) {
+                    (device.displayWidth > device.displayHeight) == landscape && compose.runOnUiThread {
+                        androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                            .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance<MainActivity>()
+                            .any { it.resources.configuration.orientation == expected && it.window.decorView.let { view ->
+                                view.isAttachedToWindow && !view.isLayoutRequested && (view.width > view.height) == landscape
+                            } }
+                    }
+                }
+                compose.waitForIdle(); waitFor("settings-list")
+                compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("backup-export"))
+                compose.onNodeWithTag("backup-export").performScrollTo().assertIsDisplayed().assertIsEnabled()
+                screenshot(if (landscape) "controls-landscape" else "controls-portrait")
+            }
+        } finally { device.setOrientationNatural(); device.unfreezeRotation() }
         assertEquals(backupFixture(), runBlocking { app.backups.capture() })
     }
 }
