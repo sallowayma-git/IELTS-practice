@@ -16,57 +16,38 @@
         >
       </template>
 
-      <div class="listening-library__controls">
-        <button v-if="!suiteDraft" class="btn btn-secondary btn-sm" type="button" data-listening-suite-open @click="openSuiteSelector">{{ t('listening.suite-practice') }}</button>
-        <LibraryFilters v-model:source="sourceFilter" v-model:part="partFilter" :parts="SUITE_PARTS" :show-source="!suiteDraft"
-          :extra-sources="extraSources" />
-        <div v-if="!loading && !error && allAssets.length && !sourceFilter.startsWith('idictation')" class="listening-library__toolbar" role="group" :aria-label="t('listening.listening-filters')">
-          <label v-if="categories.length" class="listening-library__filter">
-            <span>{{ t('listening.scenario') }}</span>
-            <select v-model="categoryFilter" class="input">
-              <option value="all">{{ t('listening.all-scenarios') }}</option>
-              <option v-for="category in categories" :key="category" :value="category">{{ category }}</option>
-            </select>
-          </label>
-          <label v-if="frequencies.length" class="listening-library__filter">
-            <span>{{ t('listening.frequency') }}</span>
-            <select v-model="frequencyFilter" class="input">
-              <option value="all">{{ t('listening.all-frequencies') }}</option>
-              <option v-for="frequency in frequencies" :key="frequency" :value="frequency">
-                {{ frequencyLabel(frequency) }}
-              </option>
-            </select>
-          </label>
-          <div class="segmented listening-library__toggles" role="group" :aria-label="t('listening.library-filters')">
-            <button type="button" class="segmented-item" :class="{ active: hotlistOnly }"
-              :aria-pressed="hotlistOnly" data-hotlist-filter @click="hotlistOnly = !hotlistOnly">{{ t('listening.trending') }}</button>
-            <button type="button" class="segmented-item" :class="{ active: favoritesOnly }" :aria-pressed="favoritesOnly" :disabled="!flagsReady"
-              data-listening-favorites-filter @click="favoritesOnly = !favoritesOnly">{{ t('listening.favourites-only') }}</button>
-          </div>
-          <p class="listening-library__count" role="status">{{ filteredAssets.length }} {{ t('listening.sets') }}</p>
+      <LibraryToolbar
+        :label="t('listening.listening-filters')"
+        :filters="toolbarFilters"
+        :favorite="favoriteToggle"
+        :hotlist="hotlistToggle"
+        :count="filtersReady ? t('listening.count-sets', { p0: filteredAssets.length }) : ''"
+        :suite="suiteDraft ? null : { attrs: { 'data-listening-suite-open': '' } }"
+        @reset="resetFilters"
+        @suite="openSuiteSelector"
+      >
+        <ArticleFilters v-if="sourceFilter==='idictation'" />
+        <div v-if="sourceFilter==='idictation-exam'" class="listening-library__provider-controls">
+          <button class="btn btn-secondary" type="button" :disabled="listeningBusy" @click="loadListeningCatalog()">
+            {{ listeningBusy ? t('listening.loading-cambridge-ielts-listening') : t('listening.load-cambridge-ielts-academic-listening') }}
+          </button>
+          <p v-if="listeningError" class="inline-message inline-message-error" role="alert">{{ listeningError }}</p>
         </div>
-        <p v-if="hotlistView && hotlistSkipped" class="listening-library__note" role="status">{{ t('listening.trending-recall-skipped') }}</p>
-      </div>
-
-      <ArticleFilters v-if="sourceFilter==='idictation'" />
-      <div v-if="sourceFilter==='idictation-exam'" class="listening-library__provider-controls">
-        <button class="btn btn-secondary" type="button" :disabled="listeningBusy" @click="loadListeningCatalog()">
-          {{ listeningBusy ? t('listening.loading-cambridge-ielts-listening') : t('listening.load-cambridge-ielts-academic-listening') }}
-        </button>
-        <p v-if="listeningError" class="inline-message inline-message-error" role="alert">{{ listeningError }}</p>
-      </div>
-      <div v-if="sourceFilter==='idictation-jijing'" class="listening-library__provider-controls">
-        <button class="btn btn-secondary" type="button" :disabled="listeningBusy" @click="loadListeningCatalog('jijing')">
-          {{ listeningBusy ? t('listening.loading-recalled-listening-questions') : t('listening.load-recalled-listening-questions') }}
-        </button>
-        <label>{{ t('listening.practice-scope') }}
-          <select v-model="jijingScope" class="input">
-            <option value="suite">{{ t('listening.full-set') }}</option>
-            <option value="part">{{ t('listening.single-part') }}</option>
-          </select>
-        </label>
-        <p v-if="listeningError" class="inline-message inline-message-error" role="alert">{{ listeningError }}</p>
-      </div>
+        <div v-if="sourceFilter==='idictation-jijing'" class="listening-library__provider-controls">
+          <button class="btn btn-secondary" type="button" :disabled="listeningBusy" @click="loadListeningCatalog('jijing')">
+            {{ listeningBusy ? t('listening.loading-recalled-listening-questions') : t('listening.load-recalled-listening-questions') }}
+          </button>
+          <label>{{ t('listening.practice-scope') }}
+            <select v-model="jijingScope" class="select">
+              <option value="suite">{{ t('listening.full-set') }}</option>
+              <option value="part">{{ t('listening.single-part') }}</option>
+            </select>
+          </label>
+          <p v-if="listeningError" class="inline-message inline-message-error" role="alert">{{ listeningError }}</p>
+        </div>
+      </LibraryToolbar>
+      <LibraryFilters />
+      <p v-if="hotlistView && hotlistSkipped" class="listening-library__note" role="status">{{ t('listening.trending-recall-skipped') }}</p>
     </LibrarySearchCard>
 
     <div class="listening-library__body scroll-region">
@@ -130,7 +111,7 @@
             <button v-else-if="suiteDraft" class="btn btn-sm" type="button" data-listening-suite-pick
               :class="suiteDraft[item.parts[0]]?.id === item.id ? 'btn-secondary' : 'btn-primary'"
               :aria-pressed="suiteDraft[item.parts[0]]?.id === item.id" :disabled="suiteBusy" @click="pickSuiteCard(item)">
-              {{ pickLabel(item) }}
+              {{ suitePickLabel(item) }}
             </button>
             <button v-else-if="item.provider" class="btn btn-secondary btn-sm listening-card__start" type="button" :disabled="openingRemote" @click="openRemote(item)">
               {{ item.practiceKind === 'material' ? t('listening.open-intensive-listening') : item.provider.startsWith('idictation') ? t('listening.open-test') : t('listening.start-practice') }}
@@ -146,31 +127,20 @@
       <LibrarySuiteSelection
         v-if="suiteDraft"
         data-listening-suite-draft
-        :parts="SUITE_PARTS"
-        :picks="suiteDraft"
+        v-bind="suiteBarProps"
+        v-on="suiteBarEvents"
         :title="t('listening.suite-set')"
         :hint="t('listening.suite-pick-one-per-part')"
-        :confirm-label="t('listening.suite-start')"
-        :ready="suiteReady"
-        :busy="suiteBusy"
         :error="suiteError"
         @focus-part="partFilter = $event"
-        @remove="removeSuitePick"
-        @cancel="cancelSuiteDraft"
-        @confirm="confirmSuite"
       />
     </div>
 
-    <ReadingSuiteSelector
-      :suite-mode-selector-open="suiteOpen"
-      :suite-flow-options="suiteFlowOptions"
-      :selected-suite-flow-mode="suiteFlowMode"
-      :suite-frequency-options="suiteScopeOptions"
-      v-model:selected-suite-frequency-scope="suiteScope"
-      :busy="suiteBusy"
-      :error="suiteError || suiteBlocker"
-      @close-suite-mode-selector="closeSuiteSelector"
-      @select-suite-flow-mode="selectSuiteFlow"
+    <LibrarySuiteSetup
+      v-bind="suiteDialogProps"
+      v-on="suiteDialogEvents"
+      :title="t('listening.build-set')"
+      :subtitle="t('reading.the-selected-mode-stays-fixed-for')"
     />
   </section>
 </template>
@@ -196,7 +166,9 @@ import { listeningExamCards, listeningBusy, listeningError, loadListeningCatalog
 import {connected as jiufenConnected, syncing as jiufenSyncing, remoteCards, openNativeUnit} from '../../../../plug/jiufen/library.js'
 import { hasHotlistGaps, hotlistComparator } from '../../../../plug/jiufen/hotlist.js'
 import MascotState from '@/components/mascot/MascotState.vue'
-import ReadingSuiteSelector from '@/modules/practice-reading/components/ReadingSuiteSelector.vue'
+import LibrarySuiteSetup from '@/components/library/LibrarySuiteSetup.vue'
+import LibraryToolbar from '@/components/library/LibraryToolbar.vue'
+import { partField, sourceField } from '@/modules/practice-library/toolbarFields.js'
 import { useTauriPreferences } from '@/composables/useTauriPreferences.js'
 import { SUITE_PARTS, isSuiteCandidate } from '@/modules/practice-listening/listeningSuite.js'
 import { useListeningSuiteStart } from '@/modules/practice-listening/useListeningSuiteStart.js'
@@ -226,14 +198,12 @@ const onlineListening = remoteCards('listening')
 const router = useRouter()
 const route = useRoute()
 const {
-  open: suiteOpen, flowMode: suiteFlowMode, scope: suiteScope, busy: suiteBusy, error: suiteError,
-  blocker: suiteBlocker, draft: suiteDraft, ready: suiteReady,
-  flowOptions: suiteFlowOptions, scopeOptions: suiteScopeOptions,
-  openSelector: openSuiteSelector, close: closeSuiteSelector, selectFlow, pick: pickSuiteCard,
-  remove: removeSuitePick, cancel: cancelSuiteDraft, confirm: confirmSuite
+  openSelector: openSuiteSelector, pick: pickSuiteCard, pickLabel: suitePickLabel,
+  draft: suiteDraft, busy: suiteBusy, error: suiteError,
+  dialogProps: suiteDialogProps, dialogEvents: suiteDialogEvents, barProps: suiteBarProps, barEvents: suiteBarEvents
 } = useListeningSuiteStart({
   cards: onlineListening, connected: jiufenConnected, syncing: jiufenSyncing,
-  preferences: useTauriPreferences(['listening_suite_flow_mode']), router
+  preferences: useTauriPreferences(['listening_suite_flow_mode']), router, onCustom: enterCustomSuite
 })
 const sourceFilter = ref('all'), partFilter = ref('all')
 const extraSources = lanSources([
@@ -302,6 +272,51 @@ const { visibleItems: visibleAssets, hasMore: hasMoreAssets, sentinel } = useInc
 const practiceQueueEntries = computed(() => filteredAssets.value.filter(item => supportsFlags(item) && item.available !== false)
   .map(item => ({ id: item.id, assetId: item.provider ? undefined : item.id, activity: 'listening', provider: item.provider, unitId: item.unitId })))
 
+// The iDictation catalogues carry no scenario, frequency or marks to filter by.
+const filtersReady = computed(() => !loading.value && !error.value && allAssets.value.length > 0
+  && !sourceFilter.value.startsWith('idictation'))
+
+const toolbarFilters = computed(() => ({
+  source: suiteDraft.value ? null : sourceField(sourceFilter.value, value => { sourceFilter.value = value }, extraSources),
+  part: partField(partFilter.value, value => { partFilter.value = value }, SUITE_PARTS),
+  category: filtersReady.value && categories.value.length ? {
+    value: categoryFilter.value, set: value => { categoryFilter.value = value },
+    empty: 'all', label: t('listening.scenario'), emptyLabel: t('listening.all-scenarios'),
+    attrs: { 'data-listening-category-filter': '' },
+    options: categories.value.map(value => ({ value, label: value }))
+  } : null,
+  frequency: filtersReady.value && frequencies.value.length ? {
+    value: frequencyFilter.value, set: value => { frequencyFilter.value = value },
+    empty: 'all', label: t('listening.frequency'), emptyLabel: t('listening.all-frequencies'),
+    attrs: { 'data-listening-frequency-filter': '' },
+    options: frequencies.value.map(value => ({ value, label: frequencyLabel(value) }))
+  } : null
+}))
+const favoriteToggle = computed(() => filtersReady.value ? {
+  pressed: favoritesOnly.value, disabled: !flagsReady.value,
+  toggle: () => { favoritesOnly.value = !favoritesOnly.value },
+  attrs: { 'data-listening-favorites-filter': '' }
+} : null)
+const hotlistToggle = computed(() => filtersReady.value ? {
+  pressed: hotlistOnly.value, toggle: () => { hotlistOnly.value = !hotlistOnly.value },
+  attrs: { 'data-hotlist-filter': '' }
+} : null)
+
+function resetFilters() {
+  sourceFilter.value = 'all'
+  partFilter.value = 'all'
+  categoryFilter.value = 'all'
+  frequencyFilter.value = 'all'
+  hotlistOnly.value = false
+  favoritesOnly.value = false
+}
+
+// Picking starts from the whole library, whatever was being browsed.
+function enterCustomSuite() {
+  resetFilters()
+  searchKeyword.value = ''
+}
+
 function supportsFlags(item) {
   return item.practiceKind !== 'material' && (!item.provider || item.provider === 'jiufen')
 }
@@ -359,26 +374,6 @@ async function loadAssets() {
 
 const openingRemote = ref(false)
 const openError = ref('')
-
-function selectSuiteFlow(mode) {
-  void selectFlow(mode)
-  if (!suiteDraft.value) return
-  // Picking starts from the whole library, whatever was being browsed.
-  sourceFilter.value = 'all'
-  partFilter.value = 'all'
-  searchKeyword.value = ''
-  categoryFilter.value = 'all'
-  frequencyFilter.value = 'all'
-  hotlistOnly.value = false
-  favoritesOnly.value = false
-}
-
-function pickLabel(item) {
-  const part = item.parts[0]
-  const pick = suiteDraft.value[part]
-  if (pick?.id === item.id) return t('reading.selected')
-  return t(pick ? 'reading.replace' : 'listening.suite-pick', { p0: part })
-}
 
 function localTarget(item) {
   return { name: 'PracticeListening', params: { assetId: item.id } }

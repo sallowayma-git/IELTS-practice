@@ -4,7 +4,7 @@
       <button class="btn btn-primary co-rail__new" type="button" @click="$emit('new')">+ {{ t('companion.new-thread') }}</button>
       <label class="co-search">
         <span class="sr-only">{{ t('companion.search') }}</span>
-        <input ref="searchField" v-model="list.query.value" class="input" type="search" :placeholder="t('companion.search-placeholder')" @keydown.esc="list.query.value = ''" />
+        <input ref="searchField" v-model="list.query.value" class="input" type="search" :placeholder="t('companion.search-placeholder')" @keydown.esc="clearSearch" />
         <kbd class="co-search__key" aria-hidden="true">Ctrl K</kbd>
       </label>
       <div class="segmented co-filter" role="group" :aria-label="t('companion.filter')">
@@ -61,6 +61,13 @@ const handlers = {
   onRename: (id, title) => emit('rename', id, title),
   onPin: (id, pinned) => emit('pin', id, pinned),
   onRemove: (id) => emit('remove', id)
+}
+
+// Escape empties a filled search box first; only then does it reach the drawer.
+function clearSearch(event) {
+  if (!props.list.query.value) return
+  event.stopPropagation()
+  props.list.query.value = ''
 }
 
 function onScroll(event) {

@@ -164,6 +164,12 @@ const routeViewKey = computed(() => {
   padding-top: var(--anth-space-6);
 }
 
+@media (max-width: 1100px), (max-height: 800px) {
+  .app-main:not(.app-main--frameless, .app-main--bleed) {
+    padding-top: 12px;
+  }
+}
+
 /* Exam freeze: below 900px the frameless exam main has always carried the
    legacy shell gutter. Pinned so the CD-IELTS screens stay pixel-identical. */
 @media (max-width: 900px) {

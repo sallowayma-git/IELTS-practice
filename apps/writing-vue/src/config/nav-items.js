@@ -1,16 +1,19 @@
 import { t } from '../i18n/index.js'
 import { featureFlags } from './feature-flags.js'
 import { coachDisplayName } from '../modules/companion/coach-name.js'
-import { lanBlocksNavKey } from '../utils/lan-mode.js'
+import { lanBlocksNavKey, lanHides } from '../utils/lan-mode.js'
 
 // Top-nav catalog. Array order is the default order; users may reorder and
 // hide entries via useNavLayout. `pinned` entries can be reordered but never hidden.
 
 // Each entry owns the path prefixes it represents; the first match wins.
 // Entries that share a route are told apart by `view`, the route's `view` query
-// ('' when it has none).
+// ('' when it has none), and by `mode`, its `mode` query.
 // `sub` entries render as a second row while their parent is active.
 const libraryView = (view) => ({ path: '/', query: { view } })
+const vocabularyMode = (key, mode, label) => ({
+  key, mode, to: { path: '/vocabulary', query: { mode } }, get label() { return label() }, match: ['/vocabulary'], view: ''
+})
 
 export const NAV_ITEMS = [
   { key: 'overview', to: '/', get label() { return t('shell.overview') }, match: ['/'], view: '', pinned: true },
@@ -37,7 +40,9 @@ export const NAV_ITEMS = [
     get label() { return t('shell.vocabulary') },
     match: ['/vocabulary'],
     sub: [
-      { key: 'study', to: '/vocabulary', get label() { return t('shell.study-words') }, match: ['/vocabulary'], view: '' },
+      vocabularyMode('study', 'review', () => t('vocabulary.review')),
+      vocabularyMode('dictation', 'dictation', () => t('vocabulary.dictation')),
+      ...(lanHides('expressions') ? [] : [vocabularyMode('paraphrase', 'paraphrase', () => t('expressions.pairs'))]),
       { key: 'words', to: { path: '/vocabulary', query: { view: 'words' } }, get label() { return t('shell.word-lists') }, match: ['/vocabulary'], view: 'words' }
     ]
   },

@@ -1,8 +1,9 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { formatUiDate, t } from '@/i18n/index.js'
 import { summarizeMemory } from './memoryModel.js'
 import { binLabel } from './memoryBins.js'
+import { useCompactLayout } from '@/composables/useCompactLayout.js'
 import './memory-bins.css'
 
 const props = defineProps({
@@ -12,6 +13,10 @@ const props = defineProps({
   now: { type: Number, default: undefined }
 })
 const emit = defineEmits(['select-bin'])
+
+// Small windows show one summary line; the full view is one press away.
+const compact = useCompactLayout()
+const expanded = ref(false)
 
 const DAY_MS = 86_400_000
 const summary = computed(() => summarizeMemory(props.reviews, props.now))
@@ -53,7 +58,23 @@ function barPath({ x, y, h }) {
 </script>
 
 <template>
-  <section class="memory-overview" :aria-label="t('memory.overview')">
+  <section class="memory-overview" :class="{ 'is-line': compact && !expanded }" :aria-label="t('memory.overview')">
+    <div v-if="compact && !expanded" class="memory-overview__line">
+      <div class="memory-overview__chips" role="group" :aria-label="t('memory.bins-label')">
+        <button type="button" class="memory-overview__chip" :aria-pressed="activeBin === 'due' ? 'true' : 'false'" @click="pick('due')">
+          {{ t('memory.due-today') }} <strong>{{ summary.due }}</strong>
+        </button>
+        <button v-for="item in bins" :key="item.bin" type="button" class="memory-overview__chip" :data-memory-bin="item.bin"
+          :aria-pressed="activeBin === item.bin ? 'true' : 'false'" @click="pick(item.bin)">
+          {{ item.label }} <strong>{{ item.count }}</strong>
+        </button>
+      </div>
+      <button v-if="activeBin !== ''" type="button" class="btn btn-ghost btn-sm" data-memory-clear @click="emit('select-bin', '')">{{ t('memory.clear-filter') }}</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-memory-expand aria-expanded="false" @click="expanded = true">{{ t('memory.expand') }}</button>
+    </div>
+
+    <template v-else>
+    <button v-if="compact" type="button" class="btn btn-ghost btn-sm memory-overview__fold" data-memory-expand aria-expanded="true" @click="expanded = false">{{ t('memory.collapse') }}</button>
     <div class="memory-overview__top">
       <button
         type="button"
@@ -108,6 +129,7 @@ function barPath({ x, y, h }) {
         <li>{{ t('memory.how-max') }}</li>
       </ul>
     </details>
+    </template>
   </section>
 </template>
 
@@ -221,7 +243,29 @@ function barPath({ x, y, h }) {
   line-height: 1.6;
 }
 
-@media (max-width: 520px) {
+.memory-overview.is-line { padding: 0; border: 0; background: none; box-shadow: none; }
+.memory-overview__line { display: flex; align-items: center; gap: var(--anth-space-1); min-width: 0; }
+.memory-overview__chips { display: flex; flex: 1 1 auto; gap: var(--anth-space-1); min-width: 0; overflow-x: auto; }
+.memory-overview__chip {
+  flex: none;
+  min-height: 36px;
+  padding: 0 var(--anth-space-3);
+  border: 1px solid var(--anth-rule);
+  border-radius: var(--anth-radius-control, 10px);
+  background: color-mix(in srgb, var(--bin, var(--anth-surface)) 22%, var(--anth-surface-raised));
+  font-size: var(--anth-text-small-size, 13px);
+  white-space: nowrap;
+}
+.memory-overview__chip strong { font-variant-numeric: tabular-nums; }
+.memory-overview button.memory-overview__chip:focus-visible { outline-offset: -2px; }
+.memory-overview__chip[aria-pressed='true'] { border-color: var(--anth-ink); box-shadow: inset 0 0 0 1px var(--anth-ink); }
+.memory-overview__fold { justify-self: end; }
+
+@media (pointer: coarse) {
+  .memory-overview__chip { min-height: 44px; }
+}
+
+@media (max-width: 640px) {
   .memory-overview__top { grid-template-columns: minmax(0, 1fr); }
   .memory-overview__due { min-height: 72px; }
 }

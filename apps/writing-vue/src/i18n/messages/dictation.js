@@ -18,7 +18,7 @@ export const dictationMessages = {
   'dictation.got-it': ['知道了', 'Got it'],
   'dictation.input-label': ['输入你听到的单词', 'Type the word'],
   'dictation.known': ['熟', 'Known'],
-  'dictation.known-confirm': ['标熟后错词本不再显示，听写时自动跳过', 'Known words leave the mistake book and are skipped in dictation.'],
+  'dictation.known-confirm': ['标熟后听写错词里不再显示，听写时自动跳过', 'Known words leave dictation mistakes and are skipped in dictation.'],
   'dictation.loop-tip': ['为加强记忆，错词会循环出现，连续答对两次才算过关', 'To help memory, missed words come back; answer them correctly twice in a row to clear them.'],
   'dictation.loop-tip-title': ['错词循环提示', 'Missed-word loop tip'],
   'dictation.mark-known-aria': ['把 {term} 标为熟词', 'Mark {term} as known'],
@@ -66,6 +66,6 @@ export const dictationMessages = {
   'dictation.word-list': ['词表', 'Word list'],
   'dictation.tabs-label': ['听写分区', 'Dictation sections'],
   'dictation.tab-practice': ['练习', 'Practice'],
-  'dictation.tab-mistakes': ['错误本', 'Mistake book'],
+  'dictation.tab-mistakes': ['听写错词', 'Dictation mistakes'],
   'dictation.tab-stats': ['统计', 'Statistics']
 }

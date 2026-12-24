@@ -150,7 +150,7 @@ html[data-atlas-theme="dark"] .atlas-paper .kpi[data-kpi="streak"] {
   color: #ffedbe;
 }
 
-html[data-atlas-theme="dark"] .atlas-paper [data-practice-reading-home] .reading-favorite-filter.is-active {
+html[data-atlas-theme="dark"] .atlas-paper .library-toggle.is-active {
   --btn-fg: var(--atlas-ink-on-bright);
   --btn-fg-hover: var(--atlas-ink-on-bright);
 }

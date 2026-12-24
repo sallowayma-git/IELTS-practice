@@ -7,7 +7,7 @@ import { t, formatUiError } from '@/i18n/index.js'
 import { toRecord } from '@/modules/history/records.js'
 import { useChecklist } from '@/modules/checklist/useChecklist.js'
 import { useDayMoods } from '@/modules/day-mood/useDayMoods.js'
-import { VIEWS, daysIn, isDay, rangeOf, sessionItems, taskItems } from './calendarCore.js'
+import { VIEWS, closesByBack, daysIn, isDay, rangeOf, sessionItems, taskItems } from './calendarCore.js'
 
 const KEYS = ['calendar', 'date', 'task']
 const LONGEST_MS = 4 * 3600000
@@ -22,9 +22,8 @@ export function useCalendarRoute() {
   const open = (wanted, date) => router.push({ query: { ...without(), calendar: wanted, ...(date ? { date } : {}) } }).catch(() => {})
   const show = (changes) => router.replace({ query: { ...route.query, task: undefined, ...changes } }).catch(() => {})
   function close() {
-    const target = router.resolve({ query: without() }).fullPath
-    if (window.history.state?.back === target) router.back()
-    else router.replace(target).catch(() => {})
+    if (closesByBack(window.history.state?.back)) router.back()
+    else router.replace({ query: without() }).catch(() => {})
   }
   return reactive({ view, open, show, close })
 }

@@ -850,12 +850,8 @@ export const shellPageMessages = {
     "生词",
     "Vocabulary"
   ],
-  "shell.study-words": [
-    "背词",
-    "Study"
-  ],
   "shell.word-lists": [
-    "查看词表",
+    "词表",
     "Word lists"
   ],
   "shell.history": [

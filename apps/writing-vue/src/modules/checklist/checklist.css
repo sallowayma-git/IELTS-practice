@@ -235,6 +235,16 @@
   .atlas-paper .cl-main { padding-inline: 12px; }
   .atlas-paper .cl-row__list { display: none; }
 }
+@media (max-width: 1100px), (max-height: 800px) {
+  .atlas-paper .cl-main { padding-block-start: 6px; }
+  .atlas-paper .cl-main__head h1 { margin-bottom: 6px; font-size: 20px; }
+}
+@media (max-width: 640px) {
+  .atlas-paper .cl-rail { padding-block: 4px; }
+}
+@media (pointer: coarse) {
+  .atlas-paper .cl-nav { flex: none; min-height: 44px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .atlas-paper :is(.cl-group__toggle .cl-icon, .cl-drag__copy, .cl-drag__line) { transition: none; }
 }

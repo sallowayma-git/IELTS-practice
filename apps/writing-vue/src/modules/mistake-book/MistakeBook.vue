@@ -1,7 +1,7 @@
 <template>
   <section class="mistake-book" :aria-label="t('history.mistake-book')" data-mistake-book>
     <div ref="sentinel" class="mistake-book__sentinel" aria-hidden="true"></div>
-    <div class="mistake-book__bar" data-tour="history-mistake-bar" :class="{ 'is-stuck': stuck }">
+    <div class="mistake-book__bar" data-tour="history-mistake-bar" :class="{ 'is-stuck': stuck, 'is-folded': compact && !filtersOpen, 'is-open': compact && filtersOpen }">
       <div class="mistake-book__bar-row">
         <nav class="segmented mistake-book__views" :aria-label="t('history.mistake-book-view')">
           <RouterLink v-slot="{ href, navigate }" :to="viewLocation('overview')" custom>
@@ -13,6 +13,10 @@
               :href="href" :aria-current="listeningFills ? 'page' : undefined" @click="navigate">{{ t('history.listening-fill-in-mistakes') }}</a>
           </RouterLink>
         </nav>
+        <button v-if="compact" class="btn btn-secondary btn-sm mistake-book__toggle" type="button" data-mistake-filters
+          :aria-expanded="filtersOpen ? 'true' : 'false'" @click="filtersOpen = !filtersOpen">
+          {{ t('history.filters') }}<template v-if="activeFilters">（{{ activeFilters }}）</template>
+        </button>
         <div class="mistake-book__fields">
           <label class="field"><span class="field-label">{{ t('history.from-date') }}</span>
             <input class="input" type="date" :value="filters.start" :max="filters.end || undefined" @change="setFilter('start', $event.target.value)" />
@@ -149,6 +153,7 @@ import { isIdictationListeningPreview, isIdictationMaterial, isIdictationReading
 import { invokeData } from '@/api/tauri-bridge.js'
 import MistakeDetail from './MistakeDetail.vue'
 import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
+import { useCompactLayout } from '@/composables/useCompactLayout.js'
 import { SUBJECTS, answerText, beginMistakeClipboardWrite, formatMistakeTime, kindLabel, mistakeMarkdown, mistakeScope, occurrenceKey, questionLabel } from './mistakeBook.js'
 
 const props = defineProps({
@@ -198,6 +203,11 @@ function routeValue(key) {
 const routeFilters = computed(() => Object.fromEntries(Object.entries(FILTERS).map(([filter, key]) => [filter, routeValue(key)])))
 const filters = computed(() => props.listeningFills ? { ...routeFilters.value, activity: 'listening' } : routeFilters.value)
 const reasonLabels = computed(() => new Map(reasons.value.map(reason => [reason.id, reason.label])))
+// Small windows fold every filter behind one button that counts the ones in use.
+const compact = useCompactLayout()
+const filtersOpen = ref(false)
+const activeFilters = computed(() => Object.entries(routeFilters.value)
+  .filter(([filter, value]) => value && !(props.listeningFills && filter === 'activity')).length)
 const scope = computed(() => mistakeScope(occurrences.value, reasonLabels.value, filters.value, { byOccurrence: props.listeningFills }))
 const totalPages = computed(() => Math.max(1, Math.ceil(scope.value.rows.length / PAGE_SIZE)))
 const page = computed(() => Math.min(totalPages.value, Math.max(1, Number.parseInt(routeValue('mistakePage'), 10) || 1)))
@@ -586,8 +596,24 @@ onBeforeUnmount(() => {
 .mistake-book__reason-list button:last-child { padding: 4px 10px 4px 5px; font-size: 17px; }
 .mistake-book__reason-list button:hover, .mistake-book__reason-list button[aria-pressed=true] { color: var(--anth-accent-ink); text-decoration: underline; }
 
-@media (max-width: 760px) {
+@media (max-width: 1100px), (max-height: 800px) {
+  .mistake-book { gap: var(--anth-space-2); }
+  .mistake-book__bar { padding: var(--anth-space-1) 0; }
+  /* One row: views, the filter button and the result count. */
+  .mistake-book__bar.is-folded { display: flex; flex-wrap: wrap; align-items: center; }
+  .is-folded .mistake-book__bar-row { display: contents; }
+  .is-folded :is(.mistake-book__fields, .mistake-book__categories, .mistake-book__actions) { display: none; }
+  /* The opened panel is taller than one row, so it scrolls with the page. */
+  .mistake-book__bar.is-open { position: static; }
+  .mistake-book__toggle { min-height: 36px; }
+}
+
+@media (max-width: 640px) {
   .mistake-book__list { grid-template-columns: minmax(0, 1fr); }
   .mistake-book__bar .mistake-book__actions { margin-inline-start: 0; }
+}
+
+@media (pointer: coarse) {
+  .mistake-book__toggle { min-height: 44px; }
 }
 </style>

@@ -103,34 +103,34 @@ onBeforeUnmount(pause)
 </script>
 
 <template>
-  <section class="sheet">
-    <div class="row">
+  <section class="card round">
+    <div class="round__row round__head">
       <strong>{{ expressionLabel('mode', mode) }} · {{ index + 1 }} / {{ rows.length }}</strong>
       <span>{{ t(timed ? 'expressions.remaining' : 'expressions.elapsed') }} {{ Math.floor(seconds / 60) }}:{{ String(seconds % 60).padStart(2,'0') }}</span>
-      <button :disabled="busy" @click="finish">{{ t('expressions.finish') }}</button>
+      <button class="btn btn-secondary btn-sm" type="button" :disabled="busy" @click="finish">{{ t('expressions.finish') }}</button>
     </div>
     <progress :value="results.length" :max="rows.length"></progress>
     <p>{{ expressionTitle(row) }} {{ row.id }}</p>
     <h2>{{ locating && level === 'advanced' ? row.detail?.meaning || row.why : reverse ? row.to : row.from }}</h2>
     <p v-if="!reverse && context?.stem">{{ context.stem }}</p>
     <template v-if="locating">
-      <p v-if="!context">{{ t('expressions.loading-passage') }}</p>
-      <p v-else-if="!context.passage" role="alert">{{ t('expressions.missing-passage') }}</p>
+      <p v-if="!context" class="section-meta" role="status">{{ t('expressions.loading-passage') }}</p>
+      <p v-else-if="!context.passage" class="inline-message inline-message-error" role="alert">{{ t('expressions.missing-passage') }}</p>
       <template v-else>
         <p class="passage" @mouseup="selectText" @keyup="selectText">{{ context.passage }}</p>
-        <div class="row" v-if="!answered">
-          <input v-model.trim="selected" :placeholder="t('expressions.select')" :aria-label="t('expressions.select')" @keyup.enter="selected && submit(selected)">
-          <button @click="selected = ''">{{ t('expressions.clear') }}</button>
-          <button :disabled="!selected || busy" class="primary" @click="submit(selected)">{{ t('expressions.submit') }}</button>
+        <div class="round__row" v-if="!answered">
+          <input class="input round__answer" v-model.trim="selected" :placeholder="t('expressions.select')" :aria-label="t('expressions.select')" @keyup.enter="selected && submit(selected)">
+          <button class="btn btn-ghost" type="button" @click="selected = ''">{{ t('expressions.clear') }}</button>
+          <button class="btn btn-primary" type="button" :disabled="!selected || busy" @click="submit(selected)">{{ t('expressions.submit') }}</button>
         </div>
       </template>
     </template>
     <div v-else class="options">
-      <button v-for="(option,i) in options" :key="option" :disabled="!!answered || busy"
+      <button v-for="(option,i) in options" :key="option" class="btn btn-secondary" type="button" :disabled="!!answered || busy"
         :class="{ right: answered && option === target, wrong: answered && !answered.correct && option === answered.value }"
         @click="submit(option)">{{ 'ABCD'[i] }}　{{ option }}</button>
     </div>
-    <button v-if="!answered" :disabled="busy" @click="submit('')">{{ t('expressions.unsure') }}</button>
+    <button v-if="!answered" class="btn btn-ghost round__aside" type="button" :disabled="busy" @click="submit('')">{{ t('expressions.unsure') }}</button>
     <div v-else aria-live="polite">
       <h3>{{ t(answered.correct ? 'expressions.correct' : 'expressions.review') }} · {{ row.from }} → {{ row.to }}</h3>
       <p>{{ row.why }}</p>
@@ -139,17 +139,22 @@ onBeforeUnmount(pause)
       <details v-if="context?.question"><summary>{{ t('expressions.explanation') }}</summary>
         {{ context.question.answer }} · {{ context.question.explanation }}
       </details>
-      <button class="primary" :disabled="busy" @click="next">{{ t(index + 1 === rows.length ? 'expressions.report' : 'expressions.next-question') }}</button>
+      <button class="btn btn-primary" type="button" :disabled="busy" @click="next">{{ t(index + 1 === rows.length ? 'expressions.report' : 'expressions.next-question') }}</button>
     </div>
   </section>
 </template>
 
 <style scoped>
-progress { width:100%; accent-color:var(--anth-accent); margin:16px 0; }
-.passage { white-space:pre-line; user-select:text; cursor:text; font-size:18px; line-height:1.85; }
-.options { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); margin:24px 0; }
-.options button { text-align:left; padding:16px; }
-.options button.right:disabled { border-color:var(--anth-success-border); color:var(--anth-success); background:var(--anth-success-soft); opacity:1; }
-.options button.wrong:disabled { border-color:var(--anth-danger-border); color:var(--anth-danger); background:var(--anth-danger-soft); opacity:1; }
-input { flex:1; }
+.round { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--anth-space-3); }
+.round h2, .round h3, .round p { margin: 0; }
+.round__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-2); }
+.round__head { justify-content: space-between; }
+.round__aside { justify-self: start; }
+.round .round__answer { flex: 1 1 12rem; width: auto; }
+progress { width: 100%; accent-color: var(--anth-accent); }
+.passage { white-space: pre-line; user-select: text; cursor: text; font-size: 18px; line-height: 1.85; }
+.options { display: grid; gap: var(--anth-space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); margin-block: var(--anth-space-3); }
+.options .btn { justify-content: flex-start; min-height: 52px; padding: var(--anth-space-3) var(--anth-space-4); text-align: left; }
+.options .btn.right:disabled { border-color: var(--anth-success-border); background: var(--anth-success-soft); color: var(--anth-success); opacity: 1; }
+.options .btn.wrong:disabled { border-color: var(--anth-danger-border); background: var(--anth-danger-soft); color: var(--anth-danger); opacity: 1; }
 </style>

@@ -121,8 +121,8 @@ watch(() => route.query.updates, (value) => {
 
 .settings-sections { display: grid; gap: var(--anth-space-5); min-width: 0; }
 
-@media (max-width: 900px) {
-  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: var(--anth-space-4); }
+@media (max-width: 1100px), (max-height: 800px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: var(--anth-space-3); }
 
   .settings-page .settings-rail.tabs.is-vertical {
     position: static;
@@ -134,8 +134,11 @@ watch(() => route.query.updates, (value) => {
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+    max-height: none;
   }
 
+  .settings-page .settings-rail.tabs.is-vertical .tab { flex: none; height: 40px; }
+  .settings-page .settings-rail.tabs.is-vertical .tab:is(:hover, .is-active) { background: var(--anth-accent-subtle); }
   .settings-rail__title { display: none; }
 }
 </style>

@@ -1,4 +1,3 @@
-import { t } from '../../i18n/index.js'
 import { hotlistComparator } from '../../../../../plug/jiufen/hotlist.js'
 export function normalizeCategory(category) {
   const value = String(category || '').trim().toUpperCase()
@@ -54,12 +53,6 @@ export function difficultyRank(asset) {
   if (/(\b|_)(easy|basic|low)(\b|_|-)/.test(value) || value.includes('简单') || value.includes('低频')) return 1
   const numeric = Number(asset?.metadata?.difficultyRank ?? asset?.difficultyRank ?? asset?.metadata?.difficultyScore)
   return Number.isFinite(numeric) ? numeric : 0
-}
-
-export function buildBrowseTitle(selectedCategory, selectedType) {
-  if (selectedCategory === 'all' && selectedType === 'all') return t('reading.browse-library')
-  if (selectedCategory === 'all') return t('reading.reading-library')
-  return t('reading.reading-2', { p0: (selectedCategory) })
 }
 
 export function filterReadingAssets(readingAssets, options = {}) {

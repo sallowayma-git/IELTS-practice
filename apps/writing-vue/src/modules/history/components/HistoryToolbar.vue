@@ -77,4 +77,21 @@ defineEmits(['clear'])
 .history-toolbar__actions [aria-expanded='true'] {
   color: var(--anth-ink);
 }
+
+@media (max-width: 1100px), (max-height: 800px) {
+  .history-toolbar { flex: 1 1 0; flex-wrap: nowrap; gap: var(--anth-space-2); }
+  .history-toolbar__search { flex: 1 1 0; min-width: 0; }
+  .history-toolbar__actions { flex: none; gap: var(--anth-space-1); }
+  .history-toolbar__actions :deep(.btn-sm) { min-height: 36px; }
+}
+
+@media (max-width: 640px) {
+  .history-toolbar { flex-basis: 100%; }
+  /* The clear button says it; the label would push the row off a phone. */
+  .history-toolbar__active { font-size: 0; }
+}
+
+@media (pointer: coarse) {
+  .history-toolbar__actions :deep(.btn-sm) { min-height: 44px; }
+}
 </style>

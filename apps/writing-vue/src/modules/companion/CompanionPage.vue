@@ -1,6 +1,9 @@
 <template>
-  <div class="workspace co-page has-rail" data-companion-page>
+  <div class="workspace co-page has-rail" :class="{ 'is-drawer': drawer }" data-companion-page @keydown.esc="closeRail">
+    <button v-if="drawer && railOpen" class="co-scrim" type="button" tabindex="-1" :aria-label="t('companion.close-history')" @click="closeRail"></button>
     <CompanionSidebar
+      v-show="!drawer || railOpen"
+      id="co-history"
       ref="sidebar"
       :list="list"
       :active-id="activeId"
@@ -12,8 +15,11 @@
       @remove="removeThread"
     />
 
-    <section class="co-main">
-      <CompanionHeader :thread="conversation.thread.value" :name="coachName" :read-only="conversation.readOnly.value" @rename="renameThread" />
+    <section class="co-main" :inert="drawer && railOpen">
+      <CompanionHeader :thread="conversation.thread.value" :name="coachName" :read-only="conversation.readOnly.value" @rename="renameThread">
+        <button v-if="drawer" ref="railToggle" class="btn btn-secondary btn-sm" type="button" data-companion-history aria-controls="co-history"
+          :aria-expanded="railOpen ? 'true' : 'false'" @click="openRail">{{ t('companion.history') }}</button>
+      </CompanionHeader>
 
       <p v-if="practiceThread" class="co-banner">
         <span>{{ t('companion.practice-banner') }}</span>
@@ -48,7 +54,7 @@
 
 <script setup>
 import SettingsLink from '@/components/SettingsLink.vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { t, formatUiError } from '@/i18n/index.js'
 import CompanionHeader from './components/CompanionHeader.vue'
@@ -92,7 +98,30 @@ function report(error, fallback = 'companion.action-failed') {
   noticeTimer = setTimeout(() => { notice.value = '' }, 5000)
 }
 
-const openThread = (id) => router.push(id ? { name: 'Coach', query: { thread: id } } : { name: 'Coach' })
+// Narrower than this the rail leaves the conversation under 480px, so it becomes a drawer.
+const drawerQuery = window.matchMedia('(max-width: 820px)')
+const drawer = ref(drawerQuery.matches)
+const railOpen = ref(false)
+const railToggle = ref(null)
+const onDrawerChange = (event) => { drawer.value = event.matches; railOpen.value = false }
+
+async function openRail() {
+  railOpen.value = true
+  await nextTick()
+  sidebar.value?.focusSearch()
+}
+
+async function closeRail() {
+  if (!drawer.value || !railOpen.value) return
+  railOpen.value = false
+  await nextTick()
+  railToggle.value?.focus()
+}
+
+function openThread(id) {
+  void closeRail()
+  return router.push(id ? { name: 'Coach', query: { thread: id } } : { name: 'Coach' })
+}
 
 function syncFromRoute(id) {
   if (!id) conversation.startNew()
@@ -150,11 +179,13 @@ function retry(message) {
 function onKeydown(event) {
   if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
   event.preventDefault()
-  sidebar.value?.focusSearch()
+  if (drawer.value) void openRail()
+  else sidebar.value?.focusSearch()
 }
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
+  drawerQuery.addEventListener('change', onDrawerChange)
   loadCompanionProfile()
   list.refresh()
   syncFromRoute(route.query.thread ? String(route.query.thread) : '')
@@ -162,6 +193,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   disposed = true
   window.removeEventListener('keydown', onKeydown)
+  drawerQuery.removeEventListener('change', onDrawerChange)
   clearTimeout(noticeTimer)
 })
 </script>

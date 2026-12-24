@@ -175,3 +175,10 @@ export function moodSpot(day) {
   const part = (shift) => ((seed >>> shift) & 255) / 255
   return { right: part(3) > 0.5, style: { '--mood-x': part(8).toFixed(2), '--mood-y': part(16).toFixed(2), '--mood-turn': `${Math.round(part(24) * 24 - 12)}deg` } }
 }
+
+/**
+ * Closing returns to where the calendar was opened from: the previous entry of
+ * this app. A reload keeps that entry; a deep link has none. Views and dates
+ * replace the address, so they never put a calendar there.
+ */
+export const closesByBack = (back) => typeof back === 'string' && !/[?&]calendar=/.test(back)

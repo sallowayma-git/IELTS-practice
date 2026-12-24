@@ -11,7 +11,7 @@
             <span>{{ topicMode === 'free' ? t('writing.free-writing') : t('writing.question-bank-2') }}</span>
           </p>
         </div>
-        <router-link :to="{ name: 'WritingSimulationLibrary' }" class="btn btn-secondary" data-tour="writing-simulation-link">{{ t('writing.full-writing-simulation') }}</router-link>
+        <router-link :to="{ name: 'TopicManage', query: { suite: '1' } }" class="btn btn-secondary">{{ t('reading.build-a-set-2') }}</router-link>
       </div>
     </header>
 
@@ -75,7 +75,9 @@
           </div>
         </div>
 
-        <section class="card prompt-card" data-tour="writing-prompt">
+        <section class="card prompt-card" :class="{ 'is-folded': !promptOpen }" data-tour="writing-prompt">
+          <button class="btn btn-ghost btn-sm prompt-fold" type="button" data-prompt-toggle :aria-expanded="promptOpen ? 'true' : 'false'"
+            @click="promptOpen = !promptOpen">{{ promptOpen ? t('writing.hide-question') : t('writing.show-question') }}</button>
           <div v-if="topicMode === 'free'">
             <textarea
               id="custom-topic-text"
@@ -243,6 +245,8 @@ const route = useRoute()
 
 const taskType = ref(route.query.taskType === 'task1' ? 'task1' : 'task2')
 const topicMode = ref('free')
+// Stacked layouts can fold the question away to give the essay the window.
+const promptOpen = ref(true)
 const selectedCategory = ref('')
 const selectedTopicId = ref(null)
 const selectedTopic = ref(null)
@@ -956,14 +960,36 @@ async function submitEssay() {
 .word-status strong { color: var(--anth-ink-strong); font-size: var(--anth-text-body-size); font-weight: var(--anth-weight-semibold); }
 .word-status .is-warning { color: var(--anth-warning); }
 
-@media (max-width: 1100px) {
-  .practice-shell { grid-template-columns: minmax(0, 1fr); gap: var(--anth-space-8); }
-  .practice-left { padding-right: 0; }
-  .compose-editor { padding-left: 0; border-left: 0; }
+.prompt-fold { display: none; }
+
+/* Small windows: still task and prompt beside the essay, with the essay sized to the window. */
+@media (max-width: 1100px), (max-height: 800px) {
+  .compose-page { gap: var(--anth-space-3); }
+  .atlas-paper .compose-page > .page-header { padding-bottom: var(--anth-space-2); }
+  .practice-shell { grid-template-columns: minmax(280px, 0.75fr) minmax(0, 1.25fr); }
+  .practice-left { gap: var(--anth-space-3); padding-right: var(--anth-space-4); }
+  .compose-editor { gap: var(--anth-space-2); padding-left: var(--anth-space-4); }
+  .config-toolbar { gap: var(--anth-space-2); }
+  .editor-head { padding-bottom: var(--anth-space-1); }
+  .editor-card .essay-input { min-height: clamp(160px, calc(100dvh - 330px), 460px); padding: var(--anth-space-4); }
+  .editor-footer { gap: var(--anth-space-2); padding: var(--anth-space-2) var(--anth-space-4); }
+  .editor-footer .word-status { flex-wrap: wrap; }
 }
 
-@media (max-width: 720px) {
-  .config-toolbar { grid-template-columns: 1fr; }
+/* Too narrow for two columns: config on one row, a prompt that folds, then the essay. */
+@media (max-width: 899px) {
+  .practice-shell { grid-template-columns: minmax(0, 1fr); gap: var(--anth-space-3); }
+  .practice-left { padding-right: 0; }
+  .compose-editor { padding-left: 0; border-left: 0; }
+  .config-toolbar { display: flex; flex-wrap: wrap; }
+  .config-section > .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .prompt-card { display: grid; gap: var(--anth-space-2); max-height: 30dvh; overflow-y: auto; }
+  .prompt-fold { display: inline-flex; justify-self: end; }
+  .prompt-card.is-folded > :not(.prompt-fold) { display: none; }
+  .editor-card .essay-input { min-height: clamp(160px, 34dvh, 360px); }
+}
+
+@media (max-width: 640px) {
   .draft-banner,
   .editor-footer { flex-direction: column; align-items: stretch; }
   .draft-banner__actions,

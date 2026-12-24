@@ -79,6 +79,34 @@ export const writingMessages = {
     "按分类抽题",
     "Draw from category"
   ],
+  "writing.build-set": [
+    "写作组卷",
+    "Build a writing set"
+  ],
+  "writing.count-questions": [
+    "共 {p0} 题",
+    "{p0} questions"
+  ],
+  "writing.suite-set": [
+    "写作套题",
+    "Writing set"
+  ],
+  "writing.suite-hint": [
+    "Task 1、Task 2 各选一题。",
+    "Pick one question for Task 1 and one for Task 2."
+  ],
+  "writing.suite-note": [
+    "Task 1 + Task 2，共 60 分钟",
+    "Task 1 + Task 2, 60 minutes in total"
+  ],
+  "writing.suite-no-topics": [
+    "题库里还没有 {p0} 题目。",
+    "The question bank has no {p0} questions yet."
+  ],
+  "writing.simulation-records": [
+    "模拟记录",
+    "Simulation records"
+  ],
   "writing.total": [
     "共",
     "Total"
@@ -246,6 +274,14 @@ export const writingMessages = {
   "writing.loading-notes-and-revisions": [
     "正在读取笔记与修订…",
     "Loading notes and revisions…"
+  ],
+  "writing.show-question": [
+    "展开题目",
+    "Show question"
+  ],
+  "writing.hide-question": [
+    "收起题目",
+    "Hide question"
   ],
   "writing.retry-loading": [
     "重试读取",
@@ -943,6 +979,14 @@ export const writingMessages = {
     "取消评分",
     "Cancel assessment"
   ],
+  "writing.back-to-editing": [
+    "返回修改",
+    "Back to editing"
+  ],
+  "writing.back-to-the-writing-library": [
+    "返回写作题库",
+    "Back to the writing library"
+  ],
   "writing.progress-log": [
     "过程记录",
     "Progress log"
@@ -1293,7 +1337,7 @@ export const writingMessages = {
   ],
   "writing.question-bank-writing": [
     "题库 · 写作",
-    "QUESTION BANK · WRITING"
+    "Library · Writing"
   ],
   "writing.writing-question-bank": [
     "写作题库",
@@ -1575,18 +1619,6 @@ export const writingMessages = {
     "返回单篇写作",
     "Back to single-task writing"
   ],
-  "writing.choose": [
-    "选择",
-    "Choose"
-  ],
-  "writing.starting": [
-    "正在开始…",
-    "Starting…"
-  ],
-  "writing.start-simulation": [
-    "开始模拟",
-    "Start simulation"
-  ],
   "writing.simulation-history": [
     "模拟记录",
     "Simulation history"
@@ -1614,10 +1646,6 @@ export const writingMessages = {
   "writing.simulation-history-pagination": [
     "模拟记录分页",
     "Simulation history pagination"
-  ],
-  "writing.could-not-load-the-questions": [
-    "暂时无法读取题目。",
-    "Could not load the questions."
   ],
   "writing.could-not-load-simulation-history": [
     "暂时无法读取写作模拟记录。",

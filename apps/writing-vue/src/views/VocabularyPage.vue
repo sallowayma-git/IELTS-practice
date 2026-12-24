@@ -10,12 +10,6 @@
             </p>
           </div>
           <div v-if="!managing" class="page-header-actions">
-            <div v-if="!wordsView" role="group" :aria-label="t('vocabulary.vocabulary-learning-mode')" class="vocabulary-mode" data-tour="vocabulary-modes">
-              <button v-for="[mode, label] in learningModes" :key="mode"
-                :class="['btn', learningMode === mode ? 'btn-primary' : 'btn-secondary']"
-                type="button" :aria-pressed="learningMode === mode" :disabled="modeChangeDisabled()"
-                @click="changeLearningMode(mode)">{{ label }}</button>
-            </div>
             <button data-tour="vocabulary-settings" ref="settingsButton" class="btn btn-secondary" type="button" aria-haspopup="dialog"
               aria-controls="vocabulary-settings-dialog" :disabled="modeChangeDisabled()"
               @click="openSettings">{{ t('vocabulary.settings') }}</button>
@@ -25,7 +19,7 @@
 
       <template v-if="managing">
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
-        <VocabularyTransferPanel :initial-list-id="dataListId(studyListId)" :mode="managementMode" :mastery-count="globalPlan.masteryCount"
+        <VocabularyTransferPanel ref="transferPanel" :initial-list-id="dataListId(studyListId)" :mode="managementMode" :mastery-count="globalPlan.masteryCount"
           :initial-import-file="initialImportFile" @close="returnToSettings" @changed="onWordsChanged" @restored="onProgressRestored" />
       </template>
       <VocabularyWordList v-else-if="wordsView" :mastery-count="globalPlan.masteryCount"
@@ -82,9 +76,9 @@
           </div>
         </div>
         <section v-if="!loading && !error && !managing && learningMode === 'dictation'" class="vocabulary-dictation">
-          <div role="tablist" :aria-label="t('dictation.tabs-label')" class="vocabulary-dictation__tabs" @keydown="onTabKeydown">
+          <div role="tablist" :aria-label="t('dictation.tabs-label')" class="tabs" @keydown="onTabKeydown">
             <button v-for="[tab, label] in dictationTabs" :key="tab" :id="`vocabulary-dictation-tab-${tab}`"
-              :class="['btn', 'btn-secondary', 'vocabulary-dictation__tab', { 'is-active': dictationTab === tab }]" type="button" role="tab"
+              :class="['tab', { 'is-active': dictationTab === tab }]" type="button" role="tab"
               :aria-selected="dictationTab === tab" :aria-controls="`vocabulary-dictation-panel-${tab}`"
               :tabindex="dictationTab === tab ? 0 : -1" @click="selectDictationTab(tab)">
               {{ label }}<span v-if="tab === 'mistakes' && openMistakeCount > 0" class="vocabulary-dictation__badge">{{ openMistakeCount }}</span>
@@ -113,8 +107,9 @@
             <DictationStatsPanel @open-mistakes="selectDictationTab('mistakes')" @start-review="startReviewFromStats" />
           </div>
         </section>
-        <ParaphraseMode v-if="!managing && paraphraseOpen" :key="paraphraseKey" ref="paraphrasePanel"
-          :active="studyInteractive" />
+        <!-- A round in progress stays mounted (hidden, timer paused) until the learner comes back. -->
+        <ParaphraseMode v-if="paraphraseOpen || paraphrasePanel?.inRound" v-show="paraphraseOpen" :key="paraphraseKey"
+          ref="paraphrasePanel" :active="studyInteractive && paraphraseOpen" />
         <p v-if="actionError" class="inline-message inline-message-error" role="alert">{{ actionError }}</p>
       </div>
     </section>
@@ -180,7 +175,7 @@
 import { dictationListTitle } from '../modules/vocabulary/vocabDictationCore.js'
 import { t } from '../i18n/index.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { isNavigationFailure, NavigationFailureType, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { initializeCoreVocabulary, listVocabularyMetadata } from '@/api/vocabulary-books.js'
 import { listSettings } from '@/api/settings-repository.js'
 import {
@@ -238,8 +233,7 @@ const dictationTabs = computed(() => [
 ])
 const dictationTab = ref('practice')
 const openMistakeCount = ref(0)
-// The word list can show its passage link before the review snapshot arrives.
-// Only that independent bank can open before the study controls are ready.
+// Only the independent paraphrase bank can open before the study controls are ready.
 function modeChangeDisabled(target) {
   return (loading.value && target !== 'paraphrase') || adding.value
     || Boolean(sessionPanel.value?.hasPendingSaves || dictationPanel.value?.hasPendingSaves || paraphrasePanel.value?.hasPendingSaves)
@@ -315,6 +309,7 @@ const currentStudyTitle = computed(() => {
   return dictationListTitle(list) || studyTitle.value
 })
 const managing = ref(false)
+const transferPanel = ref(null)
 const finished = ref(false)
 const loading = ref(true)
 const adding = ref(false)
@@ -459,6 +454,7 @@ async function initialize() {
     const savedTab = prefs.get(DICTATION_TAB_KEY)
     savedStudyPlan.value = prefs.get(PLAN_KEY) ?? defaultPlan
     learningMode.value = requestedMode() ?? globalPlan.value.defaultMode
+    syncModeUrl()
     dictationTab.value = route.query.mode !== 'dictation' && DICTATION_TABS.includes(savedTab) ? savedTab : 'practice'
     if (managing.value) resetPlanDraft()
     const requested = typeof savedList === 'string' && savedList ? savedList : 'default'
@@ -476,6 +472,8 @@ async function initialize() {
     startupRead = undefined
     startupPreferenceRead = undefined
     if (alive) loading.value = false
+    // After a failed load the address is left alone, so a retry reads the saved default.
+    if (!error.value) syncModeUrl()
   }
 }
 
@@ -484,16 +482,58 @@ function applyUpdatedItem(item) {
   studyItems.value = studyItems.value.map(row => row.id === item.id ? item : row)
 }
 
-function requestedMode() {
-  const mode = route.query.mode
-  return learningModes.value.some(([id]) => id === mode) && mode !== 'review' ? mode : null
+function requestedMode(query = route.query) {
+  return learningModes.value.some(([id]) => id === query.mode) ? query.mode : null
 }
+
+// The mode an address asks for. The word list keeps the current mode, and a
+// bare /vocabulary waits for the saved default while that is still loading.
+function targetMode(query) {
+  if (query.view === 'words' || query.readingSources === '1') return null
+  return requestedMode(query) ?? (loading.value ? null : globalPlan.value.defaultMode)
+}
+
+function applyMode(mode) {
+  if (learningMode.value === mode) return
+  dictationListRequest.value = null
+  learningMode.value = mode
+  if (mode === 'dictation') void refreshMistakeCount()
+}
+
+// Bare or unavailable addresses take the resolved mode, so the sub-nav matches.
+function syncModeUrl() {
+  if (!alive || route.name !== 'Vocabulary' || wordsView.value || requestedMode() === learningMode.value) return
+  void router.replace({ name: 'Vocabulary', query: { ...route.query, mode: learningMode.value } })
+}
+
+// Returns false when the switch was refused.
+async function openMode(mode) {
+  if (modeChangeDisabled(mode)) return false
+  const failure = await router.push({ name: 'Vocabulary', query: { mode } })
+  if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return false
+  applyMode(mode)
+  return true
+}
+
+// Sub-nav links and history moves change the mode through the address. Refuse
+// the ones that cannot happen now, so address and view never drift apart.
+onBeforeRouteUpdate(async to => {
+  // Leaving import/export this way closes it, unless it is still writing.
+  if (managing.value) {
+    if (transferPanel.value?.isMutating()) return false
+    await returnToStudy()
+  }
+  const mode = targetMode(to.query)
+  if (!mode || mode === learningMode.value) return true
+  if (modeChangeDisabled(mode)) return false
+  return !dictationPanel.value || dictationPanel.value.flushSnapshot()
+})
 
 async function studySelection(_rows, _title, listId) {
   if (!listId || modeChangeDisabled()) return
   if (await selectStudyList(listId)) {
     refreshOnClose = false
-    if (await changeLearningMode('review')) await router.push({ name: 'Vocabulary' })
+    await openMode('review')
   }
 }
 
@@ -539,21 +579,11 @@ function consumeDictationListRequest(request) {
 
 async function startReviewFromStats() {
   if (modeChangeDisabled()) return
-  if (await selectStudyList('all', false)) changeLearningMode('review')
-}
-
-async function changeLearningMode(mode) {
-  if (modeChangeDisabled(mode)) return false
-  if (learningMode.value === mode) return true
-  if (dictationPanel.value && !await dictationPanel.value.flushSnapshot()) return false
-  dictationListRequest.value = null
-  learningMode.value = mode
-  if (mode === 'dictation') void refreshMistakeCount()
-  return true
+  if (await selectStudyList('all', false)) await openMode('review')
 }
 
 async function startDictationFromManagement(list) {
-  if (!list?.id || !await changeLearningMode('dictation')) return
+  if (!list?.id || !await openMode('dictation')) return
   if (list.words?.length) {
     dictationListRequest.value = null
     dictationRoundRequest.value = { items: list.words, itemIds: list.words.map(item => item.id),
@@ -563,7 +593,6 @@ async function startDictationFromManagement(list) {
     dictationListRequest.value = list
   }
   dictationTab.value = 'practice'
-  await router.push({ name: 'Vocabulary' })
 }
 
 async function selectStudyList(listId, newOnly) {
@@ -703,13 +732,13 @@ async function returnToStudy() {
   settingsButton.value?.focus({ preventScroll: true })
 }
 
-// The router view is reused when only the query changes (e.g. the word list's
-// paraphrase link), so apply mode / tab / library changes while mounted.
-watch([() => route.query.mode, () => route.query.tab, () => route.query.library], async () => {
-  const mode = requestedMode()
-  if (!mode || modeChangeDisabled(mode)) return
-  if (learningMode.value !== mode) await changeLearningMode(mode)
-  else if (mode === 'paraphrase') paraphraseKey.value++
+// The router view is reused when only the query changes, so follow it.
+watch(() => [route.query.mode, route.query.view, route.query.readingSources], () => {
+  if (route.name !== 'Vocabulary') return
+  const mode = targetMode(route.query)
+  if (!mode) return
+  applyMode(mode)
+  syncModeUrl()
 })
 
 watch(wordsView, view => { if (!view) void refreshStudyQueue() })
@@ -717,6 +746,8 @@ watch(wordsView, view => { if (!view) void refreshStudyQueue() })
 async function onProgressRestored() {
   try {
     await reloadTauriPreferences()
+    // A kept paraphrase round would save over the restored progress.
+    paraphraseKey.value++
     managing.value = false
     refreshOnClose = false
     await initialize()
@@ -759,15 +790,7 @@ onBeforeUnmount(() => { alive = false; loadGeneration++ })
 .vocabulary-study { width: 100%; }
 .vocabulary-study > :is(.vocabulary-state, p),
 .vocabulary-study__review > .vocabulary-state { width: min(100%, 52rem); margin-inline: auto; }
-.vocabulary-mode { display: flex; gap: var(--anth-space-2); }
 .vocabulary-dictation { display: grid; gap: var(--anth-space-5, 1.25rem); }
-.vocabulary-dictation__tabs { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); }
-.vocabulary-dictation__tab.is-active,
-.vocabulary-dictation__tab.is-active:hover {
-  border-color: var(--anth-accent);
-  background: var(--anth-accent);
-  color: var(--anth-accent-contrast);
-}
 .vocabulary-dictation__badge {
   display: inline-block;
   min-width: 1.25rem;
@@ -780,7 +803,6 @@ onBeforeUnmount(() => { alive = false; loadGeneration++ })
   line-height: 1.25rem;
   text-align: center;
 }
-.vocabulary-dictation__tab.is-active .vocabulary-dictation__badge { background: var(--anth-accent-contrast); color: var(--anth-accent); }
 .vocabulary-state { display: grid; justify-items: center; text-align: center; gap: var(--anth-space-3); }
 .vocabulary-state :is(h2, p) { margin: 0; }
 .vocabulary-settings-menu { display: grid; gap: var(--anth-space-3); }
@@ -816,4 +838,12 @@ onBeforeUnmount(() => { alive = false; loadGeneration++ })
 .vocabulary-study-dialog__head { justify-content: space-between; margin-bottom: var(--anth-space-4); }
 .vocabulary-study-dialog__head h2 { margin: 0; }
 .vocabulary-study-dialog__actions { justify-content: flex-end; margin-top: var(--anth-space-5); }
+
+@media (max-width: 1100px), (max-height: 800px) {
+  .vocabulary-page { gap: var(--anth-space-2); }
+  /* The word list's sub-nav already names the page: its settings button shares the scope row. */
+  .vocabulary-page:has(.vwords__head) { position: relative; gap: 0; }
+  .vocabulary-page:has(.vwords__head) > .vocabulary-header { position: absolute; z-index: 1; top: 0; right: 0; margin: 0; }
+  .vocabulary-page:has(.vwords__head) .vocabulary-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 </style>

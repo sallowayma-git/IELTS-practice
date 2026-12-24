@@ -41,11 +41,18 @@
       <p v-if="lib.actionError" class="inline-message inline-message-error" role="alert">{{ lib.actionError }}</p>
       <p v-if="lib.notice" class="inline-message inline-message-success" role="status">{{ lib.notice }}</p>
 
+      <div class="vwords__overview">
       <MemoryOverview noun="word" :reviews="lib.scopedReviews" :active-bin="lib.bin" @select-bin="lib.bin = $event" />
+      </div>
 
       <div class="vwords__filters">
         <input v-model.trim="lib.keyword" class="input vwords__search" type="search" :aria-label="t('vocabulary.search-for-a-word-or-definition')"
           :placeholder="t('vocabulary.search-for-a-word-or-definition')" @input="lib.page = 0">
+        <button v-if="compact" class="btn btn-secondary vwords__filter-toggle" type="button" data-vocab-filters aria-controls="vwords-filter-panel"
+          :aria-expanded="filtersOpen ? 'true' : 'false'" @click="filtersOpen = !filtersOpen">
+          {{ t('vocabulary.group-filter') }}<template v-if="activeFilters">（{{ activeFilters }}）</template>
+        </button>
+        <div v-show="!compact || filtersOpen" id="vwords-filter-panel" class="vwords__panel">
         <select v-model="lib.sortBy" class="input" :aria-label="t('vocabulary.sort-label')">
           <option value="">{{ t('vocabulary.default-order') }}</option>
           <option value="due">{{ t('vocabulary.sort-due') }}</option>
@@ -55,50 +62,65 @@
           <option value="mistakes">{{ t('vocabulary.order-by-dictation-mistakes') }}</option>
         </select>
         <span class="section-meta">{{ lib.rows.length }} {{ t('vocabulary.words-2') }}</span>
+        <div ref="filterSlot" class="vwords__slot"></div>
+        </div>
       </div>
 
       <details v-if="!lib.loading && !lib.loadError" class="wordbook-controls">
         <summary>{{ t('vocabulary.tools-and-filters') }}</summary>
-        <div class="vwords__tools">
-          <RouterLink v-if="!lanHides('expressions')" class="btn btn-secondary btn-sm" to="/vocabulary?mode=paraphrase&library=words">{{ t('expressions.practice-words') }}</RouterLink>
-          <select v-model="lib.importance" class="input" :aria-label="t('vocabulary.importance')">
-            <option value="all">{{ t('vocabulary.all-importance') }}</option>
-            <option v-for="level in [3, 2, 1, 0]" :key="level" :value="level">{{ level }}</option>
-          </select>
-          <select v-model="lib.risk" class="input" :aria-label="t('vocabulary.risk-filter')">
-            <option value="">{{ t('vocabulary.all-risk') }}</option>
-            <option value="pronunciationRisk">{{ t('vocabulary.pronunciation-risk') }}</option>
-            <option value="spellingRisk">{{ t('vocabulary.spelling-risk') }}</option>
-            <option value="mistakes">{{ t('vocabulary.only-dictation-mistakes') }}</option>
-          </select>
-          <input v-if="lib.risk === 'mistakes'" v-model.number="lib.minimumMisses" class="input word-importance" type="number"
-            min="1" :aria-label="t('vocabulary.minimum-mistakes')">
-          <select v-if="lib.topics.length" v-model="lib.topic" class="input" :aria-label="t('vocabulary.word-topic')">
-            <option value="">{{ t('vocabulary.all-topics') }}</option>
-            <option v-for="name in lib.topics" :key="name">{{ name }}</option>
-          </select>
-          <select v-model="lib.practiceScope" class="input" :aria-label="t('vocabulary.practice-scope')">
-            <option value="filtered">{{ t('vocabulary.filtered-words') }}</option>
-            <option value="from-page">{{ t('vocabulary.from-current-page') }}</option>
-            <option value="page">{{ t('vocabulary.current-page') }}</option>
-            <option value="picked">{{ t('vocabulary.picked-words', { count: lib.picked.size }) }}</option>
-          </select>
-          <label class="vwords__check"><input v-model="lib.shuffle" type="checkbox"> {{ t('vocabulary.shuffle-words') }}</label>
-        </div>
-        <div class="vwords__tools">
-          <button v-for="mode in ['browse', 'recognition', 'copy', 'pronunciation']" :key="mode" class="btn btn-secondary btn-sm" type="button"
-            :disabled="!lib.practiceRows.length || Boolean(lib.mutating)" @click="startCards(mode)">{{ t(CARD_LABELS[mode]) }}</button>
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="!lib.practiceRows.length || Boolean(lib.mutating)" @click="startScopedDictation">{{ t('vocabulary.dictate-selection') }}</button>
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="lib.practiceRows.length < 2 || Boolean(lib.mutating)" @click="startStory">{{ t('vocabulary.word-story') }}</button>
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="!lib.matchPairs.length"
-            :title="lib.matchPairs.length ? undefined : t('vocabulary.synonym-group-hint')"
-            @click="matchRound = lib.matchPairs">{{ t('vocabulary.synonym-match') }}</button>
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="!lib.importancePatches.size || Boolean(lib.mutating)"
-            @click="lib.applyFrequencyImportance">{{ t('vocabulary.grade-by-frequency') }}</button>
-          <button class="btn btn-secondary btn-sm" type="button" @click="mistakeBookOpen = true">{{ t('vocabulary.wordbook-mistakes') }}</button>
-          <button class="btn btn-secondary btn-sm" type="button" :aria-pressed="lib.mapView" @click="lib.mapView = !lib.mapView">{{ t('vocabulary.word-map') }}</button>
-          <button class="btn btn-secondary btn-sm" type="button" :aria-pressed="lib.picking" @click="lib.picking = !lib.picking">{{ t('vocabulary.pick-words') }}</button>
-        </div>
+        <Teleport :to="filterSlot" :disabled="!compact || !filterSlot">
+        <section class="vwords__group" aria-labelledby="vwords-group-filter">
+          <h3 id="vwords-group-filter" class="field-label">{{ t('vocabulary.group-filter') }}</h3>
+          <div class="vwords__tools">
+            <select v-model="lib.importance" class="input" :aria-label="t('vocabulary.importance')">
+              <option value="all">{{ t('vocabulary.all-importance') }}</option>
+              <option v-for="level in [3, 2, 1, 0]" :key="level" :value="level">{{ level }}</option>
+            </select>
+            <select v-model="lib.risk" class="input" :aria-label="t('vocabulary.risk-filter')">
+              <option value="">{{ t('vocabulary.all-risk') }}</option>
+              <option value="pronunciationRisk">{{ t('vocabulary.pronunciation-risk') }}</option>
+              <option value="spellingRisk">{{ t('vocabulary.spelling-risk') }}</option>
+              <option value="mistakes">{{ t('vocabulary.only-dictation-mistakes') }}</option>
+            </select>
+            <input v-if="lib.risk === 'mistakes'" v-model.number="lib.minimumMisses" class="input word-importance" type="number"
+              min="1" :aria-label="t('vocabulary.minimum-mistakes')">
+            <select v-if="lib.topics.length" v-model="lib.topic" class="input" :aria-label="t('vocabulary.word-topic')">
+              <option value="">{{ t('vocabulary.all-topics') }}</option>
+              <option v-for="name in lib.topics" :key="name">{{ name }}</option>
+            </select>
+            <select v-model="lib.practiceScope" class="input" :aria-label="t('vocabulary.practice-scope')">
+              <option value="filtered">{{ t('vocabulary.filtered-words') }}</option>
+              <option value="from-page">{{ t('vocabulary.from-current-page') }}</option>
+              <option value="page">{{ t('vocabulary.current-page') }}</option>
+              <option value="picked">{{ t('vocabulary.picked-words', { count: lib.picked.size }) }}</option>
+            </select>
+          </div>
+        </section>
+        </Teleport>
+        <section class="vwords__group" aria-labelledby="vwords-group-practice">
+          <h3 id="vwords-group-practice" class="field-label">{{ t('vocabulary.group-practice') }}</h3>
+          <div class="vwords__tools">
+            <button v-for="mode in ['browse', 'recognition', 'copy', 'pronunciation']" :key="mode" class="btn btn-secondary btn-sm" type="button"
+              :disabled="!lib.practiceRows.length || Boolean(lib.mutating)" @click="startCards(mode)">{{ t(CARD_LABELS[mode]) }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="!lib.practiceRows.length || Boolean(lib.mutating)" @click="startScopedDictation">{{ t('vocabulary.dictate-selection') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="lib.practiceRows.length < 2 || Boolean(lib.mutating)" @click="startStory">{{ t('vocabulary.word-story') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="!lib.matchPairs.length"
+              :title="lib.matchPairs.length ? undefined : t('vocabulary.synonym-group-hint')"
+              @click="matchRound = lib.matchPairs">{{ t('vocabulary.synonym-match') }}</button>
+            <RouterLink v-if="!lanHides('expressions')" class="btn btn-secondary btn-sm" to="/vocabulary?mode=paraphrase&library=words">{{ t('expressions.practice-words') }}</RouterLink>
+            <label class="vwords__check"><input v-model="lib.shuffle" type="checkbox"> {{ t('vocabulary.shuffle-words') }}</label>
+          </div>
+        </section>
+        <section class="vwords__group" aria-labelledby="vwords-group-organize">
+          <h3 id="vwords-group-organize" class="field-label">{{ t('vocabulary.group-organize') }}</h3>
+          <div class="vwords__tools">
+            <button class="btn btn-secondary btn-sm" type="button" :disabled="!lib.importancePatches.size || Boolean(lib.mutating)"
+              @click="lib.applyFrequencyImportance">{{ t('vocabulary.grade-by-frequency') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" @click="mistakeBookOpen = true">{{ t('vocabulary.wordbook-mistakes') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :aria-pressed="lib.mapView" @click="lib.mapView = !lib.mapView">{{ t('vocabulary.word-map') }}</button>
+            <button class="btn btn-secondary btn-sm" type="button" :aria-pressed="lib.picking" @click="lib.picking = !lib.picking">{{ t('vocabulary.pick-words') }}</button>
+          </div>
+        </section>
         <form v-if="lib.picking" class="vwords__tools" @submit.prevent="lib.copyPicked">
           <select v-model="lib.copyTo" class="input" :aria-label="t('vocabulary.add-to-list')" :disabled="Boolean(lib.mutating)">
             <option value="">{{ t('vocabulary.create-a-custom-word-list') }}</option>
@@ -207,6 +229,7 @@ import SynonymMatch from './SynonymMatch.vue'
 import ReadingVocabularySources from './ReadingVocabularySources.vue'
 import { lanHides } from '@/utils/lan-mode.js'
 import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
+import { useCompactLayout } from '@/composables/useCompactLayout.js'
 import VocabularyTraining from '../../../../../../plug/idictation/VocabularyTraining.vue'
 import SynonymStudy from '../../../../../../plug/idictation/SynonymStudy.vue'
 import VocabularyWalkman from '../../../../../../plug/idictation/VocabularyWalkman.vue'
@@ -228,6 +251,11 @@ const library = useVocabularyLibrary({
   initialListId: 'all', masteryCount: props.masteryCount, rememberKey: VOCAB_WORDS_SCOPE_KEY, onChanged: () => emit('changed')
 })
 const lib = reactive(library)
+// Small windows keep the search box out and fold sorting and filtering behind one button.
+const compact = useCompactLayout()
+const filtersOpen = ref(false)
+const filterSlot = ref(null)
+const activeFilters = computed(() => [lib.sortBy, lib.importance !== 'all', lib.risk, lib.topic].filter(Boolean).length)
 const { editDialog, removeDialog } = library
 const tool = ref(props.initialTool === 'reading-sources' ? props.initialTool : '')
 const onlineMode = ref(1)
@@ -352,10 +380,13 @@ onMounted(() => { void lib.start() })
 .vwords__search { flex: 1 1 12rem; }
 .vwords__filters .input, .vwords__tools .input { width: auto; max-width: 100%; }
 .vwords__filters .vwords__search { width: auto; }
+.vwords__overview, .vwords__panel, .vwords__slot { display: contents; }
 .vwords__pages { justify-content: space-between; }
 .vwords__check { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
 .wordbook-controls { display: grid; gap: var(--anth-space-2); }
 .wordbook-controls .vwords__tools { margin-block: var(--anth-space-2); }
+.vwords__group { min-width: 0; }
+.vwords__group h3 { margin: var(--anth-space-3) 0 0; }
 .wordbook-controls summary { cursor: pointer; color: var(--anth-ink-muted); }
 .online-tools { padding-block: var(--anth-space-2); border-block-start: 1px solid var(--anth-rule); }
 .word-importance { width: 4rem; }
@@ -370,4 +401,27 @@ onMounted(() => { void lib.start() })
 .word-edit-form { display: grid; gap: var(--anth-space-2); }
 .word-edit-form h3, .word-edit-form p { margin: 0; }
 .word-edit-form label { display: grid; gap: .25rem; }
+
+@media (max-width: 1100px), (max-height: 800px) {
+  .vwords { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--anth-space-2); }
+  .vwords > * { flex: 0 0 100%; min-width: 0; }
+  /* Clear of the page's settings button, which sits on this row. */
+  .vwords__head { padding-inline-end: 6rem; }
+  .vwords > .vwords__filters { flex: 1 1 11rem; }
+  .vwords > .wordbook-controls:not([open]) { flex: 0 0 auto; }
+  .vwords__overview { display: block; min-width: 0; }
+  .vwords__search { flex: 1 1 6rem; min-width: 0; }
+  .vwords__panel { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: var(--anth-space-2); }
+  .vwords__slot { display: block; flex-basis: 100%; }
+  .vwords__slot h3 { margin-top: 0; }
+}
+
+/* Phone: quick scopes on the first row, then the list picker beside the two actions. */
+@media (max-width: 640px) {
+  .vwords__head { row-gap: 4px; padding-inline-end: 0; }
+  .vwords__scope { display: contents; }
+  .vwords__head::after { content: ''; order: 1; flex-basis: 100%; }
+  .vwords__scope > :not(.segmented), .vwords__actions { order: 2; }
+  .vwords__scope > :not(.segmented) { flex: 1 1 0; min-width: 0; width: 100%; }
+}
 </style>

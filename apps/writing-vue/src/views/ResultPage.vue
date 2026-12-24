@@ -295,6 +295,7 @@ const writeNew = () => router.push({ name: 'Compose' })
           <HistoryExitLink v-else-if="historyBack" class="btn btn-secondary" data-history-back>
             <template #history><DoodleIcon name="left" tone="sky" /> {{ t('writing.back-to-history') }}</template>
           </HistoryExitLink>
+          <router-link v-else class="btn btn-secondary" :to="{ name: 'TopicManage' }">{{ t('writing.back-to-the-writing-library') }}</router-link>
           <button class="btn btn-primary" type="button" @click="writeNew">{{ t('writing.write-another-essay') }}</button>
         </div>
       </div>

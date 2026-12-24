@@ -112,6 +112,7 @@ const props = defineProps({
   initialImportFile: { type: File, default: null }
 })
 const emit = defineEmits(['close', 'changed', 'restored'])
+defineExpose({ isMutating: () => Boolean(library.mutating.value) })
 const library = useVocabularyLibrary({
   initialListId: props.initialListId, masteryCount: props.masteryCount,
   onChanged: () => emit('changed'), onRestored: listId => emit('restored', listId)

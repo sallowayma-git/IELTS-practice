@@ -1,7 +1,7 @@
 <template>
   <li class="co-row" :class="{ 'is-active': active, 'is-menu': menuOpen }">
     <form v-if="mode === 'rename'" class="co-row__edit" @submit.prevent="commitRename">
-      <input ref="renameField" v-model="draftTitle" class="input" maxlength="80" :aria-label="t('companion.rename')" @keydown.esc="mode = 'view'" @blur="commitRename" />
+      <input ref="renameField" v-model="draftTitle" class="input" maxlength="80" :aria-label="t('companion.rename')" @keydown.esc.stop="mode = 'view'" @blur="commitRename" />
     </form>
     <div v-else-if="mode === 'delete'" class="co-row__confirm" role="alertdialog" :aria-label="t('companion.delete-title')">
       <p>{{ t('companion.delete-body') }}</p>
@@ -28,7 +28,7 @@
       </button>
       <div class="co-row__tools">
         <button class="co-row__more" type="button" :aria-label="t('companion.thread-menu')" aria-haspopup="menu" :aria-expanded="menuOpen" @click.stop="toggleMenu">⋯</button>
-        <div v-if="menuOpen" class="co-menu" role="menu" @keydown.esc="menuOpen = false">
+        <div v-if="menuOpen" class="co-menu" role="menu" @keydown.esc.stop="menuOpen = false">
           <button role="menuitem" type="button" @click="startRename">{{ t('companion.rename') }}</button>
           <button role="menuitem" type="button" @click="togglePin">{{ thread.pinned ? t('companion.unpin') : t('companion.pin') }}</button>
           <button role="menuitem" type="button" class="is-danger" @click="mode = 'delete'; menuOpen = false">{{ t('companion.delete') }}</button>

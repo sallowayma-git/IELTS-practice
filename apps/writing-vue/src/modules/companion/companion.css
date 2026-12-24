@@ -330,9 +330,18 @@
 .atlas-paper .co-composer__count.is-near { color: var(--accent-vermilion); font-weight: 700; }
 .atlas-paper .co-composer__hint { flex: 1; font-size: 12px; color: var(--ink-secondary); }
 
-@media (max-width: 860px) {
-  .atlas-paper .co-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 0.4fr) minmax(0, 1fr); }
+/* Narrow window: the conversation takes the whole page, the rail is a drawer over it. */
+.atlas-paper .co-page.is-drawer { position: relative; grid-template-columns: minmax(0, 1fr); }
+.atlas-paper .co-page.is-drawer .co-rail { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: var(--anth-z-overlay); inline-size: min(300px, 86%); }
+.atlas-paper .co-scrim { position: absolute; inset: 0; z-index: var(--anth-z-overlay); border: 0; border-radius: var(--radius-card); background: var(--anth-scrim); cursor: pointer; }
+.atlas-paper .co-scrim:hover { background: var(--anth-scrim); }
+
+@media (max-width: 1100px), (max-height: 800px) {
   .atlas-paper .co-composer__hint { display: none; }
+  .atlas-paper .co-head { padding-block: 6px; }
+  .atlas-paper .co-stream { padding-block: var(--anth-space-3); }
+  .atlas-paper .co-welcome { padding-block: var(--anth-space-3); }
+  .atlas-paper .co-dock { padding: var(--anth-space-2) var(--anth-space-3); }
 }
 
 @media (prefers-reduced-motion: reduce) {

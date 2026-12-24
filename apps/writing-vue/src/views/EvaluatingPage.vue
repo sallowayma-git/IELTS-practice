@@ -76,7 +76,7 @@
             </button>
             <router-link v-if="simulationBack" class="btn btn-secondary" :to="simulationBack">{{ t('writing.return-to-simulation') }}</router-link>
             <button v-else-if="!isComplete" class="btn btn-secondary" :disabled="isRetrying || isCancelling" @click="handleCancel">
-              {{ isCancelling ? t('writing.returning-to-writing') : t('writing.cancel-assessment') }}
+              {{ isCancelling ? t('writing.returning-to-writing') : error ? t('writing.back-to-editing') : t('writing.cancel-assessment') }}
             </button>
           </div>
         </section>

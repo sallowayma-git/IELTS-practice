@@ -222,7 +222,7 @@ html[data-atlas-theme="nina"] .atlas-paper .library-search-card {
   background: linear-gradient(115deg, #fff7fb, #f5efff);
   border-color: #dfbfdf;
 }
-html[data-atlas-theme="nina"] .atlas-paper .reading-favorite-filter.is-active {
+html[data-atlas-theme="nina"] .atlas-paper .library-toggle.is-active {
   --btn-bg: var(--wash-mustard);
   --btn-border: #dda86c;
   --btn-fg: #7e4128;

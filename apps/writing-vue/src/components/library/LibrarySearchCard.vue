@@ -82,7 +82,34 @@ defineProps({ searchLabel: { type: String, required: true } })
   pointer-events: none;
 }
 
-@media (max-width: 640px) {
-  .library-search-card__search { flex-basis: 100%; }
+/* Compact: the card is one row; the page's sub-navigation already names it. */
+@media (max-width: 1100px), (max-height: 800px) {
+  .library-search-card {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--anth-space-2);
+    padding: var(--anth-space-2) var(--anth-space-3);
+  }
+
+  .library-search-card > :slotted(:not(.library-toolbar)) { flex: 1 0 100%; }
+  .library-search-card__top { display: contents; }
+
+  .library-search-card__heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .library-search-card__search { flex: 1 1 0; margin: 0; }
+  .library-search-card__search :slotted(.input) { height: 40px; }
+}
+
+@media ((max-width: 1100px) or (max-height: 800px)) and (pointer: coarse), (max-width: 640px) {
+  .library-search-card__search :slotted(.input) { height: 44px; }
 }
 </style>

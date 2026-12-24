@@ -12,10 +12,8 @@
             <p class="page-header-kicker">{{ t('history.history') }}</p>
             <h1>{{ sectionTitle }}</h1>
           </div>
-          <div class="history-head__actions">
-            <RouterLink v-if="recordsOpen && !lanHides('expressions')" class="btn btn-secondary btn-sm" to="/vocabulary?mode=paraphrase&tab=records&from=history">{{ t('expressions.reports') }}</RouterLink>
+          <div class="page-header-actions">
             <button
-              v-if="recordsOpen"
               type="button"
               class="btn btn-secondary btn-sm history-calendar-trigger"
               data-history-calendar
@@ -24,22 +22,9 @@
               <span class="history-calendar-dot" aria-hidden="true"></span>
               {{ t('history.calendar') }}
             </button>
-            <nav class="segmented" data-tour="history-sections" :aria-label="t('history.history-2')">
-              <RouterLink v-slot="{ href, navigate }" :to="recordsLocation" custom>
-                <a class="segmented-item" data-history-section="records" :href="href" :aria-current="recordsOpen ? 'page' : undefined" @click="navigate">{{ t('history.practice-records') }}</a>
-              </RouterLink>
-              <RouterLink v-slot="{ href, navigate }" :to="mistakeBookLocation" custom>
-                <a class="segmented-item" data-history-section="mistake-book" :href="href" :aria-current="mistakeBookOpen ? 'page' : undefined" @click="navigate">{{ t('history.mistake-book') }}</a>
-              </RouterLink>
-              <RouterLink v-slot="{ href, navigate }" :to="reviewLocation" custom>
-                <a class="segmented-item" data-history-section="review" :href="href" :aria-current="reviewOpen ? 'page' : undefined" @click="navigate">{{ t('memory.tab-review') }}</a>
-              </RouterLink>
-              <RouterLink v-slot="{ href, navigate }" :to="{ query: { ...route.query, section: 'dashboard' } }" custom>
-                <a class="segmented-item" data-history-section="dashboard" :href="href" :aria-current="dashboardOpen ? 'page' : undefined" @click="navigate">{{ t('history.dashboard') }}</a>
-              </RouterLink>
-            </nav>
           </div>
         </div>
+        <p v-if="section === 'expressions'" class="page-header-desc">{{ t('history.expression-practice-hint') }}</p>
         <div
           v-if="recordsOpen"
           class="history-stats"
@@ -61,10 +46,19 @@
         </div>
       </header>
 
+      <nav class="tabs history-sections" data-tour="history-sections" :aria-label="t('history.history-2')">
+        <RouterLink v-for="item in sections" :key="item.id" v-slot="{ href, navigate }" :to="item.to" custom>
+          <a class="tab" :class="{ 'is-active': section === item.id }" :data-history-section="item.id" :href="href"
+            :aria-current="section === item.id ? 'page' : undefined" @click="navigate">{{ item.label }}</a>
+        </RouterLink>
+      </nav>
+
       <MistakeBook v-if="mistakeBookOpen" :key="mistakeBookView" :listening-fills="mistakeBookView === 'listening-fills'"
         :load-detail="loadMistakeDetail" :review-location="mistakeReviewLocation" />
 
       <ReviewQueuePanel v-if="reviewOpen" />
+
+      <ExpressionReports v-if="section === 'expressions'" standalone />
 
       <HistoryTrends v-if="dashboardOpen || recordsOpen" :key="dashboardOpen ? 'canvas' : 'list'"
         :dashboard="dashboardOpen" :filters="dashboardOpen ? {} : toListQuery(view)"
@@ -247,7 +241,6 @@
       </div>
 
     </div>
-    <CalendarEntry view="month" />
   </div>
 </template>
 
@@ -263,7 +256,6 @@ import { getStorageUsage } from '@/api/settings-repository.js'
 import { useDeviceSyncRefresh } from '@/composables/useDeviceSyncRefresh.js'
 import { usePracticeClock } from '@/composables/usePracticeClock.js'
 import { loadMistakeDetail, mistakeReviewLocation } from '@/api/mistake-book-detail.js'
-import CalendarEntry from '@/modules/calendar/components/CalendarEntry.vue'
 import { useCalendarRoute } from '@/modules/calendar/useCalendar.js'
 import MistakeBook from '@/modules/mistake-book/MistakeBook.vue'
 import ReviewQueuePanel from '@/modules/review-queue/ReviewQueuePanel.vue'
@@ -278,6 +270,7 @@ import HistoryFilterPanel from '@/modules/history/components/HistoryFilterPanel.
 import HistoryRecordList from '@/modules/history/components/HistoryRecordList.vue'
 import HistorySelectionBar from '@/modules/history/components/HistorySelectionBar.vue'
 import HistoryToolbar from '@/modules/history/components/HistoryToolbar.vue'
+import ExpressionReports from '@/modules/vocabulary/paraphrase/ExpressionReports.vue'
 import { createWidgetCache, metrics } from '@/modules/history/widgetData.js'
 const HistoryTrends = defineAsyncComponent(() => import('@/modules/history/components/HistoryTrends.vue'))
 import MascotState from '@/components/mascot/MascotState.vue'
@@ -311,19 +304,28 @@ const route = useRoute()
 const router = useRouter()
 const CalendarView = defineAsyncComponent(() => import('@/modules/calendar/CalendarView.vue'))
 const calendar = useCalendarRoute()
-const mistakeBookOpen = computed(() => route.query.section === 'mistake-book')
-const reviewOpen = computed(() => route.query.section === 'review')
-const dashboardOpen = computed(() => route.query.section === 'dashboard')
-const recordsOpen = computed(() => !dashboardOpen.value && !mistakeBookOpen.value && !reviewOpen.value)
+// Tab order. `title` is only needed where the heading says more than the tab.
+const SECTIONS = [
+  { id: 'records', label: 'history.practice-records' },
+  { id: 'mistake-book', label: 'history.mistake-book' },
+  { id: 'review', label: 'memory.tab-review', title: 'memory.review-title' },
+  { id: 'expressions', label: 'history.expression-practice', title: 'expressions.reports' },
+  { id: 'dashboard', label: 'history.dashboard' }
+].filter((item) => item.id !== 'expressions' || !lanHides('expressions'))
+// Records is the address without a section, and where an unavailable one lands.
+const section = computed(() => SECTIONS.find((item) => item.id === route.query.section)?.id ?? 'records')
+const sections = computed(() => SECTIONS.map(({ id, label }) => (
+  { id, label: t(label), to: { query: { ...route.query, section: id === 'records' ? undefined : id } } }
+)))
 const sectionTitle = computed(() => {
-  if (dashboardOpen.value) return t('history.dashboard')
-  if (mistakeBookOpen.value) return t('history.mistake-book')
-  return reviewOpen.value ? t('memory.review-title') : t('history.practice-records')
+  const current = SECTIONS.find((item) => item.id === section.value)
+  return t(current.title || current.label)
 })
+const mistakeBookOpen = computed(() => section.value === 'mistake-book')
+const reviewOpen = computed(() => section.value === 'review')
+const dashboardOpen = computed(() => section.value === 'dashboard')
+const recordsOpen = computed(() => section.value === 'records')
 const mistakeBookView = computed(() => route.query.mistakeView === 'listening-fills' ? 'listening-fills' : 'overview')
-const recordsLocation = computed(() => ({ query: { ...route.query, section: undefined } }))
-const mistakeBookLocation = computed(() => ({ query: { ...route.query, section: 'mistake-book' } }))
-const reviewLocation = computed(() => ({ query: { ...route.query, section: 'review' } }))
 
 // ── View state: the URL is the single source of truth ────────────────
 const view = computed(() => parseView(route.query))
@@ -760,19 +762,17 @@ onBeforeUnmount(() => {
 }
 
 .history-records-section { display: contents; }
-.history-head__actions [data-tour="history-sections"] { flex-wrap: wrap; }
-@media (max-width: 600px) {
-  .history-head__actions [data-tour="history-sections"] {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-  }
+.history-page .page-header { margin-bottom: 0; }
+
+/* One row on every width: narrow screens scroll it sideways. */
+.history-sections {
+  flex-shrink: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
-.history-page .page-header-top .segmented-item[aria-current='page'] {
-  background: var(--anth-surface-raised);
-  color: var(--anth-ink);
-  box-shadow: var(--anth-shadow-xs);
-}
+.history-sections .tab { flex: none; text-decoration: none; }
+/* The scroll container would clip an outer focus ring. */
+.history-sections .tab:focus-visible { outline: 2px solid var(--anth-accent); outline-offset: -2px; box-shadow: none; }
 
 .history-online-suites summary { cursor: pointer; font-weight: var(--anth-weight-semibold); }
 .history-online-suites ul { display: grid; gap: var(--anth-space-2); padding: 0; margin-bottom: 0; list-style: none; }
@@ -782,13 +782,6 @@ onBeforeUnmount(() => {
   display: grid;
   gap: var(--anth-space-2);
   min-width: 0;
-}
-
-.history-head__actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--anth-space-2);
 }
 
 .history-calendar-trigger {
@@ -945,5 +938,35 @@ onBeforeUnmount(() => {
 .history-pagination__info {
   color: var(--anth-ink-soft);
   font-size: var(--anth-text-small-size);
+}
+
+/* Small windows: title line, section tabs, then one sticky toolbar row. */
+@media (max-width: 1100px), (max-height: 800px) {
+  .history-page { gap: 6px; }
+  .history-head__copy { gap: 0; }
+  /* The nav and the section tabs already name the page: the calendar button shares their row. */
+  .history-page { position: relative; }
+  .history-page > .page-header:not(:has(.page-header-desc)) { position: absolute; z-index: 1; top: 0; right: 0; }
+  .history-page > .page-header:not(:has(.page-header-desc)) .history-head__copy { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .history-page > .page-header:not(:has(.page-header-desc)) ~ .history-sections { margin-inline-end: 6rem; }
+  .history-stats { display: none; }
+  .history-sections { min-height: 40px; }
+
+  .history-toolbar-bar {
+    top: 0;
+    padding: var(--anth-space-1) var(--anth-space-2);
+  }
+
+  .history-bar-row {
+    flex-wrap: nowrap;
+    gap: var(--anth-space-2);
+  }
+
+  .history-bar-row > nav { flex: none; max-width: 100%; }
+}
+
+@media (max-width: 640px) {
+  .history-bar-row { flex-wrap: wrap; gap: var(--anth-space-1); }
+  .history-toolbar-bar { padding-block: 0; }
 }
 </style>
