@@ -1,5 +1,11 @@
 # P3-02: backup preview and complete restoration
 
+Evidence refresh in progress: the results below identify the earlier `d06cf49`
+candidate. The operation-ownership follow-up adds a cancelled-cleanup lifecycle
+regression check and raises the device gate to 215 executions. Fresh trusted
+build, device, upgrade and HONOR evidence will replace these candidate results
+before review submission.
+
 This report accompanies [PR #39](https://github.com/k-undurkhaan-2/EVO-in-Android/pull/39)
 for [P3-02 / #33](https://github.com/k-undurkhaan-2/EVO-in-Android/issues/33).
 The candidate is **0.2.0-beta.4 (version code 5)**, package

@@ -6,7 +6,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,11 +29,12 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
     private val mutableState = MutableStateFlow(if (interrupted) BackupUiState(phase = BackupPhase.FAILED,
         message = "上次导出已中断，请重新导出。若保存位置留下文件，请删除该不完整文件。", interrupted = true) else BackupUiState())
     val state = mutableState.asStateFlow()
+    private val operationOwner = "export-${UUID.randomUUID()}"
     private var prepared: PreparedBackup? = null
-
-    init {
-        savedState["backupPending"] = false
-        viewModelScope.launch {
+    private val initialization = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        // A previous Activity may still be finishing a cancelled operation.
+        // That owner cleans its own files; do not remove an active archive.
+        if (operations.operation.value == null) {
             try { exporter.initialize() }
             catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -40,19 +43,24 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
         }
     }
 
+    init {
+        savedState["backupPending"] = false
+    }
+
     fun start() {
         if (mutableState.value.busy) return
-        if (!operations.claim("export")) return
+        if (!operations.claim(operationOwner)) return
         savedState["backupPending"] = true
         mutableState.value = BackupUiState(BackupPhase.PREPARING, message = "正在准备学习数据备份…")
-        viewModelScope.launch {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
+                initialization.join()
                 val backup = exporter.prepare(repository.capture())
                 prepared = backup
                 mutableState.value = BackupUiState(BackupPhase.PICKER_READY, backup.displayName, backup.id, "请选择备份保存位置。")
             } catch (error: Exception) {
                 savedState["backupPending"] = false
-                operations.release("export")
+                operations.release(operationOwner)
                 if (error is CancellationException) throw error
                 mutableState.value = BackupUiState(BackupPhase.FAILED, message = "备份无法准备，请重试。已保存的学习数据未改变。")
             }
@@ -74,7 +82,7 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
         if (mutableState.value.phase != BackupPhase.CHOOSING) return
         val backup = prepared ?: return
         mutableState.value = mutableState.value.copy(phase = BackupPhase.WRITING, requestId = null, message = "正在保存并验证备份…")
-        viewModelScope.launch {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             var result = BackupUiState(message = "已取消导出。")
             try {
                 if (unavailable) result = BackupUiState(BackupPhase.FAILED, message = "无法打开系统文件选择器，请重试。")
@@ -97,7 +105,7 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
                 }
                 prepared = null
                 savedState["backupPending"] = false
-                operations.release("export")
+                operations.release(operationOwner)
             }
             mutableState.value = result
         }
@@ -105,8 +113,10 @@ class BackupViewModel(private val repository: BackupRepository, private val expo
 
     override fun onCleared() {
         // A picker can outlive a finished Activity. Never retain its private archive.
-        prepared?.file?.delete()
-        operations.release("export")
+        if (mutableState.value.phase !in setOf(BackupPhase.PREPARING, BackupPhase.WRITING)) {
+            prepared?.file?.delete()
+            operations.release(operationOwner)
+        }
         super.onCleared()
     }
 

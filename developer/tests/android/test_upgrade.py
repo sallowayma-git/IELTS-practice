@@ -220,7 +220,7 @@ class UpgradeTests(unittest.TestCase):
                 "passed": True, "device_kind": "emulator", "build": metadata,
                 "checks": checks,
             }))
-        self.assertEqual(213, create_beta_kit.verified_reports(upgrades, devices, metadata)["device_executions"])
+        self.assertEqual(215, create_beta_kit.verified_reports(upgrades, devices, metadata)["device_executions"])
         original_export = upgrades / "26-p3-beta3" / "upgrade-report.json"
         original_text = original_export.read_text()
         incomplete = json.loads(original_text)
@@ -248,7 +248,7 @@ class UpgradeTests(unittest.TestCase):
             path = devices / f"android-device-37.0-{profile}/adaptation/device-report.json"
             original = path.read_text()
             path.unlink()
-            with self.assertRaisesRegex(ValueError, "complete 213-execution"):
+            with self.assertRaisesRegex(ValueError, "complete 215-execution"):
                 create_beta_kit.verified_reports(upgrades, devices, metadata)
             incomplete = json.loads(original)
             incomplete["checks"][0]["completed_tests"] -= 1

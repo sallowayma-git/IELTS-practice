@@ -9,9 +9,9 @@ from build_info import apk_integrity, sha256
 from upgrade_support import baselines, validate_target, write_json
 
 DEVICE_COUNTS = {
-    "android-device-26-baseline/phone": 73,
+    "android-device-26-baseline/phone": 74,
     "android-device-26-phone/adaptation": 6,
-    "android-device-37.0-baseline/phone": 73,
+    "android-device-37.0-baseline/phone": 74,
     "android-device-37.0-baseline/large-font": 5,
     "android-device-37.0-baseline/tablet": 5,
     **{f"android-device-37.0-{name}/adaptation": 7 if name == "boundary" else 6

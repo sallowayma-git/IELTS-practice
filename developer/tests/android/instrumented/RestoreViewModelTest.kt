@@ -25,9 +25,13 @@ class RestoreViewModelTest {
     }
     private class Importer : BackupImporter {
         var preparations = 0; var discards = 0; var fail = false; var verifyFails = false
+        var cancelledReadCleanup: CompletableDeferred<Unit>? = null
         override suspend fun initialize() {}
         override suspend fun prepare(source: String): PreparedRestore {
             preparations++; if (fail) throw BackupImportException("Invalid backup")
+            cancelledReadCleanup?.let { cleanup ->
+                try { awaitCancellation() } finally { withContext(NonCancellable) { cleanup.await() } }
+            }
             return PreparedRestore("prepared", File("unused"), BackupManifestV1(exportedAt = "time", applicationId = "app",
                 versionName = "beta.3", versionCode = 4, counts = backupFixture().counts(), payloadSha256 = "hash"), "archive", backupFixture())
         }
@@ -117,5 +121,26 @@ class RestoreViewModelTest {
         advanceUntilIdle()
         assertEquals(RestorePhase.SUCCESS, model.state.value.phase)
         assertTrue(model.state.value.message!!.contains("标记")); assertEquals(backupFixture().localState(), repo.current)
+    }
+    @Test fun disposedOwnersRetainExclusivityUntilCancelledReadCleanupCompletes() = exercise { model, repo, importer, journal, operations, store ->
+        val cleanup = CompletableDeferred<Unit>()
+        importer.cancelledReadCleanup = cleanup
+        val otherStore = ViewModelStore()
+        try {
+            select(model); runCurrent()
+            assertEquals(RestorePhase.READING, model.state.value.phase)
+            val blocked = RestoreViewModel(repo, importer, journal, operations, SavedStateHandle())
+            otherStore.put("blocked", blocked)
+            assertEquals(RestorePhase.FAILED, blocked.state.value.phase)
+            otherStore.clear(); runCurrent()
+            assertFalse("A non-owner cannot release the active read", operations.claim("export"))
+            store.clear(); runCurrent()
+            assertFalse("Cancelled read cleanup still owns staging and journal", operations.claim("export"))
+            assertNotNull(journal.record)
+            cleanup.complete(Unit); runCurrent()
+            assertNull(journal.record)
+            assertTrue(operations.claim("export")); operations.release("export")
+            assertEquals(0, repo.replacements)
+        } finally { cleanup.complete(Unit); otherStore.clear() }
     }
 }

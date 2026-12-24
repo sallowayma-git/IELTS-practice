@@ -22,18 +22,19 @@ class RestoreViewModel(private val repository: BackupRestoreRepository, private 
     private val afterRestore: () -> Unit = {}, private val snapshotDispatcher: CoroutineDispatcher = Dispatchers.Default) : ViewModel() {
     private val mutableState = MutableStateFlow(RestoreUiState())
     val state = mutableState.asStateFlow()
+    private val operationOwner = "restore-${UUID.randomUUID()}"
     private var prepared: PreparedRestore? = null
     private var reading: Job? = null
     private var initialized = false
 
     init { initialize() }
     private fun initialize() {
-        if (!operations.claim("restore")) {
+        if (!operations.claim(operationOwner)) {
             mutableState.value = RestoreUiState(RestorePhase.FAILED, message = "请等待当前备份操作完成后重试。")
             return
         }
         mutableState.value = RestoreUiState()
-        viewModelScope.launch {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val record = journal.read()
                 val message = if (record != null) {
@@ -52,14 +53,14 @@ class RestoreViewModel(private val repository: BackupRestoreRepository, private 
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 mutableState.value = RestoreUiState(RestorePhase.FAILED, message = "无法核验上次恢复或清理临时文件，请重试。")
-            } finally { operations.release("restore") }
+            } finally { operations.release(operationOwner) }
         }
     }
 
     fun start() {
         if (mutableState.value.busy) return
         if (!initialized) { initialize(); return }
-        if (!operations.claim("restore")) return
+        if (!operations.claim(operationOwner)) return
         saved["restorePending"] = true
         mutableState.value = RestoreUiState(RestorePhase.PICKER_READY, requestId = UUID.randomUUID().toString())
     }
@@ -78,7 +79,7 @@ class RestoreViewModel(private val repository: BackupRestoreRepository, private 
         if (mutableState.value.phase != RestorePhase.CHOOSING) return
         if (source == null) { finish(RestoreUiState(RestorePhase.IDLE, message = "已取消恢复，学习数据未改变。")); return }
         mutableState.value = RestoreUiState(RestorePhase.READING, message = "正在读取并验证备份…")
-        reading = viewModelScope.launch {
+        reading = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 beforeRestore()
                 journal.begin(RestoreOperationRecord(UUID.randomUUID().toString(), repository.current().fingerprint))
@@ -98,7 +99,7 @@ class RestoreViewModel(private val repository: BackupRestoreRepository, private 
         if (mutableState.value.phase == RestorePhase.READING) { reading?.cancel(); return }
         if (mutableState.value.phase !in setOf(RestorePhase.PREVIEW, RestorePhase.CONFIRM)) return
         mutableState.value = mutableState.value.copy(phase = RestorePhase.READING)
-        viewModelScope.launch {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             val warning = withContext(NonCancellable) {
                 discard() + try { journal.clear(); "" } catch (_: Exception) { " 操作标记将在下次启动核验。" }
             }
@@ -119,7 +120,7 @@ class RestoreViewModel(private val repository: BackupRestoreRepository, private 
         val preview = current.preview ?: return
         if (current.phase != RestorePhase.CONFIRM) return
         mutableState.value = current.copy(phase = RestorePhase.RESTORING, message = "正在完整恢复学习数据，请稍候…")
-        viewModelScope.launch {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             // Activity disposal must not turn a committed restore into a cancellation result.
             withContext(NonCancellable) {
                 var committed = false
@@ -157,13 +158,15 @@ class RestoreViewModel(private val repository: BackupRestoreRepository, private 
     }
     private fun finish(value: RestoreUiState) {
         saved["restorePending"] = false
-        operations.release("restore")
+        operations.release(operationOwner)
         mutableState.value = value
     }
     override fun onCleared() {
-        if (mutableState.value.phase != RestorePhase.RESTORING) {
+        // Active jobs retain their ownership through cancellation cleanup. A
+        // replacement Activity must not clear staging or the journal meanwhile.
+        if (mutableState.value.phase !in setOf(RestorePhase.INITIALIZING, RestorePhase.READING, RestorePhase.RESTORING)) {
             prepared?.file?.delete()
-            operations.release("restore")
+            operations.release(operationOwner)
         }
         super.onCleared()
     }

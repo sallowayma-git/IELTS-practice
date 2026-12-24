@@ -327,7 +327,7 @@ def main():
             classes += ["org.ielts.evo.android.HistoryRepositoryTest", "org.ielts.evo.android.HistoryViewModelTest", "org.ielts.evo.android.HistoryUiTest"]
             classes += ["org.ielts.evo.android.BackupRepositoryTest", "org.ielts.evo.android.BackupViewModelTest", "org.ielts.evo.android.BackupUiTest"]
             classes += ["org.ielts.evo.android.RestoreRepositoryTest", "org.ielts.evo.android.RestoreViewModelTest", "org.ielts.evo.android.RestoreUiTest"]
-            instrument("repository-and-ui", ",".join(classes), expected_tests=62)
+            instrument("repository-and-ui", ",".join(classes), expected_tests=63)
             instrument("persist-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
             run("force-stop", "shell", "am", "force-stop", PACKAGE)
             run("upgrade-install", "install", "-r", "-t", args.apk.resolve())

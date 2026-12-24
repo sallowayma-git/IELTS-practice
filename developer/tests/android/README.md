@@ -3,10 +3,10 @@
 P3-02 implements the [version-1 backup contract](BACKUP_FORMAT.md) for preview and
 complete restoration. The JVM gate requires 39 tests, including bounded import,
 fixed P3-01 fixtures and write coordination. Device coverage adds five restore
-repository tests, six restore-state tests and three real picker/confirmation UI tests.
+repository tests, seven restore-state tests and three real picker/confirmation UI tests.
 The test-only DocumentsProvider exercises provider failures and is packaged only
 in the instrumentation APK. Every profile checks export and restore controls with
-rotation, dark appearance and enlarged text. The complete matrix requires **213
+rotation, dark appearance and enlarged text. The complete matrix requires **215
 device executions** plus six intentionally interrupted processes (not JUnit passes).
 Trusted beta.4 verification retains the four earlier original-APK baselines and adds
 accepted beta.3, for **ten API/baseline paths**. Its original distributed APK/test APK
@@ -35,7 +35,7 @@ Run the same command on API 37. Use an AOSP `default;x86_64` image with a Pixel 
 
 The GitHub Actions Android workflow runs content checks, JVM tests, Lint and both APK builds, then runs API 26/API 37 device jobs, a 200% font case and a wide-window case. Build-report verification requires at least 39 executed JVM tests and rejects absent reports or skipped/failed unit tests. APKs, test reports and screenshots are uploaded as artifacts. Acceptance results and artifact hashes are recorded after the corresponding checks finish.
 
-The main device suite requires 62 tests per API: the previous 48 plus 14 restore tests. Five separate invocations verify existing persistence journeys. Six more seed/restart invocations surround the three observed restore interruptions per API. The runner verifies a checkpoint, force-stops the live app, records the terminated instrumentation separately and requires a fresh process to compare every column and classify the operation marker. The transaction checkpoint nests the production replacement inside an uncommitted Room transaction; post-commit termination retains the journal. Each API baseline totals 73 passing tests. API 37 font and tablet profiles each run five tests: **156 baseline executions in total**.
+The main device suite requires 63 tests per API: the previous 48 plus 15 restore tests. Five separate invocations verify existing persistence journeys. Six more seed/restart invocations surround the three observed restore interruptions per API. The runner verifies a checkpoint, force-stops the live app, records the terminated instrumentation separately and requires a fresh process to compare every column and classify the operation marker. The transaction checkpoint nests the production replacement inside an uncommitted Room transaction; post-commit termination retains the journal. Each API baseline totals 74 passing tests. API 37 font and tablet profiles each run five tests: **158 baseline executions in total**. Disposal checks hold a cancelled read/export in cleanup and prove that a different ViewModel cannot release its ownership or start another operation before cleanup completes.
 
 P2-04 adds a `phone` adaptation profile on API 26 and six API 37 profiles: `phone`, `compact`,
 `compact-large-font`, `tablet`, `tablet-large-font`, and `boundary`. Each executes
@@ -46,7 +46,7 @@ actual single/dual-pane transitions. P2-07 adds `physical-tablet` and
 Both run the four adaptation journeys plus the pane-transition case,
 asserting the effective landscape window, simultaneous panes despite less than
 480 dp of remaining reading height, retained scroll positions and focused input.
-The complete matrix executes **213 tests** (156 baseline plus 57 adaptation
+The complete matrix executes **215 tests** (158 baseline plus 57 adaptation
 executions). Each adaptation profile also checks export and restore controls. Font scale, physical rotation,
 keyboard visibility, retained input and question targets are asserted; native
 annotation editors run in both orientations and light/dark appearance.
