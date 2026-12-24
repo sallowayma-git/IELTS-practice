@@ -6,9 +6,9 @@
         <button class="btn btn-secondary btn-sm" type="button" @click="emit('close')">{{ t('dictation-settings.close') }}</button>
       </header>
       <div class="dsd__body">
-        <nav class="dsd__rail" role="tablist" aria-orientation="vertical">
+        <nav class="tabs is-vertical dsd__rail" role="tablist" aria-orientation="vertical">
           <button
-            v-for="item in tabs" :id="`dsd-tab-${item.id}`" :key="item.id" type="button" role="tab" class="dsd__tab"
+            v-for="item in tabs" :id="`dsd-tab-${item.id}`" :key="item.id" type="button" role="tab" class="tab"
             :class="{ 'is-active': tab === item.id }" :aria-selected="tab === item.id" aria-controls="dsd-panel"
             :tabindex="tab === item.id ? 0 : -1"
             :data-autofocus="tab === item.id ? '' : null" @click="selectTab(item.id)" @keydown="onTabKey($event, item.id)"
@@ -46,7 +46,7 @@
                 <span v-if="conflictOf(action.id)" class="dsd__warn">
                   {{ t('dictation-settings.conflict', { other: conflictOf(action.id) }) }}
                 </span>
-                <button type="button" class="dsd__chip" :class="{ 'is-recording': recording === action.id }" @click="startRecording(action.id)" @keydown="onRecordKey($event, action.id)" @keyup="onRecordKeyUp($event, action.id)" @blur="stopRecording(action.id)">
+                <button type="button" class="btn btn-secondary btn-sm dsd__chip" :class="{ 'is-recording': recording === action.id }" @click="startRecording(action.id)" @keydown="onRecordKey($event, action.id)" @keyup="onRecordKeyUp($event, action.id)" @blur="stopRecording(action.id)">
                   {{ recording === action.id ? t('dictation-settings.press-key') : keyOf(action) }}
                 </button>
               </div>
@@ -220,12 +220,6 @@ const { scrim } = useModal({ root, close: () => emit('close'), escape: () => { i
 .dsd__head h3 { margin: 0; }
 .dsd__foot { justify-content: flex-end; }
 .dsd__body { display: grid; grid-template-columns: 120px 1fr; gap: var(--anth-space-5); min-height: 340px; }
-.dsd__rail { display: flex; flex-direction: column; gap: var(--anth-space-1); }
-.dsd__tab {
-  padding: var(--anth-space-2) var(--anth-space-3); border: 0; border-radius: var(--anth-radius-control);
-  background: transparent; color: var(--anth-ink-muted); text-align: left; cursor: pointer; font: inherit;
-}
-.dsd__tab.is-active { background: var(--anth-accent-soft); color: var(--anth-accent-ink); font-weight: 600; }
 .dsd__panel { display: flex; flex-direction: column; min-width: 0; }
 .dsd__row { display: flex; align-items: center; justify-content: space-between; gap: var(--anth-space-4); padding: var(--anth-space-3) 0; border-bottom: 1px solid var(--anth-rule); }
 .dsd__row--compact { padding: var(--anth-space-2) 0; }
@@ -242,13 +236,13 @@ const { scrim } = useModal({ root, close: () => emit('close'), escape: () => { i
 .dsd__knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--anth-surface-raised); transition: transform 0.15s; }
 .dsd__switch[aria-checked="true"] .dsd__knob { transform: translateX(18px); }
 .dsd__group h4 { margin: var(--anth-space-3) 0 var(--anth-space-1); }
-.dsd__chip {
-  min-width: 72px; padding: var(--anth-space-1) var(--anth-space-3); border: 1px solid var(--anth-rule-strong);
-  border-radius: var(--anth-radius-chip); background: var(--anth-surface-inset); color: var(--anth-ink); font: inherit; cursor: pointer;
-}
-.dsd__chip.is-recording { border-color: var(--anth-accent); color: var(--anth-accent-ink); background: var(--anth-accent-soft); }
+.dsd__panel .dsd__chip { min-width: 72px; }
+.dsd__panel .dsd__chip.is-recording { border-color: var(--anth-accent); color: var(--anth-accent-ink); background: var(--anth-accent-soft); }
 .dsd__status { min-height: 1.2em; margin: 0; color: var(--anth-ink-muted); font-size: 0.85em; }
 .dsd__status.is-error { color: var(--anth-accent-strong); }
 .dsd__warn { margin-left: auto; color: var(--anth-accent-strong); font-size: 0.8em; }
-@media (max-width: 640px) { .dsd__body { grid-template-columns: 1fr; } .dsd__rail { flex-direction: row; flex-wrap: wrap; } }
+@media (max-width: 640px) {
+  .dsd__body { grid-template-columns: minmax(0, 1fr); }
+  .dsd .dsd__body .dsd__rail { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--anth-rule); }
+}
 </style>

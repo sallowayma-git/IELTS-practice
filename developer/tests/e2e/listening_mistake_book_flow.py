@@ -24,7 +24,7 @@ def verify(base_url):
         page.add_init_script("""
             const rows = [];
             const occurrence = (attemptId, assetId, answer, assetFingerprint, day) => ({
-                attemptId, assetId, questionId:'q1', activity:'listening', answer, assetFingerprint,
+                attemptId, assetId, questionId:'q1', activity:'listening', answer, assetFingerprint, reasonIds:[],
                 questionKind:'sentence_completion', questionLabel:'21', title:assetId,
                 completedAt:`2026-11-${String(day).padStart(2,'0')}T12:00:00Z`
             });
@@ -156,6 +156,8 @@ def verify(base_url):
         page.keyboard.press("Escape")
         expect(detail).to_have_count(0)
 
+        # The default 1280x720 window is compact: the filters open from one button.
+        page.locator("[data-mistake-filters]").click()
         page.get_by_label("起始日期").fill("2026-11-27")
         expect(listing.get_by_role("listitem")).to_have_count(1)
         expect(listing.get_by_text("maple troe", exact=False)).to_be_visible()

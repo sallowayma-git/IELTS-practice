@@ -1,4 +1,4 @@
-import { invokeData } from '@/api/tauri-bridge.js'
+import { invokeData } from './tauri-bridge.js'
 
 export const listWritingSimulations = (limit, offset) =>
   invokeData('writing_simulation_list', { limit, offset })

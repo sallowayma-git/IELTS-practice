@@ -12,7 +12,6 @@ export const providerMessages = {
   "providers.jiufen.code-sent": ["验证码已发送，请查收邮箱。","Verification code sent. Check your email."],
   "providers.jiufen.try-code-later": ["请稍后重新发码。","Try requesting a new code later."],
   "providers.jiufen.connection-failed": ["九分学长账号操作失败，请重试。","Could not update the Jiufen account. Try again."],
-  "providers.jiufen.library-filters": ["题库筛选","Library filters"],
   "providers.jiufen.source": ["题源","Source"],
   "providers.jiufen.all-sources": ["全部题源","All sources"],
   "providers.jiufen.local-library": ["本地题库","Local library"],

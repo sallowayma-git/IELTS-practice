@@ -17,33 +17,50 @@
         data-tour-card
       >
         <div class="guided-tour__head">
-          <AppLogo v-if="current.id === 'start-welcome'" :size="56" />
-          <MoodMascot v-else-if="current.mood" :mood="current.mood" :size="56" :label="t('tour.mascot')" />
+          <AppLogo v-if="isWelcome" :size="56" />
+          <button
+            v-if="depth > 0"
+            class="btn btn-ghost btn-sm guided-tour__back"
+            type="button"
+            :aria-label="t('settings.back')"
+            :title="t('settings.back')"
+            data-tour-back
+            @click="go(index - 1)"
+          >←</button>
           <p class="guided-tour__eyebrow">
-            <span>{{ chapterTitle(current.chapter) }}</span>
-            <span class="t-num" data-tour-progress>{{ t('tour.progress', { current: index + 1, total: TOUR_STEPS.length }) }}</span>
+            <span>{{ pick(current.chapter.title) }}</span>
+            <span v-if="!isWelcome" class="t-num" data-tour-progress>{{ t('tour.progress', { current: chapterNumber, total: CHAPTERS.length }) }}</span>
           </p>
         </div>
         <h3 id="guided-tour-title" class="guided-tour__title">{{ pick(current.title) }}</h3>
         <p id="guided-tour-body" class="guided-tour__body">{{ pick(current.body) }}</p>
 
-        <div v-if="index === 0" class="guided-tour__chapters" role="group" :aria-label="t('tour.start-from')">
+        <div v-if="isWelcome" class="guided-tour__chapters" role="group" :aria-label="t('tour.start-from')">
           <span class="guided-tour__chapters-label">{{ t('tour.start-from') }}</span>
           <button
-            v-for="chapter in ACTIVE_CHAPTERS.slice(1)"
+            v-for="chapter in CHAPTERS"
             :key="chapter.id"
             class="guided-tour__chip"
             type="button"
             :data-tour-chapter="chapter.id"
-            @click="go(firstStepOf(chapter.id))"
+            @click="go(firstStepOf(chapter))"
           >{{ pick(chapter.title) }}</button>
         </div>
 
+        <div v-if="current.chapter.steps.length > 1" class="guided-tour__dots" aria-hidden="true">
+          <span
+            v-for="(step, i) in current.chapter.steps"
+            :key="step.id"
+            class="guided-tour__dot"
+            :class="{ 'is-current': i === depth }"
+          ></span>
+        </div>
+
         <div class="guided-tour__actions">
-          <button v-if="!isLast" class="btn btn-ghost btn-sm" type="button" data-tour-skip @click="finish('skipped')">{{ t('tour.skip') }}</button>
+          <button v-if="!isLast" class="btn btn-ghost btn-sm" type="button" data-tour-skip @click="finish('skipped')">{{ t(isWelcome ? 'tour.later' : 'tour.end') }}</button>
           <span class="guided-tour__spacer"></span>
-          <button class="btn btn-secondary btn-sm" type="button" :disabled="index === 0" data-tour-back @click="go(index - 1)">{{ t('settings.back') }}</button>
-          <button class="btn btn-primary btn-sm" type="button" data-tour-next @click="next">{{ isLast ? t('settings.done') : t('settings.next') }}</button>
+          <button v-if="!isWelcome && nextChapter" class="btn btn-secondary btn-sm" type="button" data-tour-skip-chapter @click="go(firstStepOf(nextChapter))">{{ t('tour.skip-chapter') }}</button>
+          <button class="btn btn-primary btn-sm" type="button" data-tour-next @click="next">{{ nextLabel }}</button>
         </div>
       </section>
     </div>
@@ -55,9 +72,8 @@ import { t } from '@/i18n/index.js'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLogo from '@/components/AppLogo.vue'
-import MoodMascot from '@/components/mascot/MoodMascot.vue'
 import { focusFirstUsable } from '@/composables/useModal.js'
-import { ACTIVE_CHAPTERS, TOUR_STEPS, chapterTitle, firstStepOf, pick } from './tourSteps.js'
+import { CHAPTERS, TOUR_STEPS, firstStepOf, pick } from './tourSteps.js'
 import { recordTourResult, tour } from './useGuidedTour.js'
 
 const TARGET_WAIT_MS = 2000
@@ -73,7 +89,16 @@ const rect = ref(null)
 const cardPos = ref(null)
 const ready = ref(false)
 const current = computed(() => TOUR_STEPS[index.value])
+const isWelcome = computed(() => index.value === 0)
 const isLast = computed(() => index.value === TOUR_STEPS.length - 1)
+// Position inside the chapter: 0 is the overview card, the rest are details.
+const depth = computed(() => index.value - firstStepOf(current.value.chapter))
+const chapterNumber = computed(() => CHAPTERS.indexOf(current.value.chapter) + 1)
+const nextChapter = computed(() => CHAPTERS[chapterNumber.value])
+const nextLabel = computed(() => {
+  if (isWelcome.value) return t('tour.begin')
+  return t(isLast.value ? 'settings.done' : 'settings.next')
+})
 
 let targetEl = null
 let opener = null
@@ -154,7 +179,7 @@ async function show(i) {
   targetEl = null
   if (step.route) await ensureRoute(step.route)
   if (token !== sequence) return
-  targetEl = step.target && step.placement !== 'center' ? await waitForTarget(step.target, token) : null
+  targetEl = step.target ? await waitForTarget(step.target, token) : null
   if (token !== sequence) return
   targetEl?.scrollIntoView({ block: 'center', inline: 'nearest' })
   await nextTick()
@@ -298,6 +323,12 @@ onBeforeUnmount(() => {
   gap: var(--anth-space-3, 12px);
 }
 
+.guided-tour__back {
+  flex: none;
+  min-width: 32px;
+  padding: 0;
+}
+
 .guided-tour__eyebrow {
   display: flex;
   flex: 1;
@@ -354,8 +385,30 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 
+.guided-tour__dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: var(--anth-space-3, 12px);
+}
+
+.guided-tour__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--anth-ink-muted, #6b6258);
+  opacity: 0.35;
+}
+
+.guided-tour__dot.is-current {
+  width: 16px;
+  opacity: 1;
+}
+
 .guided-tour__actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--anth-space-2, 8px);
   margin-top: var(--anth-space-4, 16px);
@@ -363,6 +416,18 @@ onBeforeUnmount(() => {
 
 .guided-tour__spacer {
   flex: 1;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .guided-tour__back,
+  .guided-tour__actions .btn,
+  .guided-tour__chip {
+    min-height: 40px;
+  }
+
+  .guided-tour__back {
+    min-width: 40px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -65,6 +65,10 @@ export const companionMessages = {
     "对话记录",
     "Conversations"
   ],
+  "companion.close-history": [
+    "关闭对话记录",
+    "Close conversations"
+  ],
   "companion.new-thread": [
     "新对话",
     "New chat"

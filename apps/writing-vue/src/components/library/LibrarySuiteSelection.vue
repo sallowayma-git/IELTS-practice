@@ -32,7 +32,7 @@
     <div class="custom-suite-selection-actions">
       <button class="btn btn-primary btn-lg" type="button" data-custom-suite-confirm
         :disabled="!ready || busy" @click="$emit('confirm')">
-        {{ busy ? t('reading.building-the-set') : confirmLabel }}
+        {{ busy ? t('reading.building-the-set') : t('reading.suite-start') }}
       </button>
       <button class="btn btn-secondary btn-lg" type="button" data-custom-suite-cancel
         :disabled="busy" @click="$emit('cancel')">{{ t('reading.cancel-selection') }}</button>
@@ -49,7 +49,6 @@ defineProps({
   picks: { type: Object, required: true },
   title: { type: String, required: true },
   hint: { type: String, required: true },
-  confirmLabel: { type: String, required: true },
   ready: Boolean,
   busy: Boolean,
   error: { type: String, default: '' }
@@ -84,8 +83,11 @@ const collapsed = ref(false)
 .custom-suite-picked-chip > button + button { flex: none; }
 .custom-suite-selection-actions { display: flex; flex-wrap: wrap; gap: var(--anth-space-2); }
 @media (max-width: 640px) {
-  #custom-suite-selection-bar.is-collapsed { padding: 8px 12px; }
-  .is-collapsed .custom-suite-selection-actions { display: none; }
+  #custom-suite-selection-bar { right: 8px; bottom: 8px; width: calc(100vw - 16px); gap: var(--anth-space-2); padding: 10px 12px; }
+  .custom-suite-picked-list { display: flex; overflow-x: auto; }
+  .custom-suite-picked-list > span { display: none; }
+  .custom-suite-picked-chip { flex: 0 0 auto; width: auto; max-width: 75%; padding: 0; }
+  .custom-suite-picked-chip > button:first-child { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .custom-suite-selection-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .custom-suite-selection-actions .btn { min-width: 0; height: auto; white-space: normal; }
 }

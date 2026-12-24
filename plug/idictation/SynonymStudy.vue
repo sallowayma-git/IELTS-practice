@@ -1,10 +1,10 @@
 <template>
   <section aria-labelledby="idictation-synonym-heading">
-    <div class="vocabulary-toolbar">
+    <div class="synonym-toolbar">
       <h2 id="idictation-synonym-heading">{{ t('providers.idictation.idictation-synonym-practice') }}</h2>
       <button class="btn btn-secondary" type="button" @click="$emit('close')">{{ t('providers.idictation.back-to-vocabulary') }}</button>
     </div>
-    <div class="vocabulary-toolbar" role="group" :aria-label="t('providers.idictation.choose-a-synonym-chapter')">
+    <div class="synonym-toolbar" role="group" :aria-label="t('providers.idictation.choose-a-synonym-chapter')">
       <select v-if="books.length" v-model="bookId" class="input" :aria-label="t('providers.idictation.synonym-vocabulary-book')" :disabled="busy" @change="loadChapters">
         <option value="">{{ t('providers.idictation.choose-a-book-2') }}</option>
         <option v-for="book in books" :key="book.id" :value="book.id">{{ book.title }}（{{ book.pairCount }} {{ t('providers.idictation.pairs') }}</option>
@@ -23,7 +23,7 @@
     <p v-else-if="bookId && !categories.some(category => category.chapters.length)" class="section-meta" role="status">{{ t('providers.idictation.this-book-has-no-available-chapters') }}</p>
     <p v-else-if="chapterId && !groups.some(group => group.pairs.length)" class="section-meta" role="status">{{ t('providers.idictation.this-chapter-has-no-word-pairs') }}</p>
 
-    <button v-if="pairs.length && !matching" class="btn btn-primary" @click="matching = true">{{ t('vocabulary.synonym-match') }}</button>
+    <button v-if="pairs.length && !matching" class="btn btn-primary" type="button" @click="matching = true">{{ t('vocabulary.synonym-match') }}</button>
     <SynonymMatch v-if="matching" :pairs="pairs" @close="matching = false" />
     <template v-else>
     <p v-if="groups.some(group => group.pairs.length)" class="section-meta">{{ t('providers.idictation.try-to-recall-the-synonym-first-then') }}</p>
@@ -106,6 +106,9 @@ onUnmounted(() => { mounted = false })
 </script>
 
 <style scoped>
+.synonym-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-2); margin-block-end: var(--anth-space-3); }
+.synonym-toolbar h2 { margin: 0 auto 0 0; }
+.synonym-toolbar .input { width: auto; max-width: 100%; }
 .synonym-pair { display: block; }
 .synonym-pair summary { cursor: pointer; }
 .synonym-pair p { margin: .5rem 0 0; }

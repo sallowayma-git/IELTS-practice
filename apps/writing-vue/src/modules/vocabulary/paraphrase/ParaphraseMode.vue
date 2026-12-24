@@ -18,12 +18,20 @@ const router = useRouter()
 const { busy, failedChange, pending, save } = useParaphraseSaves()
 const tab = ref(route.query.tab === 'records' ? 'records' : 'practice')
 const latestReport = shallowRef(null)
+const practice = ref(null)
 const exit = computed(() => EXITS[route.query.from])
 const tabLabels = computed(() => [['practice', t('dictation.tab-practice')], ['records', t('expressions.tab-records')]])
 
 // Word lists and study share a route. Protect query changes and native close too.
 useDraftLeaveGuard(() => !pending.value)
-defineExpose({ hasPendingSaves: pending })
+// The page keeps this screen mounted, hidden, while a round is in progress.
+defineExpose({ hasPendingSaves: pending, inRound: computed(() => Boolean(practice.value?.inRound)) })
+
+// Links can ask for a tab while this screen is already mounted.
+watch(() => [route.query.tab, route.query.library], ([requested, library]) => {
+  if (requested === 'records') tab.value = 'records'
+  else if (library === 'words') tab.value = 'practice'
+})
 
 // The preview belongs only to the just-finished round. Reopening reads storage.
 watch(tab, current => {
@@ -66,50 +74,31 @@ function onTabKeydown(event) {
 <template>
   <section class="expressions">
     <RouterLink v-if="exit" v-slot="{ href, navigate }" :to="exit.to" custom>
-      <a class="exit" :href="href" @click="leave($event, navigate)">← {{ t(exit.label) }}</a>
+      <a class="btn btn-link exit" :href="href" @click="leave($event, navigate)">← {{ t(exit.label) }}</a>
     </RouterLink>
-    <p v-if="failedChange" role="alert">{{ t('expressions.unsaved') }}
-      <button :disabled="busy" @click="save(failedChange)">{{ t('expressions.retry-save') }}</button>
-      <button :disabled="busy" @click="skipSave">{{ t('expressions.skip-save') }}</button>
-    </p>
+    <div v-if="failedChange" class="inline-message inline-message-error unsaved" role="alert">
+      <span>{{ t('expressions.unsaved') }}</span>
+      <button class="btn btn-secondary btn-sm" type="button" :disabled="busy" @click="save(failedChange)">{{ t('expressions.retry-save') }}</button>
+      <button class="btn btn-ghost btn-sm" type="button" :disabled="busy" @click="skipSave">{{ t('expressions.skip-save') }}</button>
+    </div>
     <div role="tablist" :aria-label="t('expressions.pairs')" class="tabs" @keydown="onTabKeydown">
       <button v-for="[id, label] in tabLabels" :key="id" :id="`paraphrase-tab-${id}`"
-        :class="['btn', 'btn-secondary', 'tab', { 'is-active': tab === id }]" type="button" role="tab"
+        :class="['tab', { 'is-active': tab === id }]" type="button" role="tab"
         :aria-selected="tab === id" :aria-controls="`paraphrase-panel-${id}`"
         :tabindex="tab === id ? 0 : -1" @click="tab = id">{{ label }}</button>
     </div>
     <div v-show="tab === 'practice'" id="paraphrase-panel-practice" role="tabpanel" aria-labelledby="paraphrase-tab-practice">
-      <ParaphrasePractice :locked="pending" :active="active && tab === 'practice'" @save="save" @finish="finish" />
+      <ParaphrasePractice ref="practice" :locked="pending" :active="active && tab === 'practice'" @save="save" @finish="finish" />
     </div>
     <div v-if="tab === 'records'" id="paraphrase-panel-records" role="tabpanel" aria-labelledby="paraphrase-tab-records">
-      <p v-if="busy" role="status">{{ t('expressions.saving') }}</p>
+      <p v-if="busy" class="section-meta" role="status">{{ t('expressions.saving') }}</p>
       <ExpressionReports v-else :key="latestReport?.id" :latest="latestReport" />
     </div>
   </section>
 </template>
 
 <style scoped>
-.expressions { line-height:1.6; overflow-wrap:anywhere; color:var(--anth-ink); }
-.tabs { display:flex; flex-wrap:wrap; gap:var(--anth-space-2); margin:12px 0; }
-.tab.is-active, .tab.is-active:hover { background:var(--anth-accent-fill); color:var(--anth-accent-contrast); }
-.exit { color:var(--anth-accent); }
-.expressions :deep(h2) { margin:22px 0 12px; }
-.expressions :deep(.row) { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:12px 0; }
-.expressions :deep(.sheet) { background:var(--anth-surface); border:1px solid var(--anth-rule); border-radius:var(--anth-radius-card); padding:22px; margin:20px 0; }
-.expressions :deep(:is(button,input,select)) { max-width:100%; color:inherit; border-radius:var(--anth-radius-control); padding:8px 12px; background:transparent; border:1px solid var(--anth-rule-strong); font:inherit; }
-.expressions :deep(:is(button,summary,select)) { cursor:pointer; }
-.expressions :deep(select) { width:auto; max-width:235px; }
-.expressions :deep(option) { background:var(--anth-surface-raised); color:var(--anth-ink); }
-.expressions :deep(input[type=number]) { width:90px; }
-.expressions :deep(button:disabled) { cursor:default; opacity:.55; }
-.expressions :deep(button:hover:not(:disabled)),.expressions :deep(button[aria-pressed=true]) { border-color:var(--anth-accent); color:var(--anth-accent); }
-.expressions :deep(button.primary:not(:hover)),.expressions :deep(button.primary:hover:not(:disabled)) { background:var(--anth-accent-fill); color:var(--anth-accent-contrast); margin-left:auto; }
-.expressions :deep(.stats) { justify-content:space-between; }
-.expressions :deep(.stats b) { font-size:22px; margin-left:8px; }
-.expressions :deep(article) { display:grid; grid-template-columns:1fr 1fr 1.2fr auto; gap:16px; align-items:center; padding:18px 0; border-bottom:1px solid var(--anth-rule); }
-.expressions :deep(article b) { font-size:18px; }
-.expressions :deep(small) { display:block; color:var(--anth-ink-muted); }
-.expressions :deep(button.link),.expressions :deep(article a) { color:var(--anth-accent); text-align:left; padding:0; border:none; }
-.expressions :deep(.detail.sheet) { position:fixed; inset:10% 8%; z-index:100; overflow:auto; box-shadow:0 0 0 100vmax var(--anth-scrim); }
-@media(max-width:700px) { .expressions :deep(article) { grid-template-columns:1fr 1fr; } }
+.expressions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--anth-space-4); line-height: 1.6; overflow-wrap: anywhere; color: var(--anth-ink); }
+.exit { justify-self: start; }
+.unsaved { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-2); }
 </style>

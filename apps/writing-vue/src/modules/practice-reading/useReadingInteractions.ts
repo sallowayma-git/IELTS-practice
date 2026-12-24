@@ -366,37 +366,47 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
     target?.classList?.remove('drag-over')
   }
 
-  function handleDrop(event: DragEvent) {
-    if (readOnlyMode()) {
-      return
-    }
-    const dragPayload = getDragPayloadFromEvent(event)
-    if (!dragPayload?.value && !dragPayload?.sourceQuestionId) {
-      return
-    }
+  // Where a drag may land: a gap in the option's own group, or, for a placed
+  // answer, any option pool (which clears it).
+  function dropTargetFor(dragPayload: DragPayload, target: EventTarget | null): HTMLElement | null {
+    const dropzone = getNativeDropzoneElement(target)
+    if (!dropzone) return dragPayload.sourceQuestionId ? getDragPoolElement(target) : null
+    const questionId = resolveDropzoneQuestionId(dropzone)
+    return dragPayload.value && questionId && isDragDropControl(questionId)
+      && belongsToQuestionGroup(dragPayload, questionId) ? dropzone : null
+  }
 
-    const dropzone = getNativeDropzoneElement(event.target)
-    if (dropzone) {
-      const questionId = resolveDropzoneQuestionId(dropzone)
-      if (!questionId || !isDragDropControl(questionId) || !dragPayload?.value
-        || !belongsToQuestionGroup(dragPayload, questionId)) {
-        return
-      }
-      event.preventDefault()
-      dropzone.classList.remove('drag-over')
-      setDragDropAnswer(questionId, dragPayload.value, {
+  // The one drop path for mouse and touch.
+  function dropDragPayload(dragPayload: DragPayload | null, target: EventTarget | null): boolean {
+    if (readOnlyMode() || !dragPayload) return false
+    const accepted = dropTargetFor(dragPayload, target)
+    if (!accepted) return false
+    accepted.classList.remove('drag-over')
+    if (getNativeDropzoneElement(accepted)) {
+      setDragDropAnswer(resolveDropzoneQuestionId(accepted), dragPayload.value, {
         sourceQuestionId: dragPayload.sourceQuestionId,
         syncNative: true
       })
-      return
-    }
-
-    const pool = getDragPoolElement(event.target)
-    if (pool && dragPayload?.sourceQuestionId) {
-      event.preventDefault()
-      pool.classList.remove('drag-over')
+    } else {
       clearDragDropAnswer(dragPayload.sourceQuestionId)
     }
+    return true
+  }
+
+  function handleDrop(event: DragEvent) {
+    if (dropDragPayload(getDragPayloadFromEvent(event), event.target)) event.preventDefault()
+  }
+
+  // A touch or pen drag starts only on what the mouse could drag natively.
+  function dragSourceAt(target: EventTarget | null) {
+    const element = getDragOptionElement(target)
+    if (readOnlyMode() || !element?.draggable) return null
+    const dragPayload = buildDragPayloadFromElement(element)
+    return dragPayload ? { element, payload: dragPayload } : null
+  }
+
+  function clearDragSelection() {
+    selectionController.clear()
   }
 
   function getDragPayloadFromEvent(event: DragEvent | null | undefined): DragPayload | null {
@@ -834,6 +844,10 @@ export function useReadingInteractions(options: ReadingInteractionsOptions) {
     handleDragOver,
     handleDragLeave,
     handleDrop,
+    dropTargetFor,
+    dropDragPayload,
+    dragSourceAt,
+    clearDragSelection,
     getDragPayloadFromEvent,
     parseDragPayload,
     buildDragPayloadFromElement,

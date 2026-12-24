@@ -212,6 +212,8 @@ def blind_fixture(base_url):
 
         print('Listening fixture passed: concealed DOM, seek/stop, reveal, missing timing/audio, track switching, mismatched version and blocked review navigation')
 
+        # Above the compact query the filters are inline.
+        page.set_viewport_size({'width': 1440, 'height': 900})
         page.goto(f'{base_url.rstrip("/")}/?fixture=queue#/listening')
         cards = page.locator('[data-listening-asset-id]')
         expect(cards).to_have_count(4)

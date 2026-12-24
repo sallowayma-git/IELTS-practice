@@ -7,6 +7,9 @@ export const memoryMessages = {
   'memory.week-title': ['未来 7 天到期', 'Due in the next 7 days'],
   'memory.week-label': ['未来 7 天到期数量：{list}', 'Due in the next 7 days: {list}'],
   'memory.bins-label': ['按记忆程度筛选', 'Filter by how well it is remembered'],
+  'memory.expand': ['展开', 'More'],
+  'memory.collapse': ['收起', 'Less'],
+  'memory.clear-filter': ['清除筛选', 'Clear filter'],
   'memory.how-title': ['怎么安排复习', 'How reviews are scheduled'],
   'memory.how-curve': [
     '每个{noun}都有一条“记住的概率”曲线，隔得越久概率越低。降到 90% 时，会提醒你复习。',
@@ -63,5 +66,5 @@ export const memoryMessages = {
   'memory.rate-capped': ['今天只是回看，没有作答，最高记为“认识”。', 'You only looked at it today without answering, so the highest grade is Good.'],
   'memory.rate-undo': ['撤销', 'Undo'],
   'memory.rate-next': ['下一篇', 'Next passage'],
-  'memory.rate-back': ['回到复盘', 'Back to review']
+  'memory.rate-back': ['回到复盘列表', 'Back to the review list']
 }

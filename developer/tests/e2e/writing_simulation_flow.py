@@ -86,7 +86,7 @@ MOCK = r"""
       if (command === 'list_settings') return ok([]);
       if (command === 'writing_topic_list') {
         const { taskType, category, limit, offset } = args.query;
-        const matches = topics.filter(row => row.taskType === taskType && (!category || row.category === category));
+        const matches = topics.filter(row => (!taskType || row.taskType === taskType) && (!category || row.category === category));
         return ok({ items: matches.slice(offset, offset + limit), limit, offset, total: matches.length });
       }
       if (command.startsWith('writing_simulation_') || command === 'writing_start_evaluation') {
@@ -170,22 +170,22 @@ MOCK = r"""
 
 
 def choose_topics(page):
-    button = page.get_by_role("button", name="开始模拟", exact=True)
-    expect(button).to_be_disabled()
-    page.get_by_role("button", name="选择 Task 1 题目").click()
-    dialog = page.get_by_role("dialog", name="选择题目")
-    dialog.locator(".picker-card").filter(has_text="A chart compares rail journeys").click()
-    expect(button).to_be_disabled()
-    page.get_by_role("button", name="选择 Task 2 题目").click()
-    dialog.locator(".picker-card").filter(has_text="Should schools teach practical skills?").click()
-    button.click()
+    page.get_by_role("link", name="组卷").click()
+    setup = page.get_by_role("dialog", name="写作组卷")
+    setup.get_by_role("button", name="自己选").click()
+    setup.get_by_role("button", name="去选题").click()
+    confirm = page.locator("[data-custom-suite-confirm]")
+    expect(confirm).to_be_disabled()
+    for title in ("A chart compares rail journeys", "Should schools teach practical skills?"):
+        expect(confirm).to_be_disabled()
+        page.locator(".topic-card").filter(has_text=title).locator("[data-writing-suite-pick]").click()
+    confirm.click()
     expect(page.get_by_role("textbox", name="Task 1 草稿")).to_be_visible()
 
 
 def run_cases(page, url):
     page.add_init_script(MOCK)
     page.goto(f"{url}/#/writing")
-    page.get_by_role("link", name="写作全套模拟").click()
     choose_topics(page)
     first = page.get_by_role("textbox", name="Task 1 草稿")
     second = page.get_by_role("textbox", name="Task 2 草稿")
@@ -261,7 +261,6 @@ def run_cases(page, url):
 def run_concurrency_cases(page, url):
     page.add_init_script(MOCK)
     page.goto(f"{url}/#/writing")
-    page.get_by_role("link", name="写作全套模拟").click()
     choose_topics(page)
     first = page.get_by_role("textbox", name="Task 1 草稿")
     second = page.get_by_role("textbox", name="Task 2 草稿")

@@ -52,6 +52,16 @@ test('the real catalog pins overview and settings', () => {
   assert.ok(!visible.includes('history'))
 })
 
+test('the vocabulary sub-nav gives each mode its own address', () => {
+  const sub = NAV_ITEMS.find(item => item.key === 'vocabulary').sub
+  assert.deepEqual(keysOf(sub), ['study', 'dictation', 'paraphrase', 'words'])
+  assert.deepEqual(sub.map(item => item.to.query), [
+    { mode: 'review' }, { mode: 'dictation' }, { mode: 'paraphrase' }, { view: 'words' }
+  ])
+  assert.deepEqual(sub.map(item => item.mode), ['review', 'dictation', 'paraphrase', undefined])
+  assert.deepEqual(sub.map(item => item.view), ['', '', '', 'words'])
+})
+
 test('the default bar shows the coach and question bank as separate entries in order', () => {
   const keys = keysOf(resolveNavLayout(NAV_ITEMS, null)).filter(key => key !== 'learner')
   assert.deepEqual(keys, ['overview', 'checklist', 'coach', 'browse', 'vocabulary', 'notebook', 'history', 'more', 'settings'])

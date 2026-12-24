@@ -2,7 +2,7 @@
   <div ref="menuRoot" class="history-menu">
     <button
       type="button"
-      class="btn btn-secondary"
+      class="btn btn-secondary btn-sm"
       aria-haspopup="menu"
       :aria-expanded="menuOpen ? 'true' : 'false'"
       :disabled="disabled"

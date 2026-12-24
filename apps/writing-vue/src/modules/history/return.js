@@ -1,7 +1,7 @@
 const DETAIL_ROUTES = new Set([
   'Result', 'PracticeReadingReview', 'PracticeListeningReview',
   'PracticeReadingSuiteReview', 'PracticeReadingSuite',
-  'PracticeReading'
+  'PracticeReading', 'PracticeListening'
 ])
 
 const isHistoryPath = path => typeof path === 'string' && (path === '/history' || path.startsWith('/history?'))

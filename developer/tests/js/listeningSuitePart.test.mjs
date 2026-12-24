@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { canOpenSuitePart, isSuitePartSent, isSuiteSubmissionCommitted, suiteProgress } from '../../../apps/writing-vue/src/modules/practice-library/suiteLock.js'
 import { usePracticeSuite } from '../../../apps/writing-vue/src/modules/practice-library/usePracticeSuite.js'
 import { suiteWorkflow } from '../../../apps/writing-vue/src/api/commands.js'
+import { historyReturnPath, installHistoryReturn } from '../../../apps/writing-vue/src/modules/history/return.js'
 import { readListeningDraftPosition } from '../../../apps/writing-vue/src/modules/practice-listening/listeningDraftState.js'
 
 const require = createRequire(new URL('../../../apps/writing-vue/package.json', import.meta.url))
@@ -442,4 +443,36 @@ test('single practice never enters the suite paths', () => {
   assert.match(page, /if \(route\.query\.suiteSessionId\) return submitSuite\(\)/)
   assert.match(page, /await restoreDraft\(savedDraft\)\n\s+draftClock\.start\(\)/)
   assert.match(fn('openPart'), /if \(!suiteNav\.value\) return selectSection\(part\)/)
+})
+
+test('leaving listening goes to history, then the set, then the listening library', () => {
+  const lines = page.slice(page.indexOf('const exitRoute = suiteId'), page.indexOf('const exitLabel ='))
+  const leave = (suiteId, fromHistory) => {
+    const pushed = []
+    new Function('suiteId', 'returnToHistory', 'router', 'route', `${lines}${fn('leaveExam')}; leaveExam()`)(
+      suiteId, () => fromHistory, { push: location => pushed.push(location) }, {})
+    return pushed
+  }
+  assert.deepEqual(leave('s', false), [{ name: 'PracticeReadingSuite', params: { sessionId: 's' } }])
+  assert.deepEqual(leave('', false), [{ name: 'ListeningLibrary' }])
+  assert.deepEqual(leave('s', true), [])
+})
+
+test('a listening paper opened from a history detail keeps history as its exit', t_ => {
+  const previous = globalThis.window
+  t_.after(() => { if (previous === undefined) delete globalThis.window; else globalThis.window = previous })
+  const history = { state: {}, replaceState(state) { this.state = state } }
+  globalThis.window = { history }
+  let after
+  installHistoryReturn({ afterEach: hook => { after = hook } })
+  const list = { name: 'History', fullPath: '/history' }
+  const overview = { name: 'PracticeReadingSuite', fullPath: '/reading-suite/s' }
+  history.state = { position: 0, back: null }
+  after(list, { fullPath: '/' })
+  history.state = { position: 1, back: list.fullPath }
+  after(overview, list)
+  history.state = { position: 2, back: overview.fullPath }
+  const paper = { name: 'PracticeListening', fullPath: '/listening/a?suiteSessionId=s' }
+  after(paper, overview)
+  assert.equal(historyReturnPath(paper), '/history')
 })

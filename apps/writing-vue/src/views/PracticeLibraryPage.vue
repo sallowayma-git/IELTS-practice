@@ -41,7 +41,7 @@
             data-overview-action="suite"
             data-start-reading-suite
             :disabled="creatingSuite"
-            @click="openSuiteModeSelector"
+            @click="openSuiteSelector"
           >
             {{ creatingSuite ? t('reading.creating') : t('reading.build-a-reading-set') }}
           </button>
@@ -99,14 +99,13 @@
       :active-view="activeView"
       :browse-preference-panel-open="browsePreferencePanelOpen"
       v-model:browse-remember-position="browseRememberPosition"
-      :browse-title="browseTitle"
       :provider-prompt="providerPrompt"
 
       :question-kind-label="questionKindLabel"
       v-model:keyword="keyword"
-      :frequency-filters="frequencyFilters"
-      :frequency-filter="frequencyFilter"
-      v-model:hotlist-only="hotlistOnly"
+      :filters="toolbarFilters"
+      :favorite="favoriteToggle"
+      :hotlist="hotlistToggle"
       :hotlist-skipped="hotlistSkipped"
       v-model:sort-mode="sortMode"
       :selected-category="selectedCategory"
@@ -119,9 +118,7 @@
       :library-progress="libraryProgress"
       :flag-writes="flagWrites"
       :custom-suite-draft="customSuiteDraft"
-      :custom-suite-categories="customSuiteCategories"
-      :custom-suite-picked-by-category="customSuitePickedByCategory"
-      :custom-suite-ready="customSuiteReady"
+      :pick-label="suitePickLabel"
       :creating-suite="creatingSuite"
       :icons="icons"
       @toggle-browse-preference="toggleBrowsePreference"
@@ -129,48 +126,30 @@
 
       @clear-question-kind="clearQuestionKind"
       @clear-search="clearSearch"
-      @toggle-frequency-filter="toggleFrequencyFilter"
       @retry-load="loadAssets"
       @browse-primary-action="handleBrowsePrimaryAction"
       @set-library-flag="setLibraryFlag"
       @view-pdf="viewPdf"
-      @confirm-custom-suite-selection="confirmCustomSuiteSelection"
-      @cancel-custom-suite-selection="cancelCustomSuiteSelection"
-      @remove-custom-suite="removeCustomSuiteAsset"
-      @focus-custom-suite="selectedCategory = $event"
+      @reset-filters="resetFilters"
+      @open-suite="openSuiteSelector"
     >
-      <LibraryFilters v-if="!customSuiteDraft" v-model:part="selectedCategory" v-model:source="sourceFilter" :parts="customSuiteCategories" :extra-sources="readingSources" />
-      <template v-if="!customSuiteDraft && libraryProgress">
-        <label class="reading-progress-filter">
-          <select v-model="readingCompletionFilter" class="select reading-progress-select" :aria-label="t('reading.practice-progress-filters')" data-reading-completion-filter>
-            <option value="all">{{ t('reading.all-progress') }}</option>
-            <option value="done">{{ t('reading.practised') }}</option>
-            <option value="new">{{ t('reading.not-practised') }}</option>
-          </select>
-        </label>
-        <button
-          class="btn btn-secondary btn-sm reading-favorite-filter"
-          :class="{ 'is-active': favoriteOnly }"
-          type="button"
-          :aria-pressed="favoriteOnly"
-          data-reading-favorite-filter
-          @click="favoriteOnly = !favoriteOnly"
-        >
-          <span class="reading-favorite-filter__star" aria-hidden="true">{{ favoriteOnly ? '★' : '☆' }}</span>
-          {{ t('reading.favourites-only') }}
-        </button>
+      <template v-if="!customSuiteDraft && !libraryProgress && libraryProgressError" #filters-extra>
+        <button class="btn btn-ghost btn-sm" type="button" @click="loadLibraryProgress">{{ t('reading.retry-loading-practice-progress') }}</button>
       </template>
-      <button v-else-if="!customSuiteDraft && libraryProgressError" class="btn btn-ghost btn-sm" type="button" @click="loadLibraryProgress">{{ t('reading.retry-loading-practice-progress') }}</button>
-      <div v-if="customSuiteDraft" class="suite-library-filters">
-        <label>{{ t('reading.source') }} <select v-model="customSuiteSource">
-          <option value="all">{{ t('reading.all-local') }}</option><option value="builtin">{{ t('reading.built-in-library') }}</option><option value="imported">{{ t('reading.imported-library') }}</option>
-          <option value="zjia-reading">{{ t('reading.zyz-reading') }}</option><option value="mixed">{{ t('reading.local-and-jiufen') }}</option><option value="jiufen">{{ t('reading.jiufen-online') }}</option>
-        </select></label>
-        <SettingsLink v-if="['mixed', 'jiufen', 'zjia-reading'].includes(customSuiteSource) && !jiufenConnected"
-          class="btn btn-ghost btn-sm" :to="{ name: 'Settings' }">{{ t('reading.connect-jiufen') }}</SettingsLink>
-        <button v-for="part in ['all', ...customSuiteCategories]" :key="part" class="btn btn-ghost btn-sm" :aria-pressed="selectedCategory === part" @click="selectedCategory = part">{{ part === 'all' ? t('history.all') : part }}</button>
+      <template #suite-bar>
+        <LibrarySuiteSelection
+          v-if="customSuiteDraft"
+          v-bind="suiteBarProps"
+          v-on="suiteBarEvents"
+          :title="t('reading.custom-reading-set')"
+          :hint="t('reading.choose-one-passage-per-part-you')"
+          @focus-part="selectedCategory = $event"
+        />
+      </template>
+      <template #status><LibraryFilters v-if="!customSuiteDraft" /></template>
+      <div v-if="customSuiteDraft && ['mixed', 'jiufen', 'zjia-reading'].includes(customSuiteSource) && !jiufenConnected">
+        <SettingsLink class="btn btn-ghost btn-sm" :to="{ name: 'Settings' }">{{ t('reading.connect-jiufen') }}</SettingsLink>
       </div>
-      <button v-if="!customSuiteDraft" class="btn btn-secondary btn-sm" data-tour="library-suite" @click="openSuiteModeSelector">{{ t('reading.build-a-set-2') }}</button>
       <ReaderFilters v-if="!customSuiteDraft && sourceFilter === 'idictation'" />
       <div v-if="!customSuiteDraft && sourceFilter === 'idictation-exam'">
         <button type="button" class="btn btn-secondary" :disabled="readingBusy" @click="loadReadingCatalog">
@@ -185,12 +164,13 @@
       :icons="icons"
     />
 
-    <ReadingSuiteSelector
-      :suite-mode-selector-open="suiteModeSelectorOpen" :suite-flow-options="suiteFlowOptions"
-      :selected-suite-flow-mode="selectedSuiteFlowMode" :suite-frequency-options="suiteFrequencyOptions"
-      :busy="creatingSuite" :error="suiteError"
-      v-model:selected-suite-frequency-scope="selectedSuiteFrequencyScope" v-model:source-scope="suiteSourceScope"
-      @close-suite-mode-selector="closeSuiteModeSelector" @select-suite-flow-mode="selectSuiteFlowMode"
+    <LibrarySuiteSetup
+      v-bind="suiteDialogProps"
+      v-model:source="suiteSourceScope"
+      v-on="suiteDialogEvents"
+      :sources="SUITE_SOURCE_OPTIONS"
+      :title="t('reading.build-a-reading-set')"
+      :subtitle="t('reading.the-selected-mode-stays-fixed-for')"
     />
 
     </div>
@@ -232,9 +212,11 @@ import ReadingBrowsePanel from '@/modules/practice-reading/components/ReadingBro
 import ReadingMoreToolsPanel from '@/modules/practice-reading/components/ReadingMoreToolsPanel.vue'
 import DashboardOverview from '@/modules/dashboard/components/DashboardOverview.vue'
 import { formatTodayLabel } from '@/modules/dashboard/dashboardCore.js'
-import ReadingSuiteSelector from '@/modules/practice-reading/components/ReadingSuiteSelector.vue'
+import LibrarySuiteSetup from '@/components/library/LibrarySuiteSetup.vue'
+import LibrarySuiteSelection from '@/components/library/LibrarySuiteSelection.vue'
+import { partField, sourceField } from '@/modules/practice-library/toolbarFields.js'
+import { useSuiteSetup } from '@/modules/practice-library/useSuiteSetup.js'
 import {
-  buildBrowseTitle,
   filterReadingAssets,
   normalizeCategory
 } from '@/modules/practice-reading/browseFilters'
@@ -294,11 +276,25 @@ const suiteFlowOptions = [
   { value: 'stationary', get label() { return t('reading.review-mode') }, get description() { return t('reading.count-up-timer-review-after-submission') } }
 ]
 
-const suiteFrequencyOptions = [
+const SUITE_SCOPE_OPTIONS = [
   { value: 'high_medium', get label() { return t('reading.high-and-next-highest-frequency-2') } },
   { value: 'high', get label() { return t('reading.high-frequency-only') } },
-  { value: 'all', get label() { return t('reading.all-frequencies-default') } },
-  { value: 'custom', get label() { return t('reading.build-a-set') } }
+  { value: 'all', get label() { return t('reading.all-frequencies-default') } }
+]
+
+const SUITE_SOURCE_OPTIONS = [
+  { value: 'all', get label() { return t('reading.all-local') } },
+  { value: 'builtin', get label() { return t('reading.built-in-library') } },
+  { value: 'imported', get label() { return t('reading.imported-library') } }
+]
+
+// Sources the picker can draw from while building a set by hand.
+const CUSTOM_SOURCE_OPTIONS = [
+  { value: 'builtin', get label() { return t('reading.built-in-library') } },
+  { value: 'imported', get label() { return t('reading.imported-library') } },
+  { value: 'zjia-reading', get label() { return t('reading.zyz-reading') } },
+  { value: 'mixed', get label() { return t('reading.local-and-jiufen') } },
+  { value: 'jiufen', get label() { return t('reading.jiufen-online') } }
 ]
 
 const customSuiteCategories = ['P1', 'P2', 'P3']
@@ -316,10 +312,6 @@ const searchUnavailable = ref(false)
 const searchQuery = computed(() => keyword.value.trim().replace(/\s+/g, ' '))
 const browsePreferencePanelOpen = ref(false)
 const browseRememberPosition = ref(readBrowseRememberPosition())
-const suiteModeSelectorOpen = ref(false)
-const selectedSuiteFlowMode = ref(resolveSuitePreference().flowMode)
-const selectedSuiteFrequencyScope = ref(resolveSuitePreference().frequencyScope)
-const customSuiteDraft = ref(null)
 const suiteSourceScope = ref('all')
 const customSuiteSource = ref('all')
 const activeEndless = ref([])
@@ -339,9 +331,7 @@ let libraryProgressRequest = null
 const libraryLoaded = ref(false)
 const browsePanel = ref(null)
 const loading = ref(false)
-const creatingSuite = ref(false)
 const error = ref('')
-const suiteError = ref('')
 const localMessage = ref('')
 const pdfViewer = ref({ open: false, title: '', dataUrl: '' })
 const latestAssetReadAt = ref(null)
@@ -353,10 +343,6 @@ const readingCategoryEntries = computed(() => ['P1', 'P2', 'P3'].map((category) 
   type: 'reading',
   total: libraryLoaded.value ? countByCategory(category) : null
 })))
-
-const browseTitle = computed(() => {
-  return buildBrowseTitle(selectedCategory.value, selectedType.value)
-})
 
 const questionKind = computed(() => typeof route.query.kind === 'string' ? route.query.kind : '')
 const questionKindLabel = computed(() => QUESTION_KIND_LABELS[questionKind.value] || questionKind.value)
@@ -384,6 +370,17 @@ const suiteCandidates = computed(() => {
   if (source === 'mixed') return mergedBrowseAssets.value
   if (source === 'zjia-reading') return mergedBrowseAssets.value.filter(asset => matchesReadingSource(asset, source))
   return local.filter(asset => source === 'all' || asset.sourceKind === source)
+})
+
+const {
+  openSelector: openSuiteSelector, pick: pickSuiteCard, pickLabel: suitePickLabel,
+  draft: customSuiteDraft, ready: customSuiteReady, busy: creatingSuite, error: suiteError,
+  method: suiteMethod, confirm: confirmCustomSuiteSelection,
+  dialogProps: suiteDialogProps, dialogEvents: suiteDialogEvents, barProps: suiteBarProps, barEvents: suiteBarEvents
+} = useSuiteSetup({
+  parts: customSuiteCategories, partOf: asset => asset.category, eligible: isSuiteCandidate,
+  modes: suiteFlowOptions, scopes: SUITE_SCOPE_OPTIONS,
+  restore: restoreSuiteSetup, start: startReadingSuite, onCustom: enterCustomSuite, onCancel: leaveCustomSuite
 })
 
 const browseCards = computed(() => customSuiteDraft.value
@@ -453,13 +450,62 @@ const filteredReadingAssets = computed(() => {
   return assets.sort((left, right) => (ranks.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (ranks.get(right.id) ?? Number.MAX_SAFE_INTEGER))
 })
 
+const toolbarFilters = computed(() => {
+  const custom = Boolean(customSuiteDraft.value)
+  return {
+    source: custom ? customSourceField() : sourceField(sourceFilter.value, value => { sourceFilter.value = value }, readingSources),
+    part: partField(selectedCategory.value, value => { selectedCategory.value = value }, customSuiteCategories),
+    frequency: {
+      value: frequencyFilter.value, set: value => { frequencyFilter.value = value },
+      empty: 'all', label: t('reading.frequency-filters'), emptyLabel: t('listening.all-frequencies'),
+      attrs: { id: 'browse-frequency-filter-buttons', 'data-index-action': 'filter-frequency' },
+      options: frequencyFilters.map(({ value, label }) => ({ value, label, attrs: { 'data-frequency-filter': value } }))
+    },
+    progress: !custom && libraryProgress.value ? progressField() : null
+  }
+})
+const favoriteToggle = computed(() => !customSuiteDraft.value && libraryProgress.value ? {
+  pressed: favoriteOnly.value, toggle: () => { favoriteOnly.value = !favoriteOnly.value },
+  attrs: { 'data-reading-favorite-filter': '' }
+} : null)
+const hotlistToggle = computed(() => ({
+  pressed: hotlistOnly.value, toggle: () => { hotlistOnly.value = !hotlistOnly.value },
+  attrs: { 'data-hotlist-filter': '' }
+}))
+
+function customSourceField() {
+  return {
+    value: customSuiteSource.value, set: value => { customSuiteSource.value = value },
+    empty: 'all', label: t('providers.jiufen.source'), emptyLabel: t('reading.all-local'),
+    attrs: { 'data-library-source': '' }, options: CUSTOM_SOURCE_OPTIONS
+  }
+}
+
+function progressField() {
+  return {
+    value: readingCompletionFilter.value, set: value => { readingCompletionFilter.value = value },
+    empty: 'all', label: t('reading.practice-progress-filters'), emptyLabel: t('reading.all-progress'),
+    attrs: { 'data-reading-completion-filter': '' },
+    options: [{ value: 'done', label: t('reading.practised') }, { value: 'new', label: t('reading.not-practised') }]
+  }
+}
+
+function resetFilters() {
+  sourceFilter.value = 'all'
+  customSuiteSource.value = 'all'
+  selectedCategory.value = 'all'
+  frequencyFilter.value = 'all'
+  readingCompletionFilter.value = 'all'
+  favoriteOnly.value = false
+  hotlistOnly.value = false
+  void clearQuestionKind()
+}
+
 const hotlistSkipped = computed(() => hasHotlistGaps(onlineReading.value, browseCards.value, selectedCategory.value))
 
 const htmlAssetCount = computed(() => readingAssets.value.filter(hasReadingPracticePayload).length)
 const pdfAssetCount = computed(() => readingAssets.value.filter((asset) => Boolean(asset?.pdfOnly)).length)
 const latestAssetReadLabel = computed(() => latestAssetReadAt.value ? formatUiDate(latestAssetReadAt.value, { dateStyle: 'medium', timeStyle: 'short' }) : t('reading.not-loaded'))
-const customSuitePickedByCategory = computed(() => customSuiteDraft.value?.pickedByCategory || {})
-const customSuiteReady = computed(() => customSuiteCategories.every((category) => Boolean(customSuitePickedByCategory.value[category]?.id)))
 
 const { today } = usePracticeClock()
 const headerKicker = computed(() => activeView.value === 'overview' ? formatTodayLabel(today.value) : '')
@@ -468,9 +514,6 @@ const headerTitle = computed(() => activeView.value === 'overview' ? t('reading.
 onMounted(async () => {
   await preferences.hydrate()
   browseRememberPosition.value = readBrowseRememberPosition()
-  const suitePreference = resolveSuitePreference()
-  selectedSuiteFlowMode.value = suitePreference.flowMode
-  selectedSuiteFrequencyScope.value = suitePreference.frequencyScope
   suiteSourceScope.value = preferences.get('suite_source_scope', 'all')
   void loadActiveEndless()
   listArchivedReading().then(items => {
@@ -653,11 +696,6 @@ function browseCategory(category, type = 'reading') {
   activeView.value = 'browse'
 }
 
-function toggleFrequencyFilter(value) {
-  const normalized = frequencyFilters.some((filter) => filter.value === value) ? value : 'all'
-  frequencyFilter.value = frequencyFilter.value === normalized ? 'all' : normalized
-}
-
 function clearSearch() {
   keyword.value = ''
 }
@@ -678,6 +716,7 @@ function saveBrowsePosition(asset) {
 
 function restoreBrowsePosition() {
   if (browsePositionRestored || !browseRememberPosition.value || activeView.value !== 'browse') return false
+  if (customSuiteDraft.value) return false
   if (['all', ...customSuiteCategories].includes(route.query.part)) return false
   const prefs = readBrowsePreferences()
   const assetId = String(prefs.lastAssetId || '').trim()
@@ -747,7 +786,7 @@ function startReading(asset, orderedAssets = []) {
 let openingRemote = false
 async function handleBrowsePrimaryAction(asset) {
   if (customSuiteDraft.value) {
-    selectCustomSuiteAsset(asset)
+    pickSuiteCard(asset)
     return
   }
   if (['jiufen', 'idictation', 'idictation-exam'].includes(asset.provider)) {
@@ -862,7 +901,7 @@ function normalizeSuiteFrequencyScope(value) {
   ) return 'high_medium'
   if (normalized === 'all' || normalized === 'default' || normalized === '全部' || normalized === '全部频率') return 'all'
   if (normalized === 'custom' || normalized === '自选套题') return 'custom'
-  return suiteFrequencyOptions.some((option) => option.value === normalized) ? normalized : ''
+  return SUITE_SCOPE_OPTIONS.some((option) => option.value === normalized) ? normalized : ''
 }
 
 function readLocalStorageValue(key) {
@@ -890,102 +929,51 @@ function persistSuitePreference(partial = {}) {
   return next
 }
 
-function openSuiteModeSelector(event) {
-  event?.preventDefault?.()
-  event?.stopImmediatePropagation?.()
-  const preference = resolveSuitePreference()
-  selectedSuiteFlowMode.value = preference.flowMode
-  selectedSuiteFrequencyScope.value = preference.frequencyScope
-  suiteError.value = ''
-  suiteModeSelectorOpen.value = true
+function restoreSuiteSetup() {
+  const { flowMode, frequencyScope } = resolveSuitePreference()
+  const custom = frequencyScope === 'custom'
+  return { mode: flowMode, method: custom ? 'custom' : 'random', scope: custom ? 'all' : frequencyScope }
 }
 
-function closeSuiteModeSelector() {
-  if (creatingSuite.value) return
-  suiteModeSelectorOpen.value = false
-}
-
-function selectSuiteFlowMode(flowMode) {
-  if (creatingSuite.value) return
-  selectedSuiteFlowMode.value = flowMode
-  if (selectedSuiteFrequencyScope.value === 'custom') return startCustomSuiteSelection()
-  return startReadingSuite()
-}
-
-function startCustomSuiteSelection() {
-  if (!customSuiteDraft.value) customSuiteSource.value = suiteSourceScope.value
-  customSuiteDraft.value ||= { pickedByCategory: {} }
-  suiteModeSelectorOpen.value = false
-  suiteError.value = ''
-  selectedCategory.value = 'all'
+// Picking starts from the whole library, whatever was being browsed.
+function enterCustomSuite() {
+  resetFilters()
+  clearSearch()
   selectedType.value = 'reading'
   activeView.value = 'browse'
 }
 
-function selectCustomSuiteAsset(asset) {
-  if (creatingSuite.value || !customSuiteDraft.value || !isSuiteCandidate(asset)) return
-  const category = asset.category
-  customSuiteDraft.value = { pickedByCategory: { ...customSuitePickedByCategory.value, [category]: asset } }
-}
-
-function removeCustomSuiteAsset(category) {
-  if (creatingSuite.value || !customSuiteDraft.value) return
-  const pickedByCategory = { ...customSuitePickedByCategory.value }
-  delete pickedByCategory[category]
-  customSuiteDraft.value = { pickedByCategory }
-}
-
-async function confirmCustomSuiteSelection() {
-  if (!customSuiteReady.value || creatingSuite.value) return
-  const picked = customSuiteCategories.map(part => customSuitePickedByCategory.value[part])
-  await startReadingSuite(picked.map(asset => ({
-    provider: asset.provider === 'jiufen' ? 'jiufen' : 'local',
-    assetId: asset.provider === 'jiufen' ? asset.unitId : asset.id,
-    part: asset.category,
-    title: asset.title
-  })))
-}
-
-function cancelCustomSuiteSelection() {
-  if (creatingSuite.value) return
-  customSuiteDraft.value = null
+function leaveCustomSuite() {
   selectedCategory.value = 'all'
   selectedType.value = 'all'
 }
 
-async function startReadingSuite(selections = []) {
-  if (creatingSuite.value) return
-  creatingSuite.value = true
-  suiteError.value = ''
-  const flowMode = selectedSuiteFlowMode.value
-  const custom = selections.length > 0
-  try {
-    // The overview can start a random set before the browse tab was opened.
-    if (!custom) {
-      await Promise.all([
-        libraryLoaded.value ? assetRequest : loadAssets(),
-        libraryProgress.value ? libraryProgressRequest : loadLibraryProgress()
-      ])
-    }
-    await startSuite(pendingSuiteStart, {
-      activity: 'reading', router, flowMode, selections,
-      frequencyScope: custom ? 'all' : selectedSuiteFrequencyScope.value,
-      sourceScope: custom ? 'all' : suiteSourceScope.value,
-      completedCopies: custom ? undefined : mergedBrowseAssets.value
-        .filter(card => card.jiufenUnitId && libraryProgress.value?.get(card.id)?.attemptCount)
-        .map(card => card.id),
-      onStarted: () => {
-        persistSuitePreference({ flowMode, frequencyScope: selectedSuiteFrequencyScope.value })
-        preferences.set('suite_source_scope', suiteSourceScope.value)
-      }
-    })
-    customSuiteDraft.value = null
-    suiteModeSelectorOpen.value = false
-  } catch (failure) {
-    suiteError.value = failure?.message || String(failure)
-  } finally {
-    creatingSuite.value = false
+function suiteSelection(asset) {
+  const online = asset.provider === 'jiufen'
+  return { provider: online ? 'jiufen' : 'local', assetId: online ? asset.unitId : asset.id, part: asset.category, title: asset.title }
+}
+
+async function startReadingSuite({ mode, scope, picks }) {
+  const custom = picks.length > 0
+  // The overview can start a random set before the browse tab was opened.
+  if (!custom) {
+    await Promise.all([
+      libraryLoaded.value ? assetRequest : loadAssets(),
+      libraryProgress.value ? libraryProgressRequest : loadLibraryProgress()
+    ])
   }
+  await startSuite(pendingSuiteStart, {
+    activity: 'reading', router, flowMode: mode, selections: picks.map(suiteSelection),
+    frequencyScope: custom ? 'all' : scope,
+    sourceScope: custom ? 'all' : suiteSourceScope.value,
+    completedCopies: custom ? undefined : mergedBrowseAssets.value
+      .filter(card => card.jiufenUnitId && libraryProgress.value?.get(card.id)?.attemptCount)
+      .map(card => card.id),
+    onStarted: () => {
+      persistSuitePreference({ flowMode: mode, frequencyScope: suiteMethod.value === 'custom' ? 'custom' : scope })
+      preferences.set('suite_source_scope', suiteSourceScope.value)
+    }
+  })
 }
 
 async function viewPdf(asset) {
@@ -1089,7 +1077,7 @@ function updateSegmentedIndicators() {
 .atlas-paper [data-practice-reading-home] .browse-preference-panel {
   position: absolute;
   top: 44px;
-  left: 0;
+  right: 0;
   z-index: var(--anth-z-raised);
   padding: var(--anth-space-2) var(--anth-space-3);
   border: 1px solid var(--anth-rule);
@@ -1098,11 +1086,10 @@ function updateSegmentedIndicators() {
   box-shadow: var(--anth-shadow-2);
 }
 .atlas-paper [data-practice-reading-home] .browse-preference-option { display: inline-flex; align-items: center; gap: var(--anth-space-2); white-space: nowrap; }
+.atlas-paper [data-practice-reading-home] .browse-preference-panel.is-inline { position: static; border: 0; box-shadow: none; }
 
-.atlas-paper [data-practice-reading-home] .search-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--anth-space-2) var(--anth-space-3); }
 .atlas-paper [data-practice-reading-home] .search-input { padding-inline-end: 36px; }
 .atlas-paper [data-practice-reading-home] .search-clear-btn { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); }
-.atlas-paper [data-practice-reading-home] .browse-sort-wrapper { flex: 0 1 180px; min-width: 130px; }
 
 .atlas-paper [data-practice-reading-home] .browse-body { display: flex; flex-direction: column; min-height: 0; }
 .atlas-paper [data-practice-reading-home] #exam-list-container {
@@ -1170,36 +1157,6 @@ function updateSegmentedIndicators() {
   z-index: var(--anth-z-toast);
   max-width: min(420px, calc(100vw - 40px));
 }
-.atlas-paper [data-practice-reading-home] .reading-progress-select {
-  appearance: none;
-  -webkit-appearance: none;
-  width: auto;
-  min-width: 108px;
-  height: 34px;
-  padding: 0 34px 0 14px;
-  border: var(--border-width-thin) solid var(--border-ink);
-  border-radius: var(--radius-pill);
-  background-color: var(--bg-surface-raised);
-  font-size: var(--anth-text-small-size);
-  font-weight: 600;
-}
-.atlas-paper [data-practice-reading-home] .reading-favorite-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 34px;
-}
-.atlas-paper [data-practice-reading-home] .reading-favorite-filter.is-active {
-  --btn-bg: var(--accent-mustard);
-  --btn-fg: var(--ink-primary);
-  --btn-bg-hover: var(--accent-mustard);
-  box-shadow: var(--shadow-active);
-}
-.atlas-paper [data-practice-reading-home] .reading-favorite-filter__star {
-  font-size: 14px;
-  line-height: 1;
-}
-
 .atlas-paper [data-practice-reading-home] .ui-emoji-icon { display: inline-flex; width: 1em; height: 1em; vertical-align: -0.14em; }
 .atlas-paper [data-practice-reading-home] .ui-emoji-icon svg { width: 100%; height: 100%; }
 

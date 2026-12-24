@@ -12,6 +12,7 @@ import { startSuite } from '../../../apps/writing-vue/src/modules/practice-libra
 import { hasReadingPracticePayload } from '../../../apps/writing-vue/src/modules/practice-reading/readingAssetCore.js'
 import { QUESTION_KIND_LABELS } from '../../../apps/writing-vue/src/modules/practice-reading/readingTags.js'
 import { beginReadingLibraryQueue, supportsReadingLibraryProgress } from '../../../apps/writing-vue/src/modules/practice-reading/readingLibraryQueue.js'
+import { useSuiteSetup } from '../../../apps/writing-vue/src/modules/practice-library/useSuiteSetup.js'
 
 const view = readFileSync(new URL('../../../apps/writing-vue/src/views/PracticeLibraryPage.vue', import.meta.url), 'utf8')
 const script = view.split('<script setup>')[1].split('</script>')[0]
@@ -71,7 +72,7 @@ async function browseState(t, {
     openNativeUnit: async card => ({ name: 'PracticeReading', params: { assetId: `jiufen-native-${card.unitId}` } }),
     beginReadingLibraryQueue, supportsReadingLibraryProgress,
     getPracticeLibraryProgress, mergeLibraryProgress,
-    hasReadingPracticePayload, startSuite: start, suiteWorkflow: { ...suiteWorkflow, active: async () => [] },
+    useSuiteSetup, hasReadingPracticePayload, startSuite: start, suiteWorkflow: { ...suiteWorkflow, active: async () => [] },
     isTauriRuntime: () => true, listActiveEndless: async () => [],
     listArchivedReading: async () => [],
     formatTodayLabel: () => 'Today',
@@ -81,7 +82,7 @@ async function browseState(t, {
     return { readingAssets, filteredReadingAssets, questionKind, questionKindLabel,
       selectedType, selectedCategory, frequencyFilter, hotlistOnly, keyword, sortMode,
       readingCompletionFilter, libraryProgress, refreshLibraryProgress,
-      customSuiteSource, startReadingSuite, startCustomSuiteSelection, confirmCustomSuiteSelection, customSuiteReady, suiteError,
+      customSuiteSource, suiteDialogEvents, confirmCustomSuiteSelection, customSuiteReady, suiteError,
       sourceFilter, clearQuestionKind, clearSearch, loadAssets, activeView, handleBrowsePrimaryAction, hotlistSkipped };
   `)(...Object.values(deps)))
   await mounted()
@@ -288,7 +289,7 @@ test('random composition on the overview waits for verified copies and progress'
     getPracticeLibraryProgress: async () => [{ assetId: remote[0].id, attemptCount: 1 }],
     start: async (_, { completedCopies }) => calls.push(completedCopies)
   })
-  await state.startReadingSuite()
+  await state.suiteDialogEvents.confirm()
   assert.deepEqual(calls, [[local[0].id]])
 })
 
@@ -374,7 +375,8 @@ test('Z家 selection combines verified local passages with available online sing
     jiufenCard('other', 'Other', 'P3', { available: true, albums: [] })
   ]
   const state = await browseState(t, { local, remote, query: { view: 'browse' } })
-  state.startCustomSuiteSelection()
+  state.suiteDialogEvents['update:method']('custom')
+  state.suiteDialogEvents.confirm()
   state.customSuiteSource.value = 'zjia-reading'
   assert.deepEqual(ids(state), [local[0].id, local[1].id, remote[2].id])
   for (const card of state.filteredReadingAssets.value) await state.handleBrowsePrimaryAction(card)

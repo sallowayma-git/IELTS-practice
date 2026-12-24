@@ -1,7 +1,7 @@
 // Mistake book (dictation source and word-list source). Keys use the "dictation-mistakes." prefix.
 
 export const dictationMistakesMessages = {
-  'dictation-mistakes.title': ['错误本', 'Mistake book'],
+  'dictation-mistakes.title': ['听写错词', 'Dictation mistakes'],
   'dictation-mistakes.search': ['搜索单词', 'Search words'],
   'dictation-mistakes.filter-date': ['日期', 'Date'],
   'dictation-mistakes.filter-list': ['词表/章节', 'List / chapter'],
@@ -41,8 +41,8 @@ export const dictationMistakesMessages = {
   'dictation-mistakes.expand-bar': ['展开操作栏', 'Expand action bar'],
   'dictation-mistakes.round-dictation': ['错词听写 · {n}词', 'Mistake dictation · {n} words'],
   'dictation-mistakes.round-walkman': ['错词随身听 · {n}词', 'Mistake walkman · {n} words'],
-  'dictation-mistakes.confirm-known': ['标熟后不再出现在错误本，听写时自动跳过', 'Known words leave the mistake book and are skipped in dictation'],
-  'dictation-mistakes.confirm-delete': ['从错误本删除已选的 {n} 个错词？', 'Remove {n} selected words from the mistake book?'],
+  'dictation-mistakes.confirm-known': ['标熟后不再出现在听写错词里，听写时自动跳过', 'Known words leave dictation mistakes and are skipped in dictation'],
+  'dictation-mistakes.confirm-delete': ['从听写错词删除已选的 {n} 个？', 'Remove {n} selected words from dictation mistakes?'],
   'dictation-mistakes.also-remove-review': ['同时从复习队列移除', 'Also remove from the review queue'],
   'dictation-mistakes.cancel': ['取消', 'Cancel'],
   'dictation-mistakes.confirm': ['确定', 'Confirm'],
@@ -58,5 +58,5 @@ export const dictationMistakesMessages = {
   'dictation-mistakes.csv-list': ['词表', 'List'],
   'dictation-mistakes.csv-time': ['错误时间', 'Time of mistake'],
   'dictation-mistakes.csv-example': ['例句', 'Example'],
-  'dictation-mistakes.csv-filename': ['错误本', 'mistake-book']
+  'dictation-mistakes.csv-filename': ['听写错词', 'dictation-mistakes']
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { localDayOf } from '../../../apps/writing-vue/src/modules/checklist/checklistCore.js'
 import {
-  clock, daysIn, drawn, fit, isDay, itemsOn, layout, movedTo, patchFor, rangeOf, resized, sessionItems, taskItems, turnPage
+  clock, daysIn, drawn, fit, isDay, itemsOn, layout, movedTo, patchFor, rangeOf, resized, sessionItems, taskItems, turnPage, closesByBack
 } from '../../../apps/writing-vue/src/modules/calendar/calendarCore.js'
 
 const TODAY = '2026-12-13' // a Sunday
@@ -276,4 +276,14 @@ test('clock', () => {
   assert.equal(clock(0), '00:00')
   assert.equal(clock(905), '15:05')
   assert.equal(clock(1440), '24:00')
+})
+
+test('closing returns to the page that opened the calendar, never to another calendar', () => {
+  for (const from of ['/', '/history', '/history?section=review&activity=reading', '/checklist']) {
+    assert.equal(closesByBack(from), true, from)
+  }
+  // A deep link has no previous entry in this app; another calendar would look like nothing closed.
+  for (const from of [null, undefined, '/history?calendar=month', '/checklist?list=1&calendar=day&date=2026-08-11']) {
+    assert.equal(closesByBack(from), false, String(from))
+  }
 })

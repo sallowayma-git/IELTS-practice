@@ -1497,11 +1497,11 @@ def check_vocabulary_dictation(driver: Driver, app_data: Path) -> dict:
         };
     """)
     wait_for_value(driver, """
-        const button = [...document.querySelectorAll('[aria-label="生词学习模式"] button')]
-            .find(button => button.textContent.trim() === '听写' && !button.disabled);
-        if (!button) return false;
-        button.click();
-        return true;
+        const link = document.querySelector('[data-tour="nav-sub-dictation"]');
+        if (!link) return false;
+        // A click during the initial load is refused, so retry until the mode shows.
+        link.click();
+        return link.getAttribute('aria-current') === 'page' && Boolean(document.querySelector('[data-dictation-pool]'));
     """, label="listening dictation mode switch")
     wait_for_value(driver, """
         const pool = document.querySelector('[data-dictation-pool="dictationMistakes"]');
@@ -3923,6 +3923,8 @@ def main() -> int:
                 "history widget layout did not survive restart")
         driver.script("location.hash = '#/history'")
         wait_for_value(driver, """
+            const fold = document.querySelector('.history-trends.is-collapsed .history-trends__head-actions [aria-expanded=false]');
+            fold?.click();
             const cards = [...document.querySelectorAll('.history-trends [data-widget]')];
             return cards.map(card => card.dataset.widget).join(',') === 'writing-radar,score-trends'
                 && !!cards[1].querySelector('[data-trend-scale=reading]')

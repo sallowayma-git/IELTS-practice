@@ -69,6 +69,9 @@ export const vocabularyMessages = {
   'vocabulary.paste-wordlist-help': ['每行一条，英文与可选释义用 Tab 分隔。', 'One word per line. Use Tab before an optional definition.'],
   'vocabulary.preview-pasted-words': ['预览导入', 'Preview import'],
   'vocabulary.wordbook-mistakes': ['词表错题本', 'Word list mistake book'],
+  'vocabulary.group-filter': ['筛选范围', 'Narrow the range'],
+  'vocabulary.group-practice': ['练习', 'Practise'],
+  'vocabulary.group-organize': ['整理', 'Organise'],
   'vocabulary.export-wordbook-mistakes': ['导出错词', 'Export missed words'],
   'vocabulary.wordbook-accuracy': ['答对 {correct} / {attempts}', '{correct} correct out of {attempts} attempts'],
   'vocabulary.wordbook-word-results': ['错误 {wrong} 次 · 正确率 {rate}', '{wrong} wrong · {rate} accuracy'],
@@ -608,8 +611,8 @@ export const vocabularyMessages = {
     "View core vocabulary"
   ],
   "vocabulary.synonyms": [
-    "同义替换",
-    "Synonyms"
+    "爱听写同替",
+    "iDictation synonyms"
   ],
   "vocabulary.clear-this-list": [
     "清空当前词表",
@@ -1390,10 +1393,6 @@ export const vocabularyMessages = {
   "vocabulary.new-3": [
     "新词 ·",
     "new ·"
-  ],
-  "vocabulary.vocabulary-learning-mode": [
-    "生词学习模式",
-    "Vocabulary learning mode"
   ],
   "vocabulary.settings": [
     "设置",

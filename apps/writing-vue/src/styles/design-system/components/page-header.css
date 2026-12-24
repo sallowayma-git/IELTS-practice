@@ -105,3 +105,77 @@
   font-size: var(--anth-text-small-size);
   line-height: var(--anth-text-small-line);
 }
+
+/* Tablets, projectors and small windows: one title line with its actions, no
+ * kicker, the description clipped to one line. */
+@media (max-width: 1100px), (max-height: 800px) {
+  .atlas-paper .page-header {
+    gap: var(--anth-space-1);
+    padding-top: 0;
+    margin-bottom: var(--anth-space-3);
+  }
+
+  .atlas-paper .page-header.has-rule {
+    padding-bottom: var(--anth-space-2);
+  }
+
+  .atlas-paper .page-header-top {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: var(--anth-space-2);
+  }
+
+  .atlas-paper .page-header-top > :first-child {
+    min-width: 0;
+  }
+
+  .atlas-paper .page-header-kicker {
+    display: none;
+  }
+
+  .atlas-paper .page-header h1 {
+    font-size: clamp(24px, 2.6vw, 28px);
+    line-height: 1.25;
+  }
+
+  .atlas-paper .page-header-desc {
+    max-width: none;
+    overflow: hidden;
+    font-size: var(--anth-text-small-size);
+    line-height: var(--anth-text-small-line);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .atlas-paper .page-header-actions {
+    flex-shrink: 0;
+    justify-content: flex-end;
+    margin-inline-start: auto;
+  }
+
+  /* Primary controls keep at least 36px with a mouse (touch floors: button.css). */
+  .atlas-paper .page-header-actions .btn-sm {
+    min-height: 36px;
+  }
+}
+
+/* Phones: actions that do not fit beside the title take the next row. */
+@media (max-width: 640px) {
+  .atlas-paper .page-header-top {
+    flex-wrap: wrap;
+  }
+
+  .atlas-paper .page-header-top > :first-child {
+    flex: 1 1 140px;
+  }
+
+  .atlas-paper .page-header h1 {
+    word-break: keep-all;
+  }
+
+  /* A wide action set must be able to shrink, so that it wraps inside its row. */
+  .atlas-paper .page-header-actions {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+}

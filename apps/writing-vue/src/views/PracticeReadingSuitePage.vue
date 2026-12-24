@@ -36,7 +36,7 @@
 
     <div v-else-if="!suite && !error" class="surface suite-empty-state" role="status">
       <p>{{ t('reading.this-set-record-is-unavailable') }}</p>
-      <HistoryExitLink class="btn btn-secondary" fallback="/library">{{ t('reading.back-to-the-practice-library') }}</HistoryExitLink>
+      <HistoryExitLink class="btn btn-secondary" fallback="/library">{{ t('reading.back-to-the-reading-library') }}</HistoryExitLink>
     </div>
 
     <section v-if="!loading && suite" class="suite-workspace">

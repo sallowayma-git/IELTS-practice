@@ -1119,8 +1119,12 @@ button.notebook-week-card:active {
 }
 .notebook-memory-correction__actions { display: flex; justify-content: flex-end; gap: var(--anth-space-2); }
 
-@media (max-width: 760px) {
+@media (max-width: 1100px), (max-height: 800px) {
+  .notebook-page { padding-top: 12px; }
+  .notebook-block-title { margin: var(--anth-space-3) 0 var(--anth-space-2); }
+  .notebook-shelf { padding: var(--anth-space-5) var(--anth-space-6); }
   .notebook-week-card { width: 180px; height: 260px; }
+  .notebook-board-scroll { height: clamp(320px, calc(100dvh - 200px), 760px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

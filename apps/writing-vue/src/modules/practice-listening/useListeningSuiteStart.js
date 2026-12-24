@@ -1,7 +1,7 @@
-import { computed, ref } from 'vue'
 import { t } from '../../i18n/index.js'
 import { SUITE_PARTS, isSuiteCandidate } from './listeningSuite.js'
 import { startSuite } from '../practice-library/startSuite.js'
+import { useSuiteSetup } from '../practice-library/useSuiteSetup.js'
 
 const LISTENING_SUITE_FLOW_KEY = 'listening_suite_flow_mode'
 
@@ -11,93 +11,32 @@ const FLOW_OPTIONS = [
   { value: 'stationary', get label() { return t('reading.review-mode') }, get description() { return t('listening.suite-review-mode-description') } }
 ]
 
-const SCOPE_OPTIONS = [
-  { value: 'all', get label() { return t('listening.suite-random') } },
-  { value: 'custom', get label() { return t('reading.build-a-set') } }
-]
-
-/** The listening full test: the same three flows as reading, random or picked part by part. */
-export function useListeningSuiteStart({ cards, connected, syncing, preferences, router }) {
-  const open = ref(false)
-  const flowMode = ref('classic')
-  const scope = ref('all')
-  const busy = ref(false)
-  const error = ref('')
-  // null, or the part picks while the learner is building a set in the library.
-  const draft = ref(null)
+/** The listening full test: Jiufen sets only, random or picked part by part. */
+export function useListeningSuiteStart({ cards, connected, syncing, preferences, router, onCustom }) {
   const pending = {}
 
-  const blocker = computed(() => {
+  function blocker() {
     if (syncing.value && !cards.value.length) return t('listening.suite-library-loading')
     if (!connected.value) return t('listening.suite-login-required')
     const missing = SUITE_PARTS.filter(part => !cards.value.some(card => isSuiteCandidate(card) && card.parts[0] === part))
     return missing.length ? t('listening.suite-missing-parts', { p0: missing.join(' / ') }) : ''
-  })
-  const ready = computed(() => SUITE_PARTS.every(part => draft.value?.[part]))
+  }
 
-  function openSelector() {
+  function restore() {
     const saved = preferences.get(LISTENING_SUITE_FLOW_KEY, 'classic')
-    flowMode.value = FLOW_OPTIONS.some(option => option.value === saved) ? saved : 'classic'
-    error.value = ''
-    open.value = true
+    return { mode: FLOW_OPTIONS.some(option => option.value === saved) ? saved : 'classic' }
   }
 
-  function close() {
-    if (!busy.value) open.value = false
+  function start({ mode, picks }) {
+    const selections = picks.map(card => ({ provider: 'jiufen', assetId: card.unitId, part: card.parts[0], title: card.title }))
+    return startSuite(pending, {
+      activity: 'listening', router, flowMode: mode, sourceScope: 'imported', randomProvider: 'jiufen', selections,
+      onStarted: () => preferences.set(LISTENING_SUITE_FLOW_KEY, mode)
+    })
   }
 
-  function selectFlow(mode) {
-    if (busy.value || blocker.value) return
-    flowMode.value = mode
-    if (scope.value !== 'custom') return start([])
-    draft.value ||= {}
-    open.value = false
-  }
-
-  function pick(card) {
-    if (!busy.value && draft.value && isSuiteCandidate(card)) draft.value = { ...draft.value, [card.parts[0]]: card }
-  }
-
-  function remove(part) {
-    if (busy.value || !draft.value) return
-    const next = { ...draft.value }
-    delete next[part]
-    draft.value = next
-  }
-
-  function cancel() {
-    if (busy.value) return
-    draft.value = null
-    error.value = ''
-  }
-
-  function confirm() {
-    if (!ready.value) return
-    return start(SUITE_PARTS.map(part => ({ provider: 'jiufen', assetId: draft.value[part].unitId, part, title: draft.value[part].title })))
-  }
-
-  async function start(selections) {
-    if (busy.value) return
-    busy.value = true
-    error.value = ''
-    const mode = flowMode.value
-    try {
-      await startSuite(pending, {
-        activity: 'listening', router, flowMode: mode, sourceScope: 'imported', randomProvider: 'jiufen', selections,
-        onStarted: () => preferences.set(LISTENING_SUITE_FLOW_KEY, mode)
-      })
-      draft.value = null
-      open.value = false
-    } catch (failure) {
-      error.value = failure?.message || String(failure)
-    } finally {
-      busy.value = false
-    }
-  }
-
-  return {
-    open, flowMode, scope, busy, error, blocker, draft, ready,
-    flowOptions: FLOW_OPTIONS, scopeOptions: SCOPE_OPTIONS,
-    openSelector, close, selectFlow, pick, remove, cancel, confirm
-  }
+  return useSuiteSetup({
+    parts: SUITE_PARTS, partOf: card => card.parts[0], eligible: isSuiteCandidate,
+    modes: FLOW_OPTIONS, blocker, restore, start, onCustom
+  })
 }

@@ -13,6 +13,7 @@
       </p>
       <p v-else-if="thread" class="co-head__sub">{{ t('companion.subtitle', { name }) }}</p>
     </div>
+    <slot />
   </header>
 </template>
 

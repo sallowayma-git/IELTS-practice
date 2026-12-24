@@ -10,7 +10,7 @@
           type="button"
           class="btn btn-secondary btn-sm"
           :aria-expanded="!collapsed ? 'true' : 'false'"
-          @click="collapsed = !collapsed"
+          @click="toggleCollapsed"
         >{{ collapsed ? t('history.expand') : t('history.collapse') }}</button>
         <button type="button" :class="dashboard ? 'btn btn-secondary btn-sm' : 'btn-icon-tactile history-trends__settings'"
           :aria-label="t('history.configure-widgets')" :title="t('history.configure-widgets')" aria-haspopup="dialog" :disabled="!preferences.ready.value || saving" @click="openSettings">
@@ -172,7 +172,9 @@ const props = defineProps({
   onlineSuites: { type: Array, default: () => [] }, revision: { type: Number, default: 0 }
 })
 const emit = defineEmits(['online'])
-const collapsed = ref(false)
+// The records page starts as one line so the records come first.
+const collapsed = ref(!props.dashboard)
+const collapseKey = 'history-widgets-collapsed'
 const periods = [0, 7, 30, 90, 365]
 const thresholds = [30, 60, 90, 120, 180]
 const visible = ref(new Set())
@@ -249,7 +251,7 @@ function normalizeWidget(widget) {
 }
 const widths = [{ id: 'standard', label: t('history.standard') }, { id: 'wide', label: t('history.full-width') }]
 const preferenceKey = props.dashboard ? 'history-dashboard' : 'history-widgets'
-const preferences = useTauriPreferences([preferenceKey])
+const preferences = useTauriPreferences(props.dashboard ? [preferenceKey] : [preferenceKey, collapseKey])
 
 function defaultConfig() {
   if (props.dashboard) return { limit: 15, widgets: ['writing-radar', 'passages', 'duration', 'accuracy', 'score-trends']
@@ -287,7 +289,16 @@ const saving = ref(false)
 const saveError = ref('')
 const widgetError = ref('')
 const kindOptions = ref({})
-watch(preferences.ready, ready => { if (ready) config.value = readConfig() }, { immediate: true })
+watch(preferences.ready, ready => {
+  if (!ready) return
+  config.value = readConfig()
+  if (!props.dashboard) collapsed.value = preferences.get(collapseKey, collapsed.value)
+}, { immediate: true })
+
+function toggleCollapsed() {
+  collapsed.value = !collapsed.value
+  if (!props.dashboard) preferences.set(collapseKey, collapsed.value)
+}
 
 const widgetGroups = computed(() => {
   const enabled = new Set(draft.value.widgets.map(widget => widget.id))
@@ -396,7 +407,11 @@ async function persist(next, modal = false) {
   try {
     await preferences.setDurable(preferenceKey, next)
     config.value = next
-    if (modal) dialog.value?.close()
+    if (modal) {
+      // Show the layout just saved, unless the learner chose to keep it folded.
+      if (preferences.get(collapseKey, null) === null) collapsed.value = false
+      dialog.value?.close()
+    }
   } catch {
     error.value = t('history.could-not-save-the-layout-try')
   } finally {
@@ -463,6 +478,11 @@ async function persist(next, modal = false) {
 .history-trends__title, .history-widget__head { display: flex; align-items: center; gap: 9px; }
 .history-trends__dot { width: 11px; height: 11px; border: 1.5px solid var(--border-ink); border-radius: 50%; background: var(--accent-cobalt); flex: none; }
 .history-trends__head-actions { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 1100px), (max-height: 800px) {
+  .atlas-paper .history-trends { padding: var(--anth-space-2) var(--anth-space-3); }
+  .atlas-paper .history-trends.is-collapsed { padding-block: 0; }
+  .atlas-paper .history-trends.is-collapsed .history-trends__head { padding-block: 2px; }
+}
 .history-trends__settings { width: 34px; min-width: 34px; min-height: 34px; height: 34px; padding: 0; }
 .history-trends__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--anth-space-3); }
 .history-widget {

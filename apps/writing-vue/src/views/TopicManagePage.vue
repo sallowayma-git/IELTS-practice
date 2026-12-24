@@ -16,55 +16,26 @@
           :aria-label="t('writing.search-questions')"
         />
       </template>
-      <div class="topic-controls">
-        <div class="topic-filter-bar" role="group" :aria-label="t('writing.question-filters')">
-          <div id="topic-filter-type" class="segmented topic-type-filter" role="group" :aria-label="t('writing.task-type')">
-            <button
-              v-for="option in TYPE_FILTER_OPTIONS"
-              :key="option.value"
-              type="button"
-              class="segmented-item"
-              :class="{ active: filters.type === option.value }"
-              :aria-pressed="filters.type === option.value ? 'true' : 'false'"
-              @click="filters.type = option.value"
-            >
-              {{ option.label }}
+      <LibraryToolbar
+        :label="t('writing.question-filters')"
+        :filters="toolbarFilters"
+        :count="t('writing.count-questions', { p0: displayCount })"
+        :suite="suiteDraft ? null : {}"
+        @reset="resetFilters"
+        @suite="openSuiteSelector"
+      >
+        <template v-if="!suiteDraft" #actions>
+          <div class="page-header-actions header-actions topic-library-actions" data-tour="library-topic-actions">
+            <WritingTopicPicker @choose="openImportedTopic" />
+            <button class="btn btn-secondary btn-warm-sand btn-sm" type="button" @click="showImportDialog = true">
+              {{ t('writing.bulk-import') }}
+            </button>
+            <button class="btn btn-primary btn-brand btn-sm" type="button" @click="openEditor()">
+              {{ t('writing.new-question') }}
             </button>
           </div>
-
-          <select id="topic-filter-category" v-model="filters.category" class="select topic-filter-select" :aria-label="t('writing.question-category')">
-            <option value="">{{ t('writing.all-categories') }}</option>
-            <optgroup v-for="group in filterCategoryGroups" :key="group.type" :label="group.label">
-              <option v-for="option in group.options" :key="option.value" :value="option.value">
-                {{ option.label }}
-              </option>
-            </optgroup>
-          </select>
-
-          <select id="topic-filter-difficulty" v-model.number="filters.difficulty" class="select topic-filter-select" :aria-label="t('writing.difficulty')">
-            <option :value="0">{{ t('writing.all-levels') }}</option>
-            <option :value="1">{{ t('writing.1-beginner') }}</option>
-            <option :value="2">{{ t('writing.2-basic') }}</option>
-            <option :value="3">{{ t('writing.3-intermediate') }}</option>
-            <option :value="4">{{ t('writing.4-challenging') }}</option>
-            <option :value="5">{{ t('writing.5-expert') }}</option>
-          </select>
-
-          <button v-if="hasActiveFilters" class="btn btn-ghost btn-sm topic-filter-reset" type="button" @click="resetFilters">
-            {{ t('writing.reset') }}
-          </button>
-          <span class="section-meta" role="status">{{ t('writing.total') }} <span class="t-num">{{ displayCount }}</span> {{ t('writing.questions') }}</span>
-        </div>
-        <div class="page-header-actions header-actions topic-library-actions" data-tour="library-topic-actions">
-          <WritingTopicPicker @choose="openImportedTopic" />
-          <button class="btn btn-secondary btn-warm-sand" type="button" @click="showImportDialog = true">
-            {{ t('writing.bulk-import') }}
-          </button>
-          <button class="btn btn-primary btn-brand" type="button" @click="openEditor()">
-            {{ t('writing.new-question') }}
-          </button>
-        </div>
-      </div>
+        </template>
+      </LibraryToolbar>
       <div v-if="pageMessage.message" :class="['inline-message', `inline-message-${pageMessage.type}`]" role="status">
         {{ pageMessage.message }}
       </div>
@@ -83,7 +54,7 @@
           :title="t('writing.no-questions')"
           :desc="t('writing.manage-no-questions-help')"
         >
-          <button class="btn btn-primary btn-brand empty-state-action" type="button" @click="openEditor()">
+          <button v-if="!suiteDraft" class="btn btn-primary btn-brand empty-state-action" type="button" @click="openEditor()">
             {{ t('writing.create-the-first-question') }}
           </button>
         </MascotState>
@@ -123,7 +94,14 @@
                 <span class="t-num">{{ t('writing.practised') }} {{ topic.usage_count || 0 }} {{ t('writing.times') }}</span>
                 <span v-if="topic.is_official" class="tag tag-neutral">{{ t('writing.official') }}</span>
               </div>
-              <div class="topic-card__actions">
+              <div v-if="suiteDraft" class="topic-card__actions">
+                <button class="btn btn-sm" type="button" data-writing-suite-pick
+                  :class="isSuitePick(topic) ? 'btn-secondary' : 'btn-primary'"
+                  :aria-pressed="isSuitePick(topic)" :disabled="suiteBusy" @click="pickTopic(topic)">
+                  {{ suitePickLabel(topic) }}
+                </button>
+              </div>
+              <div v-else class="topic-card__actions">
                 <button class="btn btn-secondary btn-sm practice" type="button" @click="startWriting(topic)">{{ t('writing.start-writing') }}</button>
                 <button class="btn btn-ghost btn-sm edit" type="button" :title="t('writing.edit')" @click="openEditor(topic)">{{ t('writing.edit') }}</button>
                 <button
@@ -141,8 +119,29 @@
         <div v-if="hasMore" ref="sentinel" class="topic-list-foot" role="status">{{ t('writing.loading-more') }}</div>
         <p v-else-if="total > PAGE_SIZE" class="topic-list-foot">{{ t('writing.all-questions-loaded') }}</p>
         </template>
+        <LibrarySuiteSelection
+          v-if="suiteDraft"
+          data-writing-suite-draft
+          v-bind="suiteBarProps"
+          v-on="suiteBarEvents"
+          :title="t('writing.suite-set')"
+          :hint="t('writing.suite-hint')"
+          :error="suiteError"
+          @focus-part="focusSuitePart"
+        />
       </div>
     </section>
+
+    <LibrarySuiteSetup
+      v-bind="suiteDialogProps"
+      v-on="suiteDialogEvents"
+      :title="t('writing.build-set')"
+      :note="t('writing.suite-note')"
+    >
+      <template #footer>
+        <router-link class="btn btn-link" :to="{ name: 'WritingSimulationLibrary' }">{{ t('writing.simulation-records') }}</router-link>
+      </template>
+    </LibrarySuiteSetup>
 
     <!-- 编辑器弹窗 -->
     <div v-if="showEditor" class="dialog-overlay" @click.self="closeEditor">
@@ -339,6 +338,12 @@ import MascotState from '@/components/mascot/MascotState.vue'
 import WritingTopicPicker from '../../../../plug/idictation/WritingTopicPicker.vue'
 import { ref, computed, nextTick, onMounted, watch, onBeforeUnmount } from 'vue'
 import LibrarySearchCard from '@/components/library/LibrarySearchCard.vue'
+import LibraryToolbar from '@/components/library/LibraryToolbar.vue'
+import LibrarySuiteSetup from '@/components/library/LibrarySuiteSetup.vue'
+import LibrarySuiteSelection from '@/components/library/LibrarySuiteSelection.vue'
+import { useSuiteSetup } from '@/modules/practice-library/useSuiteSetup.js'
+import { WRITING_SUITE_PARTS, createWritingSimulationStart, writingSuitePart } from '@/modules/practice-library/writingSuite.js'
+import { WRITING_SIMULATION_TASK_LABELS, writingSimulationRoute } from '@/modules/writing/writingSimulationRoutes.js'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll.js'
 import { useRoute, useRouter } from 'vue-router'
 import { topics as topicsApi } from '@/api/client.js'
@@ -537,6 +542,75 @@ const debouncedLoadTopics = debounce(loadTopics, 300)
 // 重置筛选
 function resetFilters() {
   filters.value = { type: '', category: '', difficulty: 0 }
+}
+
+const toolbarFilters = computed(() => ({
+  part: {
+    value: filters.value.type, set: value => { filters.value.type = value },
+    empty: '', segmented: true, label: t('writing.task-type'),
+    attrs: { id: 'topic-filter-type' }, options: TYPE_FILTER_OPTIONS
+  },
+  category: {
+    value: filters.value.category, set: value => { filters.value.category = value },
+    empty: '', label: t('writing.question-category'), emptyLabel: t('writing.all-categories'),
+    attrs: { id: 'topic-filter-category' }, groups: filterCategoryGroups.value
+  },
+  difficulty: {
+    value: filters.value.difficulty, set: value => { filters.value.difficulty = Number(value) },
+    empty: 0, label: t('writing.difficulty'), emptyLabel: t('writing.all-levels'),
+    attrs: { id: 'topic-filter-difficulty' }, options: difficultyOptions()
+  }
+}))
+
+function difficultyOptions() {
+  return [
+    t('writing.1-beginner'), t('writing.2-basic'), t('writing.3-intermediate'),
+    t('writing.4-challenging'), t('writing.5-expert')
+  ].map((label, index) => ({ value: index + 1, label }))
+}
+
+// 组卷：随机抽 Task 1 + Task 2，或在题卡上各选一题。
+let active = true
+const startSimulationFrom = createWritingSimulationStart()
+
+async function startWritingSuite({ picks }) {
+  const session = await startSimulationFrom(picks)
+  if (active) await router.push(writingSimulationRoute(session.id))
+}
+
+function enterCustomSuite() {
+  resetFilters()
+  searchKeyword.value = ''
+}
+
+const {
+  openSelector: openSuiteSelector, pick: pickSuiteTopic, pickLabel: suitePickLabel,
+  picks: suitePicks, draft: suiteDraft, busy: suiteBusy, error: suiteError,
+  dialogProps: suiteDialogProps, dialogEvents: suiteDialogEvents, barProps: suiteBarProps, barEvents: suiteBarEvents
+} = useSuiteSetup({
+  parts: WRITING_SUITE_PARTS, partOf: writingSuitePart, start: startWritingSuite, onCustom: enterCustomSuite
+})
+
+// The whole topic is kept, so paging and filtering cannot lose a pick.
+function pickTopic(topic) {
+  pickSuiteTopic({ ...topic, title: String(renderTitle(topic.title_json)) })
+}
+
+function isSuitePick(topic) {
+  return suitePicks.value[writingSuitePart(topic)]?.id === topic.id
+}
+
+function focusSuitePart(part) {
+  const type = Object.keys(WRITING_SIMULATION_TASK_LABELS).find(key => WRITING_SIMULATION_TASK_LABELS[key] === part)
+  filters.value = { ...filters.value, type, category: '' }
+}
+
+// /topics?suite=1 opens the set dialog once; the flag is then dropped from the URL.
+function openSuiteFromRoute() {
+  if (!route.query.suite) return
+  openSuiteSelector()
+  const { suite, ...query } = route.query
+  void router.replace({ query })
 }
 
 function hasThumb(topic) {
@@ -809,12 +883,16 @@ watch(filters, reloadFromStart, { deep: true })
 watch(searchKeyword, reloadFromStart)
 
 // 初始化
+watch(() => route.query.suite, openSuiteFromRoute)
+
 onMounted(() => {
   loadTopics()
+  openSuiteFromRoute()
 })
 
 // 清理
 onBeforeUnmount(() => {
+  active = false
   topicsRequestGate.invalidate()
   // 清理可能残留的 blob URL
   if (editorForm.value.imagePreview && editorForm.value.imagePreview.startsWith('blob:')) {
@@ -834,22 +912,10 @@ onBeforeUnmount(() => {
 
 .topic-main .scroll-region { padding: var(--anth-space-4) 0 var(--anth-space-6); }
 
-.topic-controls,
-.topic-filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--anth-space-2) var(--anth-space-3);
-  min-width: 0;
-}
+.topic-library-actions { justify-content: flex-end; }
 
-.topic-library-actions { justify-content: flex-end; margin-inline-start: auto; }
-
-.topic-type-filter { flex: 0 0 auto; max-width: 100%; }
-
-.topic-filter-select { width: auto; min-width: 120px; max-width: 100%; }
-
-.topic-filter-reset { flex: 0 0 auto; }
+/* The floating set bar must not cover the last cards. */
+.topic-grid:has(~ .custom-suite-selection-bar) { padding-bottom: min(420px, 55dvh); }
 
 .topic-list-foot {
   margin: 0;
@@ -1096,6 +1162,7 @@ onBeforeUnmount(() => {
   .topic-card { transition: none; }
 }
 
+/* Narrow windows scroll the document, so Back returns to the same place in the list. */
 @media (max-width: 900px) {
   .topic-manage-page.workspace { height: auto; }
   .topic-main .scroll-region { overflow: visible; }
@@ -1106,10 +1173,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 520px) {
-  .topic-type-filter { flex-basis: 100%; display: flex; }
-  .topic-type-filter .segmented-item { flex: 1 1 0; min-width: 0; padding: 0 var(--anth-space-2); }
-  .topic-filter-select { flex: 1 1 8rem; }
-  .topic-library-actions { margin-inline-start: 0; justify-content: flex-start; }
   .topic-card__main { flex-direction: column; }
   .topic-card.has-thumb .topic-thumb {
     flex: 0 0 auto;

@@ -2,7 +2,7 @@
   <section ref="workspace" class="suite-review" data-suite-review-workspace>
     <header v-if="!readingPageProps" class="suite-review-fallback-header">
       <h1 class="suite-review-title">{{ t('history.review-full-set-2') }}</h1>
-      <HistoryExitLink><template #history>{{ t('history.practice-records') }}</template>{{ t('history.practice-records') }}</HistoryExitLink>
+      <HistoryExitLink :fallback="overviewRoute">{{ t('reading.back-to-the-set') }}</HistoryExitLink>
     </header>
     <p v-if="error" class="suite-review-notice is-error" role="alert">{{ error }} <button class="btn-text" type="button" @click="load">{{ t('history.retry') }}</button></p>
     <p v-if="loading" class="suite-review-notice" role="status">{{ t('reading.loading-answers-for-the-full-set') }}</p>
@@ -28,7 +28,7 @@
           </h1>
         </template>
         <template #review-controls>
-          <HistoryExitLink class="suite-review-history"><template #history>{{ t('history.practice-records') }}</template>{{ t('history.practice-records') }}</HistoryExitLink>
+          <HistoryExitLink class="suite-review-history" :fallback="overviewRoute">{{ t('reading.back-to-the-set') }}</HistoryExitLink>
         </template>
         <div class="suite-review-details">
           <details v-if="suiteAi" class="suite-review-analysis" :open="analysisOpen" @toggle="analysisOpen = $event.currentTarget.open">
@@ -78,6 +78,8 @@ import { readPreferenceStrict } from '@/composables/useTauriPreferences.js'
 import { restartSuite } from '@/modules/practice-library/startSuite.js'
 const props=defineProps({sessionId:{type:String,required:true}})
 const route=useRoute(),router=useRouter(),data=ref(null),loading=ref(true),error=ref('')
+// Where the footer Exit of the embedded reader goes too, unless opened from history.
+const overviewRoute=computed(()=>({name:'PracticeReadingSuite',params:{sessionId:props.sessionId}}))
 const comparisons=ref([]),aiMessages=ref([]),aiBusy=ref(false),aiError=ref(''),aiEnabled=ref(true)
 const analysisOpen=ref(false),comparisonOpen=ref(false)
 const restarting=ref(false),restartError=ref('')

@@ -115,6 +115,8 @@ function testLibraryHasOneProductShell() {
   assert.match(readingBrowse, /<LibrarySearchCard[\s\S]*<h1 id="browse-title">[^<]*reading\.reading-library/, 'browse header is the reading library')
   assert.match(library, /headerTitle = computed\([^\n]*reading\.overview[^\n]*reading\.more-tools/, 'more header covers tools across activities')
   bilingual('reading.library-reading', '题库 · 阅读', 'Library · Reading')
+  bilingual('listening.listening', '题库 · 听力', 'Library · Listening')
+  assert.match(readingBrowse, /page-header-kicker">[^<]*reading\.library-reading/, 'reading library kicker')
   bilingual('reading.reading-library', '阅读题库', 'Reading library')
   bilingual('reading.more-tools', '更多工具', 'More tools')
   lacks(library, 'library-view-tabs', 'Library views are top-nav entries, not an in-page tab strip')
@@ -152,24 +154,40 @@ function testWritingTopicCards() {
 
   assert.match(topics, /<p class="page-header-kicker">[^<]*writing\.question-bank-writing/, 'writing library kicker')
   assert.match(topics, /<h1>[^<]*writing\.writing-question-bank/, 'writing library title')
-  bilingual('writing.question-bank-writing', '题库 · 写作', 'QUESTION BANK · WRITING')
+  bilingual('writing.question-bank-writing', '题库 · 写作', 'Library · Writing')
   bilingual('writing.writing-question-bank', '写作题库', 'Writing question bank')
   has(topics, 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', 'practice card grid')
   has(topics, '<LibrarySearchCard :search-label=', 'writing uses the shared search card')
-  assert.match(topics, /#search[\s\S]*topic-filter-bar[\s\S]*data-tour="library-topic-actions"/, 'filters and actions follow the search')
+  assert.match(topics, /#search[\s\S]*<LibraryToolbar[\s\S]*data-tour="library-topic-actions"/, 'filters and actions follow the search')
   has(topics, 'id="topic-search"', 'search keeps its id')
-  has(topics, 'id="topic-filter-type" class="segmented', 'type filter is a segmented control')
-  has(topics, 'id="topic-filter-category"', 'category filter keeps its id')
-  has(topics, 'id="topic-filter-difficulty"', 'difficulty filter keeps its id')
+  assert.match(topics, /segmented: true[\s\S]{0,120}id: 'topic-filter-type'/, 'type filter is a segmented control')
+  has(topics, "id: 'topic-filter-category'", 'category filter keeps its id')
+  has(topics, "id: 'topic-filter-difficulty'", 'difficulty filter keeps its id')
+  testLibraryToolbarOrder()
   lacks(topics, 'has-rail', 'topics page has no filter rail layout')
   lacks(topics, 'topic-rail', 'topics page has no rail markup or CSS')
   has(topics, "router.push({ name: 'Compose', query: { topicId: topic.id, taskType: topic.type } })", 'practice entry hands topic to Compose')
   assert.match(topics, /:aria-label="[^"]*writing\.difficulty-5[^>]*topic.difficulty/, 'difficulty dots are labelled')
   bilingual('writing.difficulty-5', '难度 3/5', 'Difficulty 3/5', { p0: 3 })
   lacks(topics, 'list-row', 'topic cards are not list rows')
-  lacks(topics, '<router-link', 'topic cards are not links')
+  const topicGrid = topics.slice(topics.indexOf('<div class="topic-grid">'), topics.indexOf('</section>'))
+  assert.ok(topicGrid.includes('topic-card__actions'), 'the card grid was located')
+  lacks(topicGrid, '<router-link', 'topic cards are not links')
+  assert.deepEqual(topics.match(/<router-link[^>]*>/g), ['<router-link class="btn btn-link" :to="{ name: \'WritingSimulationLibrary\' }">'],
+    'the only link on the page is the set dialog entry to simulation records')
   has(topics, 'class="btn btn-ghost btn-sm edit"', 'edit action keeps its hook')
   has(topics, 'class="btn btn-danger-ghost btn-sm delete"', 'delete action keeps its hook')
+}
+
+function testLibraryToolbarOrder() {
+  const toolbar = read('apps/writing-vue/src/components/library/LibraryToolbar.vue')
+  has(toolbar, "const FIELD_ORDER = ['source', 'part', 'category', 'difficulty', 'frequency', 'progress']", 'one filter order')
+  assert.match(toolbar, /favorite && \{ key: 'favorite'[\s\S]*hotlist && \{ key: 'hotlist'/, 'favourites precede trending')
+  assert.match(toolbar, /class="library-toolbar__tools"[\s\S]*library-toolbar__count[\s\S]*name="sort"[\s\S]*name="options"[\s\S]*data-tour="library-suite"[\s\S]*name="actions"/, 'count, sort, build a set, page actions')
+  for (const view of ['ListeningLibraryPage', 'TopicManagePage']) {
+    has(read(`apps/writing-vue/src/views/${view}.vue`), '<LibraryToolbar', `${view} uses the shared toolbar`)
+  }
+  has(read('apps/writing-vue/src/modules/practice-reading/components/ReadingBrowsePanel.vue'), '<LibraryToolbar', 'reading uses the shared toolbar')
 }
 
 function testReadingActionOwnership() {
@@ -186,6 +204,7 @@ function testReadingActionOwnership() {
   has(nav, 'id="submit-btn"', 'stable Reading submit identifier')
   has(nav, "$emit('leave')", 'Reading exit event')
   has(page, '@leave="handleLeave"', 'page-owned guarded leave flow')
+  has(page, "{ name: 'PracticeReadingSuite', params: { sessionId: activeSuiteSessionId.value } }", 'suite Exit returns to the set')
   has(page, 'scheduleDraftAutosave()', 'answer changes enqueue an automatic draft save')
   lacks(page, 'options-snapshot', 'reading options use automatic draft saves')
   has(page, 'src="../modules/reading-unified/styles/unified.css"', 'exam page wears the generated unified skin')

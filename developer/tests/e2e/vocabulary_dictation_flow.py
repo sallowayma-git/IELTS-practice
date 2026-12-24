@@ -1,6 +1,7 @@
 """Exercise local dictation practice, answer recovery and review recovery against deterministic IPC."""
 import argparse
 import os
+import re
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -163,6 +164,16 @@ def start_round(panel):
     expect(panel.locator('[data-dictation-prompt]')).to_be_visible()
 
 
+def switch_to_review_and_back(page):
+    # A mode change is refused while a save is in flight, so wait for the outbox.
+    page.wait_for_function('dictationTest.snapshot()?.outbox.length === 0')
+    page.get_by_role('link', name='复习', exact=True).click()
+    expect(page).to_have_url(re.compile(r'#/vocabulary\?mode=review$'))
+    expect(page.locator('[data-tour="nav-sub-study"]')).to_have_attribute('aria-current', 'page')
+    page.get_by_role('link', name='听写', exact=True).click()
+    expect(page).to_have_url(re.compile(r'#/vocabulary\?mode=dictation$'))
+
+
 def check_typed_flow(page, panel, prompt):
     expect(panel.locator('[data-dictation-pool]')).to_have_count(4)
     expect(panel.get_by_label('练习模式')).to_be_hidden()
@@ -241,13 +252,13 @@ def check_mixed_retype(page, panel, prompt):
 def check_hidden_word_list(page, panel, prompt):
     start_round(panel)
     expect(prompt.get_by_role('timer')).to_be_visible()
-    page.get_by_role('link', name='查看词表', exact=True).click()
+    page.get_by_role('link', name='词表', exact=True).click()
     expect(prompt).to_be_hidden()
     speech_count = page.evaluate('dictationTest.speaks.length')
     page.wait_for_timeout(4200)
     assert page.evaluate('dictationTest.requests') == []
     assert page.evaluate('dictationTest.snapshot().history') == []
-    page.get_by_role('link', name='背词', exact=True).click()
+    page.get_by_role('link', name='听写', exact=True).click()
     resume = panel.get_by_role('button', name='继续', exact=True)
     expect(resume).to_be_visible()
     page.wait_for_timeout(2200)
@@ -290,8 +301,7 @@ def check_retry_batches(page, panel, prompt):
         type_answer(prompt, text)
     next_batch = panel.get_by_role('button', name='下一批')
     expect(next_batch).to_be_visible()
-    page.get_by_role('button', name='复习', exact=True).click()
-    page.get_by_role('button', name='听写', exact=True).click()
+    switch_to_review_and_back(page)
     panel.get_by_role('button', name='继续', exact=True).click()
     next_batch.click()
     expect(prompt).to_be_visible()
@@ -371,6 +381,8 @@ def check_chapter_pool(page, panel, prompt):
 
 
 def check_management_entry(page, panel, prompt):
+    expect(page).to_have_url(re.compile(r'#/vocabulary\?mode=dictation$'))
+    expect(page.locator('.nav-sub-item[aria-current="page"]')).to_have_text('听写')
     page.get_by_role('button', name='设置', exact=True).click()
     page.get_by_role('button', name='学习设置').click()
     page.get_by_label('打开生词本时进入').select_option('review')
@@ -379,7 +391,7 @@ def check_management_entry(page, panel, prompt):
     assert page.evaluate("dictationTest.preference('vocabulary-study-plan').defaultMode") == 'review'
     expect(panel).to_be_visible()
     page.get_by_role('button', name='关闭', exact=True).click()
-    page.get_by_role('link', name='查看词表', exact=True).click()
+    page.get_by_role('link', name='词表', exact=True).click()
     page.get_by_label('选择词书').select_option('list:test')
     page.get_by_role('button', name='更多', exact=True).click()
     page.get_by_role('menuitem', name='听写当前词表').click()
@@ -393,7 +405,7 @@ def check_management_entry(page, panel, prompt):
 
 
 def check_scoped_retry(page, panel, prompt):
-    page.get_by_role('link', name='查看词表', exact=True).click()
+    page.get_by_role('link', name='词表', exact=True).click()
     page.get_by_label('选择词书').select_option('list:test')
     page.get_by_text('整理与练习', exact=True).click()
     page.get_by_role('button', name='听写所选范围').click()
@@ -404,8 +416,7 @@ def check_scoped_retry(page, panel, prompt):
     panel.get_by_role('button', name='再练错词（1）').click()
     expect(prompt.get_by_role('textbox')).to_be_visible()
     page.wait_for_function("dictationTest.snapshot()?.pool?.kind === 'scoped' && dictationTest.snapshot()?.index === 0")
-    page.get_by_role('button', name='复习', exact=True).click()
-    page.get_by_role('button', name='听写', exact=True).click()
+    switch_to_review_and_back(page)
     panel.get_by_role('button', name='继续', exact=True).click()
     expect(prompt.get_by_role('textbox')).to_be_visible()
     expect(prompt).to_contain_text('词表专属释义')
@@ -429,7 +440,7 @@ def check_favorite_removed(page, panel, prompt):
 
 
 def check_book_practice(page, panel, prompt):
-    page.get_by_role('link', name='查看词表', exact=True).click()
+    page.get_by_role('link', name='词表', exact=True).click()
     page.get_by_text('整理与练习', exact=True).click()
     first = page.locator('[data-vocab-row]').filter(has_text='blueberry')
     first.locator('.vrow__toggle').click()
@@ -437,6 +448,7 @@ def check_book_practice(page, panel, prompt):
     expect(first.get_by_label('blueberry 的重要度')).to_be_enabled()
     first.get_by_role('button', name='拼写易错', exact=True).click()
     expect(first.get_by_role('button', name='拼写易错', exact=True)).to_have_attribute('aria-pressed', 'true')
+    page.locator('[data-vocab-filters]').click()  # the default 1280x720 window folds the filters
     page.get_by_label('重要度', exact=True).select_option(label='3')
     expect(page.locator('[data-vocab-row]')).to_have_count(1)
     page.get_by_role('button', name='英译汉划卡').click()
@@ -465,8 +477,9 @@ def check_book_practice(page, panel, prompt):
 
 
 def check_book_tools(page, panel, prompt):
-    page.get_by_role('link', name='查看词表', exact=True).click()
+    page.get_by_role('link', name='词表', exact=True).click()
     page.get_by_text('整理与练习', exact=True).click()
+    page.locator('[data-vocab-filters]').click()
     page.get_by_label('主题', exact=True).select_option(label='场景词')
     page.get_by_role('button', name='单词地图').click()
     expect(page.locator('.word-map')).to_contain_text('场景词')
@@ -584,6 +597,7 @@ def verify(base_url):
             print(f'{scenario}: passed')
         for scenario in ('list-switch', 'terminal-replay'):
             verify_review_resume(browser, base_url, scenario)
+        check_sub_navigation(browser, base_url)
 
 
 REVIEW_MOCK = '''
@@ -645,6 +659,30 @@ REVIEW_MOCK = '''
     window.__TAURI_INTERNALS__ = {invoke};
     window.__TAURI__ = {core:{invoke}};
 '''
+
+
+def check_sub_navigation(browser, base_url):
+    """Every entry marks itself, from any other entry and from old deep links."""
+    page = browser.new_page(reduced_motion='reduce')
+    try:
+        page.add_init_script(REVIEW_MOCK)
+        page.goto(f'{base_url.rstrip("/")}/#/vocabulary?from=more')
+        current = page.locator('.nav-sub-item[aria-current="page"]')
+        expect(page).to_have_url(re.compile(r'#/vocabulary\?from=more&mode=review$'))
+        expect(current).to_have_text('复习')
+        expect(page.locator('[data-tour="vocabulary-settings"]')).to_be_enabled()
+        entries = ('study', 'dictation', 'paraphrase', 'words')
+        for start in entries:
+            for target in entries:
+                page.locator(f'[data-tour="nav-sub-{start}"]').click()
+                page.locator(f'[data-tour="nav-sub-{target}"]').click()
+                expect(current).to_have_count(1)
+                expect(current).to_have_attribute('data-tour', f'nav-sub-{target}')
+        page.goto(f'{base_url.rstrip("/")}/#/vocabulary?readingSources=1')
+        expect(current).to_have_attribute('data-tour', 'nav-sub-words')
+        print('sub-navigation: passed')
+    finally:
+        page.close()
 
 
 def verify_review_resume(browser, base_url, scenario):

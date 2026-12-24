@@ -53,6 +53,7 @@ function highlightsIn(options) {
     '@/api/reading-repository.js': { newKey: prefix => `${prefix}-1` },
     '@/api/tauri-bridge.js': { isTauriRuntime: () => true },
     './readingHighlightCore.js': highlightCore,
+    '@/utils/lan-mode.js': { isLanMode: () => false },
     './readingQuestionIds': { normalizeQuestionId: value => String(value || '') }
   })
   const state = useReadingHighlights({

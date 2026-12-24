@@ -15,13 +15,16 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
 
     def choose_mode(mode, scope):
         click('[data-start-reading-suite]')
-        driver.script("""
-            const scope = document.querySelector('#suite-frequency-scope');
-            scope.value = arguments[0];
-            scope.dispatchEvent(new Event('change', {bubbles: true}));
-            return true;
-        """, [scope])
+        click(f'[data-suite-method="{"custom" if scope == "custom" else "random"}"]')
+        if scope != "custom":
+            driver.script("""
+                const scope = document.querySelector('#suite-frequency-scope');
+                scope.value = arguments[0];
+                scope.dispatchEvent(new Event('change', {bubbles: true}));
+                return true;
+            """, [scope])
         click(f'[data-suite-flow-mode="{mode}"]')
+        click('[data-suite-confirm]')
 
     def wait_part(part):
         wait(driver, """
@@ -34,6 +37,11 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
         driver.script("location.hash='#/history'; return true")
         click(f'[data-history-id="{suite_id}"] .history-card__open')
         wait(driver, "return !!document.querySelector('[data-reading-suite-start-current]')")
+
+    def leave_to_overview(suite_id):
+        click('#exit-btn')
+        wait(driver, "return !!document.querySelector('[data-reading-suite-start-current]') && location.hash.split('?')[0] === '#/reading-suite/' + arguments[0]",
+             args=[suite_id], label='suite Exit returns to the suite overview')
 
     def wait_review():
         wait(driver, "return !!document.querySelector('[data-suite-review-workspace] [data-reading-review-panel]')",
@@ -103,8 +111,7 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
             wait_part(1)
             wait(driver, "const a=arguments[0]; const e=[...document.querySelectorAll('#question-groups input, #question-groups textarea')].find(e=>e.name===a.name && (a.type!=='radio'||e.value===a.value)); return e && (a.type==='radio'?e.checked:e.value===a.value)", args=[saved_answer], label='cross-part answer restoration')
             # Leaving and re-opening a saved session must show the pause screen.
-            click('#exit-btn')
-            wait(driver, "return !!document.querySelector('[data-practice-reading-home]')")
+            leave_to_overview(suite_id)
             checkpoint = invoke(driver, 'suite_get', {'suiteId':suite_id})
             open_progress(suite_id)
             driver.script('location.reload(); return true')
@@ -114,7 +121,10 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
             click('[data-reading-suite-start-current]')
             wait(driver, "return !!document.querySelector('.suite-pause-cover')")
             click('.suite-pause-cover button')
+            # The set still has blank answers, so the whole-paper submission asks first.
+            driver.script("window.confirm = message => { window.__suiteConfirm = message; return true }; return true")
             click('#submit-btn')
+            wait(driver, "return /题未作答/.test(window.__suiteConfirm || '')", label='unanswered confirmation')
         else:
             for index in range(3):
                 wait_part(index + 1)
@@ -213,8 +223,7 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
     choose_mode('simulation', 'all')
     wait(driver, "return document.querySelector('#submit-btn') && !document.querySelector('#submit-btn').disabled")
     timeout_id = driver.script("return new URLSearchParams(location.hash.split('?')[1]).get('suiteSessionId')")
-    click('#exit-btn')
-    wait(driver, "return !!document.querySelector('[data-practice-reading-home]')")
+    leave_to_overview(timeout_id)
     open_progress(timeout_id)
     with database_connection(app_data, writable=True) as conn:
         row = conn.execute('SELECT t.state_json,s.workflow_json FROM reading_suites s JOIN reading_timer_states t ON t.suite_id=s.id WHERE s.id=?', [timeout_id]).fetchone()
@@ -261,8 +270,7 @@ def check_reading_suites(driver, invoke, wait, require, report_dir: Path, databa
         return true;
     ''')
     require(filled, 'restart fixture lost its editable fill-in or choice')
-    click('#exit-btn')
-    wait(driver, "return !!document.querySelector('[data-practice-reading-home]')")
+    leave_to_overview(restart_id)
     restart_session = invoke(driver,'suite_get',{'suiteId':restart_id})
     restart_asset = restart_session['sequence'][0]['assetId']
     require(restart_asset == 'p1-medium-57', 'restart fixture opened the wrong passage')

@@ -2,7 +2,7 @@ import json
 import os
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from visual_test_support import assert_document_unlocked, assert_flat_surfaces
 
 
@@ -630,6 +630,11 @@ def check_layer_destinations(browser):
         page.locator(f'[data-section={name}]').click()
         page.locator('.library-data-dialog').locator(selector).click()
         page.locator('.library-data-dialog').wait_for(state='detached')
+        if name != 'history':
+            # 1024x768 is compact: the applied filter is counted on the 筛选 button and shown inside it.
+            toggle = page.locator('[data-library-filter-toggle]')
+            expect(toggle).to_have_text('筛选 · 1')
+            toggle.click()
         active = page.locator(destination)
         active.wait_for()
         assert query in page.url, page.url
@@ -693,11 +698,20 @@ def main():
                     }
                     """
                 )
-                if not onboarding["inViewport"] or not onboarding["progress"].startswith("1 /"):
-                    raise AssertionError(f"{name}: guided tour card is wrong: {onboarding}")
+                if not onboarding["inViewport"] or onboarding["progress"] is not None:
+                    raise AssertionError(f"{name}: guided tour welcome card is wrong: {onboarding}")
+                expect(page.locator("[data-tour-next]")).to_have_text("开始引导")
+                expect(page.locator("[data-tour-skip]")).to_have_text("暂时跳过")
+                page.locator("[data-tour-next]").click()
+                expect(page.locator("[data-tour-progress]")).to_have_text("1 / 8")
+                page.locator("[data-tour-skip-chapter]").click()
+                expect(page.locator("[data-tour-progress]")).to_have_text("2 / 8")
                 page.keyboard.press("Escape")
                 page.wait_for_selector("[data-guided-tour]", state="detached")
                 assert_document_unlocked(page, name)
+                # The tour walked away from 设置; come back for the dialogs below.
+                page.goto(f"{BASE_URL}/#/settings", wait_until="networkidle")
+                page.wait_for_selector(".settings-page #show-onboarding-btn")
 
                 page.locator("#check-updates-btn").click()
                 page.wait_for_selector(".settings-page > .dialog-overlay")

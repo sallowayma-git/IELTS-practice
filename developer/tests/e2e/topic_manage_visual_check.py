@@ -145,6 +145,13 @@ def main():
                 if geometry["cardCount"] != len(TOPICS):
                     raise AssertionError(f"{name}: expected {len(TOPICS)} topic cards")
 
+                # Compact layouts keep the page actions behind the ⋯ button.
+                more = page.locator("[data-library-more-toggle]")
+                compact = width <= 1100 or geometry["viewport"][1] <= 800
+                if more.count() != int(compact):
+                    raise AssertionError(f"{name}: page actions menu does not follow the compact layout")
+                if compact:
+                    more.click()
                 page.locator(".header-actions .btn-brand").click()
                 page.wait_for_selector(".dialog-overlay > .editor-dialog")
                 modal = page.locator(".dialog-overlay > .editor-dialog")

@@ -6,7 +6,7 @@
  * Vue view-model names; it never caches or persists topic data in the browser.
  */
 
-import { invokeData, isTauriRuntime } from '@/api/tauri-bridge.js'
+import { invokeData, isTauriRuntime } from './tauri-bridge.js'
 
 function asTopicId(value) {
   const id = String(value ?? '').trim()
