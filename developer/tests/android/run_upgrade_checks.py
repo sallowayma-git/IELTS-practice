@@ -32,6 +32,10 @@ def execute(args):
             # Execute the distributed beta.3 APK and its distributed test APK.
             # Its real CreateDocument export remains in the provider across -r.
             adb.instrument("export-in-original-beta3", "org.ielts.evo.android.BackupUiTest#systemPickerCancelRecreationAndSavePreserveAllData", args.baseline)
+            # The original export test leaves its own synthetic fixture in the
+            # app. Reset only that disposable app before the independent upgrade
+            # seed; the separate DocumentsProvider package retains the exported ZIP.
+            adb.run("reset-original-export-fixture", "shell", "pm", "clear", "org.ielts.evo.android.debug")
         adb.instrument("seed-in-original-app", "org.ielts.evo.android.ProcessPersistenceTest#seed", args.baseline)
         adb.stop()
         before = adb.snapshot(args.output / "before")

@@ -32,7 +32,7 @@ internal fun restoreTestArchive(snapshot: BackupSnapshotV1 = backupFixture()): B
     return output.toByteArray()
 }
 
-internal fun selectBackupDocument(device: UiDevice, name: BySelector) {
+internal fun selectBackupDocument(device: UiDevice, name: BySelector, rotateBeforeSelection: Boolean = false) {
     fun click(selector: BySelector) {
         repeat(5) {
             device.waitForIdle()
@@ -48,11 +48,27 @@ internal fun selectBackupDocument(device: UiDevice, name: BySelector) {
     val root = By.text("EVO backup tests")
     if (!device.hasObject(root)) click(By.desc(Pattern.compile("Show roots|Open navigation drawer", Pattern.CASE_INSENSITIVE)))
     click(root)
+    check(device.wait(Until.hasObject(name), 10_000)) { "Backup directory did not load: $name" }
+    if (rotateBeforeSelection) {
+        // Rotate an observed directory, then reacquire its document after the
+        // picker activity is recreated. Never use bounds from before rotation.
+        device.setOrientationLeft()
+        device.waitForIdle()
+    }
     click(name)
 }
 
 class RestoreUiTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 1) val failureEvidence = object : org.junit.rules.TestWatcher() {
+        override fun failed(error: Throwable, description: org.junit.runner.Description) {
+            runCatching { screenshot("failure-${description.methodName}") }
+            runCatching {
+                val folder = File(app.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+                device.dumpWindowHierarchy(File(folder, "restore-failure-${description.methodName}.xml"))
+            }
+        }
+    }
     private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()
     private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private val provider = Uri.parse("content://org.ielts.evo.android.debug.test.backup-control")
@@ -124,7 +140,9 @@ class RestoreUiTest {
         runBlocking { app.preferences.setTheme("dark") }
         val before = runBlocking { app.backups.capture() }
         try {
-            action("backup-restore"); picker(); device.setOrientationLeft(); choose()
+            action("backup-restore"); picker()
+            selectBackupDocument(device, By.text("P3-02 test backup.zip"), rotateBeforeSelection = true)
+            waitFor("restore-preview")
             action("restore-review-confirm")
             screenshot("dark-confirm-landscape")
             compose.onNodeWithTag("restore-confirm-cancel").performClick()

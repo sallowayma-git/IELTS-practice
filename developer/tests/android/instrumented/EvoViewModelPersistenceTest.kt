@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
 import org.ielts.evo.android.data.*
@@ -57,6 +58,22 @@ class EvoViewModelPersistenceTest {
             model.navigate(Screen.LIBRARY)
             runCurrent()
             assertEquals(Screen.LIBRARY, model.state.value.screen)
+            // A restore is only available after navigation has flushed queued
+            // edits. Its explicit barrier drains the same production save queue.
+            model.open(asset.id); runCurrent()
+            model.answer("q1", "latest-before-restore")
+            model.mark("q1")
+            model.navigate(Screen.SETTINGS); runCurrent()
+            val barrier = async { model.prepareRestore() }
+            runCurrent(); barrier.await()
+            assertEquals(listOf("latest-before-restore"), repo.persisted.answers["q1"])
+            val drained = repo.persisted
+            model.restored()
+            model.foreground(true)
+            model.answer("q1", "obsolete-session")
+            advanceTimeBy(10_001); runCurrent()
+            assertNull(model.state.value.session)
+            assertEquals(drained, repo.persisted)
         } finally { store.clear(); runCurrent(); Dispatchers.resetMain() }
     }
 }

@@ -62,12 +62,14 @@ class RestoreViewModelTest {
         assertEquals(0, repo.replacements); assertEquals(1, importer.discards); assertTrue(operations.claim("export"))
         operations.release("export")
     }
-    @Test fun duplicatePickerAndRestoreActionsCommitOnceOnlyAfterCompletion() = exercise { model, repo, importer, _, _, _ ->
+    @Test fun duplicatePickerAndRestoreActionsCommitOnceOnlyAfterCompletion() = exercise { model, repo, importer, _, _, store ->
         select(model); model.selected("duplicate"); runCurrent()
         assertEquals(1, importer.preparations)
         repo.gate = CompletableDeferred()
         model.requestConfirmation(); model.restore(); model.restore()
         runCurrent()
+        assertEquals(RestorePhase.RESTORING, model.state.value.phase)
+        store.clear(); runCurrent()
         assertEquals(RestorePhase.RESTORING, model.state.value.phase)
         repo.gate!!.complete(Unit)
         advanceUntilIdle()
@@ -82,7 +84,11 @@ class RestoreViewModelTest {
         assertEquals(RestorePhase.PREVIEW, model.state.value.phase)
         assertEquals(repo.current, model.state.value.preview!!.local)
         assertEquals(0, repo.replacements)
-        model.cancel(); runCurrent()
+        model.restore(); runCurrent()
+        assertEquals(0, repo.replacements)
+        model.requestConfirmation(); model.restore(); advanceUntilIdle()
+        assertEquals(1, repo.replacements)
+        assertEquals(RestorePhase.SUCCESS, model.state.value.phase)
     }
     @Test fun failedImportAndChangedStagingPreserveDataAndPermitRetry() = exercise { model, repo, importer, _, _, _ ->
         val before = repo.current
