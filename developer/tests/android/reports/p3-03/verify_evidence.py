@@ -64,7 +64,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     root = args.artifacts
-    run = json.loads(gh("run", "view", str(args.run), "--repo", REPO, "--json", "status,conclusion,headSha,attempt,event,jobs,url"))
+    run = json.loads(gh("run", "view", str(args.run), "--repo", REPO, "--json", "status,conclusion,headSha,attempt,event,jobs,url,createdAt"))
     assert (run["headSha"], run["status"], run["conclusion"], run["event"]) == (args.source, "completed", "success", "workflow_dispatch")
     expected_jobs = {"build", "beta", "backup-compatibility (26)", "backup-compatibility (37.0)"}
     expected_jobs |= {f"upgrade ({api}, {name})" for api in ("26", "37.0") for name in baselines()["baselines"]}
@@ -174,7 +174,9 @@ def main():
     artifacts = json.loads(gh("api", f"repos/{REPO}/actions/runs/{args.run}/artifacts?per_page=100"))["artifacts"]
     for artifact in artifacts:
         assert not artifact["expired"]
-        assert (datetime.fromisoformat(artifact["expires_at"].replace("Z", "+00:00")) - datetime.fromisoformat(artifact["created_at"].replace("Z", "+00:00"))).total_seconds() >= 90 * 86400
+        # GitHub anchors artifact expiry to workflow creation, including time
+        # spent queued/building before the individual artifact was uploaded.
+        assert (datetime.fromisoformat(artifact["expires_at"].replace("Z", "+00:00")) - datetime.fromisoformat(run["createdAt"].replace("Z", "+00:00"))).total_seconds() >= 90 * 86400
     result = {"passed": True, "recorded_at": datetime.now(timezone.utc).isoformat(), "build": metadata,
               "trusted_run": run["url"], "jobs": [{key: job[key] for key in ("name", "conclusion", "url")} for job in run["jobs"]],
               "reading_passages": 12, "reading_questions": 160, "android_python_tests": 80,
@@ -183,6 +185,7 @@ def main():
               "process_interruptions": interruptions, "upgrade_roundtrips": upgraded,
               "forward_file_compatibility": forwards, "reverse_file_compatibility": reverse,
               "kit_entries_verified": len(entries), "original_baselines": baselines()["baselines"],
+              "artifact_retention_days": 90, "retention_reference": run["createdAt"],
               "artifacts": [{key: artifact[key] for key in ("name", "id", "digest", "size_in_bytes", "created_at", "expires_at")} for artifact in artifacts],
               "scope": "Review submission only; physical stable-artifact and integrated acceptance remain separate."}
     write_json(args.output, result)
