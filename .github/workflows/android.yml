@@ -177,7 +177,6 @@ jobs:
         with:
           name: android-device-${{ matrix.api }}-${{ matrix.profile }}
           retention-days: 90
-          retention-days: 90
           path: |
             device-reports/
             emulator.log
