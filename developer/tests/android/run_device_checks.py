@@ -43,6 +43,43 @@ def override_value(text, label):
     return match[1] if match else "reset"
 
 
+def interrupt_restore(adb, serial, output, stage, run):
+    """Observe a real checkpoint, kill the process, retain the aborted test log."""
+    command = [adb, "-s", serial, "shell", "am", "instrument", "-w", "-r", "-e", "class",
+               "org.ielts.evo.android.RestoreProcessTest#interruptAtStage", "-e", "restoreStage", stage, RUNNER]
+    with (output / f"restore-{stage}-interrupted.txt").open("w", encoding="utf-8") as log:
+        process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            deadline = time.monotonic() + 90
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    raise RuntimeError("Restore stage exited before the kill checkpoint: " + stage)
+                signal = subprocess.run([adb, "-s", serial, "exec-out", "run-as", PACKAGE,
+                                         "cat", "files/restore-test-ready"], capture_output=True, timeout=10)
+                if signal.returncode == 0 and signal.stdout.decode().strip() == stage:
+                    break
+                time.sleep(0.5)
+            else:
+                raise RuntimeError("Restore checkpoint was not reached: " + stage)
+            pid = run(f"restore-{stage}-pid", "shell", "pidof", PACKAGE).strip()
+            if not pid:
+                raise RuntimeError("Checkpoint must belong to a running app process")
+            run(f"restore-{stage}-force-stop", "shell", "am", "force-stop", PACKAGE)
+            process.wait(timeout=30)
+            # pidof exits 1 when the app is stopped. Do not treat the deliberately
+            # interrupted instrumentation as a successful JUnit execution.
+            stopped = subprocess.run([adb, "-s", serial, "shell", "pidof", PACKAGE], capture_output=True, timeout=10)
+            if stopped.returncode != 1 or stopped.stdout.strip():
+                raise RuntimeError("App process survived the requested force-stop")
+            return {"name": f"restore-{stage}-interruption", "passed": True,
+                    "checkpoint_observed": stage, "process_stopped": True,
+                    "intentionally_interrupted": True, "junit_pass": False}
+        finally:
+            if process.poll() is None:
+                subprocess.run([adb, "-s", serial, "shell", "am", "force-stop", PACKAGE], timeout=10, check=True)
+                process.wait(timeout=30)
+
+
 def prepare_rooted_emulator(adb, serial, output):
     """Recover only preparation transport failures; never retry acceptance tests."""
     started = time.monotonic()
@@ -289,7 +326,8 @@ def main():
             )]
             classes += ["org.ielts.evo.android.HistoryRepositoryTest", "org.ielts.evo.android.HistoryViewModelTest", "org.ielts.evo.android.HistoryUiTest"]
             classes += ["org.ielts.evo.android.BackupRepositoryTest", "org.ielts.evo.android.BackupViewModelTest", "org.ielts.evo.android.BackupUiTest"]
-            instrument("repository-and-ui", ",".join(classes), expected_tests=48)
+            classes += ["org.ielts.evo.android.RestoreRepositoryTest", "org.ielts.evo.android.RestoreViewModelTest", "org.ielts.evo.android.RestoreUiTest"]
+            instrument("repository-and-ui", ",".join(classes), expected_tests=63)
             instrument("persist-seed", "org.ielts.evo.android.ProcessPersistenceTest#seed")
             run("force-stop", "shell", "am", "force-stop", PACKAGE)
             run("upgrade-install", "install", "-r", "-t", args.apk.resolve())
@@ -299,9 +337,16 @@ def main():
             instrument("history-persist-delete", "org.ielts.evo.android.HistoryProcessPersistenceTest#delete")
             run("history-stop-after-delete", "shell", "am", "force-stop", PACKAGE)
             instrument("history-persist-verify", "org.ielts.evo.android.HistoryProcessPersistenceTest#verify")
+            for stage in ("reading", "transaction", "committed"):
+                extra = ("-e", "restoreStage", stage)
+                instrument(f"restore-{stage}-seed", "org.ielts.evo.android.RestoreProcessTest#seed", extra_args=extra)
+                run(f"restore-{stage}-stop-before-stage", "shell", "am", "force-stop", PACKAGE)
+                records.append(interrupt_restore(adb, args.serial, args.output, stage, run))
+                instrument(f"restore-{stage}-restart", "org.ielts.evo.android.RestoreProcessTest#verifyRestart", extra_args=extra)
         if args.adaptation_profile or args.large_font_only or args.tablet_only:
             instrument("history-management-layout", "org.ielts.evo.android.HistoryUiTest#historyControlsRemainUsable")
             instrument("backup-controls-layout", "org.ielts.evo.android.BackupUiTest#backupControlsRemainUsable")
+            instrument("restore-controls-layout", "org.ielts.evo.android.RestoreUiTest#restoreControlsRemainUsable")
         run("screenshots", "pull", f"/sdcard/Android/data/{PACKAGE}/files/screenshots", args.output)
         captured = True
     except Exception:

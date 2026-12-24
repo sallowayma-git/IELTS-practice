@@ -28,6 +28,14 @@ def execute(args):
         adb.run("install-baseline", "install", "-t", args.baseline_apk.resolve(), timeout=120)
         adb.run("install-baseline-tests", "install", "-t", args.baseline_test_apk.resolve(), timeout=120)
         adb.installed(spec["apk_sha256"])
+        if args.baseline == "p3-beta3":
+            # Execute the distributed beta.3 APK and its distributed test APK.
+            # Its real CreateDocument export remains in the provider across -r.
+            adb.instrument("export-in-original-beta3", "org.ielts.evo.android.BackupUiTest#systemPickerCancelRecreationAndSavePreserveAllData", args.baseline)
+            # The original export test leaves its own synthetic fixture in the
+            # app. Reset only that disposable app before the independent upgrade
+            # seed; the separate DocumentsProvider package retains the exported ZIP.
+            adb.run("reset-original-export-fixture", "shell", "pm", "clear", "org.ielts.evo.android.debug")
         adb.instrument("seed-in-original-app", "org.ielts.evo.android.ProcessPersistenceTest#seed", args.baseline)
         adb.stop()
         before = adb.snapshot(args.output / "before")
@@ -59,6 +67,13 @@ def execute(args):
             if final["tables"][table] != report_snapshot_table(before, table, final):
                 raise ValueError("UI reopening changed immutable upgrade evidence: " + table)
         report["after_ui"] = snapshot_summary(final)
+        if args.baseline == "p3-beta3":
+            adb.instrument("restore-original-beta3-export", "org.ielts.evo.android.OriginalBackupRestoreTest#previewAndRestoreOriginalExport", args.baseline)
+            adb.stop()
+            restored = adb.snapshot(args.output / "restored-original-backup")
+            adb.instrument("restart-original-beta3-restore", "org.ielts.evo.android.OriginalBackupRestoreTest#verifyRestoredAfterRestart", args.baseline)
+            adb.stop()
+            report["original_backup_restart"] = compare_snapshots(restored, adb.snapshot(args.output / "restored-original-backup-restart"))
         report["passed"] = True
     except Exception as error:
         report["error"] = f"{type(error).__name__}: {error}"

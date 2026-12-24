@@ -103,7 +103,11 @@ class PracticeUiTest {
 
     @Test fun darkThemeKeepsLibraryReadable() {
         compose.onNodeWithTag("nav-SETTINGS").performClick()
-        compose.onNodeWithTag("theme-dark").performClick()
+        compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("theme-dark"))
+        compose.onNodeWithTag("theme-dark").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("theme-dark") and isSelected()).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.waitUntil(10_000) {
             !androidx.core.view.WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView).isAppearanceLightStatusBars
         }
@@ -111,7 +115,8 @@ class PracticeUiTest {
         compose.onNodeWithText("今天，读懂一篇。").assertExists()
         screenshot("phone-dark")
         compose.onNodeWithTag("nav-SETTINGS").performClick()
-        compose.onNodeWithTag("theme-light").performClick()
+        compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("theme-light"))
+        compose.onNodeWithTag("theme-light").performScrollTo().assertIsDisplayed().performClick()
     }
 
     @Test fun wideWindowShowsPassageAndQuestionsTogether() {

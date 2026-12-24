@@ -1,0 +1,50 @@
+package org.ielts.evo.android
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import java.util.regex.Pattern
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+
+/** Runs after the original, hash-pinned beta.3 APK exported via CreateDocument. */
+class OriginalBackupRestoreTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    private val app get() = ApplicationProvider.getApplicationContext<EvoApplication>()
+    private fun waitFor(tag: String) = compose.waitUntil(20_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    }
+    private fun action(tag: String) {
+        compose.onNodeWithTag("settings-list").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+    }
+    @Test fun previewAndRestoreOriginalExport() {
+        require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p3-beta3")
+        val before = runBlocking { app.backups.capture() }
+        assertNotEquals(backupFixture(), before)
+        waitFor("library-list"); compose.onNodeWithTag("nav-SETTINGS").performClick(); waitFor("settings-list")
+        action("backup-restore")
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        compose.waitUntil(20_000) { device.hasObject(By.pkg(Pattern.compile(".*documentsui"))) }
+        selectBackupDocument(device, By.text(Pattern.compile("IELTS-EVO-learning-backup-.*\\.zip")))
+        waitFor("restore-preview")
+        compose.onNode(hasText("来源版本：0.2.0-beta.3（4）", substring = true)).assertExists()
+        assertEquals(before, runBlocking { app.backups.capture() })
+        action("restore-review-confirm"); compose.onNodeWithTag("restore-confirm").performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(hasTestTag("restore-status") and hasText("已完整恢复", substring = true))
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        assertEquals(backupFixture(), runBlocking { app.backups.capture() })
+    }
+    @Test fun verifyRestoredAfterRestart() {
+        require(InstrumentationRegistry.getArguments().getString("upgradeBaseline") == "p3-beta3")
+        waitFor("library-list")
+        assertEquals(backupFixture(), runBlocking { app.backups.capture() })
+    }
+}

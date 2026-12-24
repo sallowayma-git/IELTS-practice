@@ -8,7 +8,7 @@ import sqlite3
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import build_info
 import create_beta_kit
@@ -22,6 +22,17 @@ SCHEMAS = Path(__file__).resolve().parents[3] / "apps/android/app/schemas/org.ie
 
 
 class UpgradeTests(unittest.TestCase):
+    def test_physical_ui_rejects_stale_hierarchy_after_failed_dump(self):
+        adb = Mock()
+        adb.run.return_value = "ERROR: could not get idle state."
+        with self.assertRaisesRegex(ValueError, "refusing to reuse"):
+            verify_physical_upgrade_ui.Ui(adb).tree()
+        self.assertEqual(1, adb.run.call_count)  # Never read the stale XML file.
+        adb.reset_mock()
+        adb.run.side_effect = ["UI hierchary dumped to: /sdcard/evo-p205-ui.xml", '<hierarchy rotation="0"/>']
+        self.assertEqual("0", verify_physical_upgrade_ui.Ui(adb).tree().get("rotation"))
+        self.assertEqual(2, adb.run.call_count)
+
     def test_physical_ui_selects_an_annotated_content_snapshot(self):
         asset = {"id": "article", "passage": ["original"]}
         revised = {"id": "article", "passage": ["changed"]}
@@ -191,7 +202,7 @@ class UpgradeTests(unittest.TestCase):
         metadata = {"source_commit": "a" * 40, "ci_run": "https://github.com/example/run/1", "run_attempt": "1"}
         upgrades, devices = self.root / "upgrades", self.root / "devices"
         for api in ("26", "37"):
-            for baseline in ("p1", "p2-04", "p2-05", "p2-beta2"):
+            for baseline in ("p1", "p2-04", "p2-05", "p2-beta2", "p3-beta3"):
                 directory = upgrades / f"{api}-{baseline}"
                 directory.mkdir(parents=True)
                 report = {"device": {"sdk": api}, "baseline": baseline, "passed": True,
@@ -200,26 +211,55 @@ class UpgradeTests(unittest.TestCase):
                           "comparison": {"passed": True}, "restart_comparison": {"passed": True},
                           "commands": [{"name": name, "passed": True} for name in
                                        ("seed-in-original-app", "verify-repositories", "verify-restart", "reopen-in-ui")]}
+                if baseline == "p3-beta3":
+                    report["commands"] += [{"name": name, "passed": True} for name in
+                                           ("export-in-original-beta3", "restore-original-beta3-export", "restart-original-beta3-restore")]
+                    report["original_backup_restart"] = {"passed": True}
                 (directory / "upgrade-report.json").write_text(json.dumps(report))
         for name, count in create_beta_kit.DEVICE_COUNTS.items():
             directory = devices / name
             directory.mkdir(parents=True)
+            checks = [{"passed": True, "expected_tests": count, "completed_tests": count, "reported_tests": [count]}]
+            if name.endswith("baseline/phone"):
+                checks[0].update(expected_tests=count - 3, completed_tests=count - 3, reported_tests=[count - 3])
+                for stage in ("reading", "transaction", "committed"):
+                    checks += [{"name": f"restore-{stage}-interruption", "passed": True, "checkpoint_observed": stage,
+                                "process_stopped": True, "intentionally_interrupted": True, "junit_pass": False},
+                               {"name": f"restore-{stage}-restart", "passed": True, "expected_tests": 1,
+                                "completed_tests": 1, "reported_tests": [1]}]
             (directory / "device-report.json").write_text(json.dumps({
                 "passed": True, "device_kind": "emulator", "build": metadata,
-                "checks": [{"passed": True, "expected_tests": count, "completed_tests": count, "reported_tests": [count]}],
+                "checks": checks,
             }))
-        self.assertEqual(162, create_beta_kit.verified_reports(upgrades, devices, metadata)["device_executions"])
+        self.assertEqual(215, create_beta_kit.verified_reports(upgrades, devices, metadata)["device_executions"])
+        original_export = upgrades / "26-p3-beta3" / "upgrade-report.json"
+        original_text = original_export.read_text()
+        incomplete = json.loads(original_text)
+        del incomplete["original_backup_restart"]
+        original_export.write_text(json.dumps(incomplete))
+        with self.assertRaisesRegex(ValueError, "Original beta.3"):
+            create_beta_kit.verified_reports(upgrades, devices, metadata)
+        original_export.write_text(original_text)
+        process_path = devices / "android-device-26-baseline/phone/device-report.json"
+        process_text = process_path.read_text()
+        for field, value in (("process_stopped", False), ("checkpoint_observed", "unknown"), ("junit_pass", True)):
+            incomplete = json.loads(process_text)
+            incomplete["checks"][1][field] = value
+            process_path.write_text(json.dumps(incomplete))
+            with self.assertRaisesRegex(ValueError, "process interruption"):
+                create_beta_kit.verified_reports(upgrades, devices, metadata)
+        process_path.write_text(process_text)
         p205 = upgrades / "26-p2-05" / "upgrade-report.json"
         original_p205 = p205.read_text()
         p205.unlink()
-        with self.assertRaisesRegex(ValueError, "eight passing"):
+        with self.assertRaisesRegex(ValueError, "ten passing"):
             create_beta_kit.verified_reports(upgrades, devices, metadata)
         p205.write_text(original_p205)
         for profile in ("physical-tablet", "physical-tablet-large-font"):
             path = devices / f"android-device-37.0-{profile}/adaptation/device-report.json"
             original = path.read_text()
             path.unlink()
-            with self.assertRaisesRegex(ValueError, "complete 162-execution"):
+            with self.assertRaisesRegex(ValueError, "complete 215-execution"):
                 create_beta_kit.verified_reports(upgrades, devices, metadata)
             incomplete = json.loads(original)
             incomplete["checks"][0]["completed_tests"] -= 1

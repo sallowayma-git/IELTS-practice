@@ -1,0 +1,316 @@
+{
+  "passed": true,
+  "build": {
+    "source_commit": "9357abab16f7e28806a1c9343538df34b960362d",
+    "package": "org.ielts.evo.android.debug",
+    "version_code": 5,
+    "version_name": "0.2.0-beta.4",
+    "min_sdk": 26,
+    "target_sdk": 37,
+    "permissions": [
+      "org.ielts.evo.android.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+    ],
+    "reading_pack_sha256": "81e9a7c4019225e717285086c5162e2ef51579306414348b8a65846dc99737ef",
+    "application_assets": [
+      "assets/licenses/GPL-3.0.txt",
+      "assets/licenses/THIRD_PARTY_NOTICES.md",
+      "assets/reading/pack.json"
+    ],
+    "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712",
+    "run_attempt": "1",
+    "apk_sha256": "6265478a0666fac1d8dcaa05619c7116703f409b2746cae317aab4e3316eebe6",
+    "test_apk_sha256": "0f62247ae9d3fb4ca4ee29ba910e9079d7fe4e106e7a20fbb617f348548bddd9",
+    "certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_certificate_sha256": "6014300a672e87b66eb394248cc52077a258ac98e556ceafa59b703f730aad1f",
+    "test_package": "org.ielts.evo.android.debug.test"
+  },
+  "build_checks": {
+    "reading_passages": 12,
+    "reading_questions": 160,
+    "android_python_tests": 71,
+    "project_lifecycle_tests": 44,
+    "project_lifecycle_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544161299",
+    "jvm_tests": 39,
+    "skipped_jvm_tests": 0,
+    "lint_errors": 0,
+    "lint_warnings": 14,
+    "app_and_test_apks_built": true,
+    "room_schema": 2
+  },
+  "devices": {
+    "android-device-37.0-compact-large-font/adaptation": 6,
+    "android-device-37.0-physical-tablet-large-font/adaptation": 7,
+    "android-device-37.0-phone/adaptation": 6,
+    "android-device-37.0-tablet/adaptation": 6,
+    "android-device-26-phone/adaptation": 6,
+    "android-device-26-baseline/phone": 74,
+    "android-device-37.0-physical-tablet/adaptation": 7,
+    "android-device-37.0-tablet-large-font/adaptation": 6,
+    "android-device-37.0-boundary/adaptation": 7,
+    "android-device-37.0-compact/adaptation": 6,
+    "android-device-37.0-baseline/tablet": 5,
+    "android-device-37.0-baseline/phone": 74,
+    "android-device-37.0-baseline/large-font": 5
+  },
+  "device_executions": 215,
+  "process_interruptions": [
+    {
+      "api": 26,
+      "checkpoint": "reading",
+      "process_stopped": true,
+      "interrupted_invocation_counted_as_junit_pass": false,
+      "independent_restart_passed": true,
+      "every_column_and_appearance_verified": true,
+      "expected_state": "complete old state"
+    },
+    {
+      "api": 26,
+      "checkpoint": "transaction",
+      "process_stopped": true,
+      "interrupted_invocation_counted_as_junit_pass": false,
+      "independent_restart_passed": true,
+      "every_column_and_appearance_verified": true,
+      "expected_state": "complete old state"
+    },
+    {
+      "api": 26,
+      "checkpoint": "committed",
+      "process_stopped": true,
+      "interrupted_invocation_counted_as_junit_pass": false,
+      "independent_restart_passed": true,
+      "every_column_and_appearance_verified": true,
+      "expected_state": "complete new state"
+    },
+    {
+      "api": 37,
+      "checkpoint": "reading",
+      "process_stopped": true,
+      "interrupted_invocation_counted_as_junit_pass": false,
+      "independent_restart_passed": true,
+      "every_column_and_appearance_verified": true,
+      "expected_state": "complete old state"
+    },
+    {
+      "api": 37,
+      "checkpoint": "transaction",
+      "process_stopped": true,
+      "interrupted_invocation_counted_as_junit_pass": false,
+      "independent_restart_passed": true,
+      "every_column_and_appearance_verified": true,
+      "expected_state": "complete old state"
+    },
+    {
+      "api": 37,
+      "checkpoint": "committed",
+      "process_stopped": true,
+      "interrupted_invocation_counted_as_junit_pass": false,
+      "independent_restart_passed": true,
+      "every_column_and_appearance_verified": true,
+      "expected_state": "complete new state"
+    }
+  ],
+  "upgrade_paths": [
+    {
+      "api": "26",
+      "baseline": "p1",
+      "passed": true
+    },
+    {
+      "api": "26",
+      "baseline": "p2-04",
+      "passed": true
+    },
+    {
+      "api": "26",
+      "baseline": "p2-05",
+      "passed": true
+    },
+    {
+      "api": "26",
+      "baseline": "p2-beta2",
+      "passed": true
+    },
+    {
+      "api": "26",
+      "baseline": "p3-beta3",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "baseline": "p1",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "baseline": "p2-04",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "baseline": "p2-05",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "baseline": "p2-beta2",
+      "passed": true
+    },
+    {
+      "api": "37",
+      "baseline": "p3-beta3",
+      "passed": true
+    }
+  ],
+  "original_beta3_document_compatibility": [
+    {
+      "api": 26,
+      "original_distributed_beta3_export": true,
+      "beta4_picker_preview_restore": true,
+      "every_column_equal_after_restart": true
+    },
+    {
+      "api": 37,
+      "original_distributed_beta3_export": true,
+      "beta4_picker_preview_restore": true,
+      "every_column_equal_after_restart": true
+    }
+  ],
+  "large_font_confirmation_visual_review": {
+    "api": 37,
+    "profile": "compact-large-font",
+    "font_scale": 2,
+    "theme": "dark",
+    "orientations": [
+      "portrait",
+      "landscape"
+    ],
+    "confirmation_and_cancel_visible": true,
+    "body_scrollable": true
+  },
+  "distribution": {
+    "artifact_id": 17750973539,
+    "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/artifacts/17750973539",
+    "manifest_entries_verified": 13,
+    "exact_tested_apk": true,
+    "no_test_apk_or_signing_key": true
+  },
+  "jobs": [
+    {
+      "name": "build",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159301739611"
+    },
+    {
+      "name": "upgrade (37.0, p2-beta2)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437227"
+    },
+    {
+      "name": "upgrade (37.0, p1)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437230"
+    },
+    {
+      "name": "device (26, phone)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437240"
+    },
+    {
+      "name": "upgrade (26, p2-05)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437256"
+    },
+    {
+      "name": "device (37.0, phone)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437270"
+    },
+    {
+      "name": "upgrade (37.0, p2-04)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437281"
+    },
+    {
+      "name": "device (37.0, baseline)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437290"
+    },
+    {
+      "name": "device (37.0, boundary)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437295"
+    },
+    {
+      "name": "upgrade (26, p1)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437297"
+    },
+    {
+      "name": "device (37.0, compact-large-font)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437302"
+    },
+    {
+      "name": "upgrade (37.0, p2-05)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437304"
+    },
+    {
+      "name": "device (37.0, tablet)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437328"
+    },
+    {
+      "name": "device (37.0, physical-tablet-large-font)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437337"
+    },
+    {
+      "name": "upgrade (26, p3-beta3)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437340"
+    },
+    {
+      "name": "device (26, baseline)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437363"
+    },
+    {
+      "name": "upgrade (37.0, p3-beta3)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437388"
+    },
+    {
+      "name": "device (37.0, physical-tablet)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437399"
+    },
+    {
+      "name": "device (37.0, tablet-large-font)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437427"
+    },
+    {
+      "name": "upgrade (26, p2-04)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437442"
+    },
+    {
+      "name": "device (37.0, compact)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437448"
+    },
+    {
+      "name": "upgrade (26, p2-beta2)",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159302437652"
+    },
+    {
+      "name": "beta",
+      "conclusion": "success",
+      "url": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/51544205712/job/159307013048"
+    }
+  ],
+  "physical_evidence": "physical/verification.json",
+  "integration_acceptance": "Requires separately authorized merge and independent main verification."
+}

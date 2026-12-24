@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -42,6 +43,13 @@ class AnnotationViewModel(private val repository: AnnotationRepository) : ViewMo
     private var notesJob: Job? = null
     private var versionsJob: Job? = null
     private var jumpSerial = 0L
+
+    fun restored() {
+        viewModelScope.coroutineContext.cancelChildren()
+        notesJob?.cancel(); versionsJob?.cancel()
+        mutableState.value = AnnotationUiState()
+        jumpSerial = 0
+    }
 
     fun bind(asset: ReadingAsset?) {
         val old = mutableState.value.rootAsset

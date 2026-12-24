@@ -18,7 +18,9 @@ class Ui:
 
     def tree(self):
         self.index += 1
-        self.adb.run("ui-dump", "shell", "uiautomator", "dump", "/sdcard/evo-p205-ui.xml", timeout=30)
+        dumped = self.adb.run("ui-dump", "shell", "uiautomator", "dump", "/sdcard/evo-p205-ui.xml", timeout=30)
+        if "dumped to:" not in dumped:
+            raise ValueError("Fresh UI hierarchy unavailable; refusing to reuse earlier coordinates")
         xml = self.adb.run("ui-tree", "exec-out", "cat", "/sdcard/evo-p205-ui.xml")
         return ET.fromstring(xml)
 
