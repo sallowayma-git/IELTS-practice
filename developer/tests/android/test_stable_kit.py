@@ -8,6 +8,7 @@ from unittest.mock import patch
 import create_beta_kit as kit
 from build_info import PACKAGE, PREVIEW_CERTIFICATE, sha256
 from test_upgrade import exported, summary
+from upgrade_support import baselines
 
 
 class StableKitTests(unittest.TestCase):
@@ -21,7 +22,7 @@ class StableKitTests(unittest.TestCase):
                       "apk_sha256": sha256(self.apk), "certificate_sha256": PREVIEW_CERTIFICATE,
                       "reading_pack_sha256": "e" * 64, "source_commit": "a" * 40,
                       "ci_run": "https://github.com/k-undurkhaan-2/EVO-in-Android/actions/runs/123"}
-        self.baseline = dict(self.build, version_name="0.2.0-beta.4", version_code=5, apk_sha256="b" * 64)
+        self.baseline = dict(self.build, **baselines()["baselines"]["p3-beta4"])
         before = summary()
         self.report = {"passed": True, "device_kind": "physical", "model": "HONOR ELN-W09", "api": "33",
                        "build": self.build, "baseline": self.baseline, "stopped_baseline": before,
@@ -57,6 +58,12 @@ class StableKitTests(unittest.TestCase):
         for field, value in (("passed", False), ("passed", "true"), ("device_kind", "emulator"), ("api", "26")):
             self.save(dict(self.report, **{field: value}))
             with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                kit.verified_physical(self.path, self.build)
+        for field in ("source_commit", "apk_sha256", "version_name"):
+            changed = copy.deepcopy(self.report)
+            changed["baseline"][field] = "f" * (40 if field == "source_commit" else 64)
+            self.save(changed)
+            with self.subTest(baseline=field), self.assertRaisesRegex(ValueError, "pinned independently accepted"):
                 kit.verified_physical(self.path, self.build)
         for name in kit.PHYSICAL_CHECKS:
             changed = copy.deepcopy(self.report)

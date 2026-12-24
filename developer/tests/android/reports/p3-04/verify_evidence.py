@@ -78,7 +78,11 @@ def main():
     metadata = read(build / "reports/build-info.json")
     assert metadata == read(kit / "build-info.json")
     assert metadata["source_commit"] == args.source and metadata["ci_run"] == run["url"]
-    assert metadata["run_attempt"] == str(run["attempt"])
+    build_job = next(job for job in run["jobs"] if job["name"] == "build")
+    build_job_details = json.loads(gh("api", f"repos/{REPO}/actions/jobs/{build_job['databaseId']}"))
+    # A failed emulator can be rerun without rebuilding the successful APK.
+    # Bind provenance to the actual build job, not the workflow's latest attempt.
+    assert metadata["run_attempt"] == str(build_job_details["run_attempt"])
     assert (metadata["version_name"], metadata["version_code"]) == ("0.2.0", 7)
     app = build / "outputs/apk/debug/app-debug.apk"
     test = build / "outputs/apk/androidTest/debug/app-debug-androidTest.apk"
@@ -113,7 +117,6 @@ def main():
     lint_counts = {name: sum(issue.get("severity") in levels for issue in lint.findall("issue"))
                    for name, levels in (("errors", ("Error", "Fatal")), ("warnings", ("Warning",)))}
     assert lint_counts["errors"] == 0
-    build_job = next(job for job in run["jobs"] if job["name"] == "build")
     build_log = gh("api", f"repos/{REPO}/actions/jobs/{build_job['databaseId']}/logs")
     python_counts = [int(value) for value in re.findall(r"Ran (\d+) tests", build_log)]
     assert python_counts == [88] and "Reading pack verified: 12 passages, 160 questions" in build_log
@@ -188,16 +191,24 @@ def main():
         reverse.append({"source": "p3-stable", "target": receiver, "api": report["device"]["sdk"], "passed": True, "backup_sha256": sha256(archive)})
     assert (len(upgraded), len(forwards), len(reverse)) == (14, 6, 4)
     artifacts = json.loads(gh("api", f"repos/{REPO}/actions/runs/{args.run}/artifacts?per_page=100"))["artifacts"]
+    latest = {}
+    for artifact in artifacts:
+        name = artifact["name"]
+        if name not in latest or (artifact["created_at"], artifact["id"]) > (latest[name]["created_at"], latest[name]["id"]):
+            latest[name] = artifact
     for artifact in artifacts:
         assert not artifact["expired"]
-        archive = root / ".downloads" / (artifact["name"] + ".zip")
+        historical = artifact["id"] != latest[artifact["name"]]["id"]
+        archive = root / ".downloads" / (f"history/{artifact['id']}-{artifact['name']}.zip" if historical else artifact["name"] + ".zip")
         assert artifact["digest"] == "sha256:" + sha256(archive)
-        with zipfile.ZipFile(archive) as distribution:
-            for item in distribution.infolist():
-                if not item.is_dir():
-                    extracted = root / artifact["name"] / item.filename
-                    assert extracted.resolve().is_relative_to((root / artifact["name"]).resolve())
-                    assert hashlib.sha256(distribution.read(item)).hexdigest() == sha256(extracted)
+        # Preserve failed-attempt archives without mixing them into the passing matrix.
+        if not historical:
+            with zipfile.ZipFile(archive) as distribution:
+                for item in distribution.infolist():
+                    if not item.is_dir():
+                        extracted = root / artifact["name"] / item.filename
+                        assert extracted.resolve().is_relative_to((root / artifact["name"]).resolve())
+                        assert hashlib.sha256(distribution.read(item)).hexdigest() == sha256(extracted)
         # GitHub anchors artifact expiry to workflow creation, including time
         # spent queued/building before the individual artifact was uploaded.
         assert (datetime.fromisoformat(artifact["expires_at"].replace("Z", "+00:00")) - datetime.fromisoformat(run["createdAt"].replace("Z", "+00:00"))).total_seconds() >= 90 * 86400

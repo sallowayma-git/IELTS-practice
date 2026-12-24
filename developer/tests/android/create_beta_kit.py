@@ -8,7 +8,7 @@ import shutil
 
 from build_info import apk_integrity, sha256
 from backup_compatibility import EXPORT_BASELINES, RESTORE_BASELINES, TABLE_CATEGORIES
-from upgrade_support import PACKAGE, baselines, validate_target, write_json
+from upgrade_support import PACKAGE, ROOM_IDENTITIES, baselines, validate_target, write_json
 
 DEVICE_COUNTS = {
     "android-device-26-baseline/phone": 76,
@@ -192,9 +192,15 @@ def verified_physical(path, metadata):
             not isinstance(baseline.get("version_code"), int) or not 0 < baseline["version_code"] < metadata["version_code"] or
             not re.fullmatch(r"[0-9a-f]{64}", baseline.get("apk_sha256", ""))):
         raise ValueError("Physical evidence does not identify the exact stable APK and preserving upgrade")
+    original = [value for value in baselines()["baselines"].values()
+                if value["apk_sha256"] == baseline["apk_sha256"]]
+    if len(original) != 1 or any(baseline.get(key) != original[0][key]
+                                 for key in ("source_commit", "version_name", "version_code")):
+        raise ValueError("Physical baseline must identify a pinned independently accepted original APK")
     before = report.get("stopped_baseline", {})
     tables = before.get("tables", {})
-    if (before.get("room_version") != 2 or set(tables) != set(TABLE_CATEGORIES) or
+    if (before.get("room_version") != 2 or before.get("room_identity_hash") != ROOM_IDENTITIES[2] or
+            set(tables) != set(TABLE_CATEGORIES) or
             not re.fullmatch(r"[0-9a-f]{64}", before.get("preferences_sha256", "")) or
             any(not isinstance(value.get("rows"), int) or value["rows"] < 1 or
                 not re.fullmatch(r"[0-9a-f]{64}", value.get("sha256", "")) for value in tables.values())):
